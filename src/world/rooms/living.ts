@@ -111,7 +111,7 @@ uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
-uniform vec4 uHide, uCrease;
+uniform vec4 uHide, uCrease, uKnit, uKnitLook, uKnitStrand;
 uniform vec3 uHideLook, uHideRoom, uHideLap, uChairFoot, uChairTall;
 uniform vec4 uChairAt;
 uniform vec2 uHideWay, uHideTip, uHideSide;
@@ -248,6 +248,24 @@ void shine(vec3 at, vec3 col, float soft, vec3 p, vec3 n, vec3 v, float gloss, f
   lit += e * max(dot(n, l) * 0.85 + 0.15, 0.0);
   spec += e * gloss * pow(max(dot(n, normalize(l + v)), 0.0), power) * step(0.0, dot(n, l)) * 4.0;
 }
+// The knitted throw's form at a place of the cloth (how many cables across, how many metres up from the hem): how
+// high the wool stands there, 0 at a furrow's bottom to 1 at the top of the strand in front, and how far the place
+// lies from the middle of the strand it is on. Cables lie side by side along the cloth, each two strands that
+// cross over and under like a rope; at the two side edges a border of ridges across the cloth, at the hem ribs
+// along it. A strand is round, rising from a level foot to a level top.
+vec2 knitForm(vec2 c) {
+  float cell = fract(c.x) - 0.5;
+  float turn = (c.y / uKnit.z + floor(c.x) * 0.37) * 6.2832;
+  float s1 = (cell - uKnitStrand.x * sin(turn)) / uKnitStrand.y, s2 = (cell + uKnitStrand.x * sin(turn)) / uKnitStrand.y;
+  float over = 0.5 * uKnitStrand.z * cos(turn);
+  float h1 = smoothstep(0.0, 1.0, 1.0 - s1 * s1) * (1.0 - 0.5 * uKnitStrand.z + over);
+  float h2 = smoothstep(0.0, 1.0, 1.0 - s2 * s2) * (1.0 - 0.5 * uKnitStrand.z - over);
+  float ridge = 0.3 - 0.3 * cos(6.2832 * c.y / (0.8 * uKnit.w));
+  float rib = 0.3 - 0.3 * cos(6.2832 * c.x * uKnitLook.x);
+  float inBody = step(0.0, c.x) * step(c.x, uKnit.x);
+  return vec2(c.y < uKnit.y ? rib : mix(ridge, max(h1, h2), inBody), h1 > h2 ? s1 : s2);
+}
+
 void main() {
   // The room weighs its baked layers by the tree's glow, as an eye does: one set with the tree dark, one with it lit.
   // The layers' weights are the same in every state but for the tree's: beside lamps that are on, the tree's
@@ -602,10 +620,32 @@ void main() {
     // Linen: a coarse weave. Its folds are in its shape.
     albedo *= 0.86 + 0.28 * fbm(p.zy * vec2(70.0, 26.0) + p.x * 31.0);
   } else if (uKind == 16) {
-    // A knitted throw, a stand-in for cable knit: ribs that run down it, each a twisted rope.
-    vec2 k = an.y > 0.6 ? p.xz : vec2(p.x + p.z, p.y);
-    float rib = abs(sin(k.x * 70.0 + 0.9 * sin(k.y * 55.0)));
-    albedo *= 0.62 + 0.45 * rib; height = rib; bump = 0.006;
+    // A knitted throw, a stand-in for cable knit, read in the cloth's own two measures so it follows the cloth
+    // where it bends: vUv.x is how many cables across from the border's inner edge, vUv.y how many metres up
+    // from the hem (uKnit: how many cables, the hem's height, the length of one whole twist, the length of a
+    // stitch; uKnitStrand: how far a strand swings from the cable's middle and how thick it is, in cables, how
+    // much lower the strand behind lies, and how dark the wool is between two stitches; uKnitLook: ribs to a
+    // cable, the tone at the furrow's bottom, the tone gained at a strand's top, the relief in metres).
+    vec2 knit = knitForm(vUv);
+    // The stitches are drawn in the wool's tone and not in the relief: small chevrons along a strand. One too
+    // small for the lens to hold (under two picture points) is left out and comes in as the lens nears.
+    float fine = clamp(0.5 * uKnit.w / max(fwidth(vUv.y), 0.00001) - 1.0, 0.0, 1.0);
+    float stitch = 0.5 - 0.5 * cos(6.2832 * (vUv.y / uKnit.w + 1.2 * abs(knit.y)));
+    float inBody = step(0.0, vUv.x) * step(vUv.x, uKnit.x) * step(uKnit.y, vUv.y);
+    albedo *= (uKnitLook.y + uKnitLook.z * knit.x) * (1.0 - uKnitStrand.w * fine * inBody * stitch);
+    // The knit's slant is worked out from its own rule: the form a small step to each side across and along the
+    // cloth. The card's differences between neighbour picture points are one value for each square of four, and a
+    // slant made of them stood in squares where a point of light fell on the cloth (with the lamps out). Only
+    // the cloth's own lie, which is smooth, is still taken from them.
+    vec2 step2 = vec2(0.02, 0.02 * uKnit.z);
+    float across = (knitForm(vUv + vec2(step2.x, 0.0)).x - knitForm(vUv - vec2(step2.x, 0.0)).x) / (2.0 * step2.x);
+    float up = (knitForm(vUv + vec2(0.0, step2.y)).x - knitForm(vUv - vec2(0.0, step2.y)).x) / (2.0 * step2.y);
+    vec3 dx = dFdx(vP), dy = dFdy(vP);
+    vec2 ux = dFdx(vUv), uy = dFdy(vUv);
+    float hx = across * ux.x + up * ux.y, hy = across * uy.x + up * uy.y;
+    vec3 r1 = cross(dy, n), r2 = cross(n, dx);
+    float det = dot(dx, r1);
+    n = normalize(abs(det) * n - uKnitLook.w * sign(det) * (hx * r1 + hy * r2));
   } else if (uKind == 18) {
     // The far wall's joinery and pictures, one mesh in its own colours. A corner whose colour stands over 1.5 is
     // the window's pane: the night outside, 2 added to its colour, drawn at the window's own level and not lit.
@@ -1972,6 +2012,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uTreeBounce: { value: set.layers.tree.bounce * set.baked.bounce.tree },
     uChairShine: { value: set.armchair.shine },
     uHide: { value: new THREE.Vector4(set.armchair.hide.patch[0], set.armchair.hide.patch[1], set.armchair.hide.grain[0], set.armchair.hide.grain[1]) },
+    uKnit: { value: new THREE.Vector4(set.armchair.knit.cables, set.armchair.knit.hem, set.armchair.knit.twist, set.armchair.knit.stitch) },
+    uKnitStrand: { value: new THREE.Vector4(set.armchair.knit.strand[0], set.armchair.knit.strand[1], set.armchair.knit.strand[2], set.armchair.knit.stitches) },
+    uKnitLook: { value: new THREE.Vector4(set.armchair.knit.ribs, set.armchair.knit.tone[0], set.armchair.knit.tone[1], set.armchair.knit.bump) },
     uCrease: { value: new THREE.Vector4(set.armchair.hide.crease[0], set.armchair.hide.crease[1], set.armchair.hide.crease[2], set.armchair.hide.crease[3]) },
     uHideLook: { value: new THREE.Vector3(set.armchair.hide.gleam[0], set.armchair.hide.gleam[1], set.armchair.hide.gleam[2]) },
     uHideRoom: { value: new THREE.Vector3(set.armchair.hide.room[0], set.armchair.hide.room[1], set.armchair.hide.room[2]) },
@@ -3478,6 +3521,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // side on the back's face. Which way that is by the corners' order is found once, at the top of the back.
       const probe = clothNormal(Math.round(N * 0.3), Math.round(M / 2));
       const sign = probe[1]! >= 0 ? 1 : -1;
+      // The cloth's own two measures for its knit: how many metres from the hem along its middle line, and how
+      // far across, counted in cables from the border's inner edge. The cloth is taken as wide as it is on the
+      // mean, so the cables run whole from end to end and none begins or ends where the cloth narrows.
+      const throwMap: number[] = [];
+      const gap = (a: number[], b: number[]): number => { const d = sub(a, b); return Math.sqrt(d[0]! * d[0]! + d[1]! * d[1]! + d[2]! * d[2]!); };
+      const run: number[] = [0];
+      let wide = gap(place(0, 0), place(0, M));
+      for (let i = 1; i <= N; i++) {
+        run.push(run[i - 1]! + gap(place(i, M / 2), place(i - 1, M / 2)));
+        wide += gap(place(i, 0), place(i, M));
+      }
+      wide /= N + 1;
+      const pitch = (wide - 2 * c.knit.border) / c.knit.cables;
       for (let i = 0; i < N; i++) {
         for (let j = 0; j < M; j++) {
           const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const;
@@ -3490,6 +3546,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
               const lift = outer > 0 ? c.cloth.thick : 0;
               throwAt.push(...fromTrunk(plan, [pt[0]! + nm[0]! * sign * lift, pt[1]! + nm[1]! * sign * lift, pt[2]! + nm[2]! * sign * lift]));
               throwNormal.push(nm[0]! * o, nm[1]! * o, nm[2]! * o);
+              throwMap.push(((q[k]![1] / M) * wide - c.knit.border) / pitch, run[N]! - run[q[k]![0]]!);
             }
           }
         }
@@ -3536,7 +3593,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       };
       ball(mesh(g, 'armchair feet', 'darkPaint', feet, feetNormal), feet);
       ball(mesh(g, 'armchair leather', 'leather', at, normal), at);
-      ball(mesh(g, 'armchair throw (stand-in)', 'knit', throwAt, throwNormal), throwAt);
+      ball(mesh(g, 'armchair throw (stand-in)', 'knit', throwAt, throwNormal, undefined, throwMap), throwAt);
     } else if (b.name.startsWith('bookshelf')) {
       bookcase(g, lo as [number, number, number], hi as [number, number, number], b.name.length);
     } else if (b.name === 'hearth slab') {

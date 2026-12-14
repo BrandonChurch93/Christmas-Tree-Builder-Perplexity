@@ -364,6 +364,20 @@ export const roomSettings = {
       arm: 0.136, roll: 0.068, rim: 0.022, panel: [0.02, 0.02, 0.016, 0.04] as [number, number, number, number], armTop: 0.62, back: 0.19, rake: 0.2, round: 0.06, cushion: 0.065, plump: { end: 0.022, crown: 0.02, rows: 2 }, welt: 0.005, rail: 0.02,
       leg: { top: 0.055, foot: 0.032, inset: 0.05, lean: 0.02 }, place: [0, -0.047] as [number, number],
       throw: [-0.02, 0.44] as [number, number], cloth: { thick: 0.012, onSeat: [0.3, 0.16] as [number, number], along: 28, across: 10, fold: 0.012, folds: 2.5 },
+      /** The throw's knit, a stand-in for cable knit, read in the cloth's own measures (metres up from the hem along
+       * its middle line; across in cables, the cloth taken at its mean width). cables: how many lie side by side
+       * between the two borders; border and hem: their widths; twist: the length of one whole twist of a cable's
+       * two strands; stitch: the length of a stitch; strand: how far a strand swings from the cable's middle and
+       * how thick it is, in cables (the two together stay under half, so a cable keeps to its place), and how much
+       * lower the strand behind lies; stitches: how dark the wool is between two stitches; ribs: the hem's ribs
+       * to a cable; tone: the wool's tone at a furrow's bottom and what it gains at a strand's top; bump: the
+       * relief in metres. At the hero lens, 1600 wide, one box on the throw's body: the approved picture L 0.152,
+       * p90 over p10 2.94; the old waves 0.270 and 1.72; this 0.167 and 2.70 (lamps out 0.074 and 5.34; 0.111 and
+       * 8.13; 0.061 and 7.67). With the relief at 0.006 the lamps out read 17.70, at 0.0015 5.83 with the level
+       * at 0.057. Not reached: the approved picture shows every stitch at the hero lens and ours leaves one out
+       * under two picture points; with the lamps out ours is greyer (the light's hue, not the knit's); each cable
+       * is one twist of two strands where the approved has wider plaits. */
+      knit: { cables: 5, border: 0.028, hem: 0.035, twist: 0.1, stitch: 0.008, strand: [0.2, 0.28, 0.45] as [number, number, number], stitches: 0.26, ribs: 6, tone: [0.42, 0.46] as [number, number], bump: 0.003 },
       ball: 200,
       /** The hide, by rule. patch is its soft patches to the metre and how deep their tone is, grain the fine grain
        * to the metre and how deep, crease the folds to the metre across and along the chair's depth, how far

@@ -1823,4 +1823,47 @@ describe('the armchair by rule', () => {
     // In the middle of the room before the hearth the line to the window clears the chair: the gleam whole.
     expect(left(2.75, 1.6)).toBe(1);
   });
+
+  it('wears a throw knitted in the cloth\'s own measures, its slant worked out from the knit\'s own rule', () => {
+    const knit = roomSettings.living.armchair.knit;
+    const cloth = parts.find((m) => m.name === 'armchair throw (stand-in)')!;
+    // The mesh carries the cloth's measures: across in cables from the border's inner edge, so the body's cables
+    // run from 0 to their number with a border of the same width at each side; along in metres up from the hem.
+    const uv = cloth.geometry.getAttribute('uv');
+    let lo = Infinity, hi = -Infinity, foot = Infinity, head = -Infinity;
+    for (let i = 0; i < uv.count; i++) {
+      lo = Math.min(lo, uv.getX(i)); hi = Math.max(hi, uv.getX(i));
+      foot = Math.min(foot, uv.getY(i)); head = Math.max(head, uv.getY(i));
+    }
+    expect(lo).toBeLessThan(0);
+    expect(hi - knit.cables).toBeCloseTo(-lo, 5);
+    // One cable's width in metres, from the border's width: a few centimetres, as a cable knit has.
+    const pitch = knit.border / -lo;
+    expect(pitch).toBeGreaterThan(0.03);
+    expect(pitch).toBeLessThan(0.08);
+    expect(foot).toBe(0);
+    expect(head).toBeGreaterThan(1);
+    expect(head).toBeLessThan(2.5);
+    // The rule: one form for a place of the cloth, read for the tone and, a small step to each side, for the slant.
+    // The slant is not made of the card's differences between neighbour picture points of the form (they are one
+    // value for each square of four, and stood in squares with the lamps out).
+    expect(livingText).toContain('vec2 knitForm(vec2 c) {');
+    expect(livingText).toContain('float across = (knitForm(vUv + vec2(step2.x, 0.0)).x - knitForm(vUv - vec2(step2.x, 0.0)).x) / (2.0 * step2.x);');
+    expect(livingText).toContain('float hx = across * ux.x + up * ux.y, hy = across * uy.x + up * uy.y;');
+    expect(livingText).toContain('n = normalize(abs(det) * n - uKnitLook.w * sign(det) * (hx * r1 + hy * r2));');
+    expect(livingText).not.toContain('abs(sin(k.x * 70.0');
+    const u = (cloth.material as THREE.ShaderMaterial).uniforms;
+    const k = u.uKnit!.value as THREE.Vector4, strand = u.uKnitStrand!.value as THREE.Vector4, look = u.uKnitLook!.value as THREE.Vector4;
+    expect([k.x, k.y, k.z, k.w]).toEqual([knit.cables, knit.hem, knit.twist, knit.stitch]);
+    expect([strand.x, strand.y, strand.z, strand.w]).toEqual([knit.strand[0], knit.strand[1], knit.strand[2], knit.stitches]);
+    expect([look.x, look.y, look.z, look.w]).toEqual([knit.ribs, knit.tone[0], knit.tone[1], knit.bump]);
+    expect(knit.cables).toBe(5);
+    expect(knit.bump).toBe(0.003);
+    expect(knit.tone).toEqual([0.42, 0.46]);
+    // A cable keeps to its own place: a strand at its widest swing does not cross into the next cable.
+    expect(knit.strand[0] + knit.strand[1]).toBeLessThan(0.5);
+    // A stitch is smaller than a cable and a twist longer than a cable is wide.
+    expect(knit.stitch).toBeLessThan(pitch / 3);
+    expect(knit.twist).toBeGreaterThan(pitch);
+  });
 });
