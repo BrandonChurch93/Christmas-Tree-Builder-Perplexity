@@ -31,6 +31,7 @@ out vec4 vRidge;
 out vec4 vValley;
 out vec4 vRim;
 out vec3 vBrush;
+out vec2 vAt;
 out float vPiece;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
@@ -42,6 +43,9 @@ void main() {
   vValley = vec4(turn * valley.xyz, valley.w);
   vRim = vec4(turn * rim.xyz, rim.w);
   vBrush = turn * brush;
+  // Where on its face, in the star's own space: along the brushing and across it. The brushed lines are laid by
+  // this, so they stay on the metal when the tree is turned (decision (139), point 6).
+  vAt = vec2(dot(position, brush), dot(position, cross(normal, brush)));
   vPiece = piece;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
@@ -57,6 +61,7 @@ in vec4 vRidge;
 in vec4 vValley;
 in vec4 vRim;
 in vec3 vBrush;
+in vec2 vAt;
 in float vPiece;
 uniform vec3 uBrass;
 uniform vec3 uSoft; // how wide a ridge, a valley and the rolled edge turn, in metres
@@ -85,9 +90,9 @@ void main() {
   // The brushed lines: fine scratches along the brushing, each leaning the face a little; gone before they are
   // finer than the picture's grain, so they never shimmer.
   // On the sleeve they are the rings a lathe leaves.
-  float lines = mix(dot(vOwn, cross(flat_, normalize(vBrush))), vOwn.y, vPiece) * uRough.w;
+  float lines = mix(vAt.y, vOwn.y, vPiece) * uRough.w;
   float fine = 1.0 - smoothstep(0.35, 1.0, fwidth(lines));
-  float lean = (noise2(vec2(lines, dot(vOwn, vBrush) * 9.0 * (1.0 - vPiece))) - 0.5) * uRough.z * fine;
+  float lean = (noise2(vec2(lines, vAt.x * 9.0 * (1.0 - vPiece))) - 0.5) * uRough.z * fine;
   n = normalize(n + across * lean);
   across = cross(n, along);
   // The punched pattern: rows of small holes over each face, every other row set half a step along; none by a

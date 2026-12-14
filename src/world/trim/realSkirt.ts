@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { LevelName } from '../../core/config';
 import { CONTACT_GLSL, HASH_GLSL, contactUniforms, nearestShape, pickShape, TRIM_LIGHT_GLSL, trimLight } from './light';
-import { floorShadeGeometry, floorShadeMaterial, floorShadeShape, joinFloorShade, rimShadeShape, type FloorShadeShape } from './floorShade';
+import { floorShadeGeometry, floorShadeLent, floorShadeShape, joinFloorShade, rimShadeShape, type FloorShadeShape } from './floorShade';
 import { keeper } from './kept';
 import { skirtRule, skirtShape } from './skirt';
 import type { BaseProfile, Gift, StandInPart } from './standin';
@@ -160,8 +160,8 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   group.name = 'base';
   group.userData = { part: 'base', base, real: true };
   group.add(mesh);
-  const shadeMaterial = floorShadeMaterial();
-  const sheet = new THREE.Mesh(floorShadeGeometry(made.floor), shadeMaterial);
+  const shade = floorShadeLent();
+  const sheet = new THREE.Mesh(floorShadeGeometry(made.floor), shade.material);
   sheet.name = 'base shade on the floor';
   sheet.userData = { part: 'base', real: true };
   group.add(sheet);
@@ -228,7 +228,7 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
       made.geometry.dispose();
       sheet.geometry.dispose();
       lent.free();
-      shadeMaterial.dispose();
+      shade.free();
       light.dispose();
     },
   };
