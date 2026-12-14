@@ -154,3 +154,23 @@ one read of it (a second sitting gave the right case its own brown back and read
 
 (a), (b) and (c) of Decision (268) hold: the cupboard's red over blue lit is 1.07 (1.3 allowed). The right
 case reads as at the head (lit shelves 32.5 20.4 15.3, lamps out 18.7 11.6 10.4).
+
+Kept and committed on those bars. With it, told with no condition:
+
+- Dark (lamps 8), the hero lens: shelves 15.9 11.6 11.0 and cupboard 9.3 9.6 11.0 (before the drawing 9.2 5.6 5.6
+  and 4.0 3.0 3.7). The share of the whole frame whose greatest channel stands under 6: 0.054 (0.146 before).
+- Film frames (look=all, 960x540, each with its own boxes): 1800 shelves 20.7 15.8 14.4 and cupboard 13.6 13.6
+  14.2; 1830 shelves 20.1 14.7 13.1 and cupboard 13.5 13.5 14.1; 270 shelves 23.9 17.2 15.5 and cupboard 17.5
+  14.7 14.9.
+- The five proof pictures move, as they must, and hash now: the hero lens lit 70577b649d216fad, the tree dark
+  9e60564748fce81a, lamps out 58f50bf5af616807, film frame 270 2d3122b45d518685, frame 1800 4a0831a03fef2520.
+  What moved lies on the left case (left of column 325 of 1600 at the hero lens) but for a scatter of single
+  dots on the fir (143 lit with a greatest step of 6, 262 with lamps out with a greatest step of 16). REASONED,
+  not traced: the fir's balls mirror the room.
+- No pin of another test moved. One comment in tests/room-living.test.ts is restated: the test that the things
+  drawn by rule take the lamps whole now names the left case as the one exception.
+
+Not mended by this drawing, by the lead's eye and mine: the approved's spines are sharp and varied with gilt
+bands and its cupboard has framed doors that read; ours are plain blocks of one brown family, and the doors'
+rails (12 mm proud, already built) do not read, because the case's light is the wall's by height alone and
+carries no shade at an edge.

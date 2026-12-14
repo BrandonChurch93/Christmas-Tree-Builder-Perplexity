@@ -1016,12 +1016,24 @@ export const roomSettings = {
        * far each of the seven goes toward it (0 keeps the colour, 1 is the brown alone). light: the whole after
        * that, as a share of what it was. */
       worn: [0.152, 0.086, 0.057] as Rgb,
+      /** The left case's own brown (row 138): its bindings fade toward this one, less red and less blue than
+       * the other, so that its shelves stand in the approved pictures' colour under the wall's light it now
+       * takes. The right case keeps the brown above until its own row. */
+      wornLeft: [0.112, 0.085, 0.046] as Rgb,
       toWorn: 0.6,
       light: 0.65,
       /** The gilt bands across a spine: one every so many metres up the book, so many metres broad, of this
        * colour, laid over the binding by this share, and on this share of the books only. Before: every 0.091 m,
        * 0.009 m broad, [0.45, 0.3, 0.1] by 0.7, on every book. */
       gilt: { every: 0.13, wide: 0.005, colour: [0.27, 0.18, 0.06] as Rgb, over: 0.5, share: 0.5 },
+      /** The left bookcase stands out of the bake (kit/REQUESTS.md row 138). Its paint and its books take the baked
+       * light of the left wall beside them, at their own height: the wall is read so far before the case's front
+       * (before, metres), and the case takes this share of it (share), since the wall is turned to the window and
+       * the tree more squarely than the case's front is. A rule, not the bake's truth: at the next bake the case's
+       * own front goes on the sheet and this goes. The gleam stays the rule's. */
+      beside: { before: 0.2, share: 1.33 },
+      /** The left case's own paint (the right case keeps the room's dark paint until its own row). */
+      paint: [0.061, 0.076, 0.077] as Rgb,
     },
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */

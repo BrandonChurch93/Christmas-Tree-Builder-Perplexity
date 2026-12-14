@@ -406,7 +406,9 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   });
 
   it('lights the things drawn by rule by the same weights as the baked faces round them', () => {
-    // The books, the logs and the like have no place on the sheets. They take the lamps whole, as the lamps' sheet
+    // The books, the logs and the like have no place on the sheets. (The left case and its books are the one
+    // exception since row 138: they take the left wall's sheets beside them, see the test of that row below.)
+    // They take the lamps whole, as the lamps' sheet
     // is taken in every state, and the tree by the share the tree's sheet is taken at beside the lamps. A thing
     // that took the tree whole would stand out of a wall that takes a third of it.
     expect(livingText).toContain('lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;');
@@ -1424,6 +1426,52 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).not.toContain('gloss = 0.08; power = 30.0;');
     const room = buildLivingRoom(roomPlan('living'));
     expect(uniformsOf(room).uPaintShine!.value.toArray()).toEqual([0.014, 30]);
+    room.dispose();
+  });
+
+  it('lights the left bookcase by the left wall beside it, and gives it a paint and a brown of its own (row 138)', () => {
+    // By the rule's four points the left case fell to a fifth of its lit level with the lamps out, and stood black
+    // at Dark, where the room about it keeps most of its light. The case and its books now take the four baked
+    // layers of the left wall beside them at their own height, each weighed as the room weighs it, by one share.
+    // No bake: the wall's sheets are the ones that stand.
+    const c = roomSettings.living.bookcase;
+    expect(c.beside).toEqual({ before: 0.2, share: 1.33 });
+    expect(livingText).toContain('if (uBaked > 0.5 && (uKind == 4 || uKind == 11) && p.x < uCase.x && p.z < uCase.y) {');
+    expect(livingText).toContain('vec3 d = vec3(0.0, p.y, uCase.z) - uRegAt[3];');
+    expect(livingText).toContain('+ q * q * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * uCase.w;');
+    // One block and no more: the right case keeps the rule until its own row.
+    expect([...livingText.matchAll(/p\.x < uCase\.x && p\.z < uCase\.y/g)].length).toBe(2);
+    const plan = roomPlan('living');
+    const box = plan.boxes.find((b) => b.name === 'bookshelf left')!;
+    const room = buildLivingRoom(plan);
+    const u = uniformsOf(room);
+    const at = (u.uCase!.value as THREE.Vector4).toArray();
+    // Its right end and its front bound the block (metres), so the right case and the window's frames stay out.
+    expect(at[0]).toBeCloseTo(box.at[0] + box.size[0] / 2 + 0.001, 12);
+    expect(at[1]).toBeCloseTo(box.at[2] + box.size[2] / 2 + 0.06, 12);
+    expect(at[2]).toBeCloseTo(box.at[2] + box.size[2] / 2 + 0.2, 12);
+    expect(at[3]).toBe(1.33);
+    const right = plan.boxes.find((b) => b.name === 'bookshelf right')!;
+    expect(right.at[0] - right.size[0] / 2).toBeGreaterThan(at[0]!);
+    // The colour is material and not light: the case's own paint, a little lighter and greener than the room's
+    // dark paint and no less blue than red, and the brown its bindings fade toward, less red than the other.
+    expect(c.paint).toEqual([0.061, 0.076, 0.077]);
+    expect(c.paint[2]).toBeGreaterThanOrEqual(c.paint[0]);
+    expect(roomSettings.living.surfaces.darkPaint).toEqual([0.055, 0.0575, 0.0675]);
+    expect(c.worn).toEqual([0.152, 0.086, 0.057]);
+    expect(c.wornLeft).toEqual([0.112, 0.085, 0.046]);
+    expect((u.uCasePaint!.value as THREE.Vector3).toArray()).toEqual(c.paint);
+    expect(livingText).toContain('if (uKind == 4 && p.x < uCase.x && p.z < uCase.y) albedo *= uCasePaint / uBase;');
+    // The bindings themselves: the left case's are less red beside their green than the right case's.
+    const redOverGreen = (name: string): number => {
+      const colour = (room.group.getObjectByName(`${name} (stand-in)`)!.getObjectByName('books') as THREE.Mesh).geometry.getAttribute('color');
+      let red = 0;
+      let green = 0;
+      for (let i = 0; i < colour.count; i++) { red += colour.getX(i); green += colour.getY(i); }
+      return red / green;
+    };
+    expect(redOverGreen('bookshelf left')).toBeLessThan(redOverGreen('bookshelf right') - 0.2);
+    expect(redOverGreen('bookshelf left')).toBeGreaterThan(1);
     room.dispose();
   });
 

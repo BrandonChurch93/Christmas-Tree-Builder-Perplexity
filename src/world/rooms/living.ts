@@ -177,6 +177,8 @@ uniform vec4 uCordLook;
 uniform vec2 uCordTorn;
 uniform vec2 uCordPale;
 uniform vec3 uHeapFoot;
+uniform vec4 uCase;
+uniform vec3 uCasePaint;
 uniform float uBoard, uGloss, uGleamOfTree, uGleamOfWindow, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
 uniform vec4 uBrickLook, uBrickBody, uAsh, uChar, uBackSoot, uStain, uLogLook;
 uniform vec3 uStainLook, uFollow, uLogTint, uLogLit;
@@ -1294,6 +1296,23 @@ void main() {
       + q * q * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow;
     lit = max(lit, uHeapFoot.z * foot);
   }
+  // The left bookcase stands out of the bake too. By the rule's four points it fell, with the lamps out, to a
+  // fifth of its lit level, where the room about it keeps most of its light: the tree's and the night's. Its paint
+  // and its books take the baked light of the left wall beside them at their own height, each layer weighed as the
+  // room weighs it (uCase: the case's right end and its front, metres; where on the wall, metres from the back
+  // wall; the share of the wall's light the case takes). The gleam stays the rule's.
+  // The case's paint is its own colour and not the room's dark paint (uCasePaint), baked light or none.
+  if (uKind == 4 && p.x < uCase.x && p.z < uCase.y) albedo *= uCasePaint / uBase;
+  if (uBaked > 0.5 && (uKind == 4 || uKind == 11) && p.x < uCase.x && p.z < uCase.y) {
+    vec3 d = vec3(0.0, p.y, uCase.z) - uRegAt[3];
+    vec2 on = clamp(vec2(dot(d, uRegU[3]), dot(d, uRegV[3])), vec2(0.0), uRegSize[3]);
+    vec2 st = (uRegSheet[3] + on) / uSheetSide;
+    vec3 f = texture2D(uSheetFire, st).rgb, t = texture2D(uSheetTree, st).rgb, l = texture2D(uSheetLamps, st).rgb, q = texture2D(uSheetWindow, st).rgb;
+    lit = (f * f * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver
+      + t * t * uSheetRange.y * gain.y * uTreeCol * uTree
+      + l * l * uSheetRange.z * gain.z * uSheetLampTint * uLamps
+      + q * q * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * uCase.w;
+  }
   // The candles on the mantel, by a rule and not in the bake: each lights the stone near it, most just above it,
   // and they are out when the lamps are out. A candle burns as it burns whatever the lamps are set to: its light
   // is one amount (uCandleLit), the one it had at the evening setting, and not a share of the lamps' level.
@@ -2099,6 +2118,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // and half its width. No chair in the plan leaves the halves at 0 and the gleam whole.
   const chairBox = plan.boxes.find((b) => b.name === 'armchair');
   const stackBox = plan.boxes.find((b) => b.name === 'wood stack');
+  const caseBox = plan.boxes.find((b) => b.name === 'bookshelf left');
   const chairAt = chairBox
     ? new THREE.Vector4(chairBox.at[0] + set.armchair.place[0], chairBox.at[2] + set.armchair.place[1],
       (set.armchair.turn !== 0 ? set.armchair.own[0] : chairBox.size[0]) / 2, (set.armchair.turn !== 0 ? set.armchair.own[1] : chairBox.size[2]) / 2)
@@ -2363,8 +2383,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCordTorn: { value: new THREE.Vector2(set.woodStack.torn[0], set.woodStack.torn[1]) },
     uCordPale: { value: new THREE.Vector2(set.woodStack.pale[0], set.woodStack.pale[1]) },
     uHeapFoot: { value: stackBox ? new THREE.Vector3(stackBox.at[0], stackBox.at[2] + stackBox.size[2] / 2 + set.woodStack.foot.out, set.woodStack.foot.share) : new THREE.Vector3() },
+    uCase: { value: caseBox ? new THREE.Vector4(caseBox.at[0] + caseBox.size[0] / 2 + 0.001, caseBox.at[2] + caseBox.size[2] / 2 + 0.06, caseBox.at[2] + caseBox.size[2] / 2 + set.bookcase.beside.before, set.bookcase.beside.share) : new THREE.Vector4() },
     uGilt: { value: new THREE.Vector4(set.bookcase.gilt.every, set.bookcase.gilt.wide, set.bookcase.gilt.over, set.bookcase.gilt.share) },
     uGiltCol: { value: v3(set.bookcase.gilt.colour) },
+    uCasePaint: { value: v3(set.bookcase.paint) },
     uEmber: { value: v3(set.flame.ember) },
     uBed: { value: new THREE.Vector4(set.grate.bed.grain, set.grate.bed.glow, set.grate.bed.lump.deep, set.grate.bed.lump.red) },
     uSpill: { value: new THREE.Vector2(hearthFront + set.grate.bed.thinFrom, fb.back + set.grate.bed.to * fb.depth) },
@@ -3653,8 +3675,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   }
 
   // A bookcase inside a box of the plan: a cupboard below, shelves above, and books made by rule in one mesh.
-  const bookcase = (g: THREE.Object3D, lo: [number, number, number], hi: [number, number, number], seed: number): void => {
+  const bookcase = (g: THREE.Object3D, lo: [number, number, number], hi: [number, number, number], seed: number, left: boolean): void => {
     const c = set.bookcase;
+    const worn = left ? c.wornLeft : c.worn;
     const top = hi[1] - c.board * 2;
     span(g, 'darkPaint', lo, [lo[0] + c.side, hi[1], hi[2]]);
     span(g, 'darkPaint', [hi[0] - c.side, lo[1], lo[2]], hi);
@@ -3714,7 +3737,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const tall = (pitch - c.board) * (c.tall[0] + (c.tall[1] - c.tall[0]) * r(3));
         const deep = c.deep[0] + (c.deep[1] - c.deep[0]) * r(4);
         // A binding's colour: one of the seven, faded toward the one worn brown, and the whole so light.
-        const tint = c.colours[Math.floor(r(5) * c.colours.length)]!.map((v, i) => (v + (c.worn[i]! - v) * c.toWorn) * c.light);
+        const tint = c.colours[Math.floor(r(5) * c.colours.length)]!.map((v, i) => (v + (worn[i]! - v) * c.toWorn) * c.light);
         const shade = 0.6 + 0.8 * r(6);
         const front = hi[2] - 0.03 - 0.02 * r(7);
         book([x, floorAt, front - deep], [x + thick, floorAt + tall, front], [tint[0] * shade, tint[1] * shade, tint[2] * shade]);
@@ -4176,7 +4199,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       ball(mesh(g, 'armchair leather', 'leather', at, normal), at);
       ball(mesh(g, 'armchair throw (stand-in)', 'knit', throwAt, throwNormal, undefined, throwMap), throwAt);
     } else if (b.name.startsWith('bookshelf')) {
-      bookcase(g, lo as [number, number, number], hi as [number, number, number], b.name.length);
+      bookcase(g, lo as [number, number, number], hi as [number, number, number], b.name.length, b.name === 'bookshelf left');
     } else if (b.name === 'hearth slab') {
       // The raised hearth stone: flags on its top, one course of stones round its front and its ends.
       span(g, 'joint', lo, hi);
