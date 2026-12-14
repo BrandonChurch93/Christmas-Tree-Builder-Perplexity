@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_WITH_ALL, lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
 import { drawnTwigs, limbTips, sortTwigs, twigLevel, buildFraserTwigs } from '../src/world/tree/fraser';
 import { growTree, reachAt, TWIG_FLOATS } from '../src/world/tree/grow';
 import { buildTree } from '../src/world/tree/build';
@@ -21,7 +21,7 @@ describe('the switch for the real Fraser fir', () => {
     setLook('fraser', false);
     lookFromAddress('?look=all');
     expect(F.real).toBe(true);
-    for (const word of LOOK_KEPT) setLook(word, false);
+    for (const word of LOOK_WITH_ALL) setLook(word, false);
     setLook('fraser', false);
     expect(F.real).toBe(false);
   });

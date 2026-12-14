@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_WITH_ALL, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { growTree } from '../src/world/tree/grow';
 import { barkFor } from '../src/world/tree/limbs';
 
@@ -24,11 +24,11 @@ const bark = (): { defines: Record<string, unknown>; code: string; young: number
 describe("the young limb wood at the top in the stem's brown: a trial behind the word topwood", () => {
   it('is a kept trial: off by itself, and switched on by its own name and by the word all', () => {
     expect(LOOK_TRIALS).toContain('topwood');
-    expect(LOOK_KEPT).toContain('topwood');
+    expect(LOOK_WITH_ALL).toContain('topwood');
     expect(lookOn('topwood')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('topwood')).toBe(true);
-    for (const word of LOOK_KEPT) setLook(word, false);
+    for (const word of LOOK_WITH_ALL) setLook(word, false);
     expect(lookOn('topwood')).toBe(false);
   });
 

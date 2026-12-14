@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_WITH_ALL, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildFraserTwigs } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 import { KIND_BUD, KIND_FLAT_NEEDLE, KIND_NEEDLE, KIND_STEM, makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from '../src/world/tree/twig';
@@ -106,7 +106,7 @@ describe("the needle's own make on the near levels: a trial behind the word need
     expect(LOOK_TRIALS).toContain('needle');
     lookFromAddress('?look=all');
     expect(lookOn('needle')).toBe(false);
-    for (const word of LOOK_KEPT) setLook(word, false);
+    for (const word of LOOK_WITH_ALL) setLook(word, false);
   });
 
   it('with the word off makes every twig as it stood: the word on and off again leaves no trace', () => {

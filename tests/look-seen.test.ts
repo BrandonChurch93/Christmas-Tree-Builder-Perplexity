@@ -1,9 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { laySeen, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, laySeen, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { growTree } from '../src/world/tree/grow';
 import { seenFromOutside } from '../src/world/lights/lay';
 import { bulbAt, windStrand } from '../src/world/lights/strand';
+
+// The three kept words (decision (95)) are on from the start: each test here begins with them off, so that what it
+// says of a word off and of a word on is read from the lay's own numbers.
+beforeEach(() => {
+  for (const word of LOOK_KEPT) setLook(word, false);
+});
 
 afterEach(() => {
   for (const word of ['fraser', 'lights', 'seen'] as const) setLook(word, false);

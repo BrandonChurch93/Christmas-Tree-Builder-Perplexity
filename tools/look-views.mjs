@@ -187,7 +187,7 @@ async function hangDesigns(look, views) {
   }
   const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
   await withModules(async (load) => {
-    const { setLook, lookSettings, LOOK_TRIALS, lookAsked } = await load('/src/core/lookSettings.ts');
+    const { setLook, lookSettings, LOOK_TRIALS, LOOK_KEPT, lookAsked, lookLeftOut } = await load('/src/core/lookSettings.ts');
     const { growTree, hangBeforeAt, hangPoint, reachAt, TWIG_FLOATS, HANG_DROP } = await load('/src/world/tree/grow.ts');
     const { ballsOf, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
@@ -208,10 +208,13 @@ async function hangDesigns(look, views) {
     const most = pick.rungs[1];
     setLook('fraser', true);
     // A trial word of the look is set here as the page reads it, so the tree grown here is the page's.
-    // The word all switches the lights and the kept list on, as on the page (lookAsked).
-    const asked = lookAsked(look.split(',').map((w) => w.trim()));
-    setLook('lights', asked.includes('lights'));
-    for (const word of LOOK_TRIALS) setLook(word, asked.includes(word));
+    // The word all switches the lights and the kept list on, as on the page (lookAsked). A trial that is on from
+    // the start (LOOK_KEPT) is on unless the look names it with a minus before it (-glow), as the page reads it.
+    const named = look.split(',').map((w) => w.trim());
+    const asked = lookAsked(named);
+    const out = lookLeftOut(named);
+    setLook('lights', asked.includes('lights') && !out.includes('lights'));
+    for (const word of LOOK_TRIALS) setLook(word, (asked.includes(word) || LOOK_KEPT.includes(word)) && !out.includes(word));
     for (const v of views) {
       pick.on = true;
       const tree = growTree('fraser', v.heightFt, config.seed);
@@ -367,7 +370,7 @@ async function hangDesigns(look, views) {
     }
     setLook('fraser', false);
     setLook('lights', false);
-    for (const word of LOOK_TRIALS) setLook(word, false);
+    for (const word of LOOK_TRIALS) setLook(word, LOOK_KEPT.includes(word));
   });
 }
 

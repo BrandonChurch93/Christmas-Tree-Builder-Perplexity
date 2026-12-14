@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { layTop, LOOK_KEPT, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { layTop, LOOK_WITH_ALL, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { BULB_FLOATS, WIRE_FLOATS, windStrand } from '../src/world/lights/strand';
 import { topperSeat } from '../src/world/tree/build';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
@@ -16,11 +16,11 @@ afterEach(() => {
 describe('the lower seat: the winding ends lower on the leader and a topper sits nearer the top whorl', () => {
   it('is a kept trial: off by itself, and switched on by its own name and by the word all', () => {
     expect(LOOK_TRIALS).toContain('lowseat');
-    expect(LOOK_KEPT).toContain('lowseat');
+    expect(LOOK_WITH_ALL).toContain('lowseat');
     expect(lookOn('lowseat')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('lowseat')).toBe(true);
-    for (const word of LOOK_KEPT) setLook(word, false);
+    for (const word of LOOK_WITH_ALL) setLook(word, false);
     expect(lookOn('lowseat')).toBe(false);
     expect(layTop()).toBe(LAY.top);
   });

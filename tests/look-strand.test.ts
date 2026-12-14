@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_WITH_ALL, lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
 import { airToWood, tipsAt } from '../src/world/lights/lay';
 import { BULB_FLOATS, WIRE_FLOATS, strandIsReal, windStrand, type Strand } from '../src/world/lights/strand';
 import { growTree, reachAt } from '../src/world/tree/grow';
@@ -40,6 +40,13 @@ const BEFORE: Readonly<Record<string, string>> = {
   'fir on noble 7.5 800': 'edf400c599f9b355',
 };
 
+// This file reads the lay's own rules (a bulb every so far along the wire, the wire along the limbs). The three kept
+// words (decision (95)) share the bulbs by what a lens sees instead, and are read in look-seen and look-face; here
+// they are off.
+beforeEach(() => {
+  for (const word of LOOK_KEPT) setLook(word, false);
+});
+
 afterEach(() => {
   setLook('fraser', false);
   setLook('lights', false);
@@ -55,7 +62,7 @@ describe('the word for the real strand of lights', () => {
     setLook('lights', false);
     lookFromAddress('?look=all');
     expect(lookSettings.lights.real).toBe(true);
-    for (const word of LOOK_KEPT) setLook(word, false);
+    for (const word of LOOK_WITH_ALL) setLook(word, false);
   });
 
   it('leaves every strand as it was while it is off, the fir real or not', () => {
