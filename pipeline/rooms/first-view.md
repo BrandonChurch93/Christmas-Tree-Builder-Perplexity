@@ -1,0 +1,153 @@
+# The first view at other shapes, the switches, and like boxes beside S1e (Decision (257) point 3)
+
+Reads, told and not judged. Head 5af03e0, look=all, the software browser, Dec 14.
+
+## (i) One sitting: phone shape, tablet shape, the low level's page (MEASURED 10:50 to 10:56)
+
+| picture | drawn as | size | what the tool reports |
+| --- | --- | --- | --- |
+| 468 | room:views, view hero, the app's window with the sheet's place empty, high | 390x844 | the tree 0.405 of the height, 220 draws, 379,575 triangles |
+| 465 | the same | 1230x1770 | the tree 0.583 of the height, 224 draws, 423,395 triangles |
+| 466 | room:views, view hero, `--level low`: the visitor's photo on the low level's page | 1600x893 | 231 draws, 356,729 triangles (high, the maker's still: 229 and 401,871) |
+
+A first phone picture (464) was drawn 780 wide. The layout reads a sheet 600 wide or more as a tablet's, so that
+picture was a tablet's sheet in a phone's shape and is not used. 468 is drawn at a phone's own 390 by 844.
+
+By eye, each opened once:
+- 468, phone: the upper half holds the breast's left edge with the mantel's end and half the fire, the right
+  bookcase, the tree, the left drape and the window's left two columns of panes, the chair's arm. The lower half is
+  boards and the rug out to the frame's foot; that half lies under the sheet when the sheet is up. No end of the
+  floor, no open front and nothing bare is seen.
+- 465, upright tablet: the breast's right two thirds with the fire's right half, the right bookcase, the tree, the
+  drape, the window's left three columns, the chair's arm; below, boards and the rug with its fringe to the frame's
+  foot. No open front, nothing bare.
+- 466, the low level at the laptop's shape: the left bookcase and cupboard, the whole breast and fire, the heap,
+  the tree, the drape, the window, the chair. I see nothing in it that the high picture does not show; the two
+  were not set beside each other by numbers because the photo's frame is not the still's.
+
+READ in src/scenes/framing.ts and src/ui/layout.ts: 390x844 and 1230x1770 are the sheet layout (under 1.2 wide
+to high), whose rule Decision (260)'s cure leaves alone, so 468 and 465 do not move by it. 466 is the visitor's
+photo, framed by the photo's own share (PHOTO_TREE_SHARE 0.83) and not as the first view beside the panel;
+whether the cure moves the photo's frame is NOT READ, since the cure is not on this branch. The first view beside
+the panel on the low level's page was not drawn: the tool draws a level only as the photo.
+
+## (ii) The switches (READ, no sitting)
+
+The real room answers both. `setSwitches` in src/world/rooms/living.ts: the first switch sets the fire's layer
+to nothing, hides the flame's sheets and takes the coals' and the bed's glow with it (both ride the same
+number); the second hides the snowfall. The scene calls it at every change (src/scenes/blockout.ts, light()).
+Pinned by tests/room-living.test.ts ("switches the fire and the snowfall, and dims the lamps"). Nothing to
+build. NOT SEEN today in a picture: the room with the fire off.
+
+## (iv) Like boxes, ours beside approved S1e (MEASURED 11:00, no new sitting)
+
+Ours: the hero view of 10:25 (room:views, 1600x893, 4 samples, look=all). S1e: references/approved/S1e.jpg
+brought from 2752 to 1600 wide. Boxes placed by the things in them, drawn on picture 467. Levels of 255. Spread:
+the standard deviation of the luma; coarse is the spread of the means of 20 by 20 dot blocks (thing to thing),
+fine the spread inside the blocks (relief, grain, flakes).
+
+| box | | mean red green blue | spread | coarse | fine | top, middle and low third (luma or blue) |
+| --- | --- | --- | --- | --- | --- | --- |
+| stone over the mantel | ours | 85.8 55.8 37.7 | 22.7 | 13.9 | 17.9 | red 72 86 98 |
+| | S1e | 85.8 61.8 45.4 | 21.7 | 12.7 | 15.5 | red 71 80 105 |
+| stone under the mantel | ours | 78.6 51.6 36.4 | 17.2 | 11.2 | 13.0 | red 73 76 86 |
+| | S1e | 70.2 50.7 34.0 | 20.6 | 12.6 | 15.9 | red 66 76 70 |
+| the panes with their bars | ours | 32.0 74.3 115.4 | 32.0 | 12.3 | 29.8 | blue 115 110 121 |
+| | S1e | 29.7 75.6 115.5 | 32.7 | 12.6 | 28.7 | blue 125 118 104 |
+| the wall by the left drape, over the tree | ours | 183.1 150.0 118.9 | 9.8 | 5.1 | 4.7 | red 177 184 188 |
+| | S1e | 179.6 143.8 109.7 | 11.0 | 9.7 | 2.7 | red 167 178 192 |
+| the wall under the window | ours | 149.4 120.5 97.0 | 8.7 | 6.4 | 4.4 | red 157 150 142 |
+| | S1e | 146.5 123.2 102.3 | 19.0 | 14.7 | 14.5 | red 153 148 140 |
+
+The box under the window in S1e holds something dark that I could not keep out (its tenth hundredth is 92 where
+ours is 113), so its spread there is not the plaster's alone.
+
+## The panes' fall (Decision (265) point 3, one drawing, kept)
+
+`roomSettings.living.outside.nightFall: { head: 1.68, sill: 0.19 }`: the night's light at the head of the view
+and at its foot, as shares of what the rest gives, even between; the last thing done to the night's sheet. The
+flakes, the mirrored lights and the room's share of the window's light are not touched.
+
+Four reads set the two numbers (head, sill: blue by thirds from the head down, hero lens, lit): 1.5 and 0.5 gave
+127.0 113.8 115.7; 1.65 and 0.18 gave 127.6 110.5 106.7; 1.72 and 0.2 gave 130.5 113.3 109.7; 1.68 and 0.19
+gave 128.9 111.8 108.1 and stand.
+
+MEASURED against the conditions, hero lens, lit, the box on the panes with their bars:
+
+| line | bar | now | before | approved |
+| --- | --- | --- | --- | --- |
+| top third less low third, blue | 14 to 28 | 20.8 | -6.4 | 20.1 |
+| top third | within 8 of 124.6 | 128.9 | 114.9 | 124.6 |
+| middle third | within 8 of 117.5 | 111.8 | 110.1 | 117.5 |
+| low third | within 8 of 104.5 | 108.1 | 121.3 | 104.5 |
+| the box's mean | each within 3 of before | 32.3 74.9 116.2 | 32.0 74.3 115.4 | 29.7 75.6 115.5 |
+| spread, coarse, fine | within 4 of the approved's | 32.6 13.1 30.0 | 32.0 12.3 29.8 | 32.7 12.6 28.7 |
+
+Told, no condition: the tree dark, ours 128.6 110.9 106.8, approved S1-bare 127.6 118.1 104.3; lamps out, ours
+127.8 110.2 107.3, approved S1-out 119.2 117.8 106.7.
+
+The like boxes that are not the panes' (stone over and under the mantel, the wall by the drape, the wall under
+the window): each mean, spread and third stands where it stood, to the tenth.
+
+The five proof pictures of room-cost.md, drawn the same way, now hash: the hero lens lit 1d548ea9ddaf34c6, the
+tree dark 6b36fc6080a3f203, lamps out c80f71e9d9323cd9, film frame 270 bc9adf979e4d5281, film frame 1800
+000d4b661e5f4003. No test pins a picture of the room's real look; none was restated.
+
+The fire off and the snow off, one picture at the hero lens (still, scene blockout, switches both off, look=all,
+960x540, opened): the firebox dark with no flame and no glow on the hearth, the candles lit, no flake at the
+window, the night and the mirrored lights there. Nothing wrong seen.
+
+## The wall's fall toward the ceiling (Decision (265) point 4, one drawing, kept)
+
+`roomSettings.living.baked.wallFall: { ceiling: 0.79, reach: 0.6 }`: the plaster walls' whole light, in every
+state, falls evenly from its own level 0.6 m under the ceiling to 0.79 of it at the ceiling. One line in the
+room's text, on the plaster's kind and on upright faces only, after the baked layers and the fill are summed.
+Two reads set the pair: 0.8 and 1.0 m gave 165.1 175.6 182.5 with the mean down 8.6 (thrown out); 0.79 and
+0.6 m stand.
+
+MEASURED against the conditions, hero lens, lit, the box on the wall by the left drape (red by thirds from the
+top):
+
+| line | bar | now | before | approved |
+| --- | --- | --- | --- | --- |
+| low third less top third | 18 to 32 | 19.5 | 11.4 | 24.8 |
+| coarse | 7 to 12 | 8.0 | 5.1 | 9.7 |
+| the box's mean | each within 5 of before | 179.1 146.1 115.4 | 183.1 150.0 118.9 | 179.6 143.8 109.7 |
+| thirds | told | 168.5 180.7 188.0 | 176.8 184.2 188.2 | 167.5 178.6 192.3 |
+
+Told, no condition. The same box, the tree dark: now 147.2 159.3 160.1, before 155.7 163.0 160.3, approved
+S1-bare 143.7 154.2 162.1. Lamps out: now 137.5 151.7 167.6, before 146.1 155.4 167.8, approved S1-out 148.6
+161.6 179.7; the box's mean with lamps out stood 156.5 124.2 88.6 and stands 152.4 120.5 85.6 where the
+approved's is 163.4 126.4 93.7, so it lies further under there. The wall under the window, red by thirds: lit
+156.8 149.5 141.8 (approved 152.5 148.0 139.3), the tree dark 128.5 122.1 115.4 (113.1 113.9 108.2), lamps out
+148.4 138.5 128.6 (146.0 140.1 129.8); it lies under the reach and did not move in any state.
+
+The like boxes that are not the wall's (stone over and under the mantel, the panes): each stands where it stood,
+to the tenth.
+
+It lies over the corner shade the fill takes (fillOnPlaster.corner, corner.dark and corner.reach). The older
+read in that test's note (the plaster right under the ceiling over the plaster 110 to 140 px under it, 0.636
+lit against the approved's 0.60) was NOT taken again; by the fall it must now stand lower (REASONED).
+
+The five proof pictures now hash: the hero lens lit 5dd633cbb1727a2b, the tree dark 904d6f43eb9e1442, lamps out
+070c7c29aa17827a, film frame 270 a5dd7223de034e2e, film frame 1800 2b28856154c44bd5.
+
+The title of the haze's test in tests/room-window.test.ts says now that the rule's clamp holds the haze at none
+(Decision (272) point 2); no line of the test changed.
+
+## Two reads owed after the wall's fall (Decision (274) points 2 and 3), Dec 14
+
+The corner shade's own read, taken again as its test's note takes it (right of the tree's top, the plaster 5 to
+25 px under the ceiling's line over the plaster 110 to 140 px under it, in display light, hero lens, from the
+pictures held; no new drawing): lit 0.494 (before the fall 0.635, approved 0.599), the tree dark 0.460 (0.605,
+approved 0.635), lamps out 0.425 (0.562, approved 0.529). The fall lies over the shade and the pair now reads
+under the approved's in all three. The number is written into the test's note; the pair was not moved.
+
+The step on the side walls where the baked room ends and the far half's one level begins, lamps out (new view
+far-out of room:views: from beside the tree straight at the far wall; before is the same view with
+uWallFall=1,0.6). Left wall, baked side against far side, in display levels: at mid height 51 37 26 against 72
+61 63, before and now alike; right under the ceiling 49 34 24 against 64 53 54 before, 42 29 20 against 64 53 54
+now (red 1.31 times before, 1.52 now). Right wall right under the ceiling: 52 46 51 against 67 57 59 before, 44
+38 43 now (red 1.29, 1.52); at mid height 58 51 56 against 68 58 61, alike. So the step stands as it stood at mid
+height and grew in the 0.6 m under the ceiling: the fall is laid before the far half's level is mixed in and the
+far half takes none of it. 77334 dots of the view moved by over 2 levels, the greatest by 10.

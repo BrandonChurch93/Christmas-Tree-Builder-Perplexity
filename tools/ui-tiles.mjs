@@ -28,7 +28,44 @@
 //                                       look=all; every other is taken on stand-ins, only to prove the line, and is
 //                                       written apart and named so. Written to out/work/ui/tiles/ alone: this line
 //                                       puts no file into public/assets/tiles and no row into the list.
-// The part that takes the ornaments' pictures is not here yet: it waits for the door of the ornaments' unit (row 99).
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --take <name> [--finish Glitter,Mercury] [--swatches | --designs] [--witness] [--opaque Quilted,...] [--seconds 280]
+//                                       one sitting or more, after npm run build: takes the pictures of the real
+//                                       ornaments from the door for one ornament alone (kit/REQUESTS.md row 99;
+//                                       ?scene=study&study=one, src/world/ornaments/door.ts). The tool ASKS THE DOOR
+//                                       and takes a picture only where the door answers built; every other tile and
+//                                       swatch keeps its drawn shape. Asked: for each of the catalogue's finishes
+//                                       and colours the plain ball (a finish swatch, 96 px), and each design with no
+//                                       other word, so in the show look the door tells back (a design tile, 256 px).
+//                                       --finish takes by finish: the swatches of the finishes named and the designs
+//                                       whose show look is of one of them. --witness takes the first swatch of each
+//                                       finish drawn and the first design alone. Each picture: square, taken at three
+//                                       times its file's side (288 and 768 px) with half the final tier's samples
+//                                       (16; 144 to a dot of the file) at time 0, the ornament's box at the share
+//                                       the door's own settings say (80 per cent; read back off the picture and
+//                                       told), scaled down in the page and written as WebP at quality 90.
+//                                       THE CLEAR GROUND is made from two pictures: one on the door's own ground,
+//                                       whose colours the file keeps (the ornament shows that dark paper at its
+//                                       rim), and one on white, which says where the ornament is. A dot is ground
+//                                       where both pictures show their paper; a dot of the ornament with ornament
+//                                       all round it is opaque; a dot at the ornament's edge is clear by the share
+//                                       the two pictures differ, its colour freed of the paper. --opaque names the
+//                                       designs (or `ball`) taken in one picture on 343436 instead, opaque.
+//                                       Written to out/work/ui/tiles/take-<name>/ with a record, taken.json; a
+//                                       sitting stops whole before --seconds are spent and says what is left, and
+//                                       the same line called again goes on where the record ends. Puts no file
+//                                       into public/assets/tiles and no row into the list.
+//   node tools/ui-tiles.mjs --enter <name> <name> [--owed]   no browser: THE ENTRY. Two takings of the same pictures are set
+//                                       side by side; only if every file of the one is in the other, to the same
+//                                       bytes, are the files put into public/assets/tiles and their rows into
+//                                       src/ui/tiles-list.ts (TILES, in the catalogue's order: the swatches by
+//                                       finish and colour, then the designs). A row that answered for the same
+//                                       thing before is replaced and its file, if no row names it any more, taken
+//                                       away; every other row stands. Then the list is read against the folder as
+//                                       --list reads it. --owed: the second taking may hold fewer pictures than the
+//                                       first (a --witness taking); each it holds must be the first's to the byte,
+//                                       and every file of the first that it lacks is entered and named in the list's
+//                                       file as owed its second taking (a line `// owed: <file>` each), until an
+//                                       entry with both takings whole takes the lines away. --list tells the count.
 // Exit 0: every line holds. 1: one or more do not. 2: no part named.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -37,6 +74,8 @@ import { checkList } from './ui-tiles-lib.mjs';
 import { root, withModules } from './lib/load-ts.mjs';
 
 const FOLDER = join(root, 'public', 'assets', 'tiles');
+/** The files the list's own file names as owed their second taking. */
+const owedOf = (source) => [...source.matchAll(/^\/\/ owed: (\S+)$/gm)].map((m) => m[1]);
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
 const done = (part) => {
@@ -50,7 +89,10 @@ if (process.argv.includes('--list')) {
   const { rows, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES }; });
   const got = checkList(rows, FOLDER, looks);
   for (const f of got.faults) console.log(`fault: ${f}`);
-  console.log(`uitiles list: ${got.rows} rows (${looks.length} of them looks), ${got.files} files in public/assets/tiles, ${got.bytes} bytes, ${got.faults.length} faults`);
+  const owed = owedOf(await readFile(join(root, 'src/ui/tiles-list.ts'), 'utf8'));
+  const strays = owed.filter((f) => !rows.some((r) => r.file === f));
+  for (const f of strays) { got.faults.push(`owed: ${f} is named as owed its second taking and no row names it`); console.log(`fault: ${got.faults.at(-1)}`); }
+  console.log(`uitiles list: ${got.rows} rows (${looks.length} of them looks), ${got.files} files in public/assets/tiles, ${got.bytes} bytes${owed.length ? `, ${owed.length} of the files entered on one taking and owed their second` : ''}, ${got.faults.length} faults`);
   process.exit(got.faults.length ? 1 : 0);
 }
 
@@ -141,8 +183,263 @@ if (process.argv.includes('--looks')) {
   process.exit(bad ? 1 : 0);
 }
 
+// The words after a part's name that are no --word and no --word's value.
+const wordsAfter = (part) => process.argv.slice(process.argv.indexOf(part) + 1).filter((w, i, list) => !w.startsWith('--') && !(i > 0 && ['--finish', '--opaque', '--seconds'].includes(list[i - 1])));
+const takeFolder = (name) => join(root, 'out/work/ui/tiles', `take-${name}`);
+/** A row's place in the catalogue's order: the swatches by finish and colour, then the designs. */
+const rowOrder = (cat) => {
+  const designs = cat.ornamentFamilies.flatMap((f) => f.designs);
+  const colours = cat.colours.map((c) => c[0]);
+  return (r) => (r.design === '' ? cat.finishes.indexOf(r.finish) * 100 + colours.indexOf(r.colour) : 100000 + designs.indexOf(r.design));
+};
+
+if (process.argv.includes('--take')) {
+  const [name] = wordsAfter('--take');
+  if (!name || !/^[a-z0-9]+$/.test(name)) { console.error('ui-tiles: --take wants a name for the taking, of small letters and digits, as --take a'); process.exit(2); }
+  const word = (w, fallback) => { const i = process.argv.indexOf(w); return i > 0 ? process.argv[i + 1] : fallback; };
+  const config = JSON.parse(await readFile(join(root, 'config/showcase.json'), 'utf8'));
+  const cat = config.catalogue;
+  const finishes = word('--finish', null)?.split(',') ?? null;
+  const unknown = (finishes ?? []).filter((f) => !cat.finishes.includes(f));
+  if (unknown.length) { console.error(`ui-tiles: the catalogue holds no finish named ${unknown.join(', ')}; it holds ${cat.finishes.join(', ')}`); process.exit(2); }
+  const opaque = word('--opaque', '').split(',').filter((w) => w !== '');
+  const seconds = Number(word('--seconds', '280'));
+  const witness = process.argv.includes('--witness');
+  // Each picture is taken at three times the file's side, with half the final tier's samples: nine dots of the
+  // picture, 144 samples, to a dot of the file. (At 768 px and 32 samples a plain ball took 60 to 68 s and Glitter
+  // 117 s on the shared machine, twice that for the two grounds: the 44 files twice over would have been hours.)
+  const TIMES = 3;
+  const OPAQUE_GROUND = '343436';
+  const samples = config.tiers.final.samples / 2;
+  // What is asked of the door, and what it answers without a browser: the work is every ask it answers built.
+  const { doorAnswer, share } = await withModules(async (load) => {
+    const door = await load('/src/world/ornaments/door.ts');
+    const set = await load('/src/world/ornaments/ornamentSettings.ts');
+    return { doorAnswer: door.doorAnswer, share: set.ornamentSettings.door.fill };
+  });
+  const asks = [];
+  if (!process.argv.includes('--designs')) for (const finish of cat.finishes) for (const [colour] of cat.colours) asks.push({ row: { design: '', finish, colour }, words: { finish, colour }, px: 96 });
+  if (!process.argv.includes('--swatches')) for (const design of cat.ornamentFamilies.flatMap((f) => f.designs)) asks.push({ row: { design, finish: '', colour: '' }, words: { design }, px: 256 });
+  const work = [];
+  const refused = { swatches: 0, designs: 0, why: new Map() };
+  for (const ask of asks) {
+    const answer = doorAnswer({ design: null, finish: null, colour: null, size: null, ground: null, ...ask.words }, cat);
+    if (!answer.built) {
+      refused[ask.row.design === '' ? 'swatches' : 'designs'] += 1;
+      const why = `${answer.word}: ${answer.why}`;
+      refused.why.set(why, [...(refused.why.get(why) ?? []), ask.row.design === '' ? `${ask.row.finish}` : ask.row.design]);
+      continue;
+    }
+    if (finishes && !finishes.includes(answer.drew.finish)) continue;
+    // --witness: the first swatch of each finish drawn and the first design alone, in the catalogue's order.
+    if (witness && work.some((w) => (ask.row.design === '' ? w.row.design === '' && w.row.finish === ask.row.finish : w.row.design !== ''))) continue;
+    work.push({ ...ask, drew: answer.drew, ground: opaque.includes(ask.row.design === '' ? 'ball' : ask.row.design) ? OPAQUE_GROUND : 'clear' });
+  }
+  const say = (r) => (r.design === '' ? `the plain ball, ${r.finish}, ${r.colour}` : r.design);
+  console.log(`the door answers built for ${asks.length - refused.swatches - refused.designs} of the ${asks.length} asked (${refused.swatches} swatches and ${refused.designs} designs refused${[...refused.why].map(([why, who]) => `; ${why}: ${[...new Set(who)].join(', ')}`).join('')})`);
+  const folder = takeFolder(name);
+  await mkdir(folder, { recursive: true });
+  const { writeFile } = await import('node:fs/promises');
+  const { existsSync } = await import('node:fs');
+  const { tileName } = await import('./ui-tiles-lib.mjs');
+  const record = existsSync(join(folder, 'taken.json')) ? JSON.parse(await readFile(join(folder, 'taken.json'), 'utf8')) : { rows: [] };
+  const key = (r) => `${r.design}|${r.finish}|${r.colour}`;
+  const left = work.filter((w) => !record.rows.some((r) => key(r) === key(w.row)));
+  console.log(`taking ${name}: ${work.length} pictures asked${witness ? ' (--witness: one swatch of each finish drawn and one design)' : ''}${finishes ? ` (the finishes ${finishes.join(', ')})` : ''}, ${work.length - left.length} of them in the record already, ${left.length} to take; each at ${TIMES} times its file's side (${96 * TIMES} and ${256 * TIMES} px) with ${samples} samples, the box at ${share * 100} per cent by the door's settings`);
+  let bad = 0;
+  let took = 0;
+  const t0 = Date.now();
+  if (left.length) {
+    const { openCapture } = await import('./lib/browser.mjs');
+    let cap = null;
+    try {
+      cap = await openCapture({ query: `scene=study&study=one&finish=${encodeURIComponent(left[0].drew.finish)}&colour=${encodeURIComponent(left[0].drew.colour)}` });
+      const page = cap.page;
+      console.log(`the door's page opened in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+      let longest = 0;
+      // A design tile is seven times a swatch's dots: until one is timed, it is reckoned at seven times the longest swatch.
+      let longestTile = 0;
+      for (const w of left) {
+        // A sitting ends whole: no picture is begun that the longest one so far would carry past the time given.
+        if ((Date.now() - t0) / 1000 + Math.max(longest * 1.5, w.px === 256 ? longestTile * 1.5 : 0) > seconds) break;
+        const t1 = Date.now();
+        const TAKEN = w.px * TIMES;
+        const got = await page.evaluate(async ([words, S, n, px, opaqueGround]) => {
+          const api = window.__CTB;
+          api.setFormat({ width: S, height: S });
+          const shot = async (ground) => {
+            const answer = api.door(ground ? { ...words, ground } : words);
+            if (!answer.built) return { answer };
+            const still = await api.still({ time: 0, samples: n });
+            const img = new Image();
+            img.src = api.png();
+            await img.decode();
+            const c = document.createElement('canvas');
+            c.width = S;
+            c.height = S;
+            const g = c.getContext('2d', { willReadFrequently: true });
+            g.drawImage(img, 0, 0);
+            return { answer, data: g.getImageData(0, 0, S, S), hash: still.hash, samples: still.samples, ms: still.ms };
+          };
+          // The picture whose colours are kept: on the door's own ground, or on the opaque ground.
+          const main = await shot(opaqueGround);
+          if (!main.answer.built) return { answer: main.answer };
+          const K = [0, 2, 4].map((i) => parseInt(main.answer.drew.ground.slice(i, i + 2), 16));
+          const C = main.data.data;
+          const near = (i, to) => Math.abs(C[i] - to[0]) <= 2 && Math.abs(C[i + 1] - to[1]) <= 2 && Math.abs(C[i + 2] - to[2]) <= 2;
+          const cover = new Uint8Array(S * S);
+          let white = null;
+          if (opaqueGround) for (let p = 0; p < S * S; p += 1) cover[p] = near(p * 4, K) ? 0 : 1;
+          else {
+            // The second picture, on white: a dot is ground where each picture shows its own paper.
+            white = await shot('FFFFFF');
+            if (!white.answer.built) return { answer: white.answer };
+            const W = white.data.data;
+            for (let p = 0; p < S * S; p += 1) cover[p] = near(p * 4, K) && W[p * 4] >= 253 && W[p * 4 + 1] >= 253 && W[p * 4 + 2] >= 253 ? 0 : 1;
+            let edge = 0;
+            for (let y = 0; y < S; y += 1) for (let x = 0; x < S; x += 1) {
+              const p = y * S + x;
+              const i = p * 4;
+              if (!cover[p]) { C[i] = 0; C[i + 1] = 0; C[i + 2] = 0; C[i + 3] = 0; continue; }
+              let inside = x > 0 && y > 0 && x < S - 1 && y < S - 1;
+              for (let dy = -1; inside && dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) if (!cover[p + dy * S + dx]) { inside = false; break; }
+              if (inside) continue;
+              // The ornament's edge: clear by the share the two pictures differ, the colour freed of the paper.
+              edge += 1;
+              const differ = Math.max((W[i] - C[i]) / (255 - K[0]), (W[i + 1] - C[i + 1]) / (255 - K[1]), (W[i + 2] - C[i + 2]) / (255 - K[2]));
+              const a = Math.min(1, Math.max(0, 1 - differ));
+              if (a <= 0) { C[i] = 0; C[i + 1] = 0; C[i + 2] = 0; C[i + 3] = 0; continue; }
+              for (let c = 0; c < 3; c += 1) C[i + c] = Math.min(255, Math.max(0, Math.round((C[i + c] - (1 - a) * K[c]) / a)));
+              C[i + 3] = Math.round(a * 255);
+            }
+            main.edge = edge;
+          }
+          // The ornament's box as the picture shows it.
+          let x0 = S, x1 = -1, y0 = S, y1 = -1, dots = 0;
+          for (let y = 0; y < S; y += 1) for (let x = 0; x < S; x += 1) if (cover[y * S + x]) { dots += 1; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          const big = document.createElement('canvas');
+          big.width = S;
+          big.height = S;
+          big.getContext('2d').putImageData(main.data, 0, 0);
+          const small = document.createElement('canvas');
+          small.width = px;
+          small.height = px;
+          const g = small.getContext('2d');
+          g.imageSmoothingEnabled = true;
+          g.imageSmoothingQuality = 'high';
+          g.drawImage(big, 0, 0, px, px);
+          return { answer: main.answer, webp: small.toDataURL('image/webp', 0.9), hash: main.hash, hashWhite: white?.hash ?? null, samples: main.samples, ms: main.ms + (white?.ms ?? 0), box: [x0, y0, x1, y1], dots, edge: main.edge ?? 0 };
+        }, [w.words, TAKEN, samples, w.px, w.ground === 'clear' ? null : w.ground]);
+        const took1 = (Date.now() - t1) / 1000;
+        longest = Math.max(longest, took1);
+        longestTile = Math.max(longestTile, w.px === 256 ? took1 : took1 * 7);
+        const d = got.answer.built ? got.answer.drew : null;
+        if (!d) { bad += 1; console.log(`NOT ok ${say(w.row)}: the page's door refuses what the door answered built for (${got.answer.word}: ${got.answer.why})`); continue; }
+        if (d.finish !== w.drew.finish || d.colour !== w.drew.colour || d.size !== w.drew.size || (d.design ?? '') !== w.row.design) { bad += 1; console.log(`NOT ok ${say(w.row)}: the page's door drew ${d.design ?? 'the plain ball'}, ${d.finish}, ${d.colour}, ${d.size}, the door without a browser said ${w.drew.finish}, ${w.drew.colour}, ${w.drew.size}`); continue; }
+        if (!String(got.webp).startsWith('data:image/webp;base64,')) { bad += 1; console.log(`NOT ok ${say(w.row)}: the browser gave no WebP`); continue; }
+        if (got.samples !== samples) { bad += 1; console.log(`NOT ok ${say(w.row)}: drawn with ${got.samples} samples, ${samples} asked`); continue; }
+        const [x0, y0, x1, y1] = got.box;
+        const wide = x1 - x0 + 1;
+        const tall = y1 - y0 + 1;
+        const longer = Math.max(wide, tall) / TAKEN;
+        const off = [(x0 + x1 + 1) / 2 - TAKEN / 2, (y0 + y1 + 1) / 2 - TAKEN / 2];
+        // The box: its longer side at the door's share of the frame, to a hundredth, and centred to a hundredth of the frame.
+        if (!(Math.abs(longer - share) <= 0.01 && Math.abs(off[0]) <= TAKEN / 100 && Math.abs(off[1]) <= TAKEN / 100)) { bad += 1; console.log(`NOT ok ${say(w.row)}: the ornament's box is ${wide} by ${tall} of ${TAKEN}, its longer side ${(longer * 100).toFixed(1)} per cent of the frame (the door's settings say ${share * 100}), its middle ${off.map((v) => v.toFixed(1)).join(', ')} px off the frame's`); continue; }
+        const bytes = Buffer.from(got.webp.slice(got.webp.indexOf(',') + 1), 'base64');
+        const file = tileName(w.row, bytes);
+        await writeFile(join(folder, file), bytes);
+        record.rows.push({ ...w.row, drawn: `${d.finish}, ${d.colour}`, file, px: w.px, bytes: bytes.length, size: d.size, ground: w.ground, paper: d.ground, still: String(got.hash), stillOnWhite: got.hashWhite === null ? null : String(got.hashWhite), box: got.box, side: TAKEN, samples, longer: Number(longer.toFixed(4)) });
+        await writeFile(join(folder, 'taken.json'), `${JSON.stringify(record, null, 1)}\n`);
+        took += 1;
+        console.log(`${say(w.row)}: drawn ${d.finish}, ${d.colour}, ${d.size}${w.ground === 'clear' ? ` on the door's ${d.ground} and on white, the ground clear (${got.edge} dots of edge)` : `, opaque on ${w.ground}`}; the box ${wide} by ${tall} of ${TAKEN} (${(longer * 100).toFixed(1)} per cent), ${w.px} px, ${bytes.length} bytes, ${file}; drawn in ${Math.round(got.ms)} ms, in all ${took1.toFixed(1)} s`);
+      }
+      if (cap.errors.length) { bad += 1; console.log(`NOT ok the page raised ${cap.errors.length} errors: ${cap.errors.slice(0, 2).join(' | ')}`); }
+    } catch (err) {
+      bad += 1;
+      console.log(`NOT ok the taking ran to its end: ${String(err).split('\n')[0]}`);
+    } finally {
+      await cap?.close();
+    }
+  }
+  const still = work.filter((w) => !record.rows.some((r) => key(r) === key(w.row)));
+  const bytesInAll = record.rows.reduce((sum, r) => sum + r.bytes, 0);
+  console.log(`uitiles take ${name}: ${took} taken in this sitting, ${record.rows.length} in the record (${bytesInAll} bytes), ${still.length} left${still.length ? ` (next: ${say(still[0].row)}); call the same line again` : ''}, ${bad} faults, ${((Date.now() - t0) / 1000).toFixed(0)} s; nothing written outside out/work/ui/tiles`);
+  process.exit(bad ? 1 : 0);
+}
+
+if (process.argv.includes('--enter')) {
+  const names = wordsAfter('--enter');
+  const owedAllowed = process.argv.includes('--owed');
+  if (names.length !== 2 || names[0] === names[1]) { console.error('ui-tiles: --enter wants the names of two takings, as --enter a b'); process.exit(2); }
+  const { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } = await import('node:fs');
+  const { tileName } = await import('./ui-tiles-lib.mjs');
+  const cat = JSON.parse(await readFile(join(root, 'config/showcase.json'), 'utf8')).catalogue;
+  const read = (name) => (existsSync(join(takeFolder(name), 'taken.json')) ? JSON.parse(readFileSync(join(takeFolder(name), 'taken.json'), 'utf8')).rows : null);
+  const [a, b] = names.map(read);
+  const faults = [];
+  const owedNow = [];
+  const say = (r) => (r.design === '' ? `the plain ball, ${r.finish}, ${r.colour}` : r.design);
+  const key = (r) => `${r.design}|${r.finish}|${r.colour}`;
+  if (!a || !b) faults.push(`no record of the taking ${!a ? names[0] : names[1]} (out/work/ui/tiles/take-<name>/taken.json)`);
+  else {
+    if (a.length === 0) faults.push(`the taking ${names[0]} holds no picture`);
+    if (b.length === 0) faults.push(`the taking ${names[1]} holds no picture: nothing is entered on one taking alone`);
+    for (const r of a) {
+      const twin = b.find((x) => key(x) === key(r));
+      if (!twin && owedAllowed) { owedNow.push(r.file); continue; }
+      if (!twin) { faults.push(`${say(r)}: taken in ${names[0]} and not in ${names[1]} (--owed enters it with its second taking owed)`); continue; }
+      const [one, two] = [join(takeFolder(names[0]), r.file), join(takeFolder(names[1]), twin.file)].map((f) => (existsSync(f) ? readFileSync(f) : null));
+      if (!one || !two) { faults.push(`${say(r)}: its file is not in the folder of ${!one ? names[0] : names[1]}`); continue; }
+      if (!one.equals(two)) faults.push(`${say(r)}: the two takings differ (${r.file}, ${one.length} bytes, and ${twin.file}, ${two.length} bytes)`);
+      else if (r.file !== tileName(r, one) || one.length !== r.bytes) faults.push(`${say(r)}: ${r.file} is not the name of its words and its bytes (${tileName(r, one)}, ${one.length} bytes)`);
+      else if (twin.drawn !== r.drawn || twin.ground !== r.ground) faults.push(`${say(r)}: drawn ${r.drawn} on ${r.ground} in ${names[0]} and ${twin.drawn} on ${twin.ground} in ${names[1]}`);
+    }
+    for (const r of b) if (!a.some((x) => key(x) === key(r))) faults.push(`${say(r)}: taken in ${names[1]} and not in ${names[0]}`);
+  }
+  if (faults.length) {
+    for (const f of faults) console.log(`fault: ${f}`);
+    console.log(`uitiles enter: nothing entered, ${faults.length} faults`);
+    process.exit(1);
+  }
+  // Entered: the files into the folder, the rows into the list in the catalogue's order.
+  const listFile = join(root, 'src/ui/tiles-list.ts');
+  const { rows: before, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES }; });
+  const entered = a.map((r) => ({ design: r.design, finish: r.finish, colour: r.colour, drawn: r.drawn, file: r.file, px: r.px, bytes: r.bytes }));
+  const kept = before.filter((r) => !entered.some((x) => key(x) === key(r)));
+  const order = rowOrder(cat);
+  const rows = [...kept, ...entered].sort((x, y) => order(x) - order(y));
+  mkdirSync(FOLDER, { recursive: true });
+  for (const r of a) writeFileSync(join(FOLDER, r.file), readFileSync(join(takeFolder(names[0]), r.file)));
+  const named = new Set([...rows.map((r) => r.file), ...looks.map((r) => r.file)]);
+  let gone = 0;
+  for (const r of before) if (!named.has(r.file) && existsSync(join(FOLDER, r.file))) { rmSync(join(FOLDER, r.file)); gone += 1; }
+  const q = (w) => `'${String(w).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  const text = rows.length ? `[\n${rows.map((r) => `  { design: ${q(r.design)}, finish: ${q(r.finish)}, colour: ${q(r.colour)}, drawn: ${q(r.drawn)}, file: ${q(r.file)}, px: ${r.px}, bytes: ${r.bytes} },\n`).join('')}]` : '[]';
+  // The second taking: a file entered on one taking is named as owed its second, in the list's own file; a file that
+  // was owed before and is not entered anew stays owed while its row stands.
+  const sourceBefore = readFileSync(listFile, 'utf8');
+  const owed = [...new Set([...owedOf(sourceBefore).filter((f) => kept.some((r) => r.file === f)), ...owedNow])].filter((f) => rows.some((r) => r.file === f));
+  const note = owed.length
+    ? `// THE SECOND TAKING. Each file is taken from the door twice and entered when the two are the same to the byte\n// (tools/ui-tiles.mjs --enter). The ${owed.length} files named below are entered on one taking and their second is owed\n// (the lead's DECISION (258), Dec 14); the other ${rows.length - owed.length} of the ${rows.length} were taken twice to the same bytes.\n${owed.map((f) => `// owed: ${f}\n`).join('')}`
+    : `// THE SECOND TAKING. Each file is taken from the door twice and entered when the two are the same to the byte\n// (tools/ui-tiles.mjs --enter): so were all ${rows.length} files of TILES.\n`;
+  const noteAt = sourceBefore.indexOf('// THE SECOND TAKING.');
+  const lineAt = sourceBefore.indexOf('export const TILES: readonly TileRow[] = ');
+  const source = noteAt >= 0 && noteAt < lineAt ? `${sourceBefore.slice(0, noteAt)}${sourceBefore.slice(lineAt)}` : sourceBefore;
+  const at = source.indexOf('export const TILES: readonly TileRow[] = ');
+  const end = source.indexOf('];\n', at) < 0 || (source.indexOf('[];\n', at) >= 0 && source.indexOf('[];\n', at) < source.indexOf('];\n', at)) ? source.indexOf('[];\n', at) + 4 : source.indexOf('];\n', at) + 3;
+  if (at < 0 || end < at) { console.log('fault: src/ui/tiles-list.ts does not hold the line of TILES as this tool writes it'); process.exit(1); }
+  writeFileSync(listFile, `${source.slice(0, at)}${note}export const TILES: readonly TileRow[] = ${text};\n${source.slice(end)}`);
+  const got = checkList(rows, FOLDER, looks);
+  for (const f of got.faults) console.log(`fault: ${f}`);
+  const by = (px) => { const of = entered.filter((r) => r.px === px); return `${of.length} of ${px} px, ${of.reduce((sum, r) => sum + r.bytes, 0)} bytes`; };
+  const twice = entered.filter((r) => !owedNow.includes(r.file));
+  if (owedNow.length) console.log(`taken twice to the same bytes: ${twice.map((r) => r.file).join(', ')}`);
+  console.log(`uitiles enter: ${entered.length} pictures entered, ${owedNow.length ? `${twice.length} of them taken twice to the same bytes and ${owedNow.length} on one taking, their second owed` : 'each taken twice to the same bytes'} (${by(96)}; ${by(256)}); ${before.length - kept.length} rows replaced, ${gone} files taken away; the list holds ${rows.length} rows of ornaments and ${looks.length} of looks, ${got.files} files in public/assets/tiles, ${got.bytes} bytes, ${got.faults.length} faults`);
+  process.exit(got.faults.length ? 1 : 0);
+}
+
 if (!process.argv.includes('--slot')) {
-  console.error('ui-tiles: name a part: --list, --slot or --looks');
+  console.error('ui-tiles: name a part: --list, --slot, --looks, --take or --enter');
   process.exit(2);
 }
 

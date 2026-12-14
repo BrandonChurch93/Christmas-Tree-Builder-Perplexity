@@ -101,7 +101,10 @@ async function checkPart() {
     // time of the first frame marked 4 after the frames marked 1. The time of the last frame marked 1 says it only
     // where frames are close: on a page of half a second a frame it may stand anywhere before the 4 (it is printed).
     const firstFour = lastOne >= 0 ? after.findIndex(([, s], i) => i > lastOne && s === '4') : -1;
-    check('still=4: the picture rests again and is asked with 4, no sooner than 0.5 s after the wheel', back && firstFour >= 0 && after[firstFour][0] - r.wheel >= 500, back && firstFour >= 0 ? `the first frame marked 4 came ${(after[firstFour][0] - r.wheel).toFixed(0)} ms after the wheel; the last marked 1 at ${(after[lastOne][0] - r.wheel).toFixed(0)} ms, ${after.slice(0, firstFour).filter(([, s]) => s === '1').length} frames marked 1 before it (the way closer is eased, then 0.5 s of rest) (STATED)` : 'it did not come back to 4 inside 90 s');
+    const restedAgain = back && firstFour >= 0 && after[firstFour][0] - r.wheel >= 500;
+    // On a fail the frames after the wheel are printed, time and mark, twelve at most: a failed run says what it saw.
+    const framesSeen = restedAgain ? '' : `; the frames after the wheel, ms and mark: ${after.slice(0, 12).map(([t, s]) => `${(t - r.wheel).toFixed(0)} ${s}`).join(', ') || 'none'}${after.length > 12 ? `, and ${after.length - 12} more` : ''}`;
+    check('still=4: the picture rests again and is asked with 4, no sooner than 0.5 s after the wheel', restedAgain, (back && firstFour >= 0 ? `the first frame marked 4 came ${(after[firstFour][0] - r.wheel).toFixed(0)} ms after the wheel; the last marked 1 at ${(after[lastOne][0] - r.wheel).toFixed(0)} ms, ${after.slice(0, firstFour).filter(([, s]) => s === '1').length} frames marked 1 before it (the way closer is eased, then 0.5 s of rest) (STATED)` : 'it did not come back to 4 inside 90 s') + framesSeen);
     bytesMoving = r.bytesAt1;
     check('still=4: the bytes the graphics context holds are the same in a frame of 1 and a frame of 4', !!bytes4 && !!bytesMoving && bytes4.bytes === bytesMoving.bytes && bytes4.bufferBytes === bytesMoving.bufferBytes, `at 4: ${bytes4?.bytes} bytes in all, ${bytes4?.bufferBytes} of them in ${bytes4?.buffers} render buffers; at 1 on the same page: ${bytesMoving?.bytes} in all, ${bytesMoving?.bufferBytes} in ${bytesMoving?.buffers} render buffers`);
     check('still=4: the page raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
@@ -122,13 +125,13 @@ async function checkPart() {
     console.log(`THE BYTES THE GRAPHICS CONTEXT HOLDS, at ${WINDOW.width} by ${WINDOW.height}, the page as this machine draws it:`);
     console.log(`  at 1 sample (still=1): ${bytes1?.bytes} bytes in all; render buffers ${bytes1?.bufferBytes} bytes in ${bytes1?.buffers}; textures ${bytes1?.textureBytes} bytes in ${bytes1?.textures}`);
     console.log(`  at 4 samples (still=4): ${bytes4?.bytes} bytes in all; render buffers ${bytes4?.bufferBytes} bytes in ${bytes4?.buffers}; textures ${bytes4?.textureBytes} bytes in ${bytes4?.textures}`);
-    // Row 130: which of two renderers was found, and nothing else passes. Either the page of 1 holds the same
-    // number as the page of 4 (the renderer sums every frame in its one buffer, a frame of one sample too: so
-    // before the look builder's 58b802b), or it holds less by exactly that buffer as the picture's size gives it
-    // (width by height by 8 bytes, half-float RGBA: the buffer is made by the first frame of more than one sample).
+    // Rows 130 and 137: one finding passes. The page of 1 holds less than the page of 4 by exactly the buffer the
+    // samples are summed in, as the picture's size gives it (width by height by 8 bytes, half-float RGBA: the
+    // buffer is made by the first frame of more than one sample, the look builder's 58b802b). The same number at
+    // both pages (the buffer held on the page of one sample too) is told by name and fails, as anything else does.
     const drawn1 = await drawn(page);
     const found = stillBuffer(bytes1, bytes4, drawn1, drawn4);
-    check('the bytes held on the page of 1 sample and the page of 4: the same number, or less at 1 by exactly the buffer the samples are summed in', found.ok, found.told);
+    check('the bytes held on the page of 1 sample are less than on the page of 4 by exactly the buffer the samples are summed in', found.ok, found.told);
   } catch (err) {
     check('still=1: the walk ran to its end', false, String(err).split('\n')[0]);
   } finally {

@@ -29,3 +29,217 @@ breadth (approved 7.5 and 5.6, ours 6.9 to 10.8); how far a point stands free as
 (approved 0.06 and 0.26, ours 0.13 to 0.37); the body's breadth a quarter and a half down from its top over its
 broadest (approved 0.25 0.60 and 0.39 0.71, ours 0.11 to 0.49 and 0.41 to 0.59); the pieces the body is cut into
 across at half height (approved 5 and 2, ours 3 to 6); the upright share with the lamps out.
+
+## Drawing 1 (Decision (190) point 4): the form, named before it is built
+
+Why ours are streaks, REASONED from the rule as written: a sheet is 0.49 m broad and 0.90 m high, and its noise
+is read by shares of the sheet, 2.5 cells across the half breadth and 2.2 up the height, so a feature of the
+noise stands five times as high as broad in the room; the comb that cuts the top has 20 cells across and 3 up,
+fourteen times as high as broad. The body's side falls in 12 degrees off upright. So the outline stands upright
+and the cuts are slits.
+
+The form of drawing 1: the flame is a gathering of tongues that stand on the wood, measured in metres and not in
+shares of the sheet. Each tongue is a leaf: broadest at its foot, its sides upright low and slanting in to a
+point, as broad as a fixed share of its own height. Large tongues stand in the sheet's middle and small ones
+between and beside them; the white mass is where they overlap. Each grows and sinks by its own time on the
+app's clock, and all waver sideways by a noise that climbs, more the higher. With the lamps out the sheet is
+narrow, so one or two tongues stand in it, slimmer by as much as the sheet is slimmer than it is short. The
+gathering at the foot, the fade to the sheet's side, the reach under the head, the outer tongues as the same
+form drawn wider and taller, the colours and the brightness stay as they are.
+
+Reads so far, private (hero lens 1600, lit, the body taken over 0.7 of linear green; second reading over 0.5):
+
+- Read 1 (a tongue's breadth at its foot 0.6 of its height, the edge's softness 0.1, tallest 0.62 and 0.3 of the
+  sheet): a point's breadth over its free height 0.83, the upright share 0.10, the body 3,062 dots where the
+  head's is 5,068; with the lamps out no body at all, since the ground was laid from the sheet's side and the
+  narrow sheet held no tongue. Mended in the form: the ground is laid from the sheet's middle and no stretch of
+  it is broader than the sheet's half breadth.
+- Read 2 (0.45, softness 0.05, tallest 0.75 and 0.35), five moments: breadth over free height 0.55 0.50 0.57
+  0.62 0.65 (second reading 0.74 0.62 0.51 0.44 0.54); upright share 0.23 0.40 0.30 0.36 0.21 (0.36 0.34 0.35
+  0.42 0.30); lamps out two points, 0.14 (0.22).
+- In time, one sample, the change of a dot between frames a thirtieth of a second apart: the head 0.0175, read 2
+  0.0078. The tongues grew and sank at 1.5 a second and moved less than half as much as the head's flame. Rule
+  named before the next read: the rate is set so a tongue's tip moves about as fast as the head's noise climbs
+  (0.65 m a second): 3 a second, one read; if a bar fails with it the rate goes back.
+
+- Read 3 (the rate 3 a second, the rest as read 2), five moments: breadth over free height 0.55 0.57 0.60 0.49
+  0.57, middle 0.57; upright share 0.23 0.24 0.15 0.25 0.32, middle 0.24, under the bar's 0.28. Read 2's middle
+  was 0.30: the form stood on the bar's floor and the moments chose. Not kept on such a pass.
+- Read 4 (a tongue's side turning in later, the number 3 where 2 is even; the tip's breadth 0.45): breadth over
+  free height 0.38 0.37 0.45 0.36 0.52, middle 0.38, under 0.45; upright 0.36 0.44 0.32 0.44 0.50, middle 0.44.
+- Read 5 (turning 2.5, tip 0.5): 0.59 0.69 0.61 0.49 0.57, middle 0.59; upright 0.25 0.25 0.14 0.25 0.32,
+  middle 0.25. What moves both is how broad a tongue is at its foot for its height: 0.20 to 0.225 gives squat
+  points and slanted sides, 0.15 upright sides and slim points. The two bars pull against each other while a
+  tongue stands free for much of its height (a point's free height read 20 to 60 dots, the approved's 7.5).
+- A second form, tried for one read and thrown back: the small tongues not standing on the wood but riding the
+  large tongues' tops as a line of small points. Breadth over free height 0.47 0.37 0.46 0.38 0.32, middle
+  0.38; upright 0.36 0.53 0.37 0.42 0.55, one over 0.52. The small points did not show in the white body. By
+  Decision (190) a second form tried in private counts as a drawing.
+- What the approved has, REASONED from these reads: a mass with upright flanks whose top carries short squat
+  points. So in the first form: tongues that stand closer than they are broad, so only their tips are free,
+  and whose sides stand upright longer before they turn in (ground 0.075 m, turning 4, tip 0.6).
+- Read 6, the first form with those numbers (ground 0.075 m, turning 4, tip 0.6, rate 3), five moments lit:
+  breadth over free height 0.63 0.67 0.53 0.45 1.06, middle 0.63 (second reading 0.59 1.07 0.57 0.57 0.63,
+  middle 0.59); upright share 0.22 0.30 0.39 0.32 0.33, middle 0.32 (second reading 0.33 0.36 0.42 0.29 0.30).
+  Lamps out at 0 s: two points, 0.13 (second reading 0.25); read at two more moments: 1.4 s three points 0.15,
+  2.8 s two points 0.22. The third point at 1.4 s is the third sheet's lick, which stands 9 dots right of the
+  two tall sheets' flame with the lamps out, as it does on the head (three points there).
+- In time, one sample: a thirtieth apart the change of a dot 0.0143 (head 0.0175), largest pair 0.0160 (head
+  0.0211); a quarter second apart 0.0580 (head 0.0888); the body that stays in all eight quarter second frames
+  0.45 of the body in any (head 0.27). Body area at the five moments 5830 5626 5066 6792 7178, the head's
+  5402 6066 5674 6457 6560, the approved's one moment 4695.
+
+## The last drawing (Decision (212) point 5, its gate by Decision (229))
+
+Drawn on the brick of its third drawing (Decision (222) point 5). The form, named before it was built (mail
+105): the outer tongues are struck; a flame's colour and thinness are read from how deep a place lies inside a
+tongue, in metres, so a tongue is white only where it is thick and turns yellow, then orange and seen through
+toward its flanks and its tip; slim licks rise from the wood between and beside the points, part from the body
+and thin to nothing, each by its own time on the app's clock; the tongues stand on narrower ground.
+
+The bars, the lead's own words (Decision (229) point 1, from the ruling of (190) point 4), read at the five
+moments lit:
+
+- a point's breadth at half its free height over that height: the middle of the five inside 0.45 to 0.70, none
+  under 0.36; at the second reading the middle over 0.42.
+- the upright share: the middle of the five inside 0.28 to 0.46, none over 0.52; at the second reading the
+  middle under 0.55.
+- lamps out: the breadth over free height 0.12 or more at 0 s. The count of points with the lamps out is told
+  and is no bar for this drawing (Decision (229) point 3).
+- the points on the upper outline, lit: the middle of the five 6 or more, none under 4.
+- by eye on eight quarter seconds lit and eight with the lamps out: no frame where the orange stands as a
+  sheet or ends in a straight edge; no pop in the thirtieths; with the lamps out one slim flame, no streaks
+  side by side. A lick is born and ends by fading, never inside one thirtieth.
+- if the free licks enter the reads, the reads are given once more with the licks struck by their setting.
+
+Five reads at most for one number; no second form.
+
+Drawing 1 read again on the brick of its third drawing (the head, the same lens and moments, MEASURED): breadth
+over free height 0.66 0.59 0.53 0.46 1.06, middle 0.59 (second reading 0.73 0.77 0.66 0.61 0.60); upright
+share 0.19 0.27 0.38 0.31 0.34, middle 0.31 (second reading 0.33 0.33 0.41 0.28 0.32); points 4 4 5 4 4, free
+28.5 25.5 9.0 42.5 31.0 dots; area 5858 5692 5107 6802 7189. Lamps out: 0 s two points 0.13, 1.4 s three
+points 0.15, 2.8 s two points 0.22. In time, one sample: a thirtieth apart 0.0143, a quarter second apart
+0.0582, the body in all eight quarter seconds 0.45 of the body in any. The brick under the flame moves the
+body's reads a little (on the second drawing's brick the first moment's upright read 0.22).
+
+The last drawing's reads (private, nothing of it committed; hero lens, lit, MEASURED):
+
+- Read 1 (a tongue white from 0.012 m inside it, the veil 0.4 strong; ground 0.042 and 0.03 m, sinking to 0.6,
+  turning 4; licks 0.1 long born at 0.3), one moment: 0.76, upright 0.24, 6 points 11.5 dots free, area 5042.
+  The orange no longer stands behind the body. The licks hardly showed: they were born inside the body and
+  left it only as they died.
+- Read 2 (licks 0.5 long, born at the wood and climbing 0.55, shrinking by the square of their age; sinking to
+  0.5, turning 5), one moment: 0.71, upright 0.33, 7 points 8 dots free, area 4975.
+- Read 3 (turning 6, the body white from 0.035 m inside its outline, a lick to each 0.045 m), five moments:
+  0.38 0.40 0.33 0.32 0.27, middle 0.33, under the bar; upright 0.46 0.48 0.46 0.57 0.58, middle 0.48, over the
+  bar and two over 0.52; points 6 7 5 4 4. The points stood too slim. Not kept.
+- Read 4 (turning 5 again, the rest as read 3), five moments: 0.50 0.49 0.57 0.31 0.48, middle 0.49, one under
+  0.36 (second reading 0.62 0.34 0.38 0.36 0.30, middle 0.36, under 0.42); upright 0.38 0.37 0.32 0.47 0.54,
+  middle 0.38, one over 0.52; points 7 6 5 4 4. The same with the licks struck by their setting (long 0): the
+  first reading the same to 0.03 (0.50 0.48 0.57 0.31 0.48; upright 0.37 0.40 0.30 0.47 0.54; points 7 6 5 3
+  4); the second reading 0.44 0.51 0.45 0.35 0.38. So the licks do not enter the first reading and do enter the
+  second, where they make the points slimmer. The two late moments fail by the tongues: one stands far over
+  its neighbours.
+- Read 5 (the tongues sinking to 0.7 of their height and not 0.5, the mean height kept: tall 0.595 and 0.278):
+  0.50 0.50 0.50 0.48 0.46, middle 0.50 (second reading 0.56 0.31 0.44 0.40 0.36, middle 0.40, under 0.42);
+  upright 0.31 0.32 0.17 0.35 0.40, middle 0.32 (second 0.29 0.25 0.34 0.35 0.37); points 7 7 5 3 3, the
+  middle 5 and two under 4.
+- Read 6 (the breadth the tongues stand inside 1.6 and not 1.25): points 6 7 6 3 3. The breadth is not what
+  holds the late moments to three points. Thrown back to 1.25.
+- Read 7 (ground 0.034 and 0.025 m, sinking to 0.8, tall 0.562 and 0.262): 0.55 0.50 0.58 0.50 0.57, middle
+  0.55 (second reading 0.55 0.41 0.48 0.44 0.33, middle 0.44); upright 0.27 0.18 0.22 0.28 0.34, middle 0.27,
+  a hundredth under the bar; points 5 6 6 3 6, one under 4 (2.1 s).
+- Read 8 (a lick's half breadth 0.075 of its length and not 0.05, so its heart is yellow): 0.55 0.50 0.45 0.50
+  0.57, middle 0.50 (second reading 0.50 0.34 0.39 0.60 0.38, middle 0.39, under 0.42); upright 0.43 0.25 0.33
+  0.28 0.42, middle 0.33; points 6 7 9 3 6, one under 4 (2.1 s again). At 2.1 s the body taken over 0.5 has
+  ten points and the body over 0.7 three: the small points of that moment are yellow, not white.
+- Read 9 (the body white from 0.015 m inside its outline and its rim keeping 0.6 of its light): 0.64 0.62 0.40
+  0.50 0.52, middle 0.52 (second reading 0.50 0.38 0.40 0.60 0.38, middle 0.40); upright 0.45 0.25 0.41 0.37
+  0.40, middle 0.40; points 5 7 9 5 5, middle 5, none under 4.
+- Read 10 (ground 0.042 and 0.03 m again, sinking to 0.9, tall 0.533 and 0.249): 0.66 0.50 0.40 0.56 0.55,
+  middle 0.55 (second reading 0.50 0.33 0.21 0.54 0.41, middle 0.41, a hundredth under); upright 0.47 0.32
+  0.40 0.42 0.40, middle 0.40; points 5 5 9 5 6, middle 5. What is lost: where the two tall sheets' tongues
+  stand at one height their tips fall between each other, and a point there stands 1 to 3 dots free.
+- Read 11 (the veil 0.25 strong and not 0.4; a lick to each 0.03 m of ground): 0.62 0.36 0.50 0.50 0.62, middle
+  0.50 (second reading 0.75 0.36 0.35 0.33 0.50, middle 0.36, under 0.42); upright 0.49 0.39 0.46 0.44 0.39,
+  middle 0.44; points 7 9 6 6 6. The second reading's slim points were licks standing whole beside the body's
+  right flank, where a lick's foot is low: thin upright lines by eye.
+- A rule of the lick set right after read 11, not a number: a lick is as long as its sheet is high where it
+  stands (tall in the middle, low toward the sides), as a tongue is. Before it only its foot followed that.
+- Read 12 (with that rule): 0.67 0.44 0.38 0.62 0.65, middle 0.62 (second reading 0.75 0.50 0.21 0.52 0.67,
+  middle 0.52); upright 0.43 0.34 0.25 0.32 0.36, middle 0.34; points 6 6 5 5 5, middle 5. Many tips stood 1 to
+  3 dots free.
+- Read 13 (a tongue's half breadth growing 0.5 m a metre down from its point and not 0.6, so the clefts are
+  deeper): points 9 8 8 6 9; 0.46 0.41 0.33 0.33 0.40, middle 0.40, under the bar; upright 0.59 0.43 0.33 0.44
+  0.42, one over 0.52.
+- Read 14 (0.55): 0.55 0.43 0.43 0.50 0.50, middle 0.50 (second reading 0.52 0.50 0.36 0.46 0.50, middle 0.50);
+  upright 0.53 0.37 0.25 0.37 0.39, middle 0.37, the first a hundredth over 0.52 (second 0.40 0.25 0.34 0.34
+  0.35); points 8 8 5 6 7, middle 7, none under 4. One line fails.
+- A rule named before read 15: it is the last read of this drawing. It moves one number, how late a tongue's
+  side turns in (4.5 and not 5), which sets how long the side stands upright. If every bar holds on it, its
+  numbers are the drawing. If one fails, read 14's numbers are the drawing and go to the gate with their one
+  failing line.
+- Read 15 (turns 4.5, the rest as read 14): 0.63 0.62 0.40 0.57 0.54, middle 0.57, none under 0.36 (second
+  reading 0.65 0.62 0.33 0.50 0.50, middle 0.50); upright 0.47 0.32 0.25 0.30 0.36, middle 0.32, none over 0.52
+  (second 0.39 0.22 0.33 0.31 0.33, middle 0.33); points 6 7 6 5 6, middle 6, none under 4; free 8 8 8 10 7
+  dots; area 4704 4534 4400 4573 4931. Every lit bar holds. By the rule named before it, its numbers are the
+  drawing: ground 0.042 and 0.03 m, tall 0.533 and 0.249, broad 0.55, turns 4.5, sinks 0.9, rate 3. Not run yet:
+  the lamps out bar, the strips, the reads with the licks struck, the six checks.
+- The gate set of read 15's numbers (lit strip, lamps out strip, three states): lit as read 15. A thirtieth
+  apart a dot changes 0.0109 in the mean (drawing 1: 0.0143), a quarter second apart 0.0472 (0.0582); the body
+  in all eight quarter seconds is 0.68 of the body in any (0.45): the crown is stiffer, since a tongue sinks
+  only to 0.9 of its height.
+- Lamps out, 0 s, MEASURED: breadth over free height 0.13, two points, but the white body is 28 dots where
+  drawing 1's is 181 and the approved's 220; light over 0.2: 73 dots, 26 high and 5 broad (drawing 1: 645, 48
+  high, 18 broad; the approved: 586, 46 high, 25 broad). By eye on the strip: three thin streaks side by side,
+  half as high as drawing 1's flame. It fails the eye's bar (one slim flame, no streaks side by side). Why: in
+  drawing 1 the low fire's orange was its outer tongues, wider and taller than the body; the last drawing has
+  none, and a low fire's tongue is slimmed twice, once with its sheet and once in its own form.
+- First mend tried (the thin edge as deep as the tongue is broad now, and no licks with a low fire): 0.09, the
+  body 73 dots, 28 high and 6 broad. Under the bar of 0.12. Not kept as it stands.
+- A rule named before the next read, lamps out only: a low fire's tongue keeps the evening's form (it took its
+  sheet's slimming a second time in its own form, which made needles), and a low fire throws no licks. The lit
+  pictures at the evening setting may not change by one dot. The bars: breadth over free height 0.12 or more at
+  0 s, and by eye one slim flame. The share of the slimming a tongue takes (0 first) is one number: five reads
+  at most.
+
+- Read L2 (a tongue keeps the evening's form, no licks, lamps out, 0 s): one flame with a white heart and an
+  orange mantle, no streaks; the lit hero picture the same file to the byte as read 15's. But short and squat:
+  breadth over free height 0.53, the body 113 dots, 21 high and 10 broad; light over 0.2: 266 dots, 33 high and
+  17 broad (the approved: 586, 46 high, 25 broad; its body 47 high and 9 broad, 0.17).
+- Named before the next reads: two numbers of the low fire, each five reads at most, three reads in all from
+  here. lowSlim, the share of its sheet's slimming a tongue takes (0.5 next), and lowTall, the share of its
+  sheet's height the tallest tongue of a low fire reaches (0.65 next, where the evening's is 0.533): the outer
+  tongues of drawing 1 carried the low fire's height and are gone. The fire's size with the lamps out (0.6)
+  is not moved: the room's light reads it. Aim: the approved's 46 high and 0.17. If after three reads the bar
+  holds and the eye sees one slim flame, that is the drawing; if not, the gate mail says so.
+- Read L3 (lowSlim 0.5, lowTall 0.65), lamps out, MEASURED: breadth over free height 0.21 at 0 s, 0.21 at 1.4 s,
+  0.24 at 2.8 s, two points each; the white body 257, 243 and 292 dots, 38, 37 and 41 high; light over 0.2: 46,
+  46 and 50 high, 17, 16 and 19 broad (the approved: 46 high, 25 broad, body 47 high, 0.17, one point). By eye
+  on eight quarter seconds: one slim flame with a white heart and an orange mantle, no streaks side by side;
+  the third sheet's small flame stands at its right as in drawing 1. The lit hero and tree dark pictures are
+  the same files to the byte as before the low fire's rule. These numbers are the drawing. Read counts:
+  lowSlim 1, 0, 0.5 (three); lowTall 0.533, 0.65 (two).
+- The reads with the licks struck (long 0, built so; a set by uniform is written over when the lamps are set):
+  breadth over free height 0.80 0.62 0.50 0.62 0.57, middle 0.62 (second 0.92 0.91 0.54 0.50 0.60, middle
+  0.60); upright 0.32 0.31 0.19 0.30 0.30, middle 0.30 (second 0.14 0.17 0.16 0.28 0.18); points 5 5 5 4 5,
+  middle 5. So the points' bar holds through the licks: a lick longer than 0.16 m has a white heart and stands
+  as a point where it joins the body.
+- Told: a dot of a sheet reads 16 value noises, 96 hashes and 10 powers (drawing 1 at most 31, 164 and 20).
+  The time of one draw with the lens close on the fire, 13 stills each: middle 7435 ms, least 7080 (drawing 1 on
+  the same brick: 7268 and 7115): no gain and no loss outside the spread. Against drawing 1 on the same brick
+  outside the mouth: lit largest 120 in 224 dots over 2, 31 of them 1 to 4 dots off the tree's cell at its left
+  edge; tree dark 0; lamps out largest 21 in 11 dots. Determinism green on this build.
+
+## The flame's rests (Decision (246) point 5)
+
+The last drawing is taken and the flame is closed. Not reached, told once, for the quality check:
+1. The white body under the crown is still one smooth mass: thin licks stand beside and between the points,
+   but the body itself is not parted.
+2. At the left flank the licks stand as slanted strokes side by side in some frames (0.50, 1.25, 1.50 s).
+3. The crown is stiff: the body in all eight quarter seconds is 0.68 of the body in any (drawing 1: 0.45).
+4. No separate flames stand over the right log, as the approved's do.
+5. With the lamps out the flame is whiter than the approved's and has no red bed under it.
+
+A rule for every gate from here ((246) point 4): a line that fails, by number or by eye, goes in a short mail
+first (the line, its picture, the mend); the mend goes on in private and stands only by the lead's word.

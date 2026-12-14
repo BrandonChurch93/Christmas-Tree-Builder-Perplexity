@@ -79,12 +79,17 @@ describe("the needles' light stands behind the word gleam", () => {
       expect(m.triangles).toBe(off[i]!.triangles);
       const { NEEDLE_LIGHT: _mark, ...rest } = m.defines;
       const own = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('NL_')));
-      expect(Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('NL_')))).toEqual(off[i]!.defines);
+      // The far card is told one thing of the gleam: the mean of what it does to the needles' colour
+      // (CARD_SKIN, step B), so far and real stay one green. It is given none of the gleam's own light.
+      const same = Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('NL_') && k !== 'CARD_SKIN'));
+      expect(same).toEqual(off[i]!.defines);
       if (m.defines.CARD !== undefined) {
         cards += 1;
         expect(lightNames(m.defines)).toEqual([]);
+        expect(m.defines.CARD_SKIN).toMatch(/^mat3\(/);
         continue;
       }
+      expect(m.defines.CARD_SKIN).toBeUndefined();
       real += 1;
       expect(m.defines.NEEDLE_LIGHT).toBe('');
       expect(own.NL_ROUND).toBe(L.round.toFixed(3));

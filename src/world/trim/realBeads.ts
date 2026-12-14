@@ -119,6 +119,8 @@ export function buildRealBeads(tree: Parameters<typeof layNamedGarland>[0], garl
     drawn = pickShape(r as THREE.WebGLRenderer, camera, centre, B.big, B.shapeFrom, nearest);
     geometry.setDrawRange(ranges[drawn]![0], ranges[drawn]![1]);
     glass.setShape(drawn);
+    // The far view's rule goes by a bead's size on the screen: a picture a glass ball mirrors is not the screen.
+    glass.setOwn(!((r as THREE.WebGLRenderer).getRenderTarget() as { isWebGLCubeRenderTarget?: boolean } | null)?.isWebGLCubeRenderTarget);
   };
   geometry.setDrawRange(ranges[0]![0], ranges[0]![1]);
   group.add(mesh);

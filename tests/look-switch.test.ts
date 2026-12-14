@@ -55,8 +55,8 @@ describe('the kept list: what the word all switches on with the three real parts
 
   afterEach(start);
 
-  it('is seven trials: boughs, size, whorl, lowseat, tuft, topwood, onestem; none of them is on from the start', () => {
-    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem']);
+  it('is nine trials: boughs, size, whorl, lowseat, tuft, topwood, onestem, poolgreen, bandpaint; none of them is on from the start', () => {
+    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint']);
     for (const word of LOOK_WITH_ALL) {
       expect(LOOK_TRIALS).toContain(word);
       expect(LOOK_KEPT).not.toContain(word);
@@ -72,7 +72,7 @@ describe('the kept list: what the word all switches on with the three real parts
     for (const word of PARTS) expect(lookOn(word), word).toBe(true);
     for (const word of LOOK_TRIALS) expect(lookOn(word), word).toBe(LOOK_WITH_ALL.includes(word) || LOOK_KEPT.includes(word));
     // The trials that stay off under all, by name.
-    for (const word of ['lap', 'pools', 'shoot', 'midrib', 'farlight', 'needle', 'carry', 'finebulb', 'spark', 'gleam'] as const) expect(lookOn(word), word).toBe(false);
+    for (const word of ['lap', 'pools', 'shoot', 'midrib', 'farlight', 'needle', 'carry', 'finebulb', 'spark', 'gleam', 'blade', 'bowroll'] as const) expect(lookOn(word), word).toBe(false);
     // The seat, the face and the spot are on by the start and not by the word all.
     expect(lookAsked(['all']).sort()).toEqual([...PARTS, ...LOOK_WITH_ALL].sort());
     for (const word of ['seen', 'face', 'glow'] as const) expect(lookOn(word), word).toBe(true);

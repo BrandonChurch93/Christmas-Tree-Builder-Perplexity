@@ -201,10 +201,15 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
   const dense = lookOn('shoot') ? (trace || level === 0 ? M.dense[0] : level === 1 ? M.dense[1] : M.dense[2]) : 1;
   const count = Math.max(4, Math.round(s.length * rule.density * dense));
   const turn = rng.next() * Math.PI * 2;
-  // The look word `needle`, a trial: the needle's own make on the near levels. A traced shoot keeps the make as
-  // it stands, so the far shoot's picture does not move.
-  const N = lookOn('needle') && !trace ? F.needleMake : null;
-  const RINGS = N ? N.rings : rings();
+  // The look word `needle`, a trial: the needle's own make on the near levels. A traced shoot takes the make too
+  // (decision (255), point 4, step B): the far shoot's picture is traced from the needles as the near levels draw
+  // them, with the words blade and bowroll where they are on.
+  const N = lookOn('needle') ? F.needleMake : null;
+  // The look word `blade`, a trial on the word `needle`: the blade's end drawn to a point, and the needles' lean.
+  const BL = N && lookOn('blade') ? F.bladeMake : null;
+  // The look word `bowroll`, a trial on the word `blade`: each needle bows and rolls by its own amount.
+  const BW = BL && lookOn('bowroll') ? F.bowMake : null;
+  const RINGS = BL ? BL.rings : N ? N.rings : rings();
   const ACROSS = N ? bladeSection() : SECTION;
   let made = 0;
   for (let i = 0; i < count; i += 1) {
@@ -235,7 +240,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     const outUp = sn < 0 ? exact.sin(fan) : sn * F.combLift + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
     // A needle on top of the shoot lies more along it.
-    const lean = N ? N.sweep : lookOn('shoot') ? M.sweep : F.sweep;
+    const lean = BL ? BL.sweep : N ? N.sweep : lookOn('shoot') ? M.sweep : F.sweep;
     const leans = lerp(lerp(lean[0], lean[1], t * t), N ? N.cup.lean : 0, cup);
     const sweep = (leans * (1 - (N ? N.topAlong : F.topAlong) * onTop) + (r3 - 0.5) * (N ? N.sweepJitter : lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0])) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
@@ -253,10 +258,24 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     // The flat top of the needle looks up, forward along the shoot and away from it.
     // Each needle is also twisted about its own length by its own amount, so from any side some show their breadth.
     const face = unit(add(add(add(scale(s.up, F.needleFace[0]), out, F.needleFace[1]), s.along, F.needleFace[2]), s.side, (r3 - 0.5) * F.twist));
+    // The word `bowroll`: three numbers of the needle's own, taken from those it has, so no other needle moves.
+    // Its facing is turned about its length, and it bows in the plane of its breadth and out of it as well.
+    const own = (p: number, q: number): number => { const v = p * 61.7 + q * 113.3; return v - Math.floor(v); };
+    const roll = BW ? (own(r3, r4) - 0.5) * 2 * BW.roll * RAD : 0;
+    const rolled = BW ? add(scale(face, exact.cos(roll)), cross(dir, face), exact.sin(roll)) : face;
+    const across0 = unit(cross(dir, rolled));
+    const out0 = cross(across0, dir);
+    const sideBow = BW ? (own(r1, r5) - 0.5) * 2 * BW.side * length : 0;
+    const faceBow = BW ? (own(r2, r4) - 0.5) * 2 * BW.face * length : 0;
     const frame = (u: number): { c: V3; a: V3; w: V3; n: V3 } => {
-      const c = add(add(add(base, dir, length * u), s.up, bow * u * u), s.along, curl * u * u);
-      const a = unit(add(add(scale(dir, length), s.up, 2 * bow * u), s.along, 2 * curl * u));
-      const w = unit(cross(a, face));
+      let c = add(add(add(base, dir, length * u), s.up, bow * u * u), s.along, curl * u * u);
+      let along = add(add(scale(dir, length), s.up, 2 * bow * u), s.along, 2 * curl * u);
+      if (BW) {
+        c = add(add(c, across0, sideBow * u * u), out0, faceBow * u * u);
+        along = add(add(along, across0, 2 * sideBow * u), out0, 2 * faceBow * u);
+      }
+      const a = unit(along);
+      const w = unit(cross(a, rolled));
       return { c, a, w, n: cross(w, a) };
     };
     const seed = r4;
@@ -282,12 +301,21 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
           m.tri(b, b + around, a + around);
         }
       }
-      // The blunt tip, with its notch: the middle of the end sits a little back.
       const end = frame(1);
-      // The middle of a round end looks the way the needle's top does and a little on, so the end takes no glint of its own.
-      const tip = m.corner(add(end.c, end.a, half * (N ? N.tipOut : -0.3)), N ? unit(add(end.n, end.a, 0.5)) : end.a, end.a, 0, 1, 0, seed, KIND_NEEDLE);
       const last = first + (RINGS.length - 1) * around;
-      for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), tip);
+      if (BL) {
+        // The point: the end's middle at the needle's own end, once for the upper side and once for the under
+        // side, each facing as its side does, so the end takes no light of its own. The first half of the
+        // section's sides are the upper ones.
+        const above = m.corner(end.c, end.n, end.a, 0, 1, 1, seed, KIND_NEEDLE);
+        const below = m.corner(end.c, scale(end.n, -1), end.a, 0, 1, -1, seed, KIND_NEEDLE);
+        for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), q < around / 2 ? above : below);
+      } else {
+        // The blunt tip, with its notch: the middle of the end sits a little back.
+        // The middle of a round end looks the way the needle's top does and a little on, so the end takes no glint of its own.
+        const tip = m.corner(add(end.c, end.a, half * (N ? N.tipOut : -0.3)), N ? unit(add(end.n, end.a, 0.5)) : end.a, end.a, 0, 1, 0, seed, KIND_NEEDLE);
+        for (let q = 0; q < around; q += 1) m.tri(last + q, last + ((q + 1) % around), tip);
+      }
     } else if (level === 1) {
       const first = m.count;
       const rows: readonly (readonly [number, number])[] = N ? N.flat : [[0, F.needleShape.foot], [0.35, 1], [1, 0.5 + 0.5 * F.needleShape.tip]];
@@ -460,14 +488,18 @@ export function shootSideFacings(seed: number): SideFacings {
   return shootPictures(seed).side;
 }
 
-let kept: { seed: number; parted: boolean; tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } | null = null;
+let kept: { seed: number; parted: boolean; make: string; tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } | null = null;
 
 function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } {
   // The look word `midrib`, a trial: the picture from above is parted along the stem's line.
   const parted = lookOn('midrib');
   const part = parted ? lookSettings.fraser.midrib.part : 0;
   const stemWide = parted ? lookSettings.fraser.midrib.wide : 1;
-  if (kept && kept.seed === seed && kept.parted === parted) return kept;
+  // The picture is traced once for each make of the needle: the make as it stands, or the word needle's, with the
+  // words blade and bowroll where they are on.
+  const made = lookOn('needle');
+  const make = made ? `needle${lookOn('blade') ? ' blade' : ''}${lookOn('blade') && lookOn('bowroll') ? ' bowroll' : ''}` : '';
+  if (kept && kept.seed === seed && kept.parted === parted && kept.make === make) return kept;
   const F = lookSettings.fraser;
   const P = F.card.picture;
   const W = P.along * P.fine;
@@ -502,14 +534,18 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     if (view === 1) for (let c = 0; c < 3; c += 1) breadth[o * 3 + c] = w ? w[c]! : 0;
     else for (let c = 0; c < 3; c += 1) breadthFlat[o * 3 + c] = w ? w[c]! : 0;
   };
-  const RINGS = rings();
+  // How wide the needle is along its length: the rings of the make it is traced from.
+  const pointed = made && lookOn('blade');
+  const RINGS = pointed ? F.bladeMake.rings : made ? F.needleMake.rings : rings();
   const widthAt = (u: number): number => {
     for (let r = 1; r < RINGS.length; r += 1) {
       const [u1, w1] = RINGS[r]!;
       const [u0, w0] = RINGS[r - 1]!;
       if (u <= u1) return lerp(w0, w1, (u - u0) / Math.max(u1 - u0, 1e-6));
     }
-    return RINGS[RINGS.length - 1]![1];
+    const [last, wide] = RINGS[RINGS.length - 1]!;
+    // The blade's end is drawn to a point past its last ring.
+    return pointed && last < 1 ? lerp(wide, 0, (u - last) / (1 - last)) : wide;
   };
   const step = length / W;
   needles(new Mesh(), s, 0, stream(seed, 'fraser far shoot needles'), (frame, halfWide, r) => {
@@ -536,7 +572,7 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     const t = a / (W * 2);
     const c = shootPoint(s, Math.min(1, (t * length) / s.length));
     if (t * length > s.length) break;
-    const radius = lerp(F.stemRadius[0], F.stemRadius[1], t);
+    const radius = lerp(F.stemRadius[0], F.stemRadius[1], t) * (made ? F.needleMake.stem : 1);
     const nq = Math.max(2, Math.ceil((radius * 3.2) / step));
     for (let b = 0; b <= nq; b += 1) {
       const q = (b / nq) * 2 - 1;
@@ -635,6 +671,6 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) flatAcross[r * 3 + c] = flatAcross[r * 3 + c]! + breadthFlat[o * 3 + r]! * breadthFlat[o * 3 + c]!;
   }
   for (let i = 0; i < 9; i += 1) flatAcross[i] = flatAcross[i]! / Math.max(1, flats);
-  kept = { seed, parted, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross, flatAcross } };
+  kept = { seed, parted, make, tone: sizes(sums), lean: sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross, flatAcross } };
   return kept;
 }

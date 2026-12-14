@@ -5,7 +5,7 @@
 // picture by a fraction of a pixel, and looks through its own point on the lens. Samples are averaged in
 // linear light in a half-float buffer. The glow, tone curve, grade and grain run once, after the average.
 import * as THREE from 'three';
-import { lookSettings } from './lookSettings';
+import { lookSettings, type HaloNumbers } from './lookSettings';
 import { noiseSeedGlsl } from './noiseSeeds';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 import { sampleShare } from './samplePattern';
@@ -144,6 +144,40 @@ void main() {
   gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
 }`;
 
+// The halo's steps down with the bulbs' mark (lookSettings.haloKept): the same 13 taps, plainly averaged as the
+// halo's are, and in alpha the bulbs' share of the light. The picture's own alpha marks a bulb by what stands under
+// 1 (uMark.x, the first step); from there on alpha is the bulbs' light itself. At the halo's first level (uBright)
+// a place gives what it has over the mark, as without the word, and of that the other things' share is what they
+// would give without the bulb: needles beside a bulb are not lifted into the halo by it.
+const GLOW_DOWN_MARK_FRAG = /* glsl */ `
+uniform sampler2D tMap;
+uniform vec2 uTexel;
+uniform vec2 uBright;
+uniform vec2 uMark; // over 0.5 where the map is the picture itself; and how steeply its alpha under 1 counts as a bulb
+varying vec2 vUv;
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+float given(float l) {
+  float over = max(l - uBright.x, 0.0);
+  return uBright.y * over / (uBright.y + over);
+}
+vec4 tap(vec2 by) {
+  vec4 c = texture2D(tMap, vUv + uTexel * by);
+  float l = luma(c.rgb);
+  float bulbs = uMark.x > 0.5 ? l * clamp((1.0 - c.a) * uMark.y, 0.0, 1.0) : min(c.a, l);
+  if (uBright.y > 0.0) {
+    float whole = given(l);
+    c.rgb *= whole / max(l, 1e-5);
+    bulbs = whole - min(whole, given(l - bulbs));
+  }
+  return vec4(c.rgb, bulbs);
+}
+void main() {
+  vec4 col = (tap(vec2(-1.0, 1.0)) + tap(vec2(1.0, 1.0)) + tap(vec2(-1.0, -1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(0.0, 0.0))) * 0.125
+    + (tap(vec2(0.0, 2.0)) + tap(vec2(-2.0, 0.0)) + tap(vec2(2.0, 0.0)) + tap(vec2(0.0, -2.0))) * 0.0625
+    + (tap(vec2(-2.0, 2.0)) + tap(vec2(2.0, 2.0)) + tap(vec2(-2.0, -2.0)) + tap(vec2(2.0, -2.0))) * 0.03125;
+  gl_FragColor = max(col, vec4(0.0));
+}`;
+
 // Going back up: a 3 by 3 tent of the smaller level, added to the level beside it.
 const GLOW_UP_FRAG = /* glsl */ `
 uniform sampler2D tMap;
@@ -175,6 +209,38 @@ void main() {
     return;
   }
   gl_FragColor = vec4(mix(add, s / 16.0, uSpread), 1.0);
+}`;
+
+// Going back up with the bulbs' mark: a level's light is split by its alpha (the bulbs' light in it); the bulbs'
+// share is held by the rule of the word `spark` (uHalo), all else by the halo's own (uKept).
+const GLOW_UP_MARK_FRAG = /* glsl */ `
+uniform sampler2D tMap;
+uniform sampler2D tAdd;
+uniform vec2 uTexel;
+uniform vec4 uHalo; // the bulbs': the gain and the most of the level beside, then of the smaller level
+uniform vec4 uKept; // every other bright thing's, the same four
+varying vec2 vUv;
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 held(vec3 c, vec2 rule) {
+  c *= rule.x;
+  return rule.y > 0.0 ? c * (rule.y / (rule.y + luma(c))) : c;
+}
+vec3 split(vec4 c, vec2 bulbs, vec2 others) {
+  float share = clamp(c.a / max(luma(c.rgb), 1e-6), 0.0, 1.0);
+  return held(c.rgb * share, bulbs) + held(c.rgb * (1.0 - share), others);
+}
+void main() {
+  vec2 t = uTexel;
+  vec4 s = texture2D(tMap, vUv + t * vec2(-1.0,  1.0))
+    + texture2D(tMap, vUv + t * vec2( 0.0,  1.0)) * 2.0
+    + texture2D(tMap, vUv + t * vec2( 1.0,  1.0))
+    + texture2D(tMap, vUv + t * vec2(-1.0,  0.0)) * 2.0
+    + texture2D(tMap, vUv) * 4.0
+    + texture2D(tMap, vUv + t * vec2( 1.0,  0.0)) * 2.0
+    + texture2D(tMap, vUv + t * vec2(-1.0, -1.0))
+    + texture2D(tMap, vUv + t * vec2( 0.0, -1.0)) * 2.0
+    + texture2D(tMap, vUv + t * vec2( 1.0, -1.0));
+  gl_FragColor = vec4(split(texture2D(tAdd, vUv), uHalo.xy, uKept.xy) + split(s / 16.0, uHalo.zw, uKept.zw), 1.0);
 }`;
 
 // The finish: glow, exposure, balance, tone curve, grade, vignette, grain, display encoding, dither.
@@ -270,6 +336,17 @@ void main() {
 
 const GLOW_LEVELS = 6;
 
+/**
+ * How many of the glow's levels a halo takes, of `levels`: up to the last whose gain is over 0 in any of the rules
+ * given, and one at least. A level of gain 0 gives no light, and with none in use below it nothing is handed up
+ * through it, so it is not drawn: the picture is the same to the last bit (tests/core-renderer-mark.test.ts).
+ */
+export function haloLevelsUsed(levels: number, ...rules: readonly { readonly gain: readonly number[] }[]): number {
+  let used = 1;
+  for (const rule of rules) for (let i = used; i < levels; i++) if ((rule.gain[i] ?? 0) > 0) used = i + 1;
+  return used;
+}
+
 export class Renderer {
   readonly gl: THREE.WebGLRenderer;
   look: Look = { ...defaultLook };
@@ -299,6 +376,8 @@ export class Renderer {
   private readonly copyMat: THREE.ShaderMaterial;
   private readonly downMat: THREE.ShaderMaterial;
   private readonly upMat: THREE.ShaderMaterial;
+  private readonly downMarkMat: THREE.ShaderMaterial;
+  private readonly upMarkMat: THREE.ShaderMaterial;
   private readonly finishMat: THREE.ShaderMaterial;
 
   private readonly cam = new THREE.PerspectiveCamera();
@@ -359,6 +438,9 @@ export class Renderer {
     this.accumMat.blendDstAlpha = THREE.OneMinusConstantAlphaFactor;
     this.downMat = pass(GLOW_DOWN_FRAG, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uBright: { value: new THREE.Vector2() } });
     this.upMat = pass(GLOW_UP_FRAG, { tMap: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE.Vector2() }, uSpread: { value: 0.6 }, uHalo: { value: new THREE.Vector4(-1, 0, 0, 0) } });
+    // The halo's steps with the bulbs' mark (the word `spark`): drawn only with the word, made here and compiled at their first use.
+    this.downMarkMat = pass(GLOW_DOWN_MARK_FRAG, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uBright: { value: new THREE.Vector2() }, uMark: { value: new THREE.Vector2() } });
+    this.upMarkMat = pass(GLOW_UP_MARK_FRAG, { tMap: { value: null }, tAdd: { value: null }, uTexel: { value: new THREE.Vector2() }, uHalo: { value: new THREE.Vector4() }, uKept: { value: new THREE.Vector4() } });
     this.finishMat = pass(FINISH_FRAG, {
       tScene: { value: null }, tGlow: { value: null }, uSize: { value: new THREE.Vector2(1, 1) },
       uExposure: { value: 0 }, uGlow: { value: 0 }, uGlowAdd: { value: 0 }, uHalo: { value: 0 }, uContrast: { value: 1 },
@@ -446,6 +528,49 @@ export class Renderer {
     this.gl.render(this.quadScene, this.quadCam);
   }
 
+  /**
+   * The halo with the bulbs' mark (the word `spark`; lookSettings.haloKept): the same steps as the halo's own, down
+   * and back up, with the picture's alpha read as the mark and the light split by it. Gives the level the finish reads.
+   */
+  private markedGlow(picture: THREE.WebGLRenderTarget, halo: HaloNumbers, kept: HaloNumbers): THREE.WebGLRenderTarget {
+    const d = this.downMarkMat.uniforms;
+    const texel = d.uTexel!.value as THREE.Vector2;
+    let from = picture;
+    // Only the levels in use are drawn (haloLevelsUsed): the bulbs' and every other bright thing's together.
+    const used = haloLevelsUsed(GLOW_LEVELS, halo, kept);
+    const whole = used === GLOW_LEVELS;
+    const steps = [...this.haloSteps, ...this.down.slice(0, used)];
+    for (let i = 0; i < steps.length; i++) {
+      const to = steps[i]!;
+      // The last step to the halo's rows and the halo's first level stand as on a picture of twice their rows.
+      const wide = i === this.haloSteps.length - 1 || i === this.haloSteps.length;
+      d.tMap!.value = from.texture;
+      if (wide) texel.set(0.5 / to.width, 0.5 / to.height);
+      else texel.set(1 / from.width, 1 / from.height);
+      (d.uBright!.value as THREE.Vector2).set(halo.from, i === this.haloSteps.length ? halo.cap : 0);
+      (d.uMark!.value as THREE.Vector2).set(i === 0 ? 1 : 0, lookSettings.lights.sparkTrial.mark);
+      this.blit(this.downMarkMat, to);
+      from = to;
+    }
+    const u = this.upMarkMat.uniforms;
+    // With every level in use the smallest comes in beside the one above it. With fewer, the last level in use is
+    // ruled alone: what would be handed up to it is nothing, so it is read times 0.
+    const top = whole ? GLOW_LEVELS - 2 : used - 1;
+    for (let i = top; i >= 0; i--) {
+      const to = this.up[i]!;
+      u.tMap!.value = from.texture;
+      u.tAdd!.value = this.down[i]!.texture;
+      (u.uTexel!.value as THREE.Vector2).set(1 / from.width, 1 / from.height);
+      // The smallest level comes in by its own rules once; after that what is handed up is already ruled.
+      const below = (r: HaloNumbers): readonly [number, number] => (i !== top ? [1, 0] : whole ? [r.gain[i + 1]!, r.most[i + 1]!] : [0, 0]);
+      (u.uHalo!.value as THREE.Vector4).set(halo.gain[i]!, halo.most[i]!, ...below(halo));
+      (u.uKept!.value as THREE.Vector4).set(kept.gain[i]!, kept.most[i]!, ...below(kept));
+      this.blit(this.upMarkMat, to);
+      from = to;
+    }
+    return from;
+  }
+
   /** Draws one frame to the canvas. */
   render(src: FrameSource, req: FrameRequest): FrameStats {
     const gl = this.gl;
@@ -519,11 +644,14 @@ export class Renderer {
 
     // The glow: down six halvings, then back up. With the real strand on it is the halo of the bright things alone
     // (lookSettings.halo): the first halving keeps only what is truly bright, and each level on the way back up
-    // adds its own share and no more.
+    // adds its own share and no more. Of the halo's levels only those in use are drawn (haloLevelsUsed).
     const halo = lookSettings.lights.real ? lookSettings.halo : null;
+    // With the word `spark` the halo is split by the bulbs' mark: the bulbs' share by `halo`, all else by `kept`.
+    const kept = halo ? lookSettings.haloKept : null;
     gl.autoClear = false;
     let from: THREE.WebGLRenderTarget = picture;
-    if (halo) {
+    if (halo && kept) from = this.markedGlow(picture, halo, kept);
+    else if (halo) {
       // The picture at the halo's rows: plain averages, a halving at a time and then the last step, whose taps
       // stand as far apart as they would on a picture of twice those rows.
       for (let i = 0; i < this.haloSteps.length; i++) {
@@ -537,7 +665,10 @@ export class Renderer {
         from = to;
       }
     }
-    for (let i = 0; i < GLOW_LEVELS; i++) {
+    // The halo draws only the levels it uses (haloLevelsUsed); the glow without the real strand draws all six.
+    const used = halo ? haloLevelsUsed(GLOW_LEVELS, halo) : GLOW_LEVELS;
+    const whole = used === GLOW_LEVELS;
+    for (let i = 0; i < used && !kept; i++) {
       const to = this.down[i]!;
       this.downMat.uniforms.tMap!.value = from.texture;
       // The halo's first level has the rows of the picture it reads: its taps stand as on a picture twice as large.
@@ -548,8 +679,8 @@ export class Renderer {
       this.blit(this.downMat, to);
       from = to;
     }
-    let small: THREE.WebGLRenderTarget = this.down[GLOW_LEVELS - 1]!;
-    for (let i = GLOW_LEVELS - 2; i >= 0; i--) {
+    let small: THREE.WebGLRenderTarget = kept ? from : this.down[used - 1]!;
+    for (let i = whole ? GLOW_LEVELS - 2 : used - 1; i >= 0 && !kept; i--) {
       const to = this.up[i]!;
       this.upMat.uniforms.tMap!.value = small.texture;
       this.upMat.uniforms.tAdd!.value = this.down[i]!.texture;
@@ -557,6 +688,8 @@ export class Renderer {
       const rule = this.upMat.uniforms.uHalo!.value as THREE.Vector4;
       if (!halo) rule.set(-1, 0, 0, 0);
       // The smallest level comes in by its own rule once; after that what is handed up is already ruled.
+      // With fewer levels in use the last of them is ruled alone: nothing is handed up to it, so it is read times 0.
+      else if (!whole && i === used - 1) rule.set(halo.gain[i]!, halo.most[i]!, 0, 0);
       else if (i === GLOW_LEVELS - 2) rule.set(halo.gain[i]!, halo.most[i]!, halo.gain[i + 1]!, halo.most[i + 1]!);
       else rule.set(halo.gain[i]!, halo.most[i]!, 1, 0);
       this.blit(this.upMat, to);

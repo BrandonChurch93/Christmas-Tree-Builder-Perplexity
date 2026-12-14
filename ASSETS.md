@@ -39,4 +39,8 @@ Use in this project: reference only. The pictures are shown on the review page b
 
 ## Music and sound
 
-none. No ElevenLabs credit has been spent; the budget is 0 until Brandon sets one.
+Budget: 3,000 ElevenLabs credits by Brandon's word of Dec 14, 2026. Spent so far: 935, on one call. No sound file is ever committed; the takes stay on the build machine and the map holds the file's hash.
+
+| File | Source | Licence | Date |
+| --- | --- | --- | --- |
+| Music take 1: `audio/takes/music-take-01.pcm` and `audio/takes/music-take-01.wav` (on the build machine only). Record: `audio/records/music-take-01.md`. Map: `audio/map/take-01/map.json`. NOT APPROVED and not heard yet; shared with Brandon for review. | ElevenLabs, the service's music model with the id `music_v2_5`, one paid call from our own plan of eight chunks (`audio/records/music-take-01-body.json`), seed 20261213, song id `s3so36pVNKrRSFw4tpIz`. Cost 935 credits (MEASURED). | UNKNOWN until read: the service's terms for music made on this account's plan (tier creator) are not read and logged here yet; to be read and logged before any take goes into a finished film. | Dec 14, 2026 |
