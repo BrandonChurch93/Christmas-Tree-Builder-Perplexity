@@ -20,16 +20,19 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
  */
 export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
-/** The kept list (decision (129)): the trials the word `all` switches on with the real parts. Off with no word. */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem'];
+/**
+ * The kept list (decision (129)): the trials the word `all` switches on with the real parts. Off with no word.
+ * Its eighth word is poolgreen (decision (230), point 2): the hue of the needles beside a bulb, closed at two drawings.
+ */
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen'];
 const switchedOn = new Set<LookPart>(LOOK_KEPT);
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -411,6 +414,13 @@ export const lookSettings = {
      * of that light whatever way it faces and the rest by its facing, and lets `needle.through` of its own through
      * light pass from a bulb behind it. Wood takes `wood` whatever way it faces and the rest by its facing; the wire,
      * its leads and a socket's husk take `wire` and `socket` of it on their own green.
+     * `needle.band` stands behind the look word `poolgreen`, kept (decisions (209), point 4, and (221), point 3;
+     * by (230), point 2, it is in the kept list: off as the page opens, on by its own name or by `all`). With the word a bulb near a needle lights the needle's green, and the silver band of its under
+     * side shows in that light as a paler line of the same green: `needle.band` is the share of the band's
+     * lightness over the green between that it keeps (0 no line, the hue's first drawing; 1 as pale as the band
+     * is, 5.5 times the green). Its colour is not in that light: the band is nearly grey, and with its colour in
+     * a warm bulb's light the under sides stood yellow among the green (a plain share of the colour held the
+     * hue's bar only to 0.10, a line 1.45 times the green; the approved M1 shows 3 to 8 times).
      */
     pool: {
       strength: 1.4,
@@ -420,7 +430,7 @@ export const lookSettings = {
       white: 0.5,
       four: 0.9,
       two: 0.3,
-      needle: { round: 0.25, through: 1 },
+      needle: { round: 0.25, through: 1, band: 1 },
       wood: 0.25,
       wire: 0.5,
       socket: 0.5,
@@ -958,6 +968,23 @@ export const lookSettings = {
       sweep: [53, 45] as readonly [number, number],
       bandEnd: [0.9, 0.98] as readonly [number, number],
     },
+    /**
+     * The needle's bow and roll, each needle by its own amount, a trial (the look word `bowroll`, off; it works
+     * only with the words `needle` and `blade` on: decision (224), point 4, the blade's second drawing). On T1c's
+     * close branch tip no two needles of a shoot are quite alike: one bows toward the shoot's end, the next a
+     * little back or to its side, and one shows its breadth where the next shows more of its edge. Ours all took
+     * the same bow, up and toward the shoot's end, and nearly the same facing, so a shoot read as a comb cut from
+     * one mould.
+     * side and face are the most a needle bows beside the make's own bow, as a share of its length at its tip
+     * (the middle stands a quarter of that off the straight line from foot to tip): side is in the plane of its
+     * own breadth, to either hand; face is out of that plane, up or down by its own facing. Each needle takes its
+     * own amount between the two ways, evenly.
+     * roll is the most a needle is turned about its own length, in degrees to either hand, beside the make's own
+     * small twist.
+     * The foot does not move and the needle leaves it as before: the bow grows by the square of the way along,
+     * so the lean read at the foot stands. No corner and no triangle more.
+     */
+    bowMake: { side: 0.2, face: 0.14, roll: 40 },
     /**
      * The needles' light, a trial (the look word `gleam`, off; it works only with the word `needle` on, for the
      * blade and its light go on together or not at all). Read on T1c at its own size beside our spray with the

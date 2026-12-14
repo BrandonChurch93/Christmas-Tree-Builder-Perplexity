@@ -550,6 +550,35 @@ export const trimSettings = {
        * a near bulb, by the window's own measure; `tight` how narrow that point is.
        */
       small: { from: [0.026, 0.048] as readonly [number, number], see: 0.85, lamps: 0.35, point: 1, tight: 40 },
+      /**
+       * The string from far (decision (132) point 4b; S1-G's string as it stands at the first view's distance).
+       * Kept with drawing 2 (decision (233)). One rule, by a bead's size on the screen alone: `from` the big bead's
+       * share of the picture's height under which the rule is whole and from which it does nothing (0.011 is
+       * S1-G's own bead at that distance; the near views, G1's and S1-G's own, stand over the second number), in
+       * the page's own picture only, not in a picture a glass ball mirrors. Where it is whole a bead is drawn
+       * `broad` times broader about its own middle (which does not move; the thread is not touched), of its
+       * facets' flashes (the sky, the lamps, the bulbs, the window) the share `flashes` is kept, the body's light
+       * is taken `body` times, the facets stand even beside each other by `even` (1 = no facet darker than the
+       * next), of the far glass's white point the share `point` is kept, and the whole is drawn by `tone`.
+       * With broad 0, flashes 1, body 1, even 0, point 1 and tone 1, 1, 1 no dot of any picture moves.
+       */
+      string: { from: [0.011, 0.017] as readonly [number, number], broad: 0.3, flashes: 0.25, body: 0.87, even: 1, point: 0, tone: [1, 0.99, 1.11] as Rgb,
+        /**
+         * DRAWING 2 (kept, decision (233)): the far bead as glass, by the same one rule. `blot` the dark of the
+         * tree standing in the bead: `at` how far from the bead's middle it may lie (in half breadths, along a
+         * line of the bead's own, so another place in each bead), `vary` how far it is stretched and sized by the
+         * bead's own two numbers (0: round and one size), `wide` the two shares of the half breadth its
+         * edge eases between, `tone` what the bead's light is drawn by inside it. `glint` the white of the glass, three
+         * small dots at the bead's own places (one across the middle from the blot, two on a second line of the
+         * bead's own) and not inside the blot: `at` how far out, `wide` a dot's edge, `gain` how many times
+         * lighter. `seam` the small bead between two big ones: `broad` the share of the broadening it takes,
+         * `light` the share of its light it keeps. With blot.tone 1, 1, 1, glint.gain 1, seam.broad 1,
+         * seam.light 1 and the body 0.82 it is variant 1 to the dot (MEASURED at the first view).
+         */
+        blot: { at: 0.45, vary: 0.7, wide: [0.18, 0.42] as readonly [number, number], tone: [0.24, 0.22, 0.6] as Rgb },
+        glint: { at: 0.8, wide: [0.22, 0.48] as readonly [number, number], gain: 2.2 },
+        seam: { broad: 0, light: 0.36 },
+      },
     },
   },
 } as const;
