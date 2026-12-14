@@ -5,6 +5,7 @@
 // the cloth itself.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
+import { keeper, type Lent } from './kept';
 import { rimAt, type SkirtRule } from './skirt';
 import type { Gift } from './standin';
 import { trimSettings } from './trimSettings';
@@ -186,15 +187,13 @@ void main() {
   colour = vec4(vec3(1.0 + (shade - 1.0) * (1.0 - gone) * uShare), 1.0);
 }`;
 
-/** The sheet as the scene draws it: what is already in the picture under it is darkened by what it draws. */
-export function floorShadeMaterial(): THREE.ShaderMaterial {
+/** The sheet's material over a list of numbers: what is already in the picture under it is darkened by what it draws. */
+function make(uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    uniforms: {
-      uShare: { value: trimSettings.floor.share },
-    },
+    uniforms,
     transparent: true,
     depthWrite: false,
     blending: THREE.CustomBlending,
@@ -204,6 +203,24 @@ export function floorShadeMaterial(): THREE.ShaderMaterial {
     blendSrcAlpha: THREE.ZeroFactor,
     blendDstAlpha: THREE.OneFactor,
   });
+}
+
+const numbers = (): Record<string, THREE.IUniform> => ({ uShare: { value: trimSettings.floor.share } });
+
+/** The sheet as the scene draws it, a material of its own: whoever makes it lets it go. */
+export function floorShadeMaterial(): THREE.ShaderMaterial {
+  return make(numbers());
+}
+
+// One material kept from sheet to sheet (./kept.ts): the program is the same for every sheet, and what differs
+// from sheet to sheet lies in its corners. At a new tree the cloth or the gifts are let go and made anew; a sheet's
+// material let go with them took its program along, and the new tree's first frame waited for the same words to be
+// made again (row 132 of kit/REQUESTS.md).
+const lend = keeper(make);
+
+/** The sheet's material lent to one piece: the kept one, or one of its own where the kept one is still held. */
+export function floorShadeLent(): Lent {
+  return lend(numbers());
 }
 
 /** The sheet's geometry from its shape. */

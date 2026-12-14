@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setLook } from '../src/core/lookSettings';
 import { drawnTwigs } from '../src/world/tree/fraser';
 import { growTree, reachAt, type GrownTree } from '../src/world/tree/grow';
-import { aheadLeft, aheadNone, aheadStep, setAheadTimer } from '../src/world/trim/beadAhead';
+import { aheadLeft, aheadNone, aheadStep, setAheadClock, setAheadTimer } from '../src/world/trim/beadAhead';
 import { dipLine, dipLineSteps } from '../src/world/trim/beadDip';
 import { beadRest, beadRestSteps, laidAsked, restedBeads, restedBeadsStep } from '../src/world/trim/beadRest';
 import { beadKinds, beadRuns } from '../src/world/trim/beadShape';
@@ -22,6 +22,7 @@ afterEach(() => {
   setTrimLook(null);
   setLook('fraser', false);
   setAheadTimer(null);
+  setAheadClock(null);
   aheadNone();
 });
 
@@ -169,9 +170,53 @@ describe('the rests made ahead', () => {
     }
   });
 
-  it('reads no clock and takes no number from the page: the only word of the page is the call later', () => {
-    const src = readFileSync(new URL('../src/world/trim/beadAhead.ts', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const word of ['Date', 'performance', 'setInterval', 'requestAnimationFrame', 'requestIdleCallback', 'Math.random']) expect(src.includes(word), word).toBe(false);
+  it('with a clock a turn takes up part after part until its time is spent: fewer turns, the same parts, the same places', () => {
+    setTrimLook(true);
+    const turnsOf = (clock: (() => number) | null): { turns: number; parts: number[]; tree: GrownTree } => {
+      const tree = growTree('spruce', 7.5, 20261210);
+      const calls: (() => void)[] = [];
+      setAheadTimer((run) => void calls.push(run));
+      setAheadClock(clock);
+      buildGarland(tree, 'Crystal Beads', 'Swag', 5).dispose();
+      const parts: number[] = [];
+      while (calls.length > 0) {
+        const run = calls.shift()!;
+        const before = read;
+        run();
+        parts.push(read - before);
+        expect(calls.length).toBeLessThanOrEqual(1);
+      }
+      expect(aheadLeft()).toBe(0);
+      return { turns: parts.length, parts, tree };
+    };
+    // A clock that goes on half a millisecond each time it is read: once at a turn's start, once after each part.
+    let read = 0;
+    const one = turnsOf(null);
+    const many = turnsOf(() => (read += 1) * 0.5);
+    // With no clock a turn is one part. With it, a turn of 2 ms holds four parts (the last turn what is left).
+    expect(A.turn).toBe(2);
+    expect(many.turns).toBe(Math.ceil(one.turns / 4));
+    for (const n of many.parts.slice(0, -1)) expect(n).toBe(5);
+    // A clock that stands still never ends a turn early: all the parts in the one turn.
+    const still = turnsOf(() => 0);
+    expect(still.turns).toBe(1);
+    // A part that takes longer than the turn's time is alone in its turn.
+    let late = 0;
+    const slow = turnsOf(() => (late += 1) * 5);
+    expect(slow.turns).toBe(one.turns);
+    const fresh = growTree('spruce', 7.5, 20261210);
+    for (const made of [one, many, still, slow]) for (const [drape, rows] of ahead('Swag', 5)) expect(places(made.tree, drape, rows), `${drape} ${rows}`).toBe(places(fresh, drape, rows));
+  });
+
+  it('reads the clock in one place only, to end a turn, and takes no other number from the page; the work itself reads none', () => {
+    const code = (file: string): string => readFileSync(new URL(`../src/world/trim/${file}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const src = code('beadAhead.ts');
+    for (const word of ['Date', 'setInterval', 'requestAnimationFrame', 'requestIdleCallback', 'Math.random']) expect(src.includes(word), word).toBe(false);
     expect(src.match(/window\.\w+/g)).toEqual(['window.setTimeout', 'window.setTimeout']);
+    // The one clock (decision (132)): read at a turn's start and after each part, never by the work.
+    expect(src.match(/performance\.\w+/g)).toEqual(['performance.now']);
+    expect(src.match(/\bclock\(\)/g)?.length).toBe(2);
+    // The work whose parts the turns run reads no clock and no chance: its places cannot follow a turn's length.
+    for (const file of ['beadRest.ts', 'beadDip.ts']) for (const word of ['Date', 'performance', 'setTimeout', 'setInterval', 'requestAnimationFrame', 'requestIdleCallback', 'Math.random']) expect(code(file).includes(word), `${file} ${word}`).toBe(false);
   });
 });

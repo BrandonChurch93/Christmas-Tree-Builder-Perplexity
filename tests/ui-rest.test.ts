@@ -3,8 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/core/config';
+import { stillBuffer } from '../tools/ui-rest-lib.mjs';
 import { createLevelMeter } from '../src/scenes/levels';
-import { CEILING, LIMIT_ROOM, OVER_IN_A_ROW, REST_AFTER_MS, TRIAL_FRAMES, TURN_LIMIT, createStillRule, middle, quiet, sameMoment, stillFromAddress, type Seen, type StillMoment, type StillRule } from '../src/app/rest';
+import { CEILING, LIMIT_ROOM, OVER_IN_A_ROW, REST_AFTER_MS, STILL_NEVER_AT, TRIAL_FRAMES, TURN_LIMIT, createStillRule, forceStill, middle, quiet, sameMoment, stillAsked, stillFromAddress, type Seen, type StillMoment, type StillRule } from '../src/app/rest';
 
 const levels = loadConfig().levels;
 const BASE = (1000 / levels.targetFps) * LIMIT_ROOM;
@@ -211,11 +212,76 @@ describe('the still: the count', () => {
     for (const forced of [1, 2, 3, 4]) {
       const rule = createStillRule(levels, forced);
       const at = { now: 0, i: 0 };
-      drive(rule, 10, () => 40, () => false, () => 'low', at);
-      const run = drive(rule, 60, () => 40, () => true, () => 'low', at); // 40 ms: the rule itself would stay at 1
+      drive(rule, 10, () => 40, () => false, () => 'medium', at);
+      const run = drive(rule, 60, () => 40, () => true, () => 'medium', at); // 40 ms: the rule itself would stay at 1
       expect(run.asked[run.asked.length - 1]).toBe(forced);
-      expect(drive(rule, 1, () => 40, () => false, () => 'low', at).asked).toEqual([1]);
+      expect(drive(rule, 1, () => 40, () => false, () => 'medium', at).asked).toEqual([1]);
     }
+  });
+
+  it('at Low a resting picture is asked with 1 always: on a fast machine, and under the review word (row 129)', () => {
+    expect(STILL_NEVER_AT).toBe('low');
+    // A machine fast enough for 4 samples at the other levels (4 ms a sample): at Low it rests and stays at 1.
+    const rule = createStillRule(levels);
+    const fast = drive(rule, 400, (n) => 4 * n, () => true, () => 'low');
+    expect(new Set(fast.asked)).toEqual(new Set([1]));
+    expect(rule.report().resting).toBe(true);
+    expect(rule.report().asked).toBe(1);
+    // The same machine at Medium and at High takes the still: the rule is not held off for them.
+    for (const level of ['medium', 'high'] as const) {
+      const other = createStillRule(levels);
+      expect(Math.max(...drive(other, 400, (n) => 4 * n, () => true, () => level).asked)).toBe(CEILING);
+    }
+    // The review word asks no more than 1 at Low either, so no address makes Low's page hold the buffer.
+    for (const forced of [2, 3, 4]) {
+      const held = createStillRule(levels, forced);
+      expect(new Set(drive(held, 120, () => 4, () => true, () => 'low').asked)).toEqual(new Set([1]));
+    }
+    // A page that comes down to Low from a still goes back to 1 in that frame, and takes the still again above Low.
+    const moved = createStillRule(levels);
+    const at = { now: 0, i: 0 };
+    expect(Math.max(...drive(moved, 400, (n) => 4 * n, () => true, () => 'medium', at).asked)).toBe(CEILING);
+    expect(new Set(drive(moved, 200, (n) => 4 * n, () => true, () => 'low', at).asked)).toEqual(new Set([1]));
+    expect(Math.max(...drive(moved, 400, (n) => 4 * n, () => true, () => 'medium', at).asked)).toBeGreaterThan(1);
+  });
+
+  it('a count set while the page runs stands as the review word does, from the next frame, and not at Low (row 129)', () => {
+    // A machine as slow as software drawing (200 ms a frame of one sample): the rule never takes a still by itself.
+    const rule = createStillRule(levels);
+    const at = { now: 0, i: 0 };
+    const cost = (n: number): number => 200 * n;
+    expect(new Set(drive(rule, 60, cost, () => true, () => 'medium', at).asked)).toEqual(new Set([1]));
+    // 1 holds the rule off; 2 asks a resting picture with 2 in the very next frame, since the picture rests already.
+    rule.force(1);
+    expect(new Set(drive(rule, 20, cost, () => true, () => 'medium', at).asked)).toEqual(new Set([1]));
+    rule.force(2);
+    expect(drive(rule, 5, cost, () => true, () => 'medium', at).asked).toEqual([2, 2, 2, 2, 2]);
+    expect(rule.report()).toMatchObject({ asked: 2, resting: true });
+    // Anything that moves takes it to 1 in that frame, as with the word.
+    expect(drive(rule, 1, cost, () => false, () => 'medium', at).asked).toEqual([1]);
+    // At Low the count set asks 1 all the same, and above Low it stands again.
+    expect(new Set(drive(rule, 30, cost, () => true, () => 'low', at).asked)).toEqual(new Set([1]));
+    expect(drive(rule, 30, cost, () => true, () => 'high', at).asked.slice(-1)).toEqual([2]);
+    // null gives the rule back to itself: on this machine that is 1.
+    rule.force(null);
+    expect(new Set(drive(rule, 40, cost, () => true, () => 'high', at).asked)).toEqual(new Set([1]));
+    // On a fast machine 1 holds the rule off through a rest it would have taken, and null lets it climb again.
+    const fast = createStillRule(levels);
+    const then = { now: 0, i: 0 };
+    fast.force(1);
+    expect(new Set(drive(fast, 400, (n) => 4 * n, () => true, () => 'high', then).asked)).toEqual(new Set([1]));
+    fast.force(null);
+    expect(Math.max(...drive(fast, 400, (n) => 4 * n, () => true, () => 'high', then).asked)).toBe(CEILING);
+  });
+
+  it('the entry that sets it takes a whole count from 1 to 4 or null, and a page that is not live is asked with 1', () => {
+    for (const bad of [0, 5, 1.5, Number.NaN]) expect(() => forceStill(bad), String(bad)).toThrow(/a whole number from 1 to 4 or null/);
+    // No live page here: the count is kept for the rule's making, and the newest frame was asked with 1.
+    expect(forceStill(2)).toBe(2);
+    expect(stillAsked()).toBe(1);
+    expect(forceStill(null)).toBeNull();
+    const rest = readFileSync('src/app/rest.ts', 'utf8');
+    expect(rest).toContain('createStillRule(levels, ahead !== undefined ? ahead : stillFromAddress(location.search))');
   });
 
   it('the middle of a list is its median', () => {
@@ -350,7 +416,7 @@ describe('the still: the page', () => {
   it('a level set through the page entry is read from the scene, and opens the trials again', async () => {
     const { stillSamples } = await import('../src/app/rest');
     const p = pageOf('live');
-    const held: { level: 'high' | 'low' } = { level: 'high' };
+    const held: { level: 'high' | 'medium' } = { level: 'high' }; // not to Low: Low takes no still (row 129)
     const leveled = { ...scene, get level() { return held.level; } };
     let now = 0;
     let asked = 1;
@@ -361,7 +427,7 @@ describe('the still: the page', () => {
     };
     for (let i = 0; i < 400; i += 1) frame();
     expect(asked).toBe(1); // 2 was tried and closed
-    held.level = 'low';
+    held.level = 'medium';
     expect(frame()).toBe(1);
     let most = 0;
     for (let i = 0; i < 300; i += 1) most = Math.max(most, frame());
@@ -395,5 +461,39 @@ describe('the still: the two lines of src/main.ts', () => {
   it('the review word is read in src/app/rest.ts, not in src/main.ts', () => {
     expect(main).not.toMatch(/['"]still['"]/);
     expect(readFileSync(new URL('../src/app/rest.ts', import.meta.url), 'utf8')).toContain('REVIEW WORD');
+  });
+});
+
+// Row 130: the tool's check of the bytes says which of two renderers it found, and fails on anything else.
+describe('the bytes of the page of 1 sample beside the page of 4 (row 130)', () => {
+  const size = { width: 1440, height: 900 };
+  const buffer = 1440 * 900 * 8;
+  const at4 = { bytes: 80_000_000, bufferBytes: 30_000_000 };
+  it('the same number: the renderer that sums every frame in its buffer', () => {
+    const r = stillBuffer({ ...at4 }, at4, size, size);
+    expect(r).toMatchObject({ ok: true, found: 'same' });
+    expect(r.told).toContain('THE SAME NUMBER');
+  });
+  it('less at 1 by exactly width by height by 8 bytes: the buffer made by the first frame of more than one sample', () => {
+    const r = stillBuffer({ bytes: at4.bytes - buffer, bufferBytes: at4.bufferBytes }, at4, size, size);
+    expect(r).toMatchObject({ ok: true, found: 'less' });
+    expect(r.told).toContain(`the buffer is ${buffer} bytes`);
+    expect(buffer).toBe(10_368_000);
+    // The look builder's own number: 2400 by 1350 is 24.72 MB.
+    expect(((2400 * 1350 * 8) / 1024 / 1024).toFixed(2)).toBe('24.72');
+  });
+  it('anything else fails: a byte off, more at 1, other render buffers, two sizes, a page not read', () => {
+    expect(stillBuffer({ bytes: at4.bytes - buffer + 1, bufferBytes: at4.bufferBytes }, at4, size, size)).toMatchObject({ ok: false, found: null });
+    expect(stillBuffer({ bytes: at4.bytes - 1, bufferBytes: at4.bufferBytes }, at4, size, size).ok).toBe(false);
+    expect(stillBuffer({ bytes: at4.bytes + buffer, bufferBytes: at4.bufferBytes }, at4, size, size).ok).toBe(false);
+    expect(stillBuffer({ bytes: at4.bytes, bufferBytes: at4.bufferBytes - 4 }, at4, size, size).ok).toBe(false);
+    expect(stillBuffer({ bytes: at4.bytes - buffer, bufferBytes: at4.bufferBytes }, at4, { width: 1280, height: 720 }, size).ok).toBe(false);
+    expect(stillBuffer(null, at4, size, size).ok).toBe(false);
+    expect(stillBuffer({ ...at4 }, at4, null, size).ok).toBe(false);
+  });
+  it('the tool asks it of the two pages and holds no other word on those bytes', () => {
+    const tool = readFileSync(new URL('../tools/ui-rest.mjs', import.meta.url), 'utf8');
+    expect(tool).toContain('const found = stillBuffer(bytes1, bytes4, drawn1, drawn4);');
+    expect(tool).not.toContain('bytes1.bytes === bytes4.bytes');
   });
 });
