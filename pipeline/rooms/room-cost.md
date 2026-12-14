@@ -87,3 +87,23 @@ candle glass 96; all six together 153.
 
 Under 6268 ms (again 6453; the play is about 200): the split logs' lines 532, the brick's 524, the stone's 423,
 the boards' 364, the rug's 314, the knit's 212. Each is paid by every dot of every piece.
+
+## Read 5, one term left out of the shared program as shipped (MEASURED, 09:50 to 09:56)
+
+This sitting ran slower than the others: as shipped drew 6681, 7073, 6954 and 6698 ms in it, so each line is a
+range, under the least and under the most of those. The baked sheets out 5835 (850 to 1240 under); the five rule
+lights out 6140 (540 to 930); the hide's own lines out 6220 (460 to 850); the candles out 6314 (370 to 760); the
+chair's block out 6393 (290 to 680); the beam's own lines out 6586 (95 to 490). Every kind's own lines out: 2394
+(the picture is then wrong; it shows what the shared light alone costs with no kind's lines beside it).
+
+## What the reads say (REASONED from them)
+
+1. The room's seconds are not any one material's. The dearest materials are the ones that cover the most dots,
+   and each dot pays for the lines of all twenty kinds. With the kind a constant the same picture draws in 1.76 s
+   where it drew 6.2 s.
+2. Of the 1.3 s then left over the stand-ins, no one term holds more than about 0.17 s.
+3. The drape's thirty reads of the tree's sheet cost 0.10 s as shipped, paid by every dot, and nothing that can
+   be measured once the kind is a constant (Decision (206) point 3).
+
+Not read: what a card pays for the shared program; the middle and the low level's pages; `npm run measure --
+--budget --look room`.
