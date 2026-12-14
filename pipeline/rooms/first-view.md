@@ -233,3 +233,7 @@ e48f62aed5bf9ef7 (2759 dots, greatest step 3).
 Open, not chased (the held point of Decision (274) point 5, after row 138): with the lamps out the wall stands
 under the approved, the box's mean 152.4 120.5 85.6 against 163.4 126.4 93.7 and the corner's read 0.425
 against 0.529.
+
+After the merge of main at d9c0d88 (ea6bb82), read at 1:00 PM MT, Dec 14: the hero lens lit hashes
+f62f8390a4cc21d8 and lamps out 742432050e814c03 (look=all). Against e32922a's pictures 79,451 and 78,793 dots
+differ: main's fir, not the room. No proof is restated on these before the 41st batch stands on main.
