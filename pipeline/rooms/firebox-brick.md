@@ -46,3 +46,21 @@ line and in depth, rounded where two meet; its faces carry a fine light speckle 
 one end on some bricks; a broad slanted stain crosses the cheek with a hard lower edge. Ours: joints ruled, of one
 width and one depth; every face carries the same net of dark flecks; no light speckle; the stain soft and low at
 the cheek's back corner.
+
+## The names and the bars, by decision 185
+
+The box of J, S and W lies on the far cheek; the dark part over and left of the flames is the back under the
+head. The joints' share of rows is struck. In its place stands the bed joint's width at half its depth, read at
+the approved's own size, in each state inside 0.8 of the approved's to the head's own: lit 2.1 to 3.5 dots, tree
+dark 2.6 to 3.6, lamps out 2.7 to 3.8. The joints are to grow shallower, not broader.
+
+The bars of drawing 1, lit: joint over face 0.55 to 0.95; the faces' R over G 2.2 to 2.8 and R over B 12 to 26;
+the face light 0.40 to 0.54; the back's top over the far cheek's top 0.09 to 0.16; the far cheek's top light 0.27
+to 0.34. Every number of J and S is to come nearer the approved's than the head's in each state where it was read,
+the lamps out reads among them (face light 0.064 / 0.025, R over G 4.89 / 5.75, R over B 33.4 / 74.9).
+
+W is judged by eye on a sheet made as picture 436, on four things: the joints waver in line and depth and round
+where they meet; a fine pale speckle lies on the faces; ours carry one repeating net of dark flecks; bricks differ
+one from the next. The slanted stain is S and is kept for a later drawing.
+
+A lack of its own, nothing drawn for it now: the bright strip of rough stone at the mouth's inner edge.
