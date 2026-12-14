@@ -23,7 +23,7 @@
       "0": 0.67,
       "1": 0.18,
       "2": 29.73,
-      "3": 32.97
+      "3": 33.05
     }
   },
   "reading": {
@@ -31,8 +31,8 @@
     "lowest": null,
     "note": "builder's own reading, not reviewed"
   },
-  "lastTickAt": "2026-12-14T20:20:08.594Z",
-  "lastStatusAt": "2026-12-14T20:05:14.598Z",
+  "lastTickAt": "2026-12-14T20:24:55.896Z",
+  "lastStatusAt": "2026-12-14T20:24:55.896Z",
   "log": [
     {
       "at": "2026-12-11T00:48:23.537Z",
