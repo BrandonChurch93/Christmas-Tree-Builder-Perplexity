@@ -14,12 +14,16 @@ export interface TwigLevelRule {
 
 /**
  * The real parts that can be switched on while the page draws stand-ins by default, and after them the trials: a
- * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
- * its own name does (?look=fraser,lights,boughs).
+ * trial is a variant of a real part that is shown, and answers to its own name (?look=fraser,lights,boughs).
+ * The kept list (LOOK_KEPT) is the trials that are kept: the word `all` switches them on with the three real parts,
+ * so the page's Real units switch shows them (decision (129)). `all` switches no other trial on. A kept word still
+ * answers to its own name.
  */
 export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
 export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam'];
+/** The kept list: the trials the word `all` switches on. */
+export const LOOK_KEPT: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -37,13 +41,20 @@ export function lookOn(part: LookPart): boolean {
 export interface HaloNumbers { readonly rows: number; readonly from: number; readonly cap: number; readonly gain: readonly number[]; readonly most: readonly number[] }
 let haloSparked: HaloNumbers | null = null;
 
+/**
+ * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a kept trial by
+ * its name or by `all`, every other trial by its own name alone. `names` is the look word of an address, split.
+ */
+export function lookAsked(names: readonly string[]): LookPart[] {
+  const all = names.includes('all');
+  return [...LOOK_PARTS.filter((part) => all || names.includes(part)), ...LOOK_TRIALS.filter((part) => names.includes(part) || (all && LOOK_KEPT.includes(part)))];
+}
+
 /** Reads the switches from a page address: ?look=fraser, ?look=lights, a comma list, or ?look=all. */
 export function lookFromAddress(search: string): void {
   const asked = new URLSearchParams(search).get('look');
   if (!asked) return;
-  const names = asked.split(',').map((n) => n.trim());
-  for (const part of LOOK_PARTS) if (names.includes('all') || names.includes(part)) switchedOn.add(part);
-  for (const part of LOOK_TRIALS) if (names.includes(part)) switchedOn.add(part);
+  for (const part of lookAsked(asked.split(',').map((n) => n.trim()))) switchedOn.add(part);
 }
 
 /**
@@ -160,8 +171,8 @@ export const lookSettings = {
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
       /**
-       * The same share with the look word `lowseat` on (a trial that is off): the winding ends lower on the
-       * leader, so that a topper's seat stands about 0.095 of its own height over the top whorl, as the star's
+       * The same share with the look word `lowseat` on (a kept trial: off by itself, on under the word all): the
+       * winding ends lower on the leader, so that a topper's seat stands about 0.095 of its own height over the top whorl, as the star's
        * foot does in the approved picture of the dressed tree (0.097 at 6 ft, 0.093 at 7.5 ft). Nothing of the
        * growth moves with it. layTop() hands the share in force.
        */
@@ -687,8 +698,8 @@ export const lookSettings = {
      */
     farLight: { round: 0.3, through: 0 },
     /**
-     * The tuft under a topper (the look word `tuft`, a trial that is off; the seat's third variant). On S1e the
-     * star's sleeve stands in a fine dense tuft: no bare stick shows under it, and the top whorl is full. The tuft
+     * The tuft under a topper (the look word `tuft`, a kept trial, off by itself and on under the word all; the
+     * seat's third variant). On S1e the star's sleeve stands in a fine dense tuft: no bare stick shows under it, and the top whorl is full. The tuft
      * is drawn only, and only while a topper stands on the tree: the growth, the strand and the hang points do not
      * know it, it casts no shade, and with no topper the tree is drawn as with the word off. Every shoot of it is
      * a twig of the drawing's own (src/world/tree/fraser.ts, tuftTwigs), no longer than the top whorl's.
@@ -833,8 +844,8 @@ export const lookSettings = {
      */
     fireLeast: 0.613,
     /**
-     * The young limb wood at the top (the look word `topwood`, a trial that is off): the make draws the limbs of
-     * the top whorls pale and tan (the bark's youngWood) and gives them a bulb's whole light, so under the bulbs
+     * The young limb wood at the top (the look word `topwood`, a kept trial: off by itself, on under the word
+     * all): the make draws the limbs of the top whorls pale and tan (the bark's youngWood) and gives them a bulb's whole light, so under the bulbs
      * they stand as pale sticks, where S1e's top shows no wood. Under the word that wood has the twig stem's
      * brown (colour.stem), times tone, and takes the share pool of a bulb's light. The limbs alone: no needle and
      * no twig is touched.

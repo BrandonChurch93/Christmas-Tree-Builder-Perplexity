@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { farRule, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { farRule, LOOK_KEPT, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { farOfOne } from '../src/world/lights/pool';
 
 const FAR = lookSettings.lights.far;
@@ -14,6 +14,7 @@ describe('the far light carried further between the bulbs: a trial behind the wo
     expect(LOOK_TRIALS).toContain('carry');
     lookFromAddress('?look=all');
     expect(lookOn('carry')).toBe(false);
+    for (const word of LOOK_KEPT) setLook(word, false);
   });
 
   it('with the word off the rule is the lights own, the very same', () => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { BULB_FLOATS, windStrand } from '../src/world/lights/strand';
 import { topperSeat } from '../src/world/tree/build';
 import { buildFraserTwigs, drawnTwigs, sleeveFoot, tuftTwigs } from '../src/world/tree/fraser';
@@ -48,9 +48,13 @@ const drawn = (ft: number, seat: number | null = null): { materials: THREE.Shade
 const materials = (ft: number): THREE.ShaderMaterial[] => drawn(ft).materials;
 
 describe('the tuft under a topper: a trial behind the word tuft', () => {
-  it('is a trial word that is off, and no word of all turns it on', () => {
+  it('is a kept trial: off by itself, and switched on by its own name and by the word all', () => {
     expect(LOOK_TRIALS).toContain('tuft');
+    expect(LOOK_KEPT).toContain('tuft');
+    expect(lookOn('tuft')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('tuft')).toBe(true);
+    for (const word of LOOK_KEPT) setLook(word, false);
     expect(lookOn('tuft')).toBe(false);
     setLook('fraser', false);
     setLook('lights', false);

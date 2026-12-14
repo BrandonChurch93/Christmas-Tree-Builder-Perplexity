@@ -187,7 +187,7 @@ async function hangDesigns(look, views) {
   }
   const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
   await withModules(async (load) => {
-    const { setLook, lookSettings, LOOK_TRIALS } = await load('/src/core/lookSettings.ts');
+    const { setLook, lookSettings, LOOK_TRIALS, lookAsked } = await load('/src/core/lookSettings.ts');
     const { growTree, hangBeforeAt, hangPoint, reachAt, TWIG_FLOATS, HANG_DROP } = await load('/src/world/tree/grow.ts');
     const { ballsOf, FIRST_COLOUR } = await load('/src/scenes/filmDriver.ts');
     const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
@@ -207,9 +207,11 @@ async function hangDesigns(look, views) {
     const pick = lookSettings.fraser.hangPick;
     const most = pick.rungs[1];
     setLook('fraser', true);
-    setLook('lights', look.split(',').includes('lights'));
     // A trial word of the look is set here as the page reads it, so the tree grown here is the page's.
-    for (const word of LOOK_TRIALS) setLook(word, look.split(',').map((w) => w.trim()).includes(word));
+    // The word all switches the lights and the kept list on, as on the page (lookAsked).
+    const asked = lookAsked(look.split(',').map((w) => w.trim()));
+    setLook('lights', asked.includes('lights'));
+    for (const word of LOOK_TRIALS) setLook(word, asked.includes(word));
     for (const v of views) {
       pick.on = true;
       const tree = growTree('fraser', v.heightFt, config.seed);

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { growTree } from '../src/world/tree/grow';
 import { KIND_BUD, KIND_FLAT_NEEDLE, KIND_NEEDLE, KIND_STEM, makeTwig, type TwigModel } from '../src/world/tree/twig';
 
@@ -25,6 +25,7 @@ describe('the make of a young shoot: a trial behind the word shoot', () => {
     expect(LOOK_TRIALS).toContain('shoot');
     lookFromAddress('?look=all');
     expect(lookOn('shoot')).toBe(false);
+    for (const word of LOOK_KEPT) setLook(word, false);
   });
 
   it('with the word off makes every level as it stands, and with it on the same twig again', () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { shootPicture } from '../src/world/tree/twig';
 
 const F = lookSettings.fraser;
@@ -26,6 +26,7 @@ describe('the pale line down a far shoot: a trial behind the word midrib', () =>
     expect(LOOK_TRIALS).toContain('midrib');
     lookFromAddress('?look=all');
     expect(lookOn('midrib')).toBe(false);
+    for (const word of LOOK_KEPT) setLook(word, false);
   });
 
   it('with the word off the picture is the one that stands, before and after the word was on', () => {

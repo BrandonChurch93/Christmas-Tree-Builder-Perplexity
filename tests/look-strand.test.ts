@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
 import { airToWood, tipsAt } from '../src/world/lights/lay';
 import { BULB_FLOATS, WIRE_FLOATS, strandIsReal, windStrand, type Strand } from '../src/world/lights/strand';
 import { growTree, reachAt } from '../src/world/tree/grow';
@@ -55,6 +55,7 @@ describe('the word for the real strand of lights', () => {
     setLook('lights', false);
     lookFromAddress('?look=all');
     expect(lookSettings.lights.real).toBe(true);
+    for (const word of LOOK_KEPT) setLook(word, false);
   });
 
   it('leaves every strand as it was while it is off, the fir real or not', () => {
