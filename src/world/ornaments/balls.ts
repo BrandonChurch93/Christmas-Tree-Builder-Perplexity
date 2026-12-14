@@ -994,6 +994,13 @@ float scuffLines(vec2 p, float wide, float seed) {
 }
 
 void main() {
+  // The ball's number comes to a pixel over a triangle, and may be a last place off from one pixel to the next. A
+  // hash of it moves by a few hundredths with that last place, so a speck whose cell's hash lies that near its
+  // share was there at one pixel and not at its neighbour, cut along the triangle; and a rule of the whole ball
+  // (how worn it is) could say most at one pixel and none at the next. So the whole number the ball was given is
+  // taken back out of it, and every seed of a hash is of that: the same at every pixel of the ball. The soft
+  // clouds read the number as it comes: a last place moves them by nothing that is seen.
+  float own = floor(vWhat.y / ${AGE_STEP} + 0.5) * ${AGE_STEP};
   vec3 eye = normalize(cameraPosition - vWorld);
   vec3 n = normalize(vNormal);
   // How far the face turns from one pixel to the next: about 1 on a wire three pixels wide, 0.1 on one thirty wide.
@@ -1040,8 +1047,8 @@ void main() {
     float low = min(floor(level), uGlitter.w);
     float into = level < uGlitter.w ? smoothstep(0.0, 1.0, level - low) : 0.0;
     float cells = uGlitter.x * exp2(-low);
-    vec3 lit = flake(b, cells, px * cells, n, side, up, eye, vWhat.y + 13.0 * low);
-    if (into > 0.0) lit = mix(lit, flake(b, 0.5 * cells, 0.5 * px * cells, n, side, up, eye, vWhat.y + 13.0 * (low + 1.0)), into);
+    vec3 lit = flake(b, cells, px * cells, n, side, up, eye, own + 13.0 * low);
+    if (into > 0.0) lit = mix(lit, flake(b, 0.5 * cells, 0.5 * px * cells, n, side, up, eye, own + 13.0 * (low + 1.0)), into);
     // At the rim a flake is seen edge on and is narrower than a pixel whatever its cell: there too the flakes run
     // into their gleam.
     float off = max(smoothstep(uGlitter.w, uGlitter.w + 1.0, level), smoothstep(uGlitterRim.x, uGlitterRim.y, 1.0 - dot(n, eye)));
@@ -1103,7 +1110,7 @@ void main() {
     float pitFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b * uPits.x)));
     // The pits stand in clusters, as M2 has them: a slow cloud says where they are many and where none.
     vec3 bp = vec3(0.6 * b.x + 0.8 * b.y, -0.48 * b.x + 0.36 * b.y + 0.8 * b.z, 0.64 * b.x - 0.48 * b.y + 0.6 * b.z);
-    float pit = pitFine * speck(bp * uPits.x, uPits.y * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uPits.z, vWhat.y);
+    float pit = pitFine * speck(bp * uPits.x, uPits.y * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uPits.z, own);
     col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), uPitKeeps, pit);
     if (old) {
       // The old silvering. Over all a veil of the room's soft light in the lacquer's own colour: the milk of O2's
@@ -1118,21 +1125,18 @@ void main() {
       float many = max(smoothstep(0.3, 0.7, cloud(b * 3.1 + vWhat.y * 1.9)), uOldEdge.y * flakes);
       float few = smoothstep(0.35, 0.7, cloud(b * 1.7 + vWhat.y * 2.7));
       vec3 fineOf = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldCells);
-      float gone = fineOf.x * speck(bq * uOldCells.x, uOldShare.x * many, uOldSize.x, vWhat.y + 21.0);
+      float gone = fineOf.x * speck(bq * uOldCells.x, uOldShare.x * many, uOldSize.x, own + 21.0);
       // The wider two are ragged: their places are pushed about by a cloud a little finer than they are.
       vec3 rag = vec3(cloud(b * uOldCells.z * 2.3 + vWhat.y + 3.0), cloud(b * uOldCells.z * 2.3 + vWhat.y + 11.0), cloud(b * uOldCells.z * 2.3 + vWhat.y + 19.0)) - 0.5;
       vec3 ragMid = vec3(cloud(b * uOldCells.y * 2.3 + vWhat.y + 5.0), cloud(b * uOldCells.y * 2.3 + vWhat.y + 13.0), cloud(b * uOldCells.y * 2.3 + vWhat.y + 23.0)) - 0.5;
-      gone = max(gone, fineOf.y * speck(bp * uOldCells.y + 0.5 * ragMid, uOldShare.y * many, uOldSize.y, vWhat.y + 37.0));
-      gone = max(gone, fineOf.z * speck(bq.zxy * uOldCells.z + 0.7 * rag, uOldShare.z * few, uOldSize.z, vWhat.y + 53.0));
+      gone = max(gone, fineOf.y * speck(bp * uOldCells.y + 0.5 * ragMid, uOldShare.y * many, uOldSize.y, own + 37.0));
+      gone = max(gone, fineOf.z * speck(bq.zxy * uOldCells.z + 0.7 * rag, uOldShare.z * few, uOldSize.z, own + 53.0));
       col = mix(col, soft * pow(vLacquer, vec3(uOldGone.y)) * uOldGone.x, gone);
       // The worn lacquer of O1's fourth tile: one ragged place where the lacquer is gone and the silver stands
       // bare, grey and dull. How much of it a ball has is a number of the ball, and so is where it lies; the
       // place is as wide as a round patch that fills that share of the ball's face inside 0.85 of its radius.
-      // The ball's number comes to a pixel over a triangle, and may be a last place off from one pixel to the
-      // next; a hash of it can then say most worn at one pixel and not worn at its neighbour. So the whole number
-      // the ball was given is taken back out of it, and its wear and where that lies are of that: the same at
-      // every pixel of the ball.
-      float own = floor(vWhat.y / ${AGE_STEP} + 0.5) * ${AGE_STEP};
+      // Its wear and where that lies are of the ball's whole number (own, at the head of main): the same at every
+      // pixel of the ball.
       float wear = mix(uOldBare.x, uOldBare.y, hash3(vec3(own, 4.3, 5.1)));
       float reach = asin(sqrt(clamp(0.7225 * wear, 0.0, 1.0)));
       float about = 6.2832 * hash3(vec3(own, 8.3, 3.3));
@@ -1154,22 +1158,22 @@ void main() {
       // ball alone: where the share of cells is none, no cell is asked (one in two thousand would answer).
       float ring = step(1e-3, wear) * (1.0 - smoothstep(1.0, 1.0 + uOldIsles.w, far));
       float isleFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldIsles.x);
-      bare = max(bare, isleFine * step(1e-3, ring) * speck(bq.yzx * uOldIsles.x + uOldSilver.w * rag, uOldIsles.y * ring, uOldIsles.z, vWhat.y + 83.0));
+      bare = max(bare, isleFine * step(1e-3, ring) * speck(bq.yzx * uOldIsles.x + uOldSilver.w * rag, uOldIsles.y * ring, uOldIsles.z, own + 83.0));
       float hazeFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldHaze.z);
       float haze = smoothstep(uOldHaze.x, uOldHaze.y, b.y) * wear / max(uOldBare.y, 1e-3);
-      bare = max(bare, hazeFine * step(1e-3, haze) * speck(bp.zxy * uOldHaze.z, uOldHaze.w * haze, uOldIsles.z, vWhat.y + 97.0));
+      bare = max(bare, hazeFine * step(1e-3, haze) * speck(bp.zxy * uOldHaze.z, uOldHaze.w * haze, uOldIsles.z, own + 97.0));
       // The spots stay in it as islands of lacquer. The bare silver is no mirror: it is a dull face, lit by what
       // falls on it from all its side of the room (as the crown's sheet is, so it is not black where it faces a
       // dark place), with a share of the soft copy, in its own grey, under the face of the glass.
       // Islands of lacquer are left in it too, small and many, ragged as the spots are.
       float leftFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldLeft.x);
-      bare *= 1.0 - leftFine * speck(bq.zxy * uOldLeft.x + uOldSilver.w * rag.zxy, uOldLeft.y, uOldLeft.z, vWhat.y + 89.0);
+      bare *= 1.0 - leftFine * speck(bq.zxy * uOldLeft.x + uOldSilver.w * rag.zxy, uOldLeft.y, uOldLeft.z, own + 89.0);
       bare *= 1.0 - gone;
       // The bare silver is thin where the silvering is thin: the slow clouds darken it as they do the mirror.
       if (bare > 0.0) col = mix(col, seen * face + (1.0 - face) * uOldSilver.rgb * (1.0 - thin.y * smoothstep(0.35, 0.8, m)) * mix(fallsOn(vWorld, n, uLods - 1.0), dim, uOldBare.z), bare);
       // Chips where the lacquer is gone and the silver shows uncoloured: the white specks of O3's drop.
       float chipFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldChips.x);
-      float chip = chipFine * speck(bp.yzx * uOldChips.x, uOldChips.y, uOldChips.z, vWhat.y + 71.0);
+      float chip = chipFine * speck(bp.yzx * uOldChips.x, uOldChips.y, uOldChips.z, own + 71.0);
       col = mix(col, (seen + soft) * uOldChips.w, chip);
       // The silvering stands inside a wall of clear glass: outside its edge the ball is the glass and its lacquer.
       // It mirrors the room as plain glass does and shows the lacquer in the room's soft light.
@@ -1181,7 +1185,7 @@ void main() {
     float band = smoothstep(uDustAt.x, uDustAt.y, b.y);
     float lies = uDust.y * band * band;
     float dustFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(lay)));
-    float dust = dustFine * max(dustSpecks(lay, lies, uDust.z, vWhat.y + 3.1), uHair.w * dustHairs(lay * uHair.x + 4.7, uHair.y * band, uHairIs, vWhat.y + 8.7));
+    float dust = dustFine * max(dustSpecks(lay, lies, uDust.z, own + 3.1), uHair.w * dustHairs(lay * uHair.x + 4.7, uHair.y * band, uHairIs, own + 8.7));
     col = mix(col, soft * uDust.w, dust);
   } else {
     // The pressed brass sheet, the brass wire of the loop, the steel wire of the hook. The sheet is dull: most of
@@ -1298,7 +1302,7 @@ void main() {
       // beside, some bright and some dark. A line thinner than a pixel is drawn a pixel wide and as much fainter,
       // and none at all from far off.
       vec2 at = vec2(atan(vField.z, vField.x), vField.y);
-      float turned = at.x - (hash3(vec3(vWhat.y, 3.3, 8.1)) - 0.5) * 6.2831853;
+      float turned = at.x - (hash3(vec3(own, 3.3, 8.1)) - 0.5) * 6.2831853;
       turned -= 6.2831853 * floor(turned / 6.2831853 + 0.5);
       vec2 from = vec2(turned, at.y - 0.5 * (uScratchIs.x + uScratchIs.y));
       float haze = (1.0 - smoothstep(0.45, 1.0, length(from / uScuff.xy))) * smoothstep(0.2, 0.55, cloud(vField * 6.0 + vWhat.y * 0.9));
@@ -1306,14 +1310,14 @@ void main() {
       float px = length(fwidth(vField));
       float wide = max(uScratch.z, px);
       float fine = uScratch.z / wide * (1.0 - smoothstep(2.0, 5.0, px / uScratch.z));
-      vec2 mark = scratches(at, wide, vWhat.y) * vec2(fine, 1.0);
+      vec2 mark = scratches(at, wide, own) * vec2(fine, 1.0);
       col = mix(col, mark.y > 0.5 ? room(vWorld, n, uLods - 1.0) * metal * uScuff.w : col * uScuff.z, mark.x);
-      col = mix(col, col * uScuff.z, fine * scuffLines(from, wide, vWhat.y));
+      col = mix(col, col * uScuff.z, fine * scuffLines(from, wide, own));
     }
     if (sheet) {
       // Dust lies on the cap's own top as on the shoulder.
       vec2 lay = vField.xz * uDust.x;
-      float dust = (1.0 - smoothstep(0.12, 0.45, length(fwidth(lay)))) * dustSpecks(lay, uDust.y * smoothstep(0.6, 0.9, up), uDust.z, vWhat.y + 5.9);
+      float dust = (1.0 - smoothstep(0.12, 0.45, length(fwidth(lay)))) * dustSpecks(lay, uDust.y * smoothstep(0.6, 0.9, up), uDust.z, own + 5.9);
       col = mix(col, room(vWorld, n, uLods - 2.0) * uDust.w, dust);
     }
   }

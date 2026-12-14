@@ -112,7 +112,8 @@ describe('the real glass balls', () => {
       'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldGone', 'uOldHaze', 'uOldIsles', 'uOldLeft', 'uOldMilk', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldThin', 'uOldWall', 'uOldWorn', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
-    // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
+    // lay) and its own number (vWhat.y as it comes for a soft cloud; own, the whole number taken back out of it, for
+    // the seed of a hash): never the place in the room, the lens or a frame's number.
     const laid = text.split('\n').filter((line) => /(speck|cloud|dustSpecks|dustHairs)\(/.test(line) && !/^(float|vec3) \w+\(/.test(line.trim()) && !line.trim().startsWith('//'));
     // Twenty such lines: where the glitter's flakes are fewer, the mottling, the pits, the dust of the shoulder, the
     // pebbling of the crown's pressed tabs, the dark patches of the brass, the scuffed patch of the plain cup, the dust of the cap's top; and eleven of the old
@@ -122,7 +123,7 @@ describe('the real glass balls', () => {
     expect(laid.length).toBe(20);
     for (const line of laid) {
       if (/hash3\(/.test(line)) continue;
-      expect(line).toMatch(/vWhat\.y/);
+      expect(line).toMatch(/vWhat\.y|\bown\b/);
       expect(line).not.toMatch(/vWorld|cameraPosition|gl_FragCoord|uTakenAt/);
     }
     // With its share at 0 the dust is not drawn at all: both of its rules hand back nothing before they ask the grid.
@@ -294,7 +295,35 @@ describe('the real glass balls', () => {
     expect(aged).toContain('float wear = mix(uOldBare.x, uOldBare.y, hash3(vec3(own, 4.3, 5.1)));');
     // Of the whole number the ball was given, taken back out of what a pixel is told: a number that is a last
     // place off from one pixel to the next must not make a ball most worn here and not worn beside it.
-    expect(aged).toContain('float own = floor(vWhat.y / 0.37 + 0.5) * 0.37;');
+    // (The cure of Dec 13, 8:35 PM MT, on the lead's word of 7:48 PM MT: taken back once at the head of main, for
+    // every seed of a hash and not the wear's alone. A hash moves by 0.015 to 0.05 with a last place of the number,
+    // MEASURED, so a speck whose cell's hash lay that near its share was cut along a triangle. The gate: one line
+    // takes the number back, and no call that hashes a seed is handed the number as it comes: 15 seeds of specks,
+    // dust, hairs, flakes, scratches and scuffs, and the hash that turns the scuff.)
+    expect(text.split('float own = floor(vWhat.y / 0.37 + 0.5) * 0.37;').length).toBe(2);
+    const body = text.slice(text.indexOf('float own = floor(vWhat.y / 0.37 + 0.5) * 0.37;'));
+    let seeds = 0;
+    for (const name of ['speck', 'dustSpecks', 'dustHairs', 'flake', 'scratches', 'scuffLines']) {
+      for (let at = body.indexOf(`${name}(`); at >= 0; at = body.indexOf(`${name}(`, at + 1)) {
+        if (/[A-Za-z0-9_]/.test(body[at - 1] ?? '')) continue;
+        let deep = 0;
+        let end = at + name.length;
+        let comma = -1;
+        for (; end < body.length; end += 1) {
+          const c = body[end];
+          if (c === '(') deep += 1;
+          else if (c === ')') { deep -= 1; if (deep === 0) break; }
+          else if (c === ',' && deep === 1) comma = end;
+        }
+        const seed = body.slice(comma + 1, end);
+        expect(seed, body.slice(at, end + 1)).not.toContain('vWhat');
+        expect(seed, body.slice(at, end + 1)).toMatch(/^ own( \+ [0-9.]+( \* (low|\(low \+ 1\.0\)))?)?$/);
+        seeds += 1;
+      }
+    }
+    expect(seeds).toBe(15);
+    expect(body).toContain('hash3(vec3(own, 3.3, 8.1))');
+    expect(body).not.toMatch(/hash3\(vec3\(vWhat/);
     expect(ageSeedOf({ seed: 396 })).toBeCloseTo(396 * 0.37, 9);
     expect(aged).toContain('float reach = asin(sqrt(clamp(0.7225 * wear, 0.0, 1.0)));');
     for (const line of aged.split('\n').filter((l) => /float (about|high) =/.test(l))) expect(line).toContain('hash3(vec3(own, ');
@@ -353,7 +382,7 @@ describe('the real glass balls', () => {
     const glitter = text.slice(from, to);
     // The field is the ball's own: the place on the ball as the ball itself has it, and the ball's own number.
     expect(glitter).toContain('vec3 b = normalize(vField);');
-    expect(glitter).toContain('flake(b, cells, px * cells, n, side, up, eye, vWhat.y + 13.0 * low)');
+    expect(glitter).toContain('flake(b, cells, px * cells, n, side, up, eye, own + 13.0 * low)');
     expect(glitter).not.toMatch(/uTime|gl_FragCoord|uTakenAt|uWave/);
     // One flake: where it is in its cell, how it leans and how bright it is are numbers of its cell and the ball's
     // alone. Neither the lens nor the place in the room is read before the flake's mirrored line is.
