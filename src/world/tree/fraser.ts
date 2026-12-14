@@ -394,6 +394,11 @@ void main() {
     float paler = card ? 0.0 : uPale.y * (1.0 - uShine) * outer;
     float young = clamp(vOpen.y * vOpen.y * (0.6 + 0.4 * vTwig.x) + 0.3 * vTwig.y + 0.2 * (card ? 0.5 : vNeedle.w) - 0.25 + paler, 0.0, 1.0);
     vec3 top = mix(uTop, uTopYoung, young);
+#ifdef CARD_EDGE
+    // Step B: a far shoot stands for needles of the word needle's make, whose upper sides grow lighter at their
+    // edges: the mean of that over a needle's breadth.
+    if (card) top = mix(top, uTopYoung * 1.3, float(CARD_EDGE));
+#endif
     // The two silver bands take a little over half of the under side; a far card carries the same share.
     float bands = smoothstep(${BANDS[0]}, ${BANDS[1]}, across) * (1.0 - smoothstep(${BANDS[2]}, ${BANDS[3]}, across)) * smoothstep(0.04, 0.14, along);
 #ifdef BLADE_END
@@ -401,7 +406,19 @@ void main() {
     // faces forward and takes a lamp before the needle, shows no silver fleck.
     bands *= 1.0 - smoothstep(float(BLADE_BAND_FROM), float(BLADE_BAND_TO), along);
 #endif
+#ifdef BAND_BETWEEN
+    // The look word bandpaint: the green of the under side beside and between its two bands is deeper, so the
+    // pale lines stand over it as far as they do on M1. A far card keeps its own.
+    vec3 under = mix(uUnder * float(BAND_BETWEEN), uBand, bands * 0.9);
+#else
     vec3 under = mix(uUnder, uBand, card ? ${BAND_FAR} : bands * 0.9);
+#endif
+#ifdef FAR_BAND_BETWEEN
+    // The same paint on a far shoot (step B): its under side is the mean of the real needle's, the deeper green
+    // beside the bands with the bands' own share over it. Without it a far shoot stood paler than the needles
+    // it stands for. Under the word blade the bands die away before the needle's end, so their share is less.
+    if (card) under = mix(uUnder * float(FAR_BAND_BETWEEN), uBand, ${BAND_FAR} * float(FAR_BAND_KEPT));
+#endif
     // A far card knows from its picture how much of a place shows upper sides; seen from behind it is the rest.
     // A far card knows from its picture how much of a place shows upper sides when the lens stands well over the
     // shoot. The needles sweep up off the shoot, so a lens near the shoot's own plane sees upper sides and under
@@ -474,6 +491,13 @@ void main() {
     sheen = isTop * middle;
     // The tone of a far shoot's needles comes with its picture, and so does its stem, in the stem's own colour.
     if (card) {
+#ifdef CARD_SKIN
+      // Step B, the word gleam on a far shoot: the mean over its needles of the skin's bloom and of each needle's
+      // own tone, hue and depth of green, as the real needles carry them at any width.
+      albedo = max(CARD_SKIN * albedo, 0.0);
+      albedoUpper = max(CARD_SKIN * albedoUpper, 0.0);
+      albedoLower = max(CARD_SKIN * albedoLower, 0.0);
+#endif
       albedo = mix(albedo * cardTone, uCardStem, cardLine * uCard.w);
       green = mix(green * cardTone, uCardStem, cardLine * uCard.w);
       // The stem is no side of a needle: it takes the lamp as the side of the shoot the lens sees does.
@@ -574,6 +598,9 @@ void main() {
   // down its middle.
   float underSeen = card ? uSilver.x * smoothstep(0.0, 0.35, dot(Nu, V)) * mix(uSilverFew.y, 1.0, pow(vTwig.z, uSilverFew.x)) * mix(uSilverFew.z, 1.0, vOpen.y * vOpen.y) * mix(1.0, uSilverEnd.y, smoothstep(uSilverEnd.x, 1.0, vOpen.y)) * grain * grain * (1.0 - cardLine) * smoothstep(uSilverOut.x, uSilverOut.y, abs(vNeedle.x)) : 0.0;
   vec3 silver = mix(uUnder, uBand, ${BAND_FAR});
+#ifdef FAR_BAND_BETWEEN
+  silver = mix(uUnder * float(FAR_BAND_BETWEEN), uBand, ${BAND_FAR} * float(FAR_BAND_KEPT));
+#endif
   float low = graze * graze * graze;
   // Where a far shoot's needles face many ways the mean of their facings is short: its shine is spread as wide as
   // they are, and as much weaker, so the whole of it stays what the needles one by one would give.
@@ -804,6 +831,71 @@ const needleLightDefines = (): Record<string, string> => {
 };
 /** Whether the needles' light is drawn: the word `gleam` with the word `needle`. The blade and its light go together. */
 export const needleLightOn = (): boolean => lookOn('needle') && lookOn('gleam');
+/**
+ * What a far shoot's card is told of its needles' under sides (step B), where a word moves them on the real
+ * needles: under `bandpaint` the share of its lightness the green beside the bands keeps, and under `blade` (with
+ * `needle`) the share of the bands left where they die away before the needle's end, the mean over its length.
+ * With neither word the card is told nothing and draws as it stood.
+ */
+export const farBandDefines = (): Record<string, string> => {
+  const F = lookSettings.fraser;
+  const paint = lookOn('bandpaint');
+  const blade = lookOn('needle') && lookOn('blade');
+  if (!paint && !blade) return {};
+  return { FAR_BAND_BETWEEN: (paint ? F.bandPaint.between : 1).toFixed(3), FAR_BAND_KEPT: (blade ? (F.bladeMake.bandEnd[0] + F.bladeMake.bandEnd[1]) / 2 : 1).toFixed(4) };
+};
+/** The mean over a needle's breadth of the word needle's fine shine line (1 inside line[0], 0 past line[1]). */
+const makeLine = (): number => (lookSettings.fraser.needleMake.shine.line[0] + lookSettings.fraser.needleMake.shine.line[1]) / 2;
+/**
+ * A far shoot's shine under the word `needle` (step B, decision (236), point 6): the mean over a needle's breadth
+ * of its thin shine line and of how much of the broad shine it lets through, by the make's own rule as the real
+ * needles draw it. Under the word `gleam` a real needle carries no line down its middle, so its far shoot has none.
+ * Without the word needle the two means stand as written (lookSettings.fraser.card.shine).
+ */
+export const cardShine = (): readonly [number, number] => {
+  const F = lookSettings.fraser;
+  if (!lookOn('needle')) return [F.card.shine[1], F.card.shine[2]];
+  const S = F.needleMake.shine;
+  return [needleLightOn() ? 0 : S.lineShare * makeLine(), 0.3 + (S.lineGloss - 0.3) * makeLine()];
+};
+/**
+ * What a far shoot's card is told of the needle's make and light under the word `needle` (step B). CARD_EDGE is
+ * the mean over a needle's breadth of how much lighter its upper side is at its edge. CARD_SKIN, under the word
+ * `gleam`, is the mean over the needles of what the gleam does to a needle's colour at any width: the skin's
+ * bloom, each needle's own tone and hue, and the deeper green of the darker ones. Each of those is a plain sum
+ * of the three colours, so their mean over the needles' own numbers (even from -1 to 1) is one table of nine.
+ * The round of the needle, its sky and its gleam are not given: a needle as narrow as those a far shoot stands
+ * for shows none of them (needleLight.fromPx).
+ */
+export const cardMakeDefines = (): Record<string, string> => {
+  const S = lookSettings.fraser.needleMake.shine;
+  const out: Record<string, string> = { CARD_EDGE: ((S.edge[1] * (1 - S.edge[0])) / 2).toFixed(4) };
+  if (!needleLightOn()) return out;
+  const all = lookSettings.fraser.needleLight;
+  const L = { ...all, ...all.variants[all.variant - 1]! };
+  const w = [0.2126, 0.7152, 0.0722] as const;
+  const mean = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const steps = 2000;
+  for (let i = 0; i < steps; i += 1) {
+    let own = ((i + 0.5) / steps) * 2 - 1;
+    if (own < 0) own *= L.dark;
+    const tone = Math.max(1 + L.tone * own, 0.15);
+    const scale = [tone * (1 + L.hue * own), tone, tone * (1 - 1.5 * L.hue * own)];
+    const deep = L.deep * Math.max(-own, 0);
+    // The colour c goes to c + bloom (w . c), then each channel by its scale, then away from its own grey.
+    for (let r = 0; r < 3; r += 1) {
+      for (let c = 0; c < 3; c += 1) {
+        const scaled = (k: number): number => scale[k]! * ((k === c ? 1 : 0) + L.bloom[k]! * w[c]!);
+        const grey = w[0] * scaled(0) + w[1] * scaled(1) + w[2] * scaled(2);
+        mean[r * 3 + c] = mean[r * 3 + c]! + ((1 + deep) * scaled(r) - deep * grey) / steps;
+      }
+    }
+  }
+  // The drawing's table is written column by column.
+  const cols = [0, 1, 2].map((c) => [0, 1, 2].map((r) => mean[r * 3 + c]!.toFixed(4)).join(', '));
+  out.CARD_SKIN = `mat3(${cols.join(', ')})`;
+  return out;
+};
 
 const ownMake = (): boolean => lookOn('shoot') && lookSettings.fraser.shootMake.ownMake;
 
@@ -1453,7 +1545,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uEdgeOn: { value: F.edgeOn },
     uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },
     uLevel: { value: 1 },
-    uCard: { value: new THREE.Vector4(F.card.shine[1], F.card.shine[2], F.card.picture.sharper, lookOn('midrib') ? F.midrib.line : forkedLook ? F.limbForks.stemShows : F.card.line) },
+    uCard: { value: new THREE.Vector4(cardShine()[0], cardShine()[1], F.card.picture.sharper, lookOn('midrib') ? F.midrib.line : forkedLook ? F.limbForks.stemShows : F.card.line) },
     tLean: { value: leanTex },
     uSample: sampleShare,
     uSquarely: { value: new THREE.Vector2(F.card.squarely, F.card.endOn) },
@@ -1504,7 +1596,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

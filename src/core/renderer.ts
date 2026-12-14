@@ -336,6 +336,17 @@ void main() {
 
 const GLOW_LEVELS = 6;
 
+/**
+ * How many of the glow's levels a halo takes, of `levels`: up to the last whose gain is over 0 in any of the rules
+ * given, and one at least. A level of gain 0 gives no light, and with none in use below it nothing is handed up
+ * through it, so it is not drawn: the picture is the same to the last bit (tests/core-renderer-mark.test.ts).
+ */
+export function haloLevelsUsed(levels: number, ...rules: readonly { readonly gain: readonly number[] }[]): number {
+  let used = 1;
+  for (const rule of rules) for (let i = used; i < levels; i++) if ((rule.gain[i] ?? 0) > 0) used = i + 1;
+  return used;
+}
+
 export class Renderer {
   readonly gl: THREE.WebGLRenderer;
   look: Look = { ...defaultLook };
@@ -525,7 +536,10 @@ export class Renderer {
     const d = this.downMarkMat.uniforms;
     const texel = d.uTexel!.value as THREE.Vector2;
     let from = picture;
-    const steps = [...this.haloSteps, ...this.down];
+    // Only the levels in use are drawn (haloLevelsUsed): the bulbs' and every other bright thing's together.
+    const used = haloLevelsUsed(GLOW_LEVELS, halo, kept);
+    const whole = used === GLOW_LEVELS;
+    const steps = [...this.haloSteps, ...this.down.slice(0, used)];
     for (let i = 0; i < steps.length; i++) {
       const to = steps[i]!;
       // The last step to the halo's rows and the halo's first level stand as on a picture of twice their rows.
@@ -539,15 +553,18 @@ export class Renderer {
       from = to;
     }
     const u = this.upMarkMat.uniforms;
-    const top = GLOW_LEVELS - 2;
+    // With every level in use the smallest comes in beside the one above it. With fewer, the last level in use is
+    // ruled alone: what would be handed up to it is nothing, so it is read times 0.
+    const top = whole ? GLOW_LEVELS - 2 : used - 1;
     for (let i = top; i >= 0; i--) {
       const to = this.up[i]!;
       u.tMap!.value = from.texture;
       u.tAdd!.value = this.down[i]!.texture;
       (u.uTexel!.value as THREE.Vector2).set(1 / from.width, 1 / from.height);
       // The smallest level comes in by its own rules once; after that what is handed up is already ruled.
-      (u.uHalo!.value as THREE.Vector4).set(halo.gain[i]!, halo.most[i]!, i === top ? halo.gain[i + 1]! : 1, i === top ? halo.most[i + 1]! : 0);
-      (u.uKept!.value as THREE.Vector4).set(kept.gain[i]!, kept.most[i]!, i === top ? kept.gain[i + 1]! : 1, i === top ? kept.most[i + 1]! : 0);
+      const below = (r: HaloNumbers): readonly [number, number] => (i !== top ? [1, 0] : whole ? [r.gain[i + 1]!, r.most[i + 1]!] : [0, 0]);
+      (u.uHalo!.value as THREE.Vector4).set(halo.gain[i]!, halo.most[i]!, ...below(halo));
+      (u.uKept!.value as THREE.Vector4).set(kept.gain[i]!, kept.most[i]!, ...below(kept));
       this.blit(this.upMarkMat, to);
       from = to;
     }
@@ -627,7 +644,7 @@ export class Renderer {
 
     // The glow: down six halvings, then back up. With the real strand on it is the halo of the bright things alone
     // (lookSettings.halo): the first halving keeps only what is truly bright, and each level on the way back up
-    // adds its own share and no more.
+    // adds its own share and no more. Of the halo's levels only those in use are drawn (haloLevelsUsed).
     const halo = lookSettings.lights.real ? lookSettings.halo : null;
     // With the word `spark` the halo is split by the bulbs' mark: the bulbs' share by `halo`, all else by `kept`.
     const kept = halo ? lookSettings.haloKept : null;
@@ -648,7 +665,10 @@ export class Renderer {
         from = to;
       }
     }
-    for (let i = 0; i < GLOW_LEVELS && !kept; i++) {
+    // The halo draws only the levels it uses (haloLevelsUsed); the glow without the real strand draws all six.
+    const used = halo ? haloLevelsUsed(GLOW_LEVELS, halo) : GLOW_LEVELS;
+    const whole = used === GLOW_LEVELS;
+    for (let i = 0; i < used && !kept; i++) {
       const to = this.down[i]!;
       this.downMat.uniforms.tMap!.value = from.texture;
       // The halo's first level has the rows of the picture it reads: its taps stand as on a picture twice as large.
@@ -659,8 +679,8 @@ export class Renderer {
       this.blit(this.downMat, to);
       from = to;
     }
-    let small: THREE.WebGLRenderTarget = kept ? from : this.down[GLOW_LEVELS - 1]!;
-    for (let i = GLOW_LEVELS - 2; i >= 0 && !kept; i--) {
+    let small: THREE.WebGLRenderTarget = kept ? from : this.down[used - 1]!;
+    for (let i = whole ? GLOW_LEVELS - 2 : used - 1; i >= 0 && !kept; i--) {
       const to = this.up[i]!;
       this.upMat.uniforms.tMap!.value = small.texture;
       this.upMat.uniforms.tAdd!.value = this.down[i]!.texture;
@@ -668,6 +688,8 @@ export class Renderer {
       const rule = this.upMat.uniforms.uHalo!.value as THREE.Vector4;
       if (!halo) rule.set(-1, 0, 0, 0);
       // The smallest level comes in by its own rule once; after that what is handed up is already ruled.
+      // With fewer levels in use the last of them is ruled alone: nothing is handed up to it, so it is read times 0.
+      else if (!whole && i === used - 1) rule.set(halo.gain[i]!, halo.most[i]!, 0, 0);
       else if (i === GLOW_LEVELS - 2) rule.set(halo.gain[i]!, halo.most[i]!, halo.gain[i + 1]!, halo.most[i + 1]!);
       else rule.set(halo.gain[i]!, halo.most[i]!, 1, 0);
       this.blit(this.upMat, to);

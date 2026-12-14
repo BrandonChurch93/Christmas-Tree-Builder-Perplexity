@@ -35,6 +35,48 @@ export function realRoomOn(): boolean {
 }
 
 /**
+ * Which of the room's surface kinds are drawn by a program of their own. The room's surfaces run one shader text
+ * that tells its kind (plaster, boards, books and so on) by a number; handed over as a uniform at the draw, the
+ * number leaves every material to run every kind's lines, and in the software browser a picture of the room cost
+ * 6.1 to 6.4 s where the stand-ins take 0.44 s (pipeline/rooms/room-cost.md). Written into the text as a
+ * constant, a kind's program holds its own lines alone: 1.7 to 1.8 s, the picture the same.
+ *   all:  every kind by its own program (the default, roomSettings.living.programs).
+ *   six:  the six kinds that weigh most by theirs (OWN_SIX), the rest sharing one program as before.
+ *   none: every kind on the one shared program, as the room was shipped before.
+ * What a graphics card pays to make twenty programs is not known here, so the other two are kept and are reached
+ * by a word in the page's address (?roomPrograms=six, ?roomPrograms=none) or by setRoomPrograms in Node, with no
+ * new build. The picture is the same under all three.
+ */
+export type RoomPrograms = 'all' | 'six' | 'none';
+export const ROOM_PROGRAMS: readonly RoomPrograms[] = ['all', 'six', 'none'];
+/** The six kinds that cost most in a draw on the shared program, by the settings' own names for them. */
+export const OWN_SIX: readonly string[] = ['plaster', 'darkPaint', 'floor', 'book', 'fieldstone', 'linen'];
+let programsAsked: RoomPrograms | null = null;
+
+/** Sets which kinds get a program of their own by hand; null hands the choice back to the address and the settings. */
+export function setRoomPrograms(which: RoomPrograms | null): void {
+  programsAsked = which;
+}
+
+/** What an address asks for by ?roomPrograms=: one of the three values, or null where it names none of them. */
+export function roomProgramsFromAddress(search: string): RoomPrograms | null {
+  const word = new URLSearchParams(search).get('roomPrograms');
+  return ROOM_PROGRAMS.find((v) => v === word) ?? null;
+}
+
+/** Which kinds get a program of their own as the room is built: by hand, else by the address, else the settings'. */
+export function roomPrograms(): RoomPrograms {
+  if (programsAsked !== null) return programsAsked;
+  const asked = typeof location !== 'undefined' && typeof location.search === 'string' ? roomProgramsFromAddress(location.search) : null;
+  return asked ?? roomSettings.living.programs;
+}
+
+/** Whether a kind, by its name in the settings, is drawn by a program of its own under one of the three values. */
+export function ownProgram(kind: string, which: RoomPrograms = roomPrograms()): boolean {
+  return which === 'all' || (which === 'six' && OWN_SIX.includes(kind));
+}
+
+/**
  * How the lamps dim the room. A share of 0 to 1 from the visitor's slider gives the level out + (1 - out) * share ^ curve,
  * the rule of roomLevel in src/scenes/blockout.ts, kept here too until the scene hands the share itself.
  */
@@ -45,6 +87,9 @@ export function lampsLevel(share: number): number {
 
 export const roomSettings = {
   living: {
+    /** Which surface kinds are drawn by a program of their own: all, six or none (RoomPrograms above says what
+     * each is and why all is the default). The one constant; the other two are reached by a word. */
+    programs: 'all' as RoomPrograms,
     /** The measured materials' files by the page's quality level, in pixels a side: the full set for high (the
      * film is drawn at high), the lighter one for medium and low. The scene tells the room its level by
      * setQuality; until it does the room reads the size each material's own "files" names. A material whose
@@ -668,6 +713,14 @@ export const roomSettings = {
        * room's own corner shade (corner.dark and corner.reach below), counted toward the ceiling and the upright
        * corners and not toward the floor: the approved's walls are not dark at their foot. */
       fillOnPlaster: { upright: 0.65, foot: 0.34, corner: 1 },
+      /** The plaster walls' fall toward the ceiling (Decision (265) point 4): their whole light at the ceiling,
+       * as a share of what the rest gives, and how far under the ceiling the whole stands again, metres, even
+       * between. In every state, over the corner shade the fill takes. MEASURED at the hero lens in one box on
+       * the wall by the left drape, the red of 255 by thirds from the top: lit, the approved 167 178 192, ours
+       * before 177 184 188, now 169 181 188; the tree dark 144 154 162, 156 163 160, 147 159 160; lamps out 149
+       * 162 180, 146 155 168, 138 152 168. The wall under the window lies under the reach and does not move. Two
+       * reads set the pair. */
+      wallFall: { ceiling: 0.79, reach: 0.6 },
       /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */
@@ -1058,6 +1111,13 @@ export const roomSettings = {
       flake: 0.9,
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,
+      /** The night's fall with height (Decision (265) point 3): its light at the head of the view and at its
+       * foot, as shares of what the rest gives, even between. The approved room's panes are lighter in the upper
+       * sash than in the lower; ours rose toward the sill, where the snow on the ground lies. MEASURED at the hero
+       * lens, lit, in one box on the panes with their bars, the blue of 255 by thirds from the head down: the
+       * approved 125 118 104, ours before 115 110 121, ours now 129 112 108; the box's mean stood at 32.0 74.3
+       * 115.4 and stands at 32.3 74.9 116.2. Four reads set the two numbers. */
+      nightFall: { head: 1.68, sill: 0.19 },
     },
     /** The tree's lights mirrored in the window's glass, by rule (the room is not told where each bulb hangs): so
      * many lights on a cone at the tree's place, from so high (foot) to so high (top), so wide at the foot

@@ -3,7 +3,7 @@
 // from the catalogue and the words from ./copy. A control says what it does in `data-a` (the action) and `data-v` (the
 // value); ./mount hands those to ./actions. Pure: nothing here reads the page, and tests/ui-steps.test.ts reads the markup.
 import { colourHex, lampName, type Catalogue, type Design } from '../app/design';
-import { THEMES_STEP, finishesFor } from '../app/release';
+import { THEMES_STEP, finishesFor, fitKind } from '../app/release';
 import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
 import { CANDLE, lightStops, stopOf } from './amount';
@@ -232,7 +232,7 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
               const shown = f.id === s.family ? '' : 'no-sheet';
               return (
                 (i === 0 ? '' : sub(f.name, '', 'no-sheet')) +
-                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: tilePicture(pictures, { design: n, finish: k.finish, colour: k.colour }) })).join(''))}</div>`
+                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: tilePicture(pictures, { design: n, finish: fitKind({ ...k, design: n }, cat).finish, colour: k.colour }) })).join(''))}</div>`
               );
             })
             .join(''),
@@ -251,9 +251,10 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          // The one garland of a list is no chooser and is not drawn. A tree that wears none (from a link or the saved
-          // copy; no control of such a list takes it off) is shown its tile, so the garland can be put on.
-          (several(cat.garlands) || d.garland === null ? tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n, pic: garlandArt(n) })).join('')) : '') +
+          // A chooser left with one entry is not drawn, unless the visitor may have none of that thing. A tree may wear
+          // no garland (src/app/design.ts), so the one garland of a list keeps its tile: a press takes it off and a
+          // second puts it on again, drape and rows kept (row 145 as the lead's decision (310), point 4, amends it).
+          (cat.garlands.length > 0 ? tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n, pic: garlandArt(n) })).join('')) : '') +
             `<div class="grp">${sub(copy.garland.drape)}${seg('drape', copy.garland.drape, cat.garlandDrapes.map((n) => ({ v: n, name: n })), d.drape)}</div>` +
             `<div class="grp">${sub(copy.garland.rows, copy.garland.rowsCount(d.rows), '', 'rows')}${slider('rows', copy.garland.rows, d.rows, cat.garlandRows.min, cat.garlandRows.max, 1, copy.garland.rowsLow, copy.garland.rowsHigh)}</div>`,
           '',

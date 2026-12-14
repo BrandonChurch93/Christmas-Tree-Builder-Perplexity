@@ -28,7 +28,7 @@
 //                                       look=all; every other is taken on stand-ins, only to prove the line, and is
 //                                       written apart and named so. Written to out/work/ui/tiles/ alone: this line
 //                                       puts no file into public/assets/tiles and no row into the list.
-//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --take <name> [--finish Glitter,Mercury] [--swatches | --designs] [--witness] [--opaque Quilted,...] [--seconds 280]
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --take <name> [--finish Glitter,Mercury] [--swatches | --designs] [--design Ribbed] [--witness] [--opaque Quilted,...] [--seconds 280]
 //                                       one sitting or more, after npm run build: takes the pictures of the real
 //                                       ornaments from the door for one ornament alone (kit/REQUESTS.md row 99;
 //                                       ?scene=study&study=one, src/world/ornaments/door.ts). The tool ASKS THE DOOR
@@ -36,6 +36,9 @@
 //                                       swatch keeps its drawn shape. Asked: for each of the catalogue's finishes
 //                                       and colours the plain ball (a finish swatch, 96 px), and each design with no
 //                                       other word, so in the show look the door tells back (a design tile, 256 px).
+//                                       A design that is built but not in its show look's finish (Ribbed) is
+//                                       asked once for each finish it stands in (ornamentSettings.built): a row
+//                                       that names the finish. --design names the designs taken, the others left.
 //                                       --finish takes by finish: the swatches of the finishes named and the designs
 //                                       whose show look is of one of them. --witness takes the first swatch of each
 //                                       finish drawn and the first design alone. Each picture: square, taken at three
@@ -184,13 +187,14 @@ if (process.argv.includes('--looks')) {
 }
 
 // The words after a part's name that are no --word and no --word's value.
-const wordsAfter = (part) => process.argv.slice(process.argv.indexOf(part) + 1).filter((w, i, list) => !w.startsWith('--') && !(i > 0 && ['--finish', '--opaque', '--seconds'].includes(list[i - 1])));
+const wordsAfter = (part) => process.argv.slice(process.argv.indexOf(part) + 1).filter((w, i, list) => !w.startsWith('--') && !(i > 0 && ['--finish', '--opaque', '--seconds', '--design'].includes(list[i - 1])));
 const takeFolder = (name) => join(root, 'out/work/ui/tiles', `take-${name}`);
 /** A row's place in the catalogue's order: the swatches by finish and colour, then the designs. */
 const rowOrder = (cat) => {
   const designs = cat.ornamentFamilies.flatMap((f) => f.designs);
   const colours = cat.colours.map((c) => c[0]);
-  return (r) => (r.design === '' ? cat.finishes.indexOf(r.finish) * 100 + colours.indexOf(r.colour) : 100000 + designs.indexOf(r.design));
+  // A design's own row comes first, then its rows that name a finish, in the catalogue's order of finishes.
+  return (r) => (r.design === '' ? cat.finishes.indexOf(r.finish) * 100 + colours.indexOf(r.colour) : 100000 + designs.indexOf(r.design) * 100 + (r.finish === '' ? 0 : 1 + cat.finishes.indexOf(r.finish)));
 };
 
 if (process.argv.includes('--take')) {
@@ -212,14 +216,25 @@ if (process.argv.includes('--take')) {
   const OPAQUE_GROUND = '343436';
   const samples = config.tiers.final.samples / 2;
   // What is asked of the door, and what it answers without a browser: the work is every ask it answers built.
-  const { doorAnswer, share } = await withModules(async (load) => {
+  const { doorAnswer, share, built } = await withModules(async (load) => {
     const door = await load('/src/world/ornaments/door.ts');
     const set = await load('/src/world/ornaments/ornamentSettings.ts');
-    return { doorAnswer: door.doorAnswer, share: set.ornamentSettings.door.fill };
+    return { doorAnswer: door.doorAnswer, share: set.ornamentSettings.door.fill, built: set.ornamentSettings.built.map((r) => ({ design: r.design, finishes: [...r.finishes] })) };
   });
+  // --design names the designs taken, the others left: as --design Ribbed.
+  const only = word('--design', null)?.split(',') ?? null;
   const asks = [];
   if (!process.argv.includes('--designs')) for (const finish of cat.finishes) for (const [colour] of cat.colours) asks.push({ row: { design: '', finish, colour }, words: { finish, colour }, px: 96 });
-  if (!process.argv.includes('--swatches')) for (const design of cat.ornamentFamilies.flatMap((f) => f.designs)) asks.push({ row: { design, finish: '', colour: '' }, words: { design }, px: 256 });
+  if (!process.argv.includes('--swatches')) for (const design of cat.ornamentFamilies.flatMap((f) => f.designs)) {
+    if (only && !only.includes(design)) continue;
+    const own = doorAnswer({ design, finish: null, colour: null, size: null, ground: null }, cat);
+    const stands = built.find((r) => r.design === design)?.finishes ?? [];
+    // A design that is built, but not in the finish of its show look (Ribbed: its show look is Pearl and it stands in
+    // Mirror and Satin), is asked once for each finish it stands in: a row that names the finish, the colour the
+    // show look's. Every other design is asked with no other word, as before.
+    if (!own.built && stands.length) for (const finish of stands) asks.push({ row: { design, finish, colour: '' }, words: { design, finish }, px: 256 });
+    else asks.push({ row: { design, finish: '', colour: '' }, words: { design }, px: 256 });
+  }
   const work = [];
   const refused = { swatches: 0, designs: 0, why: new Map() };
   for (const ask of asks) {
@@ -235,7 +250,7 @@ if (process.argv.includes('--take')) {
     if (witness && work.some((w) => (ask.row.design === '' ? w.row.design === '' && w.row.finish === ask.row.finish : w.row.design !== ''))) continue;
     work.push({ ...ask, drew: answer.drew, ground: opaque.includes(ask.row.design === '' ? 'ball' : ask.row.design) ? OPAQUE_GROUND : 'clear' });
   }
-  const say = (r) => (r.design === '' ? `the plain ball, ${r.finish}, ${r.colour}` : r.design);
+  const say = (r) => (r.design === '' ? `the plain ball, ${r.finish}, ${r.colour}` : r.finish === '' ? r.design : `${r.design} in ${r.finish}`);
   console.log(`the door answers built for ${asks.length - refused.swatches - refused.designs} of the ${asks.length} asked (${refused.swatches} swatches and ${refused.designs} designs refused${[...refused.why].map(([why, who]) => `; ${why}: ${[...new Set(who)].join(', ')}`).join('')})`);
   const folder = takeFolder(name);
   await mkdir(folder, { recursive: true });
@@ -378,7 +393,7 @@ if (process.argv.includes('--enter')) {
   const [a, b] = names.map(read);
   const faults = [];
   const owedNow = [];
-  const say = (r) => (r.design === '' ? `the plain ball, ${r.finish}, ${r.colour}` : r.design);
+  const say = (r) => (r.design === '' ? `the plain ball, ${r.finish}, ${r.colour}` : r.finish === '' ? r.design : `${r.design} in ${r.finish}`);
   const key = (r) => `${r.design}|${r.finish}|${r.colour}`;
   if (!a || !b) faults.push(`no record of the taking ${!a ? names[0] : names[1]} (out/work/ui/tiles/take-<name>/taken.json)`);
   else {

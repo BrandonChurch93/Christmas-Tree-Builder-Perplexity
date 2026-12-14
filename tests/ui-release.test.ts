@@ -12,7 +12,7 @@ import { backAddress, probeAddress } from '../src/app/realUnits';
 import { LIST_WHOLE, LIST_WORD, RELEASE, THEMES_STEP, finishesFor, fitKind, listHeld, releaseCatalogue, releaseFall, themeWhole, type ReleaseList } from '../src/app/release';
 import { REVIEW_BUILD, REVIEW_WORD } from '../src/app/review';
 import { firstView, themeDesign, themeKinds } from '../src/scenes/themes';
-import { applyFill, applyHang, applyRestyle, applyStartOver, applySurprise, applyTheme, type Ctx } from '../src/ui/actions';
+import { applyEdit, applyFill, applyHang, applyRestyle, applyStartOver, applySurprise, applyTheme, type Ctx } from '../src/ui/actions';
 import { icon } from '../src/ui/icons';
 import { railHtml, stepHtml, type PanelState } from '../src/ui/steps';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
@@ -205,11 +205,12 @@ describe('door (a), the panels', () => {
       'brush-finish': ['Mirror', 'Satin', 'Glitter', 'Mercury'],
       'brush-colour': whole.colours.map((c) => c[0]!),
       'brush-size': RELEASE.ornamentSizes,
+      garland: RELEASE.garlands,
       drape: RELEASE.garlandDrapes,
       topperSize: RELEASE.topperSizes,
       paper: RELEASE.papers,
     };
-    const none = ['theme', 'species', 'snow', 'bulb', 'garland', 'topper', 'base', 'room'];
+    const none = ['theme', 'species', 'snow', 'bulb', 'topper', 'base', 'room'];
     for (const step of cut.steps) {
       for (const brush of step === 'Ornaments' ? brushes : [brushes[0]!]) {
         const html = stepHtml(at(step, brush), { ...ctx });
@@ -254,7 +255,30 @@ describe('door (a), the panels', () => {
     expect(controls(all, 'brush-finish')).toEqual([...whole.finishes]);
   });
 
-  it('keeps Start over within reach on the small layouts, and a way to put the one garland on a tree that wears none', () => {
+  it('shows Ribbed\'s own picture on its tile, in the finish the brush would take with it', () => {
+    // Ribbed is built, but not in its show look's finish (Pearl), so its tile has no picture of the show look: it
+    // has one for each finish it stands in (decision (273), B.3). The tile asks for the finish the brush would be
+    // fitted to on a press: the brush's own where Ribbed stands in it, else Ribbed's first.
+    const ribbedPicture = (html: string): string | null => /data-a="brush-design" data-v="Ribbed"[^>]*>(?:(?!<\/button>).)*?<img class="pic" src="[^"]*\/(ribbed[^"]*)"/s.exec(html)?.[1] ?? null;
+    const mercury = brushes.find((k) => k.design === 'Mercury')!;
+    const shown = (finish: string, cat: Catalogue = cut): string | null => ribbedPicture(stepHtml({ ...at('Ornaments', { ...mercury, finish }), family: 'glass' }, { ...ctx, cat }));
+    expect(shown('Mirror')).toMatch(/^ribbed-mirror\.[0-9a-f]{8}\.webp$/);
+    expect(shown('Satin')).toMatch(/^ribbed-satin\.[0-9a-f]{8}\.webp$/);
+    expect(shown('Glitter')).toBe(shown('Mirror'));
+    expect(shown('Mercury')).toBe(shown('Mirror'));
+    // The brush on Ribbed itself: the tile shows what hangs.
+    const ribbed = brushes.find((k) => k.design === 'Ribbed')!;
+    expect(ribbedPicture(stepHtml(at('Ornaments', { ...ribbed, finish: 'Satin' }), ctx))).toBe(shown('Satin'));
+    // Under the whole catalogue a brush in a finish Ribbed is not built in keeps the drawn shape: no picture lies.
+    expect(shown('Glitter', whole)).toBeNull();
+    expect(shown('Satin', whole)).toBe(shown('Satin'));
+    // Every other design's tile is its show look's picture, whatever the brush.
+    const others = (finish: string): string[] => [...stepHtml({ ...at('Ornaments', { ...mercury, finish }), family: 'glass' }, ctx).matchAll(/<img class="pic" src="[^"]*\/([a-z]+\.[0-9a-f]{8}\.webp)" alt="" width="256"/g)].map((m) => m[1]!);
+    expect(others('Mirror').length).toBeGreaterThan(0);
+    expect(others('Glitter')).toEqual(others('Mirror'));
+  });
+
+  it('keeps Start over within reach on the small layouts, and the one garland\'s tile as on and off', () => {
     // Start over stood in the Themes step on the compact and sheet layouts; with Themes gone it is the first step's last row.
     const tree = stepHtml(at('Tree'), ctx);
     expect(tree).toContain('class="over-row first"');
@@ -262,9 +286,26 @@ describe('door (a), the panels', () => {
     for (const step of cut.steps.slice(1)) expect(controls(stepHtml(at(step), ctx), 'startOver'), step).toEqual([]);
     expect(stepHtml({ ...at('Tree'), family: 'glass', brush: defaultOrnament(whole) }, { ...ctx, cat: whole })).not.toContain('over-row');
     expect(text('src/ui/ui.css')).toContain('.over-row.first');
-    // No control of the list takes the garland off. A tree that came without one is shown the one tile.
-    const bare = stepHtml(at('Garland', brushes[0]!, { ...first, garland: null }), ctx);
-    expect(controls(bare, 'garland')).toEqual(['Crystal Beads']);
+    // A chooser of one entry is not drawn unless the visitor may have none of that thing ((310), point 4). The garland
+    // alone may be none: its one tile stays, a press takes the beads off and a second brings them back, the drape and
+    // the rows kept. The topper and the base are always one, so their tiles stay out.
+    const worn: Design = { ...first, garland: 'Crystal Beads', drape: 'Cascade', rows: 7 };
+    const pressed = (html: string): string[] => [...html.matchAll(/aria-pressed="(true|false)" data-a="garland" data-v="([^"]*)"/g)].map((m) => `${m[2]} ${m[1]}`);
+    expect(pressed(stepHtml(at('Garland', brushes[0]!, worn), ctx))).toEqual(['Crystal Beads true']);
+    // The press, as src/ui/mount.ts makes it: the tile of the garland worn takes it off, any other puts that one on.
+    expect(text('src/ui/mount.ts')).toContain('commit(applyEdit(d, { garland: v === d.garland ? null : v }, ctx));');
+    const press = (d: Design, v: string): Design => applyEdit(d, { garland: v === d.garland ? null : v }, ctx).design;
+    const bare = press(worn, 'Crystal Beads');
+    expect([bare.garland, bare.drape, bare.rows]).toEqual([null, 'Cascade', 7]);
+    expect(off(bare)).toEqual([]);
+    const html = stepHtml(at('Garland', brushes[0]!, bare), ctx);
+    expect(pressed(html)).toEqual(['Crystal Beads false']);
+    expect(controls(html, 'drape')).toEqual(['Spiral', 'Swag', 'Cascade']);
+    expect(controls(html, 'rows').length).toBe(1);
+    const back = press(bare, 'Crystal Beads');
+    expect([back.garland, back.drape, back.rows]).toEqual(['Crystal Beads', 'Cascade', 7]);
+    expect({ ...back, ornaments: [] }).toEqual({ ...worn, ornaments: [] });
+    for (const step of ['Topper', 'Base']) for (const a of ['topper', 'base']) expect(controls(stepHtml(at(step), ctx), a), `${step} ${a}`).toEqual([]);
   });
 });
 

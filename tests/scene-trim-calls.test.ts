@@ -1,7 +1,8 @@
 // What the blockout tells a trimming (kit/REQUESTS.md rows 106 and 107). The scene builds the base, the gifts and
 // the topper by the trimmings' own doors (buildBase, buildGifts, buildTopper of src/world/trim/build.ts) and makes
 // each of row 106's calls where a part carries the name: setQuality once after the build and on a change, then in
-// every drawn moment setTurn, setRoomLight, setLevel and, on a topper that has it, setGlow. A part that lacks a
+// every drawn moment setTurn, setRoomLight, setLevel and, on a topper that has it, setGlow; a garland that has
+// the name is told setDrawn before its level (the film's share in S08, the whole of it else). A part that lacks a
 // name is not called by it, so the stand-ins are told what they were told before. The doors are wrapped here:
 // once as they are, with the level alone, and once with every name, so both sides are watched. Nothing is drawn.
 import { describe, expect, it, vi } from 'vitest';
@@ -34,6 +35,7 @@ vi.mock('../src/world/trim/build', async (original) => {
       setRoomLight: (light: { lamps: number; fire: number }) => void seen.calls.push([name, 'setRoomLight', light]),
       setQuality: (to: string) => void seen.calls.push([name, 'setQuality', to]),
       ...(name === 'topper' && seen.glow ? { setGlow: (share: number) => void seen.calls.push([name, 'setGlow', share]) } : {}),
+      ...(name === 'garland' ? { setDrawn: (share: number, from?: string) => void seen.calls.push([name, 'setDrawn', [share, from]]) } : {}),
     });
   };
   return {
@@ -41,6 +43,7 @@ vi.mock('../src/world/trim/build', async (original) => {
     buildBase: (...args: Parameters<typeof real.buildBase>) => watch('base', real.buildBase(...args)),
     buildGifts: (...args: Parameters<typeof real.buildGifts>) => watch('gifts', real.buildGifts(...args)),
     buildTopper: (...args: Parameters<typeof real.buildTopper>) => watch('topper', real.buildTopper(...args)),
+    buildGarland: (...args: Parameters<typeof real.buildGarland>) => watch('garland', real.buildGarland(...args)),
   };
 });
 
@@ -73,7 +76,8 @@ describe('the scene and the trimmings\' doors (row 107)', () => {
     const scene = createBlockout(config, first);
     scene.setTime(1);
     scene.setTime(2);
-    expect([...seen.built].sort()).toEqual(['base', 'gifts', 'topper']);
+    // The garland's door is watched too, for what it is told by name (setDrawn): once for a design, as the others.
+    expect([...seen.built].sort()).toEqual(['base', 'garland', 'gifts', 'topper']);
     const parts = new Map<string, string[]>();
     scene.scene.traverse((o) => {
       const part = o.userData.part as string | undefined;
@@ -240,6 +244,64 @@ describe('the scene\'s calls to a trimming (row 106)', () => {
       most = Math.max(most, share);
     }
     expect(most).toBeGreaterThan(1);
+    film.dispose();
+  });
+  it('tells the garland by name how much of it is drawn: the film\'s share from the top while S08 draws it on, the whole of it at every other time', () => {
+    // The app: the whole garland in every drawn moment, told before its level.
+    reset(true);
+    const scene = createBlockout(config, first);
+    scene.setTime(1);
+    expect(seen.built).toContain('garland');
+    expect(last('garland', 'setDrawn')).toEqual([1, 'top']);
+    const names = namesOf('garland');
+    expect(names.lastIndexOf('setDrawn')).toBeLessThan(names.lastIndexOf('setLevel'));
+    expect(names.lastIndexOf('setDrawn')).toBeGreaterThan(names.lastIndexOf('setRoomLight'));
+    scene.dispose();
+    // A garland that does not carry the name is not called by it: it is drawn whole, as it was.
+    reset(false);
+    const plain = createBlockout(config, first);
+    plain.setTime(1);
+    expect(namesOf('garland')).toContain('setLevel');
+    expect(namesOf('garland')).not.toContain('setDrawn');
+    plain.dispose();
+    // The film: in S08 the share is the look's, frame for frame, from nothing on the shot's first frame to the
+    // whole garland before its last, never falling; from the top.
+    reset(true);
+    const tl = buildTimeline(shots as unknown as ShotsFile, config);
+    const film = createBlockout(config, first);
+    film.film = createFilmDriver(config, tl);
+    const s08 = tl.shots.find((s) => s.code === 'S08')!;
+    let before = -1;
+    for (let f = s08.startFrame; f < s08.endFrame; f += 1) {
+      film.setTime(f / fps);
+      const fx = film.filmFrame!.look.fx;
+      expect(fx.head, `frame ${f}`).toBe('garland');
+      const [share, from] = last('garland', 'setDrawn') as [number, string];
+      expect(share, `frame ${f}`).toBe(Math.min(1, Math.max(0, fx.headAt)));
+      expect(from).toBe('top');
+      expect(share, `frame ${f}`).toBeGreaterThanOrEqual(before);
+      before = share;
+    }
+    film.setTime(s08.startFrame / fps);
+    expect((last('garland', 'setDrawn') as [number, string])[0]).toBe(0);
+    film.setTime((s08.endFrame - 1) / fps);
+    expect((last('garland', 'setDrawn') as [number, string])[0]).toBe(1);
+    // Every other shot, at its first frame, its middle and its last: the whole garland. So no frame outside S08
+    // is drawn otherwise than it was.
+    for (const shot of tl.shots) {
+      if (shot.code === 'S08') continue;
+      for (const f of [shot.startFrame, Math.floor((shot.startFrame + shot.endFrame) / 2), shot.endFrame - 1]) {
+        film.setTime(f / fps);
+        const told = last('garland', 'setDrawn') as [number, string] | undefined;
+        if (told) expect(told, `${shot.code} frame ${f}`).toEqual([1, 'top']);
+      }
+    }
+    // A still's own camera, and the app after the film: the whole garland again.
+    film.setTime(s08.startFrame / fps);
+    expect((last('garland', 'setDrawn') as [number, string])[0]).toBe(0);
+    film.film = null;
+    film.setTime(2);
+    expect(last('garland', 'setDrawn')).toEqual([1, 'top']);
     film.dispose();
   });
 });
