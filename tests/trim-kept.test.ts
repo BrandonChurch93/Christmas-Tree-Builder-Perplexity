@@ -1,5 +1,5 @@
 // The materials kept from piece to piece (src/world/trim/kept.ts): the star's, the cloth's, the gifts' paper and
-// ribbon. As the page does it at a theme change: the old piece let go, then the new one made. The new piece has the
+// ribbon, and the sheet of shade on the floor (row 132 of kit/REQUESTS.md). As the page does it at a theme change: the old piece let go, then the new one made. The new piece has the
 // same material, never let go, with its own numbers in the list the renderer holds; a piece that stands beside it
 // has a material of its own, let go with it.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { growTree } from '../src/world/tree/grow';
 import { buildBase, buildGifts, buildTopper } from '../src/world/trim/build';
 import { keeper } from '../src/world/trim/kept';
 import { baseEdge, baseProfile, packGifts, type StandInPart } from '../src/world/trim/standin';
-import { setTrimLook } from '../src/world/trim/trimSettings';
+import { setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
 afterEach(() => setTrimLook(null));
 
@@ -204,5 +204,57 @@ describe('the gifts\' paper and ribbon from one set of gifts to the next', () =>
     expect(numbers(paper.uniforms, 'uPaper')).toEqual(kraft);
     expect(numbers(ribbon.uniforms, 'uRibbon')).toEqual(red);
     third.dispose();
+  });
+});
+
+describe('the shade on the floor from tree to tree', () => {
+  const gifts = (of: typeof tree, n: number) => packGifts(of, baseEdge(baseProfile('Linen Skirt', of)), n, 20261210);
+
+  /** The material of the sheet a piece lays on the floor. */
+  function sheetOf(part: StandInPart, name: string): THREE.ShaderMaterial {
+    let found: THREE.ShaderMaterial | null = null;
+    part.group.traverse((o) => {
+      if (o.name === name) found = (o as THREE.Mesh).material as THREE.ShaderMaterial;
+    });
+    expect(found, name).not.toBeNull();
+    return found!;
+  }
+
+  it('is one material under the next tree\'s cloth and under gifts on no cloth, never let go', () => {
+    setTrimLook(true);
+    const first = buildBase(tree, 'Linen Skirt');
+    const shade = sheetOf(first, 'base shade on the floor');
+    const gone = watch(shade);
+    const words = [shade.vertexShader, shade.fragmentShader];
+    first.dispose();
+    first.dispose();
+    // The new tree's cloth: the same material, so the same program, with the sheet's one number in it.
+    const second = buildBase(other, 'Linen Skirt');
+    expect(sheetOf(second, 'base shade on the floor')).toBe(shade);
+    expect(gone()).toBe(0);
+    expect(Object.keys(shade.uniforms)).toEqual(['uShare']);
+    expect(shade.uniforms.uShare!.value).toBe(trimSettings.floor.share);
+    // A cloth that stands beside it has a sheet's material of its own, the same in all it draws, let go with it.
+    const beside = buildBase(tree, 'Linen Skirt');
+    const own = sheetOf(beside, 'base shade on the floor');
+    expect(own).not.toBe(shade);
+    expect([own.vertexShader, own.fragmentShader]).toEqual(words);
+    expect([own.transparent, own.depthWrite, own.blending, own.blendEquation, own.blendSrc, own.blendDst, own.blendSrcAlpha, own.blendDstAlpha]).toEqual([shade.transparent, shade.depthWrite, shade.blending, shade.blendEquation, shade.blendSrc, shade.blendDst, shade.blendSrcAlpha, shade.blendDstAlpha]);
+    expect(own.uniforms.uShare!.value).toBe(trimSettings.floor.share);
+    const ownGone = watch(own);
+    beside.dispose();
+    expect(ownGone()).toBe(1);
+    second.dispose();
+    expect(gone()).toBe(0);
+    // Gifts that stand on no cloth lay the sheet themselves: the kept material again.
+    const alone = buildGifts(tree, gifts(tree, 8), ['#B58D62', '#B3121E']);
+    expect(sheetOf(alone, 'gift shade on the floor')).toBe(shade);
+    alone.dispose();
+    alone.dispose();
+    expect(gone()).toBe(0);
+    const third = buildBase(tree, 'Linen Skirt');
+    expect(sheetOf(third, 'base shade on the floor')).toBe(shade);
+    third.dispose();
+    expect(gone()).toBe(0);
   });
 });

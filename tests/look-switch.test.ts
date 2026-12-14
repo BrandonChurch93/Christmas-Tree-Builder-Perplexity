@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookFromAddress, lookLeftOut, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 
 afterEach(() => {
   setLook('fraser', false);
@@ -38,9 +38,71 @@ describe('the look switch and its reader', () => {
     setLook('room', false);
     lookFromAddress('?look=all');
     expect([lookOn('fraser'), lookOn('room')]).toEqual([true, true]);
+    for (const word of LOOK_WITH_ALL) setLook(word, false);
     setLook('fraser', false);
     setLook('room', false);
     lookFromAddress('?look=tree');
     expect([lookOn('fraser'), lookOn('room')]).toEqual([false, false]);
+  });
+});
+describe('the kept list: what the word all switches on with the three real parts (decision (129))', () => {
+  const PARTS = ['fraser', 'room', 'lights'] as const;
+  // As the page starts: no part, and of the trials only the three that are on from the start (decision (95)).
+  const start = (): void => {
+    for (const word of PARTS) setLook(word, false);
+    for (const word of LOOK_TRIALS) setLook(word, LOOK_KEPT.includes(word));
+  };
+
+  afterEach(start);
+
+  it('is seven trials: boughs, size, whorl, lowseat, tuft, topwood, onestem; none of them is on from the start', () => {
+    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem']);
+    for (const word of LOOK_WITH_ALL) {
+      expect(LOOK_TRIALS).toContain(word);
+      expect(LOOK_KEPT).not.toContain(word);
+      expect(lookOn(word), word).toBe(false);
+    }
+    // The seat, the face and the spot are on from the start, and no other trial is.
+    expect([...LOOK_KEPT]).toEqual(['seen', 'face', 'glow']);
+    for (const word of LOOK_TRIALS) expect(lookOn(word), word).toBe(LOOK_KEPT.includes(word));
+  });
+
+  it('all switches the three parts and the kept list on, and no other trial; the three on from the start stay on', () => {
+    lookFromAddress('?look=all');
+    for (const word of PARTS) expect(lookOn(word), word).toBe(true);
+    for (const word of LOOK_TRIALS) expect(lookOn(word), word).toBe(LOOK_WITH_ALL.includes(word) || LOOK_KEPT.includes(word));
+    // The trials that stay off under all, by name.
+    for (const word of ['lap', 'pools', 'shoot', 'midrib', 'farlight', 'needle', 'carry', 'finebulb', 'spark', 'gleam'] as const) expect(lookOn(word), word).toBe(false);
+    // The seat, the face and the spot are on by the start and not by the word all.
+    expect(lookAsked(['all']).sort()).toEqual([...PARTS, ...LOOK_WITH_ALL].sort());
+    for (const word of ['seen', 'face', 'glow'] as const) expect(lookOn(word), word).toBe(true);
+  });
+
+  it('a kept word still answers to its own name, and so does every other trial, with all or without', () => {
+    for (const word of LOOK_TRIALS) {
+      start();
+      lookFromAddress(`?look=${word}`);
+      for (const other of [...PARTS, ...LOOK_TRIALS]) expect(lookOn(other), `${word}: ${other}`).toBe(other === word || LOOK_KEPT.includes(other));
+    }
+    start();
+    lookFromAddress('?look=all,needle');
+    expect(lookOn('needle')).toBe(true);
+    for (const word of LOOK_WITH_ALL) expect(lookOn(word), word).toBe(true);
+  });
+
+  it('a word with a minus before it is left out, under all too: a part, a word of the kept list, a word on from the start', () => {
+    lookFromAddress('?look=all,-size,-glow,-room');
+    expect([lookOn('fraser'), lookOn('room'), lookOn('lights')]).toEqual([true, false, true]);
+    for (const word of LOOK_WITH_ALL) expect(lookOn(word), word).toBe(word !== 'size');
+    expect([lookOn('seen'), lookOn('face'), lookOn('glow')]).toEqual([true, true, false]);
+    expect(lookLeftOut(['all', '-size', '-glow', '-room']).sort()).toEqual(['glow', 'room', 'size']);
+  });
+
+  it('with no look word, or with a word that names no part, nothing is switched on or off', () => {
+    for (const address of ['', '?frame=270', '?look=', '?look=tree', '?look=ornaments,trim']) {
+      lookFromAddress(address);
+      for (const word of PARTS) expect(lookOn(word), `${address}: ${word}`).toBe(false);
+      for (const word of LOOK_TRIALS) expect(lookOn(word), `${address}: ${word}`).toBe(LOOK_KEPT.includes(word));
+    }
   });
 });

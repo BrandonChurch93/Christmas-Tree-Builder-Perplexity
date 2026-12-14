@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_WITH_ALL, LOOK_TRIALS, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildFraserTwigs } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 import { KIND_BUD, KIND_CARD, KIND_STEM, mainBow, makeTwig, SHOOT_BOW, type TwigModel } from '../src/world/tree/twig';
@@ -61,9 +61,13 @@ const drawn = (): { defines: Record<string, unknown>; foot: boolean; kinds: Set<
 };
 
 describe('one stem on a shoot of the top: a trial behind the word onestem', () => {
-  it('is a trial word that is off, and no word of all turns it on', () => {
+  it('is a kept trial: off by itself, and switched on by its own name and by the word all', () => {
     expect(LOOK_TRIALS).toContain('onestem');
+    expect(LOOK_WITH_ALL).toContain('onestem');
+    expect(lookOn('onestem')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('onestem')).toBe(true);
+    for (const word of LOOK_WITH_ALL) setLook(word, false);
     expect(lookOn('onestem')).toBe(false);
   });
 

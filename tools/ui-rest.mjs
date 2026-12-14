@@ -3,8 +3,9 @@
 // (src/app/rest.ts). Run after npm run build, one browser job at a time, each part its own sitting under the lock:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-rest.mjs --check   the count on the page: with the review word
 //                                        still=4 it is 4 at rest, 1 after a wheel on the tree and 4 again; with
-//                                        still=1 it stays 1; the bytes the graphics context holds are the same number
-//                                        at 1 and at 4; the rule as it is, with no word; no count on a capture page
+//                                        still=1 it stays 1; the bytes the graphics context holds on the page of 1 and
+//                                        the page of 4 (row 130: the same, or less by the samples' buffer);
+//                                        the rule as it is, with no word; no count on a capture page
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-rest.mjs --side 1   at 1440 by 900, the page with still=1:
 //                                        the frame as a moving one is drawn, at the tree view and the near view,
 //                                        with the time of a frame at each level; kept in out/work/ui/rest/side-1.json
@@ -19,6 +20,7 @@
 // Exit 0: every line holds. 1: one or more do not.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { openCapture } from './lib/browser.mjs';
+import { stillBuffer } from './ui-rest-lib.mjs';
 
 const OUT = 'out/work/ui/rest';
 const WINDOW = { width: 1440, height: 900 };
@@ -27,6 +29,7 @@ const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: 
 const opened = (page) => page.waitForFunction(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading', null, { timeout: 170000, polling: 500 });
 const samples = (page) => page.evaluate(() => document.getElementById('app')?.dataset.samples ?? null);
 const waitSamples = (page, n, timeout = 60000) => page.waitForFunction((n) => document.getElementById('app')?.dataset.samples === String(n), n, { timeout, polling: 100 }).then(() => true, () => false);
+const drawn = (page) => page.evaluate(() => { const c = document.querySelector('canvas'); return c ? { width: c.width, height: c.height } : null; });
 const held = (page) => page.evaluate(() => { const h = window.__CTB_BUDGET?.report().held; return h ? { bytes: h.bytes, bufferBytes: h.bufferBytes, textureBytes: h.textureBytes, buffers: h.buffers, textures: h.textures, samplesMost: h.samplesMost } : null; });
 const middle = (list) => { const s = [...list].sort((a, b) => a - b); const m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : NaN; };
 /**
@@ -60,6 +63,7 @@ const treeMiddle = (page) => page.evaluate(() => { const b = window.__CTB.treeBo
 async function checkPart() {
   // A. The review word still=4: 4 at rest, 1 after a wheel on the tree, 4 again. The bytes held at 4 and at 1.
   let bytes4 = null;
+  let drawn4 = null;
   let bytesMoving = null;
   let cap = await openCapture({ query: 'scene=blockout&still=4&budget=1', viewport: WINDOW, mode: 'live' });
   try {
@@ -69,6 +73,7 @@ async function checkPart() {
     const rested = await waitSamples(page, 4);
     check('still=4: the resting picture is asked with 4 samples, marked data-samples on the root', rested, `data-samples ${await samples(page)} ${((Date.now() - t0) / 1000).toFixed(1)} s after the page was asked for`);
     bytes4 = await held(page);
+    drawn4 = await drawn(page);
     const at = await treeMiddle(page);
     await page.mouse.move(at.x, at.y);
     // Every frame from here is read: the count it is marked with, and the bytes held in the first frame marked 1.
@@ -92,7 +97,11 @@ async function checkPart() {
     const firstOne = after.findIndex(([, s]) => s === '1');
     const lastOne = after.length - 1 - [...after].reverse().findIndex(([, s]) => s === '1');
     check('still=4: after a wheel on the tree the frame is asked with 1, by the second frame read at the latest', went && firstOne >= 0 && firstOne <= 1, `the wheel came, then ${firstOne < 0 ? 'no frame' : `frame ${firstOne + 1} read after it`} was marked 1${firstOne >= 0 ? `, ${(after[firstOne][0] - r.wheel).toFixed(0)} ms after the wheel (STATED)` : ''}; before it ${r.seen.filter(([t]) => t <= r.wheel).slice(-3).map(([, s]) => s).join(', ')}`);
-    check('still=4: the picture rests again and is asked with 4, no sooner than 0.5 s after the wheel', back && lastOne >= 0 && after[lastOne][0] - r.wheel >= 500, back ? `1 for ${(after[lastOne][0] - r.wheel).toFixed(0)} ms after the wheel (the way closer is eased, then 0.5 s of rest), then 4 (STATED)` : 'it did not come back to 4 inside 90 s');
+    // The rule counts its 0.5 s from the first quiet frame (REST_AFTER_MS of src/app/rest.ts), so what is read is the
+    // time of the first frame marked 4 after the frames marked 1. The time of the last frame marked 1 says it only
+    // where frames are close: on a page of half a second a frame it may stand anywhere before the 4 (it is printed).
+    const firstFour = lastOne >= 0 ? after.findIndex(([, s], i) => i > lastOne && s === '4') : -1;
+    check('still=4: the picture rests again and is asked with 4, no sooner than 0.5 s after the wheel', back && firstFour >= 0 && after[firstFour][0] - r.wheel >= 500, back && firstFour >= 0 ? `the first frame marked 4 came ${(after[firstFour][0] - r.wheel).toFixed(0)} ms after the wheel; the last marked 1 at ${(after[lastOne][0] - r.wheel).toFixed(0)} ms, ${after.slice(0, firstFour).filter(([, s]) => s === '1').length} frames marked 1 before it (the way closer is eased, then 0.5 s of rest) (STATED)` : 'it did not come back to 4 inside 90 s');
     bytesMoving = r.bytesAt1;
     check('still=4: the bytes the graphics context holds are the same in a frame of 1 and a frame of 4', !!bytes4 && !!bytesMoving && bytes4.bytes === bytesMoving.bytes && bytes4.bufferBytes === bytesMoving.bufferBytes, `at 4: ${bytes4?.bytes} bytes in all, ${bytes4?.bufferBytes} of them in ${bytes4?.buffers} render buffers; at 1 on the same page: ${bytesMoving?.bytes} in all, ${bytesMoving?.bufferBytes} in ${bytesMoving?.buffers} render buffers`);
     check('still=4: the page raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
@@ -113,7 +122,13 @@ async function checkPart() {
     console.log(`THE BYTES THE GRAPHICS CONTEXT HOLDS, at ${WINDOW.width} by ${WINDOW.height}, the page as this machine draws it:`);
     console.log(`  at 1 sample (still=1): ${bytes1?.bytes} bytes in all; render buffers ${bytes1?.bufferBytes} bytes in ${bytes1?.buffers}; textures ${bytes1?.textureBytes} bytes in ${bytes1?.textures}`);
     console.log(`  at 4 samples (still=4): ${bytes4?.bytes} bytes in all; render buffers ${bytes4?.bufferBytes} bytes in ${bytes4?.buffers}; textures ${bytes4?.textureBytes} bytes in ${bytes4?.textures}`);
-    check('the bytes held are the same number on the page of 1 sample and the page of 4', !!bytes1 && !!bytes4 && bytes1.bytes === bytes4.bytes && bytes1.bufferBytes === bytes4.bufferBytes, `${bytes1?.bytes} and ${bytes4?.bytes} in all; render buffers ${bytes1?.bufferBytes} and ${bytes4?.bufferBytes}`);
+    // Row 130: which of two renderers was found, and nothing else passes. Either the page of 1 holds the same
+    // number as the page of 4 (the renderer sums every frame in its one buffer, a frame of one sample too: so
+    // before the look builder's 58b802b), or it holds less by exactly that buffer as the picture's size gives it
+    // (width by height by 8 bytes, half-float RGBA: the buffer is made by the first frame of more than one sample).
+    const drawn1 = await drawn(page);
+    const found = stillBuffer(bytes1, bytes4, drawn1, drawn4);
+    check('the bytes held on the page of 1 sample and the page of 4: the same number, or less at 1 by exactly the buffer the samples are summed in', found.ok, found.told);
   } catch (err) {
     check('still=1: the walk ran to its end', false, String(err).split('\n')[0]);
   } finally {

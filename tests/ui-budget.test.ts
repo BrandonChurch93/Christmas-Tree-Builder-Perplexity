@@ -7,7 +7,11 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import {
   BUDGET_LEVELS,
+  MADE_LINES,
   MEGABYTE,
+  READ_WORDS,
+  STILL_ASK,
+  STILL_FRAMES,
   budgetAsked,
   budgetCard,
   budgetFromAddress,
@@ -17,12 +21,19 @@ import {
   heaviestFrame,
   holdOf,
   judgedOf,
+  madeLines,
   megabytes,
+  memoryAsHeld,
+  oneSample,
   pixelOf,
+  stillTold,
   watchContexts,
   watchCount,
   type LevelReading,
 } from '../src/app/budget';
+
+// @ts-expect-error a tool's script, without types
+import { decodeMappings, firstName, holdersLines, madeLine, ownerOf, placeIn, readMap, wordFolder } from '../tools/measure-budget-holders.mjs';
 
 const levels = (raw as unknown as Config).levels;
 const at = (share: number): LevelReading[] =>
@@ -195,6 +206,207 @@ describe('the texture memory', () => {
   });
 });
 
+describe('the names of what is held', () => {
+  const RGBA16F = 0x881a;
+  const RGBA8 = 0x8058;
+  const DEPTH24 = 0x81a6;
+  it('cuts a script\'s own account of where it stands to a function and a file with its line and column', () => {
+    const v8 = ['Error', '    at wrapped (http://127.0.0.1:4173/assets/index-AbC.js:10:20)', '    at Wt.setupRenderTarget (http://127.0.0.1:4173/assets/scene-XyZ.js:3812:44)', '    at http://127.0.0.1:4173/assets/index-AbC.js:7:1', '    at async Promise.all (index 0)'].join('\n');
+    expect(madeLines(v8)).toEqual(['wrapped assets/index-AbC.js:10:20', 'Wt.setupRenderTarget assets/scene-XyZ.js:3812:44', 'assets/index-AbC.js:7:1', 'async Promise.all index 0']);
+    expect(madeLines(v8, 1, 2)).toEqual(['Wt.setupRenderTarget assets/scene-XyZ.js:3812:44', 'assets/index-AbC.js:7:1']);
+    // The other form: a name, an at sign, the place.
+    expect(madeLines('draw@http://host/assets/a.js:1:2\n@http://host/assets/a.js:3:4')).toEqual(['draw assets/a.js:1:2', 'assets/a.js:3:4']);
+    expect(madeLines(undefined)).toEqual([]);
+    expect(madeLines(Array.from({ length: 60 }, (_, i) => `    at f${i} (http://h/a.js:${i}:1)`).join('\n')).length).toBe(MADE_LINES);
+  });
+
+  it('keeps for each thing the first maker told and the shader\'s words it was read through, and gives out all things unless fewer are asked', () => {
+    const l = createLedger();
+    const things = Array.from({ length: 15 }, (_, i) => {
+      const t = { i };
+      l.storage(t, 1, 1, RGBA8, 16 + i, 16, 1, false);
+      return t;
+    });
+    const buffer = {};
+    l.buffer(buffer, DEPTH24, 4, 4, 1);
+    l.made(things[14]!, ['makeTarget src.js:1:1', 'main src.js:2:2']);
+    l.made(things[14]!, ['another src.js:9:9']);
+    l.made(buffer, ['makeTarget src.js:1:1']);
+    for (let i = 0; i < READ_WORDS + 3; i += 1) l.readAs(things[14]!, `uWord${i}`);
+    l.readAs(things[14]!, 'uWord0');
+    const all = l.report();
+    expect(all.largest.length).toBe(16);
+    expect(all.largest[0]).toMatchObject({ width: 30, made: ['makeTarget src.js:1:1', 'main src.js:2:2'] });
+    expect(all.largest[0]!.readAs).toEqual(Array.from({ length: READ_WORDS }, (_, i) => `uWord${i}`));
+    expect(all.largest[1]).toMatchObject({ width: 29, made: [], readAs: [] });
+    expect(all.largest[15]).toMatchObject({ kind: 'buffer', made: ['makeTarget src.js:1:1'], readAs: [], target: true });
+    // A texture is one a picture is drawn into once it is set on a frame buffer; until it is let go.
+    expect(all.largest[0]!.target).toBe(false);
+    l.drawnInto(things[14]!);
+    expect(l.report().largest[0]!.target).toBe(true);
+    expect(l.report(12).largest.length).toBe(12);
+    expect(l.report(12).bytes).toBe(all.bytes);
+    // What is let go takes its names with it: the same object sized anew is told anew.
+    l.drop(things[14]!);
+    l.storage(things[14]!, 1, 1, RGBA8, 30, 16, 1, false);
+    expect(l.report().largest[0]).toMatchObject({ width: 30, made: [], readAs: [] });
+  });
+
+  it('is told the maker by the call that first sizes a thing, and the words by the samplers of the program in use at a draw', () => {
+    const T2D = 0x0de1;
+    const CUBE = 0x8513;
+    const RB = 0x8d41;
+    const SAMPLER_2D = 0x8b5e;
+    const SAMPLER_CUBE = 0x8b60;
+    const INT = 0x1404;
+    const proto: Record<string, (...a: unknown[]) => unknown> = {};
+    for (const name of ['activeTexture', 'bindTexture', 'bindRenderbuffer', 'deleteTexture', 'texStorage2D', 'renderbufferStorage', 'useProgram', 'uniform1i', 'uniform1iv', 'drawElements', 'drawArrays', 'framebufferTexture2D']) proto[name] = () => undefined;
+    // Two programs: each tells three words, of which one is no sampler; a place is an object of its own.
+    const told: Record<string, [string, number][]> = { paper: [['uPaper', SAMPLER_2D], ['uRoom', SAMPLER_CUBE], ['uLevel', INT]], glow: [['uSteps[0]', SAMPLER_2D], ['uRoom', SAMPLER_CUBE], ['uLevel', INT]] };
+    const placeOf = new Map<string, object>();
+    proto.getActiveUniform = (program, i) => ({ name: told[(program as { name: string }).name]![i as number]![0], type: told[(program as { name: string }).name]![i as number]![1], size: 1 });
+    proto.getUniformLocation = (program, name) => {
+      const key = `${(program as { name: string }).name}.${name as string}`;
+      if (!placeOf.has(key)) placeOf.set(key, { key });
+      return placeOf.get(key);
+    };
+    const ledgerOf = watchContexts(proto);
+    const gl = Object.create(proto) as Record<string, (...a: unknown[]) => unknown>;
+    const paper = { name: 'paper' };
+    const glow = { name: 'glow' };
+    for (const program of [paper, glow]) for (let i = 0; i < 3; i += 1) expect(gl.getUniformLocation!(program, (gl.getActiveUniform!(program, i) as { name: string }).name)).toBe(placeOf.get(`${program.name}.${told[program.name]![i]![0]}`));
+    const sheet = { is: 'sheet' };
+    const room = { is: 'room' };
+    const stepA = { is: 'step a' };
+    const stepB = { is: 'step b' };
+    const depth = { is: 'depth' };
+    function makesTheSheet(): void {
+      gl.activeTexture!(0x84c0 + 1);
+      gl.bindTexture!(T2D, sheet);
+      gl.texStorage2D!(T2D, 1, RGBA8, 8, 8);
+    }
+    function makesTheRest(): void {
+      gl.activeTexture!(0x84c0 + 2);
+      gl.bindTexture!(CUBE, room);
+      gl.texStorage2D!(CUBE, 1, RGBA16F, 4, 4);
+      gl.activeTexture!(0x84c0 + 3);
+      gl.bindTexture!(T2D, stepA);
+      gl.texStorage2D!(T2D, 1, RGBA16F, 2, 2);
+      gl.activeTexture!(0x84c0 + 4);
+      gl.bindTexture!(T2D, stepB);
+      gl.texStorage2D!(T2D, 1, RGBA16F, 1, 1);
+      gl.bindRenderbuffer!(RB, depth);
+      gl.renderbufferStorage!(RB, DEPTH24, 8, 8);
+    }
+    makesTheSheet();
+    makesTheRest();
+    // Sized a second time from elsewhere, the sheet keeps its first maker.
+    gl.activeTexture!(0x84c0 + 1);
+    gl.texStorage2D!(T2D, 1, RGBA8, 8, 8);
+
+    gl.useProgram!(paper);
+    gl.uniform1i!(placeOf.get('paper.uPaper'), 1);
+    gl.uniform1i!(placeOf.get('paper.uRoom'), 2);
+    // A number that is no sampler names nothing, though it is the number of a unit that holds a texture.
+    gl.uniform1i!(placeOf.get('paper.uLevel'), 3);
+    gl.drawElements!(4, 6, 0x1405, 0);
+    gl.useProgram!(glow);
+    gl.uniform1iv!(placeOf.get('glow.uSteps[0]'), new Int32Array([3, 4]));
+    // The glow's room stands at a unit where only a flat texture is bound: a cube's sampler does not read it.
+    gl.uniform1i!(placeOf.get('glow.uRoom'), 1);
+    gl.drawArrays!(4, 0, 3);
+
+    const by = (width: number, kind = 'texture') => ledgerOf(gl)!.report().largest.find((t) => t.width === width && t.kind === kind)!;
+    expect(by(8).readAs).toEqual(['uPaper']);
+    expect(by(4).readAs).toEqual(['uRoom']);
+    expect(by(2).readAs).toEqual(['uSteps[0]']);
+    expect(by(1).readAs).toEqual(['uSteps[1]']);
+    expect(by(8, 'buffer').readAs).toEqual([]);
+    // The room is set on a frame buffer: a picture is drawn into it. The sheet is only read.
+    gl.framebufferTexture2D!(0x8d40, 0x8ce0, 0x8515, room, 0);
+    expect([by(8).target, by(4).target, by(8, 'buffer').target]).toEqual([false, true, true]);
+    // The maker's lines begin at the call itself: the function that made the thing stands first.
+    expect(by(8).made[0]).toMatch(/makesTheSheet .*ui-budget\.test\.ts:\d+:\d+$/);
+    for (const t of [by(4), by(2), by(1), by(8, 'buffer')]) expect(t.made[0]).toMatch(/makesTheRest .*ui-budget\.test\.ts:\d+:\d+$/);
+    expect(by(8).made.length).toBeGreaterThan(1);
+    expect(by(8).made.length).toBeLessThanOrEqual(MADE_LINES);
+    // A sampler moved to another unit reads what stands there from then on.
+    gl.useProgram!(paper);
+    gl.uniform1i!(placeOf.get('paper.uPaper'), 3);
+    gl.drawElements!(4, 6, 0x1405, 0);
+    expect(by(2).readAs).toEqual(['uSteps[0]', 'uPaper']);
+    expect(by(8).readAs).toEqual(['uPaper']);
+  });
+});
+
+describe('the holders told from the record (tools/measure-budget-holders.mjs)', () => {
+  const map = { sources: ['node_modules/three/build/three.module.js', 'src/core/renderer.ts', 'src/app/budget.ts', 'src/world/trim/paper.ts'], lines: decodeMappings('AAAA,IAAC;;ACCA,gBAAgB,UCAA,UCAA') };
+
+  it('reads a source map\'s marks and finds the last mark at or before a place', () => {
+    // Line 1: column 0 to three 1:1, column 4 to three 1:2. Line 2: none. Line 3: column 0 to the renderer 2:2,
+    // column 16 to the renderer 2:18, column 26 to the ledger 2:18, column 36 to the paper 2:18.
+    expect(map.lines).toEqual([[[0, 0, 0, 0], [4, 0, 0, 1]], [], [[0, 1, 1, 1], [16, 1, 1, 17], [26, 2, 1, 17], [36, 3, 1, 17]]]);
+    expect(placeIn(map, 1, 1)).toEqual({ file: 'node_modules/three/build/three.module.js', line: 1 });
+    expect(placeIn(map, 1, 400)).toEqual({ file: 'node_modules/three/build/three.module.js', line: 1 });
+    expect(placeIn(map, 2, 1)).toBeNull();
+    expect(placeIn(map, 3, 17)).toEqual({ file: 'src/core/renderer.ts', line: 2 });
+    expect(placeIn(map, 3, 26)).toEqual({ file: 'src/core/renderer.ts', line: 2 });
+    expect(placeIn(map, 3, 27)).toEqual({ file: 'src/app/budget.ts', line: 2 });
+    expect(placeIn(map, 9, 1)).toBeNull();
+    const read = readMap(JSON.stringify({ sources: ['../../src/core/renderer.ts', '../../node_modules/three/build/three.module.js'], mappings: 'AAAA' }), '/tree/dist/assets', '/tree');
+    expect(read.sources).toEqual(['src/core/renderer.ts', 'node_modules/three/build/three.module.js']);
+    expect(madeLine('Wt.setRenderTarget assets/index-AbCdEfGh.js:3:17')).toEqual({ name: 'Wt.setRenderTarget', file: 'assets/index-AbCdEfGh.js', line: 3, column: 17 });
+    expect(madeLine('assets/index-AbCdEfGh.js:3:17')).toEqual({ name: '', file: 'assets/index-AbCdEfGh.js', line: 3, column: 17 });
+    expect(madeLine('async Promise.all index 0')).toBeNull();
+    expect(firstName('assets/index-AbCdEfGh.js')).toBe('assets/index.js');
+  });
+
+  const files = [
+    { path: 'src/world/trim/paper.ts', text: 'uniform sampler2D uPaper; uniform sampler2D map;' },
+    { path: 'src/world/trim/ribbon.ts', text: 'uPaper: { value: sheet }' },
+    { path: 'src/core/renderer.ts', text: 'uniform sampler2D uScene; map: x; uPaperBack' },
+    { path: 'src/app/budget.ts', text: 'uScene uPaper' },
+  ];
+  const where = (line: string) => {
+    const m = madeLine(line);
+    return m ? placeIn(map, m.line, m.column) : null;
+  };
+  const folderOf = (word: string) => wordFolder(word, files);
+
+  it('gives a word the one folder that holds every file with it, and no folder to a word of several or of none', () => {
+    expect(folderOf('uPaper')).toBe('src/world/trim');
+    expect(folderOf('uPaper[3]')).toBe('src/world/trim');
+    expect(folderOf('uScene')).toBe('src/core');
+    expect(folderOf('map')).toBeNull();
+    expect(folderOf('envMap')).toBeNull();
+    expect(folderOf('not a word')).toBeNull();
+  });
+
+  it('names a thing drawn into by the nearest line in src, and a texture that is only read by its words', () => {
+    const base = { width: 8, height: 8, layers: 1, levels: 1, format: 'RGBA8', bytes: 256 };
+    // The ledger's own line and three's lines are passed over: the nearest line of src is the renderer's.
+    const drawn = { ...base, kind: 'buffer', target: true, readAs: [], made: ['wrapped a.js:3:27', 'x a.js:1:1', 'draw a.js:3:17', 'lay a.js:3:37'] };
+    expect(ownerOf(drawn, where, folderOf)).toMatchObject({ folder: 'src/core', by: 'drawn into', at: 'src/core/renderer.ts:2', chain: ['src/core/renderer.ts', 'src/world/trim/paper.ts'] });
+    // A texture that is only read was sized at the draw that read it first: its words name it, not that line.
+    const read = { ...base, kind: 'texture', target: false, readAs: ['map', 'uPaper'], made: drawn.made };
+    expect(ownerOf(read, where, folderOf)).toMatchObject({ folder: 'src/world/trim', by: 'read', at: 'src/core/renderer.ts:2' });
+    expect(ownerOf({ ...read, readAs: ['map'] }, where, folderOf)).toMatchObject({ folder: null, by: 'none' });
+    expect(ownerOf({ ...read, readAs: ['uPaper', 'uScene'] }, where, folderOf)).toMatchObject({ folder: null, by: 'several' });
+    expect(ownerOf({ ...drawn, made: ['x a.js:1:1'] }, where, folderOf)).toMatchObject({ folder: null, by: 'none', at: null });
+
+    const lines: string[] = holdersLines('HIGH', { bytes: 1024, textures: 2, buffers: 1, largest: [{ ...drawn, bytes: 512 }, read, { ...read, readAs: ['map'] }] }, where, folderOf);
+    expect(lines[0]).toBe('HIGH: 0.00 MB in 2 textures and 1 render buffers.');
+    const sums = lines.filter((l) => l.includes(' % '));
+    expect(sums.map((l) => l.trim().replace(/\s+/g, ' '))).toEqual(['0.00 MB 50.0 % 1 thing src/core (drawn into)', '0.00 MB 25.0 % 1 thing src/world/trim (read)', '0.00 MB 25.0 % 1 thing not named']);
+    expect(lines.find((l) => l.includes('buffer 8 by 8 RGBA8'))).toContain('drawn into first at src/core/renderer.ts:2');
+    expect(lines.find((l) => l.includes('read as map, uPaper (src/world/trim)'))).toContain('[src/world/trim]');
+    // A record written before the names were kept says so, and before every thing was kept too.
+    const old: string[] = holdersLines('HIGH', { bytes: 1024, textures: 5, buffers: 1, largest: [{ ...base, kind: 'buffer' }] }, where, folderOf);
+    expect(old[1]).toContain('lists 1 of the 6 things');
+    expect(old[2]).toContain('keeps no lines and no words');
+  });
+});
+
 describe('the count of a frame', () => {
   it('keeps what the renderer drew before each clearing, and closes a frame with all of it', () => {
     const info = {
@@ -239,26 +451,94 @@ describe('the page', () => {
     const context = Object.create(proto) as object;
     budget.watch({ info, getContext: () => context, domElement: { width: 20, height: 10 } });
     info.render.calls += 2;
-    expect(budget.frame()).toEqual({ drawCalls: 5, triangles: 7, passes: 0 });
-    expect(page.__CTB_BUDGET!.report()).toMatchObject({ frameCount: 1, frames: [{ drawCalls: 5, triangles: 7, passes: 0 }], held: null, canvas: { width: 20, height: 10 } });
+    // A frame says the samples it was asked with and when it was closed, beside its count (row 129).
+    const closed = budget.frame()!;
+    expect(closed).toMatchObject({ drawCalls: 5, triangles: 7, passes: 0, samples: 1 });
+    expect(typeof closed.at).toBe('number');
+    expect(page.__CTB_BUDGET!.report()).toMatchObject({ frameCount: 1, frames: [{ drawCalls: 5, triangles: 7, passes: 0, samples: 1 }], held: null, canvas: { width: 20, height: 10 }, still: null, stillFrames: 0 });
   });
 
-  it('holds what a machine with a card holds when its address says budget=card: the scene\'s picture is smoothed', () => {
+  it('budget=card names the page measured as a card holds it and changes nothing the page draws (row 129)', () => {
     expect(budgetCard('?budget')).toBe(false);
     expect(budgetCard('?level=high&budget=card')).toBe(true);
     expect(budgetFromAddress('?budget', {}, {})!.card).toBe(false);
     expect(budgetFromAddress('?budget=card', {}, {})!.card).toBe(true);
+    // The word no longer sets the renderer's smoothOne: such a page made buffers no visitor's page makes.
     const main = readFileSync('src/main.ts', 'utf8');
-    const line = 'if (budget?.card) renderer.smoothOne = true;';
-    expect(main.split(line).length - 1).toBe(1);
-    expect(main.indexOf(line)).toBeGreaterThan(main.indexOf('budget?.watch(renderer.gl);'));
-    expect(main.indexOf(line)).toBeLessThan(main.indexOf('const loop = (now: number)'));
+    expect(main).not.toContain('smoothOne');
+    expect(main).not.toContain('budget?.card');
     // The judged verdict is the card's, read over sixteen frames at rest; the page as this machine draws it is told.
     const tool = readFileSync('tools/measure-budget.mjs', 'utf8');
     expect(tool).toContain('const REST_FRAMES = 16;');
     expect(tool).toContain("budget${card ? '=card' : ''}");
     expect(tool).toContain('const verdict = verdictFor(record.levels);');
     expect(tool).toContain('return verdict.code;');
+  });
+
+  it('the still\'s count is set while the page runs, by the page\'s own entry (row 129)', () => {
+    const page: { __CTB_BUDGET?: { still(count: number | null): number | null; report(): { still: number | null; stillFrames: number } } } = {};
+    const budget = budgetFromAddress('?budget=card', {}, page)!;
+    expect(page.__CTB_BUDGET!.report()).toMatchObject({ still: null, stillFrames: 0 });
+    expect(page.__CTB_BUDGET!.still(1)).toBe(1);
+    expect(budget.report().still).toBe(1);
+    expect(page.__CTB_BUDGET!.still(STILL_ASK)).toBe(2);
+    expect(budget.report().still).toBe(2);
+    expect(() => page.__CTB_BUDGET!.still(5)).toThrow();
+    expect(budget.report().still).toBe(2);
+    expect(page.__CTB_BUDGET!.still(null)).toBeNull();
+    // The tool holds the still off from the page's opening, asks it after the hold and reads the memory after its frames.
+    const tool = readFileSync('tools/measure-budget.mjs', 'utf8');
+    const off = tool.indexOf('window.__CTB_BUDGET.still(1) === 1');
+    const hold = tool.indexOf('const read = await framesAtRest(cap.page');
+    const after = tool.indexOf('await stillAfterHold(cap.page, STILL.ask, STILL.frames');
+    expect(off).toBeGreaterThan(-1);
+    expect(hold).toBeGreaterThan(off);
+    expect(after).toBeGreaterThan(hold);
+    expect(tool).toContain('const held = (still?.report ?? report).held;');
+    expect(tool).toContain('const rest = card ? STILL.oneSample(read.rest) : read.rest;');
+    expect(tool).toContain('STILL.memoryAsHeld(!!r.card, r.asked, r.still)');
+    expect(tool).not.toContain('samplesMost > 1');
+  });
+
+  it('judges frames of one sample, and tells a still frame\'s own count and time beside them', () => {
+    const frames = [
+      { drawCalls: 210, triangles: 1000, passes: 9, samples: 1, at: 100 },
+      { drawCalls: 212, triangles: 1010, passes: 9, at: 300 },
+      { drawCalls: 418, triangles: 2000, passes: 17, samples: 2, at: 700 },
+      { drawCalls: 420, triangles: 2020, passes: 17, samples: 2, at: 1150 },
+    ];
+    // A frame that does not say its samples is of one.
+    expect(oneSample(frames)).toEqual(frames.slice(0, 2));
+    expect(judgedOf(oneSample(frames))).toMatchObject({ triangles: 1010, drawCalls: 212 });
+    // Unfiltered, the still's twofold count would be judged: this is why the still is told apart.
+    expect(judgedOf(frames)).toMatchObject({ triangles: 2020, drawCalls: 420 });
+    expect(stillTold(frames)).toEqual({ samples: 2, triangles: 2020, drawCalls: 420, passes: 17, ms: 450 });
+    expect(stillTold(frames.slice(0, 2))).toBeNull();
+    expect(stillTold([{ drawCalls: 4, triangles: 9, passes: 2, samples: 3 }])).toEqual({ samples: 3, triangles: 9, drawCalls: 4, passes: 2, ms: null });
+  });
+
+  it('the memory is "not measured", never a pass, where no frame of more than one sample came before it was read', () => {
+    expect(STILL_ASK).toBe(2);
+    expect(STILL_FRAMES).toBe(2);
+    // A card's page at High and at Medium: only after the entry was called with more than 1 and a still was closed.
+    for (const level of ['high', 'medium'] as const) {
+      expect(memoryAsHeld(true, level, null)).toBe(false);
+      expect(memoryAsHeld(true, level, undefined)).toBe(false);
+      expect(memoryAsHeld(true, level, { asked: null, frames: 0 })).toBe(false);
+      expect(memoryAsHeld(true, level, { asked: 1, frames: 3 })).toBe(false);
+      expect(memoryAsHeld(true, level, { asked: 2, frames: 0 })).toBe(false);
+      expect(memoryAsHeld(true, level, { asked: 2, frames: 1 })).toBe(true);
+    }
+    // Low never takes a still and is read with one; the page as this machine draws it is told, not judged.
+    expect(memoryAsHeld(true, 'low', null)).toBe(true);
+    expect(memoryAsHeld(false, 'high', null)).toBe(true);
+    // The verdict: a memory not read as held is null in the reading, and its line is neither inside nor outside.
+    const verdict = budgetVerdict(levels, [{ level: 'high', triangles: 1, drawCalls: 1, textureMb: null }, { level: 'medium', triangles: 1, drawCalls: 1, textureMb: 1 }, { level: 'low', triangles: 1, drawCalls: 1, textureMb: 1 }]);
+    const line = verdict.lines.find((l) => l.level === 'high' && l.what === 'texture memory')!;
+    expect(line.inside).toBeNull();
+    expect(budgetLineText(line)).toContain('not measured');
+    expect(verdict.unmeasured).toBe(1);
+    expect(verdict.code).toBe(2);
   });
 
   it('sets the watch before the renderer is made and closes a frame at each turn of the loop', () => {
@@ -353,7 +633,8 @@ describe('what the page tells of a frame', () => {
     const info = { render: { calls: 9, triangles: 11, frame: 0 }, reset() {} };
     const budget = budgetFromAddress('?budget', {}, {});
     budget?.watch({ info, getContext: () => ({}) });
-    expect(budget?.frame(1.5, { faces: 1, draws: 4 })).toEqual({ drawCalls: 9, triangles: 11, passes: 0, time: 1.5, faces: 1, faceDraws: 4 });
+    // The frame carries its samples and its closing too (row 129), so what is handed in is looked for among them.
+    expect(budget?.frame(1.5, { faces: 1, draws: 4 })).toMatchObject({ drawCalls: 9, triangles: 11, passes: 0, time: 1.5, faces: 1, faceDraws: 4, samples: 1 });
     expect(budget?.frame(1.75, null)).toMatchObject({ time: 1.75 });
     expect(budget?.report().frames[1].faces).toBeUndefined();
   });

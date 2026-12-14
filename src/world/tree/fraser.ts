@@ -416,6 +416,28 @@ void main() {
       albedo = mix(albedo, uTopYoung * 1.3, isTop * float(EDGE_LIGHT) * smoothstep(float(EDGE_FROM), 1.0, across));
 #endif
       albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
+#ifdef NEEDLE_LIGHT
+      // The look word gleam: one needle is darker or lighter, yellower or bluer than the next, by its own number,
+      // and its skin is finely speckled where it is wide enough in the picture to show it.
+      // The lighter needle is the yellower and the darker the bluer, as the lit and the shaded are on T1c.
+      // The waxy bloom of the skin lies over the green as a thin pale veil, by the needle's own lightness.
+      albedo += vec3(NL_BLOOM) * dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+      float own = 2.0 * fract(vNeedle.w * 37.7 + vTwig.y * 3.1) - 1.0;
+      // No needle shades another in this drawing, so the darker half differs by more (NL_DARK times): a needle
+      // under others on T1c is far darker than the middle one, and bluer.
+      own *= own < 0.0 ? float(NL_DARK) : 1.0;
+      albedo *= max(1.0 + float(NL_TONE) * own, 0.15) * vec3(1.0 + float(NL_HUE) * own, 1.0, 1.0 - 1.5 * float(NL_HUE) * own);
+      // The darker needle is the deeper green too: its colour stands further from its own grey.
+      albedo = max(mix(vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), albedo, 1.0 + float(NL_DEEP) * max(-own, 0.0)), 0.0);
+      float widePx = 2.0 / max(fwidth(vNeedle.x), 1e-4);
+      // The grain is round dots, one to a cell, each with its own strength; every other row stands half a cell on.
+      vec2 grainAt = vec2(vNeedle.x * float(NL_GRAIN_ACROSS), along * float(NL_GRAIN_ALONG));
+      grainAt.x += 0.5 * mod(floor(grainAt.y), 2.0);
+      vec2 grain = floor(grainAt);
+      float fleck = fract(sin(dot(grain + vNeedle.w * 17.0, vec2(12.9898, 78.233))) * 43758.5453);
+      float dot_ = 1.0 - smoothstep(0.1, 0.5, length(fract(grainAt) - 0.5));
+      albedo *= 1.0 + float(NL_SPECKLE) * (2.0 * fleck - 1.0) * dot_ * smoothstep(float(NL_GRAIN_ACROSS), 3.0 * float(NL_GRAIN_ACROSS), widePx);
+#endif
       albedoUpper = albedo;
       albedoLower = albedo;
     }
@@ -425,6 +447,10 @@ void main() {
     // The look word needle: a fine pale line, not a stripe over a third of the breadth, and weaker against the face.
     float shineLine = 1.0 - smoothstep(float(LINE_FROM), float(LINE_TO), across);
     stripe = uGloss.x * uShine * isTop * (card ? uCard.x : float(LINE_SHARE) * shineLine);
+#ifdef NEEDLE_LIGHT
+    // The look word gleam: no line down the middle. The needle's round gives its own line, on its lit side.
+    if (!card) stripe = 0.0;
+#endif
 #else
     float shineLine = 1.0 - smoothstep(0.1, 0.38, across);
     stripe = uGloss.x * uShine * isTop * (card ? uCard.x : shineLine);
@@ -504,6 +530,26 @@ void main() {
   vec4 part = uTerm < 0.5 ? vec4(1.0) : vec4(uTerm < 1.5 ? 1.0 : 0.0, uTerm > 1.5 && uTerm < 2.5 ? 1.0 : 0.0, uTerm > 2.5 && uTerm < 3.5 ? 1.0 : 0.0, uTerm > 3.5 && uTerm < 4.5 ? 1.0 : 0.0);
   float partSky = uTerm < 0.5 || uTerm > 4.5 ? 1.0 : 0.0;
   vec3 light = mix(uSkyDown, uSkyUp, 0.5 + 0.5 * Nd.y) * albedo * open * partSky;
+#ifdef NEEDLE_LIGHT
+  // The look word gleam, on a real needle: its upper side is round across, with a shallow groove down its middle,
+  // so its facing leans out toward its edges and in again at the groove. A lamp then lights the side of the needle
+  // turned to it and leaves the other, and its mirror stands as a narrow line on the lit side, off the middle.
+  // Which way across the needle grows is read from the picture itself. A needle too narrow in the picture to show
+  // its round keeps its flat facing, and so the light it gives on the whole.
+  vec3 Ng = N;
+  float rounded = 0.0;
+  if (needle && !card) {
+    float widePx = 2.0 / max(fwidth(vNeedle.x), 1e-4);
+    rounded = smoothstep(float(NL_FROM), float(NL_WHOLE), widePx);
+    vec3 Bn = cross(T, N);
+    float way = dot(Bn, dFdx(vWorld)) * dFdx(vNeedle.x) + dot(Bn, dFdy(vWorld)) * dFdy(vNeedle.x);
+    float ax = vNeedle.x;
+    float leanOut = float(NL_ROUND) * ax - float(NL_GROOVE) * ax * exp(-ax * ax / (float(NL_GROOVE_WIDE) * float(NL_GROOVE_WIDE)));
+    Ng = normalize(N + Bn * ((way < 0.0 ? -1.0 : 1.0) * leanOut * rounded * upperShare));
+    // In the shade the green is deep and cool: the sky's light is less on a needle, and bluer.
+    light *= mix(vec3(1.0), vec3(NL_SKY), rounded);
+  }
+#endif
   // The glossy upper side mirrors the sky at a low angle: a lit spray reads silver green.
   float graze = 1.0 - max(dot(N, V), 0.0);
   light += uSkyUp * (uSheen.y * sheen * graze * graze * graze * open) * partSky;
@@ -579,6 +625,14 @@ void main() {
 #endif
     vec3 c = albedoUpper * (upperShare * max(facingUpper * 0.8 + 0.2, 0.0)) + albedoLower * ((1.0 - upperShare) * lowerLight);
     c = mix(c, uCardStem * max(facing * 0.8 + 0.2, 0.0), stemShare) * part.x;
+#ifdef NEEDLE_LIGHT
+    if (rounded > 0.0) {
+      // The body by the round facing, with less of the lamp past its edge, and warm where it is lit.
+      float facingRound = dot(Ng, L);
+      vec3 body = albedo * max(facingRound * (1.0 - float(NL_WRAP)) + float(NL_WRAP), 0.0) * vec3(NL_WARM);
+      c = mix(c, body * part.x, rounded);
+    }
+#endif
     c += uThrough * through * behind * part.z;
     float th = dot(T, H);
     // The shine line shows on a needle that lies across the mirror direction. A far shoot's needles point many
@@ -590,6 +644,14 @@ void main() {
 #endif
     float nh = max(dot(N, H), 0.0);
     c += vec3(gloss * glossWide.y * pow(nh, glossWide.x) * step(0.0, facing)) * part.y;
+#ifdef NEEDLE_LIGHT
+    if (rounded > 0.0) {
+      // The gleam, a narrow line where the round mirrors the lamp, and the broad pale band of the waxy skin beside it.
+      float mirror = max(dot(Ng, H), 0.0);
+      float lit = smoothstep(-0.05, 0.1, dot(Ng, L));
+      c += (vec3(NL_GLEAM_TINT) * (float(NL_GLEAM) * pow(mirror, float(NL_GLEAM_POWER))) + (vec3(float(NL_BAND)) + albedo * float(NL_BAND_GREEN)) * pow(mirror, float(NL_BAND_POWER))) * (lit * rounded * upperShare) * part.y;
+    }
+#endif
     // The broad shine: the eighth power, by three squarings. It is broad enough to serve a far shoot as it is.
     nh *= nh; nh *= nh; nh *= nh;
     c += vec3(uSheen.x * sheen * nh * max(facing, 0.0)) * part.y;
@@ -691,6 +753,40 @@ const needleDefines = (): Record<string, string> => {
     EDGE_LIGHT: N.shine.edge[1].toFixed(3),
   };
 };
+
+/** The look word `gleam`, a trial that works with `needle` on: what the drawing is told of the needles' light. */
+const needleLightDefines = (): Record<string, string> => {
+  const all = lookSettings.fraser.needleLight;
+  const L = { ...all, ...all.variants[all.variant - 1]! };
+  const three = (c: readonly number[]): string => c.map((v) => v.toFixed(3)).join(', ');
+  return {
+    NEEDLE_LIGHT: '',
+    NL_ROUND: L.round.toFixed(3),
+    NL_GROOVE: L.groove[0].toFixed(3),
+    NL_GROOVE_WIDE: L.groove[1].toFixed(3),
+    NL_FROM: L.fromPx[0].toFixed(2),
+    NL_WHOLE: L.fromPx[1].toFixed(2),
+    NL_WRAP: L.wrap.toFixed(3),
+    NL_WARM: three(L.warm),
+    NL_SKY: three(L.sky),
+    NL_GLEAM: L.gleam[0].toFixed(3),
+    NL_GLEAM_POWER: L.gleam[1].toFixed(1),
+    NL_BAND: L.band[0].toFixed(3),
+    NL_BAND_POWER: L.band[1].toFixed(1),
+    NL_BAND_GREEN: L.band[2].toFixed(3),
+    NL_GLEAM_TINT: three(L.gleamTint),
+    NL_TONE: L.tone.toFixed(3),
+    NL_HUE: L.hue.toFixed(3),
+    NL_DARK: L.dark.toFixed(3),
+    NL_DEEP: L.deep.toFixed(3),
+    NL_BLOOM: three(L.bloom),
+    NL_SPECKLE: L.speckle[0].toFixed(3),
+    NL_GRAIN_ACROSS: L.speckle[1].toFixed(1),
+    NL_GRAIN_ALONG: L.speckle[2].toFixed(1),
+  };
+};
+/** Whether the needles' light is drawn: the word `gleam` with the word `needle`. The blade and its light go together. */
+export const needleLightOn = (): boolean => lookOn('needle') && lookOn('gleam');
 
 const ownMake = (): boolean => lookOn('shoot') && lookSettings.fraser.shootMake.ownMake;
 
@@ -1304,7 +1400,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

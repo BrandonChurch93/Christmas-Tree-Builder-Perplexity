@@ -445,9 +445,11 @@ export const trimSettings = {
     /**
      * The rests made ahead (./beadAhead.ts, decision (102) point 6): once a garland of beads is built, the rests a
      * next change would ask for are made a part at a time while the page stands. `drapes`: the drapes whose rest is
-     * made with the same rows; `rows`: the rows more and less whose rest is made with the same drape.
+     * made with the same rows; `rows`: the rows more and less whose rest is made with the same drape. `turn`: the
+     * milliseconds of its own work after which a turn of the page takes up no further part (a part is about one
+     * millisecond, two at the most; a turn ends at most one part past this).
      */
-    ahead: { on: true, drapes: ['Spiral', 'Swag', 'Cascade'] as readonly string[], rows: [-1, 1] as readonly number[] },
+    ahead: { on: true, drapes: ['Spiral', 'Swag', 'Cascade'] as readonly string[], rows: [-1, 1] as readonly number[], turn: 2 },
     rest: { clear: 0.001, stride: 0.001, most: 0.2, ease: 0.5, round: 0.04, fair: 12, passes: 24, swag: 46, slack: 1.1, deep: 2.5, soft: 0.01, least: 12, even: 6, lie: 2, dip: { first: Math.PI / 2, deep: 0.8, most: 0.3, end: 0.25, cuts: 128, even: 12, round: 2 as 2 | 3, boughs: { on: true, across: 0.015, up: 0.015, stand: 0.013, in: 0.3, hold: 0.1, span: 0.25, slope: 0.5, fair: 0.08, cut: 0.008 } } },
     /**
      * The glass, made by rule: nothing of the picture is read, so a bead costs one plain draw. `colour` the glass's

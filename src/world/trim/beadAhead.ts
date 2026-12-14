@@ -1,10 +1,12 @@
 // The rests made ahead (decision (102), point 6). A rest of the crystal beads (./beadRest.ts) is some tenths of a
 // second of work, and it fell whole into the frame of the change that asked for it: a new drape, a row more or
 // less. Here, once a garland of beads is built, the rests a next change would ask for are made a part at a time,
-// each part a few milliseconds, between the page's frames, and laid in the store restedBeads reads. A change then
-// finds its rest made. A rest asked for while it is half made is finished at once by restedBeads itself.
+// between the page's frames, and laid in the store restedBeads reads. A part is about a millisecond of work, and a
+// turn of the page takes up part after part until `beads.ahead.turn` milliseconds are spent (decision (132)). A
+// change then finds its rest made. A rest asked for while it is half made is finished at once by restedBeads itself.
 // Nothing is worked out another way: it is the same work run to its end (beadRestSteps), so the same places to the
-// bit, made ahead or not, and no place depends on when a part ran. No clock is read. Where there is no page (the
+// bit, made ahead or not, and no place depends on when a part ran. The clock is read only to end a turn: how
+// many parts a turn held changes no place. Where there is no page (the
 // tests, the tools under node) nothing runs by itself: the work is done only when aheadStep is called.
 import { laidAsked, restedBeadsStep } from './beadRest';
 import { garlandPiece, layNamedGarland } from './standin';
@@ -14,6 +16,8 @@ import { trimSettings } from './trimSettings';
 export type Later = (run: () => void) => void;
 
 let later: Later | null = typeof window !== 'undefined' && typeof window.setTimeout === 'function' ? (run) => void window.setTimeout(run, 0) : null;
+/** The time in milliseconds, read to end a turn; with none a turn is one part. */
+let clock: (() => number) | null = typeof window !== 'undefined' && typeof performance !== 'undefined' ? () => performance.now() : null;
 /** The rests still to make, the next first: each call does one part and says true when its rest is made. */
 let waiting: (() => boolean)[] = [];
 let asked = false;
@@ -21,6 +25,11 @@ let asked = false;
 /** Another way to be called later, or none (null): the tests step by hand. */
 export function setAheadTimer(next: Later | null): void {
   later = next;
+}
+
+/** Another clock for the turns, or none (null): a turn is then one part. */
+export function setAheadClock(next: (() => number) | null): void {
+  clock = next;
 }
 
 /** How many rests are still to make ahead. */
@@ -41,9 +50,13 @@ export function aheadStep(): boolean {
   return waiting.length > 0;
 }
 
+/** A turn of the page: parts until the turn's time is spent, at least one. */
 const turn = (): void => {
   asked = false;
-  if (aheadStep()) ask();
+  const from = clock ? clock() : 0;
+  let more = aheadStep();
+  while (more && clock && clock() - from < trimSettings.beads.ahead.turn) more = aheadStep();
+  if (more) ask();
 };
 
 function ask(): void {

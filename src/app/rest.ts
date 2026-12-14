@@ -18,6 +18,11 @@
 // at 1 sample stays at 1. At rest the count starts at 2 and is tried upward, TRIAL_FRAMES frames a trial. A trial
 // whose middle time is over the limit, or OVER_IN_A_ROW frames in a row over it, goes one down, and that count is
 // closed for this level for the visit. A change of level opens the trials again.
+//
+// LOW (row 129): at Low the picture rests as at the other levels, and is asked with 1 sample all the same, so that
+// Low need not hold what the renderer makes for a frame of more samples alone. (READ in src/core/renderer.ts as it
+// stands beside this file: it sums every frame, a frame of one sample too, in the one buffer, so what Low saves by
+// this is the renderer's to make so.)
 import type { Config, LevelName } from '../core/config';
 import { LONGEST_FRAME_MS } from '../scenes/levels';
 
@@ -29,8 +34,10 @@ export const REST_AFTER_MS = 500;
 export const TURN_LIMIT = 1;
 /** The room over a frame time that a still may take. */
 export const LIMIT_ROOM = 1.1;
-/** The most samples a still is asked with, at every level. */
+/** The most samples a still is asked with, at High and at Medium. */
 export const CEILING = 4;
+/** The level that never takes a still: its resting picture is asked with 1 sample, as its moving one (row 129). */
+export const STILL_NEVER_AT: LevelName = 'low';
 /** Frames a count is tried for. Three failed trials are under half of the level meter's 90 frames. */
 export const TRIAL_FRAMES = 12;
 /** This many frames in a row over the limit end a trial at once. */
@@ -66,14 +73,18 @@ export interface StillRule {
    * between the frame before and this one, `level` the level the page draws at.
    */
   ask(now: number, quiet: boolean, level: LevelName): number;
+  /** Sets the review word while the page runs: 1 to 4 as the address's word, null gives the rule back to itself. */
+  force(count: number | null): void;
   report(): StillReport;
 }
 
 /**
  * The rule. `forced` is the review word of the address (still=1 to 4): 1 holds the rule off, 2 to 4 ask a resting
- * picture with that count whatever its time, so a count can be looked at on any machine.
+ * picture with that count whatever its time, so a count can be looked at on any machine. Not at Low: there a resting
+ * picture is asked with 1 whatever the word says (STILL_NEVER_AT).
  */
-export function createStillRule(levels: Levels, forced: number | null = null): StillRule {
+export function createStillRule(levels: Levels, word: number | null = null): StillRule {
+  let forced = word;
   const base = (1000 / levels.targetFps) * LIMIT_ROOM;
   const most = 1000 / levels.stepDownBelowFps;
   let lastNow: number | null = null;
@@ -162,7 +173,10 @@ export function createStillRule(levels: Levels, forced: number | null = null): S
         if (quietSince === null) quietSince = now;
         if (now - quietSince >= REST_AFTER_MS) {
           resting = true;
-          if (forced !== null) asked = forced;
+          // Row 129: at Low a resting picture is asked with 1 always, the review word and a count set while the
+          // page runs too: Low's memory has no room for what a frame of more samples may need of its own.
+          if (level === STILL_NEVER_AT) asked = 1;
+          else if (forced !== null) asked = forced;
           else {
             // At 1 sample at rest the count is looked at again every TRIAL_FRAMES frames: a page that was slow, or had too few frames, may rest later.
             if (count === 0 || (count === 1 && closed > 2 && (waited += 1) >= TRIAL_FRAMES)) begin();
@@ -172,6 +186,11 @@ export function createStillRule(levels: Levels, forced: number | null = null): S
       }
       lastAsked = asked;
       return asked;
+    },
+    force(count) {
+      forced = count;
+      // What a forced count's frames took says nothing of the rule's own trial: it begins anew at the next rest.
+      endRest();
     },
     report() {
       return { asked: lastAsked, resting, limit, movingMiddle: moving.length >= MOVING_NEEDED ? middle(moving) : null, closed: closed > CEILING ? null : closed };
@@ -276,6 +295,27 @@ interface PageStill {
   marked: number;
 }
 let page: PageStill | null | undefined;
+/** A count set before the page's rule was made: it is given to the rule at its making, over the address's word. */
+let ahead: number | null | undefined;
+
+/**
+ * Sets the still's count while the page runs, as the review word of the address would have (row 129): 1 holds the
+ * rule off, 2 to 4 ask a resting picture with that count, null gives the rule back to itself. It is the entry of the
+ * budget's page (`window.__CTB_BUDGET.still`, src/app/budget.ts): the measure reads its judged frames with 1 and
+ * then asks 2, so whatever the renderer makes for a frame of more samples alone is made and counted. At Low the rule asks 1 all the
+ * same. Hands back the count it set; a count that is no whole number from 1 to 4 sets nothing and throws.
+ */
+export function forceStill(count: number | null): number | null {
+  if (count !== null && !(Number.isInteger(count) && count >= 1 && count <= CEILING)) throw new Error(`still: a count is a whole number from 1 to ${CEILING} or null, not ${String(count)}`);
+  if (page) page.rule.force(count);
+  else ahead = count;
+  return count;
+}
+
+/** The samples the live page's newest frame was asked with: 1 on a page that is not the live page, or has drawn none. */
+export function stillAsked(): number {
+  return page ? page.rule.report().asked : 1;
+}
 
 /**
  * The samples the live frame is asked with: the one call of the ask in src/main.ts. On a page that is not the live
@@ -285,7 +325,7 @@ export function stillSamples(now: number, level: LevelName, scene: StillScene, l
   if (page === undefined) {
     if (document.body.dataset.mode !== 'live') page = null;
     else {
-      const p: PageStill = { rule: createStillRule(levels, stillFromAddress(location.search)), root: null, down: new Set(), came: false, before: null, beforeNow: 0, marked: 0 };
+      const p: PageStill = { rule: createStillRule(levels, ahead !== undefined ? ahead : stillFromAddress(location.search)), root: null, down: new Set(), came: false, before: null, beforeNow: 0, marked: 0 };
       // A hand on the tree: a pointer down on the picture until it is let go anywhere, a wheel, a key.
       canvas.addEventListener('pointerdown', (e) => p.down.add(e.pointerId), { capture: true, passive: true });
       for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, (e) => p.down.delete(e.pointerId), { capture: true, passive: true });
