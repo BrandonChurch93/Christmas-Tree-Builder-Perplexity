@@ -1022,6 +1022,68 @@ export const roomSettings = {
      * stays above 1 m, where the tree's rings reach 0.64 m), and its colour. */
     garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.22] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
     /**
+     * The mantel's greens where the fir's real needles are on: the fir's own shoots (buildFirShoots in
+     * src/world/tree/fraser.ts) laid on the beam in place of the sprigs. A shoot is `long` metres, shortest to
+     * longest, and lies across the hero's line of sight, swung from it by up to `swing` degrees to either side, so
+     * that its far card is seen from beside and never end on.
+     * `edge` shoots make a thin rope along the beam's front edge, `lift` over its top and `inset.edge` behind its
+     * front; `outward` of them run out to the room and rise by a share of their way from `droop` (least, most; less
+     * than nothing droops over the edge), the others run back and rise by up to the most.
+     * `body` shoots stand behind the rope and make the greens' top line: `top` is that line, metres over the beam's
+     * top at shares of the beam's length; where it stands over `low` (the rope's own height) the body is laid, more
+     * shoots where it is higher. A body shoot's foot lies `inset.body` behind the front (nearest, farthest), or over
+     * the beam's whole depth (`inset.end`) left of `inset.endTo` of the length, where the mass sits at the left end
+     * and only `inset.endOut` of its shoots run toward the candles, the others out past the beam's end;
+     * its foot stands up to `thick` of the top line's height over the rope, and its tip ends `needle` under the line.
+     * The line is low before the candle pairs, so the wax stands clear, and thin to the right.
+     * `front` shoots hang over the beam's front between the pairs, from `swag.from` to `swag.to` of its length,
+     * `swag.off` before its face: they end `swag.drop` metres under the beam's top (at the ends, at the middle) and
+     * lean from straight down by up to `swag.lean` degrees.
+     * `tails` shoots hang at the left and the right end, `drop` metres down from the beam's top (the right no lower
+     * than the stand-in's, over the tree). A tail's shoots run down it and fan across the line of sight by
+     * `tailOpen` degrees at the top (left, right), a third of that at its tip, and `tailDeep` of that along it.
+     * `fire`: the greens stand in the tree's own light (the look settings' living room light, read as it stands)
+     * with the fire's colour alone scaled by this: the beam lies between the fire and the bough, and the fir's rule
+     * has nothing that shades a lamp.
+     * `reach`: the share of the room's light that reaches the top of the beam, with the lamps lit and with the
+     * lamps out; between the two it runs with the lamps. The fire adds nothing: the beam stands between the fire
+     * and the greens. Fitted by measure on the body of the greens over the beam at the hero lens, 1600 wide, green
+     * pixels alone (green no less than red and more than blue), the median of their light: the approved has 0.0083
+     * lit, 0.0080 with the tree dark and 0.0038 with the lamps out.
+     * `detail`: the detail each quality level asks of the fir (levelAsk in src/scenes/levels.ts: the level's most
+     * triangles over High's), kept here until the scene hands the number itself.
+     * `shoot`: the triangles of one shoot alone at each make (full, lighter, thin, far card), the larger of the
+     * fir's two models, as tests/room-greens.test.ts measures them; `ruled` is the make each level is counted at.
+     */
+    greens: {
+      edge: 150,
+      body: 230,
+      front: 40,
+      tails: [130, 50] as [number, number],
+      long: [0.08, 0.13] as [number, number],
+      swing: 30,
+      lift: 0.008,
+      inset: { edge: 0.015, body: [0.06, 0.1] as [number, number], end: [0.02, 0.19] as [number, number], endTo: 0.025, endOut: 0.05 },
+      outward: 0.65,
+      droop: [-0.25, 0.05] as [number, number],
+      top: [
+        [0, 0.1], [0.02, 0.1], [0.04, 0.04], [0.15, 0.04], [0.165, 0.065], [0.215, 0.065], [0.23, 0.04], [0.355, 0.04],
+        [0.38, 0.15], [0.43, 0.14], [0.55, 0.115], [0.67, 0.085], [0.695, 0.04], [0.945, 0.04], [0.96, 0.08], [1, 0.08],
+      ] as [number, number][],
+      low: 0.04,
+      thick: 0.35,
+      needle: 0.012,
+      swag: { from: 0.36, to: 0.66, off: 0.012, drop: [0.03, 0.068] as [number, number], lean: 24 },
+      drop: [0.5, 0.22] as [number, number],
+      tailOpen: [88, 90] as [number, number],
+      tailDeep: 0.4,
+      fire: 0.15,
+      reach: { lit: 0.285, out: 0.13 },
+      detail: { high: 1, medium: 1200000 / 2600000, low: 450000 / 2600000 },
+      shoot: { full: 5016, lighter: 304, thin: 57, far: 4 },
+      ruled: { high: 'lighter', medium: 'thin', low: 'far' } as const,
+    },
+    /**
      * The grate, the logs and the ember bed in the firebox, by the plan's firebox. grate: how wide of the firebox's
      * width, how high its bars stand over the slab (metres). logs: for each, its middle across from the fire's own
      * middle (fireOffMiddle), its height over the bars, how far it lies before the firebox's back, its radius, its

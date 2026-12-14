@@ -11,6 +11,8 @@ import { drapeDeep, drapesOf, onWallOf } from './drapes';
 import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
+import { lookSettings } from '../../core/lookSettings';
+import { buildFirShoots, type FraserTwigs, type NeedleLight } from '../tree/fraser';
 import { clip, layFieldstone, polygonArea, type FaceRule } from './fieldstone';
 import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
@@ -48,6 +50,12 @@ export interface LivingRoom extends StandInRoom {
    * asked after a change waits for it and never rejects, also where a change was taken back before its files came.
    */
   setQuality(level: RoomQuality): void;
+  /**
+   * The tree's detail number as the scene works it out for the level (0 to 1, levelAsk in src/scenes/levels.ts),
+   * for what the room draws with the fir's own shoots: the mantel's greens. Once handed it stands in place of the
+   * settings' number for the level, whichever of setQuality and setDetail is called first.
+   */
+  setDetail(detail: number): void;
   /** The layers as they stand: lamps, fire, window, tree. */
   layers(): { lamps: number; fire: number; window: number; tree: number };
   drawCalls: number;
@@ -1251,6 +1259,178 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   };
 }
 
+
+/**
+ * The light the mantel's greens stand in: the tree's own (the look settings' living room light, read as it stands),
+ * with the fire's colour alone scaled. The beam lies between the fire and the bough.
+ */
+export function greensLight(): NeedleLight {
+  const own = lookSettings.roomLight.living;
+  const share = roomSettings.living.greens.fire;
+  // The fire is the first of the four there; were it moved, the name's type would stop this line.
+  const [fire, lamps, window, right] = own.lights;
+  const named: 'fire' = fire.name;
+  const light: typeof own = { ...own, lights: [{ ...fire, name: named, colour: [fire.colour[0] * share, fire.colour[1] * share, fire.colour[2] * share] as Rgb }, lamps, window, right] };
+  return light;
+}
+
+/**
+ * The lay of the mantel's greens for the fir's own shoots: seven numbers a shoot (its foot, its way at unit
+ * length, its length in metres) in the room group's frame. `lo` and `hi` are the beam's corners in the plan's
+ * measure. In this order: a thin rope along the beam's front edge, a body behind it that stands as high as the
+ * settings' top line, a fringe that hangs over the front between the candle pairs, and a tail at each end.
+ * A shoot lies across the hero's line of sight, turned from it by no more than the settings say, so that its far
+ * card is seen from beside. No shoot ends inside the beam, the stone behind it or a candle's glass.
+ */
+export function layGreens(plan: RoomPlan, lo: readonly number[], hi: readonly number[]): Float32Array {
+  const G = roomSettings.living.greens;
+  const C = roomSettings.living.candles;
+  const out: number[] = [];
+  const rad = Math.PI / 180;
+  const wide = hi[0]! - lo[0]!;
+  // Across the hero's line of sight, and along it toward the lens, level, in the plan's measure.
+  const turn = roomTurn(plan);
+  const across = [turn.cos, 0, turn.sin];
+  const toLens = [-turn.sin, 0, turn.cos];
+  const lengthOf = (h: number): number => G.long[0] + (G.long[1] - G.long[0]) * h;
+  // The top line: metres over the beam's top at a share of its length.
+  const topAt = (f: number): number => {
+    const line = G.top;
+    if (f <= line[0]![0]) return line[0]![1];
+    for (let i = 1; i < line.length; i++) {
+      if (f <= line[i]![0]) {
+        const k = (f - line[i - 1]![0]) / (line[i]![0] - line[i - 1]![0] || 1);
+        return line[i - 1]![1] + (line[i]![1] - line[i - 1]![1]) * k;
+      }
+    }
+    return line[line.length - 1]![1];
+  };
+  // The candles' glasses, as rounds on the beam's top.
+  const glasses = C.along.map((f, i) => ({ x: lo[0]! + f * wide, z: (lo[2]! + hi[2]!) / 2 + C.out, r: C.glasses[i]![0] + 0.006, top: hi[1]! + C.glasses[i]![1] + 0.006 }));
+  // What stands behind and beside the beam: the breast and the two bookcases.
+  const solid = plan.boxes.filter((b) => b.name === 'hearth' || b.name === 'bookshelf left' || b.name === 'bookshelf right');
+  const blocked = (foot: number[], way: number[], len: number): boolean => {
+    for (let k = 1; k <= 6; k++) {
+      const at = [foot[0]! + (way[0]! * len * k) / 6, foot[1]! + (way[1]! * len * k) / 6, foot[2]! + (way[2]! * len * k) / 6];
+      // The beam, and the stone and the shelves behind and beside it.
+      if (at[0]! > lo[0]! - 0.004 && at[0]! < hi[0]! + 0.004 && at[1]! < hi[1]! + 0.004 && at[1]! > lo[1]! - 0.004 && at[2]! < hi[2]! + 0.004) return true;
+      for (const b of solid) {
+        if (Math.abs(at[0]! - b.at[0]) < b.size[0] / 2 + 0.01 && Math.abs(at[1]! - b.at[1]) < b.size[1] / 2 + 0.01 && Math.abs(at[2]! - b.at[2]) < b.size[2] / 2 + 0.01) return true;
+      }
+      for (const g of glasses) {
+        const dx = at[0]! - g.x;
+        const dz = at[2]! - g.z;
+        if (at[1]! < g.top && dx * dx + dz * dz < g.r * g.r) return true;
+      }
+    }
+    return false;
+  };
+  const put = (foot: number[], way: number[], len: number): void => {
+    const size = Math.sqrt(way[0]! * way[0]! + way[1]! * way[1]! + way[2]! * way[2]!) || 1;
+    out.push(...fromTrunk(plan, [foot[0]!, foot[1]!, foot[2]!]), way[0]! / size, way[1]! / size, way[2]! / size, len);
+  };
+  // A shoot lying across the line of sight: `side` 1 runs to the right and out to the room, -1 to the left and back;
+  // `rise` is the share of its way that goes up.
+  const lying = (side: number, rise: number, swing: number): number[] => {
+    const flat = Math.sqrt(Math.max(0, 1 - rise * rise));
+    const c = cos(swing);
+    const s = sin(swing);
+    return [side * flat * (across[0]! * c + toLens[0]! * s), rise, side * flat * (across[2]! * c + toLens[2]! * s)];
+  };
+  // A lying shoot is laid the way it is asked; where that ends in the beam, the stone or a glass it is laid the
+  // other way, and where that fails too it stands up.
+  const lay = (foot: number[], side: number, rise: number, swing: number, len: number): void => {
+    let way = lying(side, rise, swing);
+    if (blocked(foot, way, len)) way = lying(-side, Math.max(rise, 0.05), swing);
+    if (blocked(foot, way, len)) way = lying(side, 0.95, swing);
+    put(foot, way, len);
+  };
+  // The rope along the front edge: low and flat. Shoots that run out to the room may droop over the edge.
+  for (let i = 0; i < G.edge; i++) {
+    const f = (i + 0.5) / G.edge + 0.008 * (hash01(i, 74) - 0.5);
+    const side = hash01(i, 75) < G.outward ? 1 : -1;
+    const h = hash01(i, 72);
+    const rise = side > 0 ? G.droop[0] + (G.droop[1] - G.droop[0]) * h : G.droop[1] * h;
+    const swing = (hash01(i, 71) - 0.5) * 2 * G.swing * rad;
+    lay([lo[0]! + f * wide, hi[1]! + G.lift + 0.008 * hash01(i, 76), hi[2]! - G.inset.edge + 0.01 * (hash01(i, 77) - 0.5)], side, rise, swing, lengthOf(hash01(i, 73)));
+  }
+  // The body behind the rope: more shoots where the top line stands higher, each rising toward it.
+  const steps = 400;
+  const weight: number[] = [];
+  let all = 0;
+  for (let k = 0; k < steps; k++) {
+    all += Math.max(0, topAt((k + 0.5) / steps) - G.low);
+    weight.push(all);
+  }
+  let step = 0;
+  for (let i = 0; i < G.body; i++) {
+    const want = ((i + 0.5) / G.body) * all;
+    while (step < steps - 1 && weight[step]! < want) step += 1;
+    const f = (step + hash01(i, 94)) / steps;
+    const top = topAt(f);
+    const len = lengthOf(hash01(i, 93));
+    // At the beam's left end the mass lies over its whole depth; elsewhere it lies behind the rope.
+    const depth = f < G.inset.endTo ? G.inset.end : G.inset.body;
+    const foot = [lo[0]! + f * wide, hi[1]! + G.lift + G.thick * (top - G.low) * hash01(i, 96), hi[2]! - depth[0] - (depth[1] - depth[0]) * hash01(i, 97)];
+    // Its tip ends under the top line, more often near it than low.
+    const tip = G.low * 0.6 + (top - G.needle - G.low * 0.6) * Math.sqrt(hash01(i, 92));
+    const rise = Math.min(0.95, Math.max(-0.1, (hi[1]! + tip - foot[1]!) / len));
+    // The mass at the left end leans away from the candles, out past the beam's end.
+    lay(foot, hash01(i, 95) < (f < G.inset.endTo ? G.inset.endOut : 0.5) ? 1 : -1, rise, (hash01(i, 91) - 0.5) * 2 * G.swing * rad, len);
+  }
+  // The fringe over the front between the pairs: shoots hung before the beam's face, close to straight down,
+  // deepest at the middle.
+  for (let i = 0; i < G.front; i++) {
+    const f = G.swag.from + (G.swag.to - G.swag.from) * ((i + 0.5) / G.front + (0.6 / G.front) * (hash01(i, 64) - 0.5));
+    const off = (2 * (f - G.swag.from)) / (G.swag.to - G.swag.from) - 1;
+    const drop = G.swag.drop[0] + (G.swag.drop[1] - G.swag.drop[0]) * (1 - off * off) * (0.5 + 0.5 * hash01(i, 62));
+    const lean = G.swag.lean * hash01(i, 61) * rad;
+    // A shoot hangs from inside the rope: it starts no higher over the beam's top than the rope stands.
+    const len = Math.min(lengthOf(hash01(i, 63)), (drop + G.low) / cos(lean));
+    const to = hash01(i, 65) < 0.6 ? across : [-1, 0, 0];
+    put([lo[0]! + f * wide, hi[1]! + len * cos(lean) - drop, hi[2]! + G.swag.off], [to[0]! * sin(lean), -cos(lean), to[2]! * sin(lean)], len);
+  }
+  // A tail: shoots down a line beside the beam's end, running down it and fanned across the line of sight, closer
+  // to the line toward its tip.
+  for (const [e, x] of [[0, lo[0]! - 0.015], [1, hi[0]! + 0.015]] as const) {
+    const n = G.tails[e];
+    for (let i = 0; i < n; i++) {
+      const t = i / Math.max(1, n - 1);
+      const len = lengthOf(t > 0.9 ? 1 : hash01(i, 81 + e));
+      const about = i * 2.399963;
+      // The last shoots hang straight down, so the tail ends where its drop ends.
+      const open = t > 0.9 ? 0 : G.tailOpen[e] * (1 - (2 / 3) * t) * (0.35 + 0.65 * hash01(i, 83 + e)) * rad;
+      const foot = [x + 0.02 * (hash01(i, 85 + e) - 0.5), hi[1]! + G.lift * (1 - t) - t * (G.drop[e] - G.long[1]), hi[2]! - 0.05 + 0.02 * (hash01(i, 87 + e) - 0.5)];
+      const fan = (side: number): number[] => [sin(open) * (side * cos(about) * across[0]! + G.tailDeep * sin(about) * toLens[0]!), -cos(open), sin(open) * (side * cos(about) * across[2]! + G.tailDeep * sin(about) * toLens[2]!)];
+      // Beside the beam's end no shoot points into the beam: one that would is fanned to the other side, or hangs straight.
+      let way = fan(1);
+      if (blocked(foot, way, len)) way = fan(-1);
+      if (blocked(foot, way, len)) way = [0, -1, 0];
+      put(foot, way, len);
+    }
+  }
+  return new Float32Array(out);
+}
+
+/**
+ * The triangles the room counts for its greens of `shoots` shoots at a quality level: the larger of the ruled make
+ * for every shoot and the most the fir's own caps let a close lens draw at that level's detail (`detail` where the
+ * scene has handed its own number, else the settings' for the level). At Low every shoot is a far card in every lens.
+ */
+export function greensTriangles(shoots: number, quality: RoomQuality | null, detail: number | null = null): number {
+  const G = roomSettings.living.greens;
+  const F = lookSettings.fraser;
+  const level = quality ?? 'high';
+  const ruled = shoots * G.shoot[G.ruled[level]];
+  if (level === 'low') return ruled;
+  const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail ?? G.detail[level]));
+  const full = Math.min(shoots, Math.round(F.fullMost * keep));
+  const lighter = Math.min(shoots - full, Math.max(0, Math.round(F.midMost * keep) - full));
+  const thin = Math.min(shoots - full - lighter, Math.round(F.thinMost * keep));
+  const far = shoots - full - lighter - thin;
+  return Math.max(ruled, full * G.shoot.full + lighter * G.shoot.lighter + thin * G.shoot.thin + far * G.shoot.far);
+}
+
 /** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
 export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const set = roomSettings.living;
@@ -1341,6 +1521,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const materials: THREE.Material[] = [];
   let triangles = 0;
   let drawCalls = 0;
+  // The mantel's greens as the fir's own shoots, where the fir's real needles are on; else nothing, and the stand-in sprigs are drawn.
+  let greens: FraserTwigs | null = null;
+  // The detail the scene has handed (setDetail), or nothing yet.
+  let handedDetail: number | null = null;
+  let greenShoots = 0;
 
   // The layers: one number each, shared by every surface of the room.
   const lamps = { value: 1 };
@@ -3093,8 +3278,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const y = lo[1]! + up * (hi[1]! - lo[1]!);
           span(g, 'darkPaint', [lo[0]! + from * long, y - 0.002, hi[2]! - 0.004], [lo[0]! + to * long, y + 0.002, hi[2]! + 0.0015]);
         });
-        // The garland, a stand-in: sprigs of fir along the beam's top, sagging toward its middle, with a tail at each end.
+        // The garland. With the fir's real needles on, its greens are the fir's own shoots, laid here as a bough.
         const gl = set.garland;
+        const bough = layGreens(plan, lo, hi);
+        greens = buildFirShoots(bough, greensLight());
+        if (greens) {
+          greenShoots = bough.length / 7;
+          greens.mesh.name = 'garland';
+          g.add(greens.mesh);
+          // The handle's one mesh, and one draw for each of the fir's models of a shoot alone at the make in use.
+          drawCalls += 1 + lookSettings.fraser.plainVariants;
+        }
+        // Else the garland is a stand-in: sprigs of fir along the beam's top, sagging toward its middle, with a tail at each end.
         const fir: number[] = [];
         const firNormal: number[] = [];
         const sprig = (x: number, y: number, z: number, turn: number, lean: number, len: number): void => {
@@ -3103,7 +3298,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const dy = 0.5 * len * lean;
           rod(fir, firNormal, [x - dx, y - dy, z - dz], [x + dx, y + dy, z + dz], gl.thick, 6);
         };
-        for (let i = 0; i < gl.sprigs; i++) {
+        for (let i = 0; i < (greens ? 0 : gl.sprigs); i++) {
           const f = (i + 0.5) / gl.sprigs;
           const sag = gl.sag * 4 * f * (1 - f);
           const j = ((i * 5) % 7) / 6 - 0.5;
@@ -3335,10 +3530,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     lightCandles(lamps.value);
   };
   sizeFlames();
+  // The greens take the share of the room's light that reaches the top of the beam: one with the lamps lit, one
+  // with them out, and between the two with the lamps. The fire adds nothing there.
+  const dimGreens = (): void => {
+    greens?.setLevel(set.greens.reach.out + (set.greens.reach.lit - set.greens.reach.out) * lamps.value);
+  };
+  dimGreens();
   return {
     group,
     get triangles() {
-      return triangles - stoneForms[2].triangles + stoneForms[stoneFaces].triangles;
+      return triangles - stoneForms[2].triangles + stoneForms[stoneFaces].triangles + greensTriangles(greenShoots, quality, handedDetail);
     },
     drawCalls,
     setSwitches(switches) {
@@ -3352,12 +3553,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       treeSeen.value = treeBesideLamps(lamps.value);
       seePlaces(lamps.value);
       setFire();
+      dimGreens();
     },
     setLamps(share) {
       lamps.value = pow(Math.min(1, Math.max(0, share)), lampsRule.curve);
       treeSeen.value = treeBesideLamps(lamps.value);
       seePlaces(lamps.value);
       setFire();
+      dimGreens();
     },
     piece(name) {
       return piecesOf(group, name);
@@ -3373,7 +3576,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     setQuality(level) {
       quality = level;
       setStones();
+      // The fir's own rule picks a shoot's make by its size in the picture, with the level's detail; at Low every shoot is a far card.
+      greens?.setDetail(handedDetail ?? set.greens.detail[level]);
+      greens?.setAllFar(level === 'low');
       if (mapsBegun && !gone) mapsWait = askAll();
+    },
+    setDetail(detail) {
+      handedDetail = Math.min(1, Math.max(0, detail));
+      greens?.setDetail(handedDetail);
     },
     setTime(seconds) {
       time.value = seconds;
@@ -3412,6 +3622,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       for (const t of textures) t.dispose();
+      greens?.dispose();
     },
   };
 }
