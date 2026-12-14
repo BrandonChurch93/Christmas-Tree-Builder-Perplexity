@@ -35,6 +35,48 @@ export function realRoomOn(): boolean {
 }
 
 /**
+ * Which of the room's surface kinds are drawn by a program of their own. The room's surfaces run one shader text
+ * that tells its kind (plaster, boards, books and so on) by a number; handed over as a uniform at the draw, the
+ * number leaves every material to run every kind's lines, and in the software browser a picture of the room cost
+ * 6.1 to 6.4 s where the stand-ins take 0.44 s (pipeline/rooms/room-cost.md). Written into the text as a
+ * constant, a kind's program holds its own lines alone: 1.7 to 1.8 s, the picture the same.
+ *   all:  every kind by its own program (the default, roomSettings.living.programs).
+ *   six:  the six kinds that weigh most by theirs (OWN_SIX), the rest sharing one program as before.
+ *   none: every kind on the one shared program, as the room was shipped before.
+ * What a graphics card pays to make twenty programs is not known here, so the other two are kept and are reached
+ * by a word in the page's address (?roomPrograms=six, ?roomPrograms=none) or by setRoomPrograms in Node, with no
+ * new build. The picture is the same under all three.
+ */
+export type RoomPrograms = 'all' | 'six' | 'none';
+export const ROOM_PROGRAMS: readonly RoomPrograms[] = ['all', 'six', 'none'];
+/** The six kinds that cost most in a draw on the shared program, by the settings' own names for them. */
+export const OWN_SIX: readonly string[] = ['plaster', 'darkPaint', 'floor', 'book', 'fieldstone', 'linen'];
+let programsAsked: RoomPrograms | null = null;
+
+/** Sets which kinds get a program of their own by hand; null hands the choice back to the address and the settings. */
+export function setRoomPrograms(which: RoomPrograms | null): void {
+  programsAsked = which;
+}
+
+/** What an address asks for by ?roomPrograms=: one of the three values, or null where it names none of them. */
+export function roomProgramsFromAddress(search: string): RoomPrograms | null {
+  const word = new URLSearchParams(search).get('roomPrograms');
+  return ROOM_PROGRAMS.find((v) => v === word) ?? null;
+}
+
+/** Which kinds get a program of their own as the room is built: by hand, else by the address, else the settings'. */
+export function roomPrograms(): RoomPrograms {
+  if (programsAsked !== null) return programsAsked;
+  const asked = typeof location !== 'undefined' && typeof location.search === 'string' ? roomProgramsFromAddress(location.search) : null;
+  return asked ?? roomSettings.living.programs;
+}
+
+/** Whether a kind, by its name in the settings, is drawn by a program of its own under one of the three values. */
+export function ownProgram(kind: string, which: RoomPrograms = roomPrograms()): boolean {
+  return which === 'all' || (which === 'six' && OWN_SIX.includes(kind));
+}
+
+/**
  * How the lamps dim the room. A share of 0 to 1 from the visitor's slider gives the level out + (1 - out) * share ^ curve,
  * the rule of roomLevel in src/scenes/blockout.ts, kept here too until the scene hands the share itself.
  */
@@ -45,6 +87,9 @@ export function lampsLevel(share: number): number {
 
 export const roomSettings = {
   living: {
+    /** Which surface kinds are drawn by a program of their own: all, six or none (RoomPrograms above says what
+     * each is and why all is the default). The one constant; the other two are reached by a word. */
+    programs: 'all' as RoomPrograms,
     /** The measured materials' files by the page's quality level, in pixels a side: the full set for high (the
      * film is drawn at high), the lighter one for medium and low. The scene tells the room its level by
      * setQuality; until it does the room reads the size each material's own "files" names. A material whose

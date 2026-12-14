@@ -17,7 +17,7 @@ import { clip, layFieldstone, polygonArea, type FaceRule } from './fieldstone';
 import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_TREE_ROUND } from './livingLight';
-import { lampsRule, roomSettings, type Rgb } from './roomSettings';
+import { lampsRule, ownProgram, roomPrograms, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
 /** The level the scene hands to setLevel with the lamps out (roomLevel in src/scenes/blockout.ts): the lamps layer is 0 there. */
@@ -114,7 +114,14 @@ varying vec3 vP;
 varying vec3 vN;
 varying vec3 vTint;
 varying vec2 vUv;
+// The surface's kind. A material that has a program of its own holds it as a constant (ROOM_KIND, set where the
+// material is made), so its program keeps that kind's lines alone; one that shares the program takes it at the
+// draw. The lines below read it by the one name either way.
+#ifdef ROOM_KIND
+const int uKind = ROOM_KIND;
+#else
 uniform int uKind;
+#endif
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
@@ -2482,12 +2489,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], cordwood: set.woodStack.wood, book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour, wax: set.candles.wax,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
+  const programs = roomPrograms();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
     let m = made.get(kind);
     if (!m) {
       m = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SURFACE,
+        // A kind with a program of its own holds its number in the text (roomSettings.ts, RoomPrograms). The
+        // uniform stays in the list either way, for the tools and the tests that read a material's kind.
+        defines: ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {},
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

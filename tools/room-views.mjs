@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame] [--level medium]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--programs six] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame] [--level medium]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -97,7 +97,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const only = arg('only', null)?.split(',');
   // A word this tool does not know, or a view after --only that is not in its list, ends the run with one line and
   // draws nothing: passed over in silence, a mistyped word left --only empty and the whole list was drawn.
-  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'glow', 'time', 'noflame', 'level', 'nudge'];
+  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'glow', 'time', 'noflame', 'level', 'nudge', 'programs'];
   const unknownWord = process.argv.slice(2).find((a) => a.startsWith('--') && !WORDS.includes(a.slice(2)));
   if (unknownWord) { console.error(`room:views: no word ${unknownWord}; it knows ${WORDS.map((w) => `--${w}`).join(' ')}. Nothing drawn.`); process.exit(1); }
   if (process.argv.includes('--only') && (!only || only[0].startsWith('--'))) { console.error('room:views: --only names no view. Nothing drawn.'); process.exit(1); }
@@ -106,6 +106,11 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const tier = arg('tier', 'preview');
   const scale = Number(arg('scale', '1'));
   const look = arg('look', 'fraser,room');
+  // --programs six (or none, or all) draws the room with that many surface kinds on a program of their own, by the
+  // address's word (src/world/rooms/roomSettings.ts, RoomPrograms). Left out, the settings' own value is drawn.
+  const programs = arg('programs', null);
+  if (programs && !['all', 'six', 'none'].includes(programs)) { console.error(`room:views: --programs knows all, six and none, not ${programs}. Nothing drawn.`); process.exit(1); }
+  const programsWord = programs ? `&roomPrograms=${programs}` : '';
   // --set uSheetGain=1,0,0,0;uFireReach=1,2,0.1;uFirs.0=0.4,0.3,0.06 tries values on the room's uniforms for this run only. What is kept
   // is written into src/world/rooms/roomSettings.ts by hand.
   const tries = (arg('set', '') || '').split(';').filter(Boolean).map((t) => { const [name, v] = t.split('='); return { name, values: v.split(',').map(Number) }; });
@@ -154,7 +159,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   // is drawn at high whatever the level (row 92), so it cannot show a level. Only views with no lens of their own.
   const level = arg('level', null);
   if (level && !['high', 'medium', 'low'].includes(level)) throw new Error(`room:views: no level named ${level}`);
-  const cap = await openCapture(level ? { mode: 'live', query: `level=${level}&scene=blockout&look=${look}` } : { query: `format=preview&scene=blockout&look=${look}` });
+  const cap = await openCapture(level ? { mode: 'live', query: `level=${level}&scene=blockout&look=${look}${programsWord}` } : { query: `format=preview&scene=blockout&look=${look}${programsWord}` });
   try {
     for (const view of VIEWS) {
       if (only && !only.includes(view.id)) continue;

@@ -107,3 +107,53 @@ chair's block out 6393 (290 to 680); the beam's own lines out 6586 (95 to 490). 
 
 Not read: what a card pays for the shared program; the middle and the low level's pages; `npm run measure --
 --budget --look room`.
+
+## Line A built (Decision (254) point 2; MEASURED 10:23 to 10:34)
+
+Each of the room's twenty surface kinds holds its kind in the shader's text as a constant and so draws by a
+program of its own. Which kinds do is one constant, `roomSettings.living.programs`: all (the default), six
+(plaster, dark paint, floor, books, fieldstones, linen; the rest share one program), none (as shipped before).
+The other two are reached by a word with no new build: `?roomPrograms=six` or `?roomPrograms=none` in the page's
+address, `--programs six` in `npm run room:views`, `setRoomPrograms` in Node.
+
+The proof, before the commit: five pictures drawn before and after by the tool that draws each today, look=all,
+and the raw pixels hashed (sha256 of the decoded picture, first 16 letters):
+
+| picture | tool | size | before | after | pixels that differ |
+| --- | --- | --- | --- | --- | --- |
+| the hero lens, lit | room:views, view hero | 1600x893 | 81c7f7f62854e842 | 81c7f7f62854e842 | 0 |
+| the hero lens, the tree dark | room:views, view bare | 1600x893 | a2be28cfb1fa79f7 | a2be28cfb1fa79f7 | 0 |
+| the hero lens, lamps out | room:views, view out | 1600x893 | 331382e648663b50 | 331382e648663b50 | 0 |
+| film frame 270 | still, preview, 4 samples | 960x540 | a6eb45b55e245214 | a6eb45b55e245214 | 0 |
+| film frame 1800 | still, preview, 4 samples | 960x540 | b8ac3e8a35f79d95 | b8ac3e8a35f79d95 | 0 |
+
+The before pictures of the lit and the lamps out hero and of the two frames were drawn at 10:03 to 10:08 on head
+a629427 for row 138; the source of the room did not change between that head and the before of this proof.
+
+The cost by the measure at the top of this file (look=room, one sitting, 10:28 to 10:29):
+
+| value | least of 4 draws | the first still the page is asked for |
+| --- | --- | --- |
+| none, as shipped before | 6386 ms | 10165 ms |
+| six | 2695 ms | 7029 ms |
+| all, the default | 1781 ms | 5515 ms |
+
+The tools drew faster by it in the same sittings: the hero's three views 23.0, 10.0 and 12.3 s (37.6 and 27.0 s
+before for the lit and the lamps out), film frame 270 in 43 s and 1800 in 62 s, the whole command timed (about
+90 to 110 s before).
+
+NOT KNOWN: what a graphics card pays to make twenty programs, and what it gains. That is why the three values
+stay.
+
+## The drape's thirty reads: closed (Decision (254) point 5)
+
+With the kind a constant the thirty reads of the tree's sheet on a drape cost 4 ms of a draw, within the play
+of the measure (read 3). No speed pass is made.
+
+## The low level's two thinnings, not built (Decision (254) point 4)
+
+B, the stones flatter at the low level, and C, an even gleam at the low level. Each gives up picture for about
+0.08 s of a draw in the software browser, as mail 109 put it and the Decision repeats it; the terms they thin
+cost 166 ms (the stone's own lines) and 153 ms (the five rule lights) in all with the kind a constant (read 3).
+What a phone's card gains is not known. They are decided when the low level's frame time is first read on a real
+phone.
