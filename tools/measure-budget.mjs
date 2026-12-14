@@ -55,6 +55,11 @@
 //                                       its frames by then keeps the frames it has and ends, and the next sitting
 //                                       adds the rest, so no sitting is lost to the lock's limit.
 //
+// --holders [--record <file>] [--no-build]
+//                                       opens no browser and measures nothing: names what holds the texture memory
+//                                       in the record, thing by thing and summed by the folder of src each belongs
+//                                       to (tools/measure-budget-holders.mjs says how). Exit 0 told, 2 nothing to tell.
+//
 // Exit 0: all nine inside. 1: one or more outside. 2: one or more could not be measured.
 // Record: out/work/measure-budget.json.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -500,6 +505,10 @@ function sound(r) {
 }
 
 export async function runBudget(args) {
+  if (args.includes('--holders')) {
+    const { runHolders } = await import('./measure-budget-holders.mjs');
+    return runHolders(args, root, RECORD);
+  }
   const look = words(args, '--look');
   const lookWord = look.length ? `&look=${look.join(',')}` : '';
   const askedParts = words(args, '--part');
