@@ -14,7 +14,8 @@ import { hash01 } from '../core/random';
 import { wireNear, WIRE_WIDTH, type Strand } from '../world/lights/strand';
 import { hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
-import { baseSwept, garlandNear, giftsSwept, type BaseProfile, type GarlandPiece, type GarlandRun, type Gift } from '../world/trim/standin';
+import { garlandNearOf } from '../world/trim/build';
+import { baseSwept, giftsSwept, type BaseProfile, type GarlandPiece, type GarlandRun, type Gift } from '../world/trim/standin';
 
 /** What is hung, without where. */
 export type Kind = Omit<Ornament, 'at'>;
@@ -134,7 +135,7 @@ export function onTrim(tree: GrownTree, around: Around, cat: Catalogue, o: Pick<
     const near =
       (base !== null && baseSwept(base, room, ORNAMENT_GAP)) ||
       giftsSwept(gifts, room, ORNAMENT_GAP) ||
-      (garland !== null && garlandNear(garland.run, garland.piece, room, ORNAMENT_GAP));
+      (garland !== null && garlandNearOf(tree, garland.run, garland.piece, room, ORNAMENT_GAP));
     states[o.at] = near ? 2 : 1;
   }
   return states[o.at] === 2;

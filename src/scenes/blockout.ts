@@ -21,8 +21,9 @@ import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
 import type { BallStats } from '../world/ornaments/balls';
 import { roomSpace } from '../world/ornaments/roomSpace';
-import { buildBase, buildGifts, buildTopper, topperBoxOf } from '../world/trim/build';
-import { baseEdge, baseProfile, buildStandInGarland, packGifts, type StandInPart } from '../world/trim/standin';
+import { buildBase, buildGarland, buildGifts, buildTopper, topperBoxOf } from '../world/trim/build';
+import { baseEdge, baseProfile, type StandInPart } from '../world/trim/standin';
+import { packGifts } from './gifts';
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
 import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
@@ -887,7 +888,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     // A part that is one piece is one design's or nobody's: the tree stands without it until its turn comes.
     const g = m.garland;
-    swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildStandInGarland(tree, g.garland, g.drape, g.rows)));
+    swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildGarland(tree, g.garland, g.drape, g.rows)));
     const tp = m.topper;
     swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildTopper(tree, tp.topper, tp.topperSize)));
     // The tree is told where the topper's sleeve begins, so its leader ends there in the drawing, and that it has
@@ -912,7 +913,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(gifts, `${treeKey}|${bs ? `${bs.base}|${bs.gifts}|${bs.paper}` : 'none'}`, () => {
       if (bs === null || bs.gifts <= 0) return null;
       const paper = cat.papers.find((q) => q[0] === bs.paper) ?? cat.papers[0]!;
-      return buildGifts(tree, packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed), [paper[1], paper[2]]);
+      // Row 115: the boxes of the scene's one packing are drawn, their true tops; the readers take them as they stand.
+      return buildGifts(tree, packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed).boxes, [paper[1], paper[2]]);
     });
     // The tree's own turn while it changes is added to the view's.
     turned.rotation.y = viewTurn(view) + (m.turn * Math.PI) / 180;

@@ -5,7 +5,9 @@
 import type { Design, HangLookup } from '../app/design';
 import { windStrand, type Strand } from '../world/lights/strand';
 import { growTree, hangPoint, nearestFreeHang, type GrownTree } from '../world/tree/grow';
-import { baseEdge, baseProfile, garlandPiece, layNamedGarland, packGifts } from '../world/trim/standin';
+import { baseEdge, baseProfile, garlandPiece, layNamedGarland } from '../world/trim/standin';
+import { realTrimOn } from '../world/trim/trimSettings';
+import { packGifts } from './gifts';
 import type { Around } from './placing';
 
 const kept = new Map<string, GrownTree>();
@@ -74,9 +76,15 @@ const arounds = new Map<string, Around>();
 /** The fields of a design that decide what stands round its tree. */
 export type AroundOf = Pick<Design, 'species' | 'heightFt' | 'lights' | 'base' | 'gifts' | 'garland' | 'drape' | 'rows'>;
 
-/** One name for one bundle: two designs with the same name have the same things standing round the same tree. */
+/**
+ * One name for one bundle: two designs with the same name have the same things standing round the same tree. The
+ * real trimmings stand otherwise than their stand-ins (the gifts by their own packer, row 115; the beads where they
+ * rest, row 119), so a bundle made under the trimmings' word carries that word in its name; with the word off the
+ * name is the one it was.
+ */
 export function aroundKey(design: AroundOf, seed: number): string {
-  return [design.species, design.heightFt, seed, strandBulbs(design), design.base, design.gifts, design.garland ?? '', design.drape, design.rows].join('|');
+  const name = [design.species, design.heightFt, seed, strandBulbs(design), design.base, design.gifts, design.garland ?? '', design.drape, design.rows].join('|');
+  return realTrimOn() ? `${name}|trim` : name;
 }
 
 /**
@@ -93,7 +101,7 @@ export function aroundFor(design: AroundOf, seed: number): Around {
     around = {
       strand: strandFor(design, seed),
       base,
-      gifts: packGifts(tree, baseEdge(base), design.gifts, seed),
+      gifts: packGifts(tree, baseEdge(base), design.gifts, seed).standing,
       garland:
         design.garland === null
           ? null
