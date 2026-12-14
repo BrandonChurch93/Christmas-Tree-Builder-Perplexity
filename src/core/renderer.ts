@@ -9,6 +9,7 @@ import { lookSettings } from './lookSettings';
 import { noiseSeedGlsl } from './noiseSeeds';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 import { sampleShare } from './samplePattern';
+import { SMOOTH_ONE_GLSL } from './smoothOne';
 import { viewOffset, type LensShift } from './shift';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -192,9 +193,12 @@ uniform float uVignette;
 uniform float uGrain;
 uniform float uFrame;
 uniform int uView;
+uniform float uSmooth; // 1 for a frame of one sample: its edges are smoothed here, as the picture is read (row 90, way A)
+uniform vec3 uSmoothRule;
 varying vec2 vUv;
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+${SMOOTH_ONE_GLSL}
 
 // Whole-number hash, the same on every graphics card.
 uint pcg(uint v) {
@@ -230,6 +234,7 @@ void main() {
   vec3 glow = texture2D(tGlow, vUv).rgb;
   if (uView == 1) { gl_FragColor = vec4(toDisplay(clamp(scene, 0.0, 1.0)), 1.0); return; }
   if (uView == 2) { gl_FragColor = vec4(toDisplay(curve(glow)), 1.0); return; }
+  if (uSmooth > 0.5) scene = smoothOne(scene);
 
   vec3 col = mix(scene, glow, uGlow) + glow * uGlowAdd * smoothstep(0.6, 4.0, luma(glow));
   // The halo: no share of the picture is given up for a veil, and what is added falls to nothing off a point.
@@ -301,7 +306,11 @@ export class Renderer {
   readonly graphics: string;
   /** True when frames are drawn by the processor, with no graphics card. */
   readonly software: boolean;
-  /** Smooth a one-sample frame with 4x multisampling. More samples smooth themselves. */
+  /**
+   * Smooth a one-sample frame with 4x multisampling: a buffer of four samples and its depth beside the scene's own.
+   * False at every level, on a card as in software (row 90): a one-sample frame is smoothed in the finish pass
+   * instead (src/core/smoothOne.ts, lookSettings.smooth), with no buffer of its own. More samples smooth themselves.
+   */
   smoothOne: boolean;
 
   constructor(canvas: HTMLCanvasElement, opts: { keepBuffer: boolean }) {
@@ -319,8 +328,8 @@ export class Renderer {
     const dbg = ctx.getExtension('WEBGL_debug_renderer_info');
     this.graphics = dbg ? String(ctx.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'unknown';
     this.software = /swiftshader|llvmpipe|softpipe|software/i.test(this.graphics);
-    // Multisampling costs a software renderer four times the work, so a lone sample goes unsmoothed there.
-    this.smoothOne = !this.software;
+    // Row 90: no four-sample buffer at any level. At 2400 by 1350 it and its depth held 148 MB of a frame's memory.
+    this.smoothOne = false;
     gl.setPixelRatio(1);
     gl.toneMapping = THREE.NoToneMapping;
     gl.shadowMap.enabled = true;
@@ -348,7 +357,7 @@ export class Renderer {
       tScene: { value: null }, tGlow: { value: null }, uSize: { value: new THREE.Vector2(1, 1) },
       uExposure: { value: 0 }, uGlow: { value: 0 }, uGlowAdd: { value: 0 }, uHalo: { value: 0 }, uContrast: { value: 1 },
       uSaturation: { value: 1 }, uWarmth: { value: 0 }, uVignette: { value: 0 }, uGrain: { value: 0 },
-      uFrame: { value: 0 }, uView: { value: 0 },
+      uFrame: { value: 0 }, uView: { value: 0 }, uSmooth: { value: 0 }, uSmoothRule: { value: new THREE.Vector3() },
     });
 
     this.quad = new THREE.Mesh(geo, this.copyMat);
@@ -426,7 +435,7 @@ export class Renderer {
     const gl = this.gl;
     const { width, height } = this;
     const n = Math.max(1, Math.floor(req.samples));
-    // A single sample has nothing to average over, so a graphics card smooths it instead.
+    // A single sample has nothing to average over: the finish pass smooths it (below). smoothOne is false (row 90).
     const sceneRT = this.sceneTarget(n === 1 && this.smoothOne ? 4 : 0);
     const stats: FrameStats = { width, height, samples: n, drawCalls: 0, trianglesDrawn: 0 };
     const cam = this.cam;
@@ -550,6 +559,10 @@ export class Renderer {
     u.uGrain!.value = straight ? 0 : look.grain;
     u.uFrame!.value = req.frameIndex;
     u.uView!.value = this.view;
+    // Row 90, way A: a frame of one sample is smoothed here, in the pass that reads the picture for the grade.
+    const smooth = lookSettings.smooth;
+    u.uSmooth!.value = n === 1 && smooth.one ? 1 : 0;
+    (u.uSmoothRule!.value as THREE.Vector3).set(smooth.from, smooth.share, smooth.span);
     this.blit(this.finishMat, null);
     return stats;
   }

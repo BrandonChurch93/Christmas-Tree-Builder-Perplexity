@@ -113,6 +113,14 @@ export function layStops(): WalkStops {
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
 if (typeof location !== 'undefined' && typeof location.search === 'string') lookFromAddress(location.search);
 
+// Row 90, way A: whether a frame of one sample is smoothed in the finish pass. On; a tool or a test switches it off
+// by setSmooth(false), a page by ?smooth=off in its address, for a picture beside the smoothed one.
+let smoothOne = !(typeof location !== 'undefined' && typeof location.search === 'string' && new URLSearchParams(location.search).get('smooth') === 'off');
+/** Switches the smoothing of a one-sample frame on or off (lookSettings.smooth.one). */
+export function setSmooth(on: boolean): void {
+  smoothOne = on;
+}
+
 /** A spray added beside a grown twig: its turn to the side and its lift (degrees), its share of the twig's length. */
 export interface FillSpray {
   turn: number;
@@ -1138,6 +1146,20 @@ export const lookSettings = {
    * or 2160 rows high. Under `rows` the share is still held, but a bulb smaller than a pixel feeds it less.
    */
   haloOwn: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  /**
+   * Row 90, way A: a frame of one sample (the live page while it moves) is smoothed in the finish pass, with no
+   * buffer and no pass of its own (src/core/smoothOne.ts). `one`: whether it is done (setSmooth, ?smooth=off).
+   * `from`: the least step of brightness that counts as an edge, 0 to 1 as the eye has it; `share`: and the least
+   * as a share of the brightest place beside it; `span`: the most the blur reaches along an edge, in pixels.
+   */
+  smooth: {
+    get one(): boolean {
+      return smoothOne;
+    },
+    from: 0.04,
+    share: 0.125,
+    span: 8,
+  },
   /**
    * The halo's gains and mosts with the look word `spark` on (lights.sparkTrial, the bulb's form): the finest
    * level, which makes the ball's bright orange shoulder, gives less; the others stand.

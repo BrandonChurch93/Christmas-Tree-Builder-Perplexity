@@ -740,6 +740,8 @@ export function staleDist() {
 if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   const only = arg('only', null)?.split(',');
   const tier = arg('tier', 'preview');
+  // --times N draws each still N times more and tells the frame's time: the least and the middle, in milliseconds.
+  const again = Math.max(0, Math.floor(Number(arg('times', '0'))));
   const scale = Number(arg('scale', '1'));
   const dir = arg('out', join(root, 'out', 'work', 'look', 'views'));
   mkdirSync(dir, { recursive: true });
@@ -785,12 +787,13 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
   // One page for the designed scene and one for each study, opened one after the other.
   const pages = [...new Set(wanted.map((v) => v.study ?? ''))];
   for (const study of pages) {
-    const cap = await openCapture({ query: `format=preview&scene=${study ? `study&study=${study}` : 'blockout'}&look=${arg('look', 'fraser')}` });
+    // --smooth off: a frame of one sample (--tier look) is drawn without the finish pass's smoothing (row 90).
+    const cap = await openCapture({ query: `format=preview&scene=${study ? `study&study=${study}` : 'blockout'}&look=${arg('look', 'fraser')}${arg('smooth', '') === 'off' ? '&smooth=off' : ''}` });
     try {
       for (const v of wanted.filter((x) => (x.study ?? '') === study)) {
         const size = { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
         const started = Date.now();
-        const result = await cap.page.evaluate(async ({ v, size, tier }) => {
+        const result = await cap.page.evaluate(async ({ v, size, tier, again }) => {
           const api = window.__CTB;
           api.setFormat(size);
           // A view may be a frame of the film: what the film shows at that frame, through its shot's own camera.
@@ -810,13 +813,16 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
           const levelBefore = api.info().level;
           if (v.level) api.setLevel(v.level);
           const drawn = await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) });
+          // --times N: the same still drawn N times more, for the frame's time (the first carries what is built once).
+          const times = [];
+          for (let i = 0; i < again; i += 1) times.push((await api.still({ tier, time: 0, ...(v.camera ? { camera: v.camera } : {}) })).ms);
           const levelDrawn = api.info().level;
           if (v.level) api.setLevel(levelBefore);
           const shown = api.info().design;
           // A view of the hang points says what the page hung and where, to hold against what was asked.
           const hung = v.hang ? { hung: shown.ornaments.map((o) => o.at), hangs: api.info().counts?.hangs ?? null } : {};
-          return { ...drawn, ...hung, level: levelDrawn, grown: shown ? { species: shown.species, heightFt: shown.heightFt } : null };
-        }, { v, size, tier });
+          return { ...drawn, ...hung, times, level: levelDrawn, grown: shown ? { species: shown.species, heightFt: shown.heightFt } : null };
+        }, { v, size, tier, again });
         if (v.hang) {
           const asked = v.design.ornaments.map((o) => o.at);
           const kept = asked.filter((at) => result.hung.includes(at)).length;
@@ -831,6 +837,10 @@ if (process.argv[1] && process.argv[1].endsWith('look-views.mjs')) {
         const seconds = (Date.now() - started) / 1000;
         record.push({ id: v.id, key: v.key, note: v.note, file: file.slice(root.length + 1), ...size, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn });
         console.log(`${v.id.padEnd(7)} beside ${(v.key ?? '').padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles`);
+        if (result.times?.length) {
+          const sorted = [...result.times].sort((x, y) => x - y);
+          console.log(`${v.id.padEnd(7)} frame time, ${tier} tier (${result.samples} sample${result.samples === 1 ? '' : 's'}), ${sorted.length} draws: least ${sorted[0].toFixed(1)} ms, middle ${sorted[Math.floor(sorted.length / 2)].toFixed(1)} ms, most ${sorted[sorted.length - 1].toFixed(1)} ms`);
+        }
         if (v.id === 'hero') {
           // The fir's own limit holds the fir with its strand alone: the words fraser,lights and no other. Under
           // any other words the hero is told beside the limits of the level the page draws at, and is red over those.
