@@ -21,12 +21,67 @@ export function unitsOn(search: string): boolean {
  * replaced by all, or taken off whole.
  */
 export function unitsAddress(href: string, on: boolean): string {
+  const { path, words, hash } = split(href);
+  const kept = words.filter((w) => !named(w, UNITS_WORD));
+  if (on) kept.push(`${UNITS_WORD}=${UNITS_ALL}`);
+  return join(path, kept, hash);
+}
+
+/** An address in its three parts: what stands before the ?, its words in their order and spelling, and the # with what follows. */
+function split(href: string): { path: string; words: string[]; hash: string } {
   const hashAt = href.indexOf('#');
   const hash = hashAt < 0 ? '' : href.slice(hashAt);
   const rest = hashAt < 0 ? href : href.slice(0, hashAt);
   const askAt = rest.indexOf('?');
-  const path = askAt < 0 ? rest : rest.slice(0, askAt);
-  const words = (askAt < 0 ? '' : rest.slice(askAt + 1)).split('&').filter((w) => w !== '' && w !== UNITS_WORD && !w.startsWith(`${UNITS_WORD}=`));
-  if (on) words.push(`${UNITS_WORD}=${UNITS_ALL}`);
-  return `${path}${words.length ? `?${words.join('&')}` : ''}${hash}`;
+  return { path: askAt < 0 ? rest : rest.slice(0, askAt), words: (askAt < 0 ? '' : rest.slice(askAt + 1)).split('&').filter((w) => w !== ''), hash };
+}
+const join = (path: string, words: readonly string[], hash: string): string => `${path}${words.length ? `?${words.join('&')}` : ''}${hash}`;
+/** Whether a word of an address is the one called `name`, with a value or bare. */
+const named = (word: string, name: string): boolean => word === name || word.startsWith(`${name}=`);
+
+// A SECOND REVIEW CONTROL (row 144 of kit/REQUESTS.md): the address rule of "Measure this device". It leaves with
+// the last stand-in, as the switch above does.
+//
+// A press loads the probe page (src/app/probe.ts) with every real unit on: the words mode=probe and look=all are
+// added, and every other word is kept as it stands. So that the probe's last screen can offer the way back to the
+// page as it was, the look and mode words the address held go with it in one word more, back. The address alone
+// carries them: no saved copy is read or written.
+
+/** The address word that names the page's mode, and the value that asks for the probe page. */
+export const MODE_WORD = 'mode';
+export const MODE_PROBE = 'probe';
+/** The word that carries the look and mode words of the page the probe was asked from. */
+export const BACK_WORD = 'back';
+
+const carried = (word: string): boolean => named(word, UNITS_WORD) || named(word, MODE_WORD);
+
+/**
+ * The address of the probe page asked from `href`: the same address with mode=probe and look=all in place of its
+ * own mode and look words, and the back word last, holding those words as they were (empty where it held none).
+ */
+export function probeAddress(href: string): string {
+  const { path, words, hash } = split(href);
+  const kept = words.filter((w) => !carried(w) && !named(w, BACK_WORD));
+  const were = words.filter(carried).join('&');
+  kept.push(`${MODE_WORD}=${MODE_PROBE}`, `${UNITS_WORD}=${UNITS_ALL}`, `${BACK_WORD}=${encodeURIComponent(were)}`);
+  return join(path, kept, hash);
+}
+
+/**
+ * The way back from a probe page: its address with the probe's mode and look words and the back word taken off,
+ * and the look and mode words the back word holds put back, after the others. Null where the address has no back
+ * word: the probe page was opened by its own address, and there is no page to go back to. A back word that holds
+ * anything but look and mode words gives none of it back.
+ */
+export function backAddress(href: string): string | null {
+  const { path, words, hash } = split(href);
+  const back = words.find((w) => named(w, BACK_WORD));
+  if (back === undefined) return null;
+  let were: string[] = [];
+  try {
+    were = decodeURIComponent(back.slice(BACK_WORD.length + 1)).split('&').filter((w) => w !== '' && carried(w));
+  } catch {
+    were = [];
+  }
+  return join(path, [...words.filter((w) => !carried(w) && !named(w, BACK_WORD)), ...were], hash);
 }

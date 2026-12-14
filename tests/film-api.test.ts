@@ -7,6 +7,7 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import { setLook } from '../src/core/lookSettings';
 import { realRoomOn, roomFromAddress, setRoomLook } from '../src/world/rooms/roomSettings';
+import { realTrimOn, setTrimLook } from '../src/world/trim/trimSettings';
 import { ornamentSettings, ornamentsFromAddress, realOrnamentsOn, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
 import { DOOR_WHY } from '../src/world/ornaments/door';
 import { createOneStudy } from '../src/world/ornaments/study';
@@ -297,7 +298,7 @@ describe('the look switch through the frame interface', () => {
     expect((api.info().lookSwitch as Record<string, unknown>).ornaments).toBe(false);
     try {
       setOrnamentLook(true);
-      expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: true, shade: null });
+      expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: true, lights: false, trim: false, shade: null });
       // Every part a comma list names is said to be on, which is what the determinism check asks of the page.
       setLook('fraser', true);
       setRoomLook(true);
@@ -308,45 +309,74 @@ describe('the look switch through the frame interface', () => {
       setLook('fraser', false);
       setRoomLook(null);
     }
-    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, lights: false, trim: false, shade: null });
   });
 
   it('says which real parts are on, and keeps a place for the shade digest', () => {
     const { api } = open();
-    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, lights: false, trim: false, shade: null });
     setLook('fraser', true);
     try {
-      expect(api.info().lookSwitch).toEqual({ fraser: true, room: false, ornaments: false, shade: null });
+      expect(api.info().lookSwitch).toEqual({ fraser: true, room: false, ornaments: false, lights: false, trim: false, shade: null });
     } finally {
       setLook('fraser', false);
     }
-    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, lights: false, trim: false, shade: null });
+  });
+
+  it('says the lights and the trimmings beside the tree, the room and the ornaments, so that a measure can name every real unit (row 143)', () => {
+    const { api } = open();
+    // Off: Node has no address, so nothing is asked for.
+    expect(realTrimOn()).toBe(false);
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, lights: false, trim: false, shade: null });
+    try {
+      // Each by itself: the word of one does not follow another's.
+      setLook('lights', true);
+      expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, lights: true, trim: false, shade: null });
+      setLook('lights', false);
+      setTrimLook(true);
+      expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, lights: false, trim: true, shade: null });
+      // Every real unit on, as the measure asks it: each of the five names is said to be on.
+      setLook('fraser', true);
+      setLook('lights', true);
+      setRoomLook(true);
+      setOrnamentLook(true);
+      const said = api.info().lookSwitch as unknown as Record<string, unknown>;
+      expect('fraser,room,ornaments,lights,trim'.split(',').map((part) => said[part])).toEqual([true, true, true, true, true]);
+    } finally {
+      setLook('fraser', false);
+      setLook('lights', false);
+      setRoomLook(null);
+      setOrnamentLook(null);
+      setTrimLook(null);
+    }
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, lights: false, trim: false, shade: null });
   });
 
   it('says the room is on while the real room is drawn: off, the room alone, the tree and the room', () => {
     const { api } = open();
     // Off: Node has no address, so nothing is asked for.
     expect(realRoomOn()).toBe(false);
-    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, lights: false, trim: false, shade: null });
     try {
       // The room alone.
       setRoomLook(true);
       expect(realRoomOn()).toBe(true);
-      expect(api.info().lookSwitch).toEqual({ fraser: false, room: true, ornaments: false, shade: null });
+      expect(api.info().lookSwitch).toEqual({ fraser: false, room: true, ornaments: false, lights: false, trim: false, shade: null });
       // The tree and the room, as ?look=fraser,room asks.
       setLook('fraser', true);
-      expect(api.info().lookSwitch).toEqual({ fraser: true, room: true, ornaments: false, shade: null });
+      expect(api.info().lookSwitch).toEqual({ fraser: true, room: true, ornaments: false, lights: false, trim: false, shade: null });
       // Every part a comma list names is said to be on, which is what the determinism check asks of the page.
       const said = api.info().lookSwitch as unknown as Record<string, unknown>;
       expect('fraser,room'.split(',').every((part) => said[part] === true)).toBe(true);
       // The tree alone again: the room's word follows the room, not the tree.
       setRoomLook(false);
-      expect(api.info().lookSwitch).toEqual({ fraser: true, room: false, ornaments: false, shade: null });
+      expect(api.info().lookSwitch).toEqual({ fraser: true, room: false, ornaments: false, lights: false, trim: false, shade: null });
     } finally {
       setLook('fraser', false);
       setRoomLook(null);
     }
-    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, shade: null });
+    expect(api.info().lookSwitch).toEqual({ fraser: false, room: false, ornaments: false, lights: false, trim: false, shade: null });
     // The address decides where nothing is set by hand: the room's own reading of ?look=.
     expect([roomFromAddress('?look=room'), roomFromAddress('?look=fraser,room'), roomFromAddress('?look=all'), roomFromAddress('?look=fraser'), roomFromAddress('')]).toEqual([true, true, true, false, false]);
   });

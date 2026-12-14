@@ -100,7 +100,7 @@ svg{display:block}
 /* tiles */
 .tiles{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));gap:.8rem .75rem}
 .tile{position:relative;display:block;text-align:center;min-width:0}
-.tile .ph{position:relative;display:block;aspect-ratio:1;border-radius:.5rem;overflow:hidden;background:#1A1612}
+.tile .ph{position:relative;display:block;aspect-ratio:1;border-radius:.5rem;overflow:hidden;background:#363638}
 .tile .ph img{width:100%;height:100%;object-fit:cover}
 /* A picture of the real ornament over the drawn shape of a tile or a finish swatch (src/ui/tiles.ts). It is not seen
    until its file stands whole (.in); the drawn shape under it is hidden only then. */
@@ -147,6 +147,9 @@ img.pic.in~svg,img.pic.in~.art{visibility:hidden}
 .fin{display:flex;gap:.5rem}
 .fin button{position:relative;flex:none;width:2.375rem;height:2.375rem;border-radius:50%;overflow:hidden;background:#1A1612}
 .fin button img{width:100%;height:100%;object-fit:cover}
+/* A finish's picture (row 99) holds the ball with its cap and loop at 0.8 of the file, the body 0.66 across and low.
+   It is drawn larger and a little up, so the body stands 0.8 across the round with its cap at the top, as approved. */
+.fin button img.pic{transform:translateY(-3.5%) scale(1.21)}
 .fin button::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .fin button.on{overflow:visible}
 .fin button.on img{border-radius:50%}
@@ -697,6 +700,8 @@ button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.
 .pill.review{position:relative;height:2rem;padding:0 .8rem 0 .7rem;gap:.5rem;font-size:.75rem;font-weight:500;letter-spacing:.06em;white-space:nowrap;color:var(--ink-2);background:rgba(18,15,12,.4);box-shadow:none}
 .pill.review::after{content:"";position:absolute;left:0;right:0;top:calc((2rem - var(--touch,2.75rem)) / 2 - 1px);bottom:calc((2rem - var(--touch,2.75rem)) / 2 - 1px)}
 .pill.review i{flex:none;width:.5rem;height:.5rem;border-radius:50%;box-shadow:inset 0 0 0 1px var(--ink-2)}
+/* Row 144: Measure this device, at the switch's left in the same holder. No dot: even room at both ends. */
+.pill.review[data-review="measure"]{padding:0 .8rem}
 .pill.review[aria-checked="true"]{color:var(--ink)}
 .pill.review[aria-checked="true"] i{background:var(--gold);box-shadow:none}
 #app[data-state="photo"] #hud-review,#app.film #hud-review{display:none}

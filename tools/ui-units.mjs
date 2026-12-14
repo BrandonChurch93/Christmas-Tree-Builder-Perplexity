@@ -16,6 +16,10 @@
 //                                        middle and both ends, it lies over nothing else, and it comes back after.
 //                                        Pictures out/work/ui/units/phone-notice-1.png, -longest.png and -link.png
 //                                        With --size tablet-portrait the same at 834 by 1194, the other sheet layout
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-units.mjs --measure row 144, Measure this device, pressed through
+//                                        once at phone size: the press, the probe page with every real unit on to its
+//                                        last screen, the way back, the page as it was. Picture
+//                                        out/work/ui/units/probe-end-phone.png
 // --sheet takes the real units' time: on this machine's software drawing they need about 26 s to the first view.
 // Exit 0: every line holds. 1: one or more do not.
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -32,8 +36,13 @@ const opened = (page) => page.waitForFunction(() => !!window.__CTB && !document.
 const readPlace = () => {
   const app = document.getElementById('app');
   const shown = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; };
-  const sw = app.querySelector('#hud-review .pill.review');
+  const sw = app.querySelector('#hud-review [data-review="units"]');
   const box = shown(sw);
+  // Row 144: Measure this device, in the same holder.
+  const ms = app.querySelector('#hud-review [data-review="measure"]');
+  const mbox = shown(ms);
+  const mmid = mbox ? (mbox.l + mbox.r) / 2 : 0;
+  const munder = (x, y) => document.elementFromPoint(x, y)?.closest('[data-review]') === ms;
   const others = {};
   const put = (name, el) => { const b = shown(el); if (b) others[name] = b; };
   put('the hint', app.querySelector('#hint'));
@@ -48,6 +57,8 @@ const readPlace = () => {
     checked: sw?.getAttribute('aria-checked') ?? null, role: sw?.getAttribute('role') ?? null, words: sw?.textContent ?? null,
     reach: box ? [under(mid, (box.t + box.b) / 2 - 21.75), under(mid, (box.t + box.b) / 2), under(mid, (box.t + box.b) / 2 + 21.75)] : [],
     font: sw ? getComputedStyle(sw).fontSize : null, window: [innerWidth, innerHeight],
+    measure: { box: mbox, words: ms?.textContent ?? null, role: ms?.getAttribute('role') ?? null, tag: ms?.tagName ?? null,
+      reach: mbox ? [munder(mmid, (mbox.t + mbox.b) / 2 - 21.75), munder(mmid, (mbox.t + mbox.b) / 2), munder(mmid, (mbox.t + mbox.b) / 2 + 21.75), munder(mbox.l + 2, (mbox.t + mbox.b) / 2), munder(mbox.r - 2, (mbox.t + mbox.b) / 2)] : [] },
   };
 };
 // The page lays itself out again on a later frame, and frames are slow here: read until two readings 400 ms apart agree.
@@ -88,6 +99,15 @@ async function place() {
         const inside = !!got.box && got.box.l >= 0 && got.box.t >= 0 && got.box.r <= got.window[0] && got.box.b <= got.window[1];
         check(`${size}, ${when}: the switch is shown, off, says Real units, inside the window and clear of the hint, the counts, the bars, the panel and the sheet`, touching.length === 0 && inside && got.checked === 'false' && got.role === 'switch' && got.words === 'Real units', `layout ${got.layout}${got.sheet ? `, sheet ${got.sheet}` : ''}; the switch ${say(got.box)}, letters ${got.font}; read against ${Object.keys(got.others).join(', ')}${touching.length ? `; TOUCHES ${touching.join('; ')}` : ''}`);
         check(`${size}, ${when}: a finger has 43.5 px or more on it: a press 21.75 px above and below the middle of the pill lands on the switch`, got.reach.length === 3 && got.reach.every(Boolean), `above ${got.reach[0]}, middle ${got.reach[1]}, below ${got.reach[2]}; the pill is ${got.box ? (got.box.b - got.box.t).toFixed(1) : 0} px high`);
+        // Row 144: Measure this device, at the switch's left.
+        const m = got.measure;
+        const mhalf = m.box ? Math.max(22, (m.box.b - m.box.t) / 2) : 0;
+        const mroom = m.box ? { l: m.box.l, r: m.box.r, t: (m.box.t + m.box.b) / 2 - mhalf, b: (m.box.t + m.box.b) / 2 + mhalf } : null;
+        const mtouch = mroom ? Object.entries(got.others).filter(([, b]) => !apart(mroom, b)).map(([n, b]) => `${n} (${say(b)})`) : ['Measure this device is not shown'];
+        const minside = !!m.box && m.box.l >= 0 && m.box.t >= 0 && m.box.r <= got.window[0] && m.box.b <= got.window[1];
+        const beside = !!m.box && !!got.box && m.box.r <= got.box.l && Math.abs(m.box.t - got.box.t) < 0.5 && Math.abs(m.box.b - got.box.b) < 0.5;
+        check(`${size}, ${when}: Measure this device is shown as a plain button, says its name, inside the window, at the switch's left on its line, and clear of the hint, the counts, the bars, the panel and the sheet`, mtouch.length === 0 && minside && beside && m.words === 'Measure this device' && m.role === null && m.tag === 'BUTTON', `Measure ${say(m.box)}, ${m.box && got.box ? (got.box.l - m.box.r).toFixed(1) : '?'} px from the switch; says "${m.words}"${mtouch.length ? `; touches ${mtouch.join(', ')}` : ''}`);
+        check(`${size}, ${when}: a finger has 43.5 px or more on Measure this device, and a press at its two ends lands on it`, m.reach.length === 5 && m.reach.every(Boolean), `above ${m.reach[0]}, middle ${m.reach[1]}, below ${m.reach[2]}, left end ${m.reach[3]}, right end ${m.reach[4]}`);
       }
     }
     // Photo mode: the switch is not drawn.
@@ -96,7 +116,7 @@ async function place() {
     await page.evaluate(() => document.querySelector('#hud-tr [data-a="photo"]').click());
     await page.waitForFunction(() => document.getElementById('app').dataset.state === 'photo', null, { timeout: 30000 });
     const photo = await page.evaluate(readPlace);
-    check('photo mode at the laptop size: the switch is not drawn', photo.state === 'photo' && photo.box === null, `state ${photo.state}; the switch ${say(photo.box)}`);
+    check('photo mode at the laptop size: neither review control is drawn', photo.state === 'photo' && photo.box === null && photo.measure.box === null, `state ${photo.state}; the switch ${say(photo.box)}; Measure ${say(photo.measure.box)}`);
     check('the live page of the place check raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
     check('the place check ran to its end', false, String(err).split('\n')[0]);
@@ -196,8 +216,9 @@ const readNotice = () => {
   const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
   const app = document.getElementById('app');
   const t = document.getElementById('toast');
-  const sw = document.querySelector('#hud-review .pill.review');
+  const sw = document.querySelector('#hud-review [data-review="units"]');
   const b = box(sw);
+  const ms = document.querySelector('#hud-review [data-review="measure"]');
   const y = (b.t + b.b) / 2;
   const at = (x, yy) => document.elementFromPoint(x, yy)?.closest('[data-review]') === sw;
   // What else is shown that the switch must stay clear of where it stands now.
@@ -209,6 +230,7 @@ const readNotice = () => {
   [...app.querySelectorAll('.hud:not(#hud-review) > *')].forEach((el, i) => put(`bar ${el.closest('.hud').id} ${i}`, el));
   return {
     words: t.textContent, shown: t.classList.contains('show'), opacity: Number(getComputedStyle(t).opacity), toast: box(t), sw: b, others,
+    measure: ms ? box(ms) : null,
     under: sw.parentElement.dataset.under ?? '',
     // The step the page asks of the switch now, and the step it has taken on the screen.
     asked: sw.parentElement.dataset.under ? parseFloat(sw.parentElement.style.getPropertyValue('--under')) : 0,
@@ -257,6 +279,11 @@ async function notice() {
     const stepped = got.sw.t - home.t;
     console.log(`${name} "${got.words}" (${got.words.length} letters): the notice ${say(got.toast)}; the switch ${say(got.sw)}, ${stepped.toFixed(0)} px down from its place (asked ${got.asked.toFixed(0)})`);
     check(`${name}: the notice stands whole and lies over none of the switch`, got.shown && got.opacity > 0.99 && !(over > 0 && down > 0), `${over.toFixed(0)} px across, ${down.toFixed(0)} px down; shown ${got.shown ? 'yes' : 'no'}, opacity ${got.opacity.toFixed(2)}`);
+    // Row 144: Measure this device stands in the switch's holder and steps with it.
+    const mover = got.measure ? Math.max(0, Math.min(got.toast.r, got.measure.r) - Math.max(got.toast.l, got.measure.l)) : -1;
+    const mdown = got.measure ? Math.max(0, Math.min(got.toast.b, got.measure.b) - Math.max(got.toast.t, got.measure.t)) : -1;
+    const mhits = got.measure ? Object.entries(got.others).filter(([, b]) => !apart(got.measure, b)).map(([n]) => n) : ['not shown'];
+    check(`${name}: the notice lies over none of Measure this device, which lies over nothing else and is whole in the window`, !!got.measure && !(mover > 0 && mdown > 0) && mhits.length === 0 && got.measure.l >= 0 && got.measure.r <= width && got.measure.b <= height, `Measure ${say(got.measure)}; ${mover.toFixed(0)} px across, ${mdown.toFixed(0)} px down under the notice${mhits.length ? `; touches ${mhits.join(', ')}` : ''}`);
     check(`${name}: a press reaches the switch at its middle, both ends, and the head and foot of its finger's room`, got.press.every(Boolean), got.press.map((p) => (p ? 'yes' : 'no')).join(' '));
     check(`${name}: the switch lies over nothing else, and is whole in the window`, hits.length === 0 && got.sw.l >= 0 && got.sw.r <= width && got.sw.b <= height, hits.join(', '));
     return stepped;
@@ -310,10 +337,65 @@ async function notice() {
   }
 }
 
+// Row 144: Measure this device, pressed through once at the phone's size. The live page on stand-ins; one press; the
+// probe page with every real unit on, to its last screen; the way back; the page as it was.
+async function measure() {
+  await mkdir(OUT, { recursive: true });
+  const [width, height] = SIZES.phone;
+  const cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live', ratio: 0.25 });
+  const page = cap.page;
+  try {
+    const t0 = Date.now();
+    await opened(page);
+    const from = page.url();
+    const saved = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
+    const savedFrom = await saved();
+    await Promise.all([page.waitForURL((u) => u.search.includes('mode=probe'), { timeout: 60000, waitUntil: 'commit' }), page.click('[data-review="measure"]')]);
+    const there = page.url();
+    const kept = wordsOf(from).filter((w) => !w.startsWith('mode=') && !w.startsWith('look='));
+    const were = wordsOf(from).filter((w) => w.startsWith('mode=') || w.startsWith('look='));
+    const want = [...kept, 'mode=probe', 'look=all', `back=${encodeURIComponent(were.join('&'))}`];
+    check('phone: one press of Measure this device loads the page with mode=probe and look=all added, every other word kept, and the way back carried', JSON.stringify(wordsOf(there)) === JSON.stringify(want), `from ?${wordsOf(from).join('&')} to ?${wordsOf(there).join('&')}`);
+    const t1 = Date.now();
+    const ended = await page.waitForFunction(() => document.body.dataset.probe === 'done', null, { timeout: 280000 }).then(() => true, () => false);
+    const tProbe = (Date.now() - t1) / 1000;
+    const end = ended ? await page.evaluate(() => {
+      const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+      const p = document.getElementById('probe');
+      const buttons = [...p.querySelectorAll('button')];
+      const back = p.querySelector('button[data-way="back"]');
+      const text = p.querySelector('pre')?.textContent ?? '';
+      const kids = [...p.children].map((c) => (c.tagName === 'BUTTON' ? `button ${c.textContent}` : c.tagName.toLowerCase()));
+      return { mode: document.body.dataset.mode, buttons: buttons.map((b) => b.textContent), back: back ? box(back) : null, copy: buttons[0] ? box(buttons[0]) : null, kids, line: p.querySelector('p')?.textContent ?? '',
+        address: text.split('\n').find((l) => l.includes('mode=probe')) ?? '', lines: text.split('\n').length, window: [innerWidth, innerHeight], review: document.querySelectorAll('#hud-review, [data-review]').length,
+        hit: back ? document.elementFromPoint((back.getBoundingClientRect().left + back.getBoundingClientRect().right) / 2, (back.getBoundingClientRect().top + back.getBoundingClientRect().bottom) / 2) === back : false };
+    }) : null;
+    check('phone: the probe page runs to its last screen with every real unit on', ended && end.mode === 'probe' && end.address.includes('look=all'), ended ? `${tProbe.toFixed(0)} s from the press to the last screen on this machine (STATED); the result is ${end.lines} lines and tells its address: ${end.address.trim()}; the line says "${end.line}"` : `no last screen in ${tProbe.toFixed(0)} s`);
+    if (end) {
+      await writeFile(`${OUT}/probe-end-phone.png`, await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
+      check('phone: the last screen offers the way back by a button under Copy and over the result, a finger high, whole in the window and not covered', !!end.back && JSON.stringify(end.buttons) === JSON.stringify(['Copy result', 'Back to my tree']) && end.kids.indexOf('button Back to my tree') === end.kids.indexOf('button Copy result') + 1 && end.kids.indexOf('pre') > end.kids.indexOf('button Back to my tree') && end.back.b - end.back.t >= 43.5 && end.back.l >= 0 && end.back.r <= end.window[0] && end.back.b <= end.window[1] && end.back.t >= end.copy.b && end.hit, `the page holds ${end.kids.join(', ')}; Back ${say(end.back)}; Copy ${say(end.copy)}; picture ${OUT}/probe-end-phone.png`);
+      check('phone: the probe page holds neither review control', end.review === 0, `${end.review} found`);
+      await Promise.all([page.waitForURL((u) => !u.search.includes('mode=probe'), { timeout: 60000, waitUntil: 'commit' }), page.click('#probe button[data-way="back"]')]);
+      await opened(page);
+      const home = { url: page.url(), ...(await page.evaluate(readPlace)) };
+      const same = JSON.stringify(wordsOf(home.url).slice().sort()) === JSON.stringify(wordsOf(from).slice().sort()) && home.url.split('?')[0] === from.split('?')[0];
+      check('phone: a press of Back loads the page as it was: the same words, the live page, the switch off, both controls shown', same && home.checked === 'false' && !!home.box && !!home.measure.box && home.state !== 'loading', `back at ?${wordsOf(home.url).join('&')} (it started at ?${wordsOf(from).join('&')}); the switch ${home.checked === 'false' ? 'off' : home.checked}`);
+      check('phone: the walk leaves every saved copy as it was', savedFrom === (await saved()), `${savedFrom.length} letters saved before`);
+    }
+    check('phone: the pages of the walk raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    console.log(`measure: ${((Date.now() - t0) / 1000).toFixed(1)} s in all`);
+  } catch (err) {
+    check('the walk of Measure this device ran to its end', false, String(err).split('\n')[0]);
+  } finally {
+    await cap.close();
+  }
+}
+
 if (process.argv.includes('--place')) await place();
+if (process.argv.includes('--measure')) await measure();
 if (process.argv.includes('--notice')) await notice();
 if (process.argv.includes('--sheet')) await sheet();
-if (!results.length) { console.error('ui-units: name a part, --place, --sheet or --notice'); process.exit(2); }
+if (!results.length) { console.error('ui-units: name a part, --place, --measure, --sheet or --notice'); process.exit(2); }
 for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'}    ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
 const failed = results.filter((r) => !r.ok).length;
 console.log(`uiunits: ${results.length - failed} of ${results.length} checks hold`);
