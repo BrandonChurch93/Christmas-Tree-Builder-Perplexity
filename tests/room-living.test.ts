@@ -1955,3 +1955,80 @@ describe('the rug by rule', () => {
     room.dispose();
   });
 });
+
+describe('the split logs by rule', () => {
+  const plan = roomPlan('living');
+  const room = buildLivingRoom(plan);
+  const box = plan.boxes.find((b) => b.name === 'wood stack')!;
+  const w = roomSettings.living.woodStack;
+
+  it('heaps eight unlike split logs inside the plan\'s box, their long split faces to the room, as one mesh', () => {
+    // The plan's box is the heap's outline and stands where it stood.
+    expect(box.size).toEqual([0.5, 0.3, 0.35]);
+    expect(box.at).toEqual([2.5, 0.15, 1.095]);
+    const piece = room.group.getObjectByName('wood stack (stand-in)')!;
+    expect(piece.children.map((c) => c.name)).toEqual(['split logs']);
+    const mesh = piece.children[0] as THREE.Mesh;
+    const at = mesh.geometry.getAttribute('position'), normal = mesh.geometry.getAttribute('normal'), tint = mesh.geometry.getAttribute('color');
+    expect(at.count / 3).toBe(160);
+    expect(at.count / 3).toBeLessThan(700);
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    const faces = [0, 0, 0];
+    for (let i = 0; i < at.count; i++) {
+      const p = [at.getX(i) + plan.tree[0], at.getY(i), at.getZ(i) + plan.tree[1]];
+      for (let k = 0; k < 3; k++) {
+        // No corner of a log stands outside the box, and none under the floor.
+        expect(p[k]!).toBeGreaterThan(box.at[k]! - box.size[k]! / 2 - 1e-5);
+        expect(p[k]!).toBeLessThan(box.at[k]! + box.size[k]! / 2 + 1e-5);
+        lo[k] = Math.min(lo[k]!, p[k]!); hi[k] = Math.max(hi[k]!, p[k]!);
+      }
+      // Each corner says its face (bark, split face or sawn end) and what share of the room it sees.
+      const face = Math.floor(tint.getX(i) + 0.25);
+      expect([0, 1, 2]).toContain(face);
+      faces[face]!++;
+      expect(tint.getZ(i)).toBeGreaterThanOrEqual(0);
+      expect(tint.getZ(i)).toBeLessThanOrEqual(1);
+    }
+    // The heap lies on the floor, against the box's left side and its front.
+    expect(lo[1]!).toBeCloseTo(0, 5);
+    expect(lo[0]!).toBeCloseTo(box.at[0] - box.size[0] / 2, 5);
+    expect(hi[2]!).toBeCloseTo(box.at[2] + box.size[2] / 2, 5);
+    expect(faces.every((n) => n > 0)).toBe(true);
+    // A normal says where its face looks, and each triangle is wound so that its front is that side.
+    for (let i = 0; i < at.count; i += 3) {
+      const a = new THREE.Vector3().fromBufferAttribute(at, i), b = new THREE.Vector3().fromBufferAttribute(at, i + 1), c = new THREE.Vector3().fromBufferAttribute(at, i + 2);
+      const front = b.sub(a).cross(c.sub(a));
+      const mean = new THREE.Vector3().fromBufferAttribute(normal, i).add(new THREE.Vector3().fromBufferAttribute(normal, i + 1)).add(new THREE.Vector3().fromBufferAttribute(normal, i + 2));
+      expect(front.dot(mean)).toBeGreaterThanOrEqual(0);
+    }
+    // The settings: eight logs, none a whole round, each bark edge two or three flats, every end at its own depth,
+    // and no end more than a quarter of the heap's front.
+    expect(w.turn).toBe(6);
+    expect(w.logs.length).toBe(8);
+    for (const log of w.logs) {
+      expect(log.span).toBeLessThanOrEqual(180);
+      expect(Math.max(2, Math.round(log.span / w.step))).toBeLessThanOrEqual(3);
+      expect((log.span / 360) * Math.PI * log.radius * log.radius).toBeLessThan(0.25 * (hi[0]! - lo[0]!) * (hi[1]! - lo[1]!));
+      expect(log.front + log.length).toBeLessThanOrEqual(box.size[2]);
+    }
+    expect(new Set(w.logs.map((l) => l.front)).size).toBe(w.logs.length);
+    // The settings reach the surface as they stand.
+    const u = (mesh.material as THREE.ShaderMaterial).uniforms;
+    const colour = (name: string): number[] => (u[name]!.value as THREE.Vector3).toArray().map((c) => Math.round(c * 1000) / 1000);
+    expect(colour('uBase')).toEqual([...w.wood]);
+    expect(colour('uCordBark')).toEqual([...w.bark]);
+    expect(colour('uCordEnd')).toEqual([...w.end]);
+    expect((u.uCord!.value as THREE.Vector4).toArray()).toEqual([w.ring, w.wander, w.crack, w.rind]);
+    expect((u.uCordLook!.value as THREE.Vector4).toArray()).toEqual([w.ringDepth, w.heart, w.tones, w.unseen]);
+    expect((u.uCordTorn!.value as THREE.Vector2).toArray()).toEqual([...w.torn]);
+    expect((u.uCordPale!.value as THREE.Vector2).toArray()).toEqual([...w.pale]);
+    // The rule. An end's rings stand about its pith, and its bark's rim is told by the way to the bark's edge.
+    expect(livingText).toContain('float ring = 0.5 + 0.5 * cos(6.2832 * (r / uCord.x + uCord.y * fbm(vUv * 18.0 + own * 31.0)));');
+    expect(livingText).toContain('float rind = 1.0 - smoothstep(uCord.w, uCord.w + 0.002, vTint.g);');
+    // What a place of the heap sees is laid into its tone, which cuts every layer of light alike.
+    expect(livingText).toContain('float tone = (1.0 + uCordLook.z * (own - 0.5) * 2.0) * mix(uCordLook.w, 1.0, vTint.b);');
+    // One mesh, one draw: the room's count stands.
+    expect(room.drawCalls).toBe(54);
+    room.dispose();
+  });
+});

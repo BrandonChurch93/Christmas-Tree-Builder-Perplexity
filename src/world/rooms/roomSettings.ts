@@ -1253,8 +1253,61 @@ export const roomSettings = {
        * their faces: its front log's top reads 0.34 with its brightest tenth near 0.85, ours 0.30 and 0.78. */
       char: { blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55] as Rgb, far: 1, reach: [0, 0.12], low: 0.25 },
     },
-    /** The wood stack (stand-in): a log's radius, metres. */
-    woodStack: { log: 0.05 },
+    /**
+     * The wood stack (stand-in): split firewood heaped in the plan's box, on the floor at the breast's left
+     * corner. Three drawings were made; the third is kept and the question is closed at three. The plan's box is
+     * not moved and the heap stays inside it.
+     *
+     * MEASURED at the hero lens (1600 wide), over the heap's own outline, beside the approved picture's heap:
+     * the share of the seen area that is sawn end, long split face and bark 0.35, 0.46, 0.19 against 0.39, 0.47,
+     * 0.14 (the picture's by outlines drawn by hand, good to about 0.05); lightness 0.037 against 0.040; its
+     * lightest fifth 0.096 against 0.117 with red over green 2.75 against 2.71; red over green of the whole 2.86
+     * against 2.73.
+     * NOT REACHED, worst first, for the quality hours: (1) the two left logs read as squared beams, sawn and
+     * not split, since a quarter in two flats is nearly a square, and each square end carries its ring bands
+     * like a target; (2) the heap is lit evenly: no face glows by the fire and the gaps are not black (the
+     * darkest three tenths stand at 0.0068 against 0.0037, the spread from the dark tenth to the light tenth at
+     * 21 against 36, the long faces at 0.032 under the ends' 0.051), since the fire lights only faces turned to
+     * it and the lens sees the faces turned away; (3) the heap is 190 by 108 px against 173 by 104, a tenth too
+     * wide; (4) the bark log at the top left is a dark block. With the lamps out the heap stood at 0.003
+     * against 0.018 when this was drawn, for no light was touched by it. The picture's heap lies on the slab
+     * and ours on the floor, by the plan.
+     *
+     * turn: the heap's turn on the floor, degrees; its front runs from the box's left side, turned so far.
+     * logs: each a share of a round trunk. apex: where its two split faces meet in the heap's front, metres
+     * from its low left corner (across, up). radius: how far the bark stands from it. from, span: the turn
+     * its section begins at and how far round it goes, degrees (0 looks to the right, 90 up; 180 is a half,
+     * 90 a quarter). front: how far its sawn end stands behind the heap's front. length. yaw: its own turn on
+     * the floor about its apex at the front end, degrees, over the heap's.
+     * step: degrees of bark to one flat. rough: how far the bark stands in or out round the log, as a share of
+     * the radius. off: how far the pith lies from the apex, the same. bend: how far a split face bends, the
+     * same. taper: by how much a log's far end may be thinner. near, reach: a place of the heap sees none of the
+     * room where a log or the floor stands this near before it, and all of it past this reach (metres).
+     * recess: an end set this far behind the foremost end sees none of the room (metres).
+     * wood, bark, end: the colours of a split face, the bark and a sawn end. ring: the width of one band of an
+     * end's rings, metres. wander: how far the rings wander. crack: half the width of an end's one crack. rind:
+     * the bark's thickness as seen at a face's edge. ringDepth: how deep a ring's tone goes. heart: how much
+     * darker the heart is. tones: how far one log's tone stands from the next. unseen: what a place that sees
+     * nothing keeps. torn: how much darker a split face's torn hollows are, and how deep its relief (metres).
+     * pale: from which level of its slow noise the bark has a pale patch, and how much lighter the patch is.
+     */
+    woodStack: {
+      turn: 6,
+      logs: [
+        { apex: [0, 0.125], radius: 0.125, from: 270, span: 90, front: 0, length: 0.3, yaw: 0 },
+        { apex: [0.105, 0.13], radius: 0.095, from: 90, span: 90, front: 0.05, length: 0.25, yaw: 3 },
+        { apex: [0.195, 0.115], radius: 0.11, from: 235, span: 70, front: 0.02, length: 0.27, yaw: -3 },
+        { apex: [0.18, 0.235], radius: 0.1, from: 240, span: 60, front: 0.075, length: 0.22, yaw: 4 },
+        { apex: [0.255, 0.1], radius: 0.1, from: 270, span: 90, front: 0.035, length: 0.26, yaw: 2 },
+        { apex: [0.345, 0], radius: 0.07, from: 0, span: 60, front: 0.01, length: 0.28, yaw: 3 },
+        { apex: [0.31, 0.2], radius: 0.09, from: 230, span: 80, front: 0.06, length: 0.23, yaw: -2 },
+        { apex: [0.36, 0.13], radius: 0.065, from: 270, span: 90, front: 0.03, length: 0.26, yaw: 1 },
+      ],
+      step: 60, rough: 0.16, off: 0.14, bend: 0.07, taper: 0.06, near: 0.01, reach: 0.14, recess: 0.09,
+      wood: [0.62, 0.37, 0.215] as Rgb, bark: [0.15, 0.09, 0.06] as Rgb, end: [0.55, 0.335, 0.185] as Rgb,
+      ring: 0.022, wander: 0.6, crack: 0.0015, rind: 0.007, ringDepth: 0.25, heart: 0.25, tones: 0.35, unseen: 0.03,
+      torn: [0.45, 0.008], pale: [0.55, 0.8],
+    },
     /**
      * The rug (a stand-in for a worn Persian), drawn by rule in its own measures. Three drawings were made; the
      * third is kept and the rug is closed at three. Its size is the plan's (2.54 by 1.6 m, unknown in S1e, whose

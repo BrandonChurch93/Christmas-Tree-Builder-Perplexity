@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { drapeDeep, drapesOf, onWallOf } from './drapes';
 import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
-import { cos, pow, sin } from '../../core/exact';
+import { atan2, cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { lookSettings } from '../../core/lookSettings';
 import { buildFirShoots, type FraserTwigs, type NeedleLight } from '../tree/fraser';
@@ -66,7 +66,7 @@ export interface LivingRoom extends StandInRoom {
 const KERB_MORTAR = 0.0015;
 const KERB_SHADE = 0.001;
 
-const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19, beam: 20, wax: 21 } as const;
+const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19, beam: 20, wax: 21, cordwood: 22 } as const;
 type Kind = keyof typeof KIND;
 
 const NOISE = /* glsl */ `
@@ -151,6 +151,12 @@ uniform vec2 uBeamPlank[3];
 uniform vec4 uRugSize, uRugBands, uRugFigure, uRugReach;
 uniform vec3 uRugKin;
 uniform vec3 uRugTassel;
+uniform vec3 uCordBark;
+uniform vec3 uCordEnd;
+uniform vec4 uCord;
+uniform vec4 uCordLook;
+uniform vec2 uCordTorn;
+uniform vec2 uCordPale;
 uniform float uBoard, uGloss, uGleamOfTree, uGleamOfWindow, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
 uniform vec3 uStainLook, uFollow, uLogTint, uLogLit;
@@ -680,6 +686,55 @@ void main() {
       col = mix(col, 0.9 * mix(dusty, vec3(dot(dusty, vec3(0.2126, 0.7152, 0.0722))), 0.3), max(0.15 * thin, 0.8 * step(h21(kn + 9.9), 0.06 + 0.22 * thin)));
       albedo = col * worn * weave;
     }
+  } else if (uKind == 22) {
+    // Split firewood. Each corner says which face it stands on (vTint.r: 0 the bark, 1 a split face, 2 a
+    // sawn end, with the log's own number in its fraction), how far the log's outside stands from its pith there
+    // (vTint.g, metres; on an end the way from that place to the bark's edge) and what share of the room that
+    // place sees past the logs beside it and the floor (vTint.b). vUv is the face's own measure, metres: along
+    // the log and round it on the bark, along the log and out from the pith on a split face, across and up from
+    // the pith on an end. uBase is the split wood's colour.
+    // uCord: the width of one band of an end's rings (metres), how far they wander, half the width of the end's one crack and
+    // the bark's thickness seen at a face's edge (metres). uCordLook: how deep a ring's tone goes, how much darker
+    // the heart is than the sap wood, how far one log's tone stands from the next, and what a place that sees
+    // nothing of the room keeps. uCordTorn: how much darker a split face's torn hollows are, and how deep its
+    // relief (metres). uCordPale: from which level of its slow noise the bark has a pale patch, and how much
+    // lighter the patch is. The heap casts no shade by any light's rule, so what a place sees is laid into
+    // its tone, which cuts every layer of light alike.
+    float face = floor(vTint.r + 0.25);
+    float own = (vTint.r - face) * 2.0;
+    float R = vTint.g;
+    float tone = (1.0 + uCordLook.z * (own - 0.5) * 2.0) * mix(uCordLook.w, 1.0, vTint.b);
+    if (face > 1.5) {
+      // On an end vTint.g is the way to the bark's edge (metres), so the pith's way and it make the log's radius.
+      float r = length(vUv);
+      R = r + vTint.g;
+      float ring = 0.5 + 0.5 * cos(6.2832 * (r / uCord.x + uCord.y * fbm(vUv * 18.0 + own * 31.0)));
+      float way = own * 6.2832;
+      float crack = (1.0 - smoothstep(0.0, uCord.z, abs(vUv.x * sin(way) - vUv.y * cos(way)))) * (1.0 - smoothstep(0.6 * R, 0.8 * R, r));
+      float rind = 1.0 - smoothstep(uCord.w, uCord.w + 0.002, vTint.g);
+      // The heart is darker, the sap wood under the bark paler, and the saw's tear runs out from the pith in streaks.
+      float heart = 1.0 - smoothstep(0.0, 0.45 * R, r);
+      float sap = 1.0 - smoothstep(0.1 * R, 0.4 * R, vTint.g);
+      float streak = fbm(vUv / max(r, 0.004) * 5.0 + own * 9.0);
+      albedo = mix(uCordEnd * (1.0 - uCordLook.x * ring) * (1.0 - uCordLook.y * heart) * (1.0 + 0.15 * sap) * (0.75 + 0.5 * streak) * (1.0 - 0.7 * crack), uCordBark, rind) * tone;
+    } else if (face > 0.5) {
+      float grain = fbm(vec2(vUv.y * 160.0 + own * 9.0, vUv.x * 5.0));
+      float fibre = fbm(vec2(vUv.y * 600.0, vUv.x * 14.0 + own * 3.0));
+      float heart = 1.0 - smoothstep(0.0, 0.5 * R, vUv.y);
+      float rind = smoothstep(R - uCord.w - 0.002, R - uCord.w, vUv.y);
+      // A split face is torn, not cut: long shallow steps along the log where the fibres let go.
+      float torn = fbm(vec2(vUv.y * 28.0 + own * 5.0, vUv.x * 3.0));
+      albedo = mix(uBase * (1.0 - uCordLook.y * heart) * (0.7 + 0.6 * grain) * (0.85 + 0.3 * fibre) * (1.0 - uCordTorn.x * (1.0 - torn)), uCordBark, rind) * tone;
+      height = grain * 0.3 + torn; bump = uCordTorn.y;
+    } else {
+      vec2 q = vec2(vUv.y * 110.0 + own * 17.0, vUv.x * 18.0);
+      float plate = fbm(q);
+      float furrow = 1.0 - smoothstep(0.0, 0.25, abs(vnoise(q * vec2(1.0, 0.6) + 3.0) - 0.5) * 2.0);
+      float pale = smoothstep(uCordPale.x, uCordPale.x + 0.15, fbm(q * vec2(0.3, 0.5) + own * 5.0));
+      albedo = uCordBark * tone * (0.7 + 0.6 * plate) * (1.0 - 0.4 * furrow) * (1.0 + uCordPale.y * pale);
+      height = plate - 0.5 * furrow; bump = 0.004;
+    }
+    gloss = 0.03;
   } else if (uKind == 10) {
     // A log in the fire is charred and checked into small blocks by cracks. Its top, where the faces look up,
     // is bark that takes the fire's light warm, most beside the flames' feet and less along the log with the way
@@ -2048,6 +2103,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugReach: { value: new THREE.Vector4(set.rug.corner[0], set.rug.corner[1], set.rug.breaks, set.rug.accents) },
     uRugKin: { value: v3(set.rug.kin) },
     uRugTassel: { value: new THREE.Vector3(set.rug.tassel[0], set.rug.tassel[1], set.rug.white) },
+    uCordBark: { value: v3(set.woodStack.bark) },
+    uCordEnd: { value: v3(set.woodStack.end) },
+    uCord: { value: new THREE.Vector4(set.woodStack.ring, set.woodStack.wander, set.woodStack.crack, set.woodStack.rind) },
+    uCordLook: { value: new THREE.Vector4(set.woodStack.ringDepth, set.woodStack.heart, set.woodStack.tones, set.woodStack.unseen) },
+    uCordTorn: { value: new THREE.Vector2(set.woodStack.torn[0], set.woodStack.torn[1]) },
+    uCordPale: { value: new THREE.Vector2(set.woodStack.pale[0], set.woodStack.pale[1]) },
     uGilt: { value: new THREE.Vector4(set.bookcase.gilt.every, set.bookcase.gilt.wide, set.bookcase.gilt.over, set.bookcase.gilt.share) },
     uGiltCol: { value: v3(set.bookcase.gilt.colour) },
     uEmber: { value: v3(set.flame.ember) },
@@ -2194,7 +2255,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour, wax: set.candles.wax,
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], cordwood: set.woodStack.wood, book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour, wax: set.candles.wax,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
@@ -2204,7 +2265,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         vertexShader: VERTEX,
         fragmentShader: SURFACE,
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
-        vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery',
+        vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood',
       });
       m.name = `room ${kind}`;
       made.set(kind, m);
@@ -3858,21 +3919,150 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         mesh(g, 'rug', 'rug', at, normal, undefined, map);
       } else if (b.name !== 'wood stack' && b.name !== 'fire tools') span(g, kind, lo, hi);
       if (b.name === 'wood stack') {
-        // Split logs laid one on another with their ends to the room, stand-ins: the plan's box is their outline.
-        const r = set.woodStack.log;
-        const wide = hi[0]! - lo[0]!;
-        const logs: number[] = [];
-        const logNormal: number[] = [];
-        let row = 0;
-        for (let y = lo[1]! + r; y + r <= hi[1]! + 0.001; y += r * 1.74, row++) {
-          const n = Math.floor(wide / (2 * r)) - row;
-          for (let i = 0; i < n; i++) {
-            const x = lo[0]! + wide / 2 + (i - (n - 1) / 2) * 2 * r;
-            const back = 0.03 * ((i * 3 + row) % 3);
-            rod(logs, logNormal, [x, y, lo[2]! + back * 0.5], [x, y, hi[2]! - back], r * (0.86 + 0.06 * ((i + row) % 3)), 9);
+        // Split firewood heaped on the floor, stand-ins: the plan's box is the heap's outline.
+        // Each log is a share of a round trunk, a half or a narrower wedge (the settings say where its apex lies
+        // in the box's front, how far its bark stands from it, from which turn and how far round). Its bark is the
+        // outside, laid in a few uneven flats, its split faces run from the apex to the bark, its ends are sawn
+        // square to its length. A normal says where its face looks: on the bark the mean of the two flats that
+        // meet at the corner, on a split face and an end the face's own.
+        const w = set.woodStack;
+        const rad = Math.PI / 180;
+        type Log = (typeof w.logs)[number];
+        /** Whether a point of the box's front (metres from its low left corner) lies in a log's section. */
+        const inLog = (log: Log, x: number, y: number): boolean => {
+          const [dx, dy] = [x - log.apex[0], y - log.apex[1]];
+          if (dx * dx + dy * dy > log.radius * log.radius) return false;
+          if (log.span >= 360) return true;
+          let turn = atan2(dy, dx) / rad - log.from;
+          turn -= 360 * Math.floor(turn / 360);
+          return turn <= log.span;
+        };
+        /** The share of the room a place on a log sees along its face's look: 0 where a log or the floor stands close before it. */
+        const sees = (id: number, x: number, y: number, nx: number, ny: number): number => {
+          for (let t = w.near; t < w.reach; t += w.near) {
+            const [qx, qy] = [x + nx * t, y + ny * t];
+            if (qy < 0 || w.logs.some((o, j) => j !== id && inLog(o, qx, qy))) return (t - w.near) / (w.reach - w.near);
           }
+          return 1;
+        };
+        const at: number[] = [], normal: number[] = [], tint: number[] = [], map: number[] = [];
+        type Corner = { p: number[]; n: number[]; uv: number[]; tint: number[] };
+        const tri = (a: Corner, b2: Corner, c: Corner): void => {
+          // Wound so that its front is the side its normal looks from.
+          const e1 = [b2.p[0]! - a.p[0]!, b2.p[1]! - a.p[1]!, b2.p[2]! - a.p[2]!];
+          const e2 = [c.p[0]! - a.p[0]!, c.p[1]! - a.p[1]!, c.p[2]! - a.p[2]!];
+          const f = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
+          const mean = [a.n[0]! + b2.n[0]! + c.n[0]!, a.n[1]! + b2.n[1]! + c.n[1]!, a.n[2]! + b2.n[2]! + c.n[2]!];
+          const order = f[0]! * mean[0]! + f[1]! * mean[1]! + f[2]! * mean[2]! < 0 ? [a, c, b2] : [a, b2, c];
+          for (const q of order) {
+            at.push(q.p[0]!, q.p[1]!, q.p[2]!);
+            normal.push(q.n[0]!, q.n[1]!, q.n[2]!);
+            map.push(q.uv[0]!, q.uv[1]!);
+            tint.push(q.tint[0]!, q.tint[1]!, q.tint[2]!);
+          }
+        };
+        w.logs.forEach((log, id) => {
+          const whole = log.span >= 360;
+          const n = Math.max(2, Math.round(log.span / w.step));
+          const h = (i: number, salt: number): number => hash01(id * 131 + 7, i, salt);
+          const own = 0.5 * h(1, 41);
+          const [cy, sy] = [cos((w.turn + log.yaw) * rad), sin((w.turn + log.yaw) * rad)];
+          const [ct, st] = [cos(w.turn * rad), sin(w.turn * rad)];
+          // The heap's front is turned on the floor by the heap's turn, and the sections stand along it as the
+          // settings lay them, each set back by its own depth. A log's length runs back from there, turned by its
+          // own yaw as well about its apex at the front end; its section stands square to its length.
+          const axis = [sy, 0, cy], side = [cy, 0, -sy];
+          const mid = [ct * log.apex[0] - st * log.front - 0.5 * log.length * sy, lo[1]! + log.apex[1], -st * log.apex[0] - ct * log.front - 0.5 * log.length * cy];
+          const thin = 1 - w.taper * h(2, 43);
+          /** A place of the log: so far along it from its middle, and so far across and up from its apex. */
+          const place = (along: number, x: number, y: number): number[] => [mid[0]! + axis[0]! * along + side[0]! * x, mid[1]! + y, mid[2]! + axis[2]! * along + side[2]! * x];
+          const turned = (x: number, y: number): number[] => [side[0]! * x, y, side[2]! * x];
+          // No log is split through its pith: the pith lies a little off the apex where the two split faces meet,
+          // and the bark stands round the pith, in and out by a slow wave and by each corner's own number.
+          const pith = [log.radius * w.off * 2 * (h(3, 47) - 0.5), log.radius * w.off * 2 * (h(4, 47) - 0.5)];
+          const far = (x: number, y: number): number => Math.sqrt((x - pith[0]!) * (x - pith[0]!) + (y - pith[1]!) * (y - pith[1]!));
+          const ring: { x: number; y: number; r: number; round: number }[] = [];
+          let round = 0;
+          for (let k = 0; k <= n; k++) {
+            const turn = log.from + (log.span * k) / n;
+            const r = log.radius * (1 + w.rough * (0.7 * cos((2 * turn + 360 * h(5, 53)) * rad) + 0.6 * (h(whole ? k % n : k, 37) - 0.5)));
+            // Nothing of a log lies under the floor: what would is laid on it.
+            const [x, y] = [pith[0]! + r * cos(turn * rad), Math.max(pith[1]! + r * sin(turn * rad), -log.apex[1])];
+            if (k > 0) round += Math.sqrt((x - ring[k - 1]!.x) * (x - ring[k - 1]!.x) + (y - ring[k - 1]!.y) * (y - ring[k - 1]!.y));
+            ring.push({ x, y, r, round });
+          }
+          // The bark's look at each corner of the section: square to the line through its two neighbours, outward.
+          const look = ring.map((_, k) => {
+            const a = ring[whole ? (k - 1 + n) % n : Math.max(k - 1, 0)]!, b2 = ring[whole ? (k + 1) % n : Math.min(k + 1, n)]!;
+            const [tx, ty] = [b2.x - a.x, b2.y - a.y];
+            const l = Math.sqrt(tx * tx + ty * ty) || 1;
+            return [ty / l, -tx / l];
+          });
+          const ends = [0.5 * log.length, -0.5 * log.length];
+          const scale = [1, thin];
+          const seen = ring.map((q, k) => sees(id, log.apex[0] + q.x, log.apex[1] + q.y, look[k]![0]!, look[k]![1]!));
+          for (let k = 0; k < n; k++) {
+            const corner = (i: number, e: number): Corner => ({
+              p: place(ends[e]!, ring[i]!.x * scale[e]!, ring[i]!.y * scale[e]!), n: turned(look[i]![0]!, look[i]![1]!),
+              uv: [e * log.length, ring[i]!.round], tint: [own, ring[i]!.r, seen[i]!],
+            });
+            tri(corner(k, 0), corner(k + 1, 0), corner(k + 1, 1));
+            tri(corner(k, 0), corner(k + 1, 1), corner(k, 1));
+          }
+          // The section's outline for the ends: the bark's corners, and between the bark and the apex the bend of
+          // each split face.
+          const outline: { x: number; y: number; bark: boolean }[] = ring.map((q) => ({ x: q.x, y: q.y, bark: true }));
+          if (!whole) {
+            // The two split faces, each from the apex out to the bark's first and last corner. A split face is no
+            // plane: it bends once on its way, in or out by its own number, and each of its two flats looks its own way.
+            for (const k of [0, n]) {
+              const out = k === 0 ? -1 : 1;
+              const bend = log.radius * w.bend * 2 * (h(k === 0 ? 6 : 7, 59) - 0.5);
+              const l = Math.sqrt(ring[k]!.x * ring[k]!.x + ring[k]!.y * ring[k]!.y) || 1;
+              const across = [(-ring[k]!.y / l) * out, (ring[k]!.x / l) * out];
+              const points = [[0, 0], [0.5 * ring[k]!.x + across[0]! * bend, Math.max(0.5 * ring[k]!.y + across[1]! * bend, -log.apex[1])], [ring[k]!.x, ring[k]!.y]];
+              const open = points.map((q) => sees(id, log.apex[0] + q[0]!, log.apex[1] + q[1]!, across[0]!, across[1]!));
+              for (const i of [0, 1]) {
+                const [dx, dy] = [points[i + 1]![0]! - points[i]![0]!, points[i + 1]![1]! - points[i]![1]!];
+                const dl = Math.sqrt(dx * dx + dy * dy) || 1;
+                const faceLook = [(-dy / dl) * out, (dx / dl) * out];
+                const corner = (j: number, e: number): Corner => ({
+                  p: place(ends[e]!, points[j]![0]! * scale[e]!, points[j]![1]! * scale[e]!), n: turned(faceLook[0]!, faceLook[1]!),
+                  uv: [e * log.length, j === 2 ? ring[k]!.r : far(points[j]![0]!, points[j]![1]!)], tint: [1 + own, ring[k]!.r, open[j]!],
+                });
+                tri(corner(i, 0), corner(i + 1, 0), corner(i + 1, 1));
+                tri(corner(i, 0), corner(i + 1, 1), corner(i, 1));
+              }
+              const at2 = { x: points[1]![0]!, y: points[1]![1]!, bark: false };
+              if (k === 0) outline.unshift(at2); else outline.push(at2);
+            }
+          }
+          // The two sawn ends, each a fan about the apex; an end's own measure is taken from the pith, and each
+          // corner says how far it stands from the bark's edge: nothing on the bark, the apex's own way to the flat
+          // of bark before it. An end set back behind the foremost sees less of the room past the logs beside it.
+          const back = 1 - Math.min(1, (log.front - Math.min(...w.logs.map((o) => o.front))) / w.recess);
+          for (const e of [0, 1]) {
+            const endLook = e === 0 ? axis : [-axis[0]!, 0, -axis[2]!];
+            const corner = (x: number, y: number, edge: number): Corner => ({ p: place(ends[e]!, x * scale[e]!, y * scale[e]!), n: endLook, uv: [x - pith[0]!, y - pith[1]!], tint: [2 + own, edge, e === 0 ? back : 1] });
+            for (let k = 0; k + 1 < outline.length; k++) {
+              const a = outline[k]!, b2 = outline[k + 1]!;
+              const l = Math.sqrt((b2.x - a.x) * (b2.x - a.x) + (b2.y - a.y) * (b2.y - a.y)) || 1;
+              // Whether this flat of the outline is bark: both its corners stand on the bark.
+              const bark = a.bark && b2.bark;
+              const way = bark ? Math.abs(a.x * b2.y - a.y * b2.x) / l : log.radius;
+              tri(corner(0, 0, way), corner(a.x, a.y, a.bark ? 0 : Math.max(0, log.radius - far(a.x, a.y))), corner(b2.x, b2.y, b2.bark ? 0 : Math.max(0, log.radius - far(b2.x, b2.y))));
+            }
+          }
+        });
+        // The heap is built about its own front left corner and then set into the plan's box: against the box's
+        // left side and its front.
+        let [left, front] = [Infinity, -Infinity];
+        for (let i = 0; i < at.length; i += 3) { left = Math.min(left, at[i]!); front = Math.max(front, at[i + 2]!); }
+        for (let i = 0; i < at.length; i += 3) {
+          const q = fromTrunk(plan, [at[i]! - left + lo[0]!, at[i + 1]!, at[i + 2]! - front + hi[2]!]);
+          at[i] = q[0]!; at[i + 1] = q[1]!; at[i + 2] = q[2]!;
         }
-        mesh(g, 'split logs', 'timber', logs, logNormal);
+        mesh(g, 'split logs', 'cordwood', at, normal, tint, map);
       }
       if (b.name === 'fire tools') {
         // A stand with a poker, a shovel and a brush, stand-ins: the plan's box is their outline.
