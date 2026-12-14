@@ -162,6 +162,11 @@ describe('the paper of the gifts', () => {
       expect(material.fragmentShader).toContain(name);
     }
     for (const name of /uniform \w+ (\w+)/g[Symbol.matchAll](PAPER_GLSL)) expect(material.uniforms[name[1]!]).toBeDefined();
+    // The soft creases of a handled sheet lie on the ends alone: a top and a long side carry none (S1e, B1).
+    const softOn = material.uniforms.uPaperSoftOn!.value as { x: number; y: number; z: number };
+    expect([softOn.x, softOn.y]).toEqual([0, 0]);
+    expect(softOn.z).toBeGreaterThan(0);
+    expect(PAPER_GLSL).toContain('uPaperSoftOn.z : kind > 0.5 ? uPaperSoftOn.y : uPaperSoftOn.x');
     // The colour is taken as linear light: kraft's red is brighter than its blue.
     const colour = material.uniforms.uPaper!.value as { x: number; z: number };
     expect(colour.x).toBeGreaterThan(colour.z);
@@ -270,11 +275,18 @@ describe('the ribbon of the gifts', () => {
   it('is one material under the tree\'s light, with every number its rule reads', () => {
     const light = trimLight(tree);
     const material = ribbonMaterial(light, '#B3121E');
-    for (const name of ['uRibbon', 'uSatin', 'uRibbonLow', 'uLevel', 'uToTree']) {
+    for (const name of ['uRibbon', 'uSatin', 'uSatinLie', 'uSatinWide', 'uRibbonLow', 'uLevel', 'uToTree']) {
       expect(material.uniforms[name], `the ribbon's material has no ${name}`).toBeDefined();
       expect(material.fragmentShader).toContain(name);
     }
+    for (const name of /uniform \w+ (\w+)/g[Symbol.matchAll](material.fragmentShader)) expect(material.uniforms[name[1]!], `the ribbon's material has no ${name[1]}`).toBeDefined();
     expect(material.fragmentShader).toContain('trimSheen(');
+    // The satin's sheen: narrow across the threads too, and the room's and the bulbs' light given back one-sided,
+    // what comes from the way the threads throw the eye's line less what comes from the way against it.
+    expect(R.across).toBeGreaterThan(0);
+    expect(R.wide).toBeGreaterThan(0);
+    expect(R.body).toBeLessThan(R.wide);
+    expect(material.fragmentShader).toContain('- trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward)');
     material.dispose();
     light.dispose();
   });
@@ -293,14 +305,14 @@ describe('the bow of the gifts', () => {
     }
   });
 
-  it('has the triangles its shapes say: two loops, two tails and a knot', () => {
+  it('has the triangles its shapes say: four loops, two tails and a knot', () => {
     for (const level of [0, 1, 2] as const) {
       const S = G.shapes[level];
-      expect(bowShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (2 * S.loop + 2 * S.tail + S.knot));
+      expect(bowShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (4 * S.loop + 2 * S.tail + S.knot));
     }
-    expect(bowShape(gifts[0]!, 0, 0, foot).triangles).toBe(168);
-    expect(bowShape(gifts[0]!, 0, 1, foot).triangles).toBe(88);
-    expect(bowShape(gifts[0]!, 0, 2, foot).triangles).toBe(48);
+    expect(bowShape(gifts[0]!, 0, 0, foot).triangles).toBe(280);
+    expect(bowShape(gifts[0]!, 0, 1, foot).triangles).toBe(144);
+    expect(bowShape(gifts[0]!, 0, 2, foot).triangles).toBe(80);
   });
 
   it('is no two gifts alike, inside its rule, and a gift keeps its bow when gifts are added', () => {

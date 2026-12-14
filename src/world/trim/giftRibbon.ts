@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
 import { hash01 } from '../../core/random';
-import { TRIM_LIGHT_GLSL, type TrimLight } from './light';
+import { keeper, type Lent } from './kept';
+import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
 import { trimSettings } from './trimSettings';
 
@@ -140,13 +141,18 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
+${CONTACT_GLSL}
+${BETWEEN_GLSL}
+${HASH_GLSL}
 in vec3 vWorld;
 in vec3 vNormal;
 in vec3 vThread;
 in vec4 vBand;
 uniform vec3 uRibbon;
 uniform vec4 uSatin; // how narrow the sheen and how strong, how much of it is white, how much darker the woven edges
+uniform vec4 uSatinLie; // how narrow the sheen across the threads; how far the face turns aside in a streak, a streak's width and its length
 uniform vec4 uRibbonLow; // how much darker the foot of a band and how far up; the share of a plain light the satin gives back dull; the share of its far side's light that comes through
+uniform float uSatinWide; // the share of the room's and the bulbs' one-sided light the satin gives back as sheen
 out vec4 colour;
 void main() {
   vec3 n = normalize(vNormal);
@@ -154,33 +160,57 @@ void main() {
   if (!gl_FrontFacing) n = -n;
   vec3 thread = normalize(vThread);
   vec3 view = normalize(cameraPosition - vWorld);
+  // Satin does not lie dead flat: it lies in soft streaks along its threads, its face turned a little aside in
+  // each, so its sheen stands in bands along the ribbon (S1e, B1). Each ribbon has its own, by its width.
+  float streak = noise2(vec2(vBand.x / uSatinLie.z + vBand.z * 9173.0, vBand.y / uSatinLie.w)) - 0.5;
+  n = normalize(n + (2.0 * uSatinLie.y * streak) * normalize(cross(n, thread)));
   // The woven edges: the outer tenth of the band each side, a little darker.
   float rim = smoothstep(0.8, 0.95, abs(vBand.x) / vBand.z);
   vec3 satin = uRibbon * (1.0 - uSatin.w * rim) * (1.0 - uRibbonLow.x * exp(-vBand.w / uRibbonLow.y));
   // Satin is thin: a face turned from the light still takes a share of what falls on its other side.
-  vec3 light = max(trimRoom(vWorld, n) + trimBulbs(vWorld, n), uRibbonLow.w * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n)));
-  vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x) * uSatin.y;
-  colour = vec4(satin * light * uRibbonLow.z + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
+  float shade = giftShadeOn(vWorld, n);
+  vec3 light = max(trimRoom(vWorld, n) + trimBulbs(vWorld, n), uRibbonLow.w * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n))) * shade;
+  vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x, uSatinLie.x) * (uSatin.y * shade);
+  // The room and the tree's bulbs are wide lights with no one place to shine from. A thread throws the eye's line
+  // back in a ring about itself; of that ring the way nearest the face's own is read, and the satin gives back
+  // what comes from that way over what comes from the way against it: the light's one-sided share, none of its
+  // even one. So a band that lies under the light shines and a band on a box's side stays deep.
+  float lean = dot(view, thread);
+  vec3 toward = normalize(n - thread * dot(n, thread)) * sqrt(max(1.0 - lean * lean, 0.0)) - thread * lean;
+  // A wide light's sheen is no white glint: it comes back in the thread's own dye.
+  vec3 wide = max(trimRoom(vWorld, toward) + trimBulbs(vWorld, toward) - trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward), vec3(0.0)) * (uSatinWide * shade);
+  colour = vec4(satin * (light * uRibbonLow.z + wide) + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
 }`;
 
 /**
  * The material of the gifts' ribbon under a tree's light. A band drawn with it carries `thread` and `band`. It is
  * drawn from both sides, since the bow's loops (./giftBow.ts) are seen from inside too.
  */
-export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentation): THREE.ShaderMaterial {
+export function ribbonMaterial(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): THREE.ShaderMaterial {
+  return make(numbers(light, colour, shade));
+}
+
+/**
+ * The same material, kept from one set of gifts to the next (./kept.ts): its program is the same for every
+ * ribbon, the numbers are this ribbon's. The gifts let it go by `free`.
+ */
+export function ribbonLent(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): Lent {
+  return lend(numbers(light, colour, shade));
+}
+
+const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> => {
   const G = trimSettings.gifts;
   const c = new THREE.Color(colour);
-  return new THREE.ShaderMaterial({
-    name: 'gift ribbon',
-    glslVersion: THREE.GLSL3,
-    vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
-    side: THREE.DoubleSide,
-    uniforms: {
-      ...light.uniforms,
-      uRibbon: { value: new THREE.Vector3(c.r, c.g, c.b) },
-      uSatin: { value: new THREE.Vector4(G.ribbon.tight, G.ribbon.sheen, G.ribbon.pale, G.ribbon.edge) },
-      uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
-    },
-  });
-}
+  return {
+    ...light.uniforms,
+    ...shade,
+    uRibbon: { value: new THREE.Vector3(c.r, c.g, c.b) },
+    uSatin: { value: new THREE.Vector4(G.ribbon.tight, G.ribbon.sheen, G.ribbon.pale, G.ribbon.edge) },
+    uSatinLie: { value: new THREE.Vector4(G.ribbon.across, G.ribbon.streak, G.ribbon.streakWide, G.ribbon.streakLong) },
+    uSatinWide: { value: G.ribbon.wide },
+    uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
+  };
+};
+const make = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({ name: 'gift ribbon', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms });
+const lend = keeper(make);

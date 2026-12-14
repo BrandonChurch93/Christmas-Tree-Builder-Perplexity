@@ -4,10 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { setLook } from '../src/core/lookSettings';
+import { lookSettings, setLook } from '../src/core/lookSettings';
 import { topperSeat } from '../src/world/tree/build';
 import { growTree } from '../src/world/tree/grow';
-import { TURNED, trimLight } from '../src/world/trim/light';
+import { TRIM_LIGHT_GLSL, TURNED, trimLight } from '../src/world/trim/light';
 import type { RealSkirt } from '../src/world/trim/realSkirt';
 import { buildBase, buildGifts, buildTopper, topperBoxOf } from '../src/world/trim/build';
 import type { RealStar } from '../src/world/trim/realStar';
@@ -46,6 +46,122 @@ describe('what the real trimmings reach for', () => {
     light.before(new THREE.Scene());
     expect((light.uniforms.uToTree!.value as THREE.Matrix4).equals(new THREE.Matrix4())).toBe(true);
     light.dispose();
+  });
+
+  it('takes the tree\'s turn by name where the scene hands it, and from then on does not search the scene (row 106)', () => {
+    const light = trimLight(tree);
+    const root = new THREE.Scene();
+    const turned = new THREE.Group();
+    turned.name = TURNED;
+    turned.rotation.y = 0.7;
+    root.add(turned);
+    root.updateMatrixWorld(true);
+    light.before(root);
+    const found = (light.uniforms.uToTree!.value as THREE.Matrix4).clone();
+    // The turn told gives the frame the group gave, to the last digits a picture can show.
+    light.setTurn(0.7);
+    const told = light.uniforms.uToTree!.value as THREE.Matrix4;
+    for (let k = 0; k < 16; k += 1) expect(told.elements[k]).toBeCloseTo(found.elements[k]!, 12);
+    // Once told, the group's own turn is not read again.
+    turned.rotation.y = 2;
+    root.updateMatrixWorld(true);
+    light.before(root);
+    for (let k = 0; k < 16; k += 1) expect(told.elements[k]).toBeCloseTo(found.elements[k]!, 12);
+    light.setTurn(0);
+    expect(told.equals(new THREE.Matrix4())).toBe(true);
+    light.dispose();
+    // Each real piece carries the name; a stand-in does not, so the scene leaves it as it was.
+    setTrimLook(true);
+    const skirt = buildBase(tree, 'Linen Skirt') as RealSkirt;
+    const gifts = buildGifts(tree, packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 4, 20261210), ['#B58D62', '#B3121E']) as RealGifts;
+    const star = buildTopper({ height: 2.286 }, 'Gold Star', 'Medium') as RealStar;
+    for (const part of [skirt, gifts, star]) {
+      const mesh = part.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+      part.setTurn!(0.7);
+      const at = mesh.material.uniforms.uToTree!.value as THREE.Matrix4;
+      for (let k = 0; k < 16; k += 1) expect(at.elements[k]).toBeCloseTo(found.elements[k]!, 12);
+    }
+    gifts.dispose();
+    skirt.dispose();
+    star.dispose();
+    setTrimLook(false);
+    expect((buildBase(tree, 'Linen Skirt') as Partial<RealSkirt>).setTurn).toBeUndefined();
+  });
+
+  it('draws no finer shape than the quality level it is told lets it, whole inside the call (row 106)', () => {
+    expect(trimSettings.nearest).toEqual({ high: 0, medium: 0, low: 1 });
+    setTrimLook(true);
+    const skirt = buildBase(tree, 'Linen Skirt') as RealSkirt;
+    const gifts = buildGifts(tree, packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 8, 20261210), ['#B58D62', '#B3121E']) as RealGifts;
+    const star = buildTopper({ height: 2.286 }, 'Gold Star', 'Medium') as RealStar;
+    for (const part of [skirt, gifts, star]) {
+      const whole = part.triangles;
+      // Told nothing, and told High or Medium, a piece draws its finest shape near.
+      expect(part.drawn).toBe(0);
+      part.setQuality!('high');
+      part.setQuality!('medium');
+      expect(part.drawn).toBe(0);
+      expect(part.triangles).toBe(whole);
+      // At Low the finest is left out at once: the count and the range drawn are the second shape's.
+      part.setQuality!('low');
+      expect(part.drawn).toBe(1);
+      expect(part.triangles).toBeLessThan(whole);
+      for (const mesh of part.group.children as THREE.Mesh[]) {
+        if (!mesh.name.includes('shade')) expect(mesh.geometry.drawRange.count).toBeLessThan(mesh.geometry.getIndex()!.count);
+      }
+      // Back at High the finest comes back with the next picture that is wide enough, not before.
+      part.setQuality!('high');
+      expect(part.drawn).toBe(1);
+    }
+    // Said by level, the cloth with its floor shade, the eight gifts on it and the Medium star: 47,432 triangles at
+    // the finest shape (High and Medium, near), 19,992 at Low, and five draw calls at every level.
+    expect([skirt.shapes[0] + skirt.floorTriangles, gifts.shapes[0], star.shapes[0]]).toEqual([42832, 4464, 136]);
+    expect([skirt.shapes[1] + skirt.floorTriangles, gifts.shapes[1], star.shapes[1]]).toEqual([17872, 2032, 88]);
+    expect(skirt.meshes + gifts.meshes + star.meshes).toBe(5);
+    gifts.dispose();
+    skirt.dispose();
+    star.dispose();
+  });
+
+  it('keeps the fire\'s own lamp lit under low lamps where the scene hands the fire by name, and all else at the one level (row 106)', () => {
+    const light = trimLight(tree);
+    const up = light.uniforms.uLampUp!.value as number[];
+    const F = trimSettings.light.fire;
+    // Told a level only, every lamp is drawn at it: the picture of a scene that hands no fire is as it was.
+    light.setLevel(0.28);
+    expect(up).toEqual([1, 1, 1, 1]);
+    // The fire lit and the lamps out: the fire's lamp alone stands at its own level, the others at the room's.
+    light.setRoomLight({ lamps: 0, fire: 1 });
+    expect(up[0]).toBeCloseTo(F / 0.28, 12);
+    expect(up.slice(1)).toEqual([1, 1, 1]);
+    // From the page's Evening lamps up the fire's lamp is at the room's level as before, to the last bit.
+    light.setLevel(0.731);
+    expect(up).toEqual([1, 1, 1, 1]);
+    light.setLevel(1);
+    expect(up).toEqual([1, 1, 1, 1]);
+    // The fire off: all at the one level again, as on the fir.
+    light.setLevel(0.28);
+    light.setRoomLight({ lamps: 0, fire: 0 });
+    expect(up).toEqual([1, 1, 1, 1]);
+    light.dispose();
+    // The lamp raised is the one the room's rig names the fire; the shader multiplies each lamp by its own number.
+    expect(lookSettings.roomLight.living.lights[0]!.name).toBe('fire');
+    expect(TRIM_LIGHT_GLSL).toContain('mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i])');
+    // The cloth and the gifts carry the name; the star does not, and its light is as it was.
+    setTrimLook(true);
+    const skirt = buildBase(tree, 'Linen Skirt') as RealSkirt;
+    const gifts = buildGifts(tree, packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 4, 20261210), ['#B58D62', '#B3121E']) as RealGifts;
+    const star = buildTopper({ height: 2.286 }, 'Gold Star', 'Medium') as RealStar;
+    for (const part of [skirt, gifts]) {
+      const mesh = part.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+      part.setRoomLight!({ lamps: 0, fire: 1 });
+      part.setLevel(0.28);
+      expect((mesh.material.uniforms.uLampUp!.value as number[])[0]).toBeCloseTo(F / 0.28, 12);
+    }
+    expect((star as Partial<RealSkirt>).setRoomLight).toBeUndefined();
+    gifts.dispose();
+    skirt.dispose();
+    star.dispose();
   });
 
   it('lays the crown\'s shade out to the drip line of the tree it is handed, and none under a tree that says no reach', () => {
@@ -142,7 +258,7 @@ describe('what the real trimmings reach for', () => {
     // No real cloth lies under this tree here, so every gift lays its shade on the floor: one sheet, two triangles each.
     expect(real.meshes).toBe(3);
     expect(real.group.children.length).toBe(3);
-    expect(real.shapes).toEqual([8 * 446 + 16, 8 * 198 + 16, 8 * 158 + 16]);
+    expect(real.shapes).toEqual([8 * 558 + 16, 8 * 254 + 16, 8 * 190 + 16]);
     expect(real.triangles).toBe(real.shapes[0]);
     expect(real.group.children[2]!.name).toBe('gift shade on the floor');
     for (const mesh of real.group.children.slice(0, 2) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) {
