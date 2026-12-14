@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "a26342cc5e25af6c17d1d6529734dfe1d6bb207a728bd3c3400fe1f458d22e42",
+   "standInHash": "5e4166b685205921c00ccdf988ef3736d45f5f2e9c7a579d39403dbf6235b750",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "b6da11229fd120c2d266e9f8e49379adde59b02ea9eceaa5b5078206db85915e",
+   "standInHash": "2aad7791935448acdfe07535a2c04b0b9cd7a759fa9a5c6d9ce89a1b5fa22084",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
