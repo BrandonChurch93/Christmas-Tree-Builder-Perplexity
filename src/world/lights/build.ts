@@ -9,7 +9,7 @@
 // that is not drawn has a matrix of nothing. Sockets and wire hang under that mesh as its children.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { lookOn, lookSettings } from '../../core/lookSettings';
+import { lightByAmount, lookOn, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import { reachAt, type GrownTree } from '../tree/grow';
@@ -525,6 +525,9 @@ uniform vec3 uPeak;
 uniform vec2 uPeakTurn;
 uniform float uEdge;
 uniform vec3 uTip;
+#ifdef POINTED
+uniform vec3 uPoint;
+#endif
 uniform vec2 uFoot;
 varying vec3 vColour;
 varying vec3 vNormal;
@@ -564,7 +567,14 @@ void main() {
   // The peak's light is the bulb's own colour, not paled: it tops out near white in the picture, and what goes
   // round it (the halo) is gold.
   float hold = min(1.0, uTop.x / max(most, 1e-5));
+#ifdef POINTED
+  // The pointed glass (the rule of the amount, past 600 bulbs): the held light is uPoint.z of itself on the capsule's
+  // middle line and falls to uPoint.x of that at the round's edge, by the power uPoint.y of the round's own facing.
+  float point = uPoint.z * (uPoint.x + (1.0 - uPoint.x) * pow(facingFar, uPoint.y));
+  lit = mix(lit, vec3(most), mix(uPale.x, uPale.y, smoothstep(uPale.z, 1.0, rho))) * (hold * point) + lit * (hold * (peak - 1.0));
+#else
   lit = mix(lit, vec3(most), mix(uPale.x, uPale.y, smoothstep(uPale.z, 1.0, rho))) * hold + lit * (hold * (peak - 1.0));
+#endif
   if (vNear > 0.0) {
 #ifdef HULL
     // Where the lens's line meets the capsule: its round wall or the round over its top.
@@ -1162,6 +1172,10 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const based = second || third;
   // The shape for the whole tree only bounds the third's round; the fine shape draws itself.
   const hullDefines: Record<string, number> = third && !fine ? { HULL: 1 } : {};
+  // The rule of the amount (lookSettings.lights.amount): past 600 bulbs the third's far glass is pointed. Up to 600 the glass is drawn by the same words as before.
+  const byAmount = lightByAmount(count);
+  const pointed = third && byAmount.share > 0;
+  const glassDefines: Record<string, number> = pointed ? { ...hullDefines, POINTED: 1 } : hullDefines;
   const glassVertex = third ? GLASS_VERTEX_SPARK3 : second ? GLASS_VERTEX_SPARK2 : sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
   const glassFragment = third ? GLASS_FRAGMENT_SPARK3 : second ? GLASS_FRAGMENT_SPARK2 : sparked ? GLASS_FRAGMENT_SPARK : GLASS_FRAGMENT;
   if (based) {
@@ -1176,7 +1190,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     glass.setAttribute('aOut', new THREE.InstancedBufferAttribute(outs, 1));
   }
   const glassMaterial = new THREE.ShaderMaterial({
-    defines: hullDefines,
+    defines: glassDefines,
     uniforms: {
       uPx: px,
       uLeast: { value: M.leastPixels },
@@ -1218,6 +1232,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     glassMaterial.uniforms.uTip = { value: new THREE.Vector3(T.near.tip[0], T.near.tip[1], T.near.tip[2]) };
     glassMaterial.uniforms.uFoot = { value: new THREE.Vector2(T.near.foot[0], T.near.foot[1]) };
     glassMaterial.uniforms.uSkirt = { value: new THREE.Vector3(T.skirt[0], T.skirt[1], T.skirt[2]) };
+    if (pointed) glassMaterial.uniforms.uPoint = { value: new THREE.Vector3(byAmount.point[0], byAmount.point[1], byAmount.point[2]) };
     glassMaterial.uniforms.uSkirtPale = { value: new THREE.Vector2(T.skirtPale[0], T.skirtPale[1]) };
   }
   const mesh = new THREE.InstancedMesh(glass, glassMaterial, Math.max(1, count));
@@ -1347,7 +1362,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     // The fine glass reads the same place in the crown as the plain one (the second drawing of `spark`).
     const outs = glass.getAttribute('aOut');
     if (outs) fineGlass.setAttribute('aOut', outs);
-    const fineGlassMaterial = new THREE.ShaderMaterial({ uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? SOFT_GLASS_MARKS : {}) });
+    const fineGlassMaterial = new THREE.ShaderMaterial({ ...(pointed ? { defines: { POINTED: 1 } } : {}), uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? SOFT_GLASS_MARKS : {}) });
     const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
     const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
     const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));

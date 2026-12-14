@@ -121,6 +121,32 @@ export function farRule(): FarRule {
   return lookOn('carry') ? { ...lookSettings.lights.far, ...lookSettings.lights.carry } : lookSettings.lights.far;
 }
 
+/** How far along the amount's line a strand of `count` bulbs stands: 0 up to `from` bulbs, 1 at `to` and over. */
+export function amountShare(count: number): number {
+  const A = lookSettings.lights.amount;
+  return Math.min(1, Math.max(0, (count - A.from) / (A.to - A.from)));
+}
+
+/** The fir's light for a strand of `count` bulbs: the thrown light's strength, the far light's rule and the far glass's point. */
+export interface LightByAmount { share: number; strength: number; far: FarRule; point: readonly [number, number, number] }
+/**
+ * The rule of the amount (lookSettings.lights.amount). Up to `from` bulbs it gives the pool's own strength, the
+ * far rule itself (the very one handed in) and a point of 1, 1, 1, which is no point: nothing moves there.
+ */
+export function lightByAmount(count: number, far: FarRule = farRule()): LightByAmount {
+  const A = lookSettings.lights.amount;
+  const share = amountShare(count);
+  const strength = lookSettings.lights.pool.strength;
+  if (share <= 0) return { share: 0, strength, far, point: [1, 1, 1] };
+  const line = (from: number, to: number): number => (share >= 1 ? to : from + (to - from) * share);
+  return {
+    share,
+    strength: line(strength, A.strength),
+    far: { ...far, fade: line(far.fade, A.fade), reach: line(far.reach, A.reach) },
+    point: [line(1, A.point[0]), line(1, A.point[1]), line(1, A.point[2])],
+  };
+}
+
 /** The share of the leader over the top whorl that the strand's winding goes on for: the lay's, or the lower one of the word `lowseat`. */
 export function layTop(): number {
   return lookOn('lowseat') ? lookSettings.lights.lay.topLow : lookSettings.lights.lay.top;
@@ -500,6 +526,19 @@ export const lookSettings = {
      * approved's 0.355 at the page's own pixels, 0.264 to 0.260 of 0.383 at twice them.
      */
     far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.3, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
+    /**
+     * The amount (decision (346)): the fir's light by how many bulbs its strand holds. No look word: it is the
+     * fir's light at every amount. Up to `from` bulbs the light is as the pool and the far light say, and nothing
+     * moves. From there a straight line to `to` bulbs, where the thrown light's strength is `strength` (the pool's
+     * is 1.4), the far light fades in `fade` metres and reaches `reach` metres (0.30 and 0.42 are its own), and a
+     * far glass's held light is pointed: `point[0]` of itself at the round's edge, by the power `point[1]` of the
+     * round's own facing, and `point[2]` of itself in its middle. Read on the first view with 800 bulbs (the
+     * Fraser of 7.5 ft, micro, warm, steady, the beads off, 4 samples): as it stood 800 washed, the brightness
+     * between the bulbs 75 where the approved S1e has 63, 47 bulbs in 100 burnt and the fir away from the bulbs
+     * black over 6.8% of it; with these 63, 27 in 100 and 3.1% (S1e 16 in 100 and 3.6%). Without the pointed
+     * glass the same light gave 68 and 49 in 100. The rule goes by the count alone and was read on that one tree.
+     */
+    amount: { from: 600, to: 800, strength: 0.65, fade: 0.7, reach: 0.8, point: [0.001, 2, 0.6] as readonly [number, number, number] },
     /**
      * The pools (the look word `pools`, a trial that is off): a bulb's near light is thinned by the needles that
      * stand between the bulb and the place it lights, to 1 in e every `fade` metres, as the far light already is
