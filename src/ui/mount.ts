@@ -5,6 +5,7 @@
 // both and hands changes on, and holds nothing of its own but what a visitor is about to hang.
 import './ui.css';
 import { defaultOrnament, familyOf, type Design } from '../app/design';
+import { THEMES_STEP, fitKind } from '../app/release';
 import { shareAddress } from '../app/link';
 import { PINCH_DOUBLINGS, keyed } from '../app/gestures';
 import type { DesignStore } from '../app/history';
@@ -257,7 +258,9 @@ export function mountUi(host: UiHost): Ui {
   let sheetDown = false;
   // The ornament a pointer has taken hold of, and where the drag has carried it so far (not kept until it is dropped).
   let carried: { from: number; to: number; design: Design } | null = null;
-  let brush: Kind = defaultOrnament(cat);
+  // The ornament to hang next is always one the catalogue in hand offers: a finish its design does not stand in
+  // falls to that design's first (src/app/release.ts). Under the whole catalogue every finish goes with every design.
+  let brush: Kind = fitKind(defaultOrnament(cat), cat);
   let family = familyOf(brush.design, cat);
   let drawn = '';
   let drawnStep = '';
@@ -1305,7 +1308,9 @@ export function mountUi(host: UiHost): Ui {
       case 'brush-colour':
       case 'brush-size': {
         const field = a.slice(6) as keyof Kind;
-        const change = { [field]: v } as Partial<Kind>;
+        // Another design brings its own finishes: the finish is kept where the design stands in it, else it falls to the design's first.
+        const fitted = fitKind({ ...shownKind(state()), [field]: v } as Kind, cat);
+        const change = { [field]: v, finish: fitted.finish } as Partial<Kind>;
         if (view.selected !== null && d.ornaments.some((o) => o.at === view.selected)) commit(applyRestyle(d, view.selected, change, ctx));
         else {
           brush = { ...brush, ...change };
@@ -1405,7 +1410,8 @@ export function mountUi(host: UiHost): Ui {
       case 'askYes':
         closeAsk();
         commit(applyStartOver(ctx));
-        setStep(cat.steps[1] ?? cat.steps[0]!);
+        // Start over lands on Tree: the second step of the whole row, the first where Themes has left it.
+        setStep(cat.steps.includes(THEMES_STEP) ? (cat.steps[1] ?? cat.steps[0]!) : cat.steps[0]!);
         break;
       case 'sel-remove':
         armed = null;

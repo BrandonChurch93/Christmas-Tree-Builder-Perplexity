@@ -26,12 +26,15 @@ function page(takes: (key: string, shift: boolean) => boolean) {
   g.document = { body };
   let view = { turn: 0, tilt: 0, closer: 0 } as View;
   const asked: string[] = [];
+  // Each wake of the view, with how many keys the interface had been asked by then.
+  const woke: number[] = [];
   const host: GestureHost = {
     view: () => view,
     show: (v) => {
       view = v;
     },
     size: () => ({ width: 1440, height: 900 }),
+    touch: () => void woke.push(asked.length),
     key: (key, shift) => {
       asked.push(`${shift ? 'Shift+' : ''}${key}`);
       return takes(key, shift);
@@ -44,7 +47,7 @@ function page(takes: (key: string, shift: boolean) => boolean) {
     for (const l of keydown) l(e);
     return stopped;
   };
-  return { attrs, canvas, body, asked, press, turn: () => view.turn };
+  return { attrs, canvas, body, asked, woke, press, turn: () => view.turn };
 }
 
 afterEach(() => {
@@ -81,6 +84,24 @@ describe('the picture of the tree as one stop for the keys', () => {
     expect(p.press('ArrowLeft', p.canvas)).toBe(true);
     expect(p.asked).toEqual(['ArrowLeft']);
     expect(p.turn()).toBe(0);
+  });
+
+  it('a key the marker takes counts as a hand: every key on the picture wakes the view before the interface is asked, by one rule and not by a list of keys', () => {
+    // The lead's decision (307), point 3. The wake stills the sway over DRIFT_OUT and it begins again DRIFT_AFTER after
+    // the last key (tests/easing.test.ts holds that of the wake; src/main.ts hands the wake to the easer).
+    const taken = page(() => true);
+    const keys = ['ArrowRight', 'ArrowUp', 'Enter', 'Escape', 'Delete', 'm', 'd'];
+    for (const key of keys) expect(taken.press(key, taken.canvas), key).toBe(true);
+    expect(taken.asked).toEqual(keys);
+    expect(taken.woke).toEqual(keys.map((_, i) => i));
+    expect(taken.turn()).toBe(0);
+    // A key the interface leaves wakes it as well; a key inside a control does not: it is that control's.
+    const left = page(() => false);
+    left.press('x', left.canvas);
+    expect(left.woke).toEqual([0]);
+    left.press('ArrowRight', { tagName: 'BUTTON' });
+    expect(left.woke).toEqual([0]);
+    expect(readFileSync('src/main.ts', 'utf8').match(/touch: \(\) => e\.touch\(\),/g)?.length).toBe(2);
   });
 
   it('with the picture in focus Shift with an arrow turns the tree as the arrow did before', () => {

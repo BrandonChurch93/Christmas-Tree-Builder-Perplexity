@@ -39,6 +39,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from 'node:path';
 import { root, withModules } from './lib/load-ts.mjs';
 import { distRevision, serveDist } from './lib/browser.mjs';
+import { NEEDS_WHOLE, WHOLE_WORD } from './ui-review-lib.mjs';
 import { HOLD, PARTS, clockAt, framesOf, judge, passVerdict, planOf, routeFor, sizesOf, stepsMd } from './ui-pass-route.mjs';
 
 const argv = process.argv.slice(2);
@@ -271,11 +272,24 @@ async function openPage(address) {
     await page.clock.fastForward(clockAt(turns, fps) - clockAt(turns - 1, fps));
     await styles(1000 / fps);
   };
-  const gone = () => page.evaluate(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading');
+  // The route walks the whole catalogue (every theme, species and room), so the page is asked for it and must hold
+  // it (./ui-review-lib.mjs): a page that holds the release list stops the walk at once, read once as the page comes up.
+  let listRead = false;
+  const gone = async () => {
+    const up = await page.evaluate(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading');
+    if (up && !listRead) {
+      listRead = true;
+      if ((await page.evaluate(() => document.body.dataset.list ?? null)) !== 'whole') {
+        console.error(NEEDS_WHOLE);
+        process.exit(1);
+      }
+    }
+    return up;
+  };
   return { context, page, turn, styles, gone };
 }
 
-const address = (hash) => `${site.url}?mode=live&level=${size.level}${look ? `&look=${look}` : ''}${hash ?? ''}`;
+const address = (hash) => `${site.url}?mode=live&level=${size.level}${look ? `&look=${look}` : ''}&${WHOLE_WORD}${hash ?? ''}`;
 const first = todo[0].kind === 'open';
 const upBegan = Date.now();
 let view;

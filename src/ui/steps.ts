@@ -3,6 +3,7 @@
 // from the catalogue and the words from ./copy. A control says what it does in `data-a` (the action) and `data-v` (the
 // value); ./mount hands those to ./actions. Pure: nothing here reads the page, and tests/ui-steps.test.ts reads the markup.
 import { colourHex, lampName, type Catalogue, type Design } from '../app/design';
+import { THEMES_STEP, finishesFor, fitKind } from '../app/release';
 import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
 import { CANDLE, lightStops, stopOf } from './amount';
@@ -38,7 +39,21 @@ export interface PanelState {
 const START_OVER_TILE = `<button type="button" class="over-tile" data-a="startOver">${icon('startOver')}<span>${esc(copy.panel.startOver)}</span></button>`;
 const START_OVER_ROW = `<div class="over-row"><button type="button" class="quiet" data-a="startOver">${icon('startOver')}<span>${esc(copy.panel.startOver)}</span></button></div>`;
 
-export const STEP_ICONS: readonly IconName[] = ['themes', 'tree', 'lights', 'ornaments', 'garland', 'topper', 'base', 'room'];
+/** Each step's icon, by the step's name: a row that has lost a step (src/app/release.ts) keeps every other step's own. */
+const STEP_ICON: Readonly<Record<string, IconName>> = { Themes: 'themes', Tree: 'tree', Lights: 'lights', Ornaments: 'ornaments', Garland: 'garland', Topper: 'topper', Base: 'base', Room: 'room' };
+export const STEP_ICONS: readonly IconName[] = Object.values(STEP_ICON);
+
+/**
+ * Start over as the last row of the first step, where the Themes step has left the row (src/app/release.ts): the
+ * compact and the sheet layouts have it nowhere else. Shown on those layouts alone, as the row of Themes is.
+ */
+const START_OVER_FIRST = START_OVER_ROW.replace('class="over-row"', 'class="over-row first"');
+
+/**
+ * A chooser is drawn where there is something to choose: a row of one entry is not drawn (decision (273), B.3). The
+ * whole catalogue has no such row, so with it every step reads as the approved sheets have it.
+ */
+const several = (list: readonly unknown[]): boolean => list.length > 1;
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -165,9 +180,12 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          tiles(cat.species.map((t) => tile(t.name, t.id === d.species, { a: 'species', v: t.id, cap: true, desc: t.blurb, pic: speciesArt(t.id) })).join(''), 'portrait', 2) +
-            `<div class="pair"><div class="grp">${sub(copy.tree.height)}${seg('heightFt', copy.tree.height, cat.heightsFt.map((h) => ({ v: h, name: copy.panel.height(h) })), d.heightFt)}</div>` +
-            `<div class="grp">${sub(copy.tree.snow, cat.snow.find((x) => x.id === d.snow)?.name ?? '')}${tiles(cat.snow.map((x) => tile(x.name, x.id === d.snow, { a: 'snow', v: x.id, cap: true, pic: snowArt(x.id) })).join(''), 'mini', 3)}</div></div>`,
+          (several(cat.species) ? tiles(cat.species.map((t) => tile(t.name, t.id === d.species, { a: 'species', v: t.id, cap: true, desc: t.blurb, pic: speciesArt(t.id) })).join(''), 'portrait', 2) : '') +
+            (several(cat.heightsFt) && several(cat.snow) ? '<div class="pair">' : '') +
+            (several(cat.heightsFt) ? `<div class="grp">${sub(copy.tree.height)}${seg('heightFt', copy.tree.height, cat.heightsFt.map((h) => ({ v: h, name: copy.panel.height(h) })), d.heightFt)}</div>` : '') +
+            (several(cat.snow) ? `<div class="grp">${sub(copy.tree.snow, cat.snow.find((x) => x.id === d.snow)?.name ?? '')}${tiles(cat.snow.map((x) => tile(x.name, x.id === d.snow, { a: 'snow', v: x.id, cap: true, pic: snowArt(x.id) })).join(''), 'mini', 3)}</div>` : '') +
+            (several(cat.heightsFt) && several(cat.snow) ? '</div>' : '') +
+            (cat.steps.includes(THEMES_STEP) || s.step !== cat.steps[0] ? '' : START_OVER_FIRST),
           '',
           acts(SURPRISE.label, SURPRISE.a, next),
         )
@@ -181,8 +199,7 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
         head(s.step, right, SURPRISE) +
         wrap(
           (noStrand(d) ? `<p class="note">${esc(copy.added.noStrand)}</p>` : '') +
-            sub(copy.lights.bulb, bulbName, 'no-sheet') +
-            tiles(cat.bulbs.map((b) => tile(b.name, b.id === d.bulb, { a: 'bulb', v: b.id, pic: bulbArt(b.id) })).join('')) +
+            (several(cat.bulbs) ? sub(copy.lights.bulb, bulbName, 'no-sheet') + tiles(cat.bulbs.map((b) => tile(b.name, b.id === d.bulb, { a: 'bulb', v: b.id, pic: bulbArt(b.id) })).join('')) : '') +
             `<div class="grp bleed">${sub(copy.lights.colour, colourNameNow)}${tiles(
               colours.map((c) => tile(c.name, c.id === d.lightColour, { a: 'lightColour', v: c.id, cap: true, pic: strandArt(c.id) })).join('') +
                 (custom
@@ -202,6 +219,8 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       const hex = colourHex(k.colour, cat);
       const fill = { label: copy.ornaments.fill, a: 'fill' };
       const customOn = !cat.colours.some((c) => c[0] === k.colour);
+      // With a design chosen the panel offers only its own finishes (decision (273), B.1): every finish under the whole catalogue.
+      const stands = finishesFor(k.design, cat);
       return (
         head(s.step, right, fill) +
         `<div class="chips" role="group" aria-label="${esc(copy.panel.railLabel)}">${cat.ornamentFamilies
@@ -213,12 +232,12 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
               const shown = f.id === s.family ? '' : 'no-sheet';
               return (
                 (i === 0 ? '' : sub(f.name, '', 'no-sheet')) +
-                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: tilePicture(pictures, { design: n, finish: k.finish, colour: k.colour }) })).join(''))}</div>`
+                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: tilePicture(pictures, { design: n, finish: fitKind({ ...k, design: n }, cat).finish, colour: k.colour }) })).join(''))}</div>`
               );
             })
             .join(''),
           `<div class="grp">${sub(copy.ornaments.finish, k.finish)}<div class="fin" role="group" aria-label="${esc(copy.ornaments.finish)}">${cat.finishes
-            .map((n, i) => `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}">${tilePicture(pictures, { design: '', finish: n, colour: k.colour })}${finishArt(n, hex) || `<span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span>`}</button>`)
+            .map((n, i) => !stands.includes(n) ? '' : `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}">${tilePicture(pictures, { design: '', finish: n, colour: k.colour })}${finishArt(n, hex) || `<span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span>`}</button>`)
             .join('')}</div></div>` +
             `<div class="grp">${sub(copy.ornaments.colour, colourName(k.colour, cat))}<div class="sw" role="group" aria-label="${esc(copy.ornaments.colour)}">${cat.colours
               .map(([n, c]) => `<button type="button" class="${n === k.colour ? 'on' : ''}" aria-pressed="${n === k.colour}" style="--c:${esc(c ?? '')}" aria-label="${esc(n ?? '')}" title="${esc(n ?? '')}" data-a="brush-colour" data-v="${esc(n ?? '')}"></button>`)
@@ -232,7 +251,10 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n, pic: garlandArt(n) })).join('')) +
+          // A chooser left with one entry is not drawn, unless the visitor may have none of that thing. A tree may wear
+          // no garland (src/app/design.ts), so the one garland of a list keeps its tile: a press takes it off and a
+          // second puts it on again, drape and rows kept (row 145 as the lead's decision (310), point 4, amends it).
+          (cat.garlands.length > 0 ? tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n, pic: garlandArt(n) })).join('')) : '') +
             `<div class="grp">${sub(copy.garland.drape)}${seg('drape', copy.garland.drape, cat.garlandDrapes.map((n) => ({ v: n, name: n })), d.drape)}</div>` +
             `<div class="grp">${sub(copy.garland.rows, copy.garland.rowsCount(d.rows), '', 'rows')}${slider('rows', copy.garland.rows, d.rows, cat.garlandRows.min, cat.garlandRows.max, 1, copy.garland.rowsLow, copy.garland.rowsHigh)}</div>`,
           '',
@@ -243,7 +265,7 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          tiles(cat.toppers.map((n) => tile(n, n === d.topper, { a: 'topper', v: n, pic: topperArt(n) })).join('')) +
+          (several(cat.toppers) ? tiles(cat.toppers.map((n) => tile(n, n === d.topper, { a: 'topper', v: n, pic: topperArt(n) })).join('')) : '') +
             `<div class="grp">${sub(copy.topper.size)}${seg('topperSize', copy.topper.size, cat.topperSizes.map((n) => ({ v: n, name: n })), d.topperSize)}</div>` +
             `<div class="grp no-sheet"><div class="tgs">${toggle('topperGlow', '', copy.topper.glow, d.topperGlow)}</div></div>`,
           '',
@@ -254,7 +276,7 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       return (
         head(s.step, right, SURPRISE) +
         wrap(
-          tiles(cat.bases.map((n) => tile(n, n === d.base, { a: 'base', v: n, pic: baseArt(n) })).join('')) +
+          (several(cat.bases) ? tiles(cat.bases.map((n) => tile(n, n === d.base, { a: 'base', v: n, pic: baseArt(n) })).join('')) : '') +
             `<div class="row2"><div class="grp">${sub(copy.base.gifts)}<div class="step" role="group" aria-label="${esc(copy.base.gifts)}"><button type="button" aria-label="${esc(copy.base.fewer)}" data-a="gifts" data-v="-1"${d.gifts <= cat.gifts.min ? ' disabled' : ''}>${icon('minus')}</button><span aria-live="polite">${d.gifts}</span><button type="button" aria-label="${esc(copy.base.more)}" data-a="gifts" data-v="1"${d.gifts >= cat.gifts.max ? ' disabled' : ''}>${icon('plus')}</button></div></div>` +
             `<div class="grp">${sub(copy.base.paper)}<div class="sw paper" role="group" aria-label="${esc(copy.base.paper)}">${cat.papers
               .map(([n, c, r], i) => `<button type="button" class="${n === d.paper ? 'on' : ''}" aria-pressed="${n === d.paper}" style="--c:${esc(c ?? '')};--r:${esc(r ?? '')}" aria-label="${esc(copy.base.wrapping(i + 1))}" title="${esc(n ?? '')}" data-a="paper" data-v="${esc(n ?? '')}"><i></i><b></b></button>`)
@@ -268,7 +290,7 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       return (
         head(s.step, right) +
         wrap(
-          tiles(cat.rooms.map((r) => tile(r.name, r.id === d.room, { a: 'room', v: r.id, cap: true, desc: r.blurb, pic: roomArt(r.id) })).join(''), 'room', 1) +
+          (several(cat.rooms) ? tiles(cat.rooms.map((r) => tile(r.name, r.id === d.room, { a: 'room', v: r.id, cap: true, desc: r.blurb, pic: roomArt(r.id) })).join(''), 'room', 1) : '') +
             `<div class="grp">${sub(copy.room.lamps, lampName(d.lamps), '', 'lamps')}${slider('lamps', copy.room.lamps, d.lamps, 0, 100, 1, copy.room.lampsLow, copy.room.lampsHigh)}</div>` +
             `<div class="grp"><div class="tgs">${room.switches.map((name, i) => toggle('switch', i, name, d.switches[i] ?? true)).join('')}</div></div>`,
           '',
@@ -285,9 +307,9 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
 export function railHtml(cat: Catalogue, open: string): string {
   return (
     cat.steps
-      .map((name, i) => {
+      .map((name) => {
         const on = name === open;
-        return `<button type="button" class="${on ? 'on' : ''}" data-a="step" data-v="${esc(name)}" aria-current="${on ? 'page' : 'false'}">${icon(STEP_ICONS[i] ?? 'themes')}<span>${esc(name)}</span></button>`;
+        return `<button type="button" class="${on ? 'on' : ''}" data-a="step" data-v="${esc(name)}" aria-current="${on ? 'page' : 'false'}">${icon(STEP_ICON[name] ?? 'themes')}<span>${esc(name)}</span></button>`;
       })
       .join('') + `<span class="sp"></span><button type="button" class="quiet" data-a="startOver">${icon('startOver')}<span>${esc(copy.panel.startOver)}</span></button>`
   );
