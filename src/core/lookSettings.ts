@@ -411,6 +411,13 @@ export const lookSettings = {
      * of that light whatever way it faces and the rest by its facing, and lets `needle.through` of its own through
      * light pass from a bulb behind it. Wood takes `wood` whatever way it faces and the rest by its facing; the wire,
      * its leads and a socket's husk take `wire` and `socket` of it on their own green.
+     * `needle.band` stands behind the look word `poolgreen`, a trial, off (decisions (209), point 4, and (221),
+     * point 3). With the word a bulb near a needle lights the needle's green, and the silver band of its under
+     * side shows in that light as a paler line of the same green: `needle.band` is the share of the band's
+     * lightness over the green between that it keeps (0 no line, the hue's first drawing; 1 as pale as the band
+     * is, 5.5 times the green). Its colour is not in that light: the band is nearly grey, and with its colour in
+     * a warm bulb's light the under sides stood yellow among the green (a plain share of the colour held the
+     * hue's bar only to 0.10, a line 1.45 times the green; the approved M1 shows 3 to 8 times).
      */
     pool: {
       strength: 1.4,
@@ -420,7 +427,7 @@ export const lookSettings = {
       white: 0.5,
       four: 0.9,
       two: 0.3,
-      needle: { round: 0.25, through: 1 },
+      needle: { round: 0.25, through: 1, band: 1 },
       wood: 0.25,
       wire: 0.5,
       socket: 0.5,
