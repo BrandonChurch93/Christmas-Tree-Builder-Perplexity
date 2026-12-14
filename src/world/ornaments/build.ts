@@ -8,6 +8,7 @@ import { poolOf } from '../lights/pool';
 import { drawnTwigs } from '../tree/fraser';
 import { hangPoint, reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
 import { buildRealBalls, capWidth, glassHalf, hookRise, isDrop, isQuilted, isRibbed, type BallStats, type Crown, type PlacedBall } from './balls';
+import { keeper } from './kept';
 import { ornamentSettings, realOrnamentsOn } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { buildStandInOrnaments, ORNAMENT_HOOK, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
@@ -131,14 +132,58 @@ export function drawnCentre(tree: GrownTree, o: Pick<OrnamentAsk, 'at' | 'family
   return [c[0], c[1], c[2]];
 }
 
+/** What tells one plain material from another: all it is made of but its name of the moment. */
+function madeOf(material: THREE.Material): string {
+  const { uuid: _, ...rest } = material.toJSON() as unknown as Record<string, unknown>;
+  return JSON.stringify(rest);
+}
+
+// Row 127: the stand-ins' plain material, kept from one list of ornaments to the next (./kept.ts). The kept one is a
+// copy of the stand-ins' own as they were just built, so it is whatever ./standin.ts makes; where their own differs
+// from what the kept copy was made of, a new copy is kept in its place.
+let keptMadeOf = '';
+const keptPlain = keeper<THREE.MeshBasicMaterial, THREE.MeshBasicMaterial>({
+  make(own) {
+    keptMadeOf = madeOf(own);
+    return own.clone();
+  },
+  fits: (_, own) => keptMadeOf === madeOf(own),
+  set: (kept, own) => void kept.color.copy(own.color),
+});
+
+/**
+ * The stand-in ornaments (./standin.ts) drawn with the kept material in place of their own. Their own is let go
+ * with them, never drawn: it has no program to take with it.
+ */
+function standInKept(tree: GrownTree, ornaments: readonly OrnamentSpec[]): StandInOrnaments {
+  const made = buildStandInOrnaments(tree, ornaments);
+  const meshes = made.group.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh === true);
+  const own = meshes[0]?.material;
+  if (!(own instanceof THREE.MeshBasicMaterial) || meshes.some((m) => m.material !== own)) return made;
+  const lent = keptPlain(own);
+  for (const m of meshes) m.material = lent.material;
+  return {
+    ...made,
+    setLevel(level) {
+      // The level is the stand-ins' own rule: the kept material takes the tone their own was just given.
+      made.setLevel(level);
+      lent.material.color.copy(own.color);
+    },
+    dispose() {
+      made.dispose();
+      lent.free();
+    },
+  };
+}
+
 /**
  * The ornaments of a design on a tree. With the switch off, the stand-in and nothing else. With it on, the glass
  * balls in a real finish are drawn real, each where its stand-in hung, and the rest keep their stand-ins.
  */
 export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[], space: RoomSpace): BuiltOrnaments {
-  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setPictureRoom() {}, setSpace() {}, stale() {}, stats: null, firstDrawn: null });
+  if (!realOrnamentsOn()) return Object.assign(standInKept(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setPictureRoom() {}, setSpace() {}, stale() {}, stats: null, firstDrawn: null });
   const hung = ornaments.filter((o) => Number.isInteger(o.at) && o.at >= 0 && o.at < tree.hangCount);
-  const standIn = buildStandInOrnaments(tree, hung.filter((o) => !isReal(o)));
+  const standIn = standInKept(tree, hung.filter((o) => !isReal(o)));
   const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space, pool: poolOf(tree) });
   const group = new THREE.Group();
   group.name = 'ornaments';

@@ -27,6 +27,7 @@ import { takeWithFarFir } from '../tree/fraser';
 // The look unit's pool of the strand's bulbs (row 95): cap, loop and hook read it by its own names.
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
+import { keeper, ownTexts, type Lent, type Texts } from './kept';
 import { ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
@@ -1455,6 +1456,23 @@ export function ballRows(balls: readonly PlacedBall[]): Float32Array {
   return data;
 }
 
+// Row 127: one keeper for each batch by its name, and one for the mesh that draws them. A list of balls let go
+// leaves its materials here, and the next list takes them with its own numbers: no program is made again.
+const keptBatches = new Map<string, (ask: Texts) => Lent<THREE.ShaderMaterial>>();
+function keptFor(name: string): (ask: Texts) => Lent<THREE.ShaderMaterial> {
+  let lend = keptBatches.get(name);
+  if (!lend) {
+    lend = keeper(ownTexts((ask) => new THREE.ShaderMaterial({ ...ask, side: THREE.DoubleSide })));
+    keptBatches.set(name, lend);
+  }
+  return lend;
+}
+const keptDrawer = keeper<THREE.MeshBasicMaterial, null>({
+  make: () => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false }),
+  fits: () => true,
+  set() {},
+});
+
 /** Lets the two pictures of the room go: a test's or a tool's end. */
 export function disposePictures(): void {
   if (!kept) return;
@@ -1596,7 +1614,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uTakenAt: { value: new THREE.Vector3() },
   });
 
-  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
+  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
   const fragmentShader = frag(G.most);
@@ -1604,11 +1622,13 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
     tex.needsUpdate = true;
-    const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...common, ...pictureUniforms(own), ...extra, tList: { value: tex } }, side: THREE.DoubleSide });
+    // The material is the one kept for this batch from the list of balls before (row 127, ./kept.ts).
+    const lent = keptFor(name)({ vertexShader, fragmentShader, uniforms: { ...common, ...pictureUniforms(own), ...extra, tList: { value: tex } } });
+    const material = lent.material;
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
     mesh.frustumCulled = false;
-    const made = { mesh, geometry, material, list, tex, n: 0, triangles, own };
+    const made = { mesh, geometry, material, lent, list, tex, n: 0, triangles, own };
     batches.push(made);
     return made;
   };
@@ -1661,8 +1681,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
 
   const drawerGeometry = new THREE.BufferGeometry();
   drawerGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
-  const drawerMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
-  const drawer = new THREE.Mesh(drawerGeometry, drawerMaterial);
+  const drawerLent = keptDrawer(null);
+  const drawer = new THREE.Mesh(drawerGeometry, drawerLent.material);
   drawer.name = 'glass balls';
   drawer.frustumCulled = false;
   drawer.userData = { part: 'glass-balls' };
@@ -2039,15 +2059,16 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       // Whoever waits for balls that are let go undrawn is not kept waiting.
       drawnNow();
       for (const g of geometries) g.dispose();
+      // The materials stay for the next list of balls, and their programs with them (row 127).
       for (const b of batches) {
-        b.material.dispose();
+        b.lent.free();
         b.tex.dispose();
       }
       ballTex.dispose();
       lightTex.dispose();
       ownPool?.dispose();
       drawerGeometry.dispose();
-      drawerMaterial.dispose();
+      drawerLent.free();
     },
   };
 }
