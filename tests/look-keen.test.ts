@@ -2,7 +2,7 @@
 // (src/core/smoothOne.ts, KEEN_GLSL) through its twin in plain numbers, and where the renderer asks for it.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { KEEN_GLSL, keenAt } from '../src/core/smoothOne';
 
 type Rgb3 = [number, number, number];
@@ -11,11 +11,18 @@ const at = (strength: number) => ({ strength, white: K.white });
 const grey = (of: (x: number, y: number) => number) => (x: number, y: number): Rgb3 => [of(x, y), of(x, y), of(x, y)];
 
 describe('the sharpening of the finish pass stands behind the word keen', () => {
-  it('is a trial word that is off, in no list that turns it on, and its strength is between none and the most', () => {
+  it('is a trial word of the kept list (decision (288)): off with no word, on with its name or with all, at the strength taken', () => {
     expect(LOOK_TRIALS).toContain('keen');
     expect(LOOK_KEPT).not.toContain('keen');
-    expect(LOOK_WITH_ALL).not.toContain('keen');
+    expect(LOOK_WITH_ALL).toContain('keen');
     expect(lookOn('keen')).toBe(false);
+    lookFromAddress('?look=all');
+    expect(lookOn('keen')).toBe(true);
+    for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
+    lookFromAddress('?look=fraser,room,lights');
+    expect(lookOn('keen')).toBe(false);
+    // The strength the lead took at its first try (decision (288), point 1).
+    expect(K.strength).toBe(0.4);
     expect(K.strength).toBeGreaterThan(0);
     expect(K.strength).toBeLessThanOrEqual(1);
     expect(K.white).toBeGreaterThanOrEqual(1);

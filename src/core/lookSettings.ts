@@ -33,8 +33,10 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * Its eighth word is poolgreen (decision (230), point 2): the hue of the needles beside a bulb, closed at two drawings.
  * Its ninth is bandpaint (decision (261), point 2): the pale line of the needle's under side stands inside its
  * gate only with it.
+ * Its tenth and eleventh are comb and keen (decision (288), points 1 and 2): the fir's sharpness, taken together at
+ * their first try (the far shoot's picture of strokes, and the light sharpening of the finish pass at 0.4).
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -993,7 +995,8 @@ export const lookSettings = {
      */
     bandPaint: { between: 0.5 },
     /**
-     * The far shoot's picture as a comb, a trial (the look word `comb`: decision (270), point 2 (ii), and (277)).
+     * The far shoot's picture as a comb (the look word `comb`: decision (270), point 2 (ii), and (277); on the
+     * kept list by decision (288), with `keen`).
      * MEASURED on the first view at 1440 by 900 at rest: the needles' own sharpness stood at 0.61 of approved
      * S1e's, and fell with more samples (0.55 at 16), where real needles on every shoot read 0.86. READ in
      * src/world/tree/fraser.ts: a far shoot was its mean cover cut by a pattern of dots, which the samples of a
@@ -1380,7 +1383,8 @@ export const lookSettings = {
    */
   haloOwn: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
   /**
-   * The look word `keen` (decision (270), cure (i)): a light sharpening in the finish pass, on the scene's light
+   * The look word `keen` (decision (270), cure (i); on the kept list at this strength by decision (288), with
+   * `comb`): a light sharpening in the finish pass, on the scene's light
    * before the halo is added, on a frame of any number of samples (src/core/smoothOne.ts, KEEN_GLSL). The common
    * contrast-adaptive rule: the middle and its four neighbours; each neighbour pulls against the middle by a
    * weight that the least and the most of the five bound, so nothing is pushed under black, and where the five

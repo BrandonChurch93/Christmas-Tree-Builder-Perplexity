@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildFraserTwigs, combDefines } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 import { shootLean, shootPicture } from '../src/world/tree/twig';
@@ -12,7 +12,7 @@ const P = F.card.picture;
 const SEED = F.modelSeed;
 
 afterEach(() => {
-  for (const word of ['fraser', 'comb'] as const) setLook(word, false);
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
 });
 
 /** The share of a size's places the plain cut leaves standing, and the mean of its cover. */
@@ -55,12 +55,18 @@ const drawn = (): { defines: Record<string, unknown>; fragment: string }[] => {
 };
 
 describe("the far shoot's picture of strokes stands behind the word comb", () => {
-  it('is a trial word that is off, in no list that turns it on', () => {
+  it('is a trial word of the kept list (decision (288)): off with no word, on with its name or with all', () => {
     expect(LOOK_TRIALS).toContain('comb');
     expect(LOOK_KEPT).not.toContain('comb');
-    expect(LOOK_WITH_ALL).not.toContain('comb');
+    expect(LOOK_WITH_ALL).toContain('comb');
     expect(lookOn('comb')).toBe(false);
     expect(combDefines()).toEqual({});
+    lookFromAddress('?look=all');
+    expect(lookOn('comb')).toBe(true);
+    expect(combDefines()).toHaveProperty('CARD_COMB', C.cut.toFixed(3));
+    for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
+    lookFromAddress('?look=fraser');
+    expect(lookOn('comb')).toBe(false);
   });
 
   it('with the word off the pictures are the ones before it, byte for byte, and come back after it', () => {
