@@ -509,10 +509,13 @@ function growForked(lists: Lists, rng: Rng, rule: SpeciesRule, forks: NonNullabl
     return line - y <= L.plate ? edge - inset * held : Math.max(lerp(within(y), lerp(edge, within(y), L.own) - L.back, held), edge * 0.4);
   };
   // A limb tilted down falls only as far as leaves all of it over the crown's lower edge: it stays one straight
-  // fall to its tip and does not run level along the edge. The share of the tilt it keeps:
+  // fall to its tip and does not run level along the edge. The share of the tilt it keeps. This mend is of the
+  // boughs' work and stands behind their word: with the word off a limb falls as it did, held at the edge, so the
+  // fir is the one every hang point, strand and film frame of the page was fitted to.
+  const mended = lookOn('boughs');
   const fallOf = (tilt: number): number => {
     let share = 1;
-    if (tilt >= 0 || lowY === -Infinity) return share;
+    if (!mended || tilt >= 0 || lowY === -Infinity) return share;
     for (let i = 1; i <= 8; i += 1) {
       const y = at(i / 8)[1];
       if (y > lowY) share = Math.min(share, (y - lowY) / ((-tilt * i) / 8));
