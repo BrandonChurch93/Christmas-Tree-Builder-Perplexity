@@ -358,20 +358,30 @@ export const ornamentSettings = {
    * glass faces the lens by `from` (1 square on, 0 at the outline) and its edge is `soft` wide. It mirrors the
    * room as plain glass does and gives `gives` of the lacquer in the room's soft light. The silvering flakes
    * first along that edge: for `flakes` inside it the spots stand `thick` (1: as thick as in their clusters).
-   * bare: the worn lacquer of O1's fourth tile: one ragged place where the lacquer is gone and the silver stands
-   * bare, grey and dull: a matte face lit from all its side of the room, as the crown's sheet is. share: the least and the most of a ball's face it takes (the
-   * pixels inside 0.85 of the radius, the place toward the lens): a number of the ball between the two, by the
-   * ball's own number; O3's drop has none, and with its islands and its haze the most worn ball's picture measures
-   * the 0.21 of O1's red ball. silver: the grey of the bare silver. mirror:
+   * bare: the worn lacquer of O1's fourth tile: the lacquer is gone in places and the silver stands bare there,
+   * grey and dull: a matte face lit from all its side of the room, as the crown's sheet is. share: the least and
+   * the most of a ball's face its one ragged place would take if all the wear lay in it (the pixels inside 0.85
+   * of the radius, the place toward the lens): a number of the ball between the two, by the ball's own number,
+   * even over the balls; O3's drop has none. main: the share of a ball's wear that lies in that one place; the
+   * rest is spread over the whole ball in lesser patches and flecks. silver: the grey of the bare silver. mirror:
    * the share of the soft copy of the room it gives, the rest what falls on a matte face. cells: the cells across the
-   * ball of the clouds that tear its edge; torn: how far they move the edge, in the place's half width; edge: how
-   * soft the edge. at: how low and how high on the ball the middle of the place lies (-1 the foot, 1 the top).
-   * isles: small islands of silver round it: cells across the ball, the share of cells that hold one at the
-   * edge, an island's half width in its cell, how far out the ring reaches in the place's half width, how far
-   * the widest spots' clouds push an island about in its cell. left: islands of lacquer left inside the place: cells across
-   * the ball, the share of cells that hold one, an island's half width in its cell. haze: fine
-   * islands at the shoulder: the heights it begins and is whole at, its cells across the ball, the share of
-   * cells that hold one on the most worn ball.
+   * ball of the clouds that tear its edge; torn: how far they move the edge, in the place's half width; tears: how
+   * much of the tearing each of its three clouds is, the widest first (the middle one is as wide as a flake); edge:
+   * how soft the edge. at: how low and how high on the ball the middle of the place lies (-1 the foot, 1 the top).
+   * lesser: the lesser patches, where a slow cloud stands over a height: the cloud's cells across the ball, the
+   * height on a ball not worn (over all the cloud reaches: none) and on the most worn, how far the tearing clouds
+   * move their edge. flecks: flecks of silver over the whole ball at two widths, in clusters: cells across the
+   * ball and the share of cells that hold one on the most worn ball, the wider and the finer; how far the widest
+   * spots' clouds push a wider fleck about in its cell, and (ragged) how far the middle spots' clouds, finer than
+   * a fleck, push its parts about, the wider and the finer: no fleck is a round dot. flakes: the fine flakes the edges are torn in, silver off
+   * the edge and lacquer left inside it: cells across the ball, the share of cells that hold one at the edge, a
+   * flake's half width in its cell (the flecks' too), how far from the edge they reach in the place's half width, and how
+   * ragged they are, as the flecks.
+   * left: islands of lacquer left inside the place: cells across the ball, the share of cells that hold one, an
+   * island's half width in its cell, and how bright the lacquer left in the silver is in the light that falls on
+   * it. tarnish: the silver is whole `wide` inside its edge (in the place's half width) and darker by `dark` at
+   * the edge; a grain of round dark places, `cells` cells across the ball, `grain` deep; slow blotches, `blotches` across the ball, with
+   * `blotch` of the edge's tarnish; warm: the colour the tarnish turns the silver.
    */
   mercury: {
     lacquer: { power: 0.6, gain: 0.95 },
@@ -384,16 +394,20 @@ export const ornamentSettings = {
     rim: { wide: 0.5, deep: 0.4, keeps: 0.85 },
     wall: { from: 0.48, soft: 0.08, gives: 0.18, flakes: 0.25, thick: 1.5 },
     bare: {
-      share: [0, 0.19] as readonly [number, number],
+      share: [0, 0.23] as readonly [number, number],
       silver: [0.78, 0.73, 0.73] as readonly [number, number, number],
-      mirror: 0.6,
+      mirror: 0.35,
       cells: 20,
       torn: 1.2,
       edge: 0.03,
       at: [0, 0.45] as readonly [number, number],
-      isles: { cells: 22, share: 0.5, size: 0.45, ring: 0.7, rag: 0.9 },
-      left: { cells: 18, share: 0.3, size: 0.45 },
-      haze: { from: 0.45, to: 0.85, cells: 70, share: 0.4 },
+      main: 0.5,
+      tears: [0.42, 0.43, 0.15] as readonly [number, number, number],
+      lesser: { cells: 8, none: 0.95, most: 0.64, torn: 0.5 },
+      flecks: { cells: [30, 64] as readonly [number, number], share: [0.9, 0.8] as readonly [number, number], rag: 0.9, ragged: [1, 0.7] as readonly [number, number] },
+      flakes: { cells: 84, share: 0.9, size: 0.5, band: 0.55, ragged: 1 },
+      left: { cells: 18, share: 0.45, size: 0.45, bright: 1.2 },
+      tarnish: { wide: 0.45, dark: 0.55, grain: 0.6, cells: 84, blotch: 0.6, blotches: 9, warm: [1, 0.94, 0.88] as readonly [number, number, number] },
     },
   },
   /**
