@@ -153,3 +153,10 @@ The last drawing's reads (private, nothing of it committed; hero lens, lit, MEAS
   0.57, middle 0.50 (second reading 0.50 0.34 0.39 0.60 0.38, middle 0.39, under 0.42); upright 0.43 0.25 0.33
   0.28 0.42, middle 0.33; points 6 7 9 3 6, one under 4 (2.1 s again). At 2.1 s the body taken over 0.5 has
   ten points and the body over 0.7 three: the small points of that moment are yellow, not white.
+- Read 9 (the body white from 0.015 m inside its outline and its rim keeping 0.6 of its light): 0.64 0.62 0.40
+  0.50 0.52, middle 0.52 (second reading 0.50 0.38 0.40 0.60 0.38, middle 0.40); upright 0.45 0.25 0.41 0.37
+  0.40, middle 0.40; points 5 7 9 5 5, middle 5, none under 4.
+- Read 10 (ground 0.042 and 0.03 m again, sinking to 0.9, tall 0.533 and 0.249): 0.66 0.50 0.40 0.56 0.55,
+  middle 0.55 (second reading 0.50 0.33 0.21 0.54 0.41, middle 0.41, a hundredth under); upright 0.47 0.32
+  0.40 0.42 0.40, middle 0.40; points 5 5 9 5 6, middle 5. What is lost: where the two tall sheets' tongues
+  stand at one height their tips fall between each other, and a point there stands 1 to 3 dots free.
