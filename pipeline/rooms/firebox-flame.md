@@ -29,3 +29,20 @@ breadth (approved 7.5 and 5.6, ours 6.9 to 10.8); how far a point stands free as
 (approved 0.06 and 0.26, ours 0.13 to 0.37); the body's breadth a quarter and a half down from its top over its
 broadest (approved 0.25 0.60 and 0.39 0.71, ours 0.11 to 0.49 and 0.41 to 0.59); the pieces the body is cut into
 across at half height (approved 5 and 2, ours 3 to 6); the upright share with the lamps out.
+
+## Drawing 1 (Decision (190) point 4): the form, named before it is built
+
+Why ours are streaks, REASONED from the rule as written: a sheet is 0.49 m broad and 0.90 m high, and its noise
+is read by shares of the sheet, 2.5 cells across the half breadth and 2.2 up the height, so a feature of the
+noise stands five times as high as broad in the room; the comb that cuts the top has 20 cells across and 3 up,
+fourteen times as high as broad. The body's side falls in 12 degrees off upright. So the outline stands upright
+and the cuts are slits.
+
+The form of drawing 1: the flame is a gathering of tongues that stand on the wood, measured in metres and not in
+shares of the sheet. Each tongue is a leaf: broadest at its foot, its sides upright low and slanting in to a
+point, as broad as a fixed share of its own height. Large tongues stand in the sheet's middle and small ones
+between and beside them; the white mass is where they overlap. Each grows and sinks by its own time on the
+app's clock, and all waver sideways by a noise that climbs, more the higher. With the lamps out the sheet is
+narrow, so one or two tongues stand in it, slimmer by as much as the sheet is slimmer than it is short. The
+gathering at the foot, the fade to the sheet's side, the reach under the head, the outer tongues as the same
+form drawn wider and taller, the colours and the brightness stay as they are.
