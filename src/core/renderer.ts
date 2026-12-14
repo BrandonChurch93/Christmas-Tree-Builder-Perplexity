@@ -9,7 +9,7 @@ import { lookOn, lookSettings, type HaloNumbers } from './lookSettings';
 import { noiseSeedGlsl } from './noiseSeeds';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 import { sampleShare } from './samplePattern';
-import { KEEN_GLSL, SMOOTH_ONE_GLSL } from './smoothOne';
+import { KEEN_GLSL, SMOOTH_ONE_GLSL, canvasRatio, keenRuleAt } from './smoothOne';
 import { viewOffset, type LensShift } from './shift';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -261,7 +261,7 @@ uniform float uFrame;
 uniform int uView;
 uniform float uSmooth; // 1 for a frame of one sample: its edges are smoothed here, as the picture is read (row 90, way A)
 uniform vec3 uSmoothRule;
-uniform vec2 uKeen; // the look word keen: its strength (above 0 the scene's light is sharpened before the halo is added) and its bright mark
+uniform vec3 uKeen; // the look word keen: its strength (above 0 the scene's light is sharpened before the halo is added), its bright mark, and how dense the canvas is (0 at one pixel to a CSS pixel, 1 at two)
 varying vec2 vUv;
 
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -450,7 +450,7 @@ export class Renderer {
       tScene: { value: null }, tGlow: { value: null }, uSize: { value: new THREE.Vector2(1, 1) },
       uExposure: { value: 0 }, uGlow: { value: 0 }, uGlowAdd: { value: 0 }, uHalo: { value: 0 }, uContrast: { value: 1 },
       uSaturation: { value: 1 }, uWarmth: { value: 0 }, uVignette: { value: 0 }, uGrain: { value: 0 },
-      uFrame: { value: 0 }, uView: { value: 0 }, uSmooth: { value: 0 }, uSmoothRule: { value: new THREE.Vector3() }, uKeen: { value: new THREE.Vector2(0, 1) },
+      uFrame: { value: 0 }, uView: { value: 0 }, uSmooth: { value: 0 }, uSmoothRule: { value: new THREE.Vector3() }, uKeen: { value: new THREE.Vector3(0, 1, 0) },
     });
 
     this.quad = new THREE.Mesh(geo, this.copyMat);
@@ -724,7 +724,10 @@ export class Renderer {
     u.uSmooth!.value = n === 1 && smooth.one ? 1 : 0;
     (u.uSmoothRule!.value as THREE.Vector3).set(smooth.from, smooth.share, smooth.span);
     // The look word keen: the scene's light sharpened before the halo is added; a straight finish has none.
-    (u.uKeen!.value as THREE.Vector2).set(lookOn('keen') && !straight ? lookSettings.keen.strength : 0, lookSettings.keen.white);
+    // Its rule follows the canvas's real pixels to a CSS pixel (decisions (294), (299)), read from the canvas itself
+    // here at the draw; where it tells no CSS width the ratio is 1.
+    const keen = keenRuleAt(lookSettings.keen, canvasRatio(this.gl.domElement, this.width));
+    (u.uKeen!.value as THREE.Vector3).set(lookOn('keen') && !straight ? keen.strength : 0, keen.white, keen.hold);
     this.blit(this.finishMat, null);
     return stats;
   }

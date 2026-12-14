@@ -1392,8 +1392,18 @@ export const lookSettings = {
    * strength: 0 none, 1 the rule's most (each neighbour pulls a fifth of the middle where the five allow it).
    * white: the bright mark, the light after the exposure from which a place is bright (a bulb, a bead's glint).
    * On a frame of one sample a pixel the smoothing has changed is left to the smoothing.
+   * dense (decision (294)): the rule where the canvas holds two real pixels to one CSS pixel of the page, a dense
+   * screen, where a needle is two pixels wide and the same strength shows less. Between a canvas ratio of 1 and
+   * of 2 the strength and the mark run on a straight line (keenRuleAt in src/core/smoothOne.ts); at ratio 1 the
+   * rule is the one above to the last bit, so no frame drawn at ratio 1 moves. With it, by the same share: no
+   * pixel is pushed darker than the darkest of its five (no black dot grows among the needles), and the bright
+   * test reads the brightest of the three colours (an ember is bright in red alone).
+   * Measured on the dense screen's first view at 2880 x 1800, 4 samples (fine detail and depth against the approved
+   * picture's; the hearth's embers moved by over 24 steps; black dots in the fir's box): 0.4 with mark 4 and none
+   * of the three: 0.68, 0.75, 1.3%, 1.37%. 0.7 so: 0.84, 0.96, 5.4%, 1.68%. 0.8 with mark 2 and the three:
+   * 0.83, 0.86, 2.6%, 1.21%. 0.8 with mark 1: 0.83, 0.86, 1.4%, 1.21%: kept. Bars: 0.80, 2%, 1.4%.
    */
-  keen: { strength: 0.4, white: 4 },
+  keen: { strength: 0.4, white: 4, dense: { strength: 0.8, white: 1 } },
   /**
    * Row 90, way A: a frame of one sample (the live page while it moves) is smoothed in the finish pass, with no
    * buffer and no pass of its own (src/core/smoothOne.ts). `one`: whether it is done (setSmooth, ?smooth=off).

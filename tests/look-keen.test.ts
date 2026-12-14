@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
-import { KEEN_GLSL, keenAt } from '../src/core/smoothOne';
+import { KEEN_GLSL, canvasRatio, keenAt, keenRuleAt } from '../src/core/smoothOne';
 
 type Rgb3 = [number, number, number];
 const K = lookSettings.keen;
@@ -76,10 +76,78 @@ describe('the sharpening of the finish pass stands behind the word keen', () => 
     expect(KEEN_GLSL.match(/texture2D\(tScene/g)!.length).toBe(4);
     const src = readFileSync(new URL('../src/core/renderer.ts', import.meta.url), 'utf8');
     expect(src).toContain('${KEEN_GLSL}');
-    expect(src).toContain("(u.uKeen!.value as THREE.Vector2).set(lookOn('keen') && !straight ? lookSettings.keen.strength : 0, lookSettings.keen.white);");
+    expect(src).toContain("(u.uKeen!.value as THREE.Vector3).set(lookOn('keen') && !straight ? keen.strength : 0, keen.white, keen.hold);");
     // After the smoothing of a frame of one sample, where that left the pixel alone, and before the halo is added.
     const where = src.indexOf('if (uKeen.x > 0.0 && scene == read) scene = keen(scene, uKeen);');
     expect(where).toBeGreaterThan(src.indexOf('if (uSmooth > 0.5) scene = smoothOne(scene);'));
     expect(where).toBeLessThan(src.indexOf('if (uHalo > 0.0) col = scene + glow;'));
+  });
+
+  it('follows the canvas ratio (decision (294)): the rule as it stands at ratio 1, the dense rule at 2, a straight line between', () => {
+    expect(keenRuleAt(K, 1)).toEqual({ strength: K.strength, white: K.white, hold: 0 });
+    expect(keenRuleAt(K, 0.75)).toEqual(keenRuleAt(K, 1));
+    expect(keenRuleAt(K, Number.NaN)).toEqual(keenRuleAt(K, 1));
+    expect(keenRuleAt(K, 2)).toEqual({ strength: K.dense.strength, white: K.dense.white, hold: 1 });
+    expect(keenRuleAt(K, 3)).toEqual(keenRuleAt(K, 2));
+    const half = keenRuleAt(K, 1.5);
+    expect(half.strength).toBeCloseTo((K.strength + K.dense.strength) / 2, 12);
+    expect(half.white).toBeCloseTo((K.white + K.dense.white) / 2, 12);
+    expect(half.hold).toBe(0.5);
+    expect(K.dense.strength).toBeGreaterThan(K.strength);
+    expect(K.dense.strength).toBeLessThanOrEqual(1);
+    // At ratio 1 no frame moves: the rule with no hold is the plain rule to the last bit, on any picture.
+    const any = (x: number, y: number): Rgb3 => [0.05 + 0.3 * ((x * 7 + y * 3) % 5), 0.02 + 0.2 * ((x * 3 + y * 5) % 4), 0.01 + 0.1 * ((x + y * 2) % 3)];
+    for (let x = 2; x < 9; x += 1) expect(keenAt(any, x, 4, keenRuleAt(K, 1))).toEqual(keenAt(any, x, 4, { strength: K.strength, white: K.white }));
+    // The renderer reads the ratio from the canvas's own width on the page, and the pass takes the three numbers.
+    const src = readFileSync(new URL('../src/core/renderer.ts', import.meta.url), 'utf8');
+    expect(src).toContain('const keen = keenRuleAt(lookSettings.keen, canvasRatio(this.gl.domElement, this.width));');
+    expect(src).toContain('uniform vec3 uKeen;');
+    expect(KEEN_GLSL).toContain('if (rule.z > 0.0) top = mix(most, vec3(max(most.r, max(most.g, most.b))), rule.z);');
+    expect(KEEN_GLSL).toContain('if (rule.z > 0.0) seen = mix(seen, max(seen, least), rule.z);');
+  });
+
+  it('reads the ratio from the canvas itself: at 2 the strength for 2, at 1.5 the middle of the line, with no CSS width 0.4 (decision (299))', () => {
+    const ruleOf = (canvas: Parameters<typeof canvasRatio>[0], pixels: number) => keenRuleAt(K, canvasRatio(canvas, pixels));
+    expect(ruleOf({ clientWidth: 1440 }, 2880)).toEqual({ strength: K.dense.strength, white: K.dense.white, hold: 1 });
+    expect(ruleOf({ clientWidth: 1440 }, 2160).strength).toBeCloseTo((K.strength + K.dense.strength) / 2, 12);
+    expect(ruleOf({ clientWidth: 1440 }, 2160).white).toBeCloseTo((K.white + K.dense.white) / 2, 12);
+    // No laid-out width (a canvas not yet on the page): the width its own style tells.
+    expect(ruleOf({ clientWidth: 0, style: { width: '1440px' } }, 2880).strength).toBe(K.dense.strength);
+    // No CSS width at all, as in a test, and a canvas with fewer pixels than CSS pixels: the plain rule, 0.4.
+    for (const none of [undefined, null, {}, { clientWidth: 0, style: { width: '' } }, { style: {} }]) expect(ruleOf(none, 2880)).toEqual({ strength: 0.4, white: K.white, hold: 0 });
+    expect(ruleOf({ clientWidth: 1440 }, 1440).strength).toBe(0.4);
+    expect(ruleOf({ clientWidth: 1440 }, 1080).strength).toBe(0.4);
+    expect(ruleOf({ clientWidth: 960 }, 2880).strength).toBe(K.dense.strength);
+  });
+
+  it('on a dense canvas pushes no pixel darker than the darkest of its five, and still lifts the light stroke', () => {
+    const dense = keenRuleAt(K, 2);
+    // A dark pixel beside a light stroke: the plain rule darkens it under its neighbours, the dense rule holds it.
+    const stroke = grey((x) => (x === 5 ? 0.4 : x === 4 ? 0.08 : 0.1));
+    const plain = keenAt(stroke, 4, 5, { strength: dense.strength, white: dense.white })[0];
+    expect(plain).toBeLessThan(0.08);
+    expect(keenAt(stroke, 4, 5, dense)[0]).toBeCloseTo(0.08, 9);
+    // Beside the stroke a pixel that is not the darkest of its five goes no darker than the darkest.
+    const slope = grey((x) => (x === 5 ? 0.4 : x === 4 ? 0.1 : 0.09));
+    expect(keenAt(slope, 4, 5, dense)[0]).toBeGreaterThanOrEqual(0.09 - 1e-9);
+    expect(keenAt(slope, 4, 5, dense)[0]).toBeLessThan(0.1);
+    // The stroke itself is lifted, more than at ratio 1.
+    expect(keenAt(stroke, 5, 5, dense)[0]).toBeGreaterThan(keenAt(stroke, 5, 5, keenRuleAt(K, 1))[0]);
+    // Half way the hold is half: between the plain result and the held one.
+    const half = keenAt(stroke, 4, 5, { strength: dense.strength, white: dense.white, hold: 0.5 })[0];
+    expect(half).toBeGreaterThan(plain);
+    expect(half).toBeLessThan(0.08);
+  });
+
+  it('on a dense canvas the bright test reads the brightest of the three colours: an ember bright in red alone is left alone', () => {
+    const dense = keenRuleAt(K, 2);
+    // Red at the mark, green and blue dark with a fleck: the plain rule sharpens the dark colours, the dense rule none.
+    const ember = (x: number, _y: number): Rgb3 => [dense.white, x === 5 ? 0.3 : 0.1, x === 5 ? 0.06 : 0.02];
+    const plain = keenAt(ember, 5, 5, { strength: dense.strength, white: dense.white });
+    expect(plain[1]).toBeGreaterThan(0.3);
+    expect(keenAt(ember, 5, 5, dense)).toEqual([dense.white, 0.3, 0.06]);
+    // A green needle far under the mark is sharpened as before.
+    const needle = (x: number, _y: number): Rgb3 => (x === 5 ? [0.05, 0.2, 0.04] : [0.02, 0.06, 0.02]);
+    expect(keenAt(needle, 5, 5, dense)[1]).toBeGreaterThan(0.2);
   });
 });
