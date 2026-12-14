@@ -52,7 +52,7 @@ varying vec4 vNeedle;
 varying float vKind;
 varying vec3 vTwig;
 varying vec4 vLit;
-varying vec3 vOpen; // how much of the sky this place sees, how far along its shoot it is, and how many metres inside the crown its twig is
+varying vec4 vOpen; // how much of the sky this place sees, how far along its shoot it is, how many metres inside the crown its twig is, and the share of its light a room took from this shoot (0 on the tree)
 varying float vLeader; // 1 on the leader's own twigs
 varying float vOverFoot; // on a twig that begins on the trunk's line: how many metres over the foot of a topper's sleeve this place is
 float hash(uint x) {
@@ -142,7 +142,7 @@ void main() {
   vLit = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 2, id / ${ROW}), 0);
   vec4 sky = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 3, id / ${ROW}), 0);
   float onTwig = clamp(dot(local - a.xyz, dir) / max(a.w, 1e-4), 0.0, 1.0);
-  vOpen = vec3(mix(sky.x, sky.y, onTwig), clamp(position.y / uModelLength, 0.0, 1.0), sky.z);
+  vOpen = vec4(mix(sky.x, sky.y, onTwig), clamp(position.y / uModelLength, 0.0, 1.0), sky.z, sky.w);
   // A flat needle has thickness: seen edge on it keeps a share of its width, turned toward the lens.
   if (aKind > 0.5 && aKind < 1.5 && aNeedle.z > 0.0) {
     vec3 along = normalize(vAxis);
@@ -229,7 +229,7 @@ varying vec4 vNeedle;
 varying float vKind;
 varying vec3 vTwig;
 varying vec4 vLit;
-varying vec3 vOpen;
+varying vec4 vOpen;
 varying float vLeader;
 varying float vOverFoot;
 uniform float uLeaderKeeps;
@@ -626,7 +626,9 @@ void main() {
   // And it takes less of a bulb's light, as that wood does: no pale rod under the bulbs.
   if (!needle && vKind < 2.5) pool *= mix(1.0, float(YOUNG_POOL), vYoung);
 #endif
-  gl_FragColor = vec4(light * shade * uLevel + pool, alpha);
+  // A room may draw one shoot of its greens in less light than the next (buildFirShoots): all of its light alike,
+  // needles and far card. On the tree the share taken is 0, and 1.0 times a number is that number.
+  gl_FragColor = vec4((light * shade * uLevel + pool) * (1.0 - vOpen.w), alpha);
   // A study may ask for the two faces of the needles in two flat colours, to count through the lens which face
   // shows: the upper face red, the banded under face blue, wood and buds green. No lamp and no shade is in it.
   if (uTerm > 5.5) gl_FragColor = vec4(needle ? mix(vec3(0.0, 0.0, 0.6), vec3(0.6, 0.0, 0.0), upperShare) : vec3(0.0, 0.6, 0.0), alpha);
@@ -1095,10 +1097,14 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
  * tree); left out, no bulb does. The models and the far card's pictures are the tree's own (the look settings'
  * model seed), so the pictures are worked out once for both. With the Fraser fir switched off it hands nothing,
  * and the room keeps its stand-in.
+ * `lightOf` holds one number a shoot, from 0 to 1, in the order of `shoots` (row 122): the share of its light that
+ * shoot is drawn in, all of it alike (the lamps, the sky, the bulbs), at every make, needles and far card. A room
+ * hands it for shoots that hang in a shade the door knows nothing of. Left out, or 1 for a shoot, the shoot is
+ * drawn as it always was, to the pixel. It rides in the shoot's own record: no draw and no picture more.
  */
-export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool()): FraserTwigs | null {
+export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool(), lightOf?: Float32Array): FraserTwigs | null {
   if (!lookSettings.fraser.real) return null;
-  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool);
+  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool, undefined, undefined, undefined, lightOf);
 }
 
 /**
@@ -1136,9 +1142,10 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
  * each other. `tips` says which twigs carry buds; left out, every twig does. `tuft` tells the twigs of a tuft
  * under a topper, which stand last in the list (tuftTwigs): the number of the first, of the first that is needles
- * with no stem, of the first that is another twig laid again, and the two measures of a sleeve's room.
+ * with no stem, of the first that is another twig laid again, and the two measures of a sleeve's room. `lightOf`
+ * holds, by twig, the share of its light a twig is drawn in (see buildFirShoots); left out, every twig is drawn whole.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0]): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -1180,6 +1187,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       const inside = depth > 1e-6 ? Math.max(0, fromTrunk / depth - fromTrunk) : 0;
       data.set([at(0.1).sky, at(1).sky, inside, 0], i * 16 + 12);
     } else data.set([1, 1, 1, 1, 1, 1, 0, 0], i * 16 + 8);
+    // The light a room draws this shoot in, from 0 to 1 (buildFirShoots): the record holds the share taken, so that
+    // a shoot nothing is said of holds 0, as every twig of the tree does.
+    if (lightOf && i < lightOf.length) data[i * 16 + 15] = 1 - Math.min(1, Math.max(0, lightOf[i]!));
     // Above `plainAbove` a twig is one shoot alone, as the open top of a fir has them.
     variantOf[i] = y > plainAbove && F.plainVariants > 0 ? F.variants + (mix32(i + 1) % F.plainVariants) : mix32(i + 1) % F.variants;
   }
