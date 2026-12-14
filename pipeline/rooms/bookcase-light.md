@@ -416,3 +416,51 @@ MEASURED too: ours' right side board shows its inner face over about 40 columns 
 front, where the approved shows a 9 column stile and the dark back right up to it. A box for "the back" in ours
 must stay left of column 818; the boxes of drawing 1's mail (800 to 840 and 822 to 845) lay partly on that inner
 face. Ours' back by the boxes 800,150,818,200 and 800,245,815,290: 15.7 and 17.3 red lit before any shade.
+
+## Drawing 2 as read (Dec 14, 4:21 PM MT): the front, the table in the seen part, the shade inside
+
+All MEASURED at the hero lens, 1600 by 893, look=all, numbers read from the render; each box was opened drawn
+on its picture before a number was quoted from it.
+
+The front (the paint's own value on the right case's front faces, by height; two constants; 3 reads of 5):
+
+| gain on the sides and head | on the boards' fronts | right stile's red (aim 33.5) | board 1's front (aim 42.1) |
+| --- | --- | --- | --- |
+| 1 (before) | 1 | 21 | 21 |
+| 1.6 | 1.6 | 34.4 | 34.5 |
+| 1.76 | 1.76 | 37.8 | 37.7 |
+| 1.6 | 2.0 (1.25 times) | 34.4 | 42.6 |
+
+Ours' boxes: the stile at columns 856 to 859, rows 150 to 330; board 1's front the lightest 5 rows at columns
+826 to 834 between rows 215 and 236. The cupboard stands at 35.3 on the approved's 35.1 through all of them.
+Told, no bar: lamps out the stile 28.9 on 32.4 and the board 37.6 on 40.4; tree dark 24.4 on 35.4 and 30.4 on 43.4.
+
+The shade inside the shelves (4 reads of 5), by the boxes that stay on the back (800,150,818,200 and
+800,245,815,290), red, lit:
+
+| share at the back | top opening (approved 6.6) | second opening (approved 10.1) |
+| --- | --- | --- |
+| 1 (before) | 15.7 | 17.3 |
+| 0.6 | 8.0 | 8.8 |
+| 0.38 | 4.4 | 4.7 |
+| 0.5 | 6.3 | 6.8 |
+| 0.55 (set) | 7.1 | 7.8 |
+
+With the lamps out the top opening's back fell from 7.7 4.9 2.8 to 3.5 2.3 1.3, on the approved's 7.2 6.6 5.6:
+under it now.
+
+The bands (the bar's luma line at 14): 0.57, 0.35, 0.48 on the approved's 0.61, 0.40, 0.42. In the third band
+about half of ours' share is three books in a blue black cloth and half is open shelf; in the approved's about two
+thirds is its own row of blue black books. The line reads dark, not empty, in both.
+
+The right shelves' mean (box 700,130,790,380): lit 36.0 21.9 13.3 (41.3 24.4 13.7 before; approved 37.9 26.8
+15.3), lamps out 33.2 19.6 12.2 (35.7 20.5 11.9 before), tree dark 25.8 15.4 9.6 (30.3 17.5 9.9 before). No number
+was moved for it.
+
+The bindings' line (the left case's red over green under the right's less 0.2): the table left 103 books of 140
+and by chance the less red ones, 1.5564 on the left's 1.3834. The leaning and the lying books now take one of the
+warm five of the palette (the approved's piles are tan and brown, its leaning book red brown): 1.6145 by the books
+alone, 1.5944 with the frame's slabs, which ride in the same mesh and are counted by the sum.
+
+The frame as a mesh of its own made the room's draw calls 55 on a pin of 54. It rides last in the books' mesh
+now, marked by its second measure (-3), and the count stands at 54.
