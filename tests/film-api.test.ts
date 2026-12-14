@@ -481,9 +481,9 @@ describe('the door for one ornament through the frame interface (row 99)', () =>
     expect(api.door({ finish: 'Mirror', colour: 'Gold' })).toMatchObject({ built: true, drew: { size: 'Medium', ground: ornamentSettings.door.ground } });
     // It refuses as the door refuses, each word by its reason, and info() holds the refusal: never the picture before.
     for (const [words, word, why] of [
-      [{ design: 'Ribbed', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.notBuilt],
+      [{ design: 'Snow Scene', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.notBuilt],
       [{ design: 'Pineapple', finish: 'Mirror', colour: 'Red' }, 'design', DOOR_WHY.none],
-      [{ finish: 'Satin', colour: 'Red' }, 'finish', DOOR_WHY.notBuilt],
+      [{ finish: 'Crackle', colour: 'Red' }, 'finish', DOOR_WHY.notBuilt],
       [{ colour: 'Red' }, 'finish', DOOR_WHY.missing],
       [{ finish: 'Mirror', colour: 7 }, 'colour', DOOR_WHY.missing],
       [{ finish: 'Mirror', colour: 'Teal' }, 'colour', DOOR_WHY.none],
@@ -497,6 +497,8 @@ describe('the door for one ornament through the frame interface (row 99)', () =>
       expect(scene.counts.triangles).toBe(0);
     }
     expect(api.door({ finish: 'Mirror', colour: 'Navy' })).toMatchObject({ built: true });
+    // A design that is built is drawn by its name: the ball with ribs.
+    expect(api.door({ design: 'Ribbed', finish: 'Mirror', colour: 'Red' })).toMatchObject({ built: true, drew: { design: 'Ribbed', family: 'glass', finish: 'Mirror', colour: 'Red' } });
     expect(scene.counts.triangles).toBeGreaterThan(0);
     scene.dispose();
   });
