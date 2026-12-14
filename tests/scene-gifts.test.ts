@@ -10,11 +10,14 @@ import { themeDesign } from '../src/scenes/themes';
 import { aroundFor, aroundKey, treeOf } from '../src/scenes/trees';
 import { photoWholeOf, wholeRings } from '../src/scenes/whole';
 import type { GrownTree } from '../src/world/tree/grow';
+import { familyOf } from '../src/app/design';
+import { ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
+import { laidAsked, restedBeads } from '../src/world/trim/beadRest';
 import { giftsStanding } from '../src/world/trim/build';
 import { BOW_RISE } from '../src/world/trim/giftBow';
 import { giftsOf, type PackedGift } from '../src/world/trim/packing';
-import { baseEdge, baseProfile, packGifts as packStandIn } from '../src/world/trim/standin';
-import { setTrimLook } from '../src/world/trim/trimSettings';
+import { baseEdge, baseProfile, layNamedGarland, packGifts as packStandIn } from '../src/world/trim/standin';
+import { setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -129,7 +132,45 @@ describe('the garland in the scene (rows 119 and 123)', () => {
     const placing = code('placing.ts');
     expect(placing).toContain('garlandNearOf(tree, garland.run, garland.piece, room, ORNAMENT_GAP)');
     expect(placing).not.toMatch(/\bgarlandNear\(/);
-    // The run the bundle holds is layNamedGarland's own answer, whole: it says its drape and its rows.
-    expect(code('trees.ts')).toContain('{ run: layNamedGarland(tree, design.garland, design.drape, design.rows), piece: garlandPiece(design.garland) }');
+    // The run the bundle holds is the trimmings' laidAsked: the laying with its drape and its rows beside it.
+    expect(code('trees.ts')).toContain('{ run: laidAsked(tree, design.garland, design.drape, design.rows), piece: garlandPiece(design.garland) }');
+    expect(code('trees.ts')).not.toContain('layNamedGarland');
   });
+
+  it('asks the beads where they are drawn: the rest the hang rule is handed is the builder\'s own, and no ball of the first theme stands in a big bead', () => {
+    setTrimLook(true);
+    const d = themeDesign(config.defaults.theme, cat, config.defaults, seed);
+    expect(d.species).toBe('fraser');
+    expect([d.garland, d.drape]).toEqual(['Crystal Beads', 'Swag']);
+    const tree = treeOf(d.species, d.heightFt, seed);
+    const held = aroundFor(d, seed).garland!;
+    expect([held.run.drape, held.run.rows]).toEqual([d.drape, d.rows]);
+    // One rest for one asking: what the hang rule reads is the very rest buildGarland draws (realBeads.ts asks
+    // restedBeads of laidAsked with the piece's step), not a second one of a laying that says no drape.
+    const step = held.piece.size[0] + held.piece.gap;
+    const drawn = restedBeads(tree, laidAsked(tree, d.garland!, d.drape, d.rows), step);
+    expect(restedBeads(tree, held.run, step)).toBe(drawn);
+    const bare = restedBeads(tree, layNamedGarland(tree, d.garland!, d.drape, d.rows), step);
+    expect(bare).not.toBe(drawn);
+    // The test's own sum, not the rule's: each ball's glass against each big bead as it rests.
+    const B = trimSettings.beads;
+    expect(d.ornaments.length).toBe(48);
+    let big = 0;
+    let nearest = Infinity;
+    for (const o of d.ornaments) {
+      const c = ornamentCentre(tree, { at: o.at, family: familyOf(o.design, cat), size: o.size });
+      const r = ornamentWidth(o.size) / 2;
+      let hit = false;
+      for (let i = 0; i < drawn.kinds.length; i += 1) {
+        if (drawn.kinds[i] !== 1) continue;
+        const p = drawn.rest.places;
+        const gap = Math.hypot(p[i * 3]! - c[0], p[i * 3 + 1]! - c[1], p[i * 3 + 2]! - c[2]) - r - B.big / 2;
+        nearest = Math.min(nearest, gap);
+        if (gap < 0) hit = true;
+      }
+      if (hit) big += 1;
+    }
+    expect(big).toBe(0);
+    expect(nearest).toBeGreaterThan(0);
+  }, 240000);
 });

@@ -29,7 +29,8 @@ describe("what stands round a design's tree", () => {
     expect(around.strand).toBe(strandFor(white, seed));
     expect(around.base).toEqual(base);
     expect(around.gifts).toEqual(packGifts(tree, baseEdge(base), white.gifts, seed));
-    expect(around.garland).toEqual({ run: layNamedGarland(tree, white.garland!, white.drape, white.rows), piece: garlandPiece(white.garland!) });
+    // The laying is the stand-in's, with the drape and the rows it was asked with beside it (the trimmings' laidAsked).
+    expect(around.garland).toEqual({ run: { ...layNamedGarland(tree, white.garland!, white.drape, white.rows), drape: white.drape, rows: white.rows }, piece: garlandPiece(white.garland!) });
     const bare = { ...white, ornaments: [] };
     expect(aroundFor(bare, seed)).toBe(around);
     expect(aroundFor({ ...white, garland: null }, seed).garland).toBeNull();

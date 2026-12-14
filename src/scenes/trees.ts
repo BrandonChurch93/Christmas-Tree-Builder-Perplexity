@@ -5,7 +5,8 @@
 import type { Design, HangLookup } from '../app/design';
 import { windStrand, type Strand } from '../world/lights/strand';
 import { growTree, hangPoint, nearestFreeHang, type GrownTree } from '../world/tree/grow';
-import { baseEdge, baseProfile, garlandPiece, layNamedGarland } from '../world/trim/standin';
+import { laidAsked } from '../world/trim/beadRest';
+import { baseEdge, baseProfile, garlandPiece } from '../world/trim/standin';
 import { realTrimOn } from '../world/trim/trimSettings';
 import { packGifts } from './gifts';
 import type { Around } from './placing';
@@ -105,7 +106,9 @@ export function aroundFor(design: AroundOf, seed: number): Around {
       garland:
         design.garland === null
           ? null
-          : { run: layNamedGarland(tree, design.garland, design.drape, design.rows), piece: garlandPiece(design.garland) },
+          : // The laying with the drape and the rows it was asked with beside it (the trimmings' laidAsked), as the
+            // garland's builder lays it: the hang rule then asks the beads where they are drawn (row 119).
+            { run: laidAsked(tree, design.garland, design.drape, design.rows), piece: garlandPiece(design.garland) },
     };
     if (arounds.size >= AROUNDS_KEPT) arounds.delete(arounds.keys().next().value as string);
     arounds.set(key, around);
