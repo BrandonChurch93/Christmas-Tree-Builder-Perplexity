@@ -71,3 +71,19 @@ brick 27, logs 5.
 
 With the shared program, the drape's own block of baked light left out frees 361 ms and its thirty reads of the
 tree's sheet alone 104 ms: every piece's every dot pays them, not the drape's alone.
+
+## Read 3, one term left out, the kind as a constant (MEASURED, 09:36 to 09:44, in the page alone)
+
+Under 1734 ms (again 1787; the play is about 50): the stone's own lines 166, the boards' own lines 159, the five
+rule lights 153, the baked sheets 127, the candles 92. Within the play: the drape's block -35, its thirty reads 4,
+its thread -10, the chair's block 8, the plaster's lines -17, the dark paint's -10, the linen's -34, the hide's
+-49, the turned normal -14, the far half's rule 13.
+
+The six materials that do not run the room's shader, left out in turn under 1815 ms (again 1763): the view in
+the window 69, the lights in the glass -30, the snowfall 25, the three fire sheets 5, the candle flames 49, the
+candle glass 96; all six together 153.
+
+## Read 4, one kind's own lines left out of the shared program as shipped (MEASURED, 09:44 to 09:49)
+
+Under 6268 ms (again 6453; the play is about 200): the split logs' lines 532, the brick's 524, the stone's 423,
+the boards' 364, the rug's 314, the knit's 212. Each is paid by every dot of every piece.
