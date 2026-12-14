@@ -297,3 +297,12 @@ one sided (under 0 leans dark) -0.24 / -0.78; a course's face over the two besid
 - Read 6 (specks of 200 to the metre, fading from half a speck a dot to one and a half), in motion: mean 0.0147,
   under the head's 0.0163: the rule holds. Largest 0.143 (head 0.162); four frames on and moved back mean 0.0070,
   largest 0.099 (head 0.063, drawing 2 0.061).
+- A bed joint's breadth over the course by strips, read on the lit hero at 2752 (approved 0.068, drawing 2 0.066):
+  read 6 with the breadth wavering 0.4 either way 0.088; wavering 0.2, 0.078; wavering 0.2 with the joint's mean
+  breadth 0.45 for 0.5, 0.083 on a course read as 24.5 dots for 27.5. The measure moves by 0.005 to 0.010 with
+  where its strips fall, so the mean breadth goes back to 0.5, drawing 2's own, and the wavering stays 0.2.
+  With them: joint foot 0.44 0.76 0.95, spread 0.188 (approved 0.204, drawing 2 0.096); a face over its two
+  neighbours 0.116; a dot over its 3 by 3 0.0725.
+- Final numbers of drawing 3, private until its gate: faces tones 0.86 to 1 and 0.32, burnt 0.1 by 0.8, cloud
+  0.75 and 0.55 at 14, speckle 0.35 at 200 to the metre, ends 0.5 of the bricks by 0.5, wander 0.006 at 7;
+  joints tone 0.6, breadth 0.5, round 0.008 m, depth wavering 0.55 and breadth 0.2 at 9 places a metre.
