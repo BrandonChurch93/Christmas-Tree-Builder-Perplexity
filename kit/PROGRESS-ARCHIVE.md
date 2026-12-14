@@ -278,6 +278,41 @@ Older entries moved out of `kit/PROGRESS.md`, word for word, so that the file re
 - Dec 13, 2026, by 9:44:39 PM MT. `401a7f0` (records of the turns of 9:02 PM MT to 9:44 PM MT with the clock's tick: the decisions (121) to (126) entered; row 127 and the State cell of row 124; Screenshots 323 to 325; no code).
 - Dec 13, 2026, by 10:19:21 PM MT. `ec9bde2` (records of the turns of 9:44 PM MT to 10:19 PM MT with the clock's tick: the decisions (127) to (133) entered; row 128; Screenshots 326 to 329; no code).
 - Dec 13, 2026, by 10:48:39 PM MT. `0a8a968` (records of the turns of 10:19 PM MT to 10:48 PM MT with the clock's tick: the decisions (134) to (138) entered; Screenshots 330 to 334; no code).
+- Dec 13, 2026, by 10:59:19 PM MT. `32d00b6` (records of the turns of 10:48 PM MT to 10:59 PM MT with the clock's tick: the Live address line and the Sound line mended, in `AGENTS.md` too; the units entry of Open items to the archive; no code).
+- Dec 13, 2026, by 11:30:35 PM MT. `dba3d61` (records of the turns of 10:59 PM MT to 11:29 PM MT with the clock's tick: Screenshots 335 to 338, the decisions (139) to (145), row 90's State cell in the requests file; no code).
+- Dec 14, 2026, by 12:15:13 AM MT. `affffcf` (records by hand: one session entry for the turns since 11:29 PM MT, row 129 of the requests, Screenshots 339 and 340; no code).
+- Dec 14, 2026, by 12:51:53 AM MT. `d52fec5` (records by hand: rows 130 to 133 of the requests, the State cells of rows 127 and 129, Screenshots 341 to 344, the clock; no code).
+- Dec 14, 2026, by 12:54:32 AM MT. `0781ab1` (the 35th checked batch merged, from the check copy at `34dfe29`: the film plan at `c245c8c` with the classic theme's 600 bulbs and the trimmings, the rooms plan at `e08e95a`; code).
+- Dec 14, 2026, by 1:09:25 AM MT. `268a459` (records by hand: a short entry for the run of 12:49 AM MT, the State cells of rows 131 and 132, Screenshots 345 and 346, the clock; no code).
+- Dec 14, 2026, by 1:19:15 AM MT. `8ee9346` (records by hand: a second short entry for the run of 12:49 AM MT with the decisions (166) to (168), the State cell of row 130, the clock; no code).
+- Dec 14, 2026, by 1:30:44 AM MT. `038213b` (records by hand: a short entry for the turns after the run of 12:49 AM MT with the decisions (169) and (170), row 133's State cell, Screenshots 347 and 348, two old Session log entries to the archive; no code).
+- Dec 14, 2026, by 1:40:16 AM MT. `7b53378` (records by hand: the Push log brought up to date, the short entry of 1:39 AM MT, row 132's State cell, Screenshots 349 and 350, the clock's tick; no code).
+- Dec 14, 2026, by 1:58:01 AM MT. `5a4f8dc` (records by hand: the entry of 1:57 AM MT, row 130's State cell, the Push log entry for `7b53378`, two older entries to the archive; no code).
+- Dec 14, 2026, by 2:03:50 AM MT. `5100c33` (records by hand: the entry of 2:03 AM MT, the Push log entry for `5a4f8dc`, Screenshot 351, the clock's tick; no code).
+- Dec 14, 2026, by 2:06:29 AM MT. `0e7e141` (records by hand: the entry of 2:05 AM MT for the wake-up run of 2:04 AM MT, the Push log entry for `5100c33`, two older entries moved to the archive, the clock's start; no code).
+- Dec 14, 2026, by 2:06:58 AM MT. `e9f955b` (records: the clock's tick for the thirtieth status; no code).
+- Dec 14, 2026, by 2:19:39 AM MT. `746cac7` (records by hand: the entry of 2:19 AM MT, the Push log entries for `0e7e141` and `e9f955b`, Screenshot 352; no code).
+- Dec 14, 2026, by 2:21:51 AM MT. `9578459` (records: the clock's tick for the thirty-first status, the Push log entry for `746cac7`, the entry of 1:57 AM MT moved to the archive; no code).
+- Dec 14, 2026, by 2:37:05 AM MT. `916df52` (records by hand: the entry of 2:36 AM MT, the Push log entry for `9578459`, Screenshots 353 and 354; no code).
+- Dec 14, 2026, by 2:37:29 AM MT. `5a88f2e` (records: the clock's tick for the thirty-second status, the Push log entry for `916df52`; no code).
+- Dec 14, 2026, by 3:07:20 AM MT. `4d4f0df` (records by hand: the entry of 3:07 AM MT, Screenshots 355 and 356, two entries archived, the Push log entry for `5a88f2e`; no code).
+- Dec 14, 2026, by 3:11:05 AM MT. `36d572b` (records: the clock's tick for the thirty-third status, the Push log entry for `4d4f0df`; no code).
+- Dec 14, 2026, by 3:20:58 AM MT. `b2c06eb` (records: the clock's tick for the thirty-fourth status, Screenshots 357 and 358, the Push log entry for `36d572b`; no code).
+- Dec 14, 2026, by 3:24:42 AM MT. `201168b` (records by hand: the entry of 3:22 AM MT, the Push log entry for `b2c06eb`, the oldest Session log entry moved to the archive; no code).
+- Dec 14, 2026, by 3:34:53 AM MT. `838e666` (records by hand: the entry of 3:34 AM MT, the Push log entry for `201168b`, the oldest Session log entry moved to the archive; no code).
+- Dec 14, 2026, by 3:39:38 AM MT. `a04878e` (records: the clock's tick for the thirty-fifth status, Screenshots 359 and 360, the entry of 3:39 AM MT, the Push log entry for `838e666`, the oldest Session log entry moved to the archive; no code).
+- Dec 14, 2026, by 3:57:20 AM MT. `f44415c` (records: the clock's tick for the thirty-sixth status, Screenshots 361 and 362, row 134, the entry of 3:56 AM MT, the Push log entry for `a04878e`, two Session log entries moved to the archive; no code).
+- Dec 14, 2026, by 4:11:27 AM MT. `cd16346` (records: the clock's tick for the thirty-seventh status, Screenshots 363 and 364, the entry of 4:10 AM MT, the Push log entry for `f44415c`, one Session log entry moved to the archive; no code).
+- Dec 14, 2026, by 4:24:44 AM MT. `f8235bd` (records: the Status bullet written anew and short, the entry of 4:23 AM MT, the Push log entry for `cd16346`, one Session log entry and the old Status bullet moved to the archive; no code).
+- Dec 14, 2026, by 4:30:13 AM MT. `9ab75a8` (code: the merge of the 36th checked batch, `7295e62`, with the film plan at `fcdee3b`, the rooms plan at `8fa5e06`, the look's boughs at `b0b59b5` and the trimmings at `5fa17b6`; 62 files over main at `7b53378`; checked on the copy with every line exit 0 and the film's thirteen pins the same).
+- Dec 14, 2026, by 4:33:22 AM MT. `675b7ce` (records: the clock's tick for the thirty-eighth status, the Status bullet anew with the 36th batch on main and on the live preview, the entry of 4:32 AM MT, the Push log entries for `f8235bd` and `9ab75a8`; no code).
+- Dec 14, 2026, by 4:48:17 AM MT. `90926f8` (records: the clock's tick for the thirty-ninth status, Screenshots 365 and 366, the Status bullet anew, the entries of 4:42 and 4:47 AM MT, the Push log entry for `675b7ce`, two Session log entries moved to the archive; no code).
+- Dec 14, 2026, by 5:00:34 AM MT. `f28bf9a` (records: the clock's tick for the fortieth status, Screenshots 367 and 368, the Status bullet anew with the live check done and the 37th batch cut, the entry of 4:59 AM MT, the Push log entry for `90926f8`; no code).
+- Dec 14, 2026, by 5:16:23 AM MT. `956c3cf` (records: the clock's tick for the forty-first status, Screenshot 369, the progress file to 5:07 AM MT with the Status bullet anew, two Session log entries to the archive, row 135; no code).
+- Dec 14, 2026, by 5:37:48 AM MT. `e60d6eb` (records: the clock's tick for the forty-second status, the progress file to 5:37 AM MT, two entries to the archive, the Push log entry for `956c3cf`; no code).
+- Dec 14, 2026, by 5:54:45 AM MT. `ae4df91` (records: the clock's tick for the forty-third status, Screenshots 370 and 371, row 136 of the requests, the progress file to 5:53 AM MT with the Status bullet anew, one entry to the archive, the Push log entry for `e60d6eb`; no code).
+- Dec 14, 2026, by 6:05:21 AM MT. `bacdb55` (records: the clock's tick for the forty-fourth status, Screenshots 372 and 373, the progress file to 6:02 AM MT with the Status bullet anew, one entry to the archive, the Push log entry for `ae4df91`; no code).
+- Dec 14, 2026, by 6:07:52 AM MT. `7412af6` (records: row 137 of the requests; no code).
 
 ## Session log (older entries)
 
