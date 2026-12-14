@@ -35,8 +35,13 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * gate only with it.
  * Its tenth and eleventh are comb and keen (decision (288), points 1 and 2): the fir's sharpness, taken together at
  * their first try (the far shoot's picture of strokes, and the light sharpening of the finish pass at 0.4).
+ * Its twelfth is spark (decision (306), point 4 (b)): the bulb's form, its third drawing the standing one. At the
+ * first view with 600 bulbs at 16 samples it moves each of the bulbs' five numbers toward the approved picture's
+ * (lit points 260 to 273 against 344, width at half height 8.0 to 7.0 px against 6.2, burnt core 2.8 to 2.6 px
+ * against 1.6, share over 200 6.8% to 5.6% against 4.6%, brightness between 55 to 58 against 63) for 1,200
+ * triangles and one draw call.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -64,8 +69,11 @@ export function lookOn(part: LookPart): boolean {
 export interface HaloNumbers { readonly rows: number; readonly from: number; readonly cap: number; readonly gain: readonly number[]; readonly most: readonly number[] }
 let haloSparked: HaloNumbers | null = null;
 let haloSparkedThird: HaloNumbers | null = null;
-/** Which drawing of the word `spark` stands: 1 as kept by decision (131); 2 and 3 are asked by setSparkDrawing. */
-let sparkDrawing: 1 | 2 | 3 = 1;
+/**
+ * Which drawing of the word `spark` stands: the third (decision (306), point 4 (b)), so the word alone and the word
+ * `all` draw it; the first (decision (131)) and the second are asked by spark:1 and spark:2, or by setSparkDrawing.
+ */
+let sparkDrawing: 1 | 2 | 3 = 3;
 
 /**
  * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
@@ -563,8 +571,8 @@ export const lookSettings = {
        */
       mark: 8,
       /**
-       * Which drawing of the word stands: 1 as kept by decision (131), 2 the second and 3 the third (below),
-       * trials: asked by the word spark:2 or spark:3 in a page's address (setSparkDrawing).
+       * Which drawing of the word stands: 3, the third (below), by decision (306), point 4 (b); 1 as kept by
+       * decision (131) and 2 the second are asked by the word spark:1 or spark:2 in a page's address (setSparkDrawing).
        */
       get variant(): 1 | 2 | 3 {
         return sparkDrawing;
