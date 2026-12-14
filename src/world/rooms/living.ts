@@ -1304,6 +1304,20 @@ void main() {
 }
 `;
 
+/**
+ * A sheet of light is added to the picture and leaves the picture's alpha as it is. The colour is blended as
+ * additive blending does it (the sheet's colour by its alpha, added to what is there), so it is the same to the
+ * bit; the alpha's own factors are zero and one, where additive blending added the sheet's alpha, 1, over the
+ * whole sheet. The snow's flakes, the bulbs' images in the pane, the fire's flame and the candle flames use it.
+ */
+const ADDS_LIGHT = {
+  blending: THREE.CustomBlending,
+  blendEquation: THREE.AddEquation,
+  blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
+} as const;
 const SNOW = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
@@ -3382,7 +3396,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         fragmentShader: SNOW,
         uniforms: { uTurnBack: turnBack, uTime: time, uFlake: { value: set.outside.flake }, uFlakes: { value: set.outside.flakes.map((k) => new THREE.Vector4(...k)) }, uFineSnow: { value: new THREE.Vector4(...set.outside.fineSnow) }, uFlakeForm: { value: new THREE.Vector4(set.outside.flakeForm.unlike, set.outside.flakeForm.long, set.outside.flakeForm.streaks, set.outside.flakeForm.streak) }, uFall: { value: set.outside.fall }, uWindow: windowLight, uSize: { value: new THREE.Vector2(w + 1.2, h + 0.8) } },
         transparent: true,
-        blending: THREE.AdditiveBlending,
+        ...ADDS_LIGHT,
         depthWrite: false,
       });
       materials.push(flakes);
@@ -3430,7 +3444,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
             uBulb: bulbColour, uTree: treeGlow, uBulbLight: { value: gm.light },
           },
           transparent: true,
-          blending: THREE.AdditiveBlending,
+          ...ADDS_LIGHT,
           depthWrite: false,
           side: THREE.DoubleSide,
         });
@@ -3692,7 +3706,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           fragmentShader: FLAME,
           uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: flameCore, uEdge: flameEdge, uThin: flameThin, uSharp: flameSharp, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uForm: { value: new THREE.Vector3(set.flame.form.foot, set.flame.form.swell, set.flame.form.side) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) }, uRise: flameRise, uBody: flameBody },
           transparent: true,
-          blending: THREE.AdditiveBlending,
+          ...ADDS_LIGHT,
           depthWrite: false,
           side: THREE.DoubleSide,
         });
@@ -4276,7 +4290,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           fragmentShader: CANDLE_FLAME,
           uniforms: { uHalo: { value: new THREE.Vector2(set.candles.halo[0], set.candles.halo[1]) }, uHeart: { value: v3(set.candles.flame).multiplyScalar(blaze.bright) }, uRim: { value: v3(blaze.edge).multiplyScalar(blaze.bright) } },
           transparent: true,
-          blending: THREE.AdditiveBlending,
+          ...ADDS_LIGHT,
           depthWrite: false,
         });
         lit.name = 'candle flame';

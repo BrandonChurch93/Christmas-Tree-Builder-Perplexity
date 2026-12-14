@@ -134,7 +134,7 @@ describe('the real living room', () => {
       let high = 0;
       room.group.getObjectByName('fire (stand-in)')!.traverse((o) => {
         const sheet = (o as THREE.Mesh).material as THREE.Material | undefined;
-        if (sheet && !Array.isArray(sheet) && sheet.blending === THREE.AdditiveBlending) high = Math.max(high, o.scale.y);
+        if (sheet && !Array.isArray(sheet) && sheet.blending === THREE.CustomBlending && sheet.blendDst === THREE.OneFactor) high = Math.max(high, o.scale.y);
       });
       expect(high).toBeGreaterThan(0);
       return high;
@@ -2036,5 +2036,31 @@ describe('the split logs by rule', () => {
     // One mesh, one draw: the room's count stands.
     expect(room.drawCalls).toBe(54);
     room.dispose();
+  });
+});
+
+describe('the sheets of light in the real living room', () => {
+  it('add their colour to the picture and leave its alpha as it is: the snow, the bulbs in the pane, the flame, the candles', () => {
+    // Additive blending added a sheet's alpha, 1, to the picture's alpha over the whole sheet. The colour's
+    // factors are additive blending's own (the source by its alpha, the picture by one); the alpha's are zero and one.
+    expect(livingText).not.toContain('blending: THREE.AdditiveBlending');
+    const room = buildLivingRoom(roomPlan('living'));
+    const sheets = new Set<THREE.ShaderMaterial>();
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const one of Array.isArray(m) ? m : m ? [m] : []) {
+        expect(one.blending).not.toBe(THREE.AdditiveBlending);
+        if (one.blending === THREE.CustomBlending) sheets.add(one as THREE.ShaderMaterial);
+      }
+    });
+    const kinds = new Set([...sheets].map((m) => m.fragmentShader));
+    expect(kinds.size).toBe(4);
+    for (const m of sheets) {
+      expect([m.blendEquation, m.blendSrc, m.blendDst]).toEqual([THREE.AddEquation, THREE.SrcAlphaFactor, THREE.OneFactor]);
+      expect([m.blendSrcAlpha, m.blendDstAlpha]).toEqual([THREE.ZeroFactor, THREE.OneFactor]);
+      expect(m.blendEquationAlpha).toBeNull();
+      expect(m.transparent).toBe(true);
+      expect(m.depthWrite).toBe(false);
+    }
   });
 });
