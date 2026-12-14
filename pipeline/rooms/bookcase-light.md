@@ -264,3 +264,26 @@ word (312), and the cupboard's paint goes darker so that the case stays one piec
 
 Per unit of share, red (REASONED from the two reads, a straight line): lit 25.3 and 5.1 a share; lamps out
 3.5 and 13.4 a share. With the lamps out the right shelves are nearly all the tree's.
+
+## The state that holds the bars (rulings 312, 315 and 318), read at the hero lens, look=all
+
+Settings: the share 2 on the tree's whole light at the right case; the bindings' level 1 in both cases; a
+spine's gloss by its binding (cloth none, leather 0.02 at power 40); the right brown back at its pinned value;
+the left brown 0.076 0.085 0.046; the right case's paint 0.052 0.0495 0.04.
+
+MEASURED, mean R G B of 255:
+
+| box | lit | lamps out | tree dark | Dark |
+|---|---|---|---|---|
+| left shelves | 25.9 17.6 13.2 | 14.3 10.3 8.9 | 21.6 14.5 11.5 | 20.6 13.2 9.9 |
+| left cupboard | 14.8 13.7 14.0 | 8.4 8.8 10.4 | 11.0 10.4 11.7 | 11.7 10.7 11.2 |
+| right shelves | 41.3 24.4 13.7 | 35.7 20.5 11.9 | 30.3 17.5 9.9 | 38.4 21.7 12.4 |
+| right cupboard | 35.3 25.8 17.6 | 42.8 32.3 22.4 | 19.9 13.9 9.9 | 45.7 33.2 22.4 |
+
+Every bar of rows 138 and 149 holds by number. Two hold by under one level of 255: the blue with lamps out, on
+the left shelves by 0.5 (8.9 on a least of 8.4) and on the right by 0.6 (11.9 on 11.3).
+
+Why the level went to 1 (MEASURED): the books' old gloss, 0.06 at power 20, was a wide veil that carried about
+a third of the left shelves' level and read as pink and lilac on the right case's lower shelves. With the
+gloss by binding and the old levels the left shelves fell to 20.8 13.9 10.7 lit and 10.9 7.8 7.1 with lamps
+out. The level, which is the material's own colour, takes that light back as colour.
