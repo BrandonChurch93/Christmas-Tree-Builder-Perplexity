@@ -910,8 +910,14 @@ void main() {
   vec3 lit = vec3(0.0), spec = vec3(0.0);
   // Layer 1, the lamps.
   vec3 a = vec3(0.0), s = vec3(0.0);
-  shine(uLampAt[0], uLampCol[0], 0.3, p, n, v, gloss, power, a, s);
-  shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
+  // The plaster and the ceiling lie whole on the baked sheets and have no gloss. Once the sheets have come, what
+  // the five rule lights give them is thrown away below (their light is the sheets', their gleam nothing), so
+  // they do not run the five. Until the sheets come they run them as every kind does.
+  bool ruled = !(uBaked > 0.5 && (uKind == 0 || uKind == 8));
+  if (ruled) {
+    shine(uLampAt[0], uLampCol[0], 0.3, p, n, v, gloss, power, a, s);
+    shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
+  }
   // The firebox stands in its own shadow: of the room's other light it takes a share only.
   float inRoom = (uKind == 3 || uKind == 17) ? uBrickRoom : 1.0;
   lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;
@@ -949,7 +955,7 @@ void main() {
     line = (atan((p.y - uFollow.y) / level) - atan((p.y - uFollow.y - body) / level)) / (level * body) * (dot(nearest, nearest) + uBrickLook.w);
   }
   if (upright) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);
-  else shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
+  else if (ruled) shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
   if (uKind == 3) a *= uBrickFire * uBrickHold * line;
   // The brick's light is the white body's: the fire's colour with a share of the body's core colour (uBrickBody:
   // green's and blue's gain by it, then how much more of the light a cheek takes).
@@ -962,7 +968,7 @@ void main() {
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);
-  shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
+  if (ruled) shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
   float inward = smoothstep(0.0, 0.5, dot(normalize(p - uWinAt), uWinIn));
   // The chair's back and arms stand between the window and its lap: by place, the hide under the arms' tops takes
   // a share only of the window's gleam (uHideLap: the share, up to which height, and from which height all). The
@@ -989,7 +995,7 @@ void main() {
   lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom * lap;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
-  shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
+  if (ruled) shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
   // And its glow that has bounced round the room, as the lamps, the fire and the window have theirs: the share the
   // bake holds on a face turned from the tree, weighed as the tree's sheet is.
   // The boards take a share only of the tree's gleam (uGleamOfTree): the rule knows the tree as one point, and one
@@ -1283,15 +1289,20 @@ void main() {
   // and they are out when the lamps are out. A candle burns as it burns whatever the lamps are set to: its light
   // is one amount (uCandleLit), the one it had at the evening setting, and not a share of the lamps' level.
   if (uCandleReach > 0.0 && uCandleLit > 0.0) {
-    vec3 c = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
-      vec3 d = uCandleAt[i] - p;
-      float far = length(d);
-      float near = 1.0 / (1.0 + (far * far) / (uCandleReach * uCandleReach));
-      // The mantel shades what lies under it: a candle lights only what stands above the mantel's top.
-      c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * smoothstep(-0.03, 0.02, p.y - uBeam.x - 0.5 * uBeam.y);
+    // The mantel shades what lies under it: a candle lights only what stands above the mantel's top. A place
+    // under it takes exactly nothing of the four and does not run them: the floor, the rug, the chair, the split
+    // logs, the hearth stone and the foot of every wall.
+    float over = smoothstep(-0.03, 0.02, p.y - uBeam.x - 0.5 * uBeam.y);
+    if (over > 0.0) {
+      vec3 c = vec3(0.0);
+      for (int i = 0; i < 4; i++) {
+        vec3 d = uCandleAt[i] - p;
+        float far = length(d);
+        float near = 1.0 / (1.0 + (far * far) / (uCandleReach * uCandleReach));
+        c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * over;
+      }
+      lit += c * uCandleCol * uCandleLit * shade;
     }
-    lit += c * uCandleCol * uCandleLit * shade;
     // Wax is not stone. Its side looks away from its own flame, yet the flame's light goes into the wax and it
     // glows in the flame's colour: a floor down the whole stick and a peak at its top, by how near the flame is
     // and by no facing.

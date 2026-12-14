@@ -157,3 +157,23 @@ B, the stones flatter at the low level, and C, an even gleam at the low level. E
 cost 166 ms (the stone's own lines) and 153 ms (the five rule lights) in all with the kind a constant (read 3).
 What a phone's card gains is not known. They are decided when the low level's frame time is first read on a real
 phone.
+
+## Lines D and E built (Decision (254) point 3, (257) point 2; MEASURED 10:38 to 10:49)
+
+D: the plaster and the ceiling lie whole on the baked sheets and have no gloss, so once the sheets have come
+what the five rule lights give them is thrown away; they no longer run the five. Until the sheets come they run
+them as before.
+
+E: a candle lights only what stands above the mantel's top. A place under it took exactly nothing of the four
+candles and now does not run them. Built by the place and not by a list of kinds, so it holds for the floor, the
+rug, the chair, the split logs and the hearth stone that mail 109 named and for the foot of every wall as well,
+and no list has to be kept true.
+
+The proof, each on the same five pictures as line A's, drawn the same way: after D alone, and after D and E, all
+five hashes are line A's (81c7f7f62854e842, a2be28cfb1fa79f7, 331382e648663b50, a6eb45b55e245214,
+b8ac3e8a35f79d95); pixels that differ 0 in each.
+
+The cost by the same measure, value all: 1757 ms and 1736 ms in two sittings (first still 5322 and 5367 ms),
+where line A alone drew 1781 ms. That is 24 to 45 ms under, inside the play of the measure (about 50 ms), so
+the gain is not shown; mail 109 put the two at about 90 ms together. Value none drew 6847 ms in the same sitting
+(6386 ms before), slower, which is the sitting and not the lines: the machine was under other builders' load.
