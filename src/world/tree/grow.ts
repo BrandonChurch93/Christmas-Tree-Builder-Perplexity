@@ -319,6 +319,11 @@ export interface HangPick {
   rungs: readonly number[];
   widths: readonly number[];
   judge: number;
+  /**
+   * The second list (hangsInner): a place further in along a shoot, `at` of its length from its base, under the
+   * shoots of `least` metres and longer. Without it the tree keeps no second list.
+   */
+  inner?: { at: number; least: number };
 }
 
 export const SPECIES_RULES: Readonly<Record<string, SpeciesRule>> = {
@@ -366,6 +371,24 @@ export interface GrownTree {
    * Only a tree whose hang points are chosen by it has it. Not part of the tree's bytes.
    */
   hangBefore?: Uint8Array;
+  /**
+   * A second list of hang places, beside `hangs` and no part of it (HANG_FLOATS numbers a place, as there): each
+   * hangs under a shoot further in along it (hangPick.inner: the share of the shoot's length, and the least length
+   * of a shoot that has one), where the crown's own rule offers a place, and where no shoot's stem and no limb
+   * goes through a Medium ball hung there. A film's lens set across the shoot sees the hook on bare wood.
+   * The order: the fewest shoots before a Medium ball first, then the shoot nearest level, then the shoot's place
+   * in the twig list. The least gap (HANG_MIN_GAP) is kept among this list's own places, the first in that order
+   * staying; the fourth number is half the way to the nearest place of this list (0.12 at most).
+   * THE GAP ACROSS THE TWO LISTS IS NOT THIS LIST'S TO KEEP: a place here may stand nearer a place of `hangs`
+   * than the least gap, and whoever hangs from both lists keeps it. No rule takes from this list, and no
+   * ornament's `at` is a place in it. Only a tree whose hang points are chosen by the free air before a ball
+   * has it. Not part of the tree's bytes.
+   */
+  hangsInner?: Float32Array;
+  /** What stands before a ball at each place of hangsInner, as hangBefore tells it for `hangs` (HANG_BEFORE_FLOATS numbers a place). */
+  hangInnerBefore?: Uint8Array;
+  /** The shoot each place of hangsInner hangs under: its place in the twig list (TWIG_FLOATS numbers a shoot in `twigs`: its base, its direction, its length). */
+  hangInnerShoot?: Uint32Array;
   limbCount: number;
   twigCount: number;
   hangCount: number;
@@ -855,6 +878,34 @@ export function hangBeforeAt(tree: Pick<GrownTree, 'hangBefore' | 'hangCount'>, 
   return { shoots: tree.hangBefore[i]!, wood: tree.hangBefore[i + 1]! === 1 };
 }
 
+/**
+ * Place `at` of a tree's second list of hang places (hangsInner): where it is, its clear radius among that list's
+ * own, its shoot (the shoot's place in the twig list, its base, its direction and its length), and what stands
+ * before a Small, a Medium and a Large ball hung there. Null where the tree keeps no such place.
+ */
+export function innerHangAt(
+  tree: Pick<GrownTree, 'hangsInner' | 'hangInnerBefore' | 'hangInnerShoot' | 'twigs'>,
+  at: number,
+): { x: number; y: number; z: number; clear: number; shoot: number; base: [number, number, number]; way: [number, number, number]; length: number; before: { shoots: number; wood: boolean }[] } | null {
+  if (!tree.hangsInner || !tree.hangInnerBefore || !tree.hangInnerShoot || !Number.isInteger(at) || at < 0 || at >= tree.hangInnerShoot.length) return null;
+  const i = at * HANG_FLOATS;
+  const shoot = tree.hangInnerShoot[at]!;
+  const q = shoot * TWIG_FLOATS;
+  const before: { shoots: number; wood: boolean }[] = [];
+  for (let k = 0; k < HANG_BEFORE_FLOATS / 2; k += 1) before.push({ shoots: tree.hangInnerBefore[at * HANG_BEFORE_FLOATS + k * 2]!, wood: tree.hangInnerBefore[at * HANG_BEFORE_FLOATS + k * 2 + 1]! === 1 });
+  return {
+    x: tree.hangsInner[i]!,
+    y: tree.hangsInner[i + 1]!,
+    z: tree.hangsInner[i + 2]!,
+    clear: tree.hangsInner[i + 3]!,
+    shoot,
+    base: [tree.twigs[q]!, tree.twigs[q + 1]!, tree.twigs[q + 2]!],
+    way: [tree.twigs[q + 3]!, tree.twigs[q + 4]!, tree.twigs[q + 5]!],
+    length: tree.twigs[q + 6]!,
+    before,
+  };
+}
+
 /** Grows the tree of a species and height. The same inputs always give the same tree. */
 export function growTree(species: string, heightFt: number, seed: number, forked = fraserForks()): GrownTree {
   const known = species in SPECIES_RULES ? species : 'fraser';
@@ -1131,6 +1182,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
   const hangs = spaceOut(hooks, HANG_MIN_GAP);
   // What stands before a ball at each chosen point, for each size: the mark the tree keeps beside its hang points.
   let hangBefore: Uint8Array | undefined;
+  let inner: { places: Float32Array; before: Uint8Array; shoots: Uint32Array } | undefined;
   if (pick && stems) {
     const wood = layPieces(new Float32Array(lists.limbs), lists.limbs.length / LIMB_FLOATS);
     const needles = lookSettings.fraser.needleLength[1]!;
@@ -1145,6 +1197,49 @@ export function growTree(species: string, heightFt: number, seed: number, forked
         hangBefore![i * HANG_BEFORE_FLOATS + k * 2 + 1] = shootsBefore(wood, x, y, z, width, pick, 0, 1);
       });
     }
+    // The second list (GrownTree.hangsInner): the places further in along a shoot. It reads the tree as grown and
+    // changes nothing of it: the first list above is made already.
+    if (pick.inner) {
+      const { at, least } = pick.inner;
+      const width = pick.widths[pick.judge]!;
+      // Each open place: x, y, z, the shoots before a Medium ball, how far its shoot is off level, its shoot.
+      const open: [number, number, number, number, number, number][] = [];
+      for (let q = 0; q < lists.twigs.length; q += TWIG_FLOATS) {
+        const length = lists.twigs[q + 6]!;
+        if (length < least) continue;
+        const x = Math.fround(lists.twigs[q]! + lists.twigs[q + 3]! * length * at);
+        const y = Math.fround(lists.twigs[q + 1]! + lists.twigs[q + 4]! * length * at - HANG_DROP);
+        const z = Math.fround(lists.twigs[q + 2]! + lists.twigs[q + 5]! * length * at);
+        if (!offered(x, y, z, false)) continue;
+        // The ball itself: no stem and no limb goes through a Medium ball hung under the place.
+        const middle: [number, number, number] = [x, y - pick.drop - width / 2, z];
+        if (countCrossing(stems, middle, middle, width / 2, width / 2, 0, null, 1) > 0 || countCrossing(wood, middle, middle, width / 2, width / 2, 0, null, 1) > 0) continue;
+        open.push([x, y, z, Math.min(255, shootsBefore(stems, x, y, z, width, pick, needles, 255)), Math.abs(lists.twigs[q + 4]!), q / TWIG_FLOATS]);
+      }
+      // The fewest shoots before the ball first, then the shoot nearest level, then the shoot's place in its list.
+      open.sort((a, b) => a[3] - b[3] || a[4] - b[4] || a[5] - b[5]);
+      const kept: typeof open = [];
+      for (const place of open) {
+        if (kept.every((k) => exact.hypot(k[0] - place[0], k[1] - place[1], k[2] - place[2]) >= HANG_MIN_GAP)) kept.push(place);
+      }
+      const places = new Float32Array(kept.length * HANG_FLOATS);
+      const before = new Uint8Array(kept.length * HANG_BEFORE_FLOATS);
+      const shoots = new Uint32Array(kept.length);
+      kept.forEach(([x, y, z, , , shoot], i) => {
+        let nearest = Infinity;
+        for (const k of kept) {
+          const d = k === kept[i] ? Infinity : exact.hypot(k[0] - x, k[1] - y, k[2] - z);
+          if (d < nearest) nearest = d;
+        }
+        places.set([x, y, z, Math.min(0.12, nearest / 2)], i * HANG_FLOATS);
+        shoots[i] = shoot;
+        pick.widths.slice(0, HANG_BEFORE_FLOATS / 2).forEach((w, k) => {
+          before[i * HANG_BEFORE_FLOATS + k * 2] = Math.min(255, shootsBefore(stems!, x, y, z, w, pick, needles, 255));
+          before[i * HANG_BEFORE_FLOATS + k * 2 + 1] = shootsBefore(wood, x, y, z, w, pick, 0, 1);
+        });
+      });
+      inner = { places, before, shoots };
+    }
   }
   return {
     species: known,
@@ -1158,6 +1253,7 @@ export function growTree(species: string, heightFt: number, seed: number, forked
     twigLimb: new Uint16Array(lists.twigLimb),
     hangs,
     ...(hangBefore ? { hangBefore } : {}),
+    ...(inner ? { hangsInner: inner.places, hangInnerBefore: inner.before, hangInnerShoot: inner.shoots } : {}),
     limbCount: lists.limbs.length / LIMB_FLOATS,
     twigCount: lists.twigs.length / TWIG_FLOATS,
     hangCount: hangs.length / HANG_FLOATS,

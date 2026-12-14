@@ -46,8 +46,9 @@ export function lookOn(part: LookPart): boolean {
 /** The halo's numbers: how the renderer reads them (lookSettings.halo). */
 export interface HaloNumbers { readonly rows: number; readonly from: number; readonly cap: number; readonly gain: readonly number[]; readonly most: readonly number[] }
 let haloSparked: HaloNumbers | null = null;
-/** Which drawing of the word `spark` stands: 1 as kept by decision (131); 2 is asked by setSparkDrawing. */
-let sparkDrawing: 1 | 2 = 1;
+let haloSparkedThird: HaloNumbers | null = null;
+/** Which drawing of the word `spark` stands: 1 as kept by decision (131); 2 and 3 are asked by setSparkDrawing. */
+let sparkDrawing: 1 | 2 | 3 = 1;
 
 /**
  * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
@@ -76,13 +77,13 @@ export function lookFromAddress(search: string): void {
   const names = asked.split(',').map((n) => n.trim());
   for (const part of lookAsked(names)) switchedOn.add(part);
   for (const part of lookLeftOut(names)) switchedOn.delete(part);
-  // ?look=...,spark:2 asks the second drawing of `spark` for this page (lights.sparkTrial.variant); spark:1 the first.
-  const drawing = names.find((name) => /^spark:[12]$/.test(name));
-  if (drawing) setSparkDrawing(drawing === 'spark:2' ? 2 : 1);
+  // ?look=...,spark:2 asks the second drawing of `spark` for this page (lights.sparkTrial.variant), spark:3 the third; spark:1 the first.
+  const drawing = names.find((name) => /^spark:[123]$/.test(name));
+  if (drawing) setSparkDrawing(drawing === 'spark:3' ? 3 : drawing === 'spark:2' ? 2 : 1);
 }
 
 /** Which drawing of the word `spark` stands from now on (lights.sparkTrial.variant): for a trial page and the tests. */
-export function setSparkDrawing(drawing: 1 | 2): void {
+export function setSparkDrawing(drawing: 1 | 2 | 3): void {
   sparkDrawing = drawing;
 }
 
@@ -507,10 +508,10 @@ export const lookSettings = {
       swell: 2.3,
       round: 0.47,
       /**
-       * Which drawing of the word stands: 1 as kept by decision (131), 2 the second (below), a trial: it is asked
-       * by the word spark:2 in a page's address (setSparkDrawing).
+       * Which drawing of the word stands: 1 as kept by decision (131), 2 the second and 3 the third (below),
+       * trials: asked by the word spark:2 or spark:3 in a page's address (setSparkDrawing).
        */
-      get variant(): 1 | 2 {
+      get variant(): 1 | 2 | 3 {
         return sparkDrawing;
       },
       /**
@@ -549,6 +550,57 @@ export const lookSettings = {
          * With `finebulb`: how strongly the socket's flat top takes the glass's light at the glass's foot (in
          * place of `micro.pick.ringTop`): a faint light there, not a mint line (decision (143), point 3).
          */
+        ringTop: 0.25,
+      },
+      /**
+       * The third drawing (decision (157), point 3), on the second's base: `swell`, `top`, `rim`, `turn`, `deep`
+       * and `ringTop` are the second's words with this drawing's own numbers.
+       * THE FORM. A far glass is a short capsule along the bulb's own length, found in the picture by the lens's
+       * line and so round at every size, with no sides: its round is `rim[0]` of the drawn glass's (its edge falls over `rim[1]` pixels, and over no more than `rim[2]` of
+       * the round of a small one), and its
+       * straight part `stretch` of that round to either side of its middle. A bulb seen end on is a disc, one
+       * from its side `1 + stretch` times as long as wide. The shape made for the whole tree only bounds it, its
+       * points `clear` times as far out as its sides need to clear the round: no triangle more.
+       * THE FALL'S COLOUR. The far glass is paled by `pale[0]` at its middle and `pale[1]` at its edge, from
+       * `pale[2]` of its round on, and the light round it by `skirtPale` (at the core's edge, at its own):
+       * S1's bulbs go from cream (252/249/239) by 252/243/208 at 3 px to gold (166/146/96 at 6, 119/106/58 at 9).
+       * THE PEAK. Where the glass's tip is, `peak[2]` of the capsule's half length from its middle, a bulb whose
+       * tip turns to the lens is `peak[0]` times brighter over the top, in a place `peak[1]` of the round in
+       * size: none where the tip turns to the lens by `peakTurn[0]` or less (1 is straight at it), whole from
+       * `peakTurn[1]`. So some bulbs reach the picture's top and not all, as on S1 and S1e (S1's middle bulb
+       * peaks at 249; 0.0073 of its tree is at 250 and over, and 0.0056 of S1e's), and by what the strand gives.
+       * `halo` is this drawing's own gains and mosts of the halo (in place of haloSpark's): its second and third
+       * levels give far more than the halo's own, a wide faint light that gives the crown its light back (the
+       * share over 140, the low third's dark, the mean by thirds). ITS COST: the halo cannot tell a bulb from
+       * any other bright thing, so a large one gets a rim it had not; the fire in the hearth, in the first view,
+       * goes from 42/23/13 to 146/72/23 in the 8 px round it. With haloSpark's numbers here nothing off the
+       * bulbs moves, and the crown reads 0.095 over 140, 0.290 dark, 99.3/71.6/63.6 by thirds.
+       * NEAR, read on L1's micro bulb (the light along the glass, from the socket's rim to the tip, at 0.1, 0.3,
+       * 0.5, 0.7 and 0.9 of its length: 128, 249, 186, 184, 254; the second gave 246, 255, 254, 211, 194):
+       * `near.filament` is the filament's place along the glass (-1 the foot, 1 the tip), its size in the glass's
+       * round and its strength; it is found by the lens's line to that place, so it is bright from every side.
+       * `near.foot` is how far the wall is darkened at the socket's rim and where along the glass it is whole;
+       * `near.tip` the round top's light (white), and between which places along the glass it comes (as the filament's);
+       * `near.pale` how far the wall pales the bulb's colour (in place of `micro.near.pale`): L1's wall is amber.
+       */
+      third: {
+        swell: 4.4, top: 1.45,
+        rim: [0.75, 1.5, 0.6] as readonly [number, number, number],
+        stretch: 0.35, clear: 1.03,
+        turn: [0.6, 1.15] as readonly [number, number],
+        deep: [0.7, 0.85, 1.1] as readonly [number, number, number],
+        pale: [0.8, 0.1, 0.15] as readonly [number, number, number],
+        peak: [2.5, 0.45, 0.5] as readonly [number, number, number],
+        peakTurn: [0.4, 0.8] as readonly [number, number],
+        halo: { gain: [0.12, 1, 2.2, 0, 0, 0], most: [5, 0.3, 0.2, 0, 0, 0] },
+        skirt: [3.5, 0.1, 3.9] as readonly [number, number, number],
+        skirtPale: [0.35, -0.4] as readonly [number, number],
+        near: {
+          wall: 0.02, middle: 0.055, rim: 0.15, pale: 0.08,
+          filament: [-0.25, 0.25, 3.5] as readonly [number, number, number],
+          foot: [0.9, -0.2] as readonly [number, number],
+          tip: [1.2, 0.72, 0.86] as readonly [number, number, number],
+        },
         ringTop: 0.25,
       },
     },
@@ -621,8 +673,11 @@ export const lookSettings = {
      * least length of shoot left past a place, in metres: a hook's curl closes over the shoot, so a place nearer the
      * shoot's free end than a curl and a half moves in along its own shoot to that distance. It is the fir's own
      * number; a test holds it at or above a curl and a half of the hook the ornaments hang by.
+     * inner asks a second list of places beside the first (GrownTree.hangsInner; kit/REQUESTS.md, row 133): a place
+     * further in along a shoot, at `at` of its length from its base, under each shoot of `least` metres and longer.
+     * No rule takes from that list, and the first list is the same to the byte with it or without it.
      */
-    hangPick: { on: true, under: 0.95, end: 0.0081, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1 },
+    hangPick: { on: true, under: 0.95, end: 0.0081, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1, inner: { at: 0.58, least: 0.1 } },
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
       { at: 0.3, angle: 42, length: 0.58 },
@@ -1234,6 +1289,8 @@ export const lookSettings = {
    */
   get halo(): HaloNumbers {
     if (!lookOn('spark')) return lookSettings.haloOwn;
+    // The third drawing of the word has its own (lights.sparkTrial.third.halo).
+    if (sparkDrawing === 3) return (haloSparkedThird ??= { ...lookSettings.haloOwn, ...lookSettings.lights.sparkTrial.third.halo });
     haloSparked ??= { ...lookSettings.haloOwn, ...lookSettings.haloSpark };
     return haloSparked;
   },

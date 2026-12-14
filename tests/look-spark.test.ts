@@ -257,3 +257,177 @@ describe('the second drawing of spark stands behind the word spark:2 (decision (
     on.dispose();
   });
 });
+
+describe('the third drawing of spark stands behind the word spark:3 (decision (157), point 3)', () => {
+  const S2 = lookSettings.lights.sparkTrial.second;
+  const S3 = lookSettings.lights.sparkTrial.third;
+
+  it('is asked by an address, and is not the drawing that stands', () => {
+    expect(lookSettings.lights.sparkTrial.variant).toBe(1);
+    expect(lookAsked(['lights', 'spark:3'])).toEqual(['lights', 'spark']);
+    lookFromAddress('?look=lights,spark:3');
+    expect(lookOn('spark')).toBe(true);
+    expect(lookSettings.lights.sparkTrial.variant).toBe(3);
+    lookFromAddress('?look=lights,spark:2');
+    expect(lookSettings.lights.sparkTrial.variant).toBe(2);
+    lookFromAddress('?look=lights,spark:1');
+    expect(lookSettings.lights.sparkTrial.variant).toBe(1);
+    expect(LOOK_TRIALS).toContain('spark');
+    expect(LOOK_KEPT).not.toContain('spark');
+  });
+
+  it('stands on the second\'s base and leaves the second as it was', () => {
+    setLook('spark', true);
+    setSparkDrawing(2);
+    const second = drawn();
+    setSparkDrawing(3);
+    const on = drawn();
+    const material = on.mesh.material as THREE.ShaderMaterial;
+    // The glass after the solid things with a soft edge, the sizes by what the strand gives, the light round it.
+    expect(material.transparent).toBe(true);
+    expect(material.premultipliedAlpha).toBe(true);
+    expect(material.depthWrite).toBe(true);
+    expect(on.code).toContain('float form = mix(uTurn.x, uTurn.y, side) * mix(uDeep.x, 1.0, smoothstep(uDeep.y, uDeep.z, aOut));');
+    expect((on.mesh.geometry.getAttribute('aOut') as THREE.InstancedBufferAttribute).count).toBe(on.mesh.count);
+    expect((on.uniforms.uSwell!.value as THREE.Vector3).x).toBe(S3.swell);
+    expect((on.uniforms.uTurn!.value as THREE.Vector2).toArray()).toEqual([...S3.turn]);
+    expect((on.uniforms.uDeep!.value as THREE.Vector3).toArray()).toEqual([...S3.deep]);
+    expect(on.mesh.children.find((c) => c.name === 'bulb skirts')).toBeDefined();
+    // No triangle and no draw more than the second.
+    expect(on.draws).toBe(second.draws);
+    expect(on.triangles).toBe(second.triangles);
+    // The second reads none of the third's numbers and draws by its own cards.
+    expect(second.uniforms.uForm).toBeUndefined();
+    expect(second.uniforms.uPeak).toBeUndefined();
+    expect(second.fragment).toContain('lit = mix(lit, vec3(most), uPale) * min(1.0, uTop.x / max(most, 1e-5));');
+    expect(second.uniforms.uPale!.value).toBe(S2.pale);
+    expect((second.uniforms.uSkirt!.value as THREE.Vector3).toArray()).toEqual([...S2.skirt]);
+    expect((second.mesh.material as THREE.ShaderMaterial).defines?.HULL).toBeUndefined();
+    second.dispose();
+    on.dispose();
+  });
+
+  it('makes a far glass a short capsule along the bulb, round at every size, with no triangle more', () => {
+    setLook('spark', true);
+    setSparkDrawing(3);
+    const on = drawn();
+    const material = on.mesh.material as THREE.ShaderMaterial;
+    const M = lookSettings.lights.micro;
+    // The shape made for the whole tree only bounds the round: its points stand clear of it whichever way it is turned.
+    expect(material.defines!.HULL).toBe(1);
+    expect(on.mesh.geometry.index!.count / 3).toBe(M.glass.sides * 3);
+    const form = (on.uniforms.uForm!.value as THREE.Vector3).toArray();
+    expect(form[0]).toBe(S3.rim[0]);
+    expect(form[1]).toBe(S3.stretch);
+    expect(form[2]).toBeCloseTo(S3.clear / Math.cos(Math.PI / M.glass.sides), 12);
+    expect(S3.clear).toBeGreaterThanOrEqual(1);
+    expect(form[2]! * Math.cos(Math.PI / M.glass.sides)).toBeGreaterThanOrEqual(1);
+    // The round is found by the lens's own line to the capsule's middle line, and what is outside it is not drawn.
+    expect(on.fragment).toContain('float rho = length(w + s * d - t * vAxis) / max(vCap.z, 1e-9);');
+    expect(on.fragment).toContain('if (share <= 0.0) discard;');
+    // Seen from its foot's side the shape is turned end for end, so its closed end is toward the lens.
+    expect(on.code).toContain('float turned = along < 0.0 ? -1.0 : 1.0;');
+    // End on a disc, from its side longer than wide: what the strand gives shows in the bright shape itself.
+    expect(S3.stretch).toBeGreaterThan(0.2);
+    expect(S3.stretch).toBeLessThan(1);
+    expect(on.code).toContain('float from = mix(-uForm.y * r, -half_, back);');
+    // A small one's middle is whole: its edge falls over no more than a share of its round.
+    expect((on.uniforms.uTop!.value as THREE.Vector3).toArray()).toEqual([S3.top, S3.rim[0], S3.rim[1]]);
+    expect(on.uniforms.uEdge!.value).toBe(S3.rim[2]);
+    expect(S3.rim[2]).toBeLessThan(1);
+    on.dispose();
+  });
+
+  it('pales the fall from cream at the middle to gold at the edge and beyond, and peaks where a tip turns to the lens', () => {
+    setLook('spark', true);
+    setSparkDrawing(3);
+    const on = drawn();
+    expect((on.uniforms.uPale!.value as THREE.Vector3).toArray()).toEqual([...S3.pale]);
+    expect(S3.pale[0]).toBeGreaterThan(S3.pale[1]);
+    expect(on.fragment).toContain('mix(uPale.x, uPale.y, smoothstep(uPale.z, 1.0, rho))');
+    const skirt = (on.mesh.children.find((c) => c.name === 'bulb skirts') as THREE.InstancedMesh).material as THREE.ShaderMaterial;
+    expect(skirt.uniforms).toBe(on.uniforms);
+    expect((on.uniforms.uSkirt!.value as THREE.Vector3).toArray()).toEqual([...S3.skirt]);
+    expect((on.uniforms.uSkirtPale!.value as THREE.Vector2).toArray()).toEqual([...S3.skirtPale]);
+    expect(S3.skirtPale[0]).toBeGreaterThan(S3.skirtPale[1]);
+    expect(skirt.fragmentShader).toContain('mix(uSkirtPale.x, uSkirtPale.y, out_)');
+    // The light round it is laid round the capsule, and reaches no further than the second's.
+    expect(skirt.fragmentShader).toContain('float r = length(vAt - vAxis2 * on);');
+    expect(S3.skirt[0]).toBeLessThanOrEqual(S2.skirt[0]);
+    // The peak: only where the tip turns to the lens, off the middle, in the bulb's own colour.
+    expect((on.uniforms.uPeak!.value as THREE.Vector3).toArray()).toEqual([...S3.peak]);
+    expect((on.uniforms.uPeakTurn!.value as THREE.Vector2).toArray()).toEqual([...S3.peakTurn]);
+    expect(on.fragment).toContain('float peak = 1.0 + uPeak.x * smoothstep(uPeakTurn.x, uPeakTurn.y, -b) * exp(-(off * off) / (uPeak.y * uPeak.y));');
+    expect(on.fragment).toContain('+ lit * (hold * (peak - 1.0));');
+    expect(S3.peak[0]).toBeGreaterThan(0);
+    expect(S3.peak[2]).toBeGreaterThan(0);
+    expect(S3.peakTurn[0]).toBeGreaterThan(0);
+    expect(S3.peakTurn[0]).toBeLessThan(S3.peakTurn[1]);
+    expect(S3.peakTurn[1]).toBeLessThanOrEqual(1);
+    // Under the peak the glass is held as the second's is: under the curve's clip.
+    const curve = (x: number): number => Math.min(1, (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
+    const shown = (x: number): number => 255 * (1.055 * curve(x) ** (1 / 2.4) - 0.055);
+    expect(shown(S3.top)).toBeLessThan(250);
+    expect(shown(S3.top * (1 + S3.peak[0]))).toBeGreaterThan(250);
+    on.dispose();
+  });
+
+  it('has the halo\'s numbers of its own, and leaves the first\'s and the second\'s halo as they were', () => {
+    setLook('lights', true);
+    expect(lookSettings.halo).toBe(lookSettings.haloOwn);
+    setLook('spark', true);
+    expect(lookSettings.halo.gain).toEqual(lookSettings.haloSpark.gain);
+    setSparkDrawing(2);
+    expect(lookSettings.halo.gain).toEqual(lookSettings.haloSpark.gain);
+    expect(lookSettings.halo.most).toEqual(lookSettings.haloSpark.most);
+    setSparkDrawing(3);
+    expect(lookSettings.halo.gain).toEqual(S3.halo.gain);
+    expect(lookSettings.halo.most).toEqual(S3.halo.most);
+    // What feeds it and at what size is the halo's own: only its gains and mosts are this drawing's.
+    expect(lookSettings.halo.rows).toBe(lookSettings.haloOwn.rows);
+    expect(lookSettings.halo.from).toBe(lookSettings.haloOwn.from);
+    expect(lookSettings.halo.cap).toBe(lookSettings.haloOwn.cap);
+    expect(S3.halo.gain.length).toBe(lookSettings.haloOwn.gain.length);
+    // The three coarsest levels, which would lay a veil over the whole tree, still give nothing.
+    expect(S3.halo.gain.slice(3)).toEqual([0, 0, 0]);
+    setSparkDrawing(1);
+    expect(lookSettings.halo.gain).toEqual(lookSettings.haloSpark.gain);
+  });
+
+  it('draws the glass as from near by L1: a dim foot, a small filament bright from every side, a white top', () => {
+    setLook('spark', true);
+    setLook('finebulb', true);
+    setSparkDrawing(3);
+    const on = drawn();
+    const M = lookSettings.lights.micro;
+    expect((on.uniforms.uNear!.value as THREE.Vector3).toArray()).toEqual([S3.near.wall, S3.near.middle, S3.near.rim]);
+    expect((on.uniforms.uFilament!.value as THREE.Vector3).toArray()).toEqual([...S3.near.filament]);
+    expect((on.uniforms.uFoot!.value as THREE.Vector2).toArray()).toEqual([...S3.near.foot]);
+    expect((on.uniforms.uTip!.value as THREE.Vector3).toArray()).toEqual([...S3.near.tip]);
+    expect((on.uniforms.uNearCore!.value as THREE.Vector2).y).toBe(S3.near.pale);
+    // The filament is found by the lens's line to its place: it does not go by which way the wall faces.
+    expect(on.fragment).toContain('float by = length(cross(wire - p, d)) / max(vSize.y, 1e-9);');
+    expect(on.fragment).toContain('float core = uFilament.z * exp(-(by * by) / (uFilament.y * uFilament.y));');
+    // Its place on L1 is between 0.27 and 0.40 of the glass's length from the socket's rim, and it is smaller than the glass's round.
+    const place = (S3.near.filament[0] + 1) / 2;
+    expect(place).toBeGreaterThan(0.27);
+    expect(place).toBeLessThan(0.4);
+    expect(S3.near.filament[1]).toBeLessThan(0.5);
+    // The wall's middle stands under the curve's flat top, darker at the foot; the top is white.
+    expect(M.brightness * (S3.near.wall + S3.near.middle)).toBeLessThanOrEqual(1);
+    expect(S3.near.foot[0]).toBeGreaterThan(0);
+    expect(S3.near.foot[0]).toBeLessThan(1);
+    expect(S3.near.tip[1]).toBeLessThan(S3.near.tip[2]);
+    expect(S3.near.tip[1]).toBeGreaterThan(S3.near.filament[0]);
+    expect(on.fragment).toContain('vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))) * tip');
+    // The pick's fine glass draws by the same card and numbers, as its own shape (it bounds nothing).
+    const near = (on.mesh.children.find((c) => c.name === 'bulbs near') as THREE.InstancedMesh).material as THREE.ShaderMaterial;
+    expect(near.fragmentShader).toBe(on.fragment);
+    expect(near.uniforms).toBe(on.uniforms);
+    expect(near.defines?.HULL).toBeUndefined();
+    expect(near.transparent).toBe(true);
+    const ring = (((on.mesh.children.find((c) => c.name === 'bulb sockets') as THREE.InstancedMesh).material as THREE.ShaderMaterial).uniforms.uRim!.value as THREE.Vector3).x;
+    expect(ring).toBe(S3.ringTop);
+    on.dispose();
+  });
+});
