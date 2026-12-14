@@ -15,9 +15,10 @@
 //   the left wall alone (it stands against the back wall, and without it a bare wall was left there, black with
 //   the lamps out) and goes when the lens stands behind the back wall, to which it would turn its whole back.
 // - Nothing else opens. A thing of the room between the lens and what the shot looks at stays, and the check says so.
+import * as exact from '../core/exact';
 import type { RoomPlan } from '../world/rooms/plan';
 // A point of the world goes into the plan's own measure by the plan's own call, which knows the room's turn (row 37).
-import { ROOM_SIZE, inPlan, wallPieces } from '../world/rooms/plan';
+import { ROOM_SIZE, inPlan, roomTurn, wallPieces } from '../world/rooms/plan';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
 export const STAND_IN_FOR = ['film-cameras'] as const;
@@ -27,6 +28,67 @@ export type RoomSide = 'back' | 'left' | 'right' | 'ceiling';
 
 /** A box of the plan counts as standing against a wall when it comes this near the wall's inner face, in metres. */
 export const TOUCH = 0.05;
+
+/** The lens stands at least this far inside the line of the room's left wall, in metres: the film's and the page's. */
+export const LENS_INSIDE_LEFT_WALL = 0.05;
+
+/**
+ * The lens belongs in the room. A framing that would stand less than LENS_INSIDE_LEFT_WALL inside the line of the
+ * room's left wall, or outside it, is brought to that far inside along the wall's normal, and no farther. The point it
+ * looks at goes with it: the lens turns about the up axis until the trunk line stands where it stood across the
+ * picture, to the last digit for a level lens, and the point keeps its height and its distance in front of the trunk
+ * (its z). The turn is small (under half a degree for the 5.5 cm the widest frame asks for). A framing that stands
+ * inside is given back as it came. The film's framings take it in the film's driver, the page's views in the scene.
+ */
+export function insideLeftWall<T extends { position: readonly [number, number, number]; target: readonly [number, number, number] }>(plan: RoomPlan, framing: T): T {
+  const short = LENS_INSIDE_LEFT_WALL - inPlan(plan, framing.position)[0];
+  if (!(short > 0)) return framing;
+  const { cos: c, sin: s } = roomTurn(plan);
+  const [cx, cy, cz] = framing.position;
+  const [tx, ty, tz] = framing.target;
+  // The wall's normal into the room is the plan's x, which lies along [cos, 0, -sin] of the world.
+  const px = cx + short * c;
+  const pz = cz - short * s;
+  // The trunk stands on the up axis. Its place across the picture is the tangent of the angle, about that axis,
+  // from the line of sight to the line from the lens to the trunk: cross over dot of the two, on the floor's plane.
+  const fx = tx - cx;
+  const fz = tz - cz;
+  const tangent = (fx * -cz - fz * -cx) / (fx * -cx + fz * -cz);
+  // The line of sight from the new place: the line to the trunk, turned back by that angle.
+  const gx = -px + -pz * tangent;
+  const gz = -pz - -px * tangent;
+  const by = (tz - pz) / gz;
+  return { ...framing, position: [px, cy, pz], target: [px + gx * by, ty, tz] };
+}
+
+/**
+ * The same for the page's lens, which stands level across and square to the back wall and stays so: it steps to its
+ * own right, along the picture and not toward the tree, until it stands LENS_INSIDE_LEFT_WALL inside the wall's line,
+ * the point it looks at steps with it, and the picture is moved back across the frame by the lens's shift, so that
+ * what stands at the distance of the point looked at keeps its place in the picture to the last digit: the trunk's
+ * line, the tree's foot and its tip, and with them the tree's size. No turn. What changes is what a step of some
+ * centimetres to the side changes: the room behind the tree goes a few pixels to the right, the things before it to
+ * the left. `aspect` is the frame's width over its height, which a shift across is a share of. A lens that looks so
+ * nearly along the wall that a step to its right gains under a tenth of its length takes the film's rule above.
+ */
+export function stepInsideLeftWall<T extends { position: readonly [number, number, number]; target: readonly [number, number, number]; fov: number; shift: readonly [number, number] }>(plan: RoomPlan, framing: T, aspect: number): T {
+  const short = LENS_INSIDE_LEFT_WALL - inPlan(plan, framing.position)[0];
+  if (!(short > 0)) return framing;
+  const { cos: c, sin: s } = roomTurn(plan);
+  const [cx, cy, cz] = framing.position;
+  const [tx, ty, tz] = framing.target;
+  const ahead = exact.hypot(tx - cx, ty - cy, tz - cz);
+  const flat = exact.hypot(tx - cx, tz - cz);
+  if (!(flat > 0)) return insideLeftWall(plan, framing);
+  // The lens's right on the floor's plane, and how much of a step along it goes along the wall's normal [cos, 0, -sin].
+  const rx = -(tz - cz) / flat;
+  const rz = (tx - cx) / flat;
+  const gain = rx * c - rz * s;
+  if (!(gain > 0.1)) return insideLeftWall(plan, framing);
+  const step = short / gain;
+  const across = step / (2 * ahead * exact.tan((framing.fov * Math.PI) / 360) * aspect);
+  return { ...framing, position: [cx + step * rx, cy, cz + step * rz], target: [tx + step * rx, ty, tz + step * rz], shift: [framing.shift[0] + across, framing.shift[1]] };
+}
 
 
 /** The sides of a room the lens stands behind, for a lens at a place in the world. */

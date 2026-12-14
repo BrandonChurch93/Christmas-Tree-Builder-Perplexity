@@ -8,6 +8,7 @@ import type * as THREE from 'three';
 import { VIEW_AIM_LOW, VIEW_NEAREST, VIEW_UNDER_CEILING, createBlockout, firstViewCamera, heroFrame, inFrame, lampsShown, roomLevel, viewAim, viewCamera, viewNearest, viewTurn } from '../src/scenes/blockout';
 import { FLOOR_RADIUS, HERO_TRUNK_AT, TOPPER_ROOM, frameTree, placeInFrame, type FramedCamera } from '../src/scenes/framing';
 import { firstView } from '../src/scenes/themes';
+import { stepInsideLeftWall } from '../src/scenes/walls';
 import { treeOf } from '../src/scenes/trees';
 import { ROOM_SIZE, roomPlan, roomTurn } from '../src/world/rooms/plan';
 import { reachAt } from '../src/world/tree/grow';
@@ -474,15 +475,25 @@ describe('the view framed for a window', () => {
     expect(b.lens().shift).toEqual(heroFrame(h).shift);
     expect(b.lens().shift?.[0]).toBe(0);
     expect(b.camera.fov).toBe(firstViewCamera(h).fov);
+    // The frame function's camera, brought inside the living room's left wall where the frame would stand it nearer
+    // than 0.05 m to the wall's line: a step to the side and a shift across that keep the tree's place in the frame
+    // (stepInsideLeftWall, src/scenes/walls.ts; tests/scene-lens-inside.test.ts). Of these five windows the three with
+    // the panel at the left are stepped, by 8.2, 4.3 and 4.3 cm; the two above a sheet stand where the frame puts them.
+    const stepped: number[] = [];
     for (const [width, height] of windows) {
-      const framed = frameTree(width, height, h).camera;
+      const frame = frameTree(width, height, h).camera;
+      const framed = stepInsideLeftWall(roomPlan('living'), frame, width / height);
+      stepped.push(Math.round((framed.position[0] - frame.position[0]) * 1000));
       b.setWindow({ width, height });
       expect(b.window).toEqual({ width, height });
       b.setTime(0);
       expect(b.camera.position.toArray()).toEqual(framed.position);
       expect(b.camera.fov).toBe(framed.fov);
       expect(b.lens().shift).toEqual(framed.shift);
+      expect(framed.position.slice(1)).toEqual(frame.position.slice(1));
+      expect(framed.shift[1]).toBe(frame.shift[1]);
     }
+    expect(stepped).toEqual([82, 43, 43, 0, 0]);
     // On a phone the picture is moved up, so the lens looks at a point above the frame's middle.
     b.setWindow({ width: 390, height: 844 });
     b.setTime(0);
