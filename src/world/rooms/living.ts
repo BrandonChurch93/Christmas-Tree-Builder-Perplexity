@@ -3820,6 +3820,21 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     span(g, 'darkPaint', lo, [hi[0], hi[1], lo[2] + 0.02]);
     span(g, 'darkPaint', [lo[0], top, lo[2]], hi);
     span(g, 'darkPaint', lo, [hi[0], c.cupboard, hi[2]]);
+    if (!left) {
+      // The right case's joinery (bookcase.joineryRight): a face stile across the front of each side, inward of
+      // the side board, and a crown at the head, stepped forward only. All in the case's one mesh of paint.
+      const j = c.joineryRight;
+      span(g, 'darkPaint', [lo[0] + c.side, c.cupboard, hi[2] - j.stileDeep], [lo[0] + j.stile, top, hi[2]]);
+      span(g, 'darkPaint', [hi[0] - j.stile, c.cupboard, hi[2] - j.stileDeep], [hi[0] - c.side, top, hi[2]]);
+      let from = top - j.crown.under;
+      for (const [over, out] of j.crown.steps) {
+        const to = hi[1] + over;
+        // Before the head a band stands on the front alone; over the case's top it runs back to the wall.
+        if (from < hi[1]) span(g, 'darkPaint', [lo[0], from, hi[2]], [hi[0], Math.min(to, hi[1]), hi[2] + out]);
+        if (to > hi[1]) span(g, 'darkPaint', [lo[0], Math.max(from, hi[1]), lo[2]], [hi[0], to, hi[2] + out]);
+        from = to;
+      }
+    }
     // The cupboard's doors, stand-ins: so many across, each a slab with a raised frame round a sunk panel and a
     // brass knob at its meeting edge.
     const { doors, wide, first } = cupboardDoors(lo[0], hi[0]);
@@ -3989,8 +4004,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     };
     for (let level = 0; level < c.shelves; level++) {
       const floorAt = c.cupboard + level * pitch;
-      if (level > 0) span(g, 'darkPaint', [lo[0], floorAt - c.board, lo[2]], [hi[0], floorAt, hi[2] - BOARD_BACK]);
-      if (!left) { dressed(level, floorAt); continue; }
+      if (level > 0 && left) span(g, 'darkPaint', [lo[0], floorAt - c.board, lo[2]], [hi[0], floorAt, hi[2] - BOARD_BACK]);
+      if (!left) {
+        // The right case's board ends behind its nosing, which is the taller front the room sees.
+        const j = c.joineryRight;
+        if (level > 0) {
+          span(g, 'darkPaint', [lo[0], floorAt - c.board, lo[2]], [hi[0], floorAt, hi[2] - BOARD_BACK - j.lipDeep]);
+          span(g, 'darkPaint', [lo[0], floorAt - j.lip, hi[2] - BOARD_BACK - j.lipDeep], [hi[0], floorAt, hi[2] - BOARD_BACK]);
+        }
+        dressed(level, floorAt);
+        continue;
+      }
       let x = lo[0] + c.side + 0.008;
       for (let k = 0; x < hi[0] - c.side - 0.05; k++) {
         const r = (i: number): number => hash01(seed * 31 + level, k, i);

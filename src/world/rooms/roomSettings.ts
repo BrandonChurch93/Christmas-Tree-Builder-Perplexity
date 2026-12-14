@@ -1092,6 +1092,17 @@ export const roomSettings = {
        * by this much again (a shelf's edge wears paler than a stile; the approved's board stands at 1.26 times
        * its stile, and the lead's bound is 1.3). A rule, not the bake's truth. Constants of the text. */
       frontRight: { over: 0.81, gain: 1.6, boards: 1.25 },
+      /** The right case's joinery as the approved room's stands, measured at the hero lens: its stile reads 9
+       * columns of 1600 where ours read 4, its boards' fronts 9 rows where ours read 6, and its head with the
+       * crown 43 rows where ours read 13. stile: how broad a face stile is across the front of each side, and
+       * stileDeep how thick, metres (the side board behind it keeps its own breadth). lip: how tall a shelf
+       * board's front is, a nosing that hangs under the board, and lipDeep how thick. crown: the moulding at the
+       * head, stepped forward only: under, how far its lowest band hangs under the head; steps, from the lowest
+       * up, each the height its top stands over the case's own top and how far it stands out before the front. */
+      joineryRight: {
+        stile: 0.068, stileDeep: 0.02, lip: 0.045, lipDeep: 0.012,
+        crown: { under: 0.045, steps: [[-0.015, 0.012], [0.02, 0.03], [0.06, 0.05]] as readonly (readonly [number, number])[] },
+      },
       /** The right case's shelves as they are dressed (the approved room's stand with gaps, leaning books, flat
        * piles and a frame, where ours stood packed book by book), from the lowest shelf up, each from its left
        * end to its right. A piece is: run, upright books up to this share of the shelf's clear breadth; lean, so

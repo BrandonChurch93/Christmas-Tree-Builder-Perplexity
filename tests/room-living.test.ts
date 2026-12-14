@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { inPlan, inWorld, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
+import { inPlan, inWorld, ROOM_SIZE, roomPlan, wallPieces, type RoomPlan } from '../src/world/rooms/plan';
 import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
 import { LAMP_LEVELS } from '../src/app/design';
@@ -1548,6 +1548,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(c.spine.gloss).toEqual({ cloth: 0, leather: 0.02, power: 40 });
     expect(livingText).toContain('gloss = mix(uSpineGloss.x, uSpineGloss.y, leather); power = uSpineGloss.z;');
     // A book carries its own two measures for the spine's drawing; a knob, of the same material, carries none.
+    // The right case's frame rides the books' mesh at 1 and is no book; its mark is pinned in the dressed
+    // case's test.
     for (const name of ['bookshelf left', 'bookshelf right']) {
       const stand = room.group.getObjectByName(`${name} (stand-in)`)!;
       const measure = (stand.getObjectByName('books') as THREE.Mesh).geometry.getAttribute('uv');
@@ -1693,6 +1695,53 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     for (const name of ['SHELF_SHADE', 'CASE_FRONT', 'CASE_BOARDS']) expect(livingText).not.toContain(`uniform vec3 ${name}`);
     const u = uniformsOf(room);
     for (const name of Object.keys(u)) expect(name).not.toMatch(/Shelf|CaseFront|CaseBoards/);
+    room.dispose();
+  });
+
+  it('gives the right bookcase face stiles, taller board fronts and a crown, in its one mesh of paint', () => {
+    // Measured on the approved room at the hero lens, 1600 wide: its stile reads 9 columns where ours read 4,
+    // a board's front 9 rows where ours read 6, its head with the crown 43 rows where ours read 13. As built
+    // ours read 9 columns, 9 to 10 rows and 40 rows. The right case alone; the left case stands to the byte.
+    const c = roomSettings.living.bookcase;
+    const j = c.joineryRight;
+    expect(j).toEqual({ stile: 0.068, stileDeep: 0.02, lip: 0.045, lipDeep: 0.012, crown: { under: 0.045, steps: [[-0.015, 0.012], [0.02, 0.03], [0.06, 0.05]] } });
+    // A face stile is broader than the side board behind it, and stays out of the books' way (they end 0.05
+    // short of the right side). A board's front is taller than the board. The crown steps forward and up only.
+    expect(j.stile).toBeGreaterThan(c.side);
+    expect(j.stile - c.side).toBeLessThan(0.05);
+    expect(j.lip).toBeGreaterThan(c.board);
+    for (let i = 1; i < j.crown.steps.length; i++) {
+      expect(j.crown.steps[i]![0]).toBeGreaterThan(j.crown.steps[i - 1]![0]);
+      expect(j.crown.steps[i]![1]).toBeGreaterThan(j.crown.steps[i - 1]![1]);
+    }
+    const plan = roomPlan('living');
+    const box = plan.boxes.find((b) => b.name === 'bookshelf right')!;
+    const room = buildLivingRoom(plan);
+    // The crown stands out no further than the case's own bound in the text (its front and 0.06 m), so it takes
+    // the case's paint and the front's lift, and it stays under the ceiling.
+    const u = uniformsOf(room);
+    const bound = (u.uCaseRight!.value as THREE.Vector4).z;
+    const out = j.crown.steps[j.crown.steps.length - 1]![1];
+    expect(box.at[2] + box.size[2] / 2 + out).toBeLessThan(bound);
+    const over = j.crown.steps[j.crown.steps.length - 1]![0];
+    expect(box.size[1] + over).toBeLessThan(ROOM_SIZE.height);
+    const sums = (name: string, kid: string): [number, number, number] => {
+      const at = (room.group.getObjectByName(`${name} (stand-in)`)!.getObjectByName(kid) as THREE.Mesh).geometry.getAttribute('position');
+      let where = 0;
+      let top = -Infinity;
+      for (let i = 0; i < at.count; i++) { where += at.getX(i) * 3 + at.getY(i) * 5 + at.getZ(i) * 7; top = Math.max(top, at.getY(i)); }
+      return [at.count, where, top];
+    };
+    // Nine spans more in the right case's paint (two stiles, three nosings, the crown's three steps, one of
+    // them in two parts), 36 corners each, and no mesh more: the room's draw calls stand.
+    const [corners, , top] = sums('bookshelf right', 'darkPaint');
+    expect(corners).toBe(648 + 9 * 36);
+    expect(top).toBeCloseTo(box.size[1] + over, 6);
+    expect(room.drawCalls).toBe(54);
+    // The left case, each of its three meshes, as it stood before the joinery.
+    expect(sums('bookshelf left', 'darkPaint').slice(0, 2)).toEqual([1368, -20417.543882489204]);
+    expect(sums('bookshelf left', 'books').slice(0, 2)).toEqual([9432, -101230.58755838871]);
+    expect(sums('bookshelf left', 'cupboard knobs').slice(0, 2)).toEqual([10584, -146138.57904410362]);
     room.dispose();
   });
 

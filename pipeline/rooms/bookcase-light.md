@@ -464,3 +464,38 @@ alone, 1.5944 with the frame's slabs, which ride in the same mesh and are counte
 
 The frame as a mesh of its own made the room's draw calls 55 on a pin of 54. It rides last in the books' mesh
 now, marked by its second measure (-3), and the count stands at 54.
+
+## Drawing 3: the right case's own geometry
+
+Measured on the approved room brought to 1600 by 893, and on ours at the hero lens, `look=all`:
+
+| what | approved | ours before | ours now |
+| --- | --- | --- | --- |
+| the right stile's breadth, columns | 9 | 4 | 9 (851 to 859) |
+| a board's front, rows (board 1, columns 826 to 834) | 9.3 | 6 | about 9.5 |
+| the head with its crown, rows (at column 800) | 43 | 13 | 40 |
+
+What was built, all of it spans in the right case's one mesh of paint (nine spans, 324 corners, 108 triangles;
+no mesh, draw call or uniform more; the left case's three meshes stand to the byte):
+
+- a face stile at each side, 0.068 m broad and 0.02 m deep, from the cupboard's top to the head. The breadth took
+  two reads: 0.08 gave 11 columns, 0.068 gives 9.
+- a nosing on each of the three boards over the cupboard, 0.045 m tall on a board of 0.03 m, the board ending
+  0.012 m short behind it.
+- a crown of three steps, each standing forward of the one under it: 0.012, 0.03 and 0.05 m before the case's
+  front, the lowest starting 0.045 m under the head's top, the highest ending 0.06 m over the plan's box (2.66 m
+  under a ceiling of 2.7 m). It stands forward only, not sideways, so it stays inside the case's bound in the
+  text (the front and 0.06 m) and takes the case's paint and the front's lift. The plan's box is not moved.
+
+Reads after it (red unless three are given):
+
+| what | approved S1e | lit | lamps out | tree dark |
+| --- | --- | --- | --- | --- |
+| the stile (columns 856 to 859, rows 150 to 330) | 33.5 | 34.3 | 28.9 | 24.3 |
+| board 1's front | 42.1 | 42.6 | 37.8 | 30.4 |
+| the cupboard | 35.1 | 35.3 | | |
+| the shelves' mean (700,130,790,380) | 37.9 | 37.2 22.9 14.1 | 34.3 20.5 12.9 | 26.7 16.2 10.3 |
+| the back, top and second opening | 6.6 and 10.1 | 7.1 and 7.8 | 3.5 and 4.5 | |
+
+The bands stand at 0.57, 0.35, 0.48. The right side board's inner face, which showed over about 40 columns
+before the stile, shows over about 30 now (about 821 to 850); the approved shows next to none of it.
