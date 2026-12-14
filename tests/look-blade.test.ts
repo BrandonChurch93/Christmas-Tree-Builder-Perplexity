@@ -132,11 +132,12 @@ describe("the needle's pointed end and its lean stand behind the word blade", ()
     expect(both[2]).toEqual(needle[2]);
   });
 
-  it('costs no needle and no triangle on any level: one corner more a full needle, and the far shoot\'s pictures as they stand', () => {
+  it('costs no needle and no triangle on any level: one corner more a full needle, and the far shoot\'s pictures traced from the blade in the sizes they had', () => {
     setLook('needle', true);
     const off = LEVELS.map((level) => [PLAIN, 0, 1, 2].map((variant) => makeTwig(level, variant, SEED)));
     const pictures = [shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => digest(l.data)));
     const sides = JSON.stringify(shootSideFacings(SEED));
+    const sizes = [shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => [l.width, l.height]));
     setLook('blade', true);
     for (const level of LEVELS) {
       [PLAIN, 0, 1, 2].forEach((variant, k) => {
@@ -149,8 +150,12 @@ describe("the needle's pointed end and its lean stand behind the word blade", ()
         expect(on.kind.length - was.kind.length).toBe(level === 0 ? on.needles : 0);
       });
     }
-    expect([shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => digest(l.data)))).toEqual(pictures);
-    expect(JSON.stringify(shootSideFacings(SEED))).toBe(sides);
+    // Step B (decision (236), point 6): the far shoot's pictures are traced from the make the near levels draw,
+    // so they move with the word, in the same sizes.
+    const traced = [shootPicture(SEED), shootLean(SEED)];
+    expect(traced.map((levels) => levels.map((l) => digest(l.data)))).not.toEqual(pictures);
+    expect(traced.map((levels) => levels.map((l) => [l.width, l.height]))).toEqual(sizes);
+    expect(JSON.stringify(shootSideFacings(SEED))).not.toBe(sides);
   });
 
   it('draws a full needle to a point: full width to near nine tenths, three quarters at the last ring, and the end in one place facing as each side does', () => {
@@ -212,7 +217,7 @@ describe("the needle's pointed end and its lean stand behind the word blade", ()
     on.forEach((n, i) => expect(far(n.line[0]!, off[i]!.line[0]!)).toBeLessThan(n.wide[2]!));
   });
 
-  it("lets the under side's silver bands die away before the end, only on real needles and only with both words", () => {
+  it("lets the under side's silver bands die away before the end on real needles, tells a far shoot the share left, and only with both words", () => {
     setLook('needle', true);
     const off = drawn();
     setLook('blade', true);
@@ -225,13 +230,17 @@ describe("the needle's pointed end and its lean stand behind the word blade", ()
       expect(m.fragment).toBe(off[i]!.fragment);
       expect(m.vertex).toBe(off[i]!.vertex);
       expect(m.triangles).toBe(off[i]!.triangles);
-      const rest = Object.fromEntries(Object.entries(m.defines).filter(([k]) => !k.startsWith('BLADE_')));
+      const rest = Object.fromEntries(Object.entries(m.defines).filter(([k]) => !k.startsWith('BLADE_') && !k.startsWith('FAR_BAND_')));
       expect(rest).toEqual(off[i]!.defines);
       if (m.defines.CARD !== undefined) {
         cards += 1;
         expect(bladeNames(m.defines)).toEqual([]);
+        // Step B: a far shoot is told the share of its bands left, the mean over the needle's length, and no other paint.
+        expect(m.defines.FAR_BAND_KEPT).toBe(((B.bandEnd[0] + B.bandEnd[1]) / 2).toFixed(4));
+        expect(m.defines.FAR_BAND_BETWEEN).toBe('1.000');
         continue;
       }
+      expect(m.defines.FAR_BAND_KEPT).toBeUndefined();
       real += 1;
       expect(bladeNames(m.defines).sort()).toEqual(['BLADE_BAND_FROM', 'BLADE_BAND_TO', 'BLADE_END']);
       expect(m.defines.BLADE_BAND_FROM).toBe(B.bandEnd[0].toFixed(3));
