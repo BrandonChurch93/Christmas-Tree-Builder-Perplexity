@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { trimLight } from '../src/world/trim/light';
-import { ringMean, starMetal } from '../src/world/trim/starMetal';
+import { groupMean, ringMean, starMetal } from '../src/world/trim/starMetal';
 import { starOf, starShape } from '../src/world/trim/starShape';
 import { trimSettings } from '../src/world/trim/trimSettings';
 
@@ -188,7 +188,8 @@ describe('the gold star\'s brushed lines', () => {
 // Variant 3 of the star's metal, chosen by decision (168): faces that differ one from the next by the lamp each
 // mirrors, no blue from the window's lamp in the lacquer, holes each with its own place, size and light. Its
 // numbers are fitted by tries on the pictures (the display is no plain curve), so they are pinned here as they
-// were shown; `glow.faces` and `punch.points` are the two the decision's point 5 opens.
+// were shown. Drawing 1 of the glowing faces (decision (168), point 5, kept by its lines with decision (177)'s
+// floor) moved `glow.faces`, `punch.points`, `reach` and `takes`, and added `dim`, `halo` and the far groups.
 describe('the gold star\'s metal as variant 3', () => {
   const text = readFileSync(new URL('../src/world/trim/starMetal.ts', import.meta.url), 'utf8');
   const made = (): { u: Record<string, { value: any }>; free: () => void } => {
@@ -199,8 +200,8 @@ describe('the gold star\'s metal as variant 3', () => {
 
   it('has the numbers that were shown', () => {
     expect(S.metal).toEqual({ colour: [0.6, 0.46, 0.28], along: 0.09, across: 0.34, satin: 0.16, mirror: 0.38, split: 0.65, side: 7, sideTight: 6, floor: 4.8, lamps: 2.6, coat: 0.35, coatCool: 0, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120, share: 0.36, far: 0.5, shade: [0.35, 0.12] });
-    expect(S.punch).toEqual({ rows: 50, size: 0.2, shake: 0.16, sizes: 0.5, press: 0.2, clear: 0.25, dark: 0.75, points: 0.8, spill: 1, reach: 0.4, takes: [0.6, 0.65], between: 0.7, vary: 0.6, fall: 0.6, told: [0.25, 0.5] });
-    expect(S.glow).toEqual({ colour: [1.0, 0.5, 0.17], faces: 0.2, kept: 0.08, tint: 1, even: 0.01, ridges: 0.07, from: [-0.5, -0.65, 0.57], turned: [0.7, 0.92], over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } });
+    expect(S.punch).toEqual({ rows: 50, size: 0.2, shake: 0.16, sizes: 0.5, press: 0.2, clear: 0.25, dark: 0.75, points: 0.68, spill: 1, reach: 0.5, takes: [0.65, 0.85], between: 0.7, dim: 0.2, halo: 0.8, groups: 3, groupWide: 0.35, grouped: 1, vary: 0.6, fall: 0.6, told: [0.25, 0.5] });
+    expect(S.glow).toEqual({ colour: [1.0, 0.5, 0.17], faces: 0.1, kept: 0.08, tint: 1, even: 0.01, ridges: 0.07, from: [-0.5, -0.65, 0.57], turned: [0.7, 0.92], over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } });
   });
 
   it('hands them to the metal\'s rule under the names it reads', () => {
@@ -211,6 +212,8 @@ describe('the gold star\'s metal as variant 3', () => {
     expect(u.uCool!.value).toBe(S.metal.coatCool);
     expect(u.uTint!.value.toArray()).toEqual([S.punch.takes[0], S.punch.takes[1], S.punch.between]);
     expect(u.uGlowTurn!.value.toArray()).toEqual([S.glow.turned[0], S.glow.turned[1]]);
+    expect(u.uHalo!.value.toArray()).toEqual([S.punch.dim, S.punch.halo]);
+    expect(u.uFar!.value.toArray()).toEqual([S.punch.groups, S.punch.groupWide, groupMean(S.punch.groupWide), S.punch.grouped]);
     expect(u.uShake!.value.x).toBe(S.punch.shake);
     expect(u.uShake!.value.y).toBe(S.punch.sizes);
     expect(u.uVary!.value.x).toBe(S.punch.vary);
@@ -233,7 +236,9 @@ describe('the gold star\'s metal as variant 3', () => {
     expect(u.uShake!.value.z).toBeCloseTo(sum / N, 9);
     expect(u.uShake!.value.z).toBeCloseTo(0.0733, 4);
     expect(text).toContain('float sized = uPunch.y * (1.0 - uShake.y * hash1(id + 73.0));');
-    expect(text).toContain('float hole = mix(uShake.z, 1.0 - smoothstep(sized - grain, sized + grain, from), told) * clear;');
+    // The mean stands whole where `grouped` is 1: everywhere but on a glowing face far off (drawing 1's far rule).
+    expect(text).toContain('float hole = mix(min(uShake.z * grouped, 1.0), 1.0 - smoothstep(sized - grain, sized + grain, from), told) * clear;');
+    expect(text).toContain('float grouped = mix(1.0, ');
     free();
   });
 
@@ -280,10 +285,14 @@ describe('the gold star\'s metal as variant 3', () => {
     free();
   });
 
-  it('lights the mirrored room toward a lamp on the star\'s faces only, and spills the glow as a tint that takes no red', () => {
+  it('lights the mirrored room toward a lamp on the star\'s faces only, and spills the glow as a tint that takes `dim` of the red', () => {
     expect(text).toContain('room += toward * (upper * uSpill.w * (1.0 - atRim) * (1.0 - vPiece));');
     expect(text).toContain('vec3 room = mix(uSkyDown * uRoomBy.y, uSkyUp, upper) * uGives.x;');
-    expect(text).toContain('vec3 tint = vec3(1.0, 1.0 - uTint.x * spilt, 1.0 - uTint.y * spilt);');
+    // Variant 3's tint took no red; drawing 1's takes `dim` of it, less than of the green and the blue, so the
+    // metal between the holes goes browner and never bluer or greener than it was.
+    expect(text).toContain('vec3 tint = vec3(1.0 - uHalo.x * spilt, 1.0 - uTint.x * spilt, 1.0 - uTint.y * spilt);');
+    expect(S.punch.dim).toBeGreaterThanOrEqual(0);
+    expect(S.punch.dim).toBeLessThan(Math.min(S.punch.takes[0], S.punch.takes[1]));
     // At a hole's rim the whole of the spill, far from any hole `between` of it; and a tint never under nothing.
     expect(text).toContain('(uTint.z + (1.0 - uTint.z) * ring)');
     expect(S.punch.spill * Math.max(S.punch.takes[0], S.punch.takes[1])).toBeLessThanOrEqual(1);
@@ -306,5 +315,41 @@ describe('the gold star\'s metal as variant 3', () => {
     expect(ringMean(size, S.punch.reach)).toBeCloseTo(fine, 5);
     expect(ringMean(size, S.punch.reach)).toBeGreaterThan(0);
     expect(ringMean(size, S.punch.reach)).toBeLessThan(1);
+  });
+  it('draws the metal round a hole of a glowing face toward the hole, never lighter than it, and none with halo 0', () => {
+    // A blend toward what the hole shows, by a share that is nothing where `halo` is 0, where the glow is off, on a
+    // face turned from the glow and on the sleeve; so with `dim` 0 and `halo` 0 the colour is variant 3's.
+    expect(text).toContain('float ringed = uHalo.y * min(uGlow.a, 1.0) * turned * turned * ring * (1.0 - vPiece);');
+    expect(text).toContain('colour = vec4(mix(mix(onMetal, inHole, ringed), inHole, hole), 1.0);');
+    expect(S.punch.halo).toBeGreaterThanOrEqual(0);
+    expect(S.punch.halo).toBeLessThanOrEqual(1);
+  });
+
+  it('tells the holes of a glowing face in groups far off, by the holes\' own mean, and not at all where a hole is told', () => {
+    // Nothing of it where `grouped` is 0, where a hole is told (1 - told), where a group is under the grain in its
+    // turn, with the glow off, or on a face turned from the glow: there the flat mean stands as before.
+    expect(text).toContain('float toldFar = (1.0 - told) * (1.0 - smoothstep(uPunchOn.z, uPunchOn.w, grain / uFar.x));');
+    expect(text).toContain('float grouped = mix(1.0, (1.0 - smoothstep(0.5 * uFar.y, uFar.y, length(cellFar))) / uFar.z, uFar.w * toldFar * glows * glows * min(uGlow.a, 1.0));');
+    expect(text).toContain('float hole = mix(min(uShake.z * grouped, 1.0), 1.0 - smoothstep(sized - grain, sized + grain, from), told) * clear;');
+    // A group's point of light, meant over its own step: summed apart, finer.
+    const wide = S.punch.groupWide;
+    const N = 20000;
+    let sum = 0;
+    for (let i = 0; i < N; i += 1) {
+      const r = ((i + 0.5) / N) * wide;
+      const t = Math.min(1, Math.max(0, (r - 0.5 * wide) / (0.5 * wide)));
+      sum += (1 - t * t * (3 - 2 * t)) * r;
+    }
+    expect(groupMean(wide)).toBeCloseTo((2 * Math.PI * sum * wide) / N, 4);
+    // A point shaken the farthest toward its step's end is cut there at under a fiftieth of its light, and at its
+    // middle the holes are still under whole, so the groups' mean is the holes' mean.
+    const atEnd = Math.min(1, Math.max(0, (0.5 - S.punch.shake - 0.5 * wide) / (0.5 * wide)));
+    expect(1 - atEnd * atEnd * (3 - 2 * atEnd)).toBeLessThan(0.02);
+    const { u, free } = made();
+    expect(u.uShake!.value.z / groupMean(wide)).toBeLessThan(1);
+    free();
+    expect(S.punch.groups).toBeGreaterThan(1);
+    expect(S.punch.grouped).toBeGreaterThanOrEqual(0);
+    expect(S.punch.grouped).toBeLessThanOrEqual(1);
   });
 });

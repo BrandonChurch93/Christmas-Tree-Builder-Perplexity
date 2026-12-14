@@ -383,8 +383,28 @@ export const trimSettings = {
      * On a face turned to the glow the glow spills on the metal: no light laid on, but a tint that takes
      * `takes` (of the green, of the blue) off what the metal gives back, `spill` of it at a hole's rim, easing
      * to `between` of it at `reach` steps from the hole's middle and past it.
+     * Drawing 1 of the glowing faces (decision (168), point 5; kept by its lines and decision (177)'s floor):
+     * such a face is dark metal with pale holes, not a lit panel. `glow.faces` 0.1 (was 0.2) and `points` 0.68
+     * (was 0.8), and three things the two numbers alone could not reach (tries h, i, j: with the faces' share
+     * low enough for the darkest tenth the mean's red fell under its line, and points high enough to lift it
+     * burnt the holes white). `dim`: the tint takes this share of the red too, so the metal between the holes
+     * is browner and not only more orange. `halo`: round a hole, out to `reach`, the metal takes this share of
+     * the way to what the hole itself shows, so a hole reads as a point of light with a soft rim and the pale
+     * part of the face is wider than the holes alone; a blend toward the hole, never light laid on, so no rim
+     * is lighter than its hole. With `dim` 0 and `halo` 0 the rule is variant 3's. `reach` 0.5 (was 0.4) and
+     * `takes` 0.65, 0.85 (were 0.6, 0.65) are fitted with them.
+     * Far off, where the holes are under the fade, their mean would leave a glowing face one flat colour, which
+     * at the hero read as an orange panel. There the holes of a glowing face are told in groups: `groups` steps
+     * of the punch make one group, in the same rows and with the same shake, each group one soft point of light
+     * `groupWide` of its own step in radius (whole to half of that, eased out to it), the mean of the groups the
+     * holes' own mean; `grouped` is how far the mean is gathered so (0: not at all, the flat mean). The soft
+     * ring round the holes is gathered the same way but can be no more than whole, so a grouped face is a
+     * little darker than its flat mean (measured at the hero: 5 and 7 of 255 on the two faces' red). A group
+     * fades to the mean by the same two grains of `told`, counted in its own steps, so it never shimmers either,
+     * and where a hole is told (the close view) nothing of it is drawn. Only on a face turned to the glow, by
+     * the glow's share: with the glow off, and on the other eight faces, the far view is as it was.
      */
-    punch: { rows: 50, size: 0.2, shake: 0.16, sizes: 0.5, press: 0.2, clear: 0.25, dark: 0.75, points: 0.8, spill: 1, reach: 0.4, takes: [0.6, 0.65] as readonly [number, number], between: 0.7, vary: 0.6, fall: 0.6, told: [0.25, 0.5] as readonly [number, number] },
+    punch: { rows: 50, size: 0.2, shake: 0.16, sizes: 0.5, press: 0.2, clear: 0.25, dark: 0.75, points: 0.68, spill: 1, reach: 0.5, takes: [0.65, 0.85] as readonly [number, number], between: 0.7, dim: 0.2, halo: 0.8, groups: 3, groupWide: 0.35, grouped: 1, vary: 0.6, fall: 0.6, told: [0.25, 0.5] as readonly [number, number] },
     /**
      * The glow (row 106's fifth name), the star's own warm light. At share 1 a face turned to where the glow falls
      * from (`from`, in the room, so the lit faces move as the tree turns) gives back `faces` of the brass's own
@@ -403,9 +423,11 @@ export const trimSettings = {
      * Variant 3 (decision (168)): the colour, `from`, `turned` and ridges 0.07 are fitted by tries so that the
      * L arm's lower face and the lower right arm's left face glow at the close view, as on S1e. The aim for a
      * glowing face, read off S1e as mean, lightest tenth and darkest tenth of 255: 172,101,36 / 223,150,81 /
-     * 126,56,2 and 171,105,38 / 229,155,78 / 110,56,6. `faces` is open (decision (168), point 5).
+     * 126,56,2 and 171,105,38 / 229,155,78 / 110,56,6. `faces` 0.1 is drawing 1's (see the punch's words):
+     * with it both `faces` x `kept` and the holes' points x `kept` are lower on the eight other faces too, each
+     * about 0.01 of the wall darker at the hero.
      */
-    glow: { colour: [1.0, 0.5, 0.17] as Rgb, faces: 0.2, kept: 0.08, tint: 1, even: 0.01, ridges: 0.07, from: [-0.5, -0.65, 0.57] as Rgb, turned: [0.7, 0.92] as readonly [number, number], over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
+    glow: { colour: [1.0, 0.5, 0.17] as Rgb, faces: 0.1, kept: 0.08, tint: 1, even: 0.01, ridges: 0.07, from: [-0.5, -0.65, 0.57] as Rgb, turned: [0.7, 0.92] as readonly [number, number], over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
   },
   /**
    * The crystal beads (G1's second cell, S1-G): round beads of clear cut glass on a pale thread, a big one and a

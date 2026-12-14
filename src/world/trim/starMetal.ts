@@ -26,7 +26,8 @@ export function glowOf(level: number): { room: number; glow: number } {
  */
 export function ringMean(size: number, reach: number): number {
   if (reach <= size) return 0;
-  const N = 64;
+  // 256 steps: at reach 0.5 the sum of 64 was 8 millionths off the true mean, past what its test allows.
+  const N = 256;
   let sum = 0;
   for (let i = 0; i < N; i += 1) {
     const r = size + ((i + 0.5) / N) * (reach - size);
@@ -35,6 +36,21 @@ export function ringMean(size: number, reach: number): number {
   }
   const ring = 2 * Math.PI * sum * ((reach - size) / N);
   return ring / (1 - Math.PI * size * size);
+}
+
+/**
+ * The mean over its own step of a group's point of light: whole inside half of `wide`, eased to nothing at `wide`
+ * (both as shares of the group's step).
+ */
+export function groupMean(wide: number): number {
+  const N = 64;
+  let sum = 0;
+  for (let i = 0; i < N; i += 1) {
+    const r = ((i + 0.5) / N) * wide;
+    const t = Math.min(1, Math.max(0, (r - 0.5 * wide) / (0.5 * wide)));
+    sum += (1 - t * t * (3 - 2 * t)) * r;
+  }
+  return Math.min(1, 2 * Math.PI * sum * (wide / N));
 }
 
 const VERTEX = /* glsl */ `
@@ -100,6 +116,8 @@ uniform vec2 uGlowTurn; // how straight a face must look there to take none of t
 uniform vec4 uSpill; // round a hole on a glowing face: the glow's share at its rim, how far it reaches in steps, its mean over a step; and how much brighter the mirrored room is toward a lamp
 uniform vec3 uShake; // a hole's middle shaken by this share of the step each way, its size smaller by up to this share, and the holes' mean share of the metal
 uniform vec3 uTint; // on a glowing face the metal between the holes loses this share of its green and of its blue, and this share of that lies far from any hole
+uniform vec2 uHalo; // on a glowing face: the share of its red the metal between the holes loses with its green and blue, and how far the metal at a hole's rim is drawn toward the hole's own colour, easing to nothing at the spill's reach
+uniform vec4 uFar; // far off, on a glowing face: how many steps of the punch make one group of holes, how wide a group's point of light is in its own step, that point's mean over its step, and how far the holes' mean is gathered into the groups
 uniform float uCool; // the lacquer's share of a lamp that is bluer than red
 uniform vec2 uRoomBy; // how narrowly the mirrored room is brighter toward a lamp, and how much lighter the floor is mirrored than the room's own lower colour
 uniform vec3 uVary; // how far one hole's light lies under the next, how far the light behind falls off from the star's middle to a tip, one over a tip's distance
@@ -147,7 +165,19 @@ void main() {
   float from = length(cell);
   cell.y *= side;
   float clear = smoothstep(uPunch.w, uPunch.w * 1.5, min(vRidge.w, min(vValley.w, vRim.w))) * (1.0 - vPiece);
-  float hole = mix(uShake.z, 1.0 - smoothstep(sized - grain, sized + grain, from), told) * clear;
+  // Far off, where the holes are drawn as their mean, a glowing face would stand as one flat colour. There the
+  // holes of such a face are told in groups: a coarser lattice in the same rows, each group a soft point of
+  // light with its own seeded place, the mean of them the holes' own mean. Where a group in its turn is finer
+  // than the picture's grain it fades to that mean too, so nothing shimmers at any distance.
+  vec2 atFar = at / uFar.x;
+  float rowFar = floor(atFar.y);
+  float stepFar = atFar.x + 0.5 * mod(rowFar, 2.0);
+  vec2 idFar = vec2(floor(stepFar) + vFace, rowFar + vFace * 3.0);
+  vec2 cellFar = vec2(fract(stepFar), fract(atFar.y)) - 0.5 - (vec2(hash1(idFar + 19.0), hash1(idFar + 43.0)) - 0.5) * (2.0 * uShake.x);
+  float toldFar = (1.0 - told) * (1.0 - smoothstep(uPunchOn.z, uPunchOn.w, grain / uFar.x));
+  float glows = smoothstep(uGlowTurn.x, uGlowTurn.y, dot(flat_, uGlowFrom));
+  float grouped = mix(1.0, (1.0 - smoothstep(0.5 * uFar.y, uFar.y, length(cellFar))) / uFar.z, uFar.w * toldFar * glows * glows * min(uGlow.a, 1.0));
+  float hole = mix(min(uShake.z * grouped, 1.0), 1.0 - smoothstep(sized - grain, sized + grain, from), told) * clear;
   float pressed = smoothstep(sized, sized + grain, from) * (1.0 - smoothstep(min(sized * 1.3, 0.42), min(sized * 1.9, 0.5), from)) * within * told * clear;
   n = normalize(n - (along * cell.x + across * cell.y) * (uPunch.z * pressed / max(from, 1e-3)));
   across = cross(n, along);
@@ -157,7 +187,7 @@ void main() {
   float one = mix(1.0 - 0.5 * uVary.x, 1.0 - uVary.x * hash1(id), told);
   float behind = one * (1.0 - uVary.y * smoothstep(0.0, 1.0, length(vec2(vOwn.x, vOwn.y - uBurnAt.x)) * uVary.z));
   // The glow spilt on the metal round a hole: a soft ring past its rim, its own mean under the fade.
-  float ring = mix(uSpill.z, (1.0 - smoothstep(sized, uSpill.y, from)) * within, told) * clear;
+  float ring = mix(min(uSpill.z * grouped, 1.0), (1.0 - smoothstep(sized, uSpill.y, from)) * within, told) * clear;
 
   vec3 own = (uToTree * vec4(vWorld, 1.0)).xyz;
   vec4 lit = texture(tLit, clamp((own - uShadeMin) / uShadeSize, 0.0, 1.0));
@@ -213,7 +243,7 @@ void main() {
   // On a face turned to the glow it spills on the metal between the holes: no light laid on the metal, but a
   // tint that takes green and blue off all the metal gives back there, most at a hole's rim.
   float spilt = uSpill.x * min(uGlow.a, 1.0) * turned * turned * (uTint.z + (1.0 - uTint.z) * ring) * (1.0 - vPiece);
-  vec3 tint = vec3(1.0, 1.0 - uTint.x * spilt, 1.0 - uTint.y * spilt);
+  vec3 tint = vec3(1.0 - uHalo.x * spilt, 1.0 - uTint.x * spilt, 1.0 - uTint.y * spilt);
   vec3 glow = (given * tint * faces + uGlow.rgb * ((uGlowBy.x + uGlowOn.y * onRidge) * uGlow.a)) * (1.0 - vPiece);
   // The burst alone (the share over 1): the ridges burn in a wider band and the middle of the star burns as a
   // core, both paler than the glow and brighter than white, so the frame's own glow can take them. At share 1
@@ -228,7 +258,13 @@ void main() {
   // the face's own share of it: far off the holes are drawn as their mean, and a mean that were the same on every
   // face would lay one even warmth over all ten and take the facets away.
   vec3 through = uGlow.rgb * (uPunchOn.y * faces * face * behind);
-  colour = vec4(mix((brass * light + coat) * tint + glow, (brass * light) * (1.0 - uPunchOn.x * one) + through, hole), 1.0);
+  vec3 onMetal = (brass * light + coat) * tint + glow;
+  vec3 inHole = (brass * light) * (1.0 - uPunchOn.x * one) + through;
+  // Round a hole of a glowing face its light lies over the metal as a soft ring: the metal there is drawn part of
+  // the way to the hole's own colour, most at the rim, so a point of light is wider than its hole (as on S1e)
+  // and no ring is lighter than the hole it lies round. None on a face turned from the glow.
+  float ringed = uHalo.y * min(uGlow.a, 1.0) * turned * turned * ring * (1.0 - vPiece);
+  colour = vec4(mix(mix(onMetal, inHole, ringed), inHole, hole), 1.0);
 }`;
 
 /** The star's material and the two numbers the scene sets on it. */
@@ -276,6 +312,8 @@ export function starMetal(light: TrimLight, tall: number, centre: number): StarM
     uSpill: { value: new THREE.Vector4(S.punch.spill, S.punch.reach, ringMean(S.punch.size * (1 - S.punch.sizes / 2), S.punch.reach), S.metal.side) },
     uShake: { value: new THREE.Vector3(S.punch.shake, S.punch.sizes, Math.PI * S.punch.size * S.punch.size * (1 - S.punch.sizes + (S.punch.sizes * S.punch.sizes) / 3)) },
     uTint: { value: new THREE.Vector3(S.punch.takes[0], S.punch.takes[1], S.punch.between) },
+    uHalo: { value: new THREE.Vector2(S.punch.dim, S.punch.halo) },
+    uFar: { value: new THREE.Vector4(S.punch.groups, S.punch.groupWide, groupMean(S.punch.groupWide), S.punch.grouped) },
     uCool: { value: S.metal.coatCool },
     uRoomBy: { value: new THREE.Vector2(S.metal.sideTight, S.metal.floor) },
     uVary: { value: new THREE.Vector3(S.punch.vary, S.punch.fall, (1 + exact.cos(Math.PI / 5)) / tall) },
