@@ -313,6 +313,24 @@ void main() {
 }`;
 
 /**
+ * The bulbs' mark in the picture's alpha (lookSettings.lights.sparkTrial.mark), with the word `spark`. The first
+ * drawing's glass is solid and writes 0 where it stands. The soft glass of the second and the third lays its
+ * colour over what stands behind as before and takes its own share off the alpha; the light round a bulb adds its
+ * colour and leaves the alpha as it is.
+ */
+const GLASS_FRAGMENT_SPARK = GLASS_FRAGMENT
+  .replace('gl_FragColor = vec4(mix(vColour * glow, pale * wall + vColour * core, vNear), 1.0);', 'gl_FragColor = vec4(mix(vColour * glow, pale * wall + vColour * core, vNear), 0.0);')
+  .replace('gl_FragColor = vec4(vColour * glow, 1.0);', 'gl_FragColor = vec4(vColour * glow, 0.0);');
+const SOFT_GLASS_MARKS = {
+  transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+  blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+} as const;
+const SKIRT_KEEPS_MARK = {
+  transparent: true, premultipliedAlpha: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+  blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+} as const;
+
+/**
  * The glass's fragment shader with the second drawing of `spark`: the light of a glass that is not seen as from
  * near is held under uTop.x (linear light) and paled by uPale toward white, so its core stands under the picture's
  * clip, pale as a lit glass is (the glass as from near is not burnt out either: uNear). And a far glass is a round of light with a
@@ -1145,7 +1163,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   // The shape for the whole tree only bounds the third's round; the fine shape draws itself.
   const hullDefines: Record<string, number> = third && !fine ? { HULL: 1 } : {};
   const glassVertex = third ? GLASS_VERTEX_SPARK3 : second ? GLASS_VERTEX_SPARK2 : sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
-  const glassFragment = third ? GLASS_FRAGMENT_SPARK3 : second ? GLASS_FRAGMENT_SPARK2 : GLASS_FRAGMENT;
+  const glassFragment = third ? GLASS_FRAGMENT_SPARK3 : second ? GLASS_FRAGMENT_SPARK2 : sparked ? GLASS_FRAGMENT_SPARK : GLASS_FRAGMENT;
   if (based) {
     // How far out in the crown each bulb stands, as a share of the crown's reach at its height: 1 at the crown's own line, more on a tip that stands out of it.
     const outs = new Float32Array(Math.max(1, count));
@@ -1176,7 +1194,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     vertexShader: picking ? unpickedVertex(glassVertex) : glassVertex,
     fragmentShader: glassFragment,
     // The second drawing of `spark`, and the third on its base, lay a far glass's soft edge over what stands behind it.
-    ...(based ? { transparent: true, premultipliedAlpha: true } : {}),
+    ...(based ? SOFT_GLASS_MARKS : {}),
   });
   if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(third ? T.swell : second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
   if (sparked) glassMaterial.uniforms.uBall = { value: K.round };
@@ -1259,9 +1277,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uniforms: glassMaterial.uniforms,
       vertexShader: third ? SKIRT_VERTEX_SPARK3 : SKIRT_VERTEX,
       fragmentShader: third ? SKIRT_FRAGMENT_SPARK3 : SKIRT_FRAGMENT,
-      transparent: true,
-      premultipliedAlpha: true,
-      blending: THREE.AdditiveBlending,
+      ...SKIRT_KEEPS_MARK,
       depthWrite: false,
     });
     skirt = new THREE.InstancedMesh(flat, skirtMaterial, Math.max(1, count));
@@ -1331,7 +1347,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     // The fine glass reads the same place in the crown as the plain one (the second drawing of `spark`).
     const outs = glass.getAttribute('aOut');
     if (outs) fineGlass.setAttribute('aOut', outs);
-    const fineGlassMaterial = new THREE.ShaderMaterial({ uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? { transparent: true, premultipliedAlpha: true } : {}) });
+    const fineGlassMaterial = new THREE.ShaderMaterial({ uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? SOFT_GLASS_MARKS : {}) });
     const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
     const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
     const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));

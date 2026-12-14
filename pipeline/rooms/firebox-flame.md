@@ -29,3 +29,62 @@ breadth (approved 7.5 and 5.6, ours 6.9 to 10.8); how far a point stands free as
 (approved 0.06 and 0.26, ours 0.13 to 0.37); the body's breadth a quarter and a half down from its top over its
 broadest (approved 0.25 0.60 and 0.39 0.71, ours 0.11 to 0.49 and 0.41 to 0.59); the pieces the body is cut into
 across at half height (approved 5 and 2, ours 3 to 6); the upright share with the lamps out.
+
+## Drawing 1 (Decision (190) point 4): the form, named before it is built
+
+Why ours are streaks, REASONED from the rule as written: a sheet is 0.49 m broad and 0.90 m high, and its noise
+is read by shares of the sheet, 2.5 cells across the half breadth and 2.2 up the height, so a feature of the
+noise stands five times as high as broad in the room; the comb that cuts the top has 20 cells across and 3 up,
+fourteen times as high as broad. The body's side falls in 12 degrees off upright. So the outline stands upright
+and the cuts are slits.
+
+The form of drawing 1: the flame is a gathering of tongues that stand on the wood, measured in metres and not in
+shares of the sheet. Each tongue is a leaf: broadest at its foot, its sides upright low and slanting in to a
+point, as broad as a fixed share of its own height. Large tongues stand in the sheet's middle and small ones
+between and beside them; the white mass is where they overlap. Each grows and sinks by its own time on the
+app's clock, and all waver sideways by a noise that climbs, more the higher. With the lamps out the sheet is
+narrow, so one or two tongues stand in it, slimmer by as much as the sheet is slimmer than it is short. The
+gathering at the foot, the fade to the sheet's side, the reach under the head, the outer tongues as the same
+form drawn wider and taller, the colours and the brightness stay as they are.
+
+Reads so far, private (hero lens 1600, lit, the body taken over 0.7 of linear green; second reading over 0.5):
+
+- Read 1 (a tongue's breadth at its foot 0.6 of its height, the edge's softness 0.1, tallest 0.62 and 0.3 of the
+  sheet): a point's breadth over its free height 0.83, the upright share 0.10, the body 3,062 dots where the
+  head's is 5,068; with the lamps out no body at all, since the ground was laid from the sheet's side and the
+  narrow sheet held no tongue. Mended in the form: the ground is laid from the sheet's middle and no stretch of
+  it is broader than the sheet's half breadth.
+- Read 2 (0.45, softness 0.05, tallest 0.75 and 0.35), five moments: breadth over free height 0.55 0.50 0.57
+  0.62 0.65 (second reading 0.74 0.62 0.51 0.44 0.54); upright share 0.23 0.40 0.30 0.36 0.21 (0.36 0.34 0.35
+  0.42 0.30); lamps out two points, 0.14 (0.22).
+- In time, one sample, the change of a dot between frames a thirtieth of a second apart: the head 0.0175, read 2
+  0.0078. The tongues grew and sank at 1.5 a second and moved less than half as much as the head's flame. Rule
+  named before the next read: the rate is set so a tongue's tip moves about as fast as the head's noise climbs
+  (0.65 m a second): 3 a second, one read; if a bar fails with it the rate goes back.
+
+- Read 3 (the rate 3 a second, the rest as read 2), five moments: breadth over free height 0.55 0.57 0.60 0.49
+  0.57, middle 0.57; upright share 0.23 0.24 0.15 0.25 0.32, middle 0.24, under the bar's 0.28. Read 2's middle
+  was 0.30: the form stood on the bar's floor and the moments chose. Not kept on such a pass.
+- Read 4 (a tongue's side turning in later, the number 3 where 2 is even; the tip's breadth 0.45): breadth over
+  free height 0.38 0.37 0.45 0.36 0.52, middle 0.38, under 0.45; upright 0.36 0.44 0.32 0.44 0.50, middle 0.44.
+- Read 5 (turning 2.5, tip 0.5): 0.59 0.69 0.61 0.49 0.57, middle 0.59; upright 0.25 0.25 0.14 0.25 0.32,
+  middle 0.25. What moves both is how broad a tongue is at its foot for its height: 0.20 to 0.225 gives squat
+  points and slanted sides, 0.15 upright sides and slim points. The two bars pull against each other while a
+  tongue stands free for much of its height (a point's free height read 20 to 60 dots, the approved's 7.5).
+- A second form, tried for one read and thrown back: the small tongues not standing on the wood but riding the
+  large tongues' tops as a line of small points. Breadth over free height 0.47 0.37 0.46 0.38 0.32, middle
+  0.38; upright 0.36 0.53 0.37 0.42 0.55, one over 0.52. The small points did not show in the white body. By
+  Decision (190) a second form tried in private counts as a drawing.
+- What the approved has, REASONED from these reads: a mass with upright flanks whose top carries short squat
+  points. So in the first form: tongues that stand closer than they are broad, so only their tips are free,
+  and whose sides stand upright longer before they turn in (ground 0.075 m, turning 4, tip 0.6).
+- Read 6, the first form with those numbers (ground 0.075 m, turning 4, tip 0.6, rate 3), five moments lit:
+  breadth over free height 0.63 0.67 0.53 0.45 1.06, middle 0.63 (second reading 0.59 1.07 0.57 0.57 0.63,
+  middle 0.59); upright share 0.22 0.30 0.39 0.32 0.33, middle 0.32 (second reading 0.33 0.36 0.42 0.29 0.30).
+  Lamps out at 0 s: two points, 0.13 (second reading 0.25); read at two more moments: 1.4 s three points 0.15,
+  2.8 s two points 0.22. The third point at 1.4 s is the third sheet's lick, which stands 9 dots right of the
+  two tall sheets' flame with the lamps out, as it does on the head (three points there).
+- In time, one sample: a thirtieth apart the change of a dot 0.0143 (head 0.0175), largest pair 0.0160 (head
+  0.0211); a quarter second apart 0.0580 (head 0.0888); the body that stays in all eight quarter second frames
+  0.45 of the body in any (head 0.27). Body area at the five moments 5830 5626 5066 6792 7178, the head's
+  5402 6066 5674 6457 6560, the approved's one moment 4695.

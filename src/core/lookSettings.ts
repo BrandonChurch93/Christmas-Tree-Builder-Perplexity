@@ -20,9 +20,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -508,6 +508,14 @@ export const lookSettings = {
       swell: 2.3,
       round: 0.47,
       /**
+       * The bulbs' mark (decision (186), way A; (191), by (ii)). With the word the strand's glass writes its place
+       * into the picture's alpha: 1 is no bulb, what stands under 1 is a bulb's share of that place (the glass of
+       * the first drawing writes 0, the soft glass of the second and third takes its own share off; the light
+       * round a bulb leaves the alpha as it is). The halo reads it (haloKept): a place whose share is one in `mark`
+       * or more counts as the bulb's whole, since a bulb is far brighter than what stands behind its edge.
+       */
+      mark: 8,
+      /**
        * Which drawing of the word stands: 1 as kept by decision (131), 2 the second and 3 the third (below),
        * trials: asked by the word spark:2 or spark:3 in a page's address (setSparkDrawing).
        */
@@ -931,6 +939,26 @@ export const lookSettings = {
       shine: { line: [0.05, 0.2] as readonly [number, number], lineShare: 0.3, lineGloss: 0.72, edge: [0.78, 0.5] as readonly [number, number] },
     },
     /**
+     * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
+     * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the
+     * word needle on: T1c's needle narrows to 0.84 of its middle breadth over the last 8 in 100 of its length
+     * (0.72 to 0.86) and ends in a point; ours stood at 0.90 with a square end and a white fleck on it. T1c's
+     * needles lean 45 to 56 degrees off their shoot; ours 62 (56 to 69).
+     * rings is where the rings of a full needle sit and how wide it is at each, as needleMake's and as many: the
+     * last stands before the end, and the end's middle at the end itself, so the blade closes to a point over
+     * its last 3.5 in 100. The end's middle is two corners in one place, one facing as the upper side does and
+     * one as the under side, so the end takes no light of its own. One corner more a needle, no triangle more.
+     * sweep is how far a needle leans off its shoot at the shoot's foot and at its tip (degrees), in place of
+     * needleMake's.
+     * bandEnd is between which two shares of the needle's length the under side's silver bands die away: the
+     * under side of the point faces forward, and with the band on it a lamp before the needle made it a fleck.
+     */
+    bladeMake: {
+      rings: [[0, 0.78], [0.1, 1], [0.55, 1], [0.88, 1], [0.965, 0.74]] as readonly (readonly [number, number])[],
+      sweep: [53, 45] as readonly [number, number],
+      bandEnd: [0.9, 0.98] as readonly [number, number],
+    },
+    /**
      * The needles' light, a trial (the look word `gleam`, off; it works only with the word `needle` on, for the
      * blade and its light go on together or not at all). Read on T1c at its own size beside our spray with the
      * word needle on (needle pixels; tone at the 5th, 25th, 50th, 75th and 95th): T1c 34 65 91 127 180, ours
@@ -1293,6 +1321,15 @@ export const lookSettings = {
     if (sparkDrawing === 3) return (haloSparkedThird ??= { ...lookSettings.haloOwn, ...lookSettings.lights.sparkTrial.third.halo });
     haloSparked ??= { ...lookSettings.haloOwn, ...lookSettings.haloSpark };
     return haloSparked;
+  },
+  /**
+   * With the word `spark` on, the halo of every bright thing that is no bulb of the strand: the halo's own numbers.
+   * The renderer splits the bright light by the bulbs' mark (lights.sparkTrial.mark): the bulbs' share takes the
+   * word's numbers (`halo`), all else these, so the fire, the candles and a ball's bright place keep the halo they
+   * have without the word. Null without the word: one halo for all, drawn the renderer's own way.
+   */
+  get haloKept(): HaloNumbers | null {
+    return lookOn('spark') ? lookSettings.haloOwn : null;
   },
   /**
    * The tree's stand, read off T1 by the picture: a steel cup about the trunk's foot on four bent tube legs

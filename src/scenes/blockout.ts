@@ -160,6 +160,19 @@ export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer
 }
 
 /**
+ * The blend of the flash's sheet, with the material's `blending` at CustomBlending: the picture's colour gains the
+ * sheet's colour times the sheet's alpha, as the library's adding blend gives it, and the picture's alpha gains
+ * nothing and stays what it was (row 136).
+ */
+export const FLASH_BLEND = {
+  blendEquation: THREE.AddEquation,
+  blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
+} as const;
+
+/**
  * The light the flash adds to the picture, into `into`. The approved draft adds its flash to its finished picture: the
  * look's share of white for the photo, of a warm white for a cue (FLASH_COLOUR, src/film/looks.ts). Here the light is
  * added in the scene, before the film's finish, by the gloss's rule (src/scenes/photoPrint.ts): as much light as shows
@@ -529,6 +542,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The dip through dark of a change of room: one black sheet before the lens, as dark as the moment says, in the scene
   // only while the picture is darkened. STAND-IN.
   const dipMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+  // The same sheet is the flash (setTime): its light is added to the picture's colour and the picture's alpha is left
+  // as it is (row 136; the lead's decision (210)). The library's own adding blend adds the sheet's alpha as well, so
+  // the whole frame's alpha became 1 and a mark kept in it (a far bulb's, read by the halo) was lost in a frame with
+  // the flash. These are the sheet's factors while it is the flash (FLASH_BLEND); as the dark it keeps its normal blend.
+  Object.assign(dipMaterial, FLASH_BLEND);
   const dip = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), dipMaterial);
   dip.name = 'the dip (stand-in)';
   dip.userData = { standIn: true, part: 'dip' };
@@ -1217,7 +1235,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         const flash = f.moment.dark > 0 ? 0 : Math.min(1, Math.max(0, f.look.flash));
         if (flash > 0) {
           flashLight(flash, f.look.heldAt !== null, dipMaterial.color);
-          dipMaterial.blending = THREE.AdditiveBlending;
+          dipMaterial.blending = THREE.CustomBlending;
           dipMaterial.opacity = 1;
           if (dip.parent === null) scene.add(dip);
         } else {
