@@ -12,7 +12,7 @@ import { designFromTheme, familyOf, themeOrnamentCount } from '../src/app/design
 import { fillTree } from '../src/scenes/placing';
 import { themeKinds } from '../src/scenes/themes';
 import { aroundFor } from '../src/scenes/trees';
-import { buildOrnaments, drawnCentre, type BuiltOrnaments, type OrnamentAsk } from '../src/world/ornaments/build';
+import { buildOrnaments, drawnCentre, isReal, standInLeft, type BuiltOrnaments, type OrnamentAsk } from '../src/world/ornaments/build';
 import { keeper, ownTexts } from '../src/world/ornaments/kept';
 import { setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
@@ -204,5 +204,64 @@ describe('the ornaments at a change of their list', () => {
     b.dispose();
     a.dispose();
     expect(gone.map((g) => g())).toEqual([0, new Set(own).size]);
+  });
+
+  // Decision (159), point 2: the stand-ins' plain program is made with the first real balls, before a stand-in
+  // hangs. The gate here is what the renderer is handed: one stand-in on the kept plain material with no copy to
+  // draw, for one frame. That the live page then makes no program at the first stand-in hung is read by the halts'
+  // tool, not by this test. Last in this file: a stand-in once drawn is remembered for the page's life.
+  describe('the plain program made before a stand-in hangs', () => {
+    const WARM = 'ornaments (stand-in, none: their program made)';
+    const warmOf = (part: BuiltOrnaments): THREE.InstancedMesh[] => (part.group.getObjectByName(WARM)?.children ?? []) as THREE.InstancedMesh[];
+    const real = all.filter(isReal);
+
+    it('is asked only while the catalogue holds a kind drawn as a stand-in', () => {
+      // Today it does: the figures, for one.
+      expect(standInLeft()).toBe(true);
+      expect(standInLeft({ ornamentFamilies: [{ id: 'glass', designs: ['Matte', 'Quilted'] }], finishes: ['Mirror', 'Satin'], colours: [], ornamentSizes: [] })).toBe(false);
+      expect(standInLeft({ ornamentFamilies: [{ id: 'glass', designs: ['Matte', 'Snow Scene'] }], finishes: ['Mirror'], colours: [], ornamentSizes: [] })).toBe(true);
+    });
+
+    it('stands with real balls alone for one drawn frame, draws nothing, and is the material the stand-ins then take', () => {
+      expect(real.length).toBeGreaterThan(0);
+      // Where a stand-in hangs it makes the program itself: nothing is added.
+      const withOne = buildOrnaments(tree, first, space);
+      expect(warmOf(withOne)).toEqual([]);
+      withOne.dispose();
+
+      let part = buildOrnaments(tree, real, space);
+      const [count, triangles, meshes] = [part.count, part.triangles, part.meshes];
+      let warm = warmOf(part);
+      expect(warm.map((m) => m.name).sort()).toEqual(['ornament pins (stand-in)', 'ornaments glass (stand-in)']);
+      // No copy: the renderer gives such a mesh its program and sends no draw for it.
+      expect(warm.map((m) => m.count)).toEqual([0, 0]);
+      expect(warm.every((m) => m.instanceColor !== null && m.frustumCulled === false)).toBe(true);
+      const plain = warm[0]!.material as THREE.Material;
+      expect(warm[1]!.material).toBe(plain);
+      const gone = watch([plain]);
+      // Not drawn yet: it stays through the frames told, and a list let go before any frame leaves it to the next.
+      part.setTime(1);
+      expect(warmOf(part).length).toBe(2);
+      part.dispose();
+      part = buildOrnaments(tree, real, space);
+      warm = warmOf(part);
+      expect(warm.length).toBe(2);
+      expect(warm[0]!.material).toBe(plain);
+      expect([part.count, part.triangles, part.meshes]).toEqual([count, triangles, meshes]);
+      // Drawn in a frame: at the next frame told it is out of the scene, its material kept.
+      warm[0]!.onAfterRender(null as never, null as never, null as never, warm[0]!.geometry, plain, null as never);
+      expect(warmOf(part).length).toBe(2);
+      part.setTime(2);
+      expect(part.group.getObjectByName(WARM)).toBeUndefined();
+      part.dispose();
+      // From now on none is made, and the first stand-in hung draws with the very material whose program stands.
+      part = buildOrnaments(tree, real, space);
+      expect(part.group.getObjectByName(WARM)).toBeUndefined();
+      part.dispose();
+      part = buildOrnaments(tree, first, space);
+      expect(materials(part).get('ornaments glass (stand-in)')).toBe(plain);
+      part.dispose();
+      expect(gone()).toBe(0);
+    });
   });
 });
