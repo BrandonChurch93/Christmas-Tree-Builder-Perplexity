@@ -256,3 +256,28 @@ The joints in motion at one sample (lens a quarter pixel a frame, nine frames), 
 neighbours in the cheek's box, head / drawing 2: unsmoothed, before the batch, mean 0.0169 / 0.0144, largest
 0.204 / 0.129; smoothed, as the page draws it now, mean 0.0163 / 0.0135, largest 0.162 / 0.098. The head here is
 the merge 3a159d1 built to a copy of dist.
+
+## Drawing 3 (Decisions (185) point 5 and (199) point 6): W, the form and its private reads
+
+The form: each brick a thing of its own. Its corners round where a bed joint and a head joint meet; a joint's
+depth and breadth waver along its length by a slow noise; the dark pits are struck and a fine speckle stands in
+their place, looked up at each brick's own place in the noise; a share of the bricks are darker toward one end.
+
+Why every face carried the same net of flecks, REASONED from the rule as written: the pits were a value noise
+of 260 cells to the metre and its hash comes round every 50 cells across, 0.192 m, where a brick is 0.21 m long.
+
+Reads made for it on the true frames (2752 wide, lit, the cheek's box), approved / drawing 2: a bed joint's foot
+over the face beside it by narrow strips, the tenth, the middle and the nine tenths of all dips 0.40 0.73 0.94 /
+0.67 0.77 0.93 (spread 0.204 / 0.096); a dot over the mean of the 3 by 3 round it, spread 0.132 / 0.057, and how
+one sided (under 0 leans dark) -0.24 / -0.78; a course's face over the two beside it in the same strip, spread
+0.260 / 0.106 (the approved's carries its stain and is no aim by itself).
+
+- Read 1 (joint's depth wavering 0.35 either way, speckle pale only 0.25 at 200 to the metre and fading from
+  half a speck a dot, ends 0.4 of the bricks by 0.22): J 0.84, face 0.474, R over G 2.32, cheek top 0.322; joint
+  spread 0.143; dot spread 0.046.
+- Read 2 (joint 0.6 wavering 0.55, speckle 0.6 at 300 fading from one speck a dot to three, ends 0.5 by 0.35):
+  J 0.79, face 0.491, R over G 2.23, cheek top 0.341 (over its bar by 0.001: the pale specks lifted the face);
+  joint 0.51 0.75 0.96 spread 0.186; dot spread 0.089, leaning pale +0.44.
+- Read 3 (the speckle told about its own mean, with dark specks half as strong as the pale; 0.75; ends 0.5 by
+  0.5; the bricks' least tone 0.88): J 0.75, face 0.474, R over G 2.27, cheek top 0.311; joint 0.45 0.68 0.92
+  spread 0.193; dot spread 0.169, over the approved's; grain at 1600 0.149 against 0.086.
