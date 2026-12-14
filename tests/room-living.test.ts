@@ -430,15 +430,16 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
     expect(u.uFloorPower.value).toBe(16);
     expect(u.uGloss.value).toBe(0.395);
-    // Of the tree's gleam the boards take a share only, and nothing else does: the rule knows the tree as one point,
-    // which a soft polish gives back as one wide pale pool. Fitted once on the boards just before the cloth's rim
+    // Of the tree's gleam the boards take a share only, and the armchair's hide a share of its own (since the
+    // leather by rule: the back's face mirrors the one point to the hero lens as one pale wash); nothing else
+    // does. The rule knows the tree as one point, which a soft polish gives back as one wide pale pool. Fitted once on the boards just before the cloth's rim
     // at the hero lens, lit and with the lamps out together: the approved 0.107 and 0.108; ours 0.260 and 0.270
     // at the whole gleam, 0.093 and 0.103 at 0.32, 0.102 and 0.113 at 0.36.
     const share = roomSettings.living.surfaces.floorGleamOfTree;
     expect(share).toBeGreaterThan(0);
     expect(share).toBeLessThan(1);
     expect(u.uGleamOfTree.value).toBe(share);
-    expect(livingText).toContain('vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : 1.0);');
+    expect(livingText).toContain('vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : (uKind == 6 ? uHideLook.z : 1.0));');
     // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
     // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
     // inside when it is within a tenth of the approved picture's.
@@ -1709,5 +1710,160 @@ describe('the room turned about the trunk', () => {
       delete page.__CTB_ROOM_UNIFORMS;
     }
     expect(typeof document).toBe('undefined');
+  });
+});
+
+describe('the armchair by rule', () => {
+  const plan = roomPlan('living');
+  const room = buildLivingRoom(plan) as unknown as { group: THREE.Group; dispose(): void };
+  const parts: THREE.Mesh[] = [];
+  room.group.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.startsWith('armchair')) parts.push(o as THREE.Mesh); });
+  const box = plan.boxes.find((b) => b.name === 'armchair')!;
+
+  it('is three meshes of no more than 6,468 triangles together', () => {
+    expect(parts.map((m) => m.name).sort()).toEqual(['armchair feet', 'armchair leather', 'armchair throw (stand-in)']);
+    let triangles = 0;
+    for (const m of parts) triangles += m.geometry.getAttribute('position').count / 3;
+    expect(triangles).toBeLessThanOrEqual(6468);
+    expect(triangles).toBeGreaterThan(3000);
+  });
+
+  it('stands on the floor inside the plan\'s box, every corner of it, with its back\'s top within 0.05 m of the box\'s', () => {
+    let top = 0;
+    let low = Infinity;
+    for (const m of parts) {
+      const p = m.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        // A mesh's places are in the plan's measure from the trunk.
+        const at = [p.getX(i) + plan.tree[0], p.getY(i), p.getZ(i) + plan.tree[1]];
+        for (let a = 0; a < 3; a++) {
+          expect(at[a]!, `${m.name} corner ${i} axis ${a}`).toBeGreaterThanOrEqual(box.at[a]! - box.size[a]! / 2 - 1e-6);
+          expect(at[a]!, `${m.name} corner ${i} axis ${a}`).toBeLessThanOrEqual(box.at[a]! + box.size[a]! / 2 + 1e-6);
+        }
+        top = Math.max(top, at[1]!);
+        low = Math.min(low, at[1]!);
+      }
+    }
+    expect(low).toBeCloseTo(0, 6);
+    expect(box.size[1] - top).toBeLessThan(0.05);
+  });
+
+  it('gives each mesh a ball that holds every corner of it and is no wider than the ball round its box', () => {
+    for (const m of parts) {
+      const ball = m.geometry.boundingSphere!;
+      const p = m.geometry.getAttribute('position');
+      const v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) expect(v.fromBufferAttribute(p, i).distanceTo(ball.center), `${m.name} corner ${i}`).toBeLessThanOrEqual(ball.radius);
+      const wide = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute).getBoundingSphere(new THREE.Sphere());
+      expect(ball.radius, m.name).toBeLessThanOrEqual(wide.radius * 1.0001);
+    }
+  });
+
+  it('wears a hide that takes light and gives none: each share of its sheen stands under its own source\'s level', () => {
+    // The sheen a low look takes of the room is one line, each share times its source as that source stands now:
+    // no lamp's sheen with the lamps out, none of the tree's with the tree dark, none of the fire's with the fire out.
+    expect(livingText).toContain('spec += low * room * (uHideRoom.x * uUp * uLamps + uHideRoom.y * uFireCol * uFire * waver + uHideRoom.z * uTreeCol * uTree);');
+    // The window's gleam is the window's own, cut by place under the arms' tops and never raised over what the
+    // window gives; the tree's point gleam is the tree's own, a share of it.
+    expect(livingText).toContain('spec += s * inward * uWindow * inRoom * lap;');
+    const hide = roomSettings.living.armchair.hide;
+    const u = (parts.find((m) => m.name === 'armchair leather')!.material as THREE.ShaderMaterial).uniforms;
+    expect(u.uHideLook!.value.z).toBe(hide.gleam[2]);
+    expect(u.uHideLap!.value.x).toBe(hide.lap[0]);
+    for (const share of [hide.lap[0], hide.gleam[2], hide.upright[0], roomSettings.living.armchair.low[0]]) {
+      expect(share).toBeGreaterThanOrEqual(0);
+      expect(share).toBeLessThanOrEqual(1);
+    }
+    // The lap's cut ends under the top of the arm's roll, so the arms' tops take the window whole, and begins
+    // over the cushion's top, so the seat takes the share.
+    const chair = roomSettings.living.armchair;
+    expect(hide.lap[1]).toBeGreaterThan(chair.seat[1] + chair.plump.crown);
+    expect(hide.lap[2]).toBeGreaterThan(hide.lap[1]);
+    expect(hide.lap[2]).toBeLessThan(chair.armTop);
+    expect(chair.low[2]).toBeGreaterThan(chair.low[1]);
+  });
+
+  it('lays its shade in the window\'s gleam on the boards, and the boards take a share only of that gleam', () => {
+    // The boards' gleam is by rule and knows the window as one point: it takes a share of it, and none where the
+    // line from the place to that point goes through the chair's own box.
+    expect(livingText).toContain('float lap = uKind == 6 ? mix(uHideLap.x, 1.0, smoothstep(uHideLap.y, uHideLap.z, p.y)) : (uKind == 1 ? uGleamOfWindow : 1.0);');
+    expect(livingText).toContain('lap *= 1.0 - smoothstep(0.0, uChairTall.z, through * length(way));');
+    expect(livingText).toContain('spec += s * inward * uWindow * inRoom * lap;');
+    const chair = roomSettings.living.armchair;
+    const share = roomSettings.living.surfaces.floorGleamOfWindow;
+    expect(share).toBe(0.12);
+    expect(chair.shade).toBe(0.6);
+    const u = (parts.find((m) => m.name === 'armchair leather')!.material as THREE.ShaderMaterial).uniforms;
+    expect(u.uGleamOfWindow!.value).toBe(share);
+    const at = u.uChairAt!.value as THREE.Vector4, tall = u.uChairTall!.value as THREE.Vector3;
+    expect([at.x, at.y, at.z, at.w]).toEqual([box.at[0] + chair.place[0], box.at[2] + chair.place[1], chair.own[0] / 2, chair.own[1] / 2]);
+    expect([tall.x, tall.y, tall.z]).toEqual([chair.foot, chair.armTop, chair.shade]);
+    // The rule's own sum, done here on two places of the boards: how much of the gleam is left where the line to
+    // the window's point goes so far through the chair's box.
+    const win = u.uWinAt!.value as THREE.Vector3, way2 = u.uHideWay!.value as THREE.Vector2;
+    const left = (x: number, z: number): number => {
+      const turn = (px: number, pz: number): [number, number] => [px * way2.x + pz * way2.y, -px * way2.y + pz * way2.x];
+      const [fx, fz] = turn(x - at.x, z - at.y), [qx, qz] = turn(win.x - at.x, win.z - at.y);
+      const from = [fx, 0, fz], way = [qx - fx, win.y, qz - fz], lo = [-at.z, tall.x, -at.w], hi = [at.z, tall.y, at.w];
+      let near = 0, far = 1;
+      for (let i = 0; i < 3; i++) {
+        const t0 = (lo[i]! - from[i]!) / way[i]!, t1 = (hi[i]! - from[i]!) / way[i]!;
+        near = Math.max(near, Math.min(t0, t1)); far = Math.min(far, Math.max(t0, t1));
+      }
+      const through = (far - near) * Math.sqrt(way[0]! * way[0]! + way[1]! * way[1]! + way[2]! * way[2]!);
+      const k = Math.min(1, Math.max(0, through / tall.z));
+      return 1 - k * k * (3 - 2 * k);
+    };
+    // Under the chair's middle the line goes up through the chair from its foot to its arms' top: no gleam.
+    expect(left(at.x, at.y)).toBe(0);
+    // Just before the chair on the side away from the window the line goes through a part of it: a part.
+    const beside = left(at.x - 0.75, at.y + 0.1);
+    expect(beside).toBeGreaterThan(0);
+    expect(beside).toBeLessThan(0.5);
+    // In the middle of the room before the hearth the line to the window clears the chair: the gleam whole.
+    expect(left(2.75, 1.6)).toBe(1);
+  });
+
+  it('wears a throw knitted in the cloth\'s own measures, its slant worked out from the knit\'s own rule', () => {
+    const knit = roomSettings.living.armchair.knit;
+    const cloth = parts.find((m) => m.name === 'armchair throw (stand-in)')!;
+    // The mesh carries the cloth's measures: across in cables from the border's inner edge, so the body's cables
+    // run from 0 to their number with a border of the same width at each side; along in metres up from the hem.
+    const uv = cloth.geometry.getAttribute('uv');
+    let lo = Infinity, hi = -Infinity, foot = Infinity, head = -Infinity;
+    for (let i = 0; i < uv.count; i++) {
+      lo = Math.min(lo, uv.getX(i)); hi = Math.max(hi, uv.getX(i));
+      foot = Math.min(foot, uv.getY(i)); head = Math.max(head, uv.getY(i));
+    }
+    expect(lo).toBeLessThan(0);
+    expect(hi - knit.cables).toBeCloseTo(-lo, 5);
+    // One cable's width in metres, from the border's width: a few centimetres, as a cable knit has.
+    const pitch = knit.border / -lo;
+    expect(pitch).toBeGreaterThan(0.03);
+    expect(pitch).toBeLessThan(0.08);
+    expect(foot).toBe(0);
+    expect(head).toBeGreaterThan(1);
+    expect(head).toBeLessThan(2.5);
+    // The rule: one form for a place of the cloth, read for the tone and, a small step to each side, for the slant.
+    // The slant is not made of the card's differences between neighbour picture points of the form (they are one
+    // value for each square of four, and stood in squares with the lamps out).
+    expect(livingText).toContain('vec2 knitForm(vec2 c) {');
+    expect(livingText).toContain('float across = (knitForm(vUv + vec2(step2.x, 0.0)).x - knitForm(vUv - vec2(step2.x, 0.0)).x) / (2.0 * step2.x);');
+    expect(livingText).toContain('float hx = across * ux.x + up * ux.y, hy = across * uy.x + up * uy.y;');
+    expect(livingText).toContain('n = normalize(abs(det) * n - uKnitLook.w * sign(det) * (hx * r1 + hy * r2));');
+    expect(livingText).not.toContain('abs(sin(k.x * 70.0');
+    const u = (cloth.material as THREE.ShaderMaterial).uniforms;
+    const k = u.uKnit!.value as THREE.Vector4, strand = u.uKnitStrand!.value as THREE.Vector4, look = u.uKnitLook!.value as THREE.Vector4;
+    expect([k.x, k.y, k.z, k.w]).toEqual([knit.cables, knit.hem, knit.twist, knit.stitch]);
+    expect([strand.x, strand.y, strand.z, strand.w]).toEqual([knit.strand[0], knit.strand[1], knit.strand[2], knit.stitches]);
+    expect([look.x, look.y, look.z, look.w]).toEqual([knit.ribs, knit.tone[0], knit.tone[1], knit.bump]);
+    expect(knit.cables).toBe(5);
+    expect(knit.bump).toBe(0.003);
+    expect(knit.tone).toEqual([0.42, 0.46]);
+    // A cable keeps to its own place: a strand at its widest swing does not cross into the next cable.
+    expect(knit.strand[0] + knit.strand[1]).toBeLessThan(0.5);
+    // A stitch is smaller than a cable and a twist longer than a cable is wide.
+    expect(knit.stitch).toBeLessThan(pitch / 3);
+    expect(knit.twist).toBeGreaterThan(pitch);
   });
 });
