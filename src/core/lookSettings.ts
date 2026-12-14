@@ -415,6 +415,12 @@ export const lookSettings = {
      * light to the lens and to the halo round it, as a small hot source does in a lens, and a near one is the glass
      * it was. No needle, wood or wire takes any light more: the carry, which this is not, lit the crown between
      * the bulbs. With the word off the glass is drawn by the shader it always had.
+     * Kept at 1.4 by decision (95), with the seat and the face (on in agent/look-on). What still stands off
+     * S1-lights, noted and not opened: the form. Ours is a soft round ball with a wide warm rim where S1's bulb is
+     * a small sharp spark (35 px of 235 and over a bulb against S1's 46, yet 183 px of 140 and over against 159);
+     * and S1's needles sparkle with lit tips all over where ours are dark fronds. Neither aim of H1 is met with
+     * the three on at 400 bulbs: 151 bulbs with body against 257, the low third under 30 at 0.316 (aim 0.25 at
+     * most), the share over 140 at 0.078 (aim 0.14 at least).
      */
     glowTrial: { swell: 1.4, from: 3, whole: 12 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
