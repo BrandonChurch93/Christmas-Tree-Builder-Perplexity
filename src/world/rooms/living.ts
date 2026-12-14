@@ -1101,7 +1101,11 @@ void main() {
     // deepest (vTint.b). The deepest fold's valley keeps uCloth.y of its light, a ridge takes uClothFold.x, and
     // uClothFold.y bends the way between, so the dark is broader than the valley's bottom alone.
     float cloth = uClothFold.x - (uClothFold.x - uCloth.y) * vTint.b * (1.0 - pow(clamp(vTint.r, 0.0, 1.0), uClothFold.y));
-    lit = (eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF
+    // The fire's light fades with the way from the fire on the wall the cloth hangs before (uFireReach, the
+    // room's one rule for its baked pieces), and the cloth takes the same fall: without it the head, which the
+    // fire sees over the tree's top, stood lighter than the wall beside it.
+    float fireFar = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
+    lit = (eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * fireFar
       + eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z * uClothRest.x
       + eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
       + eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * share * cloth
