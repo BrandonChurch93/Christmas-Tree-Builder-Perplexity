@@ -56,3 +56,28 @@ lamps out as lit, which is how the approved bookcase behaves (its boxes with the
 lit; ours 0.16 to 0.25). The rule's four points give the cupboard's middle about 0.07 0.06 0.06 with the lamps
 out, and the fire's light straight from its place, which no line from the fire to the case's front can carry.
 The tree's bounce for the unbaked things (0.01) was read on the breast's left cheek, the darkest face there is.
+
+## Drawing 1, first read (MEASURED 10:19, private, nothing committed)
+
+The mend of Decision (254) point 8(c) as built in private: the left bookcase's dark paint and books (kinds 4 and
+11, left of the case's right end and behind its front) take the four sheets' light of the left wall 0.2 m before
+the case's front at their own height, weighed as the room weighs its sheets, times one share, plus the lamps'
+fill; the gleam stays the rule's. One read at share 1, at the hero lens, look=all, S1-out's boxes:
+
+| picture | shelves | cupboard | the approved's |
+| --- | --- | --- | --- |
+| the hero lens, lit | 40.5 26.3 22.1 | 18.4 13.8 15.1 | S1e 24.1 19.4 15.3 and 16.3 16.9 15.6 |
+| the hero lens, lamps out | 11.2 7.0 7.7 | 5.3 4.4 6.1 | S1-out 14.8 11.8 11.2 and 10.1 10.7 12.8 |
+
+At share 1 the lit shelves stand over the bar (30.1 24.3 19.1 at the most) and both boxes with the lamps out stand
+under it (shelves from 11.1 8.9 8.4, cupboard from 7.6 8.0 9.6). The film's frames 1800, 1830 and 270 were not
+drawn. NOT READ yet: whether the room's corner shade (the rule's, set aside on every baked piece) still lies on
+the case in this block, which would darken both states alike; the block does not set it aside. That is the first
+thing to read when the drawing is taken up again.
+
+Laid down as a private patch at 10:21 by Decision (254) point 9; line A of the cost read goes first.
+
+## The row's rest for the next bake (Decision (254) point 8(d))
+
+The share is a rule and not the bake's truth. At the next bake the left bookcase's own front goes on the sheet
+as a piece of its own, and this rule goes.
