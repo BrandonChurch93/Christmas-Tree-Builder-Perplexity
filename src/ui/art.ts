@@ -9,7 +9,7 @@ export const LIGHT_SET: Readonly<Record<string, readonly string[]>> = {
   cool: ['#DCEBFF'],
   multi: ['#E0342B', '#2E9D52', '#2F6FD8', '#F0A630'],
   candy: ['#E0342B', '#FFF3E0', '#E0342B', '#FFF3E0'],
-  frost: ['#BFE3FF', '#EAF6FF'],
+  frost: ['#5AB4FF', '#EAF6FF'],
 };
 
 const ROOM: Readonly<Record<string, readonly [wall: string, floor: string]>> = {
