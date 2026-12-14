@@ -4,6 +4,7 @@ import { hypot } from '../src/core/exact';
 import { LOOK_WITH_ALL, lookFromAddress, lookSettings, setLook } from '../src/core/lookSettings';
 import { drawnTwigs, limbTips, sortTwigs, twigLevel, buildFraserTwigs } from '../src/world/tree/fraser';
 import { growTree, reachAt, TWIG_FLOATS } from '../src/world/tree/grow';
+import { crownShade } from '../src/world/tree/shade';
 import { buildTree } from '../src/world/tree/build';
 import { buildStandInTree } from '../src/world/tree/standin';
 import { KIND_BUD, KIND_FLAT_NEEDLE, KIND_NEEDLE, KIND_STEM, makeTwig } from '../src/world/tree/twig';
@@ -204,6 +205,63 @@ describe('the Fraser fir twigs on a tree', () => {
     // A list with no grown twig, and one twig alone: nothing to hold it against, so it is a tip.
     expect(limbTips({ twigCount: 0 } as never, new Float32Array(0)).length).toBe(0);
     expect(Array.from(limbTips({ twigCount: 1 } as never, new Float32Array([0.3, 1, 0.2, 1, 0, 0, 0.05])))).toEqual([1]);
+  });
+
+  it('keeps the crown\'s shade with the grown tree, equal to the byte to a fresh one (decision (187), point 3)', () => {
+    const bytes = (t: { image: { data: unknown } }): Buffer => Buffer.from(t.image.data as Uint8Array);
+    const fresh = (grown: Float32Array, light: typeof lookSettings.roomLight.living) => crownShade(grown, light.lights.map((l) => l.at));
+    const living = lookSettings.roomLight.living;
+    // Another light: the same four lamps, one of them stood elsewhere.
+    const other = { ...living, lights: living.lights.map((l, i) => (i === 0 ? { ...l, at: [l.at[0] + 0.5, l.at[1], l.at[2]] as [number, number, number] } : l)) } as unknown as typeof living;
+    setLook('fraser', true);
+    for (const word of LOOK_WITH_ALL) setLook(word, true);
+    const S = F.shade as { block: number };
+    const block = S.block;
+    try {
+      for (const heightFt of [6, 7.5]) {
+        const grown = growTree('fraser', heightFt, config.seed);
+        const cast = drawnTwigs(grown);
+        const want = fresh(cast, living);
+        // The first drawing works the shade out; the second takes the kept one: the very same numbers, not a copy.
+        const first = buildFraserTwigs(grown, config.seed);
+        const second = buildFraserTwigs(grown, config.seed);
+        expect(second.shade.lit.image.data).toBe(first.shade.lit.image.data);
+        expect(second.shade.sky.image.data).toBe(first.shade.sky.image.data);
+        for (const built of [first, second]) {
+          expect(bytes(built.shade.lit).equals(Buffer.from(want.lit))).toBe(true);
+          expect(bytes(built.shade.sky).equals(Buffer.from(want.sky))).toBe(true);
+          expect(built.shade.min.toArray()).toEqual([...want.min]);
+          expect(built.shade.size.toArray()).toEqual([want.nx * want.cell, want.ny * want.cell, want.nz * want.cell]);
+        }
+        if (heightFt !== 6) {
+          for (const built of [first, second]) built.dispose();
+          continue;
+        }
+        // Another light, another rule, other twigs: none takes the kept shade, and each is equal to a fresh one.
+        const lit = buildFraserTwigs(grown, config.seed, other);
+        expect(lit.shade.lit.image.data).not.toBe(first.shade.lit.image.data);
+        expect(bytes(lit.shade.lit).equals(Buffer.from(fresh(cast, other).lit))).toBe(true);
+        expect(bytes(lit.shade.lit).equals(Buffer.from(want.lit))).toBe(false);
+        S.block = block * 1.5;
+        const ruled = buildFraserTwigs(grown, config.seed, other);
+        expect(bytes(ruled.shade.lit).equals(Buffer.from(fresh(cast, other).lit))).toBe(true);
+        expect(bytes(ruled.shade.lit).equals(bytes(lit.shade.lit))).toBe(false);
+        S.block = block;
+        const even = buildFraserTwigs(grown, config.seed, living, false);
+        const evenWant = fresh(drawnTwigs(grown, false), living);
+        expect(bytes(even.shade.lit).equals(Buffer.from(evenWant.lit))).toBe(true);
+        expect(bytes(even.shade.sky).equals(Buffer.from(evenWant.sky))).toBe(true);
+        // And back: the first light and twigs again are worked out afresh (one shade is kept, the last), the same to the byte.
+        const back = buildFraserTwigs(grown, config.seed);
+        expect(bytes(back.shade.lit).equals(Buffer.from(want.lit))).toBe(true);
+        expect(bytes(back.shade.sky).equals(Buffer.from(want.sky))).toBe(true);
+        for (const built of [first, second, lit, ruled, even, back]) built.dispose();
+      }
+    } finally {
+      S.block = block;
+      for (const word of LOOK_WITH_ALL) setLook(word, false);
+      setLook('fraser', false);
+    }
   });
 
   it('draws real needles near the lens, nearest first, and a card only past the caps', () => {

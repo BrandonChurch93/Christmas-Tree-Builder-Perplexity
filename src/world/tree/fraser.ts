@@ -1034,6 +1034,33 @@ export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSetti
 /** The crown's shade of each tree whose real needles were built last, for what else lies in that crown. */
 const SHADES = new WeakMap<GrownTree, ShadeTextures>();
 
+/**
+ * The crown's shade as worked out last for a grown tree, kept with that tree (decision (187), point 3): its
+ * numbers, and what they were worked out from, the twigs that cast it, the lights' places and the shade's rule.
+ * Held by the tree itself, so it goes when the tree goes.
+ */
+const KEPT_SHADES = new WeakMap<GrownTree, { twigs: Float32Array; lights: readonly number[]; rule: string; shade: CrownShade }>();
+
+/**
+ * The shade of a tree's crown from the twigs that cast it and the lights' places: the kept one when it was worked
+ * out from the very same twigs, lights and rule, to the byte and the number, and a fresh one otherwise, which is
+ * then the one kept. So a tree drawn again (another trim, a topper put on, the same size asked once more) does not
+ * walk its crown again, and what is drawn is the same to the byte (tests/look-fraser.test.ts).
+ */
+function shadeKept(tree: GrownTree, twigs: Float32Array, lights: readonly (readonly [number, number, number])[]): CrownShade {
+  const places = lights.flatMap((at) => [at[0], at[1], at[2]]);
+  const rule = JSON.stringify(lookSettings.fraser.shade);
+  const kept = KEPT_SHADES.get(tree);
+  if (kept && kept.rule === rule && kept.lights.length === places.length && kept.lights.every((v, i) => Object.is(v, places[i])) && kept.twigs.length === twigs.length) {
+    let same = true;
+    for (let i = 0; i < twigs.length && same; i += 1) same = Object.is(kept.twigs[i], twigs[i]);
+    if (same) return kept.shade;
+  }
+  const shade = crownShade(twigs, lights);
+  KEPT_SHADES.set(tree, { twigs: twigs.slice(), lights: places, rule, shade });
+  return shade;
+}
+
 /** The shade of a tree's crown as its real needles drew it, or nothing when they were never built: the strand's wire reads it. */
 export function shadeOf(tree: GrownTree): ShadeTextures | undefined {
   return SHADES.get(tree);
@@ -1179,7 +1206,7 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
   // The look word `shoot`, a trial: a twig's stem is young wood where the limbs' wood is (the bark's youngWood, between the same two heights).
   const Y = lookSettings.fraser.limbForks.youngWood;
   const young: readonly [number, number] = forked && lookOn('shoot') ? [tree.highest - Y[0]!, tree.highest + Y[1]!] : [1e9, 2e9];
-  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, tips, forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round, young, tuftOf);
+  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, tips, forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round, young, tuftOf, undefined, tree);
   SHADES.set(tree, built.shade);
   return built;
 }
@@ -1295,8 +1322,10 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * under a topper, which stand last in the list (tuftTwigs): the number of the first, of the first that is needles
  * with no stem, of the first that is another twig laid again, and the two measures of a sleeve's room. `lightOf`
  * holds, by twig, the share of its light a twig is drawn in (see buildFirShoots); left out, every twig is drawn whole.
+ * `shadeFor` is the grown tree whose crown these twigs are: its shade is kept with it (shadeKept); left out, the
+ * shade is worked out here each time.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array, shadeFor?: GrownTree): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -1308,7 +1337,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The crown's own shade, from these twigs and this light. Twigs that are not a crown shade nothing.
   // A tuft under a topper casts none: it comes and goes with the topper, and the crown's shade is made once.
   const grownCount = Math.min(count, tuft[0]);
-  const shadow = crown ? crownShade(grownCount < count ? twigs.subarray(0, grownCount * TWIG_FLOATS) : twigs, light.lights.map((l) => l.at)) : undefined;
+  const casting = grownCount < count ? twigs.subarray(0, grownCount * TWIG_FLOATS) : twigs;
+  const places = light.lights.map((l) => l.at);
+  // A grown tree's crown keeps its shade with the tree (shadeKept); twigs of no tree have theirs worked out here.
+  const shadow = crown ? (shadeFor ? shadeKept(shadeFor, casting, places) : crownShade(casting, places)) : undefined;
   const data = new Float32Array(ROW * 4 * rows * 4);
   const variantOf = new Uint8Array(count);
   for (let i = 0; i < count; i += 1) {
