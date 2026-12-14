@@ -2,7 +2,7 @@
 // stand-in for the page (src/ui/units.ts), and where it is mounted: the live page only.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { UNITS_ALL, UNITS_WORD, unitsAddress, unitsOn } from '../src/app/realUnits';
+import { BACK_WORD, MODE_PROBE, MODE_WORD, UNITS_ALL, UNITS_WORD, backAddress, probeAddress, unitsAddress, unitsOn } from '../src/app/realUnits';
 import { copy } from '../src/ui/copy';
 import { UNDER_GAP, mountRealUnits, stepUnder } from '../src/ui/units';
 
@@ -76,7 +76,9 @@ describe('the Real units switch', () => {
     const { root, button, went } = mounted('https://site.example/?level=high#d=AbC');
     expect(root.kids).toHaveLength(1);
     expect(root.kids[0]).toMatchObject({ tag: 'div', className: 'hud', id: 'hud-review' });
-    expect(root.kids[0]!.kids).toEqual([button]);
+    // Row 144: Measure this device stands in the same holder, before the switch; the switch is last, at the right.
+    expect(root.kids[0]!.kids).toHaveLength(2);
+    expect(root.kids[0]!.kids[1]).toBe(button);
     expect(button).toMatchObject({ tag: 'button', type: 'button', className: 'pill review', attrs: { role: 'switch', 'aria-checked': 'false' }, dataset: { review: 'units' } });
     expect(button.kids.map((k) => k.textContent)).toEqual(['', 'Real units']);
     expect(copy.added.review.realUnits).toBe('Real units');
@@ -185,5 +187,100 @@ describe('the Real units switch under a notice', () => {
     expect(css).toContain('right:var(--inset);transition:transform .2s ease .2s}');
     expect(css).toMatch(/#toast\{[^}]*transition:opacity \.2s ease,transform \.2s ease;/);
     expect(css.split('data-under').length - 1).toBe(1);
+  });
+});
+
+// Row 144, a second review control: Measure this device. Its address rule, the button, and the probe's way back.
+describe('the address of Measure this device', () => {
+  it('adds mode=probe and look=all, keeps every other word in its order and spelling, and carries the way back', () => {
+    expect([MODE_WORD, MODE_PROBE, BACK_WORD]).toEqual(['mode', 'probe', 'back']);
+    expect(probeAddress('https://site.example/')).toBe('https://site.example/?mode=probe&look=all&back=');
+    expect(probeAddress('https://site.example/?level=high&still=2#d=AbC_-9')).toBe('https://site.example/?level=high&still=2&mode=probe&look=all&back=#d=AbC_-9');
+    expect(probeAddress('https://site.example/?busy=species:noble:40&a=%20b')).toBe('https://site.example/?busy=species:noble:40&a=%20b&mode=probe&look=all&back=');
+    // The look and mode words the page held are replaced once, and go along in the back word as they were.
+    expect(probeAddress('https://site.example/?look=fraser,room&level=low')).toBe('https://site.example/?level=low&mode=probe&look=all&back=look%3Dfraser%2Croom');
+    expect(probeAddress('https://site.example/?look=plain')).toBe('https://site.example/?mode=probe&look=all&back=look%3Dplain');
+    expect(probeAddress('https://site.example/?mode=live&look=all&x=1')).toBe('https://site.example/?x=1&mode=probe&look=all&back=mode%3Dlive%26look%3Dall');
+    // A back word already there is not carried twice.
+    expect(probeAddress('https://site.example/?back=look%3Dtrim&level=low')).toBe('https://site.example/?level=low&mode=probe&look=all&back=');
+    for (const address of ['https://site.example/', 'https://site.example/?look=fraser&level=low#d=Zz']) {
+      const search = new URLSearchParams(new URL(probeAddress(address)).search);
+      expect([search.get('mode'), search.get('look'), search.has('back')], address).toEqual(['probe', 'all', true]);
+      expect(unitsOn(new URL(probeAddress(address)).search), address).toBe(true);
+    }
+  });
+
+  it('gives the way back to the page as it was: the probe\'s words off, the page\'s own look and mode words back', () => {
+    for (const address of [
+      'https://site.example/',
+      'https://site.example/?level=high',
+      'https://site.example/a/?scene=blockout&level=low#d=Zz',
+      'https://site.example/?level=low&look=all',
+      'https://site.example/?level=low&look=plain#d=AbC?x',
+      'https://site.example/?busy=species:noble:40&a=%20b&look=fraser,room',
+      'https://site.example/?x=1&mode=live&look=trim',
+    ]) expect(backAddress(probeAddress(address)), address).toBe(address);
+    // A look word that stood before other words comes back after them: the same words, the same page.
+    expect(backAddress(probeAddress('https://site.example/?look=fraser&level=low'))).toBe('https://site.example/?level=low&look=fraser');
+  });
+
+  it('offers no way back from a probe page opened by its own address, and gives back nothing but look and mode words', () => {
+    expect(backAddress('https://site.example/?mode=probe')).toBeNull();
+    expect(backAddress('https://site.example/?mode=probe&look=fraser&level=low')).toBeNull();
+    expect(backAddress('https://site.example/?mode=probe&look=all&back')).toBe('https://site.example/');
+    expect(backAddress('https://site.example/?mode=probe&look=all&back=')).toBe('https://site.example/');
+    expect(backAddress('https://site.example/?level=low&mode=probe&look=all&back=level%3Dhigh%26look%3Dtrim%26still%3D9')).toBe('https://site.example/?level=low&look=trim');
+    expect(backAddress('https://site.example/?mode=probe&look=all&back=%E0%A4%A')).toBe('https://site.example/');
+  });
+});
+
+describe('Measure this device', () => {
+  it('stands at the left of the switch as a plain button, says its name, and one press loads the probe page', () => {
+    const { root, button, went } = mounted('https://site.example/?level=high&look=trim#d=AbC');
+    const measure = root.kids[0]!.kids[0]!;
+    expect(measure).not.toBe(button);
+    expect(measure).toMatchObject({ tag: 'button', type: 'button', className: 'pill review', dataset: { review: 'measure' } });
+    expect(measure.attrs.role).toBeUndefined();
+    expect(measure.kids.map((k) => k.textContent)).toEqual(['Measure this device']);
+    expect(copy.added.review.measure).toBe('Measure this device');
+    measure.heard.click!();
+    expect(went).toEqual(['https://site.example/?level=high&mode=probe&look=all&back=look%3Dtrim#d=AbC']);
+    // One press, one load, whichever control is pressed next.
+    measure.heard.click!();
+    button.heard.click!();
+    expect(went).toHaveLength(1);
+  });
+
+  it('does nothing once the switch has been pressed and the page is on its way out', () => {
+    const { root, button, went } = mounted('https://site.example/');
+    button.heard.click!();
+    root.kids[0]!.kids[0]!.heard.click!();
+    expect(went).toEqual(['https://site.example/?look=all']);
+  });
+
+  it('is named a review control in the code, lives in the switch\'s holder, and so is drawn by the live page alone', () => {
+    expect(read('src/app/realUnits.ts')).toContain('// A SECOND REVIEW CONTROL (row 144 of kit/REQUESTS.md)');
+    expect(read('src/ui/units.ts')).toContain('// A SECOND REVIEW CONTROL (row 144)');
+    // One mount for both: what keeps the switch off a film frame and a capture keeps this one off them too.
+    const units = read('src/ui/units.ts');
+    expect(units.split('holder.append(').length - 1).toBe(2);
+    expect(units.indexOf('holder.append(measure);')).toBeLessThan(units.indexOf('holder.append(button);'));
+    for (const file of ['src/ui/film.ts', 'src/ui/mount.ts', 'src/ui/steps.ts', 'src/ui/loader.ts']) expect(read(file).includes('probeAddress'), file).toBe(false);
+  });
+
+  it('the probe\'s last screen offers the way back only where its address holds one, by a button under Copy', () => {
+    const probe = read('src/app/probe.ts');
+    expect(probe).toContain("import { backAddress } from './realUnits';");
+    const end = probe.slice(probe.indexOf('function probeEnd('), probe.indexOf('export function showProbeCannotDraw('));
+    expect(end).toContain('const way = backAddress(location.href);');
+    expect(end).toContain('if (way !== null) {');
+    expect(end).toContain('location.assign(way);');
+    expect(end.indexOf('box.append(button);')).toBeLessThan(end.indexOf('box.append(back);'));
+    expect(end.indexOf('box.append(back);')).toBeLessThan(end.indexOf('box.append(block);'));
+    // Both ends of the probe page go through it: the measured one and the one of a browser that cannot draw.
+    expect(probe.split('probeEnd(').length - 1).toBe(3);
+    expect(copy.added.probe.back).toBe('Back to my tree');
+    // As tall as a finger needs, as Copy is.
+    expect(end).toContain('back.style.minHeight = `${touchPx}px`;');
   });
 });

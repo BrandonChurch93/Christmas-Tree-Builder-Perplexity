@@ -257,6 +257,8 @@ export const copy = {
       shotEnd: 'Back to my tree',
       /** A review control (row 94): the switch that loads the page with the real units in place of the stand-ins. */
       realUnits: 'Real units',
+      /** A second review control (row 144): it loads the probe page with every real unit on. */
+      measure: 'Measure this device',
     },
     /** The probe page (?mode=probe, src/app/probe.ts): it times the tree on a device and shows the result as text. */
     probe: {
@@ -270,6 +272,8 @@ export const copy = {
       copy: 'Copy result',
       copied: 'Copied',
       refused: 'Copying was not allowed here. The result is selected: copy it by hand and paste it into the chat.',
+      /** The way back to the page the probe was asked from by Measure this device (row 144). */
+      back: 'Back to my tree',
     },
   },
 } as const;

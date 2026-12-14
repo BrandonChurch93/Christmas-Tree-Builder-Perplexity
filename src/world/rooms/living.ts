@@ -17,7 +17,7 @@ import { clip, layFieldstone, polygonArea, type FaceRule } from './fieldstone';
 import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_TREE_ROUND } from './livingLight';
-import { lampsRule, roomSettings, type Rgb } from './roomSettings';
+import { lampsRule, ownProgram, roomPrograms, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
 /** The level the scene hands to setLevel with the lamps out (roomLevel in src/scenes/blockout.ts): the lamps layer is 0 there. */
@@ -114,7 +114,14 @@ varying vec3 vP;
 varying vec3 vN;
 varying vec3 vTint;
 varying vec2 vUv;
+// The surface's kind. A material that has a program of its own holds it as a constant (ROOM_KIND, set where the
+// material is made), so its program keeps that kind's lines alone; one that shares the program takes it at the
+// draw. The lines below read it by the one name either way.
+#ifdef ROOM_KIND
+const int uKind = ROOM_KIND;
+#else
 uniform int uKind;
+#endif
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
@@ -221,6 +228,9 @@ uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
 uniform vec3 uFillOver;
 uniform vec3 uFillPlaster;
+// uWallFall: the plaster walls' light at the ceiling, a share of what the rest gives, and how far under the
+// ceiling the whole stands again, metres.
+uniform vec2 uWallFall;
 uniform vec2 uFar;
 uniform vec3 uFarLevel[4];
 uniform vec4 uCeilingTakes;
@@ -903,8 +913,14 @@ void main() {
   vec3 lit = vec3(0.0), spec = vec3(0.0);
   // Layer 1, the lamps.
   vec3 a = vec3(0.0), s = vec3(0.0);
-  shine(uLampAt[0], uLampCol[0], 0.3, p, n, v, gloss, power, a, s);
-  shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
+  // The plaster and the ceiling lie whole on the baked sheets and have no gloss. Once the sheets have come, what
+  // the five rule lights give them is thrown away below (their light is the sheets', their gleam nothing), so
+  // they do not run the five. Until the sheets come they run them as every kind does.
+  bool ruled = !(uBaked > 0.5 && (uKind == 0 || uKind == 8));
+  if (ruled) {
+    shine(uLampAt[0], uLampCol[0], 0.3, p, n, v, gloss, power, a, s);
+    shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
+  }
   // The firebox stands in its own shadow: of the room's other light it takes a share only.
   float inRoom = (uKind == 3 || uKind == 17) ? uBrickRoom : 1.0;
   lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;
@@ -942,7 +958,7 @@ void main() {
     line = (atan((p.y - uFollow.y) / level) - atan((p.y - uFollow.y - body) / level)) / (level * body) * (dot(nearest, nearest) + uBrickLook.w);
   }
   if (upright) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);
-  else shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
+  else if (ruled) shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
   if (uKind == 3) a *= uBrickFire * uBrickHold * line;
   // The brick's light is the white body's: the fire's colour with a share of the body's core colour (uBrickBody:
   // green's and blue's gain by it, then how much more of the light a cheek takes).
@@ -955,7 +971,7 @@ void main() {
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);
-  shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
+  if (ruled) shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
   float inward = smoothstep(0.0, 0.5, dot(normalize(p - uWinAt), uWinIn));
   // The chair's back and arms stand between the window and its lap: by place, the hide under the arms' tops takes
   // a share only of the window's gleam (uHideLap: the share, up to which height, and from which height all). The
@@ -982,7 +998,7 @@ void main() {
   lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom * lap;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
-  shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
+  if (ruled) shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
   // And its glow that has bounced round the room, as the lamps, the fire and the window have theirs: the share the
   // bake holds on a face turned from the tree, weighed as the tree's sheet is.
   // The boards take a share only of the tree's gleam (uGleamOfTree): the rule knows the tree as one point, and one
@@ -1113,6 +1129,9 @@ void main() {
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
+    // The plaster of the walls is darker toward the ceiling than the bake and the fill leave it: its whole light
+    // falls evenly from its own level, so far under the ceiling, to a share of it at the ceiling (uWallFall).
+    if (uKind == 0 && an.y < 0.5) lit *= mix(uWallFall.x, 1.0, clamp((uRoom.y - p.y) / uWallFall.y, 0.0, 1.0));
     // A steep side of one of the chimney's stones is turned from its wall's face, and the sheets hold the light of
     // that face alone: by the turn the side takes none of the fire or the tree it is turned from. It takes the
     // light that has bounced round the room, the fire's, the night's and the tree's as the settings hold them, by
@@ -1276,15 +1295,20 @@ void main() {
   // and they are out when the lamps are out. A candle burns as it burns whatever the lamps are set to: its light
   // is one amount (uCandleLit), the one it had at the evening setting, and not a share of the lamps' level.
   if (uCandleReach > 0.0 && uCandleLit > 0.0) {
-    vec3 c = vec3(0.0);
-    for (int i = 0; i < 4; i++) {
-      vec3 d = uCandleAt[i] - p;
-      float far = length(d);
-      float near = 1.0 / (1.0 + (far * far) / (uCandleReach * uCandleReach));
-      // The mantel shades what lies under it: a candle lights only what stands above the mantel's top.
-      c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * smoothstep(-0.03, 0.02, p.y - uBeam.x - 0.5 * uBeam.y);
+    // The mantel shades what lies under it: a candle lights only what stands above the mantel's top. A place
+    // under it takes exactly nothing of the four and does not run them: the floor, the rug, the chair, the split
+    // logs, the hearth stone and the foot of every wall.
+    float over = smoothstep(-0.03, 0.02, p.y - uBeam.x - 0.5 * uBeam.y);
+    if (over > 0.0) {
+      vec3 c = vec3(0.0);
+      for (int i = 0; i < 4; i++) {
+        vec3 d = uCandleAt[i] - p;
+        float far = length(d);
+        float near = 1.0 / (1.0 + (far * far) / (uCandleReach * uCandleReach));
+        c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * over;
+      }
+      lit += c * uCandleCol * uCandleLit * shade;
     }
-    lit += c * uCandleCol * uCandleLit * shade;
     // Wax is not stone. Its side looks away from its own flame, yet the flame's light goes into the wax and it
     // glows in the flame's colour: a floor down the whole stick and a peak at its top, by how near the flame is
     // and by no facing.
@@ -1338,6 +1362,8 @@ uniform vec3 uHazeStreaks;
 // uHazeMiddle: the noise's level a drift's edge lies round (0.5 is the noise's own middle, as much drift as dark;
 // over it the drifts are fewer and the dark between them broader).
 uniform float uWindow, uBoughs, uHazeMiddle;
+// uNightFall: the night's light at the head of the view and at its foot, as shares of what the rest gives.
+uniform vec2 uNightFall;
 ${NOISE}
 void main() {
   float y = vUv.y;
@@ -1363,6 +1389,9 @@ void main() {
   float streaks = fbm(vUv * uHazeStreaks.xy + 4.0);
   float haze = mix(uHazeLay.y, uHazeLay.x, y) * (1.0 + uHazeLay.z * (2.0 * drift - 1.0) + uHazeStreaks.z * (2.0 * streaks - 1.0));
   c = mix(c, uHaze, clamp(haze, 0.0, 1.0));
+  // The night is lighter at the head of the view than at its foot, evenly between, as the approved room's panes
+  // are: the sky's glow stands over the dark of the trees and the ground.
+  c *= mix(uNightFall.y, uNightFall.x, y);
   gl_FragColor = vec4(c * uWindow, 1.0);
 }
 `;
@@ -2446,6 +2475,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
     uFillOver: { value: new THREE.Vector3(set.baked.fillDark.overMantel.ceiling, set.baked.fillDark.overMantel.across[0], set.baked.fillDark.overMantel.across[1]) },
     uFillPlaster: { value: new THREE.Vector3(set.baked.fillOnPlaster.upright, set.baked.fillOnPlaster.foot, set.baked.fillOnPlaster.corner) },
+    uWallFall: { value: new THREE.Vector2(set.baked.wallFall.ceiling, set.baked.wallFall.reach) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
     uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },
@@ -2482,12 +2512,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], cordwood: set.woodStack.wood, book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour, wax: set.candles.wax,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
+  const programs = roomPrograms();
   const surface = (kind: Kind): THREE.ShaderMaterial => {
     let m = made.get(kind);
     if (!m) {
       m = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: SURFACE,
+        // A kind with a program of its own holds its number in the text (roomSettings.ts, RoomPrograms). The
+        // uniform stays in the list either way, for the tools and the tests that read a material's kind.
+        defines: ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {},
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -3305,6 +3339,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         uFirs: { value: set.outside.trees.firs.map((k) => new THREE.Vector3(...k)) }, uGroundLay: { value: new THREE.Vector3(set.outside.groundLay.left, set.outside.groundLay.right, set.outside.groundLay.soft) },
         uHazeGrain: { value: new THREE.Vector3(set.outside.haze.drifts[0], set.outside.haze.drifts[1], set.outside.haze.edge) }, uBoughs: { value: set.outside.trees.snow }, uHazeMiddle: { value: set.outside.haze.middle },
         uHazeStreaks: { value: new THREE.Vector3(set.outside.haze.streaks[0], set.outside.haze.streaks[1], set.outside.haze.streaks[2]) },
+        uNightFall: { value: new THREE.Vector2(set.outside.nightFall.head, set.outside.nightFall.sill) },
       },
     });
     materials.push(outside);

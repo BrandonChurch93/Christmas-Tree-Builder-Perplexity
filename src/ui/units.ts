@@ -5,7 +5,11 @@
 //
 // It is mounted by the live page alone (src/main.ts), never by the film's interface (src/ui/film.ts) and never on a
 // capture page, so no film frame and no capture can hold it. It keeps no state and touches no saved copy.
-import { unitsAddress, unitsOn } from '../app/realUnits';
+//
+// A SECOND REVIEW CONTROL (row 144): "Measure this device", beside the switch in the same holder, at its left, so
+// the switch keeps its place. A press loads the probe page in the page's own frame with every real unit on
+// (probeAddress in src/app/realUnits.ts); the probe's last screen offers the way back. It leaves with the switch.
+import { probeAddress, unitsAddress, unitsOn } from '../app/realUnits';
 import { copy } from './copy';
 
 /** The little of the page's address the switch needs: where the page is, and the call that loads another address. */
@@ -39,7 +43,7 @@ export function stepUnder(notice: Box | null, pill: Box): number {
 
 const boxOf = (e: HTMLElement): Box => ({ left: e.offsetLeft, top: e.offsetTop, right: e.offsetLeft + e.offsetWidth, bottom: e.offsetTop + e.offsetHeight });
 
-/** Puts the switch into the interface's root, under the bar of the top right corner. Returns its button. */
+/** Puts the two review controls into the interface's root, under the bar of the top right corner. Returns the switch. */
 export function mountRealUnits(root: HTMLElement, at: UnitsAddress): HTMLButtonElement {
   const on = unitsOn(at.search);
   const holder = root.ownerDocument.createElement('div');
@@ -55,13 +59,27 @@ export function mountRealUnits(root: HTMLElement, at: UnitsAddress): HTMLButtonE
   const words = root.ownerDocument.createElement('span');
   words.textContent = copy.added.review.realUnits;
   button.append(words);
-  // One press, one load: a second press while the page is on its way out does nothing.
+  // One press, one load: a second press of either control while the page is on its way out does nothing.
   let gone = false;
   button.addEventListener('click', () => {
     if (gone) return;
     gone = true;
     at.assign(unitsAddress(at.href, !on));
   });
+  // Row 144: Measure this device. A plain button, not a switch: it leaves the page for the probe's.
+  const measure = root.ownerDocument.createElement('button');
+  measure.type = 'button';
+  measure.className = 'pill review';
+  measure.dataset.review = 'measure';
+  const says = root.ownerDocument.createElement('span');
+  says.textContent = copy.added.review.measure;
+  measure.append(says);
+  measure.addEventListener('click', () => {
+    if (gone) return;
+    gone = true;
+    at.assign(probeAddress(at.href));
+  });
+  holder.append(measure);
   holder.append(button);
   root.append(holder);
   // A notice that would lie over the switch (the phone, where both stand under the top bar): the switch steps down

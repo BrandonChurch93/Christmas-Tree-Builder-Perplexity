@@ -1,6 +1,7 @@
 // The probe page (?mode=probe, kit/REQUESTS.md row 52). A page that stands by itself: it draws the designed scene at
 // each quality level in turn, the best first, times the frames, and ends with the result as plain text a person can
 // select, one button that copies it and one line that says what to do with it. Nothing else of the interface is on it.
+// Asked from the live page by its review control Measure this device (row 144), it offers the way back to that page.
 // With look=fraser in the address the real fir is drawn; every switch of the address is read as the live page reads it,
 // since src/main.ts builds the scene before it hands over here.
 //
@@ -11,6 +12,7 @@ import type { FrameRequest, FrameStats, FrameSource } from '../core/renderer';
 import { lookOn } from '../core/lookSettings';
 import { LEVEL_ORDER, LONGEST_FRAME_MS, WARM_UP_SHARE, fpsOf, pixelRatioFor, startLevel } from '../scenes/levels';
 import { copy } from '../ui/copy';
+import { backAddress } from './realUnits';
 
 type Levels = Config['levels'];
 
@@ -321,6 +323,7 @@ const STYLE = `
 #probe h1{font-size:1rem;font-weight:400;letter-spacing:.17em;text-transform:uppercase}
 #probe p{margin-top:.6rem;font-size:1rem;line-height:1.4;color:var(--ink-2,rgba(244,236,221,.7))}
 #probe button{display:block;margin-top:1rem;padding:0 1.5rem;border-radius:999px;background:var(--gold,#D9AE6A);color:var(--on-gold,#1C140A);font-size:1rem;font-weight:500}
+#probe button[data-way="back"]{background:none;border:1px solid var(--line,rgba(244,236,221,.15));color:var(--ink,#F4ECDD)}
 #probe pre{margin-top:1rem;padding:1rem;border:1px solid var(--line,rgba(244,236,221,.15));border-radius:.75rem;background:rgba(244,236,221,.04);
   font:400 .8125rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;cursor:text}
 `;
@@ -382,7 +385,24 @@ function probeEnd(page: { box: HTMLDivElement; say: HTMLParagraphElement }, canv
       button.textContent = words.copied;
     }, refused);
   });
-  box.append(button, block);
+  box.append(button);
+  // Row 144: asked from the page by Measure this device, the probe offers the way back to that page as it was.
+  const way = backAddress(location.href);
+  if (way !== null) {
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.dataset.way = 'back';
+    back.textContent = words.back;
+    back.style.minHeight = `${touchPx}px`;
+    let gone = false;
+    back.addEventListener('click', () => {
+      if (gone) return;
+      gone = true;
+      location.assign(way);
+    });
+    box.append(back);
+  }
+  box.append(block);
   box.dataset.state = 'done';
   // The one thing to do next is under the keys at once.
   button.focus({ preventScroll: true });
