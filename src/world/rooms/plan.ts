@@ -134,7 +134,10 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
       { name: 'mantel', size: [1.61, 0.15, 0.22], at: [3.375, 1.335, 0.63], colour: 0x5a4c40 },
       { name: 'bookshelf right', size: [1.37, 2.6, 0.38], at: [4.765, 1.3, 0.19], colour: 0x3a3835 },
       { name: 'armchair', size: [1.2, 0.91, 1.2], at: [4.8, 0.455, 3.45], colour: 0x5d4b3f },
-      { name: 'rug', size: [2.54, 0.012, 1.6], at: [2.75, 0.006, 3.7], colour: 0x6b5852, flat: true },
+      // The rug's box is square to the room; the built room lays its mesh turned 5 degrees about this middle
+      // (roomSettings.living.rug.turn), so the two differ by some centimetres at the corners. The box is not
+      // the mesh. It lies where S1e's rug lies, read back onto the floor through the hero lens.
+      { name: 'rug', size: [2.54, 0.012, 1.6], at: [3.45, 0.006, 3.55], colour: 0x6b5852, flat: true },
       { name: 'wood stack', size: [0.5, 0.3, 0.35], at: [2.5, 0.15, 1.095], colour: 0x6a4a30 },
       { name: 'fire tools', size: [0.16, 0.7, 0.16], at: [4.05, 0.45, 0.62], colour: 0x1c1b1a },
       { name: 'snowfall', size: [0.02, 1.7, 1.05], at: [5.7, 1.425, 2.75], colour: 0x9fb6de, glow: 0.22, onSwitch: 1 },

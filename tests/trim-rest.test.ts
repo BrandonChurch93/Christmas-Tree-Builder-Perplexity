@@ -5,11 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setLook } from '../src/core/lookSettings';
 import { drawnTwigs } from '../src/world/tree/fraser';
 import { growTree, reachAt, TWIG_FLOATS, type GrownTree } from '../src/world/tree/grow';
-import { beadRest, restedBeads, type Crown } from '../src/world/trim/beadRest';
+import { beadRest, laidAsked, restedBeads, type Crown } from '../src/world/trim/beadRest';
 import { beadKinds, beadLinks, beadRuns } from '../src/world/trim/beadShape';
 import { buildGarland, garlandNearOf } from '../src/world/trim/build';
 import type { RealBeads } from '../src/world/trim/realBeads';
-import { GARLAND_FLOATS, garlandNear, garlandPiece, layNamedGarland, type GarlandRun } from '../src/world/trim/standin';
+import { GARLAND_FLOATS, garlandNear, garlandPiece, type GarlandRun } from '../src/world/trim/standin';
 import { setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
 afterEach(() => setTrimLook(null));
@@ -48,7 +48,7 @@ const cases: { name: string; drape: string; run: GarlandRun; twigs: Float32Array
 for (const [species, ft] of TREES) {
   const tree = growTree(species, ft, 20261210);
   const twigs = drawnTwigs(tree);
-  for (const drape of DRAPES) cases.push({ name: `${species} ${ft} ft ${drape}`, drape, run: layNamedGarland(tree, 'Crystal Beads', drape, 5), twigs, tree });
+  for (const drape of DRAPES) cases.push({ name: `${species} ${ft} ft ${drape}`, drape, run: laidAsked(tree, 'Crystal Beads', drape, 5), twigs, tree });
 }
 const rested = cases.map((c) => {
   const runs = beadRuns(c.run, STEP);
@@ -242,7 +242,7 @@ describe('the thread hung from rest to rest', () => {
       expect(twigs.length / TWIG_FLOATS).toBeGreaterThan(5000);
       const crown: Crown = { reach: (y) => reachAt(tree, y), floor: tree.lowest };
       for (const drape of DRAPES) {
-        const run = layNamedGarland(tree, 'Crystal Beads', drape, 5);
+        const run = laidAsked(tree, 'Crystal Beads', drape, 5);
         const runs = beadRuns(run, STEP);
         const kinds = beadKinds(runs, run.count);
         same(beadRest(run, runs, kinds, twigs, crown), beadRest(run, runs, kinds, twigs, crown, true), `the fir with its real shoots, ${drape}`);
@@ -253,10 +253,14 @@ describe('the thread hung from rest to rest', () => {
   });
 
   it('is what the garland is built on and what the rule of the hang places reads', () => {
-    const { tree, run } = hung[1]!;
-    const made = restedBeads(tree, run, STEP);
-    expect(made.rest.rests).toBeGreaterThan(0);
-    expect(sum(made.rest.places)).toBe(sum(hung[1]!.rest.places));
+    // Spiral and Cascade: the laid pieces themselves. Swag's beads stand on a string of their own (tests/trim-dip.test.ts).
+    for (const at of [0, 2]) {
+      const { tree, run, name } = hung[at]!;
+      const made = restedBeads(tree, run, STEP);
+      expect(made.run, name).toBe(run);
+      expect(made.rest.rests, name).toBeGreaterThan(0);
+      expect(sum(made.rest.places), name).toBe(sum(hung[at]!.rest.places));
+    }
   });
 });
 
@@ -287,7 +291,8 @@ describe('the links of beads that rest off their pieces', () => {
     const tree = growTree('fraser', 7.5, 20261210);
     const real = buildGarland(tree, 'Crystal Beads', 'Swag', 5) as RealBeads;
     setTrimLook(false);
-    const standIn = buildGarland(tree, 'Crystal Beads', 'Swag', 5);
+    // Swag's beads are one string wound aslant (decision (102)): the stand-in's count for Spiral, not its rings'.
+    const standIn = buildGarland(tree, 'Crystal Beads', 'Spiral', 5);
     expect(real.count).toBe(standIn.count);
     expect(real.rest.inside).toBe(0);
     expect(real.rest.were).toBeGreaterThan(0);
@@ -321,7 +326,7 @@ describe('the links of beads that rest off their pieces', () => {
 
 describe('the rule of what stands near a hang place', () => {
   const tree = growTree('fraser', 7.5, 20261210);
-  const run = layNamedGarland(tree, 'Crystal Beads', 'Swag', 5);
+  const run = laidAsked(tree, 'Crystal Beads', 'Swag', 5);
   const GAP = 0.006;
   // Rooms of a ball's size on and about every tenth laid piece, some of them farther out from the trunk.
   const rooms: { x: number; z: number; top: number; bottom: number; radius: number }[] = [];
@@ -337,32 +342,40 @@ describe('the rule of what stands near a hang place', () => {
     setTrimLook(false);
     for (const room of rooms) expect(garlandNearOf(tree, run, PIECE, room, GAP)).toBe(garlandNear(run, PIECE, room, GAP));
     setTrimLook(true);
-    const wood = layNamedGarland(tree, 'Wood Beads', 'Swag', 5);
+    const wood = laidAsked(tree, 'Wood Beads', 'Swag', 5);
     const piece = garlandPiece('Wood Beads');
     for (const room of rooms) expect(garlandNearOf(tree, wood, piece, room, GAP)).toBe(garlandNear(wood, piece, room, GAP));
   });
 
   it('reads the beads where they stand with the word on: a room is near when a bead\'s skin is within the gap of it, and only then', () => {
     setTrimLook(true);
-    const { kinds, rest } = restedBeads(tree, run, STEP);
+    // Swag's beads stand on their own string, not on the laid rings: the beads are counted on it.
+    const { kinds, rest, run: own } = restedBeads(tree, run, STEP);
+    expect(own.count).not.toBe(run.count);
+    expect(rest.places.length).toBe(own.count * 3);
     expect(rest.moved).toBeGreaterThan(0);
     let differ = 0;
     let near = 0;
+    let judged = 0;
     for (const room of rooms) {
       let least = Infinity;
-      for (let i = 0; i < run.count; i += 1) {
+      for (let i = 0; i < own.count; i += 1) {
         const dr = Math.max(Math.sqrt((rest.places[i * 3]! - room.x) * (rest.places[i * 3]! - room.x) + (rest.places[i * 3 + 2]! - room.z) * (rest.places[i * 3 + 2]! - room.z)) - room.radius, 0);
         const dy = Math.max(room.bottom - rest.places[i * 3 + 1]!, rest.places[i * 3 + 1]! - room.top, 0);
         least = Math.min(least, Math.sqrt(dr * dr + dy * dy) - (kinds[i] === 1 ? B.big : B.small) / 2);
       }
       const answer = garlandNearOf(tree, run, PIECE, room, GAP);
-      if (Math.abs(least - GAP) > 1e-6) expect(answer).toBe(least < GAP);
+      if (Math.abs(least - GAP) > 1e-6) {
+        expect(answer).toBe(least < GAP);
+        judged += 1;
+      }
       if (answer) near += 1;
       if (answer !== garlandNear(run, PIECE, room, GAP)) differ += 1;
     }
+    expect(judged).toBeGreaterThan(rooms.length - 10);
     expect(near).toBeGreaterThan(0);
     expect(near).toBeLessThan(rooms.length);
-    // The beads stand off their pieces, so the two answers part somewhere.
+    // The beads stand off the laid pieces, so the two answers part somewhere.
     expect(differ).toBeGreaterThan(0);
   });
 
@@ -372,7 +385,7 @@ describe('the rule of what stands near a hang place', () => {
     const { rest } = restedBeads(tree, run, STEP);
     expect(real.rest.most).toBe(rest.most);
     expect(real.rest.moved).toBe(rest.moved);
-    expect(restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', 'Swag', 5), STEP).rest).toBe(rest);
+    expect(restedBeads(tree, laidAsked(tree, 'Crystal Beads', 'Swag', 5), STEP).rest).toBe(rest);
     real.dispose();
   });
 });

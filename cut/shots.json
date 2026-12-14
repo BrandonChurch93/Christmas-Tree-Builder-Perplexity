@@ -185,7 +185,7 @@
    "look": [
     "S1-lights"
    ],
-   "shows": "400 bulbs light in a spiral from the bottom to the top over one bar, then twinkle.",
+   "shows": "600 bulbs light in a spiral from the bottom to the top over one bar, then twinkle.",
    "ui": "",
    "light": "A spark leads the chase up the string. Every bulb pulses when it reaches the top, then a sparkle pass.",
    "cues": [
@@ -563,7 +563,7 @@
     "focalMm": 60,
     "fStop": 4,
     "rig": "Dolly",
-    "move": "Dolly. One long push straight at a gold ball, from 1.2 m to 10 cm, slowing as it arrives.",
+    "move": "Dolly. One long push straight at a gold ball, from 1.2 m to 10 cm, slowing as it arrives. Where the hearth stands nearer the ball than 1.2 m on the lens's way, the push starts 5 cm before it.",
     "framing": "The ball centred. By 16.3 the ball fills the frame and the room mirrored in it is the picture.",
     "focus": "On the surface of the ball for the push, then pulled to the room in the reflection as it fills the frame."
    }

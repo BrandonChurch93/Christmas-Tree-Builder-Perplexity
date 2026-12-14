@@ -40,29 +40,6 @@ export function realTrimOn(): boolean {
   return typeof location !== 'undefined' && typeof location.search === 'string' && trimFromAddress(location.search);
 }
 
-// The trial words. A variant that is drawn to be ruled on stands behind a word of its own in the same list of the
-// address (?look=trim,dip): off unless its own word is there. `all` switches no trial on. With every trial off no
-// place moves. A test or a tool sets them by setTrimTrials; null hands the choice back to the page address.
-//   dip   the crystal beads' string wound aslant, each pass one broad dip between few rests (beads.rest.dip).
-export type TrimTrial = 'dip';
-let tried: readonly string[] | null = null;
-
-/** Switches trial words on by hand, these and no others; null hands the choice back to the page address. */
-export function setTrimTrials(words: readonly TrimTrial[] | null): void {
-  tried = words;
-}
-
-/** Whether an address asks for a trial: its own word in ?look=, never `all`. */
-export function trialFromAddress(search: string, word: TrimTrial): boolean {
-  return (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim()).includes(word);
-}
-
-/** True while a trial is on. */
-export function trimTrialOn(word: TrimTrial): boolean {
-  if (tried !== null) return tried.includes(word);
-  return typeof location !== 'undefined' && typeof location.search === 'string' && trialFromAddress(location.search, word);
-}
-
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -162,7 +139,7 @@ export const trimSettings = {
    * is drawn over a box's edge, and how far from the edge that reaches, so an edge catches the light and is no
    * razor line. soft and softWide: the few soft creases of a handled sheet, each a little lighter on one side and
    * darker on the other, and how wide one is. softOn: the share of them a top, a long side and an end carry:
-   * S1e's and B1's tops and long sides lie smooth, and the sheet is handled where it is folded.
+   * none, since S1e's and B1's tops and long sides lie smooth and an end shows its folds alone.
    * ribbon: its width as a share range of the box's shorter side, held between `least` and `most`; proud: how far
    * it lies over the paper; tight and sheen: how narrow and how strong the satin's sheen is; pale: how much of
    * the sheen is white; edge: how much darker its woven edges are; body: the share of a plain light the satin gives
@@ -233,7 +210,7 @@ export const trimSettings = {
       ] as readonly PackSlot[],
     },
     tone: 0.07,
-    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007, softOn: [0, 0, 1] as readonly [number, number, number] },
+    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007, softOn: [0, 0, 0] as readonly [number, number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
@@ -381,7 +358,8 @@ export const trimSettings = {
      * half a step along; `size` a hole's radius as a share of the step; `press` how far the metal round a hole
      * leans in, which is what catches a lamp as a point; `clear` how many steps from a ridge, a valley or the
      * edge stay whole; `dark` how much darker the inside reads through a hole with the glow off; `points` how
-     * bright the glow reads through a hole, times the glow's share (past share 1 by its root, as the faces); `told` the two grains (steps to one dot of
+     * bright the glow reads through a hole, times the glow's share (past share 1 by its root, as the faces) and
+     * times the face's own share of the glow (`glow.kept` on a face turned from it, 1 on one turned to it); `told` the two grains (steps to one dot of
      * the picture) the pattern fades between, to its own mean, so it never shimmers.
      * rows 44: read by eye off S1e's star, about 40 to 50 rows in its height. At 28 the holes stood as sparse rows of
      * dots along the arms' edges; at 44 they are a close field of points over each face, and at the hero's distance
@@ -431,7 +409,7 @@ export const trimSettings = {
    * hung thread comes half way to the middle of its two neighbours, so the thread lies round over a rest and turns
    * no corner there; `even` the most times the beads are set at even steps along the thread after some stood off a
    * shoot, so the bare thread between two beads is nowhere wider than a small bead.
-   * `dip`, the trial laying behind the word dip (off: nothing of it is read; ./beadDip.ts): a string that is wound
+   * `dip`, how Swag's beads hang (./beadDip.ts; Spiral and Cascade read nothing of it): a string that is wound
    * on round the trunk, not a ring, rests twice a round, at the two edges of the tree as the first view shows it,
    * and at its two ends. `first` is where one edge stands about the trunk from the front of the first view (a
    * quarter round), the other half a round on. The pass in front hangs from two rests of one height in one dip;
@@ -441,6 +419,20 @@ export const trimSettings = {
    * under which a rest by an end of the string is left out; `cuts` the cuts a pass is measured by; `even` stands
    * in place of the `even` above (6 left nine steps of the first view's fir wider than a small bead's rule, 12
    * none, MEASURED).
+   * `round` the rests a round: 2 as above; with 3 the rests stand a third of a round apart, the first at two
+   * thirds of `first` (a sixth of a round from the front, so the front's middle is the middle of a pass), every
+   * pass climbs its own share of the way up to the next round and dips.
+   * `boughs`, the second drawn variant, the one taken (decision (102)): with `on` the thread is drawn in to the boughs where they fall short of
+   * the crown's outline, and nowhere stands farther out than it did. A place on the thread has a bough under it
+   * where a shoot passes within `across` of it round the tree and `up` of it in height, no deeper in than `in`;
+   * the thread lies `stand` outside the outermost such shoot. A shoot carries the thread only where the thread
+   * lies on shoots for `hold` of its way: one tip that points out alone is passed by. A gap between two boughs
+   * narrower than `span` the thread spans; where no shoot is found for longer, it runs straight between the
+   * places beside it; into a wider hollow it goes by no more than `slope` of the way along it. `fair` is the
+   * length of thread over which that line is evened. With these numbers 50 of the hero's 852 beads stand farther
+   * than 50 mm from every shoot, 138 on the outline (MEASURED); slope 1 left 42 and drew the thread in at the
+   * edges in an S one can see.
+   * `cut` is how finely a shoot is read along its length. Off, the thread lies on the outline as the first variant.
    */
   beads: {
     seed: 20261213,
@@ -450,7 +442,13 @@ export const trimSettings = {
     cut: { big: [[16, 7], [8, 3], [6, 2]], small: [[8, 3], [5, 1], [4, 1]] } as Readonly<Record<'big' | 'small', readonly (readonly [number, number])[]>>,
     thread: { half: 0.0006, sides: [3, 3, 0] as readonly [number, number, number] },
     shapeFrom: [10, 4.5] as readonly [number, number],
-    rest: { clear: 0.001, stride: 0.001, most: 0.2, ease: 0.5, round: 0.04, fair: 12, passes: 24, swag: 46, slack: 1.1, deep: 2.5, soft: 0.01, least: 12, even: 6, lie: 2, dip: { first: Math.PI / 2, deep: 0.8, most: 0.3, end: 0.25, cuts: 128, even: 12 } },
+    /**
+     * The rests made ahead (./beadAhead.ts, decision (102) point 6): once a garland of beads is built, the rests a
+     * next change would ask for are made a part at a time while the page stands. `drapes`: the drapes whose rest is
+     * made with the same rows; `rows`: the rows more and less whose rest is made with the same drape.
+     */
+    ahead: { on: true, drapes: ['Spiral', 'Swag', 'Cascade'] as readonly string[], rows: [-1, 1] as readonly number[] },
+    rest: { clear: 0.001, stride: 0.001, most: 0.2, ease: 0.5, round: 0.04, fair: 12, passes: 24, swag: 46, slack: 1.1, deep: 2.5, soft: 0.01, least: 12, even: 6, lie: 2, dip: { first: Math.PI / 2, deep: 0.8, most: 0.3, end: 0.25, cuts: 128, even: 12, round: 2 as 2 | 3, boughs: { on: true, across: 0.015, up: 0.015, stand: 0.013, in: 0.3, hold: 0.1, span: 0.25, slope: 0.5, fair: 0.08, cut: 0.008 } } },
     /**
      * The glass, made by rule: nothing of the picture is read, so a bead costs one plain draw. `colour` the glass's
      * own, as linear light. `body` the share of the room's light, taken from both sides of a facet, that a facet

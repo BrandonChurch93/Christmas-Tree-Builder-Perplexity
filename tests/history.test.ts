@@ -152,14 +152,15 @@ describe('the design store', () => {
 
   it('counts one drag of a slider as one step', () => {
     const store = createDesignStore(first, base);
-    for (const lights of [410, 430, 470, 520, 600]) store.change((d) => ({ ...d, lights }), { merge: 'lights' });
+    // The drag ends away from the first design's own amount (600): a drag that ends where it began is no step.
+    for (const lights of [610, 630, 670, 720, 800]) store.change((d) => ({ ...d, lights }), { merge: 'lights' });
     store.commit();
-    expect(store.get().lights).toBe(600);
+    expect(store.get().lights).toBe(800);
     expect(store.depth().undo).toBe(1);
     expect(store.undo()).toBe(true);
     expect(store.get()).toEqual(first);
     expect(store.redo()).toBe(true);
-    expect(store.get().lights).toBe(600);
+    expect(store.get().lights).toBe(800);
   });
 
   it('starts a new step for the next drag, for another control and after an undo', () => {

@@ -9,7 +9,7 @@ import { growTree, hangPoint } from '../src/world/tree/grow';
 import { BULB_POOL_GLSL } from '../src/world/lights/pool';
 import * as THREE from 'three';
 import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbsFor, finishCode, hookOf, isQuilted, isRibbed, lacquerOf, ownFacesFor, pictureBytes, SHAPE_DROP, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
-import { ballShape, hookShape, MAT_SHEET, tabsRound } from '../src/world/ornaments/ballShape';
+import { ballShape, hookShape, MAT_SHEET, MAT_WIRE, slitTop } from '../src/world/ornaments/ballShape';
 import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
 import { ornamentSettings, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
@@ -109,19 +109,21 @@ describe('the real glass balls', () => {
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterHue', 'uGlitterIs', 'uGlitterOf', 'uGlitterRim',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uMatte', 'uMottle', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldGone', 'uOldMilk', 'uOldRim', 'uOldShare', 'uOldSize', 'uOldThin', 'uOldWall', 'uOldWorn', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldGone', 'uOldHaze', 'uOldIsles', 'uOldLeft', 'uOldMilk', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldThin', 'uOldWall', 'uOldWorn', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
-    // lay) and its own number (vWhat.y): never the place in the room, the lens or a frame's number.
+    // lay) and its own number (vWhat.y as it comes for a soft cloud; own, the whole number taken back out of it, for
+    // the seed of a hash): never the place in the room, the lens or a frame's number.
     const laid = text.split('\n').filter((line) => /(speck|cloud|dustSpecks|dustHairs)\(/.test(line) && !/^(float|vec3) \w+\(/.test(line.trim()) && !line.trim().startsWith('//'));
-    // Fifteen such lines: where the glitter's flakes are fewer, the mottling, the pits, the dust of the shoulder, the
-    // dark patches of the brass, the scuffed patch of the plain cup, the dust of the cap's top; and eight of the old
+    // Twenty such lines: where the glitter's flakes are fewer, the mottling, the pits, the dust of the shoulder, the
+    // pebbling of the crown's pressed tabs, the dark patches of the brass, the scuffed patch of the plain cup, the dust of the cap's top; and eleven of the old
     // silvering (the finish Mercury): where its spots are many and where its large ones stand, the two clouds that
-    // make the wider spots ragged, its spots at three widths, its chips.
-    expect(laid.length).toBe(15);
+    // make the wider spots ragged, its spots at three widths, its chips; and of its worn lacquer the clouds that
+    // tear the edge, the islands round it, the islands of lacquer left in it and the haze at the shoulder.
+    expect(laid.length).toBe(20);
     for (const line of laid) {
       if (/hash3\(/.test(line)) continue;
-      expect(line).toMatch(/vWhat\.y/);
+      expect(line).toMatch(/vWhat\.y|\bown\b/);
       expect(line).not.toMatch(/vWorld|cameraPosition|gl_FragCoord|uTakenAt/);
     }
     // With its share at 0 the dust is not drawn at all: both of its rules hand back nothing before they ask the grid.
@@ -248,7 +250,8 @@ describe('the real glass balls', () => {
     expect(to).toBeGreaterThan(from);
     const old = text.slice(from, to);
     // A mirror ball reads none of it: every line of the old silvering stands behind the finish's own word.
-    expect(old).toContain('if (old) seen = mix(seen, room(vWorld, way, uOldMilk.y), uOldMilk.x);');
+    expect(old).toContain('vec3 dim = old ? room(vWorld, way, uOldMilk.y) : seen;');
+    expect(old).toContain('if (old) seen = mix(seen, dim, uOldMilk.x);');
     expect(old).toContain('vec3 rimIs = old ? uOldRim : uRim;');
     expect(old).toContain('vec3 thin = old ? uOldWorn : uMottle;');
     const aged = old.slice(old.indexOf('if (old) {'));
@@ -262,7 +265,8 @@ describe('the real glass balls', () => {
     expect(aged.indexOf('uOldWall.z')).toBeGreaterThan(aged.indexOf('uOldChips.w'));
     // Spots at three widths and the chips, each left out where it is narrower than a pixel; no texture is read for
     // them and no clock: the room's two reads are the mirror's own and one soft copy.
-    expect((aged.match(/speck\(/g) ?? []).length).toBe(4);
+    expect((aged.match(/speck\(/g) ?? []).length).toBe(7);
+    expect((old.match(/room\(/g) ?? []).length).toBe(3);
     expect(aged).toContain('vec3 fineOf = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldCells);');
     expect(aged).not.toMatch(/texture|uTime|gl_FragCoord|cameraPosition/);
     // The settings: three widths from fine to coarse, each rarer than the last, and a spot is never brighter than
@@ -285,6 +289,76 @@ describe('the real glass balls', () => {
     expect(Q.wall.from).toBeGreaterThan(Q.wall.soft);
     expect(Q.wall.from).toBeLessThan(0.7);
     expect(Q.wall.gives).toBeLessThan(Q.milk.veil);
+    // The worn lacquer (the second variant): one ragged place of bare silver, a rule in the same place. How much
+    // of it a ball has and where it lies are numbers of the ball: every line of them reads the ball's own number.
+    for (const name of ['uOldBare', 'uOldBareIs', 'uOldSilver', 'uOldIsles', 'uOldLeft', 'uOldHaze']) expect(aged, name).toContain(name);
+    expect(aged).toContain('float wear = mix(uOldBare.x, uOldBare.y, hash3(vec3(own, 4.3, 5.1)));');
+    // Of the whole number the ball was given, taken back out of what a pixel is told: a number that is a last
+    // place off from one pixel to the next must not make a ball most worn here and not worn beside it.
+    // (The cure of Dec 13, 8:35 PM MT, on the lead's word of 7:48 PM MT: taken back once at the head of main, for
+    // every seed of a hash and not the wear's alone. A hash moves by 0.015 to 0.05 with a last place of the number,
+    // MEASURED, so a speck whose cell's hash lay that near its share was cut along a triangle. The gate: one line
+    // takes the number back, and no call that hashes a seed is handed the number as it comes: 15 seeds of specks,
+    // dust, hairs, flakes, scratches and scuffs, and the hash that turns the scuff.)
+    expect(text.split('float own = floor(vWhat.y / 0.37 + 0.5) * 0.37;').length).toBe(2);
+    const body = text.slice(text.indexOf('float own = floor(vWhat.y / 0.37 + 0.5) * 0.37;'));
+    let seeds = 0;
+    for (const name of ['speck', 'dustSpecks', 'dustHairs', 'flake', 'scratches', 'scuffLines']) {
+      for (let at = body.indexOf(`${name}(`); at >= 0; at = body.indexOf(`${name}(`, at + 1)) {
+        if (/[A-Za-z0-9_]/.test(body[at - 1] ?? '')) continue;
+        let deep = 0;
+        let end = at + name.length;
+        let comma = -1;
+        for (; end < body.length; end += 1) {
+          const c = body[end];
+          if (c === '(') deep += 1;
+          else if (c === ')') { deep -= 1; if (deep === 0) break; }
+          else if (c === ',' && deep === 1) comma = end;
+        }
+        const seed = body.slice(comma + 1, end);
+        expect(seed, body.slice(at, end + 1)).not.toContain('vWhat');
+        expect(seed, body.slice(at, end + 1)).toMatch(/^ own( \+ [0-9.]+( \* (low|\(low \+ 1\.0\)))?)?$/);
+        seeds += 1;
+      }
+    }
+    expect(seeds).toBe(15);
+    expect(body).toContain('hash3(vec3(own, 3.3, 8.1))');
+    expect(body).not.toMatch(/hash3\(vec3\(vWhat/);
+    expect(ageSeedOf({ seed: 396 })).toBeCloseTo(396 * 0.37, 9);
+    expect(aged).toContain('float reach = asin(sqrt(clamp(0.7225 * wear, 0.0, 1.0)));');
+    for (const line of aged.split('\n').filter((l) => /float (about|high) =/.test(l))) expect(line).toContain('hash3(vec3(own, ');
+    for (const line of aged.split('\n').filter((l) => /float torn =/.test(l))) expect(line).toContain('vWhat.y');
+    // Where the share of cells is none, no cell is asked.
+    expect(aged).toContain('isleFine * step(1e-3, ring) * speck(');
+    expect(aged).toContain('hazeFine * step(1e-3, haze) * speck(');
+    // It lies over the spots, which stay in it as islands of lacquer, under the chips and under the wall; the bare
+    // silver reads the soft copy and the soft light, never the clear mirror but for the glass's own face.
+    const worn = aged.indexOf('uOldSilver.rgb * (1.0 - thin.y * smoothstep(0.35, 0.8, m)) * mix(fallsOn(vWorld, n, uLods - 1.0), dim, uOldBare.z), bare)');
+    expect(worn).toBeGreaterThan(aged.indexOf('uOldGone.x'));
+    expect(worn).toBeLessThan(aged.indexOf('uOldChips.w'));
+    // Its edge is soft by a pixel at most a quarter of the place's half width, both ways alike, so a far ball wears
+    // no veil of silver past its place; and a cloud finer than two pixels to its cell is left out of the tearing.
+    expect(aged).toContain('float edge = uOldBareIs.y + min(0.5 * fwidth(field), 0.25);');
+    expect(aged).toContain('float bare = step(1e-3, wear) * (1.0 - smoothstep(1.0 - edge, 1.0 + edge, field));');
+    expect(aged).toContain('vec2 tornFine = 1.0 - smoothstep(0.25, 0.5, length(fwidth(b)) * uOldBareIs.x * vec2(2.6, 6.5));');
+    // A ball of the least share has none of it, neither islands nor haze.
+    expect((aged.match(/step\(1e-3, wear\)/g) ?? []).length).toBe(2);
+    expect(aged).toContain('* wear / max(uOldBare.y, 1e-3)');
+    // The settings: the share runs from O3's none to O1's 0.21, which is a place between a quarter and a half
+    // of the ball across; the bare silver is a grey, darker than the lacquer's veil is bright.
+    expect(Q.bare.share[0]).toBe(0);
+    expect(Q.bare.share[1]).toBeGreaterThanOrEqual(0.15);
+    expect(Q.bare.share[1]).toBeLessThanOrEqual(0.27);
+    const across = Math.sqrt(0.7225 * Q.bare.share[1]);
+    expect(across).toBeGreaterThan(0.25);
+    expect(across).toBeLessThan(0.5);
+    expect(Math.max(...Q.bare.silver) - Math.min(...Q.bare.silver)).toBeLessThan(0.3 * Math.max(...Q.bare.silver));
+    expect(Math.max(...Q.bare.silver)).toBeLessThan(1);
+    expect(Q.bare.mirror).toBeLessThanOrEqual(1);
+    expect(Q.bare.at[0]).toBeGreaterThan(-1);
+    expect(Q.bare.at[1]).toBeLessThanOrEqual(Q.bare.haze.from);
+    expect(Q.bare.isles.cells).toBeGreaterThan(Q.bare.cells);
+    expect(Q.bare.haze.cells).toBeGreaterThan(Q.bare.isles.cells);
   });
 
   it('draws the glitter finish from a field of the ball\'s own: a flake stays where it is and lies as it lies, whatever the lens does', () => {
@@ -308,7 +382,7 @@ describe('the real glass balls', () => {
     const glitter = text.slice(from, to);
     // The field is the ball's own: the place on the ball as the ball itself has it, and the ball's own number.
     expect(glitter).toContain('vec3 b = normalize(vField);');
-    expect(glitter).toContain('flake(b, cells, px * cells, n, side, up, eye, vWhat.y + 13.0 * low)');
+    expect(glitter).toContain('flake(b, cells, px * cells, n, side, up, eye, own + 13.0 * low)');
     expect(glitter).not.toMatch(/uTime|gl_FragCoord|uTakenAt|uWave/);
     // One flake: where it is in its cell, how it leans and how bright it is are numbers of its cell and the ball's
     // alone. Neither the lens nor the place in the room is read before the flake's mirrored line is.
@@ -394,29 +468,36 @@ describe('the real glass balls', () => {
         if (rise === 0) {
           expect(hook.length, `hang point ${o.at}`).toBeGreaterThanOrEqual(ornamentSettings.hook.short);
           expect(hook.length * 1000, `hang point ${o.at}`).toBeLessThan(8);
-          short.push(`${feet} ft ${o.at} ${(o as { design: string }).design} ${(hook.length * 1000).toFixed(1)}`);
+          short.push(`${feet} ft ${o.at} ${(o as { design: string }).design} ${o.size} ${(hook.length * 1000).toFixed(1)}`);
         } else expect(hook.length * 1000, `hang point ${o.at}`).toBeGreaterThan(7.5);
         expect(hook.length * 1000, `hang point ${o.at}`).toBeLessThan(9);
         if (Math.abs(hook.length - 0.008) < 1e-9) exact += 1;
         expect(hook.length, `hang point ${o.at}`).toBeLessThanOrEqual(before.length + 1e-12);
         seen[o.size] = (seen[o.size] ?? 0) + 1;
       });
-      // How many of the 20 hooks are seated is the fir's own, by where its stems stand: 18 on the tall tree and 17 on
-      // the short one on the fir of look 05aadad, 20 and 18 on the fir of look d43838c. On each it is as before the
-      // raise, which the line above holds hook by hook; this line holds that most of them are seated at all.
+      // How many of the hooks are seated is the fir's own, by where its stems stand: of the first 20 balls, 18 on
+      // the tall tree and 17 on the short one on the fir of look 05aadad, 20 and 18 on the fir of look d43838c; of
+      // the 48 balls and drops of the theme's fill for 600 bulbs, 48 on the tall tree and 43 on the short (44 with
+      // the fill for 400: MEASURED Dec 13, 8:05 PM MT). On each it is as before the raise, which the line above
+      // holds hook by hook; this line holds that most of them are seated at all: 40 of the 48 at least.
       // The first view's real ornaments: 10 Mercury in Mirror, 10 Matte in Satin, 10 Ribbed in Mirror, 9 Quilted
       // in Glitter and the 9 Teardrops in Mirror.
       expect(balls.length).toBe(48);
       expect(drops).toBe(9);
-      expect(seated, `${feet} ft`).toBeGreaterThanOrEqual(17);
+      expect(seated, `${feet} ft`).toBeGreaterThanOrEqual(40);
       console.log(`${feet} ft: ${seated} of ${balls.length} hooks seated; ${exact} of them on wires of 8 mm to the last place`);
     }
     // Each of the three sizes is among them.
     expect(Object.keys(seen).sort()).toEqual(['Large', 'Medium', 'Small']);
-    // Two keep a shorter wire today: a Matte ball of the tall tree and a Ribbed one of the short on 7.6 mm. The
+    // Two keep a shorter wire today: a Matte ball of the tall tree on 7.4 mm and the Small ball of the short at
+    // hang point 399 on 7.6 (7.6 both before the crown's loop was of thinner wire: the hook rests 0.27 mm higher in
+    // a Medium ball's loop and 0.32 in a Large one's, so a ball that keeps its place has a wire as much shorter, and
+    // a raised one hangs as much lower on its 8 mm; the one at 399 is Small and its plain cup's loop is as it was.
+    // The theme's fill for 600 bulbs hangs a Mercury ball there where the fill for 400 hung a Ribbed one: the
+    // point, the size and the wire are the same). The
     // Small drop of the short tree at hang point 118, on 6.2 mm under the Small ball's wide cup, hangs on 8 mm
     // since a drop's cap follows its glass (capWidth).
-    expect(short).toEqual(['7.5 ft 420 Matte 7.6', '6 ft 399 Ribbed 7.6']);
+    expect(short).toEqual(['7.5 ft 420 Matte Medium 7.4', '6 ft 399 Mercury Small 7.6']);
   });
 
   it('draws real in the fir only what is built: a design that is not built keeps its stand-in, in a built finish too; the ribbed ball alone wears ribs and the quilted one alone its diamonds', () => {
@@ -557,17 +638,30 @@ describe('the real glass balls', () => {
     expect(cap('Small')).toBe(true);
     expect(cap('Medium')).toBe(false);
     expect(cap('Large')).toBe(false);
-    // The two caps share their corners: the plain cup differs from the crown at corners of the sheet and nowhere else.
+    // The two caps share their corners: the plain cup differs from the crown at corners of the sheet and of the
+    // loop's wire (the crown's is the thinner) and nowhere else.
     for (const level of [0, 1, 2] as const) {
       const shape = ballShape(level);
       expect(shape.capPlain.length).toBe(shape.cap.length);
       let differs = 0;
+      let wire = 0;
+      const tops = [-Infinity, -Infinity];
       for (let k = 0; k < shape.mat.length; k += 1) {
         const same = [0, 1, 2].every((q) => shape.cap[k * 3 + q] === shape.capPlain[k * 3 + q]);
-        if (shape.mat[k] !== MAT_SHEET) expect(same).toBe(true);
+        if (shape.mat[k] !== MAT_SHEET && shape.mat[k] !== MAT_WIRE) expect(same).toBe(true);
         else if (!same) differs += 1;
+        if (shape.mat[k] === MAT_WIRE) {
+          wire += 1;
+          // Either loop's top is at one height: no corner of either stands over it.
+          const top = ornamentSettings.cap.tall + ornamentSettings.loop.over + ornamentSettings.loop.ring + ornamentSettings.loop.wire;
+          expect(shape.cap[k * 3 + 1]!).toBeLessThanOrEqual(top + 1e-6);
+          expect(shape.capPlain[k * 3 + 1]!).toBeLessThanOrEqual(top + 1e-6);
+          [tops[0], tops[1]] = [Math.max(tops[0]!, shape.cap[k * 3 + 1]!), Math.max(tops[1]!, shape.capPlain[k * 3 + 1]!)];
+        }
       }
       expect(differs).toBeGreaterThan(0);
+      expect(wire).toBeGreaterThan(0);
+      expect(tops[0]! - tops[1]!).toBeCloseTo(0, 6);
     }
   });
 
@@ -589,6 +683,10 @@ describe('the real glass balls', () => {
     // The cup is told from the crown by the sheet's own number (1.25 for 1), and each takes its own brass.
     expect(lines).toContain('bool cup = sheet && vWhat.x > 1.125;');
     expect(lines).toContain('vec3 metal = steel ? uSteel.rgb : (abs(fract(vWhat.x + 0.5) - 0.75) < 0.125 ? uCup : uBrass);');
+    // The crown's loop is of a darker wire than its sheet (O1's), the plain cup's is not: told by the same number.
+    expect(brass.wire).toBeGreaterThanOrEqual(0.6);
+    expect(brass.wire).toBeLessThan(1);
+    expect(lines).toContain('if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal *= uLoopKeeps;');
     // The loop over a plain cup is of the cup's brass: its wire is told as the sheet is (2.25 for 2).
     expect(readFileSync(new URL('../src/world/ornaments/balls.ts', import.meta.url), 'utf8')).toContain('vWhat = vec3(mat > 0.5 && mat < 2.5 ? mat + 0.25 * plain : mat, c.w, b.w);');
     expect(lines).toContain('vec4 dull = cup ? vec4(uCupIs.y, uCupIs.z, uDull.z, uCupIs.w) : uDull;');
@@ -600,52 +698,79 @@ describe('the real glass balls', () => {
     expect(falls).not.toMatch(/uTime|cameraPosition|gl_FragCoord|hash3/);
   });
 
-  it('wears a crown lower than it was under a loop taller than it was, the loop\'s top where it stood, and cuts the skirt into whole tabs', () => {
+  it('wears a crown lower than it was under a loop taller than it was, the loop\'s top where it stood, and cuts the skirt into nine tabs where it is drawn', () => {
     const C = ornamentSettings.cap;
     const O = ornamentSettings.loop;
-    // The film aims by the loop's top (loopOver) and the hook hangs by it (hookFoot), with or without a look word:
-    // the sums are the ones the cap of 0.72 and the loop of 0.42 over 0.2 gave, to the last bit, so that no ball,
-    // hook or lens moves.
+    // The film aims by the loop's top (loopOver), with or without a look word: the sum is the one the cap of 0.72
+    // and the loop of 0.42 over 0.2 gave, to the last bit, so that no ball or lens moves.
     expect(C.tall + O.over + O.ring + O.wire).toBe(0.72 + 0.2 + 0.42 + 0.042);
-    expect(C.tall + O.over + O.ring - O.wire).toBe(0.72 + 0.2 + 0.42 - 0.042);
     expect(C.tall).toBeLessThan(0.72);
+    // The wire is O1's, a third thinner than it was. With the top held, the place where the hook rests in the loop
+    // (hookFoot) stands 0.028 of the cap's radius higher than it did: 0.27 mm on a Medium ball, 0.32 on a Large.
+    expect(O.wire).toBe(0.028);
+    // The plain cup's loop is as it was, to the last bit: its top and the hook's place in it.
+    const K = C.cup.loop;
+    expect(C.tall + K.over + O.ring + K.wire).toBe(0.72 + 0.2 + 0.42 + 0.042);
+    expect(C.tall + K.over + O.ring - K.wire).toBe(0.72 + 0.2 + 0.42 - 0.042);
+    expect(C.tall + O.over + O.ring - O.wire - (0.72 + 0.2 + 0.42 - 0.042)).toBeCloseTo(0.028, 9);
     // What of the loop stands over the cap's top: 0.66 of the cap's radius before, 0.91 on O1.
     const over = O.over + O.ring + O.wire;
     expect(over).toBeGreaterThan(0.8);
     expect(over).toBeLessThanOrEqual(0.98);
     // The ring's foot is in either cap's top, the crown's and the plain cup's.
     expect(C.tall + O.over - O.ring - O.wire).toBeLessThan(Math.min(C.tall, C.cup.tall));
-    // The crown's side is straight and its foot stands at the ball's top, not on its shoulder: the neck of glass
-    // runs from inside the cap to under the top of the smallest ball that wears it.
-    expect(C.flare).toBe(1);
-    expect(C.under).toBeLessThan(0.05);
+    // The crown's height comes from below, its top held: 0.75 of its radius from the tabs' tips to its top (O1:
+    // 0.77 to 0.83). The tips lean out to lie on the shoulder: at their radius the glass of a Medium ball is not
+    // above them, and a Large ball's stands less than a twentieth of the cap's radius over them.
+    expect(C.tall + C.under).toBeCloseTo(0.75, 9);
+    expect(C.flare).toBeGreaterThan(1);
+    const glassOver = (size: string): number => {
+      const [r, c] = [ORNAMENT_WIDTH[size]! / 2, C.width[size]! / 2];
+      return C.under - (r - Math.sqrt(r * r - C.flare * c * C.flare * c)) / c;
+    };
+    expect(glassOver('Medium')).toBeLessThan(0.005);
+    expect(glassOver('Large')).toBeLessThan(0.05);
+    // The neck of glass runs from inside the cap to under the top of the smallest ball that wears it, and is
+    // narrower than the cap: it shows in the slits.
+    expect(C.neck).toBeLessThan(1);
     for (const size of ['Small', 'Medium', 'Large']) {
       const [r, c] = [ORNAMENT_WIDTH[size]! / 2, C.width[size]! / 2];
       expect(C.neckFoot * c, size).toBeGreaterThan(r - Math.sqrt(r * r - C.neck * c * C.neck * c));
     }
-    // Nine tabs at the near level, eight corners to each; seven at the middle one, four to each. The far level has
-    // too few corners round to carry a tab: its foot is straight.
-    expect([0, 1].map((level) => tabsRound(ornamentSettings.levels.shapes[level]!.cap))).toEqual([9, 7]);
-    const far = ballShape(2);
-    const farRound = ornamentSettings.levels.shapes[2].cap;
-    const farFoot: number[] = [];
-    for (let k = far.mat.length - 1; k >= 0 && farFoot.length < farRound; k -= 1) if (far.mat[k] === MAT_SHEET) farFoot.push(far.cap[k * 3 + 1]!);
-    for (const y of farFoot) expect(y).toBeCloseTo(-C.under, 6);
-    const shape = ballShape(0);
-    const round = ornamentSettings.levels.shapes[0].cap;
-    // The skirt's foot: the sheet's lowest corners are the tabs' tips, and its corners in a notch stand more than
-    // half the cap's height over them.
-    let low = Infinity;
-    for (let k = 0; k < shape.mat.length; k += 1) if (shape.mat[k] === MAT_SHEET) low = Math.min(low, shape.cap[k * 3 + 1]!);
-    expect(low).toBeCloseTo(-C.under, 6);
-    const foot: number[] = [];
-    for (let k = shape.mat.length - 1; k >= 0 && foot.length < round; k -= 1) if (shape.mat[k] === MAT_SHEET) foot.push(shape.cap[k * 3 + 1]!);
-    expect(foot.length).toBe(round);
-    const notch = Math.max(...foot);
-    expect(notch + C.under).toBeGreaterThan(0.5 * (C.tall + C.under));
-    expect(foot.filter((y) => y > notch - 1e-6).length).toBe(9);
-    // A tab is broad: most of the foot's corners stand at the tips' height, or near it.
-    expect(foot.filter((y) => y < -C.under + 0.1 * (notch + C.under)).length).toBeGreaterThanOrEqual(round - 3 * 9);
+    // The skirt is a plain round sheet at every level: its foot is level, at the tabs' tips. The tabs are not in
+    // its corners.
+    for (const level of [0, 1, 2] as const) {
+      const shape = ballShape(level);
+      const round = ornamentSettings.levels.shapes[level]!.cap;
+      const foot: number[] = [];
+      for (let k = shape.mat.length - 1; k >= 0 && foot.length < round; k -= 1) if (shape.mat[k] === MAT_SHEET) foot.push(shape.cap[k * 3 + 1]!);
+      expect(foot.length, String(level)).toBe(round);
+      for (const y of foot) expect(y).toBeCloseTo(-C.under, 6);
+      let low = Infinity;
+      for (let k = 0; k < shape.mat.length; k += 1) if (shape.mat[k] === MAT_SHEET) low = Math.min(low, shape.cap[k * 3 + 1]!);
+      expect(low).toBeCloseTo(-C.under, 6);
+    }
+    // The slits end under the rolled rim, more than half the crown's height over the tips, and a row of the
+    // sheet's corners stands at their end.
+    expect(slitTop()).toBeCloseTo(-C.under + C.scallop, 9);
+    expect(slitTop()).toBeLessThan(C.tall - C.roll - C.rim * 2.4);
+    expect(slitTop() + C.under).toBeGreaterThan(0.5 * (C.tall + C.under));
+    const near = ballShape(0);
+    let atSlit = 0;
+    for (let k = 0; k < near.mat.length; k += 1) if (near.mat[k] === MAT_SHEET && Math.abs(near.cap[k * 3 + 1]! - slitTop()) < 1e-6) atSlit += 1;
+    expect(atSlit).toBe(ornamentSettings.levels.shapes[0].cap);
+    // The tabs are a rule where the sheet is drawn: nine round, cut through where a cut is wider than a pixel
+    // and a half and darkened where it is narrower, each tab turned flat and pressed. The plain cup has none.
+    const text = ballFragment();
+    expect(C.tabs.count).toBe(9);
+    const lines = text.split('\n').map((line) => line.trim());
+    expect(lines).toContain('if (sheet && !cup && vField.y < uTabs.z + 0.04 && uTabs.x > 0.5) {');
+    expect(lines).toContain('if (d < 0.0 && high < 0.7 * uTabs.w && gap > 1.5 * px) discard;');
+    expect(lines).toContain('pressed *= 1.0 - uTabsIs.w * clamp(0.5 - d / px, 0.0, 1.0) * min(1.0, gap / px);');
+    const rule = text.slice(text.indexOf('float pressed = 1.0;'), text.indexOf('float facing = max(dot(n, eye), 0.0);', text.indexOf('float pressed = 1.0;')));
+    expect(rule).toContain('bosses(at)');
+    // No clock, no chance and no lens in it, and no picture read: the cap's own place and the ball's own number.
+    expect(rule).not.toMatch(/uTime|cameraPosition|gl_FragCoord|hash3|texture|vWorld/);
   });
 
   it('keeps one ball with its hardware at 5,800, 1,062 and 198 triangles at the three levels', () => {
