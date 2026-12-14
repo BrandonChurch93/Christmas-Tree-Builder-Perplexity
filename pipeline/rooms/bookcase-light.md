@@ -252,3 +252,15 @@ mauve. The mend named, not built: the right case's level carried by a level of i
 Frame time of the first view (1920 by 1080, one sample, least of four draws): 4431 ms before in one take; 4471,
 4466 and 4528 ms after in three. The door panels' level streaks are the paint's grain and not the lift's: row
 by row on one panel, the slow fall taken out, ours 0.32 of 255 and S1e's 0.13.
+
+## The right case and the tree's light (row 149): what the shader says, read before the drawing of (311) and (312)
+
+The right case is one of the room's things lit by rule, not by the baked sheets. The tree lights it as one
+point by the rule's own line (times `layers.tree.onThings` and the tree's weight beside the lamps), and the
+second baked layer reaches it only as the tree's bounce. MEASURED at the hero lens, right shelves, red: a share
+of 2 on the baked layer alone moved the lit box by 1.6 and the box with lamps out by 2.1; a share of 3 on the
+tree's whole light there moved them by 10.1 and 26.7. So the share stands on the whole light, by the lead's
+word (312), and the cupboard's paint goes darker so that the case stays one piece.
+
+Per unit of share, red (REASONED from the two reads, a straight line): lit 25.3 and 5.1 a share; lamps out
+3.5 and 13.4 a share. With the lamps out the right shelves are nearly all the tree's.
