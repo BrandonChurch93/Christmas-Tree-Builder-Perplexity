@@ -9,6 +9,10 @@
 // picture sits in the frame. With the panel at the left the camera steps to the side, as in the first view. Above a
 // sheet it cannot step down to the floor, so the lens's picture is moved up in the frame instead (`shift`), the way a
 // view camera's lens is shifted: the horizon stays level and upright lines stay upright.
+//
+// The frame knows no room. Where its camera would stand in the living room's left wall, or nearer than 5 cm to the
+// wall's line, the scene steps it to the side and shifts the picture back across (stepInsideLeftWall,
+// src/scenes/walls.ts): still level and square to the back wall, and the tree where this file puts it.
 import { verticalFovDeg } from '../film/lens';
 import { freeArea, pickLayout, LANDSCAPE_MIN_ASPECT, type FreeArea, type LayoutName } from '../ui/layout';
 import { topperBoxOf } from '../world/trim/build';

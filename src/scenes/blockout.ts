@@ -39,7 +39,7 @@ import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
 import { pickAt, placeOf, seatsOf, type HangSeat, type Sight } from './pointing';
-import { hiddenFor, wallsOpenedFor } from './walls';
+import { hiddenFor, stepInsideLeftWall, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -371,6 +371,13 @@ export interface TrimCalls {
    * carries it is told the room's light alone by setLevel; a part that does not is told the one number as before.
    */
   setGlow?(share: number): void;
+  /**
+   * The share of a garland's length that is drawn, 0 to 1, and the end it is drawn from (setDrawn of the real
+   * garland, src/world/trim/realBeads.ts). The film tells it in every drawn moment: the share its look gives while
+   * the garland is drawn on (S08: `fx.head` is 'garland' and `fx.headAt` the share), from the top, and 1 at every
+   * other time, as the app does. At 1 the garland is whole, as it is when it is never told.
+   */
+  setDrawn?(share: number, from?: 'top' | 'foot'): void;
 }
 
 /**
@@ -709,6 +716,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let starTurn = 0;
   // The clock the film hands the lights (its look's lightClock); null in the app, where the lights take the scene's own.
   let lightsClock: number | null = null;
+  // The share of the garland the film has drawn on, from its top (S08: the look's `fx.headAt` while `fx.head` is
+  // 'garland'); 1, the whole garland, in every other shot and in the app.
+  let garlandDrawn = 1;
+  // What of the room the balls' picture shows, as the balls were last told it: the room, its two switches and the
+  // lamps. A change is told to the balls by name (`stale`), which is what takes the picture anew at a level that
+  // takes it once (ornamentSettings.picture.onceAt); a steady frame tells nothing.
+  let ballsRoom = '';
   let filmFrame: FilmFrame | null = null;
   let card: EndCard | null = null;
   let print: PhotoPrint | null = null;
@@ -765,6 +779,12 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       if (ballsWaited >= BALLS_WAIT_FRAMES) endBallsWait('end');
       else ballsWaited += 1;
     }
+    const roomNow = `${r.room}|${r.switches[0] ? 1 : 0}${r.switches[1] ? 1 : 0}|${lampsNow()}`;
+    if (roomNow !== ballsRoom) {
+      // The first word (a scene just opened) is of no change: the balls take their picture at their build.
+      if (ballsRoom !== '') ornaments.part?.stale();
+      ballsRoom = roomNow;
+    }
     ornaments.part?.setLevel(dressed);
     ornaments.part?.setTime(time);
     ornaments.part?.setWhole(whole);
@@ -789,6 +809,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       part.setRoomLight?.({ lamps, fire });
     };
     tellTrim(garland.part);
+    garland.part?.setDrawn?.(garlandDrawn, 'top');
     garland.part?.setLevel(dressed);
     // A topper with its own light apart (setGlow) takes the room's light by its level and its glow by the share:
     // 0 with the glow off, 1 on the page, 1 and the burst in the film. Any other takes both in the one number.
@@ -1041,7 +1062,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     return frameBetween(freeGlide.from, to, share);
   };
-  const ownCamera = (): FramedCamera => viewFrom(firstNow(), tree.height, view);
+  // The visitor's lens belongs in the room, as the film's does: a view that would stand in the left wall, or nearer its
+  // line than the film's lens may, steps to its right until it stands inside, and the lens's shift keeps the tree where
+  // the frame put it (stepInsideLeftWall, src/scenes/walls.ts). The lens stays level across and square to the back wall.
+  const ownCamera = (): FramedCamera =>
+    stepInsideLeftWall(roomPlan(moment.room.room), viewFrom(firstNow(), tree.height, view), frameFor ? frameFor.width / frameFor.height : HERO_ASPECT);
   // The whole tree as rings about the trunk, for its box in the window. Measured again only when the tree or what it carries changes.
   let ringsKey = '';
   let ringsKept: Ring[] | null = null;
@@ -1228,6 +1253,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         starAbove = f.look.topperAbove;
         starTurn = f.look.topperTurn;
         lightsClock = f.look.lightClock;
+        garlandDrawn = f.look.fx.head === 'garland' ? Math.min(1, Math.max(0, f.look.fx.headAt)) : 1;
         view = f.view;
         lampsFrom = null;
         draw(f.moment);
@@ -1250,6 +1276,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         starAbove = 0;
         starTurn = 0;
         lightsClock = null;
+        garlandDrawn = 1;
         dipMaterial.color.setHex(0x000000);
         dipMaterial.blending = THREE.NormalBlending;
         draw(momentNow());

@@ -17,7 +17,14 @@ in vec2 bead; // the first bead across and the second, in metres
 in float part; // 0 the first bead, 1 the second, 2 the thread
 uniform vec2 uDrawn; // the garland is drawn from this share of its length to this one
 uniform vec2 uSmall; // a big bead's share of the picture's height under which it is drawn wholly as from far, and over which not at all
+uniform vec3 uFarAt; // the far view of a string: a big bead's share of the picture's height under which its rule is whole, and from which it does nothing; how much broader a bead is drawn there
+uniform float uFarOwn; // 1 in the page's own picture, 0 in a picture a glass ball mirrors: the far view's rule goes by the bead's size on the screen
+uniform vec2 uFarSeam; // the far view's seam, the small bead between two big ones: the share of the broadening it takes, the share of its light it keeps
 flat out float vSmall;
+flat out float vFar;
+flat out vec4 vOwn;
+flat out vec3 vOwnB; // a second line of the bead's own, for its white dots
+flat out vec2 vOwnTwo; // two numbers more of the bead's own, by its number along the string: how its blot is stretched, how large it is // a line of the bead's own, the same at all its corners, and 1 for the small bead of a link
 out vec3 vWorld;
 out vec3 vBall;
 out float vPart;
@@ -25,11 +32,27 @@ flat out vec3 vFacet;
 flat out vec3 vSeed;
 void main() {
   float lone = bead.y > 0.0 ? 0.0 : 1.0;
-  vec3 own;
-  if (part < 0.5) own = position * bead.x;
-  else if (part < 1.5) own = link.xyz + position * bead.y;
-  else own = link.xyz * (position.x - 0.5 * lone) + vec3(0.0, position.y, position.z);
   mat4 placed = modelMatrix * instanceMatrix;
+  // How small the bead is in the picture: its share of the picture's height, the same for every lens and every size of picture.
+  vec4 middle = viewMatrix * placed * vec4(part < 0.5 ? vec3(0.0) : link.xyz * (part < 1.5 ? 1.0 : 0.5), 1.0);
+  float tall = max(bead.x, bead.y) * projectionMatrix[1][1] / (2.0 * max(-middle.z, 1e-4));
+  vSmall = 1.0 - smoothstep(uSmall.x, uSmall.y, tall);
+  // The string from far (S1-G at the hero's distance): its beads read broader than their glass is, each about
+  // its own middle, which does not move.
+  vFar = (1.0 - smoothstep(uFarAt.x, uFarAt.y, tall)) * uFarOwn;
+  // The small bead between two big ones is the string's seam from far: it takes its own share of the broadening.
+  float lesser = bead.y > 0.0 && (part < 0.5 ? bead.x : bead.y) < 0.6 * max(bead.x, bead.y) ? 1.0 : 0.0;
+  float broad = 1.0 + uFarAt.z * vFar * mix(1.0, uFarSeam.x, lesser);
+  vec2 who = vec2(float(gl_InstanceID) * 3.0 + part * 0.5, 91.0);
+  // The bead's own line, by its number along the string and turned as the bead is placed: a place on the bead,
+  // which goes with the bead and not with the screen or the lens.
+  vOwn = vec4(normalize(mat3(placed) * (vec3(hash1(who), hash1(who + vec2(17.0, 5.0)), hash1(who + vec2(3.0, 29.0))) * 2.0 - 1.0 + 1e-4)), lesser);
+  vOwnB = normalize(mat3(placed) * (vec3(hash1(who + vec2(61.0, 2.0)), hash1(who + vec2(23.0, 37.0)), hash1(who + vec2(11.0, 71.0))) * 2.0 - 1.0 + 1e-4));
+  vOwnTwo = vec2(hash1(who + vec2(41.0, 13.0)), hash1(who + vec2(7.0, 53.0)));
+  vec3 own;
+  if (part < 0.5) own = position * (bead.x * broad);
+  else if (part < 1.5) own = link.xyz + position * (bead.y * broad);
+  else own = link.xyz * (position.x - 0.5 * lone) + vec3(0.0, position.y, position.z);
   vec4 world = placed * vec4(own, 1.0);
   mat3 turn = mat3(placed);
   vWorld = world.xyz;
@@ -39,10 +62,6 @@ void main() {
   // Three numbers of the facet alone: the same at its three corners, since they carry the one normal.
   vec2 cell = vec2(normal.x * 4096.0 + float(gl_InstanceID) * 3.0 + part * 0.5, normal.y * 2048.0 + normal.z * 1024.0);
   vSeed = vec3(hash1(cell), hash1(cell + vec2(17.0, 5.0)), hash1(cell + vec2(3.0, 29.0)));
-  // How small the bead is in the picture: its share of the picture's height, the same for every lens and every size of picture.
-  vec4 middle = viewMatrix * placed * vec4(part < 0.5 ? vec3(0.0) : link.xyz * (part < 1.5 ? 1.0 : 0.5), 1.0);
-  float tall = max(bead.x, bead.y) * projectionMatrix[1][1] / (2.0 * max(-middle.z, 1e-4));
-  vSmall = 1.0 - smoothstep(uSmall.x, uSmall.y, tall);
   gl_Position = link.w < uDrawn.x || link.w > uDrawn.y ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * viewMatrix * world;
 }`;
 
@@ -55,6 +74,16 @@ in float vPart;
 flat in vec3 vFacet;
 flat in vec3 vSeed;
 flat in float vSmall;
+flat in float vFar;
+flat in vec4 vOwn;
+flat in vec3 vOwnB;
+flat in vec2 vOwnTwo;
+uniform vec4 uFarBlot; // the far view's blot: how far from the bead's middle it may lie, the two shares of the half breadth its edge eases between, how far it is varied by the bead (0: round and one size)
+uniform vec3 uFarBlotTone; // the tone the bead's light is drawn by inside the blot
+uniform vec4 uFarGlint; // the far view's white dots, three at the bead's own places: how far out, the two shares of the half breadth a dot's edge eases between, how many times lighter
+uniform vec2 uFarSeam; // the small bead between two big ones: the share of the broadening it takes, the share of its light it keeps
+uniform vec4 uFarLook; // the far view of a string: the share of the facets' flashes that is kept, the share of the body's light, how far the facets are evened, the share of the white point
+uniform vec3 uFarTone; // and the tone its light is drawn by
 uniform vec4 uWhole; // from far: the share of what stands behind that the whole bead hides, the lamps' light spread over it, its white point, how narrow
 uniform vec3 uGlass;
 uniform vec4 uBody; // the share of the room's light a facet gives, how far facets differ, what the edge adds, from how far out
@@ -141,7 +170,35 @@ void main() {
   vec3 glass = uGlass * tint;
   // Laid over the picture behind: the light the bead gives of its own, and the share of that picture it hides.
   float whole = max(cover, uWhole.x * vSmall);
-  colour = vec4(glass * ((around * uBody.x + filled + spread * (uWhole.y * vSmall)) * whole + around * (uBody.z * rim)) * stands + sky + (lamps + glints * uBulbs.x) * tint + window + point * (uWhole.z * vSmall), max(whole, min(dot(point, vec3(0.3333)) * uWhole.z * vSmall, 1.0)));
+  // The string from far: a bead's facets are too small to flash one by one, so of their flashes only a share is
+  // kept, they stand even beside each other, and the bead reads as one pearl of its body's light.
+  // Where the rule does nothing each share is 1 and every sum stands in its old order, so no dot differs.
+  float even = mix(stands, 1.0, uFarLook.z * vFar);
+  float kept = mix(1.0, uFarLook.x, vFar);
+  float pointed = uWhole.z * vSmall * mix(1.0, uFarLook.w, vFar);
+  vec3 given = glass * ((around * uBody.x + filled + spread * (uWhole.y * vSmall)) * whole + around * (uBody.z * rim)) * (even * mix(1.0, uFarLook.y, vFar)) + sky * kept + (lamps + glints * uBulbs.x) * (tint * kept) + window * kept + point * pointed;
+  // Glass from far (S1-G at the first view): a bead is no even pearl. The dark of the tree stands in it as one
+  // cool blot, somewhere inside and at another place in each bead; across the middle from it a small glint;
+  // and the small bead between two big ones is the darker seam. All of it by the same one rule (vFar), each
+  // share 1 where the rule does nothing. The blot and the glint lie on the bead as the eye sees it: flatAt is
+  // where this place of the ball stands on the bead's disc, in half breadths; lean is the bead's own line there.
+  vec3 flatAt = ball - view * dot(ball, view);
+  vec3 lean = vOwn.xyz - view * dot(vOwn.xyz, view);
+  // The blot is no round dot: along the bead's own line it is stretched or pressed, and it is larger or smaller,
+  // both by the bead's own two numbers, so that no two beads carry the same mark.
+  vec3 off = flatAt - lean * uFarBlot.x;
+  vec3 ownLine = normalize(lean + vec3(1e-4, 2e-4, 3e-4));
+  float run = dot(off, ownLine);
+  float stretch = exp2(uFarBlot.w * (vOwnTwo.x * 2.0 - 1.0));
+  float reach = length(vec2(run / stretch, length(off - ownLine * run) * stretch)) * exp2(0.5 * uFarBlot.w * (vOwnTwo.y * 2.0 - 1.0));
+  float blot = (1.0 - smoothstep(uFarBlot.y, uFarBlot.z, reach)) * vFar;
+  // The white of the glass is small dots toward the ring, not one patch on the middle: three places of the
+  // bead's own, one across the middle from the blot and two on its second line.
+  vec3 leanB = vOwnB - view * dot(vOwnB, view);
+  float nearest = min(length(flatAt + lean * uFarGlint.x), min(length(flatAt - leanB * uFarGlint.x), length(flatAt + leanB * uFarGlint.x)));
+  float glint = (1.0 - smoothstep(uFarGlint.y, uFarGlint.z, nearest)) * vFar;
+  vec3 marked = mix(vec3(1.0), uFarBlotTone, blot) * (mix(1.0, uFarGlint.w, glint * (1.0 - blot)) * mix(1.0, uFarSeam.y, vFar * vOwn.w));
+  colour = vec4(given * mix(vec3(1.0), uFarTone, vFar) * marked, max(whole, min(dot(point, vec3(0.3333)) * uWhole.z * vSmall * mix(1.0, uFarLook.w, vFar), 1.0)));
 }`;
 
 /** The beads' material and what the scene sets on it. */
@@ -151,6 +208,8 @@ export interface BeadGlass {
   drawn: THREE.Vector2;
   /** Says which of the three shapes is drawn: the window's facet is as wide as that shape's cut. */
   setShape(shape: 0 | 1 | 2): void;
+  /** Says whether the picture now drawn is the page's own (true) or one a glass ball mirrors (false): the far view's rule of a string holds in the page's own only. */
+  setOwn(own: boolean): void;
   /** The garland is let go. The kept material stays for the next garland; one made for this garland alone goes. */
   free(): void;
 }
@@ -189,6 +248,14 @@ export function beadGlass(light: TrimLight): BeadGlass {
     uWindowWhite: { value: G.window.white },
     uSmall: { value: new THREE.Vector2(G.small.from[0], G.small.from[1]) },
     uWhole: { value: new THREE.Vector4(G.small.see, G.small.lamps, G.small.point, G.small.tight) },
+    uFarAt: { value: new THREE.Vector3(G.string.from[0], G.string.from[1], G.string.broad) },
+    uFarOwn: { value: 1 },
+    uFarLook: { value: new THREE.Vector4(G.string.flashes, G.string.body, G.string.even, G.string.point) },
+    uFarTone: { value: new THREE.Vector3(G.string.tone[0], G.string.tone[1], G.string.tone[2]) },
+    uFarBlot: { value: new THREE.Vector4(G.string.blot.at, G.string.blot.wide[0], G.string.blot.wide[1], G.string.blot.vary) },
+    uFarBlotTone: { value: new THREE.Vector3(G.string.blot.tone[0], G.string.blot.tone[1], G.string.blot.tone[2]) },
+    uFarGlint: { value: new THREE.Vector4(G.string.glint.at, G.string.glint.wide[0], G.string.glint.wide[1], G.string.glint.gain) },
+    uFarSeam: { value: new THREE.Vector2(G.string.seam.broad, G.string.seam.light) },
   };
   // Laid over what is drawn before it (the light it gives is whole, the picture behind keeps what the bead does not hide);
   // the beads still write how far they stand, so a nearer bead hides a farther one and the lens knows them.
@@ -217,6 +284,9 @@ export function beadGlass(light: TrimLight): BeadGlass {
     drawn,
     setShape(shape) {
       window.set(G.window.from[shape]![0], G.window.from[shape]![1], G.window.gain, G.window.most);
+    },
+    setOwn(own) {
+      uniforms.uFarOwn!.value = own ? 1 : 0;
     },
   };
 }

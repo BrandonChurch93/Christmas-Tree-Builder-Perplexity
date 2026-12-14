@@ -787,19 +787,23 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(u.uLogTop.value).toBe(1);
   });
 
-  it('draws thin outer tongues round the flame, wider and taller than its body and weaker, by the app clock alone', () => {
+  it('draws the thin of a tongue as its orange, weaker than its body and with no sheet behind it, by the app clock alone', () => {
     const thin = roomSettings.living.flame.thin;
-    expect(thin).toEqual({ wider: 1.25, strong: 0.26, taller: 0.64, rim: 0.4 });
-    expect(thin.wider).toBeGreaterThan(1);
-    expect(thin.taller).toBeLessThan(1);
+    expect(thin).toEqual({ deep: 0.012, strong: 0.25, white: 0.015, rim: 0.6 });
+    // The thin edge is a few millimetres deep, far under a tongue's half breadth, and the white begins deeper in.
+    expect(thin.deep).toBeGreaterThan(0);
+    expect(thin.deep).toBeLessThan(roomSettings.living.flame.tongues.ground[0] / 2);
+    expect(thin.white).toBeGreaterThan(0);
     expect(thin.strong).toBeLessThan(0.5);
+    expect(thin.rim).toBeGreaterThan(thin.strong);
+    expect(thin.rim).toBeLessThan(1);
     expect(livingText).toContain('float dense = f * mix(uThin.w, 1.0, f) + uThin.y * veil * (1.0 - f);');
     expect(livingText).toContain('gl_FragColor = vec4(c * dense * uBright * uFlame, 1.0);');
     const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
     expect(flame).not.toMatch(/random|Date|performance/);
     expect(flame).toContain('uTime');
     // A sheet is gathered at its foot, swells to its whole breadth a quarter up, and fades to nothing before its
-    // own side: body and outer tongues alike, so no flame ends in a straight edge.
+    // own side: body, thin edge and licks alike, so no flame ends in a straight edge.
     expect(roomSettings.living.flame.form).toEqual({ foot: 0.1, swell: 0.25, side: 0.2 });
     expect(flame).toContain('float gather = mix(uForm.x, 1.0, smoothstep(0.0, uForm.y, y));');
     expect(flame).toContain('float side = 1.0 - smoothstep(1.0 - uForm.z, 1.0, abs(x));');
@@ -810,7 +814,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // noise's level, cut by a comb) is gone, and its two levels with it.
     expect(flame).toContain('float wavers = x + 0.3 * (n2 - 0.5) * y;');
     expect(flame).toContain('float deep = min((width - abs(wavers)) * uShape.x, max(tongues(q, uTongue.x, uTall.x, uSeed), tongues(q, uTongue.y, uTall.y, uSeed + 11.3)));');
-    expect(flame).toContain('float f = smoothstep(0.0, uSharp * uShape.x, deep) * smoothstep(0.0, 0.06, y) * side;');
+    // The white body begins the thin edge's depth inside the outline of the tongues and the licks together.
+    expect(flame).toContain('float all = max(deep, licks(vec2(xl * uShape.x, y * uShape.y), uSeed + 5.7));');
+    expect(flame).toContain('float thin = uThin.x * uShape.z;');
+    expect(flame).toContain('float f = smoothstep(0.0, uSharp * uShape.x, all - thin) * smoothstep(0.0, 0.06, y) * side;');
     expect(flame).not.toContain('float body = ');
     expect(flame).not.toContain('uSharp.');
     expect(flame).not.toContain('smoothstep(0.3, 0.7,');
@@ -822,9 +829,24 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const core = roomSettings.living.flame.core;
     expect(core[2] / core[0]).toBeGreaterThan(0.66);
     expect(core[1]).toBeGreaterThan(core[2]);
-    // The outer tongues are the same leaves drawn wider and taller, and end at their own side as the body does.
-    expect(flame).toContain('float deepOut = min(((1.0 - yo) * (0.5 + 0.5 * nl) * gather * uBody.x * uThin.x - abs(waversOut)) * uShape.x, max(tongues(qo, uTongue.x, uTall.x, uSeed), tongues(qo, uTongue.y, uTall.y, uSeed + 11.3)));');
-    expect(flame).toContain('float veil = smoothstep(0.0, uSharp * uShape.x, deepOut) * smoothstep(0.0, 0.06, y) * side;');
+    // The orange is the tongue's own thin edge: it comes on from nothing at the tongue's outline and is whole
+    // where the body begins. No second set of tongues stands behind the body, so there is no sheet of orange.
+    expect(flame).toContain('float veil = clamp(all / thin, 0.0, 1.0) * smoothstep(0.0, 0.06, y) * side;');
+    expect(flame).toContain('vec3 c = mix(uEdge, uCore, smoothstep(0.25, 0.9, f * (1.0 - uBody.y * y)) * smoothstep(0.0, uThin.z * uShape.z, all - thin));');
+    expect(flame).not.toContain('deepOut');
+    expect(flame).not.toContain('waversOut');
+    expect((flame.match(/tongues\(q/g) ?? []).length).toBe(2);
+    const room = buildLivingRoom(roomPlan('living'));
+    const sheets: THREE.ShaderMaterial[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && m.uniforms && m.uniforms.uReach) sheets.push(m);
+    });
+    for (const m of sheets) {
+      expect((m.uniforms.uThin!.value as THREE.Vector4).toArray()).toEqual([thin.deep, thin.strong, thin.white, thin.rim]);
+      expect(m.uniforms.uThin).toBe(sheets[0]!.uniforms.uThin);
+    }
+    room.dispose();
   });
 
   it('stands the flame larger in its sheets and cuts it into more points, by the settings and the app clock alone', () => {
@@ -877,7 +899,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('makes the flame of leaf tongues that stand on the wood, each as broad as a share of its own height', () => {
     const set = roomSettings.living.flame;
     const t = set.tongues;
-    expect(t).toEqual({ ground: [0.075, 0.05], tall: [0.75, 0.35], broad: 0.6, turns: 4, sinks: 0.35, rate: 3 });
+    expect(t).toEqual({ ground: [0.042, 0.03], tall: [0.533, 0.249], broad: 0.55, turns: 4.5, sinks: 0.9, rate: 3 });
     // Large tongues and small ones between them: the small stand closer and lower.
     expect(t.ground[1]).toBeLessThan(t.ground[0]);
     expect(t.tall[1]).toBeLessThan(t.tall[0]);
@@ -932,14 +954,25 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       expect(m.blending).toBe(THREE.CustomBlending);
       expect(m.blendDst).toBe(THREE.OneFactor);
     });
-    // With the lamps out the fire is low and slimmer than it is short, and the sheets' measures follow.
+    // With the lamps out the fire is low and slimmer than it is short, and the sheets' measures follow. A tongue
+    // takes the share lowSlim of its sheet's slimming in its own form (at 1 it took all of it and the low fire
+    // was thin needles side by side), and the tallest tongue reaches the share lowTall of its sheet: one flame.
+    expect(set.lowSlim).toBe(0.5);
+    expect(set.lowTall).toBe(0.65);
+    expect(set.lowTall).toBeGreaterThan(t.tall[0]);
+    expect(set.lowTall).toBeLessThanOrEqual(1);
     room.setLamps(0);
     flames.forEach((m, i) => {
       const shape = m.uniforms.uShape!.value as THREE.Vector3;
       expect(shape.x).toBeCloseTo(sheets[i]!.scale.x / 2, 12);
       expect(shape.y).toBeCloseTo(sheets[i]!.scale.y, 12);
-      expect(shape.z).toBeCloseTo(set.lowWide / set.low, 12);
+      expect(shape.z).toBeCloseTo(1 + (set.lowWide / set.low - 1) * set.lowSlim, 12);
+      expect(shape.z).toBeLessThan(1);
+      expect((m.uniforms.uTall!.value as THREE.Vector4).toArray()).toEqual([set.lowTall, t.tall[1], t.sinks, t.turns]);
     });
+    // Back at evening the tongues stand as the settings have them, to the last digit.
+    room.setLamps(0.62);
+    for (const m of flames) expect((m.uniforms.uTall!.value as THREE.Vector4).toArray()).toEqual([t.tall[0], t.tall[1], t.sinks, t.turns]);
     const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
     expect(flame).toContain('float tongues(vec2 q, float ground, float tall, float seed) {');
     // No stretch of ground is broader than the sheet's half breadth: a narrow sheet still holds a tongue.
@@ -1094,12 +1127,12 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);');
   });
 
-  it('ends every tongue under the firebox\'s head and lets the outer tongues lean and sway, by the app clock alone', () => {
+  it('ends every tongue under the firebox\'s head and lets slim licks rise, lean and sway, each born and ended by fading, by the app clock alone', () => {
     const set = roomSettings.living;
     const { lean, reach } = set.flame;
     expect(lean.out).toBeGreaterThan(0);
     expect(lean.sway).toBeGreaterThan(0);
-    // The outer tongues parted sooner by a number of the old comb; they are leaves of their own now.
+    // The outer tongues that leaned here are gone; the licks lean and sway by the same two numbers.
     expect(Object.keys(lean)).toEqual(['out', 'sway']);
     expect(reach.under).toBeGreaterThanOrEqual(0.1);
     expect(reach.fade).toBeGreaterThan(0);
@@ -1126,8 +1159,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       expect((u.uReach!.value as THREE.Vector2).y).toBe(reach.fade);
       expect((u.uLean!.value as THREE.Vector2).toArray()).toEqual([lean.out, lean.sway]);
     });
-    // The surface lets nothing through above that height, the body and the outer tongues alike.
-    expect(livingText).toContain('veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - combl), uReach.x - uReach.y * (1.0 - combl), y);');
+    // The surface lets nothing through above that height, the body and its thin edge alike.
+    expect(livingText).toContain('veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - comb), uReach.x - uReach.y * (1.0 - comb), y);');
     expect(livingText).toContain('f *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - comb), uReach.x - uReach.y * (1.0 - comb), y);');
     // The lean and the sway are read off the place and the app's clock, nothing else.
     expect(livingText).toContain('float xl = x - (uLean.x * clamp(x * 3.0, -1.0, 1.0) + uLean.y * (vnoise(vec2(uSeed * 5.1 + y * 2.0, uTime * 0.9)) - 0.5)) * y;');
@@ -1139,6 +1172,61 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const after = [0.21, 0.25, 0.2, 0.18, 0.2, 0.2, 0.19, 0.18];
     expect(Math.max(...before)).toBeLessThan(0.06);
     for (const under of after) expect(under).toBeGreaterThanOrEqual(reach.under);
+    // The licks: slim flames that rise beside and between the points, each born and ended by fading.
+    {
+      const set = roomSettings.living.flame;
+      const licks = set.licks;
+      expect(licks).toEqual({ ground: 0.03, long: 0.5, slim: 0.075, rate: 1.2, from: 0.05, climb: 0.55 });
+      // A lick is slim: far longer than broad. One shorter than thin.deep over slim is thinner than the thin edge
+      // everywhere and so never white.
+      expect(licks.slim).toBeLessThan(0.15);
+      expect(set.thin.deep / licks.slim).toBeCloseTo(0.16, 12);
+      // It climbs out of the fire in one life and stays inside its sheet.
+      expect(licks.from + licks.climb).toBeLessThan(1);
+      expect(licks.rate).toBeGreaterThan(0);
+      const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
+      expect(flame).toContain('float licks(vec2 q, float seed) {');
+      // Its time is the app's clock alone: one life after another, each at a place of its own.
+      expect(flame).toContain('float life = uTime * uLick.w * (0.75 + 0.5 * own.x) + own.y * 10.0;');
+      expect(flame).toContain('float born = floor(life);');
+      expect(flame).toContain('float age = life - born;');
+      // Its length is nothing at its birth and nothing at its end, so it never comes or goes inside one thirtieth;
+      // and it is as long as its sheet is high where it stands.
+      expect(flame).toContain('float len = uLick.y * uShape.y * stand * (0.6 + 0.4 * now.y) * smoothstep(0.0, 0.3, age) * (1.0 - age * age);');
+      const step = (age: number): number => {
+        const t = Math.min(1, Math.max(0, age / 0.3));
+        return t * t * (3 - 2 * t);
+      };
+      const length = (age: number): number => step(age) * (1 - age * age);
+      expect(length(0)).toBe(0);
+      expect(length(1)).toBe(0);
+      // A thirtieth of a second into the fastest life or before its end a lick has under a tenth of its length.
+      expect(length((licks.rate * 1.25) / 30)).toBeLessThan(0.1);
+      expect(length(1 - (licks.rate * 1.25) / 30)).toBeLessThan(0.1);
+      expect(flame).toContain('deep = max(deep, uLick.z * uShape.z * len * sqrt(v) * (1.0 - v) * 2.598 - abs(q.x - mid));');
+      expect(flame).not.toMatch(/random|Date|performance/);
+      const room = buildLivingRoom(roomPlan('living'));
+      const sheets: THREE.ShaderMaterial[] = [];
+      room.group.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+        if (m && m.uniforms && m.uniforms.uReach) sheets.push(m);
+      });
+      expect(sheets.length).toBe(set.sheets.length);
+      room.setLamps(0.62);
+      for (const m of sheets) {
+        expect((m.uniforms.uLick!.value as THREE.Vector4).toArray()).toEqual([licks.ground, licks.long, licks.slim, licks.rate]);
+        expect((m.uniforms.uRises!.value as THREE.Vector2).toArray()).toEqual([licks.from, licks.climb]);
+        expect(m.uniforms.uLick).toBe(sheets[0]!.uniforms.uLick);
+        expect(m.uniforms.uRises).toBe(sheets[0]!.uniforms.uRises);
+      }
+      // A low fire throws no licks, so with the lamps out it is one flame.
+      room.setLamps(0);
+      for (const m of sheets) expect((m.uniforms.uLick!.value as THREE.Vector4).y).toBe(0);
+      room.setLamps(0.62);
+      for (const m of sheets) expect((m.uniforms.uLick!.value as THREE.Vector4).y).toBe(licks.long);
+      room.dispose();
+  
+    }
   });
 
   it('lets the brick\'s glow follow the flame and the coals pulse, by the app clock alone', () => {
@@ -1355,11 +1443,41 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.dispose();
   });
 
+  it('lets the plaster walls\' whole light fall toward the ceiling, evenly over its reach, and touches nothing under it', () => {
+    // Decision (265) point 4, one drawing. At the hero lens, lit, the red of one box on the wall by the left drape
+    // by thirds from the top stood 177 184 188 where the approved's stands 167 178 192, and stands 169 181 188;
+    // the box's mean moved by 4.0 3.9 3.5 of 255. It lies over the corner shade of the test below and is its own
+    // pair: outside it a word first.
+    const fall = roomSettings.living.baked.wallFall;
+    expect(fall).toEqual({ ceiling: 0.79, reach: 0.6 });
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    expect((u.uWallFall!.value as THREE.Vector2).toArray()).toEqual([0.79, 0.6]);
+    const height = (u.uRoom!.value as THREE.Vector3).y;
+    room.dispose();
+    // The plaster's kind alone, on the walls and not on a face that lies level, after every baked layer and the
+    // fill are summed: the whole light, whatever the state.
+    const line = '    if (uKind == 0 && an.y < 0.5) lit *= mix(uWallFall.x, 1.0, clamp((uRoom.y - p.y) / uWallFall.y, 0.0, 1.0));';
+    expect(livingText.split('uWallFall.x').length - 1).toBe(1);
+    expect(livingText.indexOf(line)).toBeGreaterThan(livingText.indexOf('      + fill;\n'));
+    expect(livingText.indexOf(line)).toBeLessThan(livingText.indexOf('    shade = 1.0;\n  }'));
+    // The same sum by hand: the share at the ceiling, the whole at the reach and everywhere under it.
+    const at = (under: number): number => fall.ceiling + (1 - fall.ceiling) * Math.min(Math.max(under / fall.reach, 0), 1);
+    expect(at(0)).toBe(fall.ceiling);
+    expect(at(fall.reach)).toBe(1);
+    expect(at(height)).toBe(1);
+    expect(at(fall.reach / 2)).toBeCloseTo((1 + fall.ceiling) / 2, 12);
+    expect(fall.ceiling).toBeLessThan(1);
+    expect(fall.reach).toBeLessThan(height / 2);
+  });
+
   it('shades the lamps\' fill on the plaster toward the ceiling and the upright corners, and on nothing else', () => {
     // Set at the hero lens beside S1e and S1-bare on nine places of the right wall. Right of the tree's top the
     // plaster right under the ceiling over the plaster 110 to 140 px under it read 0.85 lit and 0.94 with the tree
     // dark where the approved pictures read 0.60 and 0.635; with this pair it reads 0.636 and 0.610, and the low
     // wall right of the window stays where it was (0.90 and 1.00 of the approved). Outside this pair a word first.
+    // Since the wall's fall (baked.wallFall, laid over this shade) the same read, taken again on Dec 14 from the
+    // hero lens, stands at 0.494 lit and 0.460 with the tree dark; the pair itself was not moved.
     const baked = roomSettings.living.baked;
     expect(baked.fillOnPlaster).toEqual({ upright: 0.65, foot: 0.34, corner: 1 });
     expect(roomSettings.living.corner).toEqual({ dark: 0.5, reach: 0.55 });

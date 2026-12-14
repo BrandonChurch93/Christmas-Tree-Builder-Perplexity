@@ -35,6 +35,48 @@ export function realRoomOn(): boolean {
 }
 
 /**
+ * Which of the room's surface kinds are drawn by a program of their own. The room's surfaces run one shader text
+ * that tells its kind (plaster, boards, books and so on) by a number; handed over as a uniform at the draw, the
+ * number leaves every material to run every kind's lines, and in the software browser a picture of the room cost
+ * 6.1 to 6.4 s where the stand-ins take 0.44 s (pipeline/rooms/room-cost.md). Written into the text as a
+ * constant, a kind's program holds its own lines alone: 1.7 to 1.8 s, the picture the same.
+ *   all:  every kind by its own program (the default, roomSettings.living.programs).
+ *   six:  the six kinds that weigh most by theirs (OWN_SIX), the rest sharing one program as before.
+ *   none: every kind on the one shared program, as the room was shipped before.
+ * What a graphics card pays to make twenty programs is not known here, so the other two are kept and are reached
+ * by a word in the page's address (?roomPrograms=six, ?roomPrograms=none) or by setRoomPrograms in Node, with no
+ * new build. The picture is the same under all three.
+ */
+export type RoomPrograms = 'all' | 'six' | 'none';
+export const ROOM_PROGRAMS: readonly RoomPrograms[] = ['all', 'six', 'none'];
+/** The six kinds that cost most in a draw on the shared program, by the settings' own names for them. */
+export const OWN_SIX: readonly string[] = ['plaster', 'darkPaint', 'floor', 'book', 'fieldstone', 'linen'];
+let programsAsked: RoomPrograms | null = null;
+
+/** Sets which kinds get a program of their own by hand; null hands the choice back to the address and the settings. */
+export function setRoomPrograms(which: RoomPrograms | null): void {
+  programsAsked = which;
+}
+
+/** What an address asks for by ?roomPrograms=: one of the three values, or null where it names none of them. */
+export function roomProgramsFromAddress(search: string): RoomPrograms | null {
+  const word = new URLSearchParams(search).get('roomPrograms');
+  return ROOM_PROGRAMS.find((v) => v === word) ?? null;
+}
+
+/** Which kinds get a program of their own as the room is built: by hand, else by the address, else the settings'. */
+export function roomPrograms(): RoomPrograms {
+  if (programsAsked !== null) return programsAsked;
+  const asked = typeof location !== 'undefined' && typeof location.search === 'string' ? roomProgramsFromAddress(location.search) : null;
+  return asked ?? roomSettings.living.programs;
+}
+
+/** Whether a kind, by its name in the settings, is drawn by a program of its own under one of the three values. */
+export function ownProgram(kind: string, which: RoomPrograms = roomPrograms()): boolean {
+  return which === 'all' || (which === 'six' && OWN_SIX.includes(kind));
+}
+
+/**
  * How the lamps dim the room. A share of 0 to 1 from the visitor's slider gives the level out + (1 - out) * share ^ curve,
  * the rule of roomLevel in src/scenes/blockout.ts, kept here too until the scene hands the share itself.
  */
@@ -45,6 +87,9 @@ export function lampsLevel(share: number): number {
 
 export const roomSettings = {
   living: {
+    /** Which surface kinds are drawn by a program of their own: all, six or none (RoomPrograms above says what
+     * each is and why all is the default). The one constant; the other two are reached by a word. */
+    programs: 'all' as RoomPrograms,
     /** The measured materials' files by the page's quality level, in pixels a side: the full set for high (the
      * film is drawn at high), the lighter one for medium and low. The scene tells the room its level by
      * setQuality; until it does the room reads the size each material's own "files" names. A material whose
@@ -668,6 +713,14 @@ export const roomSettings = {
        * room's own corner shade (corner.dark and corner.reach below), counted toward the ceiling and the upright
        * corners and not toward the floor: the approved's walls are not dark at their foot. */
       fillOnPlaster: { upright: 0.65, foot: 0.34, corner: 1 },
+      /** The plaster walls' fall toward the ceiling (Decision (265) point 4): their whole light at the ceiling,
+       * as a share of what the rest gives, and how far under the ceiling the whole stands again, metres, even
+       * between. In every state, over the corner shade the fill takes. MEASURED at the hero lens in one box on
+       * the wall by the left drape, the red of 255 by thirds from the top: lit, the approved 167 178 192, ours
+       * before 177 184 188, now 169 181 188; the tree dark 144 154 162, 156 163 160, 147 159 160; lamps out 149
+       * 162 180, 146 155 168, 138 152 168. The wall under the window lies under the reach and does not move. Two
+       * reads set the pair. */
+      wallFall: { ceiling: 0.79, reach: 0.6 },
       /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */
@@ -1058,6 +1111,13 @@ export const roomSettings = {
       flake: 0.9,
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,
+      /** The night's fall with height (Decision (265) point 3): its light at the head of the view and at its
+       * foot, as shares of what the rest gives, even between. The approved room's panes are lighter in the upper
+       * sash than in the lower; ours rose toward the sill, where the snow on the ground lies. MEASURED at the hero
+       * lens, lit, in one box on the panes with their bars, the blue of 255 by thirds from the head down: the
+       * approved 125 118 104, ours before 115 110 121, ours now 129 112 108; the box's mean stood at 32.0 74.3
+       * 115.4 and stands at 32.3 74.9 116.2. Four reads set the two numbers. */
+      nightFall: { head: 1.68, sill: 0.19 },
     },
     /** The tree's lights mirrored in the window's glass, by rule (the room is not told where each bulb hangs): so
      * many lights on a cone at the tree's place, from so high (foot) to so high (top), so wide at the foot
@@ -1073,13 +1133,23 @@ export const roomSettings = {
       core: [1.0, 0.92, 0.72] as Rgb,
       edge: [1.0, 0.3, 0.04] as Rgb,
       ember: [1.6, 0.35, 0.05] as Rgb,
-      /** The flame's outer tongues, thin and seen through: how much wider than the body they are drawn, how strong
-       * (a share of the body's light), how much taller (the share of the sheet's height the body's top is drawn at,
-       * under 1 is taller), and what the body's own rim keeps of its light, so its edge fades and is not cut. */
-      thin: { wider: 1.25, strong: 0.26, taller: 0.64, rim: 0.4 },
-      /** The outer tongues lean, as the approved lit picture's do: how far out from the flame's middle a tongue
-       * stands at its sheet's top (a share of the sheet's half width), and how far it sways to a side as it climbs
-       * (the same share; the sway changes with the height, so a tongue curls). */
+      /** A flame is white only where it is thick; the thin of a tongue, its flanks and its tip, is orange with the
+       * brick seen through it and has no outline of its own. deep: how far inside a tongue its white body begins,
+       * metres across, at the evening's breadth. strong: how strong the flame is just outside that body, a share
+       * of the body's light; from there it falls evenly to nothing at the tongue's edge. white: how much deeper
+       * than its outline the body is white and not yellow, metres. rim: what the body's own rim keeps of its light. */
+      thin: { deep: 0.012, strong: 0.25, white: 0.015, rim: 0.6 },
+      /** The licks: slim flames that rise out of the fire between and beside its points and part from it. ground:
+       * the breadth of ground one lick rises over, metres. long: a lick's length, a share of its sheet's height.
+       * slim: its half breadth over its length (a lick shorter than thin.deep over slim, 0.16 m here, is thinner
+       * than thin.deep and so never white: it is orange with a yellow heart). rate: how many
+       * lives a lick has a second on the app's clock; in each it grows from nothing, climbs and thins to nothing.
+       * from, climb: how high over the sheet's foot it is born and how far it climbs in one life, shares of the
+       * sheet's height. A long of 0 draws none. */
+      licks: { ground: 0.03, long: 0.5, slim: 0.075, rate: 1.2, from: 0.05, climb: 0.55 },
+      /** The licks lean: how far out from the flame's middle a lick stands at its sheet's top (a share of the
+       * sheet's half width), and how far it sways to a side as it climbs (the same share; the sway changes with
+       * the height, so a lick curls). */
       lean: { out: 0.35, sway: 0.5 },
       /** A sheet's outline: gathered at its foot and swelling over the wood. The share of its full breadth it has at
        * its foot, the share of its height at which it has all of it, and the share of its half breadth over which it
@@ -1101,18 +1171,17 @@ export const roomSettings = {
       sharp: { edge: 0.05 },
       /** fine: how fine across a sheet the noise is that sets where under the head a tongue ends (reach). */
       rise: { fine: 10 },
-      /** The flame is a gathering of tongues, each a leaf that stands on the wood, and the same leaves drawn wider
-       * and taller are its thin outer tongues. ground: the breadth of ground one large tongue stands on, and one
+      /** The flame is a gathering of tongues, each a leaf that stands on the wood; a tongue's own thin edge is its
+       * orange (thin above). ground: the breadth of ground one large tongue stands on, and one
        * small one, metres. tall: the tallest large tongue and the tallest small one, shares of the sheet's height.
        * broad: how fast a tongue's half breadth grows down from its point, metres a metre. turns: how late a
        * tongue's side turns in to its point (at 2 evenly from foot to point; over 2 it stands upright longer and
-       * turns in near the point). At its foot a tongue is twice broad over turns of its own height broad (0.3
+       * turns in near the point). At its foot a tongue is twice broad over turns of its own height broad (0.24
        * here), so a small tongue has the form of a large one. sinks: the least share of its height a tongue sinks to.
        * rate: how fast a tongue grows and sinks, a second, on the app's clock. MEASURED at the hero lens on five
-       * moments, lit: a point's breadth half way down its free height over that height 0.45 to 1.06, and the
-       * white body's upper outline in 3 to 5 points where the approved's shows 8. NOT reached: the approved's
-       * many small points, and its orange only where a tongue thins. */
-      tongues: { ground: [0.075, 0.05] as [number, number], tall: [0.75, 0.35] as [number, number], broad: 0.6, turns: 4, sinks: 0.35, rate: 3 },
+       * moments, lit: a point's breadth half way down its free height over that height 0.40 to 0.63 (the approved's
+       * 0.63), and the white body's upper outline in 5 to 7 points where the approved's shows 8. */
+      tongues: { ground: [0.042, 0.03] as [number, number], tall: [0.533, 0.249] as [number, number], broad: 0.55, turns: 4.5, sinks: 0.9, rate: 3 },
       /** The flame's sheets as they stand at the evening setting of the lamps, each by shares of the plan's firebox,
        * so a move of the plan carries the fire: how wide of the firebox's width, how high of its height from the
        * slab to its head, where its middle stands across (0 the left side, 1 the right), how high its foot stands
@@ -1140,6 +1209,15 @@ export const roomSettings = {
       evening: 1,
       low: 0.6,
       lowWide: 0.25,
+      /** lowSlim: the share of its sheet's slimming a tongue takes in its own form with the lamps out. At 1 a
+       * tongue slims as its sheet does and the low fire is thin needles side by side; at 0 a tongue keeps the
+       * evening's form and the low fire is a short cone. lowTall: the share of its sheet's height the tallest
+       * tongue of a low fire reaches (tongues.tall's first at the evening). MEASURED with the lamps out at the hero
+       * lens 1600 wide, light over 0.2: the flame 46 dots high and 17 broad where the approved's is 46 and 25; its
+       * white body's breadth half way down its free height over that height 0.21 (the approved's 0.17). Read
+       * before: at 0 and 0.533 it stood 33 high and 0.53; at 1 and 0.533, 26 high in three needles. */
+      lowSlim: 0.5,
+      lowTall: 0.65,
       /** What the flame keeps of its own brightness with the lamps out, on top of the fire's low share: a low fire
        * is small, not dim. The approved lights out picture has a small flame with a white heart. From the evening
        * setting upward nothing is added. */
