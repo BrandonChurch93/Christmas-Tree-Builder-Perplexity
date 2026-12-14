@@ -109,18 +109,20 @@ describe('the real glass balls', () => {
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterHue', 'uGlitterIs', 'uGlitterOf', 'uGlitterRim',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldGone', 'uOldHaze', 'uOldIsles', 'uOldLeft', 'uOldMilk', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldThin', 'uOldWall', 'uOldWorn', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitKeeps', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y as it comes for a soft cloud; own, the whole number taken back out of it, for
     // the seed of a hash): never the place in the room, the lens or a frame's number.
     const laid = text.split('\n').filter((line) => /(speck|cloud|dustSpecks|dustHairs)\(/.test(line) && !/^(float|vec3) \w+\(/.test(line.trim()) && !line.trim().startsWith('//'));
-    // Twenty such lines: where the glitter's flakes are fewer, the mottling, the pits, the dust of the shoulder, the
-    // pebbling of the crown's pressed tabs, the dark patches of the brass, the scuffed patch of the plain cup, the dust of the cap's top; and eleven of the old
+    // Twenty-six such lines: where the glitter's flakes are fewer, the mottling, the pits, the dust of the shoulder, the
+    // pebbling of the crown's pressed tabs, the dark patches of the brass, the scuffed patch of the plain cup, the dust of the cap's top; and seventeen of the old
     // silvering (the finish Mercury): where its spots are many and where its large ones stand, the two clouds that
     // make the wider spots ragged, its spots at three widths, its chips; and of its worn lacquer the clouds that
-    // tear the edge, the islands round it, the islands of lacquer left in it and the haze at the shoulder.
-    expect(laid.length).toBe(20);
+    // tear the edge, the cloud of the lesser patches, where the flecks cluster, the flecks at two widths, the flakes
+    // off the edge, the islands of lacquer left in it and the flakes left along its edge, the grain of the tarnish
+    // and its slow blotches.
+    expect(laid.length).toBe(26);
     for (const line of laid) {
       if (/hash3\(/.test(line)) continue;
       expect(line).toMatch(/vWhat\.y|\bown\b/);
@@ -263,9 +265,13 @@ describe('the real glass balls', () => {
     expect(aged).toContain('col += soft * vLacquer * uOldMilk.z * mix(uOldDeep.z, 1.0, light);');
     // The wall of clear glass is laid last of the age, over spots and chips: outside the silvering there is none.
     expect(aged.indexOf('uOldWall.z')).toBeGreaterThan(aged.indexOf('uOldChips.w'));
-    // Spots at three widths and the chips, each left out where it is narrower than a pixel; no texture is read for
-    // them and no clock: the room's two reads are the mirror's own and one soft copy.
-    expect((aged.match(/speck\(/g) ?? []).length).toBe(7);
+    // Spots at three widths and the chips, and of the worn lacquer the flecks at two widths, the flakes off its
+    // edge, the islands left in it and the flakes left along its edge, and the grain of the bare silver (round dark
+    // places, whose mean stands for them where they are finer than a pixel): each left out where it is narrower than a
+    // pixel; no texture is read for them and no clock: the room's two reads are the mirror's own and one soft copy.
+    expect((aged.match(/speck\(/g) ?? []).length).toBe(10);
+    expect(aged).toContain('float grain = mix(0.21, speck(bp * uOldGrain.x + vWhat.y + 113.0, 0.8, 0.7, own + 131.0), grainFine);');
+    expect(aged).not.toMatch(/texture|sampler|uTime|uFrame/);
     expect((old.match(/room\(/g) ?? []).length).toBe(3);
     expect(aged).toContain('vec3 fineOf = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldCells);');
     expect(aged).not.toMatch(/texture|uTime|gl_FragCoord|cameraPosition/);
@@ -289,16 +295,17 @@ describe('the real glass balls', () => {
     expect(Q.wall.from).toBeGreaterThan(Q.wall.soft);
     expect(Q.wall.from).toBeLessThan(0.7);
     expect(Q.wall.gives).toBeLessThan(Q.milk.veil);
-    // The worn lacquer (the second variant): one ragged place of bare silver, a rule in the same place. How much
-    // of it a ball has and where it lies are numbers of the ball: every line of them reads the ball's own number.
-    for (const name of ['uOldBare', 'uOldBareIs', 'uOldSilver', 'uOldIsles', 'uOldLeft', 'uOldHaze']) expect(aged, name).toContain(name);
+    // The worn lacquer (the third variant): one ragged place of bare silver and, over the whole ball, lesser
+    // patches and flecks; a rule in the same place. How much of it a ball has and where it lies are numbers of
+    // the ball: every line of them reads the ball's own number.
+    for (const name of ['uOldBare', 'uOldBareIs', 'uOldSilver', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldFleck', 'uOldTarnish', 'uOldGrain', 'uOldWarm']) expect(aged, name).toContain(name);
     expect(aged).toContain('float wear = mix(uOldBare.x, uOldBare.y, hash3(vec3(own, 4.3, 5.1)));');
     // Of the whole number the ball was given, taken back out of what a pixel is told: a number that is a last
     // place off from one pixel to the next must not make a ball most worn here and not worn beside it.
     // (The cure of Dec 13, 8:35 PM MT, on the lead's word of 7:48 PM MT: taken back once at the head of main, for
     // every seed of a hash and not the wear's alone. A hash moves by 0.015 to 0.05 with a last place of the number,
     // MEASURED, so a speck whose cell's hash lay that near its share was cut along a triangle. The gate: one line
-    // takes the number back, and no call that hashes a seed is handed the number as it comes: 15 seeds of specks,
+    // takes the number back, and no call that hashes a seed is handed the number as it comes: 17 seeds of specks,
     // dust, hairs, flakes, scratches and scuffs, and the hash that turns the scuff.)
     expect(text.split('float own = floor(vWhat.y / 0.37 + 0.5) * 0.37;').length).toBe(2);
     const body = text.slice(text.indexOf('float own = floor(vWhat.y / 0.37 + 0.5) * 0.37;'));
@@ -321,19 +328,25 @@ describe('the real glass balls', () => {
         seeds += 1;
       }
     }
-    expect(seeds).toBe(15);
+    expect(seeds).toBe(18);
     expect(body).toContain('hash3(vec3(own, 3.3, 8.1))');
     expect(body).not.toMatch(/hash3\(vec3\(vWhat/);
     expect(ageSeedOf({ seed: 396 })).toBeCloseTo(396 * 0.37, 9);
-    expect(aged).toContain('float reach = asin(sqrt(clamp(0.7225 * wear, 0.0, 1.0)));');
+    // Of a ball's wear one share is its one place (the fourth of uOldLeft), the rest lies over the whole ball.
+    expect(aged).toContain('float reach = asin(sqrt(clamp(0.7225 * wear * uOldLeft.w, 0.0, 1.0)));');
+    expect(aged).toContain('float much = wear / max(uOldBare.y, 1e-3);');
     for (const line of aged.split('\n').filter((l) => /float (about|high) =/.test(l))) expect(line).toContain('hash3(vec3(own, ');
     for (const line of aged.split('\n').filter((l) => /float torn =/.test(l))) expect(line).toContain('vWhat.y');
     // Where the share of cells is none, no cell is asked.
-    expect(aged).toContain('isleFine * step(1e-3, ring) * speck(');
-    expect(aged).toContain('hazeFine * step(1e-3, haze) * speck(');
-    // It lies over the spots, which stay in it as islands of lacquer, under the chips and under the wall; the bare
-    // silver reads the soft copy and the soft light, never the clear mirror but for the glass's own face.
-    const worn = aged.indexOf('uOldSilver.rgb * (1.0 - thin.y * smoothstep(0.35, 0.8, m)) * mix(fallsOn(vWorld, n, uLods - 1.0), dim, uOldBare.z), bare)');
+    expect((aged.match(/step\(1e-3, clusters\) \* speck\(/g) ?? []).length).toBe(2);
+    expect((aged.match(/flakeFine \* step\(1e-3, along\) \* speck\(/g) ?? []).length).toBe(2);
+    // It lies over the spots, which stay in it as they are, under the chips and under the wall; the bare silver
+    // reads the soft copy and the soft light, never the clear mirror but for the glass's own face; it is tarnished
+    // (darkest at its edges) and grained, and the lacquer left in it is lit by what falls on it, a mirror neither.
+    expect(aged).toContain('vec3 worn = uOldSilver.rgb * tarnish * (1.0 - thin.y * smoothstep(0.35, 0.8, m)) * mix(falls, dim, uOldBare.z);');
+    expect(aged).toContain('float dark = max(1.0 - deep, ');
+    expect(aged).toContain('float deep = 1.0 - smoothstep(1.0 - uOldTarnish.x, 1.0, field);');
+    const worn = aged.indexOf('col = mix(col, seen * face + (1.0 - face) * mix(worn, falls * vLacquer * uOldTarnish.w, left), bare);');
     expect(worn).toBeGreaterThan(aged.indexOf('uOldGone.x'));
     expect(worn).toBeLessThan(aged.indexOf('uOldChips.w'));
     // Its edge is soft by a pixel at most a quarter of the place's half width, both ways alike, so a far ball wears
@@ -341,9 +354,13 @@ describe('the real glass balls', () => {
     expect(aged).toContain('float edge = uOldBareIs.y + min(0.5 * fwidth(field), 0.25);');
     expect(aged).toContain('float bare = step(1e-3, wear) * (1.0 - smoothstep(1.0 - edge, 1.0 + edge, field));');
     expect(aged).toContain('vec2 tornFine = 1.0 - smoothstep(0.25, 0.5, length(fwidth(b)) * uOldBareIs.x * vec2(2.6, 6.5));');
-    // A ball of the least share has none of it, neither islands nor haze.
-    expect((aged.match(/step\(1e-3, wear\)/g) ?? []).length).toBe(2);
-    expect(aged).toContain('* wear / max(uOldBare.y, 1e-3)');
+    // A ball of the least share has none of it: no place, no lesser patch, no fleck and no flake, each by the step
+    // of its wear; and a ball a little worn has next to no lesser patch: its cloud must stand over nine tenths.
+    expect((aged.match(/step\(1e-3, wear\)/g) ?? []).length).toBe(3);
+    expect(aged).toContain('float clusters = much * smoothstep(');
+    expect(aged).toContain('float over = mix(uOldLesser.y, uOldLesser.z, much);');
+    expect(Q.bare.lesser.none).toBeGreaterThanOrEqual(0.9);
+    expect(Q.bare.lesser.most).toBeLessThan(Q.bare.lesser.none);
     // The settings: the share runs from O3's none to O1's 0.21, which is a place between a quarter and a half
     // of the ball across; the bare silver is a grey, darker than the lacquer's veil is bright.
     expect(Q.bare.share[0]).toBe(0);
@@ -356,9 +373,19 @@ describe('the real glass balls', () => {
     expect(Math.max(...Q.bare.silver)).toBeLessThan(1);
     expect(Q.bare.mirror).toBeLessThanOrEqual(1);
     expect(Q.bare.at[0]).toBeGreaterThan(-1);
-    expect(Q.bare.at[1]).toBeLessThanOrEqual(Q.bare.haze.from);
-    expect(Q.bare.isles.cells).toBeGreaterThan(Q.bare.cells);
-    expect(Q.bare.haze.cells).toBeGreaterThan(Q.bare.isles.cells);
+    expect(Q.bare.at[1]).toBeLessThan(1);
+    expect(Q.bare.main).toBeGreaterThan(0);
+    expect(Q.bare.main).toBeLessThan(1);
+    expect(Q.bare.tears.reduce((a, c) => a + c, 0)).toBeCloseTo(1, 9);
+    expect(Q.bare.lesser.cells).toBeLessThan(Q.bare.cells);
+    expect(Q.bare.flakes.cells).toBeGreaterThan(Q.bare.cells);
+    expect(Q.bare.flecks.cells[1]).toBeGreaterThan(Q.bare.flecks.cells[0]);
+    expect(Q.bare.tarnish.cells).toBeGreaterThan(Q.bare.flecks.cells[1]);
+    expect(Q.bare.tarnish.dark).toBeLessThan(1);
+    expect(Q.bare.tarnish.grain).toBeLessThan(1);
+    for (const c of Q.bare.tarnish.warm) expect(c).toBeLessThanOrEqual(1);
+    // The tarnished silver stays a grey by the measure's own rule: its lowest channel over 0.7 of its highest.
+    expect(Math.min(...Q.bare.silver.map((c, i) => c * Q.bare.tarnish.warm[i]!))).toBeGreaterThan(0.7 * Math.max(...Q.bare.silver.map((c, i) => c * Q.bare.tarnish.warm[i]!)));
   });
 
   it('draws the glitter finish from a field of the ball\'s own: a flake stays where it is and lies as it lies, whatever the lens does', () => {

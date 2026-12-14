@@ -1,5 +1,6 @@
-// S06's first ball, by rule (the lead's rulings of 12:05 AM, 12:39 AM and 1:03 AM MT, Dec 13): where it hangs so the
-// lens sees it, what the film may move for that, and how the shot frames and focuses it.
+// S06's first ball, by rule (the lead's rulings of 12:05 AM, 12:39 AM and 1:03 AM MT, Dec 13, and the decision (125)
+// of 9:36 PM MT, Dec 13: the ball is held to the film's place): where it hangs so the lens sees it, what the film may
+// move for that, and how the shot frames and focuses it.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import raw from '../config/showcase.json';
@@ -84,6 +85,17 @@ async function under(parts: readonly LookPart[], real = false, noStem: ((at: num
 }
 afterEach(() => { vi.restoreAllMocks(); vi.doUnmock('../src/world/ornaments/balls'); vi.doUnmock('../src/world/tree/between'); vi.resetModules(); });
 const kind = (o: Ornament): string => `${o.design}|${o.colour}|${o.finish}|${o.size}`;
+/**
+ * A design's ornaments as they hung before the film seated its first ball, by the film's own line: the ball back at
+ * the point it came from, and each ornament that gave way back at its own (`the ... at hang A to B`).
+ */
+function putBack(line: string, now: readonly Ornament[]): Ornament[] {
+  const back = new Map<number, number>();
+  const moved = /^first ball: hang (\d+) to (\d+), /.exec(line);
+  if (moved) back.set(Number(moved[2]), Number(moved[1]));
+  for (const m of line.matchAll(/ at hang (\d+) to (\d+)/g)) back.set(Number(m[2]), Number(m[1]));
+  return now.map((o) => (back.has(o.at) ? { ...o, at: back.get(o.at)! } : { ...o }));
+}
 
 describe("S06's first ball", () => {
   it('reads the fir through its door only, and names no hang point by a number', () => {
@@ -143,12 +155,11 @@ describe("S06's first ball", () => {
   }, 240000);
 
   for (const parts of LOOKS) {
-    it(`seats the ball where the lens sees it and moves nothing else (${name(parts)})`, async () => {
+    it(`seats the ball at the open place nearest the film's place, the theme round it (${name(parts)})`, async () => {
       const w = await under(parts);
-      const { tree, design: seated, said, isFirst, familyOf } = w;
-      const { seatFirst, showsToFirstLens, firstTurn, filmSubjects, FIRST_BAND, FIRST_SIZE, FIRST_TURN, BALL_FAMILY } = w.film;
-      const { hangPoint } = w.grow;
-      const { fitsAt } = w.placing;
+      const { tree, design: seated, said, isFirst } = w;
+      const { seatFirst, showsToFirstLens, firstTurn, filmSubjects, FIRST_PLACE, FIRST_TURN, BALL_FAMILY } = w.film;
+      const { inTheWay, spaceOf, touching, touchingPairs, trimCrossings, trunkCrossings, wireCrossings } = w.placing;
       const seat = seatFirst(seated, cat, config.seed);
       // Asked again, of the design it seated, it answers the same: nothing is counted twice or moved twice.
       expect(seat.design).toBe(seated);
@@ -158,72 +169,55 @@ describe("S06's first ball", () => {
       expect(said.filter((line) => line === seat.said).length).toBe(1);
 
       const around = w.aroundFor(seated, config.seed);
-      const [low, high] = [tree.height * FIRST_BAND[0], tree.height * FIRST_BAND[1]];
       const now = seated.ornaments;
       const first = now.find((o) => o.at === seat.at)!;
       expect(first, 'the first ball hangs at the point the film names').toBeDefined();
       expect(isFirst(first)).toBe(true);
       expect(filmSubjects(seated, config).ornamentAt).toBe(seat.at);
-      // No two ornaments at one point.
+      // No two ornaments at one point, none touching another, none in the way of the wire, the trunk or the trimmings.
       expect(new Set(now.map((o) => o.at)).size).toBe(now.length);
+      expect(touchingPairs(tree, cat, now)).toEqual([]);
+      expect([...wireCrossings(tree, around.strand, cat, now), ...trunkCrossings(tree, cat, now), ...trimCrossings(tree, around, cat, now)]).toEqual([]);
 
-      const moved = /hang (\d+) to (\d+)/.exec(seat.said);
-      if (!moved) {
-        // Nothing is moved: the design's own pick shows, or no point of the tree does.
-        expect(seat.said).toMatch(/nothing is moved$|stays$/);
-        if (seat.said.endsWith('nothing is moved')) expect(showsToFirstLens(tree, first.at, first.size)).toBe(true);
-        // It stays as one that faces the room, or, where no point that faces shows, the line says how far it is turned.
-        const turned = firstTurn(tree, first.at, first.size);
-        if (seat.said.includes('faces the room as the design has it')) expect(turned).toBeLessThanOrEqual(FIRST_TURN);
-        if (seat.said.includes('no point that faces the room shows')) {
-          expect(turned).toBeGreaterThan(FIRST_TURN);
-          expect(seat.said).toContain(`turned ${turned.toFixed(0)} degrees from the room`);
-        }
-        return;
-      }
-      const [from, to] = [Number(moved[1]), Number(moved[2])];
-      expect(to).toBe(seat.at);
-      // What the design was before: the two that changed put back.
-      const partner = now.find((o) => o.at === from);
-      const before = now.map((o) => (o === first ? { ...o, at: from } : o === partner ? { ...o, at: to } : o));
-      expect(before.map(kind)).toEqual(now.map(kind));
+      // The place is the film's, written once: the middle of the ball as it is drawn, in the scene's measures.
+      expect(FIRST_PLACE).toEqual([-0.151, 1.362, 0.419]);
+      const far = (at: number): number => {
+        const c = w.dressing.drawnCentre(tree, { at, family: BALL_FAMILY, design: first.design, size: first.size, finish: first.finish });
+        return Math.hypot(c[0] - FIRST_PLACE[0], c[1] - FIRST_PLACE[1], c[2] - FIRST_PLACE[2]);
+      };
       const faces = (at: number): boolean => firstTurn(tree, at, first.size) <= FIRST_TURN;
-      expect(showsToFirstLens(tree, from, first.size) && faces(from), 'the old point does not both show and face the room').toBe(false);
-      expect(showsToFirstLens(tree, to, first.size), 'the new point shows').toBe(true);
-      // The line says which side the new point is on, and a point turned from the room is taken only where the old one does not show.
+      // Open to the ball: nothing that is not an ornament in its way by the hang rule, and shown to the lens (a
+      // stand-in hangs at any point: the hook's stem is asked in the seated term's own test).
+      const open = (at: number): boolean => !inTheWay(tree, around, cat, { ...first, at }) && showsToFirstLens(tree, at, first.size, first.finish, first.design);
+      const to = seat.at!;
+      expect(open(to), 'the place it hangs at is open').toBe(true);
+      // The line says how far from the film's place it hangs and which side it is on.
       expect(FIRST_TURN).toBe(60);
+      expect(seat.said).toContain(`the open place nearest the film's place (${(far(to) * 1000).toFixed(0)} mm from it)`);
       expect(seat.said).toContain(faces(to) ? 'faces the room' : 'turned from the room');
       expect(seat.said).toContain(`(${firstTurn(tree, to, first.size).toFixed(0)} degrees round from the hero wide's lens)`);
-      if (!faces(to)) expect(showsToFirstLens(tree, from, first.size)).toBe(false);
-      /** May the first ball take this point of the design as it was: a free point that fits, or one a Small ball holds. */
-      const takes = (at: number): boolean => {
-        const hung = before.find((o) => o.at === at);
-        if (hung) return hung.size === FIRST_SIZE && familyOf(hung.design, cat) === BALL_FAMILY;
-        return fitsAt(tree, around, cat, before, { ...first, at }, from);
-      };
-      if (partner) {
-        // The swap: the other is a Small ball, and it hangs where the first ball hung. Same count, no second ball.
-        expect(partner.size).toBe(FIRST_SIZE);
-        expect(familyOf(partner.design, cat)).toBe(BALL_FAMILY);
-        expect(seat.said).toContain('changes places with');
-      } else {
-        expect(fitsAt(tree, around, cat, before, { ...first, at: to }, from)).toBe(true);
-        expect(seat.said).toContain('a free point that fits');
-      }
-      // Facing the room first, then in the band first, then nearest: no point that comes sooner by the rule would have done.
-      const p0 = hangPoint(tree, from);
-      const far = (at: number): number => { const q = hangPoint(tree, at); return Math.hypot(q.x - p0.x, q.y - p0.y, q.z - p0.z); };
-      const inBand = (at: number): boolean => { const y = hangPoint(tree, at).y; return y >= low && y <= high; };
-      const toInBand = inBand(to);
-      expect(seat.said).toContain(toInBand ? 'in the band' : 'below the band');
-      if (!toInBand) expect(hangPoint(tree, to).y).toBeLessThan(low);
+      // Facing the room first, then the nearest to the place: no place that comes sooner by the rule is open.
       for (let i = 0; i < tree.hangCount; i += 1) {
-        if (i === from || i === to) continue;
-        if (!inBand(i) && hangPoint(tree, i).y >= low) continue; // over the band: never taken
-        const order = (at: number): number => (faces(at) ? 0 : 2) + (inBand(at) ? 0 : 1);
-        const sooner = order(i) < order(to) || (order(i) === order(to) && far(i) < far(to));
-        if (sooner && takes(i)) expect(showsToFirstLens(tree, i, first.size), `hang ${i} would have been taken first`).toBe(false);
+        if (i === to) continue;
+        const sooner = faces(i) === faces(to) ? far(i) < far(to) : faces(i);
+        if (sooner) expect(open(i), `hang ${i} would have been taken first`).toBe(false);
       }
+
+      const moved = /^first ball: hang (\d+) to (\d+), /.exec(seat.said);
+      if (!moved) {
+        expect(seat.said).toMatch(/nothing is moved$/);
+        return;
+      }
+      expect(Number(moved[2])).toBe(to);
+      // What the design was before: the ball and those that gave way to it put back. The same ornaments by kind in
+      // the same order, the same count, and each that gave way hung at the ball's point or touched the ball there.
+      const before = putBack(seat.said, now);
+      expect(before.map(kind)).toEqual(now.map(kind));
+      expect(new Set(before.map((o) => o.at)).size).toBe(before.length);
+      const gave = before.filter((o, i) => o.at !== now[i]!.at && now[i] !== first);
+      const space = spaceOf(tree, first, cat);
+      for (const o of gave) expect(o.at === to || touching(space, spaceOf(tree, o, cat)), `the ${kind(o)} at hang ${o.at} stood in the ball's way`).toBe(true);
+      expect(seat.said).toContain(gave.length === 0 ? ': nothing gives way' : `: ${gave.length} of the theme give${gave.length === 1 ? 's' : ''} way (`);
     }, 240000);
   }
 
@@ -233,19 +227,19 @@ describe("S06's first ball", () => {
     const { seatFirst } = w.film;
     const seat = seatFirst(seated, cat, config.seed);
     // The design as it was before the film seated it, frozen: a write into it would throw.
-    const moved = /hang (\d+) to (\d+)/.exec(seat.said);
-    const [from, to] = moved ? [Number(moved[1]), Number(moved[2])] : [-1, -1];
+    const moved = /^first ball: hang (\d+) to (\d+), /.exec(seat.said);
     const before: Design = Object.freeze({
       ...seated,
-      ornaments: Object.freeze(seated.ornaments.map((o) => Object.freeze({ ...o, at: o.at === to ? from : o.at === from ? to : o.at }))) as unknown as Ornament[],
+      ornaments: Object.freeze(putBack(seat.said, seated.ornaments).map((o) => Object.freeze(o))) as unknown as Ornament[],
     });
     const again = seatFirst(before, cat, config.seed);
     expect(again.said).toBe(seat.said);
     expect(again.at).toBe(seat.at);
     expect(again.design.ornaments).toEqual(seated.ornaments);
-    // Same count, the same ornaments by kind in the same order, two points changed at the most.
+    // Same count, the same ornaments by kind in the same order: the ball moved, and those that gave way to it.
     expect(again.design.ornaments.map(kind)).toEqual(before.ornaments.map(kind));
-    expect(again.design.ornaments.filter((o, i) => o.at !== before.ornaments[i]!.at).length).toBe(moved ? (before.ornaments.some((o) => o.at === to) ? 2 : 1) : 0);
+    const gave = [...seat.said.matchAll(/ at hang \d+ to \d+/g)].length;
+    expect(again.design.ornaments.filter((o, i) => o.at !== before.ornaments[i]!.at).length).toBe(moved ? 1 + gave : 0);
     if (!moved) expect(again.design).toBe(before);
   }, 240000);
 
@@ -260,8 +254,9 @@ describe("S06's first ball", () => {
       // The film's other line is the ball of S10, set once on the theme S10 shows (the lead's ruling of 2:39 AM MT, Dec 13).
       expect(w.said.length).toBe(2);
       expect(w.said[0]).toMatch(/^first ball: /);
-      // Where the Large ball does not fit at the gold ball's point the line says why and where it hangs (the lead's ruling of 4:06 AM MT, Dec 13).
-      expect(w.said[1]).toMatch(/^S10 ball: the (Small|Medium|Large) Gold Mirror ball at hang \d+ (hangs as a Large Champagne Mirror ball in the film|does not fit there as a Large Champagne Mirror ball \([^)]+\); it hangs at hang \d+, \d+\.\d\d m, (a free point that fits|and changes places with the \w+ \w+ \w+ there))$/);
+      // The line says where the Large ball hangs, how far from the film's place, and what gave way to it (the lead's
+      // ruling of 4:06 AM MT and decision (125) of 9:36 PM MT, Dec 13).
+      expect(w.said[1]).toMatch(/^S10 ball: the (Small|Medium|Large) Gold Mirror ball at hang \d+ hangs as a Large Champagne Mirror ball in the film (there|at hang \d+), the open place nearest the film's place \(\d+ mm from it\): (nothing gives way|\d+ of the theme gives? way \([^)]+\))$/);
       expect(end.moment.ornaments.length).toBe(1);
       expect(end.moment.ornaments[0]!.at).toBe(w.subjects.ornamentAt);
       expect(w.isFirst(end.moment.ornaments[0]!)).toBe(true);
@@ -405,7 +400,7 @@ describe("S06's first ball", () => {
     expect(next.design.ornaments.length).toBe(w.design.ornaments.length);
     // No stem at any point: the ball stays where the design has it, and the line says what is missing.
     const none = await under(parts, true, () => true);
-    expect(none.said[0]).toBe(`first ball: no hang point shows to the lens with a stem for its hook; hang ${from} stays`);
+    expect(none.said[0]).toBe(`first ball: no hang place is open to it (clear of the wire, the trunk and the trimmings, a stem for its hook, shown to the lens); hang ${from} stays`);
     expect(none.subjects.ornamentAt).toBe(Number(from));
     // A stand-in has no hook: with the ornaments' word off the same made tree changes nothing of the rule's line.
     const plain = (await under(parts)).said[0];
