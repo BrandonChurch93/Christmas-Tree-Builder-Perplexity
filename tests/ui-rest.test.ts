@@ -77,6 +77,58 @@ describe('the still: when the picture rests', () => {
   });
 });
 
+describe('the still: when the picture rests, at slow steps', () => {
+  // Decision (173), point 3: a page of half a second a frame (the software drawing of the build machine, 533 to
+  // 542 ms measured) under the review word 4. The half second is counted from the first quiet frame, so the first
+  // frame asked with 4 after a break comes no sooner than 500 ms after it, however the frames stand.
+  const slow = (gapAfterBreak: number): { firstQuiet: number; firstFour: number; ones: number } => {
+    const rule = createStillRule(levels, 4);
+    let now = 0;
+    for (let k = 0; k < 6; k += 1) {
+      rule.ask(now, true, 'high');
+      now += 540;
+    }
+    expect(rule.ask(now, true, 'high')).toBe(4); // it rests
+    now += 540;
+    expect(rule.ask(now, false, 'high')).toBe(1); // the break, in one frame
+    expect(rule.report().resting).toBe(false);
+    now += gapAfterBreak;
+    const firstQuiet = now;
+    let ones = 1;
+    for (let k = 0; k < 20; k += 1) {
+      const asked = rule.ask(now, true, 'high');
+      if (asked === 4) return { firstQuiet, firstFour: now, ones };
+      expect(asked).toBe(1);
+      ones += 1;
+      now += 540;
+    }
+    throw new Error('no frame was asked with 4 again');
+  };
+
+  it('frames 540 ms apart: after a break in one frame the first frame asked with 4 is the second quiet one, 540 ms after the first', () => {
+    const run = slow(540);
+    expect(run.firstFour - run.firstQuiet).toBeGreaterThanOrEqual(REST_AFTER_MS);
+    expect(run.firstFour - run.firstQuiet).toBe(540);
+    expect(run.ones).toBe(2); // the break's frame and the first quiet one
+  });
+
+  it('the first quiet frame close behind the break (212 ms), then 540 ms a frame: still no 4 sooner than 500 ms after it', () => {
+    // As the tool's first run in a browser read it: a frame of 1 at 11 ms and one at 223 ms after the wheel, then 4.
+    const run = slow(212);
+    expect(run.firstFour - run.firstQuiet).toBeGreaterThanOrEqual(REST_AFTER_MS);
+    expect(run.firstFour - run.firstQuiet).toBe(540);
+    expect(run.ones).toBe(2);
+  });
+
+  it('a frame that falls 499 ms after the first quiet one is asked with 1, and the next with 4', () => {
+    const rule = createStillRule(levels, 4);
+    expect(rule.ask(0, false, 'high')).toBe(1);
+    expect(rule.ask(100, true, 'high')).toBe(1); // the first quiet frame
+    expect(rule.ask(599, true, 'high')).toBe(1); // 499 ms after it
+    expect(rule.ask(600, true, 'high')).toBe(4); // 500 ms after it
+  });
+});
+
 describe('the still: the count', () => {
   it('starts at 2 and is tried upward, 12 frames a trial, to the ceiling of 4', () => {
     const rule = createStillRule(levels);
