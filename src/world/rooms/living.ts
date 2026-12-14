@@ -77,6 +77,13 @@ float vnoise(vec2 p) {
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 float fbm(vec2 p) { return (0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03 + 7.1) + 0.125 * vnoise(p * 4.1 + 3.3)) / 0.875; }
+// A joint's ramp rises from a to b as f nears 1, the joint's middle, and falls again past it. rampSum is the ramp
+// summed from 0 to x; jointMean is the ramp's mean over a dot that reaches h to each side of f.
+float rampSum(float x, float a, float b) { float c = clamp(x, a, b) - a; return 0.5 * c * c / (b - a) + max(x - b, 0.0); }
+float jointMean(float f, float h, float a, float b) {
+  float over = max(f + h - 1.0, 0.0);
+  return (rampSum(f + h - over, a, b) - rampSum(f - h, a, b) + rampSum(1.0, a, b) - rampSum(1.0 - over, a, b)) / (2.0 * h);
+}
 `;
 
 const VERTEX = /* glsl */ `
@@ -159,8 +166,9 @@ uniform vec2 uCordTorn;
 uniform vec2 uCordPale;
 uniform vec3 uHeapFoot;
 uniform float uBoard, uGloss, uGleamOfTree, uGleamOfWindow, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
-uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
+uniform vec4 uBrickLook, uBrickBody, uAsh, uChar, uBackSoot, uStain, uLogLook;
 uniform vec3 uStainLook, uFollow, uLogTint, uLogLit;
+uniform vec4 uStainEdge;
 uniform vec3 uFlameFeet[3];
 uniform vec4 uLog;
 uniform vec2 uLogLie;
@@ -366,12 +374,16 @@ void main() {
     // The bricks are laid by hand: a joint wanders a little off the rule.
     uv += uBrickLay.x * (vec2(fbm(uv * uBrickLay.y), fbm(uv * uBrickLay.y + 5.2)) - 0.5);
     vec2 b = uv / uBrickSize;
+    // How much of a brick one dot of the picture covers, each way, as half its breadth in the joint's measure.
+    vec2 dotHalf = max(vec2(length(vec2(dFdx(b.x), dFdy(b.x))), length(vec2(dFdx(b.y), dFdy(b.y)))), vec2(0.0001));
     b.x += 0.5 * mod(floor(b.y), 2.0);
     vec2 f = abs(fract(b) - 0.5) * 2.0;
     // The joints: old firebrick's mortar has taken the brick's own colour, so a joint is the brick's tone set a
     // little back, thin, and its edge hardly catches the light (uBrickLook: the tone's share, how wide of the
     // joint's first width, the edge's relief).
-    float face = 1.0 - max(smoothstep(1.0 - 0.1 * uBrickLook.y, 1.0 - 0.03 * uBrickLook.y, f.x), smoothstep(1.0 - 0.2 * uBrickLook.y, 1.0 - 0.08 * uBrickLook.y, f.y));
+    // A joint is drawn as its mean over the dot it falls in, so a joint thinner than a dot fades into the brick
+    // and does not come and go as the lens moves.
+    float face = 1.0 - max(jointMean(f.x, dotHalf.x, 1.0 - 0.1 * uBrickLook.y, 1.0 - 0.03 * uBrickLook.y), jointMean(f.y, dotHalf.y, 1.0 - 0.2 * uBrickLook.y, 1.0 - 0.08 * uBrickLook.y));
     // The face is cloudy and pitted, each brick has a tone of its own, and a share of them are burnt darker.
     float grain = (uBrickGrain.x + uBrickGrain.y * fbm(uv * uBrickGrain.z)) * (1.0 - uBrickGrain.w * smoothstep(0.5, 0.8, vnoise(uv * uBrickLay.z)));
     float tone = (uBrickFace.x + uBrickFace.y * h21(floor(b))) * mix(1.0, uBrickFace.w, step(1.0 - uBrickFace.z, h21(floor(b) + 31.7)));
@@ -380,27 +392,45 @@ void main() {
     // Soot blackens the firebox toward its head: the back and the head wholly, a cheek by a share (uCheek.x),
     // since a cheek faces the fire and burns clean.
     float smudge = 0.06 * fbm(uv * 5.0);
-    float keeps = mix(1.0, 0.1, smoothstep(uSoot.x, uSoot.y, p.y + smudge) * mix(1.0, uCheek.x, cheek));
+    // A cheek's soot begins where the flame's white body ends: beside the body the cheek burns clean.
+    float sooted = smoothstep(mix(uSoot.x, uFollow.y + uCheek.y * uFollow.z, cheek), uSoot.y, p.y + smudge);
+    float share = mix(1.0, uCheek.x, cheek);
+    float stained = 1.0;
+    // The far cheek carries a stain. It lies beside the back corner from the head down, and from there a tongue
+    // of it runs down toward the mouth and narrows. Its lower edge, on the fire's side, is hard: under it, by the
+    // fire, the brick burns clean. Its side toward the mouth is soft. It is darkest at its foot. In it the cheek
+    // takes the head's soot whole, as the back does. (uStain: the hard edge's two ends, its foot by the mouth and
+    // its head on the corner, along the cheek and up; uStainLook: the tone kept at the edge's head and over it,
+    // how far the stain reaches from the edge toward the mouth there, the cheek's length over its depth;
+    // uStainEdge: the tone kept at the foot, the reach's share at the foot, the hard edge's breadth at the foot
+    // and where it meets the corner.)
+    if (cheek > 0.5 && n.x < 0.0) {
+      vec2 q = vec2(p.z * uStainLook.z, p.y);
+      vec2 run = uStain.zw - uStain.xy;
+      float t = (q.y - uStain.y) / run.y;
+      float up = clamp(t, 0.0, 1.0);
+      float reach = uStainLook.y * mix(uStainEdge.y, 1.0, up);
+      float wob = 0.3 * reach * (fbm(uv * 11.0) - 0.5);
+      // Past the edge toward the mouth, metres: the edge's own line runs on behind the corner over its head, so
+      // the clean brick under it ends softly there.
+      float past = q.x - (uStain.x + run.x * t) + wob;
+      float soft = mix(uStainEdge.z, uStainEdge.w, smoothstep(0.4, 1.0, t));
+      float dark = smoothstep(-0.5 * soft, 0.5 * soft, past) * (1.0 - smoothstep(0.65 * reach, 1.35 * reach, q.x - (uStain.x + run.x * up) + wob));
+      share = mix(share, 1.0, dark);
+      stained = mix(1.0, mix(uStainEdge.x, uStainLook.x, up), dark);
+    }
+    float keeps = mix(1.0, 0.1, sooted * share) * stained;
     // The back is sooted from the flame's foot up: from the foot of the tall sheet at its middle, higher the farther
     // to a side, so the low corners of the back still glow (uBackSoot: the tone kept, from, the rise to a side, over
     // what height it comes on). Behind the flame the brick is hidden by the flame itself.
     if (cheek < 0.5 && an.z > 0.6) {
       // The head's soot on the back begins higher too the farther to a side, by the same rise: the smoke goes up
       // over the flame, and the back to the flame's sides stays clean to mid height.
-      keeps = mix(1.0, 0.1, smoothstep(min(uSoot.x + uBackSoot.z * abs(p.x - uFireAt.x), uSoot.y - 0.01), uSoot.y, p.y + smudge));
+      // Under the head the back carries the head's soot over its own: there it keeps a share (uBrickBody.w) of
+      // what its own soot leaves.
+      keeps = mix(1.0, uBrickBody.w, smoothstep(min(uSoot.x + uBackSoot.z * abs(p.x - uFireAt.x), uSoot.y - 0.01), uSoot.y, p.y + smudge));
       float from = uBackSoot.y + uBackSoot.z * abs(p.x - uFireAt.x);
-      keeps = min(keeps, mix(1.0, uBackSoot.x, smoothstep(from, from + uBackSoot.w, p.y + smudge)));
-    }
-    // The far cheek carries a slanted stain, from low by the mouth up toward the back, narrowing and fading as it
-    // climbs (uStain: its two ends, along the cheek and up; uStainLook: the tone kept, how wide, the cheek's
-    // length over its depth).
-    if (cheek > 0.5 && n.x < 0.0) {
-      vec2 q = vec2(p.z * uStainLook.z, p.y);
-      vec2 run = uStain.zw - uStain.xy;
-      float t = clamp(dot(q - uStain.xy, run) / dot(run, run), 0.0, 1.0);
-      float wide = uStainLook.y * mix(1.0, 0.5, t);
-      float off = length(q - uStain.xy - run * t) + 0.5 * wide * (fbm(uv * 11.0) - 0.5);
-      keeps *= mix(1.0, uStainLook.x, (1.0 - smoothstep(0.4 * wide, wide, off)) * (1.0 - smoothstep(0.6, 1.0, t)));
+      keeps *= mix(1.0, uBackSoot.x, smoothstep(from, from + uBackSoot.w, p.y + smudge));
     }
     albedo *= keeps;
   } else if (uKind == 13) {
@@ -884,6 +914,9 @@ void main() {
   if (upright) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);
   else shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);
   if (uKind == 3) a *= uBrickFire * uBrickHold * line;
+  // The brick's light is the white body's: the fire's colour with a share of the body's core colour (uBrickBody:
+  // green's and blue's gain by it, then how much more of the light a cheek takes).
+  if (uKind == 3) a *= vec3(1.0, uBrickBody.xy) * mix(1.0, uBrickBody.z, cheek);
   // The brick's glow follows the flame: it reads the tall sheet's own noise at the flame's middle, by the same
   // clock, so where the flame is wide at a height the brick at that height takes more of its light and where it
   // is thin, less; the light climbs the brick as the flame climbs (uFollow: how much, the sheet's foot, its height).
@@ -2220,6 +2253,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
     uBrickLook: { value: new THREE.Vector4(set.surfaces.brickJoint.tone, set.surfaces.brickJoint.wide, set.surfaces.brickJoint.relief, set.layers.fire.brickSoft) },
     uBrickRoom: { value: set.layers.fire.brickRoom },
+    // The white body's colour on the brick: the fire's colour mixed toward the flame's core colour at the fire's
+    // own red, told as green's and blue's gain; then a cheek's share over the line's, and what the back keeps
+    // under the head.
+    uBrickBody: {
+      value: new THREE.Vector4(
+        1 + set.layers.fire.bodyOnBrick.white * ((set.flame.core[1] / set.flame.core[0]) * (set.layers.fire.colour[0] / set.layers.fire.colour[1]) - 1),
+        1 + set.layers.fire.bodyOnBrick.white * ((set.flame.core[2] / set.flame.core[0]) * (set.layers.fire.colour[0] / set.layers.fire.colour[2]) - 1),
+        set.layers.fire.bodyOnBrick.cheek,
+        set.fireboxSoot.back.head,
+      ),
+    },
     // The back's soot begins at the foot of the flame's tall sheet: the brick over a fire is in soot from the fire up.
     uBackSoot: { value: new THREE.Vector4(set.fireboxSoot.back.tone, slabTop + set.flame.sheets[0]!.foot * (fb.head - slabTop), set.fireboxSoot.back.rise, set.fireboxSoot.back.band) },
     uCheek: { value: new THREE.Vector2(set.fireboxSoot.cheek, set.layers.fire.cheekBody) },
@@ -2241,6 +2285,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       (cheekFront - set.fireboxSoot.stain.from[0] * cheekRun) * cheekLong / cheekRun, slabTop + set.fireboxSoot.stain.from[1] * (fb.head - slabTop),
       (cheekFront - set.fireboxSoot.stain.to[0] * cheekRun) * cheekLong / cheekRun, slabTop + set.fireboxSoot.stain.to[1] * (fb.head - slabTop)) },
     uStainLook: { value: new THREE.Vector3(set.fireboxSoot.stain.tone, set.fireboxSoot.stain.wide, cheekLong / cheekRun) },
+    uStainEdge: { value: new THREE.Vector4(set.fireboxSoot.stain.foot, set.fireboxSoot.stain.footWide, set.fireboxSoot.stain.edge[0], set.fireboxSoot.stain.edge[1]) },
     uCandleAt: { value: candleAt },
     uCandleCol: { value: v3(set.candles.colour).multiplyScalar(set.candles.strength) },
     uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },

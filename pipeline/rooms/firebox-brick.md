@@ -226,3 +226,12 @@ Not committed: by eye a line still stands at the corner from about 0.85 up down 
 head's, and the mid height read fails by one of its two reads. Two tests of mine would move with it
 (tests/room-living.test.ts: the joint's numbers pinned at 0.3 and 0.85, and the pinned line of the back's soot
 under the head).
+
+Decision (199): drawing 2 is kept. At the corner itself a rise may be no larger than the head's by the steps laid
+on the corner (0.169 lit, 0.056 lamps out; drawing 2 0.050 and 0.014); off the corner a rise is the stain's side
+and may be no larger than the approved's own there (0.241; drawing 2 0.157). The steps of 6 dots are retired for
+the corner. By eye the rule is: no line at the corner where the approved shows none; where the approved shows its
+corner, ours no plainer than the approved's. The tests' pins moved to the drawing's numbers (the joint 0.65 and
+0.5, the back's soot line under the head), and the stain's foot got a floor of its own, 0.08. The grid at the hero
+is still fainter than the approved's at the approved's breadth and J: what is left is the spread, joints deeper in
+places and bricks that differ, which is drawing 3's.
