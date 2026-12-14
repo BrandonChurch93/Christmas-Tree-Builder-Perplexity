@@ -4,6 +4,7 @@
 // room's own sky colours and its four lamps), with no reach into the picture the glass balls mirror. Its glow is
 // a share handed by setGlow (row 106's fifth name); until the scene hands it, glowOf reads it from the one level.
 import * as THREE from 'three';
+import * as exact from '../../core/exact';
 import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
 import { keeper } from './kept';
 import { trimSettings } from './trimSettings';
@@ -16,6 +17,24 @@ import { trimSettings } from './trimSettings';
 export function glowOf(level: number): { room: number; glow: number } {
   const over = trimSettings.star.glow.over;
   return { room: Math.min(level, over), glow: Math.max(0, level - over) };
+}
+
+/**
+ * The mean of the glow's ring round a hole over the metal of one step of the punch: the ring is whole at the
+ * hole's rim (`size` of a step from its middle) and eases to nothing at `reach`. This is what the ring is drawn
+ * as where the punch is finer than the picture's grain.
+ */
+export function ringMean(size: number, reach: number): number {
+  if (reach <= size) return 0;
+  const N = 64;
+  let sum = 0;
+  for (let i = 0; i < N; i += 1) {
+    const r = size + ((i + 0.5) / N) * (reach - size);
+    const t = (r - size) / (reach - size);
+    sum += (1 - t * t * (3 - 2 * t)) * r;
+  }
+  const ring = 2 * Math.PI * sum * ((reach - size) / N);
+  return ring / (1 - Math.PI * size * size);
 }
 
 const VERTEX = /* glsl */ `
@@ -32,6 +51,7 @@ out vec4 vValley;
 out vec4 vRim;
 out vec3 vBrush;
 out vec2 vAt;
+flat out float vFace;
 out float vPiece;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.0);
@@ -43,9 +63,11 @@ void main() {
   vValley = vec4(turn * valley.xyz, valley.w);
   vRim = vec4(turn * rim.xyz, rim.w);
   vBrush = turn * brush;
-  // Where on its face, in the star's own space: along the brushing and across it. The brushed lines are laid by
-  // this, so they stay on the metal when the tree is turned (decision (139), point 6).
+  // Where on its face, in the star's own space: along the brushing and across it. The brushed lines and the punch
+  // are laid by this, so they stay on the metal when the tree is turned (decision (139), point 6).
   vAt = vec2(dot(position, brush), dot(position, cross(normal, brush)));
+  // A whole number of the face's own, by the way it looks in the star's own space: the seed of its holes.
+  vFace = floor(dot(normal, vec3(12.9898, 78.233, 37.719)) * 20.0);
   vPiece = piece;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
@@ -62,6 +84,7 @@ in vec4 vValley;
 in vec4 vRim;
 in vec3 vBrush;
 in vec2 vAt;
+flat in float vFace;
 in float vPiece;
 uniform vec3 uBrass;
 uniform vec3 uSoft; // how wide a ridge, a valley and the rolled edge turn, in metres
@@ -73,6 +96,13 @@ uniform vec4 uGlow; // the glow's colour and its share now
 uniform vec3 uGlowOn; // how much the faces glow, how much more the ridges, how much darker the sleeve
 uniform vec4 uGlowBy; // the little that is added evenly, what a face turned from the glow keeps, how far the glow tints the brass
 uniform vec3 uGlowFrom; // where the glow falls from, in the room
+uniform vec2 uGlowTurn; // how straight a face must look there to take none of the glow, and all of it
+uniform vec4 uSpill; // round a hole on a glowing face: the glow's share at its rim, how far it reaches in steps, its mean over a step; and how much brighter the mirrored room is toward a lamp
+uniform vec3 uShake; // a hole's middle shaken by this share of the step each way, its size smaller by up to this share, and the holes' mean share of the metal
+uniform vec3 uTint; // on a glowing face the metal between the holes loses this share of its green and of its blue, and this share of that lies far from any hole
+uniform float uCool; // the lacquer's share of a lamp that is bluer than red
+uniform vec2 uRoomBy; // how narrowly the mirrored room is brighter toward a lamp, and how much lighter the floor is mirrored than the room's own lower colour
+uniform vec3 uVary; // how far one hole's light lies under the next, how far the light behind falls off from the star's middle to a tip, one over a tip's distance
 uniform vec4 uBurn; // over share 1: what the ridges add, how wide their band, what the core adds, how far it reaches
 uniform vec2 uBurnAt; // the height of the star's middle over its zero, and how far the burning pales to white
 uniform vec4 uPunch; // holes a metre, a hole's radius as a share of the step, how far its rim leans, how far from an edge none is punched
@@ -98,27 +128,53 @@ void main() {
   // The punched pattern: rows of small holes over each face, every other row set half a step along; none by a
   // ridge, a valley or the edge, and none on the sleeve. Finer than the picture's grain it is its own mean, so
   // it never shimmers. The metal round a hole is pressed in, so its rim catches a lamp as a point.
-  vec3 brushed = normalize(vBrush);
-  vec2 at = vec2(dot(vOwn, brushed), dot(vOwn, cross(flat_, brushed))) * uPunch.x;
+  // The rows run along the ridge and are counted from it, so both faces of an arm carry the same rows; side
+  // says which way from the ridge this face lies, for the lean of a hole's rim.
+  float side = sign(dFdx(vAt.y) * dFdx(vRidge.w) + dFdy(vAt.y) * dFdy(vRidge.w));
+  vec2 at = vec2(vAt.x, vRidge.w) * uPunch.x;
   float grain = max(fwidth(at.x), fwidth(at.y));
   float told = 1.0 - smoothstep(uPunchOn.z, uPunchOn.w, grain);
-  vec2 cell = vec2(fract(at.x + 0.5 * mod(floor(at.y), 2.0)), fract(at.y)) - 0.5;
+  float row = floor(at.y);
+  float step_ = at.x + 0.5 * mod(row, 2.0);
+  // Each hole has its own seed: its place in the rows and its face, both of the star's own space, so a hole is
+  // the same hole at every turn. By it the hole's middle is shaken from its place in the rows and its size is
+  // made smaller; a hole with its rim stays inside its own step, so no hole is cut by the next one's.
+  vec2 id = vec2(floor(step_) + vFace, row + vFace * 3.0);
+  vec2 raw = vec2(fract(step_), fract(at.y)) - 0.5;
+  vec2 cell = raw - (vec2(hash1(id + 17.0), hash1(id + 41.0)) - 0.5) * (2.0 * uShake.x);
+  float sized = uPunch.y * (1.0 - uShake.y * hash1(id + 73.0));
+  float within = 1.0 - smoothstep(0.4, 0.5, max(abs(raw.x), abs(raw.y)));
   float from = length(cell);
+  cell.y *= side;
   float clear = smoothstep(uPunch.w, uPunch.w * 1.5, min(vRidge.w, min(vValley.w, vRim.w))) * (1.0 - vPiece);
-  float hole = mix(3.1416 * uPunch.y * uPunch.y, 1.0 - smoothstep(uPunch.y - grain, uPunch.y + grain, from), told) * clear;
-  float pressed = smoothstep(uPunch.y, uPunch.y + grain, from) * (1.0 - smoothstep(uPunch.y * 1.3, uPunch.y * 1.9, from)) * told * clear;
+  float hole = mix(uShake.z, 1.0 - smoothstep(sized - grain, sized + grain, from), told) * clear;
+  float pressed = smoothstep(sized, sized + grain, from) * (1.0 - smoothstep(min(sized * 1.3, 0.42), min(sized * 1.9, 0.5), from)) * within * told * clear;
   n = normalize(n - (along * cell.x + across * cell.y) * (uPunch.z * pressed / max(from, 1e-3)));
   across = cross(n, along);
+  // The light behind a hole: each hole's own by a seed of its place on its face (the star's own space, so it
+  // holds at every turn), and less from the star's middle, where its lamp would sit, out to a tip. Under the
+  // fade a hole's own share is the mean of them all.
+  float one = mix(1.0 - 0.5 * uVary.x, 1.0 - uVary.x * hash1(id), told);
+  float behind = one * (1.0 - uVary.y * smoothstep(0.0, 1.0, length(vec2(vOwn.x, vOwn.y - uBurnAt.x)) * uVary.z));
+  // The glow spilt on the metal round a hole: a soft ring past its rim, its own mean under the fade.
+  float ring = mix(uSpill.z, (1.0 - smoothstep(sized, uSpill.y, from)) * within, told) * clear;
 
   vec3 own = (uToTree * vec4(vWorld, 1.0)).xyz;
   vec4 lit = texture(tLit, clamp((own - uShadeMin) / uShadeSize, 0.0, 1.0));
   // The room given back. Satin scatters it wide, so most of it is the room's light as the face itself looks at
   // it; the rest is the sky's two colours where the mirrored line looks.
   vec3 back = reflect(-view, n);
-  vec3 room = mix(uSkyDown, uSkyUp, smoothstep(-uCoat.y, uCoat.y, back.y)) * uGives.x;
+  float upper = smoothstep(-uCoat.y, uCoat.y, back.y);
+  // Under the star stand the lit tree and the floor it lights, not the room's dark lower half: the mirrored
+  // floor is that much lighter than the room's own lower colour.
+  vec3 room = mix(uSkyDown * uRoomBy.y, uSkyUp, upper) * uGives.x;
+  // The upper room is no one colour: it is brighter toward each lamp, so two faces that mirror the upper room
+  // differ by which lamp each is turned to. Under the star the tree stands in the way.
+  vec3 toward = vec3(0.0);
   vec3 wide = trimRoom(vWorld, n) * uSatin;
   // The lamps: each a stretched light, narrow along the brushing and wide across it.
   vec3 lamps = vec3(0.0);
+  vec3 lacquer = vec3(0.0);
   for (int i = 0; i < 4; i += 1) {
     vec3 toLight = uLightAt[i] - vWorld;
     float dd = dot(toLight, toLight);
@@ -129,24 +185,36 @@ void main() {
     float b = dot(h, across) / uRough.y;
     float lobe = exp(-(a * a + b * b) / (up * up));
     float facing = max(dot(n, l) * 0.7 + 0.3, 0.0);
-    lamps += uLightColour[i] / max(dd, 0.09) * lobe * facing * mix(uTrimShade.z, 1.0, lit[i]);
+    vec3 lamp = uLightColour[i] / max(dd, 0.09) * lobe * facing * mix(uTrimShade.z, 1.0, lit[i]);
+    lamps += lamp;
+    // The lacquer gives a lamp back uncoloured: of a lamp bluer than red (the window's cold one) only a share,
+    // or the face that stands at its mirrored line reads blue, where brass never does.
+    lacquer += lamp * mix(1.0, uCool, step(uLightColour[i].r, uLightColour[i].b));
+    toward += uLightColour[i] / max(dd, 0.09) * pow(max(dot(back, l), 0.0), uRoomBy.x) * mix(uTrimShade.z, 1.0, lit[i]);
   }
+  // On the star's faces only: the spike below it stands as it stood.
+  // Not on the rolled edge: it is too narrow to mirror a lamp, and drawn so it would stand as a lit outline.
+  room += toward * (upper * uSpill.w * (1.0 - atRim) * (1.0 - vPiece));
   float edge = 1.0 - max(dot(n, view), 0.0);
   edge = edge * edge * edge * edge * edge;
   vec3 brass = mix(uBrass, vec3(1.0), uGives.w * edge) * (1.0 - uGlowOn.z * vPiece);
   vec3 light = wide + (room + lamps * uGives.y) * (uLevel * uTrimShare) + trimBulbs(vWorld, n) * uGives.z;
   // The lacquer over the brass gives a lamp back in the lamp's own colour, so a lit face is paler than a shaded one.
-  vec3 coat = lamps * (uGives.y * uCoat.x * uLevel * uTrimShare);
+  vec3 coat = lacquer * (uGives.y * uCoat.x * uLevel * uTrimShare);
   // The glow: the star's own warm light, none on the sleeve. The brass gives it back in its own colour and face
   // by face, most where a face is turned to where it falls from, so a lit face stands against a darker one and no
   // face washes out; only a little is added evenly. The ridges take the glow's own colour and burn first.
-  float turned = smoothstep(-0.1, 0.8, dot(flat_, uGlowFrom));
+  float turned = smoothstep(uGlowTurn.x, uGlowTurn.y, dot(flat_, uGlowFrom));
   float face = uGlowBy.y + (1.0 - uGlowBy.y) * turned * turned;
   vec3 given = brass * mix(vec3(1.0), uGlow.rgb, uGlowBy.z) * (uGlowOn.x * face);
   // Past share 1 (the film's burst) the faces climb by the root of the share, so they keep their facets, and
   // the ridges climb straight, so they are what burns.
   float faces = min(uGlow.a, sqrt(uGlow.a));
-  vec3 glow = (given * faces + uGlow.rgb * ((uGlowBy.x + uGlowOn.y * onRidge) * uGlow.a)) * (1.0 - vPiece);
+  // On a face turned to the glow it spills on the metal between the holes: no light laid on the metal, but a
+  // tint that takes green and blue off all the metal gives back there, most at a hole's rim.
+  float spilt = uSpill.x * min(uGlow.a, 1.0) * turned * turned * (uTint.z + (1.0 - uTint.z) * ring) * (1.0 - vPiece);
+  vec3 tint = vec3(1.0, 1.0 - uTint.x * spilt, 1.0 - uTint.y * spilt);
+  vec3 glow = (given * tint * faces + uGlow.rgb * ((uGlowBy.x + uGlowOn.y * onRidge) * uGlow.a)) * (1.0 - vPiece);
   // The burst alone (the share over 1): the ridges burn in a wider band and the middle of the star burns as a
   // core, both paler than the glow and brighter than white, so the frame's own glow can take them. At share 1
   // and under this adds nothing.
@@ -155,11 +223,12 @@ void main() {
   vec2 off = vec2(vOwn.x, vOwn.y - uBurnAt.x) / uBurn.w;
   float core = exp(-dot(off, off));
   glow += mix(uGlow.rgb, vec3(1.0), uBurnAt.y) * ((uBurn.x * band * band + uBurn.z * core) * over) * (1.0 - vPiece);
-  // Through a hole the inside of the star is seen: dark with the glow off, the glow itself with it on, and by
+  // Through a hole the inside of the star is seen: dark with the glow off (and each hole by its own share, so
+  // the points of a dark face differ one from the next as the lit ones do), the glow itself with it on, and by
   // the face's own share of it: far off the holes are drawn as their mean, and a mean that were the same on every
   // face would lay one even warmth over all ten and take the facets away.
-  vec3 through = uGlow.rgb * (uPunchOn.y * faces * face);
-  colour = vec4(mix(brass * light + coat + glow, (brass * light) * (1.0 - uPunchOn.x) + through, hole), 1.0);
+  vec3 through = uGlow.rgb * (uPunchOn.y * faces * face * behind);
+  colour = vec4(mix((brass * light + coat) * tint + glow, (brass * light) * (1.0 - uPunchOn.x * one) + through, hole), 1.0);
 }`;
 
 /** The star's material and the two numbers the scene sets on it. */
@@ -203,6 +272,13 @@ export function starMetal(light: TrimLight, tall: number, centre: number): StarM
     uGlowOn: { value: new THREE.Vector3(S.glow.faces, S.glow.ridges, 1 - S.metal.sleeveDark) },
     uGlowBy: { value: new THREE.Vector4(S.glow.even, S.glow.kept, S.glow.tint, 0) },
     uGlowFrom: { value: new THREE.Vector3(S.glow.from[0], S.glow.from[1], S.glow.from[2]).normalize() },
+    uGlowTurn: { value: new THREE.Vector2(S.glow.turned[0], S.glow.turned[1]) },
+    uSpill: { value: new THREE.Vector4(S.punch.spill, S.punch.reach, ringMean(S.punch.size * (1 - S.punch.sizes / 2), S.punch.reach), S.metal.side) },
+    uShake: { value: new THREE.Vector3(S.punch.shake, S.punch.sizes, Math.PI * S.punch.size * S.punch.size * (1 - S.punch.sizes + (S.punch.sizes * S.punch.sizes) / 3)) },
+    uTint: { value: new THREE.Vector3(S.punch.takes[0], S.punch.takes[1], S.punch.between) },
+    uCool: { value: S.metal.coatCool },
+    uRoomBy: { value: new THREE.Vector2(S.metal.sideTight, S.metal.floor) },
+    uVary: { value: new THREE.Vector3(S.punch.vary, S.punch.fall, (1 + exact.cos(Math.PI / 5)) / tall) },
     uBurn: { value: new THREE.Vector4(S.glow.burn.ridges, S.glow.burn.wide, S.glow.burn.core, S.glow.burn.reach * tall) },
     uBurnAt: { value: new THREE.Vector2(centre, S.glow.burn.white) },
     uPunch: { value: new THREE.Vector4(S.punch.rows / tall, S.punch.size, S.punch.press, (S.punch.clear * tall) / S.punch.rows) },

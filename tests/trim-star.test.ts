@@ -2,6 +2,8 @@
 // face looking out, the soft edges' numbers where the metal's rule reads them, and the sleeve where S1e has it.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { trimLight } from '../src/world/trim/light';
+import { ringMean, starMetal } from '../src/world/trim/starMetal';
 import { starOf, starShape } from '../src/world/trim/starShape';
 import { trimSettings } from '../src/world/trim/trimSettings';
 
@@ -180,5 +182,129 @@ describe('the gold star\'s brushed lines', () => {
     expect(line('lean')).toContain('vAt.x');
     for (const name of ['lines', 'lean']) expect(line(name)).not.toContain('vBrush');
     expect(text).toContain('vAt = vec2(dot(position, brush), dot(position, cross(normal, brush)));');
+  });
+});
+
+// Variant 3 of the star's metal, chosen by decision (168): faces that differ one from the next by the lamp each
+// mirrors, no blue from the window's lamp in the lacquer, holes each with its own place, size and light. Its
+// numbers are fitted by tries on the pictures (the display is no plain curve), so they are pinned here as they
+// were shown; `glow.faces` and `punch.points` are the two the decision's point 5 opens.
+describe('the gold star\'s metal as variant 3', () => {
+  const text = readFileSync(new URL('../src/world/trim/starMetal.ts', import.meta.url), 'utf8');
+  const made = (): { u: Record<string, { value: any }>; free: () => void } => {
+    const light = trimLight({ lowest: 0.32 });
+    const metal = starMetal(light, 0.27, starOf('Medium').centre);
+    return { u: metal.material.uniforms as Record<string, { value: any }>, free: () => { metal.free(); light.dispose(); } };
+  };
+
+  it('has the numbers that were shown', () => {
+    expect(S.metal).toEqual({ colour: [0.6, 0.46, 0.28], along: 0.09, across: 0.34, satin: 0.16, mirror: 0.38, split: 0.65, side: 7, sideTight: 6, floor: 4.8, lamps: 2.6, coat: 0.35, coatCool: 0, bulbs: 0.9, edge: 0.35, sleeveDark: 0.8, lines: 0.22, linesIn: 120, share: 0.36, far: 0.5, shade: [0.35, 0.12] });
+    expect(S.punch).toEqual({ rows: 50, size: 0.2, shake: 0.16, sizes: 0.5, press: 0.2, clear: 0.25, dark: 0.75, points: 0.8, spill: 1, reach: 0.4, takes: [0.6, 0.65], between: 0.7, vary: 0.6, fall: 0.6, told: [0.25, 0.5] });
+    expect(S.glow).toEqual({ colour: [1.0, 0.5, 0.17], faces: 0.2, kept: 0.08, tint: 1, even: 0.01, ridges: 0.07, from: [-0.5, -0.65, 0.57], turned: [0.7, 0.92], over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } });
+  });
+
+  it('hands them to the metal\'s rule under the names it reads', () => {
+    const { u, free } = made();
+    expect(u.uGives!.value.x).toBe(S.metal.mirror);
+    expect(u.uSpill!.value.toArray()).toEqual([S.punch.spill, S.punch.reach, ringMean(S.punch.size * (1 - S.punch.sizes / 2), S.punch.reach), S.metal.side]);
+    expect(u.uRoomBy!.value.toArray()).toEqual([S.metal.sideTight, S.metal.floor]);
+    expect(u.uCool!.value).toBe(S.metal.coatCool);
+    expect(u.uTint!.value.toArray()).toEqual([S.punch.takes[0], S.punch.takes[1], S.punch.between]);
+    expect(u.uGlowTurn!.value.toArray()).toEqual([S.glow.turned[0], S.glow.turned[1]]);
+    expect(u.uShake!.value.x).toBe(S.punch.shake);
+    expect(u.uShake!.value.y).toBe(S.punch.sizes);
+    expect(u.uVary!.value.x).toBe(S.punch.vary);
+    expect(u.uVary!.value.y).toBe(S.punch.fall);
+    // One over a tip's distance from the middle: the star's height is that distance times 1 + cos 36 degrees.
+    expect(1 / u.uVary!.value.z).toBeCloseTo(0.27 / (1 + Math.cos(Math.PI / 5)), 12);
+    expect(u.uPunch!.value.x).toBeCloseTo(S.punch.rows / 0.27, 9);
+    free();
+  });
+
+  it('draws the holes under the fade as their true mean: pi size^2 (1 - sizes + sizes^2 / 3) of the metal', () => {
+    const { u, free } = made();
+    // A hole's radius is size * (1 - sizes * h), h even from 0 to 1: the mean of its area, summed here apart.
+    const N = 20000;
+    let sum = 0;
+    for (let i = 0; i < N; i += 1) {
+      const r = S.punch.size * (1 - S.punch.sizes * ((i + 0.5) / N));
+      sum += Math.PI * r * r;
+    }
+    expect(u.uShake!.value.z).toBeCloseTo(sum / N, 9);
+    expect(u.uShake!.value.z).toBeCloseTo(0.0733, 4);
+    expect(text).toContain('float sized = uPunch.y * (1.0 - uShake.y * hash1(id + 73.0));');
+    expect(text).toContain('float hole = mix(uShake.z, 1.0 - smoothstep(sized - grain, sized + grain, from), told) * clear;');
+    free();
+  });
+
+  it('gives each hole its own seed in the star\'s own space, and keeps a shaken hole inside its own step', () => {
+    // The seed: the hole's place in the rows and its face. The rows are laid by vAt and the distance from the
+    // ridge, the face's number by the corner's own normal: none of them is turned with the tree.
+    expect(text).toContain('vec2 at = vec2(vAt.x, vRidge.w) * uPunch.x;');
+    expect(text).toContain('vec2 id = vec2(floor(step_) + vFace, row + vFace * 3.0);');
+    expect(text).toContain('vFace = floor(dot(normal, vec3(12.9898, 78.233, 37.719)) * 20.0);');
+    expect(text).toContain('flat out float vFace;');
+    const line = (name: string): string => text.split('\n').find((l) => l.trimStart().startsWith(`${name} =`)) ?? '';
+    for (const name of ['vec2 id', 'vec2 cell', 'float sized', 'float one']) {
+      expect(line(name), name).not.toBe('');
+      for (const turned of ['vBrush', 'vWorld', 'normalMatrix', 'modelMatrix', 'gl_FragCoord']) expect(line(name), name).not.toContain(turned);
+    }
+    // Every face has its own number: twenty faces, twenty seeds, the same at each size.
+    for (const size of SIZES) {
+      const s = starShape(size, 0);
+      const seeds = new Set<number>();
+      for (let f = 0; f < 20; f += 1) {
+        const of = [0, 1, 2].map((k) => Math.floor((s.normals[(f * 3 + k) * 3]! * 12.9898 + s.normals[(f * 3 + k) * 3 + 1]! * 78.233 + s.normals[(f * 3 + k) * 3 + 2]! * 37.719) * 20));
+        expect(of[1]).toBe(of[0]);
+        expect(of[2]).toBe(of[0]);
+        seeds.add(of[0]!);
+      }
+      expect(seeds.size, size).toBe(20);
+    }
+    // The largest hole, moved the furthest, ends where the step's own edge begins to close (0.4 of a step).
+    expect(S.punch.shake + S.punch.size).toBeLessThanOrEqual(0.4);
+    expect(text).toContain('float within = 1.0 - smoothstep(0.4, 0.5, max(abs(raw.x), abs(raw.y)));');
+  });
+
+  it('gives back in the lacquer none of a lamp that is bluer than red, and the room has one such lamp', () => {
+    const { u, free } = made();
+    expect(text).toContain('lacquer += lamp * mix(1.0, uCool, step(uLightColour[i].r, uLightColour[i].b));');
+    expect(text).toContain('vec3 coat = lacquer * (uGives.y * uCoat.x * uLevel * uTrimShare);');
+    const lamps = u.uLightColour!.value as { x: number; y: number; z: number }[];
+    const cold = lamps.filter((l) => l.z >= l.x);
+    expect(cold.length).toBe(1);
+    // What the lacquer keeps of each lamp, by the rule's own line: all of a warm one, coatCool of the cold one.
+    const kept = lamps.map((l) => (l.z >= l.x ? S.metal.coatCool : 1));
+    expect(kept.filter((k) => k === 1).length).toBe(lamps.length - 1);
+    expect(kept.filter((k) => k === 0).length).toBe(1);
+    free();
+  });
+
+  it('lights the mirrored room toward a lamp on the star\'s faces only, and spills the glow as a tint that takes no red', () => {
+    expect(text).toContain('room += toward * (upper * uSpill.w * (1.0 - atRim) * (1.0 - vPiece));');
+    expect(text).toContain('vec3 room = mix(uSkyDown * uRoomBy.y, uSkyUp, upper) * uGives.x;');
+    expect(text).toContain('vec3 tint = vec3(1.0, 1.0 - uTint.x * spilt, 1.0 - uTint.y * spilt);');
+    // At a hole's rim the whole of the spill, far from any hole `between` of it; and a tint never under nothing.
+    expect(text).toContain('(uTint.z + (1.0 - uTint.z) * ring)');
+    expect(S.punch.spill * Math.max(S.punch.takes[0], S.punch.takes[1])).toBeLessThanOrEqual(1);
+    expect(S.punch.between).toBeGreaterThan(0);
+    expect(S.punch.between).toBeLessThan(1);
+  });
+
+  it('means the ring round a hole over the metal of one step', () => {
+    expect(ringMean(0.2, 0.2)).toBe(0);
+    expect(ringMean(0.3, 0.2)).toBe(0);
+    // Summed apart, finer: the ring whole at the rim, eased to nothing at the reach, over the step less the hole.
+    const size = S.punch.size * (1 - S.punch.sizes / 2);
+    const N = 20000;
+    let sum = 0;
+    for (let i = 0; i < N; i += 1) {
+      const t = (i + 0.5) / N;
+      sum += (1 - t * t * (3 - 2 * t)) * (size + t * (S.punch.reach - size));
+    }
+    const fine = (2 * Math.PI * sum * (S.punch.reach - size)) / N / (1 - Math.PI * size * size);
+    expect(ringMean(size, S.punch.reach)).toBeCloseTo(fine, 5);
+    expect(ringMean(size, S.punch.reach)).toBeGreaterThan(0);
+    expect(ringMean(size, S.punch.reach)).toBeLessThan(1);
   });
 });
