@@ -107,8 +107,14 @@ const blockedStorage: DesignStorage = {
 
 // Share codes written by version 1 on the day it was made. The first was read back field by field by a separate
 // reader that shares no code with the app (Dec 10, 2026): all 23 fields hold what the first design holds.
-const GOLDEN_FIRST = 'AQgAGQyaJLJUGCAb4AA';
-const GOLDEN_TWO = 'AQgAGQyaJLJUGCAb4CABgAQAqiqvGis8';
+// Since Dec 13, 2026 the first design carries 600 lights (decision (100)), 400 before, so its code is another. The
+// two codes of the day version 1 was made stay here as links written before that change: they must still read as
+// the same trees, with 400 lights. The two new codes differ from them in the amount's bits alone (the fourth to
+// the sixth sign); they were not read back by the separate reader.
+const GOLDEN_FIRST = 'AQgAJYyaJLJUGCAb4AA';
+const GOLDEN_TWO = 'AQgAJYyaJLJUGCAb4CABgAQAqiqvGis8';
+const LINK_FIRST_400 = 'AQgAGQyaJLJUGCAb4AA';
+const LINK_TWO_400 = 'AQgAGQyaJLJUGCAb4CABgAQAqiqvGis8';
 
 const twoOrnaments: Design = {
   ...firstDesign(cat, defaults),
@@ -200,7 +206,7 @@ describe('themes', () => {
     expect(first).toMatchObject({
       bulb: 'micro',
       lightColour: 'warm',
-      lights: 400,
+      lights: 600,
       motion: 'steady',
       garland: 'Crystal Beads',
       drape: 'Swag',
@@ -251,6 +257,14 @@ describe('the share code', () => {
     expect(encode(firstDesign(cat, defaults))).toBe(GOLDEN_FIRST);
     expect(encode(twoOrnaments)).toBe(GOLDEN_TWO);
     expect(decode(GOLDEN_TWO)).toEqual(twoOrnaments);
+  });
+
+  it('still reads a link written before the first design took 600 lights as the same tree, with 400', () => {
+    const before = { ...firstDesign(cat, defaults), lights: 400 };
+    expect(decode(LINK_FIRST_400)).toEqual(before);
+    expect(encode(before)).toBe(LINK_FIRST_400);
+    expect(decode(LINK_TWO_400)).toEqual({ ...twoOrnaments, lights: 400 });
+    expect(encode({ ...twoOrnaments, lights: 400 })).toBe(LINK_TWO_400);
   });
 
   it('is not read when it is not a share code', () => {
