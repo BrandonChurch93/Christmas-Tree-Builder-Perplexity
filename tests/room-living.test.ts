@@ -8,7 +8,7 @@ import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
 import { LAMP_LEVELS } from '../src/app/design';
 import { LAMPS_DOWN } from '../src/film/looks';
-import { buildLivingRoom, type RoomLight, fireBurns, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace, wallFallAt } from '../src/world/rooms/living';
+import { buildLivingRoom, type RoomLight, CUPBOARD_DOOR, fireBurns, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace, wallFallAt } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -442,7 +442,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // is taken in every state, and the tree by the share the tree's sheet is taken at beside the lamps. A thing
     // that took the tree whole would stand out of a wall that takes a third of it.
     expect(livingText).toContain('lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;');
-    expect(livingText).toContain('lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom;');
+    // Restated at row 149: the line now ends in the right case's share, which is 1 everywhere but on that case's
+    // books and paint. There the sense of this test is bent with open eyes: the right case takes the tree at
+    // twice the share, as the lead ruled, until the next bake puts its front on the sheet (see that row's test).
+    expect(livingText).toContain('lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree;');
     // The tree's share stands in the drawing three times and no more: on the tree's gain, which weighs its sheet
     // and its bounce, on the tree's light by rule, and on the tree's gleam on the chimney's stone (ruling 2 of
     // brief 15: the gleam takes the one share, whatever the place's number). (Five in the file: with the uniform's
@@ -1489,7 +1492,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(c.paint[2]).toBeGreaterThanOrEqual(c.paint[0]);
     expect(roomSettings.living.surfaces.darkPaint).toEqual([0.055, 0.0575, 0.0675]);
     expect(c.worn).toEqual([0.152, 0.086, 0.057]);
-    expect(c.wornLeft).toEqual([0.112, 0.085, 0.046]);
+    // Restated with the spines' drawing: the bindings now fade only a quarter of the way to their brown, so that
+    // their hues stand unlike, and the left brown went less red to keep the line below at its 0.2.
+    expect(c.toWorn).toBe(0.25);
+    expect(c.wornLeft).toEqual([0.076, 0.085, 0.046]);
     expect((u.uCasePaint!.value as THREE.Vector3).toArray()).toEqual(c.paint);
     expect(livingText).toContain('if (uKind == 4 && p.x < uCase.x && p.z < uCase.y) albedo *= uCasePaint / uBase;');
     // The bindings themselves: the left case's are less red beside their green than the right case's.
@@ -1502,6 +1508,64 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     };
     expect(redOverGreen('bookshelf left')).toBeLessThan(redOverGreen('bookshelf right') - 0.2);
     expect(redOverGreen('bookshelf left')).toBeGreaterThan(1);
+    room.dispose();
+  });
+
+  it('gives the right bookcase the tree beside it by a share, a paint of its own, and spines that do not gleam (row 149)', () => {
+    // With the lamps out the right case's shelves fell to a half of their lit level, where the approved room's
+    // do not fall: the case stands beside the tree, and the rule, which knows the tree as one point, gave it
+    // little. THE PIN: the share on the tree's whole light at the right case, the rule's point and its bounce
+    // together, on its books and its paint only. A rule that goes at the next bake, when the case's own front
+    // goes on the sheet. The tree's gleam is not shared.
+    const c = roomSettings.living.bookcase;
+    expect(c.besideTree).toEqual({ share: 2 });
+    expect(livingText).toContain('float besideTree = (uKind == 4 || uKind == 11) && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z ? uCaseRight.w : 1.0;');
+    expect(livingText).toContain('lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree; spec += treeGleam;');
+    // One place and no more: the share stands on the tree's line alone, so it goes by the tree's glow as the
+    // room is handed it and is nothing when the tree is dark.
+    expect([...livingText.matchAll(/\* besideTree/g)].length).toBe(1);
+    const plan = roomPlan('living');
+    const box = plan.boxes.find((b) => b.name === 'bookshelf right')!;
+    const room = buildLivingRoom(plan);
+    const u = uniformsOf(room);
+    const at = (u.uCaseRight!.value as THREE.Vector4).toArray();
+    // The case's two ends and its front bound it (metres), so the tree, the breast and the window stay out.
+    expect(at[0]).toBeCloseTo(box.at[0] - box.size[0] / 2 - 0.001, 12);
+    expect(at[1]).toBeCloseTo(box.at[0] + box.size[0] / 2 + 0.001, 12);
+    expect(at[2]).toBeCloseTo(box.at[2] + box.size[2] / 2 + 0.06, 12);
+    expect(at[3]).toBe(2);
+    // Its paint is material: warm where the room's dark paint is cool, and darker, since the case takes the
+    // tree's light by its share.
+    expect(c.paintRight).toEqual([0.052, 0.0495, 0.04]);
+    expect(c.paintRight[0]).toBeGreaterThan(c.paintRight[2]);
+    expect((u.uCaseRightPaint!.value as THREE.Vector3).toArray()).toEqual(c.paintRight);
+    expect(livingText).toContain('if (uKind == 4 && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z) albedo *= uCaseRightPaint / uBase;');
+    // The bindings stand at their own colours in both cases, and a spine's gleam is its binding's: none on
+    // cloth, a little on leather. One wide gloss on all had laid every light's gleam over the fronts as a pale
+    // veil, and a red read pink.
+    expect(c.light).toBe(1);
+    expect(c.lightRight).toBe(1);
+    expect(c.spine.gloss).toEqual({ cloth: 0, leather: 0.02, power: 40 });
+    expect(livingText).toContain('gloss = mix(uSpineGloss.x, uSpineGloss.y, leather); power = uSpineGloss.z;');
+    // A book carries its own two measures for the spine's drawing; a knob, of the same material, carries none.
+    for (const name of ['bookshelf left', 'bookshelf right']) {
+      const stand = room.group.getObjectByName(`${name} (stand-in)`)!;
+      const measure = (stand.getObjectByName('books') as THREE.Mesh).geometry.getAttribute('uv');
+      let least = Infinity;
+      let most = -Infinity;
+      for (let i = 0; i < measure.count; i++) { least = Math.min(least, measure.getX(i)); most = Math.max(most, measure.getX(i)); }
+      expect(least, name).toBe(1);
+      expect(most, name).toBe(2);
+      // The knobs stand at the top rail's height, on the stile at the doors' meeting edge.
+      const knobs = (stand.getObjectByName('cupboard knobs') as THREE.Mesh).geometry.getAttribute('position');
+      const top = c.cupboard - CUPBOARD_DOOR.under;
+      for (let i = 0; i < knobs.count; i++) {
+        expect(knobs.getY(i), name).toBeGreaterThan(top - c.rail);
+        expect(knobs.getY(i), name).toBeLessThan(top);
+      }
+      const none = (stand.getObjectByName('cupboard knobs') as THREE.Mesh).geometry.getAttribute('uv');
+      for (let i = 0; i < none.count; i++) expect(none.getX(i), name).toBe(0);
+    }
     room.dispose();
   });
 

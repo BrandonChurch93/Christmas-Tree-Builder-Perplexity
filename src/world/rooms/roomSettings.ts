@@ -1013,23 +1013,45 @@ export const roomSettings = {
       knob: [0.5, 0.33, 0.1] as Rgb,
       shelves: 4,
       gaps: 0.07,
-      thick: [0.022, 0.05],
+      thick: [0.018, 0.04],
       tall: [0.55, 0.86],
       deep: [0.13, 0.19],
       colours: [
         [0.16, 0.03, 0.025], [0.1, 0.05, 0.025], [0.22, 0.15, 0.08], [0.03, 0.07, 0.04],
-        [0.03, 0.045, 0.09], [0.3, 0.26, 0.19], [0.05, 0.04, 0.035],
+        [0.03, 0.045, 0.09], [0.28, 0.19, 0.1], [0.05, 0.04, 0.035],
+        [0.2, 0.065, 0.025], [0.025, 0.04, 0.075], [0.035, 0.06, 0.03],
       ] as readonly Rgb[],
-      /** Old bindings fade toward one brown. worn: that brown, as light as the seven are in the mean. toWorn: how
-       * far each of the seven goes toward it (0 keeps the colour, 1 is the brown alone). light: the whole after
-       * that, as a share of what it was. */
+      /** Old bindings fade toward one brown. worn: that brown, as light as the first seven colours are in the
+       * mean. toWorn: how far each colour goes toward it (0 keeps the colour, 1 is the brown alone). light: the
+       * whole after that, as a share of what it was; at 1 the bindings stand at their own colours, since a
+       * spine takes its light as colour and not as gleam. */
       worn: [0.152, 0.086, 0.057] as Rgb,
-      /** The left case's own brown (row 138): its bindings fade toward this one, less red and less blue than
-       * the other, so that its shelves stand in the approved pictures' colour under the wall's light it now
-       * takes. The right case keeps the brown above until its own row. */
-      wornLeft: [0.112, 0.085, 0.046] as Rgb,
-      toWorn: 0.6,
-      light: 0.65,
+      /** The left case's own brown (row 138): its bindings fade toward this one, a drab, less red and less blue
+       * than the other, so that its shelves stand in the approved pictures' colour under the wall's light it
+       * now takes. The right case keeps the brown above. */
+      wornLeft: [0.076, 0.085, 0.046] as Rgb,
+      toWorn: 0.25,
+      light: 1,
+      /** A spine's own drawing, by rule. edge: the tone a rounded leather back falls to at its two edges (a cloth
+       * back, which is flat, falls half as far). leather: the share of bindings in leather; the rest are cloth.
+       * band: a raised band's breadth as a share of the book's height, how much lighter its upper side stands and
+       * how much darker its lower. panel: the share of books with a title panel, its foot and its top up the
+       * spine, its inset from each edge as a share of the spine's breadth, how far it covers the binding, a gilt
+       * rule's breadth up the spine and the lettering's strength. labels: a dark leather label, a red one, and
+       * the paper one of a cloth binding. gloss: a spine's own gleam, none on cloth, a little and tight on
+       * leather. */
+      spine: {
+        edge: 0.55,
+        leather: 0.6,
+        band: { wide: 0.014, light: 0.35, shade: 0.3 },
+        panel: { share: 0.6, from: 0.64, to: 0.79, inset: 0.1, over: 0.85, rule: 0.008, letters: 0.3 },
+        gloss: { cloth: 0, leather: 0.02, power: 40 },
+        labels: [[0.035, 0.022, 0.018], [0.11, 0.02, 0.016], [0.13, 0.09, 0.045]] as readonly Rgb[],
+      },
+      /** The cupboard doors' shade, by rule: the sunk panel's tone and the raised frame's, the contact shade the
+       * frame lays on the panel at its inner edge (its depth there, its reach in metres), and the top rail's own
+       * shade under it (its depth, its reach). */
+      doorShade: { panel: 0.93, rail: 1.08, contact: 0.4, reach: 0.02, under: 0.25, underReach: 0.06 },
       /** The gilt bands across a spine: one every so many metres up the book, so many metres broad, of this
        * colour, laid over the binding by this share, and on this share of the books only. Before: every 0.091 m,
        * 0.009 m broad, [0.45, 0.3, 0.1] by 0.7, on every book. */
@@ -1042,6 +1064,15 @@ export const roomSettings = {
       beside: { before: 0.2, share: 1.33 },
       /** The left case's own paint (the right case keeps the room's dark paint until its own row). */
       paint: [0.061, 0.076, 0.077] as Rgb,
+      /** The right case's own paint (row 149): warmer than the room's dark paint, less green and much less blue,
+       * as the approved room's cupboard beside the tree stands warm where ours stood grey. It is darker than the
+       * room's paint because the case now takes the tree's light by its share. */
+      paintRight: [0.052, 0.0495, 0.04] as Rgb,
+      /** The right case beside the tree (row 149): its books and its paint take the tree's light, the rule's
+       * point and its bounce, by this share. A rule, not the bake's truth: at the next bake the case's own front
+       * goes on the sheet and this goes. lightRight: the level of the right case's bindings, as light is the left's, the hue kept. */
+      besideTree: { share: 2 },
+      lightRight: 1,
     },
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */
