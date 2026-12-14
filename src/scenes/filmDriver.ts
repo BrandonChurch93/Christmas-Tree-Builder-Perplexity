@@ -163,7 +163,6 @@ export function pickBall(design: Design, cat: Catalogue, tree: GrownTree, ask: B
   return nearestOrnament(balls, tree, ask.low, ask.high) ?? nearestOrnament(balls, tree, 0, tree.height);
 }
 
-/** The box of a room's plan the ball of S10 is turned to, so that its face holds it: the fire. */
 /**
  * How far over a ball's top the loop on its cap ends, in metres: the top of the loop's wire, as the ornaments'
  * settings shape it for a ball of this size (ballShape, the loop: the cap's height, the ring's middle over it, the
@@ -175,6 +174,8 @@ export function loopOver(size: string): number {
   const capRadius = (S.cap.width[size] ?? S.cap.width.Medium!) / 2;
   return capRadius * (S.cap.tall + S.loop.over + S.loop.ring + S.loop.wire);
 }
+
+/** The box of a room's plan the ball of S10 is turned to, so that its face holds it: the fire. */
 export const BALL_MIRRORS = 'fire';
 
 /** The level way from one point to another, of length 1; null where the one stands over the other. */

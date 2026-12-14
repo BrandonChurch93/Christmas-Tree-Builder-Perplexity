@@ -400,12 +400,6 @@ export type RoomNow = StandInRoom & Partial<RoomCalls>;
 export const TREE_GLOW_WHOLE = 1;
 
 /**
- * Is the strand drawn with its fine shapes (the bulb's rounded glass of twelve sides, its socket, its bent leads)?
- * In a macro shot of the film, the shots that look at one small thing from close by and carry a subject to keep
- * sharp (MACRO_SUBJECTS in src/film/cameras.ts): there a bulb is tens of pixels wide and the whole tree's shape,
- * a glass of five sides, shows its corners. Everywhere else, the app's own views among them, the whole tree's shape.
- */
-/**
  * Where the tree is told its leader ends in the drawing (kit/REQUESTS.md row 117): the foot of the topper's box
  * (topperBoxOf: the real star's or the stand-in's), metres over the tree's foot, or nothing for a moment with no
  * topper, whose leader stands whole. Never under the tree's own seat (topperSeat): the tree cuts where it is told,
@@ -419,6 +413,12 @@ export function topperFootOf(tree: GrownTree, topper: { topper: string; topperSi
   return seat === null ? foot : Math.max(foot, seat);
 }
 
+/**
+ * Is the strand drawn with its fine shapes (the bulb's rounded glass of twelve sides, its socket, its bent leads)?
+ * In a macro shot of the film, the shots that look at one small thing from close by and carry a subject to keep
+ * sharp (MACRO_SUBJECTS in src/film/cameras.ts): there a bulb is tens of pixels wide and the whole tree's shape,
+ * a glass of five sides, shows its corners. Everywhere else, the app's own views among them, the whole tree's shape.
+ */
 export function fineBulbs(frame: Pick<FilmFrame, 'subject'> | null): boolean {
   return frame !== null && frame.subject !== null;
 }
