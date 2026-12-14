@@ -624,7 +624,7 @@
         "snow": "none",
         "room": "living",
         "ornaments": 48,
-        "lights": 400,
+        "lights": 600,
         "bulb": "micro",
         "colour": "warm",
         "motion": "steady",

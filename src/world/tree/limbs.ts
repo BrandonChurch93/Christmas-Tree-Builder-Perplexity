@@ -1,10 +1,11 @@
 // The limbs and the trunk of a real tree: the grown limbs as tapered tubes with bark, lit by the room's light.
 // The tubes are the ones the stand-in draws (./standin.ts, limbGeometry); what is real here is the bark and the light.
 import * as THREE from 'three';
-import { lookSettings } from '../../core/lookSettings';
+import { farRule, lookOn, lookSettings } from '../../core/lookSettings';
 import { NO_TOPPER, shadeTextures, type NeedleLight, type ShadeTextures } from './fraser';
 import type { GrownTree } from './grow';
 import { BULB_POOL_GLSL, poolOf } from '../lights/pool';
+import { fireLamp, type RoomLight } from './roomLight';
 
 const VERT = /* glsl */ `
 varying vec3 vWorld;
@@ -102,12 +103,18 @@ void main() {
     for (int i = 0; i < bulbs; i += 1) pool += bulbLight[i] * (uPoolWood.x + (1.0 - uPoolWood.x) * max(dot(No, bulbTo[i].xyz), 0.0));
   }
   pool += bulbFarAt(vOwn) * uPoolWood.y;
+#ifdef YOUNG_POOL
+  // The look word shoot: the young wood of the top takes less of a bulb's light, so it is no pale rod under the bulbs.
+  pool *= mix(1.0, float(YOUNG_POOL), youngTop);
+#endif
   gl_FragColor = vec4(light * uLevel + pool * albedo, 1.0);
 }`;
 
 export interface BarkLimbs {
   material: THREE.ShaderMaterial;
   setLevel(level: number): void;
+  /** The room's fire by name (row 106): while it burns its own lamp is drawn no darker than fraser.fireLeast, and with it out the lamp is out. See ./roomLight.ts. */
+  setRoomLight(room: RoomLight): void;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the leader's wood ends there. Nothing: the leader is whole. */
   setTopperFoot(height: number | null): void;
   dispose(): void;
@@ -120,13 +127,15 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
   const B = lookSettings.fraser.bark;
   const v3 = (c: readonly [number, number, number]) => new THREE.Vector3(c[0], c[1], c[2]);
   const material = new THREE.ShaderMaterial({
+    // The look word `topwood`, a trial: the top's young wood in the stem's brown, with its own share of a bulb's light.
+    defines: lookOn('topwood') ? { YOUNG_POOL: lookSettings.fraser.topWood.pool.toFixed(3) } : lookOn('shoot') ? { YOUNG_POOL: lookSettings.fraser.shootMake.woodPool.toFixed(3) } : {},
     vertexShader: VERT,
     fragmentShader: FRAG,
     uniforms: {
       uBark: { value: v3(B.colour) },
       uBarkDark: { value: v3(B.dark) },
       uLeader: { value: v3(B.leader) },
-      uYoungWood: { value: v3(B.youngWood) },
+      uYoungWood: { value: lookOn('topwood') ? v3(lookSettings.fraser.colour.stem).multiplyScalar(lookSettings.fraser.topWood.tone) : v3(B.youngWood) },
       // The even growth keeps its brown wood to the top: the young wood begins far above its tip.
       uYoungTop: { value: lookSettings.fraser.forked ? new THREE.Vector2(lookSettings.fraser.limbForks.youngWood[0], lookSettings.fraser.limbForks.youngWood[1]) : new THREE.Vector2(-1000, 1001) },
       uYoung: { value: lookSettings.fraser.forked ? new THREE.Vector2(lookSettings.fraser.limbForks.youngBark[0], lookSettings.fraser.limbForks.youngBark[1]) : new THREE.Vector2(0, 0.08) },
@@ -148,13 +157,18 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       uTopperFoot: { value: new THREE.Vector2(NO_TOPPER, tree.limbs[6]! * tree.limbs[6]!) },
       // The strand's bulbs, when one is on this tree.
       ...poolOf(tree).uniforms,
-      uPoolWood: { value: new THREE.Vector2(lookSettings.lights.pool.wood, lookSettings.lights.far.wood) },
+      uPoolWood: { value: new THREE.Vector2(lookSettings.lights.pool.wood, farRule().wood) },
     },
   });
+  const fire = fireLamp(light, material.uniforms.uLightColour!.value as THREE.Vector3[]);
   return {
     material,
     setLevel(level) {
       material.uniforms.uLevel!.value = level;
+      fire.setLevel(level);
+    },
+    setRoomLight(room) {
+      fire.setRoomLight(room);
     },
     setTopperFoot(height) {
       (material.uniforms.uTopperFoot!.value as THREE.Vector2).x = height ?? NO_TOPPER;

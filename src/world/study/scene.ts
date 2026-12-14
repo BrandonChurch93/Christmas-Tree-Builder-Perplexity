@@ -13,7 +13,7 @@ import * as exact from '../../core/exact';
 import * as THREE from 'three';
 import { createBallStudy, createOneStudy } from '../ornaments/study';
 import { lookSettings } from '../../core/lookSettings';
-import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN, takeWithFarFir } from '../tree/fraser';
+import { buildTwigs, drawnTwigs, FRASER_TERMS, fraserCards, fraserShoots, fraserTerm, LEVEL_MID, LEVEL_THIN, takeWithFarFir } from '../tree/fraser';
 import { fraserForks, growTree, TWIG_FLOATS } from '../tree/grow';
 import { buildTree, topperSeat } from '../tree/build';
 import { buildBulbs } from '../lights/build';
@@ -187,6 +187,8 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
   // tree.near, tree.far, tree.tall.near. The same lens, lamps and paper; only the drawing of the shoots differs.
   const shoots = words[0] === 'tree' ? (words.includes('near') ? 1 : words.includes('far') ? 2 : 0) : 0;
   fraserShoots.value = shoots;
+  // The limb study may draw one of the far shoot's two cards by itself: limb.forked.flatcard, limb.forked.sidecard.
+  fraserCards.value = words[0] === 'limb' ? (words.includes('flatcard') ? 1 : words.includes('sidecard') ? 2 : 0) : 0;
   // The under study draws its own twig with real needles, under its own lamp and through its own lens.
   const under = words[0] === 'under';
   // The tree study may also take a small picture of itself before every frame it draws (tree.picture), with the
@@ -267,6 +269,51 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     }
     const kept: number[] = [];
     for (let i = 0; i < grown.twigCount; i += 1) if (grown.twigLimb[i] === pick) for (let k = 0; k < TWIG_FLOATS; k += 1) kept.push(grown.twigs[i * TWIG_FLOATS + k]!);
+    // A third word, flat, holds the limb's side shoots in its fan's plane and makes them shorter toward its tip, as
+    // T1's fans are. The study's alone: nothing of the tree's growth follows it.
+    if (words.includes('flat') && kept.length > 0) {
+      const R = L.fan;
+      // The limb's foot is its twig nearest the trunk, its tip the twig end farthest from that foot.
+      let foot = 0;
+      for (let i = 0; i < kept.length; i += TWIG_FLOATS) if (exact.hypot(kept[i]!, kept[i + 2]!) < exact.hypot(kept[foot]!, kept[foot + 2]!)) foot = i;
+      const o = [kept[foot]!, kept[foot + 1]!, kept[foot + 2]!];
+      const endOf = (i: number): number[] => [kept[i]! + kept[i + 3]! * kept[i + 6]!, kept[i + 1]! + kept[i + 4]! * kept[i + 6]!, kept[i + 2]! + kept[i + 5]! * kept[i + 6]!];
+      let tip = endOf(foot);
+      let far = 0;
+      for (let i = 0; i < kept.length; i += TWIG_FLOATS) {
+        const e = endOf(i);
+        const d = exact.hypot(e[0]! - o[0]!, e[1]! - o[1]!, e[2]! - o[2]!);
+        if (d > far) { far = d; tip = e; }
+      }
+      // The fan's own directions: along the limb, level across it, and out of its plane.
+      const a = [(tip[0]! - o[0]!) / far, (tip[1]! - o[1]!) / far, (tip[2]! - o[2]!) / far];
+      const level = Math.max(1e-6, exact.hypot(a[0]!, a[2]!));
+      const sd = [a[2]! / level, 0, -a[0]! / level];
+      const nm = [a[1]! * sd[2]! - a[2]! * sd[1]!, a[2]! * sd[0]! - a[0]! * sd[2]!, a[0]! * sd[1]! - a[1]! * sd[0]!];
+      const held = (p: number[]): number[] => {
+        const r = [p[0]! - o[0]!, p[1]! - o[1]!, p[2]! - o[2]!];
+        const u = r[0]! * a[0]! + r[1]! * a[1]! + r[2]! * a[2]!;
+        const v = r[0]! * sd[0]! + r[1]! * sd[1]! + r[2]! * sd[2]!;
+        const w = r[0]! * nm[0]! + r[1]! * nm[1]! + r[2]! * nm[2]!;
+        // A side shoot leaves the limb at the fork's angle: where it left, and how much of it is kept there.
+        const left = Math.max(0, Math.min(far, u - Math.abs(v)));
+        const keep = 1 + (R.taper - 1) * (left / far);
+        const u2 = u - Math.abs(v) * (1 - keep);
+        const v2 = v * keep;
+        const w2 = w * (1 - R.hold);
+        return [o[0]! + a[0]! * u2 + sd[0]! * v2 + nm[0]! * w2, o[1]! + a[1]! * u2 + sd[1]! * v2 + nm[1]! * w2, o[2]! + a[2]! * u2 + sd[2]! * v2 + nm[2]! * w2];
+      };
+      for (let i = 0; i < kept.length; i += TWIG_FLOATS) {
+        const from = held([kept[i]!, kept[i + 1]!, kept[i + 2]!]);
+        const to = held(endOf(i));
+        const long = Math.max(1e-6, exact.hypot(to[0]! - from[0]!, to[1]! - from[1]!, to[2]! - from[2]!));
+        for (let c = 0; c < 3; c += 1) {
+          kept[i + c] = from[c]!;
+          kept[i + 3 + c] = (to[c]! - from[c]!) / long;
+        }
+        kept[i + 6] = long;
+      }
+    }
     const alone = { ...grown, twigs: new Float32Array(kept), twigCount: kept.length / TWIG_FLOATS };
     const base = treeStudyLamps();
     const gain = lookSettings.studyTreeGain;
@@ -274,7 +321,9 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     const light = { ...base, skyUp: more(base.skyUp), skyDown: more(base.skyDown), lights: base.lights.map((l) => ({ ...l, colour: more(l.colour) })) } as unknown as typeof base;
     const limb = buildTwigs(drawnTwigs(alone, forked), () => 1, lookSettings.fraser.modelSeed, light, false, undefined, forked ? -Infinity : Infinity);
     // Every shoot is drawn as the far shoot it is in the tree view, at both sizes: the study is of that drawing.
-    limb.setAllFar(true);
+    // The word near draws the same limb with its real needles, to tell what the far shoots stand for.
+    limb.setAllFar(!words.includes('near'));
+    limb.setAllNear(words.includes('near'));
     scene.add(limb.mesh);
     disposables.push(limb);
     triangles = Math.round(limb.perTwig[2] * (kept.length / TWIG_FLOATS));
@@ -297,7 +346,11 @@ export function createStudy(seed: number, asked: string | null): StudyScene {
     const tree = CAMERAS.tree;
     // The same place to stand, the same pixels to a metre: only the picture is smaller, so the lens is narrower.
     const fov = (2 * exact.atan((exact.tan((tree.fov * Math.PI) / 360) * L.rows) / L.treeRows) * 180) / Math.PI;
-    own = { position: [...tree.position], target: [cx / n, cy / n, cz / n], fov, aperture: 0 };
+    // A word step1, step2 and so on stands the lens that many steps to the side, the limb where it was: a pale
+    // line that jumps from one such frame to the next would flicker in a moving picture.
+    const stepWord = words.find((w) => /^step\d+$/.test(w));
+    const aside = stepWord ? Number(stepWord.slice(4)) * L.step : 0;
+    own = { position: [tree.position[0] + aside, tree.position[1], tree.position[2]], target: [cx / n + aside, cy / n, cz / n], fov, aperture: 0 };
   } else if (of !== 'tree') {
     const lines = under ? UNDER_STUDY.twigs : SPRAY;
     const twigs = new Float32Array(lines.length * TWIG_FLOATS);

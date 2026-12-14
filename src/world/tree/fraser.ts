@@ -5,13 +5,14 @@
 // so the same frame always draws the same twigs at the same levels.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { lookSettings, type Rgb } from '../../core/lookSettings';
+import { farRule, layTop, lookOn, lookSettings, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
-import { reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
+import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
-import { makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
+import { mainBow, makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
 import { BULB_POOL_GLSL, emptyPool, poolOf, type TreePool } from '../lights/pool';
+import { fireLamp, type RoomLight } from './roomLight';
 
 /** Twigs in a row of the twig texture and of a list texture. */
 const ROW = 64;
@@ -31,9 +32,19 @@ uniform float uKeepNeedles;
 uniform vec4 uThin; // between which two heights the needles of a shoot grow shorter, to what share, and the share the leader's own keep
 uniform float uLeaderKeeps; // the share of its needles the leader keeps: under 1 they stand sparse and the pale stem shows between them
 uniform float uTopperFoot; // where a topper's sleeve begins, in metres over the tree's foot
+uniform vec2 uRoundTop; // between which two heights a shoot's needles come to stand all round its stem
+uniform vec3 uTuft; // the tuft under a topper: the number of its first twig, of the first that is needles with no stem, and of the first that is another twig laid again
+uniform vec2 uTuftRoom; // the room about the leader's line a sleeve needs, and how far past the sleeve's foot a needle may stand outside it
 attribute vec3 aAxis;
 attribute vec4 aNeedle;
 attribute float aKind;
+#if defined(SHOOT_MAKE) || defined(ONE_STEM)
+attribute float aFoot; // where the thing this corner belongs to stands on its shoot, along the model
+#endif
+#ifdef YOUNG_STEM
+uniform vec2 uYoungStem; // between which two heights a twig's stem comes to be young wood, as the limbs' wood does there
+varying float vYoung;
+#endif
 varying vec3 vWorld;
 varying vec3 vNormal;
 varying vec3 vAxis;
@@ -41,7 +52,7 @@ varying vec4 vNeedle;
 varying float vKind;
 varying vec3 vTwig;
 varying vec4 vLit;
-varying vec3 vOpen; // how much of the sky this place sees, how far along its shoot it is, and how many metres inside the crown its twig is
+varying vec4 vOpen; // how much of the sky this place sees, how far along its shoot it is, how many metres inside the crown its twig is, and the share of its light a room took from this shoot (0 on the tree)
 varying float vLeader; // 1 on the leader's own twigs
 varying float vOverFoot; // on a twig that begins on the trunk's line: how many metres over the foot of a topper's sleeve this place is
 float hash(uint x) {
@@ -72,14 +83,55 @@ void main() {
   wide *= mix(1.0, uThin.z, smoothstep(uThin.x, uThin.y, a.y));
   if (leader > 0.5) wide *= uThin.w;
   vLeader = leader;
-  vec3 local = a.xyz + frame * (position * vec3(wide, size, wide));
+#ifdef YOUNG_STEM
+  vYoung = leader > 0.5 ? 0.0 : smoothstep(uYoungStem.x, uYoungStem.y, a.y);
+#endif
+  // A young shoot of the top that stands up carries its needles all round its stem and not as a comb: each needle
+  // is turned about the stem by its own number, the more the higher its shoot begins between the two heights.
+  vec3 placed = position;
+  vec3 faced = normal;
+  vec3 lined = aAxis;
+  float roundTop = leader > 0.5 ? 0.0 : smoothstep(uRoundTop.x, uRoundTop.y, a.y);
+#ifdef ONE_STEM
+  // The look word onestem, a trial: the make bows a shoot up off its own line toward its tip, while the limb's
+  // wood under it and the turning of the needles below keep to the line, so on a shoot of the top two stems stood
+  // side by side and the needles' feet stood off their stem. Where the needles are turned the bow is taken off
+  // every corner by the place its thing has along the shoot, before the turning: stem, bud, wood and the needles'
+  // axis are one line. A far shoot's card lies on the line already and is left.
+  if (roundTop > 0.0 && aKind < 3.5) placed.z -= float(ONE_STEM) * aFoot * aFoot / uModelLength * roundTop;
+#endif
+  if (roundTop > 0.0 && aKind < 1.5) {
+    float turned = 6.2831853 * fract(aNeedle.w * 61.0 + hash(uint(id) + 517u)) * roundTop;
+    mat2 about = mat2(cos(turned), sin(turned), -sin(turned), cos(turned));
+    placed.xz = about * placed.xz;
+    faced.xz = about * faced.xz;
+    lined.xz = about * lined.xz;
+  }
+#ifdef SHOOT_MAKE
+  // The look word shoot: only a thing's place along its shoot follows the twig's length. The thing keeps its own make.
+  vec3 off = vec3(placed.x, placed.y - aFoot, placed.z);
+  // An upright young shoot of the top carries its needles leaning toward its tip: each turns about its own foot.
+  float leanTop = roundTop * float(TOP_LEAN);
+  if (leanTop > 0.0 && aKind < 1.5) {
+    float out_ = length(off.xz);
+    float y2 = cos(leanTop) * off.y + sin(leanTop) * out_;
+    float o2 = max(cos(leanTop) * out_ - sin(leanTop) * off.y, 0.0);
+    off = vec3(off.x * (out_ > 1e-6 ? o2 / out_ : 0.0), y2, off.z * (out_ > 1e-6 ? o2 / out_ : 0.0));
+  }
+  vec3 local = a.xyz + frame * vec3(off.x * wide, aFoot * size + off.y * wide, off.z * wide);
+#else
+  vec3 local = a.xyz + frame * (placed * vec3(wide, size, wide));
+#endif
   // A twig that begins on the trunk's line ends where a topper's sleeve begins, and its needles with it.
   vOverFoot = leader > 0.5 ? local.y - uTopperFoot : -1.0;
+  // A twig of the tuft ends there too where it stands within the sleeve's room, and a little over it outside.
+  float tuft = float(id) >= uTuft.x ? 1.0 : 0.0;
+  if (tuft > 0.5) vOverFoot = local.y - uTopperFoot - (dot(local.xz, local.xz) < uTuftRoom.x * uTuftRoom.x ? 0.0 : uTuftRoom.y);
   vec4 world = modelMatrix * vec4(local, 1.0);
   mat3 turn = mat3(modelMatrix);
   vWorld = world.xyz;
-  vNormal = turn * (frame * normal);
-  vAxis = turn * (frame * aAxis);
+  vNormal = turn * (frame * faced);
+  vAxis = turn * (frame * lined);
   vNeedle = aNeedle;
   vKind = aKind;
   // The last number of a twig holds how far out in the crown it is, and 2 more when it stands at a limb's tip.
@@ -90,7 +142,7 @@ void main() {
   vLit = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 2, id / ${ROW}), 0);
   vec4 sky = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 3, id / ${ROW}), 0);
   float onTwig = clamp(dot(local - a.xyz, dir) / max(a.w, 1e-4), 0.0, 1.0);
-  vOpen = vec3(mix(sky.x, sky.y, onTwig), clamp(position.y / uModelLength, 0.0, 1.0), sky.z);
+  vOpen = vec4(mix(sky.x, sky.y, onTwig), clamp(position.y / uModelLength, 0.0, 1.0), sky.z, sky.w);
   // A flat needle has thickness: seen edge on it keeps a share of its width, turned toward the lens.
   if (aKind > 0.5 && aKind < 1.5 && aNeedle.z > 0.0) {
     vec3 along = normalize(vAxis);
@@ -111,6 +163,15 @@ void main() {
   // The leader's needles are sparse: each needle is kept or not by its own number. Far off, where a shoot is one
   // card, the card's cover falls by the same share.
   if (leader > 0.5 && aKind < 1.5 && aNeedle.w > uLeaderKeeps) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  // The tuft is a topper's: with none on the tree it is not drawn. A shoot of it that lies in the leader's skin
+  // or stands in another's place is its needles only: the wood it grows from is drawn already. Far off, where a
+  // shoot is one card, a twig laid again is nothing: the first card stands there.
+  if (tuft > 0.5 && uTopperFoot > 1e5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#ifdef CARD
+  if (float(id) >= uTuft.z) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#else
+  if (float(id) >= uTuft.y && aKind > 1.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#endif
 }`;
 
 const FRAG = /* glsl */ `
@@ -122,6 +183,10 @@ uniform vec3 uThrough;
 uniform vec3 uStem;
 uniform vec3 uStemDark;
 uniform vec3 uCardStem; // the stem's colour where a far shoot's picture has stem
+#ifdef YOUNG_STEM
+uniform vec3 uYoungWood; // the young wood of the top's shoots, as the limbs have it
+varying float vYoung;
+#endif
 uniform vec3 uBud;
 uniform vec4 uGloss; // stripe, stripe power, gloss, gloss power
 uniform float uThroughShare;
@@ -145,6 +210,10 @@ uniform float uSweep; // how far over or under a far shoot the lens must stand b
 uniform vec3 uSideUpper; // a far shoot seen from its side: the mean facing of the upper sides seen (side, along, up)
 uniform vec3 uSideUnder; // and of the under sides seen
 uniform mat3 uSideAcross; // and which way the breadth of those needles lies: the mean of across times across
+#ifdef FAR_EVEN
+uniform mat3 uFlatAcross; // the same for the needles of the picture from above
+uniform vec2 uFarLight; // the look word farlight: the round share of an under side's light, and how far the flat card's through light follows the upright card's
+#endif
 uniform float uAcross; // the share of a brush's needles that lie across a light's mirror direction and show their shine line
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
 uniform vec2 uCardFoot; // a far shoot in a crown: the light left at its foot, and how far along it the light is whole again
@@ -160,7 +229,7 @@ varying vec4 vNeedle;
 varying float vKind;
 varying vec3 vTwig;
 varying vec4 vLit;
-varying vec3 vOpen;
+varying vec4 vOpen;
 varying float vLeader;
 varying float vOverFoot;
 uniform float uLeaderKeeps;
@@ -182,6 +251,9 @@ void main() {
   float cardTone = 1.0;
   float cardTop = 0.5;
   float cardBody = 1.0;
+#ifdef FAR_EVEN
+  float cardRaw = 1.0;
+#endif
   bool cardUpright = false;
   // The upright card's own directions (toward the lens, along the shoot, up), to tell where a lamp stands in them.
   mat3 cardFrame = mat3(1.0);
@@ -201,6 +273,10 @@ void main() {
     // their true number: seen from above on the flat card, from the side on the upright one. The smaller sizes
     // of the pictures are means of the larger, so with distance the brush softens and nothing glitters.
     bool upright = vNeedle.z > 0.5;
+#ifdef CARD_ONLY
+    // A study may draw one of the far shoot's two cards by itself: 1 the flat one, 2 the upright one.
+    if (upright != (CARD_ONLY == 2)) discard;
+#endif
     // One shoot shows the picture as it is, the next mirrored.
     float turn = (!upright && fract(vNeedle.w * 7.31) > 0.5) ? -1.0 : 1.0;
     vec2 uv = vec2(vNeedle.y, (upright ? 0.5 : 0.0) + 0.5 * clamp(0.5 + 0.5 * vNeedle.x * turn, 0.02, 0.98));
@@ -267,6 +343,12 @@ void main() {
     leanLower = upright ? uSideUnder.x * back * Nc + uSideUnder.y * Tc + uSideUnder.z * upper : turned;
     lean = over > 0.0 ? held : turned;
     cardFrame = mat3(back * Nc, Tc, upper);
+#ifdef FAR_EVEN
+    // The look word farlight: the flat card keeps its own directions too (to its side, along the shoot, up), and
+    // its picture's tone before the fall by the length of the mean facing.
+    if (!upright) cardFrame = mat3(turn * Bc, Tc, upper);
+    cardRaw = min(px.r * share, 1.0) * 1.25;
+#endif
     N = normalize(lean + 1e-4 * back * Nc);
     side = over;
     needle = true;
@@ -329,16 +411,31 @@ void main() {
     upperShare = isTop;
     // The pale foot of the needle, where it joins the twig.
     if (!card) {
+#ifdef NEEDLE_MAKE
+      // The look word needle: the upper side is a dark flat face that grows lighter only at its edge, as on T1c.
+      albedo = mix(albedo, uTopYoung * 1.3, isTop * float(EDGE_LIGHT) * smoothstep(float(EDGE_FROM), 1.0, across));
+#endif
       albedo = mix(albedo, uTopYoung * 1.3, (1.0 - smoothstep(0.0, 0.08, along)) * 0.6);
       albedoUpper = albedo;
       albedoLower = albedo;
     }
     gloss = uGloss.z * uShine * mix(0.35, 1.0, isTop);
     // The shine is a thin line down the middle of the upper side, as on T1c.
-    stripe = uGloss.x * uShine * isTop * (card ? uCard.x : 1.0 - smoothstep(0.1, 0.38, across));
+#ifdef NEEDLE_MAKE
+    // The look word needle: a fine pale line, not a stripe over a third of the breadth, and weaker against the face.
+    float shineLine = 1.0 - smoothstep(float(LINE_FROM), float(LINE_TO), across);
+    stripe = uGloss.x * uShine * isTop * (card ? uCard.x : float(LINE_SHARE) * shineLine);
+#else
+    float shineLine = 1.0 - smoothstep(0.1, 0.38, across);
+    stripe = uGloss.x * uShine * isTop * (card ? uCard.x : shineLine);
+#endif
     through = uThroughShare;
     // No needle shines over its whole breadth: the shine keeps to the middle of the upper side.
-    float middle = card ? uCard.y : mix(0.3, 1.0, 1.0 - smoothstep(0.1, 0.38, across));
+#ifdef NEEDLE_MAKE
+    float middle = card ? uCard.y : mix(0.3, float(LINE_GLOSS), shineLine);
+#else
+    float middle = card ? uCard.y : mix(0.3, 1.0, shineLine);
+#endif
     gloss *= middle;
     sheen = isTop * middle;
     // The tone of a far shoot's needles comes with its picture, and so does its stem, in the stem's own colour.
@@ -354,16 +451,43 @@ void main() {
     // Bark: grey brown with darker rings where old needles sat.
     // Woody and grey brown at the foot of the twig, yellow green on its young shoots, with the small dark scars
     // old needles leave.
+#ifdef NEEDLE_MAKE
+    // The look word needle: no scars on a square grid. The skin is mottled: soft patches, each row set off from
+    // the next and closed round the stem.
+    vec2 skin = vec2(along * float(SCAR_ALONG), vNeedle.x * float(SCAR_ROUND));
+    skin.y += 0.5 * mod(floor(skin.x), 2.0) + 0.37 * sin(floor(skin.x) * 12.9898);
+    vec2 cell = floor(skin);
+    vec2 inCell = fract(skin) - 0.5;
+    float blot = fract(sin(dot(vec2(cell.x, mod(cell.y, float(SCAR_ROUND))), vec2(12.9898, 78.233))) * 43758.5453);
+    float scar = float(SCAR_DARK) * 2.0 * blot * (1.0 - smoothstep(0.1, 0.5, length(inCell)));
+#else
     float scar = step(0.84, fract(sin(dot(floor(vec2(along * 120.0, vNeedle.x * 9.0)), vec2(12.9898, 78.233))) * 43758.5453));
+#endif
     albedo = mix(uStemDark, uStem, smoothstep(0.08, 0.6, vOpen.y)) * (1.0 - 0.5 * scar);
+#ifdef YOUNG_STEM
+    // The look word shoot: a shoot of the top whorls lies on young wood and is its one stem, so it has that wood's colour.
+    albedo = mix(albedo, uYoungWood * (1.0 - 0.3 * scar), vYoung);
+#endif
     albedoUpper = albedo;
     albedoLower = albedo;
     gloss = 0.04;
   } else {
     albedo = uBud * (0.7 + 0.6 * vNeedle.w);
+#ifdef NEEDLE_MAKE
+    // The look word needle: lines of scales. Each scale ends in a blunt point toward the bud's tip, lies over
+    // the foot of the next, and is paler at its edge than where it comes out from under the one before.
+    float scaleAt = vNeedle.y * float(BUD_ALONG) + 0.5 * abs(2.0 * fract(vNeedle.x * float(BUD_ROUND) + vNeedle.w) - 1.0);
+    float inScale = fract(scaleAt);
+    albedo *= (1.0 - float(BUD_LINE) * (1.0 - smoothstep(0.0, 0.14, inScale))) * (0.82 + 0.3 * inScale);
+    // Its edge is pale: the scales read as bands across the bud.
+    albedo *= 1.0 + float(BUD_EDGE) * smoothstep(0.72, 0.92, inScale);
+#endif
     albedoUpper = albedo;
     albedoLower = albedo;
     gloss = 0.5;
+#ifdef BUD_SHINE
+    gloss *= float(BUD_SHINE);
+#endif
   }
   // Shade under the brush of a twig.
   // In a crown the foot of a far shoot lies under the tips of the shoots before it: only its outer part is in the open.
@@ -433,6 +557,26 @@ void main() {
       // as a half round does: a quarter of pi of what a flat face lets through.
       behind = (upperShare * max(-facingUpper, 0.0) + (1.0 - upperShare) * max(-facingLower, 0.0)) * cardBody * 0.7854;
     }
+#ifdef FAR_EVEN
+    // The look word farlight: both cards light their under sides by one rule, the needle's own. A needle's under
+    // side is flat over most of its breadth and round only at its two edges, so of a lamp it takes the flat
+    // face's share by its facing and the edges' share as a half round does. Before, the upright card lit its under
+    // sides as whole half rounds (pale under nearly any lamp) and the flat card as wholly flat faces.
+    if (card) {
+      float plain = max(facingLower, 0.0);
+      if (cardUpright) {
+        lowerLight = mix(plain, lowerLight, uFarLight.x);
+      } else {
+        vec3 Lf = L * cardFrame;
+        float bf = sqrt(max(dot(Lf, uFlatAcross * Lf), 0.0));
+        float phif = acos(clamp(facingLower / max(sqrt(facingLower * facingLower + bf * bf), 1e-4), -1.0, 1.0));
+        lowerLight = mix(plain, max(((3.14159265 - phif) * facingLower + bf) / 3.14159265, 0.0), uFarLight.x);
+        // How far the flat card lets a lamp behind it through by the upright card's rule: each kind of face by
+        // its own facing, under the picture's shade, as through a half round.
+        behind = mix(behind, (upperShare * max(-facingUpper, 0.0) + (1.0 - upperShare) * max(-facingLower, 0.0)) * cardRaw * 0.7854, uFarLight.y);
+      }
+    }
+#endif
     vec3 c = albedoUpper * (upperShare * max(facingUpper * 0.8 + 0.2, 0.0)) + albedoLower * ((1.0 - upperShare) * lowerLight);
     c = mix(c, uCardStem * max(facing * 0.8 + 0.2, 0.0), stemShare) * part.x;
     c += uThrough * through * behind * part.z;
@@ -478,7 +622,13 @@ void main() {
     // shows pale, are not in it.
     pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w));
   }
-  gl_FragColor = vec4(light * shade * uLevel + pool, alpha);
+#ifdef YOUNG_STEM
+  // And it takes less of a bulb's light, as that wood does: no pale rod under the bulbs.
+  if (!needle && vKind < 2.5) pool *= mix(1.0, float(YOUNG_POOL), vYoung);
+#endif
+  // A room may draw one shoot of its greens in less light than the next (buildFirShoots): all of its light alike,
+  // needles and far card. On the tree the share taken is 0, and 1.0 times a number is that number.
+  gl_FragColor = vec4((light * shade * uLevel + pool) * (1.0 - vOpen.w), alpha);
   // A study may ask for the two faces of the needles in two flat colours, to count through the lens which face
   // shows: the upper face red, the banded under face blue, wood and buds green. No lamp and no shade is in it.
   if (uTerm > 5.5) gl_FragColor = vec4(needle ? mix(vec3(0.0, 0.0, 0.6), vec3(0.6, 0.0, 0.0), upperShare) : vec3(0.0, 0.6, 0.0), alpha);
@@ -495,6 +645,11 @@ export const fraserTerm = { value: 0 };
  * Nothing but a study sets another: it tells what the far shoot's rule gives against the needles it stands for.
  */
 export const fraserShoots = { value: 0 };
+/**
+ * Which of a far shoot's two cards are drawn: 0 both, 1 the flat one alone, 2 the upright one alone. Read when a
+ * fir's twigs are built, and nothing but a study sets another: it tells what each picture gives by itself.
+ */
+export const fraserCards = { value: 0 };
 /**
  * The word the taker of a picture gives the fir for that one picture alone (the room as a mirror ball sees it, say).
  * While it is given every twig of every Fraser fir is drawn as a far shoot, the least the twigs cost, and the
@@ -514,6 +669,31 @@ export function takeWithFarFir<T>(take: () => T): T {
   }
 }
 
+/** The look word `shoot`, a trial: every needle, stem and bud keeps its own make on a shoot of any length. */
+/** The look word `needle`, a trial: what the drawing is told of the needle's own make (the bud's scales and finish, the stem's skin). */
+const needleDefines = (): Record<string, string> => {
+  const N = lookSettings.fraser.needleMake;
+  return {
+    NEEDLE_MAKE: '',
+    BUD_SHINE: lookSettings.fraser.shootMake.budShine.toFixed(3),
+    BUD_ROUND: N.bud.round.toFixed(1),
+    BUD_ALONG: N.bud.along.toFixed(1),
+    BUD_LINE: N.bud.line.toFixed(3),
+    BUD_EDGE: N.bud.edge.toFixed(3),
+    SCAR_ALONG: N.scar.along.toFixed(1),
+    SCAR_ROUND: N.scar.round.toFixed(1),
+    SCAR_DARK: N.scar.dark.toFixed(3),
+    LINE_FROM: N.shine.line[0].toFixed(3),
+    LINE_TO: N.shine.line[1].toFixed(3),
+    LINE_SHARE: N.shine.lineShare.toFixed(3),
+    LINE_GLOSS: N.shine.lineGloss.toFixed(3),
+    EDGE_FROM: N.shine.edge[0].toFixed(3),
+    EDGE_LIGHT: N.shine.edge[1].toFixed(3),
+  };
+};
+
+const ownMake = (): boolean => lookOn('shoot') && lookSettings.fraser.shootMake.ownMake;
+
 function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(model.position, 3));
@@ -521,6 +701,7 @@ function twigGeometryOf(model: TwigModel): THREE.InstancedBufferGeometry {
   g.setAttribute('aAxis', new THREE.BufferAttribute(model.axis, 3));
   g.setAttribute('aNeedle', new THREE.BufferAttribute(model.needle, 4));
   g.setAttribute('aKind', new THREE.BufferAttribute(model.kind, 1));
+  if (ownMake() || lookOn('onestem')) g.setAttribute('aFoot', new THREE.BufferAttribute(model.foot, 1));
   g.setIndex(new THREE.BufferAttribute(model.index, 1));
   g.instanceCount = 0;
   return g;
@@ -709,6 +890,8 @@ export interface FraserTwigs {
   /** The crown's own shade, for whatever else stands in it (the limbs): how much of each light and of the sky arrives. */
   shade: ShadeTextures;
   setLevel(level: number): void;
+  /** The room's fire by name (row 106): while it burns its own lamp is drawn no darker than fraser.fireLeast, and with it out the lamp is out. See ./roomLight.ts. */
+  setRoomLight(room: RoomLight): void;
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the twigs that begin on the trunk's line end there. Nothing: they are whole. */
@@ -760,12 +943,147 @@ export function shadeOf(tree: GrownTree): ShadeTextures | undefined {
   return SHADES.get(tree);
 }
 
+/**
+ * The lowest place a topper's sleeve may begin on the real fir, in metres over the tree's foot: the height of the
+ * strand's last turn, the top whorl and the lay's share of the leader over it, and over that what the wire and its
+ * last bulb need.
+ */
+export function sleeveFoot(tree: Pick<GrownTree, 'height' | 'highest'>): number {
+  return tree.highest + (tree.height - tree.highest) * layTop() + lookSettings.lights.lay.seat;
+}
+
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+/**
+ * The tuft under a topper (the look word `tuft`; the settings tell its parts): the twigs the drawing adds about
+ * the leader between the top whorl and the sleeve's foot. Same layout as a grown tree's twigs. First the shoots the
+ * whorl gains, whole; from the twig `bare` on, the shoots in the leader's skin and the ring under the foot, which
+ * are needles with no stem; from the twig `again` on, the grown twigs laid again in their places. `tips` are the
+ * twigs that end a shoot of the whorl. They are the drawing's alone: the tree as grown does not hold them.
+ */
+export function tuftTwigs(tree: GrownTree): { twigs: Float32Array; bare: number; again: number; tips: number[] } {
+  const S = lookSettings.fraser.tuft;
+  const RAD = Math.PI / 180;
+  const foot = sleeveFoot(tree);
+  const from = tree.highest;
+  const skin = (y: number): number => tree.limbs[6]! + (tree.limbs[7]! - tree.limbs[6]!) * (y / tree.height);
+  // How much the leader narrows a metre: a shoot in its skin runs up it and in with it.
+  const narrows = (tree.limbs[6]! - tree.limbs[7]!) / tree.height;
+  const out: number[] = [];
+  const tips: number[] = [];
+  const lay = (x: number, y: number, z: number, dx: number, dy: number, dz: number, length: number): void => {
+    const l = exact.hypot(dx, dy, dz);
+    out.push(x, y, z, dx / l, dy / l, dz / l, length);
+  };
+  // The whorl's own shoots: the limbs that leave the trunk from the top whorl up, each by the way it points.
+  const ways: number[] = [];
+  let whorlLong = 0;
+  for (let i = 1; i < tree.limbCount; i += 1) {
+    const o = i * LIMB_FLOATS;
+    const ax = tree.limbs[o]!;
+    const ay = tree.limbs[o + 1]!;
+    const az = tree.limbs[o + 2]!;
+    if (ay < from - 1e-6 || exact.hypot(ax, az) > tree.limbs[6]! + 1e-6) continue;
+    const dx = tree.limbs[o + 3]! - ax;
+    const dz = tree.limbs[o + 5]! - az;
+    if (dx * dx + dz * dz < 1e-10) continue;
+    ways.push(exact.atan2(dz, dx));
+    // A limb's pieces lie end to end: its length is told to the end of the last of them.
+    let j = i;
+    let length = exact.hypot(dx, tree.limbs[o + 4]! - ay, dz);
+    while (j + 1 < tree.limbCount && tree.limbs[(j + 1) * LIMB_FLOATS] === tree.limbs[j * LIMB_FLOATS + 3] && tree.limbs[(j + 1) * LIMB_FLOATS + 1] === tree.limbs[j * LIMB_FLOATS + 4] && tree.limbs[(j + 1) * LIMB_FLOATS + 2] === tree.limbs[j * LIMB_FLOATS + 5]) {
+      j += 1;
+      const q = j * LIMB_FLOATS;
+      length += exact.hypot(tree.limbs[q + 3]! - tree.limbs[q]!, tree.limbs[q + 4]! - tree.limbs[q + 1]!, tree.limbs[q + 5]! - tree.limbs[q + 2]!);
+    }
+    whorlLong = Math.max(whorlLong, length);
+  }
+  // The shoots the whorl gains: each where the widest gap between its neighbours is, the higher ones shorter and
+  // steeper, the outer half of each turned up a little. None is longer than the whorl's own, and none ends over the foot.
+  for (let j = 0; j < S.whorl.count && whorlLong > 0; j += 1) {
+    ways.sort((p, q) => p - q);
+    let a = j * GOLDEN;
+    let widest = -1;
+    for (let w = 0; w < ways.length; w += 1) {
+      const next = w + 1 < ways.length ? ways[w + 1]! : ways[0]! + Math.PI * 2;
+      if (next - ways[w]! > widest) {
+        widest = next - ways[w]!;
+        a = ways[w]! + widest / 2;
+      }
+    }
+    ways.push(a > Math.PI ? a - Math.PI * 2 : a);
+    const high = S.whorl.count > 1 ? j / (S.whorl.count - 1) : 0;
+    const y = from + (foot - from) * S.whorl.upTo * high;
+    const rise = (S.whorl.rise[0] + (S.whorl.rise[1] - S.whorl.rise[0]) * high) * RAD;
+    const turned = Math.min(rise + S.whorl.turn * RAD, 88 * RAD);
+    let long = whorlLong * (S.whorl.long[1] + (S.whorl.long[0] - S.whorl.long[1]) * high);
+    // Its tip stays under the foot by the ring's own measure.
+    const rises = 0.55 * exact.sin(rise) + 0.45 * exact.sin(turned);
+    long = Math.min(long, (foot - S.seat.under - y) / rises);
+    const r = Math.max(0, skin(y) - S.leader.sunk);
+    const cx = exact.cos(a);
+    const cz = exact.sin(a);
+    lay(cx * r, y, cz * r, cx * exact.cos(rise), exact.sin(rise), cz * exact.cos(rise), long * 0.55);
+    const reach = r + long * 0.55 * exact.cos(rise);
+    tips.push(out.length / TWIG_FLOATS);
+    lay(cx * reach, y + long * 0.55 * exact.sin(rise), cz * reach, cx * exact.cos(turned), exact.sin(turned), cz * exact.cos(turned), long * 0.45);
+  }
+  // What follows is needles only.
+  const bare = out.length / TWIG_FLOATS;
+  // The leader's clothing: short shoots in its skin, one over the next, each turned on round it.
+  let k = 0;
+  for (let y = from; y < foot - S.leader.long * 0.3; y += S.leader.every, k += 1) {
+    const a = k * GOLDEN;
+    const r = Math.max(0, skin(y) - S.leader.sunk);
+    lay(exact.cos(a) * r, y, exact.sin(a) * r, -exact.cos(a) * narrows, 1, -exact.sin(a) * narrows, S.leader.long);
+  }
+  // The ring under the sleeve's foot: short shoots that stand out from the leader, each begun a little lower.
+  const lean = S.seat.lean * RAD;
+  for (let j = 0; j < S.seat.count; j += 1) {
+    const a = 0.7 + j * GOLDEN;
+    const y = foot - S.seat.under - S.seat.step * j;
+    const r = Math.max(0, skin(y) - S.leader.sunk);
+    lay(exact.cos(a) * r, y, exact.sin(a) * r, exact.cos(a) * exact.sin(lean), exact.cos(lean), exact.sin(a) * exact.sin(lean), S.seat.long);
+  }
+  // The twigs of the whorl's shoots laid again in their places, the gained ones and the grown ones.
+  const first = out.length / TWIG_FLOATS;
+  for (let t = 0; t < S.again; t += 1) {
+    for (let f = 0; f < bare * TWIG_FLOATS; f += 1) out.push(out[f]!);
+    for (let i = 0; i < tree.twigCount; i += 1) {
+      const o = i * TWIG_FLOATS;
+      const x = tree.twigs[o]!;
+      const z = tree.twigs[o + 2]!;
+      if (tree.twigs[o + 1]! < from - 1e-6 || x * x + z * z < 1e-6 || tree.twigs[o + 6]! === 0) continue;
+      for (let f = 0; f < TWIG_FLOATS; f += 1) out.push(tree.twigs[o + f]!);
+    }
+  }
+  return { twigs: new Float32Array(out), bare, again: first, tips };
+}
+
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
-  const twigs = drawnTwigs(tree, forked);
+  const grown = drawnTwigs(tree, forked);
+  // The look word `tuft`, a trial: the tuft under a topper, twigs of the drawing's own after the grown ones.
+  const tuft = forked && lookOn('tuft') ? tuftTwigs(tree) : undefined;
+  const twigs = tuft ? new Float32Array(grown.length + tuft.twigs.length) : grown;
+  if (tuft) {
+    twigs.set(grown);
+    twigs.set(tuft.twigs, grown.length);
+  }
+  const grownCount = grown.length / TWIG_FLOATS;
+  const tips = limbTips(tree, twigs);
+  if (tuft) for (const t of tuft.tips) tips[grownCount + t] = 1;
+  const U = lookSettings.fraser.tuft;
+  const tuftOf: readonly [number, number, number, number, number] = tuft ? [grownCount, grownCount + tuft.bare, grownCount + tuft.again, U.clear, U.over] : [1e9, 1e9, 1e9, 0, 0];
   const T = lookSettings.fraser.limbForks.thinTop;
   const thin: readonly [number, number, number, number, number] = forked ? [T.from * tree.height, T.to * tree.height, T.share, T.leader, T.leaderKeeps] : [1e9, 2e9, 1, 1, 1];
-  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, limbTips(tree, twigs), forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree));
+  // The look word `whorl`, a trial: the shoots of the top carry their needles all round (TopOrder in grow.ts).
+  const O = lookSettings.fraser.limbForks.topOrder;
+  const round: readonly [number, number] = forked && lookOn('whorl') ? [O.round[0]! * tree.height, O.round[1]! * tree.height] : [1e9, 2e9];
+  // The look word `shoot`, a trial: a twig's stem is young wood where the limbs' wood is (the bark's youngWood, between the same two heights).
+  const Y = lookSettings.fraser.limbForks.youngWood;
+  const young: readonly [number, number] = forked && lookOn('shoot') ? [tree.highest - Y[0]!, tree.highest + Y[1]!] : [1e9, 2e9];
+  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, tips, forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round, young, tuftOf);
   SHADES.set(tree, built.shade);
   return built;
 }
@@ -779,10 +1097,14 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
  * tree); left out, no bulb does. The models and the far card's pictures are the tree's own (the look settings'
  * model seed), so the pictures are worked out once for both. With the Fraser fir switched off it hands nothing,
  * and the room keeps its stand-in.
+ * `lightOf` holds one number a shoot, from 0 to 1, in the order of `shoots` (row 122): the share of its light that
+ * shoot is drawn in, all of it alike (the lamps, the sky, the bulbs), at every make, needles and far card. A room
+ * hands it for shoots that hang in a shade the door knows nothing of. Left out, or 1 for a shoot, the shoot is
+ * drawn as it always was, to the pixel. It rides in the shoot's own record: no draw and no picture more.
  */
-export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool()): FraserTwigs | null {
+export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool(), lightOf?: Float32Array): FraserTwigs | null {
   if (!lookSettings.fraser.real) return null;
-  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool);
+  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool, undefined, undefined, undefined, lightOf);
 }
 
 /**
@@ -818,9 +1140,12 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * Twigs from a plain list (TWIG_FLOATS a twig), as real needles. `depthOf` says how far out in the crown a place is,
  * from 0 at the trunk to 1 at the outside; `light` is the light they stand in; `crown` is false for twigs that are
  * not a tree's crown about the y axis (a spray alone), which then shade nothing of each other and hide nothing of
- * each other. `tips` says which twigs carry buds; left out, every twig does.
+ * each other. `tips` says which twigs carry buds; left out, every twig does. `tuft` tells the twigs of a tuft
+ * under a topper, which stand last in the list (tuftTwigs): the number of the first, of the first that is needles
+ * with no stem, of the first that is another twig laid again, and the two measures of a sleeve's room. `lightOf`
+ * holds, by twig, the share of its light a twig is drawn in (see buildFirShoots); left out, every twig is drawn whole.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool()): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -830,7 +1155,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const count = twigs.length / TWIG_FLOATS;
   const rows = Math.max(1, Math.ceil(count / ROW));
   // The crown's own shade, from these twigs and this light. Twigs that are not a crown shade nothing.
-  const shadow = crown ? crownShade(twigs, light.lights.map((l) => l.at)) : undefined;
+  // A tuft under a topper casts none: it comes and goes with the topper, and the crown's shade is made once.
+  const grownCount = Math.min(count, tuft[0]);
+  const shadow = crown ? crownShade(grownCount < count ? twigs.subarray(0, grownCount * TWIG_FLOATS) : twigs, light.lights.map((l) => l.at)) : undefined;
   const data = new Float32Array(ROW * 4 * rows * 4);
   const variantOf = new Uint8Array(count);
   for (let i = 0; i < count; i += 1) {
@@ -860,6 +1187,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       const inside = depth > 1e-6 ? Math.max(0, fromTrunk / depth - fromTrunk) : 0;
       data.set([at(0.1).sky, at(1).sky, inside, 0], i * 16 + 12);
     } else data.set([1, 1, 1, 1, 1, 1, 0, 0], i * 16 + 8);
+    // The light a room draws this shoot in, from 0 to 1 (buildFirShoots): the record holds the share taken, so that
+    // a shoot nothing is said of holds 0, as every twig of the tree does.
+    if (lightOf && i < lightOf.length) data[i * 16 + 15] = 1 - Math.min(1, Math.max(0, lightOf[i]!));
     // Above `plainAbove` a twig is one shoot alone, as the open top of a fir has them.
     variantOf[i] = y > plainAbove && F.plainVariants > 0 ? F.variants + (mix32(i + 1) % F.plainVariants) : mix32(i + 1) % F.variants;
   }
@@ -893,10 +1223,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uKeepNeedles: { value: forkedLook ? F.limbForks.needles : 0 },
     uThin: { value: new THREE.Vector4(thin[0], thin[1], thin[2], thin[3]) },
     uLeaderKeeps: { value: thin[4] ?? 1 },
+    uRoundTop: { value: new THREE.Vector2(roundTop[0], roundTop[1]) },
+    uTuft: { value: new THREE.Vector3(tuft[0], tuft[1], tuft[2]) },
+    uTuftRoom: { value: new THREE.Vector2(tuft[3], tuft[4]) },
     // No topper: the leader's twigs are whole.
     uTopperFoot: { value: NO_TOPPER },
     uLeaderOver: { value: F.limbForks.thinTop.leaderOver },
-    uCardStem: { value: forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
+    uCardStem: { value: lookOn('midrib') ? v3(F.midrib.stem) : forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
+    uYoungStem: { value: new THREE.Vector2(young[0], young[1]) },
+    uYoungWood: { value: v3(F.bark.youngWood) },
     uTop: { value: v3(F.colour.top).multiply(tint) },
     uTopYoung: { value: v3(F.colour.topYoung).multiply(tint) },
     uUnder: { value: v3(F.colour.under).multiply(tint) },
@@ -904,7 +1239,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uThrough: { value: v3(F.colour.through).multiply(tint) },
     uStem: { value: v3(F.colour.stem) },
     uStemDark: { value: v3(F.colour.stemDark) },
-    uBud: { value: v3(F.colour.bud) },
+    uBud: { value: v3(lookOn('needle') ? F.needleMake.bud.colour : lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
     uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
     uThroughShare: { value: F.throughShare },
     uInner: { value: new THREE.Vector2(F.innerShade, F.innerLit) },
@@ -918,7 +1253,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uEdgeOn: { value: F.edgeOn },
     uCrown: { value: crown ? new THREE.Vector2(F.crownShade, F.twigShade) : new THREE.Vector2(0, 0) },
     uLevel: { value: 1 },
-    uCard: { value: new THREE.Vector4(F.card.shine[1], F.card.shine[2], F.card.picture.sharper, forkedLook ? F.limbForks.stemShows : F.card.line) },
+    uCard: { value: new THREE.Vector4(F.card.shine[1], F.card.shine[2], F.card.picture.sharper, lookOn('midrib') ? F.midrib.line : forkedLook ? F.limbForks.stemShows : F.card.line) },
     tLean: { value: leanTex },
     uSample: sampleShare,
     uSquarely: { value: new THREE.Vector2(F.card.squarely, F.card.endOn) },
@@ -926,6 +1261,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uSideUpper: { value: new THREE.Vector3(...shootSideFacings(seed).upper) },
     uSideUnder: { value: new THREE.Vector3(...shootSideFacings(seed).under) },
     uSideAcross: { value: new THREE.Matrix3().fromArray(shootSideFacings(seed).underAcross) },
+    uFlatAcross: { value: new THREE.Matrix3().fromArray(shootSideFacings(seed).flatAcross) },
+    uFarLight: { value: new THREE.Vector2(F.farLight.round, F.farLight.through) },
     uAcross: { value: F.card.shine[3] },
     tShoot: { value: shootTex },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
@@ -940,7 +1277,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The strand's bulbs, when one is on this tree (src/world/lights/pool.ts).
     ...pool.uniforms,
     uToTree: { value: new THREE.Matrix4() },
-    uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, lookSettings.lights.far.needle, lookSettings.lights.far.through) },
+    uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, farRule().needle, farRule().through) },
   };
 
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number }
@@ -967,7 +1304,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: level === LEVEL_CARD ? { CARD: '' } : {},
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
@@ -1005,10 +1342,13 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     shared.uCut.value = many ? 0.06 : 0.5;
     const everyFar = allFar || fraserShoots.value === 2;
     const everyNear = allNear || fraserShoots.value === 1;
-    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear},${allMake}`;
+    // The twigs of a tuft stand last and are a topper's: with none on the tree the lists are made without them.
+    const shown = shared.uTopperFoot.value < NO_TOPPER ? count : grownCount;
+    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear},${allMake},${shown}`;
     if (now === key) return;
     key = now;
-    sortTwigs(twigs, count, [eye.x, eye.y, eye.z], px, levels, detail, view);
+    levels.fill(LEVEL_NONE, shown);
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view);
     // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
     if (everyFar) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_CARD;
     if (everyNear) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_FULL;
@@ -1113,6 +1453,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     }
     shared.uCut.value = cut;
   };
+  // The room's fire by name: the fire's lamp among the four the needles draw.
+  const fire = fireLamp(room, shared.uLightColour.value);
   drawer.onBeforeRender = (renderer, scene, camera) => {
     if (sent !== renderer) send(renderer as THREE.WebGLRenderer);
     // The bulbs as they are this frame, and where the tree stands.
@@ -1139,6 +1481,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     shade,
     setLevel(level) {
       shared.uLevel.value = level;
+      fire.setLevel(level);
+    },
+    setRoomLight(to) {
+      fire.setRoomLight(to);
     },
     setTopperFoot(height) {
       shared.uTopperFoot.value = height ?? NO_TOPPER;

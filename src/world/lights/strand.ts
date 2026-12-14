@@ -4,7 +4,7 @@
 // STAND-IN: the wire follows the outline of the tree, not its branches. Phase 3 rests it on the grown branches
 // and lets it dip between them (kit/03-METHOD.md, The lights).
 import * as exact from '../../core/exact';
-import { lookSettings } from '../../core/lookSettings';
+import { laySeen, layTop, lookSettings } from '../../core/lookSettings';
 import { stream } from '../../core/random';
 import { reachAt, type GrownTree } from '../tree/grow';
 import { clearOfWood, hasAir, seenFromOutside, strayLine, tipsAt, woodWithin, type Laid } from './lay';
@@ -78,7 +78,7 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   const bottom = tree.lowest;
   // The stand-in stops at the highest whorl. The real strand goes on a share of the way up the shoots that stand
   // round the leader, as the approved pictures show it.
-  const top = strandIsReal(tree) ? tree.highest + (tree.height - tree.highest) * lookSettings.lights.lay.top : tree.highest;
+  const top = strandIsReal(tree) ? tree.highest + (tree.height - tree.highest) * layTop() : tree.highest;
   const dy = (top - bottom) / STEPS;
 
   // The surface the strand covers, and from it the gap between bulbs.
@@ -166,6 +166,7 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
  */
 function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array, guide: Float64Array, rng: ReturnType<typeof stream>, turns: number): Strand {
   const L = lookSettings.lights.lay;
+  const SEEN = laySeen();
   const { wire, along, laid } = walkWire(tree, line, guide, seed, n, STEPS + 1);
   const W = lookSettings.lights.walk;
   // The bulbs placed so far, by squares of the space, so that a bulb finds the ones near it.
@@ -229,7 +230,7 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
     const depth = tipsAt(tree, x, y, z) - exact.hypot(x, z);
     // Wire that no eye outside the tree can see carries fewer bulbs again (lay.seen): behind the twigs of its own
     // bough a bulb only lights needles.
-    const seen = L.seen.hidden < 1 ? L.seen.hidden + (1 - L.seen.hidden) * seenFromOutside(tree, x, y, z) : 1;
+    const seen = SEEN.hidden < 1 ? SEEN.hidden + (1 - SEEN.hidden) * seenFromOutside(tree, x, y, z) : 1;
     const weight = Math.min(1, Math.max(D.deep, 1 - (depth - D.shell) / D.fade)) * seen;
     counted[i] = counted[i - 1]! + (along[i]! - along[i - 1]!) * weight;
   }
@@ -268,13 +269,13 @@ function realStrand(tree: GrownTree, n: number, seed: number, line: Float32Array
     // The hand turns a bulb to where it is seen (lay.seen.turned): of the ways with room, one that is seen from
     // outside the tree comes first.
     let good = false;
-    for (const mustSee of L.seen.turned ? [true, false] : [false]) {
+    for (const mustSee of SEEN.turned ? [true, false] : [false]) {
       for (let level = 0; !good && level < S.air.length; level += 1) {
         for (let k = 0; !good && k < S.ways; k += 1) {
           at[0] = home[0] + ways[k * 3]! * off;
           at[1] = home[1] + ways[k * 3 + 1]! * off;
           at[2] = home[2] + ways[k * 3 + 2]! * off;
-          good = fits(S.air[level]!) && (!mustSee || seenFromOutside(tree, at[0], at[1], at[2]) >= L.seen.well);
+          good = fits(S.air[level]!) && (!mustSee || seenFromOutside(tree, at[0], at[1], at[2]) >= SEEN.well);
         }
       }
     }
