@@ -162,7 +162,7 @@ export const trimSettings = {
    * is drawn over a box's edge, and how far from the edge that reaches, so an edge catches the light and is no
    * razor line. soft and softWide: the few soft creases of a handled sheet, each a little lighter on one side and
    * darker on the other, and how wide one is. softOn: the share of them a top, a long side and an end carry:
-   * S1e's and B1's tops and long sides lie smooth, and the sheet is handled where it is folded.
+   * none, since S1e's and B1's tops and long sides lie smooth and an end shows its folds alone.
    * ribbon: its width as a share range of the box's shorter side, held between `least` and `most`; proud: how far
    * it lies over the paper; tight and sheen: how narrow and how strong the satin's sheen is; pale: how much of
    * the sheen is white; edge: how much darker its woven edges are; body: the share of a plain light the satin gives
@@ -233,7 +233,7 @@ export const trimSettings = {
       ] as readonly PackSlot[],
     },
     tone: 0.07,
-    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007, softOn: [0, 0, 1] as readonly [number, number, number] },
+    paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007, softOn: [0, 0, 0] as readonly [number, number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
