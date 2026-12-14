@@ -77,6 +77,7 @@ export const VIEWS = [
   { id: 'leftwall-bare', key: 'S1-bare', ...same('bare'), size: [1600, 893], camera: withRoom(cam([0.6, 1.35, 3.2], [-4.5, 1.35, 0.4], 50)), note: 'the left wall, the tree bare and dark' },
   // The far half past the open front, straight on with the tree behind the lens, lights out: the left wall's step
   // where the baked room ends and the far half's one level begins shows here (Decision (274) point 3).
+  { id: 'far', key: 'S1e', ...same('hero'), camera: withRoom(cam([-0.8, 1.35, 1.2], [-0.8, 1.35, 9], 60)), note: 'the far wall straight on past the open front, lit' },
   { id: 'far-out', key: 'S1-out', ...same('out'), camera: withRoom(cam([-0.8, 1.35, 1.2], [-0.8, 1.35, 9], 60)), note: 'the far wall straight on past the open front, lights out' },
   { id: 'room', key: 'S1e', size: [1600, 893], design: BARE, camera: withRoom(cam([-0.8, 1.35, 6.3], [-0.8, 1.2, -1.2], 30)), note: 'the whole room from past its open front (the tree cannot be left out)' },
   { id: 'hearth', key: 'S1e', size: [748, 1200], design: BARE, camera: hearthCamera, crop: [0.16, 0, 0.48, 0.92], note: 'the hearth close, following the plan' },
@@ -100,7 +101,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const only = arg('only', null)?.split(',');
   // A word this tool does not know, or a view after --only that is not in its list, ends the run with one line and
   // draws nothing: passed over in silence, a mistyped word left --only empty and the whole list was drawn.
-  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'glow', 'time', 'noflame', 'level', 'nudge', 'programs'];
+  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'lights', 'glow', 'time', 'noflame', 'level', 'nudge', 'programs'];
   const unknownWord = process.argv.slice(2).find((a) => a.startsWith('--') && !WORDS.includes(a.slice(2)));
   if (unknownWord) { console.error(`room:views: no word ${unknownWord}; it knows ${WORDS.map((w) => `--${w}`).join(' ')}. Nothing drawn.`); process.exit(1); }
   if (process.argv.includes('--only') && (!only || only[0].startsWith('--'))) { console.error('room:views: --only names no view. Nothing drawn.'); process.exit(1); }
@@ -134,6 +135,11 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const lampsAsked = arg('lamps', '');
   const lamps = lampsAsked === '' ? null : Number(lampsAsked);
   if (lamps !== null && !(lamps >= 0 && lamps <= 100)) throw new Error(`room:views: --lamps takes a number from 0 to 100, not ${lampsAsked}`);
+  // --lights 50 draws every view asked for with that many bulbs on the strand (a stop of the amount slider; 0 is
+  // the strand taken off) and not the design's own, to see whether the room's light follows the strand.
+  const lightsAsked = arg('lights', '');
+  const lights = lightsAsked === '' ? null : Number(lightsAsked);
+  if (lights !== null && !(lights >= 0)) throw new Error(`room:views: --lights takes a number of bulbs, not ${lightsAsked}`);
   const glow = arg('glow', '') === '' ? null : Number(arg('glow', ''));
   // --noflame draws every view asked for with the fire's flame sheets not drawn, for this run only: the brick and the
   // back behind the flame can then be read as painted, the fire's light on them unchanged. A study switch, not a
@@ -224,7 +230,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
       }
       const started = Date.now();
       if (level && v.camera) throw new Error(`room:views: --level draws the app's own view; ${v.id} has a lens of its own`);
-      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, windowed, at, level }) => {
+      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, lights, windowed, at, level }) => {
         const api = window.__CTB;
         if (!level) api.setFormat(size);
         // With a size asked for (--size, the formats) the scene is told its window too, and that the photo frame is
@@ -237,7 +243,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         }
         api.setDiagnostic('final');
         api.setTheme('classic');
-        if (v.design || strand || lamps !== null) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}), ...(lamps !== null ? { lamps } : {}) });
+        if (v.design || strand || lamps !== null || lights !== null) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}), ...(lamps !== null ? { lamps } : {}), ...(lights !== null ? { lights } : {}) });
         // Under --level the view's photo word is set true before the wait: a photo being framed keeps the tree
         // still (src/app/easing.ts), where the live page left alone turns it, by more the longer a level's files
         // take to come. So two photos of one level show the tree at one turn.
@@ -256,7 +262,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         // where the scene can say (it can with a window).
         const box = windowed ? api.treeBox() : null;
         return { ...out, treeShare: box ? (box.bottom - box.top) / size.height : null };
-      }, { v, size, tier, strand, lamps, windowed: sized ? frame : '', at: Number(arg('time', '0')), level });
+      }, { v, size, tier, strand, lamps, lights, windowed: sized ? frame : '', at: Number(arg('time', '0')), level });
       const file = join(dir, `${v.id}.png`);
       if (level) {
         if (result.level !== level) throw new Error(`room:views: the page stands at ${result.level}, not at ${level}`);
