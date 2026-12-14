@@ -500,28 +500,32 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('draws the firebrick with joints of its own colour set darker and lets it glow most behind the flame', () => {
     // The joints: thin, of the brick's own colour set darker than the brick, their edge not lit. The dark mortar
     // of the stone is not used in the firebox.
-    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.65, wide: 0.5, relief: 0 });
+    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.6, wide: 0.5, relief: 0, round: 0.008, waver: [0.55, 0.2, 9] });
     expect(livingText).not.toContain('uMortar * 1.6');
-    expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * tone * grain, face);');
+    expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * (1.0 - uBrickWear.y * worn) * grain, uBase * tone * grain, face);');
     // The fire's light on the brick falls off faster than in the room, and the back's nearest brick keeps what it
     // had: the firebox is 0.4 m deep and the fire's light stands 0.08 m behind the stone's face, 0.32 m away.
     expect(roomSettings.living.layers.fire.brickSoft).toBe(0.06);
     expect(livingText).toContain('shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);');
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
-    expect(u.uBrickLook.value.toArray()).toEqual([0.65, 0.5, 0, 0.06]);
+    expect(u.uBrickLook.value.toArray()).toEqual([0.6, 0.5, 0, 0.06]);
     // A brick's size is a setting: the approved room has 11.65 courses between the slab and the firebox's head.
     const size = roomSettings.living.surfaces.brickSize;
     expect(u.uBrickSize.value.toArray()).toEqual([...size]);
     expect(livingText).toContain('vec2 b = uv / uBrickSize;');
     expect(livingText).not.toContain('vec2(0.21, 0.07)');
-    // A brick's face is settings too: its own tone, the burnt bricks, the grain, the pits and the joints' wander.
+    // A brick's face is settings too: its own tone, the burnt bricks, the grain, the speckle and the joints' wander.
     // No number of the face is written in the rule.
     const faceOf = roomSettings.living.surfaces.brickFace;
     expect(u.uBrickFace.value.toArray()).toEqual([faceOf.tones[0], faceOf.tones[1], faceOf.burnt[0], faceOf.burnt[1]]);
-    expect(u.uBrickGrain.value.toArray()).toEqual([faceOf.grain[0], faceOf.grain[1], faceOf.grain[2], faceOf.pits[0]]);
-    expect(u.uBrickLay.value.toArray()).toEqual([faceOf.wander[0], faceOf.wander[1], faceOf.pits[1]]);
+    expect(u.uBrickGrain.value.toArray()).toEqual([faceOf.grain[0], faceOf.grain[1], faceOf.grain[2], faceOf.speckle[0]]);
+    expect(u.uBrickLay.value.toArray()).toEqual([faceOf.wander[0], faceOf.wander[1], faceOf.speckle[1]]);
     expect(livingText).toContain('float tone = (uBrickFace.x + uBrickFace.y * h21(floor(b))) * mix(1.0, uBrickFace.w, step(1.0 - uBrickFace.z, h21(floor(b) + 31.7)));');
-    expect(livingText).toContain('float grain = (uBrickGrain.x + uBrickGrain.y * fbm(uv * uBrickGrain.z)) * (1.0 - uBrickGrain.w * smoothstep(0.5, 0.8, vnoise(uv * uBrickLay.z)));');
+    expect(livingText).toContain('float cloud = fbm(uv * uBrickGrain.z);');
+    expect(livingText).toContain('float grain = (uBrickGrain.x + uBrickGrain.y * cloud) * (1.0 + uBrickGrain.w * speck * fine);');
+    // The pits are struck: their noise came round within a brick's length and every face showed one net of flecks.
+    expect(livingText).not.toContain('smoothstep(0.5, 0.8, vnoise(uv * uBrickLay.z))');
+    expect('pits' in faceOf).toBe(false);
     expect(livingText).toContain('uv += uBrickLay.x * (vec2(fbm(uv * uBrickLay.y), fbm(uv * uBrickLay.y + 5.2)) - 0.5);');
     expect(livingText).not.toContain('0.8 + 0.5 * fbm(uv * 14.0)');
     expect(livingText).not.toContain('0.7 + 0.6 * h21(floor(b))');
@@ -529,8 +533,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(faceOf.burnt[1]).toBeLessThanOrEqual(1);
     expect(faceOf.burnt[0]).toBeLessThan(0.5);
     expect(faceOf.tones[1]).toBeGreaterThan(0.3);
-    // The face is pitted and the joints wander, by less than a joint's width, so no brick has a ruled edge.
-    expect(faceOf.pits[0]).toBeGreaterThan(0);
+    // The face is speckled and the joints wander, by less than a joint's width, so no brick has a ruled edge.
+    expect(faceOf.speckle[0]).toBeGreaterThan(0);
     expect(faceOf.wander[0]).toBeGreaterThan(0);
     expect(faceOf.wander[0]).toBeLessThan(0.01);
     // The brick is buff, not red brown: its green stands within a tenth of its red.
@@ -554,6 +558,71 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(joints.underHead[2]).toBeLessThan(joints.underHead[0]);
     const light = { backLeft: [0.361, 0.209, 0.205], underHead: [0.034, 0.036, 0.029], farSide: [0.364, 0.209, 0.186] };
     expect(light.farSide[2]).toBeLessThan(light.farSide[0]);
+  });
+
+  it('wears the firebrick: joints that waver in depth and breadth, round corners, a speckle of each brick\'s own and bricks darker toward one end', () => {
+    const { brickJoint: joint, brickFace: faceOf, brickSize: size } = roomSettings.living.surfaces;
+    const u = uniformsOf(buildLivingRoom(roomPlan('living')));
+    // The wear is settings: the corner's radius, the depth's and the breadth's waver, the places to the metre;
+    // the share of the bricks darker toward one end, and how much darker.
+    expect(u.uBrickWear.value.toArray()).toEqual([joint.round, joint.waver[0], joint.waver[1], joint.waver[2]]);
+    expect(u.uBrickEnd.value.toArray()).toEqual([faceOf.end[0], faceOf.end[1]]);
+    expect(faceOf.speckle).toEqual([0.35, 200]);
+    expect(faceOf.end).toEqual([0.5, 0.5]);
+    expect(faceOf.tones).toEqual([0.86, 0.32]);
+    // A joint wavers by one slow noise along its length, the same for its depth and its breadth, so a deep place
+    // is a broad one. At its palest a joint is still darker than the brick; at its broadest still inside the
+    // joint's first width; at its thinnest still there.
+    expect(livingText).toContain('float worn = 2.0 * vnoise(uv * uBrickWear.w + 9.1) - 1.0;');
+    expect(livingText).toContain('float wide = uBrickLook.y * (1.0 + uBrickWear.z * worn);');
+    expect(livingText).toContain('float joint = max(jointMean(f.x, dotHalf.x, 1.0 - 0.1 * wide, 1.0 - 0.03 * wide), jointMean(f.y, dotHalf.y, 1.0 - 0.2 * wide, 1.0 - 0.08 * wide));');
+    expect(joint.tone * (1 + joint.waver[0])).toBeLessThan(1);
+    expect(joint.tone * (1 - joint.waver[0])).toBeGreaterThan(0.2);
+    expect(joint.wide * (1 + joint.waver[1])).toBeLessThanOrEqual(1);
+    expect(joint.wide * (1 - joint.waver[1])).toBeGreaterThan(0.25);
+    // A place is longer than a course is high and shorter than a brick is long, so a joint changes within a
+    // brick's length and no faster than a course.
+    expect(1 / joint.waver[2]).toBeGreaterThan(size[1]);
+    expect(1 / joint.waver[2]).toBeLessThan(size[0]);
+    // A brick's corner is round where two joints meet, by less than a fifth of a course, and the mortar fills
+    // what the round corner leaves by the bed joint's own ramp; away from a corner a joint is as it was.
+    expect(joint.round).toBeGreaterThan(0);
+    expect(joint.round).toBeLessThan(size[1] / 5);
+    expect(livingText).toContain('vec2 inside = ((1.0 - f) - vec2(0.1, 0.2) * wide) * 0.5 * uBrickSize;');
+    expect(livingText).toContain('vec2 toCorner = clamp(vec2(uBrickWear.x) - inside, vec2(0.0), vec2(uBrickWear.x));');
+    expect(livingText).toContain('joint = max(joint, jointMean(min(1.0 - 0.2 * wide + (fromCorner - uBrickWear.x) / (0.5 * uBrickSize.y), 1.0), max(across, 0.0001), 1.0 - 0.2 * wide, 1.0 - 0.08 * wide));');
+    // The same rule here: on a joint's edge away from a corner the place is no deeper in the corner's mortar
+    // than the joint's own edge, and at the very corner of the two edges it is a radius times (root 2 less 1) in.
+    const fromCorner = (inA: number, inB: number): number => {
+      const a = Math.min(Math.max(joint.round - inA, 0), joint.round);
+      const b = Math.min(Math.max(joint.round - inB, 0), joint.round);
+      return Math.sqrt(a * a + b * b) - joint.round;
+    };
+    expect(fromCorner(0, joint.round)).toBe(0);
+    expect(fromCorner(0, 1)).toBe(0);
+    expect(fromCorner(joint.round, joint.round)).toBe(-joint.round);
+    expect(fromCorner(0, 0)).toBeCloseTo(joint.round * (Math.SQRT2 - 1), 12);
+    // The speckle: each brick reads its own place in the noise, pale specks and dark ones half as strong, told
+    // about their own mean so the face keeps its light, and faded where a dot is broader than a speck.
+    expect(livingText).toContain('vec2 own = h22(floor(b));');
+    expect(livingText).toContain('float specks = vnoise(uv * uBrickLay.z + 50.0 * own);');
+    expect(livingText).toContain('float speck = smoothstep(0.55, 0.85, specks) - 0.5 * (1.0 - smoothstep(0.15, 0.45, specks)) - 0.104;');
+    expect(livingText).toContain('float fine = 1.0 - smoothstep(0.5, 1.5, uBrickLay.z * max(dotHalf.x * uBrickSize.x, dotHalf.y * uBrickSize.y));');
+    // A speck is finer than a brick by far, and at its strongest it neither blacks a dot out nor doubles it.
+    expect(1 / faceOf.speckle[1]).toBeLessThan(size[1] / 5);
+    expect(faceOf.speckle[0] * (1 - 0.104)).toBeLessThan(0.5);
+    expect(faceOf.speckle[0] * (0.5 + 0.104)).toBeLessThan(0.5);
+    // A share of the bricks are darker toward one end, by a soft smudge that follows the face's clouds; which
+    // end is the brick's own. Never all of them and never to black.
+    expect(livingText).toContain('float toEnd = mix(along, 1.0 - along, step(0.5, own.y));');
+    expect(livingText).toContain('tone *= 1.0 - uBrickEnd.y * step(1.0 - uBrickEnd.x, own.x) * smoothstep(0.3, 1.0, toEnd + 0.6 * (cloud - 0.5));');
+    expect(faceOf.end[0]).toBeGreaterThan(0);
+    expect(faceOf.end[0]).toBeLessThan(1);
+    expect(faceOf.end[1]).toBeGreaterThan(0);
+    expect(faceOf.end[1]).toBeLessThanOrEqual(0.6);
+    // No texture and no clock in the brick's wear: the same picture each time.
+    const brick = livingText.slice(livingText.indexOf('float worn = '), livingText.indexOf('albedo = mix(uBase * uBrickLook.x'));
+    expect(brick).not.toMatch(/texture2D|uTime|random/);
   });
 
   it('lays soot and ash on the hearth stone before the mouth, no darker than a fifth, and names what that leaves', () => {

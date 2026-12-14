@@ -863,8 +863,11 @@ export const roomSettings = {
       brickSize: [0.21, 0.0665] as [number, number],
       /** A firebrick's face. tones: a brick's own tone, the least and how much more at the most. burnt: the share
        * of the bricks that came from the kiln burnt, and the tone such a brick keeps. grain: the face's cloudy
-       * grain, the least, how much more, and so many to the metre. pits: how deep the face's fine pits are and so
-       * many to the metre. wander: how far a joint wanders off the rule, metres, in drifts so many to the metre.
+       * grain, the least, how much more, and so many to the metre. speckle: how strong the face's fine speckle is
+       * (pale specks, and dark ones half as strong) and so many specks to the metre; each brick reads its own
+       * place in the noise, so no two carry the same specks, and the speckle fades where a dot of the picture is
+       * broader than a speck. end: the share of the bricks that are darker toward one end, and how much darker
+       * there. wander: how far a joint wanders off the rule, metres, in drifts so many to the metre.
        * These stood written in the rule (0.7 and 0.6, grain 0.8 and 0.5 at 14, no burnt brick, no pit, no
        * wander) and the cheek read flat and ruled. MEASURED at the hero lens 2752 wide on the near cheek, the
        * approved, ours before, ours now: mean 0.330, 0.308, 0.355; darkest tenth 0.086, 0.143, 0.148; brightest
@@ -873,12 +876,18 @@ export const roomSettings = {
        * over 0.65 to 1.3 with an eighth burnt to 0.72 read as a patchwork the approved does not have: not kept
        * either, and the spread is narrower than it stood. NOT reached: the darkest
        * tenth (the approved's stain is broader), the brightest tenth, and which way the light lies along the
-       * cheek (the approved's brightens toward the mouth, ours toward the back). */
+       * cheek (the approved's brightens toward the mouth, ours toward the back). The face carried dark pits of
+       * 260 to the metre; their noise comes round every 0.192 m where a brick is 0.21 m long, so every face
+       * showed one net of flecks. The speckle stands in their place. MEASURED on the far cheek at the hero lens
+       * 2752 wide, lit, the approved, with the pits, with the speckle: a dot over the mean of the 3 by 3 round
+       * it, spread 0.132, 0.057, 0.073; a course's face over the two beside it, spread 0.260, 0.106, 0.116. NOT
+       * reached: the approved's broad soft stains; and the speckle is finer and denser than the approved's. */
       brickFace: {
-        tones: [0.84, 0.32] as [number, number],
+        tones: [0.86, 0.32] as [number, number],
         burnt: [0.1, 0.8] as [number, number],
         grain: [0.75, 0.55, 14] as [number, number, number],
-        pits: [0.22, 260] as [number, number],
+        speckle: [0.35, 200] as [number, number],
+        end: [0.5, 0.5] as [number, number],
         wander: [0.006, 7] as [number, number],
       },
       /** The firebrick's joints: their tone as a share of the brick's own, how wide of the joint's first width
@@ -893,8 +902,14 @@ export const roomSettings = {
        * joint's breadth at half its depth over the course's height, by narrow upright strips at the approved's
        * own size, 0.068 against our 0.117. The approved's joints are shallower than ours were and narrower:
        * 0.65 and 0.5 now (0.80 and 0.066 by the same reads), the edge still unlit. A joint is drawn as its mean
-       * over the dot of the picture it falls in, so it does not come and go as the lens moves. */
-      brickJoint: { tone: 0.65, wide: 0.5, relief: 0 },
+       * over the dot of the picture it falls in, so it does not come and go as the lens moves. round: the radius of
+       * a brick's corner where a bed joint and a head joint meet, metres. waver: how much a joint's depth and its
+       * breadth waver along its length, shares either way, in places so many to the metre; the tone came from
+       * 0.65 to 0.6 with it. MEASURED the same way, the approved, before, now: a bed joint's foot over the face
+       * beside it at the tenth, the middle and the nine tenths of all dips 0.40 0.73 0.94, 0.67 0.77 0.93, 0.44
+       * 0.76 0.95; the breadth over the course 0.068, 0.066, 0.078. NOT reached: the approved's joints are dark
+       * in more places, and in line ours waver little. */
+      brickJoint: { tone: 0.6, wide: 0.5, relief: 0, round: 0.008, waver: [0.55, 0.2, 9] as [number, number, number] },
       /** The dark paint: its colour, and its shine (the share of a light it gives back as a gleam, and how tight
        * the gleam is). The two were set together, once, for all the dark paint in the room. The shine stood at
        * 0.08, written in the rule, on a colour of 0.022, 0.023, 0.027: the window's bars, a pace from the tree,

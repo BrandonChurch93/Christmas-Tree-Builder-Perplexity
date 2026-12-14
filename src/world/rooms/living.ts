@@ -132,6 +132,11 @@ uniform vec2 uBrickSize;
 // (metres), in drifts so many to the metre, and the pits so many to the metre.
 uniform vec4 uBrickFace, uBrickGrain;
 uniform vec3 uBrickLay;
+// uBrickWear: how round a brick's corner is where two joints meet (metres), how much a joint's depth and its
+// breadth waver along its length (shares, either way), and in places so many to the metre. uBrickEnd: the share
+// of the bricks that are darker toward one end, and how much darker there.
+uniform vec4 uBrickWear;
+uniform vec2 uBrickEnd;
 // The pale line at a pane's edge, in the night's own light.
 uniform vec3 uPaneEdge;
 uniform vec3 uDrapeAlong, uDrapeFree;
@@ -381,13 +386,38 @@ void main() {
     // The joints: old firebrick's mortar has taken the brick's own colour, so a joint is the brick's tone set a
     // little back, thin, and its edge hardly catches the light (uBrickLook: the tone's share, how wide of the
     // joint's first width, the edge's relief).
+    // A joint is worn unevenly: in places it stands deeper and broader, in others shallow and thin (uBrickWear).
+    float worn = 2.0 * vnoise(uv * uBrickWear.w + 9.1) - 1.0;
+    float wide = uBrickLook.y * (1.0 + uBrickWear.z * worn);
     // A joint is drawn as its mean over the dot it falls in, so a joint thinner than a dot fades into the brick
     // and does not come and go as the lens moves.
-    float face = 1.0 - max(jointMean(f.x, dotHalf.x, 1.0 - 0.1 * uBrickLook.y, 1.0 - 0.03 * uBrickLook.y), jointMean(f.y, dotHalf.y, 1.0 - 0.2 * uBrickLook.y, 1.0 - 0.08 * uBrickLook.y));
-    // The face is cloudy and pitted, each brick has a tone of its own, and a share of them are burnt darker.
-    float grain = (uBrickGrain.x + uBrickGrain.y * fbm(uv * uBrickGrain.z)) * (1.0 - uBrickGrain.w * smoothstep(0.5, 0.8, vnoise(uv * uBrickLay.z)));
+    float joint = max(jointMean(f.x, dotHalf.x, 1.0 - 0.1 * wide, 1.0 - 0.03 * wide), jointMean(f.y, dotHalf.y, 1.0 - 0.2 * wide, 1.0 - 0.08 * wide));
+    // A brick's corner is round where a bed joint and a head joint meet: how far a place lies inside the two
+    // joints' edges, metres, and from that how far outside a corner of the radius uBrickWear.x (inside a joint
+    // it counts as at the joint's edge, so a joint away from a corner is as it was). The mortar fills what the
+    // round corner leaves, by the bed joint's own ramp.
+    vec2 inside = ((1.0 - f) - vec2(0.1, 0.2) * wide) * 0.5 * uBrickSize;
+    vec2 toCorner = clamp(vec2(uBrickWear.x) - inside, vec2(0.0), vec2(uBrickWear.x));
+    float fromCorner = length(toCorner);
+    float across = dot(toCorner / max(fromCorner, 0.00001), dotHalf * 0.5 * uBrickSize) / (0.5 * uBrickSize.y);
+    joint = max(joint, jointMean(min(1.0 - 0.2 * wide + (fromCorner - uBrickWear.x) / (0.5 * uBrickSize.y), 1.0), max(across, 0.0001), 1.0 - 0.2 * wide, 1.0 - 0.08 * wide));
+    float face = 1.0 - joint;
+    // The face is cloudy, each brick has a tone of its own, and a share of them are burnt darker. A fine pale
+    // speckle lies on it, looked up at each brick's own place in the noise, so no two bricks carry the same
+    // specks; it fades where a dot of the picture is broader than a speck, so it does not crawl.
+    vec2 own = h22(floor(b));
+    float cloud = fbm(uv * uBrickGrain.z);
+    float specks = vnoise(uv * uBrickLay.z + 50.0 * own);
+    // Pale specks and dark ones half as strong, told about their own mean (0.104), so the face keeps its light.
+    float speck = smoothstep(0.55, 0.85, specks) - 0.5 * (1.0 - smoothstep(0.15, 0.45, specks)) - 0.104;
+    float fine = 1.0 - smoothstep(0.5, 1.5, uBrickLay.z * max(dotHalf.x * uBrickSize.x, dotHalf.y * uBrickSize.y));
+    float grain = (uBrickGrain.x + uBrickGrain.y * cloud) * (1.0 + uBrickGrain.w * speck * fine);
     float tone = (uBrickFace.x + uBrickFace.y * h21(floor(b))) * mix(1.0, uBrickFace.w, step(1.0 - uBrickFace.z, h21(floor(b) + 31.7)));
-    albedo = mix(uBase * uBrickLook.x * grain, uBase * tone * grain, face);
+    // A share of the bricks are darker toward one end, by a soft smudge that follows the face's clouds.
+    float along = fract(b.x);
+    float toEnd = mix(along, 1.0 - along, step(0.5, own.y));
+    tone *= 1.0 - uBrickEnd.y * step(1.0 - uBrickEnd.x, own.x) * smoothstep(0.3, 1.0, toEnd + 0.6 * (cloud - 0.5));
+    albedo = mix(uBase * uBrickLook.x * (1.0 - uBrickWear.y * worn) * grain, uBase * tone * grain, face);
     height = face; bump = uBrickLook.z;
     // Soot blackens the firebox toward its head: the back and the head wholly, a cheek by a share (uCheek.x),
     // since a cheek faces the fire and burns clean.
@@ -2279,8 +2309,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uBrickFire: { value: set.layers.fire.onBrick },
     uBrickSize: { value: new THREE.Vector2(set.surfaces.brickSize[0], set.surfaces.brickSize[1]) },
     uBrickFace: { value: new THREE.Vector4(set.surfaces.brickFace.tones[0], set.surfaces.brickFace.tones[1], set.surfaces.brickFace.burnt[0], set.surfaces.brickFace.burnt[1]) },
-    uBrickGrain: { value: new THREE.Vector4(set.surfaces.brickFace.grain[0], set.surfaces.brickFace.grain[1], set.surfaces.brickFace.grain[2], set.surfaces.brickFace.pits[0]) },
-    uBrickLay: { value: new THREE.Vector3(set.surfaces.brickFace.wander[0], set.surfaces.brickFace.wander[1], set.surfaces.brickFace.pits[1]) },
+    uBrickGrain: { value: new THREE.Vector4(set.surfaces.brickFace.grain[0], set.surfaces.brickFace.grain[1], set.surfaces.brickFace.grain[2], set.surfaces.brickFace.speckle[0]) },
+    uBrickLay: { value: new THREE.Vector3(set.surfaces.brickFace.wander[0], set.surfaces.brickFace.wander[1], set.surfaces.brickFace.speckle[1]) },
+    uBrickWear: { value: new THREE.Vector4(set.surfaces.brickJoint.round, set.surfaces.brickJoint.waver[0], set.surfaces.brickJoint.waver[1], set.surfaces.brickJoint.waver[2]) },
+    uBrickEnd: { value: new THREE.Vector2(set.surfaces.brickFace.end[0], set.surfaces.brickFace.end[1]) },
     // The back's nearest brick stands the firebox's depth less the fire's own setback from the fire: there the
     // faster falling light is held at what the room's rule gave.
     uBrickHold: { value: (brickWay * brickWay + set.layers.fire.brickSoft) / (brickWay * brickWay + 0.25) },
