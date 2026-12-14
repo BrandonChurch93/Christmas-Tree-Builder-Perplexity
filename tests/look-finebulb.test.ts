@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_TRIALS, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
-import { PICK_PLACES, RING_GLSL, glassShare, pickBulbs, pickedVertex, ringShare, unpickedVertex, writePick } from '../src/world/lights/pick';
+import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, glassShare, pickBulbs, pickedVertex, ringAgainst, ringShare, unpickedVertex, writePick } from '../src/world/lights/pick';
 import { poolOf } from '../src/world/lights/pool';
 import { levelAsk } from '../src/scenes/levels';
 import { BULB_FLOATS, windStrand } from '../src/world/lights/strand';
@@ -209,6 +209,7 @@ describe('the fine bulb, picked by its share of the picture', () => {
       for (const m of sockets(off)) {
         expect(m.defines ?? {}).not.toHaveProperty('RING_SHARE');
         expect(m.uniforms.uRing).toBeUndefined();
+        expect(m.uniforms.uRingNear).toBeUndefined();
         expect((m.uniforms.uRim!.value as THREE.Vector3).x).toBe(M.rim.top);
       }
       expect(sockets(off).length).toBe(1);
@@ -229,9 +230,50 @@ describe('the fine bulb, picked by its share of the picture', () => {
         expect(ring.z).toBe(M.glass.radius * 2);
         expect((m.uniforms.uRim!.value as THREE.Vector3).x).toBe(M.pick.ringTop);
         expect((m.uniforms.uRim!.value as THREE.Vector3).y).toBe(M.rim.through);
+        // The ring's own rule (decision (131)): the glass's half width and the reach of its light on the top.
+        expect((m.uniforms.uRingNear!.value as THREE.Vector2).toArray()).toEqual([M.glass.radius, M.pick.ringReach]);
+        expect(m.fragmentShader).toContain(RING_AGAINST_GLSL);
       }
       on.dispose();
     }
+  });
+
+  it("draws the ring in the socket's own green, lit only where the glass stands against it", () => {
+    const P = M.pick;
+    const G = M.glass;
+    const S = M.socket;
+    // The flat top runs from the glass's wall to the collar's edge (socketGeometry): the light is whole at the wall,
+    // half way out at half the reach, and nothing from the reach on, so the outer part of the top is the husk's green.
+    const inner = G.radius * 1.02;
+    const outer = S.radius * 0.93;
+    expect(ringAgainst(G.radius)).toBe(1);
+    expect(ringAgainst(0)).toBe(1);
+    expect(ringAgainst(G.radius + P.ringReach / 2)).toBeCloseTo(0.5, 9);
+    expect(ringAgainst(G.radius + P.ringReach)).toBe(0);
+    expect(ringAgainst(outer)).toBe(0);
+    expect(ringAgainst(inner)).toBeGreaterThan(0.95);
+    // The reach is under two thirds of the top's width: a part of the ring stays unlit.
+    expect(P.ringReach).toBeGreaterThan(0);
+    expect(P.ringReach).toBeLessThan((outer - inner) * 0.67);
+    for (let r = G.radius; r < outer; r += 0.0001) expect(ringAgainst(r + 0.0001)).toBeLessThanOrEqual(ringAgainst(r));
+    // The shader does the same sum, and the ring's light is the green times the bulb's brightness: no word of the
+    // bulb's colour stands in the ring's term, so a warm bulb does not turn the ring yellow.
+    expect(RING_AGAINST_GLSL).toContain('1.0 - smoothstep(0.0, uRingNear.y, length(vOwn.xz) - uRingNear.x)');
+    const { tree, strand } = real(7.5, 400);
+    setLook('finebulb', true);
+    const on = buildBulbs(tree, strand, 'micro', [], { fine: true });
+    const socket = (on.mesh.children.find((c) => c.name.startsWith('bulb sockets')) as THREE.Mesh).material as THREE.ShaderMaterial;
+    expect(socket.fragmentShader).toContain('uColour * (dot(vBulb, vec3(0.2126, 0.7152, 0.0722)) * top * max(0.0, vUp) * against * under)');
+    // The husk under the rim keeps its own share in the bulb's colour, as with the word off.
+    expect(socket.fragmentShader).toContain('(uColour + uSheen) * vBulb * (uRim.y * under)');
+    on.dispose();
+    // With the word off the shader has the top and the husk in one sum, as it had.
+    setLook('finebulb', false);
+    const off = buildBulbs(tree, strand, 'micro', [], { fine: true });
+    const plain = (off.mesh.children.find((c) => c.name.startsWith('bulb sockets')) as THREE.Mesh).material as THREE.ShaderMaterial;
+    expect(plain.defines ?? {}).not.toHaveProperty('RING_SHARE');
+    expect(plain.fragmentShader).toContain('float rim = (top * max(0.0, vUp) + uRim.y) * under;');
+    off.dispose();
   });
 
   it('picks no bulb at the low level, and picks at the medium level as at the high', () => {

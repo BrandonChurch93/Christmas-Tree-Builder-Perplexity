@@ -13,7 +13,7 @@ import { lookOn, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import type { GrownTree } from '../tree/grow';
-import { PICK_PLACES, RING_GLSL, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
+import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
 import { BULB_POOL_GLSL, poolOf, type TreePool } from './pool';
 import { buildStandInBulbs, motionLevel, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
@@ -348,6 +348,7 @@ varying vec3 vBulb;
 varying float vUp;
 varying float vDown;
 #ifdef RING_SHARE
+uniform vec2 uRingNear; // the glass's half width, and how far out from its wall the socket's top is lit, in metres
 varying float vRing;
 #endif
 void main() {
@@ -365,9 +366,19 @@ void main() {
 #ifdef RING_SHARE
   top *= vRing;
 #endif
-  float rim = (top * max(0.0, vUp) + uRim.y) * exp(-max(0.0, vDown) / uRim.z);
+  float under = exp(-max(0.0, vDown) / uRim.z);
+#ifdef RING_SHARE
+  // Under the word the top is a ring of the socket's own green, lit only where the glass stands against it: whole
+  // at the glass's wall, nothing a set way out from it, and by the bulb's brightness, not by its colour. The husk
+  // under the rim keeps its own share, as below.
+${RING_AGAINST_GLSL}
+  vec3 own = (uColour + uSheen) * vBulb * (uRim.y * under) + uColour * (dot(vBulb, vec3(0.2126, 0.7152, 0.0722)) * top * max(0.0, vUp) * against * under);
+#else
+  float rim = (top * max(0.0, vUp) + uRim.y) * under;
   // The husk shines a little too: that share of the bulb's light comes back in the bulb's colour, not the green's.
-  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed + (uColour + uSheen) * vBulb * rim, 1.0);
+  vec3 own = (uColour + uSheen) * vBulb * rim;
+#endif
+  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed + own, 1.0);
 }`;
 
 const WIRE_VERTEX = /* glsl */ `${ROOM_LIGHT}
@@ -789,7 +800,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uLevel: { value: lookSettings.lights.wire.level },
       uTop: { value: socketTop() },
       uRim: { value: new THREE.Vector3(ringed ? M.pick.ringTop : M.rim.top, M.rim.through, M.rim.depth) },
-      ...(ringed ? { uRing: { value: new THREE.Vector3(M.pick.share, M.pick.share * M.pick.ringWhole, M.glass.radius * 2) } } : {}),
+      ...(ringed ? { uRing: { value: new THREE.Vector3(M.pick.share, M.pick.share * M.pick.ringWhole, M.glass.radius * 2) }, uRingNear: { value: new THREE.Vector2(M.glass.radius, M.pick.ringReach) } } : {}),
       uSheen: { value: M.rim.sheen },
       uPoolShare: { value: lookSettings.lights.pool.socket },
       uPoolFirst: { value: 0 },

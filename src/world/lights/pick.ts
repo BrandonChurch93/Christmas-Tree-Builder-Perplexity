@@ -37,6 +37,20 @@ export function ringShare(share: number): number {
   return Math.min(1, Math.max(0, (share - P.share) / (P.share * (P.ringWhole - 1))));
 }
 
+/**
+ * How much of its glass's light a place on a fine socket's flat top takes under the word, by how far it lies from
+ * the bulb's own axis (metres): whole at the glass's wall, nothing `ringReach` out from it. So the ring is lit only
+ * where the glass stands against it, and its outer part stays the socket's green. The socket's own drawing does
+ * the same sum (RING_AGAINST_GLSL).
+ */
+export function ringAgainst(fromAxis: number): number {
+  const t = Math.min(1, Math.max(0, (fromAxis - lookSettings.lights.micro.glass.radius) / lookSettings.lights.micro.pick.ringReach));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/** The same in a socket's fragment shader, where `vOwn` is the place in the bulb's own measure. */
+export const RING_AGAINST_GLSL = /* glsl */ `  float against = 1.0 - smoothstep(0.0, uRingNear.y, length(vOwn.xz) - uRingNear.x);`;
+
 /** The same in a socket's vertex shader, after `centre` (the bulb's own place before the lens) is known. */
 export const RING_GLSL = /* glsl */ `  vRing = clamp((uRing.z * length(modelMatrix[0].xyz) * projectionMatrix[1][1] / (2.0 * max(1e-4, -centre.z)) - uRing.x) / (uRing.y - uRing.x), 0.0, 1.0);`;
 

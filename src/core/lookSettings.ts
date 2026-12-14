@@ -354,10 +354,13 @@ export const lookSettings = {
        * comes in by the glass's share of the picture's height instead: nothing at the pick's own share, whole at
        * `ringWhole` times it (by share and not by pixels, as the pick goes, so a picture 2160 high swaps as one
        * 1080 high does). `ringTop` is the top's whole strength under the word, in the measure of `rim.top`: by it
-       * the ring stands no brighter than the glass's wall beside it. The level whose places read no bulb of their
-       * own (Low) picks none.
+       * the ring stands no brighter than the glass's wall beside it. The ring is the socket's own green: its light
+       * goes by the bulb's brightness and not by its colour, and it is lit only where the glass stands against it,
+       * whole at the glass's wall and nothing `ringReach` metres out from it (the flat top is 1.4 mm wide), so its
+       * outer part stays the husk's green (decision (131), the one mend). The level whose places read no bulb of
+       * their own (Low) picks none.
        */
-      pick: { share: 0.0092, frame: 1.1, ringWhole: 2, ringTop: 1.2 },
+      pick: { share: 0.0092, frame: 1.1, ringWhole: 2, ringTop: 1.2, ringReach: 0.0008 },
     },
     /** The tree study with its strand (?study=tree.lights.night): every lamp and the sky give the share `night` of the study's own. */
     study: {
