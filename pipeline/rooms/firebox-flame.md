@@ -197,4 +197,26 @@ The last drawing's reads (private, nothing of it committed; hero lens, lit, MEAS
   none, and a low fire's tongue is slimmed twice, once with its sheet and once in its own form.
 - First mend tried (the thin edge as deep as the tongue is broad now, and no licks with a low fire): 0.09, the
   body 73 dots, 28 high and 6 broad. Under the bar of 0.12. Not kept as it stands.
+- A rule named before the next read, lamps out only: a low fire's tongue keeps the evening's form (it took its
+  sheet's slimming a second time in its own form, which made needles), and a low fire throws no licks. The lit
+  pictures at the evening setting may not change by one dot. The bars: breadth over free height 0.12 or more at
+  0 s, and by eye one slim flame. The share of the slimming a tongue takes (0 first) is one number: five reads
+  at most.
 
+- Read L2 (a tongue keeps the evening's form, no licks, lamps out, 0 s): one flame with a white heart and an
+  orange mantle, no streaks; the lit hero picture the same file to the byte as read 15's. But short and squat:
+  breadth over free height 0.53, the body 113 dots, 21 high and 10 broad; light over 0.2: 266 dots, 33 high and
+  17 broad (the approved: 586, 46 high, 25 broad; its body 47 high and 9 broad, 0.17).
+- Named before the next reads: two numbers of the low fire, each five reads at most, three reads in all from
+  here. lowSlim, the share of its sheet's slimming a tongue takes (0.5 next), and lowTall, the share of its
+  sheet's height the tallest tongue of a low fire reaches (0.65 next, where the evening's is 0.533): the outer
+  tongues of drawing 1 carried the low fire's height and are gone. The fire's size with the lamps out (0.6)
+  is not moved: the room's light reads it. Aim: the approved's 46 high and 0.17. If after three reads the bar
+  holds and the eye sees one slim flame, that is the drawing; if not, the gate mail says so.
+- Read L3 (lowSlim 0.5, lowTall 0.65), lamps out, MEASURED: breadth over free height 0.21 at 0 s, 0.21 at 1.4 s,
+  0.24 at 2.8 s, two points each; the white body 257, 243 and 292 dots, 38, 37 and 41 high; light over 0.2: 46,
+  46 and 50 high, 17, 16 and 19 broad (the approved: 46 high, 25 broad, body 47 high, 0.17, one point). By eye
+  on eight quarter seconds: one slim flame with a white heart and an orange mantle, no streaks side by side;
+  the third sheet's small flame stands at its right as in drawing 1. The lit hero and tree dark pictures are
+  the same files to the byte as before the low fire's rule. These numbers are the drawing. Read counts:
+  lowSlim 1, 0, 0.5 (three); lowTall 0.533, 0.65 (two).
