@@ -46,13 +46,17 @@ export function lookOn(part: LookPart): boolean {
 /** The halo's numbers: how the renderer reads them (lookSettings.halo). */
 export interface HaloNumbers { readonly rows: number; readonly from: number; readonly cap: number; readonly gain: readonly number[]; readonly most: readonly number[] }
 let haloSparked: HaloNumbers | null = null;
+/** Which drawing of the word `spark` stands: 1 as kept by decision (131); 2 is asked by setSparkDrawing. */
+let sparkDrawing: 1 | 2 = 1;
 
 /**
  * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
  * kept list (LOOK_WITH_ALL) by its name or by `all`, every other trial by its own name alone. `names` is the look
  * word of an address, split. The trials on from the start (LOOK_KEPT) are not told here: they are on already.
  */
-export function lookAsked(names: readonly string[]): LookPart[] {
+export function lookAsked(asked: readonly string[]): LookPart[] {
+  // A word may name which drawing of it is asked (spark:2): it is the word all the same.
+  const names = asked.map((name) => name.replace(/:\d+$/, ''));
   const all = names.includes('all');
   return [...LOOK_PARTS.filter((part) => all || names.includes(part)), ...LOOK_TRIALS.filter((part) => names.includes(part) || (all && LOOK_WITH_ALL.includes(part)))];
 }
@@ -72,6 +76,14 @@ export function lookFromAddress(search: string): void {
   const names = asked.split(',').map((n) => n.trim());
   for (const part of lookAsked(names)) switchedOn.add(part);
   for (const part of lookLeftOut(names)) switchedOn.delete(part);
+  // ?look=...,spark:2 asks the second drawing of `spark` for this page (lights.sparkTrial.variant); spark:1 the first.
+  const drawing = names.find((name) => /^spark:[12]$/.test(name));
+  if (drawing) setSparkDrawing(drawing === 'spark:2' ? 2 : 1);
+}
+
+/** Which drawing of the word `spark` stands from now on (lights.sparkTrial.variant): for a trial page and the tests. */
+export function setSparkDrawing(drawing: 1 | 2): void {
+  sparkDrawing = drawing;
 }
 
 /**
@@ -491,7 +503,55 @@ export const lookSettings = {
      * and `round` times its length, so that the core is the glass itself and round, not a short bar; and the halo
      * takes the numbers of `haloSpark`, whose finest level gives less. So read: 255 254 254 242 203 174 154 132.
      */
-    sparkTrial: { swell: 2.3, round: 0.47 },
+    sparkTrial: {
+      swell: 2.3,
+      round: 0.47,
+      /**
+       * Which drawing of the word stands: 1 as kept by decision (131), 2 the second (below), a trial: it is asked
+       * by the word spark:2 in a page's address (setSparkDrawing).
+       */
+      get variant(): 1 | 2 {
+        return sparkDrawing;
+      },
+      /**
+       * The second drawing (decision (131), a, b and c). `top` is the most light a glass gives that is not seen
+       * as from near (linear), and `pale` how far it is paled toward white: its core then tops under the picture's
+       * clip, as S1's does at 249 (252/249/239), where the first stood flat at 255. A far glass is a round of
+       * light with a soft edge, whatever the sides of its shape: `rim` is where in the glass's round the light is
+       * gone, and over how many pixels it falls there. The sizes are spread by what a strand gives. `turn` is the
+       * size of a bulb seen end on and of one seen from the side, in times `swell`: the glass shows 25 square mm
+       * end on and 54 from its side (its radius and its length), so a bulb end on is the smaller. `deep` is the
+       * size of a bulb deep in the needles, and between which two shares of the crown's reach it comes to its
+       * whole (a bulb's place over the crown's reach at its height: the tenth of 600 stands at 0.87, the middle
+       * one at 1.00, the ninetieth at 1.16): the needles before a small one cover it, half or more. A far bulb is
+       * small by its distance, as it was. `swell` is this drawing's own.
+       * A glass held so feeds the halo next to nothing (the halo reads the picture at 540 rows, and only what is
+       * over 1 there). So the light round a far bulb is drawn with it, one flat piece a bulb laid over the picture
+       * before the glass, adding light and hiding nothing: `skirt` is how far it reaches (in times the core's
+       * radius), its light at the core's edge (a share of `top`, in the bulb's colour paled half as far), and the
+       * power it falls by from there to its own edge, where it is gone with no step. Read on S1's lone bulbs, linear: 0.14 at twice the core's radius,
+       * 0.06 at 2.7 times, 0.015 at 3.7 times, of a core near 2.8. The halo's numbers are the first drawing's.
+       */
+      second: {
+        swell: 4.4, top: 1.45, pale: 0.8,
+        rim: [0.8, 1.5] as readonly [number, number],
+        turn: [0.6, 1.15] as readonly [number, number],
+        deep: [0.45, 0.85, 1.1] as readonly [number, number, number],
+        skirt: [4.5, 0.2, 6] as readonly [number, number, number],
+        /**
+         * The glass as from near under this drawing (in place of `micro.near`'s wall, middle and rim): its wall is
+         * dimmer, so that it stands under the curve's flat top and the round of the glass shows as a fall of
+         * light from its middle to its sides, with the bright line at its rim; the first stood whole between 208
+         * and 247 and read as a flat cream face. The filament is as it was.
+         */
+        near: { wall: 0.02, middle: 0.09, rim: 0.25 },
+        /**
+         * With `finebulb`: how strongly the socket's flat top takes the glass's light at the glass's foot (in
+         * place of `micro.pick.ringTop`): a faint light there, not a mint line (decision (143), point 3).
+         */
+        ringTop: 0.25,
+      },
+    },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */

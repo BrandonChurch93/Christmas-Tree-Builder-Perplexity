@@ -12,7 +12,7 @@ import * as exact from '../../core/exact';
 import { lookOn, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
-import type { GrownTree } from '../tree/grow';
+import { reachAt, type GrownTree } from '../tree/grow';
 import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
 import { BULB_POOL_GLSL, poolOf, type TreePool } from './pool';
 import { buildStandInBulbs, motionLevel, type StandInBulbs } from './standin';
@@ -255,6 +255,32 @@ const GLASS_VERTEX_SPARK = GLASS_VERTEX
     'float back = smoothstep(uSwell.y, uSwell.z, across * grow);\n  float swell = 1.0 + (uSwell.x - 1.0) * (1.0 - back);\n  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * vec3(1.0, mix(uBall, 1.0, back), 1.0) * (grow * swell), 1.0);',
   );
 
+/**
+ * The glass's vertex shader with the word `spark` on and its second drawing named (sparkTrial.variant 2): as the
+ * first, and a far glass's size is what a strand gives it. Seen end on a bulb shows the round of its glass, from
+ * the side its length: uTurn is the size at the one and at the other. One deep in the needles is smaller, so the
+ * needles before it cover it: uDeep is its size at the deepest, and between which two shares of the crown's reach
+ * (aOut, a bulb's own) it comes to its whole. vFar tells the fragment how far the glass is its far form, and vOff
+ * where in the glass's round a place is, as the lens sees it (x, y: 1 at the round's edge; z: one pixel, in the
+ * same measure).
+ */
+const GLASS_VERTEX_SPARK2 = GLASS_VERTEX
+  .replace('uniform float uLeast;', 'uniform float uLeast;\nuniform vec3 uSwell;\nuniform float uBall;\nuniform vec2 uTurn;\nuniform vec3 uDeep;\nattribute float aOut;\nvarying float vFar;\nvarying vec3 vOff;')
+  .replace(
+    'vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * grow, 1.0);',
+    [
+      'float back = smoothstep(uSwell.y, uSwell.z, across * grow);',
+      '  vec3 axis = normalize((modelViewMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);',
+      '  float along = dot(axis, normalize(-centre.xyz));',
+      '  float side = sqrt(max(0.0, 1.0 - along * along));',
+      '  float form = mix(uTurn.x, uTurn.y, side) * mix(uDeep.x, 1.0, smoothstep(uDeep.y, uDeep.z, aOut));',
+      '  float swell = 1.0 + (uSwell.x * form - 1.0) * (1.0 - back);',
+      '  vFar = 1.0 - back;',
+      '  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * vec3(1.0, mix(uBall, 1.0, back), 1.0) * (grow * swell), 1.0);',
+      '  vOff = vec3((mv.xy - centre.xy) / (0.5 * uWidth * grow * swell), 2.0 / max(across * grow * swell, 1e-4));',
+    ].join('\n'),
+  );
+
 const GLASS_FRAGMENT = /* glsl */ `
 uniform float uBody;
 uniform float uCore;
@@ -284,6 +310,84 @@ void main() {
     return;
   }
   gl_FragColor = vec4(vColour * glow, 1.0);
+}`;
+
+/**
+ * The glass's fragment shader with the second drawing of `spark`: the light of a glass that is not seen as from
+ * near is held under uTop.x (linear light) and paled by uPale toward white, so its core stands under the picture's
+ * clip, pale as a lit glass is (the glass as from near is not burnt out either: uNear). And a far glass is a round of light with a
+ * soft edge, whatever the sides of its shape: whole in its middle, gone at uTop.y of the glass's round, and
+ * falling there over uTop.z pixels. What is gone is not drawn, and the fall is laid over what stands behind (the
+ * material is drawn after the solid things, its colour times its share). A near glass is as it is.
+ */
+const GLASS_FRAGMENT_SPARK2 = GLASS_FRAGMENT
+  .replace('varying float vAlong;', 'varying float vAlong;\nvarying float vFar;\nvarying vec3 vOff;\nuniform vec3 uTop;\nuniform float uPale;')
+  .replace(
+    'float glow = uBody + uCore * pow(facing, uCoreTight);',
+    [
+      'float glow = uBody + uCore * pow(facing, uCoreTight);',
+      '  vec3 lit = vColour * glow;',
+      '  float most = dot(lit, vec3(0.2126, 0.7152, 0.0722));',
+      '  lit = mix(lit, vec3(most), uPale) * min(1.0, uTop.x / max(most, 1e-5));',
+      '  float share = mix(1.0, 1.0 - smoothstep(max(0.0, uTop.y - uTop.z * vOff.z), uTop.y, length(vOff.xy)), vFar);',
+      '  if (share <= 0.0) discard;',
+    ].join('\n'),
+  )
+  .replace('gl_FragColor = vec4(mix(vColour * glow, pale * wall + vColour * core, vNear), 1.0);', 'gl_FragColor = vec4(mix(lit, pale * wall + vColour * core, vNear) * share, share);')
+  .replace('gl_FragColor = vec4(vColour * glow, 1.0);', 'gl_FragColor = vec4(lit * share, share);');
+
+/**
+ * The light round a far bulb under the second drawing of `spark` (sparkTrial.second.skirt): one flat piece a bulb,
+ * facing the lens at the bulb's middle, as large as the far glass's core times uSkirt.x. It reads the far glass's
+ * size as the glass does (GLASS_VERTEX_SPARK2), goes as the glass comes back to its own size, and has no size
+ * where the strand shows no bulb. vAt is a place in it, in times the core's radius.
+ */
+const SKIRT_VERTEX = /* glsl */ `
+uniform float uPx;
+uniform float uLeast;
+uniform float uWidth;
+uniform float uBody;
+uniform float uCore;
+uniform vec3 uSwell;
+uniform vec2 uTurn;
+uniform vec3 uDeep;
+uniform vec3 uTop;
+uniform float uPale;
+uniform vec3 uSkirt;
+attribute float aOut;
+varying vec3 vColour;
+varying vec2 vAt;
+void main() {
+  vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  float across = uWidth * uPx / max(1e-4, -centre.z);
+  float grow = max(1.0, uLeast / max(across, 1e-4));
+  float back = smoothstep(uSwell.y, uSwell.z, across * grow);
+  vec3 axis = (modelViewMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+  float shown = step(1e-6, length(axis));
+  float along = dot(axis / max(length(axis), 1e-6), normalize(-centre.xyz));
+  float side = sqrt(max(0.0, 1.0 - along * along));
+  float form = mix(uTurn.x, uTurn.y, side) * mix(uDeep.x, 1.0, smoothstep(uDeep.y, uDeep.z, aOut));
+  float swell = 1.0 + (uSwell.x * form - 1.0) * (1.0 - back);
+  float core = uTop.y * 0.5 * uWidth * grow * swell;
+  // The glass's light where the lens looks straight at it, held as the glass holds it, and paled half as far.
+  vec3 lit = instanceColor / (grow * grow) * (uBody + uCore);
+  float most = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+  lit = mix(lit, vec3(most), 0.5 * uPale) * min(1.0, uTop.x / max(most, 1e-5));
+  vColour = lit * uSkirt.y * (1.0 - back);
+  vAt = position.xy * uSkirt.x;
+  gl_Position = projectionMatrix * (centre + vec4(position.xy * (uSkirt.x * core * shown * step(back, 0.999)), 0.0, 0.0));
+}`;
+
+/** The skirt's light: whole at the core's edge and inside it, and falling from there to nothing at its own edge by the power uSkirt.z. */
+const SKIRT_FRAGMENT = /* glsl */ `
+uniform vec3 uSkirt;
+varying vec3 vColour;
+varying vec2 vAt;
+void main() {
+  float r = length(vAt);
+  float light = pow(1.0 - clamp((r - 1.0) / (uSkirt.x - 1.0), 0.0, 1.0), uSkirt.z);
+  if (light <= 0.0) discard;
+  gl_FragColor = vec4(vColour * light, 1.0);
 }`;
 
 const SOCKET_VERTEX = /* glsl */ `${ROOM_LIGHT}
@@ -760,7 +864,22 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   // The glass's own drawing: with the word `glow` a far glass is drawn larger. The pick's fine glass draws the same.
   // With the word `spark` a far glass is a round point, larger than under `glow`; it stands with or without `glow`.
   const sparked = lookOn('spark');
-  const glassVertex = sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
+  const K = lookSettings.lights.sparkTrial;
+  // The second drawing of the word (sparkTrial.variant 2): the core under the clip, its size by what a strand gives.
+  const second = sparked && K.variant === 2;
+  const glassVertex = second ? GLASS_VERTEX_SPARK2 : sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
+  const glassFragment = second ? GLASS_FRAGMENT_SPARK2 : GLASS_FRAGMENT;
+  if (second) {
+    // How far out in the crown each bulb stands, as a share of the crown's reach at its height: 1 at the crown's own line, more on a tip that stands out of it.
+    const outs = new Float32Array(Math.max(1, count));
+    for (let i = 0; i < count; i += 1) {
+      const o = i * BULB_FLOATS;
+      const x = strand.bulbs[o]!;
+      const z = strand.bulbs[o + 2]!;
+      outs[i] = Math.min(2, Math.sqrt(x * x + z * z) / Math.max(0.08, reachAt(tree, strand.bulbs[o + 1]!)));
+    }
+    glass.setAttribute('aOut', new THREE.InstancedBufferAttribute(outs, 1));
+  }
   const glassMaterial = new THREE.ShaderMaterial({
     uniforms: {
       uPx: px,
@@ -771,16 +890,25 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uCoreTight: { value: M.coreTight },
       uHalf: { value: M.glass.length / 2 },
       uNearFrom: { value: new THREE.Vector2(M.near.from, M.near.whole) },
-      uNear: { value: new THREE.Vector3(M.near.wall, M.near.middle, M.near.rim) },
+      uNear: { value: second ? new THREE.Vector3(K.second.near.wall, K.second.near.middle, K.second.near.rim) : new THREE.Vector3(M.near.wall, M.near.middle, M.near.rim) },
       uNearCore: { value: new THREE.Vector2(M.near.filamentTight, M.near.pale) },
       uFilament: { value: new THREE.Vector3(M.near.filamentAt, M.near.filamentSize, M.near.filament) },
       ...tPick,
     },
     vertexShader: picking ? unpickedVertex(glassVertex) : glassVertex,
-    fragmentShader: GLASS_FRAGMENT,
+    fragmentShader: glassFragment,
+    // The second drawing of `spark` lays a far glass's soft edge over what stands behind it.
+    ...(second ? { transparent: true, premultipliedAlpha: true } : {}),
   });
-  if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(sparked ? lookSettings.lights.sparkTrial.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
-  if (sparked) glassMaterial.uniforms.uBall = { value: lookSettings.lights.sparkTrial.round };
+  if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
+  if (sparked) glassMaterial.uniforms.uBall = { value: K.round };
+  if (second) {
+    glassMaterial.uniforms.uTurn = { value: new THREE.Vector2(K.second.turn[0], K.second.turn[1]) };
+    glassMaterial.uniforms.uDeep = { value: new THREE.Vector3(K.second.deep[0], K.second.deep[1], K.second.deep[2]) };
+    glassMaterial.uniforms.uTop = { value: new THREE.Vector3(K.second.top, K.second.rim[0], K.second.rim[1]) };
+    glassMaterial.uniforms.uPale = { value: K.second.pale };
+    glassMaterial.uniforms.uSkirt = { value: new THREE.Vector3(K.second.skirt[0], K.second.skirt[1], K.second.skirt[2]) };
+  }
   const mesh = new THREE.InstancedMesh(glass, glassMaterial, Math.max(1, count));
   mesh.count = count;
   mesh.name = 'bulbs';
@@ -792,6 +920,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   // Under the word the flat top of a fine socket takes its glass's light by the glass's share of the picture.
   const ringed = lookOn('finebulb');
   const ringDefines: Record<string, number> = ringed ? { RING_SHARE: 1 } : {};
+  // Under the second drawing of `spark` the ring's strength is that drawing's own.
+  const secondRing = lookOn('spark') && lookSettings.lights.sparkTrial.variant === 2;
   const socketMaterial = new THREE.ShaderMaterial({
     defines: ringDefines,
     uniforms: {
@@ -799,7 +929,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uColour: { value: new THREE.Vector3(...M.socket.colour) },
       uLevel: { value: lookSettings.lights.wire.level },
       uTop: { value: socketTop() },
-      uRim: { value: new THREE.Vector3(ringed ? M.pick.ringTop : M.rim.top, M.rim.through, M.rim.depth) },
+      uRim: { value: new THREE.Vector3(ringed ? (secondRing ? lookSettings.lights.sparkTrial.second.ringTop : M.pick.ringTop) : M.rim.top, M.rim.through, M.rim.depth) },
       ...(ringed ? { uRing: { value: new THREE.Vector3(M.pick.share, M.pick.share * M.pick.ringWhole, M.glass.radius * 2) }, uRingNear: { value: new THREE.Vector2(M.glass.radius, M.pick.ringReach) } } : {}),
       uSheen: { value: M.rim.sheen },
       uPoolShare: { value: lookSettings.lights.pool.socket },
@@ -823,6 +953,33 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   // The sockets stand where the glasses stand: one list of places for both.
   sockets.instanceMatrix = mesh.instanceMatrix;
   mesh.add(sockets);
+  // The light round a far bulb (the second drawing of `spark`): one draw more, two triangles a bulb. It is laid
+  // over the picture before the wire and the glass, adds its light and hides nothing.
+  let skirt: THREE.InstancedMesh | null = null;
+  if (second) {
+    const flat = new THREE.BufferGeometry();
+    flat.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+    flat.setIndex([0, 1, 2, 0, 2, 3]);
+    flat.setAttribute('aOut', glass.getAttribute('aOut'));
+    const skirtMaterial = new THREE.ShaderMaterial({
+      uniforms: glassMaterial.uniforms,
+      vertexShader: SKIRT_VERTEX,
+      fragmentShader: SKIRT_FRAGMENT,
+      transparent: true,
+      premultipliedAlpha: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    skirt = new THREE.InstancedMesh(flat, skirtMaterial, Math.max(1, count));
+    skirt.count = count;
+    skirt.name = 'bulb skirts';
+    skirt.userData = { part: 'bulbs', bulb };
+    skirt.frustumCulled = false;
+    skirt.renderOrder = -1;
+    skirt.instanceMatrix = mesh.instanceMatrix;
+    skirt.onBeforeRender = pixelsTeller(px);
+    mesh.add(skirt);
+  }
   if (wire) mesh.add(wire.mesh);
 
   // Each bulb stands at its place, pointing its own way, and is turned about its own length by its number.
@@ -860,6 +1017,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   tell(0, 'steady', 1);
   // A socket is lit by its own bulb: one list of colours for both, as one list of places.
   sockets.instanceColor = mesh.instanceColor;
+  if (skirt) skirt.instanceColor = mesh.instanceColor;
 
   let shown = count;
   let range: readonly [number, number] = [0, 1];
@@ -876,7 +1034,10 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     const scratch = new Float32Array(pickData.length);
     const fineGlass = glassGeometry(true);
     const fineSocket = socketGeometry(true);
-    const fineGlassMaterial = new THREE.ShaderMaterial({ uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: GLASS_FRAGMENT });
+    // The fine glass reads the same place in the crown as the plain one (the second drawing of `spark`).
+    const outs = glass.getAttribute('aOut');
+    if (outs) fineGlass.setAttribute('aOut', outs);
+    const fineGlassMaterial = new THREE.ShaderMaterial({ uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(second ? { transparent: true, premultipliedAlpha: true } : {}) });
     const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
     const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
     const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));
@@ -913,8 +1074,9 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     count,
     real: true,
     // With the pick on, two draws more when a bulb is near enough to take the fine shapes.
-    draws: (wire ? 3 : 2) + (picking ? 2 : 0),
-    triangles: (glassTriangles + socketTriangles) * count + (wire ? wire.triangles : 0),
+    // And one more for the light round the far bulbs under the second drawing of `spark`, of two triangles a bulb.
+    draws: (wire ? 3 : 2) + (picking ? 2 : 0) + (skirt ? 1 : 0),
+    triangles: (glassTriangles + socketTriangles + (skirt ? 2 : 0)) * count + (wire ? wire.triangles : 0),
     get shown() {
       return shown;
     },
@@ -950,6 +1112,11 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       socket.dispose();
       socketMaterial.dispose();
       sockets.dispose();
+      if (skirt) {
+        skirt.geometry.dispose();
+        (skirt.material as THREE.Material).dispose();
+        skirt.dispose();
+      }
       mesh.dispose();
     },
   };
