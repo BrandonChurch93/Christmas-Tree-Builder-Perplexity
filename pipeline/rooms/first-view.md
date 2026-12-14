@@ -258,3 +258,50 @@ Read on ea6bb82 (hero lens, look=all; film frames at 4 samples), before against 
 
 A first form, a straight line from 0 to the Dark stop, was thrown back: the film's lights out holds slider 1.86
 and not 0, and its low fire would have stood 0.130 of the way to Evening's (0.007 before).
+
+## The read at 50, 600 and 800 bulbs (row 154's plain share; decision 338 point 6)
+
+Taken on a private join of 4ccbba9 with origin/agent/film-plan at 70b4dd8, nothing pushed from it. Hero lens,
+look=all, 1600 by 893, time 0, one take each. Mean red green blue of 255; in brackets the share of dots with any
+of the three at 250 or over. The join draws the first view's lens a little tighter and about 30 dots higher than
+this branch does (the film builder's frame by what the tree carries), so the boxes, which were left where they
+stand on this branch, lie about 30 dots lower on their things; each was looked at drawn and lies inside its thing,
+but for the wall by the left drape, which caught a branch tip and was moved to 1045,70 to 1120,170.
+
+| box | lit 50 | lit 600 | lit 800 | out 50 | out 600 | out 800 |
+| --- | --- | --- | --- | --- | --- | --- |
+| whole frame | 68.3 52.5 42.3 (1.64%) | 82.2 64.4 49.9 (2.25%) | 86.0 67.8 52.3 (2.59%) | 19.0 18.2 20.6 (0.11%) | 58.9 47.7 38.8 (0.67%) | 68.7 55.5 44.0 (0.97%) |
+| stone over the mantel | 96.2 62.2 40.8 | 97.3 63.2 41.6 | 97.7 63.6 41.9 | 12.6 9.9 11.7 | 69.6 45.7 30.2 | 84.6 56.2 36.0 |
+| stone under the mantel | 74.2 47.3 32.3 | 79.8 52.5 36.5 | 81.8 54.3 38.0 | 16.6 11.3 11.8 | 100.7 70.8 47.3 | 119.0 85.7 57.2 |
+| window panes with bars | 29.7 67.3 104.3 | 32.0 69.1 105.6 (0.20%) | 32.9 69.7 106.1 (0.25%) | 25.6 64.4 102.1 | 29.3 67.0 104.1 (0.20%) | 30.7 68.1 104.9 (0.25%) |
+| wall by the left drape (moved) | 145.9 115.2 91.4 | 164.2 131.9 103.4 | 169.9 137.2 107.4 | 24.5 18.4 15.6 | 140.0 109.2 76.9 | 162.1 129.3 92.4 |
+| wall under the window | 104.4 81.9 66.5 | 124.5 97.9 77.5 | 130.8 103.2 81.2 | 17.9 15.1 15.9 | 104.9 79.5 58.3 | 125.2 96.1 70.2 |
+| wall by the right case's stile | 136.2 106.8 83.8 | 153.4 122.5 94.3 (0.67%) | 159.3 128.4 98.3 (0.90%) | 13.9 9.6 6.9 | 107.1 81.2 53.5 (0.58%) | 129.4 100.6 67.1 (0.87%) |
+| right shelves | 31.8 18.6 10.3 | 42.8 25.5 14.1 | 46.4 27.9 15.5 | 4.7 3.0 2.8 | 39.0 22.6 12.9 | 49.3 29.4 16.8 |
+| right cupboard | 22.6 16.0 10.6 | 36.9 27.3 17.7 (0.07%) | 41.5 30.8 20.2 (0.11%) | 5.5 4.5 4.3 | 43.4 32.8 21.8 | 54.8 41.7 27.7 (0.07%) |
+| left shelves | 24.0 15.8 12.3 | 27.9 18.6 13.9 | 29.3 19.6 14.5 | 3.3 3.3 5.1 | 14.2 10.1 9.0 | 18.3 12.9 10.5 |
+
+Where no share is written it is 0.00%. The dots at 250 or over in the stile's strip, the panes and the cupboard
+are bulbs and their glints in the glass, not the surface. Counted over the frame (1,428,800 dots): the fire's
+mouth 13,524 to 13,559 lit and 895 out at every count; the candles 6,697 to 6,836 lit; the tree's own box 1,047,
+9,327 and 13,173 lit; the skirt and gifts' box 0, 0 and 956 lit and 0, 0 and 591 out; nowhere else does a count
+move with the bulbs. The 956 lie on the skirt's near left part and stand at 251.5 217.8 178.9: red alone at the
+top, no dot white, the folds still read. On the moved wall box the brightest single dot is 163, 183 and 190 lit.
+
+By eye, at 800: nothing of the room burns; the plaster right of the tree is the lightest surface and holds its
+grade; the skirt's left part is the one thing near the top. With lamps out at 800 the right half reads nearly as
+with lamps lit and the right case stands above its lit level (49.3 against 46.4), the ruled thing.
+By eye, at 50: lamps lit the room is whole. Lamps out the right two thirds still read as a room (window, drapes'
+edges, chair, the firebox, the gifts, faint spines in the right case); the left case and its cupboard are a
+black field (3.3 3.3 5.1) and the stone over the mantel is near it (12.6 9.9 11.7).
+
+Not run on the join: the tests, determinism, any other view. tests/room-living.test.ts holds no strength for a count.
+
+## The firebox's brick against the approved, in my boxes (told in decision 338 point 9)
+
+Hero lens of this branch, look=all, lit. The far cheek (the bright brick right of the flames; approved 520,492 to
+587,655, ours 548,515 to 608,650): approved 213.2 128.0 42.6; ours 230.8 151.8 54.9 at time 0, 220.5 137.8 47.2
+at 1.7 s, 227.6 147.1 52.2 at 3.3 s, 227.4 146.4 51.7 at 5.9 s. The back under the head (approved 400,490 to
+503,513, ours 408,517 to 495,542): approved 72.4 32.5 8.2; ours 73.8 30.2 4.6. The level is one number
+(fire.onBrick, 2, the share of the fire's light the firebrick gives back). It is not at an end, but in these
+boxes the cheek already stands at or over the approved, so it has nothing left to give there.
