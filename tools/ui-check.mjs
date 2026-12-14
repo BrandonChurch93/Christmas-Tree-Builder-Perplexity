@@ -14,6 +14,8 @@ const openCapture = openWhole(openPage, { whole: !process.argv.includes('--relea
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
+// A line that is told and not judged: it is printed in its place and is no part of the count.
+const tell = (name, detail = '') => results.push({ name, ok: true, told: true, detail: String(detail) });
 
 // node tools/ui-check.mjs --level runs only this: the quality levels seen in the page, in two readings.
 // One, by the page's real frame times: the page runs as built, nothing is fed, and the line prints the frame rate
@@ -574,9 +576,10 @@ async function rests() {
   }
 }
 function finish() {
-  for (const r of results) console.log(`${r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
-  const failed = results.filter((r) => !r.ok).length;
-  console.log(`uicheck: ${results.length - failed} of ${results.length} checks hold`);
+  for (const r of results) console.log(`${r.told ? 'told   ' : r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
+  const judged = results.filter((r) => !r.told);
+  const failed = judged.filter((r) => !r.ok).length;
+  console.log(`uicheck: ${judged.length - failed} of ${judged.length} checks hold`);
   process.exit(failed ? 1 : 0);
 }
 // node tools/ui-check.mjs --states runs only this: the states of the controls as the browser draws them, at the desktop
@@ -1315,6 +1318,25 @@ async function carrySeen(how) {
     };
     const ats = () => page.evaluate(() => window.__CTB.info().design.ornaments.map((o) => o.at));
     const placeOf = (at) => page.evaluate((a) => window.__CTB.place(a), at);
+    // Where a press takes the ornament hung on `at`: its hang point's place when the scene picks it there, and when a
+    // neighbour's ball lies over that place (a full tree seen closer), the nearest place on the ornament itself that
+    // the scene picks as it. A visitor presses the ornament where it shows.
+    const bodyOf = async (at) => {
+      const got = await page.evaluate((a) => {
+        const p = window.__CTB.place(a);
+        if (!p) return null;
+        const mine = (x, y) => window.__CTB.pick(x, y) === a && document.elementFromPoint(x, y)?.id === 'view';
+        if (mine(p.x, p.y)) return { x: p.x, y: p.y, by: 0 };
+        for (let r = 4; r <= 48; r += 4) {
+          for (const [dx, dy] of [[0, r], [-r / 2, r], [r / 2, r], [-r, 0], [r, 0], [0, -r]]) {
+            if (mine(p.x + dx, p.y + dy)) return { x: p.x + dx, y: p.y + dy, by: r };
+          }
+        }
+        return { x: p.x, y: p.y, by: -1 };
+      }, at);
+      if (process.env.CTB_TOUCH_TRACE && got) console.error(`${name}: the ornament on ${at} is pressed at ${got.x.toFixed(0)}, ${got.y.toFixed(0)}${got.by === 0 ? ', its hang point' : got.by > 0 ? `, ${got.by} px from its hang point, which a neighbour covers` : ', its hang point: the scene picks it nowhere within 48 px'}`);
+      return got;
+    };
     const freeSpots = (want, apart) =>
       page.evaluate(
         ([n, far]) => {
@@ -1359,15 +1381,42 @@ async function carrySeen(how) {
     await pressOn('#rail [data-a="step"][data-v="Ornaments"]');
     await settle(600);
     const d0 = await ats();
-    const spots = await freeSpots(6, byTouch ? 30 : 90);
-    if (spots.length < 3) throw new Error(`only ${spots.length} free hang points in sight`);
+    // Decision (337): by touch at the phone size a full tree shows few free places at rest, and a visitor reaches one
+    // by the page's own gestures. What lies free at rest is told, not judged; the check then comes closer by the pinch
+    // (two fingers from 70 to 110 px apart, once, as the touch walk does) and must find its 3 or more there.
+    const rest = await freeSpots(6, byTouch ? 30 : 90);
+    let closer = '';
+    if (byTouch) {
+      const cdp = await context.newCDPSession(page);
+      const room = await page.evaluate(() => {
+        const ys = [];
+        for (let at = 0; at < 4000; at++) {
+          const p = window.__CTB.place(at);
+          if (p) ys.push(p.y);
+        }
+        return { x: innerWidth / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, closer: window.__CTB.info().view.closer };
+      });
+      const two = (d) => [{ x: Math.round(room.x - d / 2), y: Math.round(room.y), id: 0 }, { x: Math.round(room.x + d / 2), y: Math.round(room.y), id: 1 }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: two(70) });
+      for (let i = 1; i <= 6; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: two(70 + (40 * i) / 6) });
+        await page.waitForTimeout(24);
+      }
+      await page.waitForTimeout(120);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await settle(900);
+      closer = `; closer by the pinch (two fingers from 70 to 110 px apart, closer ${room.closer.toFixed(3)} to ${(await page.evaluate(() => window.__CTB.info().view.closer)).toFixed(3)})`;
+    }
+    const spots = byTouch ? await freeSpots(6, 30) : rest;
+    tell(`${name}: free hang points in sight`, `at rest ${rest.length} of the 6 asked for${closer}${byTouch ? `: ${spots.length}` : ''}; ${d0.length} ornaments hang`);
+    if (spots.length < 3) throw new Error(`only ${spots.length} free hang points in sight${byTouch ? ' at the closer view' : ''} (${rest.length} at rest; ${d0.length} ornaments hang)`);
     await press(spots[0]);
     const d1 = await ats();
     const hung = d1.find((x) => !d0.includes(x));
     if (hung === undefined) throw new Error('the first press hung nothing');
 
     // 1. Move, then a press on a branch.
-    await press(await placeOf(hung));
+    await press(await bodyOf(hung));
     await settle(500);
     await pressOn('#marker [data-a="sel-move"]');
     const armed1 = await now();
@@ -1386,7 +1435,7 @@ async function carrySeen(how) {
 
     // 2. Move, then a press on a panel button: the ornament has not left its place, so there is nothing to put back.
     const chip = '#content [data-a="family"]:not(.on)';
-    await press(await placeOf(moved));
+    await press(await bodyOf(moved));
     await settle(500);
     await pressOn('#marker [data-a="sel-move"]');
     const armed2 = await now();
@@ -1402,7 +1451,7 @@ async function carrySeen(how) {
 
     // 3. Carried by the arrow keys, then a press on a panel button: put back, and said.
     if ((await now()).selected !== moved) {
-      await press(await placeOf(moved));
+      await press(await bodyOf(moved));
       await settle(500);
     }
     const home = await placeOf(moved);
@@ -1435,7 +1484,7 @@ async function carrySeen(how) {
         colours: window.__CTB.info().design.ornaments.map((o) => `${o.at}:${o.colour}`).join(' '),
       }));
     if ((await now()).selected !== moved) {
-      await press(await placeOf(moved));
+      await press(await bodyOf(moved));
       await settle(500);
     }
     await pressOn('#marker [data-a="sel-move"]');
@@ -3734,8 +3783,30 @@ async function touchWalk(page, cdp, size, half = null) {
   const d0 = await ats();
   const said0 = await onTree();
   const apart = size === 'phone' ? 26 : 46;
+  // Decision (337): with a full tree the phone's first view shows few free places, and a visitor reaches one by the
+  // page's own gestures. So what lies free at rest is told and not judged. The walk then makes its own room by the
+  // page's own path, closer by the pinch (two fingers from 70 to 110 px apart, once: a third of the way, where the
+  // tree still stands whole with bare picture beside it); there it must find its 5 or more, and it goes on from there.
+  const rest = await freeSpots(8, apart);
+  const v0 = await calm();
+  tell(`${size}, by touch: free hang points in sight at rest`, `${rest.length} of the 8 asked for, ${apart} px from one another and 30 px clear of what hangs; closer ${v0.closer.toFixed(3)}; ${d0.length} ornaments hang`);
+  const room = await page.evaluate(() => {
+    const ys = [];
+    for (let at = 0; at < 4000; at++) {
+      const p = window.__CTB.place(at);
+      if (p) ys.push(p.y);
+    }
+    return { x: innerWidth / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  });
+  trace('the pinch that makes room');
+  await pinch(room, 70, 110);
+  const v1 = await calm();
   const spots = await freeSpots(8, apart);
-  line('the page is a sheet with touch and the scene gives free hang points to tap', /^sheet/.test(layout) && spots.length >= 5, `${layout}; ${spots.length} free hang points in sight; ${d0.length} ornaments hang`);
+  line(
+    'the page is a sheet with touch and the scene gives free hang points to tap',
+    /^sheet/.test(layout) && spots.length >= 5,
+    `${layout}; at rest ${rest.length} free hang points in sight; closer by the pinch (two fingers from 70 to 110 px apart at ${room.x.toFixed(0)}, ${room.y.toFixed(0)}; closer ${v0.closer.toFixed(3)} to ${v1.closer.toFixed(3)}): ${spots.length} free hang points in sight; ${d0.length} ornaments hang`,
+  );
   if (spots.length < 5) return;
 
   let afterPinch = null;
@@ -3892,7 +3963,7 @@ async function touchWalk(page, cdp, size, half = null) {
   line(
     'two fingers moved apart bring the camera closer, moved together take it back, inside its limits',
     c1 > c0 && c2 >= c1 && c2 <= 1 && c3 < c2 && c4 <= c3 && c4 >= 0 && JSON.stringify(afterPinch.design.ornaments) === JSON.stringify(after.design.ornaments),
-    `closer ${c0.toFixed(3)} at rest; fingers 70 to 110 px apart: ${c1.toFixed(3)}; 40 to 280 px: ${c2.toFixed(3)} (the limit is 1); 280 to 40 px: ${c3.toFixed(3)}; once more: ${c4.toFixed(3)} (the limit is 0); nothing hung (${afterPinch.design.ornaments.length} ornaments)`,
+    `closer ${c0.toFixed(3)} before; fingers 70 to 110 px apart: ${c1.toFixed(3)}; 40 to 280 px: ${c2.toFixed(3)} (the limit is 1); 280 to 40 px: ${c3.toFixed(3)}; once more: ${c4.toFixed(3)} (the limit is 0); nothing hung (${afterPinch.design.ornaments.length} ornaments)`,
   );
   await note('the pinch on the tree');
 
