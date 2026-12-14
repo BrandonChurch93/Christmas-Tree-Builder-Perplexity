@@ -49,7 +49,7 @@ function level(name: ProbeLevel['level'], frameMs: number[], more: Partial<Probe
     trianglesDrawn: 1234567,
     trianglesScene: 987654,
     drawCalls: 120,
-    first: { ms: 431.4, drawMs: 412.2, readBack: true, programs: 37 },
+    first: { ms: 431.4, drawMs: 412.2, readBack: true, programs: 37, programsNew: name === 'high' ? null : 5 },
     longestWarmMs: 38.26,
     ...more,
   };
@@ -283,15 +283,16 @@ describe('the probe page: the form of its result', () => {
   // word roomPrograms as the address has it.
   it('tells for each level what its first picture cost, how it was bounded, the programs held then and the longest warm-up frame', () => {
     for (const l of read.levels) {
-      expect(l.lines['First picture']).toBe('431 ms from the level set to its first picture drawn, 412 ms of it the draw, ended by one pixel read back after the draw; 37 programs held');
+      // The first level has none before it; each later level says how many of its programs the level before did not hold.
+      expect(l.lines['First picture']).toBe(`431 ms from the level set to its first picture drawn, 412 ms of it the draw, ended by one pixel read back after the draw; 37 programs held${l.level === 'high' ? '' : ', 5 of them not held at the level before'}`);
       expect(l.lines['Longest frame not counted']).toBe('38.3 ms, among the warm-up frames');
     }
     const other = readProbeText(
       probeText(
         result({
           levels: [
-            level('high', at(60, plan.counted), { first: { ms: 2040.6, drawMs: 2031, readBack: false, programs: null }, longestWarmMs: null }),
-            level('medium', at(60, plan.counted), { first: { ms: 12, drawMs: 9, readBack: true, programs: 1 } }),
+            level('high', at(60, plan.counted), { first: { ms: 2040.6, drawMs: 2031, readBack: false, programs: null, programsNew: null }, longestWarmMs: null }),
+            level('medium', at(60, plan.counted), { first: { ms: 12, drawMs: 9, readBack: true, programs: 1, programsNew: 0 } }),
             level('low', [], { first: null, longestWarmMs: null }),
           ],
         }),
@@ -300,7 +301,7 @@ describe('the probe page: the form of its result', () => {
     )!;
     expect(other.levels[0]!.lines['First picture']).toBe('2,041 ms from the level set to its first picture drawn, 2,031 ms of it the draw, ended as the draw call returned; programs held not told');
     expect(other.levels[0]!.lines['Longest frame not counted']).toBe('none, no warm-up frame was timed');
-    expect(other.levels[1]!.lines['First picture']).toMatch(/; 1 program held$/);
+    expect(other.levels[1]!.lines['First picture']).toMatch(/; 1 program held, 0 of them not held at the level before$/);
     expect(other.levels[2]!.lines['First picture']).toBe('none drawn');
   });
 

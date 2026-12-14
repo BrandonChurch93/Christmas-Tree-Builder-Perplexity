@@ -176,6 +176,12 @@ export interface FirstPicture {
   readBack: boolean;
   /** How many programs the renderer holds then, by its own info. Null when it does not tell. */
   programs: number | null;
+  /**
+   * Of those, how many were not held at the first picture of the level before, by the renderer's own ids: a program
+   * made anew for this level has an id of its own. Null for the first level, which has none before it, and where
+   * the renderer does not tell.
+   */
+  programsNew: number | null;
 }
 
 /** The whole result, as the text is made from it. */
@@ -235,7 +241,7 @@ export function probeText(r: ProbeResult, levels: Levels): string {
       `Level: ${l.level}`,
       `Pixel ratio: ${short(l.pixelRatio)}, canvas ${l.canvas.width} by ${l.canvas.height}`,
       f
-        ? `First picture: ${whole(f.ms)} ms from the level set to its first picture drawn, ${whole(f.drawMs)} ms of it the draw, ${f.readBack ? 'ended by one pixel read back after the draw' : 'ended as the draw call returned'}; ${f.programs === null ? 'programs held not told' : `${f.programs} ${f.programs === 1 ? 'program' : 'programs'} held`}`
+        ? `First picture: ${whole(f.ms)} ms from the level set to its first picture drawn, ${whole(f.drawMs)} ms of it the draw, ${f.readBack ? 'ended by one pixel read back after the draw' : 'ended as the draw call returned'}; ${f.programs === null ? 'programs held not told' : `${f.programs} ${f.programs === 1 ? 'program' : 'programs'} held${f.programsNew === null ? '' : `, ${f.programsNew} of them not held at the level before`}`}`
         : 'First picture: none drawn',
       `Longest frame not counted: ${l.longestWarmMs === null ? 'none, no warm-up frame was timed' : `${one(l.longestWarmMs)} ms, among the warm-up frames`}`,
       l.frameMs.length
@@ -339,7 +345,7 @@ export interface ProbeParts {
     /** Waits for the graphics card to finish what was drawn (one pixel read back). */
     finish?(): void;
     /** The renderer's own info: the programs it holds. */
-    readonly gl?: { readonly info: { readonly programs: readonly unknown[] | null } };
+    readonly gl?: { readonly info: { readonly programs: readonly { readonly id?: number }[] | null } };
   };
   scene: FrameSource & { counts: { triangles: number }; setWindow?(size: { width: number; height: number } | null): void };
   /** Sets the quality level as the live page does. */
@@ -510,6 +516,8 @@ export function runProbe(parts: ProbeParts): void {
   // Row 146: when the level was set, and what its first picture cost.
   let levelSet = 0;
   let opened: FirstPicture | null = null;
+  /** The ids of the programs held at the first picture of the level before. Null before the first level. */
+  let heldBefore: ReadonlySet<number> | null = null;
 
   /** Sets a level as the live page does: the scene is told, and the canvas is sized by the level's pixel ratio. */
   const begin = (level: LevelName): number => {
@@ -543,7 +551,17 @@ export function runProbe(parts: ProbeParts): void {
         const readBack = typeof renderer.finish === 'function';
         if (readBack) renderer.finish!();
         const end = performance.now();
-        opened = { ms: end - levelSet, drawMs: end - drawFrom, readBack, programs: renderer.gl?.info.programs?.length ?? null };
+        const held = renderer.gl?.info.programs ?? null;
+        const ids = held ? new Set(held.map((p) => p.id).filter((id): id is number => typeof id === 'number')) : null;
+        const told = held !== null && ids !== null && ids.size === held.length;
+        opened = {
+          ms: end - levelSet,
+          drawMs: end - drawFrom,
+          readBack,
+          programs: held ? held.length : null,
+          programsNew: told && heldBefore ? [...ids!].filter((id) => !heldBefore!.has(id)).length : null,
+        };
+        heldBefore = told ? ids : null;
       }
       frames += 1;
       if (count.push(ms, hidden)) {

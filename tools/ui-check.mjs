@@ -2844,9 +2844,10 @@ async function probeSeen() {
       const wordSaid = roomWord ? roomWord.split('=')[1] : 'not in the address';
       if (read.head['Address word roomPrograms'] !== wordSaid) bad.push(`roomPrograms: ${read.head['Address word roomPrograms']}, wanted ${wordSaid}`);
       for (const l of read.levels) {
-        const first = /^([\d,]+) ms from the level set to its first picture drawn, ([\d,]+) ms of it the draw, ended by one pixel read back after the draw; (\d+) programs? held$/.exec(l.lines['First picture'] ?? '');
+        const first = /^([\d,]+) ms from the level set to its first picture drawn, ([\d,]+) ms of it the draw, ended by one pixel read back after the draw; (\d+) programs? held(?:, (\d+) of them not held at the level before)?$/.exec(l.lines['First picture'] ?? '');
         const num = (t) => Number(t.replace(/,/g, ''));
         if (!first || num(first[1]) < num(first[2]) || num(first[2]) <= 0 || Number(first[3]) < 1) bad.push(`${l.level}: first picture ${l.lines['First picture']}`);
+        else if ((first[4] === undefined) !== (l.level === order[0])) bad.push(`${l.level}: programs not held before ${first[4] ?? 'not said'}`);
         if (!/^[\d.]+ ms, among the warm-up frames$/.test(l.lines['Longest frame not counted'] ?? '')) bad.push(`${l.level}: longest ${l.lines['Longest frame not counted']}`);
       }
       if (!read.live) bad.push('no line on the level the live page would start at');
