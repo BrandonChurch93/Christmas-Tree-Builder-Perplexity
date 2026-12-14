@@ -17,9 +17,9 @@ export interface TwigLevelRule {
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
  * its own name does (?look=fraser,lights,boughs).
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -54,6 +54,15 @@ export function farRule(): FarRule {
 /** The share of the leader over the top whorl that the strand's winding goes on for: the lay's, or the lower one of the word `lowseat`. */
 export function layTop(): number {
   return lookOn('lowseat') ? lookSettings.lights.lay.topLow : lookSettings.lights.lay.top;
+}
+
+/**
+ * What of the wire is seen from outside the tree, for the sharing and the turning of the bulbs: the lay's own, or
+ * with the look word `seen` the same with the numbers of lookSettings.lights.seenTrial in place of its own.
+ */
+export interface SeenRule { near: number; from: number; step: number; past: number; sides: number[]; hidden: number; turned: boolean; well: number }
+export function laySeen(): SeenRule {
+  return lookOn('seen') ? { ...lookSettings.lights.lay.seen, ...lookSettings.lights.seenTrial } : lookSettings.lights.lay.seen;
 }
 
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
@@ -366,6 +375,14 @@ export const lookSettings = {
      * of the longer carry. The near views take the same light: there the dark between two bulbs goes.
      */
     carry: { fade: 0.6, reach: 0.6, needle: 0.5, through: 0.3 },
+    /**
+     * The seat (the look word `seen`, a trial that is off; H8's first variant): each bulb seated where it is
+     * seen. The count of bulbs stays and so does the wire. These numbers take the place of the lay's own `seen`
+     * (laySeen()): with `turned` the hand turns each bulb to a side of its wire where it has a clear level line
+     * out of the tree, straight away from the trunk or to a side of that by one of `sides` (radians), when there
+     * is such a side with room. With the word off no bulb moves.
+     */
+    seenTrial: { turned: true, sides: [0.5, 1.0] as number[] },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
