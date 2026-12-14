@@ -319,3 +319,9 @@ One program draws the room at every level of detail, and the share is one of its
 as at High (REASONED from the source; not measured at Low).
 
 `tools/room-views.mjs` takes `--lights N` since this drawing: the strand at that many bulbs.
+
+## S19 and the right case (ruling 321): the sitting
+
+The film's frames 1705 to 1722 hold a close view of the tree with the right case behind it while the lamps go
+down; the fire is not in those frames. Stills at 4 samples, preview size, look=all, each its own turn at the
+lock, taken on the state of fcc0ad4. Frames 944 and 1705 to 1710 were in hand at 14:51 MT; the reads follow.
