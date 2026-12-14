@@ -70,3 +70,98 @@ describe('which of the room\'s surface kinds are drawn by a program of their own
     expect(new Set(none.map((m) => m.kind)).size).toBe(20);
   });
 });
+
+/** One declared uniform of a shader text: its type, its name and its length (1 where it is no array). */
+interface Declared { type: string; name: string; length: number }
+
+/** Every uniform a shader text declares, whether a program would keep it active or not. */
+function declared(text: string): Declared[] {
+  const found: Declared[] = [];
+  for (const line of text.split('\n')) {
+    const m = /^\s*uniform\s+(?:(?:lowp|mediump|highp)\s+)?(\w+)\s+([^;]+);/.exec(line);
+    if (!m) continue;
+    for (const part of m[2]!.split(',')) {
+      const n = /^\s*(\w+)\s*(?:\[\s*(\d+)\s*\])?\s*$/.exec(part);
+      if (!n) throw new Error(`a uniform declaration this test cannot read: ${line.trim()}`);
+      found.push({ type: m[1]!, name: n[1]!, length: n[2] ? Number(n[2]) : 1 });
+    }
+  }
+  return found;
+}
+
+/**
+ * The rows of four numbers a set of uniforms takes when packed, by the rule the lead measures the live programs
+ * by (decision (335)): a vec4, a vec3 and a matrix's row take a row each, two vec2 share one, and a single number
+ * fills a free column (beside a vec3, beside a matrix's row of three, in the half row an odd vec2 leaves) before
+ * it opens a row of its own, four to a row. An array counts by its length. A sampler takes no row.
+ */
+function rowsOf(list: readonly Declared[]): number {
+  let fours = 0;
+  let threes = 0;
+  let twos = 0;
+  let ones = 0;
+  for (const d of list) {
+    if (/^sampler/.test(d.type)) continue;
+    else if (d.type === 'mat4') fours += 4 * d.length;
+    else if (d.type === 'mat3') threes += 3 * d.length;
+    else if (d.type === 'mat2') twos += 2 * d.length;
+    else if (/^[ib]?vec4$/.test(d.type)) fours += d.length;
+    else if (/^[ib]?vec3$/.test(d.type)) threes += d.length;
+    else if (/^[ib]?vec2$/.test(d.type)) twos += d.length;
+    else if (d.type === 'float' || d.type === 'int' || d.type === 'bool') ones += d.length;
+    else throw new Error(`a uniform type this test cannot pack: ${d.type} ${d.name}`);
+  }
+  const free = threes + (twos % 2 === 1 ? 2 : 0);
+  return fours + threes + Math.ceil(twos / 2) + Math.ceil(Math.max(0, ones - free) / 4);
+}
+
+describe("the uniform rows of the room's one surface text", () => {
+  // The least a browser must give a fragment program is 224 rows of uniforms; over it a program does not link and
+  // its surfaces do not draw. A kind's own program keeps active only what its kind's lines read (167 to 178 rows
+  // by the lead's measure of the 40th batch), so the whole text's count is no row count of any program: it is
+  // the measure of the text's growth. A setting that never changes while the page runs belongs in the text as a
+  // constant set where the material is made; a uniform is for what moves while the page runs.
+  // On this head: 208 names; 51 vec4, 159 vec3, one mat3, 74 vec2, 44 single numbers and 8 samplers, arrays by
+  // their length. 100 of the 250 rows are the six arrays of the baked sheets' places, 20 long each.
+  const ROWS_ON_THIS_HEAD = 250;
+  const ROWS_CEILING = ROWS_ON_THIS_HEAD + 16;
+
+  it('packs by the rule: a vec3 leaves a column for one number, two vec2 share a row, an array counts by its length', () => {
+    const of = (text: string): number => rowsOf(declared(text));
+    expect(of('uniform vec4 a;')).toBe(1);
+    expect(of('uniform vec3 a;\nuniform float b;')).toBe(1);
+    expect(of('uniform vec3 a;\nuniform float b, c;')).toBe(2);
+    expect(of('uniform vec2 a, b;')).toBe(1);
+    expect(of('uniform vec2 a, b, c;\nuniform float d, e;')).toBe(2);
+    expect(of('uniform float a, b, c, d, e;')).toBe(2);
+    expect(of('uniform mat3 a;\nuniform float b, c, d;')).toBe(3);
+    expect(of('uniform mat4 a;')).toBe(4);
+    expect(of('uniform vec3 a[20];')).toBe(20);
+    expect(of('uniform vec2 a[20];')).toBe(10);
+    expect(of('uniform sampler2D a, b;')).toBe(0);
+    expect(of('  uniform highp vec4 a[ 2 ], b;')).toBe(3);
+  });
+
+  it('holds the whole text, every uniform counted as if active, under its count on this head and 16 more', () => {
+    const list = declared(surfaces('all')[0]!.text);
+    // The reader found the text's uniforms and did not pass by finding none.
+    expect(list.length).toBeGreaterThan(190);
+    expect(list.find((d) => d.name === 'uRegAt')).toEqual({ type: 'vec3', name: 'uRegAt', length: 20 });
+    expect(list.find((d) => d.name === 'uTree')).toEqual({ type: 'float', name: 'uTree', length: 1 });
+    expect(new Set(list.map((d) => d.name)).size).toBe(list.length);
+    const rows = rowsOf(list);
+    // A growth past the ceiling goes to the lead as one line before it reaches a batch (decision (335), point 5).
+    expect(rows).toBeLessThanOrEqual(ROWS_CEILING);
+    // And the count named above is the text's own: a text that has shrunk by 16 rows restates it, so the ceiling
+    // does not come to stand far over the text.
+    expect(rows).toBeGreaterThan(ROWS_ON_THIS_HEAD - 16);
+  });
+
+  it('is one text for every kind, so the one count holds for all twenty programs', () => {
+    for (const which of ROOM_PROGRAMS) {
+      const texts = new Set(surfaces(which).map((m) => m.text));
+      expect(texts.size, which).toBe(1);
+    }
+  });
+});
+
