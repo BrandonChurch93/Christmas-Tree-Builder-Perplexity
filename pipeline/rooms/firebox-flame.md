@@ -113,3 +113,11 @@ moments lit:
 - if the free licks enter the reads, the reads are given once more with the licks struck by their setting.
 
 Five reads at most for one number; no second form.
+
+Drawing 1 read again on the brick of its third drawing (the head, the same lens and moments, MEASURED): breadth
+over free height 0.66 0.59 0.53 0.46 1.06, middle 0.59 (second reading 0.73 0.77 0.66 0.61 0.60); upright
+share 0.19 0.27 0.38 0.31 0.34, middle 0.31 (second reading 0.33 0.33 0.41 0.28 0.32); points 4 4 5 4 4, free
+28.5 25.5 9.0 42.5 31.0 dots; area 5858 5692 5107 6802 7189. Lamps out: 0 s two points 0.13, 1.4 s three
+points 0.15, 2.8 s two points 0.22. In time, one sample: a thirtieth apart 0.0143, a quarter second apart
+0.0582, the body in all eight quarter seconds 0.45 of the body in any. The brick under the flame moves the
+body's reads a little (on the second drawing's brick the first moment's upright read 0.22).
