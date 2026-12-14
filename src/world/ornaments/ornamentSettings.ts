@@ -307,9 +307,16 @@ export const ornamentSettings = {
    * at the smallest, and most are small: a pit's own chance is raised to `skew`), and what its core keeps of each
    * colour of the mirror. core: the share of its half width that is whole; from there it pales to nothing at its
    * edge (M2's pit is a dark core in a paler fringe). thick: a pit is there where the glass passes its middle by
-   * no further than this (cells), so that none is a paler cut of itself. rag: how far the outline is pushed in
-   * and out (in half widths) by a cloud of so many cells along a half width; fine: the same of a finer cloud.
-   * dash: the share of pits drawn out, and how many times as long as wide at the most. split: the share of pits
+   * no further than this (cells), and `edge` is the share of that over which it ends: a wide edge drew whole
+   * pits as pale smears. rag: how far the outline is pushed in and out (in half widths) by a cloud of so many
+   * cells along a half width; fine: the same of a finer cloud (a strong fine cloud drew thorns).
+   * dash: the share of the small pits drawn out, and how many times as long as wide at the most and at the least.
+   * lay: all of a ball's pits lie nearly one way, as M2's dashes do; `stray` is how far one turns from it (0: all
+   * one way), `oval` how many times as long as wide a pit is that is no dash, and a dash takes `gains` of its
+   * shape in length and the rest out of its width. pale: M2's small pits are paler than its large: a pit under
+   * `from` of the largest width is `least` as deep, one from `to` on wholly deep, and the large are no dashes.
+   * small: a small pit is flat across: its core is this share of its half width under `from` of the largest
+   * width, and `core` above from `to` on. split: the share of pits
    * a bare line cuts across, and that line's width in half widths. fields: the pits stand in fields with bare
    * places between: a slow cloud, `across` cells to a ball radius, holds none under `from` and all from `to`; of
    * the pits of a bare place the share `bare` stands all the same. far: as a ball grows small all its pits fade:
@@ -339,9 +346,10 @@ export const ornamentSettings = {
     glass: 0.04,
     wave: { turn: 0.012, count: 5 },
     pits: {
-      cells: 52, share: 1, size: 0.46, least: 0.18, skew: 2.2, keeps: [0.42, 0.3, 0.28] as Rgb, core: 0.25, thick: 0.34,
-      rag: [0.4, 1.6] as readonly [number, number], fine: [0.18, 5] as readonly [number, number],
-      dash: [0.6, 3.5] as readonly [number, number], split: [0.2, 0.35] as readonly [number, number],
+      cells: 52, share: 1, size: 0.46, least: 0.18, skew: 2.2, keeps: [0.42, 0.3, 0.28] as Rgb, core: 0.25, thick: 0.34, edge: 0.03,
+      rag: [0.45, 1.5] as readonly [number, number], fine: [0.05, 4] as readonly [number, number],
+      dash: [0.5, 3.6, 2.2] as readonly [number, number, number], split: [0.2, 0.35] as readonly [number, number],
+      lay: { stray: 0.35, oval: 1.3, gains: 0.25 }, pale: { from: 0.45, to: 0.75, least: 0.5 }, small: { core: 0.6, from: 0.25, to: 0.5 },
       fields: { from: 0.36, to: 0.56, across: 2, bare: 0.12 }, far: [0.3, 0.45] as readonly [number, number],
     },
     mottle: { cells: 7, deep: 0.1, haze: 0.05 },

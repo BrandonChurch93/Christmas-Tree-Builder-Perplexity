@@ -652,6 +652,9 @@ uniform vec4 uPitRag;
 uniform vec4 uPitLaw;
 uniform vec4 uPitForm;
 uniform vec4 uPitFields;
+uniform vec4 uPitLay;
+uniform vec3 uPitPale;
+uniform vec4 uPitCore;
 uniform vec2 uPitFar;
 uniform vec3 uPitKeeps;
 uniform vec4 uOldPits;
@@ -791,19 +794,25 @@ float cloud(vec3 p) {
   return mix(a, b, f.z);
 }
 
-// One pit of a new mirror's silvering in a cell of a grid, or none: how deep it is here, 1 in its core, 0 outside
-// it. away is the way out of the ball at this place, fine the cells one pixel spans, own the ball's number.
-// A pit lies on the glass: only how far across the glass a place stands from the pit's middle is asked, and a pit
-// whose middle the glass passes by further than uPitLaw.w is not there at all, so a pit is never a paler cut of
-// itself. Its width is its own (uPits.z at the most, uPitLaw.x of that at the least, most of them small:
-// uPitLaw.y), and one finer than a pixel is left out. From its core (uPitLaw.z of its half width) it pales to
-// nothing at its edge. Its outline is pushed in and out by a cloud of a few lobes round it and a finer one
-// (uPitRag), some are drawn out to a dash (uPitForm.x of them, to uPitForm.y times as long as wide), and some
-// are split by a bare line across (uPitForm.z of them, uPitForm.w of the half width wide).
+// One pit of a new mirror's silvering in a cell of a grid, or none: how deep it is here, 1 in a large pit's core,
+// 0 outside it. away is the way out of the ball at this place, fine the cells one pixel spans, own the ball's
+// number. A pit lies on the glass: only how far across the glass a place stands from the pit's middle is asked,
+// and a pit whose middle the glass passes by further than uPitLaw.w is not there at all (the last uPitCore.w of
+// that is its edge), so a pit is not a paler cut of itself. Its width is its own (uPits.z at the most, uPitLaw.x
+// of that at the least, most of them small: uPitLaw.y), and one finer than a pixel is left out. From its core it
+// pales to nothing at its edge. A small pit is paler and flatter than a large one, as M2's are: under uPitPale.x
+// of the largest width it is uPitPale.z as deep, from uPitPale.y on wholly deep; its core is uPitCore.x of its
+// half width under uPitCore.y of the largest width and uPitLaw.z from uPitCore.z on. Its outline is pushed in and
+// out by a cloud of a few lobes round it and a finer one (uPitRag). No pit is round: each is uPitLay.z times as
+// long as wide, and of the small ones uPitForm.x are dashes, uPitLay.y to uPitForm.y times as long as wide (a
+// dash gains uPitLay.w of that in length and loses the rest in width). All of a ball's pits lie nearly one way,
+// along the rings round one line through the ball that is the ball's own; uPitLay.x is how far a pit strays from
+// it. Some are split by a bare line across (uPitForm.z of them, uPitForm.w of the half width wide).
 float pitAt(vec3 p, vec3 away, float share, float fine, float own) {
   vec3 cell = floor(p) + own;
   if (hash3(cell) > share) return 0.0;
-  float wide = uPits.z * mix(uPitLaw.x, 1.0, pow(hash3(cell + 2.9), uPitLaw.y));
+  float rel = mix(uPitLaw.x, 1.0, pow(hash3(cell + 2.9), uPitLaw.y));
+  float wide = uPits.z * rel;
   float shown = smoothstep(0.7, 1.4, 2.0 * wide / fine);
   if (shown <= 0.0) return 0.0;
   vec3 at = 0.5 + (0.5 - min(0.44, wide + 0.04)) * (2.0 * vec3(hash3(cell + 1.7), hash3(cell + 5.3), hash3(cell + 9.1)) - 1.0);
@@ -811,15 +820,21 @@ float pitAt(vec3 p, vec3 away, float share, float fine, float own) {
   float deep = abs(dot(d, away));
   if (deep >= uPitLaw.w) return 0.0;
   d -= away * dot(d, away);
-  vec3 axis = cross(away, vec3(hash3(cell + 11.3), hash3(cell + 13.7), hash3(cell + 17.9)) - 0.5);
+  vec3 lay = vec3(hash3(vec3(own, 1.1, 2.3)), hash3(vec3(own, 4.7, 6.1)), hash3(vec3(own, 8.3, 9.7))) - 0.5;
+  lay /= max(1e-3, length(lay));
+  vec3 axis = cross(away, lay + uPitLay.x * (vec3(hash3(cell + 11.3), hash3(cell + 13.7), hash3(cell + 17.9)) - 0.5));
   axis /= max(1e-6, length(axis));
   float along = dot(d, axis);
-  float across = length(d - axis * along) * (1.0 + (uPitForm.y - 1.0) * smoothstep(1.0 - uPitForm.x, 1.0, hash3(cell + 23.1)));
+  float large = smoothstep(uPitPale.x, uPitPale.y, rel);
+  float lot = hash3(cell + 23.1);
+  float longer = lot > 1.0 - uPitForm.x ? mix(uPitLay.y, uPitForm.y, (lot - (1.0 - uPitForm.x)) / uPitForm.x) : uPitLay.z;
+  longer = mix(longer, uPitLay.z, large);
+  vec2 oval = vec2(along / pow(longer, uPitLay.w), length(d - axis * along) * pow(longer, 1.0 - uPitLay.w));
   float lobe = 2.0 * cloud(d / wide * uPitRag.y + floor(p) + own + 3.1) - 1.0;
-  float r = length(vec2(along, across)) / wide + uPitRag.x * lobe + uPitRag.z * (2.0 * cloud(d / wide * uPitRag.w + floor(p) + own + 19.7) - 1.0);
-  float depth = 1.0 - smoothstep(uPitLaw.z, 1.0, r);
+  float r = length(oval) / wide + uPitRag.x * lobe + uPitRag.z * (2.0 * cloud(d / wide * uPitRag.w + floor(p) + own + 19.7) - 1.0);
+  float depth = (1.0 - smoothstep(mix(uPitCore.x, uPitLaw.z, smoothstep(uPitCore.y, uPitCore.z, rel)), 1.0, r)) * mix(uPitPale.z, 1.0, large);
   if (hash3(cell + 29.3) < uPitForm.z) depth *= smoothstep(0.0, uPitForm.w, abs(along / wide + 0.5 * lobe + 0.6 * (hash3(cell + 31.7) - 0.5)));
-  return depth * shown * (1.0 - smoothstep(uPitLaw.w * 0.8, uPitLaw.w, deep));
+  return depth * shown * (1.0 - smoothstep(uPitLaw.w * (1.0 - uPitCore.w), uPitLaw.w, deep));
 }
 
 // The room along a line from a place: the picture read toward where the line meets the room's walls.
@@ -1597,6 +1612,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uPitLaw: { value: new THREE.Vector4(M.pits.least, M.pits.skew, M.pits.core, M.pits.thick) },
     uPitForm: { value: new THREE.Vector4(M.pits.dash[0], M.pits.dash[1], M.pits.split[0], M.pits.split[1]) },
     uPitFields: { value: new THREE.Vector4(M.pits.fields.from, M.pits.fields.to, M.pits.fields.across, M.pits.fields.bare) },
+    uPitLay: { value: new THREE.Vector4(M.pits.lay.stray, M.pits.dash[2], M.pits.lay.oval, M.pits.lay.gains) },
+    uPitPale: { value: new THREE.Vector3(M.pits.pale.from, M.pits.pale.to, M.pits.pale.least) },
+    uPitCore: { value: new THREE.Vector4(M.pits.small.core, M.pits.small.from, M.pits.small.to, M.pits.edge) },
     uPitFar: { value: new THREE.Vector2(M.pits.far[0], M.pits.far[1]) },
     uOldPits: { value: new THREE.Vector4(...S.mercury.pits.keeps, S.mercury.pits.size) },
     uPitKeeps: { value: new THREE.Vector3(...M.pits.keeps) },
