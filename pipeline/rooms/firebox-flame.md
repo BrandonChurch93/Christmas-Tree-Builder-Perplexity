@@ -121,3 +121,15 @@ share 0.19 0.27 0.38 0.31 0.34, middle 0.31 (second reading 0.33 0.33 0.41 0.28 
 points 0.15, 2.8 s two points 0.22. In time, one sample: a thirtieth apart 0.0143, a quarter second apart
 0.0582, the body in all eight quarter seconds 0.45 of the body in any. The brick under the flame moves the
 body's reads a little (on the second drawing's brick the first moment's upright read 0.22).
+
+The last drawing's reads (private, nothing of it committed; hero lens, lit, MEASURED):
+
+- Read 1 (a tongue white from 0.012 m inside it, the veil 0.4 strong; ground 0.042 and 0.03 m, sinking to 0.6,
+  turning 4; licks 0.1 long born at 0.3), one moment: 0.76, upright 0.24, 6 points 11.5 dots free, area 5042.
+  The orange no longer stands behind the body. The licks hardly showed: they were born inside the body and
+  left it only as they died.
+- Read 2 (licks 0.5 long, born at the wood and climbing 0.55, shrinking by the square of their age; sinking to
+  0.5, turning 5), one moment: 0.71, upright 0.33, 7 points 8 dots free, area 4975.
+- Read 3 (turning 6, the body white from 0.035 m inside its outline, a lick to each 0.045 m), five moments:
+  0.38 0.40 0.33 0.32 0.27, middle 0.38, under the bar; upright 0.46 0.48 0.46 0.57 0.58, middle 0.48, over the
+  bar and two over 0.52; points 6 7 5 4 4. The points stood too slim. Not kept.
