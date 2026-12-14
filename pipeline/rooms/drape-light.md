@@ -696,3 +696,33 @@ The approved, lit: wall 0.212 to 0.414, cloth 0.072 to 0.191, the cloth 0.34 to 
 0.282 to 0.371, cloth 0.327 to 0.205. The approved's wall falls to 0.51 over that span and ours to 0.76; the
 approved's cloth falls with its wall and a little more, ours rises. So the wall's own fall, taken whole by the
 cloth, is half the approved's; and the form's 1.4 stands on top of it.
+
+### The head's light, drawing 1 (private, mailed in 87, not ruled, not built into the page)
+
+The fire's sheet on the cloth times the wall's own reach (uFireReach), the one term the wall has and the cloth
+lacks. No bake and no new number. Read on the kept head (bd7ebe4) and on the head with its switch off (rings).
+Picture numbers, hero lens at 1600: approved / kept / drawing 1 | rings / rings with drawing 1.
+
+| read | approved | kept | drawing 1 | rings | rings, drawing 1 |
+| --- | --- | --- | --- | --- | --- |
+| left lit, top over foot | 0.46 | 1.65 | 1.41 | 1.22 | 1.03 |
+| left lit, first band | 0.079 | 0.301 | 0.244 | 0.200 | 0.159 |
+| left lit, mean (bar 0.165 to 0.200) | 0.1817 | 0.2067 | 0.1861 | 0.1857 | 0.1678 |
+| left lit, lightest tenth (bar over 0.32) | 0.359 | 0.351 | 0.306 | 0.312 | 0.276 |
+| left lamps out, mean (bar to 0.1720) | 0.1614 | 0.1793 | 0.1761 | 0.1625 | 0.1599 |
+| left lamps out, top over foot | 0.36 | 1.06 | 1.02 | 0.76 | 0.73 |
+| left tree dark, mean (bar 0.1160 to 0.1418) | 0.1352 | 0.1436 | 0.1221 | 0.1267 | 0.1086 |
+| left tree dark, top over foot | 0.65 | 2.09 | 1.68 | 1.52 | 1.20 |
+| right lit, mean (bar 0.100 to 0.125) | 0.1153 | 0.1446 | 0.1362 | 0.1214 | 0.1152 |
+| right lit, top over foot | 0.88 | 1.93 | 1.84 | 1.20 | 1.16 |
+| right lamps out, top over foot | 0.68 | 1.32 | 1.28 | | |
+| right tree dark, top over foot | 0.94 | 2.02 | 1.92 | | |
+
+It moves every head number toward the approved and reaches none. It meets two bars the kept head failed (left
+lit mean, left tree dark mean) and breaks one the kept head met (left lit lightest tenth, from below). Top over
+foot stays over 1 on the kept head in all three states.
+
+The tree's own fall on the cloth, read with the rest light off (a read, no picture opened): left, lamps out,
+bands head to foot 0.025 0.036 0.035 0.034 0.035 0.037 0.041 0.045 0.049 0.052, top over foot 0.64; the approved
+0.054 to 0.222, 0.36. The level rest light covers this fall. A rest light that takes this profile and keeps its
+mean is named to the lead as a way, by sum only, not built.
