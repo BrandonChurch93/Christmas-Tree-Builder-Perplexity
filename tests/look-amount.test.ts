@@ -10,13 +10,15 @@ import { growTree } from '../src/world/tree/grow';
 
 // The rule of the amount (decision (346), lookSettings.lights.amount): the fir's light by how many bulbs its strand
 // holds. Up to 600 bulbs nothing moves; from there a straight line to 800, where the thrown light is weaker and
-// wider and the far glass is pointed.
+// wider and the far glass is pointed. The level's line alone is bent at 750 bulbs (decision (351)): on the straight
+// line the fir between the bulbs read 68 there, 5 over the first view's.
 
 const SEED = config.seed;
 const A = lookSettings.lights.amount;
 const P = lookSettings.lights.pool;
 const F = lookSettings.lights.far;
 const STEP = config.catalogue.lightAmount;
+const BEND = 0.74;
 
 afterEach(() => {
   for (const word of ['fraser', 'lights', 'spark', 'carry'] as const) setLook(word, false);
@@ -28,6 +30,13 @@ describe('the rule of the amount: the fir\'s light by how many bulbs the strand 
     expect(A.to).toBe(STEP.max);
     expect([A.strength, A.fade, A.reach]).toEqual([0.65, 0.7, 0.8]);
     expect(A.point).toEqual([0.001, 2, 0.6]);
+    // The bend of the level's line: at a stop of the slider between the ends, under the straight line there.
+    expect(A.bend).toEqual([750, BEND]);
+    expect((A.bend[0] - STEP.min) % STEP.step).toBe(0);
+    expect(A.bend[0]).toBeGreaterThan(A.from);
+    expect(A.bend[0]).toBeLessThan(A.to);
+    expect(A.bend[1]).toBeGreaterThan(A.strength);
+    expect(A.bend[1]).toBeLessThan(P.strength + (A.strength - P.strength) * amountShare(A.bend[0]));
     // Weaker and wider than the fir's light as it stands.
     expect(A.strength).toBeLessThan(P.strength);
     expect(A.fade).toBeGreaterThan(F.fade);
@@ -48,7 +57,7 @@ describe('the rule of the amount: the fir\'s light by how many bulbs the strand 
     for (const count of [1, 24, 599, 600]) expect(lightByAmount(count).far).toBe(F);
   });
 
-  it('goes by a straight line from 600 bulbs to 800 and stays there past 800', () => {
+  it('goes from 600 bulbs to 800 and stays there past 800: the fade, the reach and the point by a straight line, the level by a line bent at 750', () => {
     expect([650, 700, 750, 800, 801, 1200].map(amountShare)).toEqual([0.25, 0.5, 0.75, 1, 1, 1]);
     const at = lightByAmount(800);
     expect(at.strength).toBe(A.strength);
@@ -57,7 +66,14 @@ describe('the rule of the amount: the fir\'s light by how many bulbs the strand 
     // Nothing else of the far rule moves.
     expect({ ...at.far, fade: F.fade, reach: F.reach }).toEqual({ ...F });
     const half = lightByAmount(700);
-    expect(half.strength).toBeCloseTo((P.strength + A.strength) / 2, 12);
+    // The level: straight from the pool's own at 600 to the bend's at 750, straight on to the amount's at 800.
+    expect(lightByAmount(650).strength).toBeCloseTo(P.strength + (A.bend[1] - P.strength) / 3, 12);
+    expect(half.strength).toBeCloseTo(P.strength + (A.bend[1] - P.strength) * 2 / 3, 12);
+    expect(lightByAmount(750).strength).toBe(A.bend[1]);
+    expect(lightByAmount(775).strength).toBeCloseTo((A.bend[1] + A.strength) / 2, 12);
+    expect(lightByAmount(800).strength).toBe(A.strength);
+    // Under the straight line everywhere between the ends.
+    for (const count of [625, 650, 700, 750, 775]) expect(lightByAmount(count).strength).toBeLessThan(P.strength + (A.strength - P.strength) * amountShare(count));
     expect(half.far.fade).toBeCloseTo((F.fade + A.fade) / 2, 12);
     expect(half.far.reach).toBeCloseTo((F.reach + A.reach) / 2, 12);
     expect(half.point[0]).toBeCloseTo((1 + A.point[0]) / 2, 12);
@@ -130,7 +146,7 @@ describe('the rule of the amount: the fir\'s light by how many bulbs the strand 
     // The wider light's picture is larger: it reaches 0.8 m past the outermost bulb, not 0.42.
     for (let a = 0; a < 3; a += 1) expect(full.cells[a]).toBeGreaterThan(first.cells[a]!);
     const between = read(700);
-    expect(between.strength).toBeCloseTo((P.strength + A.strength) / 2, 12);
+    expect(between.strength).toBeCloseTo(P.strength + (A.bend[1] - P.strength) * 2 / 3, 12);
     expect(between.shape[1]).toBeCloseTo(1 / ((F.fade + A.fade) / 2), 12);
     // And the pool goes back when the full strand is taken off and a strand of 600 comes.
     const one = poolOf(tree);

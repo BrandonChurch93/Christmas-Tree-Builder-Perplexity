@@ -139,9 +139,12 @@ export function lightByAmount(count: number, far: FarRule = farRule()): LightByA
   const strength = lookSettings.lights.pool.strength;
   if (share <= 0) return { share: 0, strength, far, point: [1, 1, 1] };
   const line = (from: number, to: number): number => (share >= 1 ? to : from + (to - from) * share);
+  // The level's line alone is bent (decision (351)): straight to `bend[1]` at `bend[0]` bulbs, straight on from there.
+  const knee = (A.bend[0] - A.from) / (A.to - A.from);
+  const level = share >= 1 ? A.strength : share <= knee ? strength + (A.bend[1] - strength) * (share / knee) : A.bend[1] + (A.strength - A.bend[1]) * ((share - knee) / (1 - knee));
   return {
     share,
-    strength: line(strength, A.strength),
+    strength: level,
     far: { ...far, fade: line(far.fade, A.fade), reach: line(far.reach, A.reach) },
     point: [line(1, A.point[0]), line(1, A.point[1]), line(1, A.point[2])],
   };
@@ -537,8 +540,12 @@ export const lookSettings = {
      * between the bulbs 75 where the approved S1e has 63, 47 bulbs in 100 burnt and the fir away from the bulbs
      * black over 6.8% of it; with these 63, 27 in 100 and 3.1% (S1e 16 in 100 and 3.6%). Without the pointed
      * glass the same light gave 68 and 49 in 100. The rule goes by the count alone and was read on that one tree.
+     * The level's line alone is bent (decision (351)): straight to `bend[1]` at `bend[0]` bulbs and straight on
+     * from there; the fade, the reach and the point go straight from end to end. On the straight line the
+     * brightness between read 65, 64 and 68 at 650, 700 and 750 bulbs (600 has 62, 800 has 63); bent, 64, 62
+     * and 64, with 36, 28 and 25 bulbs in 100 burnt. A bend of 0.70 gave 62 at 750, one of 0.78 gave 66.
      */
-    amount: { from: 600, to: 800, strength: 0.65, fade: 0.7, reach: 0.8, point: [0.001, 2, 0.6] as readonly [number, number, number] },
+    amount: { from: 600, to: 800, strength: 0.65, bend: [750, 0.74] as readonly [number, number], fade: 0.7, reach: 0.8, point: [0.001, 2, 0.6] as readonly [number, number, number] },
     /**
      * The pools (the look word `pools`, a trial that is off): a bulb's near light is thinned by the needles that
      * stand between the bulb and the place it lights, to 1 in e every `fade` metres, as the far light already is
