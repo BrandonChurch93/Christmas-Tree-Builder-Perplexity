@@ -122,9 +122,11 @@ describe('the living room light sheet', () => {
     // The cloth's rest light and its share of the tree's direct light: with the lamps out the approved drape reads
     // 0.115, 0.117 and 0.236 by thirds from the far edge to the window, and the bake's tree light alone gave ours
     // 0.183, 0.059 and 0.076 with two folds black. The rest light is the tree's own, even on the drape, weighed as
-    // the tree's sheet is; lose it and the folds stand black again, lose the share and the far third burns.
+    // the tree's sheet is; lose it and the folds stand black again, lose the share and the far third burns. Across
+    // the cloth it is even on both drapes; by height the first drape's takes the bake's fall (the next test) and
+    // the second's stays level.
     expect(block).toContain('+ eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z * uClothRest.x');
-    expect(block).toContain('+ uClothRest.y * (first ? 1.0 : uClothRound) * uTreeCol * uTreeBounce * gain.y * uTree * cloth;');
+    expect(block).toContain('+ uClothRest.y * (first ? 1.0 : uClothRound) * fall * uTreeCol * uTreeBounce * gain.y * uTree * cloth;');
     expect(cloth.cloth.direct).toBeGreaterThan(0);
     expect(cloth.cloth.direct).toBeLessThanOrEqual(1);
     expect(cloth.cloth.rest).toBeGreaterThan(0);
@@ -396,6 +398,56 @@ describe('the living room light sheet', () => {
     expect(c.thread.strength).toBeLessThanOrEqual(0.14);
   });
 
+  it('sets the head\'s rows to the body\'s mean of the fold\'s shade, lets the first drape\'s rest light fall by height as the bake says, and puts one tone on each drape', () => {
+    const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'living.ts'), 'utf8');
+    const from = text.indexOf('if (uBaked > 0.5 && uKind == 12 && uDrapePiece >= 0.0) {');
+    const block = text.slice(from, text.indexOf('shade = 1.0;', from));
+    const c = roomSettings.living.curtain;
+    const H = c.folds.head;
+    // The head: the share comes with the mesh (the cloth's own form, no number of the settings) and stands on the
+    // fold's shade alone, once.
+    expect(block).toContain('cloth *= vUv.x;');
+    const drawn = block.split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
+    expect([...drawn.matchAll(/vUv/g)].length).toBe(1);
+    const room = buildLivingRoom(ROOM_PLANS.living!);
+    let found: THREE.Mesh | undefined;
+    room.group.traverse((o) => { if (o.name === 'drapes (stand-in)') found = o as THREE.Mesh; });
+    expect(found).toBeDefined();
+    const says = found!.geometry.getAttribute('color').array as Float32Array;
+    const keeps = found!.geometry.getAttribute('uv').array as Float32Array;
+    expect(keeps.length / 2).toBe(says.length / 3);
+    const headRows = new Set<number>();
+    const shares = new Set<number>();
+    let least = 1;
+    for (let i = 0; i < says.length / 3; i++) {
+      const height = says[i * 3 + 1]!;
+      const share = keeps[i * 2]!;
+      // In the body the share is 1, to the last number: no row of the body is touched.
+      if (height <= H.from) expect(share).toBe(1);
+      else { headRows.add(height); shares.add(share); least = Math.min(least, share); }
+      expect(share).toBeGreaterThan(0.5);
+      expect(share).toBeLessThan(1.05);
+    }
+    // Above the body one share a row and a drape, and the head does lose light by it.
+    expect(headRows.size).toBeGreaterThan(1);
+    expect(shares.size).toBeGreaterThan(1);
+    expect(shares.size).toBeLessThanOrEqual(2 * headRows.size);
+    expect(least).toBeLessThan(0.8);
+    // The rest light by height: the first drape's alone, read off the tree's sheet on that drape's own face (ten
+    // rows of three places), over the mean of the ten, so its mean on the face stays; the second's stays 1.
+    expect(block).toContain('float fall = 1.0;\n    if (first) {');
+    expect(block).toContain('texture2D(uSheetTree, (faceSheet + faceSize * vec2((float(k) + 0.5) / 3.0, (float(j) + 0.5) / 10.0)) / uSheetSide)');
+    expect(block).toContain('fall = here * 10.0 / max(rows, 0.000001);');
+    expect([...block.matchAll(/\bfall\b = /g)].length).toBe(2);
+    expect([...block.matchAll(/texture2D\(uSheetTree/g)].length).toBe(2);
+    // The tone: one factor a drape on all its light, no state's number in it.
+    expect(block).toContain('lit *= first ? uClothTone.x : uClothTone.y;');
+    expect([...drawn.matchAll(/uClothTone/g)].length).toBe(2);
+    expect(text).toContain('uClothTone: { value: new THREE.Vector2(c.cloth.tone[0], c.cloth.tone[1]) }');
+    expect(c.cloth.tone).toEqual([1.07, 0.94]);
+    room.dispose();
+  });
+
   it('gives the second drape the bake\'s own share of the rest light, and the pack stops on a bake without the measure layer', () => {
     // The rest light is the tree's light come round the room. The bake says how much of that reaches each drape's
     // face; the pack measures it on the bake's direct layer and writes the two means, and the drawing takes the
@@ -416,7 +468,7 @@ describe('the living room light sheet', () => {
     expect(shares.length).toBeGreaterThan(0);
     for (const share of shares) expect(share).toBe(second / first);
     // The fold's shade has three numbers of its own (valley, ridge, curve); none of them is the second drape's.
-    expect(Object.keys(roomSettings.living.curtain.cloth)).toEqual(['away', 'valley', 'ridge', 'curve', 'near', 'direct', 'rest']);
+    expect(Object.keys(roomSettings.living.curtain.cloth)).toEqual(['away', 'valley', 'ridge', 'curve', 'near', 'direct', 'rest', 'tone']);
     // The module is the pack's and holds the two numbers as it wrote them, six places each.
     const module = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'livingLight.ts'), 'utf8');
     expect(module).toContain(`  'drape 1 face': ${first.toFixed(6)},\n  'drape 2 face': ${second.toFixed(6)},\n`);

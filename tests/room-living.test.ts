@@ -134,7 +134,7 @@ describe('the real living room', () => {
       let high = 0;
       room.group.getObjectByName('fire (stand-in)')!.traverse((o) => {
         const sheet = (o as THREE.Mesh).material as THREE.Material | undefined;
-        if (sheet && !Array.isArray(sheet) && sheet.blending === THREE.AdditiveBlending) high = Math.max(high, o.scale.y);
+        if (sheet && !Array.isArray(sheet) && sheet.blending === THREE.CustomBlending && sheet.blendDst === THREE.OneFactor) high = Math.max(high, o.scale.y);
       });
       expect(high).toBeGreaterThan(0);
       return high;
@@ -500,7 +500,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('draws the firebrick with joints of its own colour set darker and lets it glow most behind the flame', () => {
     // The joints: thin, of the brick's own colour set darker than the brick, their edge not lit. The dark mortar
     // of the stone is not used in the firebox.
-    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.3, wide: 0.85, relief: 0 });
+    expect(roomSettings.living.surfaces.brickJoint).toEqual({ tone: 0.65, wide: 0.5, relief: 0 });
     expect(livingText).not.toContain('uMortar * 1.6');
     expect(livingText).toContain('albedo = mix(uBase * uBrickLook.x * grain, uBase * tone * grain, face);');
     // The fire's light on the brick falls off faster than in the room, and the back's nearest brick keeps what it
@@ -508,7 +508,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(roomSettings.living.layers.fire.brickSoft).toBe(0.06);
     expect(livingText).toContain('shine(uFireAt, uFireCol, uKind == 3 ? uBrickLook.w : 0.25, p, n, v, gloss, power, a, s);');
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
-    expect(u.uBrickLook.value.toArray()).toEqual([0.3, 0.85, 0, 0.06]);
+    expect(u.uBrickLook.value.toArray()).toEqual([0.65, 0.5, 0, 0.06]);
     // A brick's size is a setting: the approved room has 11.65 courses between the slab and the firebox's head.
     const size = roomSettings.living.surfaces.brickSize;
     expect(u.uBrickSize.value.toArray()).toEqual([...size]);
@@ -1053,6 +1053,11 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     }
     expect(soot.stain.tone).toBeGreaterThanOrEqual(0.2);
     expect(soot.stain.tone).toBeLessThan(0.7);
+    // The stain is darkest at its foot, and the foot is not taken to black: the approved's darkest there keeps
+    // 0.10 to 0.15 of the clear cheek's light.
+    expect(soot.stain.foot).toBe(0.1);
+    expect(soot.stain.foot).toBeGreaterThanOrEqual(0.08);
+    expect(soot.stain.foot).toBeLessThanOrEqual(soot.stain.tone);
     // The room hands the surface these very numbers.
     const room = buildLivingRoom(plan);
     let cheeks: THREE.Mesh | null = null;
@@ -1073,6 +1078,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // Along the cheek the stain's foot stands nearer the mouth than its head.
     expect(stain.x).toBeGreaterThan(stain.z);
     expect((u.uStainLook!.value as THREE.Vector3).x).toBe(soot.stain.tone);
+    expect((u.uStainEdge!.value as THREE.Vector4).x).toBe(soot.stain.foot);
     // And the surface uses them: soot on the back alone, the stain on the far cheek alone, the column on a cheek alone.
     expect(livingText).toContain('if (cheek < 0.5 && an.z > 0.6) {');
     expect(livingText).toContain('if (cheek > 0.5 && n.x < 0.0) {');
@@ -1085,7 +1091,9 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('bool upright = uKind == 3 && (cheek > 0.5 || an.z > 0.6);');
     expect(livingText).toContain('if (upright) shine(fireFrom, uFireCol, uBrickLook.w, p, n, v, gloss, power, a, s);');
     // The head's soot on the back begins higher the farther to a side, by the same rise as the back's own soot.
-    expect(livingText).toContain('keeps = mix(1.0, 0.1, smoothstep(min(uSoot.x + uBackSoot.z * abs(p.x - uFireAt.x), uSoot.y - 0.01), uSoot.y, p.y + smudge));');
+    // Under the head the back keeps a share of what its own soot leaves, a setting.
+    expect(livingText).toContain('keeps = mix(1.0, uBrickBody.w, smoothstep(min(uSoot.x + uBackSoot.z * abs(p.x - uFireAt.x), uSoot.y - 0.01), uSoot.y, p.y + smudge));');
+    expect((u.uBrickBody!.value as THREE.Vector4).w).toBe(soot.back.head);
     // The flame's size now reaches the surface: 1 with the lamps at evening, the low flame's share with them out.
     expect(u.uFlameSize!.value).toBe(set.flame.evening);
     room.setLamps(0);
@@ -2036,5 +2044,31 @@ describe('the split logs by rule', () => {
     // One mesh, one draw: the room's count stands.
     expect(room.drawCalls).toBe(54);
     room.dispose();
+  });
+});
+
+describe('the sheets of light in the real living room', () => {
+  it('add their colour to the picture and leave its alpha as it is: the snow, the bulbs in the pane, the flame, the candles', () => {
+    // Additive blending added a sheet's alpha, 1, to the picture's alpha over the whole sheet. The colour's
+    // factors are additive blending's own (the source by its alpha, the picture by one); the alpha's are zero and one.
+    expect(livingText).not.toContain('blending: THREE.AdditiveBlending');
+    const room = buildLivingRoom(roomPlan('living'));
+    const sheets = new Set<THREE.ShaderMaterial>();
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const one of Array.isArray(m) ? m : m ? [m] : []) {
+        expect(one.blending).not.toBe(THREE.AdditiveBlending);
+        if (one.blending === THREE.CustomBlending) sheets.add(one as THREE.ShaderMaterial);
+      }
+    });
+    const kinds = new Set([...sheets].map((m) => m.fragmentShader));
+    expect(kinds.size).toBe(4);
+    for (const m of sheets) {
+      expect([m.blendEquation, m.blendSrc, m.blendDst]).toEqual([THREE.AddEquation, THREE.SrcAlphaFactor, THREE.OneFactor]);
+      expect([m.blendSrcAlpha, m.blendDstAlpha]).toEqual([THREE.ZeroFactor, THREE.OneFactor]);
+      expect(m.blendEquationAlpha).toBeNull();
+      expect(m.transparent).toBe(true);
+      expect(m.depthWrite).toBe(false);
+    }
   });
 });

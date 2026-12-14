@@ -117,14 +117,26 @@ export const roomSettings = {
      * approved 0.015 0.048 0.104 0.222 0.279 0.436 0.704 0.561; ours then 0.031 0.073 0.191 0.385 0.454 0.581
      * 0.619 0.647; ours now 0.040 0.048 0.107 0.233 0.352 0.481 0.523 0.600). cheek: the share of the head's soot a cheek takes; a cheek faces the fire and
      * burns clean, and in the picture the far cheek is nearly as bright under the head as at the grate. stain: the
-     * slanted stain on the far cheek, from low by the mouth up toward the back: its two ends (along the cheek from
-     * the mouth as a share of the cheek's length, up from the hearth stone as a share of the mouth's height), how
-     * wide at its foot (metres; it narrows to half as it climbs) and the share of its tone the brick keeps in it.
+     * stain on the far cheek, in the approved's place and form. It lies beside the back corner from the head down,
+     * and from there a tongue of it runs down toward the mouth and narrows. from and to are the two ends of its
+     * lower edge, the fire's side, which is the hard one: its foot by the mouth and its head on the corner (along
+     * the cheek from the mouth as a share of the cheek's length, up from the hearth stone as a share of the
+     * mouth's height). wide: how far the stain reaches from that edge toward the mouth at the corner and over it,
+     * metres, that side soft; footWide: the share of that reach at the foot. tone and foot: the share of its tone
+     * the brick keeps in the stain at the corner and over it, and at the foot, where the approved's is darkest
+     * (0.10 to 0.15 of the clear cheek's light). edge: the hard edge's breadth at its foot and where it meets the
+     * corner, metres. In the stain the cheek takes the head's soot whole, as the back does.
+     * back.head: under the firebox's head the head's soot lies over the back's own, and the back keeps this share
+     * of what its own soot leaves. The darker of the two stood alone there, the back's own 0.12, and the back's top
+     * read 0.055 at the hero lens where the approved has 0.037 (0.19 of the far cheek's top against 0.12). A cheek's soot begins where
+     * the flame's white body ends (flame.sheets, layers.fire.cheekBody) and not low at the head's own line: beside
+     * the body the cheek burns clean. With it the cheek's share came from 0.3 to 0.38, so the cheek's top keeps its
+     * light (0.288 at the hero lens, the approved 0.305) while the brick beside the flame gains.
      */
     fireboxSoot: {
-      back: { tone: 0.12, rise: 0.5, band: 0.25 },
-      cheek: 0.3,
-      stain: { from: [0.2, 0.04] as [number, number], to: [0.99, 0.99] as [number, number], wide: 0.13, tone: 0.3 },
+      back: { tone: 0.12, rise: 0.5, band: 0.25, head: 0.76 },
+      cheek: 0.38,
+      stain: { from: [0.13, 0.02] as [number, number], to: [0.99, 0.5] as [number, number], wide: 0.2, tone: 0.3, foot: 0.1, footWide: 0.2, edge: [0.015, 0.19] as [number, number] },
     },
     /**
      * The fieldstone of the hearth. On the walls the stones stand in mortar: a course's height and a stone's
@@ -498,8 +510,14 @@ export const roomSettings = {
      * 0.185 0.165, 0.063 0.199, 0.115 0.360. Now: lit 0.176 0.172, 0.144 0.212, 0.272 0.325; lamps out 0.138
      * 0.166, 0.112 0.204, 0.232 0.335. Not reached: the far third, over in both states; lit it is the lamps'
      * light there, which these numbers do not touch. The fire's light come round the room was tried in the rest
-     * light and left out: it gave the same in both states and turned the cloth by the window red. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28 }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
+     * light and left out: it gave the same in both states and turned the cloth by the window red. tone: one
+     * factor on each drape's light, the first drape's and the second's, the same in the three states. It stands
+     * beside the head's share and the first drape's rest light by height (living.ts; neither has a number here:
+     * the head's share is each row's mean of the fold's shade set to the body's, read off the cloth's own form,
+     * and the rest light by height is the bake's tree sheet read down the drape's face). Those two take light
+     * from the cloth, and the tone sets each drape's lit mean at the hero lens back on the approved's: first
+     * 0.1667 to 0.1819 against 0.1817, second 0.1256 to 0.1153 against 0.1153. */
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.94] as [number, number] }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
@@ -698,6 +716,15 @@ export const roomSettings = {
          * cheek's light falls with the height over the fire as the light of a flame of that height does: a rule,
          * with no tone of its own. With the lamps out the flame is half as high and the cheek darkens sooner. */
         cheekBody: 0.5,
+        /** The firebrick stands beside the flame's white body and takes its light from it, where the room takes
+         * the whole fire's. white: the share of the body's core colour (flame.core, at the fire's own red) in the
+         * light the brick takes. cheek: how much more of it a cheek takes than the line of light tells, since the
+         * fire is as broad as the grate and its sides stand nearer a cheek than its middle. MEASURED on the far
+         * cheek at the hero lens, the approved against ours before: the face's light 0.469 against 0.343, red over
+         * green 2.46 against 3.07, red over blue 17.5 against 46.8 (lamps out 0.064 against 0.025, 4.89 against
+         * 5.75, 33.4 against 74.9). NOT reached: across the cheek the approved is level to the mouth and ours
+         * falls toward it, and with the lamps out the approved's cheek is lit most at its foot. */
+        bodyOnBrick: { white: 0.056, cheek: 1.094 },
         /** How much the firebrick's glow follows the flame: where the tall sheet of the flame is wide at a height,
          * the brick at that height takes so much more of the fire's light at the most, and so much less where the
          * flame is thin. 0 leaves the brick's glow still but for the waver. */
@@ -861,8 +888,13 @@ export const roomSettings = {
        * and on the cheek a joint's row stood at 0.70 of the brick's. The approved room's joints are dark lines.
        * At 0.45 with no lit edge the joint's row stands at 0.41 of the brick's and no pale line is drawn. With
        * the face pitted and paler the joints at 0.45 and 0.6 read thin and weak beside the approved's dark lines:
-       * 0.3 and 0.85 now. */
-      brickJoint: { tone: 0.3, wide: 0.85, relief: 0 },
+       * 0.3 and 0.85 then. MEASURED since on the far cheek at the hero lens, a bed joint's light over the face's
+       * beside it: the approved 0.76 lit and 0.64 with the lamps out, ours at 0.3 only 0.27 and 0.17; and a bed
+       * joint's breadth at half its depth over the course's height, by narrow upright strips at the approved's
+       * own size, 0.068 against our 0.117. The approved's joints are shallower than ours were and narrower:
+       * 0.65 and 0.5 now (0.80 and 0.066 by the same reads), the edge still unlit. A joint is drawn as its mean
+       * over the dot of the picture it falls in, so it does not come and go as the lens moves. */
+      brickJoint: { tone: 0.65, wide: 0.5, relief: 0 },
       /** The dark paint: its colour, and its shine (the share of a light it gives back as a gleam, and how tight
        * the gleam is). The two were set together, once, for all the dark paint in the room. The shine stood at
        * 0.08, written in the rule, on a colour of 0.022, 0.023, 0.027: the window's bars, a pace from the tree,

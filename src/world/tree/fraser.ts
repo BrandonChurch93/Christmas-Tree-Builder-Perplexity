@@ -1034,6 +1034,33 @@ export type NeedleLight = (typeof lookSettings.roomLight)[keyof typeof lookSetti
 /** The crown's shade of each tree whose real needles were built last, for what else lies in that crown. */
 const SHADES = new WeakMap<GrownTree, ShadeTextures>();
 
+/**
+ * The crown's shade as worked out last for a grown tree, kept with that tree (decision (187), point 3): its
+ * numbers, and what they were worked out from, the twigs that cast it, the lights' places and the shade's rule.
+ * Held by the tree itself, so it goes when the tree goes.
+ */
+const KEPT_SHADES = new WeakMap<GrownTree, { twigs: Float32Array; lights: readonly number[]; rule: string; shade: CrownShade }>();
+
+/**
+ * The shade of a tree's crown from the twigs that cast it and the lights' places: the kept one when it was worked
+ * out from the very same twigs, lights and rule, to the byte and the number, and a fresh one otherwise, which is
+ * then the one kept. So a tree drawn again (another trim, a topper put on, the same size asked once more) does not
+ * walk its crown again, and what is drawn is the same to the byte (tests/look-fraser.test.ts).
+ */
+function shadeKept(tree: GrownTree, twigs: Float32Array, lights: readonly (readonly [number, number, number])[]): CrownShade {
+  const places = lights.flatMap((at) => [at[0], at[1], at[2]]);
+  const rule = JSON.stringify(lookSettings.fraser.shade);
+  const kept = KEPT_SHADES.get(tree);
+  if (kept && kept.rule === rule && kept.lights.length === places.length && kept.lights.every((v, i) => Object.is(v, places[i])) && kept.twigs.length === twigs.length) {
+    let same = true;
+    for (let i = 0; i < twigs.length && same; i += 1) same = Object.is(kept.twigs[i], twigs[i]);
+    if (same) return kept.shade;
+  }
+  const shade = crownShade(twigs, lights);
+  KEPT_SHADES.set(tree, { twigs: twigs.slice(), lights: places, rule, shade });
+  return shade;
+}
+
 /** The shade of a tree's crown as its real needles drew it, or nothing when they were never built: the strand's wire reads it. */
 export function shadeOf(tree: GrownTree): ShadeTextures | undefined {
   return SHADES.get(tree);
@@ -1179,7 +1206,7 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
   // The look word `shoot`, a trial: a twig's stem is young wood where the limbs' wood is (the bark's youngWood, between the same two heights).
   const Y = lookSettings.fraser.limbForks.youngWood;
   const young: readonly [number, number] = forked && lookOn('shoot') ? [tree.highest - Y[0]!, tree.highest + Y[1]!] : [1e9, 2e9];
-  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, tips, forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round, young, tuftOf);
+  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, tips, forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round, young, tuftOf, undefined, tree);
   SHADES.set(tree, built.shade);
   return built;
 }
@@ -1206,26 +1233,81 @@ export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSe
 /**
  * Which drawn twigs stand at the tip of a limb, and so carry buds: a grown twig with no other grown twig starting
  * a little farther out from the trunk close by. The sprays added beside it carry none.
+ * The rule asks only whether one such twig is there, within tipWithin of the twig's foot. So the twigs' feet are
+ * sorted into cells a little wider than that reach, and a twig is held against those of its own cell and of the
+ * cells round it alone: the list is the same to the byte as with every twig held against every other
+ * (tests/look-fraser.test.ts holds that loop as its measure), at a small share of the time (decision (187)).
  */
 export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
   const F = lookSettings.fraser;
   const n = tree.twigCount;
   const tips = new Uint8Array(twigs.length / TWIG_FLOATS);
+  if (n === 0) return tips;
   const within = F.tipWithin * F.tipWithin;
+  // A little wider than the reach, so that two feet nearer than the reach are never more than one cell apart,
+  // however the division rounds.
+  const cell = F.tipWithin * 1.0001;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let z0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  let z1 = -Infinity;
+  for (let i = 0; i < n; i += 1) {
+    const o = i * TWIG_FLOATS;
+    x0 = Math.min(x0, twigs[o]!);
+    x1 = Math.max(x1, twigs[o]!);
+    y0 = Math.min(y0, twigs[o + 1]!);
+    y1 = Math.max(y1, twigs[o + 1]!);
+    z0 = Math.min(z0, twigs[o + 2]!);
+    z1 = Math.max(z1, twigs[o + 2]!);
+  }
+  const nx = Math.floor((x1 - x0) / cell) + 1;
+  const ny = Math.floor((y1 - y0) / cell) + 1;
+  const nz = Math.floor((z1 - z0) / cell) + 1;
+  // The twigs by cell: how many stand in each, then where each cell's twigs begin in one list.
+  const cellOf = new Int32Array(n);
+  const begin = new Int32Array(nx * ny * nz + 1);
+  for (let i = 0; i < n; i += 1) {
+    const o = i * TWIG_FLOATS;
+    const c = (Math.floor((twigs[o + 1]! - y0) / cell) * nz + Math.floor((twigs[o + 2]! - z0) / cell)) * nx + Math.floor((twigs[o]! - x0) / cell);
+    cellOf[i] = c;
+    begin[c + 1] = begin[c + 1]! + 1;
+  }
+  for (let c = 0; c < nx * ny * nz; c += 1) begin[c + 1] = begin[c + 1]! + begin[c]!;
+  const list = new Int32Array(n);
+  const filled = begin.slice(0, nx * ny * nz);
+  for (let i = 0; i < n; i += 1) {
+    const c = cellOf[i]!;
+    list[filled[c]!] = i;
+    filled[c] = filled[c]! + 1;
+  }
   for (let i = 0; i < n; i += 1) {
     const o = i * TWIG_FLOATS;
     const x = twigs[o]!;
     const y = twigs[o + 1]!;
     const z = twigs[o + 2]!;
     const r = exact.hypot(x, z) || 1;
+    const c = cellOf[i]!;
+    const cx = c % nx;
+    const cz = Math.floor(c / nx) % nz;
+    const cy = Math.floor(c / (nx * nz));
     let last = 1;
-    for (let j = 0; j < n && last === 1; j += 1) {
-      if (j === i) continue;
-      const q = j * TWIG_FLOATS;
-      const dx = twigs[q]! - x;
-      const dy = twigs[q + 1]! - y;
-      const dz = twigs[q + 2]! - z;
-      if (dx * dx + dy * dy + dz * dz < within && (dx * x + dz * z) / r > F.tipAhead) last = 0;
+    for (let ay = Math.max(0, cy - 1); ay <= Math.min(ny - 1, cy + 1) && last === 1; ay += 1) {
+      for (let az = Math.max(0, cz - 1); az <= Math.min(nz - 1, cz + 1) && last === 1; az += 1) {
+        for (let ax = Math.max(0, cx - 1); ax <= Math.min(nx - 1, cx + 1) && last === 1; ax += 1) {
+          const at = (ay * nz + az) * nx + ax;
+          for (let k = begin[at]!; k < begin[at + 1]! && last === 1; k += 1) {
+            const j = list[k]!;
+            if (j === i) continue;
+            const q = j * TWIG_FLOATS;
+            const dx = twigs[q]! - x;
+            const dy = twigs[q + 1]! - y;
+            const dz = twigs[q + 2]! - z;
+            if (dx * dx + dy * dy + dz * dz < within && (dx * x + dz * z) / r > F.tipAhead) last = 0;
+          }
+        }
+      }
     }
     tips[i] = last;
   }
@@ -1240,8 +1322,10 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * under a topper, which stand last in the list (tuftTwigs): the number of the first, of the first that is needles
  * with no stem, of the first that is another twig laid again, and the two measures of a sleeve's room. `lightOf`
  * holds, by twig, the share of its light a twig is drawn in (see buildFirShoots); left out, every twig is drawn whole.
+ * `shadeFor` is the grown tree whose crown these twigs are: its shade is kept with it (shadeKept); left out, the
+ * shade is worked out here each time.
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array, shadeFor?: GrownTree): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -1253,7 +1337,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The crown's own shade, from these twigs and this light. Twigs that are not a crown shade nothing.
   // A tuft under a topper casts none: it comes and goes with the topper, and the crown's shade is made once.
   const grownCount = Math.min(count, tuft[0]);
-  const shadow = crown ? crownShade(grownCount < count ? twigs.subarray(0, grownCount * TWIG_FLOATS) : twigs, light.lights.map((l) => l.at)) : undefined;
+  const casting = grownCount < count ? twigs.subarray(0, grownCount * TWIG_FLOATS) : twigs;
+  const places = light.lights.map((l) => l.at);
+  // A grown tree's crown keeps its shade with the tree (shadeKept); twigs of no tree have theirs worked out here.
+  const shadow = crown ? (shadeFor ? shadeKept(shadeFor, casting, places) : crownShade(casting, places)) : undefined;
   const data = new Float32Array(ROW * 4 * rows * 4);
   const variantOf = new Uint8Array(count);
   for (let i = 0; i < count; i += 1) {
