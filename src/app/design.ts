@@ -215,6 +215,15 @@ export function firstDesign(cat: Catalogue, defaults: Defaults): Design {
   return designFromTheme(defaults.theme, cat, defaults);
 }
 
+/**
+ * What the page opens on and what Start over gives (the lead's decision (332), point 4): the first view's design
+ * without its garland. The garland stays a choice in its own step, its drape and rows as the theme has them, so
+ * one press puts it on. The theme itself is not touched: its tile, a capture and the film keep the garland.
+ */
+export function openingDesign(cat: Catalogue, defaults: Defaults): Design {
+  return { ...firstDesign(cat, defaults), garland: null };
+}
+
 function nearestByNumber(at: number, taken: ReadonlySet<number>, count: number): number {
   const start = Math.min(Math.max(at, 0), count - 1);
   for (let k = 0; k < count; k += 1) {

@@ -5,13 +5,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
-import { SAVE_KEY, decodeDesign, defaultOrnament, encodeDesign, familyOf, hashFromCode, startingDesign, type Catalogue, type Design, type DesignStorage, type Ornament } from '../src/app/design';
+import { SAVE_KEY, decodeDesign, defaultOrnament, encodeDesign, familyOf, firstDesign, hashFromCode, openingDesign, startingDesign, type Catalogue, type Design, type DesignStorage, type Ornament } from '../src/app/design';
 import { createDesignStore, type DesignStore } from '../src/app/history';
 import { shareAddress } from '../src/app/link';
 import { backAddress, probeAddress } from '../src/app/realUnits';
 import { LIST_WHOLE, LIST_WORD, RELEASE, THEMES_STEP, finishesFor, fitKind, listHeld, releaseCatalogue, releaseFall, themeWhole, type ReleaseList } from '../src/app/release';
 import { REVIEW_BUILD, REVIEW_WORD } from '../src/app/review';
-import { firstView, themeDesign, themeKinds } from '../src/scenes/themes';
+import { firstView, visitorsFirstView, themeDesign, themeKinds } from '../src/scenes/themes';
 import { applyEdit, applyFill, applyHang, applyRestyle, applyStartOver, applySurprise, applyTheme, type Ctx } from '../src/ui/actions';
 import { icon } from '../src/ui/icons';
 import { railHtml, stepHtml, type PanelState } from '../src/ui/steps';
@@ -61,7 +61,7 @@ function memory(): DesignStorage & { data: Map<string, string> } {
 /** The live page's store as src/main.ts makes it: read against the whole catalogue, kept against the cut one. */
 function page(hash: string, storage: DesignStorage | null = null): { store: DesignStore; source: string } {
   const from = startingDesign({ hash, storage }, whole, defaults);
-  const first = from.source !== 'first' ? from.design : firstView(cut, defaults, config.seed);
+  const first = from.source !== 'first' ? from.design : visitorsFirstView(cut, defaults, config.seed);
   return { store: createDesignStore(first, { catalogue: cut, codes: whole, before: (r) => releaseFall(r, whole, cut), defaults, storage }), source: from.source };
 }
 
@@ -170,12 +170,50 @@ describe('the release list', () => {
     for (const k of themeKinds('classic', defaults)) expect(RELEASE.ornaments.some((r) => r.design === k.design && r.finishes.includes(k.finish)), `${k.design} in ${k.finish}`).toBe(true);
     // The first view under the cut catalogue is the first view of the whole one, and the store leaves it as it is.
     expect(firstView(cut, defaults, config.seed)).toEqual(first);
+    // The page opens on it with the garland off (see the test after this one), and the store leaves that as it is.
+    const opening = visitorsFirstView(cut, defaults, config.seed);
     const { store, source } = page('');
     expect(source).toBe('first');
-    expect(store.get()).toEqual(first);
-    expect(store.code()).toBe(encodeDesign(first, whole));
+    expect(store.get()).toEqual(opening);
+    expect(store.code()).toBe(encodeDesign(opening, whole));
     expect(off(applyStartOver(ctx).design)).toEqual([]);
     expect(off({ ...first, ornaments: [{ at: 0, ...fitKind(defaultOrnament(cut), cut) }] })).toEqual([]);
+  });
+
+  it('opens with the bead string off, at the first view and after Start over, and leaves the theme its garland', () => {
+    // The lead's decision (332), point 4. The opening view is the first view with no garland and nothing else moved:
+    // every ball hangs where the first view hangs it, the drape and the rows are the theme's, so one press of the
+    // garland's tile gives the first view whole.
+    const opening = visitorsFirstView(cut, defaults, config.seed);
+    expect(first.garland).toBe('Crystal Beads');
+    expect(opening.garland).toBeNull();
+    expect({ ...opening, garland: first.garland }).toEqual(first);
+    expect(applyEdit(opening, { garland: 'Crystal Beads' }, ctx).design).toEqual(first);
+    // Start over: the same with nothing hung.
+    const over = applyStartOver(ctx).design;
+    expect(over).toEqual(openingDesign(cut, defaults));
+    expect(over).toEqual({ ...firstDesign(cut, defaults), garland: null });
+    expect(over).toEqual({ ...opening, ornaments: [] });
+    // The theme is not touched: its tile, a capture and the film keep the string.
+    expect(whole.themes.find((t) => t.id === defaults.theme)!.garland).toBe('Crystal Beads');
+    expect(themeDesign(defaults.theme, whole, defaults, config.seed).garland).toBe('Crystal Beads');
+    expect(applyTheme(defaults.theme, { ...ctx, cat: whole }).design.garland).toBe('Crystal Beads');
+    // A link or a saved copy that wears the garland opens with it.
+    expect(page(hashFromCode(encodeDesign(first, whole))).store.get().garland).toBe('Crystal Beads');
+  });
+
+  it('measures this device with the bead string on, since it measures cost', () => {
+    // The lead's decision (332), point 4 (c). Measure this device loads the probe page (mode=probe), which has no
+    // interface. Only the live page opens with the garland off, and only with no link and no saved copy: every page
+    // with no interface (the probe, a capture, the autopilot, the film) draws the first view whole, string and all.
+    expect(probeAddress('https://tree.example/?look=all')).toContain('mode=probe');
+    const main = text('src/main.ts');
+    expect(main).toContain("const withUi = blockout && mode === 'live';");
+    expect(main).toContain('let firstDesign = firstView(cat, config.defaults, config.seed);\n  if (withUi) {');
+    expect(main).toContain("firstDesign = from.source !== 'first' ? from.design : visitorsFirstView(cat, config.defaults, config.seed);");
+    expect(main.split('visitorsFirstView(').length).toBe(2);
+    expect(firstView(whole, defaults, config.seed).garland).toBe('Crystal Beads');
+    for (const file of ['src/app/probe.ts', 'src/capture/api.ts', 'src/ui/film.ts', 'src/scenes/filmDriver.ts']) expect(text(file), file).not.toMatch(/visitorsFirstView\(|openingDesign\(/);
   });
 });
 

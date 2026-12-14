@@ -1269,7 +1269,7 @@
    "files": [
     "src/scenes/themes.ts"
    ],
-   "standInHash": "e1f81b2d928fd683509637e5a5617303ad21b6f83e46a7060f85c9caf851615d",
+   "standInHash": "2e733c9bda304771925252b94ed955ccbecf5f4d0a31520c8acf9d8e41921ed9",
    "note": "A theme sets the design and hangs its own ornaments by the fill rule. The kinds each theme is made of are first values read off the approved theme pictures at a small size."
   },
   {
