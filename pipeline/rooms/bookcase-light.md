@@ -283,6 +283,10 @@ MEASURED, mean R G B of 255:
 Every bar of rows 138 and 149 holds by number. Two hold by under one level of 255: the blue with lamps out, on
 the left shelves by 0.5 (8.9 on a least of 8.4) and on the right by 0.6 (11.9 on 11.3).
 
+THIN BARS, to be read again at any bake or change of light that reaches the cases (the lead's ruling 321):
+the left shelves' blue with lamps out, 8.9 on a least of 8.4, and the right shelves' blue with lamps out, 11.9
+on a least of 11.3. A bake that takes half a level from either puts it under.
+
 Why the level went to 1 (MEASURED): the books' old gloss, 0.06 at power 20, was a wide veil that carried about
 a third of the left shelves' level and read as pink and lilac on the right case's lower shelves. With the
 gloss by binding and the old levels the left shelves fell to 20.8 13.9 10.7 lit and 10.9 7.8 7.1 with lamps
