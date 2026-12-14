@@ -1077,6 +1077,48 @@ export const roomSettings = {
        * goes on the sheet and this goes. lightRight: the level of the right case's bindings, as light is the left's, the hue kept. */
       besideTree: { share: 2 },
       lightRight: 1,
+      /** The light that reaches into a shelf of the right case falls with the way in from the case's front: whole
+       * up to `from` metres in (the books' fronts stand before it), down to `share` of it from `to` metres in on
+       * (the back panel stands behind it). The rule knew no shade inside a shelf, and a gap between books read as
+       * lit paint: the back stood at 16.2 11.6 5.9 of 255 in the top opening at the hero lens where the approved
+       * room's has 6.6 7.3 3.3. A rule, not the bake's truth. It stands in the text as a constant. */
+      insideRight: { from: 0.06, to: 0.3, share: 0.55 },
+      /** The right case's front faces over the cupboard (its two sides' fronts, the shelf boards' fronts, the
+       * head): the paint's own value there, by height. 1 at the cupboard's top, rising over `over` metres to
+       * `gain` above. Ours stood flat at 19 to 22 of 255 (red, the hero lens) from the head down to the second
+       * board and rose only under it toward the cupboard's 35, where the approved room's stile stands near level
+       * at 29 to 36 and its boards' fronts at 42, in all three of its states; so the case read as one dark mass
+       * and not as joinery round dark openings. boards: the shelf boards' fronts stand lighter than the sides'
+       * by this much again (a shelf's edge wears paler than a stile; the approved's board stands at 1.26 times
+       * its stile, and the lead's bound is 1.3). A rule, not the bake's truth. Constants of the text. */
+      frontRight: { over: 0.81, gain: 1.6, boards: 1.25 },
+      /** The right case's shelves as they are dressed (the approved room's stand with gaps, leaning books, flat
+       * piles and a frame, where ours stood packed book by book), from the lowest shelf up, each from its left
+       * end to its right. A piece is: run, upright books up to this share of the shelf's clear breadth; lean, so
+       * many books leaning on the run before them; dark, so many upright books in the one dark cloth (the approved
+       * room's third shelf holds a row of blue black books that read as dark as the shelf behind them); pile, so many books lying flat, spines to the front; skip,
+       * nothing up to this share; frame, the one picture frame. What a shelf does not name stays empty.
+       * The stone breast hides the left 0.30 of the case's breadth from the first view (0.40 at the mantel's
+       * height), so each shelf's open part and the frame lie right of that.
+       * warm: which of the bindings' colours a leaning or a lying book takes (the two reds, the brown and the two
+       * tans: the approved room's piles are tan and brown and its leaning book red brown).
+       * lean: how far a leaning book leans from upright, degrees. pile: a lying book's length from and to and its
+       * breadth into the shelf, metres. frame: its breadth and height, its moulding's breadth, its thickness, how
+       * far behind the books' line it stands, how far it leans back (degrees), and the colours of the moulding,
+       * the mount and the print. */
+      dressRight: {
+        shelves: [
+          [['run', 0.36], ['lean', 2], ['pile', 4], ['run', 0.9]],
+          [['run', 0.3], ['skip', 0.4], ['frame', 0], ['skip', 0.64], ['dark', 3], ['run', 0.78]],
+          [['run', 0.74], ['pile', 3]],
+          [['run', 0.54], ['lean', 1], ['pile', 3]],
+        ] as readonly (readonly (readonly ['run' | 'dark' | 'lean' | 'pile' | 'skip' | 'frame', number])[])[],
+        lean: 17,
+        warm: [0, 1, 2, 5, 7] as readonly number[],
+        dark: [0.03, 0.034, 0.052] as Rgb,
+        pile: { long: [0.2, 0.25] as [number, number], deep: 0.15 },
+        frame: { wide: 0.17, tall: 0.22, rim: 0.022, thick: 0.018, behind: 0.02, back: 8, wood: [0.06, 0.04, 0.022] as Rgb, mount: [0.3, 0.26, 0.19] as Rgb, print: [0.12, 0.1, 0.075] as Rgb },
+      },
     },
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */

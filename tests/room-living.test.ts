@@ -1569,6 +1569,133 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.dispose();
   });
 
+  it('dresses the right bookcase by hand, shades the inside of its shelves and lifts its front faces by height', () => {
+    // The approved room's right case stands with gaps, leaning books, flat piles and a frame, lit edges round
+    // dark openings; ours stood packed book by book and read as one dark mass. THE BAR (the lead's decision 340,
+    // point 5, at the hero lens, 1600 by 893): in each of the three openings the first view sees, the share of
+    // the breadth at mid height that reads as no book, within 0.10 of the approved's 0.61, 0.40, 0.42 (ours
+    // 0.57, 0.35, 0.48 as built; before 0.14, 0.06, 0.19). The table is pinned so the bar's read stays true.
+    const c = roomSettings.living.bookcase;
+    const d = c.dressRight;
+    expect(d.shelves).toEqual([
+      [['run', 0.36], ['lean', 2], ['pile', 4], ['run', 0.9]],
+      [['run', 0.3], ['skip', 0.4], ['frame', 0], ['skip', 0.64], ['dark', 3], ['run', 0.78]],
+      [['run', 0.74], ['pile', 3]],
+      [['run', 0.54], ['lean', 1], ['pile', 3]],
+    ]);
+    expect(d.shelves.length).toBe(c.shelves);
+    expect(d.lean).toBe(17);
+    expect(d.warm).toEqual([0, 1, 2, 5, 7]);
+    expect(d.dark).toEqual([0.03, 0.034, 0.052]);
+    // The stone breast hides the left 0.30 of the case from the first view: every piece that is to be seen
+    // (a leaning book, a pile, the frame, the dark books) comes after a run or a skip that reaches 0.30.
+    for (const shelf of d.shelves) {
+      const first = shelf[0]!;
+      expect(first[0]).toBe('run');
+      expect(first[1]).toBeGreaterThanOrEqual(0.3);
+    }
+    const plan = roomPlan('living');
+    const box = plan.boxes.find((b) => b.name === 'bookshelf right')!;
+    const room = buildLivingRoom(plan);
+    const right = room.group.getObjectByName('bookshelf right (stand-in)')!;
+    const left = room.group.getObjectByName('bookshelf left (stand-in)')!;
+    // The left case is not dressed: its books stand to the byte as they stood (corners, where they are, and
+    // their red beside their green), and it holds no frame.
+    const books = (stand: THREE.Object3D): THREE.BufferGeometry => (stand.getObjectByName('books') as THREE.Mesh).geometry;
+    const sums = (g: THREE.BufferGeometry): [number, number, number] => {
+      const at = g.getAttribute('position');
+      const colour = g.getAttribute('color');
+      let where = 0;
+      let red = 0;
+      let green = 0;
+      for (let i = 0; i < at.count; i++) { where += at.getX(i) * 3 + at.getY(i) * 5 + at.getZ(i) * 7; red += colour.getX(i); green += colour.getY(i); }
+      return [at.count, where, red / green];
+    };
+    const [leftCorners, leftWhere, leftHue] = sums(books(left));
+    expect(leftCorners).toBe(9432);
+    expect(leftWhere).toBeCloseTo(-101230.58755838871, 6);
+    expect(leftHue).toBeCloseTo(1.3833516364596161, 12);
+    const leftMeasure = books(left).getAttribute('uv');
+    for (let i = 0; i < leftMeasure.count; i++) expect(leftMeasure.getY(i)).toBeGreaterThanOrEqual(0);
+    // The right case: fewer books than packed (140 before), three of them leaning, ten lying in three piles,
+    // three in the dark cloth, each book 36 corners.
+    const g = books(right);
+    const at = g.getAttribute('position');
+    const normal = g.getAttribute('normal');
+    const measure = g.getAttribute('uv');
+    const colour = g.getAttribute('color');
+    const FRAME = 6 * 36;
+    const BOOKS = 3708;
+    expect(at.count).toBe(BOOKS + FRAME);
+    let leaning = 0;
+    let lying = 0;
+    let dark = 0;
+    for (let b = 0; b < BOOKS; b += 36) {
+      let turned = false;
+      for (let i = b; i < b + 36; i++) if (Math.abs(normal.getY(i)) > 0.05 && Math.abs(normal.getY(i)) < 0.99) turned = true;
+      if (turned) leaning++;
+      // A lying book's second measure runs from -2 to -1 (its length, kept apart so the gilt bands stay off it).
+      if (measure.getY(b) < -0.5) lying++;
+      if (colour.getX(b) < 0.04 && colour.getZ(b) > colour.getX(b) * 1.6) dark++;
+    }
+    expect(leaning).toBe(3);
+    expect(lying).toBe(10);
+    expect(dark).toBe(3);
+    // A leaning book's normals are turned with it: each stays one long, and says where its face looks.
+    for (let i = 0; i < normal.count; i++) expect(normal.getX(i) * normal.getX(i) + normal.getY(i) * normal.getY(i) + normal.getZ(i) * normal.getZ(i)).toBeCloseTo(1, 6);
+    // Every book stands inside the case's box, the leaning ones too.
+    for (let i = 0; i < at.count; i++) {
+      expect(at.getY(i)).toBeGreaterThan(c.cupboard - 1e-6);
+      expect(at.getY(i)).toBeLessThan(box.size[1]);
+    }
+    // The frame is six slabs that ride last in the books' mesh, so that it costs no draw call (the room's count
+    // of 54 stands). It is no book. Its second measure is the mark, -3, that keeps the gilt bands and the
+    // spine's drawing off it; its first stands at 1, a spine's left edge, and is read by nothing.
+    for (let i = 0; i < at.count; i++) {
+      if (i < BOOKS) expect(measure.getY(i)).toBeGreaterThanOrEqual(-2);
+      else { expect(measure.getX(i)).toBe(1); expect(measure.getY(i)).toBe(-3); }
+    }
+    expect(right.getObjectByName('shelf frame')).toBeUndefined();
+    expect(room.drawCalls).toBe(54);
+    expect(d.frame).toEqual({ wide: 0.17, tall: 0.22, rim: 0.022, thick: 0.018, behind: 0.02, back: 8, wood: [0.06, 0.04, 0.022], mount: [0.3, 0.26, 0.19], print: [0.12, 0.1, 0.075] });
+    expect(livingText).toContain('if (an.z > 0.6 && vUv.y > -0.5)');
+    expect(livingText).toContain('if (an.z > 0.6 && vUv.x > 0.5 && vUv.y > -2.5) {');
+    expect(livingText).toContain('up = vUv.y < -0.5 ? vUv.y + 2.0 : vUv.y;');
+    // THE SHADE inside the right case's shelves (mend b): the paint behind the books and the books' own backs
+    // take a share of all light at the back panel, rising to the whole near the fronts. Set by reads against
+    // the approved's back (6.6 and 10.1 red in the two upper openings; ours 15.7 and 17.3 before, 7.1 and 7.8
+    // now). A rule that goes at the next bake.
+    expect(c.insideRight).toEqual({ from: 0.06, to: 0.3, share: 0.55 });
+    expect(livingText).toContain('float inShelf = mix(SHELF_SHADE.z, 1.0, smoothstep(SHELF_SHADE.x, SHELF_SHADE.y, p.z));');
+    expect(livingText).toContain('lit *= inShelf; spec *= inShelf;');
+    // THE FRONT (the lead's decisions 342 and 345): the right case's front faces over the cupboard stand
+    // lighter by height, the paint's own value, 1 at the cupboard's top; the boards' fronts lighter again, by
+    // no more than 1.3 times the sides'. THE AIM, lit, hero lens: the right stile's red within 5 of the
+    // approved's 33.5 (ours 34.4; 21 before), board 1's front within 5 of 42.1 (ours 42.6; 21 before), the
+    // cupboard where it stood (35.3 on 35.1).
+    expect(c.frontRight).toEqual({ over: 0.81, gain: 1.6, boards: 1.25 });
+    expect(c.frontRight.boards).toBeLessThanOrEqual(1.3);
+    expect(c.frontRight.over).toBeCloseTo(2 * ((box.size[1] - c.board * 2 - c.cupboard) / c.shelves), 2);
+    expect(livingText).toContain('if (uKind == 4 && an.z > 0.6 && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z > SHELF_SHADE.y && p.z < uCaseRight.z) albedo *= mix(1.0, p.z < CASE_BOARDS.x ? CASE_FRONT.z * CASE_BOARDS.y : CASE_FRONT.z, smoothstep(CASE_FRONT.x, CASE_FRONT.y, p.y));');
+    // These never change while the page runs, so they stand in the text as constants set where the material is
+    // made, and no uniform is added for them (the bar of 208 rows). Every material of the text carries them.
+    const front = box.at[2] + box.size[2] / 2;
+    let materials = 0;
+    room.group.traverse((o) => {
+      const material = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (!material || !material.defines || !('SHELF_SHADE' in material.defines)) return;
+      materials++;
+      expect(material.defines.SHELF_SHADE).toBe(`vec3(${(front - 0.3).toFixed(4)}, ${(front - 0.06).toFixed(4)}, 0.5500)`);
+      expect(material.defines.CASE_FRONT).toBe('vec3(0.9200, 1.7300, 1.6000)');
+      expect(material.defines.CASE_BOARDS).toBe(`vec2(${(front - 0.005).toFixed(4)}, 1.2500)`);
+    });
+    expect(materials).toBeGreaterThan(40);
+    for (const name of ['SHELF_SHADE', 'CASE_FRONT', 'CASE_BOARDS']) expect(livingText).not.toContain(`uniform vec3 ${name}`);
+    const u = uniformsOf(room);
+    for (const name of Object.keys(u)) expect(name).not.toMatch(/Shelf|CaseFront|CaseBoards/);
+    room.dispose();
+  });
+
   it('gives the chimney stone one share of the lamps, inside the span set for it, and none of the tree beside them', () => {
     // Measured at the corner lens on nine boxes over the mantel (strips 4 to 6, over each candle pair and between
     // them) in the two states with the lamps on: the squares are least at 0.83. The span is 0.5 to 1; outside it
