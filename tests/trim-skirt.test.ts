@@ -66,6 +66,46 @@ describe('the linen skirt', () => {
     expect(most - least).toBeGreaterThan(0.008);
   });
 
+  it('is rumpled where it lies: ridges stand on the flat part, the edge stands in ripples and runs in and out', () => {
+    const rule = skirtRule(profile);
+    // The flat part, clear of the hem: round the cloth at one distance, the cloth stands at unlike heights.
+    let most = 0;
+    let least = Infinity;
+    for (let j = 0; j < 1440; j += 1) {
+      const h = clothAt(rule, 0.66, (j / 1440) * TAU);
+      most = Math.max(most, h);
+      least = Math.min(least, h);
+    }
+    expect(most - least, 'the flat part is smooth').toBeGreaterThan(0.008);
+    // The edge itself: how high it stands, and how far it lies from the trunk, both unlike round the cloth.
+    let high = 0;
+    let low = Infinity;
+    let far = 0;
+    let near = Infinity;
+    let turns = 0;
+    let rising = true;
+    let last = 0;
+    for (let j = 0; j <= 1440; j += 1) {
+      const angle = (j / 1440) * TAU;
+      const rim = rimAt(rule, angle);
+      const h = clothAt(rule, rim - S.rim.hem, angle, rim);
+      high = Math.max(high, h);
+      low = Math.min(low, h);
+      far = Math.max(far, rim);
+      near = Math.min(near, rim);
+      if (j > 0 && Math.abs(h - last) > 1e-7) {
+        const up = h > last;
+        if (up !== rising) turns += 1;
+        rising = up;
+      }
+      last = h;
+    }
+    expect(high - low, 'the edge lies flat').toBeGreaterThan(0.012);
+    expect(far - near, 'the edge is a circle').toBeGreaterThan(0.05);
+    // More rises and falls than the three large waves alone could give (at most 16).
+    expect(turns, 'the edge has no ripples').toBeGreaterThan(20);
+  });
+
   it('keeps its rim inside its reach, and its reach short of everything that stands on a floor of the three rooms', () => {
     const rule = skirtRule(profile);
     for (let j = 0; j < 720; j += 1) {

@@ -42,7 +42,7 @@ describe('the mantel\'s candles', () => {
 
   it('keeps each pair\'s light by its pair: the reach is under half the way between the pairs', () => {
     // Read at the corner lens on the second strip over the mantel: between the pairs the approved has 0.40 of
-    // what it has over the pairs; ours has 0.53 at a reach of 0.24 m. A reach of half the way or more would light
+    // what it has over the pairs; ours had 0.59 at a reach of 0.24 m and has 0.53 at 0.19 m. A reach of half the way or more would light
     // the stone between the pairs as much as the stone by them.
     const between = (set.along[2]! - set.along[1]!) * mantel.size[0];
     expect(set.reach).toBeGreaterThan(0);

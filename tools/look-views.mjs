@@ -196,8 +196,10 @@ async function hangDesigns(look, views) {
     // With the real ornaments asked for (--look ...,ornaments) the ball copied is one in a finish that is drawn real
     // today, so that the view shows the glass with its cap and hook; without them it is the first red ball, as before.
     const { ornamentSettings } = await load('/src/world/ornaments/ornamentSettings.ts');
-    const real = look.split(',').some((n) => n === 'ornaments' || n === 'all') ? ornamentSettings.real.finishes[0] ?? null : null;
-    const red = ballsOf(design, config.catalogue, FIRST_COLOUR, real).find((o) => o.colour === FIRST_COLOUR && (real === null || o.finish === real));
+    // What is drawn real is read off the one list of what is built (design and finish), as the fir reads it.
+    const { isReal } = await load('/src/world/ornaments/build.ts');
+    const real = look.split(',').some((n) => n === 'ornaments' || n === 'all') ? ornamentSettings.built[0]?.finishes[0] ?? null : null;
+    const red = ballsOf(design, config.catalogue, FIRST_COLOUR, real).find((o) => o.colour === FIRST_COLOUR && (real === null || isReal({ family: ornamentSettings.built[0].family, design: o.design, finish: o.finish })));
     if (!red) throw new Error(`look:views: the design hangs no red glass ball${real === null ? '' : ` in the finish ${real}`} to copy`);
     if (real !== null) console.log(`look:views: the ball copied is the ${red.design} in ${red.finish}, drawn real with its cap and hook`);
     const pick = lookSettings.fraser.hangPick;

@@ -9,3 +9,9 @@ export const LIVING_LIGHT = {
   lamps: { file: 'living-light-lamps.png', range: 55.097298 },
   window: { file: 'living-light-window.png', range: 4.712507 },
 } as const;
+/** The tree's light come round the room (its layer as the sheet weighs it, less the light straight from the tree),
+ * the mean on each drape's face. Measured by the pack from the bake's direct layer; no sheet holds it. */
+export const LIVING_TREE_ROUND = {
+  'drape 1 face': 0.078792,
+  'drape 2 face': 0.028480,
+} as const;
