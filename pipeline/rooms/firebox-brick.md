@@ -235,3 +235,24 @@ corner, ours no plainer than the approved's. The tests' pins moved to the drawin
 0.5, the back's soot line under the head), and the stain's foot got a floor of its own, 0.08. The grid at the hero
 is still fainter than the approved's at the approved's breadth and J: what is left is the spread, joints deeper in
 places and bricks that differ, which is drawing 3's.
+
+## After the 36th batch: a frame of one sample, smoothed and not (Decision (199) point 5)
+
+The page smooths a frame of one sample in the finish pass since the 36th batch. Read once on drawing 2 as
+committed, hero lens, lit, one sample, the fixed lens of the moving read (its picture moved down 17 dots at 1600
+and 29 at 2752 to lie on the hero's boxes):
+
+| read | many samples (the gate's) | one sample, smoothed | one sample, smooth=off |
+| --- | --- | --- | --- |
+| J at 1600 | 0.80 | 0.81 | 0.79 |
+| face light | 0.451 | 0.454 | 0.454 |
+| breadth over course, strips, 2752 | 0.066 | 0.068 | 0.066 |
+| core over face, strips, 2752 | 0.76 | 0.76 | 0.74 |
+
+In the cheek's box at 2752 the smoothed frame differs from the unsmoothed in 3,034 of 23,896 dots, 1,274 by more
+than 2 of 255, the largest 16.
+
+The joints in motion at one sample (lens a quarter pixel a frame, nine frames), the change of a dot between
+neighbours in the cheek's box, head / drawing 2: unsmoothed, before the batch, mean 0.0169 / 0.0144, largest
+0.204 / 0.129; smoothed, as the page draws it now, mean 0.0163 / 0.0135, largest 0.162 / 0.098. The head here is
+the merge 3a159d1 built to a copy of dist.
