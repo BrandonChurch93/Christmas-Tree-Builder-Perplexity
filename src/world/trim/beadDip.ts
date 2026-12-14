@@ -83,7 +83,7 @@ function* boughFace(twigs: Float32Array): Generator<undefined, ((turn: number, y
       p += 1;
     }
     // A stop every so many shoots (the steps of dipLineSteps): it changes no place.
-    if ((t & 2047) === 2047) yield;
+    if ((t & 511) === 511) yield;
   }
   yield;
   for (let c = 1; c < starts.length; c += 1) starts[c]! += starts[c - 1]!;
@@ -257,8 +257,11 @@ export function* dipLineSteps(laid: Float32Array, from: number, count: number, c
       dst[q] = v;
     }
   };
-  const measure = (share: number): number => {
+  const measure = function* (share: number): Generator<undefined, number, undefined> {
     for (let q = 0; q <= cuts; q += 1) {
+      // A stop every so many cuts read off the shoots, and one before the thread is laid on them (the steps of
+      // dipLineSteps): they change no place.
+      if (face && q > 0 && (q & 255) === 0) yield;
       const s = Math.min(spans - 1, Math.floor(q / D.cuts));
       const a = s === 0 ? f0 : at[s - 1]!;
       const b = s === spans - 1 ? f1 : at[s]!;
@@ -280,6 +283,7 @@ export function* dipLineSteps(laid: Float32Array, from: number, count: number, c
       }
     }
     if (!face) return sums[cuts]!;
+    yield;
     // A shoot carries the thread only where the thread lies on shoots for `hold` of its way (the least over that
     // much, then the most over it again: one shoot's tip that points out alone is passed by); a gap between two
     // boughs narrower than `span` the thread spans (the most over that much, then the least); a wider hollow it
@@ -329,20 +333,20 @@ export function* dipLineSteps(laid: Float32Array, from: number, count: number, c
   // No more bare thread between two beads than a small bead is wide.
   const widest = (B.big + B.small) / 2 + B.small;
   let share = 1;
-  const full = measure(1);
+  const full = yield* measure(1);
   yield;
   if (full > widest * (count - 1)) {
     let low = 0;
     let high2 = 1;
     for (let pass = 0; pass < 20; pass += 1) {
       const mid = (low + high2) / 2;
-      if (measure(mid) > widest * (count - 1)) high2 = mid;
+      if ((yield* measure(mid)) > widest * (count - 1)) high2 = mid;
       else low = mid;
       yield;
     }
     share = low;
   }
-  const total = measure(share);
+  const total = yield* measure(share);
   yield;
   const places = new Float64Array(count * 3);
   let q = 0;

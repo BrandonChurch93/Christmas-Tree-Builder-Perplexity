@@ -79,8 +79,10 @@ export function beadRest(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8
 export function* beadRestSteps(run: GarlandRun, runs: readonly BeadRun[], kinds: Uint8Array, twigs: Float32Array | null, crown: Crown | null = null, plain = false, dipped = false, boughs = true): Generator<undefined, BeadRest, undefined> {
   const B = trimSettings.beads;
   const R = B.rest;
-  // How much a settling does between two stops of beadRestSteps: beads asked of beads. It changes no place.
+  // How much is done between two stops of beadRestSteps: beads asked of beads in a settling, cuts of a span placed
+  // in the hanging. They change no place.
   const STOP_SETTLE = 300000;
+  const STOP_HANG = 2400;
   const n = run.count;
   const laid = new Float32Array(n * 3);
   for (let i = 0; i < n; i += 1) for (let k = 0; k < 3; k += 1) laid[i * 3 + k] = run.pieces[i * GARLAND_FLOATS + k]!;
@@ -109,6 +111,7 @@ export function* beadRestSteps(run: GarlandRun, runs: readonly BeadRun[], kinds:
     }
     longest = Math.max(longest, middles[t * 4 + 3]!);
   }
+  yield;
   const cellAt = (v: number, k: number): number => Math.floor((v - low[k]!) / CELL);
   const cells = [0, 1, 2].map((k) => (shoots > 0 ? cellAt(high[k]!, k) + 1 : 0));
   // The shoots of a cell stand together in `sorted` (the middle, half the length) and `shootAt` (which shoot).
@@ -282,6 +285,12 @@ export function* beadRestSteps(run: GarlandRun, runs: readonly BeadRun[], kinds:
             e = Math.max(e, need[j]! - gives(d));
           }
           off[i] = e;
+          // A stop when enough is asked since the last (beads asked of beads), in the middle of a length too.
+          done += r.count;
+          if (done >= STOP_SETTLE) {
+            done = 0;
+            yield;
+          }
         }
         // Where two such rounds meet between two beads that had to move, the line would turn sharply back out:
         // the beads there stand a little farther off, each no less than the mean of the two beside it.
@@ -289,12 +298,6 @@ export function* beadRestSteps(run: GarlandRun, runs: readonly BeadRun[], kinds:
         for (let f = 0; f < R.fair; f += 1) {
           for (let k = 0; k < r.count; k += 1) fairer[k] = Math.max(at(k), (at(k - 1) + at(k + 1)) / 2);
           for (let k = 0; k < r.count; k += 1) off[r.from + k] = fairer[k]!;
-        }
-        // A stop when enough is done since the last (a length's beads each asked of every other), not after every short length.
-        done += r.count * r.count;
-        if (done >= STOP_SETTLE) {
-          done = 0;
-          yield;
         }
       }
       // A bead carried farther out by its neighbours may have come onto another shoot: it goes on out from there.
@@ -322,6 +325,7 @@ export function* beadRestSteps(run: GarlandRun, runs: readonly BeadRun[], kinds:
     were += 1;
     need[i] = first.least(i, R.stride);
   }
+  yield;
   let line = first;
   let rests = 0;
   let held = 0;
@@ -529,6 +533,7 @@ export function* beadRestSteps(run: GarlandRun, runs: readonly BeadRun[], kinds:
           const pts = new Float64Array((cuts + 1) * 3);
           const sums = new Float64Array(cuts + 1);
           const measure = (deep: number): number => {
+            done += cuts + 1;
             for (let j = 0; j <= cuts; j += 1) {
               place(j / cuts, deep, pts, j * 3, plain ? -1 : j);
               if (j > 0) sums[j] = sums[j - 1]! + exact.hypot(pts[j * 3]! - pts[j * 3 - 3]!, pts[j * 3 + 1]! - pts[j * 3 - 2]!, pts[j * 3 + 2]! - pts[j * 3 - 1]!);
@@ -544,6 +549,11 @@ export function* beadRestSteps(run: GarlandRun, runs: readonly BeadRun[], kinds:
                 const mid = (low + high) / 2;
                 if (measure(mid) < length) low = mid;
                 else high = mid;
+                // A stop when enough cuts are placed since the last, in the middle of a span's seeking too.
+                if (done >= STOP_HANG) {
+                  done = 0;
+                  yield;
+                }
               }
             }
             deep = high;
@@ -575,9 +585,7 @@ export function* beadRestSteps(run: GarlandRun, runs: readonly BeadRun[], kinds:
             hung[i * 3 + 1] = spot[1]!;
             hung[i * 3 + 2] = spot[2]!;
           }
-          // A stop when a swag's worth of beads is hung since the last.
-          done += m;
-          if (done >= R.swag) {
+          if (done >= STOP_HANG) {
             done = 0;
             yield;
           }
