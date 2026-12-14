@@ -15,7 +15,7 @@ import { FLASH_COLOUR, PHOTO_FLASH_RATE } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 import { BLOCKOUT_STANDINS, FLASH_BLEND, createBlockout, flashLight } from '../src/scenes/blockout';
 import { createFilmDriver } from '../src/scenes/filmDriver';
-import { PRINT, type GlossCorner, buildPhotoPrint, printAmount, printGloss, printGlossPieces, printLens, printPlace, printShape, printToFrame } from '../src/scenes/photoPrint';
+import { GLOSS_BLEND, PRINT, type GlossCorner, buildPhotoPrint, printAmount, printGloss, printGlossPieces, printLens, printPlace, printShape, printToFrame } from '../src/scenes/photoPrint';
 import { firstView } from '../src/scenes/themes';
 
 const config = raw as unknown as Config;
@@ -391,6 +391,7 @@ describe('the lens that draws the print', () => {
   it('sees the paper and its window where the draft draws the paper and the picture', () => {
     const print = buildPhotoPrint();
     const shift: [number, number] = [0.06, -0.09];
+    let withGloss = 0;
     for (const tau of [0.15, 0.8, 2]) {
       const taking = new THREE.PerspectiveCamera(37.8, ASPECT, 0.05, 60);
       taking.position.set(1.4, 2.2, 5.1);
@@ -443,8 +444,17 @@ describe('the lens that draws the print', () => {
       expect((paper!.material as THREE.MeshBasicMaterial).color.getHexString().toUpperCase()).toBe(PRINT.paper.slice(1));
       // The gloss is drawn only while it crosses, added to the picture, and its corners are on the paper.
       expect(gloss!.visible).toBe(printGloss(tau) !== null);
-      expect((gloss!.material as THREE.MeshBasicMaterial).blending).toBe(THREE.AdditiveBlending);
       if (gloss!.visible) {
+        withGloss += 1;
+        // Its light is added to the picture's colour as the library's adding blend adds it (the sheet's colour times
+        // its alpha, over the picture's own), and the picture's alpha is left as it is: nothing of the sheet's alpha
+        // is added to it, so a mark kept in the alpha stands under the band. The flash's five factors (row 136).
+        const m = gloss!.material as THREE.MeshBasicMaterial;
+        expect(m.blending).toBe(THREE.CustomBlending);
+        expect([m.blendEquation, m.blendSrc, m.blendDst]).toEqual([THREE.AddEquation, THREE.SrcAlphaFactor, THREE.OneFactor]);
+        expect([m.blendEquationAlpha, m.blendSrcAlpha, m.blendDstAlpha]).toEqual([null, THREE.ZeroFactor, THREE.OneFactor]);
+        expect(GLOSS_BLEND).toEqual(FLASH_BLEND);
+        expect(m.opacity).toBe(1);
         const n = gloss!.geometry.drawRange.count;
         // Each corner's light is the draft's value there, kept as light: read back as a picture value it is at most
         // the gloss's strength in full white, and at the band's middle line it is that strength in the core's colour.
@@ -471,6 +481,8 @@ describe('the lens that draws the print', () => {
         }
       }
     }
+    // The gloss was seen in one of the three, 0.8 seconds after the photo.
+    expect(withGloss).toBe(1);
     // Drawn over the scene, the ground first, and under the end card (998) and the dip and the flash (999).
     expect(print.group.children.map((c) => c.renderOrder)).toEqual([990, 991, 992]);
     for (const c of print.group.children as THREE.Mesh[]) {
@@ -605,6 +617,12 @@ describe('the print in the film', () => {
       expect(b.camera.quaternion.angleTo(rolled), `frame ${f}`).toBeLessThan(1e-6);
       // The gloss is drawn while it still crosses: on the first frames of the landing, gone by its last.
       expect((sheet('print')!.children[2] as THREE.Mesh).visible, `frame ${f}`).toBe(printGloss((f - snap) / fps) !== null);
+      // In the film's own frames with the gloss on the print its sheet is drawn by the flash's five factors: the
+      // picture's alpha is left as it is under the band.
+      if (printGloss((f - snap) / fps) !== null) {
+        const m = (sheet('print')!.children[2] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+        expect([m.blending, m.blendEquation, m.blendSrc, m.blendDst, m.blendEquationAlpha, m.blendSrcAlpha, m.blendDstAlpha], `frame ${f}`).toEqual([THREE.CustomBlending, THREE.AddEquation, THREE.SrcAlphaFactor, THREE.OneFactor, null, THREE.ZeroFactor, THREE.OneFactor]);
+      }
     }
     expect(printGloss((s21.startFrame + 3 - snap) / fps)).not.toBeNull();
     expect(printGloss((s21.startFrame + 22 - snap) / fps)).toBeNull();
