@@ -445,6 +445,42 @@ export const roomSettings = {
      * grain 0.115 on a bar of over 0.14 (approved 0.189; the thread and the pleats); top over foot 1.22 on a bar
      * of under 0.80 (approved 0.47; the lamps' light on the cloth). No thread, no pleats under the rings, and
      * the approved's deeper gathers in the upper third are not drawn. */
+    /** folds.head: the head by the approved room's form, three drawings, the third kept (Decision (162)). on: the
+     * switch; off is the cloth and the rings of 1679afe to the last corner, and round, pinch and gather speak
+     * only then. No ring is drawn: no approved picture shows one. The cloth sits on the rod and hides it. over:
+     * how far the cloth's level top edge stands over the rod's middle, metres (read: a rod and a half); the rod
+     * comes down by it, the cloth's top and foot stay where they were. rod: how far the rod's middle lies off
+     * the wall with the head on. It lies against the wall because the cloth must hide it inside the depth the
+     * bake knows, which by the tree is 0.0335 m; the rod's ball ends sink 0.010 m into the wall, under 3 pixels
+     * at the hero lens, at the ball's back. To be made one with the bake at the next bake. clear: the cloth
+     * before the rod's front, metres. band: the flat band along the head, metres high (read 0.085 to 0.10 off
+     * the approved). flat: the share of its fold's standing and depth the cloth keeps in the band. A constant
+     * by hand, fitted to no bar: the band reads flat with small pinches and no picture gives the depth. from:
+     * the share of the height from which the pleats begin, read off the approved's bands; they end a band's
+     * height under the band. crease: the power on the way down into the crease between two faces at the pleats'
+     * top, the same on the form and on what the shade is told. Read and not chosen: under the approved's band
+     * the dark takes 0.41 of the width, and by the standing shade 2 gives 0.41 where the plain wave gives 0.56.
+     * The pleats keep the folds' own depth, one pleat a fold.
+     * panel: the flat panel at the window's end, with its own switch. wide: the share of each drape's width
+     * that hangs flat from the rod with no crease, the left drape's first (the right has none). A fold whose
+     * middle at the head lies in that share dies out upward from where the pleats begin; the first of them
+     * keeps its inner crease, so the last pleat's fold bounds the panel. On the left two folds die, five
+     * creases stay and the flat is 0.26 of the width. Kept on: the pale stripe's level lit went from 0.230 to
+     * 0.251 (approved 0.283).
+     * At the hero lens, 1600 wide, picture numbers, approved then 1679afe then now. Left lit: mean 0.182,
+     * 0.186, 0.207; first band 0.079, 0.200, 0.301; top over foot 0.46, 1.22, 1.65. Right lit: mean 0.115,
+     * 0.121, 0.145; first band 0.085, 0.123, 0.257. The form is the approved's and its light is not: the
+     * approved's head is its darkest part and ours the lightest. Every bar that failed by it stands failed in
+     * pipeline/rooms/drape-light.md beside the question it went to, the tree's light by height. No number of
+     * the shade was moved to darken the head. */
+    /** thread: the linen's thread, drawn, not kept on. on: the switch. mark: a mark across the cloth is so
+     * high and so long, and a mark down it as wide and so long, metres. strength: how far a mark goes either
+     * way, of the cloth's own tone; it hangs on no light. 0.14 is the strength at which the thread's own
+     * measure (0.4287 of it) is level with the approved's at its own size, 0.060. At the hero lens, 1600 wide,
+     * a 3 mm mark is under a pixel and the fade takes over half of it: the grain on the left's clear cloth, lit,
+     * reads 0.033 (approved 0.046, without thread 0.020; the band was 0.034 to 0.058). Why off: with the lens
+     * moved a quarter pixel a frame the marks slide with the cloth at 4 samples and come and go in place at 1
+     * sample, which is what the live page draws while a view moves (pipeline/rooms/drape-light.md). */
     /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
     /** cloth: the cloth's own rule on top of the fire's and the tree's baked light on the drapes' own places: away,
      * the share a flank turned from the light keeps (one turned to it keeps all); valley, ridge, curve: the
@@ -463,7 +499,7 @@ export const roomSettings = {
      * 0.166, 0.112 0.204, 0.232 0.335. Not reached: the far third, over in both states; lit it is the lamps'
      * light there, which these numbers do not touch. The fire's light come round the room was tried in the rest
      * light and left out: it gave the same in both states and turned the cloth by the window red. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8 }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28 }, rings: 7, ring: 0.026 },
+    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28 }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
