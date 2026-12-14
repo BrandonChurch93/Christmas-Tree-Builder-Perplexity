@@ -152,7 +152,7 @@ Measure in Phase 0 and write it under "Workspace record" in `kit/PROGRESS.md`. T
 
 ## Sound
 
-- Music and ElevenLabs: see `kit/shared/HOUSE-RULES.md`, Music and sound, rules 16 and 17. ElevenLabs budget for this project: 0. Brandon, Dec 10, 2026, 3:57 PM MT: "Also hold off before spending any 11 lab credits please." and 5:23 PM MT: "we will create the music at a later stage." Keep the ledger under "Sound" in `kit/PROGRESS.md`.
+- Music and ElevenLabs: see `kit/shared/HOUSE-RULES.md`, Music and sound, rules 16 and 17. ElevenLabs budget for this project: 0. Brandon, Dec 10, 2026, 3:57 PM MT: "Also hold off before spending any 11 lab credits please." and 5:23 PM MT: "we will create the music at a later stage." Dec 13, 2026, 12:40 PM MT: he said to go ahead and generate the film's audio and to let him review it before he approves it; he named no number, so the budget stays 0 and no call is made, not even a test, until he gives one (asked in every status since). Keep the ledger under "Sound" in `kit/PROGRESS.md`.
 - The planned sound is one generated music track fitted to the cut, with every cut and light cue on the beat. The brief that was drafted and never sent is `references/drafts/film-draft-02/composition-plan.draft.json`.
 - Sound never blocks a gate or changes a pixel. You cannot hear: measure timing; Brandon judges the sound.
 
