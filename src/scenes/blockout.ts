@@ -21,8 +21,9 @@ import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
 import type { BallStats } from '../world/ornaments/balls';
 import { roomSpace } from '../world/ornaments/roomSpace';
-import { buildBase, buildGifts, buildTopper, topperBoxOf } from '../world/trim/build';
-import { baseEdge, baseProfile, buildStandInGarland, packGifts, type StandInPart } from '../world/trim/standin';
+import { buildBase, buildGarland, buildGifts, buildTopper, topperBoxOf } from '../world/trim/build';
+import { baseEdge, baseProfile, type StandInPart } from '../world/trim/standin';
+import { packGifts } from './gifts';
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
 import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
@@ -360,6 +361,16 @@ export interface TrimCalls {
 }
 
 /**
+ * Row 121: what the scene tells the built tree besides its level, where the tree carries the name and not where it
+ * does not, so a tree without it is drawn as it was. In a drawn moment setRoomLight is told before setLevel, as a
+ * trimming is told (TrimCalls), with the same two shares the trimmings are handed.
+ */
+export interface TreeCalls {
+  /** The room's light apart from the tree's: the visitor's lamps as drawn now and the room's first switch, each a share (TrimCalls.setRoomLight). */
+  setRoomLight?(light: { lamps: number; fire: number }): void;
+}
+
+/**
  * What the scene hands a room each frame beside `setLevel`, and how it finds a room's pieces (kit/REQUESTS.md rows 30
  * and 31). A room that has a call is called; a room that has not is treated as before, so the stand-in room of today
  * draws what it drew.
@@ -393,18 +404,18 @@ export interface RoomCalls {
    * way (`setCapture`), whatever the level (kit/06-ASSETS.md: a full set for film and High), else the scene's level.
    */
   setQuality(level: LevelName): void;
+  /**
+   * Row 121: the detail number the tree is told by its setDetail (`levelAsk` of the quality level that stands), at
+   * the same moments: when a tree is built anew and on a change of level. A room built anew is told the number that
+   * stands as well, once after its build, so that no room is left without it.
+   */
+  setDetail(detail: number): void;
 }
 /** The room as the scene holds it: today's room, with each of the calls where the room has it. */
 export type RoomNow = StandInRoom & Partial<RoomCalls>;
 /** The strength of the tree's glow with its whole strand drawn at its steady glow. */
 export const TREE_GLOW_WHOLE = 1;
 
-/**
- * Is the strand drawn with its fine shapes (the bulb's rounded glass of twelve sides, its socket, its bent leads)?
- * In a macro shot of the film, the shots that look at one small thing from close by and carry a subject to keep
- * sharp (MACRO_SUBJECTS in src/film/cameras.ts): there a bulb is tens of pixels wide and the whole tree's shape,
- * a glass of five sides, shows its corners. Everywhere else, the app's own views among them, the whole tree's shape.
- */
 /**
  * Where the tree is told its leader ends in the drawing (kit/REQUESTS.md row 117): the foot of the topper's box
  * (topperBoxOf: the real star's or the stand-in's), metres over the tree's foot, or nothing for a moment with no
@@ -419,6 +430,12 @@ export function topperFootOf(tree: GrownTree, topper: { topper: string; topperSi
   return seat === null ? foot : Math.max(foot, seat);
 }
 
+/**
+ * Is the strand drawn with its fine shapes (the bulb's rounded glass of twelve sides, its socket, its bent leads)?
+ * In a macro shot of the film, the shots that look at one small thing from close by and carry a subject to keep
+ * sharp (MACRO_SUBJECTS in src/film/cameras.ts): there a bulb is tens of pixels wide and the whole tree's shape,
+ * a glass of five sides, shows its corners. Everywhere else, the app's own views among them, the whole tree's shape.
+ */
 export function fineBulbs(frame: Pick<FilmFrame, 'subject'> | null): boolean {
   return frame !== null && frame.subject !== null;
 }
@@ -498,7 +515,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   turned.name = 'turned with the tree';
   scene.add(turned);
   let tree: GrownTree = treeFor(first.species, first.heightFt);
-  let treeMesh: BuiltTree | null = null;
+  let treeMesh: (BuiltTree & TreeCalls) | null = null;
   let treeMeshes = 0;
   // The tree and topper the tree was last told the topper's foot for: a tree built anew is told again.
   let footTold: string | null = null;
@@ -716,6 +733,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       if (!s.bulbs.real) lifted = true;
     }
     const treeLevel = Math.min(1, level * 0.9 + (lifted ? 0.22 : 0.04) + thrown);
+    // Row 121: the room's light apart from the tree's, the two shares the trimmings are handed below, to a tree
+    // that carries the name; then its level, as before.
+    const lamps = Math.min(1, Math.max(0, lampsNow() / 100));
+    const fire = r.switches[0] ? 1 : 0;
+    treeMesh?.setRoomLight?.({ lamps, fire });
     treeMesh?.setLevel(treeLevel);
     // What hangs on the tree is drawn a little brighter than the twigs, so it reads against them.
     const dressed = Math.min(1, treeLevel + DRESSED_LIFT);
@@ -738,8 +760,6 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     // Row 106: what a trimming is told in a drawn moment before its level, each call where the part carries the
     // name (TrimCalls): the quality once after its build and on a change, then the turn and the room's light.
     const turn = turned.rotation.y;
-    const lamps = Math.min(1, Math.max(0, lampsNow() / 100));
-    const fire = r.switches[0] ? 1 : 0;
     const quality = roomSet();
     const tellTrim = (part: (StandInPart & TrimCalls) | null): void => {
       if (!part) return;
@@ -783,6 +803,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       // A tree built anew is told the detail of the quality level that stands, as a change of level tells the tree that stands.
       detailTold = levelAsk(config.levels, levelNow).detail;
       treeMesh.setDetail(detailTold);
+      // Row 121: the room that stands is told the same number at the same moment, where it carries the name.
+      room?.setDetail?.(detailTold);
       turned.add(treeMesh.group);
       // The tree's meshes are counted on the group the tree part hands back, as its triangles are the part's own
       // number: a tree with real needles is then counted right, whatever its meshes are named.
@@ -845,6 +867,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       // Row 92: a room just built is told its level here, before its `ready` is asked, where it has the call.
       roomTold = room.setQuality ? roomSet() : null;
       if (roomTold) room.setQuality?.(roomTold);
+      // Row 121: a room built anew is told the detail the tree was told, where it carries the name.
+      if (detailTold !== null) room.setDetail?.(detailTold);
       waitFor(room, roomKey);
     } else tellRoom();
     if (m.ornaments !== hung || treeKey !== hungOn) {
@@ -864,7 +888,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     // A part that is one piece is one design's or nobody's: the tree stands without it until its turn comes.
     const g = m.garland;
-    swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildStandInGarland(tree, g.garland, g.drape, g.rows)));
+    swap(garland, `${treeKey}|${g ? `${g.garland ?? ''}|${g.drape}|${g.rows}` : 'none'}`, () => (g === null || g.garland === null ? null : buildGarland(tree, g.garland, g.drape, g.rows)));
     const tp = m.topper;
     swap(topper, `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}`, () => (tp === null ? null : buildTopper(tree, tp.topper, tp.topperSize)));
     // The tree is told where the topper's sleeve begins, so its leader ends there in the drawing, and that it has
@@ -889,7 +913,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     swap(gifts, `${treeKey}|${bs ? `${bs.base}|${bs.gifts}|${bs.paper}` : 'none'}`, () => {
       if (bs === null || bs.gifts <= 0) return null;
       const paper = cat.papers.find((q) => q[0] === bs.paper) ?? cat.papers[0]!;
-      return buildGifts(tree, packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed), [paper[1], paper[2]]);
+      // Row 115: the boxes of the scene's one packing are drawn, their true tops; the readers take them as they stand.
+      return buildGifts(tree, packGifts(tree, baseEdge(baseProfile(bs.base, tree)), bs.gifts, config.seed).boxes, [paper[1], paper[2]]);
     });
     // The tree's own turn while it changes is added to the view's.
     turned.rotation.y = viewTurn(view) + (m.turn * Math.PI) / 180;
@@ -1133,6 +1158,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       if (treeMesh) {
         detailTold = levelAsk(config.levels, level).detail;
         treeMesh.setDetail(detailTold);
+        // Row 121: and the room, the same number at the same moment.
+        room?.setDetail?.(detailTold);
       }
       tellRoom();
     },

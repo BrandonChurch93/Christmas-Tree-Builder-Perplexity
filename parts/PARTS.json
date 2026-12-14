@@ -225,7 +225,7 @@
     "src/world/lights/strand.ts",
     "src/world/lights/standin.ts"
    ],
-   "standInHash": "4564bfecba8dd93199707e39eaf7eba1e8e773ed50f7166f264694ca3ca13f80",
+   "standInHash": "8a96f5103ab3af7d70fa6014e16208f97f5f992c61b2a3d6efe2e48ca35d13fa",
    "note": "One small unlit shape a bulb on a path wound round the outline."
   },
   {
@@ -237,7 +237,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "b4ed9c4b95ccfcc6043d82f6ca52c7ae41ca936bdd26b8cac4f124c076cd8884",
+   "standInHash": "4dbc746879ea1d1a2a7e5cc66f40cbdff5044762277f3b4aaffb7a2d3f5a9421",
    "note": "Not drawn: the path exists, the wire does not."
   },
   {
@@ -394,7 +394,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5530dbbc8f353cb2bcfe7ec641b27f0cd487c01d45b7c863270e59052fd12fd9",
+   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4",
    "note": "Plain boxes at the right size with the right openings. The blockout room's shell runs on past the room for the film's lenses (row 50): the floor, the ceiling and the side walls to 8.6 m deep, and the floor, the ceiling and the back wall 2.4 m under the left wall's line; the built room's shell follows sideways by the same reach and runs 4.5 m past the front by its own measure, closed by a front wall behind every lens; what is added takes the baked light of the nearest edge of the piece it lengthens, no bake. STOPGAP in the built room: the lamps' light come back off the ceiling and the walls is made by rule (baked.fillDark), not baked, in every state with the lamps on, the tree dark or lit; neither of those states is counted as done until a bake holds that light and the rule is struck. The room weighs its baked layers by one set of weights in all three states, and the tree's layer at 0.35 of its gain beside lamps at the evening setting (baked.beside). Known short with the lights out: the right drape and the rug, which nothing in the bake reaches then."
   },
   {
@@ -407,7 +407,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5530dbbc8f353cb2bcfe7ec641b27f0cd487c01d45b7c863270e59052fd12fd9",
+   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4",
    "note": "A plain box shown while its switch is on."
   },
   {
@@ -420,7 +420,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5530dbbc8f353cb2bcfe7ec641b27f0cd487c01d45b7c863270e59052fd12fd9",
+   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4",
    "note": "A plain box shown while its switch is on; nothing falls."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "53ab462f15c3318b458fc09012382f35c54ca3606ba48e48a548ae7118e21154",
+   "standInHash": "a26342cc5e25af6c17d1d6529734dfe1d6bb207a728bd3c3400fe1f458d22e42",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -593,7 +593,7 @@
    "files": [
     "src/world/lights/strand.ts"
    ],
-   "standInHash": "b4ed9c4b95ccfcc6043d82f6ca52c7ae41ca936bdd26b8cac4f124c076cd8884"
+   "standInHash": "4dbc746879ea1d1a2a7e5cc66f40cbdff5044762277f3b4aaffb7a2d3f5a9421"
   },
   {
    "id": "design-teardrop",
@@ -1282,7 +1282,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5530dbbc8f353cb2bcfe7ec641b27f0cd487c01d45b7c863270e59052fd12fd9"
+   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4"
   },
   {
    "id": "room-studio",
@@ -1294,7 +1294,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5530dbbc8f353cb2bcfe7ec641b27f0cd487c01d45b7c863270e59052fd12fd9"
+   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4"
   },
   {
    "id": "colour-wheel",
@@ -1306,7 +1306,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5530dbbc8f353cb2bcfe7ec641b27f0cd487c01d45b7c863270e59052fd12fd9",
+   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4",
    "note": "A plain box shown while its switch is on; it does not turn."
   },
   {
@@ -1319,7 +1319,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "5530dbbc8f353cb2bcfe7ec641b27f0cd487c01d45b7c863270e59052fd12fd9"
+   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4"
   },
   {
    "id": "ui-preloader",
@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "290afa7ca232eef8ba895387a346acf50c1b8bb2fe3261b19d3c2e8b72f43237",
+   "standInHash": "b6da11229fd120c2d266e9f8e49379adde59b02ea9eceaa5b5078206db85915e",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {

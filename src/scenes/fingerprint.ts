@@ -6,7 +6,8 @@ import { EXACT } from '../core/exact';
 import { hash01 } from '../core/random';
 import { windStrand, type Strand } from '../world/lights/strand';
 import { treeBytes } from '../world/tree/grow';
-import { baseEdge, baseProfile, layNamedGarland, packGifts } from '../world/trim/standin';
+import { baseEdge, baseProfile, layNamedGarland } from '../world/trim/standin';
+import { packGifts } from './gifts';
 import { changeTree } from './placing';
 import { themeDesign } from './themes';
 import { aroundFor, treeOf } from './trees';
@@ -162,7 +163,7 @@ export function placeMarks(cat: Catalogue, defaults: Defaults, seed: number): Pl
   for (const t of cat.themes) {
     const d = themeDesign(t.id, cat, defaults, seed);
     const tree = treeOf(d.species, d.heightFt, seed);
-    const gifts = packGifts(tree, baseEdge(baseProfile(d.base, tree)), d.gifts, seed);
+    const gifts = packGifts(tree, baseEdge(baseProfile(d.base, tree)), d.gifts, seed).standing;
     themes[t.id] = {
       tree: treeName(d.species, d.heightFt),
       at: d.ornaments.map((o) => o.at),
