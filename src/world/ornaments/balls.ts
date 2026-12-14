@@ -26,7 +26,7 @@ import { sampleShare } from '../../core/samplePattern';
 import { takeWithFarFir } from '../tree/fraser';
 // The look unit's pool of the strand's bulbs (row 95): cap, loop and hook read it by its own names.
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
-import { ballShape, hookFoot, hookShape } from './ballShape';
+import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
@@ -204,7 +204,7 @@ const unit = (v: V3): [number, number, number] => {
  */
 export function hookOf(ball: PlacedBall): PlacedHook {
   const H = ornamentSettings.hook;
-  const foot: V3 = [ball.centre[0], ball.centre[1] + ball.radius + hookFoot(ball.capRadius), ball.centre[2]];
+  const foot: V3 = [ball.centre[0], ball.centre[1] + ball.radius + hookFoot(ball.capRadius, ball.plainCap), ball.centre[2]];
   // A way across for a hook with no stem to follow: turned by the ball's own seed, the same every time.
   const quarter = ball.seed % 4;
   const own: V3 = quarter === 0 ? [1, 0, 0] : quarter === 1 ? [0.7071, 0, 0.7071] : quarter === 2 ? [0, 0, 1] : [-0.7071, 0, 0.7071];
@@ -230,7 +230,7 @@ export function hookRise(ball: PlacedBall): number {
   const H = ornamentSettings.hook;
   if (!ball.stem) return 0;
   const far = H.wire - ornamentSettings.stem - 2 * H.strand + H.curl;
-  const foot = ball.centre[1] + ball.radius + hookFoot(ball.capRadius);
+  const foot = ball.centre[1] + ball.radius + hookFoot(ball.capRadius, ball.plainCap);
   const dx = ball.stem.at[0] - ball.centre[0];
   const dz = ball.stem.at[2] - ball.centre[2];
   // A square root is the same in every browser; the built-in length is not (tests/exact.test.ts).
@@ -261,10 +261,34 @@ export function lacquerOf(colour: Rgb, finish: string = 'Mirror'): [number, numb
   return [L.gain * pow(hue[0], L.power), L.gain * pow(hue[1], L.power), L.gain * pow(hue[2], L.power)];
 }
 
+/** A ball's number is a whole number times this: the drawing takes the whole number back out of it. */
+const AGE_STEP = 0.37;
+
 /** The number a ball's pits, mottling, dust and press marks are laid by: its hang point's alone, so the same ball
  * of the same design wears the same marks at every frame, on every machine. No clock and no chance is in it. */
 export function ageSeedOf(ball: { seed: number }): number {
-  return (ball.seed % 997) * 0.37;
+  return (ball.seed % 997) * AGE_STEP;
+}
+
+/**
+ * The share of a Mercury ball's face that its worn lacquer takes (the pixels inside 0.85 of its radius, were the
+ * place turned to the lens): a number of the ball, between the least and the most of the settings, by the same
+ * hash the drawing takes it by, step for step in single precision, from the whole number the ball was given.
+ */
+export function wornShareOf(ball: { seed: number }): number {
+  const f = Math.fround;
+  const fract = (v: number): number => f(v - Math.floor(v));
+  const own = f((ball.seed % 997) * f(AGE_STEP));
+  let x = fract(f(own * f(0.1031)));
+  let y = fract(f(f(4.3) * f(0.103)));
+  let z = fract(f(f(5.1) * f(0.0973)));
+  const add = f(33.33);
+  const d = f(f(f(x * f(y + add)) + f(y * f(x + add))) + f(z * f(z + add)));
+  x = f(x + d);
+  y = f(y + d);
+  z = f(z + d);
+  const [least, most] = ornamentSettings.mercury.bare.share;
+  return least + (most - least) * fract(f(f(x + y) * z));
 }
 
 /** A drawn bulb as a ball is told of it: which mesh it is of, which bulb of that mesh, where it is and its half width. */
@@ -640,6 +664,12 @@ uniform vec3 uOldThin;   // a light lacquer lies thin: the lacquer's brightness 
 uniform vec3 uOldDeep;   // a deep lacquer lies thick: how many times over it colours, what it keeps, the share of the veil it has
 uniform vec3 uOldWall;   // the wall of clear glass round the silvering: the facing it begins at, how soft its edge, what it gives of the lacquer in the soft light
 uniform vec2 uOldEdge;   // the flaking along the silvering's edge: how far inside it reaches (in facing), how thick the spots stand there
+uniform vec4 uOldBare;   // its worn lacquer: the least and the most share of a ball's face it takes, the share of the soft copy the bare silver gives, how far its edge is torn (in its own half width)
+uniform vec4 uOldBareIs; // the cells of the tearing to the radius, how soft the edge, and how low and how high on the ball its middle lies (-1 the foot, 1 the top)
+uniform vec4 uOldSilver; // the grey of the bare silver, and how far the clouds push an island about in its cell
+uniform vec4 uOldIsles;  // the small islands round it: cells to the radius, share at the edge, half width in the cell, how far out the ring reaches (in the place's half width)
+uniform vec3 uOldLeft;   // the islands of lacquer left in it: cells to the radius, the share of cells that hold one, half width in the cell
+uniform vec4 uOldHaze;   // the haze at the shoulder: the heights it begins and is whole at, its cells to the radius, its share on the most worn ball
 uniform vec4 uOldChips;  // the chips of the lacquer: cells to the radius, share, half width, what they give of the uncoloured mirror
 uniform vec3 uOldRim;    // its rim, as uRim
 uniform vec4 uSatin;
@@ -651,6 +681,10 @@ uniform vec4 uGlitterHue; // the hue a flake lays on the light it gives back, ov
 uniform vec4 uGlitterOf; // the share of its light a flake gives back, how much of that uncoloured, the share of the room's soft light the lacquer under the flakes gives, how far one flake's brightness stands from another's
 uniform vec3 uBrass;
 uniform vec4 uBrassIs;
+uniform vec4 uTabs;     // the crown's tabs: how many round, the height of their tips, the height their slits end at, the height over which a tab narrows to its point
+uniform vec4 uTabsIs;   // a slit's half width, a point's half width, how flat a tab lies, what a cut narrower than a pixel takes
+uniform vec4 uPress;    // the pressing of a tab: how far its bosses turn the sheet, what the field loses, how far the grain turns it, pebbles to the radius
+uniform float uLoopKeeps; // what the crown's loop keeps of the brass
 uniform vec4 uDull;
 uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
 uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
@@ -770,6 +804,16 @@ vec3 room(vec3 from, vec3 way, float blur) {
     stride *= 1.45;
   }
   return mix(seen, uCrown.rgb, 1.0 - exp(-uCrown.a * inside));
+}
+
+// The pressing of one tab of the crown: how high the sheet stands, 0 the field and 1 a boss's top. at: across the
+// tab from -1 to 1 (slit to slit) and up it from 0 (its tip) to 1 (where the slits end). A leaf, a smaller one on
+// either side of it and a bud under it.
+float bosses(vec2 at) {
+  float h = 1.0 - smoothstep(0.1, 1.0, length((at - vec2(0.0, 0.64)) / vec2(0.24, 0.2)));
+  h = max(h, 0.8 * (1.0 - smoothstep(0.1, 1.0, length((vec2(abs(at.x), at.y) - vec2(0.42, 0.5)) / vec2(0.16, 0.14)))));
+  h = max(h, 0.8 * (1.0 - smoothstep(0.1, 1.0, length((at - vec2(0.0, 0.32)) / vec2(0.13, 0.1)))));
+  return h;
 }
 
 // The light that falls on a matte face from its own side of the room: five soft reads, one the way the face looks
@@ -950,6 +994,13 @@ float scuffLines(vec2 p, float wide, float seed) {
 }
 
 void main() {
+  // The ball's number comes to a pixel over a triangle, and may be a last place off from one pixel to the next. A
+  // hash of it moves by a few hundredths with that last place, so a speck whose cell's hash lies that near its
+  // share was there at one pixel and not at its neighbour, cut along the triangle; and a rule of the whole ball
+  // (how worn it is) could say most at one pixel and none at the next. So the whole number the ball was given is
+  // taken back out of it, and every seed of a hash is of that: the same at every pixel of the ball. The soft
+  // clouds read the number as it comes: a last place moves them by nothing that is seen.
+  float own = floor(vWhat.y / ${AGE_STEP} + 0.5) * ${AGE_STEP};
   vec3 eye = normalize(cameraPosition - vWorld);
   vec3 n = normalize(vNormal);
   // How far the face turns from one pixel to the next: about 1 on a wire three pixels wide, 0.1 on one thirty wide.
@@ -996,8 +1047,8 @@ void main() {
     float low = min(floor(level), uGlitter.w);
     float into = level < uGlitter.w ? smoothstep(0.0, 1.0, level - low) : 0.0;
     float cells = uGlitter.x * exp2(-low);
-    vec3 lit = flake(b, cells, px * cells, n, side, up, eye, vWhat.y + 13.0 * low);
-    if (into > 0.0) lit = mix(lit, flake(b, 0.5 * cells, 0.5 * px * cells, n, side, up, eye, vWhat.y + 13.0 * (low + 1.0)), into);
+    vec3 lit = flake(b, cells, px * cells, n, side, up, eye, own + 13.0 * low);
+    if (into > 0.0) lit = mix(lit, flake(b, 0.5 * cells, 0.5 * px * cells, n, side, up, eye, own + 13.0 * (low + 1.0)), into);
     // At the rim a flake is seen edge on and is narrower than a pixel whatever its cell: there too the flakes run
     // into their gleam.
     float off = max(smoothstep(uGlitter.w, uGlitter.w + 1.0, level), smoothstep(uGlitterRim.x, uGlitterRim.y, 1.0 - dot(n, eye)));
@@ -1038,7 +1089,9 @@ void main() {
     // is read from a soft copy; its thin places and its rim are the mirror's, by its own numbers.
     bool old = vWhat.z > 2.5;
     vec3 seen = room(vWorld, way, 0.0);
-    if (old) seen = mix(seen, room(vWorld, way, uOldMilk.y), uOldMilk.x);
+    // The soft copy is kept by itself: silver with its lacquer worn off reads the room from it alone.
+    vec3 dim = old ? room(vWorld, way, uOldMilk.y) : seen;
+    if (old) seen = mix(seen, dim, uOldMilk.x);
     seen += bulbs(way);
     vec3 soft = room(vWorld, n, uLods - 2.0);
     // Toward the rim the ball is seen through more of its lacquer.
@@ -1057,7 +1110,7 @@ void main() {
     float pitFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b * uPits.x)));
     // The pits stand in clusters, as M2 has them: a slow cloud says where they are many and where none.
     vec3 bp = vec3(0.6 * b.x + 0.8 * b.y, -0.48 * b.x + 0.36 * b.y + 0.8 * b.z, 0.64 * b.x - 0.48 * b.y + 0.6 * b.z);
-    float pit = pitFine * speck(bp * uPits.x, uPits.y * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uPits.z, vWhat.y);
+    float pit = pitFine * speck(bp * uPits.x, uPits.y * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uPits.z, own);
     col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), uPitKeeps, pit);
     if (old) {
       // The old silvering. Over all a veil of the room's soft light in the lacquer's own colour: the milk of O2's
@@ -1072,16 +1125,55 @@ void main() {
       float many = max(smoothstep(0.3, 0.7, cloud(b * 3.1 + vWhat.y * 1.9)), uOldEdge.y * flakes);
       float few = smoothstep(0.35, 0.7, cloud(b * 1.7 + vWhat.y * 2.7));
       vec3 fineOf = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldCells);
-      float gone = fineOf.x * speck(bq * uOldCells.x, uOldShare.x * many, uOldSize.x, vWhat.y + 21.0);
+      float gone = fineOf.x * speck(bq * uOldCells.x, uOldShare.x * many, uOldSize.x, own + 21.0);
       // The wider two are ragged: their places are pushed about by a cloud a little finer than they are.
       vec3 rag = vec3(cloud(b * uOldCells.z * 2.3 + vWhat.y + 3.0), cloud(b * uOldCells.z * 2.3 + vWhat.y + 11.0), cloud(b * uOldCells.z * 2.3 + vWhat.y + 19.0)) - 0.5;
       vec3 ragMid = vec3(cloud(b * uOldCells.y * 2.3 + vWhat.y + 5.0), cloud(b * uOldCells.y * 2.3 + vWhat.y + 13.0), cloud(b * uOldCells.y * 2.3 + vWhat.y + 23.0)) - 0.5;
-      gone = max(gone, fineOf.y * speck(bp * uOldCells.y + 0.5 * ragMid, uOldShare.y * many, uOldSize.y, vWhat.y + 37.0));
-      gone = max(gone, fineOf.z * speck(bq.zxy * uOldCells.z + 0.7 * rag, uOldShare.z * few, uOldSize.z, vWhat.y + 53.0));
+      gone = max(gone, fineOf.y * speck(bp * uOldCells.y + 0.5 * ragMid, uOldShare.y * many, uOldSize.y, own + 37.0));
+      gone = max(gone, fineOf.z * speck(bq.zxy * uOldCells.z + 0.7 * rag, uOldShare.z * few, uOldSize.z, own + 53.0));
       col = mix(col, soft * pow(vLacquer, vec3(uOldGone.y)) * uOldGone.x, gone);
+      // The worn lacquer of O1's fourth tile: one ragged place where the lacquer is gone and the silver stands
+      // bare, grey and dull. How much of it a ball has is a number of the ball, and so is where it lies; the
+      // place is as wide as a round patch that fills that share of the ball's face inside 0.85 of its radius.
+      // Its wear and where that lies are of the ball's whole number (own, at the head of main): the same at every
+      // pixel of the ball.
+      float wear = mix(uOldBare.x, uOldBare.y, hash3(vec3(own, 4.3, 5.1)));
+      float reach = asin(sqrt(clamp(0.7225 * wear, 0.0, 1.0)));
+      float about = 6.2832 * hash3(vec3(own, 8.3, 3.3));
+      float high = mix(uOldBareIs.z, uOldBareIs.w, hash3(vec3(own, 3.9, 6.5)));
+      vec3 mid = vec3(cos(about) * sqrt(1.0 - high * high), high, sin(about) * sqrt(1.0 - high * high));
+      float far = acos(clamp(dot(b, mid), -1.0, 1.0)) / max(reach, 1e-3);
+      // Its edge is torn by clouds at three widths, so that islands of silver stand off it and bays of lacquer
+      // reach into it. A cloud finer than two pixels to its cell is left out (its mean stands for it), so that a
+      // far ball's place has a plainer edge and no weave of half seen cells.
+      vec2 tornFine = 1.0 - smoothstep(0.25, 0.5, length(fwidth(b)) * uOldBareIs.x * vec2(2.6, 6.5));
+      float torn = 0.55 * cloud(b * uOldBareIs.x + vWhat.y + 40.0) + 0.3 * mix(0.5, cloud(b * uOldBareIs.x * 2.6 + vWhat.y + 47.0), tornFine.x) + 0.15 * mix(0.5, cloud(b * uOldBareIs.x * 6.5 + vWhat.y + 59.0), tornFine.y);
+      float field = far + uOldBare.w * (2.0 * torn - 1.0);
+      // The edge is as soft as the settings say and no narrower than a pixel, and never wider than a quarter of
+      // the place's half width: the lacquer beyond it is whole.
+      float edge = uOldBareIs.y + min(0.5 * fwidth(field), 0.25);
+      float bare = step(1e-3, wear) * (1.0 - smoothstep(1.0 - edge, 1.0 + edge, field));
+      // Small islands of silver in a ring round it, pushed about by the widest spots' clouds (the finer ones would
+      // be finer than a far ball's pixels and make a weave of them), and a haze of them at the shoulder, on a worn
+      // ball alone: where the share of cells is none, no cell is asked (one in two thousand would answer).
+      float ring = step(1e-3, wear) * (1.0 - smoothstep(1.0, 1.0 + uOldIsles.w, far));
+      float isleFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldIsles.x);
+      bare = max(bare, isleFine * step(1e-3, ring) * speck(bq.yzx * uOldIsles.x + uOldSilver.w * rag, uOldIsles.y * ring, uOldIsles.z, own + 83.0));
+      float hazeFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldHaze.z);
+      float haze = smoothstep(uOldHaze.x, uOldHaze.y, b.y) * wear / max(uOldBare.y, 1e-3);
+      bare = max(bare, hazeFine * step(1e-3, haze) * speck(bp.zxy * uOldHaze.z, uOldHaze.w * haze, uOldIsles.z, own + 97.0));
+      // The spots stay in it as islands of lacquer. The bare silver is no mirror: it is a dull face, lit by what
+      // falls on it from all its side of the room (as the crown's sheet is, so it is not black where it faces a
+      // dark place), with a share of the soft copy, in its own grey, under the face of the glass.
+      // Islands of lacquer are left in it too, small and many, ragged as the spots are.
+      float leftFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldLeft.x);
+      bare *= 1.0 - leftFine * speck(bq.zxy * uOldLeft.x + uOldSilver.w * rag.zxy, uOldLeft.y, uOldLeft.z, own + 89.0);
+      bare *= 1.0 - gone;
+      // The bare silver is thin where the silvering is thin: the slow clouds darken it as they do the mirror.
+      if (bare > 0.0) col = mix(col, seen * face + (1.0 - face) * uOldSilver.rgb * (1.0 - thin.y * smoothstep(0.35, 0.8, m)) * mix(fallsOn(vWorld, n, uLods - 1.0), dim, uOldBare.z), bare);
       // Chips where the lacquer is gone and the silver shows uncoloured: the white specks of O3's drop.
       float chipFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(b)) * uOldChips.x);
-      float chip = chipFine * speck(bp.yzx * uOldChips.x, uOldChips.y, uOldChips.z, vWhat.y + 71.0);
+      float chip = chipFine * speck(bp.yzx * uOldChips.x, uOldChips.y, uOldChips.z, own + 71.0);
       col = mix(col, (seen + soft) * uOldChips.w, chip);
       // The silvering stands inside a wall of clear glass: outside its edge the ball is the glass and its lacquer.
       // It mirrors the room as plain glass does and shows the lacquer in the room's soft light.
@@ -1093,7 +1185,7 @@ void main() {
     float band = smoothstep(uDustAt.x, uDustAt.y, b.y);
     float lies = uDust.y * band * band;
     float dustFine = 1.0 - smoothstep(0.12, 0.45, length(fwidth(lay)));
-    float dust = dustFine * max(dustSpecks(lay, lies, uDust.z, vWhat.y + 3.1), uHair.w * dustHairs(lay * uHair.x + 4.7, uHair.y * band, uHairIs, vWhat.y + 8.7));
+    float dust = dustFine * max(dustSpecks(lay, lies, uDust.z, own + 3.1), uHair.w * dustHairs(lay * uHair.x + 4.7, uHair.y * band, uHairIs, own + 8.7));
     col = mix(col, soft * uDust.w, dust);
   } else {
     // The pressed brass sheet, the brass wire of the loop, the steel wire of the hook. The sheet is dull: most of
@@ -1108,9 +1200,61 @@ void main() {
     vec4 dull = cup ? vec4(uCupIs.y, uCupIs.z, uDull.z, uCupIs.w) : uDull;
     float rough = sheet ? (cup ? uCupIs.x : uBrassIs.x) : (steel ? uSteel.a : uBrassIs.y);
     float up = n.y;
+    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal *= uLoopKeeps;
     if (sheet) {
       float mark = sin(vField.y * uBrassIs.z + 3.0 * sin(atan(vField.z, vField.x) * 5.0 + vWhat.y));
       n = normalize(n + vec3(0.0, uBrassIs.w * mark, 0.0));
+    }
+    // The crown's skirt is cut into tabs (O1): thin slits from the tips nearly to the rim, each tab narrowed to a
+    // point at its tip, flat, and pressed. All of it is a rule on the round sheet: no corner more. vField is the
+    // cap's own place, in its radii, its height over the ball's top.
+    float pressed = 1.0;
+    if (sheet && !cup && vField.y < uTabs.z + 0.04 && uTabs.x > 0.5) {
+      float out1 = length(vField.xz);
+      float turnOf = atan(vField.z, vField.x) * uTabs.x / 6.2831853;
+      // Across the tab: 0 at its middle, half a tab at the slit, in turns of a tab and then in cap radii.
+      float g = fract(turnOf + 0.5) - 0.5;
+      float half1 = 3.14159265 / uTabs.x * out1;
+      float across = abs(g) * 2.0 * half1;
+      float high = vField.y - uTabs.y;
+      // How wide the tab is at this height: whole less the slit, narrowed to its point over the tip.
+      float wide = mix(uTabsIs.y, half1 - uTabsIs.x, smoothstep(0.0, 1.0, clamp(high / uTabs.w, 0.0, 1.0)));
+      // Over the slits' end the sheet is whole. d: how far inside the sheet this place is (under 0: in a cut).
+      float d = vField.y > uTabs.z ? length(vec2(max(half1 - across - uTabsIs.x, 0.0), vField.y - uTabs.z)) : wide - across;
+      float px = max(length(fwidth(vField)), 1e-5);
+      float gap = 2.0 * (half1 - wide);
+      // Between the points the sheet is cut through and the neck of glass shows; over them the slit is the dark
+      // inside of the cap, where no light comes. A cut narrower than a pixel is a dark line as much fainter.
+      if (d < 0.0 && high < 0.7 * uTabs.w && gap > 1.5 * px) discard;
+      pressed *= 1.0 - uTabsIs.w * clamp(0.5 - d / px, 0.0, 1.0) * min(1.0, gap / px);
+      // The cut's edge is a dark line where it is wide enough to be seen.
+      pressed *= mix(1.0, 0.75 + 0.25 * smoothstep(0.0, 0.03, d), 1.0 - smoothstep(0.3, 1.0, px / 0.03));
+      // A tab lies flat: the way it faces is turned toward its middle's.
+      vec3 upright = vShape.xyz;
+      vec3 along = normalize(cross(n, upright));
+      // Under the rim's band the wall is round again: the tab's own look dies out there and at its edge.
+      float tab = (1.0 - smoothstep(uTabs.z - 0.08, uTabs.z, vField.y)) * smoothstep(0.0, 0.035, d);
+      float lean = g * 6.2831853 / uTabs.x * uTabsIs.z * (1.0 - smoothstep(uTabs.z - 0.08, uTabs.z + 0.04, vField.y));
+      n = normalize(n * cos(lean) - along * sin(lean));
+      // The pressing: a figure of four bosses raised from a field.
+      // A pressing finer than a pixel is left out and its mean kept.
+      vec2 at = vec2(g * 2.0, clamp(high / max(uTabs.z - uTabs.y, 1e-3), 0.0, 1.0));
+      float fine = 1.0 - smoothstep(0.03, 0.09, px);
+      vec2 e = vec2(0.03, 0.0);
+      float h0 = bosses(at);
+      vec2 slope = vec2(bosses(at + e.xy) - h0, bosses(at + e.yx) - h0) / e.x;
+      n = normalize(n - tab * fine * uPress.x * (slope.x * along + slope.y * upright));
+      // The field holds the dark and the bosses' tops are rubbed bright; 0.94 of a tab is field, and the mean is
+      // kept, so that a cap too far for its pressing to be drawn is of the sheet's own colour.
+      pressed *= mix(1.0, (1.0 - uPress.y * (1.0 - h0)) / (1.0 - uPress.y * 0.94), tab * fine);
+    }
+    if (sheet && !cup) {
+      // The die's pebbling, all over the crown.
+      float grainFine = 1.0 - smoothstep(0.2, 0.55, length(fwidth(vField)) * uPress.w);
+      vec3 pebble = smoothstep(0.3, 0.7, vec3(cloud(vField * uPress.w + vWhat.y), cloud(vField * uPress.w + vWhat.y + 17.0), cloud(vField * uPress.w + vWhat.y + 31.0))) - 0.5;
+      n = normalize(n + grainFine * uPress.z * pebble);
+      // A pebble's top is rubbed bright and the pit beside it holds the dark: the mean is kept.
+      pressed *= 1.0 + grainFine * uPress.z * 2.0 * pebble.x;
     }
     float facing = max(dot(n, eye), 0.0);
     // A wire is thinner than a few pixels: its edge, where the glancing light would be a whole bulb, is held back,
@@ -1133,7 +1277,8 @@ void main() {
       light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);
       face *= 1.0 - share;
     }
-    col = light * mix(metal, vec3(1.0), face);
+    keeps *= pressed;
+    col = light * pressed * mix(metal, vec3(1.0), face);
     // The strand's bulbs light the brass and the wire near them, read from the pool. The ball with its own picture
     // reads none of it in its wire, its hook and its plain cup: its picture holds the bulbs, and a bulb reaches a
     // ball from one place only. Its crown's matte sheet alone takes a share of the pool there (uMatte.z): a bulb
@@ -1157,7 +1302,7 @@ void main() {
       // beside, some bright and some dark. A line thinner than a pixel is drawn a pixel wide and as much fainter,
       // and none at all from far off.
       vec2 at = vec2(atan(vField.z, vField.x), vField.y);
-      float turned = at.x - (hash3(vec3(vWhat.y, 3.3, 8.1)) - 0.5) * 6.2831853;
+      float turned = at.x - (hash3(vec3(own, 3.3, 8.1)) - 0.5) * 6.2831853;
       turned -= 6.2831853 * floor(turned / 6.2831853 + 0.5);
       vec2 from = vec2(turned, at.y - 0.5 * (uScratchIs.x + uScratchIs.y));
       float haze = (1.0 - smoothstep(0.45, 1.0, length(from / uScuff.xy))) * smoothstep(0.2, 0.55, cloud(vField * 6.0 + vWhat.y * 0.9));
@@ -1165,14 +1310,14 @@ void main() {
       float px = length(fwidth(vField));
       float wide = max(uScratch.z, px);
       float fine = uScratch.z / wide * (1.0 - smoothstep(2.0, 5.0, px / uScratch.z));
-      vec2 mark = scratches(at, wide, vWhat.y) * vec2(fine, 1.0);
+      vec2 mark = scratches(at, wide, own) * vec2(fine, 1.0);
       col = mix(col, mark.y > 0.5 ? room(vWorld, n, uLods - 1.0) * metal * uScuff.w : col * uScuff.z, mark.x);
-      col = mix(col, col * uScuff.z, fine * scuffLines(from, wide, vWhat.y));
+      col = mix(col, col * uScuff.z, fine * scuffLines(from, wide, own));
     }
     if (sheet) {
       // Dust lies on the cap's own top as on the shoulder.
       vec2 lay = vField.xz * uDust.x;
-      float dust = (1.0 - smoothstep(0.12, 0.45, length(fwidth(lay)))) * dustSpecks(lay, uDust.y * smoothstep(0.6, 0.9, up), uDust.z, vWhat.y + 5.9);
+      float dust = (1.0 - smoothstep(0.12, 0.45, length(fwidth(lay)))) * dustSpecks(lay, uDust.y * smoothstep(0.6, 0.9, up), uDust.z, own + 5.9);
       col = mix(col, room(vWorld, n, uLods - 2.0) * uDust.w, dust);
     }
   }
@@ -1355,6 +1500,12 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uOldDeep: { value: new THREE.Vector3(S.mercury.thick.over, S.mercury.thick.keeps, S.mercury.thick.veil) },
     uOldWall: { value: new THREE.Vector3(S.mercury.wall.from, S.mercury.wall.soft, S.mercury.wall.gives) },
     uOldEdge: { value: new THREE.Vector2(S.mercury.wall.flakes, S.mercury.wall.thick) },
+    uOldBare: { value: new THREE.Vector4(S.mercury.bare.share[0], S.mercury.bare.share[1], S.mercury.bare.mirror, S.mercury.bare.torn) },
+    uOldBareIs: { value: new THREE.Vector4(S.mercury.bare.cells / 2, S.mercury.bare.edge, S.mercury.bare.at[0], S.mercury.bare.at[1]) },
+    uOldSilver: { value: new THREE.Vector4(...S.mercury.bare.silver, S.mercury.bare.isles.rag) },
+    uOldIsles: { value: new THREE.Vector4(S.mercury.bare.isles.cells / 2, S.mercury.bare.isles.share, S.mercury.bare.isles.size, S.mercury.bare.isles.ring) },
+    uOldLeft: { value: new THREE.Vector3(S.mercury.bare.left.cells / 2, S.mercury.bare.left.share, S.mercury.bare.left.size) },
+    uOldHaze: { value: new THREE.Vector4(S.mercury.bare.haze.from, S.mercury.bare.haze.to, S.mercury.bare.haze.cells / 2, S.mercury.bare.haze.share) },
     uOldChips: { value: new THREE.Vector4(S.mercury.chips.cells / 2, S.mercury.chips.share, S.mercury.chips.size, S.mercury.chips.gives) },
     uOldRim: { value: new THREE.Vector3(S.mercury.rim.wide, S.mercury.rim.deep, S.mercury.rim.keeps) },
     uSatin: { value: new THREE.Vector4(S.satin.gleam, S.satin.soft, S.satin.white[0], S.satin.white[1]) },
@@ -1370,6 +1521,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uGlitterOf: { value: new THREE.Vector4(S.glitter.gives, S.glitter.white, S.glitter.soft, S.glitter.spark) },
     uBrass: { value: new THREE.Vector3(...brass.colour) },
     uBrassIs: { value: new THREE.Vector4(brass.capRough, brass.wireRough, S.brass.marks, S.brass.marksTurn) },
+    uTabs: { value: new THREE.Vector4(S.cap.tabs.count, -S.cap.under, slitTop(), S.cap.tabs.tip) },
+    uTabsIs: { value: new THREE.Vector4(S.cap.tabs.slit, S.cap.tabs.point, S.cap.tabs.facet, S.cap.tabs.dark) },
+    uPress: { value: new THREE.Vector4(S.cap.press.turn, S.cap.press.hollow, S.cap.press.grain, S.cap.press.grainCells) },
+    uLoopKeeps: { value: brass.wire },
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
     uCup: { value: new THREE.Vector3(...brass.cup.colour) },
     uCupIs: { value: new THREE.Vector4(brass.cup.rough, brass.cup.soft, brass.cup.patina, brass.cup.softKeeps) },

@@ -5,7 +5,8 @@
 import * as exact from '../core/exact';
 import type { Config } from '../core/config';
 import { growTree, type GrownTree } from '../world/tree/grow';
-import { baseEdge, baseProfile, packGifts, type Gift } from '../world/trim/standin';
+import { baseEdge, baseProfile, type Gift } from '../world/trim/standin';
+import { packGifts } from './gifts';
 import { crownRings, type Ring } from './whole';
 
 /** The ruling's own numbers: what stands on the floor keeps this much more than the base and the gifts reach. */
@@ -73,7 +74,7 @@ export function treeNeeds(config: Config): TreeNeeds {
         baseTop = Math.max(baseTop, profile.height);
         base = Math.max(base, edge);
         for (let count = cat.gifts.min; count <= cat.gifts.max; count += 1) {
-          for (const g of packGifts(tree, edge, count, config.seed)) {
+          for (const g of packGifts(tree, edge, count, config.seed).standing) {
             giftTop = Math.max(giftTop, g.height);
             for (const [x, z] of corners(g)) {
               const bearing = exact.atan2(x, z);

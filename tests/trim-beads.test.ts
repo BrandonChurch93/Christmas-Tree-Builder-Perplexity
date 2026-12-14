@@ -300,11 +300,12 @@ describe('the garland\'s door', () => {
     }
   });
 
-  it('hands the beads with the word on: one mesh, a bead on every laid piece, the stand-in\'s own count', () => {
+  it('hands the beads with the word on: one mesh, a bead on every laid piece, the stand-in\'s own count (Swag\'s beads: the count of the one string wound aslant)', () => {
     for (const drape of DRAPES) {
       for (const rows of ROWS) {
         setTrimLook(false);
-        const standIn = buildGarland(tree, 'Crystal Beads', drape, rows);
+        // Swag's beads do not stand on the stand-in's rings (decision (102)): they are the string the stand-in lays for Spiral.
+        const standIn = buildGarland(tree, 'Crystal Beads', drape === 'Swag' ? 'Spiral' : drape, rows);
         setTrimLook(true);
         const real = buildGarland(tree, 'Crystal Beads', drape, rows) as RealBeads;
         const name = `${drape} ${rows} rows`;

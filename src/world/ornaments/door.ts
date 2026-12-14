@@ -65,6 +65,15 @@ export function showLook(design: string | null): { finish: string; colour: strin
   return row ? { finish: row.finish, colour: row.colour, size: row.size } : null;
 }
 
+/**
+ * The number the marks of the door's ball are laid by: the door's one number, or in the finish Mercury the own
+ * number of a design whose approved picture is not worn (ornamentSettings.door.shown).
+ */
+export function doorSeed(drew: { design: string | null; finish: string }): number {
+  const D = ornamentSettings.door;
+  return (drew.finish === 'Mercury' && drew.design !== null ? D.shown[drew.design] : undefined) ?? D.seed;
+}
+
 /** What the door answers to what is asked, by the catalogue and the list of what is built (the settings' own list when none is handed). */
 export function doorAnswer(ask: DoorAsk, cat: DoorCatalogue, built: typeof ornamentSettings.built = ornamentSettings.built): DoorAnswer {
   const D = ornamentSettings.door;

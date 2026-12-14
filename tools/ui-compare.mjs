@@ -27,6 +27,9 @@ const CLASSIC = 'Classic Red and Gold';
 // `counts` are the ornaments and lights on the tree the approved picture shows where they are not the look's own (the
 // bare tree on the Tree step, lights alone on the Lights step): our page is opened again on the look's design with
 // that many of each, as a visit opens on its saved design, so the count at the foot reads as the approved one does.
+// The classic look's own amount is 600 since decision (100); the approved pictures of the Lights step show 400, so the
+// five of them keep 400 here. The other pictures of the classic look are compared on the look's own design: there our
+// page says 600 where the approved picture says 400 (the counts at the foot and the words under a photo).
 const PICTURES = [
   { key: 'UI-N1', size: LAPTOP, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true, near: [924, 340] },
   { key: 'UI-N2', size: LAPTOP, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'], counts: [0, 400] },

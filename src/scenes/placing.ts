@@ -14,7 +14,9 @@ import { hash01 } from '../core/random';
 import { wireNear, WIRE_WIDTH, type Strand } from '../world/lights/strand';
 import { hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
-import { baseSwept, garlandNear, giftsSwept, type BaseProfile, type GarlandPiece, type GarlandRun, type Gift } from '../world/trim/standin';
+import type { laidAsked } from '../world/trim/beadRest';
+import { garlandNearOf } from '../world/trim/build';
+import { baseSwept, giftsSwept, type BaseProfile, type GarlandPiece, type Gift } from '../world/trim/standin';
 
 /** What is hung, without where. */
 export type Kind = Omit<Ornament, 'at'>;
@@ -97,7 +99,8 @@ export interface Around {
   readonly strand: Strand | null;
   readonly base: BaseProfile | null;
   readonly gifts: readonly Gift[];
-  readonly garland: { readonly run: GarlandRun; readonly piece: GarlandPiece } | null;
+  /** The garland as it is laid, with the drape and the rows it was asked with: what its real piece is known by where it hangs otherwise than its stand-in. */
+  readonly garland: { readonly run: ReturnType<typeof laidAsked>; readonly piece: GarlandPiece } | null;
 }
 
 /** Nothing round the tree but the strand, or nothing at all: for a caller that asks about the wire alone. */
@@ -134,7 +137,7 @@ export function onTrim(tree: GrownTree, around: Around, cat: Catalogue, o: Pick<
     const near =
       (base !== null && baseSwept(base, room, ORNAMENT_GAP)) ||
       giftsSwept(gifts, room, ORNAMENT_GAP) ||
-      (garland !== null && garlandNear(garland.run, garland.piece, room, ORNAMENT_GAP));
+      (garland !== null && garlandNearOf(tree, garland.run, garland.piece, room, ORNAMENT_GAP));
     states[o.at] = near ? 2 : 1;
   }
   return states[o.at] === 2;

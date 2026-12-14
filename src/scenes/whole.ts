@@ -6,7 +6,8 @@
 // interface asks for to keep its words off the tree.
 import * as exact from '../core/exact';
 import { topperBoxOf } from '../world/trim/build';
-import { STAND, baseEdge, baseProfile, packGifts } from '../world/trim/standin';
+import { STAND, baseEdge, baseProfile } from '../world/trim/standin';
+import { packGifts } from './gifts';
 import { LIMB_FLOATS, TWIG_FLOATS, type GrownTree } from '../world/tree/grow';
 import { placeInFilmFrame, type FilmCamera } from '../film/cameras';
 import type { PhotoWhole } from './framing';
@@ -16,7 +17,7 @@ import type { PhotoWhole } from './framing';
  * stands above the leader, and the floor is the tree stand's own.
  */
 export function photoWholeOf(
-  tree: Pick<GrownTree, 'height' | 'lowest'>,
+  tree: GrownTree,
   topper: { topper: string; topperSize: string } | null,
   base: { base: string; gifts: number } | null,
   seed: number,
@@ -27,7 +28,7 @@ export function photoWholeOf(
     const edge = baseEdge(baseProfile(base.base, tree));
     floor = Math.max(floor, edge);
     // A gift may be turned any way: its farthest corner is taken.
-    for (const g of packGifts(tree, edge, base.gifts, seed)) floor = Math.max(floor, exact.hypot(g.x, g.z) + exact.hypot(g.width, g.depth) / 2);
+    for (const g of packGifts(tree, edge, base.gifts, seed).standing) floor = Math.max(floor, exact.hypot(g.x, g.z) + exact.hypot(g.width, g.depth) / 2);
   }
   return { above, floor };
 }
@@ -114,7 +115,7 @@ export function wholeRings(
     rings.push({ y: 0, r: edge }, { y: profile.height, r: edge });
     let reach = 0;
     let tall = 0;
-    for (const g of packGifts(tree, edge, base.gifts, seed)) {
+    for (const g of packGifts(tree, edge, base.gifts, seed).standing) {
       reach = Math.max(reach, exact.hypot(g.x, g.z) + exact.hypot(g.width, g.depth) / 2);
       tall = Math.max(tall, g.height);
     }

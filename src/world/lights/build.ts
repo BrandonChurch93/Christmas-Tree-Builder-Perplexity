@@ -9,7 +9,7 @@
 // that is not drawn has a matrix of nothing. Sockets and wire hang under that mesh as its children.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { lookSettings } from '../../core/lookSettings';
+import { lookOn, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import type { GrownTree } from '../tree/grow';
@@ -230,6 +230,17 @@ void main() {
   vAlong = position.y / uHalf;
   gl_Position = projectionMatrix * mv;
 }`;
+
+/**
+ * The glass's vertex shader with the look word `glow` on (lookSettings.lights.glowTrial): the same, but a far
+ * glass is drawn uSwell.x times its size, coming back to its own between uSwell.y and uSwell.z pixels of width.
+ */
+const GLASS_VERTEX_GLOW = GLASS_VERTEX
+  .replace('uniform float uLeast;', 'uniform float uLeast;\nuniform vec3 uSwell;')
+  .replace(
+    'vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * grow, 1.0);',
+    'float swell = 1.0 + (uSwell.x - 1.0) * (1.0 - smoothstep(uSwell.y, uSwell.z, across * grow));\n  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * (grow * swell), 1.0);',
+  );
 
 const GLASS_FRAGMENT = /* glsl */ `
 uniform float uBody;
@@ -715,9 +726,10 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uNearCore: { value: new THREE.Vector2(M.near.filamentTight, M.near.pale) },
       uFilament: { value: new THREE.Vector3(M.near.filamentAt, M.near.filamentSize, M.near.filament) },
     },
-    vertexShader: GLASS_VERTEX,
+    vertexShader: lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX,
     fragmentShader: GLASS_FRAGMENT,
   });
+  if (lookOn('glow')) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
   const mesh = new THREE.InstancedMesh(glass, glassMaterial, Math.max(1, count));
   mesh.count = count;
   mesh.name = 'bulbs';
