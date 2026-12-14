@@ -10,6 +10,8 @@ import {
   MADE_LINES,
   MEGABYTE,
   READ_WORDS,
+  STILL_ASK,
+  STILL_FRAMES,
   budgetAsked,
   budgetCard,
   budgetFromAddress,
@@ -21,7 +23,10 @@ import {
   judgedOf,
   madeLines,
   megabytes,
+  memoryAsHeld,
+  oneSample,
   pixelOf,
+  stillTold,
   watchContexts,
   watchCount,
   type LevelReading,
@@ -446,26 +451,94 @@ describe('the page', () => {
     const context = Object.create(proto) as object;
     budget.watch({ info, getContext: () => context, domElement: { width: 20, height: 10 } });
     info.render.calls += 2;
-    expect(budget.frame()).toEqual({ drawCalls: 5, triangles: 7, passes: 0 });
-    expect(page.__CTB_BUDGET!.report()).toMatchObject({ frameCount: 1, frames: [{ drawCalls: 5, triangles: 7, passes: 0 }], held: null, canvas: { width: 20, height: 10 } });
+    // A frame says the samples it was asked with and when it was closed, beside its count (row 129).
+    const closed = budget.frame()!;
+    expect(closed).toMatchObject({ drawCalls: 5, triangles: 7, passes: 0, samples: 1 });
+    expect(typeof closed.at).toBe('number');
+    expect(page.__CTB_BUDGET!.report()).toMatchObject({ frameCount: 1, frames: [{ drawCalls: 5, triangles: 7, passes: 0, samples: 1 }], held: null, canvas: { width: 20, height: 10 }, still: null, stillFrames: 0 });
   });
 
-  it('holds what a machine with a card holds when its address says budget=card: the scene\'s picture is smoothed', () => {
+  it('budget=card names the page measured as a card holds it and changes nothing the page draws (row 129)', () => {
     expect(budgetCard('?budget')).toBe(false);
     expect(budgetCard('?level=high&budget=card')).toBe(true);
     expect(budgetFromAddress('?budget', {}, {})!.card).toBe(false);
     expect(budgetFromAddress('?budget=card', {}, {})!.card).toBe(true);
+    // The word no longer sets the renderer's smoothOne: such a page made buffers no visitor's page makes.
     const main = readFileSync('src/main.ts', 'utf8');
-    const line = 'if (budget?.card) renderer.smoothOne = true;';
-    expect(main.split(line).length - 1).toBe(1);
-    expect(main.indexOf(line)).toBeGreaterThan(main.indexOf('budget?.watch(renderer.gl);'));
-    expect(main.indexOf(line)).toBeLessThan(main.indexOf('const loop = (now: number)'));
+    expect(main).not.toContain('smoothOne');
+    expect(main).not.toContain('budget?.card');
     // The judged verdict is the card's, read over sixteen frames at rest; the page as this machine draws it is told.
     const tool = readFileSync('tools/measure-budget.mjs', 'utf8');
     expect(tool).toContain('const REST_FRAMES = 16;');
     expect(tool).toContain("budget${card ? '=card' : ''}");
     expect(tool).toContain('const verdict = verdictFor(record.levels);');
     expect(tool).toContain('return verdict.code;');
+  });
+
+  it('the still\'s count is set while the page runs, by the page\'s own entry (row 129)', () => {
+    const page: { __CTB_BUDGET?: { still(count: number | null): number | null; report(): { still: number | null; stillFrames: number } } } = {};
+    const budget = budgetFromAddress('?budget=card', {}, page)!;
+    expect(page.__CTB_BUDGET!.report()).toMatchObject({ still: null, stillFrames: 0 });
+    expect(page.__CTB_BUDGET!.still(1)).toBe(1);
+    expect(budget.report().still).toBe(1);
+    expect(page.__CTB_BUDGET!.still(STILL_ASK)).toBe(2);
+    expect(budget.report().still).toBe(2);
+    expect(() => page.__CTB_BUDGET!.still(5)).toThrow();
+    expect(budget.report().still).toBe(2);
+    expect(page.__CTB_BUDGET!.still(null)).toBeNull();
+    // The tool holds the still off from the page's opening, asks it after the hold and reads the memory after its frames.
+    const tool = readFileSync('tools/measure-budget.mjs', 'utf8');
+    const off = tool.indexOf('window.__CTB_BUDGET.still(1) === 1');
+    const hold = tool.indexOf('const read = await framesAtRest(cap.page');
+    const after = tool.indexOf('await stillAfterHold(cap.page, STILL.ask, STILL.frames');
+    expect(off).toBeGreaterThan(-1);
+    expect(hold).toBeGreaterThan(off);
+    expect(after).toBeGreaterThan(hold);
+    expect(tool).toContain('const held = (still?.report ?? report).held;');
+    expect(tool).toContain('const rest = card ? STILL.oneSample(read.rest) : read.rest;');
+    expect(tool).toContain('STILL.memoryAsHeld(!!r.card, r.asked, r.still)');
+    expect(tool).not.toContain('samplesMost > 1');
+  });
+
+  it('judges frames of one sample, and tells a still frame\'s own count and time beside them', () => {
+    const frames = [
+      { drawCalls: 210, triangles: 1000, passes: 9, samples: 1, at: 100 },
+      { drawCalls: 212, triangles: 1010, passes: 9, at: 300 },
+      { drawCalls: 418, triangles: 2000, passes: 17, samples: 2, at: 700 },
+      { drawCalls: 420, triangles: 2020, passes: 17, samples: 2, at: 1150 },
+    ];
+    // A frame that does not say its samples is of one.
+    expect(oneSample(frames)).toEqual(frames.slice(0, 2));
+    expect(judgedOf(oneSample(frames))).toMatchObject({ triangles: 1010, drawCalls: 212 });
+    // Unfiltered, the still's twofold count would be judged: this is why the still is told apart.
+    expect(judgedOf(frames)).toMatchObject({ triangles: 2020, drawCalls: 420 });
+    expect(stillTold(frames)).toEqual({ samples: 2, triangles: 2020, drawCalls: 420, passes: 17, ms: 450 });
+    expect(stillTold(frames.slice(0, 2))).toBeNull();
+    expect(stillTold([{ drawCalls: 4, triangles: 9, passes: 2, samples: 3 }])).toEqual({ samples: 3, triangles: 9, drawCalls: 4, passes: 2, ms: null });
+  });
+
+  it('the memory is "not measured", never a pass, where no frame of more than one sample came before it was read', () => {
+    expect(STILL_ASK).toBe(2);
+    expect(STILL_FRAMES).toBe(2);
+    // A card's page at High and at Medium: only after the entry was called with more than 1 and a still was closed.
+    for (const level of ['high', 'medium'] as const) {
+      expect(memoryAsHeld(true, level, null)).toBe(false);
+      expect(memoryAsHeld(true, level, undefined)).toBe(false);
+      expect(memoryAsHeld(true, level, { asked: null, frames: 0 })).toBe(false);
+      expect(memoryAsHeld(true, level, { asked: 1, frames: 3 })).toBe(false);
+      expect(memoryAsHeld(true, level, { asked: 2, frames: 0 })).toBe(false);
+      expect(memoryAsHeld(true, level, { asked: 2, frames: 1 })).toBe(true);
+    }
+    // Low never takes a still and is read with one; the page as this machine draws it is told, not judged.
+    expect(memoryAsHeld(true, 'low', null)).toBe(true);
+    expect(memoryAsHeld(false, 'high', null)).toBe(true);
+    // The verdict: a memory not read as held is null in the reading, and its line is neither inside nor outside.
+    const verdict = budgetVerdict(levels, [{ level: 'high', triangles: 1, drawCalls: 1, textureMb: null }, { level: 'medium', triangles: 1, drawCalls: 1, textureMb: 1 }, { level: 'low', triangles: 1, drawCalls: 1, textureMb: 1 }]);
+    const line = verdict.lines.find((l) => l.level === 'high' && l.what === 'texture memory')!;
+    expect(line.inside).toBeNull();
+    expect(budgetLineText(line)).toContain('not measured');
+    expect(verdict.unmeasured).toBe(1);
+    expect(verdict.code).toBe(2);
   });
 
   it('sets the watch before the renderer is made and closes a frame at each turn of the loop', () => {
@@ -560,7 +633,8 @@ describe('what the page tells of a frame', () => {
     const info = { render: { calls: 9, triangles: 11, frame: 0 }, reset() {} };
     const budget = budgetFromAddress('?budget', {}, {});
     budget?.watch({ info, getContext: () => ({}) });
-    expect(budget?.frame(1.5, { faces: 1, draws: 4 })).toEqual({ drawCalls: 9, triangles: 11, passes: 0, time: 1.5, faces: 1, faceDraws: 4 });
+    // The frame carries its samples and its closing too (row 129), so what is handed in is looked for among them.
+    expect(budget?.frame(1.5, { faces: 1, draws: 4 })).toMatchObject({ drawCalls: 9, triangles: 11, passes: 0, time: 1.5, faces: 1, faceDraws: 4, samples: 1 });
     expect(budget?.frame(1.75, null)).toMatchObject({ time: 1.75 });
     expect(budget?.report().frames[1].faces).toBeUndefined();
   });

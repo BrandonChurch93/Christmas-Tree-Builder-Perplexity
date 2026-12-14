@@ -28,10 +28,22 @@
 //   width times height times the bytes of a pixel of its format, for every level and face, a buffer times its
 //   samples; 1 MB is 1,048,576 bytes. The canvas's own picture is the browser's and is not counted.
 //
-// TWO VERDICTS. The levels are limits for machines with a graphics card, and the renderer smooths the scene's picture
-// at four samples on a card and not under software drawing. So each level is read twice: with `budget=card` in the
-// address, where the page smooths as a card does (src/main.ts sets the renderer's smoothOne), and with `budget`, as
+// TWO VERDICTS. The levels are limits for machines with a graphics card. Such a machine takes a still while the
+// picture rests (src/app/rest.ts): a frame of 2 to 4 samples. Under software drawing the rule never takes one by
+// itself. So each level is read twice: with `budget=card` in the address, as a card holds it, and with `budget`, as
 // this machine draws it. THE JUDGED VERDICT IS THE CARD'S and sets the exit code; the other is told beside it.
+// The word `budget=card` changes nothing the page draws (row 129). On a card's page the tool sets the still's count
+// while the page runs, by the page's own entry `window.__CTB_BUDGET.still(count)` (src/app/budget.ts):
+//   1 from the page's opening through the hold. A frame of N samples draws the scene N times, so its triangles and
+//     draw calls are N fold; the judged ones are those of a frame of ONE sample, which is what the page draws
+//     whenever anything moves. A frame of more samples found in the hold is left out and counted in the line.
+//   2 after the hold, at High and at Medium. The tool waits for two frames of 2 samples and reads the memory then,
+//     so whatever the renderer makes for such a frame alone is in the count. A still frame's own triangles, draw
+//     calls and time are told beside the judged numbers and are not judged. That the memory is the same at 2, 3 and
+//     4 samples is REASONED from the renderer and not measured here.
+//   At Low the rule asks 1 always (row 129), so Low is read with one throughout.
+//   Where the entry was not called after the hold, or no frame of more than one sample was closed before the memory
+//   was read, the memory's verdict reads "not measured": it is never a pass.
 //
 // The heaviest design is found first and named: the six themes, each dressed at the tallest height, and the fullest
 // design the catalogue allows. All seven are drawn at the high level and the one with the most triangles in a frame
@@ -97,7 +109,9 @@ const HOW =
   'The level is judged on every frame of a hold at rest: until 16 frames are read and a round (the time from a mirror picture\'s beginning to its next) and a frame more have gone by the scene\'s clock, and through this reader\'s own floor of 3.5 seconds. ' +
   'The triangles are the heaviest frame\'s; the draw calls the most of one frame and, where the page tells its faces, no less than the heaviest main picture and the one heaviest face together. Texture memory is every texture and render buffer the context holds, width times height times the bytes of a pixel of its format, ' +
   'every level and face, a buffer times its samples; 1 MB is 1,048,576 bytes; the canvas\'s own picture is not counted. ' +
-  'The judged verdict is of the page as a card holds it (budget=card in the address: the scene\'s picture smoothed at four samples); the page as this machine draws it is told beside it.';
+  'The judged verdict is of the page as a card holds it (budget=card in the address): its triangles and draw calls are those of a frame of one sample, read over the hold with the still held off; ' +
+  'its memory is read after the hold, at High and at Medium when frames of 2 samples have been drawn (the page\'s own entry sets the still\'s count), at Low with one; a still frame\'s own count and time are told and not judged. ' +
+  'The page as this machine draws it is told beside it.';
 
 const n0 = (v) => Math.round(v).toLocaleString('en-US');
 const last = (list) => list[list.length - 1];
@@ -295,6 +309,33 @@ const pageInfo = (page) =>
 const loaderGone = (page) => page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: WAIT_MS });
 
 const NO_WORD = 'the built page does not answer the word budget in its address; build it from this tree first';
+const NO_STILL = 'the built page has no entry that sets the still\'s count (window.__CTB_BUDGET.still); build it from this tree first';
+/** The longest the tool waits for the still's frames after the hold, in milliseconds. */
+const STILL_WAIT_MS = 30000;
+/** The still's own rule, read from src/app/budget.ts when the tool runs. */
+const STILL = { ask: 2, frames: 2, neverAt: 'low', oneSample: (frames) => frames, memoryAsHeld: () => false, told: () => null };
+
+/**
+ * After the hold on a card's page: sets the still's count by the page's own entry, waits until `frames` frames of
+ * more than one sample are closed or `waitMs` has gone, and hands back the report read then with what was done.
+ */
+async function stillAfterHold(page, ask, frames, waitMs) {
+  const from = await page.evaluate((n) => {
+    const b = window.__CTB_BUDGET;
+    const before = b.report();
+    return { asked: b.still(n), frames: before.stillFrames ?? 0, closed: before.frameCount };
+  }, ask);
+  const t0 = Date.now();
+  let r;
+  for (;;) {
+    r = await page.evaluate(() => window.__CTB_BUDGET.report());
+    if ((r.stillFrames ?? 0) - from.frames >= frames || Date.now() - t0 >= waitMs) break;
+    await new Promise((go) => setTimeout(go, 50));
+  }
+  // The frames closed since the call, and the one before them, whose closing a still's time is counted from.
+  const since = r.frames.slice(-Math.min(r.frames.length, r.frameCount - from.closed + 1));
+  return { asked: from.asked, frames: (r.stillFrames ?? 0) - from.frames, waitedMs: Date.now() - t0, report: r, since };
+}
 
 /**
  * Opens the live page with the kit's own opener (tools/lib/browser.mjs), waiting WAIT_MS for the page's load in place
@@ -373,6 +414,8 @@ async function readLevel(browser, level, levels, design, lookWord, card, frames,
   const cap = await openLive(browser, { query: `level=${level}&budget${card ? '=card' : ''}${lookWord}${design.hash ?? ''}`, viewport: WINDOW, mode: 'live', ratio });
   try {
     if (!(await cap.page.evaluate(() => !!window.__CTB_BUDGET))) throw new Error(NO_WORD);
+    // A card's page: the still is held off from the opening through the hold, so the frames read in it are of one sample.
+    if (card && !(await cap.page.evaluate(() => typeof window.__CTB_BUDGET.still === 'function' && window.__CTB_BUDGET.still(1) === 1))) throw new Error(NO_STILL);
     await loaderGone(cap.page);
     const opened = Date.now() - t0;
     const holds = (c) => c?.ornaments === design.ornaments && c?.species === design.species && c?.heightFt === design.heightFt;
@@ -383,12 +426,16 @@ async function readLevel(browser, level, levels, design, lookWord, card, frames,
     // The sitting's own clock: what is left of it, less the time the page's last words take, is all the frames may wait.
     const read = await framesAtRest(cap.page, SKIP_FRAMES, frames, seconds, Math.min(WAIT_MS - 1000, sittingMs - (Date.now() - STARTED) - CLOSE_MS), { holdOf: rule.holdOf, round: card ? rule.round : 0 });
     const { seconds: took, report } = read;
-    // Every frame read in the hold is judged, not the first ones of it.
-    const rest = read.rest;
+    // Every frame of one sample read in the hold is judged, not the first ones of it. On a card's page a frame of
+    // more samples is left out and counted; the page as this machine draws it is told as it draws.
+    const rest = card ? STILL.oneSample(read.rest) : read.rest;
+    const leftOut = read.rest.length - rest.length;
+    // After the hold, at a level that takes stills: frames of more than one sample, and the memory read after them.
+    const still = card && level !== STILL.neverAt ? await stillAfterHold(cap.page, STILL.ask, STILL.frames, Math.max(0, Math.min(STILL_WAIT_MS, sittingMs - (Date.now() - STARTED) - CLOSE_MS))) : null;
     const info = await pageInfo(cap.page);
     const said = [info.faces?.shared, info.faces?.own, before?.faceTold].filter((v) => typeof v === 'number');
     const faceTold = said.length ? Math.max(...said) : null;
-    const held = report.held;
+    const held = (still?.report ?? report).held;
     const all = [...(before?.rest ?? []), ...rest];
     return {
       at: new Date().toISOString(),
@@ -420,6 +467,9 @@ async function readLevel(browser, level, levels, design, lookWord, card, frames,
       lightest: all.reduce((a, f) => (!a || f.triangles < a.triangles ? f : a), null),
       heaviestSinceLoad: heaviest([...(before?.heaviestSinceLoad ? [before.heaviestSinceLoad] : []), ...report.frames]),
       held,
+      // The still of this sitting, the last before the memory was read: what the entry was asked, the frames of more than one sample closed, and the heaviest of them with its time.
+      still: still ? { asked: still.asked, frames: still.frames, waitedMs: still.waitedMs, told: STILL.told(still.since) } : null,
+      leftOut: (before?.leftOut ?? 0) + leftOut,
       errors: [...(before?.errors ?? []), ...cap.errors].slice(0, 5),
     };
   } finally {
@@ -480,6 +530,18 @@ function judgedText(r) {
   return `the heaviest ${n0(j.triangles)} triangles, ${j.passes} passes, ${draws}`;
 }
 
+/** What was done of the still on a card's page, and a still frame's own count: told, not judged. */
+function stillText(l, r) {
+  if (l === STILL.neverAt) return `the still: never taken at ${l}, so the memory is read with one sample`;
+  if (!r.still || r.still.asked === null || r.still.asked === undefined) return 'the still: its entry was not called after the hold, so the memory is NOT MEASURED';
+  if (!STILL.memoryAsHeld(true, l, r.still)) return `the still: asked with ${r.still.asked} after the hold, and no frame of more than one sample was closed in ${r.still.waitedMs} ms, so the memory is NOT MEASURED`;
+  const t = r.still.told;
+  return (
+    `the still: asked with ${r.still.asked} after the hold, the memory read after ${r.still.frames} ${r.still.frames === 1 ? 'frame' : 'frames'} of it (${r.still.waitedMs} ms)` +
+    (t ? `; a still frame's own count, told and not judged: ${t.samples} samples, ${n0(t.triangles)} triangles, ${t.drawCalls} draw calls, ${t.passes} passes, ${t.ms === null ? 'its time not said' : `${Math.round(t.ms)} ms`}` : '')
+  );
+}
+
 /** One reading as a line of text. */
 function levelText(l, r) {
   const big = (r.held?.largest ?? []).slice(0, 4).map((t) => `${t.kind} ${t.width} by ${t.height}${t.layers > 1 ? ` by ${t.layers}` : ''} ${t.format}${t.kind === 'buffer' && t.levels > 1 ? ` of ${t.levels} samples` : ''} ${mb(t.bytes)} MB`);
@@ -490,17 +552,17 @@ function levelText(l, r) {
     `${holdText(r)}: ${r.judged ? `${judgedText(r)}; the lightest ${n0(r.lightest.triangles)} triangles, ${r.lightest.drawCalls} draw calls, ${r.lightest.passes} passes` : 'no frame read yet'}; ` +
     `the heaviest frame since load ${n0(r.heaviestSinceLoad.triangles)} triangles, ${r.heaviestSinceLoad.drawCalls} draw calls, ${r.heaviestSinceLoad.passes} passes (not judged); ` +
     `held ${r.held ? `${r.held.megabytes.toFixed(2)} MB in ${r.held.textures} textures (${mb(r.held.textureBytes)} MB) and ${r.held.buffers} render ${r.held.buffers === 1 ? 'buffer' : 'buffers'} (${mb(r.held.bufferBytes)} MB), the most samples ${r.held.samplesMost}` : 'not read'}; the largest: ${big.join('; ') || 'none'}` +
-    `${r.held?.unknownFormats?.length ? `; formats not in the list, taken as 4 bytes a pixel: ${r.held.unknownFormats.join(', ')}` : ''}; smoothOne ${r.smoothOne}; ${r.graphics}${r.software ? ' (software)' : ''}; read in ${sat}`
+    `${r.held?.unknownFormats?.length ? `; formats not in the list, taken as 4 bytes a pixel: ${r.held.unknownFormats.join(', ')}` : ''}; ${r.card ? `${stillText(l, r)}; ${r.leftOut ? `${r.leftOut} ${r.leftOut === 1 ? 'frame' : 'frames'} of more than one sample in the hold left out; ` : ''}` : ''}smoothOne ${r.smoothOne}; ${r.graphics}${r.software ? ' (software)' : ''}; read in ${sat}`
   );
 }
 
-/** Whether a reading can be judged: the level and the design held, every frame read, the memory read with every format known, and on a card's page the smoothed buffers made. */
+/** Whether a reading can be judged: the level and the design held, every frame read, the memory read with every format known, and on a card's page at High and at Medium read after frames of more than one sample (memoryAsHeld, src/app/budget.ts). */
 function sound(r) {
   if (!r) return { frames: false, memory: false };
   const asked = r.levelHeld && r.designHeld;
   return {
     frames: asked && r.rest.length >= r.framesWanted && r.hold?.full !== false,
-    memory: asked && !!r.held && (r.held.unknownFormats ?? []).length === 0 && (!r.card || r.held.samplesMost > 1),
+    memory: asked && !!r.held && (r.held.unknownFormats ?? []).length === 0 && STILL.memoryAsHeld(!!r.card, r.asked, r.still),
   };
 }
 
@@ -548,6 +610,8 @@ export async function runBudget(args) {
     const m = await load('/src/app/budget.ts');
     // One round: the seconds of the scene's clock the live app keeps a mirror picture before it begins the next.
     const { ornamentSettings } = await load('/src/world/ornaments/ornamentSettings.ts');
+    const { STILL_NEVER_AT } = await load('/src/app/rest.ts');
+    Object.assign(STILL, { ask: m.STILL_ASK, frames: m.STILL_FRAMES, neverAt: STILL_NEVER_AT, oneSample: m.oneSample, memoryAsHeld: m.memoryAsHeld, told: m.stillTold });
     return { verdictOf: m.budgetVerdict, lineText: m.budgetLineText, rule: { holdOf: m.holdOf, judgedOf: m.judgedOf, round: ornamentSettings.picture.every } };
   });
   HOLD.round = rule.round;
@@ -606,12 +670,8 @@ export async function runBudget(args) {
     const plain = record.plain[l];
     console.log(card ? levelText(l, card) : `${l}, as a card holds it: not measured`);
     console.log(plain ? levelText(l, plain) : `${l}, as this machine draws it: not measured`);
-    if (card?.held && plain?.held) {
-      // Four samples of colour at 8 bytes and of depth at 4 bytes a pixel; the plain depth buffer stays beside them.
-      const reckoned = ((card.picture?.width ?? 0) * (card.picture?.height ?? 0) * (8 * 4 + 4 * 4)) / 1048576;
-      console.log(`  ${l}: the card's page holds ${(card.held.megabytes - plain.held.megabytes).toFixed(2)} MB more than this machine's, measured (by reckoning ${reckoned.toFixed(2)} MB: four samples of colour at 8 bytes and of depth at 4 bytes a pixel, the plain depth buffer staying beside them)`);
-    }
-    if (card && card.held && card.held.samplesMost < 2) console.log(`  ${l}: the card's page made no smoothed buffer (smoothOne ${card.smoothOne}), so the card's memory is not measured`);
+    if (card?.held && plain?.held) console.log(`  ${l}: the card's page holds ${(card.held.megabytes - plain.held.megabytes).toFixed(2)} MB more than this machine's, measured${l === STILL.neverAt ? '' : ': what the frames of more than one sample made beside what a frame of one holds'}`);
+    if (card && card.held && !STILL.memoryAsHeld(true, l, card.still)) console.log(`  ${l}: no frame of more than one sample was drawn on the card's page before its memory was read, so the card's memory is not measured`);
     for (const r of [card, plain]) if (r?.errors?.length) console.log(`  the page raised: ${r.errors.join(' | ')}`);
   }
   const units = unitsSaid(look, [...LEVELS.map((l) => record.levels[l] ?? null), ...LEVELS.map((l) => record.plain[l] ?? null)]);
@@ -629,7 +689,7 @@ export async function runBudget(args) {
     );
   const verdict = verdictFor(record.levels);
   const told = verdictFor(record.plain);
-  console.log(`AS A CARD HOLDS IT (budget=card, the scene's picture smoothed at four samples; every frame of a hold at rest of ${REST_FRAMES} frames or more, ${rule.round} s and a frame more, and the reader's own ${OWN_FLOOR_SECONDS} s). THE JUDGED VERDICT:`);
+  console.log(`AS A CARD HOLDS IT (budget=card: triangles and draw calls of a frame of one sample, the memory read after frames of ${STILL.ask} samples at high and at medium and with one at low; every frame of a hold at rest of ${REST_FRAMES} frames or more, ${rule.round} s and a frame more, and the reader's own ${OWN_FLOOR_SECONDS} s). THE JUDGED VERDICT:`);
   for (const line of verdict.lines) console.log(lineText(line));
   console.log(`as this machine draws it (budget, ${PLAIN_FRAMES} frames at rest). Told, not judged:`);
   for (const line of told.lines) console.log(lineText(line));

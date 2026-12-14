@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/core/config';
 import { createLevelMeter } from '../src/scenes/levels';
-import { CEILING, LIMIT_ROOM, OVER_IN_A_ROW, REST_AFTER_MS, STILL_NEVER_AT, TRIAL_FRAMES, TURN_LIMIT, createStillRule, middle, quiet, sameMoment, stillFromAddress, type Seen, type StillMoment, type StillRule } from '../src/app/rest';
+import { CEILING, LIMIT_ROOM, OVER_IN_A_ROW, REST_AFTER_MS, STILL_NEVER_AT, TRIAL_FRAMES, TURN_LIMIT, createStillRule, forceStill, middle, quiet, sameMoment, stillAsked, stillFromAddress, type Seen, type StillMoment, type StillRule } from '../src/app/rest';
 
 const levels = loadConfig().levels;
 const BASE = (1000 / levels.targetFps) * LIMIT_ROOM;
@@ -242,6 +242,45 @@ describe('the still: the count', () => {
     expect(Math.max(...drive(moved, 400, (n) => 4 * n, () => true, () => 'medium', at).asked)).toBe(CEILING);
     expect(new Set(drive(moved, 200, (n) => 4 * n, () => true, () => 'low', at).asked)).toEqual(new Set([1]));
     expect(Math.max(...drive(moved, 400, (n) => 4 * n, () => true, () => 'medium', at).asked)).toBeGreaterThan(1);
+  });
+
+  it('a count set while the page runs stands as the review word does, from the next frame, and not at Low (row 129)', () => {
+    // A machine as slow as software drawing (200 ms a frame of one sample): the rule never takes a still by itself.
+    const rule = createStillRule(levels);
+    const at = { now: 0, i: 0 };
+    const cost = (n: number): number => 200 * n;
+    expect(new Set(drive(rule, 60, cost, () => true, () => 'medium', at).asked)).toEqual(new Set([1]));
+    // 1 holds the rule off; 2 asks a resting picture with 2 in the very next frame, since the picture rests already.
+    rule.force(1);
+    expect(new Set(drive(rule, 20, cost, () => true, () => 'medium', at).asked)).toEqual(new Set([1]));
+    rule.force(2);
+    expect(drive(rule, 5, cost, () => true, () => 'medium', at).asked).toEqual([2, 2, 2, 2, 2]);
+    expect(rule.report()).toMatchObject({ asked: 2, resting: true });
+    // Anything that moves takes it to 1 in that frame, as with the word.
+    expect(drive(rule, 1, cost, () => false, () => 'medium', at).asked).toEqual([1]);
+    // At Low the count set asks 1 all the same, and above Low it stands again.
+    expect(new Set(drive(rule, 30, cost, () => true, () => 'low', at).asked)).toEqual(new Set([1]));
+    expect(drive(rule, 30, cost, () => true, () => 'high', at).asked.slice(-1)).toEqual([2]);
+    // null gives the rule back to itself: on this machine that is 1.
+    rule.force(null);
+    expect(new Set(drive(rule, 40, cost, () => true, () => 'high', at).asked)).toEqual(new Set([1]));
+    // On a fast machine 1 holds the rule off through a rest it would have taken, and null lets it climb again.
+    const fast = createStillRule(levels);
+    const then = { now: 0, i: 0 };
+    fast.force(1);
+    expect(new Set(drive(fast, 400, (n) => 4 * n, () => true, () => 'high', then).asked)).toEqual(new Set([1]));
+    fast.force(null);
+    expect(Math.max(...drive(fast, 400, (n) => 4 * n, () => true, () => 'high', then).asked)).toBe(CEILING);
+  });
+
+  it('the entry that sets it takes a whole count from 1 to 4 or null, and a page that is not live is asked with 1', () => {
+    for (const bad of [0, 5, 1.5, Number.NaN]) expect(() => forceStill(bad), String(bad)).toThrow(/a whole number from 1 to 4 or null/);
+    // No live page here: the count is kept for the rule's making, and the newest frame was asked with 1.
+    expect(forceStill(2)).toBe(2);
+    expect(stillAsked()).toBe(1);
+    expect(forceStill(null)).toBeNull();
+    const rest = readFileSync('src/app/rest.ts', 'utf8');
+    expect(rest).toContain('createStillRule(levels, ahead !== undefined ? ahead : stillFromAddress(location.search))');
   });
 
   it('the middle of a list is its median', () => {

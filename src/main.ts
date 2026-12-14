@@ -87,8 +87,6 @@ function start(): void {
     return;
   }
   budget?.watch(renderer.gl);
-  // budget=card: the scene's picture is smoothed as on a machine with a graphics card, so the measure holds those buffers.
-  if (budget?.card) renderer.smoothOne = true;
 
   // The design a visitor starts from: the link's, then the one kept in this browser, then the first view.
   const cat = config.catalogue;

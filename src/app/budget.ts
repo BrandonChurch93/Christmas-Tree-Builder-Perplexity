@@ -20,12 +20,21 @@
 //   through at a draw (`readAs`, the names of its samplers). The lines are those of the built page's script;
 //   `npm run measure -- --budget --holders` reads them back to the files of src (tools/measure-budget.mjs).
 //
-// `budget=card` in the address asks for the page as a machine with a graphics card holds it: the renderer smooths the
-// scene's picture at four samples on a card and not under software drawing, and the levels are limits for machines
-// with a card. src/main.ts then sets the renderer's `smoothOne`, so the buffers are made and counted here too.
+// `budget=card` in the address names the page that is measured as a machine with a graphics card holds it: the
+// levels are limits for machines with a card. Such a machine takes a still while the picture rests (src/app/rest.ts):
+// a frame of 2 to 4 samples, summed in a buffer. Under software drawing the rule never takes one by itself, so a
+// measure there would miss whatever the renderer makes for such a frame alone. The word changes nothing the page draws
+// (row 129: it no longer sets the renderer's `smoothOne`). The measure sets the still's count while the page runs,
+// by `window.__CTB_BUDGET.still(count)`: 1 through its hold, since a frame of N samples draws the scene N times and
+// the judged triangles and draw calls are those of a frame of one sample, which is what the page draws whenever
+// anything moves; then 2, and it reads the memory when frames of 2 samples have been drawn. That the buffer is the
+// same at 2, 3 and 4 is REASONED from the renderer and not yet measured. Each frame tells the samples it was asked
+// with and when it was closed, so a still's own count and time are told beside the judged ones. At Low the rule
+// asks 1 whatever is set, and Low never makes the buffer.
 //
 // Nothing here draws, and a page without the word pays nothing: nothing is wrapped and no count is kept.
 import type { Config, LevelName } from '../core/config';
+import { STILL_NEVER_AT, forceStill, stillAsked } from './rest';
 
 /** A megabyte, in bytes. */
 export const MEGABYTE = 1048576;
@@ -574,6 +583,10 @@ export interface FrameCount {
   passes: number;
   /** The scene's clock at the frame, in seconds, where the page tells it. */
   time?: number;
+  /** The samples the frame was asked with (the still, src/app/rest.ts): 1 on a page that takes no still. */
+  samples?: number;
+  /** When the frame was closed, in milliseconds of the page's own clock: a frame's time is this less the one before. */
+  at?: number;
   /** Faces of the ornaments' mirror pictures taken in the frame and their draw calls, where the page tells them. They are inside `drawCalls`. */
   faces?: number;
   faceDraws?: number;
@@ -617,6 +630,10 @@ export interface BudgetReport {
   frames: FrameCount[];
   /** How many frames were closed in all. */
   frameCount: number;
+  /** The still's count as `still` last set it; null when it was never called or the rule was given back to itself. */
+  still: number | null;
+  /** How many frames were closed that were asked with more than one sample. */
+  stillFrames: number;
   held: HeldReport | null;
   /** The size of the canvas's own picture in real pixels. It is the browser's and is not in the count. */
   canvas: { width: number; height: number } | null;
@@ -628,15 +645,16 @@ export const FRAMES_KEPT = 600;
 /** The page's side of the budget: null unless the address asks for it. */
 export interface Budget {
   /**
-   * True when the address says `budget=card`: the page is to hold what a machine with a graphics card holds. The
-   * renderer smooths the scene's picture at four samples on a card and not under software drawing (its `smoothOne`),
-   * so a measure under software drawing would miss those buffers. src/main.ts sets `smoothOne` for such a page.
+   * True when the address says `budget=card`: the page is the one measured as a machine with a graphics card holds
+   * it. The word changes nothing the page draws; the measure sets such a page's still by `still` (see the head).
    */
   readonly card: boolean;
   /** Hands the watch the renderer: its count, and its context for the ledger. */
   watch(renderer: { info: RenderCount; getContext(): object; domElement?: { width: number; height: number } }): void;
   /** Closes a frame. `time` is the scene's clock in seconds and `faces` what its mirror pictures took in the frame, where the caller has them. */
   frame(time?: number, faces?: FacesTold | null): FrameCount | null;
+  /** Sets the still's count while the page runs (`forceStill`, src/app/rest.ts): 1 to 4, or null for the rule itself. Hands back what it set. */
+  still(count: number | null): number | null;
   report(): BudgetReport;
 }
 
@@ -651,7 +669,7 @@ export function budgetCard(search: string): boolean {
 }
 
 /**
- * Sets the watch up for a page whose address asks for it, and puts `report` and `frame` on `window.__CTB_BUDGET`.
+ * Sets the watch up for a page whose address asks for it, and puts `report`, `frame` and `still` on `window.__CTB_BUDGET`.
  * `proto` is the prototype the contexts share, `window.WebGL2RenderingContext.prototype` on a page. Null when the
  * address does not ask, or there is nothing to wrap.
  */
@@ -663,6 +681,8 @@ export function budgetFromAddress(search: string, proto: object | null | undefin
   let canvas: { width: number; height: number } | null = null;
   const frames: FrameCount[] = [];
   let closed = 0;
+  let still: number | null = null;
+  let stillFrames = 0;
   const budget: Budget = {
     card: budgetCard(search),
     watch(renderer) {
@@ -678,21 +698,31 @@ export function budgetFromAddress(search: string, proto: object | null | undefin
         f.faces = faces.faces;
         f.faceDraws = faces.draws;
       }
+      f.samples = stillAsked();
+      if (f.samples > 1) stillFrames += 1;
+      const at = (globalThis as { performance?: { now(): number } }).performance?.now();
+      if (typeof at === 'number') f.at = at;
       frames.push(f);
       if (frames.length > FRAMES_KEPT) frames.shift();
       closed += 1;
       return f;
     },
+    still(count) {
+      still = forceStill(count);
+      return still;
+    },
     report() {
       return {
         frames: frames.slice(),
         frameCount: closed,
+        still,
+        stillFrames,
         held: context ? (ledgerOf(context)?.report() ?? null) : null,
         canvas: canvas ? { width: canvas.width, height: canvas.height } : null,
       };
     },
   };
-  if (page) (page as { __CTB_BUDGET?: Pick<Budget, 'frame' | 'report'> }).__CTB_BUDGET = { frame: (time, faces) => budget.frame(time, faces), report: () => budget.report() };
+  if (page) (page as { __CTB_BUDGET?: Pick<Budget, 'frame' | 'report' | 'still'> }).__CTB_BUDGET = { frame: (time, faces) => budget.frame(time, faces), report: () => budget.report(), still: (count) => budget.still(count) };
   return budget;
 }
 
@@ -808,6 +838,59 @@ export function holdOf(times: readonly number[], frames: number, round: number, 
   const need = Math.max(frames, byRound, byFloor);
   const full = n >= need;
   return { full, bound: !full ? null : need === frames ? 'frames' : need === byRound ? 'round' : 'floor', frames: n, seconds: n ? times[n - 1] - from : 0 };
+}
+
+/** The count the measure asks a still with on a card's page, once its hold is read, and the frames of it it waits for. */
+export const STILL_ASK = 2;
+export const STILL_FRAMES = 2;
+
+/** The frames of one sample among `frames`: the ones a level is judged on. A frame that does not say its samples is of one. */
+export function oneSample(frames: readonly FrameCount[]): FrameCount[] {
+  return frames.filter((f) => (f.samples ?? 1) === 1);
+}
+
+/** What the measure did of the still on a page before it read the memory. */
+export interface StillRead {
+  /** The count the entry was called with after the hold; null when it was not called. */
+  asked: number | null;
+  /** The frames of more than one sample the page closed between that call and the reading of the memory. */
+  frames: number;
+}
+
+/**
+ * Whether the memory read on a page is the memory its level is judged on. On a card's page at a level that takes
+ * stills it is so only when the entry was called with a count over 1 and a frame of more than one sample was closed
+ * before the memory was read: a reading without it is "not measured", never a pass. A level that never takes a
+ * still (STILL_NEVER_AT) is read with one, and the page as this machine draws it is told, not judged.
+ */
+export function memoryAsHeld(card: boolean, level: LevelName, still: StillRead | null | undefined): boolean {
+  if (!card || level === STILL_NEVER_AT) return true;
+  return !!still && still.asked !== null && still.asked > 1 && still.frames >= 1;
+}
+
+/** A still frame's own count and its time, told beside the judged numbers and not judged. */
+export interface StillTold {
+  samples: number;
+  triangles: number;
+  drawCalls: number;
+  passes: number;
+  /** Milliseconds from the frame before to this one, by when the page closed them; null where the page does not say. */
+  ms: number | null;
+}
+
+/**
+ * The heaviest frame of more than one sample among `frames`, in the order the page closed them, with the time it
+ * took: its closing less that of the frame before it. Null with no such frame.
+ */
+export function stillTold(frames: readonly FrameCount[]): StillTold | null {
+  let out: StillTold | null = null;
+  frames.forEach((f, i) => {
+    if ((f.samples ?? 1) <= 1) return;
+    if (out && f.triangles <= out.triangles) return;
+    const before = i > 0 ? frames[i - 1] : undefined;
+    out = { samples: f.samples ?? 1, triangles: f.triangles, drawCalls: f.drawCalls, passes: f.passes, ms: typeof f.at === 'number' && typeof before?.at === 'number' ? f.at - before.at : null };
+  });
+  return out;
 }
 
 /** The numbers a level is judged on, and how the draw calls were come by. */
