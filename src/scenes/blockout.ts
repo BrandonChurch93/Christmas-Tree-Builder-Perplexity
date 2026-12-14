@@ -39,7 +39,7 @@ import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
 import { pickAt, placeOf, seatsOf, type HangSeat, type Sight } from './pointing';
-import { hiddenFor, wallsOpenedFor } from './walls';
+import { hiddenFor, stepInsideLeftWall, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -1041,7 +1041,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     return frameBetween(freeGlide.from, to, share);
   };
-  const ownCamera = (): FramedCamera => viewFrom(firstNow(), tree.height, view);
+  // The visitor's lens belongs in the room, as the film's does: a view that would stand in the left wall, or nearer its
+  // line than the film's lens may, steps to its right until it stands inside, and the lens's shift keeps the tree where
+  // the frame put it (stepInsideLeftWall, src/scenes/walls.ts). The lens stays level across and square to the back wall.
+  const ownCamera = (): FramedCamera =>
+    stepInsideLeftWall(roomPlan(moment.room.room), viewFrom(firstNow(), tree.height, view), frameFor ? frameFor.width / frameFor.height : HERO_ASPECT);
   // The whole tree as rings about the trunk, for its box in the window. Measured again only when the tree or what it carries changes.
   let ringsKey = '';
   let ringsKept: Ring[] | null = null;

@@ -26,7 +26,7 @@ What is fixed and may not be changed by a decision of yours:
 - The three rooms: Fireside Living Room (the default), Blue Hour Cabin, Dark Studio. The Forest Clearing is a swap only Brandon can call.
 - The interface layout in the approved screens: one glass panel with eight steps and the tree always in view; the panel at the left on wide screens; a sheet at the bottom on phones and upright tablets.
 - The film's shot order, its landmarks in `film.landmarks`, and its end title `film.endTitle`.
-- Music waits for Brandon. No ElevenLabs credit is spent, not even a test (`sound.elevenLabsCap` is 0).
+- Music: Brandon gave the ElevenLabs budget Dec 14, 2026, 10:05 AM MT (`sound.elevenLabsCap` is 3000). No credit is spent past it. One take of every item before any retake, and nothing is approved before he has heard it.
 - The quality bar in `kit/shared/quality-bar.md`, the stops and the "Never" list in this file.
 
 Everything else is yours. When two readings are possible, take the one that makes the work better, and log it.
@@ -152,7 +152,7 @@ Measure in Phase 0 and write it under "Workspace record" in `kit/PROGRESS.md`. T
 
 ## Sound
 
-- Music and ElevenLabs: see `kit/shared/HOUSE-RULES.md`, Music and sound, rules 16 and 17. ElevenLabs budget for this project: 0. Brandon, Dec 10, 2026, 3:57 PM MT: "Also hold off before spending any 11 lab credits please." and 5:23 PM MT: "we will create the music at a later stage." Dec 13, 2026, 12:40 PM MT: he said to go ahead and generate the film's audio and to let him review it before he approves it; he named no number, so the budget stays 0 and no call is made, not even a test, until he gives one (asked in every status since). Keep the ledger under "Sound" in `kit/PROGRESS.md`.
+- Music and ElevenLabs: see `kit/shared/HOUSE-RULES.md`, Music and sound, rules 16 and 17. ElevenLabs budget for this project: 3,000 credits. Brandon, Dec 14, 2026, 10:05 AM MT: "you can use up to 3000 11 labs credits share the audio with me for review" Before it the budget was 0. Brandon, Dec 10, 2026, 3:57 PM MT: "Also hold off before spending any 11 lab credits please." and 5:23 PM MT: "we will create the music at a later stage." Dec 13, 2026, 12:40 PM MT: he said to go ahead and generate the film's audio and to let him review it before he approves it; he named no number then, so the budget stayed 0 and no call was made until his number of Dec 14. Keep the ledger under "Sound" in `kit/PROGRESS.md`.
 - The planned sound is one generated music track fitted to the cut, with every cut and light cue on the beat. The brief that was drafted and never sent is `references/drafts/film-draft-02/composition-plan.draft.json`.
 - Sound never blocks a gate or changes a pixel. You cannot hear: measure timing; Brandon judges the sound.
 

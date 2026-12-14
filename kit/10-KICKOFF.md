@@ -24,7 +24,7 @@ Kit path: AGENTS.md and kit/
 Final resolution: Ask before final render
 Render host: Ask with the resolution
 Music file: None
-ElevenLabs budget: 0 (no calls)
+ElevenLabs budget: 3,000 credits (Brandon, Dec 14, 2026, 10:05 AM MT; 0 and no calls before it)
 Quality clock: not picked (12, 24 or 36) hours
 Review stops: None
 Notes: Read AGENTS.md, then kit/00-README.md, then the kit in its order. Continue from kit/PROGRESS.md.
@@ -58,7 +58,7 @@ None.
 | --- | --- | --- |
 | Quality hours | not picked yet: 12, 24 or 36 | `quality.hours` |
 | Quality aim and minimum | 9 and 7 [HOUSE-RULES.md rule 3] | `quality.aim`, `quality.minimum` |
-| ElevenLabs credits | 0 until you set a number | `sound.elevenLabsCap` |
+| ElevenLabs credits | 3,000, set by you Dec 14, 2026, 10:05 AM MT (0 before) | `sound.elevenLabsCap` |
 
 The build work has no hour cap [HOUSE-RULES.md rule 3].
 

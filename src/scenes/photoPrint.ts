@@ -232,6 +232,21 @@ export interface PhotoPrint {
 
 /** The ground reaches this far beyond the picture, in the draft's units: past any frame the print's lens can see. */
 const GROUND_REACH = 6000;
+/**
+ * The blend of the gloss's sheet, with the material's `blending` at CustomBlending: the picture's colour gains the
+ * gloss's light times the sheet's alpha, as the library's adding blend gives it, and the picture's alpha gains
+ * nothing and stays what it was, so a mark kept in the alpha stands under the band while it crosses. The same five
+ * factors as the flash's sheet (FLASH_BLEND, src/scenes/blockout.ts, row 136), written here because the scene reads
+ * this file and this file does not read the scene; tests/film-print.test.ts holds the two equal.
+ */
+export const GLOSS_BLEND = {
+  blendEquation: THREE.AddEquation,
+  blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneFactor,
+} as const;
+
 /** The most triangles the gloss can need: four strips, each a piece of at most eight corners. */
 const GLOSS_TRIANGLES = 4 * 6;
 
@@ -266,7 +281,7 @@ export function buildPhotoPrint(): PhotoPrint {
   const flat = { transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide } as const;
   const groundMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, ...flat });
   const paperMaterial = new THREE.MeshBasicMaterial({ color: PRINT.paper, ...flat });
-  const glossMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, blending: THREE.AdditiveBlending, ...flat });
+  const glossMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, blending: THREE.CustomBlending, ...GLOSS_BLEND, ...flat });
   const ground = sheet('the ground under the print (stand-in)', 990, groundMaterial, 24);
   const paper = sheet('the paper of the print (stand-in)', 991, paperMaterial, 24);
   const gloss = sheet('the gloss on the print (stand-in)', 992, glossMaterial, GLOSS_TRIANGLES * 3);
