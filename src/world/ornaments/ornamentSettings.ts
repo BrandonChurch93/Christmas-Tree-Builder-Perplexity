@@ -477,10 +477,18 @@ export const ornamentSettings = {
    * cosine) where the flakes begin to run into their gleam, and where they all have. edge: where (by the same
    * measure) the flakes begin to stand in one another's way, and what they keep of their light at the very edge.
    * hue: the hue a flake lays on the light it gives back, over the lacquer's: a little warm, as O1's glints are.
+   * lacquer.hues: a catalogue colour whose flakes have a hue of their own, as the mirror's lacquer has (linear):
+   * gold glitter is a copper in O1g, redder than the gold of its mirror. Its strongest part stands over 1: by
+   * `power` the gold flakes give back 1.26 times what a red ball's give of the red light, as O1g's ball is the
+   * lighter of the two beside O1's (MEASURED, the discs' means in linear light, the reference cut as the door
+   * frames its own: O1g 0.333, 0.167, 0.068 and O1 0.285, 0.050, 0.046).
+   * drift: the flakes lie in drifts: slow clouds, `cells` of them to the ball's radius, each tilting its flakes
+   * one way by about `tilt` radians, with a lesser drift of 2.7 times the count in it. The dark of the room then
+   * stands in the ball in ragged places.
    */
   glitter: {
-    lacquer: { power: 0.6, gain: 0.9 }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.3, spark: 0.9, grain: 0.75,
-    copy: 6, bulb: 0.08, gives: 0.7, white: 0.1, soft: 0.12, thin: { cells: 3, deep: 0.35 }, rim: [0.75, 0.97], edge: [0.45, 0.45], hue: [1, 0.86, 0.74],
+    lacquer: { power: 0.6, gain: 0.9, hues: [{ of: '#C9A24B', hue: [1.47, 0.559, 0.184] as Rgb }] }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.42, spark: 0.9, grain: 0.75,
+    copy: 6, bulb: 0.08, gives: 0.7, white: 0.1, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 1.8, tilt: 0.6 }, rim: [0.93, 1], edge: [0.3, 0.22], hue: [1, 0.86, 0.74],
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has

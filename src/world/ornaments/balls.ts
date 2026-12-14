@@ -242,10 +242,14 @@ export function hookRise(ball: PlacedBall): number {
 }
 
 /** The catalogue colours whose lacquer has a hue of its own, as the balls carry their colour: linear. */
-const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
-  const c = new THREE.Color(h.of);
-  return { of: [c.r, c.g, c.b] as Rgb, hue: h.hue };
-});
+const huesOf = (hues: readonly { of: string; hue: Rgb }[]): { of: Rgb; hue: Rgb }[] =>
+  hues.map((h) => {
+    const c = new THREE.Color(h.of);
+    return { of: [c.r, c.g, c.b] as Rgb, hue: h.hue };
+  });
+const ownHues = huesOf(ornamentSettings.mirror.lacquer.hues);
+/** The glitter's flakes have hues of their own (ornamentSettings.glitter.lacquer.hues): O1g's gold glitter is a copper. */
+const flakeHues = huesOf(ornamentSettings.glitter.lacquer.hues);
 
 /**
  * What the mirror keeps of each colour of light for a ball of this colour (ornamentSettings.mirror.lacquer): the
@@ -256,7 +260,7 @@ const ownHues = ornamentSettings.mirror.lacquer.hues.map((h) => {
  */
 export function lacquerOf(colour: Rgb, finish: string = 'Mirror'): [number, number, number] {
   const L = finish === 'Satin' ? ornamentSettings.satin.lacquer : finish === 'Glitter' ? ornamentSettings.glitter.lacquer : finish === 'Mercury' ? ornamentSettings.mercury.lacquer : ornamentSettings.mirror.lacquer;
-  const own = ownHues.find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
+  const own = (finish === 'Glitter' ? flakeHues : ownHues).find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
   const most = Math.max(colour[0], colour[1], colour[2], 1e-6);
   const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
   return [L.gain * pow(hue[0], L.power), L.gain * pow(hue[1], L.power), L.gain * pow(hue[2], L.power)];
@@ -693,6 +697,7 @@ uniform vec4 uSatin;
 uniform vec3 uSatinIs;
 uniform vec4 uGlitter;   // the flakes: the cells to the ball's radius at the finest, the fewest pixels across a cell, how far a flake leans (radians), how many times the cells may double in width
 uniform vec4 uGlitterIs; // the halvings of the copy of the room a flake reads, the bell a bulb is in a flake (radians), the cells of the slow cloud to the radius, how much the cloud takes of the flakes at most
+uniform vec2 uGlitterDrift; // the drifts the flakes lie in: how many lie across the ball's radius, and how far a drift tilts its flakes (radians, about)
 uniform vec4 uGlitterRim; // how far the glass is turned from the lens (1 less the cosine) where the flakes begin to run into their gleam, and where they all have; where they begin to stand in one another's way, and what they keep of their light at the very edge
 uniform vec4 uGlitterHue; // the hue a flake lays on the light it gives back, over the lacquer's; the share of the flakes' light that the drawn flakes carry
 uniform vec4 uGlitterOf; // the share of its light a flake gives back, how much of that uncoloured, the share of the room's soft light the lacquer under the flakes gives, how far one flake's brightness stands from another's
@@ -1096,6 +1101,15 @@ void main() {
     // run into the wide gleam they make together. So nothing smaller than a pixel is drawn, and nothing crawls.
     if (dot(n, eye) < 0.0) n = -n;
     vec3 b = normalize(vField);
+    // How far the glass is turned from the lens here (1 less the cosine): the glass's own, before the drifts.
+    float turned = 1.0 - dot(n, eye);
+    // The flakes lie in drifts, not flat on the glass: slow clouds of the ball's own tilt them all one way over a
+    // place, a wide drift and a lesser one in it. So the dark of the room stands in the ball in ragged places and
+    // not as one round patch (O1 has none).
+    vec3 dp = b * uGlitterDrift.x;
+    vec3 drift = vec3(cloud(dp + vWhat.y), cloud(dp + vWhat.y + 17.3), cloud(dp + vWhat.y + 41.7)) - 0.5;
+    drift += 0.5 * (vec3(cloud(dp * 2.7 + vWhat.y + 5.1), cloud(dp * 2.7 + vWhat.y + 23.9), cloud(dp * 2.7 + vWhat.y + 57.3)) - 0.5);
+    n = normalize(n + uGlitterDrift.y * drift);
     vec3 way = reflect(-eye, n);
     // A frame on the glass that turns with the ball about its upright, so that a flake's lean is the ball's own.
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0));
@@ -1111,7 +1125,7 @@ void main() {
     if (into > 0.0) lit = mix(lit, flake(b, 0.5 * cells, 0.5 * px * cells, n, side, up, eye, own + 13.0 * (low + 1.0)), into);
     // At the rim a flake is seen edge on and is narrower than a pixel whatever its cell: there too the flakes run
     // into their gleam.
-    float off = max(smoothstep(uGlitter.w, uGlitter.w + 1.0, level), smoothstep(uGlitterRim.x, uGlitterRim.y, 1.0 - dot(n, eye)));
+    float off = max(smoothstep(uGlitter.w, uGlitter.w + 1.0, level), smoothstep(uGlitterRim.x, uGlitterRim.y, turned));
     // The flakes together: the room about the mirrored line, as wide as their leaning makes it. Most flakes are
     // finer than any that is drawn, and give this light with no grain; the drawn ones are the coarse few among
     // them, and stand over it by their share (uGlitterHue.w).
@@ -1121,7 +1135,7 @@ void main() {
     // The flakes do not lie evenly: a slow cloud says where they are fewer.
     float thin = 1.0 - uGlitterIs.w * smoothstep(0.35, 0.8, cloud(b * uGlitterIs.z + vWhat.y));
     // Seen edge on, the flakes stand in one another's way: the rim of a glittered ball is its darkest place.
-    float edge = 1.0 - (1.0 - uGlitterRim.w) * smoothstep(uGlitterRim.z, 1.0, 1.0 - dot(n, eye));
+    float edge = 1.0 - (1.0 - uGlitterRim.w) * smoothstep(uGlitterRim.z, 1.0, turned);
     vec3 soft = room(vWorld, n, uLods - 1.0);
     col = vLacquer * uGlitterOf.z * soft + mix(vLacquer, vec3(1.0), uGlitterOf.y) * uGlitterHue.rgb * uGlitterOf.x * thin * edge * lit;
   } else if (vWhat.x < 0.5 && vWhat.z > 0.5 && vWhat.z < 1.5) {
@@ -1660,6 +1674,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, S.glitter.lean, S.glitter.doublings) },
     uGlitterIs: { value: new THREE.Vector4(S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
     uGlitterRim: { value: new THREE.Vector4(S.glitter.rim[0], S.glitter.rim[1], S.glitter.edge[0], S.glitter.edge[1]) },
+    uGlitterDrift: { value: new THREE.Vector2(S.glitter.drift.cells, S.glitter.drift.tilt) },
     uGlitterHue: { value: new THREE.Vector4(S.glitter.hue[0], S.glitter.hue[1], S.glitter.hue[2], S.glitter.grain) },
     uGlitterOf: { value: new THREE.Vector4(S.glitter.gives, S.glitter.white, S.glitter.soft, S.glitter.spark) },
     uBrass: { value: new THREE.Vector3(...brass.colour) },
