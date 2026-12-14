@@ -1441,14 +1441,46 @@ varying vec2 vUv;
 uniform float uTime, uFlame, uBright, uSeed;
 uniform vec3 uCore, uEdge;
 uniform vec4 uThin;
-uniform vec3 uLean, uForm;
+uniform vec2 uLean;
+uniform vec3 uForm;
 uniform vec2 uReach;
-uniform vec4 uRise;
+uniform float uRise;
 uniform vec2 uBody;
-// uSharp: how soft the body's edge is (a share of the sheet's half breadth), and the two levels of the noise
-// between which a tongue comes on: near one another, a tongue has a hard outline.
-uniform vec3 uSharp;
+// uSharp: how soft a tongue's edge is, a share of the sheet's half breadth: small, a tongue has a hard outline.
+uniform float uSharp;
+// uShape: the sheet's half breadth and its height as it stands now, metres, and how much slimmer than short it
+// stands now (1 at the evening setting). uTongue: the breadth of the ground a large tongue stands on and a small
+// one, metres; how fast a tongue's half breadth grows down from its point, metres a metre; how fast a tongue
+// grows and sinks, a second.
+// uTall: the tallest large tongue and the tallest small one, shares of the sheet's height; the least share of
+// its height a tongue sinks to; how late its side turns in to its point.
+uniform vec3 uShape;
+uniform vec4 uTongue, uTall;
 ${NOISE}
+// The flame is a gathering of tongues that stand on the wood. A tongue is a leaf: broadest at its foot, its sides
+// upright low and slanting in to a point. It is as broad as a fixed share of its own height (twice uTongue.z
+// over uTall.w at its foot), so a small tongue has the form of a large one. Along the sheet each stretch of ground holds one tongue, tall in the sheet's
+// middle and low toward its sides, and each grows and sinks by its own time on the app's clock. Told here: how
+// far a place lies inside the nearest tongue, metres across; under 0 it lies outside them all.
+float tongues(vec2 q, float ground, float tall, float seed) {
+  float deep = -1.0;
+  // The ground is laid out from the sheet's middle, and no stretch of it is broader than the sheet's half
+  // breadth: a narrow sheet still holds a tongue in its middle.
+  ground = min(ground, uShape.x);
+  float at = floor(q.x / ground + 0.5);
+  for (int k = -2; k <= 2; k++) {
+    float i = at + float(k);
+    vec2 own = h22(vec2(i * 0.731 + seed, seed * 1.37 + 0.5));
+    float mid = (i + 0.6 * (own.x - 0.5)) * ground;
+    float m = mid / uShape.x;
+    float high = tall * uShape.y * max(1.0 - m * m, 0.0) * mix(uTall.z, 1.0, vnoise(vec2(i * 3.17 + seed, uTime * uTongue.w + own.y * 10.0)));
+    // Its half breadth at this height: none at the point, growing fastest there and ever slower toward the foot
+    // (uTall.w: at 2 evenly, over 2 the side turns in to the point later and stands upright longer).
+    float under = q.y / max(high, 0.0001);
+    deep = max(deep, uTongue.z * uShape.z * high / uTall.w * (1.0 - pow(under, uTall.w)) - abs(q.x - mid));
+  }
+  return deep;
+}
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
   float y = vUv.y;
@@ -1460,30 +1492,31 @@ void main() {
   // Each sheet reads its own place in the noise, so no two tongues are alike.
   float n = fbm(vec2(x * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
   float n2 = vnoise(vec2(x * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
-  // Over the swell the flame narrows as it rises and leans by the noise; tongues break its top.
-  // uBody: how broad the body is in its sheet, and how much of its white heat it loses by its top. uRise: how fast the flame thins out with the height, the height
-  // (a share of the sheet's) from which its top is cut into points, how fast the cut deepens over that, and how
-  // fine the points are across the sheet.
+  // Over the swell the flame narrows as it rises and leans by the noise; its tongues stand inside that breadth.
+  // uBody: how broad the body is in its sheet, and how much of its white heat it loses by its top. uRise: how
+  // fine across the sheet the noise is that sets where under the head a tongue ends.
   float width = (1.0 - y) * (0.5 + 0.5 * n) * gather * uBody.x;
-  float body = smoothstep(0.0, uSharp.x, width - abs(x + 0.3 * (n2 - 0.5) * y));
-  float tongues = smoothstep(uSharp.y, uSharp.z, n + 0.35 * n2 - y * uRise.x + 0.3);
-  // Over the height uRise.y the flame is cut into points by a finer noise that rises with it.
-  float comb = vnoise(vec2(x * uRise.w + uSeed * 2.3, y * 3.0 - uTime * 2.4));
-  tongues *= smoothstep(-0.12, 0.12, comb - (y - uRise.y) * uRise.z);
-  float f = body * tongues * smoothstep(0.0, 0.06, y) * side;
+  // The tongues waver sideways by a noise that climbs, more the higher; they stand inside the gathered breadth.
+  float wavers = x + 0.3 * (n2 - 0.5) * y;
+  vec2 q = vec2(wavers * uShape.x, y * uShape.y);
+  float deep = min((width - abs(wavers)) * uShape.x, max(tongues(q, uTongue.x, uTall.x, uSeed), tongues(q, uTongue.y, uTall.y, uSeed + 11.3)));
+  // A finer noise that rises with the flame: it sets where under the head a tongue ends (uReach).
+  float comb = vnoise(vec2(x * uRise + uSeed * 2.3, y * 3.0 - uTime * 2.4));
+  float f = smoothstep(0.0, uSharp * uShape.x, deep) * smoothstep(0.0, 0.06, y) * side;
   // The outer tongues: the same flame drawn wider and taller, thin enough to see the brick through. uThin holds
   // how much wider, how strong, how much taller (a share under 1 stretches it up) and what the body's own rim keeps.
   float yo = y * uThin.z;
   // They lean out from the flame's middle as they rise, and sway by a slow noise that changes with the height, so
   // they curl; they are read from the noise at the leaned place, so their streaks lean with them (uLean: how far
-  // out at the sheet's top, how far the sway, how much sooner than the body's points they part from one another).
+  // out at the sheet's top, how far the sway).
   float xl = x - (uLean.x * clamp(x * 3.0, -1.0, 1.0) + uLean.y * (vnoise(vec2(uSeed * 5.1 + y * 2.0, uTime * 0.9)) - 0.5)) * y;
   float nl = fbm(vec2(xl * 2.5 + uSeed, y * 2.2 - uTime * 1.6));
   float n2l = vnoise(vec2(xl * 7.0 + 3.0 + uSeed * 1.7, y * 5.0 - uTime * 3.1));
-  float combl = vnoise(vec2(xl * uRise.w + uSeed * 2.3, y * 3.0 - uTime * 2.4));
-  float bodyOut = smoothstep(0.0, uSharp.x, (1.0 - yo) * (0.5 + 0.5 * nl) * gather * uBody.x * uThin.x - abs(xl + 0.3 * (n2l - 0.5) * y));
-  float tonguesOut = smoothstep(uSharp.y, uSharp.z, nl + 0.35 * n2l - yo * uRise.x + 0.3) * smoothstep(-0.12, 0.12, combl - (yo - uRise.y + uLean.z) * uRise.z);
-  float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;
+  float combl = vnoise(vec2(xl * uRise + uSeed * 2.3, y * 3.0 - uTime * 2.4));
+  float waversOut = xl + 0.3 * (n2l - 0.5) * y;
+  vec2 qo = vec2(waversOut * uShape.x / uThin.x, yo * uShape.y);
+  float deepOut = min(((1.0 - yo) * (0.5 + 0.5 * nl) * gather * uBody.x * uThin.x - abs(waversOut)) * uShape.x, max(tongues(qo, uTongue.x, uTall.x, uSeed), tongues(qo, uTongue.y, uTall.y, uSeed + 11.3)));
+  float veil = smoothstep(0.0, uSharp * uShape.x, deepOut) * smoothstep(0.0, 0.06, y) * side;
   // No tongue reaches the firebox's head: each ends in a point at or under the sheet's height uReach.x, sooner
   // where its comb is low, fading over uReach.y, so the flame's top is ragged and never cut flat.
   veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - combl), uReach.x - uReach.y * (1.0 - combl), y);
@@ -3584,7 +3617,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // fire is small and not dim.
   const flameGlow = { value: 1 };
   // The flame's sheets, each with its size and where its foot stands: they grow and sink with the lamps.
-  const flameSheets: { mesh: THREE.Mesh; wide: number; high: number; foot: number; mid: number; off: number }[] = [];
+  const flameSheets: { mesh: THREE.Mesh; wide: number; high: number; foot: number; mid: number; off: number; shape: THREE.Vector3 }[] = [];
   for (const b of plan.boxes) {
     const lo = [b.at[0] - b.size[0] / 2, b.at[1] - b.size[1] / 2, b.at[2] - b.size[2] / 2];
     const hi = [b.at[0] + b.size[0] / 2, b.at[1] + b.size[1] / 2, b.at[2] + b.size[2] / 2];
@@ -3737,19 +3770,21 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const across = fb.to - fb.from;
       const tall = fb.head - slabTop;
       // One set of the flame's own numbers for all its sheets; the page holds them for the study tool alone.
-      const rise = set.flame.rise;
-      const flameRise = { value: new THREE.Vector4(rise.thins, rise.from, rise.steep, rise.fine) };
+      const flameRise = { value: set.flame.rise.fine };
       const flameBody = { value: new THREE.Vector2(set.flame.broad, set.flame.cools) };
-      const flameSharp = { value: new THREE.Vector3(set.flame.sharp.edge, set.flame.sharp.points[0], set.flame.sharp.points[1]) };
+      const flameSharp = { value: set.flame.sharp.edge };
       const flameCore = { value: v3(set.flame.core) };
       const flameEdge = { value: v3(set.flame.edge) };
       const flameThin = { value: new THREE.Vector4(set.flame.thin.wider, set.flame.thin.strong, set.flame.thin.taller, set.flame.thin.rim) };
+      const tongues = set.flame.tongues;
+      const flameTongue = { value: new THREE.Vector4(tongues.ground[0], tongues.ground[1], tongues.broad, tongues.rate) };
+      const flameTall = { value: new THREE.Vector4(tongues.tall[0], tongues.tall[1], tongues.sinks, tongues.turns) };
       if (typeof document !== 'undefined') (globalThis as { __CTB_ROOM_FLAME?: unknown }).__CTB_ROOM_FLAME = { uRise: flameRise, uBody: flameBody, uSharp: flameSharp, uCore: flameCore, uEdge: flameEdge, uThin: flameThin };
       set.flame.sheets.forEach((s, i) => {
         const flame = new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FLAME,
-          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: flameCore, uEdge: flameEdge, uThin: flameThin, uSharp: flameSharp, uLean: { value: new THREE.Vector3(set.flame.lean.out, set.flame.lean.sway, set.flame.lean.part) }, uForm: { value: new THREE.Vector3(set.flame.form.foot, set.flame.form.swell, set.flame.form.side) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) }, uRise: flameRise, uBody: flameBody },
+          uniforms: { uTurnBack: turnBack, uTime: time, uFlame: flameGlow, uSeed: { value: i * 3.7 }, uBright: { value: set.flame.bright }, uCore: flameCore, uEdge: flameEdge, uThin: flameThin, uSharp: flameSharp, uLean: { value: new THREE.Vector2(set.flame.lean.out, set.flame.lean.sway) }, uForm: { value: new THREE.Vector3(set.flame.form.foot, set.flame.form.swell, set.flame.form.side) }, uReach: { value: new THREE.Vector2((1 - set.flame.reach.under - s.foot) / s.high, set.flame.reach.fade) }, uRise: flameRise, uBody: flameBody, uTongue: flameTongue, uTall: flameTall, uShape: { value: new THREE.Vector3(1, 1, 1) } },
           transparent: true,
           ...ADDS_LIGHT,
           depthWrite: false,
@@ -3763,7 +3798,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const mesh = add(g, sheet, flame, [wide, high, 1], [at, foot + high / 2, fb.back + s.before * fb.depth]);
         mesh.rotation.y = s.turn;
         // How far the sheet stands from the fire's own middle, and where that middle is in the sheet's own measure.
-        flameSheets.push({ mesh, wide, high, foot, mid: mesh.position.x - (at - fireMid), off: at - fireMid });
+        flameSheets.push({ mesh, wide, high, foot, mid: mesh.position.x - (at - fireMid), off: at - fireMid, shape: flame.uniforms.uShape!.value as THREE.Vector3 });
       });
       flames = g;
     } else if (b.name === 'armchair') {
@@ -4487,6 +4522,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const broad = set.flame.lowWide + (1 - set.flame.lowWide) * lampsOn(lamps.value);
     for (const f of flameSheets) {
       f.mesh.scale.set(f.wide * broad, f.high * k, 1);
+      // The sheet's own measure for its tongues: its half breadth and height now, and how much slimmer than short.
+      f.shape.set((f.wide * broad) / 2, f.high * k, broad / k);
       f.mesh.position.x = f.mid + f.off * broad;
       f.mesh.position.y = f.foot + (f.high * k) / 2;
     }

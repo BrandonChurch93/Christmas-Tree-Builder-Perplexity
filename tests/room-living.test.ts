@@ -736,20 +736,26 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(flame).toContain('float side = 1.0 - smoothstep(1.0 - uForm.z, 1.0, abs(x));');
     // The body's breadth in its sheet is a number of the settings now (flame.broad), on the same line.
     expect(flame).toContain('float width = (1.0 - y) * (0.5 + 0.5 * n) * gather * uBody.x;');
-    expect(flame).toContain('float f = body * tongues * smoothstep(0.0, 0.06, y) * side;');
-    expect(flame).toContain('float body = smoothstep(0.0, uSharp.x, width - abs(x + 0.3 * (n2 - 0.5) * y));');
-    expect(flame).toContain('float tongues = smoothstep(uSharp.y, uSharp.z, n + 0.35 * n2 - y * uRise.x + 0.3);');
+    // The flame is where a place lies inside a tongue and inside the gathered breadth, the nearer of the two
+    // edges; its outline comes on over a small share of the sheet's half breadth. The old rule (a body by a
+    // noise's level, cut by a comb) is gone, and its two levels with it.
+    expect(flame).toContain('float wavers = x + 0.3 * (n2 - 0.5) * y;');
+    expect(flame).toContain('float deep = min((width - abs(wavers)) * uShape.x, max(tongues(q, uTongue.x, uTall.x, uSeed), tongues(q, uTongue.y, uTall.y, uSeed + 11.3)));');
+    expect(flame).toContain('float f = smoothstep(0.0, uSharp * uShape.x, deep) * smoothstep(0.0, 0.06, y) * side;');
+    expect(flame).not.toContain('float body = ');
+    expect(flame).not.toContain('uSharp.');
     expect(flame).not.toContain('smoothstep(0.3, 0.7,');
     const sharp = roomSettings.living.flame.sharp;
+    expect(Object.keys(sharp)).toEqual(['edge']);
     expect(sharp.edge).toBeGreaterThan(0.02);
     expect(sharp.edge).toBeLessThan(0.2);
-    expect(sharp.points[1]).toBeGreaterThan(sharp.points[0]);
-    expect(sharp.points[1] - sharp.points[0]).toBeLessThan(0.3);
     // The flame's heart is white, not yellow: the core's blue stands over two thirds of its red.
     const core = roomSettings.living.flame.core;
     expect(core[2] / core[0]).toBeGreaterThan(0.66);
     expect(core[1]).toBeGreaterThan(core[2]);
-    expect(flame).toContain('float veil = bodyOut * tonguesOut * smoothstep(0.0, 0.06, y) * side;');
+    // The outer tongues are the same leaves drawn wider and taller, and end at their own side as the body does.
+    expect(flame).toContain('float deepOut = min(((1.0 - yo) * (0.5 + 0.5 * nl) * gather * uBody.x * uThin.x - abs(waversOut)) * uShape.x, max(tongues(qo, uTongue.x, uTall.x, uSeed), tongues(qo, uTongue.y, uTall.y, uSeed + 11.3)));');
+    expect(flame).toContain('float veil = smoothstep(0.0, uSharp * uShape.x, deepOut) * smoothstep(0.0, 0.06, y) * side;');
   });
 
   it('stands the flame larger in its sheets and cuts it into more points, by the settings and the app clock alone', () => {
@@ -762,10 +768,9 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(set.broad).toBeLessThanOrEqual(1.5);
     expect(set.cools).toBeGreaterThan(0);
     expect(set.cools).toBeLessThan(0.55);
-    expect(set.rise.thins).toBeGreaterThan(0.4);
-    expect(set.rise.thins).toBeLessThan(0.95);
-    expect(set.rise.from).toBeLessThan(0.3);
-    expect(set.rise.steep).toBeGreaterThan(0);
+    // How the flame thins out and where its top is cut were numbers of the old rule; the tongues' own numbers
+    // stand for them now (the next test). What is left of rise is how fine the tongues' ends differ.
+    expect(Object.keys(set.rise)).toEqual(['fine']);
     expect(set.rise.fine).toBeGreaterThanOrEqual(9);
     // Still no tongue reaches the head: the reach's height is as it was, only the fade under it is shorter.
     expect(set.reach.under).toBe(0.12);
@@ -779,11 +784,11 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     });
     expect(flames.length).toBe(set.sheets.length);
     for (const m of flames) {
-      expect((m.uniforms.uRise!.value as THREE.Vector4).toArray()).toEqual([set.rise.thins, set.rise.from, set.rise.steep, set.rise.fine]);
+      expect(m.uniforms.uRise!.value).toBe(set.rise.fine);
       expect((m.uniforms.uBody!.value as THREE.Vector2).toArray()).toEqual([set.broad, set.cools]);
-      // How hard the outline is, is a setting, one for every sheet: the body's side comes on over less than a
-      // fifth of the half breadth and a tongue between two near levels, so the flame has an outline.
-      expect((m.uniforms.uSharp!.value as THREE.Vector3).toArray()).toEqual([set.sharp.edge, set.sharp.points[0], set.sharp.points[1]]);
+      // How hard the outline is, is a setting, one for every sheet: a tongue's side comes on over less than a
+      // fifth of the half breadth, so the flame has an outline.
+      expect(m.uniforms.uSharp!.value).toBe(set.sharp.edge);
       expect(m.uniforms.uSharp).toBe(flames[0]!.uniforms.uSharp);
       expect(m.uniforms.uCore).toBe(flames[0]!.uniforms.uCore);
       // One set of numbers for every sheet, and no clock but the app's.
@@ -791,10 +796,89 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       expect(m.uniforms.uTime).toBe(flames[0]!.uniforms.uTime);
     }
     const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
-    expect(flame).toContain('float tongues = smoothstep(uSharp.y, uSharp.z, n + 0.35 * n2 - y * uRise.x + 0.3);');
-    expect(flame).toContain('tongues *= smoothstep(-0.12, 0.12, comb - (y - uRise.y) * uRise.z);');
+    // The comb no longer cuts the top; it sets where under the head a tongue ends, as fine as rise.fine.
+    expect(flame).toContain('float comb = vnoise(vec2(x * uRise + uSeed * 2.3, y * 3.0 - uTime * 2.4));');
+    expect(flame).not.toContain('tongues *=');
+    expect(flame).not.toContain('uRise.');
     expect(flame).not.toMatch(/random|Date|performance/);
     expect(room.drawCalls).toBe(54);
+    room.dispose();
+  });
+
+  it('makes the flame of leaf tongues that stand on the wood, each as broad as a share of its own height', () => {
+    const set = roomSettings.living.flame;
+    const t = set.tongues;
+    expect(t).toEqual({ ground: [0.075, 0.05], tall: [0.75, 0.35], broad: 0.6, turns: 4, sinks: 0.35, rate: 3 });
+    // Large tongues and small ones between them: the small stand closer and lower.
+    expect(t.ground[1]).toBeLessThan(t.ground[0]);
+    expect(t.tall[1]).toBeLessThan(t.tall[0]);
+    expect(t.tall[0]).toBeLessThanOrEqual(1);
+    // A tongue is a leaf, not a comb's tooth and not a dome: at its foot it is twice broad over turns of its
+    // own height broad, well under its height; its side turns in late, so it stands upright low.
+    const foot = (2 * t.broad) / t.turns;
+    expect(foot).toBeGreaterThan(0.15);
+    expect(foot).toBeLessThan(0.6);
+    expect(t.turns).toBeGreaterThanOrEqual(2);
+    // It grows and sinks, never to nothing, by the app's clock.
+    expect(t.sinks).toBeGreaterThan(0);
+    expect(t.sinks).toBeLessThan(1);
+    expect(t.rate).toBeGreaterThan(0);
+    // The leaf as the rule draws it, mirrored here: no breadth at the point, the whole of it at the foot, and at
+    // half its height still most of it.
+    const half = (under: number): number => (t.broad / t.turns) * (1 - under ** t.turns);
+    expect(half(1)).toBe(0);
+    expect(half(0)).toBeCloseTo(foot / 2, 12);
+    expect(half(0.5) / half(0)).toBeGreaterThan(0.9);
+    expect(half(0.9) / half(0)).toBeLessThan(0.4);
+    const room = buildLivingRoom(roomPlan('living'));
+    const flames: THREE.ShaderMaterial[] = [];
+    const sheets: THREE.Mesh[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && m.uniforms && m.uniforms.uReach) {
+        flames.push(m);
+        sheets.push(o as THREE.Mesh);
+      }
+    });
+    expect(flames.length).toBe(set.sheets.length);
+    room.setLamps(0.62);
+    // The tongues stand closer than they are broad, so they join low into one body and part toward their points:
+    // on the tallest sheet at evening the tallest large tongue's foot is broader than the ground it stands on.
+    const tallest = Math.max(...sheets.map((mesh) => mesh.scale.y));
+    expect(foot * t.tall[0] * tallest).toBeGreaterThan(t.ground[0]);
+    flames.forEach((m, i) => {
+      // One set of the tongues' numbers for every sheet.
+      expect((m.uniforms.uTongue!.value as THREE.Vector4).toArray()).toEqual([t.ground[0], t.ground[1], t.broad, t.rate]);
+      expect((m.uniforms.uTall!.value as THREE.Vector4).toArray()).toEqual([t.tall[0], t.tall[1], t.sinks, t.turns]);
+      expect(m.uniforms.uTongue).toBe(flames[0]!.uniforms.uTongue);
+      expect(m.uniforms.uTall).toBe(flames[0]!.uniforms.uTall);
+      // Each sheet is told its own measure, so a tongue is drawn in metres whatever the sheet's size: its half
+      // breadth and its height as it stands, and 1 at the evening setting for how much slimmer than short.
+      const shape = m.uniforms.uShape!.value as THREE.Vector3;
+      if (i > 0) expect(m.uniforms.uShape).not.toBe(flames[0]!.uniforms.uShape);
+      expect(shape.x).toBeCloseTo(sheets[i]!.scale.x / 2, 12);
+      expect(shape.y).toBeCloseTo(sheets[i]!.scale.y, 12);
+      expect(shape.z).toBeCloseTo(1, 12);
+      // The blend that adds the flame's light and leaves the picture's alpha is kept on the material.
+      expect(m.blending).toBe(THREE.CustomBlending);
+      expect(m.blendDst).toBe(THREE.OneFactor);
+    });
+    // With the lamps out the fire is low and slimmer than it is short, and the sheets' measures follow.
+    room.setLamps(0);
+    flames.forEach((m, i) => {
+      const shape = m.uniforms.uShape!.value as THREE.Vector3;
+      expect(shape.x).toBeCloseTo(sheets[i]!.scale.x / 2, 12);
+      expect(shape.y).toBeCloseTo(sheets[i]!.scale.y, 12);
+      expect(shape.z).toBeCloseTo(set.lowWide / set.low, 12);
+    });
+    const flame = livingText.slice(livingText.indexOf('const FLAME'), livingText.indexOf('const v3'));
+    expect(flame).toContain('float tongues(vec2 q, float ground, float tall, float seed) {');
+    // No stretch of ground is broader than the sheet's half breadth: a narrow sheet still holds a tongue.
+    expect(flame).toContain('ground = min(ground, uShape.x);');
+    // A tongue's height is its own share of the sheet's, lower toward the sheet's sides, moved by the app's clock.
+    expect(flame).toContain('float high = tall * uShape.y * max(1.0 - m * m, 0.0) * mix(uTall.z, 1.0, vnoise(vec2(i * 3.17 + seed, uTime * uTongue.w + own.y * 10.0)));');
+    expect(flame).toContain('deep = max(deep, uTongue.z * uShape.z * high / uTall.w * (1.0 - pow(under, uTall.w)) - abs(q.x - mid));');
+    expect(flame).not.toMatch(/random|Date|performance/);
     room.dispose();
   });
 
@@ -941,12 +1025,13 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('if (an.y < 0.6 && an.x > 0.05 && an.z > 0.05) uv = vec2(dot(p.xz, vec2(n.z, -n.x)), p.y);');
   });
 
-  it('ends every tongue under the firebox\'s head and lets the outer tongues lean, sway and part, by the app clock alone', () => {
+  it('ends every tongue under the firebox\'s head and lets the outer tongues lean and sway, by the app clock alone', () => {
     const set = roomSettings.living;
     const { lean, reach } = set.flame;
     expect(lean.out).toBeGreaterThan(0);
     expect(lean.sway).toBeGreaterThan(0);
-    expect(lean.part).toBeGreaterThan(0);
+    // The outer tongues parted sooner by a number of the old comb; they are leaves of their own now.
+    expect(Object.keys(lean)).toEqual(['out', 'sway']);
     expect(reach.under).toBeGreaterThanOrEqual(0.1);
     expect(reach.fade).toBeGreaterThan(0);
     // Each sheet is told the height, in its own measure, at which its highest tongue may end: so far under the
@@ -970,7 +1055,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       const at = (u.uReach!.value as THREE.Vector2).x;
       expect(top + s.foot * tall + at * s.high * tall).toBeCloseTo(head - reach.under * tall, 9);
       expect((u.uReach!.value as THREE.Vector2).y).toBe(reach.fade);
-      expect((u.uLean!.value as THREE.Vector3).toArray()).toEqual([lean.out, lean.sway, lean.part]);
+      expect((u.uLean!.value as THREE.Vector2).toArray()).toEqual([lean.out, lean.sway]);
     });
     // The surface lets nothing through above that height, the body and the outer tongues alike.
     expect(livingText).toContain('veil *= 1.0 - smoothstep(uReach.x - uReach.y * (2.0 - combl), uReach.x - uReach.y * (1.0 - combl), y);');
