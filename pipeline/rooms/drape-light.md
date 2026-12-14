@@ -629,6 +629,12 @@ where the rest of the gap lies: a flat band lit as a ridge, the 1.4 of the head 
 alone. For the quality hours. The armchair's own places on the sheets take no reach of the fire either: named,
 closed, a fault of the chair's and not of the cloth's.
 
+And by the lead's eye on picture 427 (Decision (180) point 6), nothing drawn: with the lamps out the right drape
+reads blue grey where the approved is brown (R over B 1.15 against 1.42). Drawing 2 reached 1.41 there only by
+more of the tree's warm light, at the cost of the mean. For the quality hours. The bar on the left's lit lightest
+tenth (over 0.32) is withdrawn by the same decision: the kept head met it by the head (0.69 of its dots in the top
+fifth, none of the approved's). From there its level and its share in the top fifth are told beside, no condition.
+
 The form is the approved's and its light is not. The approved's head is its darkest part and ours is the
 lightest. Read on the approved, nothing drawn: the faces between its creases read 0.128 under the band, 0.270 a
 fifth down, 0.328 in the body, and the creases take the same share of the width at all three, so its dark head is
