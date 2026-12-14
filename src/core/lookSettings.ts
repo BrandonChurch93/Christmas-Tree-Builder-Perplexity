@@ -673,8 +673,11 @@ export const lookSettings = {
      * least length of shoot left past a place, in metres: a hook's curl closes over the shoot, so a place nearer the
      * shoot's free end than a curl and a half moves in along its own shoot to that distance. It is the fir's own
      * number; a test holds it at or above a curl and a half of the hook the ornaments hang by.
+     * inner asks a second list of places beside the first (GrownTree.hangsInner; kit/REQUESTS.md, row 133): a place
+     * further in along a shoot, at `at` of its length from its base, under each shoot of `least` metres and longer.
+     * No rule takes from that list, and the first list is the same to the byte with it or without it.
      */
-    hangPick: { on: true, under: 0.95, end: 0.0081, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1 },
+    hangPick: { on: true, under: 0.95, end: 0.0081, drop: 0.015, out: 0.6, rungs: [0, 2, 5], widths: [0.05, 0.067, 0.09], judge: 1, inner: { at: 0.58, least: 0.1 } },
     /** Side shoots of a twig: where they leave the main shoot (share of its length), their angle and length. */
     sideShoots: [
       { at: 0.3, angle: 42, length: 0.58 },
