@@ -287,3 +287,31 @@ Why the level went to 1 (MEASURED): the books' old gloss, 0.06 at power 20, was 
 a third of the left shelves' level and read as pink and lilac on the right case's lower shelves. With the
 gloss by binding and the old levels the left shelves fell to 20.8 13.9 10.7 lit and 10.9 7.8 7.1 with lamps
 out. The level, which is the material's own colour, takes that light back as colour.
+
+### Told reads of that state (hero lens, look=all, mean R G B of 255)
+
+| read | left shelves | left cupboard | right shelves | right cupboard |
+|---|---|---|---|---|
+| Bright (lamps 100) | 37.4 26.5 19.0 | 23.0 21.3 20.0 | 60.0 37.7 21.3 | 47.3 36.0 24.4 |
+| strand of 50 bulbs, lit | 25.9 17.6 13.2 | 14.8 13.7 14.0 | 41.3 24.4 13.7 | 35.3 25.8 17.6 |
+| strand of 50 bulbs, lamps out | 14.3 10.3 8.9 | 8.4 8.8 10.4 | 35.7 20.5 11.9 | 42.8 32.3 22.4 |
+| strand taken off, lit | 21.6 14.5 11.5 | 11.0 10.4 11.7 | 30.3 17.5 9.9 | 19.9 13.9 9.9 |
+| strand taken off, lamps out | 2.5 2.8 4.7 | 1.2 2.1 5.0 | 1.9 1.8 2.4 | 1.4 1.7 3.1 |
+| Multicolor, lit | 25.1 17.2 13.3 | 14.1 13.2 14.2 | 39.4 23.5 14.0 | 32.6 24.3 18.3 |
+| Multicolor, lamps out | 12.0 9.1 9.3 | 6.7 7.7 10.9 | 30.0 17.9 13.0 | 35.9 28.3 24.1 |
+
+The share does not follow the strand's amount (MEASURED): at the lowest stop of the amount slider, 50 bulbs, the
+room's boxes are the whole strand's to the tenth, and with the strand taken off the tree's light and the share
+with it are gone whole. The room is handed the tree's glow as the strand's drawn share of its own count
+(`treeGlow` in src/scenes/blockout.ts, not the rooms'), so it is all or none whatever the count. This was so
+before the share; the share makes twice as much of it at the right case.
+
+The wall by the right case's outer stile (dots 866 to 890 across, 120 to 250 down): ours 144.9 114.2 88.6 lit
+and 92.3 68.1 44.5 with lamps out; S1e 145.5 111.8 79.5; S1-out 124.3 93.7 65.9. The drawing does not move it.
+
+Frame time of the first view (1920 by 1080, least of four draws, one take): 4536 ms on 4431 before.
+
+One program draws the room at every level of detail, and the share is one of its uniforms, so it holds at Low
+as at High (REASONED from the source; not measured at Low).
+
+`tools/room-views.mjs` takes `--lights N` since this drawing: the strand at that many bulbs.
