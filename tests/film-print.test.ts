@@ -13,7 +13,7 @@ import type { ShotsFile } from '../src/film/cut';
 import { CARD_LANDS_BEATS } from '../src/film/cameras';
 import { FLASH_COLOUR, PHOTO_FLASH_RATE } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
-import { BLOCKOUT_STANDINS, createBlockout, flashLight } from '../src/scenes/blockout';
+import { BLOCKOUT_STANDINS, FLASH_BLEND, createBlockout, flashLight } from '../src/scenes/blockout';
 import { createFilmDriver } from '../src/scenes/filmDriver';
 import { PRINT, type GlossCorner, buildPhotoPrint, printAmount, printGloss, printGlossPieces, printLens, printPlace, printShape, printToFrame } from '../src/scenes/photoPrint';
 import { firstView } from '../src/scenes/themes';
@@ -316,7 +316,13 @@ describe('the flash, by the gloss\'s rule', () => {
         const photo = f >= snap && f < s20.endFrame;
         expect(l.heldAt !== null, `frame ${f}`).toBe(photo);
         const colour = photo ? FLASH_COLOUR.photo : FLASH_COLOUR.cue;
-        expect(material().blending, `frame ${f}`).toBe(THREE.AdditiveBlending);
+        // Its light is added to the picture's colour as the library's adding blend adds it (the sheet's colour times
+        // its alpha, over the picture's own), and the picture's alpha is left as it is (row 136): nothing of the
+        // sheet's alpha is added to it, so a mark kept in the alpha stands through a frame with the flash.
+        expect(material().blending, `frame ${f}`).toBe(THREE.CustomBlending);
+        expect([material().blendEquation, material().blendSrc, material().blendDst], `frame ${f}`).toEqual([THREE.AddEquation, THREE.SrcAlphaFactor, THREE.OneFactor]);
+        expect([material().blendEquationAlpha, material().blendSrcAlpha, material().blendDstAlpha], `frame ${f}`).toEqual([null, THREE.ZeroFactor, THREE.OneFactor]);
+        expect(FLASH_BLEND).toEqual({ blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
         expect(material().opacity, `frame ${f}`).toBe(1);
         const got = shown(material().color);
         for (let n = 0; n < 3; n += 1) expect(Math.abs(got[n]! - colour[n]! * Math.min(1, l.flash)), `frame ${f}`).toBeLessThan(1e-4);
