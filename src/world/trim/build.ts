@@ -2,6 +2,8 @@
 // (or look=all) and the piece is built (trimSettings.real), and its stand-in (./standin.ts) every other time. The
 // stand-in file itself is not touched by the real pieces, so with the word off nothing moves.
 import type * as THREE from 'three';
+import { BOW_RISE } from './giftBow';
+import type { PackedGift } from './packing';
 import { buildRealGifts } from './realGifts';
 import { buildRealSkirt } from './realSkirt';
 import { buildRealStar, realStarBox } from './realStar';
@@ -35,6 +37,18 @@ export function giftsAreReal(): boolean {
 export function buildGifts(tree: object, gifts: readonly Gift[], paper: readonly [THREE.ColorRepresentation, THREE.ColorRepresentation]): StandInPart & { count: number } {
   if (giftsAreReal()) return buildRealGifts(tree, gifts, paper);
   return buildStandInGifts(gifts, paper);
+}
+
+/**
+ * The gifts as they stand with their bows, for whoever asks how high or how near a gift is (rows 107 and 115):
+ * the same gifts in the same order, each with its top raised by `BOW_RISE`, the most a bow stands, where it
+ * carries a bow. A gift that carries another carries no bow and is not raised. With the trimmings' word off the
+ * stand-in draws no bow, and the list is handed back as it came. The list that is drawn (`buildGifts`) is the
+ * boxes with their true tops, never this one.
+ */
+export function giftsStanding(gifts: readonly Gift[]): readonly Gift[] {
+  if (!giftsAreReal()) return gifts;
+  return gifts.map((g) => ((g as PackedGift).carries ? g : { ...g, height: g.height + BOW_RISE }));
 }
 
 /** True for a topper that is drawn as its real piece now. */

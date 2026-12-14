@@ -70,6 +70,7 @@ export const PAPER_GLSL = /* glsl */ `
 uniform vec3 uPaper;
 uniform vec4 uPaperGrain; // how uneven the fibres, a fibre's length and width, the size of a patch
 uniform vec4 uPaperFold; // how dark a crease and how wide, how much darker the foot and how far up
+uniform vec4 uPaperSoft; // how much paler over an edge and how far from it, how strong a soft crease and how wide
 ${HASH_GLSL}
 vec3 paperAt(vec3 sheet, vec4 wrap) {
   vec2 at = sheet.xy;
@@ -97,6 +98,19 @@ vec3 paperAt(vec3 sheet, vec4 wrap) {
     tone *= 1.0 + 0.12 * uPaperFold.x * upper * (flap * 2.0 - 1.0);
   }
   if (kind > 0.5) tone *= 1.0 - uPaperFold.z * exp(-(at.y + wrap.y) / uPaperFold.w);
+  // A few soft creases of a handled sheet: each a line across the side, lighter on one flank and darker on the other.
+  for (int i = 0; i < 3; i += 1) {
+    float seed = wrap.w * 53.0 + kind * 7.0 + float(i) * 3.1 + wrap.x * 91.0;
+    float turn = 6.2831853 * hash1(vec2(seed, 0.5));
+    vec2 across = vec2(cos(turn), sin(turn));
+    float d = dot(at - (vec2(hash1(vec2(seed, 1.7)), hash1(vec2(seed, 4.3))) - 0.5) * wrap.xy, across) / max(uPaperSoft.w, px);
+    tone *= 1.0 + uPaperSoft.z * (uPaperSoft.w / max(uPaperSoft.w, px)) * 2.3 * d * exp(-d * d);
+  }
+  // Drawn over an edge of the box the paper is paler, so the edge catches the light.
+  // A side's foot stands on the cloth and is no such edge.
+  vec2 fromEdge = wrap.xy - abs(at);
+  float fromTop = kind > 0.5 ? wrap.y - at.y : fromEdge.y;
+  tone *= 1.0 + uPaperSoft.x * (1.0 - smoothstep(0.0, max(uPaperSoft.y, 1.5 * px), min(fromEdge.x, fromTop)));
   return uPaper * tone;
 }`;
 
@@ -150,6 +164,7 @@ export function paperUniforms(colour: THREE.ColorRepresentation): Record<string,
     uPaper: { value: new THREE.Vector3(deep(c.r), deep(c.g), deep(c.b)) },
     uPaperGrain: { value: new THREE.Vector4(P.grain, P.fibre[0], P.fibre[1], P.patch) },
     uPaperFold: { value: new THREE.Vector4(P.crease, P.creaseWide, P.low, P.lowReach) },
+    uPaperSoft: { value: new THREE.Vector4(P.edgeLight, P.edgeWide, P.soft, P.softWide) },
   };
 }
 

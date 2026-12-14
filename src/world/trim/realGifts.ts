@@ -12,6 +12,7 @@ import { paperMaterial, paperSheet } from './giftPaper';
 import { ribbonMaterial, ribbonShape } from './giftRibbon';
 import { pickShape, trimLight } from './light';
 import { skirtUnder } from './realSkirt';
+import type { PackedGift } from './packing';
 import type { Gift, StandInPart } from './standin';
 import { trimSettings } from './trimSettings';
 
@@ -80,7 +81,13 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
   group.name = 'gifts';
   group.userData = { part: 'gifts', gifts: gifts.length, real: true };
   const skirt = skirtUnder(tree);
-  const foot = skirt ? trimSettings.skirt.thick : 0;
+  const cloth = skirt ? trimSettings.skirt.thick : 0;
+  // A gift of the real packing may stand on another (./packing.ts): its foot is that one's top, and the one
+  // under it carries no bow. Only the gifts on the floor press the cloth and lay shade on the floor.
+  const footOf = (g: PackedGift): number => (g.foot! > 0 ? g.foot! : cloth);
+  // With none stacked the list goes on as it came, so that the cloth knows the scene's own list.
+  const stacked = gifts.some((g: PackedGift) => g.foot! > 0);
+  const standing = stacked ? gifts.filter((g: PackedGift) => !(g.foot! > 0)) : gifts;
   if (gifts.length === 0) {
     return { group, count: 0, meshes: 0, triangles: 0, shapes: [0, 0, 0], drawn: 0, setLevel() {}, dispose() {} };
   }
@@ -90,7 +97,7 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
       const lists: Lists = { position: { size: 3, parts: [] }, normal: { size: 3, parts: [] }, sheet: { size: 3, parts: [] }, paper: { size: 4, parts: [] } };
       const index: Uint32Array[] = [];
       gifts.forEach((g, i) => {
-        const s = boxShape(g, level, foot);
+        const s = boxShape(g, level, footOf(g));
         lists.position!.parts.push(s.positions);
         lists.normal!.parts.push(s.normals);
         lists.sheet!.parts.push(s.sheet);
@@ -105,7 +112,7 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
       const lists: Lists = { position: { size: 3, parts: [] }, normal: { size: 3, parts: [] }, thread: { size: 3, parts: [] }, band: { size: 4, parts: [] } };
       const index: Uint32Array[] = [];
       gifts.forEach((g, i) => {
-        for (const s of [ribbonShape(g, i, level, foot), bowShape(g, i, level, foot)]) {
+        for (const s of (g as PackedGift).carries ? [ribbonShape(g, i, level, footOf(g))] : [ribbonShape(g, i, level, footOf(g)), bowShape(g, i, level, footOf(g))]) {
           lists.position!.parts.push(s.positions);
           lists.normal!.parts.push(s.normals);
           lists.thread!.parts.push(s.threads);
@@ -144,7 +151,7 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
   }
 
   // The shade on the room's floor: the cloth lays it when a real cloth lies there, the gifts themselves when none does.
-  const floor = floorShadeShape(skirt ? [] : gifts, null);
+  const floor = floorShadeShape(skirt ? [] : standing, null);
   const shadeGeometry = floor.triangles > 0 ? floorShadeGeometry(floor) : null;
   const shadeMaterial = shadeGeometry ? floorShadeMaterial() : null;
   if (shadeGeometry && shadeMaterial) {
@@ -155,7 +162,7 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
   }
 
   const shapes = LEVELS.map((level) => (boxes.ranges[level]![1] + bands.ranges[level]![1]) / 3 + floor.triangles) as [number, number, number];
-  skirt?.setGifts(gifts);
+  skirt?.setGifts(standing);
   return {
     group,
     count: gifts.length,
@@ -172,7 +179,7 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
     },
     dispose() {
       // The cloth forgets these gifts unless others were told to it since.
-      if (skirt && skirt.gifts === gifts && skirtUnder(tree) === skirt) skirt.setGifts([]);
+      if (skirt && skirt.gifts === standing && skirtUnder(tree) === skirt) skirt.setGifts([]);
       boxes.geometry.dispose();
       bands.geometry.dispose();
       wrap.dispose();

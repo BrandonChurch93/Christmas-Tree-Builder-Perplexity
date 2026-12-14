@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { UNITS_ALL, UNITS_WORD, unitsAddress, unitsOn } from '../src/app/realUnits';
 import { copy } from '../src/ui/copy';
-import { mountRealUnits } from '../src/ui/units';
+import { UNDER_GAP, mountRealUnits, stepUnder } from '../src/ui/units';
 
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -115,5 +115,75 @@ describe('the Real units switch', () => {
     }
     // And a film frame hides it by rule, should a page ever hold both.
     expect(read('src/ui/ui.css')).toContain('#app[data-state="photo"] #hud-review,#app.film #hud-review{display:none}');
+  });
+});
+
+describe('the Real units switch under a notice', () => {
+  // The phone, as read on the page at 390 by 844: the switch 277 to 378 across, 66 to 98 down; a notice from 68 down.
+  const pill = { left: 277, top: 66, right: 378, bottom: 98 };
+  const noticeOf = (width: number, height = 43) => ({ left: 195 - width / 2, top: 68, right: 195 + width / 2, bottom: 68 + height });
+
+  it('stays where it is with no notice, and with one that stands beside it', () => {
+    expect(stepUnder(null, pill)).toBe(0);
+    expect(stepUnder(noticeOf(120), pill)).toBe(0);
+    expect(stepUnder(noticeOf(164), pill)).toBe(0); // its right end at 277: the two touch, none lies over the other
+  });
+
+  it('steps down under a notice that would lie over it, whatever its length and height', () => {
+    for (const [width, height] of [[166, 43], [172, 43], [358, 43], [358, 64], [358, 120]] as const) {
+      const n = noticeOf(width, height);
+      const step = stepUnder(n, pill);
+      expect(step, `${width} by ${height}`).toBe(n.bottom + UNDER_GAP - pill.top);
+      // Where it stands then, the notice ends UNDER_GAP over it: the finger's room over the pill (6 px and 1, the
+      // ::after of .pill.review in src/ui/ui.css) is clear of the notice too.
+      expect(pill.top + step - n.bottom).toBe(UNDER_GAP);
+      expect(UNDER_GAP).toBeGreaterThan(7);
+    }
+  });
+
+  it('stays where a notice stands far over it or far under it', () => {
+    expect(stepUnder({ left: 0, top: 0, right: 390, bottom: 50 }, pill)).toBe(0);
+    expect(stepUnder({ left: 0, top: 700, right: 390, bottom: 743 }, pill)).toBe(0);
+  });
+
+  it('on the page: the step is marked while the notice stands and taken off after, and the place is read as laid out', () => {
+    // A root that knows its notice, and a MutationObserver that keeps the call it was given.
+    let seen: (() => void) | null = null;
+    const was = (globalThis as { MutationObserver?: unknown }).MutationObserver;
+    (globalThis as { MutationObserver?: unknown }).MutationObserver = class { constructor(call: () => void) { seen = call; } observe(): void {} };
+    try {
+      const shown = { on: false };
+      const toast = { offsetLeft: 16, offsetTop: 68, offsetWidth: 358, offsetHeight: 64, classList: { contains: (c: string) => c === 'show' && shown.on } };
+      const root = el('div') as El & { querySelector: (q: string) => unknown };
+      root.querySelector = (q) => (q === '#toast' ? toast : null);
+      const style: Record<string, string> = {};
+      const made = doc.createElement;
+      doc.createElement = (tag: string): El => Object.assign(made(tag), tag === 'div' ? { offsetLeft: 277, offsetTop: 66, offsetWidth: 101, offsetHeight: 32, style: { setProperty: (n: string, v: string) => { style[n] = v; } } } : {});
+      try {
+        mountRealUnits(root as unknown as HTMLElement, { href: 'https://site.example/', search: '', assign: () => {} });
+      } finally {
+        doc.createElement = made;
+      }
+      const holder = root.kids[0]!;
+      expect(holder.dataset.under).toBeUndefined();
+      shown.on = true;
+      seen!();
+      expect(holder.dataset.under).toBe('notice');
+      expect(style['--under']).toBe(`${68 + 64 + UNDER_GAP - 66}px`);
+      shown.on = false;
+      seen!();
+      expect(holder.dataset.under).toBeUndefined();
+    } finally {
+      (globalThis as { MutationObserver?: unknown }).MutationObserver = was;
+    }
+  });
+
+  it('the style sheet moves the switch by that step and by nothing else, down at once and back after the fade', () => {
+    const css = read('src/ui/ui.css');
+    // Down at once, with no slide during which the notice would lie over it; back only after the notice's own fade.
+    expect(css).toContain('#hud-review[data-under="notice"]{transform:translateY(var(--under,0px));transition:none}');
+    expect(css).toContain('right:var(--inset);transition:transform .2s ease .2s}');
+    expect(css).toMatch(/#toast\{[^}]*transition:opacity \.2s ease,transform \.2s ease;/);
+    expect(css.split('data-under').length - 1).toBe(1);
   });
 });

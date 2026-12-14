@@ -4,6 +4,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { setLook } from '../src/core/lookSettings';
+import { topperSeat } from '../src/world/tree/build';
+import { growTree } from '../src/world/tree/grow';
 import { TURNED, trimLight } from '../src/world/trim/light';
 import type { RealSkirt } from '../src/world/trim/realSkirt';
 import { buildBase, buildGifts, buildTopper, topperBoxOf } from '../src/world/trim/build';
@@ -232,6 +235,52 @@ describe('what the real trimmings reach for', () => {
     real.dispose();
   });
 
+  it('stands the real star\'s sleeve at the height the tree\'s door hands on the real fir, and at its own seat on every other tree (row 118)', () => {
+    setTrimLook(true);
+    for (const size of ['Small', 'Medium', 'Large']) {
+      const m = starOf(size);
+      for (const ft of [6, 7.5]) {
+        const fir = growTree('fraser', ft, 20261210);
+        const own = { bottom: fir.height + m.sleeveFoot, top: fir.height + m.top, width: m.width, depth: m.depth };
+        // The stand-in fir, another species and a tree of which only the height is known: today's seat.
+        expect(topperSeat(fir)).toBeNull();
+        expect(topperBoxOf(fir, 'Gold Star', size)).toEqual(own);
+        expect(topperBoxOf({ height: fir.height }, 'Gold Star', size)).toEqual(own);
+        expect(topperBoxOf({ height: 0 }, 'Gold Star', size).bottom).toBe(m.sleeveFoot);
+        setLook('fraser', true);
+        try {
+          const noble = growTree('noble', ft, 20261210);
+          expect(topperBoxOf(noble, 'Gold Star', size).bottom).toBe(noble.height + m.sleeveFoot);
+          expect(topperBoxOf({ height: fir.height }, 'Gold Star', size)).toEqual(own);
+          // The real fir, grown with the word on: the sleeve's foot at the door's height, the star whole above
+          // it, the box the one drawn.
+          const real_ = growTree('fraser', ft, 20261210);
+          const seat = topperSeat(real_)!;
+          expect(seat).toBeCloseTo(ft === 6 ? 1.74 : 2.165, 3);
+          const box = topperBoxOf(real_, 'Gold Star', size);
+          expect(box.bottom).toBeCloseTo(seat, 12);
+          expect(box.top - box.bottom).toBeCloseTo(m.top - m.sleeveFoot, 12);
+          expect([box.width, box.depth]).toEqual([m.width, m.depth]);
+          const real = buildTopper(real_, 'Gold Star', size) as RealStar;
+          const mesh = real.group.children[0] as THREE.Mesh;
+          expect(real.group.position.y).toBe(0);
+          const at = mesh.geometry.getAttribute('position');
+          let low = Infinity;
+          let high = -Infinity;
+          for (let i = 0; i < at.count; i += 1) {
+            low = Math.min(low, at.getY(i) + mesh.position.y);
+            high = Math.max(high, at.getY(i) + mesh.position.y);
+          }
+          expect(low).toBeCloseTo(box.bottom, 6);
+          expect(high).toBeCloseTo(box.top, 6);
+          real.dispose();
+        } finally {
+          setLook('fraser', false);
+        }
+      }
+    }
+  });
+
   it('reads the glow from the one level the scene tells the topper, until the scene hands it by name', () => {
     // The line this reading hangs on: the room's level, or 0.95 at least while the star glows, times one and the burst.
     expect(scene).toContain('topper.part?.setLevel(moment.topper?.topperGlow ? Math.max(dressed, TOPPER_GLOW_LEVEL) * (1 + starBurst) : dressed)');
@@ -257,6 +306,14 @@ describe('what the real trimmings reach for', () => {
     expect(u.uGlow!.value.w).toBe(1);
     real.setGlow(0);
     expect(u.uGlow!.value.w).toBe(0);
+    // The burst's burning of ridges and core is by the share over 1 alone, about the star's own middle.
+    const fragment = ((real.group.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).fragmentShader;
+    expect(fragment).toContain('float over = max(uGlow.a - 1.0, 0.0);');
+    expect(fragment).toContain('* over) * (1.0 - vPiece);');
+    expect(u.uBurnAt!.value.x).toBe(starOf('Medium').centre);
+    expect(u.uBurn!.value.w).toBeCloseTo(trimSettings.star.glow.burn.reach * 0.27, 12);
+    real.setGlow(2.5);
+    expect(u.uGlow!.value.w).toBe(2.5);
     real.dispose();
   });
 });
