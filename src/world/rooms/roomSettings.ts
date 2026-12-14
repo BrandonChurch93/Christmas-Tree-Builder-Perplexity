@@ -355,8 +355,7 @@ export const roomSettings = {
      * The place is the one that brings the left edge to the approved's and keeps the hero at 229 draws: a place
      * nearer the tree brings the leather's and the throw's balls into one more face each of the ornaments' picture
      * of the room (231). Not reached, and not the form's to reach inside this box: the approved's chair stands
-     * nearer the lens (its feet 12 and 20 px lower). Not opened here: the leather's surface (the approved is a dark
-     * hide with a sheen and creases, ours flat, lighter and more orange), the throw's knit (a cable knit there, a
+     * nearer the lens (its feet 12 and 20 px lower). Not opened here: the throw's knit (a cable knit there, a
      * zigzag here), the throw's edge, which reads in steps with the lamps out, and the boards under the chair,
      * which read blue where the approved has a warm rug. The back stands over the height the light was baked
      * for: CHAIR_BAKED_HEIGHT in lightSheet.ts, struck at the next bake. */
@@ -366,6 +365,36 @@ export const roomSettings = {
       leg: { top: 0.055, foot: 0.032, inset: 0.05, lean: 0.02 }, place: [0, -0.047] as [number, number],
       throw: [-0.02, 0.44] as [number, number], cloth: { thick: 0.012, onSeat: [0.3, 0.16] as [number, number], along: 28, across: 10, fold: 0.012, folds: 2.5 },
       ball: 200,
+      /** The hide, by rule. patch is its soft patches to the metre and how deep their tone is, grain the fine grain
+       * to the metre and how deep, crease the folds to the metre across and along the chair's depth, how far
+       * one tips the face (metres) and how much darker a fold lies. gleam: how much of a light the hide gives back,
+       * how tight, and its share of the tree's (the rule knows the tree as one point; on the back's face, which
+       * mirrors that point to the lens, the whole gleam was one pale wash). room: the sheen a low look takes of the
+       * lamps' ceiling, the fire and the tree; tip: from which lift of the mirrored line and to which.
+       * upright: an upright face's share of the creases and its mottle to the metre. lap: the share of the
+       * window's gleam the hide keeps under the arms' tops, where the back and the arms shade it, up to which
+       * height (just over the cushion's top, 0.46 m) and from which it keeps all (the arm's roll tops out at 0.62 m).
+       * low: the share of its light the chair keeps by the floor, up to which height, and from which it keeps all.
+       * The hide takes light and gives none: each share stands under its own source's level.
+       * Read at the hero lens, 1600 wide, linear light, the level in four hand boxes (approved, the plain leather
+       * before, now), lit: seat top 0.061, 0.039, 0.052; cushion front 0.033, 0.028, 0.030; front under the seat
+       * 0.0105, 0.0256, 0.0129; far arm top 0.091, 0.031, 0.042. Lamps out: 0.029, 0.027, 0.024; 0.029, 0.014,
+       * 0.0096; 0.0079, 0.0101, 0.0032; 0.023, 0.044, 0.047. Tree dark: 0.060, 0.028, 0.031; 0.017, 0.0135, 0.019;
+       * 0.0085, 0.0138, 0.0094; 0.091, 0.021, 0.030.
+       * Not reached: the approved's seat is near black with a broad bright shine (its 90th over its 10th 69, ours
+       * 4.0; its brightest hundredth 0.36, ours 0.10); the far arm's top lit is half the approved's; with the
+       * lamps out the front and the cushion's front are low and the far arm's top is warm and twice as bright
+       * where the approved is dark with a blue shine, which is how the chair's box weighs the tree's and the
+       * fire's light against the lamps' in the bake, not the hide. A dark oval shows where the near arm meets the
+       * back's side in the close lens: the form's, not the hide's. */
+      hide: {
+        patch: [5, 0.25] as [number, number], grain: [160, 0.06] as [number, number],
+        crease: [14, 3.5, 0.01, 0.22] as [number, number, number, number],
+        gleam: [0.3, 10, 0.3] as [number, number, number],
+        room: [0.72, 0.14, 0.24] as [number, number, number], tip: [0.1, 0.5] as [number, number],
+        upright: [0.4, 7] as [number, number], lap: [0.15, 0.47, 0.58] as [number, number, number],
+      },
+      low: [0.45, 0.1, 0.42] as [number, number, number],
     },
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
@@ -758,7 +787,7 @@ export const roomSettings = {
       darkPaint: [0.055, 0.0575, 0.0675] as Rgb,
       paintShine: [0.014, 30] as readonly [number, number],
       timber: [0.2, 0.11, 0.055] as Rgb,
-      leather: [0.09, 0.04, 0.021] as Rgb,
+      leather: [0.075, 0.042, 0.026] as Rgb,
       rug: [0.28, 0.15, 0.15] as Rgb,
       rugBlue: [0.06, 0.065, 0.1] as Rgb,
       frame: [0.012, 0.014, 0.02] as Rgb,

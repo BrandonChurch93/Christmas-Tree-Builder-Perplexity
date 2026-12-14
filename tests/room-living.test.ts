@@ -430,15 +430,16 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const u = uniformsOf(buildLivingRoom(roomPlan('living')));
     expect(u.uFloorPower.value).toBe(16);
     expect(u.uGloss.value).toBe(0.395);
-    // Of the tree's gleam the boards take a share only, and nothing else does: the rule knows the tree as one point,
-    // which a soft polish gives back as one wide pale pool. Fitted once on the boards just before the cloth's rim
+    // Of the tree's gleam the boards take a share only, and the armchair's hide a share of its own (since the
+    // leather by rule: the back's face mirrors the one point to the hero lens as one pale wash); nothing else
+    // does. The rule knows the tree as one point, which a soft polish gives back as one wide pale pool. Fitted once on the boards just before the cloth's rim
     // at the hero lens, lit and with the lamps out together: the approved 0.107 and 0.108; ours 0.260 and 0.270
     // at the whole gleam, 0.093 and 0.103 at 0.32, 0.102 and 0.113 at 0.36.
     const share = roomSettings.living.surfaces.floorGleamOfTree;
     expect(share).toBeGreaterThan(0);
     expect(share).toBeLessThan(1);
     expect(u.uGleamOfTree.value).toBe(share);
-    expect(livingText).toContain('vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : 1.0);');
+    expect(livingText).toContain('vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : (uKind == 6 ? uHideLook.z : 1.0));');
     // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
     // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
     // inside when it is within a tenth of the approved picture's.
@@ -1756,5 +1757,29 @@ describe('the armchair by rule', () => {
       const wide = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute).getBoundingSphere(new THREE.Sphere());
       expect(ball.radius, m.name).toBeLessThanOrEqual(wide.radius * 1.0001);
     }
+  });
+
+  it('wears a hide that takes light and gives none: each share of its sheen stands under its own source\'s level', () => {
+    // The sheen a low look takes of the room is one line, each share times its source as that source stands now:
+    // no lamp's sheen with the lamps out, none of the tree's with the tree dark, none of the fire's with the fire out.
+    expect(livingText).toContain('spec += low * room * (uHideRoom.x * uUp * uLamps + uHideRoom.y * uFireCol * uFire * waver + uHideRoom.z * uTreeCol * uTree);');
+    // The window's gleam is the window's own, cut by place under the arms' tops and never raised over what the
+    // window gives; the tree's point gleam is the tree's own, a share of it.
+    expect(livingText).toContain('spec += s * inward * uWindow * inRoom * lap;');
+    const hide = roomSettings.living.armchair.hide;
+    const u = (parts.find((m) => m.name === 'armchair leather')!.material as THREE.ShaderMaterial).uniforms;
+    expect(u.uHideLook!.value.z).toBe(hide.gleam[2]);
+    expect(u.uHideLap!.value.x).toBe(hide.lap[0]);
+    for (const share of [hide.lap[0], hide.gleam[2], hide.upright[0], roomSettings.living.armchair.low[0]]) {
+      expect(share).toBeGreaterThanOrEqual(0);
+      expect(share).toBeLessThanOrEqual(1);
+    }
+    // The lap's cut ends under the top of the arm's roll, so the arms' tops take the window whole, and begins
+    // over the cushion's top, so the seat takes the share.
+    const chair = roomSettings.living.armchair;
+    expect(hide.lap[1]).toBeGreaterThan(chair.seat[1] + chair.plump.crown);
+    expect(hide.lap[2]).toBeGreaterThan(hide.lap[1]);
+    expect(hide.lap[2]).toBeLessThan(chair.armTop);
+    expect(chair.low[2]).toBeGreaterThan(chair.low[1]);
   });
 });

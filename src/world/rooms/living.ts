@@ -111,6 +111,9 @@ uniform int uKind;
 uniform vec3 uBase, uOff, uRoom;
 uniform vec3 uFireReach, uSheetFireCol, uSheenOf, uSheetLampTint;
 uniform float uTreeOnThings, uTreeBounce, uChairShine, uDrapePiece;
+uniform vec4 uHide, uCrease;
+uniform vec3 uHideLook, uHideRoom, uHideLap, uChairFoot;
+uniform vec2 uHideWay, uHideTip, uHideSide;
 // The painted wood's shine: how much of a light it gives back as a gleam, and how tight the gleam is.
 uniform vec2 uPaintShine;
 // uBrickSize: a firebrick's length and the height of a course, joint and all, in metres.
@@ -511,7 +514,30 @@ void main() {
       albedo *= mix(vec3(1.0), light * clamp(seen / max(light, 0.001), 0.5, 2.0), uBeamGrain);
     } else albedo *= 0.6 + 0.9 * g;
   } else if (uKind == 6) {
-    albedo *= 0.75 + 0.5 * fbm(uv * 9.0); gloss = 0.1; power = 7.0;
+    // A hide: soft patches where it is pulled and worn, a fine grain, and creases. Each is read on three planes of
+    // the chair's own frame (its top, its sides, its front and back) and weighed by how far the face looks each
+    // way, so a round arm has no seam and no plane reads its pattern stretched. On a face that looks up the
+    // creases are long soft folds that run from the chair's front to its back; on an upright face they are a
+    // mottle with no direction, and weaker. A fold lies a little darker and tips the face.
+    // uHide: patches to the metre, how deep their tone is, the grain to the metre, how deep its tone is.
+    // uCrease: folds to the metre across and along, how far one tips the face (metres), how much darker a fold.
+    // uHideSide: an upright face's share of the creases, and its mottle to the metre.
+    // uHideWay: the way the chair's depth runs in the room.
+    vec2 own = vec2(dot(p.xz, uHideWay), dot(p.xz, vec2(-uHideWay.y, uHideWay.x)));
+    vec2 looks = vec2(dot(n.xz, uHideWay), dot(n.xz, vec2(-uHideWay.y, uHideWay.x)));
+    vec3 w = vec3(looks.x * looks.x, n.y * n.y, looks.y * looks.y);
+    vec2 top = own, side = vec2(own.x, p.y) + 5.3, front = vec2(own.y, p.y) + 11.7;
+    float pull = w.y * fbm(top * uHide.x) + w.z * fbm(side * uHide.x) + w.x * fbm(front * uHide.x);
+    float grain = w.y * vnoise(top * uHide.z) + w.z * vnoise(side * uHide.z) + w.x * vnoise(front * uHide.z);
+    vec2 c = top * uCrease.yx + 2.0 * pull;
+    float fold = w.y * (0.65 * vnoise(c) + 0.35 * vnoise(c * 2.03 + 7.1))
+      + w.z * (0.65 * vnoise(side * uHideSide.y) + 0.35 * vnoise(side * uHideSide.y * 2.03 + 7.1))
+      + w.x * (0.65 * vnoise(front * uHideSide.y) + 0.35 * vnoise(front * uHideSide.y * 2.03 + 7.1));
+    float much = mix(uHideSide.x, 1.0, w.y);
+    albedo *= (1.0 + uHide.y * (2.0 * pull - 1.0)) * (1.0 + uHide.w * (2.0 * grain - 1.0)) * (1.0 - uCrease.w * much * (1.0 - smoothstep(0.2, 0.55, fold)));
+    height = much * fold; bump = uCrease.z;
+    // uHideLook: how much of a light the hide gives back as a gleam, how tight the gleam is, its share of the tree's.
+    gloss = uHideLook.x; power = uHideLook.y;
   } else if (uKind == 7) {
     vec2 q = (p.xz - uRugAt.xy) / uRugAt.zw;
     float edge = max(abs(q.x), abs(q.y));
@@ -656,7 +682,11 @@ void main() {
   a = vec3(0.0); s = vec3(0.0);
   shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
   float inward = smoothstep(0.0, 0.5, dot(normalize(p - uWinAt), uWinIn));
-  lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom;
+  // The chair's back and arms stand between the window and its lap: by place, the hide under the arms' tops takes
+  // a share only of the window's gleam (uHideLap: the share, up to which height, and from which height all). The
+  // arms' tops and the back's top lie open to the window and take it whole.
+  float lap = uKind == 6 ? mix(uHideLap.x, 1.0, smoothstep(uHideLap.y, uHideLap.z, p.y)) : 1.0;
+  lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom * lap;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
   shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
@@ -664,10 +694,19 @@ void main() {
   // bake holds on a face turned from the tree, weighed as the tree's sheet is.
   // The boards take a share only of the tree's gleam (uGleamOfTree): the rule knows the tree as one point, and one
   // point in a soft polish is one wide pale pool, where the real tree is many small lights mirrored as thin streaks.
-  vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : 1.0);
+  vec3 treeGleam = s * uTree * inRoom * (uKind == 1 ? uGleamOfTree : (uKind == 6 ? uHideLook.z : 1.0));
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom; spec += treeGleam;
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
+  // The hide's sheen: seen low, a face of the hide gives back the room above and behind it, the lamps' warm
+  // ceiling, the fire and the tree, each by its own state. A fold that tips from the eye shows the room and one
+  // that tips to the eye shows the floor (uHideTip: from which lift of the mirrored line the room shows, to which
+  // it shows whole), so the sheen breaks along the creases. uHideRoom: the lamps', the fire's and the tree's share.
+  if (uKind == 6) {
+    float low = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    float room = smoothstep(uHideTip.x, uHideTip.y, reflect(-v, n).y);
+    spec += low * room * (uHideRoom.x * uUp * uLamps + uHideRoom.y * uFireCol * uFire * waver + uHideRoom.z * uTreeCol * uTree);
+  }
 
   // STOPGAP, not the lamps' light done: this light is made by rule, not baked. It stands in every state with the
   // lamps on, the tree dark or lit, until a bake holds the light it stands for. Then it is struck.
@@ -867,6 +906,10 @@ void main() {
       + eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow
       + fill;
     spec *= uChairShine;
+    // The chair's own shade, by rule and not in the bake (its box is plain there): what stands low on the chair,
+    // under the seat's overhang and by the floor, keeps a share of its light (uChairFoot: the share, up to which height, and from which height all).
+    float low = mix(uChairFoot.x, 1.0, smoothstep(uChairFoot.y, uChairFoot.z, p.y));
+    lit *= low; spec *= low;
   }
   // The candles on the mantel, by a rule and not in the bake: each lights the stone near it, most just above it,
   // and they are out when the lamps are out. A candle burns as it burns whatever the lamps are set to: its light
@@ -1901,6 +1944,15 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uTreeOnThings: { value: set.layers.tree.onThings },
     uTreeBounce: { value: set.layers.tree.bounce * set.baked.bounce.tree },
     uChairShine: { value: set.armchair.shine },
+    uHide: { value: new THREE.Vector4(set.armchair.hide.patch[0], set.armchair.hide.patch[1], set.armchair.hide.grain[0], set.armchair.hide.grain[1]) },
+    uCrease: { value: new THREE.Vector4(set.armchair.hide.crease[0], set.armchair.hide.crease[1], set.armchair.hide.crease[2], set.armchair.hide.crease[3]) },
+    uHideLook: { value: new THREE.Vector3(set.armchair.hide.gleam[0], set.armchair.hide.gleam[1], set.armchair.hide.gleam[2]) },
+    uHideRoom: { value: new THREE.Vector3(set.armchair.hide.room[0], set.armchair.hide.room[1], set.armchair.hide.room[2]) },
+    uHideLap: { value: new THREE.Vector3(set.armchair.hide.lap[0], set.armchair.hide.lap[1], set.armchair.hide.lap[2]) },
+    uHideSide: { value: new THREE.Vector2(set.armchair.hide.upright[0], set.armchair.hide.upright[1]) },
+    uHideTip: { value: new THREE.Vector2(set.armchair.hide.tip[0], set.armchair.hide.tip[1]) },
+    uHideWay: { value: new THREE.Vector2(cos((-set.armchair.turn * Math.PI) / 180), sin((-set.armchair.turn * Math.PI) / 180)) },
+    uChairFoot: { value: new THREE.Vector3(set.armchair.low[0], set.armchair.low[1], set.armchair.low[2]) },
     uPaintShine: { value: new THREE.Vector2(set.surfaces.paintShine[0], set.surfaces.paintShine[1]) },
     uPaneEdge: { value: v3(set.sash.edge.colour) },
     ...drapeLight(plan),
