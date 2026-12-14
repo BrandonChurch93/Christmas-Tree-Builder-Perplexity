@@ -31,8 +31,10 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
 /**
  * The kept list (decision (129)): the trials the word `all` switches on with the real parts. Off with no word.
  * Its eighth word is poolgreen (decision (230), point 2): the hue of the needles beside a bulb, closed at two drawings.
+ * Its ninth is bandpaint (decision (261), point 2): the pale line of the needle's under side stands inside its
+ * gate only with it.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -983,9 +985,11 @@ export const lookSettings = {
     },
     /**
      * The paint of the needle's under side beside and between its two silver bands, a trial (the look word
-     * `bandpaint`, off and not in `all`; decision (236), point 7). Read on M1 at three needles, the pale line stands
-     * 5.72 to 6.72 times over the green between; ours stood 3.17 to 3.31, and the green between was the paler side
-     * of the gap. between is the share of its lightness that green keeps: a real needle's only, not a far card's.
+     * `bandpaint`: decision (236), point 7; in the kept list by decision (261), point 2). Read on M1 at three
+     * needles, the pale line stands 5.72 to 6.72 times over the green between; ours stood 3.17 to 3.31, and the
+     * green between was the paler side of the gap. between is the share of its lightness that green keeps. A far
+     * card carries the mean of it (step B): with the real needles' paint alone a far shoot stood 1.09 times the
+     * needles it stands for at 0.50 and 0.60 of the page's way nearer, where 1.05 is the most.
      */
     bandPaint: { between: 0.5 },
     /**

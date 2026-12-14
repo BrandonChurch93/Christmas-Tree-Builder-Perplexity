@@ -46,15 +46,18 @@ const drawn = (): { defines: Record<string, unknown>; fragment: string; vertex: 
 const light = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 
 describe("the green beside the needle's silver bands stands behind the word bandpaint", () => {
-  it('is a trial: off as the page opens, not kept, not in the word all, and switched on by its own name', () => {
+  it('is a trial of the kept list (decision (261)): off as the page opens, on by the word all or its own name, off again by a minus', () => {
     expect(LOOK_TRIALS).toContain('bandpaint');
     expect(LOOK_KEPT).not.toContain('bandpaint');
-    expect(LOOK_WITH_ALL).not.toContain('bandpaint');
+    expect(LOOK_WITH_ALL).toContain('bandpaint');
     expect(lookOn('bandpaint')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('bandpaint')).toBe(true);
+    for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
+    lookFromAddress('?look=all,-bandpaint');
     expect(lookOn('bandpaint')).toBe(false);
     for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
-    lookFromAddress('?look=all,bandpaint');
+    lookFromAddress('?look=fraser,bandpaint');
     expect(lookOn('bandpaint')).toBe(true);
     for (const word of ['fraser', 'room', 'lights', 'bandpaint', ...LOOK_WITH_ALL] as const) setLook(word, false);
     expect(lookOn('bandpaint')).toBe(false);
@@ -64,9 +67,10 @@ describe("the green beside the needle's silver bands stands behind the word band
     const off = drawn();
     expect(off.length).toBeGreaterThan(1);
     for (const m of off) expect(m.defines.BAND_BETWEEN).toBeUndefined();
+    for (const m of off) expect(m.defines.FAR_BAND_BETWEEN).toBeUndefined();
   });
 
-  it('with the word every material of real needles is told of it and no far card is, and nothing else differs', () => {
+  it('with the word every material of real needles is told of it, every far card of its mean, and nothing else differs', () => {
     const off = drawn();
     setLook('bandpaint', true);
     const on = drawn();
@@ -76,12 +80,20 @@ describe("the green beside the needle's silver bands stands behind the word band
       expect(m.fragment).toBe(off[i]!.fragment);
       expect(m.vertex).toBe(off[i]!.vertex);
       expect(m.triangles).toBe(off[i]!.triangles);
-      const { BAND_BETWEEN: mark, ...rest } = m.defines;
+      const { BAND_BETWEEN: mark, FAR_BAND_BETWEEN: far, FAR_BAND_KEPT: bands, ...rest } = m.defines;
       expect(rest).toEqual(off[i]!.defines);
+      // A far card carries the mean of the paint (step B), under its own name; a real needle the paint itself.
       if (m.defines.CARD !== undefined) {
         cards += 1;
         expect(mark).toBeUndefined();
-      } else expect(mark).toBe(F.bandPaint.between.toFixed(3));
+        expect(far).toBe(F.bandPaint.between.toFixed(3));
+        // The bands keep their whole share: only the word blade takes from it.
+        expect(bands).toBe('1.0000');
+      } else {
+        expect(mark).toBe(F.bandPaint.between.toFixed(3));
+        expect(far).toBeUndefined();
+        expect(bands).toBeUndefined();
+      }
     }
     expect(cards).toBeGreaterThan(0);
     expect(cards).toBeLessThan(on.length);
@@ -99,6 +111,9 @@ describe("the green beside the needle's silver bands stands behind the word band
     expect(code(block[2]!)[0]).toMatch(/^vec3 under = mix\(uUnder, uBand, card \? [0-9.]+ : bands \* 0\.9\);$/);
     // The needle's own green with no band in it is not the word's: the light of all the bulbs together takes it as before.
     expect(one.fragment).toContain('green = mix(uUnder, top, isTop);');
+    // A far card's mean of the paint stands in two lines of its own: its under side, and the silver it shows from low.
+    expect(one.fragment.match(/float\(FAR_BAND_BETWEEN\)/g)!.length).toBe(2);
+    expect(one.fragment).toMatch(/if \(card\) under = mix\(uUnder \* float\(FAR_BAND_BETWEEN\), uBand, [0-9.]+ \* float\(FAR_BAND_KEPT\)\);/);
   });
 
   it('by hand: in the paint the pale line stands further over the green between than before, and the band itself hardly moves', () => {

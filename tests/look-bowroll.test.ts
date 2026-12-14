@@ -113,12 +113,13 @@ describe("each needle's own bow and roll stand behind the word bowroll", () => {
     expect(twigs()).toEqual(blade);
   });
 
-  it("costs no needle, no corner and no triangle on any level, and leaves the far shoot's pictures as they stand", () => {
+  it("costs no needle, no corner and no triangle on any level, and traces the far shoot's pictures from the rolled needles in the sizes they had", () => {
     setLook('needle', true);
     setLook('blade', true);
     const off = LEVELS.map((level) => [PLAIN, 0, 1, 2].map((variant) => makeTwig(level, variant, SEED)));
     const pictures = [shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => digest(l.data)));
     const sides = JSON.stringify(shootSideFacings(SEED));
+    const sizes = [shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => [l.width, l.height]));
     setLook('bowroll', true);
     for (const level of LEVELS) {
       [PLAIN, 0, 1, 2].forEach((variant, k) => {
@@ -131,8 +132,12 @@ describe("each needle's own bow and roll stand behind the word bowroll", () => {
         expect(digest(on.kind)).toBe(digest(was.kind));
       });
     }
-    expect([shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => digest(l.data)))).toEqual(pictures);
-    expect(JSON.stringify(shootSideFacings(SEED))).toBe(sides);
+    // Step B (decision (236), point 6): the far shoot's pictures are traced from the make the near levels draw,
+    // so they move with the word, in the same sizes.
+    const traced = [shootPicture(SEED), shootLean(SEED)];
+    expect(traced.map((levels) => levels.map((l) => digest(l.data)))).not.toEqual(pictures);
+    expect(traced.map((levels) => levels.map((l) => [l.width, l.height]))).toEqual(sizes);
+    expect(JSON.stringify(shootSideFacings(SEED))).not.toBe(sides);
   });
 
   it("keeps drawing 1's bars by the make: every needle its foot, its lean as it leaves the foot, its breadth at every ring", () => {

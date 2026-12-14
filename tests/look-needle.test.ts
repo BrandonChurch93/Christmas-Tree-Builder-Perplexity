@@ -119,10 +119,11 @@ describe("the needle's own make on the near levels: a trial behind the word need
     for (const level of [0, 1, 3]) expect(on[level]).not.toEqual(before[level]);
   });
 
-  it('costs no needle on any level and no triangle but the rounder buds of the full level, and leaves the far shoot as it stands: its card and its three pictures', () => {
+  it('costs no needle on any level and no triangle but the rounder buds of the full level, and leaves the far shoot\'s card as it stands; its three pictures are traced from the make', () => {
     const off = LEVELS.map((level) => [PLAIN, 0, 1, 2].map((variant) => makeTwig(level, variant, SEED)));
     const pictures = [shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => digest(l.data)));
     const sides = JSON.stringify(shootSideFacings(SEED));
+    const sizes = [shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => [l.width, l.height]));
     setLook('needle', true);
     for (const level of LEVELS) {
       [PLAIN, 0, 1, 2].forEach((variant, k) => {
@@ -139,8 +140,12 @@ describe("the needle's own make on the near levels: a trial behind the word need
         if (level === 2) expect(whole(on)).toEqual(whole(off[level]![k]!));
       });
     }
-    expect([shootPicture(SEED), shootLean(SEED)].map((levels) => levels.map((l) => digest(l.data)))).toEqual(pictures);
-    expect(JSON.stringify(shootSideFacings(SEED))).toBe(sides);
+    // Step B (decision (236), point 6): the far shoot's pictures are traced from the make the near levels draw,
+    // so they move with the word, in the same sizes.
+    const traced = [shootPicture(SEED), shootLean(SEED)];
+    expect(traced.map((levels) => levels.map((l) => digest(l.data)))).not.toEqual(pictures);
+    expect(traced.map((levels) => levels.map((l) => [l.width, l.height]))).toEqual(sizes);
+    expect(JSON.stringify(shootSideFacings(SEED))).not.toBe(sides);
   });
 
   it('keeps a full needle its width from a short foot to near its end, and ends it round and forward, not notched', () => {
