@@ -878,10 +878,11 @@ export const cardShine = (): readonly [number, number] => {
  */
 /**
  * The far card with the look word `comb` (lookSettings.fraser.comb): the share of the cover its strokes are cut at,
- * the size of its picture in places, and the size of the picture from which the pattern cuts again.
+ * the size of its picture in places, and the size of the picture from which the pattern cuts again. `combed` false
+ * is a caller that keeps the kept picture with the word on (buildFirShoots, decision (293)): nothing is defined.
  */
-export const combDefines = (): Record<string, string> => {
-  if (!lookOn('comb')) return {};
+export const combDefines = (combed = true): Record<string, string> => {
+  if (!combed || !lookOn('comb')) return {};
   const C = lookSettings.fraser.comb;
   const P = lookSettings.fraser.card.picture;
   return { CARD_COMB: C.cut.toFixed(3), CARD_COMB_SIZE: `${P.along.toFixed(1)}, ${(C.across * 2).toFixed(1)}`, CARD_COMB_FAR: C.far.toFixed(1) };
@@ -1353,10 +1354,13 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
  * shoot is drawn in, all of it alike (the lamps, the sky, the bulbs), at every make, needles and far card. A room
  * hands it for shoots that hang in a shade the door knows nothing of. Left out, or 1 for a shoot, the shoot is
  * drawn as it always was, to the pixel. It rides in the shoot's own record: no draw and no picture more.
+ * `combed` (decision (293)): the look word `comb` was drawn and judged for the fir, not for a room's greens, so
+ * these shoots keep the far shoot's kept picture with the word on unless the caller asks for the combed one. With
+ * comb on, the page then holds two pictures of the far shoot, the fir's and the greens'.
  */
-export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool(), lightOf?: Float32Array): FraserTwigs | null {
+export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool(), lightOf?: Float32Array, combed = false): FraserTwigs | null {
   if (!lookSettings.fraser.real) return null;
-  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool, undefined, undefined, undefined, lightOf);
+  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool, undefined, undefined, undefined, lightOf, undefined, combed);
 }
 
 /**
@@ -1453,8 +1457,9 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * holds, by twig, the share of its light a twig is drawn in (see buildFirShoots); left out, every twig is drawn whole.
  * `shadeFor` is the grown tree whose crown these twigs are: its shade is kept with it (shadeKept); left out, the
  * shade is worked out here each time.
+ * `combed` false keeps the far shoot's kept picture and cut with the look word `comb` on (see buildFirShoots).
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array, shadeFor?: GrownTree): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array, shadeFor?: GrownTree, combed = true): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -1510,7 +1515,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const shade = shadeTextures(shadow);
 
   // The far shoot's picture, with its smaller sizes worked out here so they are the same on every machine.
-  const picture = shootPicture(seed);
+  const picture = shootPicture(seed, combed);
   const shootTex = new THREE.DataTexture(picture[0]!.data, picture[0]!.width, picture[0]!.height, THREE.RGBAFormat, THREE.UnsignedByteType);
   shootTex.mipmaps = picture.map((l) => ({ data: l.data, width: l.width, height: l.height })) as unknown as typeof shootTex.mipmaps;
   shootTex.generateMipmaps = false;
@@ -1518,7 +1523,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   shootTex.magFilter = THREE.LinearFilter;
   shootTex.unpackAlignment = 1;
   shootTex.needsUpdate = true;
-  const leanPicture = shootLean(seed);
+  const leanPicture = shootLean(seed, combed);
   const leanTex = new THREE.DataTexture(leanPicture[0]!.data, leanPicture[0]!.width, leanPicture[0]!.height, THREE.RGBAFormat, THREE.UnsignedByteType);
   leanTex.mipmaps = leanPicture.map((l) => ({ data: l.data, width: l.width, height: l.height })) as unknown as typeof leanTex.mipmaps;
   leanTex.generateMipmaps = false;
@@ -1570,10 +1575,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uSample: sampleShare,
     uSquarely: { value: new THREE.Vector2(F.card.squarely, F.card.endOn) },
     uSweep: { value: F.card.sweep },
-    uSideUpper: { value: new THREE.Vector3(...shootSideFacings(seed).upper) },
-    uSideUnder: { value: new THREE.Vector3(...shootSideFacings(seed).under) },
-    uSideAcross: { value: new THREE.Matrix3().fromArray(shootSideFacings(seed).underAcross) },
-    uFlatAcross: { value: new THREE.Matrix3().fromArray(shootSideFacings(seed).flatAcross) },
+    uSideUpper: { value: new THREE.Vector3(...shootSideFacings(seed, combed).upper) },
+    uSideUnder: { value: new THREE.Vector3(...shootSideFacings(seed, combed).under) },
+    uSideAcross: { value: new THREE.Matrix3().fromArray(shootSideFacings(seed, combed).underAcross) },
+    uFlatAcross: { value: new THREE.Matrix3().fromArray(shootSideFacings(seed, combed).flatAcross) },
     uFarLight: { value: new THREE.Vector2(F.farLight.round, F.farLight.through) },
     uAcross: { value: F.card.shine[3] },
     tShoot: { value: shootTex },
@@ -1616,7 +1621,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

@@ -453,9 +453,11 @@ export interface ShootPictureLevel {
  * share that shows a needle's upper side (blue), all three times the cover. The smaller sizes are the means of the
  * larger, worked out here and not by the graphics card, so a far shoot softens with distance the same everywhere.
  * Pure numbers: the same seed always gives the same bytes.
+ * `combed` (decision (293)): false asks for the kept picture where the look word `comb` is on, for shoots the word
+ * was not judged for (a room's greens); left out, the picture follows the word. With the word off it changes nothing.
  */
-export function shootPicture(seed: number): ShootPictureLevel[] {
-  return shootPictures(seed).tone;
+export function shootPicture(seed: number, combed = true): ShootPictureLevel[] {
+  return shootPictures(seed, combed).tone;
 }
 
 /**
@@ -463,8 +465,8 @@ export function shootPicture(seed: number): ShootPictureLevel[] {
  * face on the whole (red to the shoot's side, green along it, blue up, each from -1 to 1 held as 0 to 1, times the
  * cover). Where needles face many ways the mean is short, and the light on the far shoot is evened out by as much.
  */
-export function shootLean(seed: number): ShootPictureLevel[] {
-  return shootPictures(seed).lean;
+export function shootLean(seed: number, combed = true): ShootPictureLevel[] {
+  return shootPictures(seed, combed).lean;
 }
 
 /** The two kinds of faces a far shoot shows from its side: see shootSideFacings. */
@@ -484,13 +486,24 @@ export interface SideFacings {
  * A needle is round across, so its edges take a lamp its flat face does not: for the under sides seen, which way
  * the needles' breadth lies on the whole is kept too, as the mean of across times across.
  */
-export function shootSideFacings(seed: number): SideFacings {
-  return shootPictures(seed).side;
+export function shootSideFacings(seed: number, combed = true): SideFacings {
+  return shootPictures(seed, combed).side;
 }
 
-let kept: { seed: number; parted: boolean; make: string; tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } | null = null;
+interface KeptPictures {
+  seed: number;
+  parted: boolean;
+  make: string;
+  tone: ShootPictureLevel[];
+  lean: ShootPictureLevel[];
+  side: SideFacings;
+}
 
-function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPictureLevel[]; side: SideFacings } {
+// The last pictures traced: the kept picture first, the look word comb's second. With comb on a page may hold both
+// (the fir's and a room's greens'), and one tracing of the needles fills both.
+const keptOf: [KeptPictures | null, KeptPictures | null] = [null, null];
+
+function shootPictures(seed: number, asked = true): KeptPictures {
   // The look word `midrib`, a trial: the picture from above is parted along the stem's line.
   const parted = lookOn('midrib');
   const part = parted ? lookSettings.fraser.midrib.part : 0;
@@ -498,8 +511,9 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
   // The picture is traced once for each make of the needle: the make as it stands, or the word needle's, with the
   // words blade and bowroll where they are on.
   const made = lookOn('needle');
-  const combed = lookOn('comb');
-  const make = `${made ? `needle${lookOn('blade') ? ' blade' : ''}${lookOn('blade') && lookOn('bowroll') ? ' bowroll' : ''}` : ''}${combed ? ' comb' : ''}`;
+  const combed = asked && lookOn('comb');
+  const make = `${made ? `needle${lookOn('blade') ? ' blade' : ''}${lookOn('blade') && lookOn('bowroll') ? ' bowroll' : ''}` : ''}`;
+  const kept = keptOf[combed ? 1 : 0];
   if (kept && kept.seed === seed && kept.parted === parted && kept.make === make) return kept;
   const F = lookSettings.fraser;
   const P = F.card.picture;
@@ -819,7 +833,14 @@ function shootPictures(seed: number): { tone: ShootPictureLevel[]; lean: ShootPi
     }
     return { tone: tones, lean: leans };
   };
-  const combedSizes = combed ? combSizes() : null;
-  kept = { seed, parted, make, tone: combedSizes ? combedSizes.tone : sizes(sums), lean: combedSizes ? combedSizes.lean : sizes(leanSums), side: { upper: kind(1), under: kind(2), underAcross, flatAcross } };
-  return kept;
+  const side: SideFacings = { upper: kind(1), under: kind(2), underAcross, flatAcross };
+  // The kept picture is the means of this tracing, to the byte what it is with the word off: it is kept beside the
+  // combed one, so that a room's greens on the fir's page cost no second tracing.
+  const plain: KeptPictures = { seed, parted, make, tone: sizes(sums), lean: sizes(leanSums), side };
+  keptOf[0] = plain;
+  if (!combed) return plain;
+  const combedSizes = combSizes();
+  const both: KeptPictures = { seed, parted, make, tone: combedSizes.tone, lean: combedSizes.lean, side };
+  keptOf[1] = both;
+  return both;
 }
