@@ -358,7 +358,8 @@ export const trimSettings = {
      * half a step along; `size` a hole's radius as a share of the step; `press` how far the metal round a hole
      * leans in, which is what catches a lamp as a point; `clear` how many steps from a ridge, a valley or the
      * edge stay whole; `dark` how much darker the inside reads through a hole with the glow off; `points` how
-     * bright the glow reads through a hole, times the glow's share (past share 1 by its root, as the faces); `told` the two grains (steps to one dot of
+     * bright the glow reads through a hole, times the glow's share (past share 1 by its root, as the faces) and
+     * times the face's own share of the glow (`glow.kept` on a face turned from it, 1 on one turned to it); `told` the two grains (steps to one dot of
      * the picture) the pattern fades between, to its own mean, so it never shimmers.
      * rows 44: read by eye off S1e's star, about 40 to 50 rows in its height. At 28 the holes stood as sparse rows of
      * dots along the arms' edges; at 44 they are a close field of points over each face, and at the hero's distance

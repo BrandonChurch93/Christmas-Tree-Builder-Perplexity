@@ -150,8 +150,10 @@ void main() {
   vec2 off = vec2(vOwn.x, vOwn.y - uBurnAt.x) / uBurn.w;
   float core = exp(-dot(off, off));
   glow += mix(uGlow.rgb, vec3(1.0), uBurnAt.y) * ((uBurn.x * band * band + uBurn.z * core) * over) * (1.0 - vPiece);
-  // Through a hole the inside of the star is seen: dark with the glow off, the glow itself with it on.
-  vec3 through = uGlow.rgb * (uPunchOn.y * faces);
+  // Through a hole the inside of the star is seen: dark with the glow off, the glow itself with it on, and by
+  // the face's own share of it: far off the holes are drawn as their mean, and a mean that were the same on every
+  // face would lay one even warmth over all ten and take the facets away.
+  vec3 through = uGlow.rgb * (uPunchOn.y * faces * face);
   colour = vec4(mix(brass * light + coat + glow, (brass * light) * (1.0 - uPunchOn.x) + through, hole), 1.0);
 }`;
 
