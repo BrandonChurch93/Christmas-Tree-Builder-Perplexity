@@ -125,13 +125,13 @@ async function checkPart() {
     console.log(`THE BYTES THE GRAPHICS CONTEXT HOLDS, at ${WINDOW.width} by ${WINDOW.height}, the page as this machine draws it:`);
     console.log(`  at 1 sample (still=1): ${bytes1?.bytes} bytes in all; render buffers ${bytes1?.bufferBytes} bytes in ${bytes1?.buffers}; textures ${bytes1?.textureBytes} bytes in ${bytes1?.textures}`);
     console.log(`  at 4 samples (still=4): ${bytes4?.bytes} bytes in all; render buffers ${bytes4?.bufferBytes} bytes in ${bytes4?.buffers}; textures ${bytes4?.textureBytes} bytes in ${bytes4?.textures}`);
-    // Row 130: which of two renderers was found, and nothing else passes. Either the page of 1 holds the same
-    // number as the page of 4 (the renderer sums every frame in its one buffer, a frame of one sample too: so
-    // before the look builder's 58b802b), or it holds less by exactly that buffer as the picture's size gives it
-    // (width by height by 8 bytes, half-float RGBA: the buffer is made by the first frame of more than one sample).
+    // Rows 130 and 137: one finding passes. The page of 1 holds less than the page of 4 by exactly the buffer the
+    // samples are summed in, as the picture's size gives it (width by height by 8 bytes, half-float RGBA: the
+    // buffer is made by the first frame of more than one sample, the look builder's 58b802b). The same number at
+    // both pages (the buffer held on the page of one sample too) is told by name and fails, as anything else does.
     const drawn1 = await drawn(page);
     const found = stillBuffer(bytes1, bytes4, drawn1, drawn4);
-    check('the bytes held on the page of 1 sample and the page of 4: the same number, or less at 1 by exactly the buffer the samples are summed in', found.ok, found.told);
+    check('the bytes held on the page of 1 sample are less than on the page of 4 by exactly the buffer the samples are summed in', found.ok, found.told);
   } catch (err) {
     check('still=1: the walk ran to its end', false, String(err).split('\n')[0]);
   } finally {

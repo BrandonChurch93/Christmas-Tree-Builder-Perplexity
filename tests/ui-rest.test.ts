@@ -516,15 +516,21 @@ describe('the still: the two lines of src/main.ts', () => {
   });
 });
 
-// Row 130: the tool's check of the bytes says which of two renderers it found, and fails on anything else.
-describe('the bytes of the page of 1 sample beside the page of 4 (row 130)', () => {
+// Rows 130 and 137: the tool's check of the bytes holds on one finding (less at 1 by exactly the buffer), names the
+// same number when it finds it, and fails on that and on anything else.
+describe('the bytes of the page of 1 sample beside the page of 4 (rows 130 and 137)', () => {
   const size = { width: 1440, height: 900 };
   const buffer = 1440 * 900 * 8;
   const at4 = { bytes: 80_000_000, bufferBytes: 30_000_000 };
-  it('the same number: the renderer that sums every frame in its buffer', () => {
+  it('the same number is named and fails since row 137: the buffer is held on the page of one sample too', () => {
     const r = stillBuffer({ ...at4 }, at4, size, size);
-    expect(r).toMatchObject({ ok: true, found: 'same' });
-    expect(r.told).toContain('THE SAME NUMBER');
+    expect(r).toMatchObject({ ok: false, found: 'same' });
+    expect(r.told).toContain('THE SAME NUMBER, A FAIL SINCE ROW 137');
+  });
+  it('the numbers measured on the 36th batch (9ab75a8) hold, and the same page before 58b802b fails', () => {
+    const at1440 = { bytes: 32_831_196, bufferBytes: 5_184_000 };
+    expect(stillBuffer({ bytes: 22_463_196, bufferBytes: 5_184_000 }, at1440, size, size)).toMatchObject({ ok: true, found: 'less' });
+    expect(stillBuffer({ ...at1440 }, at1440, size, size)).toMatchObject({ ok: false, found: 'same' });
   });
   it('less at 1 by exactly width by height by 8 bytes: the buffer made by the first frame of more than one sample', () => {
     const r = stillBuffer({ bytes: at4.bytes - buffer, bufferBytes: at4.bufferBytes }, at4, size, size);
@@ -546,6 +552,7 @@ describe('the bytes of the page of 1 sample beside the page of 4 (row 130)', () 
   it('the tool asks it of the two pages and holds no other word on those bytes', () => {
     const tool = readFileSync(new URL('../tools/ui-rest.mjs', import.meta.url), 'utf8');
     expect(tool).toContain('const found = stillBuffer(bytes1, bytes4, drawn1, drawn4);');
+    expect(tool).not.toContain('the same number, or less');
     expect(tool).not.toContain('bytes1.bytes === bytes4.bytes');
   });
 });
