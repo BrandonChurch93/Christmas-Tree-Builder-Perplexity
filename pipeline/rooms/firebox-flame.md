@@ -146,3 +146,10 @@ The last drawing's reads (private, nothing of it committed; hero lens, lit, MEAS
   middle 5 and two under 4.
 - Read 6 (the breadth the tongues stand inside 1.6 and not 1.25): points 6 7 6 3 3. The breadth is not what
   holds the late moments to three points. Thrown back to 1.25.
+- Read 7 (ground 0.034 and 0.025 m, sinking to 0.8, tall 0.562 and 0.262): 0.55 0.50 0.58 0.50 0.57, middle
+  0.55 (second reading 0.55 0.41 0.48 0.44 0.33, middle 0.44); upright 0.27 0.18 0.22 0.28 0.34, middle 0.27,
+  a hundredth under the bar; points 5 6 6 3 6, one under 4 (2.1 s).
+- Read 8 (a lick's half breadth 0.075 of its length and not 0.05, so its heart is yellow): 0.55 0.50 0.45 0.50
+  0.57, middle 0.50 (second reading 0.50 0.34 0.39 0.60 0.38, middle 0.39, under 0.42); upright 0.43 0.25 0.33
+  0.28 0.42, middle 0.33; points 6 7 9 3 6, one under 4 (2.1 s again). At 2.1 s the body taken over 0.5 has
+  ten points and the body over 0.7 three: the small points of that moment are yellow, not white.
