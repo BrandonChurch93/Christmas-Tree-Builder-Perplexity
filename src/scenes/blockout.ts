@@ -505,6 +505,14 @@ export function lightsSet(design: Pick<Design, 'species' | 'lights' | 'bulb' | '
   return `${n}:${design.bulb}:${design.lightColour}${design.lightColour === 'custom' ? `:${design.customLight.toUpperCase()}` : ''}`;
 }
 
+/**
+ * What stands at the tree's foot as a user set it, in one word: the base, the count of gifts and, while there are
+ * gifts, their paper. The balls' picture of the room shows the cloth and the gifts (decision (295), point 2).
+ */
+export function footSet(design: Pick<Design, 'base' | 'gifts' | 'paper'>): string {
+  return `${design.base}:${design.gifts}${design.gifts > 0 ? `:${design.paper}` : ''}`;
+}
+
 /** The lamp setting the room is drawn at: the design's own, or 0 while the view has the lights out. The design keeps its setting. */
 export function lampsShown(design: Pick<Design, 'lamps'>, view: Pick<View, 'lightsOut'>): number {
   return view.lightsOut ? 0 : design.lamps;
@@ -738,13 +746,16 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // 'garland'); 1, the whole garland, in every other shot and in the app.
   let garlandDrawn = 1;
   // What of the room the balls' picture shows, as the balls were last told it: the room, its two switches, the
-  // lamps, and the tree lights as the user set them (the room in the picture stands in their glow). A change is
+  // lamps, the tree lights as the user set them (the room in the picture stands in their glow) and the base with
+  // its gifts (they stand in the picture). A change is
   // told to the balls by name (`stale`), which is what takes the picture anew at a level that takes it once
   // (ornamentSettings.picture.onceAt); a steady frame tells nothing.
   let ballsRoom = '';
   // The tree lights as the design at rest sets them (lightsSet). While a change plays (the colour race, a theme
   // coming on) the last design at rest stands, so the word comes once, when the change has ended.
   let ballsLights = '';
+  // The base and the gifts as the design at rest sets them (footSet), held the same way.
+  let ballsFoot = '';
   let filmFrame: FilmFrame | null = null;
   let card: EndCard | null = null;
   let print: PhotoPrint | null = null;
@@ -804,8 +815,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     // Decision (269) point 2: the tree lights join the key by what the design says, never by a value a clock
     // moves: a twinkle, the colour race, the film's lift and the fire are no part of it.
     const rest = advance(play, time, cat);
-    if (rest.from === null) ballsLights = lightsSet(rest.to);
-    const roomNow = `${r.room}|${r.switches[0] ? 1 : 0}${r.switches[1] ? 1 : 0}|${lampsNow()}|${ballsLights}`;
+    // Decision (295) point 2: the cloth and the gifts stand in the picture and a user changes them by hand, so they
+    // join the same way: by the design at rest, once, when a played change has ended and they stand in their place.
+    if (rest.from === null) { ballsLights = lightsSet(rest.to); ballsFoot = footSet(rest.to); }
+    const roomNow = `${r.room}|${r.switches[0] ? 1 : 0}${r.switches[1] ? 1 : 0}|${lampsNow()}|${ballsLights}|${ballsFoot}`;
     if (roomNow !== ballsRoom) {
       // The first word (a scene just opened) is of no change: the balls take their picture at their build.
       if (ballsRoom !== '') ornaments.part?.stale();

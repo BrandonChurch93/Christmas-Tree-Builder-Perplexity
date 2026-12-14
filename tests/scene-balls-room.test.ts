@@ -6,12 +6,14 @@
 // count), by what the design says and never by a value a clock moves: a running light mode tells nothing in a
 // steady view, and a played change (the colour race) tells once, when it has ended. Decision (280) point 5: the
 // lamps' fade after the played switch is begun by the user's hand, so each of its frames is told (the glass follows
-// the lamps as they fade); a steady view after the fade's end tells nothing.
+// the lamps as they fade); a steady view after the fade's end tells nothing. Decision (295) point 2: the base and
+// the gifts stand in the picture and a user changes them by hand, so they join the same way: a change of either
+// tells once, a played one when it has ended, and a steady view after it tells nothing.
 // The ornaments' door is wrapped here to count the words; the blockout is the real one. Nothing is drawn.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
-import { DRESSED_LIFT, createBlockout, lightsSet, roomLevel } from '../src/scenes/blockout';
+import { DRESSED_LIFT, createBlockout, footSet, lightsSet, roomLevel } from '../src/scenes/blockout';
 import { COLOUR_RACE_S, LAMPS_FADE_S } from '../src/scenes/transitions';
 import { firstView } from '../src/scenes/themes';
 
@@ -167,6 +169,65 @@ describe('the scene\'s word to the ornaments that the room in their picture has 
       expect(seen.stale, `${m.id} to ${next}`).toBe(0);
       scene.dispose();
     }
+  });
+
+  it('tells a change of the base, of the count of gifts and of their paper, once each, and nothing in a steady view after', () => {
+    const scene = createBlockout(config, first);
+    let time = 1;
+    const frames = (n = 3): number => {
+      for (let f = 0; f < n; f += 1) scene.setTime((time += 1 / 60));
+      return seen.stale;
+    };
+    expect(frames()).toBe(0);
+    const cat = config.catalogue;
+    expect(first.gifts).toBeGreaterThan(0);
+    // Another base under the tree.
+    let design = { ...first, base: cat.bases.find((b) => b !== first.base)! };
+    scene.setDesign(design);
+    expect(frames()).toBe(1);
+    // One gift more, and another paper on them.
+    design = { ...design, gifts: design.gifts + 1 };
+    scene.setDesign(design);
+    expect(frames()).toBe(2);
+    design = { ...design, paper: cat.papers.find((q) => q[0] !== design.paper)![0] };
+    scene.setDesign(design);
+    expect(frames()).toBe(3);
+    // No gifts: a word. Their paper is then nothing the picture shows: no word for another.
+    design = { ...design, gifts: 0 };
+    scene.setDesign(design);
+    expect(frames()).toBe(4);
+    design = { ...design, paper: cat.papers.find((q) => q[0] !== design.paper)![0] };
+    scene.setDesign(design);
+    expect(frames()).toBe(4);
+    // What is not in the picture tells nothing: the topper's size.
+    design = { ...design, topperSize: cat.topperSizes.find((t) => t !== design.topperSize)! };
+    scene.setDesign(design);
+    expect(frames()).toBe(4);
+    // Ten seconds of a steady view: no word.
+    expect(frames(600)).toBe(4);
+    scene.dispose();
+  });
+
+  it('keys the foot on what the design says: the base, the count of gifts, and the paper only while there are gifts', () => {
+    const foot = { base: 'Linen Skirt', gifts: 4, paper: 'Kraft and red' };
+    expect(footSet(foot)).toBe('Linen Skirt:4:Kraft and red');
+    expect(footSet({ ...foot, gifts: 0 })).toBe('Linen Skirt:0');
+    expect(footSet({ ...foot, gifts: 0, paper: 'Ivory and gold' })).toBe(footSet({ ...foot, gifts: 0 }));
+    expect(new Set([footSet(foot), footSet({ ...foot, base: 'Velvet Skirt' }), footSet({ ...foot, gifts: 5 }), footSet({ ...foot, paper: 'Ivory and gold' })]).size).toBe(4);
+  });
+
+  it.each(['edit', 'theme'] as const)('tells a played change of the base and the gifts once (%s), and nothing in ten seconds of a steady view after', (cause) => {
+    const scene = createBlockout(config, first);
+    for (let f = 1; f <= 60; f += 1) scene.setTime(f / 60);
+    expect(seen.stale).toBe(0);
+    scene.play!({ ...first, base: config.catalogue.bases.find((b) => b !== first.base)!, gifts: first.gifts + 2 }, cause, 1);
+    // Ten seconds from the press: one word in all, whatever the change plays.
+    // (MEASURED Dec 14: an edit's word comes in frame 1, the cloth is changed at once; a theme's in frame 48.)
+    for (let f = 1; f <= 600; f += 1) scene.setTime(1 + f / 60);
+    expect(seen.stale).toBe(1);
+    for (let f = 601; f <= 1200; f += 1) scene.setTime(1 + f / 60);
+    expect(seen.stale).toBe(1);
+    scene.dispose();
   });
 
   it('tells a played change of the colour once, when the race up the strand has ended, and not in any frame of it', () => {
