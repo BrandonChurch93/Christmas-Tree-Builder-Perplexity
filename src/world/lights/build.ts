@@ -13,6 +13,7 @@ import { lookOn, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import type { GrownTree } from '../tree/grow';
+import { PICK_PLACES, RING_GLSL, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
 import { BULB_POOL_GLSL, poolOf, type TreePool } from './pool';
 import { buildStandInBulbs, motionLevel, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
@@ -280,6 +281,10 @@ uniform float uPoolFirst; // where this strand's first bulb stands in the tree's
 uniform float uPx;
 uniform vec4 uRibs; // the husk's ribs: how many, how dark a groove, and between which two widths in pixels they come in
 uniform float uWide; // the husk's width in metres
+#ifdef RING_SHARE
+uniform vec3 uRing; // the glass's share of the picture's height at which the top's light begins and is whole, and the glass's width in metres
+varying float vRing;
+#endif
 varying vec3 vOwn;
 varying float vRibs;
 varying vec3 vNormal;
@@ -304,6 +309,10 @@ void main() {
   // The ribs are drawn only where the husk is wide enough in the picture to show them.
   vec4 centre = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   vRibs = smoothstep(uRibs.z, uRibs.w, uWide * uPx / max(1e-4, -centre.z));
+#ifdef RING_SHARE
+  // The top's light comes in by the glass's share of the picture's height, from the share at which a bulb is picked.
+${RING_GLSL}
+#endif
   vOwn = position;
   gl_Position = projectionMatrix * mv;
 }`;
@@ -326,6 +335,9 @@ varying vec3 vPool;
 varying vec3 vBulb;
 varying float vUp;
 varying float vDown;
+#ifdef RING_SHARE
+varying float vRing;
+#endif
 void main() {
   float facing = abs(dot(normalize(vNormal), normalize(vView)));
   // The husk is ribbed along its length below the collar: a groove between two ribs is darker, a rib's back lighter.
@@ -337,7 +349,11 @@ void main() {
   }
   // The glass lights the rim it stands in: the top of the collar, which looks up at it, and a little of the husk
   // just under the rim, which the light comes through.
-  float rim = (uRim.x * max(0.0, vUp) + uRim.y) * exp(-max(0.0, vDown) / uRim.z);
+  float top = uRim.x;
+#ifdef RING_SHARE
+  top *= vRing;
+#endif
+  float rim = (top * max(0.0, vUp) + uRim.y) * exp(-max(0.0, vDown) / uRim.z);
   // The husk shines a little too: that share of the bulb's light comes back in the bulb's colour, not the green's.
   gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed + (uColour + uSheen) * vBulb * rim, 1.0);
 }`;
@@ -711,7 +727,15 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
 
   const fine = ask.fine === true;
   const count = strand.count;
+  // The look word `finebulb`, a trial: the bulbs near the lens take the fine shapes and the others keep these.
+  const picking = lookOn('finebulb') && !fine;
+  const pickData = picking ? new Float32Array(PICK_PLACES * Math.max(1, count) * 4) : null;
+  const pickTexture = pickData ? new THREE.DataTexture(pickData, PICK_PLACES, Math.max(1, count), THREE.RGBAFormat, THREE.FloatType) : null;
+  if (pickTexture) pickTexture.needsUpdate = true;
+  const tPick: Record<string, THREE.IUniform> = picking ? { tPick: { value: pickTexture } } : {};
   const glass = glassGeometry(fine);
+  // The glass's own drawing: with the word `glow` a far glass is drawn larger. The pick's fine glass draws the same.
+  const glassVertex = lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
   const glassMaterial = new THREE.ShaderMaterial({
     uniforms: {
       uPx: px,
@@ -725,8 +749,9 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uNear: { value: new THREE.Vector3(M.near.wall, M.near.middle, M.near.rim) },
       uNearCore: { value: new THREE.Vector2(M.near.filamentTight, M.near.pale) },
       uFilament: { value: new THREE.Vector3(M.near.filamentAt, M.near.filamentSize, M.near.filament) },
+      ...tPick,
     },
-    vertexShader: lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX,
+    vertexShader: picking ? unpickedVertex(glassVertex) : glassVertex,
     fragmentShader: GLASS_FRAGMENT,
   });
   if (lookOn('glow')) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
@@ -738,13 +763,18 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   mesh.onBeforeRender = pixelsTeller(px);
 
   const socket = socketGeometry(fine);
+  // Under the word the flat top of a fine socket takes its glass's light by the glass's share of the picture.
+  const ringed = lookOn('finebulb');
+  const ringDefines: Record<string, number> = ringed ? { RING_SHARE: 1 } : {};
   const socketMaterial = new THREE.ShaderMaterial({
+    defines: ringDefines,
     uniforms: {
       ...room,
       uColour: { value: new THREE.Vector3(...M.socket.colour) },
       uLevel: { value: lookSettings.lights.wire.level },
       uTop: { value: socketTop() },
-      uRim: { value: new THREE.Vector3(M.rim.top, M.rim.through, M.rim.depth) },
+      uRim: { value: new THREE.Vector3(ringed ? M.pick.ringTop : M.rim.top, M.rim.through, M.rim.depth) },
+      ...(ringed ? { uRing: { value: new THREE.Vector3(M.pick.share, M.pick.share * M.pick.ringWhole, M.glass.radius * 2) } } : {}),
       uSheen: { value: M.rim.sheen },
       uPoolShare: { value: lookSettings.lights.pool.socket },
       uPoolFirst: { value: 0 },
@@ -753,8 +783,9 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       uRibs: { value: new THREE.Vector4(M.socket.ribs.count, M.socket.ribs.dark, M.socket.ribs.from, M.socket.ribs.whole) },
       uRibLift: { value: M.socket.ribs.lift },
       uRibBand: { value: new THREE.Vector2(M.socket.length * M.socket.ribs.band[0], M.socket.length * M.socket.ribs.band[1]) },
+      ...tPick,
     },
-    vertexShader: SOCKET_VERTEX,
+    vertexShader: picking ? unpickedVertex(SOCKET_VERTEX) : SOCKET_VERTEX,
     fragmentShader: SOCKET_FRAGMENT,
     side: THREE.DoubleSide,
   });
@@ -811,13 +842,52 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     pool.sync();
     socketMaterial.uniforms.uPoolFirst!.value = held.first;
   };
+  // The fine shapes of the bulbs picked: a glass and a socket more, drawn for those bulbs alone. Their places and
+  // colours come from the pick's picture, which is brought up to the lens before any shape of the strand draws.
+  const near: { dispose(): void }[] = [];
+  if (picking && pickData && pickTexture) {
+    const picked = new Uint32Array(Math.max(1, count));
+    const scratch = new Float32Array(pickData.length);
+    const fineGlass = glassGeometry(true);
+    const fineSocket = socketGeometry(true);
+    const fineGlassMaterial = new THREE.ShaderMaterial({ uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: GLASS_FRAGMENT });
+    const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
+    const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
+    const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));
+    nearGlass.name = 'bulbs near';
+    nearSockets.name = 'bulb sockets near';
+    for (const part of [nearGlass, nearSockets]) {
+      part.count = 0;
+      part.userData = { part: 'bulbs', bulb };
+      part.frustumCulled = false;
+      mesh.add(part);
+    }
+    const tellPixels = pixelsTeller(px);
+    // A bulb the strand does not show now (setShown) has no size in the shapes for the whole tree, and is not picked.
+    const shownPlaces = mesh.instanceMatrix.array;
+    const drawn = (i: number): boolean => shownPlaces[i * 16] !== 0 || shownPlaces[i * 16 + 1] !== 0 || shownPlaces[i * 16 + 2] !== 0;
+    const before: THREE.Object3D['onBeforeRender'] = function (this: THREE.Object3D, ...told) {
+      tellPixels.apply(this, told);
+      pool.sync();
+      socketMaterial.uniforms.uPoolFirst!.value = held.first;
+      const camera = told[2];
+      // At the level whose places read no bulb of their own (Low) no bulb is picked.
+      const n = pool.reads > 0 ? pickBulbs(places, count, drawn, mesh.matrixWorld.elements, camera.matrixWorldInverse.elements, camera.projectionMatrix.elements, picked) : 0;
+      if (writePick(pickData, picked, n, count, places, mesh.instanceColor ? (mesh.instanceColor.array as ArrayLike<number>) : null, scratch)) pickTexture.needsUpdate = true;
+      nearGlass.count = n;
+      nearSockets.count = n;
+    };
+    for (const part of [mesh, sockets, nearGlass, nearSockets]) part.onBeforeRender = before;
+    near.push(fineGlass, fineSocket, fineGlassMaterial, fineSocketMaterial, nearGlass, nearSockets, pickTexture);
+  }
   const glassTriangles = glass.index!.count / 3;
   const socketTriangles = socket.index!.count / 3;
   return {
     mesh,
     count,
     real: true,
-    draws: wire ? 3 : 2,
+    // With the pick on, two draws more when a bulb is near enough to take the fine shapes.
+    draws: (wire ? 3 : 2) + (picking ? 2 : 0),
     triangles: (glassTriangles + socketTriangles) * count + (wire ? wire.triangles : 0),
     get shown() {
       return shown;
@@ -845,6 +915,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     },
     dispose() {
       held.remove();
+      for (const part of near) part.dispose();
       wire?.dispose();
       own?.lit.dispose();
       own?.sky.dispose();
