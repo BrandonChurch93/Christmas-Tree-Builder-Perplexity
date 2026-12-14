@@ -1290,6 +1290,16 @@ export const roomSettings = {
      * darker the heart is. tones: how far one log's tone stands from the next. unseen: what a place that sees
      * nothing keeps. torn: how much darker a split face's torn hollows are, and how deep its relief (metres).
      * pale: from which level of its slow noise the bark has a pale patch, and how much lighter the patch is.
+     *
+     * foot: with the lamps out the fire lit the boards and not the heap, which stands out of the bake: it stood
+     * at 0.003 on lit boards against the approved picture's 0.018. A place on the heap now takes at the least
+     * the share (share) of the fire's, the tree's and the night's light that the baked boards hold before the
+     * heap's foot (out: so far before the box's front, metres). It is a least and not a light added: beside
+     * lamps that are on the rule's own light is more and the picture stands (12 pixels of the hero frame move,
+     * by one level of 255; the outline's 0.037 does not). Three shares were run: 0.45 gave 0.008, 1 gave 0.027,
+     * 0.75 gives 0.017 against 0.018. NOT REACHED: the share is one level on every face, so the heap is lit
+     * evenly with the lamps out too and no face is lit by the fire's side; its lightest fifth stands at 0.040
+     * against 0.052.
      */
     woodStack: {
       turn: 6,
@@ -1307,6 +1317,7 @@ export const roomSettings = {
       wood: [0.62, 0.37, 0.215] as Rgb, bark: [0.15, 0.09, 0.06] as Rgb, end: [0.55, 0.335, 0.185] as Rgb,
       ring: 0.022, wander: 0.6, crack: 0.0015, rind: 0.007, ringDepth: 0.25, heart: 0.25, tones: 0.35, unseen: 0.03,
       torn: [0.45, 0.008], pale: [0.55, 0.8],
+      foot: { out: 0.15, share: 0.75 },
     },
     /**
      * The rug (a stand-in for a worn Persian), drawn by rule in its own measures. Three drawings were made; the

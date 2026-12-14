@@ -157,6 +157,7 @@ uniform vec4 uCord;
 uniform vec4 uCordLook;
 uniform vec2 uCordTorn;
 uniform vec2 uCordPale;
+uniform vec3 uHeapFoot;
 uniform float uBoard, uGloss, uGleamOfTree, uGleamOfWindow, uFloorPower, uBrickFire, uBrickHold, uBrickRoom, uSheen, uFlameSize, uCoals, uLogTop;
 uniform vec4 uBrickLook, uAsh, uChar, uBackSoot, uStain, uLogLook;
 uniform vec3 uStainLook, uFollow, uLogTint, uLogLit;
@@ -1140,6 +1141,23 @@ void main() {
     float low = mix(uChairFoot.x, 1.0, smoothstep(uChairFoot.y, uChairFoot.z, p.y));
     lit *= low; spec *= low;
   }
+  // The split logs stand on the boards and out of the bake, and by the rule's own light they stood near black
+  // on lit boards when the lamps are out. The boards before the heap's foot hold the fire's, the tree's and the
+  // night's light as the bake found it (uHeapFoot.xy: that place on the floor), and a place on the heap takes of
+  // it the share uHeapFoot.z at the least: where the rule's own light is more, as it is beside lamps that are
+  // on, nothing is changed.
+  if (uBaked > 0.5 && uKind == 22) {
+    vec3 at = vec3(uHeapFoot.x, 0.0, uHeapFoot.y);
+    vec3 d = at - uRegAt[0];
+    vec2 on = clamp(vec2(dot(d, uRegU[0]), dot(d, uRegV[0])), vec2(0.0), uRegSize[0]);
+    vec2 st = (uRegSheet[0] + on) / uSheetSide;
+    vec3 f = texture2D(uSheetFire, st).rgb, t = texture2D(uSheetTree, st).rgb, q = texture2D(uSheetWindow, st).rgb;
+    float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(at - uFireAt)));
+    vec3 foot = f * f * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * reach
+      + t * t * uSheetRange.y * gain.y * uTreeCol * uTree
+      + q * q * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow;
+    lit = max(lit, uHeapFoot.z * foot);
+  }
   // The candles on the mantel, by a rule and not in the bake: each lights the stone near it, most just above it,
   // and they are out when the lamps are out. A candle burns as it burns whatever the lamps are set to: its light
   // is one amount (uCandleLit), the one it had at the evening setting, and not a share of the lamps' level.
@@ -1846,6 +1864,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The armchair's own box in the room, for the shade it lays in the boards' gleam: its middle, half its depth
   // and half its width. No chair in the plan leaves the halves at 0 and the gleam whole.
   const chairBox = plan.boxes.find((b) => b.name === 'armchair');
+  const stackBox = plan.boxes.find((b) => b.name === 'wood stack');
   const chairAt = chairBox
     ? new THREE.Vector4(chairBox.at[0] + set.armchair.place[0], chairBox.at[2] + set.armchair.place[1],
       (set.armchair.turn !== 0 ? set.armchair.own[0] : chairBox.size[0]) / 2, (set.armchair.turn !== 0 ? set.armchair.own[1] : chairBox.size[2]) / 2)
@@ -2109,6 +2128,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCordLook: { value: new THREE.Vector4(set.woodStack.ringDepth, set.woodStack.heart, set.woodStack.tones, set.woodStack.unseen) },
     uCordTorn: { value: new THREE.Vector2(set.woodStack.torn[0], set.woodStack.torn[1]) },
     uCordPale: { value: new THREE.Vector2(set.woodStack.pale[0], set.woodStack.pale[1]) },
+    uHeapFoot: { value: stackBox ? new THREE.Vector3(stackBox.at[0], stackBox.at[2] + stackBox.size[2] / 2 + set.woodStack.foot.out, set.woodStack.foot.share) : new THREE.Vector3() },
     uGilt: { value: new THREE.Vector4(set.bookcase.gilt.every, set.bookcase.gilt.wide, set.bookcase.gilt.over, set.bookcase.gilt.share) },
     uGiltCol: { value: v3(set.bookcase.gilt.colour) },
     uEmber: { value: v3(set.flame.ember) },
