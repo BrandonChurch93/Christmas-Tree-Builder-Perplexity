@@ -228,6 +228,9 @@ uniform vec3 uPlaceKeeps;
 uniform vec2 uLampFillFront;
 uniform vec3 uFillOver;
 uniform vec3 uFillPlaster;
+// uWallFall: the plaster walls' light at the ceiling, a share of what the rest gives, and how far under the
+// ceiling the whole stands again, metres.
+uniform vec2 uWallFall;
 uniform vec2 uFar;
 uniform vec3 uFarLevel[4];
 uniform vec4 uCeilingTakes;
@@ -1126,6 +1129,9 @@ void main() {
       + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
+    // The plaster of the walls is darker toward the ceiling than the bake and the fill leave it: its whole light
+    // falls evenly from its own level, so far under the ceiling, to a share of it at the ceiling (uWallFall).
+    if (uKind == 0 && an.y < 0.5) lit *= mix(uWallFall.x, 1.0, clamp((uRoom.y - p.y) / uWallFall.y, 0.0, 1.0));
     // A steep side of one of the chimney's stones is turned from its wall's face, and the sheets hold the light of
     // that face alone: by the turn the side takes none of the fire or the tree it is turned from. It takes the
     // light that has bounced round the room, the fire's, the night's and the tree's as the settings hold them, by
@@ -2469,6 +2475,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uLampFill: { value: new THREE.Vector3(set.baked.fillDark.down, set.baked.fillDark.upright, set.baked.fillDark.up) },
     uFillOver: { value: new THREE.Vector3(set.baked.fillDark.overMantel.ceiling, set.baked.fillDark.overMantel.across[0], set.baked.fillDark.overMantel.across[1]) },
     uFillPlaster: { value: new THREE.Vector3(set.baked.fillOnPlaster.upright, set.baked.fillOnPlaster.foot, set.baked.fillOnPlaster.corner) },
+    uWallFall: { value: new THREE.Vector2(set.baked.wallFall.ceiling, set.baked.wallFall.reach) },
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
     uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },

@@ -96,3 +96,41 @@ tree dark 6b36fc6080a3f203, lamps out c80f71e9d9323cd9, film frame 270 bc9adf979
 The fire off and the snow off, one picture at the hero lens (still, scene blockout, switches both off, look=all,
 960x540, opened): the firebox dark with no flame and no glow on the hearth, the candles lit, no flake at the
 window, the night and the mirrored lights there. Nothing wrong seen.
+
+## The wall's fall toward the ceiling (Decision (265) point 4, one drawing, kept)
+
+`roomSettings.living.baked.wallFall: { ceiling: 0.79, reach: 0.6 }`: the plaster walls' whole light, in every
+state, falls evenly from its own level 0.6 m under the ceiling to 0.79 of it at the ceiling. One line in the
+room's text, on the plaster's kind and on upright faces only, after the baked layers and the fill are summed.
+Two reads set the pair: 0.8 and 1.0 m gave 165.1 175.6 182.5 with the mean down 8.6 (thrown out); 0.79 and
+0.6 m stand.
+
+MEASURED against the conditions, hero lens, lit, the box on the wall by the left drape (red by thirds from the
+top):
+
+| line | bar | now | before | approved |
+| --- | --- | --- | --- | --- |
+| low third less top third | 18 to 32 | 19.5 | 11.4 | 24.8 |
+| coarse | 7 to 12 | 8.0 | 5.1 | 9.7 |
+| the box's mean | each within 5 of before | 179.1 146.1 115.4 | 183.1 150.0 118.9 | 179.6 143.8 109.7 |
+| thirds | told | 168.5 180.7 188.0 | 176.8 184.2 188.2 | 167.5 178.6 192.3 |
+
+Told, no condition. The same box, the tree dark: now 147.2 159.3 160.1, before 155.7 163.0 160.3, approved
+S1-bare 143.7 154.2 162.1. Lamps out: now 137.5 151.7 167.6, before 146.1 155.4 167.8, approved S1-out 148.6
+161.6 179.7; the box's mean with lamps out stood 156.5 124.2 88.6 and stands 152.4 120.5 85.6 where the
+approved's is 163.4 126.4 93.7, so it lies further under there. The wall under the window, red by thirds: lit
+156.8 149.5 141.8 (approved 152.5 148.0 139.3), the tree dark 128.5 122.1 115.4 (113.1 113.9 108.2), lamps out
+148.4 138.5 128.6 (146.0 140.1 129.8); it lies under the reach and did not move in any state.
+
+The like boxes that are not the wall's (stone over and under the mantel, the panes): each stands where it stood,
+to the tenth.
+
+It lies over the corner shade the fill takes (fillOnPlaster.corner, corner.dark and corner.reach). The older
+read in that test's note (the plaster right under the ceiling over the plaster 110 to 140 px under it, 0.636
+lit against the approved's 0.60) was NOT taken again; by the fall it must now stand lower (REASONED).
+
+The five proof pictures now hash: the hero lens lit 5dd633cbb1727a2b, the tree dark 904d6f43eb9e1442, lamps out
+070c7c29aa17827a, film frame 270 a5dd7223de034e2e, film frame 1800 2b28856154c44bd5.
+
+The title of the haze's test in tests/room-window.test.ts says now that the rule's clamp holds the haze at none
+(Decision (272) point 2); no line of the test changed.

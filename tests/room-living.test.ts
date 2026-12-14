@@ -1443,6 +1443,34 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.dispose();
   });
 
+  it('lets the plaster walls\' whole light fall toward the ceiling, evenly over its reach, and touches nothing under it', () => {
+    // Decision (265) point 4, one drawing. At the hero lens, lit, the red of one box on the wall by the left drape
+    // by thirds from the top stood 177 184 188 where the approved's stands 167 178 192, and stands 169 181 188;
+    // the box's mean moved by 4.0 3.9 3.5 of 255. It lies over the corner shade of the test below and is its own
+    // pair: outside it a word first.
+    const fall = roomSettings.living.baked.wallFall;
+    expect(fall).toEqual({ ceiling: 0.79, reach: 0.6 });
+    const room = buildLivingRoom(roomPlan('living'));
+    const u = uniformsOf(room);
+    expect((u.uWallFall!.value as THREE.Vector2).toArray()).toEqual([0.79, 0.6]);
+    const height = (u.uRoom!.value as THREE.Vector3).y;
+    room.dispose();
+    // The plaster's kind alone, on the walls and not on a face that lies level, after every baked layer and the
+    // fill are summed: the whole light, whatever the state.
+    const line = '    if (uKind == 0 && an.y < 0.5) lit *= mix(uWallFall.x, 1.0, clamp((uRoom.y - p.y) / uWallFall.y, 0.0, 1.0));';
+    expect(livingText.split('uWallFall.x').length - 1).toBe(1);
+    expect(livingText.indexOf(line)).toBeGreaterThan(livingText.indexOf('      + fill;\n'));
+    expect(livingText.indexOf(line)).toBeLessThan(livingText.indexOf('    shade = 1.0;\n  }'));
+    // The same sum by hand: the share at the ceiling, the whole at the reach and everywhere under it.
+    const at = (under: number): number => fall.ceiling + (1 - fall.ceiling) * Math.min(Math.max(under / fall.reach, 0), 1);
+    expect(at(0)).toBe(fall.ceiling);
+    expect(at(fall.reach)).toBe(1);
+    expect(at(height)).toBe(1);
+    expect(at(fall.reach / 2)).toBeCloseTo((1 + fall.ceiling) / 2, 12);
+    expect(fall.ceiling).toBeLessThan(1);
+    expect(fall.reach).toBeLessThan(height / 2);
+  });
+
   it('shades the lamps\' fill on the plaster toward the ceiling and the upright corners, and on nothing else', () => {
     // Set at the hero lens beside S1e and S1-bare on nine places of the right wall. Right of the tree's top the
     // plaster right under the ceiling over the plaster 110 to 140 px under it read 0.85 lit and 0.94 with the tree

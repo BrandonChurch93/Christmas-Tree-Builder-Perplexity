@@ -77,7 +77,7 @@ describe('the night outside the window', () => {
     expect(set.groundLay.soft).toBeGreaterThan(0);
   });
 
-  it('keeps the haze a share: uneven as it is, it never takes all of the night nor less than none', () => {
+  it('keeps the haze a share: uneven as it is, it never takes all of the night, and where its sum would go under none the rule\'s clamp holds it at none', () => {
     const most = Math.max(set.haze.high, set.haze.low) * (1 + set.haze.uneven);
     expect(most).toBeLessThanOrEqual(1);
     expect(set.haze.uneven).toBeGreaterThan(0);
