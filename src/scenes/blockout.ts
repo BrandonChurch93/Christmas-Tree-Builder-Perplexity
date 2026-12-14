@@ -21,10 +21,10 @@ import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
 import type { BallStats } from '../world/ornaments/balls';
 import { roomSpace } from '../world/ornaments/roomSpace';
-import { buildBase, buildGarland, buildGifts, buildTopper, topperBoxOf } from '../world/trim/build';
+import { buildBase, buildGarland, buildGifts, buildTopper, topperBoxOf, topperIsReal } from '../world/trim/build';
 import { baseEdge, baseProfile, type StandInPart } from '../world/trim/standin';
 import { packGifts } from './gifts';
-import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
+import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, heroShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
 import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
 import type { AppScene, SceneLoad, StillCamera, WindowSize } from './scene';
@@ -70,17 +70,20 @@ export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 
 export const FIRST_VIEW_FOCAL_MM = HERO_FOCAL_MM;
 /** The first view is framed for this shape of picture. */
 export const FIRST_VIEW_ASPECT = HERO_ASPECT;
-/** The tree fills this share of the frame height, and its trunk stands this far across the frame (kit/02-SUBJECT.md, Framing checks). */
+/** The tree fills this share of the frame height where its topper and its floor let it (heroShare), and its trunk stands this far across the frame (kit/02-SUBJECT.md, Framing checks). */
 export const FIRST_VIEW_TREE_SHARE = HERO_TREE_SHARE;
 export const FIRST_VIEW_TRUNK_AT = HERO_TRUNK_AT;
 /** The camera's eye above the floor, in metres: one for every tree (src/scenes/framing.ts, HERO_EYE). */
 export const FIRST_VIEW_EYE = HERO_EYE;
 
-/** Where the first view's camera stands for a tree of a height: level, square to the back wall, the trunk right of centre. */
-export function firstViewCamera(treeHeight: number): StillCamera {
+/**
+ * Where the first view's camera stands for a tree of a height: level, square to the back wall, the trunk right of
+ * centre. `whole` is how far the tree's dressing reaches (its topper, its base and gifts); left out, the tallest topper's room.
+ */
+export function firstViewCamera(treeHeight: number, whole?: PhotoWhole): StillCamera {
   const fov = verticalFovDeg(FIRST_VIEW_FOCAL_MM, FIRST_VIEW_ASPECT);
   const half = Math.tan((fov * Math.PI) / 360);
-  const back = treeHeight / FIRST_VIEW_TREE_SHARE / (2 * half);
+  const back = treeHeight / heroShare(treeHeight, whole) / (2 * half);
   const across = (FIRST_VIEW_TRUNK_AT - 0.5) * 2 * back * half * FIRST_VIEW_ASPECT;
   const eye = FIRST_VIEW_EYE;
   return { position: [-across, eye, back], target: [-across, eye, 0], fov, aperture: 0, focus: back };
@@ -88,11 +91,12 @@ export function firstViewCamera(treeHeight: number): StillCamera {
 
 /**
  * The hero frame: the first view's camera with its picture moved in the frame as the first view beside the panel is
- * (heroRaise), so the tallest topper keeps its room under the top edge from the one eye. The hero wide of the cut.
+ * (heroRaise), so the topper keeps its margin under the top edge and the floor round the tree its margin over the
+ * bottom edge from the one eye. The hero wide of the cut, which hands in what its design carries.
  */
-export function heroFrame(treeHeight: number): FramedCamera {
-  const c = firstViewCamera(treeHeight);
-  return { ...c, shift: [0, -heroRaise(treeHeight, c.position[2])] };
+export function heroFrame(treeHeight: number, whole?: PhotoWhole): FramedCamera {
+  const c = firstViewCamera(treeHeight, whole);
+  return { ...c, shift: [0, -heroRaise(treeHeight, c.position[2], whole)] };
 }
 
 /** The nearest the camera comes to the trunk line, in metres, when it looks at the height the first view looks at or above it. */
@@ -189,11 +193,14 @@ export function flashLight(flash: number, photo: boolean, into: THREE.Color): TH
  * guide's, with no panel and no sheet; `whole` says how far this tree's topper, base and gifts reach, so the guide
  * holds all of them. Else it is the layout's, in the part of the window the interface leaves free: the part `free`
  * names when the interface has said so (the sheet lowered to its handle), or the part worked out from the window.
+ * Beside a panel the layout's frame reads `whole` too: it keeps the room over the tree its topper takes and no more
+ * (left out, the tallest topper's), and the floor its gifts cover where that is wider than the floor the rooms keep
+ * clear. With no window it is the hero frame of the cut, by the same rule.
  */
 export function firstFrame(treeHeight: number, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null): FramedCamera {
-  if (!size) return heroFrame(treeHeight);
+  if (!size) return heroFrame(treeHeight, whole);
   if (photo) return framePhoto(size, photo, treeHeight, whole);
-  return (free ? frameTree(size.width, size.height, treeHeight, free) : frameTree(size.width, size.height, treeHeight)).camera;
+  return frameTree(size.width, size.height, treeHeight, free ?? undefined, whole).camera;
 }
 
 /** The visitor's camera stays this far under the ceiling of the room's plan (ROOM_SIZE.height, one for every room), in metres. */
@@ -1036,24 +1043,38 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     wallsOpen = names.length > 0;
   };
-  // What the tree carries now, for photo mode's frame: how far its topper, base and gifts reach. Measured again only when one of them changes.
+  // What the tree carries now, for the frame beside a panel and photo mode's: how far its topper, base and gifts reach. Measured again only when one of them changes.
   let wholeKey = '';
   let wholeKept: PhotoWhole | undefined;
-  const wholeNow = (): PhotoWhole | undefined => {
-    if (!photoFor) return undefined;
+  const wholeNow = (): PhotoWhole => {
     const tp = moment.topper;
     const bs = moment.base;
-    const key = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}|${bs ? `${bs.base}|${bs.gifts}` : 'none'}`;
+    // The real star's box is not the stand-in's (topperBoxOf), so which of the two is drawn is part of the key.
+    const key = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}|${topperIsReal(tp.topper) ? 'real' : 'plain'}` : 'none'}|${bs ? `${bs.base}|${bs.gifts}` : 'none'}`;
     if (key !== wholeKey || !wholeKept) {
       wholeKept = photoWholeOf(tree, tp, bs, config.seed);
       wholeKey = key;
     }
     return wholeKept;
   };
+  // What the frame beside a panel was last made for, on which tree: a topper or a base changed on the same tree
+  // glides the frame to its new place, as a change of the free area does.
+  let dressedFor: { tree: string; whole: PhotoWhole } | null = null;
+  const firstNow = (): FramedCamera => {
+    const whole = wholeNow();
+    // The floor moves the frame only past the floor the rooms keep clear (heroEnds).
+    const same = (a: PhotoWhole, b: PhotoWhole): boolean => a.above === b.above && Math.max(FLOOR_RADIUS, a.floor) === Math.max(FLOOR_RADIUS, b.floor);
+    if (dressedFor && dressedFor.tree === treeKey && !same(dressedFor.whole, whole) && frameFor && !photoFor && !play.reduced) {
+      const from = firstWith(dressedFor.whole);
+      freeGlide = { from, at: time };
+    }
+    dressedFor = { tree: treeKey, whole };
+    return firstWith(whole);
+  };
   // The frame the views start from now: the one the window, the guide and the free area ask for, or on its way there
   // while a glide plays. A clock set back before the glide began ends it.
-  const firstNow = (): FramedCamera => {
-    const to = firstFrame(tree.height, frameFor, photoFor, wholeNow(), freeFor);
+  const firstWith = (whole: PhotoWhole): FramedCamera => {
+    const to = firstFrame(tree.height, frameFor, photoFor, whole, freeFor);
     if (!freeGlide) return to;
     const share = time < freeGlide.at ? 1 : glideShare(time - freeGlide.at);
     if (share >= 1) {

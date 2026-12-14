@@ -24,6 +24,7 @@ import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { heroFrame } from './blockout';
 import { editDesign, type Edit } from './edits';
 import { frameTree } from './framing';
+import { photoWholeOf } from './whole';
 import type { Moment, StrandShown } from './playing';
 import { themeDesign } from './themes';
 import { type Around, inTheWay, nearestFit, spaceOf, touching } from './placing';
@@ -570,11 +571,14 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ? drawnCentre(tree, { at: gold.at, family: BALL_FAMILY, design: gold.design, size: gold.size, finish: gold.finish })
     : nearestToLens(hung.filter((p) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]), h * 0.3, h * 0.55) ?? ornament;
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
-  const hero = heroFrame(h);
+  // What the film's tree carries when it is whole: the hero wide and the interface shots are framed for it, as the
+  // page frames its first view for the tree it shows (heroShare, src/scenes/framing.ts).
+  const whole = photoWholeOf(tree, { topper: design.topper, topperSize: design.topperSize }, { base: design.base, gifts: design.gifts }, config.seed);
+  const hero = heroFrame(h, whole);
   // The topper as the trim part stands it on this tree: S09 puts its middle in its place in the frame.
   const star = topperBoxOf(tree, design.topper, design.topperSize);
   // The interface shots are framed for the wide layout at the film's full size.
-  const panel = frameTree(config.formats.hd.width, config.formats.hd.height, h).camera;
+  const panel = frameTree(config.formats.hd.width, config.formats.hd.height, h, undefined, whole).camera;
   return {
     treeHeight: h,
     hero: insideLeftWall(plan, { position: hero.position, target: hero.target, shift: hero.shift }),
