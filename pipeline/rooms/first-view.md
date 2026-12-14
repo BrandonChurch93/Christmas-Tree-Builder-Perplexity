@@ -145,12 +145,21 @@ under the approved's in all three. The number is written into the test's note; t
 
 The step on the side walls where the baked room ends and the far half's one level begins, lamps out (new view
 far-out of room:views: from beside the tree straight at the far wall; before is the same view with
-uWallFall=1,0.6). Left wall, baked side against far side, in display levels: at mid height 51 37 26 against 72
-61 63, before and now alike; right under the ceiling 49 34 24 against 64 53 54 before, 42 29 20 against 64 53 54
-now (red 1.31 times before, 1.52 now). Right wall right under the ceiling: 52 46 51 against 67 57 59 before, 44
-38 43 now (red 1.29, 1.52); at mid height 58 51 56 against 68 58 61, alike. So the step stands as it stood at mid
-height and grew in the 0.6 m under the ceiling: the fall is laid before the far half's level is mixed in and the
-far half takes none of it. 77334 dots of the view moved by over 2 levels, the greatest by 10.
+uWallFall=1,0.6). Read 10 to 18 px under each wall's top and at mid height, the red of the far side over the
+red of the baked side. A first read of the left wall's far side lay on the ceiling's far edge and not on the
+wall (it gave 1.31 before and 1.52 now) and is struck; these stand:
+
+| place | before the fall | the fall on the room alone (9ddc565) |
+| --- | --- | --- |
+| left wall under the ceiling, display levels | 1.44 (49.9 34.6 22.9 against 72.0 61.6 64.0) | 1.72 (41.8 28.5 18.3 against 72.0 61.6 64.0) |
+| right wall under the ceiling, display levels | 1.27 (53.1 46.7 51.8 against 67.4 57.6 59.8) | 1.51 (44.8 39.1 43.5 against 67.4 57.5 59.8) |
+| left wall under the ceiling, scene light | 1.52 | 1.85 |
+| right wall under the ceiling, scene light | 1.26 | 1.52 |
+| left wall at mid height, display levels | 1.40 | 1.40 |
+| right wall at mid height, display levels | 1.14 | 1.14 |
+
+So the step stands as it stood at mid height and grew in the 0.6 m under the ceiling: the fall is laid on the
+baked room and the far half's level takes none of it.
 
 ## The hero lens at Dark and at Bright (Decision (274) point 4), Dec 14
 
