@@ -8,9 +8,10 @@ import * as THREE from 'three';
 import { floorShadeGeometry, floorShadeMaterial, floorShadeShape } from './floorShade';
 import { boxShape } from './giftBox';
 import { bowShape } from './giftBow';
-import { paperMaterial, paperSheet } from './giftPaper';
-import { ribbonMaterial, ribbonShape } from './giftRibbon';
-import { pickShape, trimLight } from './light';
+import { paperLent, paperSheet } from './giftPaper';
+import { ribbonLent, ribbonShape } from './giftRibbon';
+import type { LevelName } from '../../core/config';
+import { contactUniforms, nearestShape, pickShape, trimLight } from './light';
 import { skirtUnder } from './realSkirt';
 import type { PackedGift } from './packing';
 import type { Gift, StandInPart } from './standin';
@@ -23,6 +24,12 @@ export interface RealGifts extends StandInPart {
   readonly shapes: readonly [number, number, number];
   /** Which shape the last picture drew: 0 the nearest. */
   readonly drawn: number;
+  /** The tree's turn as drawn now, in radians about the up axis (row 106). Once told, the scene is not searched for it. */
+  setTurn?(turn: number): void;
+  /** The quality level, as the room is told it (row 106): the finest shape drawn follows it, whole inside the call. */
+  setQuality?(level: LevelName): void;
+  /** The room's lamps and its fire apart (row 106): the fire's side stays lit while the lamps are low. */
+  setRoomLight?(light: { lamps: number; fire: number }): void;
 }
 
 /** One list of corners with a number of values each, to be joined with others. */
@@ -125,16 +132,25 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
   );
 
   const light = trimLight(tree);
-  const wrap = paperMaterial(light, paper[0]);
-  const satin = ribbonMaterial(light, paper[1]);
+  // Every gift lays its shade on the faces of the others, the stacked ones too.
+  const between = contactUniforms();
+  between.set(gifts);
+  // The paper and the ribbon are kept from one set of gifts to the next (./kept.ts).
+  const wrap = paperLent(light, paper[0], between.uniforms);
+  const satin = ribbonLent(light, paper[1], between.uniforms);
   const made: { mesh: THREE.Mesh; joined: Joined }[] = [
-    { mesh: new THREE.Mesh(boxes.geometry, wrap), joined: boxes },
-    { mesh: new THREE.Mesh(bands.geometry, satin), joined: bands },
+    { mesh: new THREE.Mesh(boxes.geometry, wrap.material), joined: boxes },
+    { mesh: new THREE.Mesh(bands.geometry, satin.material), joined: bands },
   ];
   made[0]!.mesh.name = 'gift boxes';
   made[1]!.mesh.name = 'gift ribbons and bows';
 
   let drawn = 0;
+  let nearest: 0 | 1 | 2 = 0;
+  const show = (shape: number): void => {
+    drawn = shape;
+    for (const { joined } of made) joined.geometry.setDrawRange(joined.ranges[shape]![0], joined.ranges[shape]![1]);
+  };
   const centre = new THREE.Vector3();
   for (const { mesh, joined } of made) {
     mesh.userData = { part: 'gifts', real: true };
@@ -142,7 +158,7 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
     mesh.onBeforeRender = (r, scene, camera) => {
       light.before(scene);
       // The shape by a gift's width in this picture, read at the foot of the tree the gifts stand round.
-      drawn = pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 0.2, G.shapeFrom);
+      drawn = pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 0.2, G.shapeFrom, nearest);
       const [start, count] = joined.ranges[drawn]!;
       joined.geometry.setDrawRange(start, count);
     };
@@ -177,13 +193,23 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
     setLevel(level) {
       light.setLevel(level);
     },
+    setTurn(turn) {
+      light.setTurn(turn);
+    },
+    setRoomLight(room) {
+      light.setRoomLight(room);
+    },
+    setQuality(level) {
+      nearest = nearestShape(level);
+      if (drawn < nearest) show(nearest);
+    },
     dispose() {
       // The cloth forgets these gifts unless others were told to it since.
       if (skirt && skirt.gifts === standing && skirtUnder(tree) === skirt) skirt.setGifts([]);
       boxes.geometry.dispose();
       bands.geometry.dispose();
-      wrap.dispose();
-      satin.dispose();
+      wrap.free();
+      satin.free();
       shadeGeometry?.dispose();
       shadeMaterial?.dispose();
       light.dispose();

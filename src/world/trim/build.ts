@@ -2,12 +2,14 @@
 // (or look=all) and the piece is built (trimSettings.real), and its stand-in (./standin.ts) every other time. The
 // stand-in file itself is not touched by the real pieces, so with the word off nothing moves.
 import type * as THREE from 'three';
+import { beadsNear, restedBeads } from './beadRest';
 import { BOW_RISE } from './giftBow';
 import type { PackedGift } from './packing';
+import { buildRealBeads } from './realBeads';
 import { buildRealGifts } from './realGifts';
 import { buildRealSkirt } from './realSkirt';
 import { buildRealStar, realStarBox } from './realStar';
-import { baseProfile, buildStandInBase, buildStandInGifts, buildStandInTopper, topperBox, type Gift, type StandInPart } from './standin';
+import { baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, GARLAND_PIECES, garlandNear, topperBox, type GarlandPiece, type GarlandRun, type Gift, type StandInPart } from './standin';
 import { realTrimOn, trimSettings } from './trimSettings';
 
 /** True for a base that is drawn as its real piece now. */
@@ -73,4 +75,32 @@ export function buildTopper(tree: Parameters<typeof buildStandInTopper>[0], topp
 export function topperBoxOf(tree: Parameters<typeof topperBox>[0], topper: string, size: string): ReturnType<typeof topperBox> {
   if (topperIsReal(topper)) return realStarBox(tree, size);
   return topperBox(tree, topper, size);
+}
+
+/** True for a garland that is drawn as its real piece now. */
+export function garlandIsReal(garland: string): boolean {
+  return realTrimOn() && trimSettings.real.garlands.includes(garland);
+}
+
+/**
+ * The garland of a tree. `tree` is the tree as the scene grew it: the stand-in reads its outline only, the real
+ * beads its bulbs too. Real or not, it stands on the pieces the stand-in lays (layNamedGarland), in their order,
+ * and `count` is their number. A garland that is not built yet keeps its stand-in.
+ */
+export function buildGarland(tree: Parameters<typeof buildStandInGarland>[0], garland: string, drape: string, rows: number): StandInPart & { count: number } {
+  if (garlandIsReal(garland)) return buildRealBeads(tree, garland, drape, rows);
+  return buildStandInGarland(tree, garland, drape, rows);
+}
+
+/**
+ * True when a hang place's room comes within `clear` of the garland as buildGarland hands it: the scene's rule of
+ * what stands near a hang place (onTrim of src/scenes/placing.ts). `tree` is the tree as the scene grew it, `run`
+ * the laid pieces and `piece` the garland's piece, as the scene holds them. A garland that is drawn as its real
+ * piece is asked where its beads stand, with their own sizes (they rest off the laid pieces, ./beadRest.ts); every
+ * other time the answer is the stand-in's own (garlandNear of ./standin.ts), to the last place.
+ */
+export function garlandNearOf(tree: object, run: Pick<GarlandRun, 'pieces' | 'count'>, piece: GarlandPiece, room: Parameters<typeof garlandNear>[2], clear: number): boolean {
+  const real = realTrimOn() && trimSettings.real.garlands.some((name) => GARLAND_PIECES[name] === piece);
+  if (!real) return garlandNear(run, piece, room, clear);
+  return beadsNear(restedBeads(tree, run, piece.size[0] + piece.gap), room, clear);
 }

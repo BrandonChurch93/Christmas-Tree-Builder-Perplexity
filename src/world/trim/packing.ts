@@ -1,12 +1,14 @@
-// The real packing of the gifts (row 115): an uneven heap at the crown's edge, as S1e's foot, in place of the
-// stand-in's even ring (packGifts in ./standin.ts, which stays as it is and stays the default). It stands behind
+// The real packing of the gifts (row 115): three unlike boxes close together before the tree and a heap on and
+// round them, as S1e's foot, set as far out as the fir's crown asks, in place of the stand-in's even ring (packGifts in ./standin.ts, which stays as it is and stays the default). It stands behind
 // the trimmings' word. The scene's one call packs once with the packer that is on, keeps that list as the boxes
 // with their true tops, hands it to buildGifts, and hands giftsStanding of it (./build.ts) to its readers.
 //
 // Every box is solid from the floor to its top for whoever reads the list: `height` is a gift's top over the floor.
 // Where one stands on another, `foot` says how high its own foot is; that number is this folder's alone.
-// No box stands in the needles at any turn of the tree. The crown is read through the tree's doors (the twigs as
-// drawn and the limbs), and the lower, wider fir of row 115 is taken with it, so the one packing holds on both.
+// No box stands in the needles at any turn of the tree. The crown is read through the tree's doors alone (the
+// twigs as drawn and the limbs), so the packing holds on whatever fir those doors hand.
+// The gifts do not turn with the tree, and the straight views stand their lens on +z: the heap stands at a bearing
+// in the room, before the tree and to the right of the trunk, and the packer reads no view.
 import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 import { stream } from '../../core/random';
@@ -94,29 +96,6 @@ export function crownEdge(tree: GrownTree): CrownEdge {
   return edge;
 }
 
-/** The lower, wider Fraser fir of row 115 by its stated numbers (`gifts.pack.fir`); null for any other tree. */
-export function statedFir(tree: Pick<GrownTree, 'species' | 'height'>): CrownEdge | null {
-  if (tree.species !== 'fraser') return null;
-  const F = trimSettings.gifts.pack.fir;
-  const low = F.low * tree.height;
-  const far = F.far * tree.height + F.pad;
-  return {
-    under: (from, to) => (from >= far ? Infinity : to <= F.inner ? F.innerLow * tree.height : low),
-    within: (top) => (top >= low ? far : 0),
-  };
-}
-
-/** The crown the packer packs under: the lower and the wider of the tree's own and the stated fir. */
-export function packingCrown(tree: GrownTree): CrownEdge {
-  const own = crownEdge(tree);
-  const stated = statedFir(tree);
-  if (!stated) return own;
-  return {
-    under: (from, to) => Math.min(own.under(from, to), stated.under(from, to)),
-    within: (top) => Math.max(own.within(top), stated.within(top)),
-  };
-}
-
 type Plan = Pick<Gift, 'x' | 'z' | 'turn' | 'width' | 'depth'>;
 
 /** The nearest and the farthest a gift's footprint reaches from the trunk's line. */
@@ -133,10 +112,11 @@ export function reachOf(g: Plan): { near: number; far: number } {
 }
 
 /**
- * Whether a gift is clear of a crown at every turn of the tree (row 115, term c). A gift under the crown keeps
- * its top `over` under the crown's lower edge there, read over the gift's ring and `side` inward of it. A gift
- * as tall as the crown's lowest needles or taller stands its near side `side` outside the farthest the crown
- * reaches at or under the height of its top. With `tuck` off no gift may stand under the crown at all.
+ * Whether a gift is clear of a crown at every turn of the tree (row 115, term c). With `tuck` on, a gift under
+ * the crown keeps its top `over` under the crown's lower edge there, read over the gift's ring and `side` inward
+ * of it. Any other gift stands its near side `side` outside the farthest the crown reaches at or under the height
+ * of its top, and outside the crown's lowest boughs too (those within `over` of its lowest needles), so that a
+ * low box is never slid under the crown's edge and keeps `over` under whatever hangs over it.
  */
 export function clearOfCrown(g: Gift, crown: CrownEdge, tuck: boolean = trimSettings.gifts.pack.tuck): boolean {
   const C = trimSettings.gifts.pack.clear;
@@ -144,7 +124,7 @@ export function clearOfCrown(g: Gift, crown: CrownEdge, tuck: boolean = trimSett
   const over = crown.under(Math.max(0, near - C.side), far);
   if (over === Infinity) return true;
   if (tuck && over - g.height >= C.over - 1e-9) return true;
-  return g.height >= crown.under(0, Infinity) && near - crown.within(g.height) >= C.side - 1e-9;
+  return near - crown.within(Math.max(g.height, crown.under(0, Infinity) + C.over)) >= C.side - 1e-9;
 }
 
 function cornersOf(g: Plan): [number, number][] {
@@ -187,8 +167,9 @@ export function apart(a: Plan, b: Plan, gap: number): boolean {
 
 /**
  * The real packing rule. A real packing may seat a gift inside the base's edge, on the cloth (row 115); this one
- * seats none there, since under the crown no box of a gift's height is clear of the needles: each gift on the
- * floor stands outside the base's edge by the stand-in's gap, and clear of the crown at every turn. The gifts are
+ * seats none there, since the fir's lowest boughs are its widest and no box of a gift's height is clear of the
+ * needles under them: each gift on the floor stands outside the base's edge by the stand-in's gap, and clear of
+ * the crown at every turn. The gifts are
  * added in the order of `gifts.pack.slots`, so adding a gift never moves the ones already there; the one thing
  * that changes is that a gift carries no bow once another stands on it.
  */
@@ -196,7 +177,7 @@ export function giftsOf(tree: GrownTree, edge: number, count: number, seed: numb
   const P = trimSettings.gifts.pack;
   const n = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
   const rng = stream(seed, 'gifts packed');
-  const crown = packingCrown(tree);
+  const crown = crownEdge(tree);
   const gifts: PackedGift[] = [];
   const bearings: number[] = [];
   const onFloor = (): PackedGift[] => gifts.filter((g) => !(g.foot! > 0));
@@ -220,7 +201,7 @@ export function giftsOf(tree: GrownTree, edge: number, count: number, seed: numb
     const slot: PackSlot = P.slots[i % P.slots.length]!;
     const round = Math.floor(i / P.slots.length);
     const shape = { width: rng.range(slot.width[0], slot.width[1]), depth: rng.range(slot.depth[0], slot.depth[1]), height: rng.range(slot.height[0], slot.height[1]) };
-    const lean = rng.range(-P.lean, P.lean);
+    const lean = slot.lean ? rng.range(slot.lean[0], slot.lean[1]) : rng.range(-P.lean, P.lean);
     const drift = rng.range(-1, 1);
     let seated: PackedGift | null = null;
     const carrier = slot.row === 'on' && round === 0 ? gifts[slot.on!] : undefined;

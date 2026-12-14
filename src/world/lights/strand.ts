@@ -4,7 +4,7 @@
 // STAND-IN: the wire follows the outline of the tree, not its branches. Phase 3 rests it on the grown branches
 // and lets it dip between them (kit/03-METHOD.md, The lights).
 import * as exact from '../../core/exact';
-import { lookSettings } from '../../core/lookSettings';
+import { layTop, lookSettings } from '../../core/lookSettings';
 import { stream } from '../../core/random';
 import { reachAt, type GrownTree } from '../tree/grow';
 import { clearOfWood, hasAir, seenFromOutside, strayLine, tipsAt, woodWithin, type Laid } from './lay';
@@ -78,7 +78,7 @@ export function windStrand(tree: GrownTree, count: number, seed: number): Strand
   const bottom = tree.lowest;
   // The stand-in stops at the highest whorl. The real strand goes on a share of the way up the shoots that stand
   // round the leader, as the approved pictures show it.
-  const top = strandIsReal(tree) ? tree.highest + (tree.height - tree.highest) * lookSettings.lights.lay.top : tree.highest;
+  const top = strandIsReal(tree) ? tree.highest + (tree.height - tree.highest) * layTop() : tree.highest;
   const dy = (top - bottom) / STEPS;
 
   // The surface the strand covers, and from it the gap between bulbs.

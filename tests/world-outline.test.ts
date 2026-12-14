@@ -58,3 +58,33 @@ describe('the outline of the real Fraser fir', () => {
     });
   }
 });
+
+/**
+ * The same measure with the trial word size on (on the boughs, as it is tried): the crown is the outline's table
+ * times 1.095 below the top and comes down to the lower edge ruled for it. The widths are the mean of the readings
+ * at 6 ft and 7.5 ft with the words on; the spares are the first block's.
+ */
+const SIZED = { widths: [0.623, 0.448, 0.319], lowerEdge: 0.09 } as const;
+
+describe('the outline of the real Fraser fir with the word size on', () => {
+  afterAll(() => {
+    setLook('size', false);
+    setLook('boughs', false);
+    setLook('fraser', false);
+  });
+
+  for (const feet of [6, 7.5]) {
+    it(`is the wider cone at ${feet} ft: widest low down, narrow at the top, lower at its edge`, () => {
+      setLook('boughs', true);
+      setLook('size', true);
+      const crown = crownOf(feet);
+      setLook('size', false);
+      setLook('boughs', false);
+      console.log('@outline size', feet, crown.widths.map((w) => w.toFixed(3)).join(' '), crown.lowerEdge.toFixed(3));
+      crown.widths.forEach((w, i) => expect(Math.abs(w - SIZED.widths[i]!), `width at ${[30, 50, 70][i]} percent: ${w.toFixed(3)}`).toBeLessThanOrEqual(0.06));
+      expect(crown.widths[0]!).toBeGreaterThan(crown.widths[1]!);
+      expect(crown.widths[1]!).toBeGreaterThan(crown.widths[2]!);
+      expect(Math.abs(crown.lowerEdge - SIZED.lowerEdge), `lower edge ${crown.lowerEdge.toFixed(3)}`).toBeLessThanOrEqual(0.03);
+    });
+  }
+});

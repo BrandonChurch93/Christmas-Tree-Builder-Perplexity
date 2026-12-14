@@ -232,7 +232,8 @@ export const FIRST_OWN = 0.05;
 /**
  * How far over a hang point the stem it hangs from stands, in metres. The fir's own rule (HANG_DROP in
  * src/world/tree/grow.ts, which that file keeps to itself); tests/film-first-ball.test.ts holds it through the
- * fir's door: over every hang point a stem stands at this height.
+ * fir's door: over every hang point a stem stands at this height. The film's stem under a stand-in; under a ball
+ * drawn real it is that ball's own (stemOver).
  */
 export const STEM_OVER_HANG = 0.012;
 
@@ -242,12 +243,13 @@ export const STEM_OVER_HANG = 0.012;
  * is free (no shoot with its needles and no wood before it) and the cone to ball, cap and loop holds no wood and no
  * shoot but those of the growth it hangs from. The fir is read through its own door only (firBetween).
  */
-export function showsToFirstLens(tree: GrownTree, at: number, size: string, finish: string = FIRST_FINISH): boolean {
+export function showsToFirstLens(tree: GrownTree, at: number, size: string, finish: string = FIRST_FINISH, design: string | null = null): boolean {
   const p = hangPoint(tree, at);
   // The sight is asked to the ball that is drawn (the lead's ruling of 5:23 AM MT, Dec 13): the real ball's place
   // with the ornaments' word on, where it hangs up to 13 mm higher under its stem, and the stand-in's with it off
   // (drawnCentre). So the lens that is asked is the lens that draws, level with the ball's own middle.
-  const c = drawnCentre(tree, { at, family: BALL_FAMILY, size, finish });
+  // The ball's design is told with it, none for the family's plain ball: a design that is not built keeps its stand-in.
+  const c = drawnCentre(tree, { at, family: BALL_FAMILY, design, size, finish });
   const r = ornamentWidth(size) / 2;
   const top = r + loopOver(size);
   const n = exact.hypot(c[0], c[2]) || 1;
@@ -329,7 +331,7 @@ export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSe
   if (!pick) return done(null, 'first ball: the design hangs no Small red mirror ball; nothing is moved');
   const turn = (at: number): number => firstTurn(tree, at, pick.size);
   const faces = (at: number): boolean => turn(at) <= FIRST_TURN;
-  const shows = (at: number): boolean => showsToFirstLens(tree, at, pick.size, pick.finish);
+  const shows = (at: number): boolean => showsToFirstLens(tree, at, pick.size, pick.finish, pick.design);
   // A ball of the film hangs only where a real ball's hook is seated (hookSeats; the lead's rulings of 4:46 and
   // 5:23 AM MT, Dec 13): a point whose hook finds no stem is passed by, and so is the design's own pick there.
   const hooks = (at: number): boolean => hookSeats(tree, cat, { ...pick, at });
@@ -381,9 +383,25 @@ function fireOf(room: string): V3 | null {
 /** What `setBall` did: the film's design, the hang point of S10's ball (null when nothing was set), and the film's one line on it. */
 export interface BallSeat { design: Design; at: number | null; said: string }
 
+/**
+ * The stem a ball hangs from, as the film's lens is told it: the place straight over the ball's middle at the stem's
+ * height. Where the ball is drawn real and its hook is seated, the stem is the one that ball hangs from, by the
+ * dressing's own record of it (placeBall: the stem its hook lies over), so what the lens keeps in the frame is the
+ * stem that is drawn (the lead's ruling of 9:48 AM MT, Dec 13). Where it is a stand-in, or the dressing finds its
+ * hook no stem, the fir's rule stays: STEM_OVER_HANG over the hang point.
+ */
+export function stemOver(tree: GrownTree, cat: Catalogue, o: Ornament, middle: V3): V3 {
+  const ask = { at: o.at, family: familyOf(o.design, cat), design: o.design, size: o.size, finish: o.finish, colour: '#000000' };
+  if (realOrnamentsOn() && isReal(ask)) {
+    const ball = placeBall(tree, ask);
+    if (ball.stem && hookOf(ball).seated) return [middle[0], ball.stem.at[1], middle[2]];
+  }
+  return [middle[0], hangPoint(tree, o.at).y + STEM_OVER_HANG, middle[2]];
+}
+
 /** True where an ornament hangs on a stem: a ball drawn real has its hook seated there, as the dressing places it; a stand-in hangs at any point. */
 export function hookSeats(tree: GrownTree, cat: Catalogue, o: Ornament): boolean {
-  const ask = { at: o.at, family: familyOf(o.design, cat), size: o.size, finish: o.finish, colour: '#000000' };
+  const ask = { at: o.at, family: familyOf(o.design, cat), design: o.design, size: o.size, finish: o.finish, colour: '#000000' };
   return !(realOrnamentsOn() && isReal(ask)) || hookOf(placeBall(tree, ask)).seated;
 }
 
@@ -477,7 +495,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   const seat = seats.get(design);
   const first = (seat === undefined || seat.at === null ? undefined : design.ornaments.find((o) => o.at === seat.at))
     ?? pickBall(design, config.catalogue, tree, { colour: FIRST_COLOUR, low: h * 0.4, high: h * 0.62 }) ?? nearestOrnament(design.ornaments, tree, h * 0.4, h * 0.62);
-  const ornament = first ? drawnCentre(tree, { at: first.at, family: familyOf(first.design, config.catalogue), size: first.size, finish: first.finish }) : twig;
+  const ornament = first ? drawnCentre(tree, { at: first.at, family: familyOf(first.design, config.catalogue), design: first.design, size: first.size, finish: first.finish }) : twig;
   // The ball of S10, never the first ornament: the ball that carries the film's own mark (BALL_SET, set by setBall
   // in the film's design); in a design that holds none, a gold mirror ball as before. The lens looks at the middle
   // of the ball, which hangs below its hang point (where the ornaments part puts it). Where the room has a fire it
@@ -489,7 +507,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
   const balls = filmBalls(design, config.catalogue, first ?? null);
   const gold = fire ? ornamentToward(balls, tree, fire) : nearestOrnament(balls, tree, h * 0.3, h * 0.55) ?? nearestOrnament(balls, tree, 0, h);
   const ball = gold
-    ? drawnCentre(tree, { at: gold.at, family: BALL_FAMILY, size: gold.size, finish: gold.finish })
+    ? drawnCentre(tree, { at: gold.at, family: BALL_FAMILY, design: gold.design, size: gold.size, finish: gold.finish })
     : nearestToLens(hung.filter((p) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]), h * 0.3, h * 0.55) ?? ornament;
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
   const hero = heroFrame(h);
@@ -506,7 +524,7 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ornament,
     ornamentAt: first ? first.at : null,
     ornamentRadius: first ? (ornamentWidth(first.size) * ornamentShape(familyOf(first.design, config.catalogue)).size[2]) / 2 : 0,
-    stem: first ? [ornament[0], hangPoint(tree, first.at).y + STEM_OVER_HANG, ornament[2]] : ornament,
+    stem: first ? stemOver(tree, config.catalogue, first, ornament) : ornament,
     ball,
     ballOut: ballLensWay(ball, fire),
     ballRadius: gold ? ornamentWidth(gold.size) / 2 : 0,
