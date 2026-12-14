@@ -719,6 +719,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The share of the garland the film has drawn on, from its top (S08: the look's `fx.headAt` while `fx.head` is
   // 'garland'); 1, the whole garland, in every other shot and in the app.
   let garlandDrawn = 1;
+  // What of the room the balls' picture shows, as the balls were last told it: the room, its two switches and the
+  // lamps. A change is told to the balls by name (`stale`), which is what takes the picture anew at a level that
+  // takes it once (ornamentSettings.picture.onceAt); a steady frame tells nothing.
+  let ballsRoom = '';
   let filmFrame: FilmFrame | null = null;
   let card: EndCard | null = null;
   let print: PhotoPrint | null = null;
@@ -774,6 +778,12 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     if (endBallsWait && !whole) {
       if (ballsWaited >= BALLS_WAIT_FRAMES) endBallsWait('end');
       else ballsWaited += 1;
+    }
+    const roomNow = `${r.room}|${r.switches[0] ? 1 : 0}${r.switches[1] ? 1 : 0}|${lampsNow()}`;
+    if (roomNow !== ballsRoom) {
+      // The first word (a scene just opened) is of no change: the balls take their picture at their build.
+      if (ballsRoom !== '') ornaments.part?.stale();
+      ballsRoom = roomNow;
     }
     ornaments.part?.setLevel(dressed);
     ornaments.part?.setTime(time);

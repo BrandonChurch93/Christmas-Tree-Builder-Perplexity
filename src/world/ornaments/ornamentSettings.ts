@@ -562,9 +562,12 @@ export const ornamentSettings = {
    * A film frame and a still take the pictures they need anew, all six faces, at their own time. The live app
    * takes one face a frame and shows a picture once it is whole; every: seconds of the scene's clock the live app
    * keeps a picture before it begins the next. ownAt: the quality levels at which the live app takes a ball's own
-   * picture at all.
+   * picture at all. onceAt: the quality levels at which the live app takes the shared picture once and keeps it:
+   * at the build, and anew when the room, the lamps or a switch changes, and at no other time, so that a steady
+   * frame takes no face; lowSize: a face's width in pixels of the shared picture at those levels. A film frame and
+   * a still are not of the live app: they keep `size` and their six faces a frame at every level.
    */
-  picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25, ownAt: ['high', 'medium'] as readonly string[] },
+  picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25, ownAt: ['high', 'medium'] as readonly string[], onceAt: ['low'] as readonly string[], lowSize: 128 },
   /**
    * The tree in the shared picture's place, where a mirrored line runs into the crown: the crown is a cone a little
    * inside the tree's outline (share), a metre of it hides this much (thick), and it shows as this colour times

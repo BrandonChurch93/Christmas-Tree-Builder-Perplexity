@@ -364,6 +364,8 @@ export interface BallStats {
   own: number;
   /** The width in pixels of a face of the own picture in the frame drawn last. */
   ownFaces: number;
+  /** The width in pixels of a face of the shared picture the balls read in the frame drawn last. */
+  sharedFaces: number;
   /** Pictures made whole since the build: the shared one and the own one. */
   taken: [number, number];
   /** Draws and triangles of the picture made whole last, each kind, all six faces, and the most draws one face took. */
@@ -437,6 +439,15 @@ export interface RealBalls {
 export function ownFacesFor(whole: boolean, asked: number | null): number {
   const own = ornamentSettings.picture.ownSize;
   return whole && asked !== null && Number.isInteger(asked) && asked > own ? asked : own;
+}
+
+/**
+ * The width of a face of the shared picture: the settings' own for a film frame, a still, and the live app at every
+ * level but those the settings name (picture.onceAt), where it is the smaller one (picture.lowSize).
+ */
+export function sharedFacesFor(whole: boolean, quality: string): number {
+  const P = ornamentSettings.picture;
+  return !whole && P.onceAt.includes(quality) ? P.lowSize : P.size;
 }
 
 /** What one picture of the room takes on the card, in bytes: six faces of four half floats a pixel, with their smaller copies. */
@@ -1767,7 +1778,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const stats: BallStats = {
     levels: [0, 0, 0], out: 0, own: -1, taken: [0, 0],
     shared: { draws: 0, triangles: 0, mostFace: 0 }, ownPicture: { draws: 0, triangles: 0, mostFace: 0 },
-    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], pool: [0, 0], perBall, draws: 0, ownFaces: kept.own.size, pictured: false,
+    frame: { faces: 0, draws: 0, triangles: 0 }, drawn: false, bulbs: [0, 0], pool: [0, 0], perBall, draws: 0, ownFaces: kept.own.size, sharedFaces: kept.shared.front.width, pictured: false,
   };
 
   const drawerGeometry = new THREE.BufferGeometry();
@@ -1809,6 +1820,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   let frameWidest = -1;
   // Which of the two pictures the live app made whole last: when both are due the other has its turn.
   let last: Picture | null = null;
+  // How often the room has been said to have changed (`stale`), and the count the shared picture was last begun
+  // at: 0 until these balls have begun one of their own, so that a level which takes it once takes it at the build.
+  let asks = 1;
+  let sharedTook = 0;
   const place = new THREE.Vector3();
 
   // One face of a picture into its back, as CubeCamera.update takes all six: only the last face makes the smaller
@@ -1850,8 +1865,15 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     stats.frame.triangles += info.triangles - triangles;
     pic.face += 1;
   };
-  // Begins a picture from a place (the scene's measure) at the scene's time.
+  // Begins a picture from a place (the scene's measure) at the scene's time. A back of another width than the
+  // picture now has (the shared one, after a change of level) is let go and made anew: the front is read on at its
+  // own width until the new one is whole.
   const begin = (pic: Picture, at: THREE.Vector3, of: number): void => {
+    if (pic.back !== pic.front && pic.back.width !== pic.size) {
+      pic.back.dispose();
+      pic.back = pictureTarget(pic.size);
+    }
+    if (pic === kept.shared) sharedTook = asks;
     pic.cube.position.copy(at);
     pic.backAt.copy(at).applyMatrix4(space.toBox);
     pic.backOf = of;
@@ -1876,6 +1898,9 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     return o;
   };
   const due = (pic: Picture): boolean => !pic.whole || pic.at === null || Math.abs(time - pic.at) >= P.every;
+  // The shared picture at a level that takes it once (picture.onceAt): due at the build and after each word that
+  // the room has changed (`stale`), a word that came while it was being taken among them; never by the clock.
+  const dueOnce = (pic: Picture): boolean => !pic.whole || pic.at === null || sharedTook !== asks;
   const sharedPlace = (): THREE.Vector3 => place.set(ask.pictureAt[0], ask.pictureAt[1], ask.pictureAt[2]).applyMatrix4(drawer.matrixWorld);
   const ownPlace = (i: number): THREE.Vector3 => {
     const c = balls[i]!.centre;
@@ -2018,6 +2043,15 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       // The own picture at the width this frame is to have: the film's wider one, or the settings' own again.
       resizeOwn(own, ownFacesFor(whole, ownFaces));
       stats.ownFaces = own.size;
+      // The shared picture at the width this frame is to have: the smaller one for the live app at a level that
+      // takes it once. A take under way at the other width is dropped, and the picture is to be taken anew.
+      const once = !whole && P.onceAt.includes(quality);
+      const sharedSize = sharedFacesFor(whole, quality);
+      if (shared.size !== sharedSize) {
+        shared.size = sharedSize;
+        shared.face = 0;
+        shared.at = null;
+      }
       if (whole) {
         // A film frame or a still: both anew, whole, at this frame's own time.
         begin(shared, sharedPlace(), -1);
@@ -2037,7 +2071,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
         // two that are due the one that was not made whole last.
         const ownDue = widest >= 0 && (own.of !== widest || due(own));
         if (own.face > 0 && own.backOf !== widest) own.face = 0;
-        const next = shared.face > 0 ? shared : own.face > 0 ? own : due(shared) && (!ownDue || last !== shared || !shared.whole) ? shared : ownDue ? own : null;
+        const sharedDue = once ? dueOnce(shared) : due(shared);
+        const next = shared.face > 0 ? shared : own.face > 0 ? own : sharedDue && (!ownDue || last !== shared || !shared.whole) ? shared : ownDue ? own : null;
         if (next === shared) {
           if (shared.face === 0) begin(shared, sharedPlace(), -1);
           takeFace(renderer, scene, shared, withTree(), false);
@@ -2084,6 +2119,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     common.uCrown.value.set(tone[0] * level, tone[1] * level, tone[2] * level, ask.crown ? S.crown.thick : 0);
 
     stats.draws = 0;
+    stats.sharedFaces = shared.front.width;
     // Until the first picture is whole the live app has nothing to show in the glass, and the balls wait.
     stats.drawn = shared.whole;
     if (!shared.whole) return;
@@ -2097,7 +2133,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       b.mesh.matrixWorld.copy(drawer.matrixWorld);
       const pic = b.own ? own : shared;
       b.material.uniforms.tRoom!.value = pic.front.texture;
-      b.material.uniforms.uLods!.value = halvings(pic.size);
+      // The front's own width: the shared one is read on at the width it was taken at while a new one is taken.
+      b.material.uniforms.uLods!.value = halvings(pic.front.width);
       (b.material.uniforms.uTakenAt!.value as THREE.Vector3).copy(pic.frontAt);
       renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
       stats.draws += 1;
@@ -2108,6 +2145,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const stale = (): void => {
     kept.shared.at = null;
     kept.own.at = null;
+    asks += 1;
   };
   return {
     group,
