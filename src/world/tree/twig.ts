@@ -206,6 +206,8 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
   const N = lookOn('needle') && !trace ? F.needleMake : null;
   // The look word `blade`, a trial on the word `needle`: the blade's end drawn to a point, and the needles' lean.
   const BL = N && lookOn('blade') ? F.bladeMake : null;
+  // The look word `bowroll`, a trial on the word `blade`: each needle bows and rolls by its own amount.
+  const BW = BL && lookOn('bowroll') ? F.bowMake : null;
   const RINGS = BL ? BL.rings : N ? N.rings : rings();
   const ACROSS = N ? bladeSection() : SECTION;
   let made = 0;
@@ -255,10 +257,24 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     // The flat top of the needle looks up, forward along the shoot and away from it.
     // Each needle is also twisted about its own length by its own amount, so from any side some show their breadth.
     const face = unit(add(add(add(scale(s.up, F.needleFace[0]), out, F.needleFace[1]), s.along, F.needleFace[2]), s.side, (r3 - 0.5) * F.twist));
+    // The word `bowroll`: three numbers of the needle's own, taken from those it has, so no other needle moves.
+    // Its facing is turned about its length, and it bows in the plane of its breadth and out of it as well.
+    const own = (p: number, q: number): number => { const v = p * 61.7 + q * 113.3; return v - Math.floor(v); };
+    const roll = BW ? (own(r3, r4) - 0.5) * 2 * BW.roll * RAD : 0;
+    const rolled = BW ? add(scale(face, exact.cos(roll)), cross(dir, face), exact.sin(roll)) : face;
+    const across0 = unit(cross(dir, rolled));
+    const out0 = cross(across0, dir);
+    const sideBow = BW ? (own(r1, r5) - 0.5) * 2 * BW.side * length : 0;
+    const faceBow = BW ? (own(r2, r4) - 0.5) * 2 * BW.face * length : 0;
     const frame = (u: number): { c: V3; a: V3; w: V3; n: V3 } => {
-      const c = add(add(add(base, dir, length * u), s.up, bow * u * u), s.along, curl * u * u);
-      const a = unit(add(add(scale(dir, length), s.up, 2 * bow * u), s.along, 2 * curl * u));
-      const w = unit(cross(a, face));
+      let c = add(add(add(base, dir, length * u), s.up, bow * u * u), s.along, curl * u * u);
+      let along = add(add(scale(dir, length), s.up, 2 * bow * u), s.along, 2 * curl * u);
+      if (BW) {
+        c = add(add(c, across0, sideBow * u * u), out0, faceBow * u * u);
+        along = add(add(along, across0, 2 * sideBow * u), out0, 2 * faceBow * u);
+      }
+      const a = unit(along);
+      const w = unit(cross(a, rolled));
       return { c, a, w, n: cross(w, a) };
     };
     const seed = r4;

@@ -20,9 +20,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -965,6 +965,23 @@ export const lookSettings = {
       sweep: [53, 45] as readonly [number, number],
       bandEnd: [0.9, 0.98] as readonly [number, number],
     },
+    /**
+     * The needle's bow and roll, each needle by its own amount, a trial (the look word `bowroll`, off; it works
+     * only with the words `needle` and `blade` on: decision (224), point 4, the blade's second drawing). On T1c's
+     * close branch tip no two needles of a shoot are quite alike: one bows toward the shoot's end, the next a
+     * little back or to its side, and one shows its breadth where the next shows more of its edge. Ours all took
+     * the same bow, up and toward the shoot's end, and nearly the same facing, so a shoot read as a comb cut from
+     * one mould.
+     * side and face are the most a needle bows beside the make's own bow, as a share of its length at its tip
+     * (the middle stands a quarter of that off the straight line from foot to tip): side is in the plane of its
+     * own breadth, to either hand; face is out of that plane, up or down by its own facing. Each needle takes its
+     * own amount between the two ways, evenly.
+     * roll is the most a needle is turned about its own length, in degrees to either hand, beside the make's own
+     * small twist.
+     * The foot does not move and the needle leaves it as before: the bow grows by the square of the way along,
+     * so the lean read at the foot stands. No corner and no triangle more.
+     */
+    bowMake: { side: 0.2, face: 0.14, roll: 40 },
     /**
      * The needles' light, a trial (the look word `gleam`, off; it works only with the word `needle` on, for the
      * blade and its light go on together or not at all). Read on T1c at its own size beside our spray with the
