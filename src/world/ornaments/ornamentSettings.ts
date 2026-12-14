@@ -412,8 +412,12 @@ export const ornamentSettings = {
    */
   mercury: {
     lacquer: { power: 0.6, gain: 0.95 },
-    /** A pit of the old silvering, as its looks were approved, round and soft: its size as a share of a cell of the mirror's pits, and what it keeps of each colour. */
-    pits: { size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
+    /**
+     * A pit of the old silvering, as its looks were approved, round and soft: the share of cells that hold one, its
+     * size as a share of a cell (the cells are the mirror's, so many round the ball), and what it keeps of each
+     * colour. All three are its own: a change to a new mirror's pits moves none of them.
+     */
+    pits: { share: 0.8, size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
     thin: { from: 0.4, to: 0.6, white: 0.75 },
     thick: { over: 1.3, keeps: 0.5, veil: 0.08 },
     milk: { soft: 0.7, copy: 3, veil: 0.9 },
@@ -436,7 +440,7 @@ export const ornamentSettings = {
       flecks: { cells: [30, 64] as readonly [number, number], share: [0.9, 0.8] as readonly [number, number], rag: 0.9, ragged: [1, 0.7] as readonly [number, number] },
       flakes: { cells: 84, share: 0.9, size: 0.5, band: 0.55, ragged: 1 },
       left: { cells: 18, share: 0.45, size: 0.45, bright: 1.2 },
-      tarnish: { wide: 0.45, dark: 0.55, grain: 0.6, cells: 84, blotch: 0.6, blotches: 9, warm: [1, 0.94, 0.88] as readonly [number, number, number] },
+      tarnish: { wide: 0.45, dark: 0.55, grain: 0.6, mean: 0.21, cells: 84, blotch: 0.6, blotches: 9, warm: [1, 0.94, 0.88] as readonly [number, number, number] },
     },
   },
   /**

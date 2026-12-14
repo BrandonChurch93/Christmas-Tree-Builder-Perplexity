@@ -394,6 +394,11 @@ void main() {
     vec3 top = mix(uTop, uTopYoung, young);
     // The two silver bands take a little over half of the under side; a far card carries the same share.
     float bands = smoothstep(${BANDS[0]}, ${BANDS[1]}, across) * (1.0 - smoothstep(${BANDS[2]}, ${BANDS[3]}, across)) * smoothstep(0.04, 0.14, along);
+#ifdef BLADE_END
+    // The look word blade: the bands die away before the needle's end, so the under side of its point, which
+    // faces forward and takes a lamp before the needle, shows no silver fleck.
+    bands *= 1.0 - smoothstep(float(BLADE_BAND_FROM), float(BLADE_BAND_TO), along);
+#endif
     vec3 under = mix(uUnder, uBand, card ? ${BAND_FAR} : bands * 0.9);
     // A far card knows from its picture how much of a place shows upper sides; seen from behind it is the rest.
     // A far card knows from its picture how much of a place shows upper sides when the lens stands well over the
@@ -676,7 +681,14 @@ void main() {
       vec3 Nt = normalize(mat3(uToTree) * N);
       for (int i = 0; i < bulbs; i += 1) {
         float facing = dot(Nt, bulbTo[i].xyz);
+#ifdef POOL_GREEN
+        // The look word poolgreen: a bulb near a needle lights its green, as the bulbs' light together does below.
+        // The silver band shows pale only on a needle turned squarely to a lamp; under a bulb among the needles
+        // the banded under sides took the bulb's own colour and stood yellow beside the green (decision (209)).
+        pool += bulbLight[i] * ((green.x < 0.0 ? albedo : green) * (uPoolNeedle.x + (1.0 - uPoolNeedle.x) * max(facing, 0.0)) + uThrough * (through * uPoolNeedle.y * max(-facing, 0.0)));
+#else
         pool += bulbLight[i] * (albedo * (uPoolNeedle.x + (1.0 - uPoolNeedle.x) * max(facing, 0.0)) + uThrough * (through * uPoolNeedle.y * max(-facing, 0.0)));
+#endif
       }
     }
     // And the light of all the bulbs together, from no one way: read at every quality level. Half of it comes
@@ -1487,7 +1499,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: '' } : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

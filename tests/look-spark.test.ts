@@ -68,7 +68,8 @@ describe("the bulb's form stands behind the word spark", () => {
       expect(on.uniforms.uBall!.value).toBe(S.round);
       // The glass is no brighter a pixel, and what the strand hands the pools and the gold ball is what it was.
       expect(on.code).toContain('vColour = instanceColor / (grow * grow);');
-      expect(on.fragment).toBe(off.fragment);
+      // The glass's light is the same line for line; only the alpha it writes is the bulbs' mark, 0 (below).
+      expect(on.fragment.replaceAll(', 0.0);', ', 1.0);')).toBe(off.fragment);
       expect(on.colours).toBe(off.colours);
       expect(on.draws).toBe(off.draws);
       expect(on.triangles).toBe(off.triangles);
@@ -203,7 +204,8 @@ describe('the second drawing of spark stands behind the word spark:2 (decision (
     expect(on.triangles).toBe(first.triangles + 2 * on.mesh.count);
     expect(skirt.count).toBe(on.mesh.count);
     expect(skirt.geometry.index!.count).toBe(6);
-    expect(material.blending).toBe(THREE.AdditiveBlending);
+    // Its colour is added whole to what is there (the mark's test below holds the alpha's own factors).
+    expect([material.blending, material.blendEquation, material.blendSrc, material.blendDst]).toEqual([THREE.CustomBlending, THREE.AddEquation, THREE.OneFactor, THREE.OneFactor]);
     expect(material.depthWrite).toBe(false);
     expect(material.depthTest).toBe(true);
     expect(skirt.renderOrder).toBeLessThan(on.mesh.renderOrder);
@@ -428,6 +430,74 @@ describe('the third drawing of spark stands behind the word spark:3 (decision (1
     expect(near.transparent).toBe(true);
     const ring = (((on.mesh.children.find((c) => c.name === 'bulb sockets') as THREE.InstancedMesh).material as THREE.ShaderMaterial).uniforms.uRim!.value as THREE.Vector3).x;
     expect(ring).toBe(S3.ringTop);
+    on.dispose();
+  });
+});
+
+// Decision (186), point 1, way A; (191), by (ii): with the word the strand's glass marks its place in the picture's
+// alpha, what stands under 1 there is a bulb, and the halo splits the bright light by it: the bulbs' share by the
+// word's numbers, all else by the halo's own. The renderer's side is held in tests/core-renderer-mark.test.ts.
+describe("the bulbs' mark in the picture's alpha stands behind the word spark", () => {
+  const blend = (m: THREE.Material): number[] => [m.blending, m.blendEquation, m.blendSrc, m.blendDst, m.blendSrcAlpha ?? -1, m.blendDstAlpha ?? -1];
+  const writes = (fragment: string): string[] => [...fragment.matchAll(/gl_FragColor = vec4\((.*), ([^,]+)\);/g)].map((m) => m[2]!);
+
+  it('is not there with the word off: one halo for all, the glass solid with an alpha of 1', () => {
+    expect(lookSettings.haloKept).toBeNull();
+    const off = drawn();
+    const material = off.mesh.material as THREE.ShaderMaterial;
+    expect(material.transparent).toBe(false);
+    expect(material.blending).toBe(THREE.NormalBlending);
+    expect(writes(off.fragment)).toEqual(['1.0', '1.0']);
+    off.dispose();
+  });
+
+  it("keeps the halo's own numbers for all that is no bulb, with each drawing of the word", () => {
+    setLook('spark', true);
+    for (const drawing of [1, 2, 3] as const) {
+      setSparkDrawing(drawing);
+      expect(lookSettings.haloKept).toBe(lookSettings.haloOwn);
+      expect(lookSettings.halo).not.toBe(lookSettings.haloOwn);
+      // The two rules are found on the same picture: the same rows, the same mark of brightness and the same cap.
+      expect([lookSettings.halo.rows, lookSettings.halo.from, lookSettings.halo.cap]).toEqual([lookSettings.haloOwn.rows, lookSettings.haloOwn.from, lookSettings.haloOwn.cap]);
+    }
+    expect(lookSettings.lights.sparkTrial.mark).toBeGreaterThan(1);
+  });
+
+  it("the first drawing's solid glass writes 0 where it stands", () => {
+    setLook('spark', true);
+    const on = drawn();
+    const material = on.mesh.material as THREE.ShaderMaterial;
+    expect(material.transparent).toBe(false);
+    expect(writes(on.fragment)).toEqual(['0.0', '0.0']);
+    on.dispose();
+  });
+
+  it("the soft glass of the second and the third takes its share off the alpha, and the light round a bulb leaves it", () => {
+    setLook('spark', true);
+    for (const drawing of [2, 3] as const) {
+      setSparkDrawing(drawing);
+      const on = drawn();
+      const glass = on.mesh.material as THREE.ShaderMaterial;
+      // The colour as before: the glass's own times its share, over what stands behind times the rest.
+      expect(glass.transparent).toBe(true);
+      expect(glass.premultipliedAlpha).toBe(true);
+      expect(blend(glass)).toEqual([THREE.CustomBlending, THREE.AddEquation, THREE.OneFactor, THREE.OneMinusSrcAlphaFactor, THREE.ZeroFactor, THREE.OneMinusSrcAlphaFactor]);
+      expect(writes(on.fragment).every((alpha) => alpha === 'share')).toBe(true);
+      expect(writes(on.fragment).length).toBe(2);
+      const skirt = on.mesh.children.find((c) => c.name === 'bulb skirts') as THREE.InstancedMesh;
+      expect(blend(skirt.material as THREE.ShaderMaterial)).toEqual([THREE.CustomBlending, THREE.AddEquation, THREE.OneFactor, THREE.OneFactor, THREE.ZeroFactor, THREE.OneFactor]);
+      on.dispose();
+    }
+  });
+
+  it("the pick's fine glass marks as the plain one does", () => {
+    setLook('spark', true);
+    setLook('finebulb', true);
+    setSparkDrawing(3);
+    const on = drawn();
+    const near = on.mesh.children.map((c) => (c as THREE.Mesh).material as THREE.ShaderMaterial).filter((m) => m.fragmentShader === on.fragment);
+    expect(near.length).toBe(1);
+    expect(blend(near[0]!)).toEqual(blend(on.mesh.material as THREE.ShaderMaterial));
     on.dispose();
   });
 });
