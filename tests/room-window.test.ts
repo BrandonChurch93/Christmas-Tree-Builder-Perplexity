@@ -30,6 +30,7 @@ describe('the night outside the window', () => {
     expect((u.uGroundLay!.value as THREE.Vector3).toArray()).toEqual([set.groundLay.left, set.groundLay.right, set.groundLay.soft]);
     expect((u.uHazeLay!.value as THREE.Vector3).toArray()).toEqual([set.haze.high, set.haze.low, set.haze.uneven]);
     expect((u.uHazeGrain!.value as THREE.Vector3).toArray()).toEqual([set.haze.drifts[0], set.haze.drifts[1], set.haze.edge]);
+    expect(u.uHazeMiddle!.value).toBe(set.haze.middle);
     room.dispose();
   });
 
@@ -69,6 +70,9 @@ describe('the night outside the window', () => {
     expect(set.haze.edge).toBeLessThanOrEqual(0.5);
     expect(set.haze.drifts[0]).toBeGreaterThan(0);
     expect(set.haze.drifts[1]).toBeGreaterThan(0);
+    // The drifts are the fewer part: their edge lies over the noise's own middle, and a whole edge fits under 1.
+    expect(set.haze.middle).toBeGreaterThanOrEqual(0.5);
+    expect(set.haze.middle + set.haze.edge).toBeLessThan(1);
   });
 
   it('hands the flakes their sizes and their form as the settings say them, on the room\'s own clock', () => {
@@ -107,6 +111,57 @@ describe('the night outside the window', () => {
         expect(1.4 * size * long).toBeLessThanOrEqual(0.5);
       }
     }
+  });
+
+  it('lays the fine snow as a kind of its own behind the three sizes: many, small and faint, each with room to stray in its cell', () => {
+    const [cells, share, radius, light] = set.fineSnow;
+    // It is no size of flake: the three sizes stand as they stood, counted by themselves in the test above.
+    expect(set.flakes.length).toBe(3);
+    // Its count in a square metre: 1114 laid in the drawing kept, held under 1200.
+    expect(cells * cells * share).toBeLessThan(1200);
+    expect(cells * cells * share).toBeGreaterThan(0);
+    // Finer than the finest size: more cells in a metre and a smaller flake in metres.
+    expect(cells).toBeGreaterThan(Math.max(...set.flakes.map((k) => k[0]!)));
+    expect(radius / cells).toBeLessThan(Math.min(...set.flakes.map((k) => k[2]! / k[0]!)));
+    // Its light stands under the least light of the three sizes, so it cannot grow into a fourth size of flake.
+    expect(light).toBeGreaterThan(0);
+    expect(light).toBeLessThan(Math.min(...set.flakes.map((k) => k[3]!)));
+    // The cure of the rows: the room a fine flake has to stray in its cell. The surface's rule places a flake
+    // within 2 * (0.5 - 1.4 * its size * its length) of the cell, each way. For the flake of the middle size
+    // (0.45 + 1.6 * 0.25 of the radius) and the middle length that is 0.55 of the cell here, and is held at half
+    // the cell or more. At a radius of 0.2 in cells of 64 a metre it was 0.36, and the fine snow stood in rows.
+    const f = set.flakeForm;
+    const middle = radius * (0.45 + 1.6 * 0.25);
+    const stray = 2 * (0.5 - 1.4 * middle * (1 + (f.long - 1) / 2));
+    expect(stray).toBeGreaterThanOrEqual(0.5);
+    // And the longest of the fine flakes ends inside its cell, as the three sizes' do.
+    for (const long of [f.long, f.streak]) expect(1.4 * Math.min(radius * 2.05, 0.34 / long) * long).toBeLessThanOrEqual(0.5);
+    const room = buildLivingRoom(roomPlan('living'));
+    const flakes = withUniform(room, 'uFlakeForm');
+    expect((flakes.uniforms.uFineSnow!.value as THREE.Vector4).toArray()).toEqual(set.fineSnow);
+    // It is laid by the three sizes' own rule on their own sheet, slower than the slowest of them, by the same clock.
+    expect(flakes.fragmentShader).toContain('flakes(at, uFineSnow, uFall * 0.35, 13.0)');
+    expect(flakes.fragmentShader).toContain('vec2 d = f - (h22(c + seed) - 0.5) * 2.0 * max(0.5 - 1.4 * size * longer, 0.0);');
+    room.dispose();
+  });
+
+  it('breaks the haze into fine streaks along the fall, as a share of the haze that leaves its mean where it was', () => {
+    const [across, up, deep] = set.haze.streaks;
+    // Long along the fall: many across the view, few up it.
+    expect(across).toBeGreaterThan(3 * up);
+    expect(up).toBeGreaterThan(0);
+    // No deeper than the drifts, and with the drifts the haze still never takes all of the night.
+    expect(deep).toBeGreaterThan(0);
+    expect(deep).toBeLessThanOrEqual(set.haze.uneven);
+    expect(Math.max(set.haze.high, set.haze.low) * (1 + set.haze.uneven + deep)).toBeLessThanOrEqual(1);
+    const room = buildLivingRoom(roomPlan('living'));
+    const night = withUniform(room, 'uFirs');
+    expect((night.uniforms.uHazeStreaks!.value as THREE.Vector3).toArray()).toEqual(set.haze.streaks);
+    // Up and down alike round the haze's own level, and where a drift's dark and a streak's dark meet the haze
+    // ends at none: the rule holds it there.
+    expect(night.fragmentShader).toContain('uHazeStreaks.z * (2.0 * streaks - 1.0)');
+    expect(night.fragmentShader).toContain('c = mix(c, uHaze, clamp(haze, 0.0, 1.0));');
+    room.dispose();
   });
 
   it('is a still night: its sheet takes no clock, and draws no more than it did', () => {
@@ -155,9 +210,50 @@ describe('the window\'s two sashes', () => {
     const boxes = paint!.geometry.getAttribute('position').count / 36;
     const { across, rows } = set.panes;
     const sashBoxes = 4 + (across - 1) + (rows / 2 - 1);
-    // The frame's four, each sash's four and its bars, the catch, and the two brackets of the drapes' rod.
-    expect(boxes).toBe(4 + 2 * sashBoxes + 1 + 2);
+    // Each pane's pale line is three thin boxes of the same mesh: along its left side, its foot and its head.
+    const edgeBoxes = 3 * across * (rows / 2);
+    // The frame's four, each sash's four, its bars and its panes' lines, the catch, and the two brackets of the
+    // drapes' rod.
+    expect(boxes).toBe(4 + 2 * (sashBoxes + edgeBoxes) + 1 + 2);
     expect(room.drawCalls).toBe(54);
+    room.dispose();
+  });
+
+  it('draws a pale line at each pane\'s left side, foot and head in the paint\'s own mesh, marked and not lit', () => {
+    // Measured on the approved room at the hero lens, 2752 wide: 2 px broad where a bar is 9 to 11, its middle
+    // 113, 176, 219 lit on a pane of 26, 58, 93. Ours at the same lens: 2 px, and its colour is in the settings.
+    const edge = sash.edge;
+    expect(edge.wide).toBeGreaterThan(0.002);
+    expect(edge.wide).toBeLessThan(sash.bar / 3);
+    expect(edge.deep).toBeLessThan(sash.deep);
+    expect(edge.proud).toBeGreaterThan(0);
+    expect(edge.proud).toBeLessThan(0.001);
+    // Paler than the night behind it and blue as the night is.
+    expect(edge.colour[2]).toBeGreaterThan(edge.colour[1]);
+    expect(edge.colour[1]).toBeGreaterThan(edge.colour[0]);
+    expect(edge.colour[2]).toBeGreaterThan(3 * set.outside.skyLow[2]);
+    const room = buildLivingRoom(roomPlan('living'));
+    let paint: THREE.Mesh | undefined;
+    room.group.traverse((o) => {
+      if (o.name === 'window view (stand-in)') for (const c of o.children) if (c.name === 'darkPaint') paint = c as THREE.Mesh;
+    });
+    const uv = paint!.geometry.getAttribute('uv');
+    let marked = 0;
+    for (let i = 0; i < uv.count; i++) if (uv.getX(i) > 1.5) marked += 1;
+    expect(marked).toBe(36 * 2 * 3 * set.panes.across * (set.panes.rows / 2));
+    const m = paint!.material as THREE.ShaderMaterial;
+    expect(m.uniforms.uPaneEdge!.value.toArray()).toEqual([...edge.colour]);
+    expect(m.fragmentShader).toContain('if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow, 1.0); return; }');
+    // No other dark paint in the room carries the mark.
+    let others = 0;
+    room.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && mesh !== paint && (mesh.material as THREE.ShaderMaterial).name === 'room darkPaint') {
+        const map = mesh.geometry.getAttribute('uv');
+        for (let i = 0; i < map.count; i++) if (map.getX(i) > 1.5) others += 1;
+      }
+    });
+    expect(others).toBe(0);
     room.dispose();
   });
 });
