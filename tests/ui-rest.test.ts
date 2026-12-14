@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/core/config';
+import { stillBuffer } from '../tools/ui-rest-lib.mjs';
 import { createLevelMeter } from '../src/scenes/levels';
 import { CEILING, LIMIT_ROOM, OVER_IN_A_ROW, REST_AFTER_MS, STILL_NEVER_AT, TRIAL_FRAMES, TURN_LIMIT, createStillRule, forceStill, middle, quiet, sameMoment, stillAsked, stillFromAddress, type Seen, type StillMoment, type StillRule } from '../src/app/rest';
 
@@ -460,5 +461,39 @@ describe('the still: the two lines of src/main.ts', () => {
   it('the review word is read in src/app/rest.ts, not in src/main.ts', () => {
     expect(main).not.toMatch(/['"]still['"]/);
     expect(readFileSync(new URL('../src/app/rest.ts', import.meta.url), 'utf8')).toContain('REVIEW WORD');
+  });
+});
+
+// Row 130: the tool's check of the bytes says which of two renderers it found, and fails on anything else.
+describe('the bytes of the page of 1 sample beside the page of 4 (row 130)', () => {
+  const size = { width: 1440, height: 900 };
+  const buffer = 1440 * 900 * 8;
+  const at4 = { bytes: 80_000_000, bufferBytes: 30_000_000 };
+  it('the same number: the renderer that sums every frame in its buffer', () => {
+    const r = stillBuffer({ ...at4 }, at4, size, size);
+    expect(r).toMatchObject({ ok: true, found: 'same' });
+    expect(r.told).toContain('THE SAME NUMBER');
+  });
+  it('less at 1 by exactly width by height by 8 bytes: the buffer made by the first frame of more than one sample', () => {
+    const r = stillBuffer({ bytes: at4.bytes - buffer, bufferBytes: at4.bufferBytes }, at4, size, size);
+    expect(r).toMatchObject({ ok: true, found: 'less' });
+    expect(r.told).toContain(`the buffer is ${buffer} bytes`);
+    expect(buffer).toBe(10_368_000);
+    // The look builder's own number: 2400 by 1350 is 24.72 MB.
+    expect(((2400 * 1350 * 8) / 1024 / 1024).toFixed(2)).toBe('24.72');
+  });
+  it('anything else fails: a byte off, more at 1, other render buffers, two sizes, a page not read', () => {
+    expect(stillBuffer({ bytes: at4.bytes - buffer + 1, bufferBytes: at4.bufferBytes }, at4, size, size)).toMatchObject({ ok: false, found: null });
+    expect(stillBuffer({ bytes: at4.bytes - 1, bufferBytes: at4.bufferBytes }, at4, size, size).ok).toBe(false);
+    expect(stillBuffer({ bytes: at4.bytes + buffer, bufferBytes: at4.bufferBytes }, at4, size, size).ok).toBe(false);
+    expect(stillBuffer({ bytes: at4.bytes, bufferBytes: at4.bufferBytes - 4 }, at4, size, size).ok).toBe(false);
+    expect(stillBuffer({ bytes: at4.bytes - buffer, bufferBytes: at4.bufferBytes }, at4, { width: 1280, height: 720 }, size).ok).toBe(false);
+    expect(stillBuffer(null, at4, size, size).ok).toBe(false);
+    expect(stillBuffer({ ...at4 }, at4, null, size).ok).toBe(false);
+  });
+  it('the tool asks it of the two pages and holds no other word on those bytes', () => {
+    const tool = readFileSync(new URL('../tools/ui-rest.mjs', import.meta.url), 'utf8');
+    expect(tool).toContain('const found = stillBuffer(bytes1, bytes4, drawn1, drawn4);');
+    expect(tool).not.toContain('bytes1.bytes === bytes4.bytes');
   });
 });
