@@ -98,9 +98,12 @@ export const ornamentSettings = {
    * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight
    * on and level with the middle of what is drawn. fill: the share of the frame's shorter side that the longer
    * side of the box round ball, cap and loop takes (no hook is drawn). studio: the layer the door's studio stands
-   * on, which the ball's own pictures see and the lens does not.
+   * on, which the ball's own pictures see and the lens does not. seed: the number the marks of the door's ball are
+   * laid by. shown: in the finish Mercury a design whose show look is an approved picture of a ball that is not
+   * worn (O2, O3) is laid by a number of its own, one whose worn lacquer is next to none, so that the door shows
+   * its picture's wear and not that of O1's fourth tile; in every other finish it keeps the door's one number.
    */
-  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1 },
+  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
   /**
    * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
    * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dim
@@ -355,6 +358,20 @@ export const ornamentSettings = {
    * glass faces the lens by `from` (1 square on, 0 at the outline) and its edge is `soft` wide. It mirrors the
    * room as plain glass does and gives `gives` of the lacquer in the room's soft light. The silvering flakes
    * first along that edge: for `flakes` inside it the spots stand `thick` (1: as thick as in their clusters).
+   * bare: the worn lacquer of O1's fourth tile: one ragged place where the lacquer is gone and the silver stands
+   * bare, grey and dull: a matte face lit from all its side of the room, as the crown's sheet is. share: the least and the most of a ball's face it takes (the
+   * pixels inside 0.85 of the radius, the place toward the lens): a number of the ball between the two, by the
+   * ball's own number; O3's drop has none, and with its islands and its haze the most worn ball's picture measures
+   * the 0.21 of O1's red ball. silver: the grey of the bare silver. mirror:
+   * the share of the soft copy of the room it gives, the rest what falls on a matte face. cells: the cells across the
+   * ball of the clouds that tear its edge; torn: how far they move the edge, in the place's half width; edge: how
+   * soft the edge. at: how low and how high on the ball the middle of the place lies (-1 the foot, 1 the top).
+   * isles: small islands of silver round it: cells across the ball, the share of cells that hold one at the
+   * edge, an island's half width in its cell, how far out the ring reaches in the place's half width, how far
+   * the widest spots' clouds push an island about in its cell. left: islands of lacquer left inside the place: cells across
+   * the ball, the share of cells that hold one, an island's half width in its cell. haze: fine
+   * islands at the shoulder: the heights it begins and is whole at, its cells across the ball, the share of
+   * cells that hold one on the most worn ball.
    */
   mercury: {
     lacquer: { power: 0.6, gain: 0.95 },
@@ -366,6 +383,18 @@ export const ornamentSettings = {
     chips: { cells: 40, share: 0.12, size: 0.3, gives: 1.1 },
     rim: { wide: 0.5, deep: 0.4, keeps: 0.85 },
     wall: { from: 0.48, soft: 0.08, gives: 0.18, flakes: 0.25, thick: 1.5 },
+    bare: {
+      share: [0, 0.19] as readonly [number, number],
+      silver: [0.78, 0.73, 0.73] as readonly [number, number, number],
+      mirror: 0.6,
+      cells: 20,
+      torn: 1.2,
+      edge: 0.03,
+      at: [0, 0.45] as readonly [number, number],
+      isles: { cells: 22, share: 0.5, size: 0.45, ring: 0.7, rag: 0.9 },
+      left: { cells: 18, share: 0.3, size: 0.45 },
+      haze: { from: 0.45, to: 0.85, cells: 70, share: 0.4 },
+    },
   },
   /**
    * The satin finish, read off O1 and O1g: a lacquer of the ball's colour that scatters. No line of the room shows

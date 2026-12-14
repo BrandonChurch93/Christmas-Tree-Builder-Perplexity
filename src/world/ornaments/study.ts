@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { acos, cos, exp, hypot, sin, tan } from '../../core/exact';
 import { rawConfig } from '../../core/config';
 import { buildRealBalls, capWidth, glassHalf, isDrop, isQuilted, isRibbed, type RealBalls } from './balls';
-import { doorAnswer, doorAsk, type DoorAnswer, type DoorCatalogue } from './door';
+import { doorAnswer, doorAsk, doorSeed, type DoorAnswer, type DoorCatalogue } from './door';
 import { hexDisplay, sceneFor } from './ground';
 import { ornamentSettings } from './ornamentSettings';
 import { boxSpace } from './roomSpace';
@@ -367,7 +367,7 @@ export function createOneStudy(search: string = typeof location !== 'undefined' 
         const capRadius = capWidth(drew.design, drew.size) / 2;
         box = { low: -radius, high: radius + capRadius * (S.cap.tall + S.loop.over + S.loop.ring + S.loop.wire) };
         balls = buildRealBalls(
-          [{ centre: [0, 0, 0], radius, capRadius, plainCap: (S.cap.style[drew.size] ?? 'crown') === 'plain', colour: [colour.r, colour.g, colour.b], stem: null, noHook: true, finish: drew.finish, ...(isRibbed(drew.design) ? { ribbed: true } : {}), ...(isQuilted(drew.design) ? { quilted: true } : {}), ...(isDrop(drew.design) ? { drop: true } : {}), seed: 7 }],
+          [{ centre: [0, 0, 0], radius, capRadius, plainCap: (S.cap.style[drew.size] ?? 'crown') === 'plain', colour: [colour.r, colour.g, colour.b], stem: null, noHook: true, finish: drew.finish, ...(isRibbed(drew.design) ? { ribbed: true } : {}), ...(isQuilted(drew.design) ? { quilted: true } : {}), ...(isDrop(drew.design) ? { drop: true } : {}), seed: doorSeed(drew) }],
           { crown: null, pictureAt: [0, 0, 0], space: boxSpace('study', [-4, -4, -4], [4, 4, 4]), studio: D.studio },
         );
         // A picture of the door is a still: the ball's pictures of the studio are taken whole.
