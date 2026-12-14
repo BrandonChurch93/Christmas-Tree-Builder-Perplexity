@@ -51,6 +51,30 @@ describe('the walls and a still camera that is not the film\'s', () => {
     }
   });
 
+  it('puts back what the lens took out for the length of a ball\'s picture, and only what stood drawn before', () => {
+    // The pictures a real ball mirrors are drawn in the frame, after the walls are opened for its lens. A wall the
+    // lens stands behind stands in the room all the same: the scene hands the balls a word that shows every piece
+    // it took out while a face of a picture is taken and hides it again after. A piece a switch of the room had
+    // hidden already is not in it: it stays hidden in the picture too.
+    const scene = readFileSync(new URL('../src/scenes/blockout.ts', import.meta.url), 'utf8');
+    const lines = scene.split('\n').map((l) => l.trim());
+    const at = (line: string): number => lines.indexOf(line);
+    expect(at('if (!piece.visible) return;')).toBeGreaterThan(at('const takeOut = (piece: THREE.Object3D): void => {'));
+    expect(lines).toContain('for (const piece of opened) piece.visible = taking;');
+    // Every piece openWalls hides goes through it, and the list starts anew with each frame's opening.
+    const open = scene.slice(scene.indexOf('const openWalls = '), scene.indexOf('wallsOpen = names.length > 0;'));
+    expect(open).toContain('opened = [];');
+    expect(open.split('takeOut(').length - 1).toBe(2);
+    expect(open).not.toMatch(/\.visible = false/);
+    expect(scene).toContain('?.setPictureRoom?.(wholeRoom);');
+    const balls = readFileSync(new URL('../src/world/ornaments/balls.ts', import.meta.url), 'utf8');
+    const take = balls.slice(balls.indexOf('const takeFace = '), balls.indexOf('// Begins a picture from a place'));
+    expect(take.indexOf('pictureRoom?.(true);')).toBeGreaterThan(0);
+    expect(take.indexOf('pictureRoom?.(true);')).toBeLessThan(take.indexOf('renderer.render(scene'));
+    // In the finally, so a picture that fails leaves the lens's frame as it was.
+    expect(take.indexOf('pictureRoom?.(false);')).toBeGreaterThan(take.indexOf('} finally {'));
+  });
+
   it('opens nothing for a lens inside the room: the fixed lenses the tools hand the scene today, but the three named', () => {
     const living = roomPlan('living');
     const roomViews = tool('room-views.mjs');

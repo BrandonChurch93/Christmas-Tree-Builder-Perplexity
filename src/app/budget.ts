@@ -408,6 +408,17 @@ export interface FrameCount {
   triangles: number;
   /** How many times the renderer was asked to draw in the frame: every scene pass, every picture the scene took for itself, every pass of the glow and the grade. */
   passes: number;
+  /** The scene's clock at the frame, in seconds, where the page tells it. */
+  time?: number;
+  /** Faces of the ornaments' mirror pictures taken in the frame and their draw calls, where the page tells them. They are inside `drawCalls`. */
+  faces?: number;
+  faceDraws?: number;
+}
+
+/** What the scene says its mirror pictures cost in a frame. */
+export interface FacesTold {
+  faces: number;
+  draws: number;
 }
 
 /**
@@ -460,8 +471,8 @@ export interface Budget {
   readonly card: boolean;
   /** Hands the watch the renderer: its count, and its context for the ledger. */
   watch(renderer: { info: RenderCount; getContext(): object; domElement?: { width: number; height: number } }): void;
-  /** Closes a frame. */
-  frame(): FrameCount | null;
+  /** Closes a frame. `time` is the scene's clock in seconds and `faces` what its mirror pictures took in the frame, where the caller has them. */
+  frame(time?: number, faces?: FacesTold | null): FrameCount | null;
   report(): BudgetReport;
 }
 
@@ -495,9 +506,14 @@ export function budgetFromAddress(search: string, proto: object | null | undefin
       context = renderer.getContext();
       canvas = renderer.domElement ?? null;
     },
-    frame() {
+    frame(time, faces) {
       if (!count) return null;
       const f = count.frame();
+      if (typeof time === 'number') f.time = time;
+      if (faces) {
+        f.faces = faces.faces;
+        f.faceDraws = faces.draws;
+      }
       frames.push(f);
       if (frames.length > FRAMES_KEPT) frames.shift();
       closed += 1;
@@ -512,7 +528,7 @@ export function budgetFromAddress(search: string, proto: object | null | undefin
       };
     },
   };
-  if (page) (page as { __CTB_BUDGET?: Pick<Budget, 'frame' | 'report'> }).__CTB_BUDGET = { frame: () => budget.frame(), report: () => budget.report() };
+  if (page) (page as { __CTB_BUDGET?: Pick<Budget, 'frame' | 'report'> }).__CTB_BUDGET = { frame: (time, faces) => budget.frame(time, faces), report: () => budget.report() };
   return budget;
 }
 
@@ -598,4 +614,63 @@ export function heaviestFrame(frames: readonly FrameCount[]): FrameCount | null 
   let best: FrameCount | null = null;
   for (const f of frames) if (!best || f.triangles > best.triangles || (f.triangles === best.triangles && f.drawCalls > best.drawCalls)) best = f;
   return best;
+}
+
+/** How far the reader's hold has come. */
+export interface Hold {
+  /** True once every bound is met. */
+  full: boolean;
+  /** The bound met last: the frames, the round (the round's seconds and a frame more) or the reader's own floor. Null until full. */
+  bound: 'frames' | 'round' | 'floor' | null;
+  /** The frames read and the seconds from the first of them to the last. */
+  frames: number;
+  seconds: number;
+}
+
+/**
+ * The reader's hold over frames at rest. `times` is the clock at each frame read, the first frame first, in seconds
+ * of the clock the page steps its scene by. The hold is full when `frames` frames are read, AND a frame more is read
+ * after the first one that stands `round` seconds past the first, AND the last stands `floor` seconds past the first.
+ */
+export function holdOf(times: readonly number[], frames: number, round: number, floor = 0): Hold {
+  const n = times.length;
+  const from = n ? times[0] : 0;
+  const past = (s: number): number => {
+    const i = times.findIndex((t) => t - from >= s);
+    return i < 0 ? Infinity : i + 1;
+  };
+  const byRound = past(round) + 1;
+  const byFloor = past(floor);
+  const need = Math.max(frames, byRound, byFloor);
+  const full = n >= need;
+  return { full, bound: !full ? null : need === frames ? 'frames' : need === byRound ? 'round' : 'floor', frames: n, seconds: n ? times[n - 1] - from : 0 };
+}
+
+/** The numbers a level is judged on, and how the draw calls were come by. */
+export interface Judged {
+  triangles: number;
+  drawCalls: number;
+  passes: number;
+  /** The most draw calls of one frame read. */
+  mostDraws: number;
+  /** The heaviest main picture (a frame less its faces) and the one heaviest face, where they are told; null where not. */
+  main: number | null;
+  face: number | null;
+}
+
+/**
+ * Judges every frame of a hold. The triangles and passes are those of the heaviest frame. The draw calls are the
+ * most of any frame and, where the page tells its faces, no less than the heaviest main picture and the one heaviest
+ * face together: the faces seen one to a frame in the hold, and `told`, the most draws of one face the page says
+ * its pictures took. With nothing told the frames stand alone. Null with no frame.
+ */
+export function judgedOf(frames: readonly FrameCount[], told: number | null = null): Judged | null {
+  const heavy = heaviestFrame(frames);
+  if (!heavy) return null;
+  const mostDraws = Math.max(...frames.map((f) => f.drawCalls));
+  const withFaces = frames.filter((f) => typeof f.faceDraws === 'number');
+  if (!withFaces.length) return { triangles: heavy.triangles, drawCalls: mostDraws, passes: heavy.passes, mostDraws, main: null, face: null };
+  const main = Math.max(...withFaces.map((f) => f.drawCalls - (f.faceDraws ?? 0)));
+  const face = Math.max(told ?? 0, ...withFaces.filter((f) => f.faces === 1).map((f) => f.faceDraws ?? 0));
+  return { triangles: heavy.triangles, drawCalls: Math.max(mostDraws, main + face), passes: heavy.passes, mostDraws, main, face };
 }

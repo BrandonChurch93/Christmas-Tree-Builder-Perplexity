@@ -4,14 +4,26 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
+import { isReal } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { createBallStudy, createOneStudy } from '../src/world/ornaments/study';
+import { finishedHex } from '../src/world/ornaments/ground';
 import { ORNAMENT_WIDTH } from '../src/world/ornaments/standin';
 
 const cat = config.catalogue as unknown as DoorCatalogue;
 const D = ornamentSettings.door;
 const answer = (words: string) => doorAnswer(doorAsk(words), cat);
 const designs = cat.ornamentFamilies.flatMap((f) => f.designs);
+/** The ground as the picture holds it: what the straight finish makes of the colour the scene was handed. */
+const groundOf = (study: { scene: THREE.Scene }): string => {
+  const c = study.scene.background as THREE.Color;
+  return finishedHex([c.r, c.g, c.b]);
+};
+
+/** The finishes of the plain glass ball that are built today; the list grows by each. */
+const BUILT_FINISHES = ['Mirror', 'Satin', 'Glitter', 'Mercury'];
+/** The finishes of the ribbed ball that are built today: no ribbed ball in Glitter or in Mercury has been drawn and seen. */
+const RIBBED_FINISHES = ['Mirror', 'Satin'];
 
 describe('the door for one ornament alone', () => {
   it('reads its five words from an address as they are written; a word with nothing after it is left out', () => {
@@ -21,15 +33,17 @@ describe('the door for one ornament alone', () => {
     expect(doorAsk('')).toEqual({ design: null, finish: null, colour: null, size: null, ground: null });
   });
 
-  it('draws the plain glass ball in Mirror, in every colour and size of the catalogue, and says what it drew', () => {
+  it('draws the plain glass ball in each finish that is built, in every colour and size of the catalogue, and says what it drew', () => {
     expect(cat.colours.length).toBe(10);
     expect(cat.ornamentSizes).toEqual(['Small', 'Medium', 'Large']);
-    for (const [colour, hex] of cat.colours) {
-      for (const size of cat.ornamentSizes) {
-        expect(answer(`?finish=Mirror&colour=${encodeURIComponent(colour)}&size=${size}&ground=F4EFE6`), `${colour} ${size}`).toEqual({
-          built: true,
-          drew: { design: null, family: 'glass', finish: 'Mirror', colour, hex, size, ground: 'F4EFE6' },
-        });
+    for (const finish of BUILT_FINISHES) {
+      for (const [colour, hex] of cat.colours) {
+        for (const size of cat.ornamentSizes) {
+          expect(answer(`?finish=${finish}&colour=${encodeURIComponent(colour)}&size=${size}&ground=F4EFE6`), `${finish} ${colour} ${size}`).toEqual({
+            built: true,
+            drew: { design: null, family: 'glass', finish, colour, hex, size, ground: 'F4EFE6' },
+          });
+        }
       }
     }
     // No size named: Medium. No ground named: the door's own. A ground in small letters is told in capitals.
@@ -40,12 +54,18 @@ describe('the door for one ornament alone', () => {
 
   it('refuses every word it does not hold, naming the word and the reason, and never draws another ornament in its place', () => {
     const ok = '&finish=Mirror&colour=Red';
-    // Not built yet: each of the catalogue's forty designs, and each finish but Mirror.
+    // Not built yet: each of the catalogue's forty designs but the two that are the smooth ball, the ribbed one,
+    // the quilted one and the drop, and each finish but the built ones.
     expect(designs.length).toBe(40);
-    for (const design of designs) expect(answer(`?design=${encodeURIComponent(design)}${ok}`), design).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    const smooth = ornamentSettings.built.map((b) => b.design).filter((d) => d !== null);
+    expect(smooth).toEqual(['Mercury', 'Matte', 'Ribbed', 'Quilted', 'Teardrop']);
+    for (const design of designs) {
+      if (smooth.includes(design)) continue;
+      expect(answer(`?design=${encodeURIComponent(design)}${ok}`), design).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    }
     expect(cat.finishes.length).toBe(8);
     for (const finish of cat.finishes) {
-      if (finish === 'Mirror') continue;
+      if (BUILT_FINISHES.includes(finish)) continue;
       expect(answer(`?finish=${finish}&colour=Red`), finish).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
     }
     // Not of the catalogue: a name it does not hold, and a name spelled another way.
@@ -67,14 +87,71 @@ describe('the door for one ornament alone', () => {
     expect(answer('?finish=Mirror&colour=Red&size=Huge&ground=x')).toMatchObject({ word: 'size' });
   });
 
-  it('keeps a list of its own of what is built: rows of the catalogue, and today the plain glass ball in Mirror alone', () => {
-    expect(ornamentSettings.built).toEqual([{ family: 'glass', design: null, finishes: ['Mirror'] }]);
+  it('keeps one list of what is built, for the fir and the door: rows of the catalogue, today the smooth glass ball (plain, Mercury and Matte) and the quilted one in Mirror, Satin and Glitter, the ribbed one in Mirror and in Satin, and the drop in Mirror, Satin and Glitter', () => {
+    expect(ornamentSettings.built).toEqual([
+      { family: 'glass', design: null, finishes: BUILT_FINISHES },
+      { family: 'glass', design: 'Mercury', finishes: BUILT_FINISHES },
+      { family: 'glass', design: 'Matte', finishes: BUILT_FINISHES },
+      { family: 'glass', design: 'Ribbed', finishes: RIBBED_FINISHES },
+      { family: 'glass', design: 'Quilted', finishes: BUILT_FINISHES },
+      { family: 'shaped', design: 'Teardrop', finishes: BUILT_FINISHES },
+    ]);
+    // The designs drawn to a drop are built ones too.
+    for (const design of ornamentSettings.drop.designs) expect(ornamentSettings.built.some((b) => b.design === design), design).toBe(true);
+    // The designs that wear ribs are built ones, and those that wear the quilting.
+    for (const design of [...ornamentSettings.ribs.designs, ...ornamentSettings.quilt.designs]) expect(ornamentSettings.built.some((b) => b.design === design), design).toBe(true);
+    // One list (the lead's ruling of 10:30 AM MT, Dec 13): the settings hold no second list of what is real.
+    expect('real' in ornamentSettings).toBe(false);
     for (const row of ornamentSettings.built) {
       const family = cat.ornamentFamilies.find((f) => f.id === row.family);
       expect(family, row.family).toBeDefined();
       if (row.design !== null) expect(family!.designs).toContain(row.design);
       for (const finish of row.finishes) expect(cat.finishes).toContain(finish);
     }
+  });
+
+  it('draws a built design as it draws the plain ball, and the fir draws real exactly where the door answers built', () => {
+    // The designs Mercury and Matte are the smooth ball, Ribbed the ball with its ribs and Quilted the ball with
+    // its diamonds: the door draws each in the finishes its row holds.
+    for (const design of ['Mercury', 'Matte', 'Ribbed', 'Quilted']) for (const finish of design === 'Ribbed' ? RIBBED_FINISHES : BUILT_FINISHES) {
+      expect(answer(`?design=${design}&finish=${finish}&colour=Red`), `${design} ${finish}`).toMatchObject({ built: true, drew: { design, family: 'glass', finish, colour: 'Red' } });
+    }
+    // The Teardrop is the ball's glass drawn to a drop, of the shaped family, in the four built finishes.
+    for (const finish of BUILT_FINISHES) {
+      expect(answer(`?design=Teardrop&finish=${finish}&colour=Burgundy`), `Teardrop ${finish}`).toMatchObject({ built: true, drew: { design: 'Teardrop', family: 'shaped', finish, colour: 'Burgundy' } });
+      expect(isReal({ family: 'shaped', design: 'Teardrop', finish })).toBe(true);
+    }
+    // The ribbed ball in Glitter is not: refused at the finish, and a stand-in in the fir.
+    expect(answer('?design=Ribbed&finish=Glitter&colour=Red')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    expect(isReal({ family: 'glass', design: 'Ribbed', finish: 'Glitter' })).toBe(false);
+    // The design Mercury is not the finish Mercury: the smooth ball stands in the old silvering as in every other.
+    expect(answer('?design=Mercury&finish=Mercury&colour=Gold')).toMatchObject({ built: true, drew: { design: 'Mercury', family: 'glass', finish: 'Mercury', colour: 'Gold' } });
+    expect(answer('?design=Ribbed&finish=Mercury&colour=Gold')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    // Every design and every finish of every family, and the plain ball of each: the fir's answer is the door's.
+    let real = 0;
+    let asked = 0;
+    for (const family of cat.ornamentFamilies) {
+      for (const design of [null, ...family.designs]) for (const finish of cat.finishes) {
+        asked += 1;
+        const fir = isReal({ family: family.id, design, finish });
+        // The door knows a plain ball of the glass family alone: no design named is its plain ball.
+        const door = design === null
+          ? family.id === ornamentSettings.door.plain && doorAnswer({ design: null, finish, colour: 'Red', size: null, ground: null }, cat).built
+          : doorAnswer({ design, finish, colour: 'Red', size: null, ground: null }, cat).built;
+        expect(fir, `${family.id} ${design ?? 'plain'} ${finish}`).toBe(door);
+        if (fir) real += 1;
+      }
+    }
+    expect(asked).toBe((40 + cat.ornamentFamilies.length) * cat.finishes.length);
+    // Five rows of four finishes and one of two, and nothing else in the catalogue.
+    expect(real).toBe(22);
+    // A design that is not built keeps its stand-in in the fir, in a finish that is built too.
+    for (const design of ['Starry Night', 'Snow Scene']) for (const finish of BUILT_FINISHES) expect(isReal({ family: 'glass', design, finish }), `${design} ${finish}`).toBe(false);
+    for (const design of ['Spire', 'Onion']) for (const finish of BUILT_FINISHES) expect(isReal({ family: 'shaped', design, finish }), `${design} ${finish}`).toBe(false);
+    // A built design is real in its own family alone: the Teardrop named of the glass family is no real one.
+    expect(isReal({ family: 'glass', design: 'Teardrop', finish: 'Mirror' })).toBe(false);
+    // An ornament with no finish named is no real one.
+    expect(isReal({ family: 'glass', design: 'Mercury' })).toBe(false);
   });
 
   it('names a show look for each of the 40 designs, in the catalogue\'s words and order, each read from its family\'s approved picture', () => {
@@ -96,19 +173,33 @@ describe('the door for one ornament alone', () => {
   });
 
   it('draws a named design in its show look where the address leaves a word out, and tells it back; a word that is written stands', () => {
-    // No design has a shape of its own today, so the list of the day the Ribbed ball is built is handed in.
-    const built = [...ornamentSettings.built, { family: 'glass', design: 'Ribbed', finishes: ['Pearl', 'Mirror'] }];
+    // The Quilted ball is built in Mirror, Satin and Glitter. Pearl is not built today, so the list of the day it
+    // is built is handed in.
+    const built = [...ornamentSettings.built.filter((b) => b.design !== 'Quilted'), { family: 'glass', design: 'Quilted', finishes: ['Mirror', 'Pearl'] }];
     const on = (words: string) => doorAnswer(doorAsk(words), cat, built);
-    const ribbed = showLook('Ribbed')!;
-    expect(ribbed).toEqual({ finish: 'Pearl', colour: 'Champagne', size: 'Medium' });
-    expect(on('?design=Ribbed')).toEqual({ built: true, drew: { design: 'Ribbed', family: 'glass', finish: 'Pearl', colour: 'Champagne', hex: '#E2CEA5', size: 'Medium', ground: D.ground } });
-    expect(on('?design=Ribbed&finish=Mirror&size=Large')).toMatchObject({ built: true, drew: { finish: 'Mirror', colour: 'Champagne', size: 'Large' } });
-    expect(on('?design=Ribbed&colour=Red')).toMatchObject({ built: true, drew: { finish: 'Pearl', colour: 'Red' } });
+    const quilted = showLook('Quilted')!;
+    expect(quilted).toEqual({ finish: 'Mirror', colour: 'Silver', size: 'Medium' });
+    expect(on('?design=Quilted')).toEqual({ built: true, drew: { design: 'Quilted', family: 'glass', finish: 'Mirror', colour: 'Silver', hex: '#C5CAD0', size: 'Medium', ground: D.ground } });
+    expect(on('?design=Quilted&finish=Pearl&size=Large')).toMatchObject({ built: true, drew: { finish: 'Pearl', colour: 'Silver', size: 'Large' } });
+    expect(on('?design=Quilted&colour=Red')).toMatchObject({ built: true, drew: { finish: 'Mirror', colour: 'Red' } });
     // A finish the built row does not hold is refused though it is written; the plain ball still needs its words.
-    expect(on('?design=Ribbed&finish=Glitter')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    expect(on('?design=Quilted&finish=Glitter')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
     expect(on('?colour=Red')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.missing });
-    // With the settings' own list the same address is refused at the design: not built yet.
-    expect(answer('?design=Ribbed')).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    // With the settings' own list the same address is drawn in the show look, Glitter is drawn where it is
+    // written, and Pearl is refused at the finish. A design that is not built is refused at the design.
+    expect(answer('?design=Quilted')).toEqual({ built: true, drew: { design: 'Quilted', family: 'glass', finish: 'Mirror', colour: 'Silver', hex: '#C5CAD0', size: 'Medium', ground: D.ground } });
+    expect(answer('?design=Quilted&finish=Glitter&colour=Red')).toMatchObject({ built: true, drew: { design: 'Quilted', finish: 'Glitter', colour: 'Red' } });
+    expect(answer('?design=Quilted&finish=Pearl')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    expect(answer('?design=Snow%20Scene')).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    // The Ribbed ball is built, in Mirror and Satin. Its show look's finish is Pearl, which is not: with no finish
+    // written it is refused at the finish, and with a built one written it is drawn in its show look's colour.
+    expect(showLook('Ribbed')).toEqual({ finish: 'Pearl', colour: 'Champagne', size: 'Medium' });
+    expect(answer('?design=Ribbed')).toEqual({ built: false, word: 'finish', why: DOOR_WHY.notBuilt });
+    expect(answer('?design=Ribbed&finish=Satin')).toEqual({ built: true, drew: { design: 'Ribbed', family: 'glass', finish: 'Satin', colour: 'Champagne', hex: '#E2CEA5', size: 'Medium', ground: D.ground } });
+    // The Teardrop is built in its show look's own finish, Mercury: drawn whole with no word written.
+    expect(showLook('Teardrop')).toEqual({ finish: 'Mercury', colour: 'Burgundy', size: 'Medium' });
+    expect(answer('?design=Teardrop')).toMatchObject({ built: true, drew: { design: 'Teardrop', family: 'shaped', finish: 'Mercury', colour: 'Burgundy', size: 'Medium' } });
+    expect(answer('?design=Teardrop&finish=Mirror')).toMatchObject({ built: true, drew: { design: 'Teardrop', family: 'shaped', finish: 'Mirror', colour: 'Burgundy', size: 'Medium' } });
   });
 
   it('frames every size alike: the box round ball, cap and loop takes 80 per cent of the frame\'s shorter side, in its middle, through a lens of 8 degrees straight on', () => {
@@ -145,7 +236,13 @@ describe('the door for one ornament alone', () => {
   it('shows its studio to the ball alone and its ground to the lens alone', () => {
     const study = createOneStudy('?finish=Mirror&colour=Gold&ground=F4EFE6');
     const lens = new THREE.Layers();
-    const names = ['study round', 'study lamp', 'study strip'];
+    // The door's own studio: its room, its paper, its three lamps and the lens's stand.
+    const names = [
+      'door wall left', 'door wall right', 'door ceiling', 'door floor', 'door wall behind the lens', 'door paper',
+      ...ornamentSettings.doorStudio.lamps.map((l) => `door lamp ${l.name}`),
+      'door stand body', 'door stand column', 'door stand foot 0', 'door stand foot 1', 'door stand foot 2',
+    ];
+    expect(ornamentSettings.doorStudio.lamps.length).toBe(3);
     for (const name of names) {
       const part = study.scene.getObjectByName(name)!;
       expect(part, name).toBeDefined();
@@ -153,12 +250,86 @@ describe('the door for one ornament alone', () => {
       expect(part.layers.test(lens), name).toBe(false);
       expect(part.layers.mask, name).toBe(1 << D.studio);
     }
+    // Nothing that can be drawn stands in the lens's sight but the ornament.
+    study.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.layers.test(lens)) return;
+      let top: THREE.Object3D = o;
+      while (top.parent && top.parent !== study.scene) top = top.parent;
+      expect(top.type, o.name).toBe('Group');
+      expect(top.name, o.name).not.toBe('door stand');
+    });
     expect(study.camera.layers.mask).toBe(1);
-    // The ground is what the lens sees behind the ornament: the colour asked for.
-    expect((study.scene.background as THREE.Color).getHexString().toUpperCase()).toBe('F4EFE6');
-    // The study of the ball beside O1 keeps its studio in the lens's sight, as it was.
+    // Each lamp has a hot middle that falls to its edge (the lead's word of 11:22 AM MT, Dec 13): its brightest
+    // place stands inside the sheet, at its own light or just under, and from the middle to each edge it only
+    // falls. The sheet is cut clean (the lead's word of 1:07 PM MT, Dec 13): nothing runs out at its edge, where
+    // it keeps the share the settings name or more, and its dimmest place is still brighter than the brightest
+    // wall, so every edge of it shows against the room.
+    const room = ornamentSettings.doorStudio;
+    for (const lamp of room.lamps) {
+      const mesh = study.scene.getObjectByName(`door lamp ${lamp.name}`) as THREE.Mesh;
+      const tones = mesh.geometry.getAttribute('color');
+      const [nu, nv] = [48, 32];
+      expect(tones.count, lamp.name).toBe((nu + 1) * (nv + 1));
+      const red = (i: number, j: number): number => tones.getX(j * (nu + 1) + i);
+      let most = 0;
+      let at: [number, number] = [0, 0];
+      let rim = 0;
+      let least = Infinity;
+      for (let j = 0; j <= nv; j += 1) for (let i = 0; i <= nu; i += 1) {
+        if (red(i, j) > most) { most = red(i, j); at = [i, j]; }
+        if (i === 0 || j === 0 || i === nu || j === nv) rim = Math.max(rim, red(i, j));
+        least = Math.min(least, red(i, j));
+      }
+      expect(most, lamp.name).toBeLessThanOrEqual(lamp.light[0]);
+      expect(most, lamp.name).toBeGreaterThan(0.95 * lamp.light[0]);
+      expect(rim, lamp.name).toBeLessThan(most);
+      expect(least, lamp.name).toBeGreaterThanOrEqual(lamp.low * lamp.light[0] - 1e-6);
+      expect(least, lamp.name).toBeGreaterThan(1.3 * room.wall.high[0]);
+      expect(at[0] > 2 && at[0] < nu - 2 && at[1] > 2 && at[1] < nv - 2, lamp.name).toBe(true);
+      // The hot middle is where the settings say: within one square of it.
+      expect(Math.abs((at[0] / nu) * 2 - 1 - lamp.hot[0]), lamp.name).toBeLessThanOrEqual(2 / nu);
+      expect(Math.abs((at[1] / nv) * 2 - 1 - lamp.hot[1]), lamp.name).toBeLessThanOrEqual(2 / nv);
+      for (let i = at[0]; i < nu; i += 1) expect(red(i + 1, at[1]), `${lamp.name} across ${i}`).toBeLessThanOrEqual(red(i, at[1]));
+      for (let i = at[0]; i > 0; i -= 1) expect(red(i - 1, at[1]), `${lamp.name} across ${i}`).toBeLessThanOrEqual(red(i, at[1]));
+      for (let j = at[1]; j < nv; j += 1) expect(red(at[0], j + 1), `${lamp.name} up ${j}`).toBeLessThanOrEqual(red(at[0], j));
+      for (let j = at[1]; j > 0; j -= 1) expect(red(at[0], j - 1), `${lamp.name} up ${j}`).toBeLessThanOrEqual(red(at[0], j));
+      expect(lamp.low, lamp.name).toBeGreaterThan(0);
+      expect(lamp.low, lamp.name).toBeLessThan(0.1);
+    }
+    expect(room.soft.keeps).toBe(1);
+    // The room between the lamps is dim, not black: its walls give back light at the floor too.
+    expect(room.wall.low[0]).toBeGreaterThan(0.02);
+    expect(room.wall.high[0]).toBeLessThan(0.1);
+    // The side lamps stand past the ball's own plane, so that the glass is lit to its rim: seen from the ball,
+    // each reaches more than 130 degrees round from the lens's line.
+    for (const lamp of room.lamps.filter((l) => !l.flat)) {
+      const mesh = study.scene.getObjectByName(`door lamp ${lamp.name}`) as THREE.Mesh;
+      const places = mesh.geometry.getAttribute('position');
+      let round = 0;
+      for (let k = 0; k < places.count; k += 1) {
+        const far = Math.hypot(places.getX(k), places.getY(k), places.getZ(k));
+        round = Math.max(round, (Math.acos(places.getZ(k) / far) * 180) / Math.PI);
+      }
+      expect(round, lamp.name).toBeGreaterThan(130);
+    }
+    // The stand is thin and near the doorway's own tone: no figure of its own.
+    expect(room.stand.column).toBeLessThanOrEqual(0.012);
+    expect(Math.max(...room.stand.tone)).toBeLessThan(room.wall.low[0]);
+    // The ground is what the lens sees behind the ornament: in the picture, the very colour asked for. The door's
+    // finish is the straight one, which is what that sum is of.
+    expect(study.straight).toBe(true);
+    expect(groundOf(study)).toBe('F4EFE6');
+    // The paper the ball shows behind itself is that ground.
+    const paper = (study.scene.getObjectByName('door paper') as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    expect(paper.color.equals(study.scene.background as THREE.Color)).toBe(true);
+    // The stand is where the lens stands.
+    study.setTime(0);
+    expect(study.scene.getObjectByName('door stand')!.position.distanceTo(study.camera.position)).toBeLessThan(1e-9);
+    // The study of the ball beside O1 keeps its own studio, in the lens's sight, as it was.
     const beside = createBallStudy(['ball', 'C9A24B', 'Medium']);
-    for (const name of names) expect(beside.scene.getObjectByName(name)!.layers.mask, name).toBe(1);
+    for (const name of ['study round', 'study lamp', 'study strip']) expect(beside.scene.getObjectByName(name)!.layers.mask, name).toBe(1);
+    expect(beside.scene.getObjectByName('door floor')).toBeUndefined();
+    expect(beside.straight).toBeUndefined();
     beside.dispose();
     study.dispose();
   });
@@ -170,14 +341,14 @@ describe('the door for one ornament alone', () => {
     expect(drawn()).toBe(1);
     expect(study.counts.triangles).toBeGreaterThan(0);
     // Refused: nothing of an ornament stands, the ground is the one asked for, and the answer says the word.
-    expect(study.setDoor('?design=Ribbed&finish=Mirror&colour=Red&ground=202020')).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
+    expect(study.setDoor('?design=Snow%20Scene&finish=Mirror&colour=Red&ground=202020')).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
     expect(study.door).toEqual({ built: false, word: 'design', why: DOOR_WHY.notBuilt });
     expect(drawn()).toBe(0);
     expect(study.counts.triangles).toBe(0);
-    expect((study.scene.background as THREE.Color).getHexString()).toBe('202020');
+    expect(groundOf(study)).toBe('202020');
     // A ground that is no ground: the door's own.
     study.setDoor('?finish=Mirror&colour=Red&ground=zz');
-    expect((study.scene.background as THREE.Color).getHexString().toUpperCase()).toBe(D.ground);
+    expect(groundOf(study)).toBe(D.ground);
     // Asked again for what is built: one ornament stands, not two.
     expect(study.setDoor('?finish=Mirror&colour=Navy&size=Large')).toMatchObject({ built: true, drew: { colour: 'Navy', size: 'Large', ground: D.ground } });
     expect(drawn()).toBe(1);

@@ -1,19 +1,20 @@
 // The ornaments a scene draws. One call for every state of the build: the stand-in ornaments, with each real part
 // taking its stand-in's place once its switch is on (./ornamentSettings.ts), as the tree's parts do
-// (src/world/tree/build.ts). Today the real part is the glass ball in its mirror finish, with cap, loop and hook;
+// (src/world/tree/build.ts). Today the real part is the glass ball in its mirror and satin finishes, with cap, loop and hook;
 // every other ornament keeps its stand-in. With the switch off this is the stand-in itself.
 import * as THREE from 'three';
 import { lookSettings } from '../../core/lookSettings';
 import { poolOf } from '../lights/pool';
 import { drawnTwigs } from '../tree/fraser';
 import { hangPoint, reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
-import { buildRealBalls, hookRise, type BallStats, type Crown, type PlacedBall } from './balls';
+import { buildRealBalls, capWidth, glassHalf, hookRise, isDrop, isQuilted, isRibbed, type BallStats, type Crown, type PlacedBall } from './balls';
 import { ornamentSettings, realOrnamentsOn } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
-import { buildStandInOrnaments, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
+import { buildStandInOrnaments, ORNAMENT_HOOK, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
 
-/** What the scene tells about one ornament: the stand-in's own, and its finish by name. */
+/** What the scene tells about one ornament: the stand-in's own, its design by name (none: the family's plain ball) and its finish by name. */
 export interface OrnamentAsk extends OrnamentSpec {
+  design?: string | null;
   finish?: string;
 }
 
@@ -29,6 +30,8 @@ export interface BuiltOrnaments extends StandInOrnaments {
   setOwnFaces(faces: number | null): void;
   /** The bulbs that are drawn, for the glass to mirror. */
   setBulbs(meshes: readonly THREE.InstancedMesh[]): void;
+  /** The scene's word for the length of a ball's picture: what its lens had taken out of the room is put back (./balls.ts). */
+  setPictureRoom(around: ((taking: boolean) => void) | null): void;
   /** The room the ornaments hang in, as a mirror reads it. */
   setSpace(space: RoomSpace): void;
   /** Says the room's light has changed. */
@@ -39,10 +42,14 @@ export interface BuiltOrnaments extends StandInOrnaments {
   firstDrawn: Promise<void> | null;
 }
 
-/** True for an ornament that is drawn real today. */
-export function isReal(o: Pick<OrnamentAsk, 'family' | 'finish'>): boolean {
-  const R = ornamentSettings.real;
-  return o.family === R.family && o.finish !== undefined && R.finishes.includes(o.finish);
+/**
+ * True for an ornament that is drawn real today: its family, design and finish stand in a row of what is built
+ * (ornamentSettings.built), the list the door reads too, so the fir draws real exactly what the door draws. An
+ * ornament with no design named is the family's plain ball.
+ */
+export function isReal(o: Pick<OrnamentAsk, 'family' | 'design' | 'finish'>): boolean {
+  const design = o.design ?? null;
+  return o.finish !== undefined && ornamentSettings.built.some((b) => b.family === o.family && b.design === design && b.finishes.includes(o.finish!));
 }
 
 // The twigs a tree is drawn with: the fir's own sprays while its switch is on. Kept for the tree that stands.
@@ -85,20 +92,28 @@ export function crownOf(tree: GrownTree): Crown {
 }
 
 /**
- * A glass ball of the design as the drawing needs it: the cap of its size, its stem, and its place, which is the
- * stand-in's raised until the hook's wire is as short as M1's (hookRise). The stand-in keeps its own place.
+ * A glass ornament of the design as the drawing needs it: the cap of its size, its stem, and its place. Its top
+ * under the cap is where its stand-in's top was (a ball's middle is then its stand-in's; a drop is shorter than
+ * its stand-in and hangs by its top), raised until the hook's wire is as short as M1's (hookRise). The stand-in
+ * keeps its own place.
  */
 export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
   const C = ornamentSettings.cap;
   const colour = new THREE.Color(o.colour);
-  const stem = nearestStem(drawn(tree), hangPoint(tree, o.at));
+  const at = hangPoint(tree, o.at);
+  const stem = nearestStem(drawn(tree), at);
+  const half = glassHalf(o.design, ornamentWidth(o.size));
   const ball: PlacedBall = {
-    centre: ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size }),
-    radius: ornamentWidth(o.size) / 2,
-    capRadius: (C.width[o.size] ?? C.width.Medium!) / 2,
+    centre: [at.x, at.y - ORNAMENT_HOOK - half, at.z],
+    radius: half,
+    capRadius: capWidth(o.design, o.size) / 2,
     plainCap: (C.style[o.size] ?? 'crown') === 'plain',
     colour: [colour.r, colour.g, colour.b],
     stem: stem ? { at: stem.at, dir: stem.dir } : null,
+    ...(o.finish !== undefined ? { finish: o.finish } : {}),
+    ...(isRibbed(o.design) ? { ribbed: true } : {}),
+    ...(isQuilted(o.design) ? { quilted: true } : {}),
+    ...(isDrop(o.design) ? { drop: true } : {}),
     seed: o.at,
   };
   ball.centre = [ball.centre[0], ball.centre[1] + hookRise(ball), ball.centre[2]];
@@ -109,7 +124,7 @@ export function placeBall(tree: GrownTree, o: OrnamentAsk): PlacedBall {
  * Where an ornament's middle is drawn: the real ball's own place while the ornaments' switch is on and it is one
  * (placeBall), the stand-in's for every other. What aims at an ornament (the film's lens) reads this.
  */
-export function drawnCentre(tree: GrownTree, o: Pick<OrnamentAsk, 'at' | 'family' | 'size' | 'finish'>): [number, number, number] {
+export function drawnCentre(tree: GrownTree, o: Pick<OrnamentAsk, 'at' | 'family' | 'design' | 'size' | 'finish'>): [number, number, number] {
   if (!(realOrnamentsOn() && isReal(o))) return ornamentCentre(tree, o);
   // The place does not hang on the colour: any stands in for it here.
   const c = placeBall(tree, { ...o, colour: '#000000' }).centre;
@@ -121,7 +136,7 @@ export function drawnCentre(tree: GrownTree, o: Pick<OrnamentAsk, 'at' | 'family
  * balls in a real finish are drawn real, each where its stand-in hung, and the rest keep their stand-ins.
  */
 export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[], space: RoomSpace): BuiltOrnaments {
-  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setSpace() {}, stale() {}, stats: null, firstDrawn: null });
+  if (!realOrnamentsOn()) return Object.assign(buildStandInOrnaments(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setPictureRoom() {}, setSpace() {}, stale() {}, stats: null, firstDrawn: null });
   const hung = ornaments.filter((o) => Number.isInteger(o.at) && o.at >= 0 && o.at < tree.hangCount);
   const standIn = buildStandInOrnaments(tree, hung.filter((o) => !isReal(o)));
   const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space, pool: poolOf(tree) });
@@ -143,6 +158,7 @@ export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[
     setQuality: real.setQuality,
     setOwnFaces: real.setOwnFaces,
     setBulbs: real.setBulbs,
+    setPictureRoom: real.setPictureRoom,
     setSpace: real.setSpace,
     stale: real.stale,
     stats: real.stats,

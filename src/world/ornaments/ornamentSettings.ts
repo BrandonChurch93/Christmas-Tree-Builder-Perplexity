@@ -26,15 +26,73 @@ export function realOrnamentsOn(): boolean {
 }
 
 export const ornamentSettings = {
-  /** Which ornaments are real today: the glass family in these finishes. Every other keeps its stand-in. */
-  real: { family: 'glass', finishes: ['Mirror'] as readonly string[] },
   /**
-   * What the door for one ornament alone draws today (./door.ts, kit/REQUESTS.md row 99): each row a design of a
-   * family with the finishes it stands in; design null is the family's plain ball. Every colour and size of the
-   * catalogue goes with a row. It is a list of its own: `real` says which ornaments of a tree are drawn real, by
-   * family and finish alone, and no design has a shape of its own yet.
+   * What is built today, one list for the fir and the door (the lead's ruling of 10:30 AM MT, Dec 13): each row a
+   * design of a family with the finishes it stands in; design null is the family's plain ball, the door's own
+   * word for a ball with no design named. An ornament of a tree is drawn real where its family, design and finish
+   * stand in a row (./build.ts, isReal), and the door for one ornament alone draws the same rows (./door.ts,
+   * kit/REQUESTS.md row 99); every other keeps its stand-in in the fir and is refused at the door. Every colour
+   * and size of the catalogue goes with a row. The designs Mercury and Matte are the smooth ball (the lead's word
+   * of 4:17 AM): their look is their finish. Ribbed is the ball with its ribs (`ribs` below) and Quilted the ball
+   * with its diamonds (`quilt` below). Teardrop is the drop (`drop` below), the first of the shaped family. Starry Night and Snow Scene have a picture that is not built. The design Mercury is not the finish Mercury
+   * (`mercury` below: the old silvering), which every row but the ribbed ball's stands in; no ribbed ball in it
+   * has been drawn and seen.
    */
-  built: [{ family: 'glass', design: null, finishes: ['Mirror'] }] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
+  built: [
+    { family: 'glass', design: null, finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
+    { family: 'glass', design: 'Mercury', finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
+    { family: 'glass', design: 'Matte', finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
+    { family: 'glass', design: 'Ribbed', finishes: ['Mirror', 'Satin'] },
+    { family: 'glass', design: 'Quilted', finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
+    { family: 'shaped', design: 'Teardrop', finishes: ['Mirror', 'Satin', 'Glitter', 'Mercury'] },
+  ] as readonly { family: string; design: string | null; finishes: readonly string[] }[],
+  /**
+   * The ribs of the design Ribbed, read off O2's ribbed ball (REASONED): round lobes that run from the cap to the
+   * foot with a narrow crease between each two, as a blown mould leaves them.
+   * designs: the designs that wear them. count: lobes round the ball. deep: how far a crease lies inside the
+   * ball's round at its waist, a share of the radius; the crests stay on the round, so a ribbed ball is never
+   * larger than a smooth one, and the creases grow shallow toward cap and foot as the lobes grow narrow.
+   * crease: the share of a lobe's half width, from its crest, that is a plain round; past it the lobe turns over
+   * into the crease, so the crease is a soft line and not a cut.
+   * fine: a lobe narrower than the first number of pixels is drawn smooth, one wider than the second in full.
+   * How it is made: the ball's own corners are drawn in by the lobe where the level has enough of them (the near
+   * level: 60 round, three to a lobe), and every pixel reads the lobe's own slope for the way it faces. It costs
+   * no triangle.
+   */
+  ribs: { designs: ['Ribbed'] as readonly string[], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] as const },
+  /**
+   * The quilting of the design Quilted, read off O2's quilted ball (REASONED): diamonds that stand on their
+   * points, row over row round the ball, each a low pyramid of four flat faces with its point in its middle and
+   * a sharp furrow along each of its sides.
+   * designs: the designs that wear it. count: diamonds round the ball in a row; the rows stand half a diamond
+   * apart, each row offset by half a diamond, and a diamond is as tall as it is wide wherever it stands, so the
+   * diamonds grow small toward cap and foot. deep: how far a furrow lies inside the ball's round at the waist, a
+   * share of the radius; the points stay on the round, and the furrows grow shallow as the diamonds grow small.
+   * ends: toward cap and foot the quilting runs out into plain glass, between these two heights (shares of the
+   * radius from the middle). fine: a diamond narrower than the first number of pixels is drawn smooth, one wider
+   * than the second in full.
+   * How it is made: as the ribs. The ball's own corners are drawn in where the level has enough of them (the near
+   * level: 60 round, four to a diamond), and every pixel reads its face's own slope. It costs no triangle.
+   */
+  quilt: { designs: ['Quilted'] as readonly string[], count: 15, deep: 0.05, ends: [0.85, 0.96] as const, fine: [3, 8] as const },
+  /**
+   * The drop of the design Teardrop, read off O3's drop (REASONED): a blown drop, round at its foot, widest under
+   * its middle, its shoulder turning in and then running nearly straight up to the cap, with no hollow anywhere.
+   * designs: the designs of this shape. wide: its greatest width, in widths of its size. O3's drop is 3.1 of its
+   * cap's width across, and the kit gives the shaped ornaments the balls' own caps (kit/02-SUBJECT.md, the table
+   * of families): with a Medium ball's cap that is 0.9 of a Medium ball's width, and the other sizes keep the
+   * share. The cap's width follows the glass at every size (capWidth in ./balls.ts): a Small drop does not wear
+   * the Small ball's wide cup. tall: its height from its foot to its top under the cap, in the same widths (O3: 1.45 of its own
+   * width). waist: how far down from its top its widest place lies, a share of that height. turn: the share of
+   * the shoulder's height, from the widest place up, over which the glass turns from upright into its straight
+   * run. neck: how wide the glass is at its top, in cap radii: the cap's skirt rests on it.
+   * How it is made: it is the ball's own corners, each ring moved to the drop's outline (the ball's lower half is
+   * the drop's foot, its upper half the shoulder and neck), with the outline's own slope for the way the glass
+   * faces. It costs no triangle and no draw more than a ball, wears the ball's cap, loop and hook, and takes every
+   * finish the glass has. It hangs by its top where its stand-in's top was, and is shorter than its stand-in
+   * (1.3 for 1.5) and wider (0.9 for 0.8), inside the room the placing rule keeps for it (one width across).
+   */
+  drop: { designs: ['Teardrop'] as readonly string[], wide: 0.9, tall: 1.3, waist: 0.61, turn: 0.54, neck: 0.85 },
   /**
    * The door's picture. plain: the family whose plain ball is drawn when no design is named. size: the size drawn
    * when none is named. ground: the ground when none is named, six digits. fov: the lens, degrees tall, straight
@@ -43,6 +101,48 @@ export const ornamentSettings = {
    * on, which the ball's own pictures see and the lens does not.
    */
   door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1 },
+  /**
+   * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
+   * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dim
+   * room with three large soft lamps about the ball: one overhead, one to the left, one to the right; a floor the
+   * lamps light most under the ball; the lens on its stand in the middle, small and dark, before a dark wall with
+   * a darker doorway. The ball's middle is 0, 0, 0 and the lens looks along -z from +z; metres.
+   * box: the room, its low and high corners. The wall at the low z is the paper behind the ball, in the ground's
+   * own colour, which the ball shows at its rim.
+   * wall: the side walls and the wall behind the lens, at the floor and at the ceiling (they lighten upward, where
+   * the overhead lamp spills). ceiling: its tone. floor: `far` away from the ball and `near` more right under it,
+   * falling off over `reach` metres.
+   * door: the darker doorway in the wall behind the lens: its middle across and its foot over the floor, its
+   * width and height, the share of the wall's tone it keeps, and how wide its soft edge is.
+   * lamps: each its middle, its size across and up, its light at its hot middle, and `flat` for the one that lies
+   * level overhead (the others are turned to the ball). A lamp has a hot middle that falls to its edge (the
+   * lead's word of 11:22 AM MT, Dec 13): hot: where on the sheet the middle is (-1 to 1 across and up; across runs
+   * toward the lens on the left lamp and away from it on the right), falls: the width of the bell it falls by, in
+   * half widths and half heights, low: the share of the light the sheet keeps far from the middle. The side
+   * lamps are wide and stand past the ball's own plane, so that the glass is lit to its rim at the left and the
+   * right as O1's is. soft: the share of a lamp's half width over which its edge runs out, and the share of its
+   * light the edge keeps: 1 is a sheet cut clean at its edge, as the third variant's is (the lead's word of
+   * 1:07 PM MT, Dec 13: the first variant's clean edge, the second's fall inside the panel and its reach round
+   * the rim, and the room between the lamps dim, not black). A sheet's dimmest place is still brighter than the
+   * wall behind it, so every edge of it shows.
+   * stand: the lens's stand, at the lens's own distance: the body's width and height about the lens's line, the
+   * column's width down to the floor, how far the three feet spread, and its tone (near the doorway's own, so
+   * that it is no figure of its own in the glass).
+   */
+  doorStudio: {
+    box: { low: [-2.4, -0.7, -2] as const, high: [2.4, 1.9, 2.6] as const },
+    wall: { low: [0.026, 0.0245, 0.023] as Rgb, high: [0.076, 0.0725, 0.067] as Rgb },
+    ceiling: [0.076, 0.0725, 0.067] as Rgb,
+    floor: { far: [0.026, 0.0245, 0.023] as Rgb, near: [0.1, 0.0965, 0.089] as Rgb, reach: 0.9 },
+    door: { at: [0.05, 0] as const, size: [1, 1.15] as const, keeps: 0.3, soft: 0.12 },
+    lamps: [
+      { name: 'overhead', at: [0.1, 0.62, 0.2] as const, size: [1, 0.8] as const, light: [6.5, 6, 5.36] as Rgb, flat: true, hot: [0, 0.2] as const, falls: [0.34, 0.48] as const, low: 0.05 },
+      { name: 'left', at: [-0.9, 0.2, -0.15] as const, size: [2.2, 1] as const, light: [6.5, 6, 5.36] as Rgb, flat: false, hot: [0.7, 0.2] as const, falls: [0.19, 0.42] as const, low: 0.022 },
+      { name: 'right', at: [0.9, 0, -0.05] as const, size: [1.9, 1.2] as const, light: [5.2, 4.81, 4.29] as Rgb, flat: false, hot: [-0.65, 0.1] as const, falls: [0.19, 0.42] as const, low: 0.022 },
+    ],
+    soft: { edge: 0.04, keeps: 1 },
+    stand: { body: [0.09, 0.07] as const, column: 0.012, feet: 0.16, tone: [0.008, 0.008, 0.008] as Rgb },
+  },
   /**
    * The show look of each design: the finish, colour and size a design is shown in where nothing else is said (a
    * design's tile; the door, for a named design, takes from here every word the address leaves out and tells it
@@ -118,8 +218,17 @@ export const ornamentSettings = {
    * style: which of the two caps a size wears: the plain cup of M1 or the crown of M2 and O1g, whose skirt
    * flares and is crimped into tips.
    * The rest are shares of its radius. For the crown: how tall it stands over the ball's top, the rolled rim's
-   * thickness, how far under the ball's top its foot reaches, how far its skirt flares, the crimps round it (how
-   * many, how deep, and how high the notch between two tips is cut); and the neck of glass inside either cap.
+   * thickness, how far under the ball's top its foot reaches, how far its skirt flares, the tabs its skirt is cut
+   * into (crimps: how many round; crimpDeep: how far a tab's tip stands out and a notch in; scallop: how high the
+   * notch between two tabs is cut, from the foot; tab: how broad a tab is beside its notch, 1 an even wave and
+   * more a broad tab with a narrow notch); and the neck of glass inside either cap (neck: its radius; neckFoot:
+   * how far under the ball's top it runs, so that it meets the glass of every size).
+   * roll: the round the crown's flat top turns over into its side with.
+   * The crown is read off the tiles O1, O1g and O2 (MEASURED on the door at 384 px, the cap 75 px wide): 0.77
+   * to 0.83 of its radius from its foot to its top, its side straight, its foot at the ball's top and not on
+   * the shoulder, so that a short neck of glass shows under it; O1's skirt is cut into nine broad tabs with
+   * narrow notches that run more than half way up. This one is lower than the tiles', 0.6 of its radius: see
+   * the loop.
    * cup: the plain cup's own. M1's is squat: 0.38 of its own width from its foot to its top, which is 0.76 of
    * its radius: `tall` over the ball's top and `under` below it, where a ball of 50 mm lies under a cap of
    * 20.5 mm (25 less the root of 25 squared less 10.25 squared is 2.2 mm, 0.215 of 10.25). turn: the round its
@@ -129,18 +238,27 @@ export const ornamentSettings = {
     width: { Small: 0.0205, Medium: 0.0195, Large: 0.0225 } as Readonly<Record<string, number>>,
     style: { Small: 'plain', Medium: 'crown', Large: 'crown' } as Readonly<Record<string, 'plain' | 'crown'>>,
     cup: { tall: 0.545, under: 0.215, turn: 0.15, foot: 0.035 },
-    tall: 0.72,
-    rim: 0.07,
-    under: 0.2,
-    flare: 1.06,
-    crimps: 14,
-    crimpDeep: 0.05,
-    scallop: 0.26,
+    tall: 0.57,
+    roll: 0.08,
+    rim: 0.03,
+    under: 0.03,
+    flare: 1,
+    crimps: 9,
+    crimpDeep: 0.025,
+    scallop: 0.4,
+    tab: 10,
     neck: 0.8,
+    neckFoot: 0.32,
   },
-  /** The loop on the cap, shares of the cap's radius: the ring's radius, how far its middle stands over the cap's
-   * top, and the wire's radius. */
-  loop: { ring: 0.42, over: 0.2, wire: 0.042 },
+  /**
+   * The loop on the cap, shares of the cap's radius: the ring's radius, how far its middle stands over the cap's
+   * top, and the wire's radius. The tiles' loop stands 0.91 to 0.98 of the cap's radius over the cap (MEASURED: O1
+   * 0.91, M1 0.95, O2 0.98); this one 0.81, where it stood 0.66. The loop's top is held where it was, 1.382 of the
+   * cap's radius over the ball's top (cap.tall and these three together): the film aims by it (loopOver in
+   * src/scenes/filmDriver.ts) and the hook hangs by it (hookFoot), with or without a look word, so the cap is
+   * the lower by as much as the loop is the taller and no ball, hook or lens moves.
+   */
+  loop: { ring: 0.44, over: 0.33, wire: 0.042 },
   /**
    * The hook: two wires twisted, a curl through the loop below and a curl over the twig's stem above. strand: one
    * wire's radius. curl: the radius of each curl, to the pair's middle line. The lower curl runs from `lower[0]`
@@ -196,6 +314,86 @@ export const ornamentSettings = {
     rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
   },
   /**
+   * The finish Mercury: antique silvering (kit/02-SUBJECT.md line 64: "mottled, speckled, darker patches"), read
+   * off O2's gold ball and O3's red drop by the dressing builder (REASONED; the lead's word of 1:49 PM MT, Dec 13).
+   * It is the mirror with its age laid over it: a rule on the glass, with no triangle, no texture and no draw more.
+   * One rule gives both pictures: in a pale lacquer it is bright and milky with brown specks (O2), in a deep one
+   * dark with pale specks (O3).
+   * lacquer: as the mirror's, from the mirror's own hues.
+   * thin: an old lacquer of a light colour lies thin and lets the silver through. From the lacquer's brightness
+   * `from` to `to` it gains up to `white` of white: the gold is a pale champagne on its lamps.
+   * thick: a deep lacquer (under `from`) lies thick: it colours the mirror `over` times over and keeps `keeps` of
+   * it, and has `veil` of the milk's veil: the red drop is deeper than a new mirror of its colour, and not milky.
+   * milk: old silver is not clear. `soft`: the share of the mirrored room read from a copy halved `copy` times,
+   * so a lamp's edge is soft; `veil`: the share of the room's soft light the glass gives over all, in the
+   * lacquer's own colour, so that the mirrored dark is a gold and not a black.
+   * worn: slow clouds where the silvering is thin, as the mirror's mottle and stronger: so many round the ball,
+   * the share of the mirror they take away, the share of the room's soft light they give in its place.
+   * spots: places where the silver is gone, at three widths. cells: how many cells across the ball for each;
+   * share: the share of cells that hold one where they stand thickest (a slow cloud says where they are many and
+   * where none, so they stand in clusters); size: a spot's half width, a share of its cell; the widest are
+   * ragged. gives: a spot shows the lacquer lit by the room's soft light, this much of it, coloured `deep` times
+   * over: so it is a brown speck on a gold ball's mirrored lamp.
+   * chips: places where the lacquer is gone and the silver shows uncoloured: cells across the ball, the share of
+   * cells that hold one, its half width, and how much of the uncoloured mirror it gives. They are the white
+   * specks of O3's drop.
+   * rim: as the mirror's.
+   * wall: the silvering stands inside a wall of clear glass, which is the ball's dark edge: it begins where the
+   * glass faces the lens by `from` (1 square on, 0 at the outline) and its edge is `soft` wide. It mirrors the
+   * room as plain glass does and gives `gives` of the lacquer in the room's soft light. The silvering flakes
+   * first along that edge: for `flakes` inside it the spots stand `thick` (1: as thick as in their clusters).
+   */
+  mercury: {
+    lacquer: { power: 0.6, gain: 0.95 },
+    thin: { from: 0.4, to: 0.6, white: 0.75 },
+    thick: { over: 1.3, keeps: 0.5, veil: 0.08 },
+    milk: { soft: 0.7, copy: 3, veil: 0.9 },
+    worn: { cells: 5, deep: 0.5, haze: 0.3 },
+    spots: { cells: [70, 30, 12] as readonly [number, number, number], share: [0.7, 0.5, 0.4] as readonly [number, number, number], size: [0.32, 0.34, 0.44] as readonly [number, number, number], gives: 0.65, deep: 1.8 },
+    chips: { cells: 40, share: 0.12, size: 0.3, gives: 1.1 },
+    rim: { wide: 0.5, deep: 0.4, keeps: 0.85 },
+    wall: { from: 0.48, soft: 0.08, gives: 0.18, flakes: 0.25, thick: 1.5 },
+  },
+  /**
+   * The satin finish, read off O1 and O1g: a lacquer of the ball's colour that scatters. No line of the room shows
+   * in it: a lamp is a soft patch, the dark of the room a soft band.
+   * lacquer: what the lacquer keeps of each colour of light: the catalogue's colour taken as a hue (its strongest
+   * part made 1), raised to `power` and weighed by `gain`, as the mirror's; no colour has a hue of its own here.
+   * wide: the gleam about the mirrored line is a bell this wide (radians, its standard width). copy: the gleam is
+   * read from a small copy of the picture of the room: the one this many halvings over a face of one pixel (3: a
+   * face of eight pixels, some eleven degrees a pixel), which is part of the bell's width.
+   * gleam: the share of that gleam the lacquer gives back in its own colour. soft: the share it gives of the soft
+   * light that falls on it from all the room, in its own colour. white: the share of the gleam it gives back
+   * uncoloured, head on and at the lowest angle (the pale edge of the patches in O1).
+   */
+  satin: { lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number] },
+  /**
+   * The glitter finish, read off O1 and O1g: the ball's lacquer under a coat of fine flakes, each a small mirror
+   * of the ball's colour lying its own way. The flakes stand in a field of the ball's own (kit/03-METHOD.md: a
+   * stable sparkle field in object space): no clock, lens or pixel is in where a flake is or how it lies.
+   * lacquer: what a flake and the lacquer under it keep of each colour of light, as the satin's.
+   * cells: the cells of the field to the ball's radius at the finest, one flake to a cell (140: a flake of a
+   * quarter of a millimetre on the Medium ball). pixels: the fewest pixels across a cell: where the finest would
+   * be narrower, cells of twice the width are drawn in their place, and so on, `doublings` times at most; past
+   * that the flakes run into the wide gleam they make together. lean: how far a flake leans from the glass
+   * (radians, the width of the bell). spark: how far one flake's brightness stands from another's (0: all alike;
+   * 1: from none to five times the mean, few of them bright). grain: the share of the flakes' light that the
+   * drawn flakes carry; the rest is the even gleam of the many that are finer than any drawn (O1's glitter is a
+   * fine even grain with few flakes one can tell apart).
+   * copy: a flake reads the room from the copy of its picture this many halvings over a face of one pixel. bulb:
+   * the bell a lit bulb is in a flake (radians).
+   * gives: the share of its light a flake gives back; white: how much of that uncoloured. soft: the share of the
+   * room's soft light the lacquer under the flakes gives. thin: the flakes do not lie evenly: a slow cloud of
+   * `cells` to the radius takes up to `deep` of them. rim: how far the glass is turned from the lens (1 less the
+   * cosine) where the flakes begin to run into their gleam, and where they all have. edge: where (by the same
+   * measure) the flakes begin to stand in one another's way, and what they keep of their light at the very edge.
+   * hue: the hue a flake lays on the light it gives back, over the lacquer's: a little warm, as O1's glints are.
+   */
+  glitter: {
+    lacquer: { power: 0.6, gain: 0.9 }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.3, spark: 0.9, grain: 0.75,
+    copy: 6, bulb: 0.08, gives: 0.7, white: 0.1, soft: 0.12, thin: { cells: 3, deep: 0.35 }, rim: [0.75, 0.97], edge: [0.45, 0.45], hue: [1, 0.86, 0.74],
+  },
+  /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
    * no tree in it, so each ball is told the bulbs nearest to it and mirrors each as a round point where its
    * mirrored line passes the bulb. most: how many bulbs a ball is told. reach: the farthest bulb a ball mirrors,
@@ -214,7 +412,17 @@ export const ornamentSettings = {
    */
   pool: { sheet: 0.3, wire: 0.5, far: 0.3 },
   /**
-   * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. colour: what it
+   * The brass of the cap and the loop, read off M1 and M2: a dull pressed sheet, not a mirror. It is the darker
+   * old brass of the tiles (O1, O1g, O2, O3) since the lead's order of 1:07 PM MT, Dec 13, and matte since the
+   * lead's order of 2:14 PM: the crown's soft light is what falls on it from all its side of the room (five soft
+   * reads, four of them leant `lean` degrees from the way the sheet faces), so its front holds its colour where
+   * it faces a dark place; no black patch, and brass again in the fir. The plain cup keeps the brass it was
+   * taken in beside M1 on Dec 12 (83b7802), a finish of its own (cup.colour, cup.rough, cup.soft, cup.softKeeps,
+   * cup.patina), read the one way it faces as then. ownPool: the share of the bulbs' pool the crown's matte sheet
+   * takes on a ball that has its own picture (the hero, the nearest balls): such a ball's brass read none of the
+   * pool before, since its picture holds the bulbs, but a bulb in a small soft copy of a picture lights no matte
+   * sheet, and the cap stood a dark lid among lit needles. A ball that shares the room's picture takes the pool
+   * whole, as before. colour: what it
    * keeps of each colour of light. capRough, wireRough: how rough the sheet and the loop's wire are (0 a mirror,
    * 1 chalk). soft: the share of the sheet's light that is the room's soft light and not a mirrored line. patina:
    * how much darker the sheet's dark patches are, and how many of them lie round the cap. marks: the fine marks of
@@ -229,8 +437,9 @@ export const ornamentSettings = {
    * under them.
    */
   brass: {
-    colour: [0.8, 0.62, 0.36] as Rgb, capRough: 0.7, wireRough: 0.45, soft: 0.44, softKeeps: 0.6, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02,
+    colour: [0.5, 0.44, 0.27] as Rgb, capRough: 0.8, wireRough: 0.45, soft: 0.85, softKeeps: 0.7, lean: 60, ownPool: 0.2, patina: 0.4, patches: 5, marks: 90, marksTurn: 0.02,
     cup: {
+      colour: [0.8, 0.62, 0.36] as Rgb, rough: 0.7, soft: 0.44, softKeeps: 0.6, patina: 0.4,
       sheaves: 12, lines: 3, gap: 0.03, thick: 0.007, reach: [0.05, 0.17] as readonly [number, number], bright: 1.7, dark: 0.45,
       scuff: [0.32, 0.24] as readonly [number, number], hairs: { up: 15, across: 4, lean: 0.3, haze: 0.14 },
     },

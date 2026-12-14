@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import * as exact from '../../core/exact';
 import { hash01 } from '../../core/random';
 import type { BoxShape } from './giftBox';
-import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
+import { keeper, type Lent } from './kept';
+import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
 import { trimSettings } from './trimSettings';
 
@@ -71,6 +72,7 @@ uniform vec3 uPaper;
 uniform vec4 uPaperGrain; // how uneven the fibres, a fibre's length and width, the size of a patch
 uniform vec4 uPaperFold; // how dark a crease and how wide, how much darker the foot and how far up
 uniform vec4 uPaperSoft; // how much paler over an edge and how far from it, how strong a soft crease and how wide
+uniform vec3 uPaperSoftOn; // the share of the soft creases a top, a side and an end carry
 ${HASH_GLSL}
 vec3 paperAt(vec3 sheet, vec4 wrap) {
   vec2 at = sheet.xy;
@@ -99,12 +101,14 @@ vec3 paperAt(vec3 sheet, vec4 wrap) {
   }
   if (kind > 0.5) tone *= 1.0 - uPaperFold.z * exp(-(at.y + wrap.y) / uPaperFold.w);
   // A few soft creases of a handled sheet: each a line across the side, lighter on one flank and darker on the other.
+  // S1e's and B1's tops and long sides lie smooth; the sheet is handled where it is folded, on the ends.
+  float softHere = uPaperSoft.z * (kind > 1.5 ? uPaperSoftOn.z : kind > 0.5 ? uPaperSoftOn.y : uPaperSoftOn.x);
   for (int i = 0; i < 3; i += 1) {
     float seed = wrap.w * 53.0 + kind * 7.0 + float(i) * 3.1 + wrap.x * 91.0;
     float turn = 6.2831853 * hash1(vec2(seed, 0.5));
     vec2 across = vec2(cos(turn), sin(turn));
     float d = dot(at - (vec2(hash1(vec2(seed, 1.7)), hash1(vec2(seed, 4.3))) - 0.5) * wrap.xy, across) / max(uPaperSoft.w, px);
-    tone *= 1.0 + uPaperSoft.z * (uPaperSoft.w / max(uPaperSoft.w, px)) * 2.3 * d * exp(-d * d);
+    tone *= 1.0 + softHere * (uPaperSoft.w / max(uPaperSoft.w, px)) * 2.3 * d * exp(-d * d);
   }
   // Drawn over an edge of the box the paper is paler, so the edge catches the light.
   // A side's foot stands on the cloth and is no such edge.
@@ -133,6 +137,8 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
+${CONTACT_GLSL}
+${BETWEEN_GLSL}
 in vec3 vWorld;
 in vec3 vNormal;
 in vec3 vSheet;
@@ -145,7 +151,7 @@ void main() {
   vec3 n = normalize(vNormal);
   vec3 view = normalize(cameraPosition - vWorld);
   float along = 1.0 - max(dot(n, view), 0.0);
-  vec3 light = trimRoom(vWorld, n) + trimBulbs(vWorld, n);
+  vec3 light = (trimRoom(vWorld, n) + trimBulbs(vWorld, n)) * giftShadeOn(vWorld, n);
   // A matte sheet under a warm light stays duller and greyer than the light's own colour would paint it.
   light = mix(light, vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), uPaperAnswer.x);
   vec3 back = paperAt(vSheet, vWrap) * light * uPaperAnswer.y;
@@ -165,18 +171,33 @@ export function paperUniforms(colour: THREE.ColorRepresentation): Record<string,
     uPaperGrain: { value: new THREE.Vector4(P.grain, P.fibre[0], P.fibre[1], P.patch) },
     uPaperFold: { value: new THREE.Vector4(P.crease, P.creaseWide, P.low, P.lowReach) },
     uPaperSoft: { value: new THREE.Vector4(P.edgeLight, P.edgeWide, P.soft, P.softWide) },
+    uPaperSoftOn: { value: new THREE.Vector3(P.softOn[0], P.softOn[1], P.softOn[2]) },
   };
 }
 
-/** The material of the gifts' paper under a tree's light. A box drawn with it carries `sheet` and `paper`. */
-export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentation): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    name: 'gift paper',
-    glslVersion: THREE.GLSL3,
-    vertexShader: VERTEX,
-    fragmentShader: FRAGMENT,
-    uniforms: { ...light.uniforms, ...paperUniforms(colour), uPaperSheen: { value: trimSettings.gifts.paper.sheen },
-      uPaperAnswer: { value: new THREE.Vector2(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.take) },
-    },
-  });
+/**
+ * The material of the gifts' paper under a tree's light. A box drawn with it carries `sheet` and `paper`. `shade`
+ * is the gifts as told to contactUniforms (./light.ts), whose shade falls on the paper; none when left out.
+ */
+export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): THREE.ShaderMaterial {
+  return make(numbers(light, colour, shade));
 }
+
+/**
+ * The same material, kept from one set of gifts to the next (./kept.ts): its program is the same for every paper,
+ * the numbers are this paper's. The gifts let it go by `free`.
+ */
+export function paperLent(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): Lent {
+  return lend(numbers(light, colour, shade));
+}
+
+const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> => ({
+  ...light.uniforms,
+  ...shade,
+  ...paperUniforms(colour),
+  uPaperSheen: { value: trimSettings.gifts.paper.sheen },
+  uPaperAnswer: { value: new THREE.Vector2(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.take) },
+});
+const make = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({ name: 'gift paper', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
+const lend = keeper(make);

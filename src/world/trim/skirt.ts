@@ -29,6 +29,18 @@ interface Wrinkle {
   bend: number;
 }
 
+/** One ridge of the rumple: a straight run on the floor, highest at its middle and gone at its ends and sides. */
+interface Ridge {
+  x: number;
+  z: number;
+  /** The way it runs, as a step of length one on the floor. */
+  alongX: number;
+  alongZ: number;
+  half: number;
+  wide: number;
+  depth: number;
+}
+
 interface Wave {
   turns: number;
   phase: number;
@@ -73,7 +85,11 @@ export interface SkirtRule {
   folds: readonly Fold[];
   wrinkles: readonly Wrinkle[];
   rim: readonly Wave[];
+  /** The rim's smaller, closer waves. */
+  lobes: readonly Wave[];
   lift: readonly Wave[];
+  /** The rumple: ridges on the lying part and ripples that run in from the rim. */
+  ridges: readonly Ridge[];
   /** Where the cloth is cut, as an angle. */
   seamAt: number;
   flats: readonly Flat[];
@@ -123,7 +139,48 @@ export function skirtRule(profile: BaseProfile, gifts: readonly Gift[] = [], see
   const lift = waves(rng, S.rim.liftTurns);
   // The cut lies toward the back, away from the first view.
   const seamAt = Math.PI + rng.range(-0.6, 0.6);
-  return { profile, folds, wrinkles, rim, lift, seamAt, flats: flatsOf(gifts) };
+  // The rumple draws from a stream of its own, so the folds, the waves and the cut stay where they were.
+  const M = S.rumple;
+  const more = stream(seed, 'linen skirt rumple');
+  const lobes = waves(more, M.lobes);
+  const ridges: Ridge[] = [];
+  for (let k = 0; k < M.ridges; k += 1) {
+    const at = more.range(0, TAU);
+    const r = more.range(M.from, S.reach - M.short);
+    const turned = more.range(0, Math.PI);
+    ridges.push({
+      x: exact.sin(at) * r,
+      z: exact.cos(at) * r,
+      alongX: exact.cos(turned),
+      alongZ: exact.sin(turned),
+      half: more.range(M.run[0], M.run[1]) / 2,
+      wide: more.range(M.width[0], M.width[1]) / 2,
+      depth: more.range(M.depth[0], M.depth[1]),
+    });
+  }
+  for (let k = 0; k < M.ripples; k += 1) {
+    // A ripple's middle lies on the rim and it runs along the line to the trunk: half of it is cloth, highest at the rim.
+    const at = ((k + more.range(-0.45, 0.45)) / M.ripples) * TAU;
+    const r = rimWith(rim, lobes, at);
+    ridges.push({
+      x: exact.sin(at) * r,
+      z: exact.cos(at) * r,
+      alongX: exact.sin(at),
+      alongZ: exact.cos(at),
+      half: more.range(M.rippleRun[0], M.rippleRun[1]),
+      wide: more.range(M.rippleWidth[0], M.rippleWidth[1]) / 2,
+      depth: more.range(M.rippleDepth[0], M.rippleDepth[1]),
+    });
+  }
+  return { profile, folds, wrinkles, rim, lobes, lift, ridges, seamAt, flats: flatsOf(gifts) };
+}
+
+/** The rim's distance from the trunk by its two sets of waves. */
+function rimWith(rim: readonly Wave[], lobes: readonly Wave[], angle: number): number {
+  const S = trimSettings.skirt;
+  const large = 0.5 + 0.5 * waveAt(rim, angle);
+  const small = 0.5 + 0.5 * waveAt(lobes, angle);
+  return S.reach - S.rim.in * ((1 - S.rumple.lobeShare) * large + S.rumple.lobeShare * small);
 }
 
 /** The profile's cone at a distance from the trunk: the line the part that stands up lies under. */
@@ -141,8 +198,7 @@ export function overAt(p: BaseProfile, r: number): number {
 
 /** How far the rim lies from the trunk at an angle: inside the reach, never past it. */
 export function rimAt(rule: SkirtRule, angle: number): number {
-  const S = trimSettings.skirt;
-  return S.reach - S.rim.in * (0.5 + 0.5 * waveAt(rule.rim, angle));
+  return rimWith(rule.rim, rule.lobes, angle);
 }
 
 /** The tent alone: how high the cloth's middle line stands at a distance from the trunk, with no fold on it. */
@@ -198,10 +254,22 @@ function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift
     const b = 1 - along * along;
     folds += w.depth * a * a * b * b;
   }
+  for (const g of rule.ridges) {
+    const dx = x - g.x;
+    const dz = z - g.z;
+    const along = (dx * g.alongX + dz * g.alongZ) / g.half;
+    if (along <= -1 || along >= 1) continue;
+    const across = (dz * g.alongX - dx * g.alongZ) / g.wide;
+    if (across <= -1 || across >= 1) continue;
+    const a = 1 - along * along;
+    const b = 1 - across * across;
+    folds += g.depth * a * a * b * b;
+  }
   const most = waveMost(r);
   const hemAt = (r - (rimR - S.rim.hem / 2)) / (S.rim.hem / 2);
   const hem = hemAt > -1 && hemAt < 1 ? S.rim.hemRise * (1 - hemAt * hemAt) * (1 - hemAt * hemAt) : 0;
-  const room = coneAt(p, r) + overAt(p, r) - S.thick - tent - most - S.rim.hemRise - S.seam.lift - 0.0005;
+  // The room over this place: what the cone and the named number over it leave, less all that stands here already.
+  const room = coneAt(p, r) + overAt(p, r) - S.thick - tent - most * lift * lift - S.rim.hemRise - S.seam.lift - 0.0005;
   // No place stands higher on its folds than the cap, and no higher than the cone leaves room for: a pleat keeps
   // its own height while there is room and is pressed soft and flat under the cone's line where there is not.
   const roomy = Math.min(S.folds.cap, Math.max(0, room));

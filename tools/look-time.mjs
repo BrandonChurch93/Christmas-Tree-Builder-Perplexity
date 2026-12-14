@@ -102,6 +102,55 @@ if (process.argv.includes('--strand')) {
   process.exit(0);
 }
 
+// npm run look:time -- --frame --look fraser,lights,boughs [--levels high,medium] [--film 599]
+// What one frame costs with the given words on: the first view of the scene (the hero, the design the page opens
+// with) and one frame of the film through its shot's own camera, each at 1600 by 893 with one sample, at each
+// quality level asked for (high alone when none is), the less of two after a first that is not counted. Run it once
+// with a word off and once with it on: the difference is the word's.
+// The page draws with the software renderer of this machine: the times compare, they are not a visitor's.
+if (process.argv.includes('--frame')) {
+  const os = await import('node:os');
+  console.log(`machine: ${os.cpus()[0]?.model ?? 'unknown processor'}, ${os.cpus().length} threads; the page draws with SwiftShader (no graphics card)`);
+  const tier = Object.entries(config.capture?.tiers ?? config.tiers ?? {}).find(([, t]) => t.samples === 1)?.[0] ?? 'preview';
+  const film = Number(arg('film', 599));
+  const levels = String(arg('levels', 'high')).split(',');
+  const cap = await openCapture({ query: `format=preview&scene=blockout&look=${look}` });
+  try {
+    const rows = await cap.page.evaluate(async ({ tier, film, levels }) => {
+      const api = window.__CTB;
+      api.setFormat({ width: 1600, height: 893 });
+      api.setTheme('classic');
+      const least = async (draw) => {
+        let best = Infinity;
+        let got = await draw();
+        for (let i = 0; i < 2; i += 1) {
+          const t = performance.now();
+          got = await draw();
+          best = Math.min(best, performance.now() - t);
+        }
+        return { ms: best, draws: got.drawCalls, triangles: got.trianglesDrawn, samples: got.samples };
+      };
+      const out = [];
+      for (const level of levels) {
+        api.setLevel(level);
+        api.setDiagnostic('final');
+        api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0 });
+        const hero = await least(() => api.still({ tier, time: 0 }));
+        const shot = await least(() => api.frame(film, tier));
+        out.push({ level, hero, shot });
+      }
+      return out;
+    }, { tier, film, levels });
+    if (cap.errors.length) console.log('errors on the page:\n' + cap.errors.join('\n'));
+    for (const r of rows) {
+      console.log(`page  ${r.level.padEnd(6)} words ${look}, 1600 by 893, ${r.hero.samples} sample at the tier ${tier}: the hero ${r.hero.ms.toFixed(0)} ms (${r.hero.draws} draws, ${r.hero.triangles} triangles); film frame ${film} ${r.shot.ms.toFixed(0)} ms (${r.shot.draws} draws, ${r.shot.triangles} triangles)`);
+    }
+  } finally {
+    await cap.close();
+  }
+  process.exit(0);
+}
+
 // Node: each part three times, the least kept.
 await withModules(async (load) => {
   const { lookSettings, setLook } = await load('/src/core/lookSettings.ts');

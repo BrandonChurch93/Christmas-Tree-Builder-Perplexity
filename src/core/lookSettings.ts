@@ -12,9 +12,14 @@ export interface TwigLevelRule {
   widen: number;
 }
 
-/** The real parts that can be switched on while the page draws stand-ins by default. */
-export type LookPart = 'fraser' | 'room' | 'lights';
+/**
+ * The real parts that can be switched on while the page draws stand-ins by default, and after them the trials: a
+ * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
+ * its own name does (?look=fraser,lights,boughs).
+ */
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry'];
 const switchedOn = new Set<LookPart>();
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
@@ -34,6 +39,21 @@ export function lookFromAddress(search: string): void {
   if (!asked) return;
   const names = asked.split(',').map((n) => n.trim());
   for (const part of LOOK_PARTS) if (names.includes('all') || names.includes(part)) switchedOn.add(part);
+  for (const part of LOOK_TRIALS) if (names.includes(part)) switchedOn.add(part);
+}
+
+/**
+ * The rule of the bulbs' far light: the lights' own, or with the look word `carry` the same with the numbers of
+ * lookSettings.lights.carry in place of its own.
+ */
+export interface FarRule { cell: number; reach: number; core: number; fade: number; needle: number; through: number; wood: number; edge: number; hue: number }
+export function farRule(): FarRule {
+  return lookOn('carry') ? { ...lookSettings.lights.far, ...lookSettings.lights.carry } : lookSettings.lights.far;
+}
+
+/** The share of the leader over the top whorl that the strand's winding goes on for: the lay's, or the lower one of the word `lowseat`. */
+export function layTop(): number {
+  return lookOn('lowseat') ? lookSettings.lights.lay.topLow : lookSettings.lights.lay.top;
 }
 
 // In a page the address decides. Node has no address, so there every switch stays off until setLook is called.
@@ -113,6 +133,13 @@ export const lookSettings = {
       seen: { near: 0.008, from: 0.02, step: 0.006, past: 0.2, sides: [] as number[], hidden: 1, turned: false, well: 1 },
       /** The winding goes on above the highest whorl by this share of the way to the tip of the leader. */
       top: 0.63,
+      /**
+       * The same share with the look word `lowseat` on (a trial that is off): the winding ends lower on the
+       * leader, so that a topper's seat stands about 0.095 of its own height over the top whorl, as the star's
+       * foot does in the approved picture of the dressed tree (0.097 at 6 ft, 0.093 at 7.5 ft). Nothing of the
+       * growth moves with it. layTop() hands the share in force.
+       */
+      topLow: 0.345,
       /**
        * How far over the strand's last turn a topper's sleeve may begin, in metres (src/world/tree/build.ts,
        * topperSeat): a bulb on that turn standing upright reaches 0.028 over its place, glass and socket, and the
@@ -318,6 +345,27 @@ export const lookSettings = {
      * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
      */
     far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
+    /**
+     * The pools (the look word `pools`, a trial that is off): a bulb's near light is thinned by the needles that
+     * stand between the bulb and the place it lights, to 1 in e every `fade` metres, as the far light already is
+     * by its own length; where a place reads a bulb of its own the far light is held back to `far` of itself, and
+     * what it holds of a bulb is taken off that bulb's near light by the same share; the near light's strength is
+     * `strength` times the pool's. So each bulb lights a small pool of needles and the crown between two bulbs
+     * stays darker. At the level where a place reads no bulb of its own nothing changes.
+     */
+    pools: { fade: 0.04, far: 0.5, strength: 3 },
+    /**
+     * The carry (the look word `carry`, a trial that is off): the lit tree's tone at the hero. Between its bulbs
+     * the lit fir is darker than S1-lights: next to a bulb its needles are as bright (103 of 255 against 107), 6 to
+     * 9 cm from the nearest they read 44 against 65, and the lowest third of the crown is 0.62 of S1-lights' where
+     * the upper two are 0.71 and 0.72. With the word the far light is made by these numbers in place of its own:
+     * the needles on the way thin it to 1 in e every `fade` metres, it is gone at `reach` metres, and a needle
+     * takes `needle` of it and passes `through` of its through light. What the far light holds of a bulb is still
+     * taken off that bulb's own near light, so no bulb is counted twice; its neighbours' longer carry does add at
+     * it. The picture is the one the limbs' wood, the wire and the sockets read too: they take their own shares
+     * of the longer carry. The near views take the same light: there the dark between two bulbs goes.
+     */
+    carry: { fade: 0.6, reach: 0.6, needle: 0.5, through: 0.3 },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
@@ -371,9 +419,11 @@ export const lookSettings = {
      * youngBark is where the trunk's young pale bark stands on a forked tree: how far under the highest whorl it
      * begins (m) and how far above that whorl the bark is all young, so the trunk between the top whorls is pale as T1's.
      * youngWood is the same two lengths for the wood of the limbs there: the shoots of the top whorls are young and tan.
+     * lap is the boughs laid over one another (the look word `lap`, a trial on the boughs): see LapRule in src/world/tree/grow.ts.
+     * topOrder is the top's shoots set in order and needled all round (the look word `whorl`, a trial): see TopOrder in src/world/tree/grow.ts.
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
-    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.5, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.105, lift: [32, 50] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: 0, down: 28, edge: 0.12, few: 0.3, sway: 0.45, swayBetween: 0.2, downBetween: 0.5 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.98, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.266], [0.2, 0.274], [0.3, 0.283], [0.383, 0.255], [0.44, 0.225], [0.5, 0.199], [0.559, 0.186], [0.65, 0.155], [0.735, 0.122], [0.86, 0.08], [0.9, 0.02], [1, 0.012]], lift: [12, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [32, 52], between: 0.4, bare: 0.25, limbs: 0.9, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, drawIn: 1, shootMost: 0.17, leaderRound: 3, youngThick: 0.5, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.137, 0.146, 0.134] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
+    limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.5, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.105, lift: [32, 50] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: 0, down: 28, edge: 0.12, few: 0.3, sway: 0.45, swayBetween: 0.2, downBetween: 0.5 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.98, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.266], [0.2, 0.274], [0.3, 0.283], [0.383, 0.255], [0.44, 0.225], [0.5, 0.199], [0.559, 0.186], [0.65, 0.155], [0.735, 0.122], [0.86, 0.08], [0.9, 0.02], [1, 0.012]], lift: [12, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [32, 52], between: 0.4, bare: 0.25, limbs: 0.9, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, layers: { share: 0, apart: 0.14, keep: 1, back: 0.06, from: 0.41, full: 0.45, flat: 1, level: 0, over: 0.02, plate: 0.015, reach: 1.5, near: 0.8, own: 0, lie: 0.8, loose: 0.2 }, boughs: { share: 1, apart: 0.15, keep: 1, back: 0.06, from: 0.24, full: 0.45, flat: 1, level: 0, over: 0.02, plate: 0.03, reach: 1.5, near: 0.8, own: 0, lie: 0.8, loose: 0.2, fan: 0.3, stray: 0.1, lean: 0.15, sag: 0.15, notch: 0.08, edge: 0.55, wave: 0.05, waves: [[1, 1], [2, 0.8], [3, 0.5]], drift: [2.5, 4], hold: [0.41, 0.45], proud: [0.02, 0.14] }, size: { by: 1.095, upTo: 0.86, reach: [[6, 0.62], [7.5, 0.764]], edge: [[6, 0.0965], [7.5, 0.0888]], droop: 1, clear: 0.2, near: [[6, 0.2423], [7.5, 0.281]] }, lap: { arch: 0.1, crest: 0.6, lie: 0, spread: 0.3, cup: 0.1, roll: 50 }, topOrder: { from: 0.725, whorl: [45, 54], under: [35, 49], long: [0.095, 0.1], turn: 0.04, round: [0.72, 0.76] }, drawIn: 1, shootMost: 0.17, leaderRound: 3, youngThick: 0.5, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.137, 0.146, 0.134] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
     forked: true,
     /**
      * How the forked fir chooses its hang points (kit/REQUESTS.md, row 97): the places with the most free air before
@@ -512,6 +562,158 @@ export const lookSettings = {
     missing: 0.04,
     stemRadius: [0.0017, 0.0014],
     budRadius: 0.0027,
+    /**
+     * The make of a young shoot (the look word `shoot`, a trial that is off), read off T1's top whorl, T1c and S1e.
+     * What costs no triangle. lift is how far the main shoot of a twig rises off its own wood toward its tip, as a
+     * share of its length: as it stands the share is 0.06, and the twig's stem stands beside the limb it grows on as
+     * a second stem. ownMake keeps every needle, stem and bud at its own make on a shoot of any length: as it stands
+     * a short shoot is the model pressed together along its length, so its needles stand farther out the shorter it
+     * is. sweep is how far a needle leans away from its shoot at the shoot's base and at its tip, and sweepJitter how
+     * much one needle's lean differs from the next, in degrees (as it stands 64 and 50, and 24): T1's young shoots
+     * carry a neat brush that leans toward the tip, T1c's spray stands wider. topLean is how many degrees more the
+     * needles of an upright young shoot of the top lean toward its tip (where the look word `whorl` stands them all
+     * round the stem). woodPool is the share of a bulb's light the young wood of the top takes: S1e shows no pale wood under its
+     * bulbs. budShine is the share of a bud's gloss that is left: a bud is matt scales, not a bead.
+     * With one stem a twig's own stem lies in the young wood of the top, so there it takes that wood's colour
+     * and the same share of a bulb's light, and the top's shoots stay the pale tan they are in T1.
+     * What costs triangles. dense is how many times the needles of a length each level carries (full, lighter,
+     * thin). buds is how many buds stand at a tip on the lighter level (the full level has three), and budSides how
+     * many sides and rings each of the two smaller ones has there. It is 1, as it stands with the word off: the
+     * cluster of three was shown and thrown back, since it read as a lump and cost as much as the needles.
+     */
+    /**
+     * The pale line down a far shoot (the look word `midrib`, a trial that is off; a study on one bough): on T1 a
+     * shoot seen from over it is a flat comb parted along its top, and the stem shows as a pale line from foot to
+     * tip. part is how far to each side of the stem's line the far shoot's picture from above holds no needle, in
+     * metres; wide is how many times its own radius the stem is drawn at there; stem is the line's colour and line
+     * how much of it shows. Three were drawn: this one, the line at the stem's own width and a little paler than
+     * the stem of a far shoot is today; one as wide but paler still (stem 0.2, 0.155, 0.105), paler than T1's own
+     * tan; and one wider as well (part 0.0022, wide 1.3), which read as straw.
+     */
+    midrib: { part: 0.0017, wide: 1, stem: [0.15, 0.11, 0.075] as Rgb, line: 1 },
+    /**
+     * The far shoot's two cards lit by one rule (the look word `farlight`, a trial that is off). `round` is the
+     * share of an under side's light taken as a half round takes it, the rest as a flat face by its facing: a
+     * needle's under side is flat between its two lower corners, 0.7 of its breadth (the needle's own section),
+     * and round at its edges. `through` is how far the flat card lets a lamp behind it through by the upright
+     * card's rule (0 its own rule, 1 the upright card's).
+     */
+    farLight: { round: 0.3, through: 0 },
+    /**
+     * The tuft under a topper (the look word `tuft`, a trial that is off; the seat's third variant). On S1e the
+     * star's sleeve stands in a fine dense tuft: no bare stick shows under it, and the top whorl is full. The tuft
+     * is drawn only, and only while a topper stands on the tree: the growth, the strand and the hang points do not
+     * know it, it casts no shade, and with no topper the tree is drawn as with the word off. Every shoot of it is
+     * a twig of the drawing's own (src/world/tree/fraser.ts, tuftTwigs), no longer than the top whorl's.
+     * leader clothes the leader from the top whorl to the sleeve's foot: short shoots that lie in its skin, one
+     * every `every` metres up it, each `long` metres and turned on round it by the golden angle; `sunk` is how far
+     * under the skin a shoot's line lies, so that its stem is hidden and only its needles stand out of the bark.
+     * seat is the ring of short shoots that stand out from the leader just under the sleeve's foot: how many, how
+     * long each is, how far off the leader's line it leans (degrees), how far under the foot the highest of them
+     * begins and how far under that each next one begins.
+     * whorl is the shoots the top whorl gains, each set where the widest gap between its neighbours is: how many;
+     * between which two shares of the whorl's own shoot they are long; between which two angles they rise
+     * (degrees), the higher ones steeper; up to what share of the way from the whorl to the sleeve's foot they
+     * begin; how far the outer half of a shoot turns up (degrees).
+     * again is how many times more each twig of the whorl's shoots, its own and the gained ones, is laid in its
+     * place, needles only, so that its needles stand closer.
+     * clear and over are the room a sleeve needs: within `clear` metres of the leader's line nothing of the tuft
+     * stands over the sleeve's foot (the widest sleeve's lip is 0.0235), and outside it a needle may stand `over`
+     * metres past the foot, beside the sleeve.
+     */
+    tuft: {
+      leader: { every: 0.01, long: 0.05, sunk: 0.002 },
+      seat: { count: 6, long: 0.03, lean: 50, under: 0.02, step: 0.004 },
+      whorl: { count: 5, long: [0.5, 0.8] as readonly [number, number], rise: [42, 58] as readonly [number, number], upTo: 0.2, turn: 8 },
+      again: 1,
+      clear: 0.025,
+      over: 0.008,
+    },
+    /**
+     * The needle's own make on the near levels (the look word `needle`, a trial that is off), by the numbers read
+     * off T1c on sheet M4. The far shoot's picture is not touched: it is traced from the needles as they stand.
+     * No part of it costs a triangle.
+     * rings is where the rings of a full needle sit along it and how wide it is at each (shares of its width):
+     * T1c's needle keeps its width from a short pale pad at its foot to a blunt round end; tipOut is how far past
+     * the last ring the middle of the end stands, in half widths (as it stands the middle sits back, a notch).
+     * flat is the same for the lighter needle's three rows. long is the length (T1c's 145 to our 170) and wide
+     * the width, as shares of what stands (11.5 to 1 with them).
+     * stem is how many times its radius a shoot's stem has: two needle widths across on T1c's young shoot. The
+     * stem as it stands is nearly that already (22 px in the close spray's frame to T1c's 24): what read as one
+     * width on sheet M4 was the half of it the needles lying over it left open.
+     * sweep is how far a needle leans off its shoot at the shoot's foot and at its tip (degrees; about 60 on
+     * T1c's young shoot), sweepJitter how much one differs from the next. One model serves shoots of every age,
+     * so the 72 of T1c's grey wood is not made. topAlong, topOver and topPart are the same three numbers as the
+     * make's own: under the word no needle lies along the stem or over it, and the needles of the top lean to
+     * their own sides, so the stem shows down the parting from above (the near shoot's midrib).
+     * cup brings the last needles up about the bud: from which share of the shoot's length on, how far off the
+     * shoot the last of them leans (degrees), what share of its length it keeps, how far it reaches round
+     * the top of the shoot again (0 parted as the rest, 1 all round), and how hard they are drawn up toward the
+     * shoot's end (1 where they stand; 2 leaves the first of them and brings the rest up by the square), so the
+     * bud sits down among needles. No needle is added.
+     * bud is the lines of scales the drawing gives a bud: how many scales round and along, how dark the line
+     * under a scale's edge is (0: no dark crack) and how much paler the edge of each scale is, so the scales read
+     * as bands across the bud. colour is the bud's own, set by measure on T1c's buds (hue 23 to 27 degrees);
+     * long is how many times its radius half the bud's length is (the make has 1.25, nearly a ball) and taper how
+     * much narrower it grows to its tip, an egg; sides are how many sides and rings the middle bud of the full
+     * level has, and the two beside it (the make has 7 and 5, 5 and 3: flat sided). It keeps the shoot word's
+     * matt finish.
+     * scar is the stem's skin: the dark scars of the make stand on a square grid and show as a chequer on a
+     * wider stem, so under the word the skin is mottled instead: how many patches along a metre and round, and
+     * how dark the darkest is.
+     * section is the blade's cross section: the make's top is flat over half the width and its shoulders roll over
+     * the rest, so a needle is lit as a rod. top and under are the shares of the half width over which the upper
+     * and the under side are flat; lean and underLean are how far the facing leans at their corners (the upper
+     * side leans in to its middle, a shallow groove; the under side leans out, a keel).
+     * shine is the upper side's pale line and edge: line is between which two shares of the half width, out from
+     * the middle, the line dies away (the make has 0.1 and 0.38, a stripe over a third of the width); lineShare is
+     * the share of the make's stripe it keeps, and lineGloss the share of the plain shine the line keeps (the face
+     * beside it keeps 0.3 of it, as in the make); edge is from which share of the half width the face grows lighter
+     * toward its edge, and by how much.
+     */
+    needleMake: {
+      rings: [[0, 0.78], [0.1, 1], [0.55, 1], [0.95, 1], [1, 0.62]] as readonly (readonly [number, number])[],
+      tipOut: 0.25,
+      flat: [[0, 0.8], [0.5, 1], [1, 0.8]] as readonly (readonly [number, number])[],
+      long: 0.853,
+      wide: 0.89,
+      stem: 1.1,
+      sweep: [65, 57] as readonly [number, number],
+      sweepJitter: 16,
+      topAlong: 0,
+      topOver: 0,
+      topPart: 1,
+      cup: { from: 0.8, lean: 24, long: 0.55, round: 1, up: 2 },
+      bud: { round: 2, along: 4, line: 0, edge: 0.3, colour: [0.162, 0.1, 0.071] as Rgb, long: 1.5, taper: 0.3, sides: [10, 6, 8, 4] as readonly [number, number, number, number] },
+      scar: { along: 90, round: 7, dark: 0.22 },
+      section: { top: 0.86, under: 0.8, lean: 0.06, underLean: 0.3 },
+      shine: { line: [0.05, 0.2] as readonly [number, number], lineShare: 0.3, lineGloss: 0.72, edge: [0.78, 0.5] as readonly [number, number] },
+    },
+    /**
+     * The bud of a young shoot under the word `shoot`, at no triangle. budColour is its colour, the matt brown of
+     * T1c's tips: a bud is seen as a body only close, so the close picture sets it. What reads pale at the tips of
+     * T1's top whorl is the tuft about the bud, scale ends and needle ends, and that is for the make of the
+     * needles to give, not for the paint. budKnot is how many times its own radius the one bud of the lighter
+     * level is. It stands at 1: at 1.6 the bud read as a cork beside a bulb in the film.
+     */
+    shootMake: { lift: 0, ownMake: true, sweep: [64, 50], sweepJitter: 24, topLean: 14, woodPool: 0.4, budShine: 0.2, dense: [1, 1, 1.3], buds: 1, budSides: [4, 3], budColour: [0.16, 0.115, 0.07] as Rgb, budKnot: 1 },
+    /**
+     * The least level the fire's own lamp is drawn at on the fir while the room's fire burns, whatever the lamps
+     * (kit/REQUESTS.md row 106, setRoomLight in src/world/tree/roomLight.ts). It is the level the scene hands the
+     * fir at the page's Evening lamps with the fire lit and a real strand on the tree (0.6136 by the scene's rule:
+     * the room's level at 62 lamps times 0.9, and 0.04, and the fire's 0.06), held just under it, so from Evening
+     * up the picture is as it was to the last bit, and under it the fire's side of the fir stays lit as the cloth
+     * and the gifts at its foot do (trimSettings.light.fire). Read only where a scene hands the fire by name.
+     */
+    fireLeast: 0.613,
+    /**
+     * The young limb wood at the top (the look word `topwood`, a trial that is off): the make draws the limbs of
+     * the top whorls pale and tan (the bark's youngWood) and gives them a bulb's whole light, so under the bulbs
+     * they stand as pale sticks, where S1e's top shows no wood. Under the word that wood has the twig stem's
+     * brown (colour.stem), times tone, and takes the share pool of a bulb's light. The limbs alone: no needle and
+     * no twig is touched.
+     */
+    topWood: { tone: 1, pool: 0.2 },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },
@@ -728,6 +930,12 @@ export const lookSettings = {
    */
   heroTriangles: 114709,
   /**
+   * The same limit with the trial word size on, under the words fraser,lights,boughs,size and no other: the wider
+   * crown draws every one of its shoots, none left out, so the hero has a second number for that word. The first
+   * number holds with the word off as before.
+   */
+  heroTrianglesSize: 117495,
+  /**
    * The whole tree study is exposed this much more than the spray study, as the photograph T1 is exposed
    * more than the close photograph T1c: the same lights, each this many times stronger. Only that study reads it.
    */
@@ -790,8 +998,11 @@ export const lookSettings = {
    * level direction it points nearest to: x to the right, z to the camera); rows is the
    * height of its picture in points at the tree study's own scale, and treeRows the height of the tree study's
    * picture, so the limb is as large as it is there. Drawn three times as large it is the same lens on more points.
+   * fan is the study's own shaping of that limb when asked (the word flat): hold is the share of its rise out of
+   * the fan's plane that is taken away, taper the share of its length a side shoot at the limb's tip keeps. step
+   * is how far to the side the lens stands for each step asked (the words step1, step2), in metres.
    */
-  limbStudy: { height: 0.45, band: 0.06, toward: [-0.7, 0.7], rows: 300, treeRows: 1200 },
+  limbStudy: { height: 0.45, band: 0.06, toward: [-0.7, 0.7], rows: 300, treeRows: 1200, fan: { hold: 0.8, taper: 0.55 }, step: 0.003 },
   /**
    * The shoot study: one shoot alone, drawn as a far shoot or with its real needles, under one lamp at a time.
    * The light all round it, the lamp's colour, where each lamp stands (metres from the shoot), where the camera
