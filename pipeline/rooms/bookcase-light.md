@@ -344,3 +344,30 @@ f1715 case 53.5 33.1 19.9  whole 83.3 73.1 47.1 step +1.49 +0.65 +0.73
 f1716 case 54.7 33.4 20.5  whole 83.3 72.7 47.1 step +1.19 +0.36 +0.59
 f1717 case 56.7 34.8 21.6  whole 83.1 72.2 47.0 step +1.98 +1.34 +1.11
 ```
+
+A fixed box is no measure there: the lens draws back and to the right, and the mantel and the lit stone come
+into the box from 1719 (its mean climbs 7 to 9 a frame from books and stone entering, not from light). The
+measure that stands follows one patch of books (90 by 90 dots of the second shelf, found again in each next
+frame by its own pattern), frames 1705 to 1722, MEASURED:
+
+```
+f1705 patch at 20 195  books 42.0 26.5 19.7
+f1706 patch at 30 196 (match 0.997)  books 42.4 26.8 19.8  step +0.40 +0.28 +0.12
+f1707 patch at 40 197 (match 0.997)  books 42.8 27.1 19.9  step +0.40 +0.27 +0.11
+f1708 patch at 50 198 (match 0.997)  books 43.3 27.4 20.0  step +0.50 +0.30 +0.12
+f1709 patch at 60 199 (match 0.996)  books 43.9 27.8 20.2  step +0.61 +0.39 +0.19
+f1710 patch at 70 200 (match 0.994)  books 44.5 28.1 20.4  step +0.65 +0.38 +0.18
+f1711 patch at 79 201 (match 0.993)  books 45.5 28.8 20.7  step +0.93 +0.71 +0.32
+f1712 patch at 88 201 (match 0.993)  books 46.0 29.3 20.9  step +0.50 +0.43 +0.16
+f1713 patch at 97 201 (match 0.994)  books 46.4 29.6 21.0  step +0.39 +0.34 +0.15
+f1714 patch at 106 201 (match 0.995)  books 46.5 29.8 21.1  step +0.16 +0.20 +0.07
+f1715 patch at 115 201 (match 0.995)  books 46.7 30.0 21.2  step +0.14 +0.18 +0.08
+f1716 patch at 124 201 (match 0.995)  books 46.8 30.1 21.3  step +0.10 +0.12 +0.08
+f1717 patch at 133 201 (match 0.994)  books 46.9 30.2 21.3  step +0.15 +0.13 +0.07
+f1718 patch at 142 201 (match 0.991)  books 47.2 30.5 21.5  step +0.30 +0.23 +0.16
+f1719 patch at 150 201 (match 0.989)  books 47.4 30.7 21.6  step +0.15 +0.20 +0.07
+f1720 patch at 158 201 (match 0.989)  books 47.7 31.0 21.7  step +0.33 +0.29 +0.12
+f1721 patch at 166 201 (match 0.987)  books 48.2 31.3 21.8  step +0.48 +0.37 +0.13
+f1722 patch at 174 201 (match 0.986)  books 48.8 31.8 22.0  step +0.65 +0.46 +0.16
+largest step of one channel from a frame to the next: 0.93
+```
