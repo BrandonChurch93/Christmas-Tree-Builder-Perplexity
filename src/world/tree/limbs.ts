@@ -113,7 +113,7 @@ void main() {
 export interface BarkLimbs {
   material: THREE.ShaderMaterial;
   setLevel(level: number): void;
-  /** The room's fire by name (row 106): while it burns its own lamp is drawn no darker than fraser.fireLeast. See ./roomLight.ts. */
+  /** The room's fire by name (row 106): while it burns its own lamp is drawn no darker than fraser.fireLeast, and with it out the lamp is out. See ./roomLight.ts. */
   setRoomLight(room: RoomLight): void;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the leader's wood ends there. Nothing: the leader is whole. */
   setTopperFoot(height: number | null): void;

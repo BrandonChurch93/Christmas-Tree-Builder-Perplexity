@@ -28,8 +28,9 @@ export interface BuiltTree extends StandInTree {
    * `lamps` the visitor's lamps as a share, `fire` the room's first switch, 1 on and 0 off. While the fire burns the
    * real fir draws the fire's own lamp no darker than lookSettings.fraser.fireLeast, however low the lamps stand, on
    * its needles and on its bark; every other lamp, the sky and the bulbs keep what setLevel says. The lamps' share
-   * is held and not used: the level told by setLevel carries it already. With the fire at 0, and until this is first
-   * called, all is as the level says, to the pixel. The stand-in tree answers and does nothing.
+   * is held and not used: the level told by setLevel carries it already. With the fire at 0 the fire's lamp is out
+   * on the fir: a fire that is not burning lights nothing. Until this is first called all is as the level says, to
+   * the pixel. The stand-in tree answers and does nothing.
    */
   setRoomLight(room: RoomLight): void;
 }

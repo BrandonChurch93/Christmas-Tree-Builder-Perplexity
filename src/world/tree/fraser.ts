@@ -888,7 +888,7 @@ export interface FraserTwigs {
   /** The crown's own shade, for whatever else stands in it (the limbs): how much of each light and of the sky arrives. */
   shade: ShadeTextures;
   setLevel(level: number): void;
-  /** The room's fire by name (row 106): while it burns its own lamp is drawn no darker than fraser.fireLeast. See ./roomLight.ts. */
+  /** The room's fire by name (row 106): while it burns its own lamp is drawn no darker than fraser.fireLeast, and with it out the lamp is out. See ./roomLight.ts. */
   setRoomLight(room: RoomLight): void;
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
