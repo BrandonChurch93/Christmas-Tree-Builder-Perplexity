@@ -15,12 +15,17 @@ export interface TwigLevelRule {
 /**
  * The real parts that can be switched on while the page draws stand-ins by default, and after them the trials: a
  * trial is a variant of a real part that is shown and not yet kept. The word `all` does not switch a trial on; only
- * its own name does (?look=fraser,lights,boughs).
+ * its own name does (?look=fraser,lights,boughs). A trial that is kept (LOOK_KEPT) is on without being named.
  */
 export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
 export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow'];
-const switchedOn = new Set<LookPart>();
+/**
+ * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
+ * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
+ */
+export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
+const switchedOn = new Set<LookPart>(LOOK_KEPT);
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
 export function setLook(part: LookPart, on: boolean): void {
@@ -33,13 +38,17 @@ export function lookOn(part: LookPart): boolean {
   return switchedOn.has(part);
 }
 
-/** Reads the switches from a page address: ?look=fraser, ?look=lights, a comma list, or ?look=all. */
+/**
+ * Reads the switches from a page address: ?look=fraser, ?look=lights, a comma list, or ?look=all. A word with a
+ * minus before it is switched off (?look=fraser,lights,-glow): so a kept trial can be left out for a comparison.
+ */
 export function lookFromAddress(search: string): void {
   const asked = new URLSearchParams(search).get('look');
   if (!asked) return;
   const names = asked.split(',').map((n) => n.trim());
   for (const part of LOOK_PARTS) if (names.includes('all') || names.includes(part)) switchedOn.add(part);
   for (const part of LOOK_TRIALS) if (names.includes(part)) switchedOn.add(part);
+  for (const part of [...LOOK_PARTS, ...LOOK_TRIALS]) if (names.includes(`-${part}`)) switchedOn.delete(part);
 }
 
 /**
@@ -389,7 +398,7 @@ export const lookSettings = {
      */
     carry: { fade: 0.6, reach: 0.6, needle: 0.5, through: 0.3 },
     /**
-     * The seat (the look word `seen`, a trial that is off; H8's first variant): each bulb seated where it is
+     * The seat (the look word `seen`, kept and on by decision (95); H8's first variant): each bulb seated where it is
      * seen. The count of bulbs stays and so does the wire. These numbers take the place of the lay's own `seen`
      * (laySeen()): with `turned` the hand turns each bulb to a side of its wire where it has a clear level line
      * out of the tree, straight away from the trunk or to a side of that by one of `sides` (radians), when there
@@ -397,7 +406,7 @@ export const lookSettings = {
      */
     seenTrial: { turned: true, sides: [0.5, 1.0] as number[] },
     /**
-     * The face (the look word `face`, a trial that is off; H8's second variant, standing on the seat): more of
+     * The face (the look word `face`, kept and on by decision (95); H8's second variant, standing on the seat): more of
      * the bulbs out at the tips where a lens sees them, so that the face of the tree between its middle and its
      * edge is not thinner in bulbs than the edge. The count of bulbs stays. `walk` takes the place of the walk's
      * own numbers of where the hand sets the wire down (layStops()): nine places in ten near the tips, and those
@@ -409,7 +418,7 @@ export const lookSettings = {
       seen: { hidden: 0.05 },
     },
     /**
-     * The spot (the look word `glow`, a trial that is off; H8's third variant): a far bulb's glass is drawn
+     * The spot (the look word `glow`, kept and on by decision (95); H8's third variant): a far bulb's glass is drawn
      * `swell` times as wide and as long as it is, as bright as it was, while it is under `from` pixels wide in the
      * picture; from there it comes back to its own size, which it has at `whole` pixels. So a far bulb sends more
      * light to the lens and to the halo round it, as a small hot source does in a lens, and a near one is the glass
