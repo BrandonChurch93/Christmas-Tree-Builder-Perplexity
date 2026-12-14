@@ -263,9 +263,22 @@ export const PICKING_SHOT = 'S07';
 export const FIRST_SHOT = 'S06';
 
 // ---- S06's first ball, by rule (the lead's rulings of 12:05 AM, 12:39 AM and 1:03 AM MT, Dec 13).
-/** The first ornament of the film is the Small red ball in its mirror finish. */
+/**
+ * The first ornament of the film is a red ball in its mirror finish: the smallest such ball the design hangs
+ * (`firstSize`; the lead's decision (301) of Dec 14: the rule reads the size from the design and holds no value of
+ * a theme, so a theme whose kinds are Large, which hangs no Small ball, still has its first ball).
+ */
 export const FIRST_FINISH = 'Mirror';
-export const FIRST_SIZE = 'Small';
+/** True for a ball the film's first may be: a glass ball, red, in its mirror finish, of any size. */
+export function firstKind(o: Pick<Ornament, 'design' | 'colour' | 'finish'>, cat: Catalogue): boolean {
+  return familyOf(o.design, cat) === BALL_FAMILY && o.colour === FIRST_COLOUR && o.finish === FIRST_FINISH;
+}
+/** The size of the film's first ball in a design: the smallest its red mirror balls have (the catalogue's sizes run from small to large); null where it hangs none. */
+export function firstSize(design: Pick<Design, 'ornaments'>, cat: Catalogue): string | null {
+  let least = Infinity;
+  for (const o of design.ornaments) if (firstKind(o, cat)) least = Math.min(least, cat.ornamentSizes.indexOf(o.size));
+  return Number.isFinite(least) && least >= 0 ? cat.ornamentSizes[least]! : null;
+}
 /**
  * The places the film names for its two balls (the lead's decision (125) of 9:36 PM MT, Dec 13): the middle of the
  * ball as it is drawn, in the scene's own measures, metres from the foot of the tree, in which every room is stood.
@@ -400,7 +413,7 @@ const mm = (m: number): string => `${(m * 1000).toFixed(0)} mm`;
 
 /**
  * The film's design with its first ball held to the film's place (FIRST_PLACE; the lead's decision (125)). The ball
- * is the design's own Small red mirror ball that hangs nearest the place, and it hangs at the open hang place
+ * is the design's own red mirror ball of the smallest size it hangs (firstSize), the one nearest the place, and it hangs at the open hang place
  * nearest the place. A place is open to it where nothing that is not an ornament stands in its way by the hang rule
  * (inTheWay: the strand's wire, the trunk, the base, a gift, the garland as its beads rest), where its hook finds a
  * stem (`hookSeats`: a real ball's hook is seated by the dressing's own answer; a stand-in hangs at any point) and
@@ -422,14 +435,15 @@ export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSe
     return seat;
   };
   const tree = treeOf(design.species, design.heightFt, seed);
-  const smalls = design.ornaments.filter((o) => familyOf(o.design, cat) === BALL_FAMILY && o.colour === FIRST_COLOUR && o.finish === FIRST_FINISH && o.size === FIRST_SIZE);
+  const size = firstSize(design, cat);
+  const smalls = design.ornaments.filter((o) => firstKind(o, cat) && o.size === size);
   let pick: Ornament | null = null;
   let pickFar = Infinity;
   for (const o of smalls) {
     const far = farFrom(tree, o, FIRST_PLACE);
     if (far < pickFar || (far === pickFar && pick !== null && o.at < pick.at)) { pick = o; pickFar = far; }
   }
-  if (!pick) return done(null, 'first ball: the design hangs no Small red mirror ball; nothing is moved');
+  if (!pick) return done(null, 'first ball: the design hangs no red mirror ball; nothing is moved');
   const own = pick;
   const turn = (at: number): number => firstTurn(tree, at, own.size);
   const around = aroundFor(design, seed);

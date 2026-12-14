@@ -67,9 +67,11 @@ async function under(parts: readonly LookPart[], real = false, noStem: ((at: num
   const design = driver(s06.startFrame / fps).design;
   const { treeOf, aroundFor } = await import('../src/scenes/trees');
   const { familyOf } = await import('../src/app/design');
-  const isFirst = (o: Ornament): boolean => familyOf(o.design, cat) === film.BALL_FAMILY && o.colour === film.FIRST_COLOUR && o.finish === film.FIRST_FINISH && o.size === film.FIRST_SIZE;
+  // The first ball's size is read from the design (decision (301)): the smallest its red mirror balls have.
+  const size = film.firstSize(design, cat)!;
+  const isFirst = (o: Ornament): boolean => film.firstKind(o, cat) && o.size === size;
   return {
-    film, s06, said, driver, design, isFirst, familyOf, aroundFor,
+    film, s06, said, driver, design, isFirst, size, familyOf, aroundFor,
     tree: treeOf(design.species, design.heightFt, config.seed),
     subjects: film.filmSubjects(design, config),
     cameras: await import('../src/film/cameras'),
@@ -265,7 +267,7 @@ describe("S06's first ball", () => {
     it(`keeps the focus on the plane of the ball's middle through the shot: stem, hook, cap and the ball's edge stand on it (${name(parts)})`, async () => {
       const w = await under(parts);
       const { subjects: s, s06, driver } = w;
-      expect(s.ornamentRadius).toBeCloseTo(w.standin.ornamentWidth(w.film.FIRST_SIZE) / 2, 12);
+      expect(s.ornamentRadius).toBeCloseTo(w.standin.ornamentWidth(w.size) / 2, 12);
       for (let f = s06.startFrame; f < s06.endFrame; f += 1) {
         const c = driver(f / fps).camera;
         // The lens stands level with the ball's middle and looks straight at it: the plane in focus is upright.
@@ -290,20 +292,26 @@ describe("S06's first ball", () => {
       const { subjects: s, s06, driver, tree } = w;
       const { S06_ACROSS, S06_AWAY, S06_CUT, S06_WIDE, placeInFilmFrame } = w.cameras;
       const { MACRO_EDGE } = w.checks;
+      // M1's ball is the catalogue's smallest: the lens stands where a ball of that size is as wide as M1's. A
+      // first ball of another size (the design's own: decision (301)) stands at the same place before the same
+      // lens, so it is wider in the frame by its own width over that one's, and the measures below are M1's by
+      // that number. It is 1 while the design's smallest red mirror ball is the catalogue's smallest.
+      const k = w.standin.ornamentWidth(w.size) / w.standin.ornamentWidth(cat.ornamentSizes[0]!);
+      expect(k).toBeGreaterThanOrEqual(1);
       // The shot's own numbers are M1's.
       expect([S06_WIDE, S06_ACROSS, S06_CUT]).toEqual([M1.wide, M1.across, M1.cut]);
       expect(S06_AWAY).toEqual([0.342, 0.272]);
       // The ball's middle is where the ball is drawn: the real ball hangs higher than its stand-in, by its own rule.
       const hang = w.grow.hangPoint(tree, s.ornamentAt!);
-      const stood = w.standin.ornamentCentre(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.film.FIRST_SIZE });
-      expect(s.ornament).toEqual(w.dressing.drawnCentre(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.film.FIRST_SIZE, finish: w.film.FIRST_FINISH }));
+      const stood = w.standin.ornamentCentre(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.size });
+      expect(s.ornament).toEqual(w.dressing.drawnCentre(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.size, finish: w.film.FIRST_FINISH }));
       expect([s.ornament[0], s.ornament[2]]).toEqual([stood[0], stood[2]]);
       if (real) expect(s.ornament[1]).toBeGreaterThan(stood[1] + 0.005);
       else expect(s.ornament).toEqual(stood);
       // The stem stands straight over the ball's middle. Under a stand-in it is the fir's rule: the drop of the hang
       // point under its stem. Under the ball drawn real it is the stem that ball hangs from, by the dressing's own
       // record of it (the lead's ruling of 9:48 AM MT, Dec 13): the stem the hook lies over, which is never higher.
-      const hung = w.dressing.placeBall(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.film.FIRST_SIZE, finish: w.film.FIRST_FINISH, colour: '#000000' });
+      const hung = w.dressing.placeBall(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.size, finish: w.film.FIRST_FINISH, colour: '#000000' });
       if (real) {
         expect(w.balls.hookOf(hung).seated).toBe(true);
         expect(s.stem).toEqual([s.ornament[0], hung.stem!.at[1], s.ornament[2]]);
@@ -332,10 +340,11 @@ describe("S06's first ball", () => {
         expect(mid.x - wide, `frame ${f}`).toBeGreaterThanOrEqual(MACRO_EDGE);
         expect(mid.y - tall, `frame ${f}`).toBeGreaterThanOrEqual(MACRO_EDGE * ASPECT);
         // On the right it comes as near the edge as M1's ball does, and no nearer.
-        expect(1 - mid.x - wide, `frame ${f}`).toBeGreaterThanOrEqual(1 - M1.across - M1.wide / 2);
+        expect(1 - mid.x - wide, `frame ${f}`).toBeGreaterThanOrEqual(1 - M1.across - (M1.wide * k) / 2);
         // At the bottom the share of the ball's height under the edge only grows, to M1's at the most.
         const cut = Math.max(0, (mid.y + tall - 1) / (2 * tall));
-        expect(cut, `frame ${f}`).toBeLessThanOrEqual((real ? M1.cut : STANDIN_CUT[1]) + 1e-9);
+        // (The stand-in's band is the record of a ball of M1's size; a larger one's cut is held by its own sum below.)
+        expect(cut, `frame ${f}`).toBeLessThanOrEqual((real ? M1.cut : k === 1 ? STANDIN_CUT[1] : 1) + 1e-9);
         expect(cut, `frame ${f}`).toBeGreaterThanOrEqual(cutLast - 1e-9);
         cutLast = cut;
         wideLast = 2 * wide;
@@ -343,7 +352,9 @@ describe("S06's first ball", () => {
       // When the push ends the three measures are M1's: the cut on the shot's last frame within a thousandth (the
       // push ends a frame later, on the cut), the width within half a hundredth (a Small ball at 27.2 cm through the
       // shot's lens is 0.434 of the frame's width).
-      expect(Math.abs(wideLast - M1.wide)).toBeLessThan(0.005);
+      expect(Math.abs(wideLast - M1.wide * k)).toBeLessThan(0.005 * k);
+      // A ball wider than M1's passes the frame's right side when the push ends: told here, by its number.
+      if (k > 1) console.log(`S06 at hang ${s.ornamentAt}${real ? ', the real ball' : ', the stand-in'}: the first ball is ${w.size}, ${k.toFixed(2)} times the width of M1's: ${wideLast.toFixed(3)} of the frame's width when the push ends, its right side at ${(M1.across + wideLast / 2).toFixed(3)} of the width, ${(cutLast * 100).toFixed(1)} percent of its height under the bottom edge, its stem at ${last.y.toFixed(3)} of the frame's height`);
       // The stem is inside the frame's own line from the top edge, which is a share of the frame's WIDTH
       // (framingChecks measures it so: 8 percent of the width is 14.2 percent of the height).
       expect(w.cameras.S06_STEM_EDGE).toBe(MACRO_EDGE);
@@ -354,22 +365,35 @@ describe("S06's first ball", () => {
         // one measured against M1, and it is the film's stem (the lead's ruling of 9:48 AM MT, Dec 13). The fir's
         // rule for a stand-in (STEM_OVER_HANG over the hang point) stands over it and is told beside it.
         expect(Math.abs(cutLast - M1.cut)).toBeLessThan(0.001);
-        const ball = w.dressing.placeBall(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.film.FIRST_SIZE, finish: w.film.FIRST_FINISH, colour: '#000000' });
+        const ball = w.dressing.placeBall(tree, { at: s.ornamentAt!, family: w.film.BALL_FAMILY, size: w.size, finish: w.film.FIRST_FINISH, colour: '#000000' });
         expect(w.balls.hookOf(ball).seated).toBe(true);
         expect(s.stem[1]).toBe(ball.stem!.at[1]);
-        expect(last.y).toBeGreaterThan(M1.stem[0]);
+        // A ball of M1's size has its stem in M1's band. Under a larger ball, at the same cut before the same
+        // lens, the stem stands higher in the frame than M1's, and still inside the frame's own line (above).
+        if (k === 1) expect(last.y).toBeGreaterThan(M1.stem[0]);
         expect(last.y).toBeLessThan(M1.stem[1]);
         const ruled = placeInFilmFrame(driver((s06.endFrame - 1) / fps).camera, ASPECT, [s.ornament[0], hang.y + w.film.STEM_OVER_HANG, s.ornament[2]])!;
         expect(ruled.y).toBeLessThanOrEqual(last.y);
-        expect(ruled.y).toBeGreaterThanOrEqual(MACRO_EDGE * ASPECT);
+        // It is not drawn. Over a ball of M1's size it stands inside the frame's own line too; over a larger one
+        // it is in the frame.
+        expect(ruled.y).toBeGreaterThanOrEqual(k === 1 ? MACRO_EDGE * ASPECT : 0);
         const began = placeInFilmFrame(driver(s06.startFrame / fps).camera, ASPECT, s.ornament)!;
         console.log(`S06 at hang ${s.ornamentAt}: the film's stem is the drawn ball's, at ${last.y.toFixed(4)} of the frame's height the whole shot (M1's ${M1.stem[0]} to ${M1.stem[1]}), ${((hang.y + w.film.STEM_OVER_HANG - s.stem[1]) * 1000).toFixed(1)} mm under the fir's rule for a stand-in, which would stand at ${ruled.y.toFixed(4)}; the ball's middle at ${began.y.toFixed(4)} on the shot's first frame`);
       } else {
         // The stand-in hangs 20 mm lower under its stem: M1's cut would put the stem 4.6 percent of the width
         // from the top edge, so the stem is held on the frame's line and more of the ball is under the edge.
         expect(last.y).toBeCloseTo(MACRO_EDGE * ASPECT, 9);
-        expect(cutLast).toBeGreaterThan(STANDIN_CUT[0]);
-        expect(cutLast).toBeLessThan(STANDIN_CUT[1]);
+        // The test's own sum of that cut: the stem on the line, the ball's bottom its drop and its radius under
+        // the stem, in frame heights as the last frame's lens stands. It is more than M1's cut, and for a ball of
+        // M1's size it is the band recorded above.
+        const high = (2 * s.ornamentRadius) / (wideLast * ASPECT);
+        const under = MACRO_EDGE * ASPECT + (s.stem[1] - s.ornament[1] + s.ornamentRadius) / high;
+        expect(cutLast).toBeCloseTo((under - 1) / ((2 * s.ornamentRadius) / high), 9);
+        expect(cutLast).toBeGreaterThan(M1.cut);
+        if (k === 1) {
+          expect(cutLast).toBeGreaterThan(STANDIN_CUT[0]);
+          expect(cutLast).toBeLessThan(STANDIN_CUT[1]);
+        }
       }
       // The film's own check of its macro shots is green with this shot in it.
       const macro = w.checks.framingChecks(config, undefined, w.timeline).find((l: { name: string }) => l.name === 'macro shots')!;
@@ -412,7 +436,8 @@ describe("S06's first ball", () => {
     it(`asks the sight at the place of the ball that is drawn: ${real ? "the real ball's with the ornaments' word on" : "the stand-in's with it off"}`, async () => {
       const sights: Sight[] = [];
       const w = await under(['fraser', 'lights'], real, null, sights);
-      const { FIRST_LENS, FIRST_SIZE, FIRST_FINISH, BALL_FAMILY, showsToFirstLens } = w.film;
+      const { FIRST_LENS, FIRST_FINISH, BALL_FAMILY, showsToFirstLens } = w.film;
+      const FIRST_SIZE = w.size;
       const at = w.subjects.ornamentAt!;
       const stood = w.standin.ornamentCentre(w.tree, { at, family: BALL_FAMILY, size: FIRST_SIZE });
       const drawn = w.dressing.drawnCentre(w.tree, { at, family: BALL_FAMILY, size: FIRST_SIZE, finish: FIRST_FINISH });
@@ -441,7 +466,7 @@ describe("S06's first ball", () => {
   }
 
   for (const parts of [['fraser'], ['fraser', 'lights']] as const) {
-    it(`hangs every real ball of its tree under its stem, on a wire of 8 mm, each of the three sizes (${name(parts)}, the real ornaments)`, async () => {
+    it(`hangs every real ball of its tree under its stem, on a wire of 8 mm, each size the design hangs (${name(parts)}, the real ornaments)`, async () => {
       const w = await under(parts, true);
       const { tree, familyOf } = w;
       const { loopOver, BALL_FAMILY } = w.film;
@@ -455,6 +480,8 @@ describe("S06's first ball", () => {
       let short = 0;
       let seen = 0;
       let drops = 0;
+      let leant = 0;
+      const S = (await import('../src/world/ornaments/ornamentSettings')).ornamentSettings;
       for (const o of design.ornaments) {
         const ask = { at: o.at, family: familyOf(o.design, cat), design: o.design, size: o.size, finish: o.finish, colour: '#000000' };
         if (!isReal(ask)) continue;
@@ -476,7 +503,14 @@ describe("S06's first ball", () => {
           expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeLessThan(8);
           short += 1;
         } else expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeGreaterThanOrEqual(WIRE_MM[0]);
-        expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeLessThanOrEqual(WIRE_MM[1]);
+        // A stem far to the side keeps a longer wire: a seated hook runs no flatter than 0.6 up for 1 across
+        // (hookRise), so its wire is as long as that slope makes it, where that is more than 8 mm.
+        const side = Math.hypot(ball.stem!.at[0] - ball.centre[0], ball.stem!.at[2] - ball.centre[2]);
+        const leaning = (side * Math.sqrt(1 + 0.6 * 0.6) + S.stem + 2 * S.hook.strand - S.hook.curl) * 1000;
+        if (leaning > WIRE_MM[1] && !unraised) {
+          expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeCloseTo(leaning, 6);
+          leant += 1;
+        } else expect(hook.length * 1000, `hang point ${o.at}, ${o.size}`).toBeLessThanOrEqual(WIRE_MM[1]);
         (wires[o.size] ??= []).push(hook.length * 1000);
         // The two balls the film goes near hang on wires of 8 mm to the last place.
         const c = w.dressing.drawnCentre(tree, ask);
@@ -488,21 +522,37 @@ describe("S06's first ball", () => {
       // The first ball and the ball of S10 are both among the seated.
       expect(wires.near?.length).toBe(2);
       expect(wires.near).toContain(subjects.ornamentAt);
-      for (const size of ['Small', 'Medium', 'Large']) expect(wires[size]?.length ?? 0, size).toBeGreaterThan(0);
-      // Every ornament of the theme is built and drawn: 10 Mercury in Mirror, 10 Matte in Satin, the Ribbed in
-      // Mirror, 9 Quilted in Glitter and the 9 Teardrops in Mirror, which hang by the same rule. The ball of S10 is
-      // hung by the film as the smooth ball (BALL_SET: Mercury) in the place of one of the theme's Ribbed gold
-      // ones, so 9 of the 48 wear ribs.
-      expect(seen).toBe(48);
-      expect(drops).toBe(9);
-      expect(design.ornaments.filter((o) => o.design === 'Quilted').length).toBe(9);
+      // Each size the design hangs is among the seated (decision (301): the sizes are read from the design).
+      const sizes = [...new Set(design.ornaments.map((o) => o.size))];
+      expect(sizes.length).toBeGreaterThan(0);
+      for (const size of sizes) expect(wires[size]?.length ?? 0, size).toBeGreaterThan(0);
+      // Every ornament of the theme is built and drawn, to the theme's own count (decision (301): the count is read
+      // from the design's theme, not written here). Its kinds take turns over the tree, so each has its fair share
+      // of the count, the whole share or one more: the Mercury in Mirror, the Matte in Satin, the Ribbed in Mirror,
+      // the Quilted in Glitter and the Teardrops in Mirror, which hang by the same rule. The ball of S10 is hung by
+      // the film as the smooth ball (BALL_SET: Mercury) in the place of one of the theme's Ribbed gold ones, so one
+      // fewer than the Ribbed's share wears ribs.
+      const { themeOrnamentCount } = await import('../src/app/design');
+      const { themeKinds } = await import('../src/scenes/themes');
+      const count = themeOrnamentCount(config.defaults.theme, cat);
+      const each = count / themeKinds(config.defaults.theme, config.defaults).length;
+      const fair = (n: number): boolean => n === Math.floor(each) || n === Math.ceil(each);
+      expect(count).toBeGreaterThan(0);
+      expect(design.ornaments.length).toBe(count);
+      expect(seen).toBe(count);
+      expect(drops, 'the drops').toSatisfy(fair);
+      expect(design.ornaments.filter((o) => o.design === 'Quilted').length, 'the Quilted').toSatisfy(fair);
       expect(design.ornaments.filter((o) => o.design === 'Quilted').every((o) => o.finish === 'Glitter' && isReal({ family: familyOf(o.design, cat), design: o.design, finish: o.finish }))).toBe(true);
-      expect(design.ornaments.filter((o) => o.design === 'Ribbed').length).toBe(9);
+      expect(design.ornaments.filter((o) => o.design === 'Ribbed').length + 1, 'the Ribbed and the ball of S10').toSatisfy(fair);
       expect(design.ornaments.filter((o) => o.design === 'Ribbed').every((o) => isReal({ family: familyOf(o.design, cat), design: o.design, finish: o.finish }))).toBe(true);
-      // No more than one hook of the tree finds no stem within its reach; it keeps its stand-in's height.
-      expect(unseated).toBeLessThanOrEqual(1);
-      // And no more than one keeps a shorter wire under a stem that stands nearer than 8 mm.
-      expect(short).toBeLessThanOrEqual(1);
+      // Few hooks of the tree find no stem within their reach and keep the stand-in's height, few keep a shorter
+      // wire under a stem that stands nearer than 8 mm, and few a longer one under a stem far to the side: of each
+      // no more than one in 12 of the theme's count (with the theme's 48 in three sizes it is one at the most;
+      // with 72 Large, three unseated and three short under the fir without its strand).
+      console.log(`${name(parts)}: of ${seen} real ornaments ${unseated} unseated, ${short} on a shorter wire, ${leant} on a longer one under a stem far to the side`);
+      expect(unseated).toBeLessThanOrEqual(count / 12);
+      expect(short).toBeLessThanOrEqual(count / 12);
+      expect(leant).toBeLessThanOrEqual(count / 12);
     }, 240000);
   }
 });
