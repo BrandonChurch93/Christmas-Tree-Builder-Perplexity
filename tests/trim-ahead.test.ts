@@ -8,10 +8,10 @@ import { drawnTwigs } from '../src/world/tree/fraser';
 import { growTree, reachAt, type GrownTree } from '../src/world/tree/grow';
 import { aheadLeft, aheadNone, aheadStep, setAheadTimer } from '../src/world/trim/beadAhead';
 import { dipLine, dipLineSteps } from '../src/world/trim/beadDip';
-import { beadRest, beadRestSteps, restedBeads, restedBeadsStep } from '../src/world/trim/beadRest';
+import { beadRest, beadRestSteps, laidAsked, restedBeads, restedBeadsStep } from '../src/world/trim/beadRest';
 import { beadKinds, beadRuns } from '../src/world/trim/beadShape';
 import { buildGarland } from '../src/world/trim/build';
-import { garlandPiece, layGarland, layNamedGarland } from '../src/world/trim/standin';
+import { garlandPiece, layGarland } from '../src/world/trim/standin';
 import { setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
 const PIECE = garlandPiece('Crystal Beads');
@@ -33,7 +33,7 @@ function sum(a: Float32Array | Float64Array): number {
 }
 
 /** The places of a tree's beads as restedBeads hands them. */
-const places = (tree: GrownTree, drape: string, rows: number): number => sum(restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', drape, rows), STEP).rest.places);
+const places = (tree: GrownTree, drape: string, rows: number): number => sum(restedBeads(tree, laidAsked(tree, 'Crystal Beads', drape, rows), STEP).rest.places);
 
 /** The rests made ahead of a garland: the other drapes with its rows, then its drape with a row less and a row more. */
 const ahead = (drape: string, rows: number): [string, number][] => [...A.drapes.filter((d) => d !== drape).map((d): [string, number] => [d, rows]), ...A.rows.filter((by) => rows + by >= 1).map((by): [string, number] => [drape, rows + by])];
@@ -46,7 +46,7 @@ describe('the work in parts', () => {
     const crown = { reach: (y: number) => reachAt(tree, y), floor: tree.lowest };
     for (const drape of ['Spiral', 'Swag', 'Cascade']) {
       const hung = drape === 'Swag';
-      const run = hung ? layGarland(tree, 'Spiral', 5, STEP) : layNamedGarland(tree, 'Crystal Beads', drape, 5);
+      const run = hung ? layGarland(tree, 'Spiral', 5, STEP) : laidAsked(tree, 'Crystal Beads', drape, 5);
       const runs = beadRuns(run, STEP);
       const kinds = beadKinds(runs, run.count);
       const whole = beadRest(run, runs, kinds, twigs, crown, false, hung, true);
@@ -108,10 +108,10 @@ describe('the rests made ahead', () => {
       while (aheadStep()) parts += 1;
       expect(parts, species).toBeGreaterThan(40);
       for (const [drape, rows] of ahead('Swag', 5)) {
-        const laid = layNamedGarland(tree, 'Crystal Beads', drape, rows);
+        const laid = laidAsked(tree, 'Crystal Beads', drape, rows);
         // Made already: a step finds nothing left to do, and the answer is the store's own.
         expect(restedBeadsStep(tree, laid, STEP), `${species} ${drape} ${rows}`).toBe(true);
-        expect(restedBeads(tree, laid, STEP), `${species} ${drape} ${rows}`).toBe(restedBeads(tree, layNamedGarland(tree, 'Crystal Beads', drape, rows), STEP));
+        expect(restedBeads(tree, laid, STEP), `${species} ${drape} ${rows}`).toBe(restedBeads(tree, laidAsked(tree, 'Crystal Beads', drape, rows), STEP));
         expect(places(tree, drape, rows), `${species} ${drape} ${rows}`).toBe(places(fresh, drape, rows));
       }
       expect(places(tree, 'Swag', 5), species).toBe(places(fresh, 'Swag', 5));

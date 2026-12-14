@@ -2,14 +2,14 @@
 // (or look=all) and the piece is built (trimSettings.real), and its stand-in (./standin.ts) every other time. The
 // stand-in file itself is not touched by the real pieces, so with the word off nothing moves.
 import type * as THREE from 'three';
-import { beadsNear, restedBeads } from './beadRest';
+import { beadsNear, restedBeads, type Laid } from './beadRest';
 import { BOW_RISE } from './giftBow';
 import type { PackedGift } from './packing';
 import { buildRealBeads } from './realBeads';
 import { buildRealGifts } from './realGifts';
 import { buildRealSkirt } from './realSkirt';
 import { buildRealStar, realStarBox } from './realStar';
-import { baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, GARLAND_PIECES, garlandNear, topperBox, type GarlandPiece, type GarlandRun, type Gift, type StandInPart } from './standin';
+import { baseProfile, buildStandInBase, buildStandInGarland, buildStandInGifts, buildStandInTopper, GARLAND_PIECES, garlandNear, topperBox, type GarlandPiece, type Gift, type StandInPart } from './standin';
 import { realTrimOn, trimSettings } from './trimSettings';
 
 /** True for a base that is drawn as its real piece now. */
@@ -102,7 +102,7 @@ export function buildGarland(tree: Parameters<typeof buildStandInGarland>[0], ga
  * other time the answer is the stand-in's own (garlandNear of ./standin.ts), to the last place. The run is handed
  * as layNamedGarland made it: it says its drape and rows, and the beads of a Swag are found by them.
  */
-export function garlandNearOf(tree: object, run: Pick<GarlandRun, 'pieces' | 'count'> & Partial<Pick<GarlandRun, 'drape' | 'rows'>>, piece: GarlandPiece, room: Parameters<typeof garlandNear>[2], clear: number): boolean {
+export function garlandNearOf(tree: object, run: Laid, piece: GarlandPiece, room: Parameters<typeof garlandNear>[2], clear: number): boolean {
   const real = realTrimOn() && trimSettings.real.garlands.some((name) => GARLAND_PIECES[name] === piece);
   if (!real) return garlandNear(run, piece, room, clear);
   return beadsNear(restedBeads(tree, run, piece.size[0] + piece.gap), room, clear);

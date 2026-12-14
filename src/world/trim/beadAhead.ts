@@ -6,7 +6,7 @@
 // Nothing is worked out another way: it is the same work run to its end (beadRestSteps), so the same places to the
 // bit, made ahead or not, and no place depends on when a part ran. No clock is read. Where there is no page (the
 // tests, the tools under node) nothing runs by itself: the work is done only when aheadStep is called.
-import { restedBeadsStep } from './beadRest';
+import { laidAsked, restedBeadsStep } from './beadRest';
 import { garlandPiece, layNamedGarland } from './standin';
 import { trimSettings } from './trimSettings';
 
@@ -67,10 +67,10 @@ export function restsAhead(tree: Parameters<typeof layNamedGarland>[0], garland:
   for (const other of A.drapes) if (other !== drape) wanted.push([other, rows]);
   for (const by of A.rows) if (rows + by >= 1) wanted.push([drape, rows + by]);
   for (const [itsDrape, itsRows] of wanted) {
-    let laid: ReturnType<typeof layNamedGarland> | null = null;
+    let laid: ReturnType<typeof laidAsked> | null = null;
     waiting.push(() => {
       if (!laid) {
-        laid = layNamedGarland(tree, garland, itsDrape, itsRows);
+        laid = laidAsked(tree, garland, itsDrape, itsRows);
         return false;
       }
       return restedBeadsStep(tree, laid, step);
