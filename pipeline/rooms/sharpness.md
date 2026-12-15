@@ -115,3 +115,28 @@ The baked light at 1024. On the card four sheets are about 16.8 MB against 4.2 M
 set, so it needs bakes again. One texel would still lie over 17 to 30 pixels at the closest view looking up, and
 the unhalved master carries more grain. Two smoother readings of the 512 sheets were named in its place: a smooth
 curve between texels on the ceiling, or a harder smoothing of the ceiling's own piece in the pack. Neither is built.
+
+## The ceiling's cloud, read on Dec 14 (Decisions (364) point 4 and (370))
+
+The closest view looking up at 1440 by 900, ratio 1. The ceiling's part of the picture was laid back into the
+light sheet's own texels by the app's camera, four samples a texel, and one block of bare ceiling read (32 by 48
+texels; a texel lies over 9 to 25 pixels there, 14 in the middle). The picture's unevenness by width, as a share of
+the block's mean light, and the width of its blotches at half height. All MEASURED; the block was not opened drawn.
+
+| band | unevenness | blotch width |
+|---|---|---|
+| under a quarter texel | 1.10% | 0.2 texels (the picture's own grain) |
+| a quarter to a half | 0.25% | 0.6 |
+| a half to 1 | 0.18% | 1.7 |
+| 1 to 2 texels | 0.31% | 4.6 to 4.8 |
+| 2 to 4 texels | 0.58% | 7.2 to 7.4 |
+| 4 to 8 texels | 0.72% | 8.6 to 11.9 |
+
+At 1 to 2 texels there is next to nothing; what is there at the bake's scale is 5 to 12 texels wide. A smooth
+curve between texels would not cure it. The widest bands also hold the light's true fall across the block.
+
+The four sheets themselves, in the ceiling's piece (173 by 212 texels): off a 2 texel smooth the piece stands 0.4
+to 0.6 of one step of the file's 255, and 55 to 80% of neighbouring texels hold the same level. The mean level is
+37 to 86 of 255, so one step is 1.2 to 2.7% of a layer's light. The cloud is the files' own steps (REASONED from
+these numbers). The cure at the next bake is in README.md; the cure at draw time (the mean of a few reads about the
+place, on the ceiling alone) is ordered by Decision (370) point 3 and not built yet.
