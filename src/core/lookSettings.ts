@@ -20,9 +20,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -33,8 +33,15 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * Its eighth word is poolgreen (decision (230), point 2): the hue of the needles beside a bulb, closed at two drawings.
  * Its ninth is bandpaint (decision (261), point 2): the pale line of the needle's under side stands inside its
  * gate only with it.
+ * Its tenth and eleventh are comb and keen (decision (288), points 1 and 2): the fir's sharpness, taken together at
+ * their first try (the far shoot's picture of strokes, and the light sharpening of the finish pass at 0.4).
+ * Its twelfth is spark (decision (306), point 4 (b)): the bulb's form, its third drawing the standing one. At the
+ * first view with 600 bulbs at 16 samples it moves each of the bulbs' five numbers toward the approved picture's
+ * (lit points 260 to 273 against 344, width at half height 8.0 to 7.0 px against 6.2, burnt core 2.8 to 2.6 px
+ * against 1.6, share over 200 6.8% to 5.6% against 4.6%, brightness between 55 to 58 against 63) for 1,200
+ * triangles and one draw call.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -62,8 +69,11 @@ export function lookOn(part: LookPart): boolean {
 export interface HaloNumbers { readonly rows: number; readonly from: number; readonly cap: number; readonly gain: readonly number[]; readonly most: readonly number[] }
 let haloSparked: HaloNumbers | null = null;
 let haloSparkedThird: HaloNumbers | null = null;
-/** Which drawing of the word `spark` stands: 1 as kept by decision (131); 2 and 3 are asked by setSparkDrawing. */
-let sparkDrawing: 1 | 2 | 3 = 1;
+/**
+ * Which drawing of the word `spark` stands: the third (decision (306), point 4 (b)), so the word alone and the word
+ * `all` draw it; the first (decision (131)) and the second are asked by spark:1 and spark:2, or by setSparkDrawing.
+ */
+let sparkDrawing: 1 | 2 | 3 = 3;
 
 /**
  * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
@@ -482,8 +492,14 @@ export const lookSettings = {
      * way lights with an edge `edge` of its length wide. At the level where a place reads no bulb of its own the
      * picture holds each bulb's near light too, from half a cell out.
      * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
+     * `fade` was 0.15 m and is 0.30 by decision (334), point 1: on the first view with the bead string off the
+     * black places of the fir away from its lights (weighted light under 12 of 255) go from 10.7 in 100 to 6.7
+     * (the approved S1e has 4.2), the fir's middle brightness from 55 to 62 (63), its brightest needles from 116
+     * to 120 (143), with as many lit points and the same core. At 0.40 the green goes towards olive and the
+     * bulbs' burnt cores widen. The light and dark inside a shoot is not in this number: 0.214 to 0.227 of the
+     * approved's 0.355 at the page's own pixels, 0.264 to 0.260 of 0.383 at twice them.
      */
-    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
+    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.3, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
     /**
      * The pools (the look word `pools`, a trial that is off): a bulb's near light is thinned by the needles that
      * stand between the bulb and the place it lights, to 1 in e every `fade` metres, as the far light already is
@@ -561,8 +577,8 @@ export const lookSettings = {
        */
       mark: 8,
       /**
-       * Which drawing of the word stands: 1 as kept by decision (131), 2 the second and 3 the third (below),
-       * trials: asked by the word spark:2 or spark:3 in a page's address (setSparkDrawing).
+       * Which drawing of the word stands: 3, the third (below), by decision (306), point 4 (b); 1 as kept by
+       * decision (131) and 2 the second are asked by the word spark:1 or spark:2 in a page's address (setSparkDrawing).
        */
       get variant(): 1 | 2 | 3 {
         return sparkDrawing;
@@ -993,6 +1009,24 @@ export const lookSettings = {
      */
     bandPaint: { between: 0.5 },
     /**
+     * The far shoot's picture as a comb (the look word `comb`: decision (270), point 2 (ii), and (277); on the
+     * kept list by decision (288), with `keen`).
+     * MEASURED on the first view at 1440 by 900 at rest: the needles' own sharpness stood at 0.61 of approved
+     * S1e's, and fell with more samples (0.55 at 16), where real needles on every shoot read 0.86. READ in
+     * src/world/tree/fraser.ts: a far shoot was its mean cover cut by a pattern of dots, which the samples of a
+     * frame add up to a veil; and a needle is 0.5 px wide there, so its rows cannot show as rows.
+     * With the word each smaller size of the picture is traced anew and is no mean of the larger: of the shoot's
+     * own needles it keeps a share, the same needles at every size and fewer at each smaller one, and draws each
+     * kept needle as wide as `least` pixels on the screen at the distance that size is read from, so the rows
+     * stand as strokes one can see. The share kept is found so that the cut leaves the cover the true needles
+     * have, at every size. The card is then cut plainly at `cut` of the cover and by no pattern; the samples of
+     * a frame smooth the strokes' edges and add nothing up to a veil.
+     * across: the picture's places across each view with the word (a power of two, so every size halves evenly).
+     * far: the size of the picture (0 the largest) from which a shoot is too small for strokes: there the pattern
+     * of dots cuts the cover as without the word, and the two cuts pass into one another over one size.
+     */
+    comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
+    /**
      * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
      * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the
      * word needle on: T1c's needle narrows to 0.84 of its middle breadth over the last 8 in 100 of its length
@@ -1362,6 +1396,28 @@ export const lookSettings = {
    * or 2160 rows high. Under `rows` the share is still held, but a bulb smaller than a pixel feeds it less.
    */
   haloOwn: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  /**
+   * The look word `keen` (decision (270), cure (i); on the kept list at this strength by decision (288), with
+   * `comb`): a light sharpening in the finish pass, on the scene's light
+   * before the halo is added, on a frame of any number of samples (src/core/smoothOne.ts, KEEN_GLSL). The common
+   * contrast-adaptive rule: the middle and its four neighbours; each neighbour pulls against the middle by a
+   * weight that the least and the most of the five bound, so nothing is pushed under black, and where the five
+   * reach the bright mark nothing is changed: no pale rim grows round a bulb or a bough.
+   * strength: 0 none, 1 the rule's most (each neighbour pulls a fifth of the middle where the five allow it).
+   * white: the bright mark, the light after the exposure from which a place is bright (a bulb, a bead's glint).
+   * On a frame of one sample a pixel the smoothing has changed is left to the smoothing.
+   * dense (decision (294)): the rule where the canvas holds two real pixels to one CSS pixel of the page, a dense
+   * screen, where a needle is two pixels wide and the same strength shows less. Between a canvas ratio of 1 and
+   * of 2 the strength and the mark run on a straight line (keenRuleAt in src/core/smoothOne.ts); at ratio 1 the
+   * rule is the one above to the last bit, so no frame drawn at ratio 1 moves. With it, by the same share: no
+   * pixel is pushed darker than the darkest of its five (no black dot grows among the needles), and the bright
+   * test reads the brightest of the three colours (an ember is bright in red alone).
+   * Measured on the dense screen's first view at 2880 x 1800, 4 samples (fine detail and depth against the approved
+   * picture's; the hearth's embers moved by over 24 steps; black dots in the fir's box): 0.4 with mark 4 and none
+   * of the three: 0.68, 0.75, 1.3%, 1.37%. 0.7 so: 0.84, 0.96, 5.4%, 1.68%. 0.8 with mark 2 and the three:
+   * 0.83, 0.86, 2.6%, 1.21%. 0.8 with mark 1: 0.83, 0.86, 1.4%, 1.21%: kept. Bars: 0.80, 2%, 1.4%.
+   */
+  keen: { strength: 0.4, white: 4, dense: { strength: 0.8, white: 1 } },
   /**
    * Row 90, way A: a frame of one sample (the live page while it moves) is smoothed in the finish pass, with no
    * buffer and no pass of its own (src/core/smoothOne.ts). `one`: whether it is done (setSmooth, ?smooth=off).

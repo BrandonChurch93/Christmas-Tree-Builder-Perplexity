@@ -1,6 +1,10 @@
 export const WHOLE_WORD: string;
 export const NEEDS_WHOLE: string;
 export function wholeQuery(query?: string): string;
+export const PLAIN_WORD: string;
+export function plainQuery(query?: string): string;
+export function unitsPressedOn(from: string, to: string): boolean;
+export function unitsPressedOff(start: string, back: string): { ok: boolean; written: string };
 export interface BuildKind {
   controls: boolean;
   list: boolean;

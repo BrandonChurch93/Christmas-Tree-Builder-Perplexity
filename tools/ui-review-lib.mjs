@@ -26,6 +26,50 @@ export function wholeQuery(query = '') {
 }
 
 /**
+ * The look word that names the stand-ins whole (src/core/lookSettings.ts, LOOK_PLAIN). THE FLIP (decision (336)):
+ * once a live page with no look word opens on the real units, a tool that means the stand-ins says so.
+ */
+export const PLAIN_WORD = 'look=plain';
+
+/**
+ * A query that says its look. One that names a look is left as written; one with no look word, or with an empty
+ * one, gets look=plain, once, before a design's code where the query ends in one (#d=...).
+ */
+export function plainQuery(query = '') {
+  const text = String(query);
+  const at = text.indexOf('#');
+  const words = (at < 0 ? text : text.slice(0, at)).split('&').filter((w) => w !== '');
+  if (words.some((w) => w.startsWith('look=') && w.length > 'look='.length)) return text;
+  return [...words.filter((w) => w !== 'look' && w !== 'look='), PLAIN_WORD].join('&') + (at < 0 ? '' : text.slice(at));
+}
+
+/** The words of an address, in their order: what stands between the ? and the #. */
+const wordsOf = (address) => (String(address).split('#')[0].split('?')[1] ?? '').split('&').filter(Boolean);
+const isLook = (word) => word === 'look' || word.startsWith('look=');
+
+/**
+ * The Real units switch pressed on, read from two addresses: the one the page stood at and the one it loaded.
+ * look=all stands last, in the place of any look word the address held, and every other word is kept in its order.
+ */
+export function unitsPressedOn(from, to) {
+  return JSON.stringify(wordsOf(to)) === JSON.stringify([...wordsOf(from).filter((w) => !isLook(w)), 'look=all']);
+}
+
+/**
+ * The switch pressed off again, read from the address the walk started from (the stand-ins) and the one the page
+ * loaded. Every other word is kept; the look word is taken off where a page with no look word opens on the
+ * stand-ins, and is look=plain where such a page opens real (THE FLIP, decision (336)). `written` says which.
+ */
+export function unitsPressedOff(start, back) {
+  const look = wordsOf(back).filter(isLook);
+  const written = look.length === 0 ? 'taken off' : look.length === 1 && look[0] === PLAIN_WORD ? PLAIN_WORD : look.join('&');
+  const rest = (address) => JSON.stringify(wordsOf(address).filter((w) => !isLook(w)));
+  const path = (address) => String(address).split('?')[0].split('#')[0];
+  const ok = (written === 'taken off' || written === PLAIN_WORD) && rest(back) === rest(start) && path(back) === path(start) && (String(back).split('#')[1] ?? '') === (String(start).split('#')[1] ?? '');
+  return { ok, written };
+}
+
+/**
  * What a built page holds, read from the text of its scripts: whether the two review controls are in it (the holder
  * they are mounted in, hud-review, is made nowhere else) and whether the address word list is read in it.
  */
@@ -47,11 +91,14 @@ export function buildWords(kind) {
  * page is asked for the whole catalogue and must hold it. A capture, autopilot or probe page is opened as written:
  * those pages hold the whole catalogue in every build. With `whole` false the live page is opened as a visitor
  * meets it, with no word, and must hold the release list.
+ * THE FLIP (decision (336)): the tools were written on the stand-ins, so the live page asked for the whole
+ * catalogue also says its look: look=plain where the tool names none (plainQuery). The visitor's page says no
+ * look word either: it opens as the build's own lay has it.
  */
 export function openWhole(open, { whole = true, stop = (line) => { console.error(line); process.exit(1); } } = {}) {
   return async (options = {}) => {
     if ((options.mode ?? 'capture') !== 'live') return open(options);
-    const cap = await open(whole ? { ...options, query: wholeQuery(options.query) } : options);
+    const cap = await open(whole ? { ...options, query: wholeQuery(plainQuery(options.query)) } : options);
     const held = await cap.page.evaluate(() => document.body.dataset.list ?? null);
     if (held !== (whole ? 'whole' : 'release')) {
       await cap.close();

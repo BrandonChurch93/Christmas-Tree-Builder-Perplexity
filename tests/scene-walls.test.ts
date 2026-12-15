@@ -77,7 +77,7 @@ describe('the walls and the lens', () => {
     for (const b of plan.boxes.filter((x) => x.flat)) for (const lens of [w(-1, 1.2, 3), w(2, 1.2, -1), w(-1, 1.2, -1)]) expect(openedFor(plan, lens)).not.toContain(b.name);
   });
 
-  it('keeps the left bookcase of the living room in the 360 frames the rule took it out of, changes nothing else in the film, and never shows its open end', () => {
+  it('keeps the left bookcase of the living room in the 327 frames the rule took it out of, changes nothing else in the film, and never shows its open end', () => {
     // The rule as it stood before the lead's decisions 203 and 205: every thing within TOUCH of an opened wall went with it.
     const lo = (b: { size: readonly number[]; at: readonly number[] }, i: number): number => b.at[i]! - b.size[i]! / 2;
     const hi = (b: { size: readonly number[]; at: readonly number[] }, i: number): number => b.at[i]! + b.size[i]! / 2;
@@ -129,9 +129,12 @@ describe('the walls and the lens', () => {
         if (-c!.x < spare.share) spare = { share: -c!.x, frame: f };
       }
     }
-    // (a): the 360 frames, S03, S07, S11 and S20 with S21, in which the lens stands outside the left wall's line.
-    expect(runs(kept)).toEqual([[240, 302], [600, 657], [960, 967], [1809, 2039]]);
-    expect(kept.length).toBe(360);
+    // (a): the 327 frames, S03, S07 and S20 with S21, in which the lens stands outside the left wall's line. They
+    // were 360 with eight of S11 before the hero's share was raised (the lead's ruling of 10:46 AM MT, Dec 14): the
+    // hero's place stands nearer the tree and so farther inside the wall, and the moves that start or end on it
+    // spend fewer frames outside.
+    expect(runs(kept)).toEqual([[240, 302], [600, 643], [1820, 2039]]);
+    expect(kept.length).toBe(327);
     // And no frame of the film stands behind the back wall alone, where the bookcase goes with the wall it backs onto.
     expect(openedFor(plan, w(2, 1.2, -1))).toContain('bookshelf left');
     // (c): the lens comes no nearer to it than 2.10 m, on frame 240.
