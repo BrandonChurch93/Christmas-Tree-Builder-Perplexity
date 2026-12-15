@@ -2,12 +2,12 @@
 // species, two heights and one snow, and the pick of the height forbade nothing: the first press on a fresh page picked
 // the height the tree had, and nothing a visitor sees moved. The rule now: a press changes the design of the open step
 // in at least one part whenever the list in hand holds another pick for that step. The pick stays a thing of the seed
-// and the press count.
+// and the press count. The Room step with one room on the list picks another named lamp level (decision (581), 2).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
-import { defaultOrnament, familyOf, sameDesign, type Design } from '../src/app/design';
+import { LAMP_LEVELS, defaultOrnament, familyOf, lampName, sameDesign, type Design } from '../src/app/design';
 import { createDesignStore } from '../src/app/history';
 import { fitKind, releaseCatalogue, releaseFall } from '../src/app/release';
 import { visitorsFirstView } from '../src/scenes/themes';
@@ -36,6 +36,7 @@ const moved = applyEdit(
 ).design;
 const FROM: readonly (readonly [string, Design])[] = [['the fresh page', fresh], ['the garland on, the tree short', dressed], ['all parts moved', moved]];
 const TURNS = 300;
+const STEPS = ['Tree', 'Lights', 'Garland', 'Topper', 'Base', 'Room'] as const;
 
 describe('Surprise me on the release list', () => {
   it('is carried by six steps, and the Ornaments step has none', () => {
@@ -43,7 +44,7 @@ describe('Surprise me on the release list', () => {
     expect(carries('Ornaments')).toBe(false);
   });
 
-  it('holds another pick at five of them, and one room alone at the sixth', () => {
+  it('holds another pick at five of them, and one room with three named lamp levels at the sixth', () => {
     // What the list in hand holds at each step: the parts with more than one pick.
     expect([cut.species.length, cut.heightsFt.length, cut.snow.length]).toEqual([1, 2, 1]);
     expect(cut.bulbs.length).toBe(1);
@@ -54,6 +55,8 @@ describe('Surprise me on the release list', () => {
     expect(cut.bases.length).toBe(1);
     expect(cut.papers.length).toBeGreaterThan(1);
     expect(cut.rooms.length).toBe(1);
+    expect(LAMP_LEVELS).toEqual({ Dark: 8, Evening: 62, Bright: 100 });
+    expect(Object.entries(LAMP_LEVELS).map(([name, level]) => lampName(level) === name)).toEqual([true, true, true]);
   });
 
   it('was the flaw: the first press at the Tree step of a fresh page picks the height the tree has, and now moves it', () => {
@@ -63,9 +66,9 @@ describe('Surprise me on the release list', () => {
     expect(sameDesign(after, fresh, cut)).toBe(false);
   });
 
-  it('changes the design at every press, at each of the five steps, over many turns and from more than one design', () => {
+  it('changes the design at every press, at each of the six steps, over many turns and from more than one design', () => {
     let presses = 0;
-    for (const step of ['Tree', 'Lights', 'Garland', 'Topper', 'Base']) {
+    for (const step of STEPS) {
       for (const [name, design] of FROM) {
         for (let turn = 1; turn <= TURNS; turn += 1) {
           const after = applySurprise(design, step, turn, ctx).design;
@@ -74,11 +77,11 @@ describe('Surprise me on the release list', () => {
         }
       }
     }
-    expect(presses).toBe(5 * FROM.length * TURNS);
+    expect(presses).toBe(6 * FROM.length * TURNS);
   });
 
   it('changes it press after press on one page too, the design of each press handed to the next', () => {
-    for (const step of ['Tree', 'Lights', 'Garland', 'Topper', 'Base']) {
+    for (const step of STEPS) {
       const store = createDesignStore(fresh, { catalogue: cut, codes: whole, before: (r) => releaseFall(r, whole, cut), defaults, storage: null });
       for (let turn = 1; turn <= TURNS; turn += 1) {
         expect(store.change(applySurprise(store.get(), step, turn, ctx).design), `${step}, press ${turn}`).toBe(true);
@@ -93,6 +96,7 @@ describe('Surprise me on the release list', () => {
       Garland: ['species', 'heightFt', 'snow', 'bulb', 'lightColour', 'lights', 'motion', 'topper', 'topperSize', 'base', 'gifts', 'paper', 'room', 'lamps'],
       Topper: ['species', 'heightFt', 'snow', 'bulb', 'lightColour', 'lights', 'motion', 'garland', 'drape', 'rows', 'base', 'gifts', 'paper', 'room', 'lamps'],
       Base: ['species', 'heightFt', 'snow', 'bulb', 'lightColour', 'lights', 'motion', 'garland', 'drape', 'rows', 'topper', 'topperSize', 'room', 'lamps'],
+      Room: ['species', 'heightFt', 'snow', 'bulb', 'lightColour', 'lights', 'motion', 'garland', 'drape', 'rows', 'topper', 'topperSize', 'base', 'gifts', 'paper', 'room'],
     };
     for (const [step, kept] of Object.entries(KEPT)) {
       for (const [name, design] of FROM) {
@@ -119,12 +123,37 @@ describe('Surprise me on the release list', () => {
     expect(surprise).toContain('hash01');
   });
 
-  it('at the Room step, with one room on the list, sets the room back to its own lamps and switches and can do no more', () => {
-    // (573) 4: told to the lead and a proposal made; the button is not taken away without his word.
-    const dimmed = applyEdit(fresh, { lamps: 20 }, ctx).design;
-    expect(sameDesign(applySurprise(dimmed, 'Room', 1, ctx).design, dimmed, cut)).toBe(false);
-    expect(applySurprise(dimmed, 'Room', 1, ctx).design.lamps).toBe(fresh.lamps);
-    expect(sameDesign(applySurprise(fresh, 'Room', 1, ctx).design, fresh, cut)).toBe(true);
+  it('at the Room step, with one room on the list, picks another named lamp level at every press', () => {
+    // (581) 2 and 3: from each design, 300 presses: the design after is never the design before, and the name of the
+    // lamp level after is never the name before. The room stays, both switches go on.
+    const seen = new Set<string>();
+    for (const [name, design] of FROM) {
+      for (let turn = 1; turn <= TURNS; turn += 1) {
+        const after = applySurprise(design, 'Room', turn, ctx).design;
+        if (sameDesign(after, design, cut)) throw new Error(`Room, from ${name}, turn ${turn}: the press left the design as it stood`);
+        if (lampName(after.lamps) === lampName(design.lamps)) throw new Error(`Room, from ${name}, turn ${turn}: the lamp level's name stayed ${lampName(design.lamps)}`);
+        expect(Object.values(LAMP_LEVELS)).toContain(after.lamps);
+        expect(after.room).toBe(design.room);
+        expect(after.switches).toEqual([true, true]);
+        seen.add(`${lampName(design.lamps)} to ${lampName(after.lamps)}`);
+      }
+    }
+    // The fresh page and the garland's design stand at Evening, the third at 20 (Dark): both other names come up from each.
+    expect(lampName(fresh.lamps)).toBe('Evening');
+    expect(lampName(moved.lamps)).toBe('Dark');
+    expect([...seen].sort()).toEqual(['Dark to Bright', 'Dark to Evening', 'Evening to Bright', 'Evening to Dark']);
+  });
+
+  it('at the Room step, press after press on one page, never keeps the name of the lamp level', () => {
+    let design = fresh;
+    const names = new Set<string>();
+    for (let turn = 1; turn <= TURNS; turn += 1) {
+      const after = applySurprise(design, 'Room', turn, ctx).design;
+      expect(lampName(after.lamps), `press ${turn}`).not.toBe(lampName(design.lamps));
+      names.add(lampName(after.lamps));
+      design = after;
+    }
+    expect([...names].sort()).toEqual(['Bright', 'Dark', 'Evening']);
   });
 });
 

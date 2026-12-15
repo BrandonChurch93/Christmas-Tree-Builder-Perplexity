@@ -4,7 +4,7 @@
 // functions are pure, and tests/ui-actions.test.ts holds every control to them.
 import { lightStops } from './amount';
 import { copy } from './copy';
-import { designFromTheme, openingDesign, removeOrnament, sameDesign, type Catalogue, type Defaults, type Design } from '../app/design';
+import { LAMP_LEVELS, designFromTheme, lampLevel, lampName, openingDesign, removeOrnament, sameDesign, type Catalogue, type Defaults, type Design } from '../app/design';
 import { hash01 } from '../core/random';
 import { editDesign, type Edit } from '../scenes/edits';
 import { copyOrnament, fillDesign, moveOrnament, placeOrnament, type Kind } from '../scenes/placing';
@@ -118,7 +118,8 @@ const pickOf = <T>(list: readonly T[], seed: number, turn: number, salt: number,
  * decision (573), point 4). The press's own pick is taken first. Where it lands on the design as it stands, it is made
  * once more with the present value of every part of the step set aside: each part that has another pick then moves.
  * On the release list the Tree step has one species and one snow, so only the height can move, and the first press
- * on a fresh page picked the height the tree already had: a visitor's first press did nothing.
+ * on a fresh page picked the height the tree already had: a visitor's first press did nothing. The Room step with one
+ * room on the list has its own pick, of the lamps (the lead's decision (581), point 2).
  */
 export function applySurprise(design: Design, step: string, turn: number, ctx: Ctx): Outcome {
   const first = surpriseOf(design, step, turn, ctx, false);
@@ -162,8 +163,16 @@ function surpriseOf(design: Design, step: string, turn: number, ctx: Ctx, other:
       return applyEdit(design, { topper: p(cat.toppers, 12, design.topper), topperSize: p(cat.topperSizes, 13, now(design.topperSize)) }, ctx);
     case 'Base':
       return applyEdit(design, { base: p(cat.bases, 14, design.base), gifts: amount(cat.gifts, 15, now(design.gifts)), paper: p(cat.papers.map((x) => x[0]!), 16, now(design.paper)) }, ctx);
-    case 'Room':
-      return applyRoom(design, p(cat.rooms.map((r) => r.id), 17, design.room), ctx);
+    case 'Room': {
+      const room = p(cat.rooms.map((r) => r.id), 17, design.room);
+      if (cat.rooms.length > 1) return applyRoom(design, room, ctx);
+      // One room on the list (the lead's decision (581), point 2): another room cannot be picked, and the room's own
+      // lamps are what a fresh page has. The press picks one of the two other lamp levels the page names (Dark,
+      // Evening, Bright), never the one whose name stands, so the room and the name beside the slider both change.
+      // The switches go on, as a press sets them with any room.
+      const named = Object.keys(LAMP_LEVELS).filter((name) => name !== lampName(design.lamps));
+      return applyEdit(design, { room, lamps: lampLevel(p(named, 18)), switches: [true, true] }, ctx);
+    }
     default:
       return outcome(design, 'edit');
   }
