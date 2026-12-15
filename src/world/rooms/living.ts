@@ -2891,7 +2891,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], cordwood: set.woodStack.wood, book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour, wax: set.candles.wax,
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], cordwood: set.woodStack.wood, book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.rounded.on ? set.stone.rounded.mortar : set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour, wax: set.candles.wax,
   };
   // The right case's front faces by height (bookcase.frontRight), as the text reads it.
   const caseFront = `vec3(${set.bookcase.cupboard.toFixed(4)}, ${(set.bookcase.cupboard + set.bookcase.frontRight.over).toFixed(4)}, ${(caseRight ? set.bookcase.frontRight.gain : 1).toFixed(4)})`;
@@ -4352,7 +4352,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const f = fb;
       // The body behind the stones is the mortar they stand in: its face lies a little behind theirs, at the front
       // and on both cheeks, and shows in the joints.
-      const bed = set.stone.bed;
+      // With the stones' edge rounded the mortar is filled further up between them (stone.rounded.bed): the stones
+      // stand where they stood and only the mortar's face comes forward.
+      const bed = set.stone.rounded.on ? set.stone.rounded.bed : set.stone.bed;
       span(g, 'mortar', [lo[0]! - bed, lo[1]!, lo[2]!], [f.from, f.head, hi[2]! + bed]);
       span(g, 'mortar', [f.to, lo[1]!, lo[2]!], [hi[0]! + bed, f.head, hi[2]! + bed]);
       span(g, 'mortar', [lo[0]! - bed, f.head, lo[2]!], [hi[0]! + bed, hi[1]!, hi[2]! + bed]);
