@@ -821,3 +821,53 @@ the old discs, each by 1 of 255. Farther than 9 px from any warm pixel of either
 THE CLOSEST VIEW (the app's window 1600 by 893, High, lit, turn 0, tilt 0, closest): the window is not in the
 frame, and the picture is the same file to the byte before and now. NOT read: the closest view turned or
 tilted, tree dark, a frame time.
+
+## The phone's pale boards: the cause (Decision (459) point 4, a read, nothing built)
+
+Head 7a74646, High, lit, the app's window 390 by 844 with the sheet up (its place left empty). All MEASURED on
+pictures of this tool with the page's own lens read back from the page (a probe copy of the views tool, not
+committed), unless marked.
+
+THE PAGE'S LENS ON THE PHONE IS WIDER THAN THE ONE I REASONED FROM. The page frames the dressed tree (topper,
+gifts): 65.70 degrees up and down, shifted 0.254 of the height, from plan x 0.62, z 5.20, 1.25 m up. My reasoning
+of the far half (release-a.md) laid the room into a lens of 60.45 degrees, the bare tree's. On the tablet the
+two agree (53.72 degrees). What the release line says of the phone's far half is therefore to be read again with
+the page's lens; it is not yet.
+
+WHERE THE PALE BOARDS LIE. At the frame's foot the phone shows the boards from 0.45 m inside the open front
+(left corner: 1.31 m from the left wall, 4.05 m from the back wall) to 0.12 m past it (right corner: 1.83 m,
+4.62 m); the open front stands 4.5 m from the back wall. They are the bare boards left of the rug and before
+it, 0.5 to 1.0 m left of the rug's left edge. None of it is the far half's floor by rule, which begins 8.1 m
+from the back wall. By distance from the back wall, the bare boards' mean in scene light:
+
+| from the back wall | 3.0 m | 3.25 | 3.5 | 3.75 | 4.0 | 4.25 | 4.5 |
+|---|---|---|---|---|---|---|---|
+| phone, lit | 0.044 | 0.050 | 0.065 | 0.105 | 0.158 | 0.191 | 0.218 |
+| tablet, lit | 0.050 | 0.043 | 0.058 | 0.116 | 0.143 | not in frame | not in frame |
+
+The floor's middle (the boards left of the rug 2.9 to 3.3 m from the back wall): phone 0.042, tablet 0.050.
+With the lamps out the same boards on the phone stand at 0.004 to 0.008.
+
+WHICH TERM LIGHTS THEM, by three pictures of the phone with one term off each (the uniforms set for the run
+only), the bare boards 3.6 m and more from the back wall and left of the rug:
+
+| | as the page draws it | the rule's two lamp points off | the baked lamps' layer off | the lamps' share of the sheen off |
+|---|---|---|---|---|
+| mean, scene light | 0.150 | 0.025 | 0.120 | 0.149 |
+
+So five sixths of it is the lamps' own light by rule: the two lamp points of layers.lamps.lights, which on the
+boards are a plain light and a gleam (shine in living.ts). The first stands 2.35 m from the left wall, 3.8 m
+from the back wall, 2.2 m up, straight over these boards; mirrored in the boards it lies, for the phone's and
+the tablet's eye, 1.25 m from the left wall and 4.69 m from the back wall (REASONED from the two places): just
+under the phone's frame, 0.19 m past the open front. The baked sheets give a fifth, the sheen nothing, and the
+far half nothing. The colour says gleam more than plain light (0.27 0.18 0.10 where the dark boards stand at
+0.10 0.03 0.01); the two were NOT told apart by a picture.
+
+AT THE WIDE WINDOW these boards are not in the frame: its floor ends 3.3 m from the back wall at the most, and
+from its eye (plan x 0.28, z 4.29, 1.03 m up) the same lamp's mirrored place lies 0.94 m from the left wall and
+4.14 m from the back wall, under the frame (REASONED; the wide window's own lens was not read back from the
+page).
+
+THE TABLET SHOWS IT TOO, less: 28742 px, 2.9% of its frame, at its foot left of the rug pass 1.5 times its
+floor's middle, up to 0.143. Mail 207 said no pale part shows there; that was wrong, read on the left quarter
+alone.
