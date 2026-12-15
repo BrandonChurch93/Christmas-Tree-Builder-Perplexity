@@ -41,13 +41,13 @@ From planning: Review 02 Sheets 01 to 11 (`references/approved/sheets/`), Previe
 Last tick of `npm run clock`.
 
 ```
-Clock at Tue, Dec 15, 1:21 AM MT
-Build phase: 3. Build time so far (a measurement, not a limit): 68.09 h (phase 0: 0.67 h, phase 1: 0.18 h, phase 2: 29.73 h, phase 3: 37.51 h)
+Clock at Tue, Dec 15, 1:43 AM MT
+Build phase: 3. Build time so far (a measurement, not a limit): 68.23 h (phase 0: 0.67 h, phase 1: 0.18 h, phase 2: 29.73 h, phase 3: 37.65 h)
 Quality hours: 0 used of 84, 84 left.
 Before the build is finished, 42 h more may be used; the other half is held for the finished film (rule 9).
 Quality work running: no (not started: a placeholder is still in every unit)
 Project reading: none yet (builder's own reading, not reviewed)
-Quality check: not reached. Last status: Tue, Dec 15, 1:21 AM MT.
+Quality check: not reached. Last status: Tue, Dec 15, 1:43 AM MT.
 ```
 
 ## Phases
@@ -211,7 +211,7 @@ none
 
 ## Running jobs
 
-As these records are written (1:21 AM MT, Dec 15, 2026) one job of the lead's runs (MEASURED at 1:20 AM MT, Dec 15, by the process list): the check of the 44th batch, started detached at 10:58:06 PM MT, Dec 14, by out/work/make_c44.sh on main f80f1e7 with five heads; the copy is /tmp/ctb-check-c44 at head 5239f53 and its logs are in out/work/check_c44/. Its summary.txt reads done; of its 30 extra lines 24 had ended, each exit 0, by 1:19:45 AM MT. Never start a second copy. It has ended when extra_summary.txt there reads extra done.
+As these records are written (1:43 AM MT, Dec 15, 2026) one job of the lead's runs (MEASURED at 1:43 AM MT, Dec 15, by the process list): the check of the 44th batch, started detached at 10:58:06 PM MT, Dec 14, by out/work/make_c44.sh on main f80f1e7 with five heads; the copy is /tmp/ctb-check-c44 at head 5239f53 and its logs are in out/work/check_c44/. Its summary.txt reads done; of its 30 extra lines 28 had ended, each exit 0, by 1:42:10 AM MT, and its film loop was at its sixth sitting. Never start a second copy. It has ended when extra_summary.txt there reads extra done.
 
 ## Running agents
 
@@ -247,13 +247,12 @@ Status sent Dec 13, 2026 with the time 11:08 PM MT, before these records (these 
 
 ## Push log
 
-Newest last. The 370 older entries are in `kit/PROGRESS-ARCHIVE.md`, word for word.
+Newest last. The 372 older entries are in `kit/PROGRESS-ARCHIVE.md`, word for word.
 
-- Dec 15, 2026, at 12:31:46 AM MT. `c32b5aa` (records for the seventy-seventh status, with Brandon's note and Screenshots 441 to 443; no code).
-- Dec 15, 2026, at 1:13:42 AM MT. `d9a6122` (`kit/REQUESTS.md` alone, 21 rows closed on the interface builder's lines, five noted; no code).
+- Dec 15, 2026, at 1:21:45 AM MT. `3d08e98` (records for the seventy-eighth status, with Screenshots 444 to 447; no code).
 
 ## Session log
 
-Newest last. The 186 older entries are in `kit/PROGRESS-ARCHIVE.md`, word for word.
+Newest last. The 187 older entries are in `kit/PROGRESS-ARCHIVE.md`, word for word.
 
-- Dec 15, 2026, 1:21 AM MT, a short entry by the lead's hand, for the stretch since 12:30 AM MT. Records went up as `c32b5aa` (the seventy-seventh status's, with Brandon's note) and `d9a6122` (the requests file alone: 21 rows closed on the interface builder's lines, five noted and left open). The seventy-seventh status went out at about 12:39 AM MT, its notice suppressed. No word of Brandon's. MAILS 456 TO 465 KEPT word for word. EIGHT DECISIONS SENT, (459) to (466): the rooms' release line taken; the look's peek not taken and its measure moved to 800 bulbs; two restated tests told to their owners; a comment's mend; one drawing of the cloth; a guard and a comment from the lead's read of the 44th; the ceiling's band on a phone a fault, its cause to be read first. THE LEAD READ the 44th's diff and looked at its copy at three levels, lit and with lights out: 0 failed. Its check copy of the 43rd was removed for the disk (487 MB). Screenshots 444 to 447 kept and shared. THE LEAD'S FAULTS, told as they were: miss 89, the 496th compaction was named two lines late; the notes held 24 of the check's extra lines where 23 had ended; the bullet of 12:30 AM MT held a number of no grounded origin, withdrawn in the new one; miss 90, two working notes carried times no clock had printed. Misses stand at 90.
+- Dec 15, 2026, 1:43 AM MT, a short entry by the lead's hand, for the stretch since 1:21 AM MT; the Status bullet above stands as written at 1:21 AM MT and this entry carries what moved since. Records went up as `3d08e98`. Fourteen mails were kept word for word (466 to 479) and eight decisions sent, (467) to (474), each delivered. The look builder's word for fuller lamps (130 lamps that count and 637 lit points at 800, by its numbers) is pushed at `ccaf3ba`, its head for the 45th batch; its line on row 139 (REASONED) puts the square glows in every window under about 1,100 px high at ratio 1 on frames of one sample, so by (474) it draws one cure behind a word that is off, on a side branch, for the last cut if it holds by the lead's eye. The rooms builder pushed `9c7b09f`; the ceiling band's mend is under way and the flame's white body is granted as its one drawing after it. The film builder's turn failed once (the notice kept) and it went on at a HIGH word; it pushed the guard at `1701814` and the Satin's points with their word on; BY THE LEAD'S EYE on its two pictures the points make a dotted rim, so by (473) the word goes off. The 44th batch's check: 28 of its 30 extra lines had ended by 1:42 AM MT, each exit 0; the film loop and the pins were still to come. Compactions are told through the 507th; slips stand at 93 (the 92nd and 93rd: reads of the repository without the flag the rules ask for, told at 1:36 AM MT).
