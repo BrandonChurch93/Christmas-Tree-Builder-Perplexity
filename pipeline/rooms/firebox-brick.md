@@ -333,3 +333,34 @@ out by colour. Before = cdfe9ec.
   122 before, where the approved has 238 164 68); lamps out ours is darker (0.058 against 0.077).
 - A pin stands in the way: tests/room-living.test.ts line 621 says the brick's green stands within a tenth of
   its red (the buff of the choice before). Read 1 has 0.773. The line went to the lead first (mail 243).
+- Decision (557): the pin's mend stands as written and read 1 with it. The pin now holds the choice on both
+  sides: green between 0.7 and 0.85 of red, blue under green and over 0.55 of red. The buff fails it (0.925), the
+  old red brown fails it (blue 0.471 of red), read 1 holds (0.773 and 0.659).
+- The cheek's three shares of its light, by the box of this read (the approved 515,500 to 575,640; ours 450,505
+  to 540,680; every dot, flame and all). The box of Dec 13 was not written down; on the approved this one gives
+  0.713 0.254 0.033 where that one gave 0.710 0.256 0.034, so it stands for it. Lit, the approved / before /
+  read 1: 0.713 0.254 0.033 / 0.646 0.288 0.066 / 0.665 0.266 0.069. The old red brown stood at 0.778 0.212
+  0.010: read 1 has not gone back to that orange. Lamps out: 0.806 0.165 0.029 / 0.811 0.171 0.018 / 0.843
+  0.138 0.019: here read 1 stands farther from the approved than before.
+- The cheek by level, red over green, lit: at like levels read 1 follows the approved (level 0.47: 2.2 and 2.4;
+  0.36: 2.9 and 2.9; 0.3: 3.1 and 3.2; 0.18: 4.7 and 4.4; 0.08: 5.4 and 5.5). Under 0.08 ours goes on reddening
+  (5.8 to 6.7) where the approved levels off (4.3 to 5.4).
+- The cheek's lay of light, level by place, the approved / read 1: top row, middle and mouth side 0.275 and
+  0.404 / 0.083 and 0.293; second row 0.359 and 0.535 / 0.186 and 0.458; foot, back side 0.490 / 0.473. The
+  colour does not move this. It lies with the line of light and the cheek's soot, both closed and pinned.
+- Other views, before / read 1, red over green of the whole brick: first view High lit 2.69 / 3.00, lamps out
+  4.46 / 5.24; the live page's photo view at Medium 2.69 / 2.98 and at Low 2.69 / 2.98; orange share at the
+  first view 30.8 / 43.6 in 100, pale share 10.7 / 6.8.
+- What moves beside the brick, hero lens lit, dots of 1428800: 39400 moved, largest step 10 of 255; 34116 in
+  the opening's crop; outside it 5284: the cheek's own edge past the crop (3577), the fire's mirror on the
+  boards and the hearth's edge (886 and a few), and 55 small patches on the tree where a ball mirrors the
+  opening (the largest 115 dots, step up to 10). The greens: 3199 dots counted in both, none moved, middle
+  0.007467 in both. The stone under the candles, the beam's eight columns: every number as before.
+- Read 2 and read 3 were not drawn. The white the brick takes from the flame's body was left: by band the bright
+  brick stands at 250 163 62 where the approved has 245 155 55, and the pale share is under the approved's.
+- NOT REACHED: the approved's cheek is a brighter, fuller orange to its top; ours is duller and darker there. A
+  pale place stays at the cheek's foot by the flame. With the lamps out ours is darker (level 0.058 for 0.077)
+  and the far cheek redder than the approved. The orange share stands at 35.5 in 100 for 44.5.
+- Gate at the source commit: tsc 0, tests 2172 of 2172 in 225 files, build 0, parts 0, sizes 0, determinism 0.
+  After it one comment of the test gained the day; then tsc 0, the file's own tests 59 of 59, build 0, parts 0,
+  sizes 0. Rows 250. Pictures 602, 603, 604.
