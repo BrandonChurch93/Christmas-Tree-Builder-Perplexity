@@ -279,6 +279,19 @@ export const roomSettings = {
         rim: [0.008, 0.014] as [number, number], chip: 0.04, wander: 0.002, foot: 0.3, knee: [0.3, 0.72] as [number, number],
         faces: { high: 2, medium: 2, low: 1 } as const,
       },
+      /** A wall stone's edge rounded, Decision (362): the faces stay flat and only the edge falls. on: the switch;
+       * off, the stones and the mortar stand as they stood before it. Beside the approved lit room at the first
+       * view the built breast read as flat pavers with thin dark joints, the approved's as rough stones with
+       * rounded, lit edges in pale mortar. in: how far inside the front's rim the front begins to fall, the least
+       * and the most, a stone's point by its own measure (metres); with the rim's own 0.008 to 0.014 the fall takes
+       * the stone's last 2 to 3 cm. drop: how far the front has fallen at the rim, least and most. Between the two
+       * the front is an arc: flat where it begins, and at the rim turned twice as far as its chord, so the rim's
+       * normal is worked out from in and drop and is no number of its own. foot: the share of its tone a stone
+       * keeps where its side meets the mortar (front.foot is 0.3). bedLight: the share of the light at its place
+       * the mortar keeps down in the joint (stone.bedLight is 0.45), so the joint shows the mortar's own tone.
+       * relief: how strongly the measured material's normal turns a stone's (stone.map.relief is 1), so a flat
+       * face is rough under a low light as a cleft rock face is. */
+      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.4, bedLight: 0.7, relief: 2 },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
       /** The wall stones are one warm family, as the approved room's, and differ in light more than in hue: each
@@ -916,6 +929,20 @@ export const roomSettings = {
        * picture's nearest boards read 0.025 at 0.30, warm light the rule does not give at that place; and the
        * boards right under the window lose the same share, read by no lens yet. */
       floorGleamOfWindow: 0.12,
+      /** The boards' mirror, Decision (362): beside the broad pool, a polished board gives back by rule what stands
+       * along the mirrored line of sight, the tree's lit body and the fire's glow, with no second drawing of the
+       * room. on: the switch; off, the boards are as they stood at 5a64a64. tree, fire: how strong each is given
+       * back. soft: the polish's softness, the share of the way to a body over which its edge fades. straight: what
+       * a board gives back seen straight on (1 seen along the floor). lean: how far a length of a board lies its own
+       * way across, as a slope; uneven: how far its polish leaves the mean either way. treeFoot, treeTop, treeWide:
+       * the tree's lit body on the trunk's line, metres, widest at the foot. fireWide: the fire's glow, its radius.
+       * streak: the tree is many small lights, each drawn out by the polish along the line of sight; room: a
+       * streak's room across the tree, metres; thin: its width as a share of that; drawn: how far up and down the
+       * tree one light is drawn out, metres; wash: the faint share given back between the streaks. tint: the share of
+       * the board's own tone the tree's glints take (Decision (374) point 3); seam: a glint fades out before the
+       * board's seam or end over so many metres of the board and over no fewer than so many pixels of the
+       * picture, so the cut is no hard line and does not crawl. */
+      floorMirror: { on: true as boolean, tree: 0.5, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.22, streak: { room: 0.09, thin: 0.26, drawn: 0.4, wash: 0.1 } },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
@@ -1077,6 +1104,59 @@ export const roomSettings = {
        * goes on the sheet and this goes. lightRight: the level of the right case's bindings, as light is the left's, the hue kept. */
       besideTree: { share: 2 },
       lightRight: 1,
+      /** The light that reaches into a shelf of the right case falls with the way in from the case's front: whole
+       * up to `from` metres in (the books' fronts stand before it), down to `share` of it from `to` metres in on
+       * (the back panel stands behind it). The rule knew no shade inside a shelf, and a gap between books read as
+       * lit paint: the back stood at 16.2 11.6 5.9 of 255 in the top opening at the hero lens where the approved
+       * room's has 6.6 7.3 3.3. A rule, not the bake's truth. It stands in the text as a constant. */
+      insideRight: { from: 0.06, to: 0.3, share: 0.55 },
+      /** The right case's front faces over the cupboard (its two sides' fronts, the shelf boards' fronts, the
+       * head): the paint's own value there, by height. 1 at the cupboard's top, rising over `over` metres to
+       * `gain` above. Ours stood flat at 19 to 22 of 255 (red, the hero lens) from the head down to the second
+       * board and rose only under it toward the cupboard's 35, where the approved room's stile stands near level
+       * at 29 to 36 and its boards' fronts at 42, in all three of its states; so the case read as one dark mass
+       * and not as joinery round dark openings. boards: the shelf boards' fronts stand lighter than the sides'
+       * by this much again (a shelf's edge wears paler than a stile; the approved's board stands at 1.26 times
+       * its stile, and the lead's bound is 1.3). A rule, not the bake's truth. Constants of the text. */
+      frontRight: { over: 0.81, gain: 1.6, boards: 1.25 },
+      /** The right case's joinery as the approved room's stands, measured at the hero lens: its stile reads 9
+       * columns of 1600 where ours read 4, its boards' fronts 9 rows where ours read 6, and its head with the
+       * crown 43 rows where ours read 13. stile: how broad a face stile is across the front of each side, and
+       * stileDeep how thick, metres (the side board behind it keeps its own breadth). lip: how tall a shelf
+       * board's front is, a nosing that hangs under the board, and lipDeep how thick. crown: the moulding at the
+       * head, stepped forward only: under, how far its lowest band hangs under the head; steps, from the lowest
+       * up, each the height its top stands over the case's own top and how far it stands out before the front. */
+      joineryRight: {
+        stile: 0.068, stileDeep: 0.02, lip: 0.045, lipDeep: 0.012,
+        crown: { under: 0.045, steps: [[-0.015, 0.012], [0.02, 0.03], [0.06, 0.05]] as readonly (readonly [number, number])[] },
+      },
+      /** The right case's shelves as they are dressed (the approved room's stand with gaps, leaning books, flat
+       * piles and a frame, where ours stood packed book by book), from the lowest shelf up, each from its left
+       * end to its right. A piece is: run, upright books up to this share of the shelf's clear breadth; lean, so
+       * many books leaning on the run before them; dark, so many upright books in the one dark cloth (the approved
+       * room's third shelf holds a row of blue black books that read as dark as the shelf behind them); pile, so many books lying flat, spines to the front; skip,
+       * nothing up to this share; frame, the one picture frame. What a shelf does not name stays empty.
+       * The stone breast hides the left 0.30 of the case's breadth from the first view (0.40 at the mantel's
+       * height), so each shelf's open part and the frame lie right of that.
+       * warm: which of the bindings' colours a leaning or a lying book takes (the two reds, the brown and the two
+       * tans: the approved room's piles are tan and brown and its leaning book red brown).
+       * lean: how far a leaning book leans from upright, degrees. pile: a lying book's length from and to and its
+       * breadth into the shelf, metres. frame: its breadth and height, its moulding's breadth, its thickness, how
+       * far behind the books' line it stands, how far it leans back (degrees), and the colours of the moulding,
+       * the mount and the print. */
+      dressRight: {
+        shelves: [
+          [['run', 0.36], ['lean', 2], ['pile', 4], ['run', 0.9]],
+          [['run', 0.3], ['skip', 0.4], ['frame', 0], ['skip', 0.64], ['dark', 3], ['run', 0.78]],
+          [['run', 0.74], ['pile', 3]],
+          [['run', 0.54], ['lean', 1], ['pile', 3]],
+        ] as readonly (readonly (readonly ['run' | 'dark' | 'lean' | 'pile' | 'skip' | 'frame', number])[])[],
+        lean: 17,
+        warm: [0, 1, 2, 5, 7] as readonly number[],
+        dark: [0.03, 0.034, 0.052] as Rgb,
+        pile: { long: [0.2, 0.25] as [number, number], deep: 0.15 },
+        frame: { wide: 0.17, tall: 0.22, rim: 0.022, thick: 0.018, behind: 0.02, back: 8, wood: [0.06, 0.04, 0.022] as Rgb, mount: [0.3, 0.26, 0.19] as Rgb, print: [0.12, 0.1, 0.075] as Rgb },
+      },
     },
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */
@@ -1324,8 +1404,14 @@ export const roomSettings = {
       /** waxGlow: the light a flame sends into its own wax, in the candles' colour: a floor down the whole stick, a
        * peak on top of it where the wax is nearest the flame, and the reach the peak falls over, metres. The dark
        * wax needed it; the cream wax takes enough from the candles' light and the room's: lit, mid stick, the
-       * approved has 0.304 and 0.370, ours 0.355 and 0.455 with none, 0.475 and 0.588 with a peak of 1. */
-      waxGlow: [0, 0, 0.06] as [number, number, number],
+       * approved has 0.304 and 0.370, ours 0.355 and 0.455 with none, 0.475 and 0.588 with a peak of 1.
+       * It stood at none on that read, taken at the hero lens. The page's own first view stands further left and
+       * sees the side of the leftmost stick that no other candle lights, and a stick's side looks away from its
+       * own flame: mid stick it read 64 52 44 of 255 at Dark and 163 140 107 at Evening beside its neighbour's
+       * 227 and 238 red, a burning candle with a dark stick. With a peak of 2 it reads 210 161 107 at Dark, 231
+       * 192 141 at Evening and 243 211 165 at Bright (the approved's left candle, lit: 223 171 114), and the
+       * other three stand at 238 to 254 red, none at 255. Read at 1440 by 900. */
+      waxGlow: [0, 2, 0.06] as [number, number, number],
       /** sticks: each candle's own radius and height, metres, left to right. glasses: the same for the glass round
        * each. Measured by hand on the approved lit picture at the hero lens, 2752 wide, at 454 pixels a metre (the
        * firebox's mouth, 0.76 m, is 345 pixels there), to about 3 pixels: the wax 35, 34, 27 and 27 pixels wide and

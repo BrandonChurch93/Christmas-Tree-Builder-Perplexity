@@ -106,6 +106,13 @@ export const BALL_FAMILY = 'glass';
 export const BALL_COLOUR = 'Gold';
 export const BALL_FINISH = 'Mirror';
 /**
+ * The golds of the catalogue, the one the film looks for first: Gold, and the pale gold, Champagne (the lead's
+ * decision (371) of Dec 14: the theme's gold kinds may be asked in either, row 159, and the film finds S10's ball
+ * both ways). The gold of a design is the first of these it hangs a mirror ball in (`goldOf`), so a design that
+ * hangs Gold mirror balls is read as it always was, whatever else it hangs in Champagne.
+ */
+export const BALL_COLOURS: readonly string[] = [BALL_COLOUR, 'Champagne'];
+/**
  * The ball of S10 as the film hangs it: a Large Champagne Mirror ball, as the approved M2's is (the lead's ruling of
  * 2:39 AM MT, Dec 13). It is the film's own, set in the film's design (`setBall`): the theme of the catalogue is
  * not touched and the app's Classic hangs what it hangs. No ball of this mark hangs in the theme itself, so in the
@@ -132,19 +139,41 @@ export interface BallAsk {
 
 /**
  * The ornaments of a design that may be the ball asked for, best choice first: the balls in that colour and finish,
- * then in that colour, then any ball. Empty when the design hangs no ball.
+ * then in that colour, then any ball. Empty when the design hangs no ball. With no colour named it is the design's
+ * own gold (`goldOf`).
  */
-export function ballsOf(design: Design, cat: Catalogue, colour: string = BALL_COLOUR, finish: string | null = BALL_FINISH, not: Ornament | null = null): Ornament[] {
+export function ballsOf(design: Design, cat: Catalogue, colour: string | null = null, finish: string | null = BALL_FINISH, not: Ornament | null = null): Ornament[] {
   const balls = design.ornaments.filter((o) => o !== not && familyOf(o.design, cat) === BALL_FAMILY);
-  const coloured = balls.filter((o) => o.colour === colour);
+  const asked = colour ?? goldOf(design, cat, not);
+  const coloured = balls.filter((o) => o.colour === asked);
   const finished = finish === null ? [] : coloured.filter((o) => o.finish === finish);
   return finished.length ? finished : coloured.length ? coloured : balls;
 }
 
-/** The balls of a design that carry the film's own mark (BALL_SET); with none, the design's balls as `ballsOf` gives them. */
+/** True for a ball that carries the film's own mark (BALL_SET): its design, colour, finish and size, all four. */
+export function isFilmBall(o: Pick<Ornament, 'design' | 'colour' | 'finish' | 'size'>): boolean {
+  return o.design === BALL_SET.design && o.colour === BALL_SET.colour && o.finish === BALL_SET.finish && o.size === BALL_SET.size;
+}
+
+/**
+ * The gold of a design: the first of the golds (BALL_COLOURS) in which it hangs a ball of the theme in the mirror
+ * finish, the film's own ball (`isFilmBall`) and `not` left out; with none in the mirror finish, the first it hangs a
+ * ball in at all; with none, Gold. So the theme whose gold mirror balls are Gold and the theme whose are Champagne
+ * give the same balls, and the ball the film has set in a design is never counted as the theme's own gold.
+ */
+export function goldOf(design: Pick<Design, 'ornaments'>, cat: Catalogue, not: Ornament | null = null): string {
+  const balls = design.ornaments.filter((o) => o !== not && familyOf(o.design, cat) === BALL_FAMILY && !isFilmBall(o));
+  return BALL_COLOURS.find((c) => balls.some((o) => o.colour === c && o.finish === BALL_FINISH)) ?? BALL_COLOURS.find((c) => balls.some((o) => o.colour === c)) ?? BALL_COLOUR;
+}
+
+/**
+ * The balls of a design that carry the film's own mark (BALL_SET); with none, the design's balls as `ballsOf` gives
+ * them. The mark is told by its design too (Mercury, the smooth ball): a theme whose own gold balls are Large
+ * Champagne Mirror ones (Ribbed, rows 151 and 159) hangs none of the mark, and the film's design holds one.
+ */
 export function filmBalls(design: Design, cat: Catalogue, not: Ornament | null = null): Ornament[] {
-  const set = design.ornaments.filter((o) => o !== not && familyOf(o.design, cat) === BALL_FAMILY && o.colour === BALL_SET.colour && o.finish === BALL_SET.finish && o.size === BALL_SET.size);
-  return set.length ? set : ballsOf(design, cat, BALL_COLOUR, BALL_FINISH, not);
+  const set = design.ornaments.filter((o) => o !== not && familyOf(o.design, cat) === BALL_FAMILY && isFilmBall(o));
+  return set.length ? set : ballsOf(design, cat, goldOf(design, cat, not), BALL_FINISH, not);
 }
 
 /** The ornament of a list that hangs farthest toward the open side of the room, inside a band of heights. */
@@ -525,18 +554,21 @@ export function hookSeats(tree: GrownTree, cat: Catalogue, o: Ornament): boolean
  * gives way to the nearest place where it fits (`hungWith`), never `not`: a place where the first ornament would
  * have to give way is passed by. Where no place is open the ball stays, and the line says so. The count of the
  * design stays, and the catalogue's theme is not changed. No hang point is named by a number: on another growth the
- * same rule finds its ball and its place. A design with no gold mirror ball is handed back as it is.
+ * same rule finds its ball and its place. A design with no gold mirror ball is handed back as it is. The gold is
+ * the design's own (`goldOf`: Gold, or Champagne where the theme's gold kinds are asked in it), so the balls it picks
+ * from are the same balls whichever of the two the theme names, and S10's ball keeps its hang point.
  */
 export function setBall(design: Design, cat: Catalogue, seed: number, not: Ornament | null = null): BallSeat {
   const tree = treeOf(design.species, design.heightFt, seed);
-  const own = design.ornaments.filter((o) => o !== not && familyOf(o.design, cat) === BALL_FAMILY && o.colour === BALL_COLOUR && o.finish === BALL_FINISH);
+  const gold = goldOf(design, cat, not);
+  const own = design.ornaments.filter((o) => o !== not && familyOf(o.design, cat) === BALL_FAMILY && o.colour === gold && o.finish === BALL_FINISH && !isFilmBall(o));
   let pick: Ornament | null = null;
   let pickFar = Infinity;
   for (const o of own) {
     const far = farFrom(tree, { ...BALL_SET, at: o.at }, BALL_PLACE);
     if (far < pickFar || (far === pickFar && pick !== null && o.at < pick.at)) { pick = o; pickFar = far; }
   }
-  if (!pick) return { design, at: null, said: `${BALL_SHOT} ball: the design hangs no ${BALL_COLOUR} ${BALL_FINISH} ball; nothing is changed` };
+  if (!pick) return { design, at: null, said: `${BALL_SHOT} ball: the design hangs no ${BALL_COLOURS.join(' or ')} ${BALL_FINISH} ball; nothing is changed` };
   const set: Ornament = { ...pick, ...BALL_SET };
   const was = `the ${pick.size} ${pick.colour} ${pick.finish} ball at hang ${pick.at}`;
   const film = `a ${set.size} ${set.colour} ${set.finish} ball`;
