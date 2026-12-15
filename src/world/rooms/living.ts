@@ -1120,7 +1120,7 @@ void main() {
   if (uKind == 1 && FLOOR_MIRROR.x + FLOOR_MIRROR.y > 0.0) {
     vec3 lie = normalize(vec3(boardFace.x + FLOOR_LIE.x * (2.0 * boardOwn.x - 1.0), boardFace.y, boardFace.z));
     vec3 back = reflect(-v, lie);
-    float gives = (FLOOR_MIRROR.w + (1.0 - FLOOR_MIRROR.w) * pow(1.0 - max(dot(v, lie), 0.0), 5.0)) * (1.0 + FLOOR_LIE.y * (2.0 * boardOwn.y - 1.0)) * step(0.0, back.y);
+    float gives = (FLOOR_MIRROR.w + (1.0 - FLOOR_MIRROR.w) * pow(1.0 - clamp(dot(v, lie), 0.0, 1.0), 5.0)) * (1.0 + FLOOR_LIE.y * (2.0 * boardOwn.y - 1.0)) * step(0.0, back.y);
     float level = max(dot(back.xz, back.xz), 0.0001);
     float toTree = max(dot(uTreeAt.xz - p.xz, back.xz) / level, 0.0);
     vec3 atTree = p + back * toTree;
@@ -1156,13 +1156,13 @@ void main() {
     spec += uFireCol * (FLOOR_MIRROR.y * gives * (1.0 - smoothstep(-softFire, softFire, pastFire)) * mouth * uFire * waver);
   }
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
-  spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
+  spec += sheen * uSheen * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
   // The hide's sheen: seen low, a face of the hide gives back the room above and behind it, the lamps' warm
   // ceiling, the fire and the tree, each by its own state. A fold that tips from the eye shows the room and one
   // that tips to the eye shows the floor (uHideTip: from which lift of the mirrored line the room shows, to which
   // it shows whole), so the sheen breaks along the creases. uHideRoom: the lamps', the fire's and the tree's share.
   if (uKind == 6) {
-    float low = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    float low = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
     float room = smoothstep(uHideTip.x, uHideTip.y, reflect(-v, n).y);
     spec += low * room * (uHideRoom.x * uUp * uLamps + uHideRoom.y * uFireCol * uFire * waver + uHideRoom.z * uTreeCol * uTree);
   }
@@ -1728,7 +1728,9 @@ float tongues(vec2 q, float ground, float tall, float seed) {
     float high = tall * uShape.y * max(1.0 - m * m, 0.0) * mix(uTall.z, 1.0, vnoise(vec2(i * 3.17 + seed, uTime * uTongue.w + own.y * 10.0)));
     // Its half breadth at this height: none at the point, growing fastest there and ever slower toward the foot
     // (uTall.w: at 2 evenly, over 2 the side turns in to the point later and stands upright longer).
-    float under = q.y / max(high, 0.0001);
+    // The height is held at zero from below: a power of a number under zero has no defined answer, and at a
+    // sheet's lowest edge the height can be told a hair under it.
+    float under = max(q.y, 0.0) / max(high, 0.0001);
     deep = max(deep, uTongue.z * uShape.z * high / uTall.w * (1.0 - pow(under, uTall.w)) - abs(q.x - mid));
   }
   return deep;
@@ -1857,7 +1859,7 @@ varying vec3 vN;
 varying vec3 vV;
 varying vec2 vHalo;
 void main() {
-  float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), uLook.y);
+  float edge = pow(1.0 - min(abs(dot(normalize(vN), normalize(vV))), 1.0), uLook.y);
   float ends = max(smoothstep(1.0 - uEnds.x, 1.0 - 0.5 * uEnds.x, vHalo.x), 1.0 - smoothstep(0.5 * uEnds.y, uEnds.y, vHalo.x));
   float shown = clamp(uLook.x + uLook.z * max(edge, ends), 0.0, 1.0);
   gl_FragColor = vec4(uGlass * mix(uLook.w, 1.0, uBurn), shown);
