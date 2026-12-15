@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -946,6 +946,31 @@ export const lookSettings = {
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
     limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.5, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.105, lift: [32, 50] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: 0, down: 28, edge: 0.12, few: 0.3, sway: 0.45, swayBetween: 0.2, downBetween: 0.5 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.98, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.266], [0.2, 0.274], [0.3, 0.283], [0.383, 0.255], [0.44, 0.225], [0.5, 0.199], [0.559, 0.186], [0.65, 0.155], [0.735, 0.122], [0.86, 0.08], [0.9, 0.02], [1, 0.012]], lift: [12, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [32, 52], between: 0.4, bare: 0.25, limbs: 0.9, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, layers: { share: 0, apart: 0.14, keep: 1, back: 0.06, from: 0.41, full: 0.45, flat: 1, level: 0, over: 0.02, plate: 0.015, reach: 1.5, near: 0.8, own: 0, lie: 0.8, loose: 0.2 }, boughs: { share: 1, apart: 0.15, keep: 1, back: 0.06, from: 0.24, full: 0.45, flat: 1, level: 0, over: 0.02, plate: 0.03, reach: 1.5, near: 0.8, own: 0, lie: 0.8, loose: 0.2, fan: 0.3, stray: 0.1, lean: 0.15, sag: 0.15, notch: 0.08, edge: 0.55, wave: 0.05, waves: [[1, 1], [2, 0.8], [3, 0.5]], drift: [2.5, 4], hold: [0.41, 0.45], proud: [0.02, 0.14] }, size: { by: 1.095, upTo: 0.86, reach: [[6, 0.62], [7.5, 0.764]], edge: [[6, 0.0965], [7.5, 0.0888]], droop: 1, clear: 0.2, near: [[6, 0.2423], [7.5, 0.281]] }, lap: { arch: 0.1, crest: 0.6, lie: 0, spread: 0.3, cup: 0.1, roll: 50 }, topOrder: { from: 0.725, whorl: [45, 54], under: [35, 49], long: [0.095, 0.1], turn: 0.04, round: [0.72, 0.76] }, drawIn: 1, shootMost: 0.17, leaderRound: 3, youngThick: 0.5, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.137, 0.146, 0.134] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
+    /**
+     * Small shoots of the drawing's own (the look word `twiglet`, a trial, off and not under the word all;
+     * decisions (519), point 5, and (522)). The wood and the shoots grow as they do; these are added after, in a
+     * list that only the needles' drawing reads (addedShoots in ../world/tree/fraser.ts). No hang place moves, and
+     * the lamps' lay, the balls' seat, the packing and the beads' rest read the grown shoots as before. They cast
+     * nothing in the crown's shade, so the shade the lamps and the trim are lit by stays as it is.
+     * A grown shoot of `from` metres and more carries one small shoot for every `step` metres of its length past
+     * `clear`, at most `most`. Each leaves the shoot `lean` degrees off its way (give or take `leanWide`), turned
+     * round it to one side and the other in turn, `roll` degrees up out of the spray's plane and give or take
+     * `rollWide`, so that the spray is no flat fan. Its length is the shoot's times `long` (from the first to the
+     * last along it), and none is shorter than `least`.
+     * A level that asks less detail than `lowBelow` (Low asks 0.173, Medium 0.46) draws the share `lowShare` of
+     * them, the same ones at every look: no place rests on them, so the levels may differ here.
+     * DRAWN three times at the first view with 800 bulbs, the bead string off (2880 by 1800, High). How far the
+     * strokes run one way, over rounds of 4, 8 and 16 px: the fir as it stands .373 .265 .186, the approved
+     * picture .313 .215 .134. The share of black in 100: 4.9 and 4.2. The lamps that count: 130 and 171.
+     *   1. 13,616 shoots, 694 m (the grown shoots are 1,047 m), turned up out of the spray: .314 .214 .149,
+     *      but the crown fills (black 2.7) and 23 lamps that count are hidden.
+     *   2. 7,388 shoots, 300 m, in the spray's plane: black 4.1, 10 lamps fewer, .347 .243 .169: the long
+     *      strokes still read.
+     *   3. THESE: 12,721 short tufts, 329 m, all round the shoot: .329 .226 .156, 8 lamps fewer, black 3.5;
+     *      62,332 triangles more at High, 54,223 at Medium, 22,658 at Low on one tool, no draw call more.
+     * The dark and the lamps fall with the metres of needle added, whatever the turn: about 300 m is the most.
+     */
+    twiglet: { from: 0.07, clear: 0.03, step: 0.04, most: 3, lean: 55, leanWide: 15, roll: 0, rollWide: 90, long: [0.26, 0.2] as readonly [number, number], least: 0.018, lowBelow: 0.3, lowShare: 0.5 },
     forked: true,
     /**
      * How the forked fir chooses its hang points (kit/REQUESTS.md, row 97): the places with the most free air before

@@ -1432,17 +1432,72 @@ export function tuftTwigs(tree: GrownTree): { twigs: Float32Array; bare: number;
   return { twigs: new Float32Array(out), bare, again: first, tips };
 }
 
+/**
+ * The small shoots the drawing adds on the grown shoots (the look word `twiglet`, a trial; the look settings'
+ * fraser.twiglet). A list of the drawing's own, TWIG_FLOATS a shoot, in the order of the grown shoots: nothing
+ * but the needles' drawing reads it, so no hang place, lamp, ball or bead rests on it. Each shoot's numbers come
+ * from the grown shoot's own place in its list, so the growth's own stream is not drawn on.
+ */
+export function addedShoots(tree: GrownTree): Float32Array {
+  const A = lookSettings.fraser.twiglet;
+  const RAD = Math.PI / 180;
+  const n = tree.twigCount;
+  const out: number[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const o = i * TWIG_FLOATS;
+    const length = tree.twigs[o + 6]!;
+    if (length < A.from) continue;
+    const count = Math.min(A.most, Math.floor((length - A.clear) / A.step));
+    if (count < 1) continue;
+    const dx = tree.twigs[o + 3]!;
+    const dy = tree.twigs[o + 4]!;
+    const dz = tree.twigs[o + 5]!;
+    // The shoot's own side and up, as drawnTwigs has them.
+    let sx = dz;
+    let sz = -dx;
+    const sn = exact.hypot(sx, sz);
+    if (sn < 1e-4) { sx = 1; sz = 0; } else { sx /= sn; sz /= sn; }
+    const ux = -sz * dy;
+    const uy = sz * dx - sx * dz;
+    const uz = sx * dy;
+    const first = hash01(i, 0, 1193) < 0.5 ? 1 : -1;
+    for (let k = 0; k < count; k += 1) {
+      const along = count === 1 ? 0.5 : k / (count - 1);
+      const long = length * (A.long[0] + (A.long[1] - A.long[0]) * along) * (0.85 + 0.3 * hash01(i, k, 1201));
+      if (long < A.least) continue;
+      const at = A.clear + A.step * (k + 0.2 + 0.6 * hash01(i, k, 1213));
+      const lean = (A.lean + (hash01(i, k, 1217) - 0.5) * 2 * A.leanWide) * RAD;
+      const roll = (A.roll + (hash01(i, k, 1223) - 0.5) * 2 * A.rollWide) * RAD;
+      const side = (k % 2 === 0 ? first : -first) * exact.cos(roll) * exact.sin(lean);
+      // The frame's third way points down on a level shoot (its y is never above 0): up is against it.
+      const up = -exact.sin(roll) * exact.sin(lean);
+      const on = exact.cos(lean);
+      out.push(
+        tree.twigs[o]! + dx * at, tree.twigs[o + 1]! + dy * at, tree.twigs[o + 2]! + dz * at,
+        dx * on + sx * side + ux * up, dy * on + uy * up, dz * on + sz * side + uz * up,
+        long,
+      );
+    }
+  }
+  return new Float32Array(out);
+}
+
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const grown = drawnTwigs(tree, forked);
   // The look word `tuft`, a trial: the tuft under a topper, twigs of the drawing's own after the grown ones.
   const tuft = forked && lookOn('tuft') ? tuftTwigs(tree) : undefined;
-  const twigs = tuft ? new Float32Array(grown.length + tuft.twigs.length) : grown;
-  if (tuft) {
+  // The look word `twiglet`, a trial: small shoots of the drawing's own, after the grown ones and before a tuft's.
+  const more = forked && lookOn('twiglet') ? addedShoots(tree) : undefined;
+  const moreLength = more ? more.length : 0;
+  const twigs = tuft || more ? new Float32Array(grown.length + moreLength + (tuft ? tuft.twigs.length : 0)) : grown;
+  if (twigs !== grown) {
     twigs.set(grown);
-    twigs.set(tuft.twigs, grown.length);
+    if (more) twigs.set(more, grown.length);
+    if (tuft) twigs.set(tuft.twigs, grown.length + moreLength);
   }
-  const grownCount = grown.length / TWIG_FLOATS;
+  const addedOf: readonly [number, number] = more ? [grown.length / TWIG_FLOATS, (grown.length + moreLength) / TWIG_FLOATS] : [1e9, 1e9];
+  const grownCount = (grown.length + moreLength) / TWIG_FLOATS;
   const tips = limbTips(tree, twigs);
   if (tuft) for (const t of tuft.tips) tips[grownCount + t] = 1;
   const U = lookSettings.fraser.tuft;
@@ -1455,7 +1510,7 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
   // The look word `shoot`, a trial: a twig's stem is young wood where the limbs' wood is (the bark's youngWood, between the same two heights).
   const Y = lookSettings.fraser.limbForks.youngWood;
   const young: readonly [number, number] = forked && lookOn('shoot') ? [tree.highest - Y[0]!, tree.highest + Y[1]!] : [1e9, 2e9];
-  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, tips, forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round, young, tuftOf, undefined, tree);
+  const built = buildTwigs(twigs, (x, y, z) => exact.hypot(x, z) / Math.max(0.08, reachAt(tree, y)), seed, light, true, tips, forked ? -Infinity : (lookSettings.fraser.growth.shootsAbove ?? 2) * tree.height, thin, poolOf(tree), round, young, tuftOf, undefined, tree, true, addedOf);
   SHADES.set(tree, built.shade);
   return built;
 }
@@ -1578,7 +1633,7 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * shade is worked out here each time.
  * `combed` false keeps the far shoot's kept picture and cut with the look word `comb` on (see buildFirShoots).
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array, shadeFor?: GrownTree, combed = true): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array, shadeFor?: GrownTree, combed = true, added: readonly [number, number] = [1e9, 1e9]): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -1590,7 +1645,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The crown's own shade, from these twigs and this light. Twigs that are not a crown shade nothing.
   // A tuft under a topper casts none: it comes and goes with the topper, and the crown's shade is made once.
   const grownCount = Math.min(count, tuft[0]);
-  const casting = grownCount < count ? twigs.subarray(0, grownCount * TWIG_FLOATS) : twigs;
+  // The small shoots the drawing adds (the look word `twiglet`) cast none either: the shade stays the grown crown's.
+  const castCount = Math.min(grownCount, added[0]);
+  const casting = castCount < count ? twigs.subarray(0, castCount * TWIG_FLOATS) : twigs;
   const places = light.lights.map((l) => l.at);
   // A grown tree's crown keeps its shade with the tree (shadeKept); twigs of no tree have theirs worked out here.
   const shadow = crown ? (shadeFor ? shadeKept(shadeFor, casting, places) : crownShade(casting, places)) : undefined;
@@ -1788,6 +1845,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     key = now;
     levels.fill(LEVEL_NONE, shown);
     sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view);
+    // The look word `twiglet`: a level that asks little detail draws a share of the added shoots, the same ones always.
+    if (added[0] < added[1] && detail < F.twiglet.lowBelow) {
+      for (let i = added[0]; i < added[1] && i < shown; i += 1) if (hash01(i, 0, 1229) >= F.twiglet.lowShare) levels[i] = LEVEL_NONE;
+    }
     // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
     if (everyFar) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_CARD;
     if (everyNear) for (let i = 0; i < count; i += 1) if (levels[i] !== LEVEL_NONE) levels[i] = LEVEL_FULL;
