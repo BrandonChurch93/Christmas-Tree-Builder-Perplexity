@@ -26,7 +26,7 @@ import { baseEdge, baseProfile, type StandInPart } from '../world/trim/standin';
 import { packGifts } from './gifts';
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, heroShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
-import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
+import { lookTopOf, photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
 import type { AppScene, SceneLoad, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
@@ -111,14 +111,21 @@ export const VIEW_AIM_LOW = 0;
  * starts at the same carry and bends, so that it too comes to its end at the last degree and not before, and is lower
  * at every degree on the way: way = carry * share - (carry - length) * share squared. (The carry is never more than
  * twice the shorter way, so the bend never turns back.)
+ *
+ * `top` is the highest point looked at, in metres above the floor: the middle of the topper as it is drawn, or the tip
+ * of the leader of a tree that carries none (lookTopOf, ./whole). Left out, it is the middle of the room kept for the
+ * tallest topper, as for a tree whose topper is not told. The carry is the room's whichever topper is on, so the look
+ * down does not move when a topper comes or goes; the way up starts at that carry and bends to end at `top`.
  */
-function aimFrom(eye: number, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): number {
-  const up = treeHeight + TOPPER_ROOM / 2 - eye;
+function aimFrom(eye: number, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, top: number = treeHeight + TOPPER_ROOM / 2): number {
+  const room = treeHeight + TOPPER_ROOM / 2 - eye;
   const down = eye - VIEW_AIM_LOW;
-  const carry = Math.min(Math.max(up, down), 2 * Math.min(up, down));
+  const carry = Math.min(Math.max(room, down), 2 * Math.min(room, down));
   const share = view.tilt < 0 ? view.tilt / TILT_MIN : view.tilt / TILT_MAX;
-  const length = view.tilt < 0 ? up : down;
-  const way = carry * share - (carry - length) * share * share;
+  const length = view.tilt < 0 ? top - eye : down;
+  // A topper drawn low on its leader ends the way up sooner than the room does: the bend still never turns back.
+  const lead = view.tilt < 0 ? Math.min(carry, 2 * length) : carry;
+  const way = lead * share - (lead - length) * share * share;
   return eye + view.closer * (view.tilt < 0 ? way : -way);
 }
 
@@ -130,12 +137,13 @@ function nearestFrom(eye: number, treeHeight: number, aim: number): number {
  * The height a view looks at, in metres above the floor. From afar it is the first view's, a little above the middle of
  * the tree, at every tilt. As the camera comes closer the tilt carries the point looked at along the tree, the way a
  * person standing near a tree looks up at its topper and down at its gifts: looking up as far as the tilt goes, the
- * closest view looks at the middle of the room kept for a topper; looking down as far as it goes, at VIEW_AIM_LOW.
+ * closest view looks at `top`, the middle of the topper as it is drawn (the tip of the leader with none; left out, the
+ * middle of the room kept for a topper); looking down as far as it goes, at VIEW_AIM_LOW.
  * So the topper and the base can be reached at every closeness, and the camera nears neither the ceiling nor the floor.
  * `eye` is the height the frame it starts from looks at: the first view's in landscape, and above a sheet the sheet's own.
  */
-export function viewAim(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, eye: number = FIRST_VIEW_EYE): number {
-  return aimFrom(eye, treeHeight, view);
+export function viewAim(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, eye: number = FIRST_VIEW_EYE, top?: number): number {
+  return aimFrom(eye, treeHeight, view, top);
 }
 
 /**
@@ -157,10 +165,10 @@ export function viewNearest(treeHeight: number, aim: number, eye: number = FIRST
  * first view's, and keeps that frame's lens and its shift at every tilt and closeness, so the point looked at stays
  * in the middle of the part of the window the interface leaves free. Above a sheet that part shows about as much of
  * the tree as the first view's lens shows on a desktop (tests/view.test.ts), so a close view there needs no narrower
- * lens. With no window it starts from the first view.
+ * lens. With no window it starts from the first view. `top` is the highest point the closest view looks at (viewAim).
  */
-export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null): FramedCamera {
-  return viewFrom(firstFrame(treeHeight, size, photo, whole, free), treeHeight, view);
+export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null, top?: number): FramedCamera {
+  return viewFrom(firstFrame(treeHeight, size, photo, whole, free), treeHeight, view, top);
 }
 
 /**
@@ -206,12 +214,15 @@ export function firstFrame(treeHeight: number, size: WindowSize | null = null, p
 /** The visitor's camera stays this far under the ceiling of the room's plan (ROOM_SIZE.height, one for every room), in metres. */
 export const VIEW_UNDER_CEILING = 0.1;
 
-/** A view from the frame it starts from: the visitor's tilt and closeness, with that frame's lens and shift kept. */
-export function viewFrom(first: FramedCamera, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): FramedCamera {
+/**
+ * A view from the frame it starts from: the visitor's tilt and closeness, with that frame's lens and shift kept.
+ * `top` is the highest point the closest view looks at (viewAim): the middle of the topper as drawn, or the leader's tip.
+ */
+export function viewFrom(first: FramedCamera, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, top?: number): FramedCamera {
   if (view.tilt === 0 && view.closer === 0) return first;
   const back = first.position[2];
   const eye = first.target[1];
-  const aim = aimFrom(eye, treeHeight, view);
+  const aim = aimFrom(eye, treeHeight, view, top);
   const tilt = (view.tilt * Math.PI) / 180;
   const rise = Math.sin(tilt);
   // The arc is held under the ceiling: where the camera would pass VIEW_UNDER_CEILING under it, it comes in toward
@@ -1094,6 +1105,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // What the tree carries now, for the frame beside a panel and photo mode's: how far its topper, base and gifts reach. Measured again only when one of them changes.
   let wholeKey = '';
   let wholeKept: PhotoWhole | undefined;
+  // The highest point the closest view looks at: the middle of the topper as drawn, the leader's tip with none.
+  let topKept = 0;
   const wholeNow = (): PhotoWhole => {
     const tp = moment.topper;
     const bs = moment.base;
@@ -1101,6 +1114,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     const key = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}|${topperIsReal(tp.topper) ? 'real' : 'plain'}` : 'none'}|${bs ? `${bs.base}|${bs.gifts}` : 'none'}`;
     if (key !== wholeKey || !wholeKept) {
       wholeKept = photoWholeOf(tree, tp, bs, config.seed);
+      topKept = lookTopOf(tree, tp);
       wholeKey = key;
     }
     return wholeKept;
@@ -1135,8 +1149,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The visitor's lens belongs in the room, as the film's does: a view that would stand in the left wall, or nearer its
   // line than the film's lens may, steps to its right until it stands inside, and the lens's shift keeps the tree where
   // the frame put it (stepInsideLeftWall, src/scenes/walls.ts). The lens stays level across and square to the back wall.
-  const ownCamera = (): FramedCamera =>
-    stepInsideLeftWall(roomPlan(moment.room.room), viewFrom(firstNow(), tree.height, view), frameFor ? frameFor.width / frameFor.height : HERO_ASPECT);
+  const ownCamera = (): FramedCamera => {
+    const first = firstNow();
+    return stepInsideLeftWall(roomPlan(moment.room.room), viewFrom(first, tree.height, view, topKept), frameFor ? frameFor.width / frameFor.height : HERO_ASPECT);
+  };
   // The whole tree as rings about the trunk, for its box in the window. Measured again only when the tree or what it carries changes.
   let ringsKey = '';
   let ringsKept: Ring[] | null = null;
