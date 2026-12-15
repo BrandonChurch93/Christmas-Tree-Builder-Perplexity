@@ -396,3 +396,29 @@ What the numbers say so far: the white body answers a tongue's height far more t
 broad as a share of its height, and the body is what lies deep inside one), so a stretch sunk by three tenths
 loses most of its body and the flame goes small before its crown goes uneven. None of the six is good enough to
 open. Not read: why c5 and c6 fall so far below c1; the noise is read next in numbers.
+
+## The swell on where a tongue closes (Decision (568)), in numbers only
+
+Why the six above could not be compared, MEASURED by the text's own noise worked out in numbers: over 0 to 60 s
+the swell's level over the middle of the two tall sheets runs from 0.25 (at 1.25 s) to 0.82 (at 35 s), mean 0.50;
+the five moments 0, 0.7, 1.4, 2.1, 2.8 s stood at 0.41 0.31 0.26 0.43 0.51, all in its low part.
+
+Why a factor on the height fails, REASONED from the text and held by c1, c5, c6: a tongue is as broad as a share
+of its height and the white body is what lies deep inside tongues that overlap, so a sunk stretch grows slim, its
+tongues part and the body is lost. The mend the lead allowed in (568): the swell goes on where a tongue closes to
+its point (the line of `under`), so a sunk stretch keeps its breadth and ends lower.
+
+From here ten moments are read (0, 0.7, 1.4, 2.1, 2.8, 10, 17, 24, 35, 42 s), since five near moments do not tell
+a slow swell. MEASURED, hero lens, lamps lit, no picture opened:
+
+| trial | swell | breadth over free height | upright | points | share of the opening |
+|---|---|---|---|---|---|
+| S1e | | 0.63 | 0.39 | 8 | 14.8% |
+| before, eleven moments | 1 | middle 0.40, lowest 0.29 | middle 0.39, highest 0.48 | 8 to 11 | 13.4 to 15.1% |
+| c8, five low moments | 0.5 to 1.5, 2.5 swells | 0.61 0.56 0.56 0.40 0.50 | 0.46 0.42 0.41 0.29 0.36 | 8 8 8 8 6 | 8.5 to 11.0% |
+| c9, five low moments | 0.5 to 1.5, 4 swells | 0.39 0.41 0.35 0.40 0.45 | 0.55 0.63 0.60 0.52 0.51 | 8 7 6 7 6 | 10.5 to 13.0% |
+| c10, five low moments, then 1.25 s and 35 s | 0.6 to 1, 4 swells | 0.58 0.71 0.54 0.67 0.65, then 0.22 and 0.50 | 0.42 0.38 0.39 0.32 0.30, then 0.59 and 0.53 | 7 7 7 8 7, then 8 and 10 | 8.1 to 9.4%, then 9.7 and 11.7% |
+| d1, ten moments | 0.5 to 1, 7 swells | middle 0.54, lowest 0.42 | 0.21 to 0.54 | middle 5.5 | 6.1 to 11.5% |
+
+So far: sinking a stretch brings the breadth over free height to the approved's, and costs the flame's share of
+the opening faster than it gains; the spread of the points' heights is not surely raised. None opened.
