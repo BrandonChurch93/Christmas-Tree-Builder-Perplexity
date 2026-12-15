@@ -40,6 +40,77 @@ export interface RoomLight {
 /** The word where no sheet is asked for. */
 export const NO_ROOM_LIGHT: RoomLight = Object.freeze({ asked: 0, came: 0, failed: 0 });
 
+/**
+ * The waits before a file of the room's that failed is asked for again, milliseconds: half a second before the
+ * second ask and one and a half before the third. Three asks in all; a host's passing fault is over by then or
+ * it is no passing fault.
+ */
+export const ROOM_FILE_WAITS: readonly number[] = Object.freeze([500, 1500]);
+/** What sets a wait going and what ends one before its time. The page's own clock, but for a test. */
+export interface RoomFileTimer {
+  set(run: () => void, ms: number): unknown;
+  clear(wait: unknown): void;
+}
+const PAGE_TIMER: RoomFileTimer = {
+  set: (run, ms) => setTimeout(run, ms),
+  clear: (wait) => clearTimeout(wait as ReturnType<typeof setTimeout>),
+};
+/**
+ * Asks for one file of the room's, and asks again when it fails: once more after each of the waits, so three
+ * asks in all by ROOM_FILE_WAITS. came is told once, with the file, by the ask that got it; failed is told once,
+ * when the last ask has failed. A file that comes at the first ask sets no wait and takes no other path than
+ * before. No ask goes out once stopped() says so (the room is gone, a material's turn was dropped): a failure
+ * then is the last, and a wait that runs out then asks no more. What comes back ends a wait in hand at once,
+ * as a failure, so that nothing hangs on a clock after the room is gone; it does nothing while an ask is on its
+ * way (that ask's own answer is still told) and nothing after the end.
+ */
+export function askRoomFile<T>(
+  ask: (came: (file: T) => void, failed: () => void) => void,
+  came: (file: T) => void,
+  failed: () => void,
+  stopped: () => boolean,
+  timer: RoomFileTimer = PAGE_TIMER,
+  waits: readonly number[] = ROOM_FILE_WAITS,
+): () => void {
+  let asks = 0;
+  let over = false;
+  let wait: { id: unknown } | null = null;
+  const end = (): void => {
+    if (over) return;
+    over = true;
+    failed();
+  };
+  const go = (): void => {
+    asks += 1;
+    let answered = false;
+    ask((file) => {
+      if (answered || over) return;
+      answered = true;
+      over = true;
+      came(file);
+    }, () => {
+      if (answered || over) return;
+      answered = true;
+      if (stopped() || asks > waits.length) {
+        end();
+        return;
+      }
+      wait = { id: timer.set(() => {
+        wait = null;
+        if (stopped()) end();
+        else if (!over) go();
+      }, waits[asks - 1]!) };
+    });
+  };
+  go();
+  return (): void => {
+    if (over || !wait) return;
+    timer.clear(wait.id);
+    wait = null;
+    end();
+  };
+}
+
 /** The quality levels a scene may tell a room (setQuality). A room that knows no levels leaves the call out, as
  * the stand-in does. */
 export type RoomQuality = 'high' | 'medium' | 'low';
@@ -2520,6 +2591,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   let lightSettled: (word: RoomLight) => void = () => {};
   let lightGone: () => void = () => {};
   let gone = false;
+  // The waits in hand before a sheet is asked for again: ended when the room goes, so that no ask goes out after.
+  const fileWaits: (() => void)[] = [];
   let lightReady: Promise<RoomLight> = Promise.resolve(NO_ROOM_LIGHT);
   if (typeof document !== 'undefined' && lightKey(plan) === LIVING_LIGHT_KEY) {
     lightReady = new Promise<RoomLight>((done) => { lightSettled = done; });
@@ -2530,6 +2603,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       if (word.came + word.failed === word.asked) lightSettled(Object.freeze({ ...word }));
     };
     lightGone = (): void => {
+      for (const endWait of fileWaits) endWait();
       if (word.came + word.failed === word.asked) return;
       word.failed = word.asked - word.came;
       lightSettled(Object.freeze({ ...word }));
@@ -2540,7 +2614,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 4;
     for (const name of ['fire', 'tree', 'lamps', 'window'] as const) {
-      loader.load(`./world/rooms/${LIVING_LIGHT[name].file}`, (t) => {
+      // A sheet that fails is asked for again (askRoomFile); it is counted as failed only when its last ask failed.
+      fileWaits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${LIVING_LIGHT[name].file}`, came, undefined, failed); }, (t) => {
         if (gone) {
           state.pending -= 1;
           t.dispose();
@@ -2556,7 +2631,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         state.pending -= 1;
         if (left === 0) baked.value = 1;
         settle(true);
-      }, undefined, () => { state.pending -= 1; if (!gone) settle(false); });
+      }, () => { state.pending -= 1; if (!gone) settle(false); }, () => gone));
     }
   }
   // A measured material: two files, its colour and its form (the normal with the roughness), read only in a
@@ -2569,8 +2644,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // the level right after building never has a file of another level read. On a later change of level the room
   // asks for the other size and keeps drawing the set in hand until both new files are there, then swaps and
   // lets the old ones go. A change taken back before its files came drops them: they are let go as they come.
-  // A size that failed is not asked for again; the set in hand, if any, stays drawn.
-  interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void> }
+  // A file that fails is asked for again, three asks in all (askRoomFile). A size that failed after that is not
+  // asked for again; the set in hand, if any, stays drawn.
+  interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void>; waits: (() => void)[] }
   interface Maps {
     name: 'stone' | 'boards';
     files: number;
@@ -2596,13 +2672,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     if (m.coming) {
       if (m.coming.size === size && m.coming.colour === colour) return m.coming.wait;
       m.coming.dropped = true;
+      for (const endWait of m.coming.waits) endWait();
       m.coming.done();
       m.coming = null;
     }
     if (size <= 0 || (size === m.inHand && colour === m.inHandColour) || (size === m.failed && colour === m.failedColour)) return Promise.resolve();
     let done: () => void = () => {};
     const wait = new Promise<void>((settled) => { done = settled; });
-    const turn: MapsTurn = { size, colour, dropped: false, done, wait };
+    const turn: MapsTurn = { size, colour, dropped: false, done, wait, waits: [] };
     m.coming = turn;
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 2;
@@ -2642,7 +2719,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       done();
     };
     for (const map of ['colour', 'form'] as const) {
-      loader.load(`./assets/rooms/living-${m.name}-${map}-${map === 'colour' ? colour : size}.webp`, (t) => {
+      // A file that fails is asked for again (askRoomFile); the material is marked failed only when a last ask failed.
+      turn.waits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./assets/rooms/living-${m.name}-${map}-${map === 'colour' ? colour : size}.webp`, came, undefined, failed); }, (t) => {
         if (gone || turn.dropped) {
           t.dispose();
           settle();
@@ -2656,7 +2734,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         t.anisotropy = 8;
         got[map] = t;
         settle();
-      }, undefined, settle);
+      }, settle, () => gone || turn.dropped));
     }
     return wait;
   };
@@ -2667,6 +2745,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     for (const m of laid) {
       if (!m.coming) continue;
       m.coming.dropped = true;
+      for (const endWait of m.coming.waits) endWait();
       m.coming.done();
       m.coming = null;
     }

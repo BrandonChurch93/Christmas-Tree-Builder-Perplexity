@@ -2181,6 +2181,10 @@ describe('the room turned about the trunk', () => {
     const asked: string[] = [];
     let failing: readonly string[] = [];
     vi.stubGlobal('document', {});
+    // A file that fails is asked for again after a wait, three asks in all (tests/room-file-retry.test.ts). The
+    // waits are run out here by a clock in the test's hand; the loader fails a failing file at every ask.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const waitsOut = async (): Promise<void> => { await vi.runAllTimersAsync(); };
     const load = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url, onLoad, _onProgress, onError) => {
       asked.push(url);
       const sheet = new THREE.Texture() as THREE.Texture<HTMLImageElement>;
@@ -2222,8 +2226,19 @@ describe('the room turned about the trunk', () => {
       whole.dispose();
       // One sheet fails: the wait still ends, with a word and no rejection, and the room keeps its plain light.
       failing = ['fire'];
+      const fireAsks = (): number => sheetsAsked().filter((url) => url.includes('fire')).length;
+      const fireBefore = fireAsks();
       const short = buildLivingRoom(roomPlan('living'));
+      // Until the last ask of the failing sheet has failed the room says no word, and the tools keep waiting.
+      let said = false;
+      void short.ready().then(() => { said = true; });
+      await vi.advanceTimersToNextTimerAsync();
+      expect(said).toBe(false);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(1);
+      await vi.advanceTimersToNextTimerAsync();
       const word = await short.ready();
+      expect(fireAsks() - fireBefore).toBe(3);
+      expect(sheetsAsked().length).toBe(4 + 6);
       expect(word).toEqual({ asked: 4, came: 3, failed: 1 });
       expect(word.came + word.failed).toBe(word.asked);
       expect(bakedOf(short)).toBe(0);
@@ -2237,6 +2252,7 @@ describe('the room turned about the trunk', () => {
       // its stones drawn by rule as before the material. The boards' material came whole and is drawn.
       failing = ['stone-form'];
       const plainStone = buildLivingRoom(roomPlan('living'));
+      await waitsOut();
       await expect(plainStone.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(bakedOf(plainStone)).toBe(1);
       expect(uniformOf(plainStone, 'uStoneOn')).toBe(0);
@@ -2246,6 +2262,7 @@ describe('the room turned about the trunk', () => {
       // Every sheet and every file fails: still a word.
       failing = ['.'];
       const dark = buildLivingRoom(roomPlan('living'));
+      await waitsOut();
       await expect(dark.ready()).resolves.toEqual({ asked: 4, came: 0, failed: 4 });
       expect(bakedOf(dark)).toBe(0);
       expect(uniformOf(dark, 'uStoneOn')).toBe(0);
@@ -2316,6 +2333,7 @@ describe('the room turned about the trunk', () => {
       expect(materialsAsked().length).toBe(stoneBefore + 4);
       expect(page.__CTB_ROOM_LIGHT!.pending).toBe(4);
     } finally {
+      vi.useRealTimers();
       load.mockRestore();
       vi.unstubAllGlobals();
       delete page.__CTB_ROOM_LIGHT;
@@ -2338,6 +2356,8 @@ describe('the room turned about the trunk', () => {
     const asked: string[] = [];
     const late = new Map<string, { sheet: THREE.Texture; come: () => void; fail: () => void; gone: boolean }[]>();
     vi.stubGlobal('document', {});
+    // The waits before a failed file is asked for again are run out by a clock in the test's hand.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const load = vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((url, onLoad, _onProgress, onError) => {
       asked.push(url);
       const sheet = new THREE.Texture() as THREE.Texture<HTMLImageElement>;
@@ -2445,7 +2465,15 @@ describe('the room turned about the trunk', () => {
       // A set that fails on a change: ready() still settles with its word, and the set in hand stays drawn.
       phone.setQuality('low');
       const failing = phone.ready();
+      asked.length = 0;
       answer(() => true, 'fail');
+      // Each file is asked for twice more, after its waits, and fails each time: only then is the set failed.
+      expect(await settledAfter(failing)).toBe(false);
+      for (let again = 0; again < 2; again += 1) {
+        await vi.runOnlyPendingTimersAsync();
+        answer(() => true, 'fail');
+      }
+      expect(of(512).length).toBe(2 * whole);
       await expect(failing).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(phone, 'uStoneColour')).toBe(full);
       expect(uniformOf(phone, 'uStoneOn')).toBe(1);
@@ -2476,6 +2504,7 @@ describe('the room turned about the trunk', () => {
       expect(onTheWay.every((e) => e.gone)).toBe(true);
       expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
     } finally {
+      vi.useRealTimers();
       load.mockRestore();
       vi.unstubAllGlobals();
       delete page.__CTB_ROOM_LIGHT;
