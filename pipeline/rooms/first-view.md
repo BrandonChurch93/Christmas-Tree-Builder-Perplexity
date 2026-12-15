@@ -935,3 +935,30 @@ seen. At tilt 0 no first view holds a dot of ceiling over 0.40: phone up (ceilin
 most 0.357), phone down (23.2%, 0.362), tablet up (3.8%, 0.347), tablet down (7.3%, 0.347); the ceiling in
 those frames lies 2.64 m and more from the left wall and no nearer the open front than 3.43 m from the back
 wall, and the lamps' term on it is 0.062 at its most (phone, sheet up).
+
+## The band's mend: the lamps' baked light on the ceiling pressed over a knee (Decision (468)); its reads
+
+Dec 15, from 1:34 AM MT, on head 9c7b09f's code. THE MEND, as granted: on the ceiling only, the lamps' baked
+light (the sheet as stored and squared) is left to the last bit up to a knee, by its strongest colour; over
+the knee it climbs toward a top and never passes it: knee + over * past / (over + past), where past is the
+level less the knee. The slope at the knee is 1, the one under it. The three colours are scaled by one
+factor, so the lamps' term keeps its hue. Two numbers in roomSettings.ts (baked.ceilingLamps: knee 0.03,
+over 0.08, so the top is 0.11) and two lines in the ceiling's own block of living.ts. The two numbers go into
+the text as a constant (a define, as LOG_BARK does), not as a uniform, since they never change while the page
+runs: the rows stay 250 and no pin of the rows is restated. tests/room-ceiling-lamps.test.ts says the rule
+again in numbers.
+
+MEASURED before the build, the ceiling's level on the sheet in the first views (the strongest colour, the
+plan laid over each frame by its own lens): wide window 1440 by 900 0.0121 at the most; phone 390 by 844,
+sheet up, 0.0188; tablet 834 by 1194, sheet up, 0.0157. All under the knee.
+
+MEASURED, the phone 390 by 844, its sheet down, High, lit, look all, the tool's window frame (lens 47.19):
+
+| tilt | rows 90, 100, 110 before | after | the ceiling's most before | after | dots over 0.60 before | after | over 0.40 after |
+|---|---|---|---|---|---|---|---|
+| 15 | 0.821 0.947 0.942 | 0.381 0.388 0.405 | 0.997 | 0.438 | 5.11% | 0 | 1.12% |
+| 13 | 0.677 0.474 0.307 | 0.362 0.329 0.275 | 0.998 | 0.432 | 11.15% | 0 | 1.81% |
+| 11 | 0.315 0.258 0.227 | 0.277 0.250 0.227 | 0.997 | 0.427 | 7.68% | 0 | 1.57% |
+
+Medium at tilt 15 (the level tool, the visitor's photo of the live page, which stands a little nearer): the
+most 0.438, none over 0.45, 1.04% over 0.40.
