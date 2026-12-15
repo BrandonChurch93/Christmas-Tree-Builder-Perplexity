@@ -227,6 +227,17 @@ export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, orname
   // A fill of several kinds on a bare tree is a theme's (src/scenes/themes.ts is the one caller that asks it; a
   // visitor's press hangs one kind): where the tree knows the air before its places, it is dealt on the outer ones.
   if (ornaments.length === 0 && kinds.length > 1 && tree.hangBefore && dealOn()) return dealTree(tree, around, cat, kinds, count, seed);
+  return fillRule(tree, around, cat, ornaments, kinds, count, seed);
+}
+
+/**
+ * The fill rule itself, as fillTree tells it, with no deal before it. The deal hands it what its walk left short,
+ * so a deal that gives no place at all ends here and is never dealt again (decision (465)).
+ */
+function fillRule(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], kinds: readonly Kind[], count: number, seed: number): Ornament[] {
+  const n = tree.hangCount;
+  const out: Ornament[] = [];
+  if (n === 0 || kinds.length === 0 || count <= 0) return out;
   const sizes = cat.ornamentSizes;
   const spaces: OrnamentSpace[] = [];
   /** Hang points that carry an ornament. */
@@ -281,6 +292,10 @@ export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, orname
  * with wood before it stands on no rung and is not dealt.
  * weigh: how far from what hangs a place of each rung counts: a place of a lower rung is taken only where the free
  * air leaves a hole, so the tree is dressed evenly all round and not only where its free places stand thick.
+ * The lower rung's weight is 0.7 (decision (509)): the classic fir opens at 800 lamps, 19 of the 72 places dealt
+ * under 600 lamps stand in a lamp's or the wire's way there, and at 0.6 the first view read 33 whole in sight
+ * (MEASURED Dec 15, the bars of tests/deal.test.ts read one number at a time: 0.65, 0.7 and 0.8 hold every bar
+ * under 800 lamps and under 600; 0.55 and under do not, nor does a step of rungs, even, over or foot).
  * bands: the bands of the height in each of which the colours take turns round the tree.
  * even, over: the fir's places stand thickest on its lowest boughs, and a deal by distance alone hangs a fringe
  * along the tree's foot. The height between the lowest and the highest place is cut in `even` bands; a band takes
@@ -290,7 +305,7 @@ export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, orname
  * 14 on the first view of the 7.5 ft fir: 7 of 16 whole in sight there at 1, 5 of 11 at 0.6; at 0.5 the first view
  * falls under its 34 whole in sight, at 0.7 a third of the height falls under 30 red in 100).
  */
-export const DEAL = { rungs: [0, 2], weigh: [1, 0.6], bands: 3, even: 8, over: 1, foot: 0.6 } as const;
+export const DEAL = { rungs: [0, 2], weigh: [1, 0.7], bands: 3, even: 8, over: 1, foot: 0.6 } as const;
 /** The open rung, under the ladder's last: any count of shoots before the ball (the fir counts to 255), no wood. */
 export const DEAL_OPEN = 255;
 /**
@@ -460,7 +475,7 @@ export function dealTree(tree: GrownTree, around: Around, cat: Catalogue, kinds:
     told.filled = 0;
   }
   if (out.length < most) {
-    const rest = fillTree(tree, around, cat, out, kinds, most - out.length, seed);
+    const rest = fillRule(tree, around, cat, out, kinds, most - out.length, seed);
     if (told) told.filled = rest.length;
     out.push(...rest);
   }

@@ -747,6 +747,17 @@ export const roomSettings = {
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */
       ceiling: { tree: 1, pivot: 0.31, power: 0.25, window: 0.3 },
+      /** The lamps' baked light on the ceiling (Decisions (466) and (468)). Right over the first lamp, which
+       * stands 0.5 m under it, the sheet holds a pool that reaches the sheet's own most (1 at 2.34 m from the left
+       * wall and 3.82 m from the back wall), and the picture stood there at the top of what it holds: from a
+       * phone with its sheet down, at a tilt of 9 and more, a white band right across the ceiling. knee: the
+       * level of the sheet (0 to 1, as stored and squared, by the strongest colour) up to which the light is left
+       * as the bake has it, to the last bit. over: how far over the knee it can rise at the most; it climbs
+       * toward that ever more slowly and never passes it, and at the knee its slope is the one under it, so no
+       * ring stands there. The ceiling of the first views holds 0.019 at the most (the phone) and lies under
+       * the knee. A NAMED DEPARTURE from the bake, on the ceiling only; a new bake with the lamp's own shade
+       * would strike it. */
+      ceilingLamps: { knee: 0.03, over: 0.08 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** How much a face of the chimney's stones takes the lamps' light by its own turn to each lamp (0: by how
@@ -847,6 +858,15 @@ export const roomSettings = {
          * layer, weighed by the tree's gain. Read off the sheet on the one face beside the books that is turned
          * from the tree (the chimney breast's left cheek, 0.010 to 0.014). */
         bounce: 0.01,
+        /** The mantel's own share of the tree's light, the rule's point and its bounce together (Decision (438)
+         * point 3). The rule knows the tree as one point well to the mantel's right, and the beam's face, which
+         * looks into the room, took little of it: in a box on the face ours stood at 0.80 of the approved's lit and
+         * at 0.55 with the lamps out. 1 is the tree's light as it was, to the byte. A constant of the beam's text
+         * (TREE_ON_MANTEL), no uniform. It is the tree's light, so it falls away with the strand. MEASURED in that
+         * box at the view's own lens, 1600 by 893, at 1, at 1.5 and at 1.94: lit 0.80, 0.86, 0.91 of the approved's;
+         * lamps out 0.55, 0.75, 0.94. The bars were 0.9 to 1.05 lit and 0.7 to 0.95 with the lamps out, the lit one
+         * ruling. Nine other boxes of the left third did not move. */
+        onMantel: 1.94,
       },
     },
     /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
@@ -1212,9 +1232,15 @@ export const roomSettings = {
      * the approved room at the hero lens, 2752 wide: 2 px broad where a bar is 9 to 11, its middle 113, 176, 219
      * lit, 152, 197, 239 with the lamps out and 108, 171, 217 with the tree dark, on a pane of 26, 58, 93. wide:
      * its breadth; deep and proud: how far behind the bars' face it begins and how far before it it ends, metres;
-     * colour: its light, at the window's own level, not lit by the room. */
+     * colour: its light, at the window's own level, not lit by the room. keeps: the shares of the left line's
+     * light that the head's line and the foot's keep (Decision (438) point 1): the approved's line is strong
+     * down a pane's left side alone and faint at its head and foot. At 1 and 1 the three lines are one colour,
+     * as they were, and the picture is the same to the byte. MEASURED at the first view, lit, 1600 by 893, the
+     * line's peak next to a bar over the pane's inside, the approved's three states, ours before and ours now:
+     * the head 1.65, 1.84, 2.00 against 8.31 and 1.98; the foot 2.70, 1.77, 2.89 against 4.90 and 2.64; the left
+     * side 8.23, 8.40, 8.74 against 7.77 and 7.84. Four reads set the head's share; the foot's stood at the first. */
     sash: {
-      edge: { wide: 0.0036, deep: 0.002, proud: 0.0004, colour: [0.128, 0.34, 0.61] as Rgb },
+      edge: { wide: 0.0036, deep: 0.002, proud: 0.0004, colour: [0.128, 0.34, 0.61] as Rgb, keeps: { head: 0.3, foot: 0.45 } },
       stile: 0.03, top: 0.045, meeting: 0.045, bottom: 0.06, bar: 0.018, deep: 0.014,
       upper: [0.07, 0.05] as [number, number], lower: [0.034, 0.012] as [number, number],
       latch: [0.06, 0.012, 0.02] as [number, number, number],
@@ -1274,14 +1300,16 @@ export const roomSettings = {
      * has 0.55. NOT reached: the grain and the fine flakes stand at about three fifths of the approved's, and the
      * fine kind alone, made six times brighter, still shows short runs of three to five flakes on a line.
      * THE WINDOW'S MEND (Decisions (435) point 2 and (440)), at the first view, lit, 1600 by 893, the twelve panes'
-     * boxes, the approved, ours before and ours now, all MEASURED: flakes in 10,000 pixels 28.3, 31.3, 27.0; a
-     * flake's peak over the night in the middle 8.4, 10.6, 8.8 and at the ninth 15.3, 21.1, 17.2; the grain 0.233,
-     * 0.138, 0.177; fine faint flakes in 10,000 pixels 30.9, 16.7, 29.2; the night without flakes 0.0651, 0.0543,
-     * 0.0533. What moved: flake from 0.9 to 0.62, the largest size's own light from 1 to 0.9, the three shares
+     * boxes, the approved, ours before and ours now, all MEASURED: flakes in 10,000 pixels 28.3, 31.3, 27.6; a
+     * flake's peak over the night in the middle 8.4, 10.6, 8.5 and at the ninth 15.3, 21.1, 17.5; the grain 0.233,
+     * 0.138, 0.173; fine faint flakes in 10,000 pixels 30.9, 16.7, 29.5; the night without flakes 0.0651, 0.0543,
+     * 0.0548. What moved: flake from 0.9 to 0.62, the largest size's own light from 1 to 0.9, the three shares
      * down by a twentieth, the fine snow from 0.55 of its cells at a light of 0.15 to 0.9 at 0.19 (1822 in a square
-     * metre, from 1114), the streaks' depth from 0.5 to 0.9. NOT reached: the grain's bar of 0.18, missed by
-     * 0.003 and taken there by the lead's word. The grain in that measure follows the number of fine flakes:
-     * brighter fine snow is counted among the flakes and leaves the grain. The cells stay at 45 a metre. */
+     * metre, from 1114). The streaks' depth did not move: it was tried at 0.9 in read 3, broke the two bounds of
+     * the form (no deeper than the drifts, the haze never over the whole night) and stands at 0.5. NOT reached:
+     * the grain's bar of 0.18, missed by 0.007 and taken there by the lead's word. The grain in that measure
+     * follows the number of fine flakes: brighter fine snow is counted among the flakes and leaves the grain. The
+     * cells stay at 45 a metre. */
     outside: {
       skyHigh: [0.0084, 0.042, 0.11] as Rgb,
       skyLow: [0.0126, 0.058, 0.147] as Rgb,
@@ -1312,8 +1340,14 @@ export const roomSettings = {
      * (radius), each a soft disc of this radius (disc), all in metres. light: a bulb's own light, as a count of
      * the strand's colour at the level the room is told. gives: the share of a light the glass gives back seen
      * straight on; seen aslant it gives back more, by the rule for glass. glass: how far behind the wall's inner
-     * face the glass lies. A count of 0 draws none. */
-    glassLights: { count: 150, foot: 0.4, top: 2.0, radius: 0.7, disc: 0.011, light: 200, gives: 0.04, glass: 0.055 },
+     * face the glass lies. A count of 0 draws none.
+     * The approved room's mirrored lights are many small points; ours stood as few broad discs (150 of radius
+     * 0.011, the cone's top at 2.0). MEASURED at the first view, the view's own lens, enlarged to the approved
+     * picture's 2752 wide, in the panes the armchair does not stand before, warm spots (red over blue, lighter
+     * than 0.08 of scene light): the approved 19 spots, a middle breadth of 4.1 px, 0.25 of a hundred of the
+     * glass read; ours before 15, 9.8 px, 0.48; ours now 37, 4.4 px, 0.25. The top stands at the 7.5 ft tree's
+     * own height, so the points reach over the meeting rail as the approved's do. */
+    glassLights: { count: 300, foot: 0.4, top: 2.3, radius: 0.7, disc: 0.005, light: 200, gives: 0.04, glass: 0.055 },
     /** The flames: how bright the core is, and its colours from the core to the edge. The core stood at 1, 0.82,
      * 0.45 and the body read yellow where the approved lit picture's is white at its heart: 1, 0.92, 0.72 now. */
     flame: {
@@ -1326,7 +1360,7 @@ export const roomSettings = {
        * metres across, at the evening's breadth. strong: how strong the flame is just outside that body, a share
        * of the body's light; from there it falls evenly to nothing at the tongue's edge. white: how much deeper
        * than its outline the body is white and not yellow, metres. rim: what the body's own rim keeps of its light. */
-      thin: { deep: 0.012, strong: 0.25, white: 0.015, rim: 0.6 },
+      thin: { deep: 0.012, strong: 0.25, white: 0.06, rim: 0.6 },
       /** The licks: slim flames that rise out of the fire between and beside its points and part from it. ground:
        * the breadth of ground one lick rises over, metres. long: a lick's length, a share of its sheet's height.
        * slim: its half breadth over its length (a lick shorter than thin.deep over slim, 0.16 m here, is thinner
@@ -1637,6 +1671,17 @@ export const roomSettings = {
        * Set beside the approved evening picture (S1e), whose logs take the fire on their tops and are dark on
        * their faces: its front log's top reads 0.34 with its brightest tenth near 0.85, ours 0.30 and 0.78. */
       char: { blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55] as Rgb, far: 1, reach: [0, 0.12], low: 0.25 },
+      /** The logs' bark by the coals (Decision (451) point 3): the share of the coals' level that a log's face
+       * takes as lit bark where it looks squarely out of the mouth and down at the bed, less as it turns from
+       * it and none on a face that looks up or back. A constant of the log's text (LOG_BARK), no uniform. The
+       * approved evening picture's logs show bark on the faces that look into the room, lit dull orange by the
+       * coals before and under them; ours stood near black there, since the fire's one place of light stands
+       * behind those faces. MEASURED at the first view, the view's own lens, 1600 by 893, in one box on the logs,
+       * at 0, 0.07, 0.12 and 0.16: lit, the share of the box under 0.005 of scene light 29, 8.5, 5.4, 4.4 of a
+       * hundred (the approved 2.1) and its darkest tenth's edge 0.0020, 0.0054, 0.0069, 0.0089 (0.0182); with
+       * the lamps out the box's middle 0.0026, 0.0078, 0.0137, 0.0187 (0.0121). 0.12 is the highest of them
+       * that keeps the lamps out's middle within a fifth over the approved's. */
+      barkLit: 0.12,
     },
     /**
      * The wood stack (stand-in): split firewood heaped in the plan's box, on the floor at the breast's left

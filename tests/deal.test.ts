@@ -284,4 +284,33 @@ describe('the deal of a theme on the real fir (decision (367), point 3)', () => 
       }
     }
   }, 240000);
+
+  it('falls to the fill rule itself where the deal gives no place, and is never dealt again (decision (465))', async () => {
+    for (const word of words) setLook(word, true);
+    setTrimLook(true);
+    setDealLook(true);
+    const { fillTree } = await import('../src/scenes/placing');
+    const { firstView, themeKinds } = await import('../src/scenes/themes');
+    const { aroundFor, treeOf } = await import('../src/scenes/trees');
+    const { HANG_BEFORE_FLOATS } = await import('../src/world/tree/grow');
+    const design = firstView(cat, config.defaults, config.seed);
+    const grown = treeOf(design.species, design.heightFt, config.seed);
+    const around = aroundFor(design, config.seed);
+    const kinds = themeKinds(config.defaults.theme, config.defaults).slice(0, 2);
+    expect(grown.hangBefore, 'the real fir knows the air before its places').toBeDefined();
+    // The same fir with wood before every place for every size: the deal's walk gives no place at all.
+    const wood = new Uint8Array(grown.hangBefore!);
+    for (let i = 1; i < wood.length; i += 2) wood[i] = 1;
+    expect(wood.length).toBe(grown.hangCount * HANG_BEFORE_FLOATS);
+    const tree: GrownTree = { ...grown, hangBefore: wood };
+    const count = 12;
+    let hung: Ornament[] = [];
+    expect(() => { hung = fillTree(tree, around, cat, [], kinds, count, config.seed); }).not.toThrow();
+    expect(hung.length).toBe(count);
+    // What it returns is what the fill rule hangs: the same as with the deal's word off.
+    setDealLook(false);
+    const filled = fillTree(tree, around, cat, [], kinds, count, config.seed);
+    setDealLook(true);
+    expect(hung).toEqual(filled);
+  }, 240000);
 });

@@ -9,7 +9,7 @@ import { lookOn, lookSettings, type HaloNumbers } from './lookSettings';
 import { noiseSeedGlsl } from './noiseSeeds';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 import { sampleShare } from './samplePattern';
-import { KEEN_GLSL, SMOOTH_ONE_GLSL, canvasRatio, keenRuleAt } from './smoothOne';
+import { KEEN_GLSL, SMOOTH_ONE_DOT_GLSL, SMOOTH_ONE_GLSL, canvasRatio, dotHoldOf, keenRuleAt, otherFinishText } from './smoothOne';
 import { viewOffset, type LensShift } from './shift';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -341,6 +341,10 @@ void main() {
 
 const GLOW_LEVELS = 6;
 
+// The look word `dot` (row 139): the finish with the smoothing's hold in it. A text of its own, so that the finish
+// without the word is the same to the letter; drawn only for a frame of one sample with the word on.
+const FINISH_DOT_FRAG = FINISH_FRAG.replace(SMOOTH_ONE_GLSL, SMOOTH_ONE_DOT_GLSL);
+
 /**
  * How many of the glow's levels a halo takes, of `levels`: up to the last whose gain is over 0 in any of the rules
  * given, and one at least. A level of gain 0 gives no light, and with none in use below it nothing is handed up
@@ -384,6 +388,9 @@ export class Renderer {
   private readonly downMarkMat: THREE.ShaderMaterial;
   private readonly upMarkMat: THREE.ShaderMaterial;
   private readonly finishMat: THREE.ShaderMaterial;
+  private readonly finishDotMat: THREE.ShaderMaterial;
+  /** Whether the finish's other text has been compiled (the look word `dot`; otherFinishText). */
+  private finishBoth = false;
 
   private readonly cam = new THREE.PerspectiveCamera();
   private readonly pos = new THREE.Vector3();
@@ -452,6 +459,8 @@ export class Renderer {
       uSaturation: { value: 1 }, uWarmth: { value: 0 }, uVignette: { value: 0 }, uGrain: { value: 0 },
       uFrame: { value: 0 }, uView: { value: 0 }, uSmooth: { value: 0 }, uSmoothRule: { value: new THREE.Vector3() }, uKeen: { value: new THREE.Vector3(0, 1, 0) },
     });
+    // The finish with the look word `dot`: the same uniforms, each the very one of the finish, and the hold. Compiled with the word on only.
+    this.finishDotMat = pass(FINISH_DOT_FRAG, { ...this.finishMat.uniforms, uSmoothHold: { value: new THREE.Vector3(1, 1, 1) } });
 
     this.quad = new THREE.Mesh(geo, this.copyMat);
     this.quad.frustumCulled = false;
@@ -728,7 +737,17 @@ export class Renderer {
     // here at the draw; where it tells no CSS width the ratio is 1.
     const keen = keenRuleAt(lookSettings.keen, canvasRatio(this.gl.domElement, this.width));
     (u.uKeen!.value as THREE.Vector3).set(lookOn('keen') && !straight ? keen.strength : 0, keen.white, keen.hold);
-    this.blit(this.finishMat, null);
+    // The look word dot: a one-sample frame's smoothing holds what it adds to a pixel (row 139).
+    const dot = u.uSmooth!.value === 1 && lookOn('dot');
+    if (dot) (this.finishDotMat.uniforms.uSmoothHold!.value as THREE.Vector3).fromArray(dotHoldOf(smooth.dot));
+    this.blit(dot ? this.finishDotMat : this.finishMat, null);
+    // With the word on, the text this frame did not draw is compiled once, at the first frame, behind the preloader.
+    const other = this.finishBoth ? null : otherFinishText(lookOn('dot'), dot);
+    if (other) {
+      this.quad.material = other === 'dot' ? this.finishDotMat : this.finishMat;
+      this.gl.compile(this.quadScene, this.quadCam);
+      this.finishBoth = true;
+    }
     return stats;
   }
 

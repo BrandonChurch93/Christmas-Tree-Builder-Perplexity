@@ -291,12 +291,24 @@ export function lacquerOf(colour: Rgb, finish: string = 'Mirror'): [number, numb
   const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
   // The glitter's value (ornamentSettings.glitter.value): the colour's greatest part over the measure's, raised to
   // the power. The measure's own colour stands at 1 exactly; a colour with a listed hue is not weighed.
+  // A colour darker than the measure (ornamentSettings.glitter.value.dark): a gentler power, and the flake's
+  // white weighed with the lacquer, taken off each part and never under nothing, so that the dark ball keeps
+  // its hue (decision (436), point 2).
+  const V = ornamentSettings.glitter.value;
   let value = 1;
+  let white = 0;
   if (finish === 'Glitter' && !own && flakeValueOn()) {
     const over = most / valueMeasure;
-    if (Math.abs(over - 1) >= 1e-4) value = pow(over, ornamentSettings.glitter.value.power);
+    if (Math.abs(over - 1) >= 1e-4) {
+      value = pow(over, over < 1 ? V.dark.power : V.power);
+      if (over < 1) white = V.dark.white * (1 - value);
+    }
   }
-  return [L.gain * pow(hue[0], L.power) * value, L.gain * pow(hue[1], L.power) * value, L.gain * pow(hue[2], L.power) * value];
+  const part = (k: 0 | 1 | 2): number => {
+    const weighed = L.gain * pow(hue[k], L.power) * value;
+    return white > 0 ? Math.max(0, weighed - white) : weighed;
+  };
+  return [part(0), part(1), part(2)];
 }
 
 /** A ball's number is a whole number times this: the drawing takes the whole number back out of it. */
@@ -975,7 +987,49 @@ vec3 bulbs(vec3 way) {
     if (spot > 0.0) sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * spot;
   }
   return sum * uLights.y;
-}
+}${gleam && ornamentSettings.satin.points.on ? `
+
+// The lit bulbs in a satin ball: each a small round point of the bulb's own light where the mirrored line passes
+// it, the lacquer's colour not in it. A bulb the picture shows wider than satin.points.wide pixels is drawn as
+// wide as it is. A smaller one the lacquer spreads to that many pixels, round in the picture (by the picture's
+// two steps in the mirrored line a place of the ball is so many pixels from the bulb's point, so at the ball's
+// rim, where the mirrored line turns fast, a point stays a point and is no ring). A bulb's glass is
+// satin.points.burns times brighter than the picture holds: a point spread wider than its bulb is dimmed only by
+// what is left over that, and none is brighter than the bulb is drawn.
+vec3 satinBulbs(vec3 way) {
+  if (uLights.x < 0.5 || uOwn > 0.5) return vec3(0.0);
+  vec3 r = normalize(mat3(uToTree) * way);
+  vec3 ax = dFdx(r);
+  vec3 ay = dFdy(r);
+  float xx = dot(ax, ax);
+  float xy = dot(ax, ay);
+  float yy = dot(ay, ay);
+  float det = xx * yy - xy * xy;
+  if (det <= 0.0) return vec3(0.0);
+  float least = ${glsl(ornamentSettings.satin.points.wide)};
+  float px = least * length(fwidth(r));
+  int row = int(vId + 0.5);
+  vec3 sum = vec3(0.0);
+  for (int j = 0; j < ${most}; j += 1) {
+    vec4 a = texelFetch(tLights, ivec2(2 * j, row), 0);
+    if (a.w <= 0.0) continue;
+    vec3 to = a.xyz - vLocal;
+    float far = length(to);
+    float size = a.w / far;
+    vec3 d = to / far - r;
+    float off = length(d);
+    if (off >= max(size, px)) continue;
+    float spot = 1.0 - smoothstep(0.6 * size, size, off);
+    if (size < px) {
+      float dx = dot(d, ax);
+      float dy = dot(d, ay);
+      float away = length(vec2(yy * dx - xy * dy, xx * dy - xy * dx)) / det;
+      spot = (1.0 - smoothstep(0.6 * least, least, away)) * min(1.0, ${glsl(ornamentSettings.satin.points.burns)} * (size * size) / (px * px));
+    }
+    if (spot > 0.0) sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * spot;
+  }
+  return sum * uLights.y;
+}` : ''}
 
 // A wide gleam, as the satin lacquer's: the room about a mirrored line, thirteen reads of a small copy of the
 // picture (the one at lod) weighed as a bell wide radians wide. The reads stand round the line on two rings, by
@@ -1237,12 +1291,21 @@ void main() {
     float facing = clamp(dot(n, eye), 0.0, 1.0);
     vec3 way = reflect(-eye, n);
     vec3 gleam = wideRoom(vWorld, way, uSatinIs.x, uLods - uSatinIs.y) + wideBulbs(way, uSatinIs.x);
-    vec3 soft = room(vWorld, n, uLods - 1.0);
+    vec3 soft = room(vWorld, n, uLods - 1.0);${ornamentSettings.satin.pale.on ? `
+    // The satin shows the light it reads paler (satin.pale): a share of the gleam drawn to its own greatest part,
+    // the body's share where the gleam is dim and the sheen's where it is bright; the soft light by the body's.
+    float top = max(gleam.r, max(gleam.g, gleam.b));
+    gleam = mix(gleam, vec3(top), mix(${glsl(ornamentSettings.satin.pale.body)}, ${glsl(ornamentSettings.satin.pale.sheen)}, smoothstep(${glsl(ornamentSettings.satin.pale.from)}, ${glsl(ornamentSettings.satin.pale.to)}, top)));
+    soft = mix(soft, vec3(max(soft.r, max(soft.g, soft.b))), ${glsl(ornamentSettings.satin.pale.body)});` : ''}
     float face = uSatin.z + (uSatin.w - uSatin.z) * pow(1.0 - facing, 5.0);
-    col = vLacquer * (uSatin.x * gleam + uSatin.y * soft) + face * gleam;${gleam ? `
+    col = vLacquer * (uSatin.x * gleam + uSatin.y * soft) + face * gleam;${gleam ? (ornamentSettings.satin.points.on ? `
+    // The balls' gleam: over its wide gleam the satin carries each bulb as a small sharp point where its mirrored
+    // line passes the bulb, in the bulb's own light: white under a warm white strand, the set's colour under a
+    // coloured one, never the lacquer's (decision (455)). With the strand off there is none.
+    col += ${glsl(ornamentSettings.satin.points.gain)} * satinBulbs(way);` : `
     // The balls' gleam: over its wide gleam the satin carries each bulb as a small point where its mirrored line
     // passes the bulb, as the mirror does, a share of it uncoloured (the lacquer's own clear face).
-    col += ${glsl(ornamentSettings.ballGleam.points)} * mix(vLacquer, vec3(1.0), ${glsl(ornamentSettings.ballGleam.white)}) * bulbs(way);` : ''}
+    col += ${glsl(ornamentSettings.ballGleam.points)} * mix(vLacquer, vec3(1.0), ${glsl(ornamentSettings.ballGleam.white)}) * bulbs(way);`) : ''}
   } else if (vWhat.x < 0.5) {
     // Mirror glass: the room, tinted by the lacquer; the bare face of the glass adds its own white at a low angle.
     if (dot(n, eye) < 0.0) n = -n;

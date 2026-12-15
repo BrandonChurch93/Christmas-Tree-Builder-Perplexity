@@ -443,7 +443,10 @@ describe("S06's first ball", () => {
     expect(next.film.showsToFirstLens(next.tree, at, first.size)).toBe(true);
     expect(to).not.toBe(at);
     expect(next.film.hookSeats(next.tree, cat, ask(next, to))).toBe(true);
-    expect(next.said[0]).toMatch(new RegExp(`^first ball: hang ${from} to ${to}, `));
+    // The point it takes may be the design's own (decision (509): so it fell under the classic theme's 800 lamps):
+    // then no ball changes places, and the line says so; else the line names both points.
+    if (String(to) === from) expect(next.said[0]).toMatch(new RegExp(`^first ball: hang ${to} is the open place nearest the film's place \\(.*; nothing is moved$`));
+    else expect(next.said[0]).toMatch(new RegExp(`^first ball: hang ${from} to ${to}, `));
     expect(next.design.ornaments.length).toBe(w.design.ornaments.length);
     // No stem at any point: the ball stays where the design has it, and the line says what is missing.
     const none = await under(parts, true, () => true);

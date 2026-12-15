@@ -267,15 +267,18 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
           const asked = api.info().view.turn;
           // The room's swap to the level's files is waited for. Then frames of the page are waited for until the
           // view's turn reads the turn asked for on two frames in a row, after the first frame that followed the
-          // word: the sway is out and the tree stands where the view says. 15 s at most, and no photo if it never
+          // word: the sway is out and the tree stands where the view says. 60 s at most, and no photo if it never
           // does. Then the photo is taken as the visitor takes it.
+          // The stop stood at 15 s. On a busy machine (a load of 3.8 on 2 processors) a frame of the page took
+          // near 4 s and the six frames the rest needs ran past it, three times on Dec 14. The rest's own rule is
+          // unchanged; only the wall's patience is longer.
           await api.ready;
           const from = performance.now();
           let frames = 0;
           let still = 0;
           let last = asked;
           while (still < 2 || frames < 3) {
-            if (performance.now() - from > 15000) throw new Error(`room:views: the tree did not come to rest in 15 s under --level: the view's turn reads ${last} where ${asked} was asked, after ${frames} frames`);
+            if (performance.now() - from > 60000) throw new Error(`room:views: the tree did not come to rest in 60 s under --level: the view's turn reads ${last} where ${asked} was asked, after ${frames} frames`);
             await new Promise((done) => requestAnimationFrame(() => done()));
             frames += 1;
             last = api.info().view.turn;

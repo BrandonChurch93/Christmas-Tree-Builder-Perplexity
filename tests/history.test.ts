@@ -103,9 +103,11 @@ describe('the design store', () => {
     store.subscribe((_, kind) => heard.push(kind));
     expect(store.change({ ...first })).toBe(false);
     expect(store.change((d) => d)).toBe(false);
-    // Clamped back to where it already is: still nothing.
-    store.change({ ...first, lights: cat.lightAmount.max });
-    expect(store.change((d) => ({ ...d, lights: 9000 }))).toBe(false);
+    // Clamped back to where it already is: still nothing. The first design stands at the most bulbs since row 161
+    // (800), so the bound that is tried is the least: a move to it is one change, a move past it none.
+    expect(first.lights).toBe(cat.lightAmount.max);
+    store.change({ ...first, lights: 0 });
+    expect(store.change((d) => ({ ...d, lights: -9000 }))).toBe(false);
     expect(heard).toEqual(['change']);
     expect(store.depth()).toEqual({ undo: 1, redo: 0 });
   });
@@ -152,15 +154,16 @@ describe('the design store', () => {
 
   it('counts one drag of a slider as one step', () => {
     const store = createDesignStore(first, base);
-    // The drag ends away from the first design's own amount (600): a drag that ends where it began is no step.
-    for (const lights of [610, 630, 670, 720, 800]) store.change((d) => ({ ...d, lights }), { merge: 'lights' });
+    // The drag ends away from the first design's own amount (800 since row 161): a drag that ends where it began is
+    // no step.
+    for (const lights of [790, 770, 730, 680, 600]) store.change((d) => ({ ...d, lights }), { merge: 'lights' });
     store.commit();
-    expect(store.get().lights).toBe(800);
+    expect(store.get().lights).toBe(600);
     expect(store.depth().undo).toBe(1);
     expect(store.undo()).toBe(true);
     expect(store.get()).toEqual(first);
     expect(store.redo()).toBe(true);
-    expect(store.get().lights).toBe(800);
+    expect(store.get().lights).toBe(600);
   });
 
   it('starts a new step for the next drag, for another control and after an undo', () => {

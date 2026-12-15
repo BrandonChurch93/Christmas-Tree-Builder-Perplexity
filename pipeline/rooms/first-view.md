@@ -551,3 +551,501 @@ bounds forbid; with the streaks as kept it is not read. As read: flakes 27.8, pe
 faint flakes 21.5.
 
 A rule taken from this night: a trial's numbers go through the room's own test file before the first read.
+
+## The sash's pale line at a pane's head and foot (Decision (438) point 1)
+
+Dec 14, about 10:45 to 11:06 PM MT. The line at a pane's left, foot and head was one colour. The approved's is
+strong down the left side alone. Now the head's strip and the foot's keep a share of the left line's light
+(`sash.edge.keeps`, head 0.3, foot 0.45). A strip's mark in the paint's mesh is 3 less its share and the paint's
+text reads the share as 3 less the mark: one changed line of the text, no new uniform, rows 250.
+
+MEASURED by the read across bars (the peak in the 5 px next to a bar over the pane's inside, the middle of the
+bars), each ours a 1600 by 893 picture at look all, which the tool enlarges to 2752 wide before it measures:
+
+| state | boxes | head | foot | left |
+| --- | --- | --- | --- | --- |
+| the approved: S1e, S1-out, S1-bare | 12 | 1.65, 1.84, 2.00 | 2.70, 1.77, 2.89 | 8.23, 8.40, 8.74 |
+| the bars | | 1.4 to 2.4 | 1.7 to 3.1 | within a tenth of 7.77 |
+| first view, lit, before the flakes' mend | 12 | 8.31 | 4.90 | 7.77 |
+| first view, lit, now | 12 | 1.98 | 2.64 | 7.84 |
+| first view, lamps out, before (aefd4b9) | 12 | 8.13 | 6.24 | 7.89 |
+| first view, lamps out, now | 12 | 2.00 | 2.64 | 7.89 |
+| first view, tree dark, now | 12 | 2.00 | 2.64 | 7.89 |
+| Low, lit, before (aefd4b9) | 16 | 6.43 | 7.90 | 6.89 |
+| Low, lit, now | 16 | 1.85 | 3.23 | 6.89 |
+| Medium, lit, before (aefd4b9) | 16 | 6.43 | 7.90 | 6.89 |
+| Medium, lit, now | 16 | 1.85 | 3.23 | 6.89 |
+
+The three bars are held at the first view. The left side moved from 7.77 to 7.84 with the flakes' mend, not with
+this one (read at the head's share of 0.27 on the new flakes: 7.84). At Low and Medium, the live page's own frame
+with sixteen whole panes, the foot reads 3.23, over the first view's bar of 3.1; the bar was named at the first
+view and no share was set by the Low picture. The head's share took four reads: 0.22 gave 1.45, 0.27 gave 1.51,
+0.32 gave 2.19, 0.3 gave 1.98. The line's peak does not follow its share evenly: the page's tone makes a faint
+line fainter than its share (REASONED from the reads, about the share to the power 1.2).
+THE PROOF: with both shares at 1 the first view's picture is the same file to the byte as the head before
+(aefd4b9), MEASURED by a compare of the two files.
+NOT run: tree dark before at this frame; the closest view; the frame's time (no draw, no triangle, no read added).
+
+The views tool's stop under `--level` stood at 15 s and bit three times this night on a busy machine (the tree
+at rest only after six frames of the page, a frame near 4 s at a load of 3.8 on 2 processors). It stands at 60 s
+now, the rest's own rule unchanged (Decision (400) point 4).
+
+## The mantel's face: its own share of the tree's light (Decision (438) point 3)
+
+Dec 14, about 11:14 to 11:22 PM MT. The beam takes the tree's light, the rule's point and its bounce together, by
+a share of its own: `layers.tree.onMantel`, 1.94, a constant of the beam's text (TREE_ON_MANTEL) in the factor the
+right case's share stands in. One number, one factor, no uniform, rows 250, no bake.
+
+MEASURED in the ten boxes of the left third's read above, each picture at the view's own lens, 1600 by 893, look
+all, the boxes laid as shares of each picture at its own size (nothing enlarged), scene light, ours over the
+approved's:
+
+| box | lit, before | lit, now | lamps out, before | lamps out, now |
+| --- | --- | --- | --- | --- |
+| mantel, its face | 0.80 | 0.91 | 0.55 | 0.94 |
+| books, the upper shelves | 0.61 | 0.61 | 0.49 | 0.49 |
+| books, the lower shelves | 0.58 | 0.58 | 0.52 | 0.52 |
+| cupboard doors | 0.83 | 0.83 | 0.83 | 0.83 |
+| stone over the mantel | 1.16 | 1.16 | 0.97 | 0.97 |
+| stone under the mantel | 1.13 | 1.13 | 1.82 | 1.82 |
+| stone, the left jamb | 1.05 | 1.05 | 1.28 | 1.28 |
+| brick at the back | 0.75 | 0.75 | 0.68 | 0.68 |
+| boards before the hearth | 1.04 | 1.04 | 1.34 | 1.34 |
+| boards under the case | 1.57 | 1.57 | 0.23 | 0.23 |
+
+The mantel's face in scene light: lit 0.0619 to 0.0704 beside S1e's 0.0771 (0.913); lamps out 0.0285 to 0.0493
+beside S1-out's 0.0522 (0.944). The bars, 0.9 to 1.05 lit and 0.7 to 0.95 with the lamps out, are both held,
+each by little: 0.013 over the lit bar's foot and 0.006 under the other's head. Two reads set the share: at 1.5
+the lit read 0.86 and the lamps out 0.75; the lit one ruled. The nine other boxes stand to the last figure.
+THE PROOF: with the share at 1 the first view's picture, lit, is the same file to the byte as fd826b4's. With
+the lamps out that compare was NOT made (the picture for it failed to draw and was not taken again).
+NOT run: Low and Medium; the closest view; the frame's time. A first pair of reads laid the boxes on pictures of
+another frame (the visitor's photo, where the view's own lens was meant) and is thrown away.
+
+Left and named for the quality hours (Decision (438) point 4): the stone under the mantel with the lamps out
+(1.82), the left jamb (1.28), the boards under the case (0.23), the books at about a half (the left case, closed).
+With them (Decision (445) point 4): the sash's line at a pane's foot at Low and Medium, 3.23 by the page's own
+frame of sixteen panes, told and not met against the first view's 3.1.
+
+## The worst fault of the room at the first view, lit: a read, no build (Decision (449) point 6)
+
+Dec 14, about 11:31 to 11:40 PM MT, head 77eaa02. No drawing was made and no picture taken for it: the read is of
+the pictures in hand, ours at the view's own lens, 1600 by 893, look all (the mantel's read, share 1.94), beside
+S1e brought down from 2752 wide to 1600, the boxes laid by hand on each. Scene light unless a line says of 255.
+
+By my eye, worst first, of what is the room's:
+
+1. THE FIRE. The logs are a flat black shape with a thin lit top, under a flame that is one white body; the
+   coals are an even bright orange sprinkle. S1e's logs show bark on their faces, lit dull orange from the coals,
+   and its flame parts into tongues.
+2. THE STONE. Squarer blocks, flatter faces, darker and wider joints; the jambs are coursed blocks.
+3. THE GLASS'S WARM DOTS. The tree's lights mirrored in the panes are few round discs where S1e has many fine
+   points in the shape of a tree.
+4. The wall by the tree, the candles in tall glasses, the fir on the mantel: smaller, each named before.
+
+MEASURED:
+
+| what | S1e | ours |
+| --- | --- | --- |
+| logs' box (125 by 55 px and 150 by 55 px, by hand; it holds the flame's foot and the grate too): share under 0.005 | 2% | 29% |
+| the same: middle light | 0.183 | 0.050 |
+| the same: its dark part (under 0.05), share and mean colour of 255 | 31%, 69 31 12 | 50%, 31 15 8 |
+| the same with the lamps out (S1-out): share under 0.005; middle light | 27%; 0.0121 | 60%; 0.0026 |
+| fire's opening: white (all three of 255 at 235 or over) | 6.8% | 11.0% |
+| the flame (light over 0.6): share of it with purity under 0.1 | 43% | 61% |
+| stone over the mantel: joints (0.6 e-folds under the near mean), share of the box | 12.8% | 19.0% |
+| the same: a joint's breadth along a row, middle and ninth tenth | 2 and 6 px | 2 and 10 px |
+| the same: strong edges lying level or upright within 12 degrees (27% is no leaning) | 36% | 45% |
+| the glass (both at 2752 wide, ours enlarged by the tool): warm spots, their middle breadth | 19, 4.1 px | 26, 6.4 px |
+| the same: warm area as a share of the glass read (S1e 12 panes, ours 16) | 0.25% | 1.14% |
+| the panes' night by rows from the head down | 0.077 0.079 0.055 0.074 | 0.094 0.069 0.054 0.049 |
+| wall beside the star; under it; left of the star; under the window | 0.245 0.385 0.186 0.227 | 0.234 0.331 0.190 0.208 |
+
+The panes do fall from head to foot by number (1.9 times); S1e's do not fall evenly, its third row is its
+darkest. The wall by the tree is 0.86 to 1.02 of S1e's in these four boxes.
+
+THE CAUSE of the logs' black faces, READ in living.ts: a log (kind 10) has the colour 0.05 0.035 0.025; it takes
+the fire's light from the fire's one place, which stands 0.26 m over the slab and 0.08 m behind the hearth's
+front, so a face that looks out at the room looks away from it; the top's tone begins only where a face leans up
+by 0.3; the glow is on faces that lean down by 0.3 or more. A face that looks level out of the mouth has none of
+the three. The coals that lie before and under the front log give it no light.
+
+WHAT ONE DRAWING WOULD CHANGE (not built): a log's face that looks out of the mouth takes the coals' light as lit
+bark, by one number (a share of the coals' level) and one factor in the log's own lines, a constant of the text,
+rows 250, no bake. It would move the logs alone: at the first view lit, with the lamps out (by the coals' own
+level) and at Low and Medium alike if the log's text is one at the three levels, which was NOT read.
+
+COUNTS: the flame's last drawing is made (firebox-flame.md); its white body would be a further drawing by name.
+The logs' look has three commits (11dfd5d, 1e68984, b5e379f); whether each was a counted drawing was NOT checked.
+The stone is closed; that its blocks are built relief that stands in the baked sheets is carried from the notes
+and commit lines and was NOT read again, and if so a new shape of stone needs a bake and is not for the release.
+
+## The logs' bark, drawing 1 (Decision (451) points 3 to 6): its reads, NOT committed
+
+Dec 14, about 11:39 to 11:46 PM MT, on head 77eaa02's code. The drawing as granted: in the log's own lines one
+added line, the coals' light on a face by how squarely it looks out of the mouth and down at the bed, as bark
+with its cracks, by one number (`grate.barkLit`, a constant of the text, LOG_BARK), no uniform, rows 250, no
+bake. The numbers went through the room's test file before the first read.
+
+THE ROOM'S BRANCH FOR LOW, READ through (setQuality in living.ts): it sets the stones' make, the fir's shoots,
+the size of the sheets asked for and the floor's own words, and says "No other material moves". The log's text
+and its numbers are one at Low, Medium and High.
+
+MEASURED in the box of mail 199 (150 by 55 px of ours, 125 by 55 of the approved's), the view's own lens, 1600
+by 893, look all, scene light:
+
+| | near black | middle | dark part, colour of 255 | 5th, 10th, 25th of a hundred |
+| --- | --- | --- | --- | --- |
+| S1e | 2.1% | 0.1827 | 69.3 31.0 12.3 | 0.0102 0.0182 0.0393 |
+| before, lit | 29% | 0.0497 | 31 15 8 | 0.0015 0.0020 0.0041 |
+| share 0.07, lit | 8.5% | 0.0525 | 49.7 19.8 8.0 | 0.0041 0.0054 0.0113 |
+| share 0.12, lit | 5.4% | 0.0566 | 60.0 23.1 8.2 | 0.0049 0.0069 0.0169 |
+| share 0.16, lit | 4.4% | 0.0615 | 64.0 24.6 8.4 | 0.0053 0.0089 0.0208 |
+| S1-out | 27.2% | 0.0121 | 38.2 16.0 10.2 | 0.0018 0.0023 0.0046 |
+| before, lamps out | 60% | 0.0026 | 27 11 4 | 0.0000 0.0003 0.0013 |
+| share 0.07, lamps out | 40.9% | 0.0078 | 39.8 14.2 4.1 | 0.0010 0.0017 0.0026 |
+| share 0.12, lamps out | 34.1% | 0.0137 | 47.2 16.5 4.2 | 0.0013 0.0020 0.0033 |
+| share 0.16, lamps out | 29.5% | 0.0187 | 51.6 18.0 4.3 | 0.0014 0.0020 0.0038 |
+
+THE BARS: near black lit under 10%: held at each share. The middle lit between 0.11 and 0.20: MISSED at each
+share. It rises about 0.001 for each 0.01 of share, so it would want a share near 0.65. Why: half of our box is
+dark and the middle stands at the edge of the dark half, among the flame's foot and the coals; S1e's box is
+dark over 31% only, so its middle stands in the bright part. The middle of the box measures how much of the box
+is bright, not how light the faces are; the box's low parts (the 5th to the 25th of a hundred) are the faces.
+The guard with the lamps out (near black not under 22%, the middle not over 0.0145): held at 0.07 and at 0.12,
+broken at 0.16 (0.0187). The dark part's colour: red nears S1e's (31 to 60 of 69 at 0.12), blue hardly moves
+(8.2 of 12.3), so red over blue goes from 3.9 past S1e's 5.6 to 7.3.
+Outside the box at 0.12, lit: 536 px moved, 0.038% of the picture, the largest 108 of 255: 470 of them within
+40 px of the box, where the logs reach past its foot and its left edge; the rest single dots on the tree, its
+balls mirroring the fire, the largest 10. Lamps out: 561 px, the largest 104.
+THE PROOF: with the share at 0 the first view at the own lens is the same file to the byte as before, lit and
+with the lamps out.
+By (451) point 6 the drawing is not pushed while a lit bar is missed. Three reads of five were used.
+
+### Taken at share 0.12 (Decision (452)); what is left for the quality hours
+
+The lead withdrew the bar on the box's middle as the wrong measure: with our 25th of a hundred at 0.0169 and
+the middle at 0.0566, the middle could reach 0.11 only by faces far lighter than the approved's or by more
+bright area in the box, which the bark's light does not move. The drawing is taken at 0.12 on the bar set
+before it (near black lit 29% to 5.4%, under 10%), the guard with the lamps out (34.1%, and 0.0137 for 0.0145)
+and the lead's eye. It is not called a bar met on the low parts, since that measure was named after its numbers.
+
+THE MEASURE FROM NOW ON for the logs' faces, set before any number of a later drawing: the box's 5th, 10th and
+25th of a hundred, lit and with the lamps out, as shares of S1e's and S1-out's, beside near black. A later
+drawing's bar: each of the three lit at 0.6 to 1.1 of S1e's, near black lit under 10%, and with the lamps out
+near black not under 22% and the middle not over 0.0145.
+
+LEFT, for the quality hours, not closed:
+- Lit, the faces stand at about four tenths of S1e's (0.48, 0.38, 0.43 of its 5th, 10th and 25th), and they are
+  smoother and plainer than its rough grey bark and ash.
+- With the lamps out the faces are too even and too red: an even red brown where S1-out has black bark with
+  glowing edges; the dark part reads 47.2 on 4.2 (red on blue of 255) where S1-out reads 38.2 on 10.2.
+- Lit, the dark part's red over blue goes past S1e's: 7.3 for 5.6 (from 3.9).
+- The box's middle, 0.0566 for S1e's 0.1827: under the flame's form, not the bark: how much of the box the
+  flame before the logs and the lit ends fill.
+- The drawing the lead would grant next if its turn comes, NOT built: the faces take a share of the room's
+  lamps too, in the lamps' colour, so that the lit state rises and the state with the lamps out does not move.
+  Whether the lamps' level reads zero in the log's lines with the lamps out: yes by the code, READ and not
+  logged from a running page: the log takes the lamps by uLamps (the line "lit += ... * uLamps * inRoom", with
+  inRoom 1 for a log), and setLevel sets that to 0 at the lamps out level; so a share of uLamps adds nothing
+  with the lamps out.
+
+## The warm dots in the glass, one drawing by name (Decision (451) point 7): its reads, NOT committed
+
+Dec 14, 11:53 to 11:59 PM MT, on head 1440ba2. The numbers of glassLights alone, no new line of text, no bake,
+rows 250. Each trial's numbers went through the room's test files before its read. Three reads: count 300 and
+disc 0.005; count 400, disc 0.005 and top 2.3; count 300, disc 0.005 and top 2.3 (the drawing). Before: count
+150, disc 0.011, top 2.0.
+
+A FAULT OF MY OWN MEASURE, found at the first read: the measure of mail 199 (warm: red over blue and lighter
+than 0.08 of scene light, in the panes found on our picture) took the armchair for a warm spot, where it stands
+before the pane at the window's lower right: one piece of 1508 px and ten crumbs, 1558 px of the 2560 told as
+the dots' warm area, and eleven of the 26 spots. The dots themselves stood at 15 spots, a middle breadth of
+9.8 px (not 6.4) and 0.48% of the glass of the fifteen other panes (not 1.14%). The approved's read has no
+armchair in it and stands: 19 spots, 4.1 px, 0.25%.
+
+MEASURED at the first view, the view's own lens, 1600 by 893, look all, High, lit; the window tool enlarges
+ours to 2752 wide:
+
+| | spots | middle breadth | ninth of ten | warm area | highest warm row |
+| --- | --- | --- | --- | --- | --- |
+| S1e, 12 panes | 19 | 4.1 px | 7.7 px | 0.25% | 445 |
+| as named in mail 199, 16 panes: before | 26 | 6.4 px | 11.4 px | 1.14% | 600 |
+| as named: 300, 0.005 | 44 | 4.1 px | 4.7 px | 0.88% | 600 |
+| as named: 400, 0.005, top 2.3 | 57 | 4.4 px | 4.9 px | 0.98% | 495 |
+| as named: 300, 0.005, top 2.3 | 48 | 4.3 px | 4.9 px | 0.92% | 521 |
+| without the armchair's pane, 15 panes: before | 15 | 9.8 px | 11.6 px | 0.48% | 600 |
+| 15 panes: 300, 0.005 | 33 | 4.2 px | 4.8 px | 0.20% | 600 |
+| 15 panes: 400, 0.005, top 2.3 | 46 | 4.4 px | 4.9 px | 0.31% | 495 |
+| 15 panes: 300, 0.005, top 2.3 | 37 | 4.4 px | 4.9 px | 0.25% | 521 |
+
+The rows of our panes at 2752 wide: 204 to 379, 392 to 561, 593 to 756, 780 to 942. With the top at 2.0 no
+point stood over the meeting rail; with it at 2.3 (the 7.5 ft tree's own height, 2.29 m) the points reach into
+the second row of panes.
+
+THE BARS of (451) 7: the middle breadth under 5 px: held on either measure (4.3 and 4.4). The warm area under
+0.6% as named: MISSED at 0.92%, and it cannot be met by the dots, since the armchair alone is 0.69% of that
+read. On the fifteen panes the dots fall from 0.48% to 0.25%, the approved's own share. The panes' night and
+the snow: outside the box of cols 1255 to 1366 and rows 283 to 551 (the left two columns of panes, where the
+dots stand) no pixel of the picture moved; inside it, farther than 9 px from any warm pixel of either picture,
+96 px moved, each by 1 of 255 (the old discs' soft rims).
+
+### Taken as built (Decision (454)), 7a74646; the reads at the other states
+
+The lead restated the warm area's bar after its numbers: as named (under 0.6% of sixteen panes) it is missed at
+0.92% and no drawing of the dots could meet it; its meaning, the dots' own share falling by about half toward
+S1e's 0.25%, is held on the fifteen panes without the armchair's pane (0.48% to 0.25%). FROM NOW THE DOTS' WARM
+AREA IS READ ON THOSE FIFTEEN PANES. The tree's shape, half a tree cut by the window's left edge, is the
+mirror's rule and the plan and is not asked of glassLights. Left for the quality hours, in the lead's hand: the
+warm dots' strength (the approved has a few larger, brighter points with a glow among the small ones, its ninth
+of ten 7.7 px for our 4.9; that wants sizes that differ, a new line of text).
+
+MEASURED on Dec 15, 12:16 to 12:24 AM MT, one sitting of 8 minutes under the lock, each state drawn with the
+numbers before (150, 0.011, 2.0) and now (300, 0.005, 2.3); the window tool enlarges ours to 2752 wide:
+
+| state | spots | middle breadth | warm area | highest warm row | moved outside the glass |
+| --- | --- | --- | --- | --- | --- |
+| lamps out, High, own lens, 16 panes: before | 15 | 9.8 px | 0.43% | 600 | |
+| lamps out: now | 37 | 4.4 px | 0.22% | 521 | 2 px by 1 of 255 |
+| Low, the app's window 1600 by 893, lit, 15 panes: before | 18 | 10.3 px | 0.57% | 566 | |
+| Low: now | 37 | 4.8 px | 0.25% | 441 | 76 px by 1 of 255 |
+| Medium, the same: before | 18 | 10.3 px | 0.57% | 566 | |
+| Medium: now | 37 | 4.8 px | 0.25% | 441 | 76 px by 1 of 255 |
+
+With the lamps out the armchair is not warm, so all sixteen panes are read. At Low and Medium the glass's box is
+the same to the pixel (0 px moved between the two levels), and the armchair's pane there holds 49 dim crumbs of
+the armchair, alike before and now, left out. The app's window stands a little nearer than the view's own lens,
+so the same points read 4.8 px there. The pixels moved outside the glass lie on the left stile's wood beside
+the old discs, each by 1 of 255. Farther than 9 px from any warm pixel of either picture: lamps out 104 px by
+1; Low and Medium 294 px by 1. The specks stand at each state; nothing else in the glass moved.
+THE CLOSEST VIEW (the app's window 1600 by 893, High, lit, turn 0, tilt 0, closest): the window is not in the
+frame, and the picture is the same file to the byte before and now. NOT read: the closest view turned or
+tilted, tree dark, a frame time.
+
+## The phone's pale boards: the cause (Decision (459) point 4, a read, nothing built)
+
+Head 7a74646, High, lit, the app's window 390 by 844 with the sheet up (its place left empty). All MEASURED on
+pictures of this tool with the page's own lens read back from the page (a probe copy of the views tool, not
+committed), unless marked.
+
+THE PAGE'S LENS ON THE PHONE IS WIDER THAN THE ONE I REASONED FROM. The page frames the dressed tree (topper,
+gifts): 65.70 degrees up and down, shifted 0.254 of the height, from plan x 0.62, z 5.20, 1.25 m up. My reasoning
+of the far half (release-a.md) laid the room into a lens of 60.45 degrees, the bare tree's. On the tablet the
+two agree (53.72 degrees). What the release line says of the phone's far half is therefore to be read again with
+the page's lens; it is not yet.
+
+WHERE THE PALE BOARDS LIE. At the frame's foot the phone shows the boards from 0.45 m inside the open front
+(left corner: 1.31 m from the left wall, 4.05 m from the back wall) to 0.12 m past it (right corner: 1.83 m,
+4.62 m); the open front stands 4.5 m from the back wall. They are the bare boards left of the rug and before
+it, 0.5 to 1.0 m left of the rug's left edge. None of it is the far half's floor by rule, which begins 8.1 m
+from the back wall. By distance from the back wall, the bare boards' mean in scene light:
+
+| from the back wall | 3.0 m | 3.25 | 3.5 | 3.75 | 4.0 | 4.25 | 4.5 |
+|---|---|---|---|---|---|---|---|
+| phone, lit | 0.044 | 0.050 | 0.065 | 0.105 | 0.158 | 0.191 | 0.218 |
+| tablet, lit | 0.050 | 0.043 | 0.058 | 0.116 | 0.143 | not in frame | not in frame |
+
+The floor's middle (the boards left of the rug 2.9 to 3.3 m from the back wall): phone 0.042, tablet 0.050.
+With the lamps out the same boards on the phone stand at 0.004 to 0.008.
+
+WHICH TERM LIGHTS THEM, by three pictures of the phone with one term off each (the uniforms set for the run
+only), the bare boards 3.6 m and more from the back wall and left of the rug:
+
+| | as the page draws it | the rule's two lamp points off | the baked lamps' layer off | the lamps' share of the sheen off |
+|---|---|---|---|---|
+| mean, scene light | 0.150 | 0.025 | 0.120 | 0.149 |
+
+So five sixths of it is the lamps' own light by rule: the two lamp points of layers.lamps.lights, which on the
+boards are a plain light and a gleam (shine in living.ts). The first stands 2.35 m from the left wall, 3.8 m
+from the back wall, 2.2 m up, straight over these boards; mirrored in the boards it lies, for the phone's and
+the tablet's eye, 1.25 m from the left wall and 4.69 m from the back wall (REASONED from the two places): just
+under the phone's frame, 0.19 m past the open front. The baked sheets give a fifth, the sheen nothing, and the
+far half nothing. The colour says gleam more than plain light (0.27 0.18 0.10 where the dark boards stand at
+0.10 0.03 0.01); the two were NOT told apart by a picture.
+
+AT THE WIDE WINDOW these boards are not in the frame: its floor ends 3.3 m from the back wall at the most, and
+from its eye (plan x 0.28, z 4.29, 1.03 m up) the same lamp's mirrored place lies 0.94 m from the left wall and
+4.14 m from the back wall, under the frame (REASONED; the wide window's own lens was not read back from the
+page).
+
+THE TABLET SHOWS IT TOO, less: 28742 px, 2.9% of its frame, at its foot left of the rug pass 1.5 times its
+floor's middle, up to 0.143. Mail 207 said no pale part shows there; that was wrong, read on the left quarter
+alone.
+
+### How much a visitor sees of them (Decision (459) point 4 b), MEASURED
+
+The sheet has two heights and no other, READ in src/ui/layout.ts, src/ui/ui.css and src/ui/mount.ts: up, as
+the page opens (25.5 rem on a phone, its top at row 436 of 844; 28 rem on an upright tablet, its top at row
+702 of 1194), and down to its handle (2.75 rem, the panel's top at row 800 on the phone), where the scene
+frames the tree again in the larger free area with a narrower lens.
+
+| window | sheet | lens, degrees | bare boards over 1.5 times the floor's middle | where |
+|---|---|---|---|---|
+| phone 390 by 844 | up | 65.70 | 63165 px, 19.2% of the frame, rows 607 to 843 | every one under the sheet's top row 436 |
+| phone | down | 47.19 | none: the frame's foot lies 2.86 to 3.71 m from the back wall, on the rug and the boards before the skirt | not in the frame |
+| upright tablet 834 by 1194 | up | 53.72 | 28742 px, 2.9% of the frame, rows 900 to 1193 | every one under the sheet's top row 702 |
+| upright tablet | down | 33.30 | none: the frame's foot lies 2.00 to 3.19 m from the back wall | not in the frame |
+
+These four are the tool's pictures of the scene alone, the sheet not drawn. THE REAL PAGE at 390 by 844 was
+then opened once (one sitting of 75 s, the live page, High, look all, a picture of the whole page with its
+sheet): with the sheet up its glass stands at 0.0106 to 0.0136 of scene light with a spread of 0.001 where
+no word is written, whatever lies behind it (boards of 0.07 to 0.14 by the tool's picture), so the pale
+boards do not print through. With the sheet down, at tilt 0 and at tilt -10, the boards at the frame's foot
+are the dark boards with the tree's streaks; no pale board shows.
+
+So by rule (c) of the Decision: HIDDEN AT EVERY HEIGHT OF THE SHEET. A note for the quality list, nothing
+built. It would show only where a picture of the upright window is taken without the sheet: the tool's own
+"app window, the sheet's place empty" frame, as in picture 568, and nowhere a visitor stands. NOT read: the
+visitor's saved photo at an upright size (its frame is its own, row 92), and the real page on the tablet.
+
+No mend by numbers alone would have left the wide window unmoved: with the two lamp points off the boards
+3.0 to 3.5 m from the back wall moved too (0.044, 0.050, 0.065 to 0.037, 0.033, 0.030 on the phone).
+
+THE PAGE'S LENS ON THE PHONE is 65.70 degrees, shift 0.2539 of the height, read back from the page; the
+release line's reasoning took 60.45. With the page's lens, at tilt 0: 4274 px (1.3% of the frame, rows 739
+to 843, under the sheet) of floor past the open front, none of the far half by rule, no ceiling past the
+open front.
+
+## The white band on the ceiling at tilt 15, the phone with its sheet down: the cause (Decision (466), a read, nothing built)
+
+Dec 15, 1:16 AM MT. SEEN on the real page at 390 by 844, High, lit, look all, the sheet down, tilt 15 (the
+tilt's upper end): a cream band right across the frame, rows 80 to 119 of 844 at 0.751 mean, 0.90 at its
+brightest row. MEASURED through the tool's same frame (lens 47.19 degrees, read back from the page; the eye
+0.79 m from the left wall, 5.05 m from the back wall, 2.60 m up, 0.10 m under the ceiling):
+
+| the same frame | rows 90 to 110, the band | the ceiling's dots over 0.60 | the ceiling's dots over 0.40 |
+|---|---|---|---|
+| as drawn, lit | 0.821, 0.947, 0.942 | 16834, 5.1% of the frame, rows 74 to 120 | 27837, 8.5%, rows 42 to 124 |
+| the rule's two lamp points off | 0.821, 0.947, 0.942: not a figure moved | the same | the same |
+| the baked lamps' layer off | 0.051, 0.051, 0.058 | none | none |
+| the room's lights out (S1-out's state) | 0.119, 0.121, 0.140 | none | none |
+
+THE CAUSE: the baked lamps' layer on the ceiling, the pool of the first lamp's light right over it. The dots
+over 0.60 lie 1.61 to 3.09 m from the left wall and 3.02 to 4.37 m from the back wall; the lamp stands at
+2.35, 3.8, 2.2 m up, 0.5 m under the ceiling. The layer's term there is 0.44 in the mean and 0.945 at its
+most, and the picture stands at 0.997 at its most: at the top of what a picture holds. It falls with the
+lamps and leaves no colour behind. It is the room's light. It is seen as a band because the eye stands
+0.10 m under it and sees the pool nearly edge on.
+
+WHO SEES IT. The phone, sheet down, tilt 15: 5.1% of the frame. The phone, sheet up, tilt 15: 2031 dots,
+0.6% of the frame, the top rows, under the top buttons. The wide window 1440 by 900 at tilt 15 through the
+tool's frame (lens 34.51 degrees, the eye 2.29 m up): NO CEILING IN THE FRAME at all, so no band. The real
+page at 1440 by 900 with its interface was asked for a picture and gave none in 30 s on this machine; NOT
+seen. At tilt 0 no first view holds a dot of ceiling over 0.40: phone up (ceiling 6.2% of the frame, at
+most 0.357), phone down (23.2%, 0.362), tablet up (3.8%, 0.347), tablet down (7.3%, 0.347); the ceiling in
+those frames lies 2.64 m and more from the left wall and no nearer the open front than 3.43 m from the back
+wall, and the lamps' term on it is 0.062 at its most (phone, sheet up).
+
+## The band's mend: the lamps' baked light on the ceiling pressed over a knee (Decision (468)); its reads
+
+Dec 15, from 1:34 AM MT, on head 9c7b09f's code. THE MEND, as granted: on the ceiling only, the lamps' baked
+light (the sheet as stored and squared) is left to the last bit up to a knee, by its strongest colour; over
+the knee it climbs toward a top and never passes it: knee + over * past / (over + past), where past is the
+level less the knee. The slope at the knee is 1, the one under it. The three colours are scaled by one
+factor, so the lamps' term keeps its hue. Two numbers in roomSettings.ts (baked.ceilingLamps: knee 0.03,
+over 0.08, so the top is 0.11) and two lines in the ceiling's own block of living.ts. The two numbers go into
+the text as a constant (a define, as LOG_BARK does), not as a uniform, since they never change while the page
+runs: the rows stay 250 and no pin of the rows is restated. tests/room-ceiling-lamps.test.ts says the rule
+again in numbers.
+
+MEASURED before the build, the ceiling's level on the sheet in the first views (the strongest colour, the
+plan laid over each frame by its own lens): wide window 1440 by 900 0.0121 at the most; phone 390 by 844,
+sheet up, 0.0188; tablet 834 by 1194, sheet up, 0.0157. All under the knee.
+
+MEASURED, the phone 390 by 844, its sheet down, High, lit, look all, the tool's window frame (lens 47.19):
+
+| tilt | rows 90, 100, 110 before | after | the ceiling's most before | after | dots over 0.60 before | after | over 0.40 after |
+|---|---|---|---|---|---|---|---|
+| 15 | 0.821 0.947 0.942 | 0.381 0.388 0.405 | 0.997 | 0.438 | 5.11% | 0 | 1.12% |
+| 13 | 0.677 0.474 0.307 | 0.362 0.329 0.275 | 0.998 | 0.432 | 11.15% | 0 | 1.81% |
+| 11 | 0.315 0.258 0.227 | 0.277 0.250 0.227 | 0.997 | 0.427 | 7.68% | 0 | 1.57% |
+
+Medium at tilt 15 (the level tool, the visitor's photo of the live page, which stands a little nearer): the
+most 0.438, none over 0.45, 1.04% over 0.40.
+Low at tilt 15 (the same tool): the most 0.438, none over 0.45, 1.04% over 0.40.
+
+THE BARS of Decision (468) point 3, as restated by (478):
+
+- (a) the first views before against after (the wide window 1440 by 900, the phone, the tablet 834 by 1194,
+  the tool's window frame, stills): with the lamps out 0 dots differ at all three. Lit: wide 5779 dots (0.45%
+  of the frame), phone 1100 (0.33%), tablet 3418 (0.34%), every one inside the tree's box, in small blobs at
+  the balls' places; of 255 the mean change on them is -4.7 -3.6 -3.2, 364 dots at the wide window moved by
+  more than 20, the most 117. THE CAUSE: the balls mirror the room through a cube picture of the scene round
+  them (src/world/ornaments/balls.ts, the sampler tRoom), and that picture holds the ceiling's pool over the
+  lamp. PROVED by one pair at the wide window, the first view lit with no ornament hung (the design's list
+  empty; 67 draws for 231): 0 dots differ. So the star, the beads and the room itself do not move. The bar
+  as the lead restated it: lamps out 0 dots; lit, no dot but on a thing that mirrors the room. THE MEND MOVES
+  EVERY LIT PICTURE WITH A BALL IN IT, by the balls' mirror, the film's too.
+- (b) the pool's most on the phone, sheet down: 0.438 at tilt 15, 0.427 at tilt 11. Under 0.45.
+- (c) by the lead's eye on pictures 573 and 575: cleared at the first value; the second was not tried. On
+  the quality list, not chased: faint level streaks on the ceiling (the sheet's grain seen edge on) and a
+  lilac line where the ceiling meets the back wall by the window.
+- (d) the hue. At the pool's heart (sheet 0.9 and over): before 1 1 0.942, clipped at the picture's top;
+  after 1 0.713 0.503. Where the before is not clipped (sheet 0.09 to 0.11): before light 0.376, shares
+  1 0.690 0.467; after light 0.275, 1 0.654 0.426. At like light the shares are like: after at light 0.374
+  (sheet 0.3 to 0.4) 1 0.699 0.483. Under the knee (sheet under 0.02): 0.258 and 1 0.627 0.435 both.
+- (e) Medium and Low on the phone at tilt 15: as above, the same most as High.
+
+The ceiling of the phone with its sheet down at tilt 0 (no first view) holds sheet levels up to 0.08 and so
+dims a little by the knee; told to the lead before the build (0.36 toward 0.30, REASONED, not read after).
+NOT READ: the tablet at tilt 15; the wide window holds no ceiling at tilt 15.
+
+## The reads not run before the release (Decision (459) point 5), on head 341d300
+
+Dec 15, 2:04 to 2:15 AM MT. All by the level tool where a level is named: the visitor's photo of the live
+page, which stands nearer than the maker's still, so the boxes were laid again by hand on its frame and one
+box set serves the three levels.
+
+(c) Medium and Low at the wide window (1600 by 893, the app's window), mean scene light in each box, High
+first, then Medium and Low as shares of High. MEASURED:
+
+| box | lamps out: High | Medium | Low | lit: High | Medium | Low |
+|---|---|---|---|---|---|---|
+| books, the upper shelves | 0.0034 | 1.000 | 1.000 | 0.0087 | 1.000 | 1.000 |
+| books, the lower shelves | 0.0029 | 1.000 | 1.000 | 0.0071 | 1.000 | 1.000 |
+| cupboard doors | 0.0029 | 1.000 | 1.000 | 0.0047 | 1.000 | 1.000 |
+| stone over the mantel | 0.0406 | 0.994 | 0.986 | 0.0956 | 0.997 | 0.981 |
+| mantel, its face | 0.0864 | 0.985 | 0.985 | 0.0933 | 0.985 | 0.985 |
+| stone under the mantel | 0.0826 | 0.999 | 0.996 | 0.0528 | 0.994 | 0.971 |
+| stone, the left jamb | 0.0281 | 0.986 | 0.976 | 0.0487 | 0.961 | 0.945 |
+| brick at the back | 0.0278 | 1.000 | 1.000 | 0.3370 | 1.000 | 1.000 |
+| boards before the hearth | 0.0106 | 0.982 | 0.913 | 0.0473 | 0.980 | 1.430 |
+| boards under the case | 0.0007 | 0.986 | 0.991 | 0.0070 | 0.981 | 0.991 |
+| the fire's box (the logs, the flame's foot) | 0.0575 | 1.000 | 1.000 | 0.3523 | 1.000 | 1.000 |
+
+One box stands out: the boards before the hearth at Low, lit, 1.43 of High in the mean; its middle is the
+same (0.0404 for 0.0407). SEEN: at Low the boards have no mirror, so the tree's streaks are gone and the
+fire's warm pool lies wider and softer there. That is the Low level's boards as release-a.md tells them, not
+a new fault. Every other box is 0.945 to 1.000 of High.
+
+(d) The tree dark at the first view, High (a still, 1600 by 893, the app's window, the strand at 0 bulbs):
+opened; the room stands lit by its lamps and its fire, the tree unlit with its beads and balls; nothing of
+the room's breaks.
+
+The wide window 1440 by 900 at tilt -10 (a still; the eye 0.34 m up): opened. SEEN: the fire's reflection
+is a broad warm column on the boards; at the frame's foot the rug's fringe reads as a row of white tabs
+before a dark edge with pale blocks in it.
+
+(a) The phone (390 by 844) and the upright tablet (834 by 1194) at Medium and Low, lit, 2:20 to 2:31 AM MT.
+Taken by the level tool: the visitor's photo of the live page at that shape (lens read back 47.19 degrees on
+the phone and 32.26 on the tablet, so it stands as the page with its sheet down, not as the first view under
+the interface; the hearth is out of both frames). MEASURED against High taken the same way:
+
+| frame | Medium: whole frame's light over High's | dots moved by over 8 of 255 | Low: light over High's | dots moved by over 8 |
+|---|---|---|---|---|
+| phone | 0.1609 over 0.1616 | ceiling rows 0.0%, wall and case 0.5%, the tree 1.4%, boards 1.5% | 0.1656 over 0.1616 | ceiling 0.0%, wall and case 4.5%, the tree 28.4%, boards 34.7% |
+| tablet | 0.1539 over 0.1549 | top eighth 0.0%, to the half 1.9%, third quarter 3.8%, last 1.7% | 0.1553 over 0.1549 | 0.3%, 11.6%, 29.6%, 19.3% |
+
+SEEN on both at Low: the tree's bulbs stand larger (not the room's), the boards are plain with no mirror
+(the Low level's boards, known). The ceiling, the wall, the case and the drape read as at High. At Medium
+nothing reads by eye. No new fault of the room's.
+
+The tilts folded in (stills by the views tool, High, lit, 2:35 to 2:37 AM MT). MEASURED:
+- the tablet at tilt 15, its sheet down (lens 33.30, the eye 2.60 m up) and its sheet up (lens 53.72): NO
+  CEILING IN THE FRAME at either, so no band can stand there.
+- the tablet at tilt -10, its sheet down: the ceiling is 14.3% of the frame, its sheet level 0.015 at the
+  most, under the knee.
+- the wide window 1440 by 900 at tilt -10 (the eye 0.18 m up): the ceiling's sheet level 0.016 at the most.
+- the phone, its sheet down, tilt 0, after the band's mend against before: 6.7% of the dots differ, the
+  ceiling's top rows; the largest fall 0.344 to 0.281 at the top row; the ceiling's most in the frame stays
+  0.362, which lies where the lamps' pool is not.

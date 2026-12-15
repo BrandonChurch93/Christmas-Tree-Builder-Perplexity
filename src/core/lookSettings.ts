@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -59,13 +59,19 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The seventeenth, by decision (397), point 4, the third cure, on by decision (419), point 4: `facet`, the share
  * of a lamp's near light a place of the fir takes (lookSettings.fraser.facetTrial). Its lines stand with its
  * numbers there. No light, no triangle, no draw call and no uniform is added.
+ * The eighteenth, by decision (467): `fuller`, the far lamp's own size past 600 bulbs
+ * (lookSettings.lights.fullerTrial). Its lines stand with its number there. Nothing at 600 bulbs or under moves;
+ * no triangle, no draw call and no uniform is added.
+ * The nineteenth, by decision (486), point 3 (b): `dot`, the hold in the smoothing of a one-sample frame (row 139;
+ * lookSettings.smooth.dot). Only a frame of one sample moves: a still of more samples never takes its text. No
+ * triangle, no draw call and no pass is added; the finish has a second text and one uniform with the word.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
  */
-export const LOOK_OPENS_REAL: boolean = false;
+export const LOOK_OPENS_REAL: boolean = true;
 /**
  * The look word that names the stand-ins whole (?look=plain). It names no part and no trial, so it switches
  * nothing on, and a page that carries it has a look word: nothing is added to its address.
@@ -155,6 +161,16 @@ export function amountOn(heightFt: number, count: number): number {
 export function amountShare(count: number): number {
   const A = lookSettings.lights.amount;
   return Math.min(1, Math.max(0, (count - A.from) / (A.to - A.from)));
+}
+
+/**
+ * How far along its line the far lamp's size past 600 bulbs stands (lookSettings.lights.fullerTrial): 0 up to
+ * 600 bulbs of the strand's own and up to 600 as the rule of the amount counts them on a fir of this height
+ * (amountOn), 1 where both are 800 and over. So nothing at 600 bulbs or under moves on any fir, and nothing where
+ * the rule of the amount does not act.
+ */
+export function fullerShare(heightFt: number, count: number): number {
+  return Math.min(amountShare(count), amountShare(amountOn(heightFt, count)));
 }
 
 /** The fir's light for a strand of `count` bulbs: the thrown light's strength, the far light's rule and the far glass's point. */
@@ -790,6 +806,30 @@ export const lookSettings = {
       peak: [1.2, 0.3, 0.5] as readonly [number, number, number],
     },
     /**
+     * The far lamp's own size past 600 bulbs (the look word `fuller`; decision (460), point 6, on with the word
+     * `all` by decision (467)). Up to 600 bulbs nothing moves: the far glass is drawn lampTrial.swell times its size. From there
+     * a straight line to 800 bulbs and over, where it is drawn `swell` times its size: SMALLER, so that a lamp
+     * among many is a small point with the fir dark round it and not a pale disc in its own light. The line is
+     * fullerShare's. Nothing else of the lamp moves: its strength, its point, its dimming by depth, the deep
+     * lamp's share of the size, the light round it (which goes by the glass's size, as it did).
+     * READ at the first view with 800 bulbs (the Fraser of 7.5 ft, the bead string off, pixel ratio 2, 4
+     * samples, beside the approved S1e at its own pixels), before and with the word, the approved's last: lamps
+     * that count (a lit point whose light smoothed over 1.5 px is 200 or more) 105 to 130 (171), lit points 546
+     * to 637 (773), a light's width at half height 5.9 to 6.0 px (7.9), the lamp's own core 5.5 to 5.0 px (6.5),
+     * the fir's light 86.5 to 84.5 (82.8), the plain green share 38 to 35 in 100 (32), the fir between the lamps
+     * 59 to 57 (60), burnt 14 to 13 in 100 (15). WHY smaller: a lamp counts where it rises 70 over the middle
+     * light of the 15 px round it; of the burnt places 6 to 10 px wide 43 of 97 held a lit point, of the
+     * approved's 80 of 105. Drawn LARGER (5.2) the lamps that count fell to 60 and the lit points to 444. At 3.8
+     * they read 127 and 616, at 3.2 129 and 667 with 4 of the 14 widest holding a point.
+     * ON THE RECORD WITH THE WORD (decision (467), point 3), three that go the wrong way by a little: burnt 14
+     * to 13 in 100 (15), the fir between the lamps 59 to 57 (60), light and dark in the shoot 0.415 to 0.423
+     * (0.383); strong edges stand at 67 in 100 (66). With 600 bulbs and the word on no pixel of the first view
+     * moves, nor with the strand off, nor at Low, where the word is off as the lamp is. At Medium it is on as at
+     * High: lamps that count 109 to 138, lit points 537 to 627. The 6 ft fir with 800 bulbs: 103 to 134 and 430
+     * to 507. Frost against Cool over 24 steps at 800 bulbs: 7.22 to 6.66 in 100 of the fir's box.
+     */
+    fullerTrial: { swell: 3.5 },
+    /**
      * The warm pool (the look word `warm`, decision (361), point 3, the third thing): a lamp's own light on the
      * needles beside it strong, short and warm, with the wide light of all the lamps together lowered. On the
      * needles alone (the pool tells it, src/world/lights/pool.ts warmByAmount; the needles' shader reads it,
@@ -1300,7 +1340,12 @@ export const lookSettings = {
      * round of its middle (whole within `round` of a place's width from its middle, gone at half), `gain`
      * times the lamp's near light, in the lamp's own colour made paler by `pale`. `near` (metres of the fir to
      * a pixel): closer than its first the specks are gone, from its second they are whole; the first view
-     * stands at 0.0043 at pixel ratio 1 and 0.0022 at 2, a window of 3840 by 2160 at 0.0018. A pixel is
+     * stands at 0.0043 at pixel ratio 1 and 0.0022 at 2, a window of 3840 by 2160 at 0.0018. Drawn first
+     * at 0.0009 to 0.0014 the specks died between 1.3 and 2 times of that window with nothing in their place
+     * (4,581 specks at 1.3 times, 5 at 2). The cure of decision (419), point 5: at 0.0005 to 0.0009 they stood
+     * whole at 2 times, 8,250 of them, but 157 over 6 px wide (7 at the first view) and the widest 13.6 px:
+     * discs. These numbers, its second drawing: 5,807 at 1.3 times, 6,308 at 1.6, 2,744 and fainter at 2 (21
+     * over 6 px wide, the widest 8.5), 9 at 2.5, none at 3, where the needles stand apart. A pixel is
      * measured across the line of sight (the lesser stretch of its two sides on the face seen): read with the
      * slant in it, needles seen edge on in the nearest view took white smears (26,512 pixels moved there, up to
      * 204 steps; measured so, 5,299 by at most 2 steps, and the first view to the byte as drawn).
@@ -1313,7 +1358,7 @@ export const lookSettings = {
      * the lamps 62 and 62; the burnt core 1.1. Light and dark in the shoot passes the approved: 0.390 and
      * 0.388 from 0.377 and 0.379 (0.383); black stands, 8.9 and 4.3 from 8.8 and 4.3 (4.2).
      */
-    glintTrial: { gain: 2.2, power: 30, turn: 1.4, cell: 0.013, round: 0.1, pale: 0.5, near: [0.0009, 0.0014] as readonly [number, number] },
+    glintTrial: { gain: 2.2, power: 30, turn: 1.4, cell: 0.013, round: 0.1, pale: 0.5, near: [0.0007, 0.0011] as readonly [number, number] },
     /**
      * The look word `facet` (decision (397), point 4, the third cure; on by decision (419), point 4): the share
      * of a lamp's near light a place of the fir takes. A far shoot is one flat face to a lamp beside it, and a
@@ -1641,6 +1686,20 @@ export const lookSettings = {
     from: 0.04,
     share: 0.125,
     span: 8,
+    /**
+     * The look word `dot` (row 139, decision (474); kept: off by itself, on under the word all by decision (486)): where the brightest of a pixel's five
+     * (itself and its four corners) is a bright thing and the smoothing makes the pixel brighter than it was, what
+     * the eye has of it is held to `hold` of the way from the pixel to that brightest. `bright`: the light after the
+     * exposure of that brightest from which the hold begins and from which it is whole; under the first the rule is
+     * the plain one. The blur is of the light as it is, so without the hold a dark pixel beside a bulb takes light
+     * that clips to the bulb's cream, and a bulb of three pixels stands as a tile of four (the proof at 1000 by
+     * 400, one sample: 243 small bright spots of 3 by 3 px with the smoothing off, 185 of 4 by 4 with it). No pass
+     * and no read is added. Read at 1000 by 400, one sample, with `hold` 0 (no pixel beside a bright thing is made
+     * brighter): 3,738 pixels move; small bright spots of 4 by 4 px and over 42 for 56, their mean side 3.29 px for
+     * 3.56; a bar of the window no rougher (16.01 for 16.05 by the step between a pixel and its 3 by 3). With
+     * `bright` from 0.25 the mantel and the gifts were rougher (11.99 for 10.46), so it starts at 0.5.
+     */
+    dot: { hold: 0, bright: [0.5, 1] as readonly [number, number] },
   },
   /**
    * The halo's gains and mosts with the look word `spark` on (lights.sparkTrial, the bulb's form): the finest
