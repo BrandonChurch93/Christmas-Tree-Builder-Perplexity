@@ -556,8 +556,21 @@ export const ornamentSettings = {
    * gleam: the share of that gleam the lacquer gives back in its own colour. soft: the share it gives of the soft
    * light that falls on it from all the room, in its own colour. white: the share of the gleam it gives back
    * uncoloured, head on and at the lowest angle (the pale edge of the patches in O1).
+   * points (decision (455), with the balls' gleam): the strand's bulbs as small sharp points in the ball, in the
+   * bulbs' own light and none of the lacquer's, so that a warm white strand burns white in a Champagne ball (the
+   * approved's golds are pale glass with white sparkle; ours stood as smooth caramel, saturation .58 for .32).
+   * on: the one word: false, the ball carries its points as before (ballGleam.points and ballGleam.white).
+   * wide: the least width of a point in pixels, round in the picture (the lacquer spreads it; the mirror's own
+   * least, lights.least). burns: how many times brighter a bulb's glass is than the picture holds: a point spread
+   * wider than the bulb is dimmed only by what is left over that. gain: the share of the bulb's drawn light a
+   * point carries. With the strand off there are no points. Most of the points stand near the ball's rim: the
+   * strand is in the fir behind the ball, and a bulb a degrees from straight behind shows at cos(a / 2) of the
+   * radius.
    */
-  satin: { lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number] },
+  satin: {
+    lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number],
+    points: { on: true as boolean, wide: 1.2, burns: 60, gain: 1 },
+  },
   /**
    * The glitter finish, read off O1 and O1g: the ball's lacquer under a coat of fine flakes, each a small mirror
    * of the ball's colour lying its own way. The flakes stand in a field of the ball's own (kit/03-METHOD.md: a

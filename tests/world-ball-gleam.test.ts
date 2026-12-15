@@ -11,6 +11,21 @@ import { boxSpace } from '../src/world/ornaments/roomSpace';
 
 const S = ornamentSettings;
 
+// A number as the glass's text writes it.
+const glslOf = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
+
+// What a reading gives with the satin's points turned on or off by their one word; the word is put back after.
+function satinPoints<T>(on: boolean, read: () => T): T {
+  const points = S.satin.points as { on: boolean };
+  const was = points.on;
+  points.on = on;
+  try {
+    return read();
+  } finally {
+    points.on = was;
+  }
+}
+
 /** A renderer that draws nothing. */
 function renderer(): THREE.WebGLRenderer {
   let target: unknown = null;
@@ -95,9 +110,15 @@ describe('the balls\' gleam (decision (367), point 4)', () => {
     expect(text).toContain('return mix(seen, uCrown.rgb + firGlow, 1.0 - exp(-uCrown.a * inside));');
     // The pool's far light is read twice now: once for the crown in the glass, once for cap and wire as before.
     expect(text.replace(BULB_POOL_GLSL, '').split('bulbFarAt(').length).toBe(3);
-    // The satin keeps its wide gleam whole and carries each bulb as a small point over it, a share of it uncoloured.
+    // The satin keeps its wide gleam whole and carries each bulb as a small point over it: in the bulb's own light
+    // with the satin's word on (decision (455)), a share of it uncoloured with that word off.
     expect(text).toContain('vec3 gleam = wideRoom(vWorld, way, uSatinIs.x, uLods - uSatinIs.y) + wideBulbs(way, uSatinIs.x);');
-    expect(text).toContain(`col += ${G.points} * mix(vLacquer, vec3(1.0), ${G.white}) * bulbs(way);`);
+    const old = `col += ${G.points} * mix(vLacquer, vec3(1.0), ${G.white}) * bulbs(way);`;
+    const withPoints = satinPoints(true, () => ballFragment());
+    expect(withPoints).toContain(`col += ${glslOf(S.satin.points.gain)} * satinBulbs(way);`);
+    expect(withPoints).not.toContain(old);
+    expect(satinPoints(false, () => ballFragment())).toContain(old);
+    expect(text).toBe(S.satin.points.on ? withPoints : satinPoints(false, () => ballFragment()));
     expect(G.points).toBeGreaterThan(0);
     expect(G.white).toBeGreaterThanOrEqual(0);
     expect(G.white).toBeLessThanOrEqual(1);
@@ -120,7 +141,9 @@ describe('the balls\' gleam (decision (367), point 4)', () => {
     expect(lod(0.5 * texel, 256)).toBe(0);
     // A bulb's point is drawn in the mirror's own measure with the gleam as without it.
     expect(text).toContain('float wide = max(size, px);\n    float off = sqrt(max(0.0, 2.0 - 2.0 * dot(r, to / far)));\n    float spot = (1.0 - smoothstep(0.6 * wide, wide, off)) * (size * size) / (wide * wide);');
-    expect(text).not.toContain('dFdx(r)');
+    // The picture's steps in the mirrored line stand in the satin's own points alone, and only with their word on.
+    expect(satinPoints(false, () => ballFragment())).not.toContain('dFdx(r)');
+    expect(satinPoints(true, () => ballFragment()).split('dFdx(r)').length).toBe(2);
     // The loops run over the gleam's count.
     expect(text).toContain(`j < ${G.most}; j += 1`);
     expect(bulbsMost()).toBe(G.most);
@@ -155,5 +178,44 @@ describe('the balls\' gleam (decision (367), point 4)', () => {
     draw();
     expect(real.stats.bulbs).toEqual([30, S.ballGleam.most]);
     real.dispose();
+  });
+
+  it('gives a satin ball the bulbs as small sharp points of the bulbs\' own light, behind one word (decision (455))', () => {
+    setBallGleamLook(true);
+    const P = S.satin.points;
+    const on = satinPoints(true, () => ballFragment());
+    const off = satinPoints(false, () => ballFragment());
+    const uniforms = (t: string): string[] => t.split('\n').filter((line) => line.startsWith('uniform '));
+    // No uniform more: the numbers stand in the text.
+    expect(uniforms(on)).toEqual(uniforms(off));
+    // The points' own reading: as wide as the lacquer spreads it, burnt, never brighter than the bulb is drawn.
+    const at = on.indexOf('vec3 satinBulbs(vec3 way) {');
+    expect(at).toBeGreaterThan(0);
+    const body = on.slice(at, on.indexOf('\n}', at));
+    // With the strand off, and on the ball with its own picture, there is no point.
+    expect(body).toContain('if (uLights.x < 0.5 || uOwn > 0.5) return vec3(0.0);');
+    expect(body).toContain(`float least = ${glslOf(P.wide)};`);
+    expect(body).toContain('float px = least * length(fwidth(r));');
+    // A point smaller than that is round in the picture: so many pixels from the bulb's point by the picture's two
+    // steps in the mirrored line, and no ring at the ball's rim.
+    expect(body).toContain('float away = length(vec2(yy * dx - xy * dy, xx * dy - xy * dx)) / det;');
+    expect(body).toContain(`spot = (1.0 - smoothstep(0.6 * least, least, away)) * min(1.0, ${glslOf(P.burns)} * (size * size) / (px * px));`);
+    // The bulb's own colour and none of the lacquer's: a coloured set shows in its own colour.
+    expect(body).toContain('sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * spot;');
+    expect(body).not.toContain('vLacquer');
+    expect(on.split('satinBulbs(').length).toBe(3);
+    // It is still a satin: a point no narrower than the mirror's and a share of light no more than the bulb's.
+    expect(P.wide).toBeGreaterThanOrEqual(S.lights.least);
+    expect(P.burns).toBeGreaterThanOrEqual(1);
+    expect(P.gain).toBeGreaterThan(0);
+    expect(P.gain).toBeLessThanOrEqual(1);
+    // The one word off: nothing of it is left in the text, and the old point stands in its place.
+    expect(off).not.toContain('satinBulbs');
+    expect(off).toContain(`col += ${S.ballGleam.points} * mix(vLacquer, vec3(1.0), ${S.ballGleam.white}) * bulbs(way);`);
+    // With the balls' gleam off the word changes nothing.
+    setBallGleamLook(false);
+    expect(satinPoints(true, () => ballFragment())).toBe(satinPoints(false, () => ballFragment()));
+    expect(satinPoints(true, () => ballFragment())).not.toContain('satinBulbs');
+    setBallGleamLook(null);
   });
 });
