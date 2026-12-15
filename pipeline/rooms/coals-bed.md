@@ -38,3 +38,41 @@ Numbers of the bed's lumps alone in roomSettings.ts (from, whole, glow, at most 
 room's text, no row, no pin of the text. The logs' bark and undersides and the pulse do not move. No bake, bound
 or besidePlaces. No new draw or triangle. The greens' watch at each read. Trials first in numbers, unopened. At
 most three drawings. Dropped if not nearer the approved lit and with the lamps out.
+
+## A second number, taken after drawing 1: the step from dot to dot
+
+The mean step between a dot and its neighbour across, as a share of the box's mean, scene light. It says whether
+the bed is a field of single dots or of soft drifts. Approved 0.411 lit and 0.502 with the lamps out; ours at
+578660c 0.656 and 0.724. At 200 lumps to the metre a lump is under one dot at the hero lens, so each dot differs
+from the next.
+
+## The drawings (MEASURED; approved / 578660c / drawing 1 / drawing 2)
+
+Drawing 1: from 0.2 to 0, whole 0.6 to 1.3, red 0.35 to 0.9, glow 1.3 to 1.4 (the level alone).
+Drawing 2: the same from, whole and red, with grain 200 to 90, rim 0.28 to 0.1, glow 1.1.
+
+| | approved | 578660c | drawing 1 | drawing 2 |
+|---|---|---|---|---|
+| lit, the middle | 0.1256 | 0.2601 | 0.1256 | 0.1256 |
+| lit, dots over 0.25 | 26.3% | 51.1% | 28.2% | 28.2% |
+| lit, dull red dots | 48.5% | 29.8% | 42.5% | 39.5% |
+| lit, dark dots | 25.3% | 19.0% | 29.3% | 32.3% |
+| lit, step dot to dot | 0.411 | 0.656 | 0.743 | 0.411 |
+| lit, hot pieces and mean size | 21 of 11.4 | 42 of 6.9 | 52 of 3.1 | 23 of 7.0 |
+| lamps out, the middle | 0.0841 | 0.2190 | 0.0942 | 0.0867 |
+| lamps out, dots over 0.25 | 16.8% | 45.7% | 21.5% | 18.3% |
+| lamps out, dull red dots | 43.3% | 29.6% | 40.0% | 36.9% |
+| lamps out, dark dots | 39.9% | 24.7% | 38.4% | 44.8% |
+| lamps out, step dot to dot | 0.502 | 0.724 | 0.839 | 0.419 |
+| lamps out, hot pieces and mean size | 25 of 6.1 | 52 of 5.0 | 58 of 2.1 | 23 of 4.5 |
+
+Over the pulse, lit, at 0, 0.7, 1.4 and 2.1 s: drawing 1 the middle 0.1177 to 0.1269 and dots over 0.25 19.8% to
+28.2%; drawing 2 the middle 0.1032 to 0.1349 and dots over 0.25 14.3% to 28.2%.
+
+Drawing 1 mended the level and left the field rougher than before. Drawing 2 holds the level and the step. By
+the builder's eye on sheet 608, drawing 2 shows a fault of its own: at the bed's front, where it thins to single
+coals on the slab, the larger lumps stand as flat bright pieces with dark notches between, where the approved
+fades out in small points. Neither drawing is committed at this note.
+
+Not moved, and still apart from the approved: the ember's colour (blue over red 0.012 against 0.082, so no pale
+ash), which the logs share.
