@@ -83,6 +83,17 @@ export function dotHoldOf(dot: DotHold): [number, number, number] {
   return [dot.hold, seen(dot.bright[0]), seen(dot.bright[1])];
 }
 
+/**
+ * The finish's other text (decision (486), point 3 (a)). With the look word `dot` on the finish has two texts: dot's
+ * for a frame of one sample, the plain one for a frame of more. The first frame of a page is drawn while its
+ * preloader stands and draws one of the two; the other is compiled then, once, so that neither the first still nor
+ * the first move compiles a text under the visitor's hand. With the word off there is one text and none is named.
+ */
+export function otherFinishText(word: boolean, drewDot: boolean): 'plain' | 'dot' | null {
+  if (!word) return null;
+  return drewDot ? 'plain' : 'dot';
+}
+
 type Rgb3 = [number, number, number];
 
 /**

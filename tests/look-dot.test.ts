@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
-import { SMOOTH_ONE_DOT_GLSL, SMOOTH_ONE_GLSL, dotHoldOf, smoothOneAt } from '../src/core/smoothOne';
+import { SMOOTH_ONE_DOT_GLSL, SMOOTH_ONE_GLSL, dotHoldOf, otherFinishText, smoothOneAt } from '../src/core/smoothOne';
 
 type Rgb3 = [number, number, number];
 const rule = lookSettings.smooth;
@@ -142,5 +142,22 @@ describe('the word dot in the finish pass', () => {
     expect(renderer).toContain('const FINISH_DOT_FRAG = FINISH_FRAG.replace(SMOOTH_ONE_GLSL, SMOOTH_ONE_DOT_GLSL);');
     expect(renderer).toContain("const dot = u.uSmooth!.value === 1 && lookOn('dot');");
     expect(renderer).toContain('this.blit(dot ? this.finishDotMat : this.finishMat, null);');
+  });
+
+  it('compiles the finish\'s other text once, with the word on only (decision (486), point 3 (a))', () => {
+    // With the word off there is one text: none is named and nothing is compiled beside the one drawn.
+    expect(otherFinishText(false, false)).toBeNull();
+    expect(otherFinishText(false, true)).toBeNull();
+    // With the word on: a frame of one sample draws dot's text, the plain one is compiled; a frame of more, the other way.
+    expect(otherFinishText(true, true)).toBe('plain');
+    expect(otherFinishText(true, false)).toBe('dot');
+    // The renderer asks it right after the finish is drawn, once, and compiles without drawing.
+    const at = renderer.indexOf('this.blit(dot ? this.finishDotMat : this.finishMat, null);');
+    const after = renderer.slice(at, at + 700);
+    expect(after).toContain("const other = this.finishBoth ? null : otherFinishText(lookOn('dot'), dot);");
+    expect(after).toContain("this.quad.material = other === 'dot' ? this.finishDotMat : this.finishMat;");
+    expect(after).toContain('this.gl.compile(this.quadScene, this.quadCam);');
+    expect(after).toContain('this.finishBoth = true;');
+    expect(renderer.split('this.gl.compile(').length - 1).toBe(1);
   });
 });
