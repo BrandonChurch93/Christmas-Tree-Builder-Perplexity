@@ -1351,3 +1351,23 @@ constant TREE_ON_MANTEL: the beam takes the tree's point and the lamps' two poin
 and not place by place along its length, the share set anew so the box of (438) 3 holds its two bars; the
 colour deeper and redder; the grain stronger, with checks and knots by rule. No uniform, no part, no draw call,
 no bake. Nothing of it is built before the lead's word.
+
+### The beam's wood: the build (Decision (537))
+
+The lead's word came at 5:59 AM MT, Dec 15: yes to the middle for the lamps' two points and the tree's one, yes
+to the colour and to the grain, three reads at most.
+
+THE PROOF asked in (537) 4(a), MEASURED at 6:01 AM MT: with the new number at 0 (place by place, as before) and
+the share at 1.94, before the colour and the grain went in, the first view, lit, 1440 by 900, High, is the same
+file to the byte as 8f78141's (cmp exit 0; both sha256 bc13538e034f97fec1c2...). With the lamps out that compare
+was not made. This run is not one of the three reads.
+
+Where the number lives: a constant of the beam's text of its own (BEAM_EVEN: how far toward the middle, and
+where the middle stands along the room), set where the material is made from `mantel.even` in roomSettings.ts
+and the plan's own box of the mantel. The line of TREE_ON_MANTEL is pinned word for word by the room's test and
+stands unmoved.
+
+A first probe in numbers (no picture opened, nothing kept), the number at 1 and the share still 1.94, the 8
+columns: lit 0.097 0.106 0.112 0.125 0.124 0.138 0.143 0.141 (the highest over the lowest 1.47, before 2.8);
+lamps out 0.080 0.091 0.099 0.109 0.108 0.124 0.130 0.129 (1.63, before 8.8). The share is too high at the
+middle and is set anew next.
