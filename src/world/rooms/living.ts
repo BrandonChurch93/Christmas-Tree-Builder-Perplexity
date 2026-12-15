@@ -1597,16 +1597,19 @@ void main() {
       }
       // The mortar lies in a hollow under a light that stands low and near: it keeps its own share of a candle's
       // light (the second of CANDLE_STONE, with the hollow's share of the room's light taken out again below).
+      // Wax takes a candle's light on its skin by a share of its own (the first of WAX_TAKES): a stick's side looks
+      // away from its own flame, and what the flame gives its wax goes into it and shows as the glow below.
+      if (uKind == 21) c *= WAX_TAKES.x;
       lit += c * uCandleCol * uCandleLit * shade * (walled ? CANDLE_STONE.z : 1.0) * (uKind == 19 ? CANDLE_STONE.y / uBedLight : 1.0);
     }
     // Wax is not stone. Its side looks away from its own flame, yet the flame's light goes into the wax and it
-    // glows in the flame's colour: a floor down the whole stick and a peak at its top, by how near the flame is
-    // and by no facing.
+    // glows in a colour of its own (uWaxCol): whole where the wax is no further from the flame than the wick
+    // stands over it (the second of WAX_TAKES), and from there it falls by the same share over each reach
+    // (the third of uWaxLit), so the top of a stick burns and its foot keeps the room's light. By no facing.
     if (uKind == 21) {
       float glow = 0.0;
       for (int i = 0; i < 4; i++) {
-        vec3 d = uCandleAt[i] - p;
-        glow += 1.0 / (1.0 + dot(d, d) / (uWaxLit.z * uWaxLit.z));
+        glow += exp(-max(length(uCandleAt[i] - p) - WAX_TAKES.y, 0.0) / uWaxLit.z);
       }
       lit += uWaxCol * (uWaxLit.x + uWaxLit.y * glow) * uCandleLit;
     }
@@ -1961,19 +1964,20 @@ void main() {
 `;
 
 // The glass: clear where it is seen square on, and it shows where its wall is seen edge on, at its rim and at its
-// thick foot. With the candles out it keeps a share of that.
+// thick foot. The rim is a thin line and shows by a share of its own (the third of uEnds); the foot shows whole.
+// With the candles out it keeps a share of that.
 const CANDLE_GLASS = /* glsl */ `
 precision highp float;
 uniform vec3 uGlass;
 uniform vec4 uLook;
-uniform vec2 uEnds;
+uniform vec3 uEnds;
 uniform float uBurn;
 varying vec3 vN;
 varying vec3 vV;
 varying vec2 vHalo;
 void main() {
   float edge = pow(1.0 - min(abs(dot(normalize(vN), normalize(vV))), 1.0), uLook.y);
-  float ends = max(smoothstep(1.0 - uEnds.x, 1.0 - 0.5 * uEnds.x, vHalo.x), 1.0 - smoothstep(0.5 * uEnds.y, uEnds.y, vHalo.x));
+  float ends = max(uEnds.z * smoothstep(1.0 - uEnds.x, 1.0 - 0.5 * uEnds.x, vHalo.x), 1.0 - smoothstep(0.5 * uEnds.y, uEnds.y, vHalo.x));
   float shown = clamp(uLook.x + uLook.z * max(edge, ends), 0.0, 1.0);
   gl_FragColor = vec4(uGlass * mix(uLook.w, 1.0, uBurn), shown);
 }
@@ -2823,8 +2827,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },
     uCandleLit: candleLit,
     uWaxLit: { value: v3(set.candles.waxGlow) },
-    // The candles' colour by itself: the wax's glow does not hang on the strength fitted for the stone.
-    uWaxCol: { value: v3(set.candles.colour) },
+    // The glow's own colour, deeper than the candles': light that has gone through wax. It does not hang on the
+    // strength fitted for the stone.
+    uWaxCol: { value: v3(set.candles.waxGlowColour) },
     uSheen: { value: set.surfaces.floorSheen },
     uBaked: baked,
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
@@ -2965,8 +2970,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // And the slow noise in a coal's level: its share, spread, turns to the metre and rise (COAL_DRIFT).
         // And the wall stone's own numbers under the candles: what a turned face keeps, the mortar's share, the
         // stone's share of the strength and the stone's reach (CANDLE_STONE).
+        // And the wax's own numbers under the candles: its skin's share of their light and how far the wick
+        // stands over the wax (WAX_TAKES).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.wick.toFixed(4)})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -5157,7 +5164,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const glass = new THREE.ShaderMaterial({
           vertexShader: CANDLE_VERTEX,
           fragmentShader: CANDLE_GLASS,
-          uniforms: { uHalo: { value: new THREE.Vector2(0, 0) }, uGlass: { value: v3(set.candles.glassColour) }, uLook: { value: new THREE.Vector4(look.face, look.edge, look.strong, look.dark) }, uEnds: { value: new THREE.Vector2(look.lip, look.foot) }, uBurn: candleGlow },
+          uniforms: { uHalo: { value: new THREE.Vector2(0, 0) }, uGlass: { value: v3(set.candles.glassColour) }, uLook: { value: new THREE.Vector4(look.face, look.edge, look.strong, look.dark) }, uEnds: { value: new THREE.Vector3(look.lip, look.foot, look.lipShows) }, uBurn: candleGlow },
           transparent: true,
           depthWrite: false,
           side: THREE.DoubleSide,

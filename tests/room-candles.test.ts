@@ -86,15 +86,63 @@ describe('the mantel\'s candles', () => {
 
   it('tells the wall\'s stone apart inside the one rule: every other kind reads the candles\' own two numbers', () => {
     const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'living.ts'), 'utf8');
-    // Only the fieldstone (13) and its mortar (19) are told apart.
+    // Only the fieldstone (13) and its mortar (19) are told apart in the turn, the reach and the share.
     expect(text).toContain('bool walled = uKind == 13 || uKind == 19;');
-    // All else: a turned face keeps 0.3, the reach is the candles' own, the strength is taken whole.
+    // All else: a turned face keeps 0.3, the reach is the candles' own, the strength is taken whole. The wax
+    // (21) alone is told apart after that, by a line of its own that the next test reads.
     expect(text).toContain('float turned = walled ? CANDLE_STONE.x : 0.3;');
     expect(text).toContain('float reach = walled ? CANDLE_STONE.w : uCandleReach;');
     expect(text).toContain('(walled ? CANDLE_STONE.z : 1.0)');
     // The stone's numbers are read nowhere else in the text, and are no uniform.
     expect(text.split('CANDLE_STONE.').length - 1).toBe(4);
     expect(text).not.toMatch(/uniform [a-z0-9]+ CANDLE_STONE/);
+  });
+
+  it('gives the wax its own share of the candles on its skin, and a glow that falls from the flame down the stick', () => {
+    const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'living.ts'), 'utf8');
+    // The share is taken on the wax alone, before the one line that lights every kind, and that line is not moved.
+    const share = text.indexOf('if (uKind == 21) c *= WAX_TAKES.x;');
+    const lights = text.indexOf('lit += c * uCandleCol * uCandleLit * shade * (walled ? CANDLE_STONE.z : 1.0) * (uKind == 19 ? CANDLE_STONE.y / uBedLight : 1.0);');
+    expect(share).toBeGreaterThan(0);
+    expect(lights).toBeGreaterThan(share);
+    expect(text.slice(share, lights)).not.toContain('}');
+    // The glow is whole where the wax is no further from the flame than the wick stands over it, and from there
+    // it falls by the same share over each reach: no facing in it, and no kind but the wax reads it.
+    expect(text).toContain('glow += exp(-max(length(uCandleAt[i] - p) - WAX_TAKES.y, 0.0) / uWaxLit.z);');
+    // The wax's numbers are read nowhere else in the text, and are no uniform: the rows of the text stay.
+    expect(text.split('WAX_TAKES.').length - 1).toBe(2);
+    expect(text).not.toMatch(/uniform [a-z0-9]+ WAX_TAKES/);
+    const room = buildLivingRoom(plan);
+    const wax = `vec2(${set.waxTakes.toFixed(4)}, ${set.wick.toFixed(4)})`;
+    let carried = 0, colour: number[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && !Array.isArray(m) && m.uniforms && m.uniforms.uWaxLit) {
+        expect(m.defines!.WAX_TAKES, m.name).toBe(wax);
+        colour = (m.uniforms.uWaxCol!.value as THREE.Vector3).toArray();
+        carried++;
+      }
+    });
+    expect(carried).toBeGreaterThan(0);
+    expect(colour).toEqual(set.waxGlowColour);
+    room.dispose();
+    // The skin takes a share and never more than the whole; the glow is deeper than the candles' own colour
+    // (less green and less blue to its red), light gone through wax.
+    expect(set.waxTakes).toBeGreaterThanOrEqual(0);
+    expect(set.waxTakes).toBeLessThanOrEqual(1);
+    expect(set.waxGlowColour[1] / set.waxGlowColour[0]).toBeLessThan(set.colour[1] / set.colour[0]);
+    expect(set.waxGlowColour[2] / set.waxGlowColour[0]).toBeLessThan(set.colour[2] / set.colour[0]);
+    // By the rule itself: the glow at the top of the tallest stick's side over the glow at its foot. The stick
+    // must burn at its top and keep the room's light at its foot (the approved reads 3.45 there with the room's
+    // light in it; the old rule, a peak that fell to half at 0.06 m, gave under 4 of glow alone and a flat stick).
+    const [thick, tall] = set.sticks[0]!;
+    const [, , reach] = set.waxGlow;
+    const fall = (down: number) => Math.exp(-Math.max(Math.sqrt(thick * thick + (set.wick + down) * (set.wick + down)) - set.wick, 0) / reach);
+    expect(fall(0)).toBeGreaterThan(0.05);
+    expect(fall(tall / 2) / fall(0)).toBeLessThan(0.01);
+    expect(set.waxGlow[0]).toBe(0);
+    expect(set.waxGlow[1] * fall(tall / 2)).toBeLessThan(0.1);
+    expect(set.waxGlow[1] * fall(0)).toBeGreaterThan(5);
   });
 
   it('stands each pillar on the mantel\'s top and each flame over its own wax', () => {
@@ -154,6 +202,12 @@ describe('the mantel\'s candles', () => {
     expect(m.depthWrite).toBe(false);
     expect(m.side).toBe(THREE.DoubleSide);
     expect((m.uniforms.uLook!.value as THREE.Vector4).toArray()).toEqual([set.glassLook.face, set.glassLook.edge, set.glassLook.strong, set.glassLook.dark]);
+    // The rim is a thin line that shows by a share of its own; the thick foot is deeper and shows whole.
+    expect((m.uniforms.uEnds!.value as THREE.Vector3).toArray()).toEqual([set.glassLook.lip, set.glassLook.foot, set.glassLook.lipShows]);
+    expect(set.glassLook.lip).toBeLessThan(set.glassLook.foot);
+    expect(set.glassLook.lipShows).toBeGreaterThan(0);
+    expect(set.glassLook.lipShows).toBeLessThan(1);
+    expect(m.fragmentShader).toContain('max(uEnds.z * smoothstep(1.0 - uEnds.x, 1.0 - 0.5 * uEnds.x, vHalo.x), 1.0 - smoothstep(0.5 * uEnds.y, uEnds.y, vHalo.x))');
     // Seen square on the glass is nearly clear, and it never hides what is in it.
     expect(set.glassLook.face).toBeLessThanOrEqual(0.05);
     expect(set.glassLook.face + set.glassLook.strong).toBeLessThanOrEqual(1);
@@ -175,12 +229,10 @@ describe('the mantel\'s candles', () => {
     const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'living.ts'), 'utf8');
     // A candle lights only what stands above the mantel's top, however tall its wax: the cut hangs on the beam.
     expect(text).toContain('smoothstep(-0.03, 0.02, p.y - uBeam.x - 0.5 * uBeam.y)');
-    // The wax glows in the candles' own colour, by no facing, and only while the candles burn.
+    // The wax glows in a colour of its own, by no facing, and only while the candles burn.
     expect(text).toContain('lit += uWaxCol * (uWaxLit.x + uWaxLit.y * glow) * uCandleLit;');
-    // The glow has a peak: a stick's side looks away from its own flame, and the leftmost stick has no candle
-    // on the side the page's first view sees. Mid stick it read 64 52 44 of 255 at Dark with no peak, beside
-    // its neighbour's 227 red; with the peak 210 161 107. No floor: a stick is brightest by its flame.
-    expect(roomSettings.living.candles.waxGlow).toEqual([0, 2, 0.06]);
+    // No floor: a stick is brightest by its flame, and the glow falls over a reach far shorter than the stick.
+    expect(roomSettings.living.candles.waxGlow).toEqual([0, 140, 0.009]);
     // The flame takes no random call and no timer.
     const from = text.indexOf('const CANDLE_VERTEX');
     const shaders = text.slice(from, text.indexOf('const v3 =', from));
