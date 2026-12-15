@@ -4,8 +4,10 @@
 #   python3 tools/look-rules.py catch [-v] NAME=FRAME.png   lit points, lamps, green catches, warm points, white single dots (the approved first)
 #   python3 tools/look-rules.py pop DIR/NAME [...]          small bright points gone at the next frame, frames DIR/NAME-0.png .. -10.png
 #   python3 tools/look-rules.py run DIR NAME                the turn run at ratio 2, frames DIR/NAME-0.png .. -10.png and their .log
+#   python3 tools/look-rules.py state DIR STATE             a word off against on in one state, the frames of tools/look-states.mjs
+#   python3 tools/look-rules.py sheet DIR STATE OUT.png     the sheet of that state: word off beside word on, each caption names its bulbs
 # The frames are the still tool's: High, 1440x900, ratio 2 (2880 wide), eleven turns a run.
-import os, re, sys
+import hashlib, json, os, re, sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
@@ -104,6 +106,10 @@ def catch_read(p, box, H):
                 dots=int(sm.sum()), wdots=int((sm & (bb >= 0.85 * rr)).sum()))
 
 
+def catch_line(r):
+    return f"lit points {r['points']} | lamps {r['lamps']} | green catches {r['lime']} | warm points {r['lamps'] + r['catches'] - r['lime']} | white single dots {r['wdots']}"
+
+
 def catch_show(n, p, b=F2, H=1060, wide=False):
     r = catch_read(p, b, H)
     print(f"{n:10s} lit points {r['points']:4d} | lamps {r['lamps']:3d} | catches {r['catches']:3d} | soft {r['soft']:3d} | hard {r['hard']:3d} | salt {r['salt']:3d} | GREEN catches {r['lime']:3d} | WARM points (lamps + catches not green) {r['lamps'] + r['catches'] - r['lime']:3d} | single dots {r['dots']:3d}, white {r['wdots']:3d}")
@@ -122,8 +128,8 @@ def catch(args):
 
 
 # ---- the frames of a turn run ----
-def lum(p):
-    A = np.asarray(Image.open(p).convert('RGB').crop(RUN), dtype=np.float32)
+def lum(p, box=RUN):
+    A = np.asarray(Image.open(p).convert('RGB').crop(box), dtype=np.float32)
     return 0.2126 * A[..., 0] + 0.7152 * A[..., 1] + 0.0722 * A[..., 2]
 
 
@@ -192,6 +198,152 @@ def run(dr, n):
     print(f"   draw calls {sorted(calls)} | triangles {min(tris)} to {max(tris)}")
 
 
+# ---- state: a look word off against on, in one state of the page (618 point 6) ----
+# Reads DIR/STATE.json, the list tools/look-states.mjs wrote, and the frames DIR/STEM-off-K.png and DIR/STEM-on-K.png
+# with their records (.log). For each view: whether word off at the first turn is the file known from 615b95de (where
+# one is known); whether on is off to the byte, or how many px differ and where; the draw calls and triangles; and,
+# where the fir's box is known, by the kept rules at the frames' own pixels: the fir's mean light in its triangle,
+# the lit points told apart (catch), the small bright points gone at the next frame (pop: counts a frame, frames a
+# tenth of a degree apart), the step, and on the 1440x900 view at ratio 2 the pale share in the pale rule's window.
+def sha(p):
+    return hashlib.sha256(open(p, 'rb').read()).hexdigest()
+
+
+def record(p):
+    t = open(p).read()
+    c = re.search(r'"drawCalls": (\d+)', t)
+    n = re.search(r'"trianglesDrawn": (\d+)', t)
+    return (c.group(1) if c else '?', n.group(1) if n else '?')
+
+
+def state_frames(dr, v, w):
+    return {k: os.path.join(dr, f"{v['stem']}-{w}-{k}.png") for k in v['turns'] if os.path.exists(os.path.join(dr, f"{v['stem']}-{w}-{k}.png"))}
+
+
+def state_word(v, files):
+    """The numbers of one word in one view: files is {turn: path}."""
+    box = tuple(v['box'])
+    ks = sorted(files)
+    L = np.stack([lum(files[k], box) for k in ks])
+    h, w = L.shape[1:]
+    yy, xx = np.mgrid[0:h, 0:w]
+    tri = np.abs(xx - w / 2) <= (yy / h) * w / 2
+    out = {'mean': float(L[:, tri].mean()), 'px': int(tri.sum())}
+    out['catch'] = catch_read(files[ks[0]], box, box[3] - box[1])
+    steps = [i for i in range(len(ks) - 1) if ks[i + 1] - ks[i] == 1]
+    if steps:
+        d = np.stack([np.abs(L[i + 1] - L[i])[tri] for i in steps])
+        pts = []
+        px = []
+        gpx = []
+        for i in steps:
+            b, _, n = small_points(L[i], tri)
+            nx = ndi.maximum_filter(L[i + 1], size=3)
+            pts.append(n)
+            px.append(int(b.sum()))
+            gpx.append(int((b & (nx < 130)).sum()))
+        out.update(step=float(d.mean()), over40=float((d > 40).mean() * 100), points=float(np.mean(pts)), gone=float(np.mean(gpx)), pop=float(np.sum(gpx) / max(np.sum(px), 1) * 100), steps=len(steps))
+    if v.get('pale'):
+        a, b, c = pale_of(files[ks[0]], 1640, 600)
+        out['pale'] = (a / b * 100, c, pale_of(files[ks[0]], 1640, 985, 130, 90)[0])
+    return out
+
+
+def state(dr, name):
+    man = json.load(open(os.path.join(dr, name + '.json')))
+    print(f"{man['state']} ({man['says']}): the word {man['word']}, off = look {man['looks']['off']}, on = look {man['looks']['on']}")
+    for v in man['views']:
+        off = state_frames(dr, v, 'off')
+        on = state_frames(dr, v, 'on')
+        print(f"== {v['stem']}: {v['window'][0]}x{v['window'][1]} at ratio {v['ratio']}, {v['level']} | {v['bulbs']} | turns (tenths of a degree) asked {v['turns']}, off drawn {sorted(off)}, on drawn {sorted(on)}")
+        both = sorted(set(off) & set(on))
+        if v.get('known') and v['turns'][0] in off:
+            is_it = sha(off[v['turns'][0]]) == v['known']
+            print(f"   word off at turn {v['turns'][0]} is the file known from 615b95de ({v['known'][:8]}): {'YES' if is_it else 'NO, it is ' + sha(off[v['turns'][0]])[:8] + ': the build or the tool is not what drew the known file; read nothing below as against 615b95de'}")
+        for k in both:
+            if sha(off[k]) == sha(on[k]):
+                print(f"   turn {k}: on is off TO THE BYTE ({sha(on[k])[:8]})")
+                continue
+            A = np.asarray(Image.open(off[k]).convert('RGB'), dtype=np.int16)
+            B = np.asarray(Image.open(on[k]).convert('RGB'), dtype=np.int16)
+            if A.shape != B.shape:
+                print(f"   turn {k}: the two pictures are not one size: {A.shape} and {B.shape}")
+                continue
+            D = np.abs(A - B).max(-1)
+            ys, xs = np.where(D > 0)
+            print(f"   turn {k}: off {sha(off[k])[:8]}, on {sha(on[k])[:8]}: {len(ys)} px differ of {D.size} ({len(ys) / D.size * 100:.2f}%), most by {int(D.max())}, within x {xs.min()} to {xs.max()}, y {ys.min()} to {ys.max()}")
+        for w, fs in (('off', off), ('on', on)):
+            recs = [record(p[:-4] + '.log') for p in fs.values() if os.path.exists(p[:-4] + '.log')]
+            if recs:
+                print(f"   {w:3s}: draw calls {sorted(set(r[0] for r in recs))} | triangles {min(r[1] for r in recs)} to {max(r[1] for r in recs)}")
+        if not v.get('box'):
+            print("   the fir's box is not known for this window: no number by the rules here, the eye and the px above")
+            continue
+        for w, fs in (('off', off), ('on', on)):
+            if not fs:
+                continue
+            r = state_word(v, fs)
+            line = f"   {w:3s}: fir mean {r['mean']:.1f} ({r['px']} px) | {catch_line(r['catch'])}"
+            if 'step' in r:
+                line += f" | step {r['step']:.2f}, over 40 a step {r['over40']:.2f}% | small points a frame {r['points']:.0f}, px of them gone at the next frame {r['gone']:.1f} = {r['pop']:.2f}% ({r['steps']} steps)"
+            if 'pale' in r:
+                line += f" | pale share of the green {r['pale'][0]:.1f}, green's mean light {r['pale'][1]:.1f}, cluster window pale {r['pale'][2]:.1f}%"
+            print(line)
+
+
+# ---- sheet: the state's sheet, word off beside word on at the first turn both have; each caption names its bulbs ----
+def sheet(dr, name, out):
+    from PIL import ImageDraw, ImageFont
+    man = json.load(open(os.path.join(dr, name + '.json')))
+    try:
+        f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 22)
+        g = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 26)
+    except OSError:
+        f = g = ImageFont.load_default()
+    cells = []
+    for v in man['views']:
+        off = state_frames(dr, v, 'off')
+        on = state_frames(dr, v, 'on')
+        both = sorted(set(off) & set(on))
+        if not both:
+            continue
+        k = both[0]
+        pair = []
+        for w, p in (('off', off[k]), ('on', on[k])):
+            im = Image.open(p).convert('RGB')
+            if v.get('box'):
+                x0, y0, x1, y1 = v['box']
+                m = round((y1 - y0) * 0.06)
+                im = im.crop((max(0, x0 - m), max(0, y0 - m), min(im.width, x1 + m), min(im.height, y1 + m)))
+            if im.height > 1000:
+                im = im.resize((round(im.width * 1000 / im.height), 1000), Image.LANCZOS)
+            same = sha(off[k]) == sha(on[k])
+            pair.append((im, f"WORD {w.upper()} (look {man['looks'][w]}), {v['bulbs']}", f"{v['window'][0]}x{v['window'][1]} at ratio {v['ratio']}, {v['level']}, turn {k / 10} deg; file {sha(p)[:8]}{' = off to the byte' if same and w == 'on' else ''}"))
+        cells.append(pair)
+    if not cells:
+        print('no view has a frame of both words: no sheet')
+        return
+    pad, cap, head = 24, 70, 56
+    W = max(sum(c[0].width for c in pair) + pad * 3 for pair in cells)
+    W = max(W, 1500)
+    H = head + sum(max(c[0].height for c in pair) + cap + pad for pair in cells)
+    s = Image.new('RGB', (W, H), (18, 18, 18))
+    d = ImageDraw.Draw(s)
+    title = f"{os.path.splitext(os.path.basename(out))[0]}  the word {man['word']} in the state {man['state']} ({man['says']}): word off left, word on right"
+    d.text((pad, 12), title, font=g if d.textlength(title, font=g) <= W - 2 * pad else f, fill=(240, 240, 240))
+    y = head
+    for pair in cells:
+        x = pad
+        for im, a, b in pair:
+            d.text((x, y), a, font=f, fill=(240, 240, 240))
+            d.text((x, y + 32), b, font=f, fill=(190, 190, 190))
+            s.paste(im, (x, y + cap))
+            x += max(im.width, 700) + pad
+        y += max(c[0].height for c in pair) + cap + pad
+    s.save(out)
+    print(out, s.size)
+
+
 if __name__ == '__main__':
     word, rest = (sys.argv[1] if len(sys.argv) > 1 else ''), sys.argv[2:]
     if word == 'pale':
@@ -202,5 +354,9 @@ if __name__ == '__main__':
         pop(rest)
     elif word == 'run' and len(rest) == 2:
         run(rest[0], rest[1])
+    elif word == 'state' and len(rest) == 2:
+        state(rest[0], rest[1])
+    elif word == 'sheet' and len(rest) == 3:
+        sheet(rest[0], rest[1], rest[2])
     else:
-        print('look-rules.py pale FRAME... | catch [-v] NAME=FRAME... | pop DIR/NAME... | run DIR NAME')
+        print('look-rules.py pale FRAME... | catch [-v] NAME=FRAME... | pop DIR/NAME... | run DIR NAME | state DIR STATE | sheet DIR STATE OUT.png')
