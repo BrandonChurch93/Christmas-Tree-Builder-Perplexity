@@ -86,7 +86,7 @@ describe('the warm pool of a lamp on the needles beside it stands behind the wor
   it('holds the numbers of its second drawing', () => {
     expect(W.near).toBe(4);
     expect(W.ease).toBe(0.25);
-    expect(W.past).toBe(0.75);
+    expect(W.past).toBe(0.85);
     expect(W.tint).toEqual([1.25, 1, 0.75]);
     expect(W.far).toEqual([1, 0.8]);
     // Stronger than the pool's own near light, warmer than the lamp's colour, and the wide light never raised.

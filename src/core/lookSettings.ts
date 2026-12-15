@@ -50,8 +50,11 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * 129 and 177 to 212 and 241 (773), light and dark in the shoot 0.281 and 0.283 to 0.361 and 0.361 (0.383), the
  * brightest needles 122 and 115 to 138 and 133 (143), the plain green share 57 and 60 in 100 to 45 and 49 (32),
  * the fir between the lamps 64 and 63 to 62 and 61 (60). No triangle, no draw call and no fragment row is added.
+ * The fifteenth, by decision (361), point 3, the second thing, with the bar of decision (373), point 3: `grain`,
+ * the inside of the shoot (lookSettings.fraser.grainTrial): the far shoot's tone deepened, the stems greened, the
+ * black hollows lifted. Its lines stand with its numbers there. No triangle, no draw call and no uniform is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -780,11 +783,13 @@ export const lookSettings = {
      * power `ease` of that lowering (at 800 bulbs the rule's level is 0.46 of the pool's, the near light's
      * 0.83 of `near`). Where a strand counts for more than 800 (the 6 ft fir, whose lamps sit closer) it falls
      * from there by the power `past` of the rule's further lowering: with the power `ease` alone the 6 ft fir
-     * between its lamps read 71 at 800 bulbs against the first fir's 61. It is the lamp's colour times `tint`. The far light on a needle is `far[0]` of itself
+     * between its lamps read 71 at 800 bulbs against the first fir's 61. With the word grain's deeper tone a
+     * power of 0.75 left it 5.4 over the first fir's at 800 (65.9 against 60.5; the bar is 5), so it is 0.85:
+     * the first fir, whose strand never counts for more than 800, is not touched by it. It is the lamp's colour times `tint`. The far light on a needle is `far[0]` of itself
      * up to 600 bulbs and `far[1]` at 800, by a straight line. At the level whose places read no lamp of their
      * own (Low) nothing moves.
      */
-    warmTrial: { near: 4, ease: 0.25, past: 0.75, tint: [1.25, 1, 0.75] as readonly [number, number, number], far: [1, 0.8] as readonly [number, number] },
+    warmTrial: { near: 4, ease: 0.25, past: 0.85, tint: [1.25, 1, 0.75] as readonly [number, number, number], far: [1, 0.8] as readonly [number, number] },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
@@ -1241,6 +1246,30 @@ export const lookSettings = {
      * no twig is touched.
      */
     topWood: { tone: 1, pool: 0.2 },
+    /**
+     * The inside of the shoot (the look word `grain`, decision (361), point 3, the second thing): light and dark
+     * inside the far shoot, and the twig's wood greened. A far shoot's picture holds its needles' tone, dark at a
+     * needle's foot along the stem and light at its tip, each needle a little lighter or darker than the next;
+     * with the word that tone is deepened about its middle `mid` by the power `deep`. The stem a far shoot's
+     * picture shows was a tan twice as light as the needles (0.11, 0.075, 0.048) and stood as a net of brown
+     * lines through the fir; with the word it is `stem`, an olive green near the needles' own depth. The stem of
+     * a twig drawn with its real needles goes the share `near` of the way to it. The limbs' wood is not touched.
+     * The black hollows (decision (373), point 3): with the lamps small, the hollows of the crown far from every
+     * lamp stood black at 600 bulbs (10.4 in 100 of the fir under a brightness of 12 in 255; the approved has
+     * 4.2). Nine in ten of those places are far shoots, and three quarters of their light is the wide light of
+     * all the lamps together. With the word that light is lifted where it is all but gone: times 1 + `lift`
+     * where there is next to none, by `lift` over e where the light it gives a shoot is `dim`, and not at all
+     * from about five times `dim` on. It never falls as the light rises.
+     * No uniform is added: four marks in the program, and three colours told anew.
+     * Its three drawings, first view, beads off, ratio 2, 4 samples, at 600 and at 800 bulbs (the approved in
+     * brackets): the first (deep 1.6, stem 0.036, 0.05, 0.022, no lift) took the net of lines away and lost light
+     * and dark in the shoot, 0.361 to 0.347 (0.383). The second, these numbers: light and dark 0.377 and 0.379;
+     * the plain green share 42 and 45 in 100 from 45 and 49 (32); the brightest needles 141 and 137 from 138 and
+     * 133 (143); lit points 215 and 274 from 212 and 241 (773); black 8.8 and 4.3 in 100 from 10.4 and 5.5
+     * (4.2); the fir between the lamps 62 and 62. The third (dim 0.006) brought black to 4.8 and 1.4 and made
+     * the fir plainer, 47 and 52 in 100: not taken.
+     */
+    grainTrial: { deep: 1.9, mid: 0.8, stem: [0.029, 0.04, 0.018] as Rgb, near: 0.5, lift: 3, dim: 0.003 },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },
