@@ -807,13 +807,23 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(round).toEqual([0, 0, 0, 0]);
     expect(roomSettings.living.grate.split.cut).toBe(0.5);
     // The char. A log's top takes the fire warm, whole beside a flame's foot and fallen to a dark brown 0.12 m
-    // along the log from it; its faces stay char; it glows from below only, by the coals' own level.
+    // along the log from it; it glows from below only, by the coals' own level. Its faces stayed char until
+    // Decision (451) point 3: a face that looks out of the mouth now takes the coals' light as lit bark.
     const char = roomSettings.living.grate.char;
     expect(char).toEqual({ blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
     expect(livingText).toContain('glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uCoals * under;');
+    // The bark by the coals: one number and one line, a constant of the text and no uniform. It is a share of the
+    // coals' level, over none and under the whole; it goes by the coals alone (so it keeps their low share with
+    // the lamps out), shows the bark and its cracks, and is nothing on a face that looks up or back.
+    const barkLit = roomSettings.living.grate.barkLit;
+    expect(barkLit).toBeGreaterThan(0);
+    expect(barkLit).toBeLessThan(1);
+    expect(livingText).toContain('glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;');
+    expect(livingText).not.toContain('uniform float LOG_BARK');
+    expect([...livingText.matchAll(/LOG_BARK \*/g)].length).toBe(1);
     const plan = roomPlan('living');
     const room = buildLivingRoom(plan);
     const u = uniformsOf(room);
@@ -868,7 +878,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
 
   it('draws the thin of a tongue as its orange, weaker than its body and with no sheet behind it, by the app clock alone', () => {
     const thin = roomSettings.living.flame.thin;
-    expect(thin).toEqual({ deep: 0.012, strong: 0.25, white: 0.015, rim: 0.6 });
+    expect(thin).toEqual({ deep: 0.012, strong: 0.25, white: 0.06, rim: 0.6 });
     // The thin edge is a few millimetres deep, far under a tongue's half breadth, and the white begins deeper in.
     expect(thin.deep).toBeGreaterThan(0);
     expect(thin.deep).toBeLessThan(roomSettings.living.flame.tongues.ground[0] / 2);
@@ -1571,6 +1581,13 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // One place and no more: the share stands on the tree's line alone, so it goes by the tree's glow as the
     // room is handed it and is nothing when the tree is dark.
     expect([...livingText.matchAll(/\* besideTree/g)].length).toBe(1);
+    // The mantel's beam takes the tree's light by a share of its own in the same factor (Decision (438) point 3):
+    // a constant of the text, no uniform, 1 or over and no more than the right case's share.
+    const onMantel = roomSettings.living.layers.tree.onMantel;
+    expect(onMantel).toBeGreaterThanOrEqual(1);
+    expect(onMantel).toBeLessThanOrEqual(c.besideTree.share);
+    expect(livingText).toContain('if (uKind == 20) besideTree = TREE_ON_MANTEL;');
+    expect(livingText).not.toContain('uniform float TREE_ON_MANTEL');
     const plan = roomPlan('living');
     const box = plan.boxes.find((b) => b.name === 'bookshelf right')!;
     const room = buildLivingRoom(plan);

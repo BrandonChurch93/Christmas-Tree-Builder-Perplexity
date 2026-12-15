@@ -631,8 +631,9 @@ void main() {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
   } else if (uKind == 4) {
     // A box of the paint's mesh whose corners are marked is the pale line at a pane's edge: the night's light on
-    // the glass's rim, drawn at the window's own level and not lit, as the far wall's pane is.
-    if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow, 1.0); return; }
+    // the glass's rim, drawn at the window's own level and not lit, as the far wall's pane is. The mark
+    // is 3 less the share of that light the strip keeps: 2 at a pane's left side, more at its head and foot.
+    if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow * (3.0 - vUv.x), 1.0); return; }
     albedo *= 0.8 + 0.4 * fbm(uv * vec2(3.0, 40.0)); gloss = uPaintShine.x; power = uPaintShine.y;
     // A cupboard's door is a raised frame round a sunk panel, and the two stand 12 mm apart: too little for the
     // room's light to tell them. The frame lays a contact shade on the panel along its inner edge, deepest under
@@ -887,6 +888,11 @@ void main() {
     vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;
     albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);
     glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uCoals * under;
+    // A face that looks out of the mouth has the coals before and under it: it takes their light as lit bark
+    // with its cracks, by how squarely it looks out and down at the bed (LOG_BARK: the share of the coals' level
+    // a face square to the bed takes; a constant of the text). The wood does not glow there: it is the bed's
+    // light on the bark, so it stands at the coals' own level and falls to nothing where a face turns up or back.
+    glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;
   } else if (uKind == 17) {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They pulse, each coal in its
     // own time, by two beats (uPulse: how deep a coal sinks at its lowest, as a share of its glow, and the slow
@@ -1105,6 +1111,10 @@ void main() {
   // gleam is not shared. A rule and not the bake's truth: at the next bake the case's own front goes on the
   // sheet and this goes. It is the tree's light, so it follows the strand and falls away with it.
   float besideTree = (uKind == 4 || uKind == 11) && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z ? uCaseRight.w : 1.0;
+  // The mantel's beam takes the tree's light by a share of its own, in the same factor (TREE_ON_MANTEL, the
+  // settings' layers.tree.onMantel, a constant of the text): its face looks into the room, the one point stands
+  // well to its right, and the rule gave the face less of the tree than the approved room's beam shows.
+  if (uKind == 20) besideTree = TREE_ON_MANTEL;
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree; spec += treeGleam;
   // The boards' mirror (surfaces.floorMirror; FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_BODIES and FLOOR_LIGHTS are constants
   // set where the material is made). Beside the broad pool above, a polished board gives back what stands along
@@ -1234,13 +1244,18 @@ void main() {
     float lampsTaken = slabFace ? uSlabFace * clamp((dot(n, ll) * 0.85 + 0.15) / max(ll.y * 0.85 + 0.15, 0.25), 0.0, 2.5) : lampsRake;
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
-    vec3 tT = eT * eT, tW = eW * eW;
+    vec3 tT = eT * eT, tW = eW * eW, tL = eL * eL;
     if (piece == 1) {
       // The ceiling: the tree's light on it is spread, less at its strongest right above the tree's top and more
       // away from it, and of the night's blue through the window it keeps a share.
       float most = max(max(tT.r, tT.g), max(tT.b, 0.00001));
       tT *= uPlaceKeeps.x * uCeilingTakes.x * pow(most / uCeilingTakes.y, uCeilingTakes.z - 1.0);
       tW *= uCeilingTakes.w;
+      // And the lamps' pool right over the first lamp: over a level of the sheet (CEILING_LAMPS.x, a constant of
+      // the text, by the strongest colour so the hue stays) the light climbs ever more slowly toward that level
+      // and CEILING_LAMPS.y more and never passes it. Under the level nothing is done to it.
+      float mostLamps = max(max(tL.r, tL.g), tL.b), past = mostLamps - CEILING_LAMPS.x;
+      if (past > 0.0) tL *= (CEILING_LAMPS.x + CEILING_LAMPS.y * past / (CEILING_LAMPS.y + past)) / mostLamps;
     }
     // Beside lamps that are on the chimney's stone keeps a share only of the tree's baked light (the settings say
     // why). The tree's gleam on it is drawn by rule and takes the tree's one share beside lamps, whatever the
@@ -1279,7 +1294,7 @@ void main() {
     if (piece == 0 && uKind == 1) tT *= uBoardsKeeps;
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
-      + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
+      + tL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
     // The plaster of the walls is darker toward the ceiling than the bake and the fill leave it: its whole light
@@ -2807,7 +2822,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
         // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
         // the boards' finer streaks (BOARDS_FINER).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true) },
+        // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
+        // And the share of the coals' light a log's face takes as lit bark (LOG_BARK).
+        // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), LOG_BARK: set.grate.barkLit.toFixed(4), CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -3714,6 +3732,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       // Each pane's pale line: a thin strip at the face of the bars along the pane's left side, its foot and its
       // head, as the approved room's panes have it. Marked boxes of the same mesh, so no draw is added.
+      // The mark says how much of the line's light a strip keeps: 2 is all of it (the left side), and the foot and
+      // the head carry 3 less their share, so the surface reads the share as 3 less the mark.
       const e = sash.edge;
       for (let i = 0; i < across; i++) {
         const left = i === 0 ? p0 : p0 + ((p1 - p0) * i) / across + sash.bar / 2;
@@ -3722,8 +3742,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const low0 = k === 0 ? q0 : q0 + ((q1 - q0) * k * 2) / rows + sash.bar / 2;
           const high0 = k === rows / 2 - 1 ? q1 : q0 + ((q1 - q0) * (k + 1) * 2) / rows - sash.bar / 2;
           on('darkPaint', [left, low0, front - e.deep], [left + e.wide, high0, front + e.proud], 2);
-          on('darkPaint', [left + e.wide, low0, front - e.deep], [right, low0 + e.wide, front + e.proud], 2);
-          on('darkPaint', [left + e.wide, high0 - e.wide, front - e.deep], [right, high0, front + e.proud], 2);
+          on('darkPaint', [left + e.wide, low0, front - e.deep], [right, low0 + e.wide, front + e.proud], 3 - e.keeps.foot);
+          on('darkPaint', [left + e.wide, high0 - e.wide, front - e.deep], [right, high0, front + e.proud], 3 - e.keeps.head);
         }
       }
     };
