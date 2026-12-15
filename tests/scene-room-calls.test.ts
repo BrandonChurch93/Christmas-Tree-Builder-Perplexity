@@ -147,8 +147,10 @@ describe('the blockout and a room', () => {
     expect(seen.glow.at(-1)!.strength).toBe(0);
     expect(seen.time.at(-1)).toBe(4);
     // Row 154: a strand of half the first view's bulbs, at rest, glows half as much on the room, and one of a
-    // third more a third more.
-    for (const [lights, at] of [[first.lights / 2, 30], [(first.lights * 4) / 3, 60]] as const) {
+    // fourth more a fourth more. (A third more it was while the first view held 600; of the 800 of row 161 a third
+    // more is no whole count of bulbs, and the strand holds whole bulbs.)
+    for (const [lights, at] of [[first.lights / 2, 30], [(first.lights * 5) / 4, 60]] as const) {
+      expect(Number.isInteger(lights)).toBe(true);
       scene.setDesign({ ...first, lights });
       for (let t = at - 20; t <= at; t += 0.5) scene.setTime(t);
       expect(seen.glow.at(-1)!.strength).toBeCloseTo(lights / first.lights, 12);

@@ -111,8 +111,12 @@ const blockedStorage: DesignStorage = {
 // two codes of the day version 1 was made stay here as links written before that change: they must still read as
 // the same trees, with 400 lights. The two new codes differ from them in the amount's bits alone (the fourth to
 // the sixth sign); they were not read back by the separate reader.
-const GOLDEN_FIRST = 'AQgAJYyaJLJUGCAb4AA';
-const GOLDEN_TWO = 'AQgAJYyaJLJUGCAb4CABgAQAqiqvGis8';
+// Since Dec 15, 2026 the first design carries 800 lights (row 161), so its code is another once more. The two codes
+// of the 600 stay here beside those of the 400, as links written before: they must still read as the same trees.
+const GOLDEN_FIRST = 'AQgAMgyaJLJUGCAb4AA';
+const GOLDEN_TWO = 'AQgAMgyaJLJUGCAb4CABgAQAqiqvGis8';
+const LINK_FIRST_600 = 'AQgAJYyaJLJUGCAb4AA';
+const LINK_TWO_600 = 'AQgAJYyaJLJUGCAb4CABgAQAqiqvGis8';
 const LINK_FIRST_400 = 'AQgAGQyaJLJUGCAb4AA';
 const LINK_TWO_400 = 'AQgAGQyaJLJUGCAb4CABgAQAqiqvGis8';
 
@@ -206,7 +210,7 @@ describe('themes', () => {
     expect(first).toMatchObject({
       bulb: 'micro',
       lightColour: 'warm',
-      lights: 600,
+      lights: 800,
       motion: 'steady',
       garland: 'Crystal Beads',
       drape: 'Swag',
@@ -265,6 +269,14 @@ describe('the share code', () => {
     expect(encode(before)).toBe(LINK_FIRST_400);
     expect(decode(LINK_TWO_400)).toEqual({ ...twoOrnaments, lights: 400 });
     expect(encode({ ...twoOrnaments, lights: 400 })).toBe(LINK_TWO_400);
+  });
+
+  it('still reads a link written while the first design took 600 lights as the same tree, with 600', () => {
+    const before = { ...firstDesign(cat, defaults), lights: 600 };
+    expect(decode(LINK_FIRST_600)).toEqual(before);
+    expect(encode(before)).toBe(LINK_FIRST_600);
+    expect(decode(LINK_TWO_600)).toEqual({ ...twoOrnaments, lights: 600 });
+    expect(encode({ ...twoOrnaments, lights: 600 })).toBe(LINK_TWO_600);
   });
 
   it('is not read when it is not a share code', () => {
