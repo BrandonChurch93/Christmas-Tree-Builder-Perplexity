@@ -212,6 +212,15 @@ agent/rooms-brick).
   more upright outline, and none held the lead's two bars (the share never under 12%, upright never over
   0.52) with a gain. The flame's text stands as at 7a93b7a. NOT REACHED: clefts and parted flames, a crown
   that moves; they ask the tongues' pinned breadth and ground, not one factor.
+  The grate's front (grate-front.md; f186e8d rides the last cut by Decision (577); 578660c rides only on the
+  lead's word after sheet 606). The seven upright posts on the bars' ends, which read as a fence and stood up
+  to 17.4 mm inside the front log, are gone: each bar's end turns up and forward in a curve. At f186e8d seven
+  ends, at 578660c five heavier ones in a longer sweep, their tips 0.13 m before the mouth's plane, on the slab.
+  MEASURED: no new draw; the grate's mesh 240 triangles to 660 (f186e8d) or 612 (578660c); no bar's end stands
+  through a log or a coal. DEBTS, by name: THE IRON'S WARMTH FROM THE COALS (the approved's iron is a warm dark
+  brown, 0.0158 0.0041 0.0017 in its darkest third; ours a neutral black, 0.0055 0.0048 0.0054; no row before
+  the release, by Decision (577) 7); the curve is drawn in straight pieces and reads as a slant with a slight
+  bend, not a round hook.
 - Point 3, the mantel. The fir was drawn again (9037ce5: a fuller body, higher ends, a longer right tail) and
   takes its light by how open each shoot stands (00f0242). MEASURED at the hero lens, green dots under 0.2,
   ours on the approved: the middle 0.0075 on 0.0077; the upper tenth 0.0170 on 0.0192 (it was 0.0115). So
