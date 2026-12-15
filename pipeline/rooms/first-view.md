@@ -1371,3 +1371,20 @@ A first probe in numbers (no picture opened, nothing kept), the number at 1 and 
 columns: lit 0.097 0.106 0.112 0.125 0.124 0.138 0.143 0.141 (the highest over the lowest 1.47, before 2.8);
 lamps out 0.080 0.091 0.099 0.109 0.108 0.124 0.130 0.129 (1.63, before 8.8). The share is too high at the
 middle and is set anew next.
+
+Probes in numbers that followed (no picture opened, nothing kept; the 8 columns at the first view, High), all
+with the number at 1:
+
+| what stood | lit, columns 1 to 8 | lamps out, columns 1 to 8 |
+| --- | --- | --- |
+| lamps and tree from the middle, share 0 | 0.066 0.075 0.081 0.090 0.089 0.102 0.106 0.105 | 0.013 0.017 0.023 0.024 0.023 0.031 0.037 0.034 |
+| the same, share 1 | 0.082 0.091 0.097 0.107 0.107 0.120 0.125 0.124 | 0.042 0.051 0.058 0.063 0.063 0.075 0.083 0.079 |
+| the window's point from the middle too, share 1 | 0.090 0.097 0.102 0.110 0.108 0.118 0.120 0.116 | 0.049 0.056 0.062 0.066 0.063 0.073 0.078 0.072 |
+
+With the lamps out and the share at 0 a rise of 2.8 times stayed along the beam, and its red over green stood
+at 1.3 where the wood's own is over 2: light that is not the wood's colour, so the window's point and the far
+lights' gleam. Both are far lights, so by (537) 4(b) the same number evens them in the beam's text alone: the
+window's point is read from the middle, and the gleam of the lamps, the window and the tree is read with the
+eye's line taken from the middle. The fire and the candles stay place by place. What rise is left after that
+(1.2 times lit with the wood drawn in one flat tone) is the picture's own dark corners (the finish darkens the
+left columns by 6 to 9 in 100) and, with the grain on, the plank's own tone along its length.
