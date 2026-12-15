@@ -1244,13 +1244,18 @@ void main() {
     float lampsTaken = slabFace ? uSlabFace * clamp((dot(n, ll) * 0.85 + 0.15) / max(ll.y * 0.85 + 0.15, 0.25), 0.0, 2.5) : lampsRake;
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
-    vec3 tT = eT * eT, tW = eW * eW;
+    vec3 tT = eT * eT, tW = eW * eW, tL = eL * eL;
     if (piece == 1) {
       // The ceiling: the tree's light on it is spread, less at its strongest right above the tree's top and more
       // away from it, and of the night's blue through the window it keeps a share.
       float most = max(max(tT.r, tT.g), max(tT.b, 0.00001));
       tT *= uPlaceKeeps.x * uCeilingTakes.x * pow(most / uCeilingTakes.y, uCeilingTakes.z - 1.0);
       tW *= uCeilingTakes.w;
+      // And the lamps' pool right over the first lamp: over a level of the sheet (CEILING_LAMPS.x, a constant of
+      // the text, by the strongest colour so the hue stays) the light climbs ever more slowly toward that level
+      // and CEILING_LAMPS.y more and never passes it. Under the level nothing is done to it.
+      float mostLamps = max(max(tL.r, tL.g), tL.b), past = mostLamps - CEILING_LAMPS.x;
+      if (past > 0.0) tL *= (CEILING_LAMPS.x + CEILING_LAMPS.y * past / (CEILING_LAMPS.y + past)) / mostLamps;
     }
     // Beside lamps that are on the chimney's stone keeps a share only of the tree's baked light (the settings say
     // why). The tree's gleam on it is drawn by rule and takes the tree's one share beside lamps, whatever the
@@ -1289,7 +1294,7 @@ void main() {
     if (piece == 0 && uKind == 1) tT *= uBoardsKeeps;
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
-      + eL * eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
+      + tL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
       + tW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow * soft
       + fill;
     // The plaster of the walls is darker toward the ceiling than the bake and the fill leave it: its whole light
@@ -2819,7 +2824,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // the boards' finer streaks (BOARDS_FINER).
         // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
         // And the share of the coals' light a log's face takes as lit bark (LOG_BARK).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), LOG_BARK: set.grate.barkLit.toFixed(4) },
+        // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), LOG_BARK: set.grate.barkLit.toFixed(4), CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

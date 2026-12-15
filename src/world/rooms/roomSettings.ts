@@ -747,6 +747,17 @@ export const roomSettings = {
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */
       ceiling: { tree: 1, pivot: 0.31, power: 0.25, window: 0.3 },
+      /** The lamps' baked light on the ceiling (Decisions (466) and (468)). Right over the first lamp, which
+       * stands 0.5 m under it, the sheet holds a pool that reaches the sheet's own most (1 at 2.34 m from the left
+       * wall and 3.82 m from the back wall), and the picture stood there at the top of what it holds: from a
+       * phone with its sheet down, at a tilt of 9 and more, a white band right across the ceiling. knee: the
+       * level of the sheet (0 to 1, as stored and squared, by the strongest colour) up to which the light is left
+       * as the bake has it, to the last bit. over: how far over the knee it can rise at the most; it climbs
+       * toward that ever more slowly and never passes it, and at the knee its slope is the one under it, so no
+       * ring stands there. The ceiling of the first views holds 0.019 at the most (the phone) and lies under
+       * the knee. A NAMED DEPARTURE from the bake, on the ceiling only; a new bake with the lamp's own shade
+       * would strike it. */
+      ceilingLamps: { knee: 0.03, over: 0.08 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** How much a face of the chimney's stones takes the lamps' light by its own turn to each lamp (0: by how

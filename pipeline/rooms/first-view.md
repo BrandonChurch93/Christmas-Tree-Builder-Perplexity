@@ -962,3 +962,30 @@ MEASURED, the phone 390 by 844, its sheet down, High, lit, look all, the tool's 
 
 Medium at tilt 15 (the level tool, the visitor's photo of the live page, which stands a little nearer): the
 most 0.438, none over 0.45, 1.04% over 0.40.
+Low at tilt 15 (the same tool): the most 0.438, none over 0.45, 1.04% over 0.40.
+
+THE BARS of Decision (468) point 3, as restated by (478):
+
+- (a) the first views before against after (the wide window 1440 by 900, the phone, the tablet 834 by 1194,
+  the tool's window frame, stills): with the lamps out 0 dots differ at all three. Lit: wide 5779 dots (0.45%
+  of the frame), phone 1100 (0.33%), tablet 3418 (0.34%), every one inside the tree's box, in small blobs at
+  the balls' places; of 255 the mean change on them is -4.7 -3.6 -3.2, 364 dots at the wide window moved by
+  more than 20, the most 117. THE CAUSE: the balls mirror the room through a cube picture of the scene round
+  them (src/world/ornaments/balls.ts, the sampler tRoom), and that picture holds the ceiling's pool over the
+  lamp. PROVED by one pair at the wide window, the first view lit with no ornament hung (the design's list
+  empty; 67 draws for 231): 0 dots differ. So the star, the beads and the room itself do not move. The bar
+  as the lead restated it: lamps out 0 dots; lit, no dot but on a thing that mirrors the room. THE MEND MOVES
+  EVERY LIT PICTURE WITH A BALL IN IT, by the balls' mirror, the film's too.
+- (b) the pool's most on the phone, sheet down: 0.438 at tilt 15, 0.427 at tilt 11. Under 0.45.
+- (c) by the lead's eye on pictures 573 and 575: cleared at the first value; the second was not tried. On
+  the quality list, not chased: faint level streaks on the ceiling (the sheet's grain seen edge on) and a
+  lilac line where the ceiling meets the back wall by the window.
+- (d) the hue. At the pool's heart (sheet 0.9 and over): before 1 1 0.942, clipped at the picture's top;
+  after 1 0.713 0.503. Where the before is not clipped (sheet 0.09 to 0.11): before light 0.376, shares
+  1 0.690 0.467; after light 0.275, 1 0.654 0.426. At like light the shares are like: after at light 0.374
+  (sheet 0.3 to 0.4) 1 0.699 0.483. Under the knee (sheet under 0.02): 0.258 and 1 0.627 0.435 both.
+- (e) Medium and Low on the phone at tilt 15: as above, the same most as High.
+
+The ceiling of the phone with its sheet down at tilt 0 (no first view) holds sheet levels up to 0.08 and so
+dims a little by the knee; told to the lead before the build (0.36 toward 0.30, REASONED, not read after).
+NOT READ: the tablet at tilt 15; the wide window holds no ceiling at tilt 15.
