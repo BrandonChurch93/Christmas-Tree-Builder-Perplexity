@@ -1305,3 +1305,49 @@ S1e 0.22 0.46 0.43 0.22 0.10 0.07 0.07 0.09 0.11 0.14 0.28 0.27 0.21 0.13;
 before 0.61 0.52 0.43 0.53 0.31 0.19 0.13 0.18 0.32 0.39 0.29 0.16 (the last two columns lie off our breast);
 read 2 0.42 0.35 0.23 0.35 0.18 0.13 0.09 0.12 0.19 0.24 0.14 0.08. The two lenses differ, so a column of ours
 is not the same stone's width as S1e's.
+
+Read 3 of the stone, NOT KEPT (mail 235): the turned face at 0 and the share at 0.55. Boxes, read 2 then read
+3, S1e last: left over 0.159, 0.150, 0.171; left beside 0.377, 0.400, 0.367; right over 0.137, 0.129, 0.155;
+right beside 0.212, 0.207, 0.366. By eye no face modelled deeper. Three reads used; read 2 is the read kept.
+Medium and Low once at 8f78141 (picture 595; the page's own lens 29.42): against e153b9a, Medium 100,659 dots
+fell by over 6 of 765 and 232 rose, Low 101,194 and 227; by eye the same gain as on High. The one sheet is
+picture 594. Left as they stand, of the lead's three points of (530) 5: the right pair (no means that is not a
+patch), the faces modelled deeper (it lies in the stone's own form, closed), the pool by each pair (peak over
+valley 4.7 and 2.7 beside S1e's 6.6 and 4.0; a smaller reach would whiten the stone by the flame).
+
+### The beam's wood (Decision (527) 8): the read in numbers before any drawing
+
+The boxes, named before the first read. At the first view, window 1440 by 900, High: the beam's face in 8
+columns from its left end to its right, the lower half of the face, green dots left out. Ours: x 320 to 680 in
+steps of 45, rows 2 to 13 under the face's middle line y = 341 + 0.0667 (x - 310). S1e shrunk to 1598 wide: x
+340 to 700 in steps of 45, rows 338 to 357. Measures: the level (the middle of the light), red over green and
+red over blue of the middles in light, the 90th over the 10th (the grain), the share of dots under half the
+level (checks and knots).
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S1e lit, level | 0.092 | 0.101 | 0.091 | 0.095 | 0.115 | 0.101 | 0.099 | 0.094 |
+| ours lit, level | 0.065 | 0.076 | 0.084 | 0.107 | 0.121 | 0.149 | 0.176 | 0.179 |
+| S1-out, level | 0.045 | 0.053 | 0.053 | 0.066 | 0.088 | 0.089 | 0.090 | 0.090 |
+| ours lamps out, level | 0.026 | 0.038 | 0.051 | 0.078 | 0.101 | 0.146 | 0.200 | 0.229 |
+| S1e lit, red over green | 2.18 | 2.34 | 2.57 | 2.58 | 2.56 | 2.65 | 2.76 | 3.39 |
+| ours lit, red over green | 2.67 | 2.52 | 2.43 | 2.33 | 2.33 | 2.13 | 2.10 | 2.17 |
+| S1e lit, 90th over 10th | 1.99 | 1.81 | 1.77 | 1.55 | 1.66 | 3.55 | 2.14 | 2.31 |
+| ours lit, 90th over 10th | 1.85 | 1.39 | 1.46 | 1.51 | 1.50 | 1.50 | 1.79 | 1.55 |
+
+S1e's beam is level from end to end and reddens to the right. Ours rises 2.8 times from left to right lit and
+8.8 times with the lamps out, and pales as it rises: the light tan is its right two thirds.
+
+Which light, by two probes in numbers (no picture opened, nothing kept), the tree's share on the beam
+(layers.tree.onMantel) at 0, at 1 and at 1.94 as it stands, columns 1 and 8: lit 0.052 and 0.109 (the seventh
+0.121), 0.059 and 0.145, 0.065 and 0.179; lamps out 0.005 and 0.040 (the seventh 0.049), 0.014 and 0.133, 0.026
+and 0.229. The tree's one point gives the left end about 0.02 and the right end about 0.18 with the lamps out,
+a ninefold fall along the beam, where S1-out's falls by a half. The lamps' two points give the rest of the
+slope lit. The bar of Decision (438) point 3 was one box over the whole face at the hero lens, and the middle
+of a box holds a slope.
+
+The layer and the mend, sent to the lead in one line before any build (mail 235): the beam's own text and the
+constant TREE_ON_MANTEL: the beam takes the tree's point and the lamps' two points as from near its own middle
+and not place by place along its length, the share set anew so the box of (438) 3 holds its two bars; the
+colour deeper and redder; the grain stronger, with checks and knots by rule. No uniform, no part, no draw call,
+no bake. Nothing of it is built before the lead's word.
