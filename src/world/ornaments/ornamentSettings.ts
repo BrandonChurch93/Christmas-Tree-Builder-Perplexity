@@ -579,12 +579,13 @@ export const ornamentSettings = {
    * made a pewter of the whole ball. The soft light takes the body's share. The greatest part is kept, so the
    * ball's value stays where it stood, and a dark room leaves a dark gold ball: with the lamps out the gleam is
    * dim all over and the body's share is all there is. A setting of the look, not a law of glass. on: the one
-   * word: false, the satin shows its light as it reads it, and the glass's drawing text is the same to the letter.
+   * word, turned on by the lead's decision (518) on the second drawing's sheet: false, the satin shows its light as
+   * it reads it, and the glass's drawing text is the same to the letter as before the word was born.
    */
   satin: {
     lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number],
     points: { on: false as boolean, wide: 1.2, burns: 60, gain: 1 },
-    pale: { on: false as boolean, body: 0.25, sheen: 0.9, from: 0.2, to: 0.9 },
+    pale: { on: true as boolean, body: 0.25, sheen: 0.9, from: 0.2, to: 0.9 },
   },
   /**
    * The glitter finish, read off O1 and O1g: the ball's lacquer under a coat of fine flakes, each a small mirror

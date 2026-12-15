@@ -77,7 +77,7 @@ describe('the satin shows its light paler, behind one word', () => {
     expect(rule([0.3, 0.3, 0.3])).toEqual([0.3, 0.3, 0.3]);
   });
 
-  it('stands off until the lead turns it', () => {
-    expect(ornamentSettings.satin.pale.on).toBe(false);
+  it('stands on, by the lead\'s word on the second drawing (decision (518))', () => {
+    expect(ornamentSettings.satin.pale.on).toBe(true);
   });
 });
