@@ -1477,6 +1477,19 @@ export const roomSettings = {
       out: 0.02,
       reach: 0.19,
       colour: [1.0, 0.56, 0.3] as Rgb,
+      /** onStone (Decision (527) 6): the stone above the beam under the candles' light, at the first view. The
+       * wall's stone and its mortar take the candles by numbers of their own, constants of the room's text; all
+       * else (the fir, the beam, the wax, the glass) takes them by strength and reach above, unmoved.
+       * share: the stone's share of the strength. reach: the stone's own reach, under half the way between the
+       * pairs as the candles' reach is. MEASURED at the first view, window 1440 by 900, by bands of 20 rows up
+       * over the left pair: the approved 0.222, 0.170, 0.100, 0.073, 0.061; ours stood 0.370, 0.275, 0.176,
+       * 0.104, 0.076 and stands 0.191, 0.160, 0.105, 0.069, 0.053.
+       * turned: what a stone's face turned from a candle keeps of its light (all else keeps 0.3, as the stone
+       * did): the candles stand low and near the wall, so their light rakes it, and with little kept a stone's
+       * own relief models its face.
+       * bed: the share of a candle's light the mortar keeps down in its hollow (of the room's light it keeps
+       * stone.rounded.bedLight). */
+      onStone: { share: 0.5, reach: 0.21, turned: 0.1, bed: 0.2 },
       flame: [1.0, 0.78, 0.4] as Rgb,
       /** The wax of a candle's stick: a cream, so that with the candles out it takes the room's light as a pale
        * thing does. Read mid stick at the hero lens, 2752 wide, on the left pair's tall candle and the right pair's:

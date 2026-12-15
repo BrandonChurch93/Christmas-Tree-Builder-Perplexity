@@ -1495,13 +1495,22 @@ void main() {
     float over = smoothstep(-0.03, 0.02, p.y - uBeam.x - 0.5 * uBeam.y);
     if (over > 0.0) {
       vec3 c = vec3(0.0);
+      // The wall's stone and its mortar take the candles by numbers of their own (CANDLE_STONE: what a face turned
+      // from a candle keeps, the mortar's share, the stone's share of the strength, the stone's reach); all else
+      // takes them whole, by the candles' own reach, and a face turned away keeps 0.3. With little kept on a
+      // turned face a stone's own relief models it under the low light.
+      bool walled = uKind == 13 || uKind == 19;
+      float turned = walled ? CANDLE_STONE.x : 0.3;
+      float reach = walled ? CANDLE_STONE.w : uCandleReach;
       for (int i = 0; i < 4; i++) {
         vec3 d = uCandleAt[i] - p;
         float far = length(d);
-        float near = 1.0 / (1.0 + (far * far) / (uCandleReach * uCandleReach));
-        c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * over;
+        float near = 1.0 / (1.0 + (far * far) / (reach * reach));
+        c += max(dot(n, d / max(far, 0.001)) * (1.0 - turned) + turned, 0.0) * near * near * over;
       }
-      lit += c * uCandleCol * uCandleLit * shade;
+      // The mortar lies in a hollow under a light that stands low and near: it keeps its own share of a candle's
+      // light (the second of CANDLE_STONE, with the hollow's share of the room's light taken out again below).
+      lit += c * uCandleCol * uCandleLit * shade * (walled ? CANDLE_STONE.z : 1.0) * (uKind == 19 ? CANDLE_STONE.y / uBedLight : 1.0);
     }
     // Wax is not stone. Its side looks away from its own flame, yet the flame's light goes into the wax and it
     // glows in the flame's colour: a floor down the whole stick and a peak at its top, by how near the flame is
@@ -2849,8 +2858,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // the boards' finer streaks (BOARDS_FINER).
         // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
         // And the share of the coals' light a log's face takes as lit bark (LOG_BARK).
+        // And the wall stone's own numbers under the candles: what a turned face keeps, the mortar's share, the
+        // stone's share of the strength and the stone's reach (CANDLE_STONE).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), LOG_BARK: set.grate.barkLit.toFixed(4), CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), LOG_BARK: set.grate.barkLit.toFixed(4), CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
