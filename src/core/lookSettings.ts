@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -829,6 +829,28 @@ export const lookSettings = {
      * to 507. Frost against Cool over 24 steps at 800 bulbs: 7.22 to 6.66 in 100 of the fir's box.
      */
     fullerTrial: { swell: 3.5 },
+    /**
+     * The lamp on a small picture at the level whose places read no lamp of their own (Low; the look word `phone`,
+     * off and not under the word all; decision (492)). A far lamp is sized in pixels: grown to `bulb.leastPixels`
+     * and drawn `swell` times that, whatever the picture's size. On a phone the fir stands far fewer pixels high
+     * and the lamp the same: 390 by 844 at ratio 1, the bead string off, a lit point's width read 26.0 in 1000 of
+     * the fir's height where 1440 by 900 at Medium reads 10.6, and the fir's box 8.76 in 100 near white where the
+     * laptop's has 1.00; the lamps fused in chains. With the word, at that level alone, the glass's swell goes by
+     * the pixels a metre takes at the fir: whole at `whole` of them or more, less in proportion below, and never
+     * under 1 (the glass's own size at its least width). The first view at 1440 by 900 has 293 (a 7.5 ft fir
+     * 670 px high) and the phone's at ratio 1 has 124. `whole` stands a little over the laptop's: at 293 the
+     * phone's width at Cool White with 800 bulbs read 1.56 times the laptop's, a hair over the bar of one and a
+     * half (decision (492), point 5). With `dim` the lamps deep in the crown are dimmed there as the lamp's own
+     * drawing dims them at the other levels (lampTrial.dim): at Cool White with 800 bulbs the lit points still
+     * joined without it. DRAWN WITH THE WORD at ratio 1 (the swell 1.79): 15.2 and 0.76, with Cool White at 800
+     * 18.0 and 0.52 (the laptop 12.0 and 1.80: one and a half times, AT THE EDGE, the read goes in steps of
+     * one pixel of a point's area); at ratio 1.25 12.2 and 0.94, 15.9 and 0.74. On a picture where a metre
+     * takes 293 px Low draws its lamp 0.96 of its size with the word. ITS COST IN LOOK: the fused lamps lit the fir; its
+     * middle light on the phone goes from 103 to 64 (the laptop at Medium has 78). High and Medium are not
+     * touched: the word is read only where no place reads a lamp. No triangle, no draw call, no texture and no
+     * shader text is added; two numbers are told to the glass before the strand draws.
+     */
+    phoneTrial: { whole: 305, dim: true },
     /**
      * The warm pool (the look word `warm`, decision (361), point 3, the third thing): a lamp's own light on the
      * needles beside it strong, short and warm, with the wide light of all the lamps together lowered. On the

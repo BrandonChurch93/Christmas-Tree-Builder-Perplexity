@@ -385,6 +385,26 @@ export function poolCells(places: Float32Array, count: number, reach: number, ce
 const lumaOf = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /**
+ * The far lamp's swell on a small picture (the look word `phone`, lookSettings.lights.phoneTrial): the swell it
+ * is drawn with at the level whose places read no lamp of their own, by the pixels a metre takes at the fir.
+ * Whole at `whole` of them or more, less in proportion below, and never under 1: the glass's own size at its
+ * least width. A count that is no number, or none, leaves the swell whole.
+ */
+export function phoneSwell(swell: number, pixelsAMetre: number): number {
+  const whole = lookSettings.lights.phoneTrial.whole;
+  if (!(pixelsAMetre > 0) || !(pixelsAMetre < whole)) return swell;
+  return Math.max(1, (swell * pixelsAMetre) / whole);
+}
+
+/**
+ * The pixels a metre takes at a place `away` metres from the lens, in a picture `rows` high whose lens has the
+ * projection's own measure `lens` (its matrix's sixth number, 1 over the tangent of half its angle).
+ */
+export function pixelsAMetreAt(rows: number, lens: number, away: number): number {
+  return (rows * lens) / 2 / Math.max(away, 1e-6);
+}
+
+/**
  * The warm pool by the amount (lookSettings.lights.warmTrial): what a lamp's own near light on a needle is
  * multiplied by, and the share of the far light a needle takes. The near light stands at the level `near` up to
  * 600 bulbs, and past them it falls by the power `ease` of the amount's own lowering, far less than the wide
