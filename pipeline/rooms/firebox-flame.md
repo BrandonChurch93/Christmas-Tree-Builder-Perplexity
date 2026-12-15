@@ -314,3 +314,36 @@ or under) and the near colourless bar (52% or under) are held at all five moment
   it. Checked after read 2: thin.white 0.06 passes every line of it; thin.deep 0.009 would break the lick's
   line there (thin.deep over the lick's slimness stands at 0.16 m), so read 2's number could not stand
   without that test's number moved.
+
+### Taken: thin.white 0.06, that one number alone (Decision (496))
+
+The lead took read 1 by eye on sheet 579, which (472) point 5 sets over the numbers: tongues with yellow flanks
+about a paler heart, the fire no smaller. The two bars hold at all five moments (white 6.1 to 6.8% for 9% or
+under; near colourless 41 to 50% for 52% or under).
+
+THREE KEPT LINES FAIL on it. Their bars stand unchanged, no moment is chosen anew, no measure is changed:
+
+| the kept line (the box laid again, the five moments, lit) | its bar | before | read 1 | |
+| --- | --- | --- | --- | --- |
+| breadth over free height, the middle of the five | 0.45 to 0.70 | 0.50 | 0.40 | FAILS |
+| the same at 1.4 s (Decision (491) point 1: not lower than before) | 0.31 or over | 0.31 | 0.29 | FAILS |
+| the same, the second reading (body over 0.5), the middle | over 0.42 | 0.50 | 0.41 | FAILS |
+
+The cause, READ from the points one by one: the large points stand as before; new small tips of 4 to 6 dots
+free and 1 to 3 dots broad, parted from their neighbours by yellow clefts, pull the middle down. The lead set
+(491) point 1 aside for these three lines alone, by (496) point 3. Whether a point should enter the measure at
+more than 4 dots free is left for after release A.
+
+With the lamps out the flame is a slim yellow flame with no pale heart (white 0.0%, near colourless 0%), where
+S1-out has a small one (0.1%, 20%). Taken as it is for release A; not chased ((496) point 4).
+
+At Medium and Low, READ in living.ts, not drawn: the flame's text has no word for a level, its numbers are
+handed once when the room is made, and the room's branch for the level (setQuality) sets the stones' make, the
+fir's shoots, the sheets' size and the floor's own words and names no flame. So the flame draws by the same
+numbers at Low, Medium and High. What the look does to it at each level is not the room's and was not read.
+
+THE PROOF of the commit (7a93b7a; Decision (496) point 5), 3:13 to 3:15 AM MT: with the number standing in
+roomSettings.ts and a build made, the same box, the five moments lit and the lamps out at 0 s. All six pictures
+are the same files to the byte as read 1's, which was set by the tool. So every number of read 1 stands for
+the commit, with no noise to name. The gate on it: tsc 0, tests 0 (2164 of 2164), build 0, parts 0, sizes 0,
+determinism 0. Rows 250. Pin moved with the number: the flame's thin numbers in tests/room-living.test.ts.
