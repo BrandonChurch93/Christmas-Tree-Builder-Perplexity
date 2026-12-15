@@ -441,3 +441,22 @@ What they say: upright is the upright share of the outline, so any stretch that 
 it over its bar (before already stands at 0.40 with 0.48 the highest); any stretch that stands shorter gains
 breadth over free height and costs the share. The two bars leave a narrow room: a mild swell that only sinks,
 whose mean over the sheet is the same at every moment (w1 shows a standing swell holds the share steady).
+| v1 | on the close, a sink of 0.22 at the most whose place wanders, 3 across the sheet | 0.39, 0.29 | 0.39, 0.56 | 7, 6 | 11.3, 12.1, 13.0% | 0.14 | 68% | 6.9 |
+
+## The stop (Tuesday Dec 15, by Decision (570) point 4)
+
+No trial holds both of the lead's bars with a gain in the points' form. v1, the mild sink with a steady mean,
+falls under the share's bar at four of ten moments and wins nothing in breadth over free height. The best for
+the points' form was e1 (breadth over free height middle 0.54 and lowest 0.36, where before stands at 0.40 and
+0.29 and S1e at 0.63), and it fails the share's bar (9.6 to 13.0%). The best for the share was w1 (13.8 to
+15.6%), and it fails upright (middle 0.54, highest 0.59).
+
+REASONED from all fifteen trials: with the tongues' numbers as they are pinned, a tongue's breadth, its height
+and the body's share are bound to each other. A shorter point is a broader one by the measure and a smaller
+flame; a taller one is a larger flame and a more upright outline. The approved flame has both a full share
+(14.8%) and short broad points (0.63) because its mass is broader below its points and its outline is far longer
+for its area (rim 10.6 for our 6.6): clefts and parted flames, which no swell of the crown makes. That asks the
+tongues' breadth and ground (the pinned record) and the body's form, not one factor on a tongue's close.
+
+The flame's text stays as at e12a339. Nothing of the trial is committed; the working tree is thrown back; no
+picture was opened, so no read was spent. A debt for after the release: the flame's even points and stiff crown.
