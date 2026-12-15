@@ -1092,3 +1092,28 @@ with it, exact as before. No other test moved (2162 of 2164, those two the only 
 A flaw READ in living.ts and not cured here: a tail's shoot is tried for the beam at a shorter length than
 it is laid at, because its way is not of unit length when tried. The test catches a shoot that ends in the
 beam, so the numbers were chosen to pass; no text was changed.
+
+Reads 2 and 3 of the fir (sittings 3:35:12 to 3:36:07 and 3:41:39 to 3:42:34 AM MT; the first view 1440
+by 900 and the hero's own lens, High, lit, stills by the views tool). MEASURED:
+- read 2: 700 shoots (rope 140, body 300, fringe 30, tails 130 and 100); the right tail's drop 0.30 m by
+  Decision (503); `tall` 0.12; the fringe's drop 0.04..0.08. By my eye the right tail hangs; sprays cross
+  the wax of the first and the third candle. Not kept.
+- read 3, TAKEN by Decision (508): as read 2 with `inset.endTo` 0.05 and `endMore` 3 (every shoot left of
+  the first candle leans out past the beam's end), the tufts between each pair's candles back at 0.07 and
+  0.075, the body's right slope long and ended at 0.64 of the beam. The room counts 257,965, 92,132 and
+  42,095 triangles at High, Medium and Low, under 260,000, 120,000 and 45,000.
+- the greens' light, the same box, median: before 0.0064, read 2 0.0067, read 3 0.0068.
+- the wax, by a count of my own and no test: shoots that pass before each candle's wax higher than 0.05 m
+  over the beam along the hero's line of sight, candles 1 to 4: head 1, 1, 8, 4; read 2 7, 7, 7, 6; read 3
+  0, 2, 0, 3, none higher than 0.061 m.
+- the whole suite on read 3: 2164 of 2164 in 224 files.
+- Medium and Low at the wide window (3:47:35 to 3:49:44 AM MT): the greens draw at both, the four waxes
+  clear. The level run frames the room closer than the still at High, so the two are not like for like.
+
+The weak place the lead keeps in the Open items: from the first candle to the body the greens are the rope
+and one low tuft, thinner than S1e, which has its largest mass there. It is the price of the clear wax.
+
+FOR THE QUALITY HOURS (Decision (505) 4, no cure before Wednesday): in layGreens a tail's shoot is tried
+for the beam with a way that is not of unit length (the fan is flattened by `tailDeep`), and is then laid at
+unit length, so it is tried shorter than it lies. The cure is to bring the way to unit length before the
+trial. Until then the test's own line guards the beam and the tail's numbers are chosen to pass it.
