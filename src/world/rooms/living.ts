@@ -312,6 +312,24 @@ void shine(vec3 at, vec3 col, float soft, vec3 p, vec3 n, vec3 v, float gloss, f
   lit += e * max(dot(n, l) * 0.85 + 0.15, 0.0);
   spec += e * gloss * pow(max(dot(n, normalize(l + v)), 0.0), power) * step(0.0, dot(n, l)) * 4.0;
 }
+// What wax takes of one point's light over what a hard thing takes of it (shine, above). Light passes into wax and
+// comes out round the stick, so a stick lit from one side has no half that takes nothing: its light falls from
+// the face turned to the point to nothing at the face turned away, over the whole round (the first of WAX_ROUND,
+// how far past the side the light still comes, 0 none and 1 all the way round), by a share (the second). That
+// light has gone through the wax, so it takes the wax's own colour once more (uBase on the wax) and comes out
+// deeper than the light on the skin. It is a share of the point's light alone and goes out with it. No face is
+// turned for it: the face's own way is weighed by a softer rule, for the wax alone.
+// It stands where the candles are out (Decision (615) 3). A burning candle floods its own wax and the faint
+// light round the stick is not told beside it; with the lamps out the candles are out and it is what the eye
+// finds on the stick. So it falls as the candles come up, by their own step over the first little of the lamps'
+// light (the third of WAX_ROUND, the settings' candles.wake): whole with the lamps out, nothing once the candles
+// burn whole, and no step of its own between.
+vec3 waxRound(vec3 at, vec3 col, float soft, vec3 p, vec3 n) {
+  vec3 d = at - p;
+  float r2 = dot(d, d);
+  float t = dot(n, d * inversesqrt(r2));
+  return uBase * col / (r2 + soft) * max(WAX_ROUND.y * clamp((t + WAX_ROUND.x) / (1.0 + WAX_ROUND.x), 0.0, 1.0) - max(t * 0.85 + 0.15, 0.0), 0.0) * (1.0 - smoothstep(0.0, WAX_ROUND.z, uLamps));
+}
 // The knitted throw's form at a place of the cloth (how many cables across, how many metres up from the hem): how
 // high the wool stands there, 0 at a furrow's bottom to 1 at the top of the strand in front, and how far the place
 // lies from the middle of the strand it is on. Cables lie side by side along the cloth, each two strands that
@@ -1188,6 +1206,8 @@ void main() {
     lap *= 1.0 - smoothstep(0.0, uChairTall.z, through * length(way));
   }
   lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom * lap;
+  // The wax takes the window's point round the stick (waxRound).
+  if (uKind == 21) lit += waxRound(uWinAt, uWinCol, 0.2, p, n) * inward * uWindow * inRoom;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
   if (ruled) shine(uTreeAt, uTreeCol, 0.5, pFar, n, vFar, gloss, power, a, s);
@@ -1207,6 +1227,8 @@ void main() {
   // well to its right, and the rule gave the face less of the tree than the approved room's beam shows.
   if (uKind == 20) besideTree = TREE_ON_MANTEL;
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree; spec += treeGleam;
+  // And the tree's point likewise: with the lamps out and the candles out it is the tree that lights a stick.
+  if (uKind == 21) lit += waxRound(uTreeAt, uTreeCol, 0.5, p, n) * uTreeOnThings * uTreeSeen * uTree * inRoom;
   // The boards' mirror (surfaces.floorMirror; FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_BODIES and FLOOR_LIGHTS are constants
   // set where the material is made). Beside the broad pool above, a polished board gives back what stands along
   // the mirrored line of sight: the tree's lit body, from its foot to its top on the trunk's line and widest at
@@ -2980,7 +3002,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // And the wax's own numbers: its skin's share of the candles' light and its share of the lamps'
         // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

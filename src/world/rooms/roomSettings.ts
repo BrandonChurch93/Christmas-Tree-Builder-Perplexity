@@ -1553,6 +1553,19 @@ export const roomSettings = {
       waxGlowColour: [1.0, 0.4, 0.1] as Rgb,
       waxTakes: 0,
       waxOfLamps: 0.4,
+      /** waxRound: how the wax takes the window's point and the tree's point (Decisions (609) 4 and (610) 3). A
+       * hard thing lit from one side has a half that takes nothing; light passes into wax and comes out round the
+       * stick. The first: how far past the stick's side the light still comes (0 no further than on a hard
+       * thing, 1 all the way round to the face turned away). The second: the share of that light the wax gives
+       * out again. It is a share of those two lights alone, it takes the wax's own colour once more on its way
+       * through, and it goes out with them: the wax has no light of its own in it.
+       * It stands only while the candles are out (Decision (615) 3). It falls as they come up, by their own step
+       * over the first little of the room lamps' light (wake, above), and makes no step of its own: with the
+       * lamps lit, at Bright, at Evening and at Dark alike, it is nothing and the lit room is drawn as it was.
+       * Read with the lamps out at the hero lens beside the approved, each stick's width in thirds: the bright
+       * third over the dim third was 16, 21, 18, 11 where the approved has 4.5, 2.4, 4.7, 3.3; now 4.4, 4.3,
+       * 3.9, 2.7. The dim third was 0.12 to 0.27 of the approved's; now 0.73 to 1.21. */
+      waxRound: [1.0, 1.0] as [number, number],
       /** sticks: each candle's own radius and height, metres, left to right. glasses: the same for the glass round
        * each. Measured by hand on the approved lit picture at the hero lens, 2752 wide, at 454 pixels a metre (the
        * firebox's mouth, 0.76 m, is 345 pixels there), to about 3 pixels: the wax 35, 34, 27 and 27 pixels wide and

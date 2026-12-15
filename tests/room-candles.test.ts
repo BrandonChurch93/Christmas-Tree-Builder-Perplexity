@@ -121,7 +121,21 @@ describe('the mantel\'s candles', () => {
     // The wax's numbers are read nowhere else in the text, and are no uniforms: the rows of the text stay.
     expect(text.split('WAX_TAKES.').length - 1).toBe(2);
     expect(text.split('WAX_RIMS[').length - 1).toBe(1);
-    expect(text).not.toMatch(/uniform [a-z0-9]+ WAX_(TAKES|RIMS)/);
+    expect(text).not.toMatch(/uniform [a-z0-9]+ WAX_(TAKES|RIMS|ROUND)/);
+    // The wax takes the window's point and the tree's point round the stick (Decisions (609) 4 and (610) 3): a
+    // line beside each layer's own line, for the wax alone, and no standing line altered. What comes round has
+    // gone through the wax and takes its colour once more. It is a share of the point's light: no term stands
+    // in it but the point's own colour over its distance, so it goes out with the point.
+    expect(text).toContain('if (uKind == 21) lit += waxRound(uWinAt, uWinCol, 0.2, p, n) * inward * uWindow * inRoom;');
+    expect(text).toContain('if (uKind == 21) lit += waxRound(uTreeAt, uTreeCol, 0.5, p, n) * uTreeOnThings * uTreeSeen * uTree * inRoom;');
+    // And it stands where the candles are out (Decision (615) 3): it falls as the candles come up, by their own
+    // step over the first little of the lamps' light, so with the lamps lit at any setting it is nothing and the
+    // lit room is drawn as it was.
+    expect(text).toContain('return uBase * col / (r2 + soft) * max(WAX_ROUND.y * clamp((t + WAX_ROUND.x) / (1.0 + WAX_ROUND.x), 0.0, 1.0) - max(t * 0.85 + 0.15, 0.0), 0.0) * (1.0 - smoothstep(0.0, WAX_ROUND.z, uLamps));');
+    expect(text.split('waxRound(').length - 1).toBe(3);
+    expect(text.split('WAX_ROUND.').length - 1).toBe(4);
+    expect(text).toContain('lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom * lap;');
+    expect(text).toContain('lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree; spec += treeGleam;');
     const room = buildLivingRoom(plan);
     const wax = `vec2(${set.waxTakes.toFixed(4)}, ${set.waxOfLamps.toFixed(4)})`;
     const rimOf = (k: number) => Math.sqrt(set.sticks[k]![0] * set.sticks[k]![0] + set.wick * set.wick);
@@ -132,6 +146,7 @@ describe('the mantel\'s candles', () => {
       if (m && !Array.isArray(m) && m.uniforms && m.uniforms.uWaxLit) {
         expect(m.defines!.WAX_TAKES, m.name).toBe(wax);
         expect(m.defines!.WAX_RIMS, m.name).toBe(rims);
+        expect(m.defines!.WAX_ROUND, m.name).toBe(`vec3(${set.waxRound[0].toFixed(4)}, ${set.waxRound[1].toFixed(4)}, ${set.wake.toFixed(4)})`);
         colour = (m.uniforms.uWaxCol!.value as THREE.Vector3).toArray();
         carried++;
       }
@@ -147,6 +162,28 @@ describe('the mantel\'s candles', () => {
     expect(set.waxTakes).toBeLessThanOrEqual(1);
     expect(set.waxOfLamps).toBeGreaterThan(0);
     expect(set.waxOfLamps).toBeLessThan(1);
+    // Round the stick: by the rule itself, what the wax takes over what a hard thing takes of one point. Never
+    // less than nothing; nothing more on the face turned full to the point; something on the stick's side and
+    // past it, where a hard thing takes nothing; and it falls all the way to the face turned away without a step.
+    const [round, given] = set.waxRound;
+    expect(round).toBeGreaterThan(0);
+    expect(round).toBeLessThanOrEqual(1);
+    expect(given).toBeGreaterThan(0);
+    expect(given).toBeLessThanOrEqual(1);
+    const more = (t: number) => Math.max(given * Math.min(Math.max((t + round) / (1 + round), 0), 1) - Math.max(t * 0.85 + 0.15, 0), 0);
+    // The candles' own step, as the room's own code takes it (lightCandles): whole at the wake and over it.
+    const candlesUp = (lampsNow: number) => { const up = Math.min(1, Math.max(0, lampsNow / set.wake)); return up * up * (3 - 2 * up); };
+    expect(1 - candlesUp(0)).toBe(1);
+    expect(1 - candlesUp(set.wake)).toBe(0);
+    expect(1 - candlesUp(1)).toBe(0);
+    expect(1 - candlesUp(set.wake / 2)).toBeCloseTo(0.5, 9);
+    expect(more(1)).toBe(0);
+    expect(more(0)).toBeGreaterThan(0.2);
+    expect(more(-0.5)).toBeGreaterThan(0.1);
+    for (let t = -1; t < 1; t += 0.01) {
+      expect(more(t)).toBeGreaterThanOrEqual(0);
+      expect(Math.abs(more(t + 0.01) - more(t))).toBeLessThan(0.01);
+    }
     expect(set.waxGlowColour[1] / set.waxGlowColour[0]).toBeLessThan(set.colour[1] / set.colour[0]);
     expect(set.waxGlowColour[2] / set.waxGlowColour[0]).toBeLessThan(set.colour[2] / set.colour[0]);
     // By the rule itself, on every stick's side: the light the flame gives the wax at its top rim over what it
