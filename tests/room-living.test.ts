@@ -807,13 +807,23 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(round).toEqual([0, 0, 0, 0]);
     expect(roomSettings.living.grate.split.cut).toBe(0.5);
     // The char. A log's top takes the fire warm, whole beside a flame's foot and fallen to a dark brown 0.12 m
-    // along the log from it; its faces stay char; it glows from below only, by the coals' own level.
+    // along the log from it; it glows from below only, by the coals' own level. Its faces stayed char until
+    // Decision (451) point 3: a face that looks out of the mouth now takes the coals' light as lit bark.
     const char = roomSettings.living.grate.char;
     expect(char).toEqual({ blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
     expect(livingText).toContain('glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uCoals * under;');
+    // The bark by the coals: one number and one line, a constant of the text and no uniform. It is a share of the
+    // coals' level, over none and under the whole; it goes by the coals alone (so it keeps their low share with
+    // the lamps out), shows the bark and its cracks, and is nothing on a face that looks up or back.
+    const barkLit = roomSettings.living.grate.barkLit;
+    expect(barkLit).toBeGreaterThan(0);
+    expect(barkLit).toBeLessThan(1);
+    expect(livingText).toContain('glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;');
+    expect(livingText).not.toContain('uniform float LOG_BARK');
+    expect([...livingText.matchAll(/LOG_BARK \*/g)].length).toBe(1);
     const plan = roomPlan('living');
     const room = buildLivingRoom(plan);
     const u = uniformsOf(room);

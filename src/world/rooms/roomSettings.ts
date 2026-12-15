@@ -1652,6 +1652,17 @@ export const roomSettings = {
        * Set beside the approved evening picture (S1e), whose logs take the fire on their tops and are dark on
        * their faces: its front log's top reads 0.34 with its brightest tenth near 0.85, ours 0.30 and 0.78. */
       char: { blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55] as Rgb, far: 1, reach: [0, 0.12], low: 0.25 },
+      /** The logs' bark by the coals (Decision (451) point 3): the share of the coals' level that a log's face
+       * takes as lit bark where it looks squarely out of the mouth and down at the bed, less as it turns from
+       * it and none on a face that looks up or back. A constant of the log's text (LOG_BARK), no uniform. The
+       * approved evening picture's logs show bark on the faces that look into the room, lit dull orange by the
+       * coals before and under them; ours stood near black there, since the fire's one place of light stands
+       * behind those faces. MEASURED at the first view, the view's own lens, 1600 by 893, in one box on the logs,
+       * at 0, 0.07, 0.12 and 0.16: lit, the share of the box under 0.005 of scene light 29, 8.5, 5.4, 4.4 of a
+       * hundred (the approved 2.1) and its darkest tenth's edge 0.0020, 0.0054, 0.0069, 0.0089 (0.0182); with
+       * the lamps out the box's middle 0.0026, 0.0078, 0.0137, 0.0187 (0.0121). 0.12 is the highest of them
+       * that keeps the lamps out's middle within a fifth over the approved's. */
+      barkLit: 0.12,
     },
     /**
      * The wood stack (stand-in): split firewood heaped in the plan's box, on the floor at the breast's left

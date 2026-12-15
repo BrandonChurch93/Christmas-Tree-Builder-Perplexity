@@ -721,3 +721,31 @@ balls mirroring the fire, the largest 10. Lamps out: 561 px, the largest 104.
 THE PROOF: with the share at 0 the first view at the own lens is the same file to the byte as before, lit and
 with the lamps out.
 By (451) point 6 the drawing is not pushed while a lit bar is missed. Three reads of five were used.
+
+### Taken at share 0.12 (Decision (452)); what is left for the quality hours
+
+The lead withdrew the bar on the box's middle as the wrong measure: with our 25th of a hundred at 0.0169 and
+the middle at 0.0566, the middle could reach 0.11 only by faces far lighter than the approved's or by more
+bright area in the box, which the bark's light does not move. The drawing is taken at 0.12 on the bar set
+before it (near black lit 29% to 5.4%, under 10%), the guard with the lamps out (34.1%, and 0.0137 for 0.0145)
+and the lead's eye. It is not called a bar met on the low parts, since that measure was named after its numbers.
+
+THE MEASURE FROM NOW ON for the logs' faces, set before any number of a later drawing: the box's 5th, 10th and
+25th of a hundred, lit and with the lamps out, as shares of S1e's and S1-out's, beside near black. A later
+drawing's bar: each of the three lit at 0.6 to 1.1 of S1e's, near black lit under 10%, and with the lamps out
+near black not under 22% and the middle not over 0.0145.
+
+LEFT, for the quality hours, not closed:
+- Lit, the faces stand at about four tenths of S1e's (0.48, 0.38, 0.43 of its 5th, 10th and 25th), and they are
+  smoother and plainer than its rough grey bark and ash.
+- With the lamps out the faces are too even and too red: an even red brown where S1-out has black bark with
+  glowing edges; the dark part reads 47.2 on 4.2 (red on blue of 255) where S1-out reads 38.2 on 10.2.
+- Lit, the dark part's red over blue goes past S1e's: 7.3 for 5.6 (from 3.9).
+- The box's middle, 0.0566 for S1e's 0.1827: under the flame's form, not the bark: how much of the box the
+  flame before the logs and the lit ends fill.
+- The drawing the lead would grant next if its turn comes, NOT built: the faces take a share of the room's
+  lamps too, in the lamps' colour, so that the lit state rises and the state with the lamps out does not move.
+  Whether the lamps' level reads zero in the log's lines with the lamps out: yes by the code, READ and not
+  logged from a running page: the log takes the lamps by uLamps (the line "lit += ... * uLamps * inRoom", with
+  inRoom 1 for a log), and setLevel sets that to 0 at the lamps out level; so a share of uLamps adds nothing
+  with the lamps out.

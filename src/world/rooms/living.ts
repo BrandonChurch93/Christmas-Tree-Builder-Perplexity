@@ -888,6 +888,11 @@ void main() {
     vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;
     albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);
     glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uCoals * under;
+    // A face that looks out of the mouth has the coals before and under it: it takes their light as lit bark
+    // with its cracks, by how squarely it looks out and down at the bed (LOG_BARK: the share of the coals' level
+    // a face square to the bed takes; a constant of the text). The wood does not glow there: it is the bed's
+    // light on the bark, so it stands at the coals' own level and falls to nothing where a face turns up or back.
+    glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;
   } else if (uKind == 17) {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They pulse, each coal in its
     // own time, by two beats (uPulse: how deep a coal sinks at its lowest, as a share of its glow, and the slow
@@ -2813,7 +2818,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
         // the boards' finer streaks (BOARDS_FINER).
         // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4) },
+        // And the share of the coals' light a log's face takes as lit bark (LOG_BARK).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), LOG_BARK: set.grate.barkLit.toFixed(4) },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
