@@ -717,7 +717,7 @@ if (process.argv.includes('--states')) {
 //   node tools/ui-check.mjs --broken   a broken share code opens a design, not an error; and the full screen button
 //   node tools/ui-check.mjs --press 1  every tile, chip, segment and switch of the first four steps pressed once
 //   node tools/ui-check.mjs --press 2  the same on the last four steps
-const loaderGone = (page) => page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
+const loaderGone = (page, timeout = 120000) => page.waitForFunction(() => !document.getElementById('loader'), null, { timeout });
 const titleLine = (page) => page.evaluate(() => document.getElementById('meta')?.textContent ?? '');
 const hashOf = (link) => (link.includes('#') ? link.slice(link.indexOf('#')) : '');
 /**
@@ -2873,9 +2873,14 @@ async function releaseSeen() {
     const [width, height] = SIZES[size];
     let cap = null;
     try {
+      // Decision (415): with the lay turned a visitor's page opens on the real units, which take minutes to their first
+      // view on a machine that draws by software. The seconds are told, not judged, and the wait for the loader is long.
+      const asked = Date.now();
       cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
       const page = cap.page;
-      await loaderGone(page);
+      await loaderGone(page, 300000);
+      const opened = await page.evaluate(() => ({ look: new URLSearchParams(location.search).get('look') }));
+      tell(`release, ${size}: the first view`, `${((Date.now() - asked) / 1000).toFixed(0)} s from the address asked to the loader gone; the address says ${opened.look === null ? 'no look word' : `look=${opened.look}`}`);
       await page.mouse.move(width / 2, 2);
       await page.waitForTimeout(1500);
       const first = await page.evaluate(() => ({
