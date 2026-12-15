@@ -1292,9 +1292,11 @@ void main() {
     vec3 way = reflect(-eye, n);
     vec3 gleam = wideRoom(vWorld, way, uSatinIs.x, uLods - uSatinIs.y) + wideBulbs(way, uSatinIs.x);
     vec3 soft = room(vWorld, n, uLods - 1.0);${ornamentSettings.satin.pale.on ? `
-    // The satin shows the light it reads paler (satin.pale): a share of it drawn to its own greatest part.
-    gleam = mix(gleam, vec3(max(gleam.r, max(gleam.g, gleam.b))), ${glsl(ornamentSettings.satin.pale.share)});
-    soft = mix(soft, vec3(max(soft.r, max(soft.g, soft.b))), ${glsl(ornamentSettings.satin.pale.share)});` : ''}
+    // The satin shows the light it reads paler (satin.pale): a share of the gleam drawn to its own greatest part,
+    // the body's share where the gleam is dim and the sheen's where it is bright; the soft light by the body's.
+    float top = max(gleam.r, max(gleam.g, gleam.b));
+    gleam = mix(gleam, vec3(top), mix(${glsl(ornamentSettings.satin.pale.body)}, ${glsl(ornamentSettings.satin.pale.sheen)}, smoothstep(${glsl(ornamentSettings.satin.pale.from)}, ${glsl(ornamentSettings.satin.pale.to)}, top)));
+    soft = mix(soft, vec3(max(soft.r, max(soft.g, soft.b))), ${glsl(ornamentSettings.satin.pale.body)});` : ''}
     float face = uSatin.z + (uSatin.w - uSatin.z) * pow(1.0 - facing, 5.0);
     col = vLacquer * (uSatin.x * gleam + uSatin.y * soft) + face * gleam;${gleam ? (ornamentSettings.satin.points.on ? `
     // The balls' gleam: over its wide gleam the satin carries each bulb as a small sharp point where its mirrored
