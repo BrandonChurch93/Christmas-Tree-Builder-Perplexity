@@ -665,17 +665,70 @@ void main() {
     // own. Until the material is in hand the grain is drawn by rule, as the room's other timber.
     float g = fbm(vec2(uv.x * 3.0, uv.y * 70.0));
     height = g; bump = 0.004; gloss = 0.05;
+    // A hewn beam, not a planed board (BEAM_CHECKS, BEAM_KNOT_A, BEAM_KNOT_B, BEAM_KNOT_LOOK and BEAM_FACETS are
+    // constants of the text, the settings' mantel.hewn). On its front and its top, measured in metres along the
+    // beam and from the face's middle line across it.
+    float beamAcross = an.y > 0.6 ? p.z - uBeam.z : p.y - uBeam.x;
+    float beamBroad = an.y > 0.6 ? uBeam.w : uBeam.y;
+    // A knot stands in the front face: a dark heart, a paler ring round it, and the grain runs round it and
+    // not through it (the grain is read a little nearer the knot's own line, so its lines part about the knot).
+    // BEAM_KNOT_A and _B: where along the room, how far over the face's middle line, and the heart's breadth,
+    // metres. BEAM_KNOT_LOOK: how dark the heart, how dark the ring, how far the grain parts.
+    float knots = 1.0, part = 0.0;
+    if (an.y <= 0.6 && an.x <= 0.6) {
+      for (int k = 0; k < 2; k++) {
+        vec3 knot = k == 0 ? BEAM_KNOT_A : BEAM_KNOT_B;
+        vec2 q = vec2((p.x - knot.x) * 0.55, beamAcross - knot.y) / knot.z;
+        float r2 = dot(q, q);
+        float r = sqrt(r2);
+        knots *= 1.0 - BEAM_KNOT_LOOK.x * (1.0 - smoothstep(0.55, 1.0, r)) - BEAM_KNOT_LOOK.y * smoothstep(1.0, 1.35, r) * (1.0 - smoothstep(1.35, 2.8, r));
+        part += BEAM_KNOT_LOOK.z * knot.z * q.y / (0.5 + r2);
+      }
+    }
     if (uBoardsOn > 0.5) {
       int face = an.y > 0.6 ? 1 : (an.x > 0.6 ? 2 : 0);
-      float across = an.y > 0.6 ? (p.z - uBeam.z) / uBeam.w : (p.y - uBeam.x) / uBeam.y;
+      float across = (beamAcross - part) / beamBroad;
       float run = (an.x > 0.6 ? p.z : p.x) / uBoardsLay.y;
       vec2 plank = face == 1 ? uBeamPlank[1] : (face == 2 ? uBeamPlank[2] : uBeamPlank[0]);
       vec2 lie = vec2(clamp(across, -0.5, 0.5) * uBoardsCut / uBoardsLay.x, run);
       vec2 at = vec2(uBoardsLay.w + (plank.x + 0.5) / uBoardsLay.x + lie.x, lie.y + plank.y);
       vec3 seen = textureGrad(uBoardsColour, at, dFdx(lie), dFdy(lie)).rgb / uBoardsMean.rgb;
       float light = dot(seen * uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(uBoardsMean.rgb, vec3(0.2126, 0.7152, 0.0722));
-      albedo *= mix(vec3(1.0), light * clamp(seen / max(light, 0.001), 0.5, 2.0), uBeamGrain);
+      albedo *= max(mix(vec3(1.0), light * clamp(seen / max(light, 0.001), 0.5, 2.0), uBeamGrain), vec3(0.08));
     } else albedo *= 0.6 + 0.9 * g;
+    albedo *= knots;
+    if (an.x <= 0.6) {
+      // The fine grain: dark lines close together along the beam's length, drawn by rule and not taken from
+      // the plank's picture, whose broad figure reads as a sawn board (BEAM_LINES: how many lines to a metre
+      // across the face, how fast one changes along the beam, by how much a dark line darkens the wood, and
+      // from which value of the rule's noise a line is dark). They drift together a little along the beam and
+      // part about a knot as the plank's grain does. Lines too close for the lens to hold (under three picture
+      // points apart) go out to the wood's mean tone, so they do not crawl (0.25: the rule's noise is dark over
+      // about a quarter of the wood, so the lines leave the wood's level where it was).
+      float lineAt = (beamAcross - part) * BEAM_LINES.x + 1.5 * vnoise(vec2(p.x * 1.1, 7.0)) + (an.y > 0.6 ? 31.0 : 0.0);
+      float lineNoise = 0.65 * vnoise(vec2(p.x * BEAM_LINES.y, lineAt)) + 0.35 * vnoise(vec2(p.x * BEAM_LINES.y * 2.0 + 9.0, lineAt * 2.3));
+      float lineSeen = clamp(0.5 / max(fwidth(beamAcross) * BEAM_LINES.x, 0.00001) - 0.5, 0.0, 1.0);
+      albedo *= 1.0 - BEAM_LINES.z * (mix(0.25, smoothstep(BEAM_LINES.w, BEAM_LINES.w + 0.2, lineNoise), lineSeen) - 0.25);
+      // The broadaxe left the face in shallow facets: the tone changes a little from one to the next along the
+      // beam (BEAM_FACETS: a facet's length, metres, and by how much).
+      albedo *= 1.0 + BEAM_FACETS.y * (2.0 * vnoise(vec2(p.x / BEAM_FACETS.x + (an.y > 0.6 ? 17.0 : 0.0), 3.0 * beamAcross / beamBroad)) - 1.0);
+      // Dry checks: long thin dark cracks that run along the grain, three lanes of them across a face, each
+      // widest at its middle and run out to nothing at both ends, each wandering a little (BEAM_CHECKS: the
+      // length of a lane's cell, a check's half breadth, how dark it is, and the share of the cells that hold one).
+      float fine = max(fwidth(beamAcross), 0.0002);
+      float check = 0.0;
+      for (int j = 0; j < 3; j++) {
+        float lane = float(j);
+        float cell = p.x / BEAM_CHECKS.x + lane * 0.37 + (an.y > 0.6 ? 5.0 : 0.0);
+        float ci = floor(cell), cf = cell - ci;
+        float h0 = h21(vec2(ci, 3.0 + lane)), h1 = h21(vec2(ci, 13.0 + lane)), h2 = h21(vec2(ci, 23.0 + lane));
+        float line = ((lane + 0.5) / 3.0 - 0.5 + (h1 - 0.5) * 0.24) * beamBroad + (vnoise(vec2(p.x * 9.0, lane * 7.0 + ci)) - 0.5) * 0.012;
+        float from = 0.04 + 0.3 * h2, to = 0.96 - 0.3 * fract(h2 * 7.3);
+        float body = smoothstep(from, from + 0.2, cf) * (1.0 - smoothstep(to - 0.2, to, cf));
+        check = max(check, step(h0, BEAM_CHECKS.w) * clamp((BEAM_CHECKS.y * body - abs(beamAcross - line)) / fine + 0.5, 0.0, 1.0) * step(0.001, body));
+      }
+      albedo *= 1.0 - BEAM_CHECKS.z * check;
+    }
   } else if (uKind == 6) {
     // A hide: soft patches where it is pulled and worn, a fine grain, and creases. Each is read on three planes of
     // the chair's own frame (its top, its sides, its front and back) and weighed by how far the face looks each
@@ -1015,9 +1068,18 @@ void main() {
   // the five rule lights give them is thrown away below (their light is the sheets', their gleam nothing), so
   // they do not run the five. Until the sheets come they run them as every kind does.
   bool ruled = !(uBaked > 0.5 && (uKind == 0 || uKind == 8));
+  // The mantel's beam reads the room's far lights, the lamps' two points, the window's one and the tree's one,
+  // as from near its own middle and not place by place along its length (BEAM_EVEN, a constant of the text: how
+  // far toward the middle, 0 place by place and 1 all from the middle, and where the middle stands along the
+  // room). A point at one end of a long beam lights that end many times over the other; the approved room's
+  // beam lies level from end to end. Their gleam on the wood is read the same way, with the line to the eye
+  // taken from the same place, or the gleam alone would rise along the beam. The candles and the fire are near
+  // lights and stay place by place: their pools belong on the wood. At 0 both are the place's own, to the byte.
+  vec3 pFar = p, vFar = v;
+  if (uKind == 20) { pFar.x = mix(p.x, BEAM_EVEN.y, BEAM_EVEN.x); vFar = normalize(uTurnBack * cameraPosition + uOff - pFar); }
   if (ruled) {
-    shine(uLampAt[0], uLampCol[0], 0.3, p, n, v, gloss, power, a, s);
-    shine(uLampAt[1], uLampCol[1], 0.3, p, n, v, gloss, power, a, s);
+    shine(uLampAt[0], uLampCol[0], 0.3, pFar, n, vFar, gloss, power, a, s);
+    shine(uLampAt[1], uLampCol[1], 0.3, pFar, n, vFar, gloss, power, a, s);
   }
   // The firebox stands in its own shadow: of the room's other light it takes a share only.
   float inRoom = (uKind == 3 || uKind == 17) ? uBrickRoom : 1.0;
@@ -1072,8 +1134,8 @@ void main() {
   lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * (uKind == 1 ? FLOOR_POOL.x : 1.0) * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);
-  if (ruled) shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
-  float inward = smoothstep(0.0, 0.5, dot(normalize(p - uWinAt), uWinIn));
+  if (ruled) shine(uWinAt, uWinCol, 0.2, pFar, n, vFar, gloss, power, a, s);
+  float inward = smoothstep(0.0, 0.5, dot(normalize(pFar - uWinAt), uWinIn));
   // The chair's back and arms stand between the window and its lap: by place, the hide under the arms' tops takes
   // a share only of the window's gleam (uHideLap: the share, up to which height, and from which height all). The
   // arms' tops and the back's top lie open to the window and take it whole.
@@ -1099,7 +1161,7 @@ void main() {
   lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom * lap;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
-  if (ruled) shine(uTreeAt, uTreeCol, 0.5, p, n, v, gloss, power, a, s);
+  if (ruled) shine(uTreeAt, uTreeCol, 0.5, pFar, n, vFar, gloss, power, a, s);
   // And its glow that has bounced round the room, as the lamps, the fire and the window have theirs: the share the
   // bake holds on a face turned from the tree, weighed as the tree's sheet is.
   // The boards take a share only of the tree's gleam (uGleamOfTree): the rule knows the tree as one point, and one
@@ -1495,13 +1557,22 @@ void main() {
     float over = smoothstep(-0.03, 0.02, p.y - uBeam.x - 0.5 * uBeam.y);
     if (over > 0.0) {
       vec3 c = vec3(0.0);
+      // The wall's stone and its mortar take the candles by numbers of their own (CANDLE_STONE: what a face turned
+      // from a candle keeps, the mortar's share, the stone's share of the strength, the stone's reach); all else
+      // takes them whole, by the candles' own reach, and a face turned away keeps 0.3. With little kept on a
+      // turned face a stone's own relief models it under the low light.
+      bool walled = uKind == 13 || uKind == 19;
+      float turned = walled ? CANDLE_STONE.x : 0.3;
+      float reach = walled ? CANDLE_STONE.w : uCandleReach;
       for (int i = 0; i < 4; i++) {
         vec3 d = uCandleAt[i] - p;
         float far = length(d);
-        float near = 1.0 / (1.0 + (far * far) / (uCandleReach * uCandleReach));
-        c += max(dot(n, d / max(far, 0.001)) * 0.7 + 0.3, 0.0) * near * near * over;
+        float near = 1.0 / (1.0 + (far * far) / (reach * reach));
+        c += max(dot(n, d / max(far, 0.001)) * (1.0 - turned) + turned, 0.0) * near * near * over;
       }
-      lit += c * uCandleCol * uCandleLit * shade;
+      // The mortar lies in a hollow under a light that stands low and near: it keeps its own share of a candle's
+      // light (the second of CANDLE_STONE, with the hollow's share of the room's light taken out again below).
+      lit += c * uCandleCol * uCandleLit * shade * (walled ? CANDLE_STONE.z : 1.0) * (uKind == 19 ? CANDLE_STONE.y / uBedLight : 1.0);
     }
     // Wax is not stone. Its side looks away from its own flame, yet the flame's light goes into the wax and it
     // glows in the flame's colour: a floor down the whole stick and a peak at its top, by how near the flame is
@@ -2025,6 +2096,31 @@ export function greensLight(): NeedleLight {
 }
 
 /**
+ * The share of its light each of the mantel's greens is drawn in, one number a shoot in the order of `shoots`
+ * (seven numbers a shoot, as layGreens hands them), by how open the shoot stands to the room. A shoot is covered
+ * by the shoots whose middles lie over it or before it within the settings' `open.within` metres, each counted
+ * softly by its distance and by how squarely it lies over or before; a shoot whose own way points up or out to
+ * the room takes more. It is had from the records alone, with no chance in it, so neighbours take alike.
+ */
+export function greensOpen(shoots: Float32Array): Float32Array {
+  const O = roomSettings.living.greens.open;
+  const n = shoots.length / 7;
+  const mid = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) mid[i] = shoots[((i / 3) | 0) * 7 + (i % 3)]! + shoots[((i / 3) | 0) * 7 + 3 + (i % 3)]! * shoots[((i / 3) | 0) * 7 + 6]! * 0.5;
+  return Float32Array.from({ length: n }, (_, i) => {
+    let cover = 0;
+    for (let j = 0; j < n; j++) {
+      const dx = mid[j * 3]! - mid[i * 3]!, dy = mid[j * 3 + 1]! - mid[i * 3 + 1]!, dz = mid[j * 3 + 2]! - mid[i * 3 + 2]!;
+      const far = dx * dx + dy * dy + dz * dz;
+      const near = 1 - far / (O.within * O.within);
+      if (near > 0 && dy + dz > 0) cover += near * near * (dy + dz) / Math.sqrt(2 * far);
+    }
+    const faces = Math.min(1, Math.max(0, 0.5 + 0.5 * (shoots[i * 7 + 4]! + shoots[i * 7 + 5]!) * Math.SQRT1_2));
+    return O.rest + (1 - O.rest) * (1 - O.way + O.way * faces) / (1 + cover / O.cover);
+  });
+}
+
+/**
  * The lay of the mantel's greens for the fir's own shoots: seven numbers a shoot (its foot, its way at unit
  * length, its length in metres) in the room group's frame. `lo` and `hi` are the beam's corners in the plan's
  * measure. In this order: a thin rope along the beam's front edge, a body behind it that stands as high as the
@@ -2369,6 +2465,21 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const lightAt = lightSheet(plan);
   // The mantel's candles: four along its top, each flame over its own wax.
   const mantelBox = plan.boxes.find((b) => b.name === 'mantel');
+  // The hewn beam's marks, constants of the room's text (the settings' mantel.hewn): the checks, the two knots
+  // in the front face (where along the room, how far over the face's middle line, the heart's breadth) and the
+  // broadaxe's facets.
+  const fixed4 = (v: number): string => v.toFixed(4);
+  const hewn = set.mantel.hewn;
+  const knotWord = ([along, up, wide]: number[]): string =>
+    `vec3(${fixed4(mantelBox ? mantelBox.at[0] + (along! - 0.5) * mantelBox.size[0] : 0)}, ${fixed4(mantelBox ? (up! - 0.5) * mantelBox.size[1] : 0)}, ${fixed4(wide!)})`;
+  const beamWords = {
+    BEAM_CHECKS: `vec4(${fixed4(hewn.checks.every)}, ${fixed4(hewn.checks.wide)}, ${fixed4(hewn.checks.tone)}, ${fixed4(hewn.checks.share)})`,
+    BEAM_KNOT_A: knotWord(hewn.knots[0]!),
+    BEAM_KNOT_B: knotWord(hewn.knots[1]!),
+    BEAM_KNOT_LOOK: `vec3(${fixed4(hewn.knotLook.heart)}, ${fixed4(hewn.knotLook.ring)}, ${fixed4(hewn.knotLook.part)})`,
+    BEAM_FACETS: `vec2(${fixed4(hewn.facets.long)}, ${fixed4(hewn.facets.tone)})`,
+    BEAM_LINES: `vec4(${fixed4(hewn.lines.per)}, ${fixed4(hewn.lines.along)}, ${fixed4(hewn.lines.dark)}, ${fixed4(hewn.lines.from)})`,
+  };
   const candleAt = set.candles.along.map((f, i) =>
     mantelBox
       ? new THREE.Vector3(mantelBox.at[0] + (f - 0.5) * mantelBox.size[0], mantelBox.at[1] + mantelBox.size[1] / 2 + set.candles.sticks[i]![1] + set.candles.wick, mantelBox.at[2] + set.candles.out)
@@ -2780,7 +2891,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const colourOf: Record<Kind, Rgb> = {
     plaster: set.surfaces.plaster, floor: set.surfaces.floor, stone: set.surfaces.stone, brick: set.surfaces.brick,
     darkPaint: set.surfaces.darkPaint, timber: set.surfaces.timber, leather: set.surfaces.leather, rug: set.surfaces.rug,
-    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], cordwood: set.woodStack.wood, book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour, wax: set.candles.wax,
+    ceiling: set.surfaces.ceiling, log: [0.05, 0.035, 0.025], cordwood: set.woodStack.wood, book: [1, 1, 1], linen: set.surfaces.linen, fieldstone: [1, 1, 1], joint: set.stone.jointColour, mortar: set.stone.rounded.on ? set.stone.rounded.mortar : set.stone.mortar, fir: set.garland.colour, knit: set.surfaces.knit, ember: [0.03, 0.026, 0.022], joinery: [1, 1, 1], beam: set.mantel.colour, wax: set.candles.wax,
   };
   // The right case's front faces by height (bookcase.frontRight), as the text reads it.
   const caseFront = `vec3(${set.bookcase.cupboard.toFixed(4)}, ${(set.bookcase.cupboard + set.bookcase.frontRight.over).toFixed(4)}, ${(caseRight ? set.bookcase.frontRight.gain : 1).toFixed(4)})`;
@@ -2823,9 +2934,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
         // the boards' finer streaks (BOARDS_FINER).
         // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
+        // And the hewn beam's checks, knots and facets (BEAM_CHECKS, BEAM_KNOT_A, BEAM_KNOT_B, BEAM_KNOT_LOOK, BEAM_FACETS, BEAM_LINES).
+        // And how far the beam reads the far lights as from its own middle, and where that middle stands (BEAM_EVEN).
         // And the share of the coals' light a log's face takes as lit bark (LOG_BARK).
+        // And the wall stone's own numbers under the candles: what a turned face keeps, the mortar's share, the
+        // stone's share of the strength and the stone's reach (CANDLE_STONE).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), LOG_BARK: set.grate.barkLit.toFixed(4), CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -4237,7 +4352,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const f = fb;
       // The body behind the stones is the mortar they stand in: its face lies a little behind theirs, at the front
       // and on both cheeks, and shows in the joints.
-      const bed = set.stone.bed;
+      // With the stones' edge rounded the mortar is filled further up between them (stone.rounded.bed): the stones
+      // stand where they stood and only the mortar's face comes forward.
+      const bed = set.stone.rounded.on ? set.stone.rounded.bed : set.stone.bed;
       span(g, 'mortar', [lo[0]! - bed, lo[1]!, lo[2]!], [f.from, f.head, hi[2]! + bed]);
       span(g, 'mortar', [f.to, lo[1]!, lo[2]!], [hi[0]! + bed, f.head, hi[2]! + bed]);
       span(g, 'mortar', [lo[0]! - bed, f.head, lo[2]!], [hi[0]! + bed, hi[1]!, hi[2]! + bed]);
@@ -4744,7 +4861,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // The garland. With the fir's real needles on, its greens are the fir's own shoots, laid here as a bough.
         const gl = set.garland;
         const bough = layGreens(plan, lo, hi);
-        greens = buildFirShoots(bough, greensLight());
+        greens = buildFirShoots(bough, greensLight(), undefined, greensOpen(bough));
         if (greens) {
           greenShoots = bough.length / 7;
           greens.mesh.name = 'garland';
