@@ -374,3 +374,25 @@ MEASURED at the hero lens 1600 by 893, lit, ours at 0, 0.7, 1.4, 2.1 and 2.8 s o
   only narrows (broad 71 to 75 dots where the approved's is 101), the rim 6.1 to 7.7. Left.
 - Found on the way: the tool's set cannot hold the tallest tongue's share, which the room writes again with the
   lamps; a trial of it needs a build.
+
+## The crown by place, in numbers only (Tuesday Dec 15, after Decision (563))
+
+The lead's word (563) allows one factor in the one line of a tongue's height, one setting `flame.crown` of three
+numbers, one uniform of the flame's own program. Tried in the working tree, nothing committed, no picture opened.
+All MEASURED at the hero lens, lamps lit, five moments 0.7 s apart; S1e stands first on each line.
+
+| trial | the factor | flame's share of the opening | spread of points' heights | lowest point | fills its hull | breadth over free height |
+|---|---|---|---|---|---|---|
+| S1e | | 14.8% | 0.20 | 0.35 | 64% | 0.63 |
+| before (c657761) | none | 13.4 to 14.9% | 0.12 to 0.14 | 0.56 to 0.66 | 69 to 77% | 0.40 0.38 0.29 0.47 0.40 |
+| c1 | 1 less half the noise, 1.5 swells | 10.7 to 11.7% | 0.14 to 0.17 | 0.45 to 0.58 | 64 to 73% | 0.50 0.36 0.38 0.41 0.34 |
+| c2 | half to one and a half, 2 swells | 5.3 to 8.7% | 0.07 to 0.15 | 0.53 to 0.75 | 49 to 67% | 0.35 0.38 0.50 0.33 0.49 |
+| c3 | sinks to 0.3 where the noise is over its half, 2.5 swells | 12.9 to 14.8% | 0.13 to 0.14 | 0.53 to 0.62 | 69 to 77% | 0.40 0.43 0.33 0.42 0.40 |
+| c4 | sinks to 0.35 from 0.4 of the noise on | 12.1 to 14.7% | 0.07 to 0.14 | 0.56 to 0.79 | 69 to 77% | 0.40 0.43 0.29 0.39 0.40 |
+| c5 | 0.4 to 1 by the noise, 2.5 swells | 2.0 to 3.1% | 0.05 to 0.34 | 0.31 to 0.89 | 40 to 54% | 0.27 0.25 0.20 0.07 0.91 |
+| c6 | 0.7 to 1 by the noise, 2.5 swells | 7.2 to 8.5% | 0.02 to 0.13 | 0.59 to 0.92 | 62 to 71% | 0.48 0.55 0.43 0.35 0.46 |
+
+What the numbers say so far: the white body answers a tongue's height far more than by its share (a tongue is as
+broad as a share of its height, and the body is what lies deep inside one), so a stretch sunk by three tenths
+loses most of its body and the flame goes small before its crown goes uneven. None of the six is good enough to
+open. Not read: why c5 and c6 fall so far below c1; the noise is read next in numbers.
