@@ -9,7 +9,7 @@ import { createTestScene } from './scenes/testScene';
 import { createBlockout } from './scenes/blockout';
 import type { AppScene } from './scenes/scene';
 import { firstView, visitorsFirstView } from './scenes/themes';
-import { createLevelMeter, pixelRatioFor } from './scenes/levels';
+import { canvasFor, createLevelMeter } from './scenes/levels';
 import { busyFromAddress } from './ui/busy';
 import { frameFormat } from './ui/photo';
 import { installApi } from './capture/api';
@@ -24,13 +24,14 @@ import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
-import { stillSamples } from './app/rest';
+import { pageSteady, stillSamples } from './app/rest';
+import { followScreen, sharpFromAddress } from './app/sharp';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
 import { fontsReady } from './ui/fonts';
 import { standingRun } from './ui/loader';
 import { mountUi, showCannotDraw, type Ui } from './ui/mount';
-import { mountRealUnits } from './ui/units';
+import { mountDrawnAt, mountRealUnits } from './ui/units';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
 
@@ -42,10 +43,15 @@ function say(text: string): void {
   note.textContent = text;
 }
 
+/** A finger is the pointer: a phone, a tablet. A mouse or a trackpad is a fine one. */
+function coarsePointer(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+}
+
 function pickLevel(config: Config): LevelName {
   const asked = params.get('level');
   if (asked === 'high' || asked === 'medium' || asked === 'low') return asked;
-  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const coarse = coarsePointer();
   const small = Math.min(screen.width, screen.height) < 600;
   void config;
   return coarse ? (small ? 'low' : 'medium') : 'high';
@@ -170,18 +176,30 @@ function start(): void {
     return;
   }
 
+  // Row 157, the sharp start: a live page that names no level starts at the screen's own pixel ratio, up to
+  // `levels.sharpStartRatio`, and falls back to its level's own ratio when the meter finds it slow (src/scenes/levels.ts).
+  // A level named in the address keeps its own ratio, unless start=sharp stands beside it (src/app/sharp.ts).
+  let sharp = mode === 'live' && sharpFromAddress(location.search);
+  /** The meter's newest step, for the review line; the meter is made further down. */
+  let stepOf: () => { fps: number } | null = () => null;
+  /** The real pixels to a CSS pixel the canvas was last fitted at. */
+  let drawnRatio = 1;
+  /** Tells the review line what the page draws at (src/ui/units.ts); set where the line is mounted. */
+  let tellDrawn: (() => void) | null = null;
   const fit = () => {
-    const ratio = pixelRatioFor(config.levels, level, window.devicePixelRatio || 1);
-    const w = Math.max(2, Math.floor(window.innerWidth * ratio));
-    const h = Math.max(2, Math.floor(window.innerHeight * ratio));
-    renderer.setSize(w, h);
+    const size = canvasFor(config.levels, level, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight, sharp);
+    drawnRatio = size.ratio;
+    renderer.setSize(size.width, size.height);
     canvas.style.width = `${window.innerWidth}px`;
     canvas.style.height = `${window.innerHeight}px`;
     // The live page frames its tree for the window it is shown in. Every other mode keeps the first view's frame.
     if (mode === 'live') scene.setWindow?.({ width: window.innerWidth, height: window.innerHeight });
+    tellDrawn?.();
   };
   fit();
   window.addEventListener('resize', fit);
+  // The canvas follows the screen (row 157, (h)): a window dragged to a screen of another pixel ratio gets no resize.
+  if (typeof window.matchMedia === 'function') followScreen(window, fit);
 
   // On the tree, a drag turns it, the wheel or two fingers move closer, and the keys do the same (src/app/gestures.ts).
   // A view moved by a gesture is played, not set, so a lamp fade that is under way carries on. A gesture moves the aim,
@@ -273,6 +291,13 @@ function start(): void {
     // The review controls (rows 94 and 144): the Real units switch and Measure this device, on the live page of a
     // review build only (src/app/review.ts). A build without the build word mounts neither and does not hold them.
     if (REVIEW_BUILD) mountRealUnits(ui.root, location);
+    // Row 157, point 3: the page says what it draws at, beside the review controls, and follows itself as it steps.
+    // A review line, in a review build alone, as the controls are.
+    if (REVIEW_BUILD) {
+      const say = mountDrawnAt(ui.root);
+      tellDrawn = () => say({ level, width: canvas.width, height: canvas.height, ratio: drawnRatio, stepped: stepOf()?.fps ?? null });
+      tellDrawn();
+    }
     // Row 71: the scene tells of each load by this call (src/scenes/scene.ts, `SceneLoad`), and its card shows it
     // (src/ui/busy.ts). The scene names the part as the panel names the card. Its share runs from 0 to 1, as the
     // interface's does (src/ui/busy.ts: "the share loaded, from 0 to 1", kept there by `busyShare`), so it goes in as
@@ -329,15 +354,28 @@ function start(): void {
   let counted = 0;
   // The visit is watched (src/scenes/levels.ts): the meter is fed the time of every frame and says when the page has
   // to step to a lighter level. A level named in the address stays as named, and so does every page that is not live.
-  const meter = mode === 'live' && params.get('level') === null ? createLevelMeter(config.levels, level) : null;
+  // Row 157: the meter counts no frame drawn while the preloader stood, a load was waited for or a cue played
+  // (`pageSteady`, src/app/rest.ts, says it of the frame before, whose time this is). A fine pointer has its own bar
+  // and gives up its sharpness last.
+  const meter =
+    mode === 'live' && params.get('level') === null
+      ? createLevelMeter(config.levels, level, { sharp, fine: !coarsePointer(), devicePixelRatio: () => window.devicePixelRatio || 1 })
+      : null;
+  if (meter) {
+    stepOf = () => meter.stepped;
+    // For a check to read (tools/ui-check.mjs --level): what the meter has counted, and where the page stands by it.
+    (window as unknown as { __CTB_METER?: () => unknown }).__CTB_METER = () => ({ counted: meter.counted, bar: meter.bar, level: meter.level, sharp: meter.sharp, stepped: meter.stepped, ratio: drawnRatio });
+  }
   let lastFrame = -1;
   const loop = (now: number) => {
     if (first < 0) first = now;
     if (meter && lastFrame >= 0) {
-      const next = meter.push(now - lastFrame);
-      if (next !== null && next !== level) {
+      const next = meter.push(now - lastFrame, pageSteady());
+      if (next !== null && (next !== level || meter.sharp !== sharp)) {
+        const other = next !== level;
         level = next;
-        api.setLevel(level);
+        sharp = meter.sharp;
+        if (other) api.setLevel(level);
         fit();
       }
     }
@@ -345,7 +383,7 @@ function start(): void {
     const t = (now - first) / 1000;
     easer?.frame(t, calm?.matches ?? false);
     clock = t;
-    renderer.render(scene, { time: t, shutter: 0, samples: stillSamples(now, level, scene, config.levels, canvas), frameIndex: frames });
+    renderer.render(scene, { time: t, shutter: 0, samples: stillSamples(now, level, scene, config.levels, canvas, drawnRatio), frameIndex: frames });
     frames++;
     budget?.frame(t, scene.ornaments?.frame);
     if (ui) {

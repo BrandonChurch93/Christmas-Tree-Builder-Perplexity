@@ -2,9 +2,9 @@
 // the name of the scene's turning group, the order the scene builds the base and the gifts in, the builder that hands
 // the stand-in with the word off, and the level number the scene tells a part.
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_OPENS_REAL, LOOK_PLAIN, lookSettings, setLook } from '../src/core/lookSettings';
 import { topperSeat } from '../src/world/tree/build';
 import { growTree } from '../src/world/tree/grow';
 import { TRIM_LIGHT_GLSL, TURNED, trimLight } from '../src/world/trim/light';
@@ -15,7 +15,7 @@ import { glowOf } from '../src/world/trim/starMetal';
 import { starOf } from '../src/world/trim/starShape';
 import type { RealGifts } from '../src/world/trim/realGifts';
 import { TOPPER_SHAPES, baseEdge, baseProfile, buildStandInBase, buildStandInTopper, packGifts, topperBox } from '../src/world/trim/standin';
-import { setTrimLook, trimFromAddress, trimSettings } from '../src/world/trim/trimSettings';
+import { realTrimOn, setTrimLook, trimFromAddress, trimOnPage, trimSettings } from '../src/world/trim/trimSettings';
 
 const scene = readFileSync(new URL('../src/scenes/blockout.ts', import.meta.url), 'utf8');
 const tree = { lowest: 0.32 };
@@ -223,6 +223,45 @@ describe('what the real trimmings reach for', () => {
     expect(trimFromAddress('?look=all')).toBe(true);
     expect(trimFromAddress('?look=fraser,room')).toBe(false);
     expect(trimFromAddress('')).toBe(false);
+  });
+
+  it('reads the page\'s look through the flip\'s one call, so a page with no look word follows the constant', () => {
+    // Decision (336): the trimmings' reader asks lookSearch (src/core/lookSettings.ts), not the address itself.
+    // While the constant says no, a page is read as its address is written.
+    expect(LOOK_OPENS_REAL).toBe(false);
+    expect(trimOnPage('')).toBe(false);
+    expect(trimOnPage('?look=all')).toBe(true);
+    expect(trimOnPage('', false)).toBe(false);
+    // Once it says yes: a live page with no look word draws the real trimmings; plain names the stand-ins; a page
+    // that carries a look word, and a capture, autopilot or probe page, is read as written.
+    expect(trimOnPage('', true)).toBe(true);
+    expect(trimOnPage('?level=high', true)).toBe(true);
+    expect(trimOnPage('?look=', true)).toBe(true);
+    expect(trimOnPage(`?look=${LOOK_PLAIN}`, true)).toBe(false);
+    expect(trimOnPage('?look=fraser,room', true)).toBe(false);
+    expect(trimOnPage('?look=trim', true)).toBe(true);
+    for (const mode of ['capture', 'autopilot', 'probe']) expect(trimOnPage(`?mode=${mode}`, true), mode).toBe(false);
+    expect(trimOnPage('?mode=capture&look=all', true)).toBe(true);
+    // The page's own switch asks the same call: with a page to read, the address decides; a tool's word comes first.
+    vi.stubGlobal('location', { search: '?look=trim' });
+    try {
+      setTrimLook(null);
+      expect(realTrimOn()).toBe(true);
+      setTrimLook(false);
+      expect(realTrimOn()).toBe(false);
+      vi.stubGlobal('location', { search: '?look=plain' });
+      setTrimLook(null);
+      expect(realTrimOn()).toBe(false);
+      setTrimLook(true);
+      expect(realTrimOn()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+      setTrimLook(null);
+    }
+    // And the reader's code names the address nowhere but through that call.
+    const code = readFileSync('src/world/trim/trimSettings.ts', 'utf8');
+    expect(code).not.toMatch(/location\./);
+    expect(code).toContain('return trimFromAddress(lookSearch(search, opensReal));');
   });
 
   it('takes the scene\'s level number, and the gifts that stand on it', () => {

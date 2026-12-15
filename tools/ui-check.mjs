@@ -112,6 +112,9 @@ async function levelStep() {
   // The page has no entry of its own for the meter, so its clock is the one fed: the times the page's loop is called
   // with. Quick frames through the probe, then one slow stretch that ends inside the meter's next count of
   // `probeFrames` frames, then quick frames to the end.
+  // Row 157, point 2: the meter counts no frame drawn while the preloader stands, a load is waited for or a cue
+  // plays. So every frame number of this check is the meter's own count (window.__CTB_METER of the page), not the
+  // page's: the slow stretch is fed while the meter counts its frames slowFrom to slowTo, whenever those are drawn.
   const slowFrom = n + 3;
   const slowTo = 2 * n + 1;
   const last = 4 * n + 12;
@@ -121,24 +124,28 @@ async function levelStep() {
   try {
     await cap.page.addInitScript(({ quick, slow, slowFrom, slowTo }) => {
       const real = window.requestAnimationFrame.bind(window);
-      let frames = 0;
+      const counted = () => (typeof window.__CTB_METER === 'function' ? window.__CTB_METER().counted : 0);
       let now = 0;
       let last = -1;
+      let before = -1;
       // The real times of the frames, by the browser's own clock, are kept beside the fed ones and printed.
       const took = [0];
-      window.__UICHECK_FRAMES = () => frames;
-      // The real time each frame took, in milliseconds, by the browser's own clock; took[k] is frame k.
+      window.__UICHECK_FRAMES = counted;
+      // The real time each counted frame took, in milliseconds, by the browser's own clock; took[k] is the meter's frame k.
       window.__UICHECK_TOOK = () => took;
       window.requestAnimationFrame = (fn) =>
         real((at) => {
           const fresh = at !== last;
           if (fresh) {
-            took.push(last < 0 ? 0 : at - last);
+            before = last;
             last = at;
-            frames += 1;
-            now += frames >= slowFrom && frames <= slowTo ? slow : quick;
+            // The time fed now is the one the meter counts as its next frame, if it counts it.
+            const next = counted() + 1;
+            now += next >= slowFrom && next <= slowTo ? slow : quick;
           }
+          const was = counted();
           fn(now);
+          if (counted() > was) took[counted()] = before < 0 ? 0 : at - before;
         });
     }, { quick, slow, slowFrom, slowTo });
     await cap.page.reload();
@@ -171,7 +178,7 @@ async function levelStep() {
     };
     const real = `by the browser's own clock the frames ran at ${rate(Math.ceil(n / 3), slowFrom - 1)} a second to frame ${slowFrom - 1}, at ${rate(slowFrom + 1, slowTo)} from frame ${slowFrom} to ${slowTo}, and at ${rate(slowTo + 2, end.frames)} after it to frame ${end.frames}`;
     const where = `at 1440 by 900 CSS pixels (${await cap.page.evaluate(() => document.getElementById('app')?.dataset.layout ?? 'no interface')} layout, drawn at a pixel ratio of 0.25)`;
-    const how = `${where}; the frame times are fed to the page's loop by the check and are not the real ones (${real}); frames fed at ${(1000 / quick).toFixed(1)} a second to frame ${slowFrom - 1}, at ${(1000 / slow).toFixed(1)} from frame ${slowFrom} to ${slowTo}, under the ${levels.stepDownBelowFps} of the config, then at ${(1000 / quick).toFixed(1)} again`;
+    const how = `${where}; every frame number here is the meter's own count, which leaves out the frames of the preloader, of a load and of a cue; the frame times are fed to the page's loop by the check and are not the real ones (${real}); frames fed at ${(1000 / quick).toFixed(1)} a second to frame ${slowFrom - 1}, at ${(1000 / slow).toFixed(1)} from frame ${slowFrom} to ${slowTo}, under the ${levels.stepDownBelowFpsFine} of the config for a fine pointer, then at ${(1000 / quick).toFixed(1)} again`;
     check(
       `${by}: the quality level steps down once in a slow stretch of the visit, and not before it`,
       !!stepped && order.indexOf(stepped.level) === order.indexOf(first.level) + 1 && stepped.frames > n && first.frames <= n + 2,
@@ -211,19 +218,23 @@ async function levelReal() {
   try {
     await cap.page.addInitScript(() => {
       const real = window.requestAnimationFrame.bind(window);
-      let frames = 0;
+      // Row 157, point 2: the frames are the meter's own count (window.__CTB_METER), which leaves out the frames of
+      // the preloader, of a load and of a cue; took[k] is the browser's own time of the meter's frame k.
+      const counted = () => (typeof window.__CTB_METER === 'function' ? window.__CTB_METER().counted : 0);
       let last = -1;
+      let before = -1;
       const took = [0];
-      window.__UICHECK_FRAMES = () => frames;
+      window.__UICHECK_FRAMES = counted;
       window.__UICHECK_TOOK = () => took;
       window.requestAnimationFrame = (fn) =>
         real((at) => {
           if (at !== last) {
-            took.push(last < 0 ? 0 : at - last);
+            before = last;
             last = at;
-            frames += 1;
           }
+          const was = counted();
           fn(at);
+          if (counted() > was) took[counted()] = before < 0 ? 0 : at - before;
         });
     });
     await cap.page.reload();
@@ -256,9 +267,11 @@ async function levelReal() {
     const long = took.filter((v) => v > 500).length;
     // What the config's rule gives for that rate: the probed level at or above the rate, else the best lighter level
     // that reaches it by the triangles it sheds, else the lightest.
+    // The bar is the page's own: a fine pointer's here (row 157, (g)); the page says which it holds.
+    const bar = await cap.page.evaluate(() => window.__CTB_METER().bar);
     let due = 'high';
-    if (probe !== null && probe < levels.stepDownBelowFps) {
-      due = order.slice(1).find((l) => probe * (levels.high.maxTriangles / levels[l].maxTriangles) >= levels.stepDownBelowFps) ?? order[order.length - 1];
+    if (probe !== null && probe < bar) {
+      due = order.slice(1).find((l) => probe * (levels.high.maxTriangles / levels[l].maxTriangles) >= bar) ?? order[order.length - 1];
     }
     const first = seen[0];
     const chose = seen.length > 1 ? seen[1] : first;
@@ -266,7 +279,7 @@ async function levelReal() {
     check(
       `${by}: the page's probe chooses the level the config's rule gives for the frame rate measured`,
       probe !== null && first.level === 'high' && chose.level === due && (due === 'high' ? seen.length === 1 : chose.frames > n - 2),
-      `${where}; frame rate measured ${probe === null ? 'unknown' : probe.toFixed(1)} a second (the middle frame time of frames ${Math.floor(n / 3) + 1} to ${n}; ${long} of ${took.length - 1} frames took longer than half a second and are not counted by the page); the config steps down under ${levels.stepDownBelowFps}; the page began the probe at ${first.level} (picture ${first.width} by ${first.height}) and the probe chose ${chose.level}${seen.length > 1 ? ` at frame ${chose.frames}` : ', with no change'} (the scene's ask of detail ${chose.detail === null ? 'not read' : chose.detail.toFixed(3)}; picture ${chose.width} by ${chose.height}); the rule gives ${due} for that rate`,
+      `${where}; frame rate measured ${probe === null ? 'unknown' : probe.toFixed(1)} a second (the middle frame time of frames ${Math.floor(n / 3) + 1} to ${n}; ${long} of ${took.length - 1} frames took longer than half a second and are not counted by the page); the page steps down under ${bar} (the config's ${levels.stepDownBelowFpsFine} for a fine pointer, ${levels.stepDownBelowFps} for a coarse one); every frame number is the meter's own count; the page began the probe at ${first.level} (picture ${first.width} by ${first.height}) and the probe chose ${chose.level}${seen.length > 1 ? ` at frame ${chose.frames}` : ', with no change'} (the scene's ask of detail ${chose.detail === null ? 'not read' : chose.detail.toFixed(3)}; picture ${chose.width} by ${chose.height}); the rule gives ${due} for that rate`,
     );
     const down = seen.every((r, i) => i === 0 || order.indexOf(r.level) > order.indexOf(seen[i - 1].level));
     check(

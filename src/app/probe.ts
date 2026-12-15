@@ -12,7 +12,7 @@
 import type { Config, LevelName } from '../core/config';
 import type { FrameRequest, FrameStats, FrameSource } from '../core/renderer';
 import { lookOn } from '../core/lookSettings';
-import { LEVEL_ORDER, LONGEST_FRAME_MS, WARM_UP_SHARE, fpsOf, pixelRatioFor, startLevel } from '../scenes/levels';
+import { LEVEL_ORDER, LONGEST_FRAME_MS, WARM_UP_SHARE, barFor, canvasFor, fpsOf, ladder, pixelRatioFor, startLevel } from '../scenes/levels';
 import { copy } from '../ui/copy';
 import { backAddress } from './realUnits';
 
@@ -121,6 +121,34 @@ export interface ProbeStart {
   wanted: number;
   /** Frames a second as the rule reads them. */
   fps: number | null;
+  /** The floor the rule was read with: a fine pointer's or a coarse one's (row 157, (g)). Left out: the coarse one's. */
+  floor?: number;
+}
+
+/**
+ * The live page's sharp start on this device (row 157): the ratio and the canvas it starts at, its level's own
+ * ratio, which this page timed the level at, and the first step it takes when its meter finds it slow.
+ */
+export interface ProbeSharp {
+  level: LevelName;
+  ratio: number;
+  canvas: { width: number; height: number };
+  own: number;
+  /** Null where there is no step under the start. */
+  next: { level: LevelName; ratio: number } | null;
+}
+
+/** The sharp start of a live page that opens at `level` in this window, for a pointer that is fine or not. */
+export function probeSharp(levels: Levels, level: LevelName, devicePixelRatio: number, width: number, height: number, fine: boolean): ProbeSharp {
+  const at = canvasFor(levels, level, devicePixelRatio, width, height, true);
+  const under = ladder(levels, level, devicePixelRatio, fine, true)[1] ?? null;
+  return {
+    level,
+    ratio: at.ratio,
+    canvas: { width: at.width, height: at.height },
+    own: pixelRatioFor(levels, level, devicePixelRatio),
+    next: under ? { level: under.level, ratio: canvasFor(levels, under.level, devicePixelRatio, width, height, under.sharp).ratio } : null,
+  };
 }
 
 /**
@@ -129,13 +157,14 @@ export interface ProbeStart {
  * level the live page opens at, in order, the warm-up first. With fewer frames than the rule asks for (a level that
  * ended at the bound) the rule is read on those there are, and `frames` says how many.
  */
-export function probeStart(levels: Levels, frames: readonly number[], probed: LevelName, named: LevelName | null): ProbeStart {
+export function probeStart(levels: Levels, frames: readonly number[], probed: LevelName, named: LevelName | null, fine = false): ProbeStart {
+  const floor = barFor(levels, fine);
   if (named) return { level: named, probed: named, named: true, frames: 0, wanted: levels.probeFrames, fps: null };
   const live = frames.filter((ms) => ms <= LONGEST_FRAME_MS).slice(0, levels.probeFrames);
   const rule = live.length >= levels.probeFrames ? levels : { ...levels, probeFrames: live.length };
-  const level = live.length ? startLevel(rule, live, probed) : null;
+  const level = live.length ? startLevel(rule, live, probed, floor) : null;
   const fps = fpsOf(live.slice(Math.floor(rule.probeFrames * WARM_UP_SHARE)));
-  return { level: fps === null ? null : level, probed, named: false, frames: live.length, wanted: levels.probeFrames, fps };
+  return { level: fps === null ? null : level, probed, named: false, frames: live.length, wanted: levels.probeFrames, fps, ...(fine ? { floor } : {}) };
 }
 
 /** One level of the result. */
@@ -201,6 +230,8 @@ export interface ProbeResult {
   window: { width: number; height: number; pixelRatio: number };
   levels: readonly ProbeLevel[];
   start: ProbeStart;
+  /** The live page's sharp start (row 157); left out where the address names a level. */
+  sharp?: ProbeSharp;
   /** How often the tab was hidden during the run, and how many frames were left out for it. */
   hidden: { times: number; frames: number };
   /** The run from its first frame to its last, in seconds. */
@@ -253,7 +284,7 @@ export function probeText(r: ProbeResult, levels: Levels): string {
     );
   }
   const s = r.start;
-  const floor = `the floor is ${levels.stepDownBelowFps}`;
+  const floor = `the floor is ${s.floor ?? levels.stepDownBelowFps}`;
   // The frames the live page's rule rests on: of the level's first frames of 500 ms or less, those after its warm-up share.
   const rests = `on frames ${Math.floor(s.frames * WARM_UP_SHARE) + 1} to ${s.frames} of that level`;
   const from = s.frames < s.wanted ? `, it asks for ${s.wanted} frames` : '';
@@ -265,6 +296,16 @@ export function probeText(r: ProbeResult, levels: Levels): string {
         ? `Live page would start at: not decided, no frame of ${LONGEST_FRAME_MS} ms or less at ${s.probed}`
         : `Live page would start at: ${s.level} (timed at ${s.probed}: ${one(s.fps)} frames a second by its rule ${rests}, ${floor}${from})`,
   );
+  // Row 157: the ratio the live page starts at. This page timed each level at the level's own ratio, and says so.
+  const q = r.sharp;
+  if (q && !s.named) {
+    const step = q.next ? `found slow there it steps first to ${q.next.level} at ${short(q.next.ratio)} to 1` : 'there is no step under it';
+    lines.push(
+      q.ratio > q.own
+        ? `Live page start ratio: ${short(q.ratio)} to 1 at ${q.level}, canvas ${q.canvas.width} by ${q.canvas.height} (the level's own is ${short(q.own)} to 1, and the timing above was taken at that); ${step}`
+        : `Live page start ratio: ${short(q.ratio)} to 1 at ${q.level}, canvas ${q.canvas.width} by ${q.canvas.height}, the level's own; ${step}`,
+    );
+  }
   const stopped = r.levels.filter((l) => l.stopped).map((l) => l.level);
   const missing = LEVEL_ORDER.filter((name) => !r.levels.some((l) => l.level === name));
   lines.push(
@@ -309,6 +350,8 @@ export interface ProbeRead {
   /** The line on the live page and the line on the run. */
   live: string | null;
   run: string | null;
+  /** The line on the live page's start ratio (row 157); left out of a result that has none. */
+  startRatio?: string;
 }
 
 /** Reads a result text back. Null when it does not start as a result does. */
@@ -327,6 +370,7 @@ export function readProbeText(text: string): ProbeRead | null {
       read.levels.push(level);
       into = level.lines;
     } else if (label === 'Live page' || label === 'Live page would start at') read.live = line;
+    else if (label === 'Live page start ratio') read.startRatio = line;
     else if (label === 'Run') read.run = line;
     else if (label !== 'How to read it') into[label] = value;
   }
@@ -488,6 +532,8 @@ export function runProbe(parts: ProbeParts): void {
   let hiddenFrames = 0;
   let began = -1;
 
+  // Row 157, (g): a fine pointer (a mouse, a trackpad) has its own floor and its own order of steps.
+  const fine = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
   const show = (error: string | null): void => {
     const probed = named ?? parts.level;
     const result: ProbeResult = {
@@ -499,7 +545,8 @@ export function runProbe(parts: ProbeParts): void {
       browser: navigator.userAgent,
       window: { width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio || 1 },
       levels: done,
-      start: probeStart(config.levels, timed.get(probed) ?? [], probed, named),
+      start: probeStart(config.levels, timed.get(probed) ?? [], probed, named, fine),
+      ...(named ? {} : { sharp: probeSharp(config.levels, probed, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight, fine) }),
       hidden: { times: hiddenTimes, frames: hiddenFrames },
       seconds: began < 0 ? 0 : (performance.now() - began) / 1000,
       boundSeconds: plan.boundMs / 1000,

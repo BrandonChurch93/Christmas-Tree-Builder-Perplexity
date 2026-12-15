@@ -54,6 +54,13 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
       }
       return;
     }
+    // A second finger lands while the first holds a thing it has not carried yet: the two pinch, and the thing is
+    // let go where it hangs (decision (354), point 2). The first finger becomes a finger of the gesture from where
+    // it came down. A thing already carried stays with its finger, as before.
+    if (held && !held.carried && e.pointerId !== held.id && gesture.fingers.length === 0) {
+      gesture = pointerDown(gesture, v, held.id, held.x, held.y);
+      held = null;
+    }
     gesture = pointerDown(gesture, v, e.pointerId, e.clientX, e.clientY);
     // The pointer stays with the tree until it lifts, also when it leaves the window. A pointer the browser has
     // already let go of cannot be held, and that is no fault.
