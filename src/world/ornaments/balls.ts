@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { ballGleamOn, flakeHueOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { ballGleamOn, flakeHueOn, flakeValueOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -274,6 +274,8 @@ const huesOf = (hues: readonly { of: string; hue: Rgb }[]): { of: Rgb; hue: Rgb 
 const ownHues = huesOf(ornamentSettings.mirror.lacquer.hues);
 /** The glitter's flakes have hues of their own (ornamentSettings.glitter.lacquer.hues): O1g's gold glitter is a copper. */
 const flakeHues = huesOf(ornamentSettings.glitter.lacquer.hues);
+/** The greatest part (linear) of the colour the glitter's value is measured from. */
+const valueMeasure = ((c) => Math.max(c.r, c.g, c.b))(new THREE.Color(ornamentSettings.glitter.value.of));
 
 /**
  * What the mirror keeps of each colour of light for a ball of this colour (ornamentSettings.mirror.lacquer): the
@@ -287,7 +289,14 @@ export function lacquerOf(colour: Rgb, finish: string = 'Mirror'): [number, numb
   const own = (finish === 'Glitter' ? flakeHues : ownHues).find((h) => Math.abs(h.of[0] - colour[0]) + Math.abs(h.of[1] - colour[1]) + Math.abs(h.of[2] - colour[2]) < 1e-4);
   const most = Math.max(colour[0], colour[1], colour[2], 1e-6);
   const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
-  return [L.gain * pow(hue[0], L.power), L.gain * pow(hue[1], L.power), L.gain * pow(hue[2], L.power)];
+  // The glitter's value (ornamentSettings.glitter.value): the colour's greatest part over the measure's, raised to
+  // the power. The measure's own colour stands at 1 exactly; a colour with a listed hue is not weighed.
+  let value = 1;
+  if (finish === 'Glitter' && !own && flakeValueOn()) {
+    const over = most / valueMeasure;
+    if (Math.abs(over - 1) >= 1e-4) value = pow(over, ornamentSettings.glitter.value.power);
+  }
+  return [L.gain * pow(hue[0], L.power) * value, L.gain * pow(hue[1], L.power) * value, L.gain * pow(hue[2], L.power) * value];
 }
 
 /** A ball's number is a whole number times this: the drawing takes the whole number back out of it. */

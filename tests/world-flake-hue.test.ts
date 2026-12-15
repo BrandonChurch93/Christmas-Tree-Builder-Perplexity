@@ -2,7 +2,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ballFragment, lacquerOf } from '../src/world/ornaments/balls';
-import { flakeHueFromAddress, flakeHueOn, ornamentSettings, setFlakeHueLook } from '../src/world/ornaments/ornamentSettings';
+import { flakeHueFromAddress, flakeHueOn, flakeValueFromAddress, flakeValueOn, ornamentSettings, setFlakeHueLook, setFlakeValueLook } from '../src/world/ornaments/ornamentSettings';
 
 const P = ornamentSettings.glitter.pale;
 const HEX: Record<string, string> = { Red: '#B3121E', Burgundy: '#6B1524', Gold: '#C9A24B', Champagne: '#E2CEA5', Silver: '#C5CAD0', Pearl: '#F2EEE6', Forest: '#1F5A3A', Navy: '#1B2A52', 'Ice Blue': '#9CC6DA', Blush: '#E3A3AE' };
@@ -16,7 +16,7 @@ const saturation = (name: string): number => {
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 describe('the pale glitter', () => {
-  afterAll(() => setFlakeHueLook(null));
+  afterAll(() => { setFlakeHueLook(null); setFlakeValueLook(null); });
 
   it('is on unless the look word says -flakehue', () => {
     expect(flakeHueFromAddress('')).toBe(true);
@@ -67,4 +67,44 @@ describe('the pale glitter', () => {
     }
   });
 
+  it('carries the colour\'s value in the glitter\'s lacquer unless the look word says -flakevalue, the red and the gold not moved', () => {
+    expect(flakeValueFromAddress('')).toBe(true);
+    expect(flakeValueFromAddress('?look=all,-flakevalue')).toBe(false);
+    expect(flakeValueFromAddress('?look=-flakehue')).toBe(true);
+    const of = (name: string, finish = 'Glitter'): number[] => { const c = new THREE.Color(HEX[name]!); return lacquerOf([c.r, c.g, c.b], finish); };
+    setFlakeValueLook(false);
+    expect(flakeValueOn()).toBe(false);
+    const before = Object.fromEntries(Object.keys(HEX).map((name) => [name, of(name)]));
+    // Without the word a lacquer is its hue alone: the greatest part of each is the gain.
+    for (const name of Object.keys(HEX)) if (name !== 'Gold') expect(Math.max(...before[name]!), name).toBeCloseTo(ornamentSettings.glitter.lacquer.gain, 9);
+    setFlakeValueLook(true);
+    const V = ornamentSettings.glitter.value;
+    // The red and the gold are the numbers they were, to the last bit.
+    expect(of('Red')).toEqual(before.Red);
+    expect(of('Gold')).toEqual(before.Gold);
+    const measure = Math.max(...new THREE.Color(V.of).toArray());
+    for (const name of Object.keys(HEX)) {
+      if (name === 'Red' || name === 'Gold') continue;
+      const weigh = (Math.max(...new THREE.Color(HEX[name]!).toArray()) / measure) ** V.power;
+      of(name).forEach((part, k) => expect(part, name).toBeCloseTo(before[name]![k]! * weigh, 9));
+    }
+    // A dark colour stands under the red and a light one over it; Pearl over Silver.
+    const weight = (name: string): number => Math.max(...of(name)) / Math.max(...before[name]!);
+    expect(weight('Burgundy')).toBeGreaterThan(0.5);
+    expect(weight('Burgundy')).toBeLessThan(0.65);
+    expect(weight('Navy')).toBeLessThan(weight('Burgundy'));
+    expect(weight('Silver')).toBeGreaterThan(1.1);
+    expect(weight('Pearl')).toBeGreaterThan(weight('Silver') + 0.15);
+    expect(weight('Pearl')).toBeLessThan(1.5);
+    // The power is over zero and the measure is a colour with light in it: no power of a number under zero.
+    expect(V.power).toBeGreaterThan(0);
+    expect(measure).toBeGreaterThan(0);
+    // No other finish is weighed.
+    for (const finish of ['Mirror', 'Satin', 'Mercury']) {
+      const on = of('Burgundy', finish);
+      setFlakeValueLook(false);
+      expect(of('Burgundy', finish)).toEqual(on);
+      setFlakeValueLook(true);
+    }
+  });
 });

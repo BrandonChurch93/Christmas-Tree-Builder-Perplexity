@@ -99,6 +99,31 @@ export function flakeHueOn(): boolean {
   return flakeHueFromAddress(lookSearch());
 }
 
+// The glitter's value has a word of its own (decision (367), point 6, the second step). A lacquer is given by its
+// colour's hue alone, so a dark colour's ball stood as light as a bright one's (Burgundy as Red, Pearl as Silver).
+// With this word the glitter's lacquer carries the colour's value as well (`glitter.value` below; ./balls.ts,
+// lacquerOf), measured from the catalogue's red, which is not moved; the gold keeps the hue it is listed with.
+// The search the page reads its look from takes it off by -flakevalue; the word is on without being named. A test
+// or a tool sets it by setFlakeValueLook; null hands the choice back. The word is read when a ball is built.
+let flakeValueAsked: boolean | null = null;
+
+/** Switches the glitter's value on or off by hand; null hands the choice back to the page's search. */
+export function setFlakeValueLook(on: boolean | null): void {
+  flakeValueAsked = on;
+}
+
+/** Whether an address leaves the glitter's value on: every address but one whose look word holds -flakevalue. */
+export function flakeValueFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-flakevalue');
+}
+
+/** True while a glitter ball's lacquer carries its colour's value. */
+export function flakeValueOn(): boolean {
+  if (flakeValueAsked !== null) return flakeValueAsked;
+  return flakeValueFromAddress(lookSearch());
+}
+
 export const ornamentSettings = {
   /**
    * What is built today, one list for the fir and the door (the lead's ruling of 10:30 AM MT, Dec 13): each row a
@@ -588,10 +613,14 @@ export const ornamentSettings = {
    * (640 px, preview): Silver drawn at hue 32 and saturation 0.17 (a pewter), Ice Blue at hue 65 (a grey green),
    * Blush at hue 15 (a copper). own: under pale[0] the flake's hue is the lacquer's own, this many times over
    * white (white alone, a first read, left Ice Blue at hue 165 and Blush at 8 under the door's warm light).
+   * value (the word -flakevalue takes it off): the lacquer is weighed by its colour's greatest part over that of
+   * the colour `of` (the catalogue's red, which so stands at 1 and is not moved), raised to `power`: Burgundy
+   * 0.57, Navy 0.43, Forest 0.48; Silver 1.18, Ice Blue 1.25, Champagne 1.30, Blush 1.30, Pearl 1.40. A colour
+   * with a listed hue of its own (the gold) is not weighed.
    */
   glitter: {
     lacquer: { power: 0.6, gain: 0.9, hues: [{ of: '#C9A24B', hue: [1.32, 0.43, 0.105] as Rgb }] }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.19, spark: 0.9, grain: 0.75,
-    copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74], pale: [0.4, 0.65] as readonly [number, number], own: 1.2,
+    copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74], pale: [0.4, 0.65] as readonly [number, number], own: 1.2, value: { of: '#B3121E', power: 0.5 },
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
