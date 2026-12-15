@@ -47,6 +47,18 @@ describe('the mantel\'s candles', () => {
     const between = (set.along[2]! - set.along[1]!) * mantel.size[0];
     expect(set.reach).toBeGreaterThan(0);
     expect(set.reach).toBeLessThan(between / 2);
+    // The wall's stone takes the candles by a reach of its own (onStone.reach, a constant of the room's text):
+    // it stands under the same bar, and the text carries the number the settings hold.
+    expect(set.onStone.reach).toBeGreaterThan(0);
+    expect(set.onStone.reach).toBeLessThan(between / 2);
+    // The stone takes no more of a candle than all else does, a turned face keeps less than a face that looks
+    // at the flame, and the mortar in its hollow keeps less than the stone.
+    expect(set.onStone.share).toBeGreaterThan(0);
+    expect(set.onStone.share).toBeLessThanOrEqual(1);
+    expect(set.onStone.turned).toBeGreaterThanOrEqual(0);
+    expect(set.onStone.turned).toBeLessThanOrEqual(0.3);
+    expect(set.onStone.bed).toBeGreaterThan(0);
+    expect(set.onStone.bed).toBeLessThan(1);
     const room = buildLivingRoom(plan);
     let reach = -1, colour: number[] = [];
     room.group.traverse((o) => {
@@ -57,8 +69,32 @@ describe('the mantel\'s candles', () => {
       }
     });
     expect(reach).toBe(set.reach);
+    const fixed = (v: number) => v.toFixed(4);
+    const stone = `vec4(${fixed(set.onStone.turned)}, ${fixed(set.onStone.bed)}, ${fixed(set.onStone.share)}, ${fixed(set.onStone.reach)})`;
+    let carried = 0;
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (m && !Array.isArray(m) && m.uniforms && m.uniforms.uCandleReach) {
+        expect(m.defines!.CANDLE_STONE, m.name).toBe(stone);
+        carried++;
+      }
+    });
+    expect(carried).toBeGreaterThan(0);
     colour.forEach((c, i) => expect(c).toBeCloseTo(set.colour[i]! * set.strength, 9));
     room.dispose();
+  });
+
+  it('tells the wall\'s stone apart inside the one rule: every other kind reads the candles\' own two numbers', () => {
+    const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'living.ts'), 'utf8');
+    // Only the fieldstone (13) and its mortar (19) are told apart.
+    expect(text).toContain('bool walled = uKind == 13 || uKind == 19;');
+    // All else: a turned face keeps 0.3, the reach is the candles' own, the strength is taken whole.
+    expect(text).toContain('float turned = walled ? CANDLE_STONE.x : 0.3;');
+    expect(text).toContain('float reach = walled ? CANDLE_STONE.w : uCandleReach;');
+    expect(text).toContain('(walled ? CANDLE_STONE.z : 1.0)');
+    // The stone's numbers are read nowhere else in the text, and are no uniform.
+    expect(text.split('CANDLE_STONE.').length - 1).toBe(4);
+    expect(text).not.toMatch(/uniform [a-z0-9]+ CANDLE_STONE/);
   });
 
   it('stands each pillar on the mantel\'s top and each flame over its own wax', () => {

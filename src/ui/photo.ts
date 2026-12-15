@@ -94,3 +94,42 @@ export function insideGuide(words: readonly Box[], guide: PhotoRect, slack = 1):
     .filter((w) => w.right > w.left && w.bottom > w.top)
     .every((w) => w.left >= guide.x - slack && w.right <= guide.x + guide.width + slack && w.top >= guide.y - slack && w.bottom <= guide.y + guide.height + slack);
 }
+
+/** What the taking of a photo is made of: each is the page's own, so the order below can be read with none of them. */
+export interface PhotoTaking<T> {
+  /** The shutter and Save held (true) or free again (false). */
+  hold(on: boolean): void;
+  /** The line that the photo is being made. */
+  say(): void;
+  /** One paint of the page, so the line and the held shutter are seen before the draw holds the page. */
+  paint(): Promise<void>;
+  /** The draw of the photo, as it was. */
+  draw(): Promise<T>;
+  /** The file offered, the flash and the line that it is saved, as they were. */
+  saved(shot: T): void;
+}
+
+/**
+ * The shutter (decision (507), point 4). The photo is drawn inside the press and holds the page while it is (READ in
+ * src/capture/api.ts, `photo`; MEASURED at 1440 by 900 at Medium on the software renderer: 89.8 s for Wide), so the
+ * page says first that it is being made and paints that once: the line, one paint, the draw, then saved. From the
+ * press to the end the shutter takes no second press (false is handed back for one), and it is free again when the
+ * draw fails too: the failure goes on to whoever pressed, as before.
+ */
+export function createShutter<T>(taking: PhotoTaking<T>): () => Promise<boolean> {
+  let held = false;
+  return async () => {
+    if (held) return false;
+    held = true;
+    taking.hold(true);
+    try {
+      taking.say();
+      await taking.paint();
+      taking.saved(await taking.draw());
+      return true;
+    } finally {
+      held = false;
+      taking.hold(false);
+    }
+  };
+}

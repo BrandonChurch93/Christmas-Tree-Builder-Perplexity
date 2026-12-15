@@ -4,7 +4,7 @@ import config from '../config/showcase.json';
 import { lookSettings, setLook } from '../src/core/lookSettings';
 import { levelAsk } from '../src/scenes/levels';
 import { buildFirShoots, type FraserTwigs } from '../src/world/tree/fraser';
-import { buildLivingRoom, greensLight, greensTriangles, layGreens, LEVEL_LAMPS_OUT, type RoomQuality } from '../src/world/rooms/living';
+import { buildLivingRoom, greensLight, greensOpen, greensTriangles, layGreens, LEVEL_LAMPS_OUT, type RoomQuality } from '../src/world/rooms/living';
 import { roomPlan } from '../src/world/rooms/plan';
 import { lampsRule, roomSettings } from '../src/world/rooms/roomSettings';
 
@@ -63,7 +63,7 @@ describe("the mantel's greens", () => {
     expect(lookSettings.fraser.real).toBe(false);
     const room = buildLivingRoom(plan);
     const garland = room.group.getObjectByName('garland') as THREE.Mesh;
-    expect(garland.geometry.getAttribute('position').count / 3).toBe(2448);
+    expect(garland.geometry.getAttribute('position').count / 3).toBe(2496);
     expect(garland.onBeforeRender).toBe(THREE.Object3D.prototype.onBeforeRender);
     room.dispose();
   });
@@ -195,6 +195,50 @@ describe("the mantel's greens", () => {
     expect(G.fire).toBeLessThan(1);
   });
 
+  it('take a share of their light by how open each shoot stands to the room, with no chance in it (Decision (513))', () => {
+    const O = G.open;
+    const one = (foot: number[], way: number[]): number[] => [...foot, ...way, 0.1];
+    const r = Math.SQRT1_2;
+    // A shoot alone: all of the light where it points up and out, the rest and what its way leaves where it
+    // points down and back.
+    expect(greensOpen(new Float32Array(one([0, 1, 0], [0, r, r])))[0]).toBeCloseTo(1, 6);
+    expect(greensOpen(new Float32Array(one([0, 1, 0], [0, -r, -r])))[0]).toBeCloseTo(O.rest + (1 - O.rest) * (1 - O.way), 6);
+    // Two alike, one 3 cm over the other: the lower takes less, the upper loses nothing. The same before and
+    // behind. Farther apart than `within`, neither knows of the other.
+    const pair = (off: number[]): Float32Array => greensOpen(new Float32Array([...one([0, 1, 0], [1, 0, 0]), ...one([off[0]!, 1 + off[1]!, off[2]!], [1, 0, 0])]));
+    const alone = greensOpen(new Float32Array(one([0, 1, 0], [1, 0, 0])))[0]!;
+    for (const off of [[0, 0.03, 0], [0, 0, 0.03]]) {
+      const [under, over] = pair(off);
+      expect(under!, String(off)).toBeLessThan(alone - 0.05);
+      expect(over!, String(off)).toBeCloseTo(alone, 6);
+    }
+    expect([...pair([0, O.within * 1.01, 0])]).toEqual([alone, alone]);
+    // The greens as laid: every share between the rest and 1, the same at every asking, the rope along the
+    // front edge more open than the body behind it, and the body more than the tails that hang under the ends.
+    const bough = layGreens(plan, lo, hi);
+    const share = greensOpen(bough);
+    expect(share.length).toBe(bough.length / 7);
+    expect([...greensOpen(bough)]).toEqual([...share]);
+    for (const v of share) {
+      expect(v).toBeGreaterThanOrEqual(O.rest);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+    const middle = (from: number, to: number): number => [...share.slice(from, to)].sort((a, b) => a - b)[(to - from) >> 1]!;
+    const rope = middle(0, G.edge), body = middle(G.edge, G.edge + G.body), tails = middle(ROPE, share.length);
+    expect(rope).toBeGreaterThan(body);
+    expect(body).toBeGreaterThan(tails);
+    // Smooth by place: of two shoots whose middles lie within 1 cm and whose ways lie within 15 degrees, none
+    // takes twice the other's share, so no speckle comes of it.
+    let worst = 1;
+    const at = (i: number, k: number): number => bough[i * 7 + k]! + bough[i * 7 + 3 + k]! * bough[i * 7 + 6]! * 0.5;
+    for (let i = 0; i < share.length; i++) for (let j = i + 1; j < share.length; j++) {
+      const d = Math.hypot(at(j, 0) - at(i, 0), at(j, 1) - at(i, 1), at(j, 2) - at(i, 2));
+      const turn = bough[i * 7 + 3]! * bough[j * 7 + 3]! + bough[i * 7 + 4]! * bough[j * 7 + 4]! + bough[i * 7 + 5]! * bough[j * 7 + 5]!;
+      if (d < 0.01 && turn > Math.cos(15 * Math.PI / 180)) worst = Math.max(worst, share[i]! / share[j]!, share[j]! / share[i]!);
+    }
+    expect(worst).toBeLessThan(2);
+  });
+
   it("keeps each level's detail as the scene works it out", () => {
     for (const q of QUALITIES) expect(G.detail[q], q).toBe(levelAsk(config.levels as never, q).detail);
   });
@@ -244,7 +288,7 @@ describe("the mantel's greens", () => {
         const worst = q === 'low' ? shoots * one.far : full * one.full + lighter * one.lighter + thin * one.thin + (shoots - full - lighter - thin) * one.far;
         const counted = Math.max(ruled, worst);
         expect(greensTriangles(shoots, q), q).toBe(counted);
-        expect(plain.triangles, q).toBe(standIn.triangles - 2448 + counted);
+        expect(plain.triangles, q).toBe(standIn.triangles - 2496 + counted);
         expect(plain.triangles, q).toBeLessThan(config.levels[q].maxTriangles / 10);
       }
       const garland = plain.group.getObjectByName('garland') as THREE.Mesh;
@@ -279,7 +323,7 @@ describe("the mantel's greens", () => {
     });
 
     it("takes the share of the room's light that reaches the beam, with the lamps and with no lift from the fire; the tree's level and the look's light are not touched", () => {
-      expect(G.reach).toEqual({ lit: 0.285, out: 0.13 });
+      expect(G.reach).toEqual({ lit: 0.462, out: 0.226 });
       const look = JSON.stringify(lookSettings.roomLight.living);
       // A fir of the scene's own, at a level of its own.
       const tree = buildFirShoots(layGreens(plan, lo, hi))!;
