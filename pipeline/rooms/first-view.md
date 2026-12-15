@@ -1205,3 +1205,14 @@ tests/room-greens.test.ts 2448 to 2496). On top of it, not committed while this 
   shoots alike is `rest`, and it costs spread.
 - tried in numbers only and left: counting what lies over and what lies before as two covers and taking the
   mean of the two. It lifts the tails by nothing (their middles 0.31 against 0.30), so the simpler sum stands.
+- read 3 of the share is KEPT by the lead's word (Decision (526)): the edge holds by the bar as written at four
+  places, the unrounded 0.007342 is in the lead's records, and both tails read as needles by the lead's eye.
+  No fourth read; the mantel's greens are closed for the release with that push.
+- Medium and Low once at the read kept (5:08:08 to 5:10:10 AM MT, the views tool's level run, the page's own
+  lens 29.42 degrees, window 1440 by 900; green dots under 0.2 in the box (230,250,470,345)): Medium the middle
+  0.0065, the upper tenth 0.0153, 2.36; Low 0.0065, 0.0153, 2.36. As pushed before the share: 0.0066, 0.0113,
+  1.72 at both. The two pictures are not one: 23,284 dots of the crop differ. No speckle at either.
+- the gate at the read kept: tsc 0, suite 2165 of 2165 in 224 files (one test more, the share's own), build 0,
+  parts green with the register as it stood, sizes 0, determinism green (5:13:54 to 5:15:18 AM MT). The
+  budget's measure was not run again: the share rides in the shoot's own record, and the views tool tells the
+  same 231 draw calls and 439,874 triangles at the first view before and after it.
