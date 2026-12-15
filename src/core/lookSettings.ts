@@ -71,7 +71,7 @@ export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'l
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
  */
-export const LOOK_OPENS_REAL: boolean = false;
+export const LOOK_OPENS_REAL: boolean = true;
 /**
  * The look word that names the stand-ins whole (?look=plain). It names no part and no trial, so it switches
  * nothing on, and a page that carries it has a look word: nothing is added to its address.
