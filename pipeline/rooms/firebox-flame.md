@@ -422,3 +422,22 @@ a slow swell. MEASURED, hero lens, lamps lit, no picture opened:
 
 So far: sinking a stretch brings the breadth over free height to the approved's, and costs the flame's share of
 the opening faster than it gains; the spread of the points' heights is not surely raised. None opened.
+
+## Under the lead's two bars of Decision (570): the share never under 12%, upright never over 0.52
+
+MEASURED over the ten moments, hero lens, lamps lit, no picture opened. "mid" is the middle of the ten.
+
+| trial | swell | breadth over free height mid, lowest | upright mid, highest | points mid, fewest | share lowest, mid, highest | spread mid | fills mid | rim mid |
+|---|---|---|---|---|---|---|---|---|
+| S1e | | 0.63 | 0.39 | 8 | 14.8% | 0.20 | 64% | 10.6 |
+| before | 1 | 0.40, 0.29 | 0.40, 0.48 | 8.5, 8 | 13.4, 14.4, 15.1% | 0.13 | 75% | 6.6 |
+| e1 | on the close, 0.75 to 1 by the noise, 2.5 swells | 0.54, 0.36 | 0.32, 0.55 | 8, 5 | 9.6, 11.0, 13.0% | 0.14 | 69% | 6.9 |
+| g1 | on the close, 0.7 to 1.3 by the noise, 4 swells | 0.41, 0.35 | 0.51, 0.62 | 8, 7 | 11.7, 13.8, 16.4% | 0.11 | 70% | 7.5 |
+| h1 | over 1 on the height, under 1 on the close, 0.7 to 1.3, 4 swells | 0.43, 0.33 | 0.47, 0.57 | 8, 6 | 12.2, 14.5, 17.3% | 0.14 | 70% | 7.1 |
+| w1 | on the close, a standing swell of 0.45 that breathes through nothing, 3 across the sheet | 0.39, 0.31 | 0.54, 0.59 | 7, 5 | 13.8, 14.8, 15.6% | 0.14 | 69% | 7.2 |
+| w2 | as w1, over 1 on the height | 0.40, 0.28 | 0.49, 0.54 | 6, 4 | 13.8, 15.5, 16.4% | 0.14 | 71% | 6.8 |
+
+What they say: upright is the upright share of the outline, so any stretch that stands taller than before runs
+it over its bar (before already stands at 0.40 with 0.48 the highest); any stretch that stands shorter gains
+breadth over free height and costs the share. The two bars leave a narrow room: a mild swell that only sinks,
+whose mean over the sheet is the same at every moment (w1 shows a standing swell holds the share steady).
