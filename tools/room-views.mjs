@@ -257,18 +257,35 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         api.setDiagnostic('final');
         api.setTheme('classic');
         if (v.design || strand || lamps !== null || lights !== null) api.setDesign({ ...api.info().design, ...(v.design ?? {}), ...(strand ? { lightColour: strand } : {}), ...(lamps !== null ? { lamps } : {}), ...(lights !== null ? { lights } : {}) });
-        // Under --level the view's photo word is set true before the wait: a photo being framed keeps the tree
-        // still (src/app/easing.ts), where the live page left alone turns it, by more the longer a level's files
-        // take to come. So two photos of one level show the tree at one turn.
+        // Under --level the view's photo word is set true: a photo being framed keeps the tree still
+        // (src/app/easing.ts), where the live page left alone 6 s sways it up to 2 degrees each way. The word stops
+        // the sway only over half a second of the app's clock, and the first frame after it still plays the sway
+        // whole, so the photo waits on the page's own frames below, not on the wall (Decision (398)).
         api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}), ...(stance && !v.camera ? { turn: stance[0], tilt: stance[1], closer: stance[2] } : {}), ...(level ? { photo: true } : {}) });
         if (level) {
-          // The room's swap to the level's files is waited for, then the photo is taken as the visitor takes it.
+          // The turn asked for is read here, before any frame of the page can play the sway onto the view.
+          const asked = api.info().view.turn;
+          // The room's swap to the level's files is waited for. Then frames of the page are waited for until the
+          // view's turn reads the turn asked for on two frames in a row, after the first frame that followed the
+          // word: the sway is out and the tree stands where the view says. 15 s at most, and no photo if it never
+          // does. Then the photo is taken as the visitor takes it.
           await api.ready;
-          await new Promise((done) => setTimeout(done, 1500));
+          const from = performance.now();
+          let frames = 0;
+          let still = 0;
+          let last = asked;
+          while (still < 2 || frames < 3) {
+            if (performance.now() - from > 15000) throw new Error(`room:views: the tree did not come to rest in 15 s under --level: the view's turn reads ${last} where ${asked} was asked, after ${frames} frames`);
+            await new Promise((done) => requestAnimationFrame(() => done()));
+            frames += 1;
+            last = api.info().view.turn;
+            still = last === asked ? still + 1 : 0;
+          }
+          const waited = Math.round(performance.now() - from);
           const shot = await api.photo(size, tier, at);
           const { png, ...rest } = shot;
           window.__CTB_ROOM_SHOT = png;
-          return { ...rest, treeShare: null, level: api.info().level };
+          return { ...rest, treeShare: null, level: api.info().level, rest: { frames, ms: waited, turn: api.info().view.turn } };
         }
         const out = await api.still({ tier, time: at, ...(v.camera ? { camera: v.camera } : {}) });
         // How much of the picture's height the whole tree's box takes (the topper's tip to the base and the gifts),
@@ -286,8 +303,8 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
       // Framed as: the study view's own lens, the visitor's photo of the size asked for, or the app's window of it.
       const framed = !sized || v.camera ? 'own lens' : frame === 'photo' ? 'photo' : 'app window, the sheet\'s place empty';
       const share = result.treeShare === null ? '' : `  the tree ${result.treeShare.toFixed(3)} of the height`;
-      record.push({ id: v.id, key: v.key, note: v.note, look, file: file.slice(root.length + 1), ...size, framed, treeShare: result.treeShare, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn });
-      console.log(`${v.id.padEnd(7)} beside ${v.key.padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles${sized ? `  ${framed}${share}` : ''}`);
+      record.push({ id: v.id, key: v.key, note: v.note, look, file: file.slice(root.length + 1), ...size, framed, treeShare: result.treeShare, tier, seconds, samples: result.samples, drawCalls: result.drawCalls, trianglesDrawn: result.trianglesDrawn, ...(level ? { rest: result.rest } : {}) });
+      console.log(`${v.id.padEnd(7)} beside ${v.key.padEnd(9)} ${size.width}x${size.height}  ${seconds.toFixed(1)} s  ${result.drawCalls} draw calls  ${result.trianglesDrawn} triangles${sized ? `  ${framed}${share}` : ''}${level ? `  at rest after ${result.rest.frames} frames, ${result.rest.ms} ms, turn ${result.rest.turn}` : ''}`);
     }
   } finally {
     await cap.close();
