@@ -1039,3 +1039,13 @@ the interface; the hearth is out of both frames). MEASURED against High taken th
 SEEN on both at Low: the tree's bulbs stand larger (not the room's), the boards are plain with no mirror
 (the Low level's boards, known). The ceiling, the wall, the case and the drape read as at High. At Medium
 nothing reads by eye. No new fault of the room's.
+
+The tilts folded in (stills by the views tool, High, lit, 2:35 to 2:37 AM MT). MEASURED:
+- the tablet at tilt 15, its sheet down (lens 33.30, the eye 2.60 m up) and its sheet up (lens 53.72): NO
+  CEILING IN THE FRAME at either, so no band can stand there.
+- the tablet at tilt -10, its sheet down: the ceiling is 14.3% of the frame, its sheet level 0.015 at the
+  most, under the knee.
+- the wide window 1440 by 900 at tilt -10 (the eye 0.18 m up): the ceiling's sheet level 0.016 at the most.
+- the phone, its sheet down, tilt 0, after the band's mend against before: 6.7% of the dots differ, the
+  ceiling's top rows; the largest fall 0.344 to 0.281 at the top row; the ceiling's most in the frame stays
+  0.362, which lies where the lamps' pool is not.
