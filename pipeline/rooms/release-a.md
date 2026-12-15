@@ -27,13 +27,27 @@ four baked sheets, with the measured stone and boards.
 6. The right bookcase with the lamps out and the tree dark: its front, the right side board's inner face (shows
    over about 30 columns where the approved shows next to none) and the plaster under the ceiling beside it.
    MEASURED for the board, bookcase-light.md; the other two STATED from the standing list.
-7. Lamps out, the left third of the picture: the fire's and the window's own light there is under the approved
-   S1-out. STATED from the standing list.
+7. Lamps out, the left third of the picture. MEASURED on Dec 14 in ten boxes at the view's own lens, scene light,
+   ours over the approved S1-out (first-view.md), as it stands at 77eaa02. Under: the left case's books 0.49 on
+   the upper shelves and 0.52 on the lower, the brick at the back 0.68, the boards under the case 0.23. Over: the
+   stone under the mantel 1.82, the left jamb 1.28, the boards before the hearth 1.34. Near: the cupboard doors
+   0.83, the stone over the mantel 0.97, the mantel's face 0.94 (0.55 before its mend). Lit, the same boxes over
+   S1e: books 0.61 and 0.58, brick 0.75, boards under the case 1.57, the mantel's face 0.91 (0.80 before), the
+   rest between 0.83 and 1.16. The boxes read level, not colour: by eye the beam is paler and less red than the
+   approved room's. The stone under the mantel, the jamb, the boards under the case and the books are named for
+   the quality hours.
 8. Small things a close look finds: the bookcases' crown has no overhang to the side; two thin bars; row 141 of
    the requests. STATED from the standing list.
 9. The ceiling. It ships as it stands. Its faint cloud is the plaster's own mottle drawn by rule and is calmer
    than the approved room's ceiling by 1.6 to 2.9 times (MEASURED, sharpness.md). The packed files' steps are 0.09
    to 0.14% of the light in the picture and wait for the next bake.
+10. The window. Its flakes were mended on Dec 14 (aefd4b9) and stand nearer the approved room's: of the nine
+   numbers read in twelve panes one is short, the grain, 0.173 where 0.18 was asked, taken as it is. The sash's
+   pale line at a pane's head and foot was mended (fd826b4) and holds its bars at the first view, lit, lamps out
+   and tree dark; at Low and Medium the line at a pane's foot reads 3.23 by the page's own frame where the first
+   view's bar ends at 3.1, told and not met, and waits for the quality hours. The line at a pane's left side
+   was not to move with that mend and did not: 7.84 lit, and 7.89 with the lamps out before it and after. All
+   MEASURED, first-view.md; the window's tool enlarges ours to 2752 wide before it measures.
 
 ## The far half of the room (Decision (281) point 4)
 
@@ -58,5 +72,7 @@ out alike, since the lamps do not move the camera):
 ## Not done for this draft
 
 No view was drawn for it. The kept views are not retaken (they wait until the batch stands on main). Low and
-Medium were not read again. Points 4, 5, 7 and 8 are carried from the standing list as they were last told and
-want a fresh read before the line is sent.
+Medium were not read again but for the window (point 10). Points 4, 5 and 8 are carried from the standing list
+as they were last told and want a fresh read before the line is sent. Points 7 and 10 were restated on Dec 14
+at head 77eaa02 from that night's reads; the rest of this draft still stands on head 6b8ba23 and was not read
+again.
