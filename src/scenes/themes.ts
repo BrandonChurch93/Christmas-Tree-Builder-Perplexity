@@ -87,3 +87,11 @@ export function themeDesign(themeId: string, cat: Catalogue, defaults: Defaults,
 export function firstView(cat: Catalogue, defaults: Defaults, seed: number): Design {
   return themeDesign(defaults.theme, cat, defaults, seed);
 }
+
+/**
+ * The view the live page opens on (the lead's decision (332), point 4): the first view with its garland off. The
+ * ornaments hang where the first view hangs them, clear of the garland's lay, so putting the garland on moves none.
+ */
+export function visitorsFirstView(cat: Catalogue, defaults: Defaults, seed: number): Design {
+  return { ...firstView(cat, defaults, seed), garland: null };
+}

@@ -8,7 +8,7 @@ import { Renderer } from './core/renderer';
 import { createTestScene } from './scenes/testScene';
 import { createBlockout } from './scenes/blockout';
 import type { AppScene } from './scenes/scene';
-import { firstView } from './scenes/themes';
+import { firstView, visitorsFirstView } from './scenes/themes';
 import { createLevelMeter, pixelRatioFor } from './scenes/levels';
 import { busyFromAddress } from './ui/busy';
 import { frameFormat } from './ui/photo';
@@ -112,7 +112,9 @@ function start(): void {
     // A link and the saved copy are coded against the whole catalogue; what such a design holds off the list falls
     // on the list as the store takes it (`releaseFall`, then the repair against the catalogue the page was handed).
     const from = startingDesign({ hash: location.hash, storage }, whole, config.defaults, hang);
-    if (from.source !== 'first') firstDesign = from.design;
+    // With no link and no saved copy the page opens on the first view with its garland off (decision (332), point
+    // 4); a page with no interface (capture, autopilot, probe, the film) keeps the first view whole.
+    firstDesign = from.source !== 'first' ? from.design : visitorsFirstView(cat, config.defaults, config.seed);
     store = createDesignStore(firstDesign, {
       catalogue: cat,
       codes: whole,

@@ -2895,8 +2895,9 @@ async function releaseSeen() {
         check(`release, ${size}, ${step}: the panel offers the listed entries alone`, wrong.length === 0, wrong.length ? wrong.join('; ') : `${held || 'no row of the list'}${others ? `; beside them ${others}` : ''}${Object.keys(got.sliders).length ? `; sliders ${Object.entries(got.sliders).map(([a, v]) => `${a} ${v[0]} to ${v[1]}`).join(', ')}` : ''}`);
         overs.push(`${step}: ${got.over.join(' and ') || 'nowhere'}`);
         if (step === 'Garland') {
-          // The garland may be none, so its one tile works as on and off ((310), point 4): a press takes the beads off,
-          // a second brings them back, the drape and the rows as they were.
+          // The garland may be none, so its one tile works as on and off ((310), point 4). The page opens with the
+          // garland off ((332), point 4): a press puts the beads on, a second takes them off again, the drape and the
+          // rows as they were.
           const worn = () => page.evaluate(() => ({
             on: [...document.querySelectorAll('#content [data-a="garland"]')].map((b) => `${b.dataset.v} ${b.getAttribute('aria-pressed')}`).join(', '),
             head: document.querySelector('#content .sec-h .sec-r')?.textContent ?? '',
@@ -2911,8 +2912,8 @@ async function releaseSeen() {
           await page.click(`#content [data-a="garland"][data-v="${one}"]`);
           await page.waitForTimeout(700);
           const back = await worn();
-          check(`release, ${size}, Garland: the one tile works as on and off, a press takes ${one} off and a second brings it back, drape and rows kept`,
-            before.on === `${one} true` && bare.on === `${one} false` && back.on === `${one} true` && bare.drape === before.drape && back.drape === before.drape && bare.rows === before.rows && back.rows === before.rows && bare.head !== before.head && back.head === before.head,
+          check(`release, ${size}, Garland: the page opens with no garland and the one tile works as on and off, a press puts ${one} on and a second takes it off again, drape and rows kept`,
+            before.on === `${one} false` && bare.on === `${one} true` && back.on === `${one} false` && bare.drape === before.drape && back.drape === before.drape && bare.rows === before.rows && back.rows === before.rows && bare.head !== before.head && back.head === before.head,
             `before: ${before.on}, head "${before.head}", ${before.drape}, ${before.rows} rows; pressed: ${bare.on}, head "${bare.head}", ${bare.drape}, ${bare.rows} rows; pressed again: ${back.on}, head "${back.head}", ${back.drape}, ${back.rows} rows`);
         }
         await page.screenshot({ path: `${dir}/${size}-${step.toLowerCase()}.jpg`, type: 'jpeg', quality: 86 });
