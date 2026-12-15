@@ -353,3 +353,35 @@ describe('the gold star\'s metal as variant 3', () => {
     expect(S.punch.grouped).toBeLessThanOrEqual(1);
   });
 });
+
+describe('the punch\'s grain (decision (408))', () => {
+  it('is never nothing: on the sleeve the pattern\'s two coordinates are the same at every corner, and no smoothstep\'s edges may meet', () => {
+    // The pattern is laid by `position . brush` and the distance from the ridge (at, in src/world/trim/starMetal.ts).
+    // The sleeve's brush runs round it, so the first is 0 at each of its corners, and the second is one number:
+    // their change over a pixel is 0 there, and the hole's edge would ease between sized - 0 and sized + 0.
+    for (const size of SIZES) {
+      const s = starShape(size, 0);
+      let corners = 0;
+      let far: number | null = null;
+      for (let c = 0; c < s.piece.length; c += 1) {
+        if (s.piece[c] !== 1) continue;
+        corners += 1;
+        const along = s.positions[c * 3]! * s.brush[c * 3]! + s.positions[c * 3 + 1]! * s.brush[c * 3 + 1]! + s.positions[c * 3 + 2]! * s.brush[c * 3 + 2]!;
+        expect(Math.abs(along)).toBeLessThan(1e-6);
+        far ??= s.ridge[c * 4 + 3]!;
+        expect(s.ridge[c * 4 + 3]).toBe(far);
+      }
+      expect(corners).toBeGreaterThan(0);
+    }
+    const text = readFileSync(new URL('../src/world/trim/starMetal.ts', import.meta.url), 'utf8');
+    expect(text).toContain('float grain = max(max(fwidth(at.x), fwidth(at.y)), 1e-6);');
+    // The guard stands before every line that reads the grain, and the two edges that are made of it are these.
+    const lines = text.split('\n');
+    const guard = lines.findIndex((l) => l.includes('float grain = max(max('));
+    lines.forEach((l, k) => { if (/\bgrain\b/.test(l) && !/^\s*\/\//.test(l) && k !== guard && /smoothstep/.test(l)) expect(k).toBeGreaterThan(guard); });
+    expect(text).toContain('smoothstep(sized - grain, sized + grain, from)');
+    expect(text).toContain('smoothstep(sized, sized + grain, from)');
+    // A hole is 0.1 to 0.2 of a step in radius, so the guard is far under it and far over a float's own step there.
+    expect(S.punch.size * (1 - S.punch.sizes)).toBeGreaterThan(1e-6 * 1e4);
+  });
+});

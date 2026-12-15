@@ -26,6 +26,86 @@ export function wholeQuery(query = '') {
 }
 
 /**
+ * The look word that names the stand-ins whole (src/core/lookSettings.ts, LOOK_PLAIN). THE FLIP (decision (336)):
+ * once a live page with no look word opens on the real units, a tool that means the stand-ins says so.
+ */
+export const PLAIN_WORD = 'look=plain';
+
+/**
+ * A query that says its look. One that names a look is left as written; one with no look word, or with an empty
+ * one, gets look=plain, once, before a design's code where the query ends in one (#d=...).
+ */
+export function plainQuery(query = '') {
+  const text = String(query);
+  const at = text.indexOf('#');
+  const words = (at < 0 ? text : text.slice(0, at)).split('&').filter((w) => w !== '');
+  if (words.some((w) => w.startsWith('look=') && w.length > 'look='.length)) return text;
+  return [...words.filter((w) => w !== 'look' && w !== 'look='), PLAIN_WORD].join('&') + (at < 0 ? '' : text.slice(at));
+}
+
+/**
+ * THE SWAY (decision (399)): a live page left alone for 6 s sways up to 2 degrees to each side, once round in 24 s
+ * (src/app/easing.ts), and a hand on it puts the sway out over half a second. A tool that presses a place it read
+ * from the page waits first, on the page's own frames and not on the wall, until the view's turn reads the turn it
+ * asked on two frames in a row. STEADY_FRAMES is the limit; past it the tool fails loudly.
+ */
+export const STEADY_FRAMES = 240;
+/** How near the asked turn a frame's turn must read, in degrees: a glide lands on its aim, so this is a float's room. */
+export const STEADY_DEG = 0.001;
+
+/**
+ * The turns read frame by frame, in degrees: the count of frames after which the asked turn had been read on two
+ * frames in a row, or 0 where it never was. Round the circle: 359.9995 reads as 0. It is run inside the page too, by
+ * its own text, so it names nothing outside itself.
+ */
+export function steadyAt(turns, asked, within) {
+  const near = (t) => Math.abs(((((t - asked) % 360) + 540) % 360) - 180) <= within;
+  for (let n = 2; n <= turns.length; n += 1) if (near(turns[n - 1]) && near(turns[n - 2])) return n;
+  return 0;
+}
+
+/** What a tool says when the view did not come to the asked turn: loud, with what was asked, what was read and where. */
+export function steadyFailed(asked, read, frames, doing) {
+  return `THE VIEW DID NOT REST ON THE ASKED TURN: asked ${Number(asked).toFixed(3)} degrees, read ${Number(read).toFixed(3)} after ${frames} frames, during ${doing}. A live page left alone sways (src/app/easing.ts); no place was read and nothing was pressed.`;
+}
+
+/**
+ * Where a press on a hung ornament went, for a line's detail. `by` is 0 at its hang point's place, the pixels from
+ * it where a neighbour's ball covers that place, and -1 where the scene picks the ornament nowhere within reach.
+ */
+export function pressSaid(at, got) {
+  if (!got) return `the ornament on ${at} has no place on the picture`;
+  const where = got.by === 0 ? 'its hang point' : got.by > 0 ? `${got.by} px from its hang point, which a neighbour covers` : 'its hang point: the scene picks it nowhere within 48 px';
+  return `the ornament on ${at} pressed at ${got.x.toFixed(0)}, ${got.y.toFixed(0)}, ${where}`;
+}
+
+/** The words of an address, in their order: what stands between the ? and the #. */
+const wordsOf = (address) => (String(address).split('#')[0].split('?')[1] ?? '').split('&').filter(Boolean);
+const isLook = (word) => word === 'look' || word.startsWith('look=');
+
+/**
+ * The Real units switch pressed on, read from two addresses: the one the page stood at and the one it loaded.
+ * look=all stands last, in the place of any look word the address held, and every other word is kept in its order.
+ */
+export function unitsPressedOn(from, to) {
+  return JSON.stringify(wordsOf(to)) === JSON.stringify([...wordsOf(from).filter((w) => !isLook(w)), 'look=all']);
+}
+
+/**
+ * The switch pressed off again, read from the address the walk started from (the stand-ins) and the one the page
+ * loaded. Every other word is kept; the look word is taken off where a page with no look word opens on the
+ * stand-ins, and is look=plain where such a page opens real (THE FLIP, decision (336)). `written` says which.
+ */
+export function unitsPressedOff(start, back) {
+  const look = wordsOf(back).filter(isLook);
+  const written = look.length === 0 ? 'taken off' : look.length === 1 && look[0] === PLAIN_WORD ? PLAIN_WORD : look.join('&');
+  const rest = (address) => JSON.stringify(wordsOf(address).filter((w) => !isLook(w)));
+  const path = (address) => String(address).split('?')[0].split('#')[0];
+  const ok = (written === 'taken off' || written === PLAIN_WORD) && rest(back) === rest(start) && path(back) === path(start) && (String(back).split('#')[1] ?? '') === (String(start).split('#')[1] ?? '');
+  return { ok, written };
+}
+
+/**
  * What a built page holds, read from the text of its scripts: whether the two review controls are in it (the holder
  * they are mounted in, hud-review, is made nowhere else) and whether the address word list is read in it.
  */
@@ -47,11 +127,14 @@ export function buildWords(kind) {
  * page is asked for the whole catalogue and must hold it. A capture, autopilot or probe page is opened as written:
  * those pages hold the whole catalogue in every build. With `whole` false the live page is opened as a visitor
  * meets it, with no word, and must hold the release list.
+ * THE FLIP (decision (336)): the tools were written on the stand-ins, so the live page asked for the whole
+ * catalogue also says its look: look=plain where the tool names none (plainQuery). The visitor's page says no
+ * look word either: it opens as the build's own lay has it.
  */
 export function openWhole(open, { whole = true, stop = (line) => { console.error(line); process.exit(1); } } = {}) {
   return async (options = {}) => {
     if ((options.mode ?? 'capture') !== 'live') return open(options);
-    const cap = await open(whole ? { ...options, query: wholeQuery(options.query) } : options);
+    const cap = await open(whole ? { ...options, query: wholeQuery(plainQuery(options.query)) } : options);
     const held = await cap.page.evaluate(() => document.body.dataset.list ?? null);
     if (held !== (whole ? 'whole' : 'release')) {
       await cap.close();

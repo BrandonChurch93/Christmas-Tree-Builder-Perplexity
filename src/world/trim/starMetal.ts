@@ -150,7 +150,9 @@ void main() {
   // says which way from the ridge this face lies, for the lean of a hole's rim.
   float side = sign(dFdx(vAt.y) * dFdx(vRidge.w) + dFdy(vAt.y) * dFdy(vRidge.w));
   vec2 at = vec2(vAt.x, vRidge.w) * uPunch.x;
-  float grain = max(fwidth(at.x), fwidth(at.y));
+  // Never nothing (decision (408)): on the sleeve both of these are the same at every corner, so their change over a
+  // pixel is 0 there, and a smoothstep whose two edges meet is undefined. On a face the grain is far over this.
+  float grain = max(max(fwidth(at.x), fwidth(at.y)), 1e-6);
   float told = 1.0 - smoothstep(uPunchOn.z, uPunchOn.w, grain);
   float row = floor(at.y);
   float step_ = at.x + 0.5 * mod(row, 2.0);
