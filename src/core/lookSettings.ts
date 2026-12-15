@@ -72,8 +72,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * fans of the lower boughs (lookSettings.fraser.slim): a long shoot's needles shorter, and small shoots of the
  * drawing's own between the shoots. Its lines stand with its numbers there. Low does not move by a pixel; at
  * Medium and High the fir carries 12,721 far cards more, and no draw call is added.
+ * The twenty-second and the twenty-third, by decision (593), point 3: `spread` and `tips`, the pair that makes a
+ * lamp's near light on the fir tighter (lookSettings.fraser.spreadTrial and tipsTrial). Their lines stand with
+ * their numbers there. Low does not move by a pixel: the near light is not drawn there. At Medium and High no
+ * triangle, no draw call, no uniform and no texture read is added. `tight` stays a trial by its own name.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1509,13 +1513,13 @@ export const lookSettings = {
      */
     tightTrial: { near: 0.4 },
     /**
-     * The look word `spread` (a trial and off, not under all: decision (583)): the least share of a lamp's near
+     * The look word `spread` (a trial of decision (583), on with the word all by decision (593)): the least share of a lamp's near
      * light a place of the fir takes under the word facet, in place of facetTrial.low. The mean over many places
      * stays; fewer places take more. It does nothing without the word facet.
      */
     spreadTrial: { low: 0.25 },
     /**
-     * The look word `tips` (a trial and off, not under all: decision (590)): the other form of a lamp's near
+     * The look word `tips` (a trial of decision (590), on with the word all by decision (593)): the other form of a lamp's near
      * light on a far shoot. The light stood as an even patch to 17 mm about a lamp (the pool's `soft`); the
      * approved has small white points on fine tips. With the word the light falls to half at `soft` of that
      * distance and stands `gain` times as strong at the glass, and a place of the shoot's picture takes it by

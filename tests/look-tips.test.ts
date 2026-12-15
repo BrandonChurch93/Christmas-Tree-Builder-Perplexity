@@ -1,11 +1,12 @@
 // The look word `tips` (decision (590)): the other form of a lamp's near light on a far shoot, a third trial
-// beside `tight` and `spread`, off by itself and under no list. The light falls off nearer the lamp and stands
+// beside `tight` and `spread`, off by itself; on with the word all, and so as the page opens, since decision
+// (593), point 3, together with `spread`. The light falls off nearer the lamp and stands
 // stronger at the glass, and a place of the shoot's picture takes it by its own tone: the light needle tips
 // much, the dark feet and the gaps next to none. Numbers alone: no triangle, draw call, texture read or uniform
 // more at any level; with all three words off the fir's program is made of the same lines as before.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookFromAddress, lookLeftOut, lookOn, lookSearch, lookSettings, setLook } from '../src/core/lookSettings';
 import { facetDefines, tightDefines, tipsAt, tipsDefines } from '../src/world/tree/fraser';
 
 afterEach(() => {
@@ -13,25 +14,48 @@ afterEach(() => {
 });
 
 describe('the look word tips', () => {
-  it('is a trial, off by itself, and no list holds it: the word all does not switch it on', () => {
+  it('is a trial, off by itself and not kept, and stands under the word all as its twenty-third (decision (593))', () => {
     expect(LOOK_TRIALS).toContain('tips');
-    expect(LOOK_WITH_ALL).not.toContain('tips');
     expect(LOOK_KEPT).not.toContain('tips');
     expect(lookOn('tips')).toBe(false);
-    expect(lookAsked(['all'])).not.toContain('tips');
+    expect(LOOK_WITH_ALL).toHaveLength(23);
+    expect(LOOK_WITH_ALL.slice(21)).toEqual(['spread', 'tips']);
+    expect(lookAsked(['all'])).toContain('tips');
+    expect(lookLeftOut(['all', '-tips'])).toEqual(['tips']);
   });
 
   it('draws alone by its own name, and with the other two when all three are typed', () => {
-    const alone = lookAsked(['all', 'tips']);
+    const alone = lookAsked(['fraser', 'tips']);
     expect(alone).toContain('tips');
     expect(alone).not.toContain('tight');
     expect(alone).not.toContain('spread');
-    const paired = lookAsked(['all', 'tips', 'spread']);
+    const paired = lookAsked(['all']);
     expect(paired).toContain('tips');
     expect(paired).toContain('spread');
     expect(paired).not.toContain('tight');
-    const three = lookAsked(['all', 'tight', 'spread', 'tips']);
+    const three = lookAsked(['all', 'tight']);
     for (const word of ['tight', 'spread', 'tips'] as const) expect(three).toContain(word);
+  });
+
+  it('is on with spread as the page opens, tight off; and each is left out by its name with a minus', () => {
+    // A live page whose address has no look word opens as look=all once the flip's constant says so (lookSearch;
+    // LOOK_OPENS_REAL, true on main): told here as true, whatever the constant reads on this branch.
+    expect(lookSearch('', true)).toBe('?look=all');
+    lookFromAddress(lookSearch('', true));
+    expect(lookOn('tips')).toBe(true);
+    expect(lookOn('spread')).toBe(true);
+    expect(lookOn('tight')).toBe(false);
+    expect(tipsDefines()).toEqual({ TIPS: '5.00', TIPS_MID: '1.400', TIPS_SOFT: '0.1225', TIPS_GAIN: '3.000' });
+    expect(facetDefines().FACET_LOW).toBe('0.250');
+    expect(tightDefines()).toEqual({});
+    // The state before decision (593): the same page with the two words left out.
+    for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
+    lookFromAddress('?look=all,-tips,-spread');
+    expect(lookOn('tips')).toBe(false);
+    expect(lookOn('spread')).toBe(false);
+    expect(tipsDefines()).toEqual({});
+    expect(facetDefines().FACET_LOW).toBe('0.550');
+    expect(facetDefines().FACET_RISE).toBe('1.800');
   });
 
   it('leaves the fir\'s program as it was with all three words off', () => {

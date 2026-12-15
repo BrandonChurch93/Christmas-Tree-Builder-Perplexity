@@ -1,11 +1,12 @@
-// The look words `tight` and `spread` (decision (583)): two trials, off by themselves and under no list.
+// The look words `tight` and `spread` (decision (583)): two trials, off by themselves. `tight` is under no list;
+// `spread` is on with the word all since decision (593), point 3.
 // `tight`: on a far shoot the green takes a share of a lamp's own near light and nothing comes through the
 // needles' backs, so a lamp stands tighter. `spread`: the least share of that near light a place of the fir takes
 // under the word facet, so fewer places take more. Numbers alone: no triangle, draw call, texture read or
 // uniform more at any level; with both words off the fir's program is made of the same lines as before.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookLeftOut, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { facetDefines, tightDefines } from '../src/world/tree/fraser';
 
 afterEach(() => {
@@ -13,21 +14,25 @@ afterEach(() => {
 });
 
 describe('the look words tight and spread', () => {
-  it('are trials, off by themselves, and no list holds them: the word all switches neither on', () => {
+  it('are trials and off by themselves; no list holds tight, and spread stands under the word all (decision (593))', () => {
     for (const word of ['tight', 'spread'] as const) {
       expect(LOOK_TRIALS).toContain(word);
-      expect(LOOK_WITH_ALL).not.toContain(word);
       expect(LOOK_KEPT).not.toContain(word);
       expect(lookOn(word)).toBe(false);
-      expect(lookAsked(['all'])).not.toContain(word);
     }
+    expect(LOOK_WITH_ALL).not.toContain('tight');
+    expect(lookAsked(['all'])).not.toContain('tight');
+    expect(LOOK_WITH_ALL).toContain('spread');
+    expect(lookAsked(['all'])).toContain('spread');
+    expect(lookLeftOut(['all', '-spread'])).toEqual(['spread']);
   });
 
   it('draw each alone by its own name, and both when both are typed together', () => {
+    expect(lookAsked(['fraser', 'tight'])).toContain('tight');
+    expect(lookAsked(['fraser', 'tight'])).not.toContain('spread');
+    expect(lookAsked(['fraser', 'spread'])).toContain('spread');
+    expect(lookAsked(['fraser', 'spread'])).not.toContain('tight');
     expect(lookAsked(['all', 'tight'])).toContain('tight');
-    expect(lookAsked(['all', 'tight'])).not.toContain('spread');
-    expect(lookAsked(['all', 'spread'])).toContain('spread');
-    expect(lookAsked(['all', 'spread'])).not.toContain('tight');
     const both = lookAsked(['all', 'tight', 'spread']);
     expect(both).toContain('tight');
     expect(both).toContain('spread');
