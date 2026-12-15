@@ -47,7 +47,7 @@ describe('the stones\' rounded edge', () => {
   it('stands on, with its measures as they were drawn and opened', () => {
     // Decision (549) moved this pin: the mortar's share of the room's light went from 0.7 to 0.8, and the word
     // got a bed and a mortar's colour of its own. The edge's own measures (in, drop, foot, relief) are not moved.
-    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.35, 0.315, 0.28] });
+    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] });
     expect(roomSettings.living.stone.bed).toBe(0.012);
     expect(roomSettings.living.stone.mortar).toEqual([0.196, 0.177, 0.156]);
     // What the word off goes back to is not moved.
@@ -87,7 +87,7 @@ describe('the stones\' rounded edge', () => {
     expect(off.unit).toBe(0);
   });
 
-  it('with the word on fills the joints further up and makes the mortar pale, and off leaves both as they stood (Decision (549))', () => {
+  it('with the word on fills the joints further up and makes the mortar lighter, and off leaves both as they stood (Decision (549))', () => {
     const hearth = plan.boxes.find((b) => b.name === 'hearth')!;
     const mortar = (on: boolean): { size: THREE.Vector3; colour: number[]; meshes: number } => {
       const was = word.on;
@@ -131,7 +131,7 @@ describe('the stones\' rounded edge', () => {
     // least share off the wall, and its edge falls by drop at the most.
     expect(set.rounded.bed).toBeGreaterThan(set.bed);
     expect(set.rounded.bed + 0.004).toBeLessThan(set.relief * set.proud[0] - set.rounded.drop[1]);
-    // Pale, and no paler than a lime mortar: each part lighter than it stood and under a half.
+    // Lighter, and no lighter than a lime mortar: each part lighter than it stood and under a half.
     for (let k = 0; k < 3; k++) {
       expect(set.rounded.mortar[k]!).toBeGreaterThan(set.mortar[k]!);
       expect(set.rounded.mortar[k]!).toBeLessThan(0.5);

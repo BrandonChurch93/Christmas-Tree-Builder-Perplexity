@@ -291,22 +291,26 @@ export const roomSettings = {
        * the mortar keeps down in the joint (stone.bedLight is 0.45), so the joint shows the mortar's own tone.
        * relief: how strongly the measured material's normal turns a stone's (stone.map.relief is 1), so a flat
        * face is rough under a low light as a cleft rock face is.
-       * bed and mortar, Decision (549): the joints filled further up and the mortar pale, as the approved room's.
+       * bed and mortar, Decision (549): the joints filled further up and the mortar lighter, as the approved room's.
        * bed: how far the mortar's face stands off the wall's face with the word on (stone.bed is 0.012): the
        * stones stand where they stood and only the mortar comes forward between them, so a stone's side shows
        * about half as tall. mortar: the mortar's colour with the word on (stone.mortar is 0.196, 0.177, 0.156).
        * With these two the mortar's share of the room's light, bedLight, went from 0.7 to 0.8.
-       * Why: at the hero lens the approved room's mortar is lit, a grey band at the level of the stones beside
-       * it (the middle of 8 places picked by hand 1.02 of the stones beside them lit, 1.07 with the lamps out)
-       * with a thin shade line on one side; ours stood at 0.24 of its stones all round each stone, a dark ring.
+       * Why: at the hero lens the approved room's mortar is lit, a grey band near the level of the stones beside
+       * it with a thin shade line on one side; ours stood at 0.24 of its stones all round each stone, a dark
+       * ring. Three reads. The second had the mortar at 0.35, 0.315, 0.28: its greyest tenth of dots stood at
+       * 1.03 of the box lit where the approved's stands at 0.83, a pale net by eye. The third, kept, is this
+       * colour, darker and a little warmer: the greyest tenth at 0.81 lit (0.83) and 0.65 with the lamps out
+       * (0.73).
        * MEASURED there in one box of the breast over the mantel, each dot over the middle of the 41 by 41 about
-       * it, the approved first: dots under 0.6, 14.6 in 100, ours 20.9 before and 14.8 now; of them those in a
-       * patch 3 dots broad, 8.8, 14.3 and 5.6; under half, 9.9, 15.3 and 9.1; the box's level 0.0697, 0.0610 and
-       * 0.0693; ours' mortar over its stones 0.24 before and 0.88 now. With the lamps out: under 0.6, 16.8, 25.7
-       * and 21.0; broad, 11.2, 19.5 and 12.6; the level 0.0370, 0.0355 and 0.0428. Not reached: with the lamps
-       * out the box stands 1.16 times the approved's and its darkest dots are darker (the 5th of the shares
-       * 0.202 on 0.279); the approved's band of mortar is broader than ours, 8 to 12 dots on 3 to 5. */
-      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.35, 0.315, 0.28] as Rgb },
+       * it, the approved first: dots under 0.6, 14.6 in 100, ours 20.9 before and 12.9 now; of them those in a
+       * patch 3 dots broad, 8.8, 14.3 and 4.5; under half, 9.9, 15.3 and 7.6; the box's level 0.0697, 0.0610 and
+       * 0.0653; ours' mortar over its stones 0.24 before and 0.63 now. With the lamps out: under 0.6, 16.8, 25.7
+       * and 19.1; broad, 11.2, 19.5 and 11.5; the level 0.0370, 0.0355 and 0.0398. Not reached: lit, ours now
+       * has fewer deep shade lines than the approved (the 1st of the shares 0.256 on 0.148); with the lamps out
+       * its darkest dots are darker (the 5th 0.222 on 0.279); the approved's band of mortar is broader than
+       * ours, 8 to 12 dots on 3 to 5, and its stones are larger and rounder. */
+      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] as Rgb },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
       /** The wall stones are one warm family, as the approved room's, and differ in light more than in hue: each
@@ -1510,8 +1514,8 @@ export const roomSettings = {
        * bed: the mortar's share of what the stone takes of a candle, down in its hollow: it takes the stone's
        * share and then this, so 0.225 of a candle's whole light (of the room's light it keeps
        * stone.rounded.bedLight). It stood at 0.2 while the mortar was dark; with the joints filled and the
-       * mortar pale (stone.rounded, Decision (549)) it is 0.45, so the mortar under the candles stands near its
-       * stones as it does up the breast (0.85 of them in the box's lowest third, 0.93 in its top third). The
+       * mortar lighter (stone.rounded, Decision (549)) it is 0.45, so the mortar under the candles stands by its
+       * stones as it does up the breast (0.60 of them in the box's lowest third, 0.66 in its top third). The
        * stone's own take of a candle (share, reach, turned) is not moved. */
       onStone: { share: 0.5, reach: 0.21, turned: 0.1, bed: 0.45 },
       flame: [1.0, 0.78, 0.4] as Rgb,
