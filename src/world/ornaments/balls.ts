@@ -291,12 +291,24 @@ export function lacquerOf(colour: Rgb, finish: string = 'Mirror'): [number, numb
   const hue: Rgb = own ? own.hue : [colour[0] / most, colour[1] / most, colour[2] / most];
   // The glitter's value (ornamentSettings.glitter.value): the colour's greatest part over the measure's, raised to
   // the power. The measure's own colour stands at 1 exactly; a colour with a listed hue is not weighed.
+  // A colour darker than the measure (ornamentSettings.glitter.value.dark): a gentler power, and the flake's
+  // white weighed with the lacquer, taken off each part and never under nothing, so that the dark ball keeps
+  // its hue (decision (436), point 2).
+  const V = ornamentSettings.glitter.value;
   let value = 1;
+  let white = 0;
   if (finish === 'Glitter' && !own && flakeValueOn()) {
     const over = most / valueMeasure;
-    if (Math.abs(over - 1) >= 1e-4) value = pow(over, ornamentSettings.glitter.value.power);
+    if (Math.abs(over - 1) >= 1e-4) {
+      value = pow(over, over < 1 ? V.dark.power : V.power);
+      if (over < 1) white = V.dark.white * (1 - value);
+    }
   }
-  return [L.gain * pow(hue[0], L.power) * value, L.gain * pow(hue[1], L.power) * value, L.gain * pow(hue[2], L.power) * value];
+  const part = (k: 0 | 1 | 2): number => {
+    const weighed = L.gain * pow(hue[k], L.power) * value;
+    return white > 0 ? Math.max(0, weighed - white) : weighed;
+  };
+  return [part(0), part(1), part(2)];
 }
 
 /** A ball's number is a whole number times this: the drawing takes the whole number back out of it. */

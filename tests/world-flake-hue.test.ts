@@ -85,19 +85,34 @@ describe('the pale glitter', () => {
     const measure = Math.max(...new THREE.Color(V.of).toArray());
     for (const name of Object.keys(HEX)) {
       if (name === 'Red' || name === 'Gold') continue;
-      const weigh = (Math.max(...new THREE.Color(HEX[name]!).toArray()) / measure) ** V.power;
-      of(name).forEach((part, k) => expect(part, name).toBeCloseTo(before[name]![k]! * weigh, 9));
+      const over = Math.max(...new THREE.Color(HEX[name]!).toArray()) / measure;
+      // A colour lighter than the measure is weighed whole; a darker one by the gentler power, and the flake's
+      // white share of what the weight takes off comes from each part, never under nothing (decision (436)).
+      const weigh = over ** (over < 1 ? V.dark.power : V.power);
+      const white = over < 1 ? V.dark.white * (1 - weigh) : 0;
+      of(name).forEach((part, k) => expect(part, name).toBeCloseTo(Math.max(0, before[name]![k]! * weigh - white), 9));
+      for (const part of of(name)) expect(part, name).toBeGreaterThanOrEqual(0);
     }
     // A dark colour stands under the red and a light one over it; Pearl over Silver.
     const weight = (name: string): number => Math.max(...of(name)) / Math.max(...before[name]!);
-    expect(weight('Burgundy')).toBeGreaterThan(0.5);
-    expect(weight('Burgundy')).toBeLessThan(0.65);
+    for (const name of ['Burgundy', 'Forest', 'Navy']) {
+      expect(weight(name), name).toBeGreaterThan(0.3);
+      expect(weight(name), name).toBeLessThan(0.75);
+      // The dark lacquer is deeper in its own hue than the unweighed one: its least part falls by more than its greatest.
+      expect(Math.min(...of(name)) / Math.max(...of(name)), name).toBeLessThan(Math.min(...before[name]!) / Math.max(...before[name]!));
+      // The hue's order of parts is kept.
+      const rank = (parts: readonly number[]): number[] => [0, 1, 2].sort((a, b) => parts[a]! - parts[b]!);
+      expect(rank(of(name)), name).toEqual(rank(before[name]!));
+    }
     expect(weight('Navy')).toBeLessThan(weight('Burgundy'));
     expect(weight('Silver')).toBeGreaterThan(1.1);
     expect(weight('Pearl')).toBeGreaterThan(weight('Silver') + 0.15);
     expect(weight('Pearl')).toBeLessThan(1.5);
     // The power is over zero and the measure is a colour with light in it: no power of a number under zero.
     expect(V.power).toBeGreaterThan(0);
+    expect(V.dark.power).toBeGreaterThan(0);
+    expect(V.dark.power).toBeLessThanOrEqual(V.power);
+    expect(V.dark.white).toBeGreaterThanOrEqual(0);
     expect(measure).toBeGreaterThan(0);
     // No other finish is weighed.
     for (const finish of ['Mirror', 'Satin', 'Mercury']) {

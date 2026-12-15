@@ -614,13 +614,17 @@ export const ornamentSettings = {
    * Blush at hue 15 (a copper). own: under pale[0] the flake's hue is the lacquer's own, this many times over
    * white (white alone, a first read, left Ice Blue at hue 165 and Blush at 8 under the door's warm light).
    * value (the word -flakevalue takes it off): the lacquer is weighed by its colour's greatest part over that of
-   * the colour `of` (the catalogue's red, which so stands at 1 and is not moved), raised to `power`: Burgundy
-   * 0.57, Navy 0.43, Forest 0.48; Silver 1.18, Ice Blue 1.25, Champagne 1.30, Blush 1.30, Pearl 1.40. A colour
-   * with a listed hue of its own (the gold) is not weighed.
+   * the colour `of` (the catalogue's red, which so stands at 1 and is not moved), raised to `power`: Silver
+   * 1.18, Ice Blue 1.25, Champagne 1.30, Blush 1.30, Pearl 1.40. A colour with a listed hue of its own (the gold)
+   * is not weighed. value.dark (decision (436), point 2): a colour darker than the measure is weighed by the
+   * gentler `power` (Burgundy 0.71, Forest 0.64, Navy 0.61), and `white` times what the weight takes off is taken
+   * from each part of the lacquer, never under nothing: the flake's white share is not the lacquer's, so a plain
+   * weight left it standing and Navy drew near black with grey flakes (at the door hue 253, saturation .09, where
+   * the unweighed row read 232 and .155), Forest a little yellow (104 where 116).
    */
   glitter: {
     lacquer: { power: 0.6, gain: 0.9, hues: [{ of: '#C9A24B', hue: [1.32, 0.43, 0.105] as Rgb }] }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.19, spark: 0.9, grain: 0.75,
-    copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74], pale: [0.4, 0.65] as readonly [number, number], own: 1.2, value: { of: '#B3121E', power: 0.5 },
+    copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74], pale: [0.4, 0.65] as readonly [number, number], own: 1.2, value: { of: '#B3121E', power: 0.5, dark: { power: 0.3, white: 0.25 } },
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
