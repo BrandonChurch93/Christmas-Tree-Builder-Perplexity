@@ -160,7 +160,23 @@ export interface TreePool {
   readonly far: { bytes: number; made: number; cells: readonly [number, number, number] };
   /** Brings colours and shown bulbs up to this frame. Costs nothing when nothing changed. */
   sync(): void;
+  /**
+   * Whether the frame about to be drawn is a film frame or a still (true: nothing waits, the far light is made the
+   * moment it is stale) or a frame of the live page (false: the far light may rest while the amount moves, see
+   * lookSettings.lights.farRest). Never told, it is true.
+   */
+  setWhole(on: boolean): void;
+  /** True while the far light of the amount before is shown and the new one waits for the amount to rest. */
+  readonly farWaits: boolean;
   dispose(): void;
+}
+
+/** The clock the far light rests by, in milliseconds: the page's own, or none where there is no page clock. */
+let restClock: (() => number) | null = typeof performance !== 'undefined' && typeof performance.now === 'function' ? () => performance.now() : null;
+
+/** Another clock for the far light's rest, or none (null): with none the far light never waits. The tests give their own. */
+export function setFarClock(next: (() => number) | null): void {
+  restClock = next;
 }
 
 function cellsTexture(data: Float32Array, nx: number, ny: number, nz: number): THREE.Data3DTexture {
@@ -434,6 +450,28 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
   let farBytes = 8;
   let farMade = 0;
   let farCells: [number, number, number] = [1, 1, 1];
+  // The far light at rest (decision (361), point 7; lookSettings.lights.farRest). A strand of 800 takes the far
+  // light a tenth of a second and more to make, and a hand that drags the amount passes stop after stop: made at
+  // each, the page stood still at each. On a frame of the live page a change of the strands finds the far light
+  // that stands kept as it stood (its picture, its level and the rule it was made by); the lamps and their near
+  // light are the new strand's at once, and the far light is made once, when `ms` have passed with no further
+  // change. Every film frame and still is made at once, as ever (setWhole), and so is the first strand on a tree,
+  // a strand of another colour, and a change of the tree's level to or from the one that reads no lamp: no kept
+  // picture depends on the clock.
+  let whole = true;
+  // A strand came or went since the far light was made; and since the last frame.
+  let farLaid = false;
+  let farNew = false;
+  // The level of the far light that stands, and the amount it was made for, kept while the new one waits.
+  let farKept = 0;
+  let farOf = amount;
+  let farWaits = false;
+  let changedAt = 0;
+  let readAt = NaN;
+  let stood = 0;
+  // The hue of the lamps the far light that stands was made with, and whether the lamps laid last are of it.
+  let farHue: [number, number, number] = [0, 0, 0];
+  let alike = false;
   const told = (): void => {
     uniforms.uBulbPool.value.w = total > 0 ? reads : 0;
     let from = Infinity;
@@ -449,7 +487,9 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     const back = pools ? pools.far : 1;
     uniforms.uBulbPool.value.x = amount.strength * (pools ? pools.strength : 1);
     uniforms.uBulbThin.value = pools ? 1 / pools.fade : 0;
-    uniforms.uFarShape.value.set(FAR.core * FAR.core, 1 / amount.far.fade, 1 / (amount.far.reach * amount.far.reach), amount.strength * P.soft * P.soft * back);
+    // While the far light of the amount before is shown, it is read by the rule it was made by.
+    const by = farWaits ? farOf : amount;
+    uniforms.uFarShape.value.set(FAR.core * FAR.core, 1 / by.far.fade, 1 / (by.far.reach * by.far.reach), by.strength * P.soft * P.soft * back);
     uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale * back : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
     // The warm pool (the look word `warm`; the needles' shader alone reads it): where a place reads lamps of its
     // own, what a lamp's near light on a needle is multiplied by and the share of the far light a needle takes.
@@ -498,8 +538,55 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
       farCells = made.n;
       farMade += 1;
       farStale = false;
+      farLaid = false;
+      farOf = amount;
+      farHue = hueOf(mean);
     }
     farScale = sum / farSum;
+  };
+  // While the new far light waits: the one that stands at the level it stood at, or nothing when every bulb is dark.
+  const farHeld = (): void => {
+    let lit = false;
+    for (let i = 0; i < total && !lit; i += 1) lit = lumaOf(data[i * 8 + 4]!, data[i * 8 + 5]!, data[i * 8 + 6]!) > 1e-6;
+    farScale = lit ? farKept : 0;
+  };
+  // The lit bulbs' colour together, as a hue: for telling a change of the amount from a change of the colour.
+  const hueOf = (sum: readonly number[]): [number, number, number] => {
+    const l = lumaOf(sum[0]!, sum[1]!, sum[2]!);
+    return l > 1e-9 ? [sum[0]! / l, sum[1]! / l, sum[2]! / l] : [0, 0, 0];
+  };
+  // Whether the lamps that stand now are of the colour the far light that stands was made with: only then is it
+  // kept. Another colour's far light under the new lamps would be a wrong picture and not an old one.
+  const farAlike = (): boolean => {
+    const sum = [0, 0, 0];
+    for (let i = 0; i < total; i += 1) for (let a = 0; a < 3; a += 1) sum[a] += data[i * 8 + 4 + a]!;
+    const now = hueOf(sum);
+    // No lamp lit: nothing is shown of the far light, whatever its colour.
+    if (now[0] + now[1] + now[2] === 0) return true;
+    for (let a = 0; a < 3; a += 1) if (Math.abs(now[a]! - farHue[a]!) > FAR.hue) return false;
+    return true;
+  };
+  // Whether the far light waits (see above). The parts of the tree ask in turn, many times a frame: the clock is
+  // read only on a frame of the live page, and only while a far light stands that can be kept.
+  const farRests = (): boolean => {
+    const fresh = farNew;
+    farNew = false;
+    if (!farLaid || !farStale) return false;
+    const clock = whole ? null : restClock;
+    const ms = lookSettings.lights.farRest.ms;
+    if (!clock || !(ms > 0) || farMade === 0 || !(farKept > 0) || total === 0) return false;
+    if (fresh) alike = farAlike();
+    if (!alike) return false;
+    const now = clock();
+    if (fresh) {
+      changedAt = now;
+      stood = 0;
+    } else if (now === readAt) stood += 1;
+    else stood = 0;
+    readAt = now;
+    // A clock that runs back or stands is no live page's: nothing waits by it. One that stands is known by so
+    // many askings in a row with the same reading, more than the parts of a tree ask in several frames.
+    return now >= changedAt && now - changedAt < ms && stood < lookSettings.lights.farRest.stands;
   };
   // The bulbs' places and the cells are made again whenever a strand comes or goes.
   const lay = (): void => {
@@ -525,7 +612,11 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
         places[(h.first + i) * 4 + 3] = s.bulbs[i * h.source.floats + 3]!;
       }
     }
+    // The far light that stands is kept by its level, for a frame of the live page while the amount moves.
+    if (!farStale && farMade > 0) farKept = farScale;
     farStale = true;
+    farLaid = true;
+    farNew = true;
     farScale = 0;
     const made = poolCells(places, total, P.reach, P.cell);
     cells = made.n[0] * made.n[1] * made.n[2];
@@ -570,7 +661,11 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     setDetail(detail) {
       const now = poolReads(detail);
       // Where a place reads no bulb of its own the far light holds the whole light: it is made again for that.
-      if ((now === 0) !== (reads === 0)) farStale = true;
+      // At once, whatever the amount does: the far light that stands is of the other kind.
+      if ((now === 0) !== (reads === 0)) {
+        farStale = true;
+        farLaid = false;
+      }
       reads = now;
       told();
     },
@@ -603,8 +698,16 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
       }
       if (changed) uniforms.tBulbs.value.needsUpdate = true;
       // Made again too when the level went to or from the one that reads no bulb, once it has been made at all.
-      if (changed || (farStale && farMade > 0)) farFollows();
+      farWaits = farRests();
+      if (farWaits) farHeld();
+      else if (changed || (farStale && farMade > 0)) farFollows();
       told();
+    },
+    setWhole(on) {
+      whole = on;
+    },
+    get farWaits() {
+      return farWaits;
     },
     dispose() {
       held.length = 0;

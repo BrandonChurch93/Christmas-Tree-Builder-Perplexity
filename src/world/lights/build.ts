@@ -25,6 +25,12 @@ export interface Bulbs extends StandInBulbs {
   readonly draws: number;
   /** The share of the strand that is drawn now, as setShown was last told: from, and up to but not, to. */
   readonly range: readonly [number, number];
+  /**
+   * Whether the frame about to be drawn is a film frame or a still (true) or a frame of the live page (false):
+   * told false, the far light of the tree's lamps rests while the amount moves (lookSettings.lights.farRest).
+   * Never told, nothing waits. The stand-in's points, which light no needle, have none.
+   */
+  setWhole?(on: boolean): void;
 }
 
 export interface BulbsAsk {
@@ -1169,6 +1175,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       range: { get: () => range, enumerable: true },
       triangles: { value: plain.triangles + (wire ? wire.triangles : 0), enumerable: true },
       setShown: { value: (from: number, to: number) => { range = [from, to]; setShown(from, to); wire?.setShown(from, to); }, enumerable: true },
+      setWhole: { value: (on: boolean) => pool.setWhole(on), enumerable: true },
       dispose: { value: () => { held.remove(); wire?.dispose(); own?.lit.dispose(); own?.sky.dispose(); dispose(); }, enumerable: true },
     }) as Bulbs;
   }
@@ -1481,6 +1488,9 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     },
     setTime(t, motion, level = 1) {
       tell(t, motion, level);
+    },
+    setWhole(on) {
+      pool.setWhole(on);
     },
     dispose() {
       held.remove();

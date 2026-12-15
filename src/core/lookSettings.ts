@@ -589,6 +589,16 @@ export const lookSettings = {
      */
     pools: { fade: 0.04, far: 0.5, strength: 3 },
     /**
+     * The far light at rest (decision (361), point 7). On a frame of the live page that the scene has told the
+     * pool is no still (setWhole(false) of the strand's bulbs; untold, nothing waits), a change of the strands
+     * leaves the far light of the amount before standing and makes the new one once, when no further change has
+     * come for `ms` milliseconds: the hand that drags the amount is not made to wait a tenth of a second at each
+     * stop it passes. The lamps and their near light are the new amount's at once. 0: never waits. A clock
+     * that stands (a page whose time is held) is known by `stands` askings in a row with one reading, and is
+     * waited by no longer.
+     */
+    farRest: { ms: 250, stands: 2000 },
+    /**
      * The carry (the look word `carry`, a trial that is off): the lit tree's tone at the hero. Between its bulbs
      * the lit fir is darker than S1-lights: next to a bulb its needles are as bright (103 of 255 against 107), 6 to
      * 9 cm from the nearest they read 44 against 65, and the lowest third of the crown is 0.62 of S1-lights' where
