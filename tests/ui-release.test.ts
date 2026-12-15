@@ -586,7 +586,7 @@ describe('the tools of the interface and the two lists', () => {
     const stop = (line: string): void => void stops.push(line);
     // A review build's page holds the whole: the tool goes on.
     await openWhole(page('whole'), { stop })({ query: 'scene=blockout', mode: 'live' });
-    expect(asked.at(-1)).toBe('live:scene=blockout&list=whole');
+    expect(asked.at(-1)).toBe('live:scene=blockout&look=plain&list=whole');
     expect(stops).toEqual([]);
     // A build without the word holds the release list whatever is asked: the tool stops, with the line that says why.
     await expect(openWhole(page('release'), { stop })({ query: 'scene=blockout', mode: 'live' })).rejects.toThrow();

@@ -1,0 +1,58 @@
+// THE FLIP AND THE INTERFACE'S TOOLS (the lead's decision (336)): once a live page with no look word opens on the
+// real units, a tool that means the stand-ins says look=plain. The tools were written on the stand-ins, so the one
+// way they open a live page says it for them, and a tool that names a look keeps its own.
+import { describe, expect, it } from 'vitest';
+import { unitsOn } from '../src/app/realUnits';
+import { LOOK_PLAIN, lookSearch } from '../src/core/lookSettings';
+import { PLAIN_WORD, openWhole, plainQuery, wholeQuery } from '../tools/ui-review-lib.mjs';
+
+describe('the tools of the interface and the look word', () => {
+  it('says look=plain once where a query names no look, before a design\'s code, and leaves a named look as written', () => {
+    expect(PLAIN_WORD).toBe(`look=${LOOK_PLAIN}`);
+    expect(plainQuery('scene=blockout')).toBe('scene=blockout&look=plain');
+    expect(plainQuery('')).toBe('look=plain');
+    expect(plainQuery()).toBe('look=plain');
+    expect(plainQuery('scene=blockout&still=4&budget=1')).toBe('scene=blockout&still=4&budget=1&look=plain');
+    expect(plainQuery('scene=blockout#d=AB&C')).toBe('scene=blockout&look=plain#d=AB&C');
+    // An empty look word is none to the page (lookSearch sets it): the tool sets it too, once.
+    expect(plainQuery('scene=blockout&look=')).toBe('scene=blockout&look=plain');
+    expect(plainQuery('look&scene=blockout')).toBe('scene=blockout&look=plain');
+    // A look that is named stays: every unit, some units, a word left out, the stand-ins said already.
+    for (const q of ['scene=blockout&look=all', 'look=fraser,lights,-glow&scene=blockout', 'scene=blockout&look=plain', 'scene=blockout&look=all#d=AB']) expect(plainQuery(q)).toBe(q);
+    expect(plainQuery(plainQuery('scene=blockout'))).toBe('scene=blockout&look=plain');
+  });
+
+  it('names the stand-ins in the page\'s own word: such a page reads as written and as off, whichever way the flip lies', () => {
+    for (const opensReal of [false, true]) {
+      const said = `?mode=live&${wholeQuery(plainQuery('scene=blockout'))}`;
+      expect(lookSearch(said, opensReal)).toBe(said);
+      expect(unitsOn(said, opensReal)).toBe(false);
+    }
+    // What the word is for: with the flip turned, the same page with no look word opens on every real unit.
+    expect(lookSearch('?mode=live&scene=blockout&list=whole', true)).toBe('?mode=live&scene=blockout&list=whole&look=all');
+    expect(unitsOn('?mode=live&scene=blockout&list=whole', true)).toBe(true);
+    expect(unitsOn('?mode=live&scene=blockout&list=whole', false)).toBe(false);
+  });
+
+  it('opens a live page asked for the whole catalogue with its look said; the visitor\'s page and the other modes as written', async () => {
+    const asked: string[] = [];
+    const page = (held: string | null) => async (o: { query?: string; mode?: string }) => {
+      asked.push(`${o.mode ?? 'capture'}:${o.query ?? ''}`);
+      return { page: { evaluate: async <T,>(_run: () => T): Promise<T> => held as T }, close: async () => undefined };
+    };
+    const stop = (): void => undefined;
+    const open = openWhole(page('whole'), { stop });
+    await open({ query: 'scene=blockout', mode: 'live' });
+    await open({ query: 'scene=blockout&look=all', mode: 'live' });
+    await open({ query: 'scene=blockout#d=AB', mode: 'live' });
+    await open({ mode: 'live' });
+    expect(asked).toEqual(['live:scene=blockout&look=plain&list=whole', 'live:scene=blockout&look=all&list=whole', 'live:scene=blockout&look=plain&list=whole#d=AB', 'live:look=plain&list=whole']);
+    // A capture, autopilot or probe page reads its address as written (lookSearch): nothing is added.
+    await open({ query: 'scene=blockout&still=4' });
+    await open({ query: 'look=fraser', mode: 'probe' });
+    expect(asked.slice(-2)).toEqual(['capture:scene=blockout&still=4', 'probe:look=fraser']);
+    // The visitor's sitting says no word at all: it opens as the build's own lay has it.
+    await openWhole(page('release'), { whole: false, stop })({ query: 'scene=blockout', mode: 'live' });
+    expect(asked.at(-1)).toBe('live:scene=blockout');
+  });
+});
