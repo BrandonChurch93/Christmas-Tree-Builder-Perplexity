@@ -388,3 +388,44 @@ second at both layings.
 THE GAP THAT STAYS, named and not opened: the streak's sides run straight and even where the approved's are broken
 at the joints; the boards beside the streak are still under the approved's glow; lamps out the streak is about
 twice as broad as the approved's and fainter at its peak, on boards lighter than those of S1-out.
+
+## The panes at the first view against S1e (Decision (430) point 6a, the read, nothing built)
+
+READ, no drawing. The pictures: ours at the page's first view (1600 by 893, the app window's frame with the
+sheet's place empty, look all, lamps 62, High, head f5eecbc, the room's code the same as on this head), ours at the
+hero lens (same size and look), ours Low at the first view, ours lamps out at the hero lens, and the approved S1e
+and S1-out at their own 2752 by 1536. Ours are brought to 2752 wide before measuring, so a pane is as broad in
+each: 96 px in S1e, 95 at the hero lens, 99 at the first view. The boxes are the glass alone, 7 px inside each
+pane's edge, no bar in any; 12 panes of S1e, 16 of ours at the hero lens, the 12 that show at the first view.
+The tool is scratch (`/tmp/bx/panes.py` and beside it), not in the tree.
+
+MEASURED, S1e / ours first view / ours hero lens:
+
+- the glass's colour, mean of 255: 28.4 81.3 127.4 / 28.7 74.2 119.7 / 31.1 78.0 124.2.
+- level (mean of the three), middle: 74.0 / 69.0 / 72.3; its tenth 53.3 / 50.3 / 52.7; its ninth 106.3 / 100.3 /
+  106.0.
+- the blue alone, middle: 124 / 116 / 121. Blue over red: 4.49 / 4.16 / 3.99. How pure the colour (greatest less
+  least over greatest), middle: 0.816 / 0.822 / 0.815.
+- the night without its flakes, scene light, middle: 0.0651 / 0.0543 / 0.0600; darkest tenth 0.0374 / 0.0299 /
+  0.0334; brightest tenth 0.1073 / 0.1009 / 0.1087. The approved's own three (S1e, S1-bare, S1-out) run 0.0651 to
+  0.0678 in the middle.
+- pane by pane, the night's middle: S1e 0.051 to 0.098; ours first view 0.031 to 0.120, the lightest the upper
+  right pane, 1.22 times the approved's lightest, the darkest at the sill.
+- flakes in 10,000 px: 28.3 / 31.3 / 30.2 (the approved's three 26.5 to 28.3). Middle size 18 / 18 / 19 px. Cover
+  8.48 / 8.96 / 8.94 per cent.
+- a flake's peak over the night around it, middle: 8.4 / 10.6 / 9.4; ninth 15.3 / 21.1 / 19.0.
+- a flake's edge (steepest step in one px over its rise): 0.51 / 0.49 / 0.47. Long over broad 1.36 / 1.26 / 1.25.
+- the night's grain off the flakes: 0.233 / 0.138 / 0.134. Faint flakes in 10,000 px: 30.9 / 16.7 / 18.7.
+- the glass's outer 5 px over its inside, middle light: 0.96 (5 panes found by the mask) / 1.45 (12) / 1.26 (16);
+  that rim's colour 43 78 109 / 50 99 140 / 48 96 137.
+
+Lamps out, hero lens, S1-out / ours: level middle 75.7 / 72.3; blue 122 / 121; blue over red 3.68 / 4.01; night
+0.0678 / 0.0600; peak 8.8 / 9.4; grain 0.192 / 0.133. Low at the first view: level 69.3, blue 115, night 0.0555,
+peak 10.6, grain 0.209.
+
+WHAT THE NUMBERS SAY: the glass is not lighter and not bluer than S1e's. It stands a little under it in level
+(0.83 times in scene light at the first view) and in blue. The flakes are no larger and no sharper at the edge.
+What does differ: each pane carries a light rim on all four sides, 1.45 times its inside, where the approved's
+stands at its inside's level; the flakes stand a quarter higher over the night and a tenth more of them; the night
+between them is smoother, with half the grain and half the faint flakes; the upper right pane is lighter than any
+of the approved's. By the rule named before the read nothing is built.
