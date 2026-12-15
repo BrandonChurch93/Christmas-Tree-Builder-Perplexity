@@ -10,6 +10,10 @@
 // A SECOND REVIEW CONTROL (row 144): "Measure this device", beside the switch in the same holder, at its left, so
 // the switch keeps its place. A press loads the probe page in the page's own frame with every real unit on
 // (probeAddress in src/app/realUnits.ts); the probe's last screen offers the way back. It leaves with the switch.
+//
+// A THIRD REVIEW LINE (row 157, point 3): what the page draws at, under the two controls: the level, the canvas's
+// real pixels, the real pixels to a CSS pixel, and after the meter stepped, that it stepped and at how many frames a
+// second. Text only: it takes no press and no room of the holder. It leaves with the switch.
 import { probeAddress, unitsAddress, unitsOn } from '../app/realUnits';
 import { copy } from './copy';
 
@@ -98,4 +102,36 @@ export function mountRealUnits(root: HTMLElement, at: UnitsAddress): HTMLButtonE
     look();
   }
   return button;
+}
+
+/** What the page draws at, for the review line. */
+export interface DrawnAt {
+  level: string;
+  /** The canvas's real pixels. */
+  width: number;
+  height: number;
+  /** The real pixels to a CSS pixel. */
+  ratio: number;
+  /** The frames a second that caused the meter's newest step; null while it has not stepped. */
+  stepped: number | null;
+}
+
+/**
+ * Puts the review line under the review controls (in their holder where it stands, else in the root). Returns the
+ * call that writes what the page draws at; the page calls it at every fit of its canvas, so it follows a step.
+ */
+export function mountDrawnAt(root: HTMLElement): (at: DrawnAt) => void {
+  const line = root.ownerDocument.createElement('span');
+  line.id = 'hud-drawn';
+  line.dataset.review = 'drawn';
+  const holder = typeof root.querySelector === 'function' ? root.querySelector<HTMLElement>('#hud-review') : null;
+  (holder ?? root).append(line);
+  return (at) => {
+    line.textContent = copy.added.review.drawnAt(at.level, at.width, at.height, at.ratio, at.stepped);
+    line.dataset.level = at.level;
+    line.dataset.canvas = `${at.width}x${at.height}`;
+    line.dataset.ratio = String(at.ratio);
+    if (at.stepped === null) delete line.dataset.stepped;
+    else line.dataset.stepped = String(at.stepped);
+  };
 }
