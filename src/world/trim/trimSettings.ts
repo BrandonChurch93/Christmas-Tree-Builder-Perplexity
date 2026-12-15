@@ -51,6 +51,30 @@ export function realTrimOn(): boolean {
   return asked ?? trimOnPage();
 }
 
+// The cloth and the amount of bulbs (kit/REQUESTS.md row 155, decision (464)): past 600 bulbs the cloth takes less
+// of the bulbs' light (`cloth.bulbsPast` below). The word that turns it off for a compare: cloth=whole in the
+// address, and the cloth takes the bulbs' light whole at every amount, as it did before the row. A test or a tool
+// sets it by setClothWhole; null hands the choice back to the page address.
+let clothAsked: boolean | null = null;
+
+/** Turns the cloth's lesser share of the bulbs' light off (true) or on (false) by hand; null hands the choice back to the page address. */
+export function setClothWhole(whole: boolean | null): void {
+  clothAsked = whole;
+}
+
+/** Whether an address says cloth=whole. */
+export function clothWholeFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('cloth') === 'whole';
+}
+
+/**
+ * True while the cloth takes the bulbs' light whole at every amount: the hand, or the page's word, read through
+ * lookSearch as the look is and not from the address itself. Where there is no page (Node) and no hand, false.
+ */
+export function clothWhole(): boolean {
+  return clothAsked ?? clothWholeFromAddress(lookSearch());
+}
+
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -116,6 +140,22 @@ export const trimSettings = {
     mottleSize: 0.035,
     sheen: 0.1,
     told: [1.1, 2.6] as readonly [number, number],
+    /**
+     * What the cloth takes of the bulbs' light where the rule of the amount stands at its end (800 bulbs on the
+     * first fir; lookSettings.lights.amount). Up to 600 bulbs it takes the light whole and nothing moves; between,
+     * a straight line by the far light's own fade, which is the amount's line (clothBulbs in ./realSkirt.ts).
+     * Why: past 600 bulbs the rule lowers each bulb but lets the tree's far light fade over 0.7 m and reach 0.8 m
+     * where it faded over 0.3 m and was gone at 0.42 m, and the cloth reads that far light over itself. So the
+     * cloth rose with the amount while the fir between its bulbs did not. MEASURED at the first view (1440 by 900,
+     * High, lit at Evening, time 0, 4 samples, the design the page opens on), in the cloth's box (650,705 to
+     * 1020,805), dots of the cloth with red at 250 or over, and the cloth's mean:
+     *   600 bulbs:          403   228.2 187.1 144.4      800 bulbs, whole:  4,005   238.4 199.3 157.4
+     *   800 bulbs at 0.80:  960   230.5 189.7 147.0      at 0.76:  660   228.3 187.3 144.5
+     *   at 0.74:  525   227.2 186.0 143.2      at 0.72:  380   226.0 184.8 141.9      at 0.70:  272   224.9 183.5 140.6
+     * Of those taken, 0.72 is the most that holds the hot dots at 450 or under, which is the row's bar, and it
+     * holds the mean within 3 of 600's in each of the three.
+     */
+    bulbsPast: 0.72,
   },
   /**
    * The shade a gift lays on the cloth it stands on: dark close under its sides (`close` deep, gone `closeReach`
