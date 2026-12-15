@@ -1360,7 +1360,7 @@ export const roomSettings = {
        * metres across, at the evening's breadth. strong: how strong the flame is just outside that body, a share
        * of the body's light; from there it falls evenly to nothing at the tongue's edge. white: how much deeper
        * than its outline the body is white and not yellow, metres. rim: what the body's own rim keeps of its light. */
-      thin: { deep: 0.012, strong: 0.25, white: 0.015, rim: 0.6 },
+      thin: { deep: 0.012, strong: 0.25, white: 0.06, rim: 0.6 },
       /** The licks: slim flames that rise out of the fire between and beside its points and part from it. ground:
        * the breadth of ground one lick rises over, metres. long: a lick's length, a share of its sheet's height.
        * slim: its half breadth over its length (a lick shorter than thin.deep over slim, 0.16 m here, is thinner

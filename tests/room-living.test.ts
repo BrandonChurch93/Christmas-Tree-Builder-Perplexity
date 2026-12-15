@@ -878,7 +878,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
 
   it('draws the thin of a tongue as its orange, weaker than its body and with no sheet behind it, by the app clock alone', () => {
     const thin = roomSettings.living.flame.thin;
-    expect(thin).toEqual({ deep: 0.012, strong: 0.25, white: 0.015, rim: 0.6 });
+    expect(thin).toEqual({ deep: 0.012, strong: 0.25, white: 0.06, rim: 0.6 });
     // The thin edge is a few millimetres deep, far under a tongue's half breadth, and the white begins deeper in.
     expect(thin.deep).toBeGreaterThan(0);
     expect(thin.deep).toBeLessThan(roomSettings.living.flame.tongues.ground[0] / 2);
