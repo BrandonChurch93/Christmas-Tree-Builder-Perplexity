@@ -1025,3 +1025,17 @@ the room's breaks.
 The wide window 1440 by 900 at tilt -10 (a still; the eye 0.34 m up): opened. SEEN: the fire's reflection
 is a broad warm column on the boards; at the frame's foot the rug's fringe reads as a row of white tabs
 before a dark edge with pale blocks in it.
+
+(a) The phone (390 by 844) and the upright tablet (834 by 1194) at Medium and Low, lit, 2:20 to 2:31 AM MT.
+Taken by the level tool: the visitor's photo of the live page at that shape (lens read back 47.19 degrees on
+the phone and 32.26 on the tablet, so it stands as the page with its sheet down, not as the first view under
+the interface; the hearth is out of both frames). MEASURED against High taken the same way:
+
+| frame | Medium: whole frame's light over High's | dots moved by over 8 of 255 | Low: light over High's | dots moved by over 8 |
+|---|---|---|---|---|
+| phone | 0.1609 over 0.1616 | ceiling rows 0.0%, wall and case 0.5%, the tree 1.4%, boards 1.5% | 0.1656 over 0.1616 | ceiling 0.0%, wall and case 4.5%, the tree 28.4%, boards 34.7% |
+| tablet | 0.1539 over 0.1549 | top eighth 0.0%, to the half 1.9%, third quarter 3.8%, last 1.7% | 0.1553 over 0.1549 | 0.3%, 11.6%, 29.6%, 19.3% |
+
+SEEN on both at Low: the tree's bulbs stand larger (not the room's), the boards are plain with no mirror
+(the Low level's boards, known). The ceiling, the wall, the case and the drape read as at High. At Medium
+nothing reads by eye. No new fault of the room's.
