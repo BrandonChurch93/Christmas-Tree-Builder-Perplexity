@@ -4458,8 +4458,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const end = set.grate.end;
       const iron = looseOf(g, 'darkPaint');
       for (const at of rails) span(g, 'darkPaint', [mid - wide / 2, y + up - 0.015, at - 0.01], [mid + wide / 2, y + up, at + 0.01]);
-      for (let i = 0; i < 7; i++) {
-        const x = mid - wide / 2 + (wide * (i + 0.5)) / 7;
+      for (let i = 0; i < set.grate.bars; i++) {
+        const x = mid - wide / 2 + (wide * (i + 0.5)) / set.grate.bars;
         // A bar lies level to where its front end begins to turn, and from there it turns up and forward in a
         // curve of round leaning pieces (grateEnd), as a forged bar does. No post stands upright on it.
         span(g, 'darkPaint', [x - 0.008, y + up, bars[0]!], [x + 0.008, y + up + 0.012, bars[1]! - end.from]);

@@ -22,10 +22,12 @@ describe('the grate\'s front', () => {
   const wide = (to - from) * set.grate.wide;
   const end = set.grate.end;
   const last = set.grate.from + set.grate.deep;
-  const bars = [0, 1, 2, 3, 4, 5, 6].map((i) => grateMid - wide / 2 + (wide * (i + 0.5)) / 7);
+  const bars = Array.from({ length: set.grate.bars }, (_, i) => grateMid - wide / 2 + (wide * (i + 0.5)) / set.grate.bars);
 
   it('turns up in a curve that leaves the bar level and leans forward to its tip, no piece of it upright', () => {
-    expect(end).toEqual({ lean: 0.04, from: 0.015, thick: 0.007, pieces: 3 });
+    expect(end).toEqual({ lean: 0.06, from: 0.02, thick: 0.008, pieces: 4 });
+    expect(set.grate.bars).toBe(5);
+    expect(set.grate.tip).toBe(0.065);
     // It begins where the level bar ends, at the bar's own middle height, and ends at the tip.
     expect(grateEnd(set.grate, 0)).toEqual([set.grate.up + 0.006, last - end.from]);
     const tip = grateEnd(set.grate, 1);
@@ -41,7 +43,11 @@ describe('the grate\'s front', () => {
     expect((at[1]![0] - at[0]![0]) / (at[1]![1] - at[0]![1])).toBeLessThan(0.5);
     expect((at[end.pieces]![1] - at[end.pieces - 1]![1]) / (at[end.pieces]![0] - at[end.pieces - 1]![0])).toBeGreaterThan(0.5);
     // The tip stands on the slab's side of the mouth and no farther than the slab reaches, as the bars' end does.
+    expect(back + tip[1]).toBeGreaterThan(front);
     expect(back + tip[1] + end.thick).toBeLessThan(slab.at[2] + slab.size[2] / 2 - 0.2);
+    // Decision (578): the tips stay on the slab. Their middle stands 0.13 m before the mouth's plane, and their
+    // outermost iron stays more than 0.2 m short of the slab's front edge (the line above).
+    expect(back + tip[1] - front).toBeCloseTo(0.13, 9);
     expect(set.grate.tip).toBeGreaterThan(0.02);
   });
 
@@ -100,9 +106,10 @@ describe('the grate\'s front', () => {
     });
     expect(found.length).toBe(1);
     const at = found[0]!.geometry.getAttribute('position');
-    // Two rails, seven level bars and four feet, each a box of 12 triangles; seven ends of so many round pieces,
+    // Two rails, the level bars and four feet, each a box of 12 triangles; as many ends of so many round pieces,
     // each of six sides: two triangles a side and one at each end.
-    expect(at.count / 3).toBe(12 * (2 + 7 + 4) + 7 * end.pieces * 6 * 4);
+    expect(at.count / 3).toBe(12 * (2 + set.grate.bars + 4) + set.grate.bars * end.pieces * 6 * 4);
+    expect(at.count / 3).toBe(612);
     let top = -Infinity;
     let fore = -Infinity;
     for (let i = 0; i < at.count; i++) {
