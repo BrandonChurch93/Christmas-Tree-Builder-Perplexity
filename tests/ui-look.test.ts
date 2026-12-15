@@ -71,6 +71,8 @@ describe('the tools of the interface and the look word', () => {
       // What the page loads then says off, as the walk asks of the switch beside this.
       expect(unitsOn(off.slice(off.indexOf('?'), off.indexOf('#')), opensReal)).toBe(false);
     }
+    // The walk says where it starts: on the stand-ins by name, the switch off.
+    expect(text('tools/ui-units.mjs')).toContain("wordsOf(off.url).includes('look=plain') && off.checked === 'false'");
     // Red: a word lost, a word more, another look, another path, another tree, the look still all.
     expect(unitsPressedOn(start, 'http://h/app/?mode=live&scene=blockout&list=whole&look=all#d=AB')).toBe(false);
     expect(unitsPressedOn(start, 'http://h/app/?mode=live&scene=blockout&review=94&look=all&list=whole#d=AB')).toBe(false);
