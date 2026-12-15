@@ -13,6 +13,17 @@ import { placeInFilmFrame, type FilmCamera } from '../film/cameras';
 import type { PhotoWhole } from './framing';
 
 /**
+ * The highest point the closest view looks at, in metres above the floor (viewAim, ./blockout): the middle of the
+ * topper as it is drawn, between its foot and its top (topperBoxOf: the real star's own box on the leader, or the
+ * stand-in's), and the tip of the leader while the tree carries none.
+ */
+export function lookTopOf(tree: GrownTree, topper: { topper: string; topperSize: string } | null): number {
+  if (topper === null) return tree.height;
+  const box = topperBoxOf(tree, topper.topper, topper.topperSize);
+  return (box.bottom + box.top) / 2;
+}
+
+/**
  * The reach of a tree's dressing, in metres. `topper` and `base` are null while the tree carries none: then nothing
  * stands above the leader, and the floor is the tree stand's own.
  */

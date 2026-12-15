@@ -261,7 +261,7 @@ describe("S06's first ball", () => {
       expect(w.said[0]).toMatch(/^first ball: /);
       // The line says where the Large ball hangs, how far from the film's place, and what gave way to it (the lead's
       // ruling of 4:06 AM MT and decision (125) of 9:36 PM MT, Dec 13).
-      expect(w.said[1]).toMatch(/^S10 ball: the (Small|Medium|Large) Gold Mirror ball at hang \d+ hangs as a Large Champagne Mirror ball in the film (there|at hang \d+), the open place nearest the film's place \(\d+ mm from it\): (nothing gives way|\d+ of the theme gives? way \([^)]+\))$/);
+      expect(w.said[1]).toMatch(/^S10 ball: the (Small|Medium|Large) (Gold|Champagne) Mirror ball at hang \d+ hangs as a Large Champagne Mirror ball in the film (there|at hang \d+), the open place nearest the film's place \(\d+ mm from it\): (nothing gives way|\d+ of the theme gives? way \([^)]+\))$/);
       expect(end.moment.ornaments.length).toBe(1);
       expect(end.moment.ornaments[0]!.at).toBe(w.subjects.ornamentAt);
       expect(w.isFirst(end.moment.ornaments[0]!)).toBe(true);

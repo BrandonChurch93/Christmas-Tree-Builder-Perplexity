@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--programs six] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame] [--level medium]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--programs six] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame] [--level medium] [--stance 0,-10,1]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -101,7 +101,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const only = arg('only', null)?.split(',');
   // A word this tool does not know, or a view after --only that is not in its list, ends the run with one line and
   // draws nothing: passed over in silence, a mistyped word left --only empty and the whole list was drawn.
-  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'lights', 'glow', 'time', 'noflame', 'level', 'nudge', 'programs'];
+  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'lights', 'glow', 'time', 'noflame', 'level', 'nudge', 'programs', 'stance'];
   const unknownWord = process.argv.slice(2).find((a) => a.startsWith('--') && !WORDS.includes(a.slice(2)));
   if (unknownWord) { console.error(`room:views: no word ${unknownWord}; it knows ${WORDS.map((w) => `--${w}`).join(' ')}. Nothing drawn.`); process.exit(1); }
   if (process.argv.includes('--only') && (!only || only[0].startsWith('--'))) { console.error('room:views: --only names no view. Nothing drawn.'); process.exit(1); }
@@ -145,6 +145,13 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   // back behind the flame can then be read as painted, the fire's light on them unchanged. A study switch, not a
   // setting: nothing in the app asks for it.
   const noFlame = process.argv.includes('--noflame');
+  // --stance 0,-10,1 draws every view that has no lens of its own as the visitor stands: the turn round the tree
+  // and the tilt in degrees (src/app/view.ts: -10 looks up as far as it goes, 15 down) and how close (0 the first
+  // view, 1 the closest). Left out, the first view. It needs --size, so that the app frames the view for a window.
+  const stanceAsked = arg('stance', '');
+  const stance = stanceAsked === '' ? null : stanceAsked.split(',').map(Number);
+  if (stance && (stance.length !== 3 || stance.some((n) => !Number.isFinite(n)))) throw new Error(`room:views: --stance takes turn,tilt,closer, not ${stanceAsked}`);
+  if (stance && !arg('size', '')) throw new Error('room:views: --stance needs --size, the window the app frames the view for');
   // --nudge 0.00175 moves the lens of every view that has its own so many metres to its right, the target with it, so
   // the whole picture slides by that much: two stills a part of a pixel apart show what crawls when the lens moves.
   const nudge = Number(arg('nudge', '0'));
@@ -230,7 +237,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
       }
       const started = Date.now();
       if (level && v.camera) throw new Error(`room:views: --level draws the app's own view; ${v.id} has a lens of its own`);
-      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, lights, windowed, at, level }) => {
+      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, lights, stance, windowed, at, level }) => {
         const api = window.__CTB;
         if (!level) api.setFormat(size);
         // With a size asked for (--size, the formats) the scene is told its window too, and that the photo frame is
@@ -247,7 +254,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         // Under --level the view's photo word is set true before the wait: a photo being framed keeps the tree
         // still (src/app/easing.ts), where the live page left alone turns it, by more the longer a level's files
         // take to come. So two photos of one level show the tree at one turn.
-        api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}), ...(level ? { photo: true } : {}) });
+        api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0, ...(v.show ?? {}), ...(stance && !v.camera ? { turn: stance[0], tilt: stance[1], closer: stance[2] } : {}), ...(level ? { photo: true } : {}) });
         if (level) {
           // The room's swap to the level's files is waited for, then the photo is taken as the visitor takes it.
           await api.ready;
@@ -262,7 +269,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         // where the scene can say (it can with a window).
         const box = windowed ? api.treeBox() : null;
         return { ...out, treeShare: box ? (box.bottom - box.top) / size.height : null };
-      }, { v, size, tier, strand, lamps, lights, windowed: sized ? frame : '', at: Number(arg('time', '0')), level });
+      }, { v, size, tier, strand, lamps, lights, stance, windowed: sized ? frame : '', at: Number(arg('time', '0')), level });
       const file = join(dir, `${v.id}.png`);
       if (level) {
         if (result.level !== level) throw new Error(`room:views: the page stands at ${result.level}, not at ${level}`);
