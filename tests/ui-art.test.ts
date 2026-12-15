@@ -91,6 +91,31 @@ describe('the colours of a strand', () => {
     for (const name of names) expect(css.includes(`.${name}`)).toBe(false);
   });
 
+  it('lies on the dark ground the tiles had before row 144, and the slate stays for the tiles that hold a real picture (decision (600) 3)', () => {
+    const css = readFileSync('src/ui/ui.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    // Every rule of the sheet that gives exactly this selector a ground: where it stands and what it gives.
+    const grounds = (selector: string): { at: number; ground: string }[] =>
+      [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter((m) => (m[1] as string).split(',').some((s) => s.trim() === selector))
+        .map((m) => ({ at: m.index as number, ground: /(?:^|;)background:([^;]+)/.exec(m[2] as string)?.[1] ?? '' }))
+        .filter((r) => r.ground !== '');
+    const every = grounds('.tile .ph');
+    const strip = grounds('.tiles.strip .ph');
+    const custom = grounds('.tile.custom .ph');
+    expect(every.map((r) => r.ground)).toEqual(['#363638']);
+    expect(strip.map((r) => r.ground)).toEqual(['#1A1612']);
+    // Custom's own ground is a rule of the same weight as the strip's: it stays only while it stands below it.
+    expect(custom.length).toBe(1);
+    expect((custom[0] as { at: number }).at).toBeGreaterThan((strip[0] as { at: number }).at);
+    // The strip is the list of the strand's colours and no other, so the dark ground reaches those tiles alone.
+    const steps = readFileSync('src/ui/steps.ts', 'utf8');
+    expect(steps.match(/'strip'/g)?.length).toBe(1);
+    const list = steps.slice(steps.indexOf("a: 'lightColour'"), steps.indexOf("'strip'"));
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.includes('tiles(')).toBe(false);
+    expect(list.includes('pic: strandArt(c.id)')).toBe(true);
+  });
+
   it('spaces the four bulbs evenly across the tile, the wire under them', () => {
     const xs = [...strandArt('multi').matchAll(/<ellipse class="strand-bulb" cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => [Number(m[1]), Number(m[2])]);
     expect(xs.map(([x]) => x)).toEqual([11.75, 35.25, 58.75, 82.25]);
