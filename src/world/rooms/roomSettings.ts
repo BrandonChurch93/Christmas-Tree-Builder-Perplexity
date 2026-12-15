@@ -290,8 +290,27 @@ export const roomSettings = {
        * keeps where its side meets the mortar (front.foot is 0.3). bedLight: the share of the light at its place
        * the mortar keeps down in the joint (stone.bedLight is 0.45), so the joint shows the mortar's own tone.
        * relief: how strongly the measured material's normal turns a stone's (stone.map.relief is 1), so a flat
-       * face is rough under a low light as a cleft rock face is. */
-      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.4, bedLight: 0.7, relief: 2 },
+       * face is rough under a low light as a cleft rock face is.
+       * bed and mortar, Decision (549): the joints filled further up and the mortar lighter, as the approved room's.
+       * bed: how far the mortar's face stands off the wall's face with the word on (stone.bed is 0.012): the
+       * stones stand where they stood and only the mortar comes forward between them, so a stone's side shows
+       * about half as tall. mortar: the mortar's colour with the word on (stone.mortar is 0.196, 0.177, 0.156).
+       * With these two the mortar's share of the room's light, bedLight, went from 0.7 to 0.8.
+       * Why: at the hero lens the approved room's mortar is lit, a grey band near the level of the stones beside
+       * it with a thin shade line on one side; ours stood at 0.24 of its stones all round each stone, a dark
+       * ring. Three reads. The second had the mortar at 0.35, 0.315, 0.28: its greyest tenth of dots stood at
+       * 1.03 of the box lit where the approved's stands at 0.83, a pale net by eye. The third, kept, is this
+       * colour, darker and a little warmer: the greyest tenth at 0.81 lit (0.83) and 0.65 with the lamps out
+       * (0.73).
+       * MEASURED there in one box of the breast over the mantel, each dot over the middle of the 41 by 41 about
+       * it, the approved first: dots under 0.6, 14.6 in 100, ours 20.9 before and 12.9 now; of them those in a
+       * patch 3 dots broad, 8.8, 14.3 and 4.5; under half, 9.9, 15.3 and 7.6; the box's level 0.0697, 0.0610 and
+       * 0.0653; ours' mortar over its stones 0.24 before and 0.63 now. With the lamps out: under 0.6, 16.8, 25.7
+       * and 19.1; broad, 11.2, 19.5 and 11.5; the level 0.0370, 0.0355 and 0.0398. Not reached: lit, ours now
+       * has fewer deep shade lines than the approved (the 1st of the shares 0.256 on 0.148); with the lamps out
+       * its darkest dots are darker (the 5th 0.222 on 0.279); the approved's band of mortar is broader than
+       * ours, 8 to 12 dots on 3 to 5, and its stones are larger and rounder. */
+      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] as Rgb },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
       /** The wall stones are one warm family, as the approved room's, and differ in light more than in hue: each
@@ -747,6 +766,17 @@ export const roomSettings = {
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */
       ceiling: { tree: 1, pivot: 0.31, power: 0.25, window: 0.3 },
+      /** The lamps' baked light on the ceiling (Decisions (466) and (468)). Right over the first lamp, which
+       * stands 0.5 m under it, the sheet holds a pool that reaches the sheet's own most (1 at 2.34 m from the left
+       * wall and 3.82 m from the back wall), and the picture stood there at the top of what it holds: from a
+       * phone with its sheet down, at a tilt of 9 and more, a white band right across the ceiling. knee: the
+       * level of the sheet (0 to 1, as stored and squared, by the strongest colour) up to which the light is left
+       * as the bake has it, to the last bit. over: how far over the knee it can rise at the most; it climbs
+       * toward that ever more slowly and never passes it, and at the knee its slope is the one under it, so no
+       * ring stands there. The ceiling of the first views holds 0.019 at the most (the phone) and lies under
+       * the knee. A NAMED DEPARTURE from the bake, on the ceiling only; a new bake with the lamp's own shade
+       * would strike it. */
+      ceilingLamps: { knee: 0.03, over: 0.08 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
       /** How much a face of the chimney's stones takes the lamps' light by its own turn to each lamp (0: by how
@@ -847,6 +877,20 @@ export const roomSettings = {
          * layer, weighed by the tree's gain. Read off the sheet on the one face beside the books that is turned
          * from the tree (the chimney breast's left cheek, 0.010 to 0.014). */
         bounce: 0.01,
+        /** The mantel's own share of the tree's light, the rule's point and its bounce together (Decisions (438)
+         * point 3 and (537) point 4). A constant of the beam's text (TREE_ON_MANTEL), no uniform. It is the
+         * tree's light, so it falls away with the strand. 1 is the tree's light as the rule gives it.
+         * What holds now: the beam reads the room's far lights from its own middle (mantel.even, 1: all from the
+         * middle), so the share lifts the whole face alike and no longer one end. Before, place by place at 1.94,
+         * the face rose 2.8 times from its left end to its right lit and 8.8 times with the lamps out, where the
+         * approved room's rises 1.26 and 2.0.
+         * MEASURED at 1.15 with the number at 1, the first view at 1440 by 900, High, in 8 columns along the
+         * face, each as a share of the approved's own: lit 1.00 1.01 1.03 0.98 0.83 1.08 1.19 1.22, the highest
+         * over the lowest 1.28 (the bars: each 0.75 to 1.25, at most 1.5); lamps out 1.24 1.25 1.21 0.97 0.67
+         * 0.81 0.90 0.82, the highest over the lowest 1.45 (each 0.75 to 1.25, at most 2.5). Column 5 with the
+         * lamps out is under its bar and stays so: the lit rules (Decision (543) point 2). The box of (438) 3 at
+         * the hero lens: lit 0.911 of the approved's (0.9 to 1.05), lamps out 0.872 (0.7 to 0.95). */
+        onMantel: 1.15,
       },
     },
     /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */
@@ -896,11 +940,21 @@ export const roomSettings = {
        * boards: a pixel of the full set is 1.66 mm), so the wood does not go soft there; it serves the app and the
        * film alike and needs no larger file. strength: how far a streak moves the wood's light (0.12: 6 parts in
        * 100 either way). across, along: how many streaks lie in a metre across a board and along it, before the
-       * finer ones the rule adds (400 and 12: 2.5 mm wide and 8 cm long, down to a quarter of that). */
+       * finer ones the rule adds (400 and 12: 2.5 mm wide and 8 cm long, down to a quarter of that).
+       * colourAtHigh: the size of the colour's file alone at High, and so in the film (2048: a pixel of it is
+       * 0.83 mm, so the closest view's near boards keep their grain lines fine); 0 reads the set's. The form's
+       * file stays the set's at every level, and Medium and Low read what they read before. */
       boardsMap: {
-        files: 1024 as 0 | 1024 | 512, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
+        files: 1024 as 0 | 1024 | 512, colourAtHigh: 2048 as 0 | 2048, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
         relief: 1, shine: 4, tone: 0.7, seam: { from: 0.97, dark: 0.6, dull: 0.5 },
         fine: { strength: 0.12, across: 400, along: 12 },
+        /** finer: streaks finer than fine's, for the closest lens (Decision (387) point 3). There one pixel of the
+         * material covers nine or ten of the picture's and its own grain lines stand as soft bars. across: how
+         * many streaks lie in a metre across a board at the finest (1600: 0.6 mm wide), with a second size at half
+         * that count; along: how many in a metre along it; strength: how far a streak moves the wood's light. A
+         * size is drawn only where its streak is over two pixels of the picture wide, whole at four, so the first
+         * view draws none. Low draws none. Off by its word gives the boards as they stood. */
+        finer: { on: true as boolean, across: 1600, along: 30, strength: 0.3 },
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
        * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before
@@ -941,8 +995,17 @@ export const roomSettings = {
        * tree one light is drawn out, metres; wash: the faint share given back between the streaks. tint: the share of
        * the board's own tone the tree's glints take (Decision (374) point 3); seam: a glint fades out before the
        * board's seam or end over so many metres of the board and over no fewer than so many pixels of the
-       * picture, so the cut is no hard line and does not crawl. */
-      floorMirror: { on: true as boolean, tree: 0.5, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.22, streak: { room: 0.09, thin: 0.26, drawn: 0.4, wash: 0.1 } },
+       * picture, so the cut is no hard line and does not crawl. One step toward the approved's crisper glints
+       * (Decision (380) point 5): thin 0.26 to 0.18 and tree 0.5 to 0.7, narrower and stronger by about the same
+       * share. Before the gifts at the hero lens the 99th of the light rose from 0.205 to 0.232 (the approved
+       * 0.375) and the crawl with one lens at both sizes read 2.92 in 100 (2.93 at the fourth, 2.91 the bar's base).
+       * The fire's streak (Decisions (374) point 6 and (402)): the approved boards give the fire back as a narrow
+       * bright streak with dark boards beside it, not as one wide pool. pool: the share of the fire's broad gleam
+       * (floorGloss, floorGleamNarrow) the boards keep; the lamps', the tree's and the window's gleam are not
+       * touched. fireWide, fireTall: the mirror's fire body, metres to each side of the fire's place across and
+       * up (a flame is tall, and the polish draws it out along the line of sight). fire: its strength; the board
+       * gives back little seen from above, so the number is large beside the tree's. */
+      floorMirror: { on: true as boolean, tree: 0.7, fire: 6, pool: 0.28, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.075, fireTall: 0.6, streak: { room: 0.09, thin: 0.18, drawn: 0.4, wash: 0.1 } },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
@@ -1157,6 +1220,26 @@ export const roomSettings = {
         pile: { long: [0.2, 0.25] as [number, number], deep: 0.15 },
         frame: { wide: 0.17, tall: 0.22, rim: 0.022, thick: 0.018, behind: 0.02, back: 8, wood: [0.06, 0.04, 0.022] as Rgb, mount: [0.3, 0.26, 0.19] as Rgb, print: [0.12, 0.1, 0.075] as Rgb },
       },
+      /** The left case's shelves as they are dressed, by the same pieces as the right's (dressRight says what a
+       * piece is, and its lean and its piles' measures serve here too): the approved room's
+       * left case stands in groups with open shelf between them, three books lying under a run's foot on its two
+       * lower shelves and its two upper shelves nearly full, where ours stood packed book by book from end to end.
+       * The first view sees the right quarter of the case's breadth only (from about 0.74 on), and that quarter is
+       * laid as the approved room's is; the rest is laid in the same manner, since a visitor who turns sees it.
+       * warm: which of the bindings' colours a leaning or a lying book takes here (the brown, the two tans, the
+       * dark grey and a green: the approved room's left piles are brown, tan and a grey green, and none is red).
+       * tone: the share of their own colours the left case's bindings stand at. It is 1, their own colours: at a
+       * third down (0.667) the lowest shelf's books hardly parted from the case's back in the first view. */
+      dressLeft: {
+        shelves: [
+          [['run', 0.2], ['lean', 2], ['skip', 0.34], ['pile', 4], ['run', 0.62], ['skip', 0.72], ['pile', 3], ['run', 0.97]],
+          [['run', 0.12], ['pile', 3], ['skip', 0.3], ['run', 0.56], ['lean', 1], ['skip', 0.66], ['run', 0.765], ['lean', 1], ['skip', 0.805], ['pile', 3], ['run', 0.985]],
+          [['run', 0.3], ['lean', 1], ['pile', 3], ['skip', 0.5], ['run', 0.97]],
+          [['pile', 3], ['run', 0.44], ['skip', 0.5], ['run', 0.985]],
+        ] as readonly (readonly (readonly ['run' | 'lean' | 'pile' | 'skip', number])[])[],
+        warm: [1, 2, 6, 5, 3] as readonly number[],
+        tone: 1,
+      },
     },
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */
@@ -1173,9 +1256,15 @@ export const roomSettings = {
      * the approved room at the hero lens, 2752 wide: 2 px broad where a bar is 9 to 11, its middle 113, 176, 219
      * lit, 152, 197, 239 with the lamps out and 108, 171, 217 with the tree dark, on a pane of 26, 58, 93. wide:
      * its breadth; deep and proud: how far behind the bars' face it begins and how far before it it ends, metres;
-     * colour: its light, at the window's own level, not lit by the room. */
+     * colour: its light, at the window's own level, not lit by the room. keeps: the shares of the left line's
+     * light that the head's line and the foot's keep (Decision (438) point 1): the approved's line is strong
+     * down a pane's left side alone and faint at its head and foot. At 1 and 1 the three lines are one colour,
+     * as they were, and the picture is the same to the byte. MEASURED at the first view, lit, 1600 by 893, the
+     * line's peak next to a bar over the pane's inside, the approved's three states, ours before and ours now:
+     * the head 1.65, 1.84, 2.00 against 8.31 and 1.98; the foot 2.70, 1.77, 2.89 against 4.90 and 2.64; the left
+     * side 8.23, 8.40, 8.74 against 7.77 and 7.84. Four reads set the head's share; the foot's stood at the first. */
     sash: {
-      edge: { wide: 0.0036, deep: 0.002, proud: 0.0004, colour: [0.128, 0.34, 0.61] as Rgb },
+      edge: { wide: 0.0036, deep: 0.002, proud: 0.0004, colour: [0.128, 0.34, 0.61] as Rgb, keeps: { head: 0.3, foot: 0.45 } },
       stile: 0.03, top: 0.045, meeting: 0.045, bottom: 0.06, bar: 0.018, deep: 0.014,
       upper: [0.07, 0.05] as [number, number], lower: [0.034, 0.012] as [number, number],
       latch: [0.06, 0.012, 0.02] as [number, number, number],
@@ -1225,7 +1314,7 @@ export const roomSettings = {
      * and up it, and how deep they are as a share of the haze, up and down alike.
      * fineSnow: the fine snow far behind the three sizes, a kind of its own told the same four ways (cells in a
      * metre, the share of them filled, a flake's radius as a share of its cell, its light): many, small and faint.
-     * It is not one of the three sizes and is not counted with them. 1114 lie in a square metre.
+     * It is not one of the three sizes and is not counted with them. 1822 lie in a square metre.
      * MEASURED on the glass alone, the hero lens, the approved, ours before and ours now: the grain of the night
      * off the flakes (the spread of the light over its local middle) 0.233, 0.072, 0.134; fine faint flakes in
      * 10,000 pixels 30.9, 5.1, 19.0; a flake's length over its breadth 1.36, 1.19, 1.27 (flakeForm.long came from
@@ -1233,7 +1322,18 @@ export const roomSettings = {
      * tenth 0.0374, 0.0374, 0.0384 and the brightest tenth 0.1073, 0.1109, 0.1020 moved off. In cells of 64 a
      * metre at a radius of 0.2 the fine snow stood in rows: a flake had 0.36 of its cell to stray in. Here it
      * has 0.55. NOT reached: the grain and the fine flakes stand at about three fifths of the approved's, and the
-     * fine kind alone, made six times brighter, still shows short runs of three to five flakes on a line. */
+     * fine kind alone, made six times brighter, still shows short runs of three to five flakes on a line.
+     * THE WINDOW'S MEND (Decisions (435) point 2 and (440)), at the first view, lit, 1600 by 893, the twelve panes'
+     * boxes, the approved, ours before and ours now, all MEASURED: flakes in 10,000 pixels 28.3, 31.3, 27.6; a
+     * flake's peak over the night in the middle 8.4, 10.6, 8.5 and at the ninth 15.3, 21.1, 17.5; the grain 0.233,
+     * 0.138, 0.173; fine faint flakes in 10,000 pixels 30.9, 16.7, 29.5; the night without flakes 0.0651, 0.0543,
+     * 0.0548. What moved: flake from 0.9 to 0.62, the largest size's own light from 1 to 0.9, the three shares
+     * down by a twentieth, the fine snow from 0.55 of its cells at a light of 0.15 to 0.9 at 0.19 (1822 in a square
+     * metre, from 1114). The streaks' depth did not move: it was tried at 0.9 in read 3, broke the two bounds of
+     * the form (no deeper than the drifts, the haze never over the whole night) and stands at 0.5. NOT reached:
+     * the grain's bar of 0.18, missed by 0.007 and taken there by the lead's word. The grain in that measure
+     * follows the number of fine flakes: brighter fine snow is counted among the flakes and leaves the grain. The
+     * cells stay at 45 a metre. */
     outside: {
       skyHigh: [0.0084, 0.042, 0.11] as Rgb,
       skyLow: [0.0126, 0.058, 0.147] as Rgb,
@@ -1245,10 +1345,10 @@ export const roomSettings = {
       },
       groundLay: { left: 0.18, right: 0.45, soft: 0.025 },
       haze: { colour: [0.0432, 0.1776, 0.3864] as Rgb, high: 0.41, low: 0.17, uneven: 0.85, drifts: [13, 9] as [number, number], edge: 0.3, middle: 0.6, streaks: [60, 9, 0.5] as [number, number, number] },
-      flakes: [[8, 0.3, 0.08, 0.7], [15, 0.45, 0.08, 0.85], [28, 0.8, 0.088, 1]] as [number, number, number, number][],
-      fineSnow: [45, 0.55, 0.14, 0.15] as [number, number, number, number],
+      flakes: [[8, 0.285, 0.08, 0.7], [15, 0.43, 0.08, 0.85], [28, 0.76, 0.088, 0.9]] as [number, number, number, number][],
+      fineSnow: [45, 0.9, 0.14, 0.19] as [number, number, number, number],
       flakeForm: { unlike: 1, long: 1.7, streaks: 0.05, streak: 2.6 },
-      flake: 0.9,
+      flake: 0.62,
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,
       /** The night's fall with height (Decision (265) point 3): its light at the head of the view and at its
@@ -1264,8 +1364,14 @@ export const roomSettings = {
      * (radius), each a soft disc of this radius (disc), all in metres. light: a bulb's own light, as a count of
      * the strand's colour at the level the room is told. gives: the share of a light the glass gives back seen
      * straight on; seen aslant it gives back more, by the rule for glass. glass: how far behind the wall's inner
-     * face the glass lies. A count of 0 draws none. */
-    glassLights: { count: 150, foot: 0.4, top: 2.0, radius: 0.7, disc: 0.011, light: 200, gives: 0.04, glass: 0.055 },
+     * face the glass lies. A count of 0 draws none.
+     * The approved room's mirrored lights are many small points; ours stood as few broad discs (150 of radius
+     * 0.011, the cone's top at 2.0). MEASURED at the first view, the view's own lens, enlarged to the approved
+     * picture's 2752 wide, in the panes the armchair does not stand before, warm spots (red over blue, lighter
+     * than 0.08 of scene light): the approved 19 spots, a middle breadth of 4.1 px, 0.25 of a hundred of the
+     * glass read; ours before 15, 9.8 px, 0.48; ours now 37, 4.4 px, 0.25. The top stands at the 7.5 ft tree's
+     * own height, so the points reach over the meeting rail as the approved's do. */
+    glassLights: { count: 300, foot: 0.4, top: 2.3, radius: 0.7, disc: 0.005, light: 200, gives: 0.04, glass: 0.055 },
     /** The flames: how bright the core is, and its colours from the core to the edge. The core stood at 1, 0.82,
      * 0.45 and the body read yellow where the approved lit picture's is white at its heart: 1, 0.92, 0.72 now. */
     flame: {
@@ -1278,7 +1384,7 @@ export const roomSettings = {
        * metres across, at the evening's breadth. strong: how strong the flame is just outside that body, a share
        * of the body's light; from there it falls evenly to nothing at the tongue's edge. white: how much deeper
        * than its outline the body is white and not yellow, metres. rim: what the body's own rim keeps of its light. */
-      thin: { deep: 0.012, strong: 0.25, white: 0.015, rim: 0.6 },
+      thin: { deep: 0.012, strong: 0.25, white: 0.06, rim: 0.6 },
       /** The licks: slim flames that rise out of the fire between and beside its points and part from it. ground:
        * the breadth of ground one lick rises over, metres. long: a lick's length, a share of its sheet's height.
        * slim: its half breadth over its length (a lick shorter than thin.deep over slim, 0.16 m here, is thinner
@@ -1395,6 +1501,23 @@ export const roomSettings = {
       out: 0.02,
       reach: 0.19,
       colour: [1.0, 0.56, 0.3] as Rgb,
+      /** onStone (Decision (527) 6): the stone above the beam under the candles' light, at the first view. The
+       * wall's stone and its mortar take the candles by numbers of their own, constants of the room's text; all
+       * else (the fir, the beam, the wax, the glass) takes them by strength and reach above, unmoved.
+       * share: the stone's share of the strength. reach: the stone's own reach, under half the way between the
+       * pairs as the candles' reach is. MEASURED at the first view, window 1440 by 900, by bands of 20 rows up
+       * over the left pair: the approved 0.222, 0.170, 0.100, 0.073, 0.061; ours stood 0.370, 0.275, 0.176,
+       * 0.104, 0.076 and stands 0.191, 0.160, 0.105, 0.069, 0.053.
+       * turned: what a stone's face turned from a candle keeps of its light (all else keeps 0.3, as the stone
+       * did): the candles stand low and near the wall, so their light rakes it, and with little kept a stone's
+       * own relief models its face.
+       * bed: the mortar's share of what the stone takes of a candle, down in its hollow: it takes the stone's
+       * share and then this, so 0.225 of a candle's whole light (of the room's light it keeps
+       * stone.rounded.bedLight). It stood at 0.2 while the mortar was dark; with the joints filled and the
+       * mortar lighter (stone.rounded, Decision (549)) it is 0.45, so the mortar under the candles stands by its
+       * stones as it does up the breast (0.60 of them in the box's lowest third, 0.66 in its top third). The
+       * stone's own take of a candle (share, reach, turned) is not moved. */
+      onStone: { share: 0.5, reach: 0.21, turned: 0.1, bed: 0.45 },
       flame: [1.0, 0.78, 0.4] as Rgb,
       /** The wax of a candle's stick: a cream, so that with the candles out it takes the room's light as a pale
        * thing does. Read mid stick at the hero lens, 2752 wide, on the left pair's tall candle and the right pair's:
@@ -1434,16 +1557,49 @@ export const roomSettings = {
     },
     /** The mantel, a rough beam (stand-in): how round its edges are, metres; its checks, each from and to along the
      * beam and how far up its face, as shares (none now: they were drawn in the shelves' dark paint and read as
-     * blue dashes on the beam's own colour; the boards' grain marks the beam). colour: its own, the room's timber 1.3 times as light with the blue
-     * down a quarter. grain: how much of the floor boards' own material shows as its grain (1: as on the boards).
+     * blue dashes on the beam's own colour; the beam's checks are drawn by rule now, see hewn). colour: its own, a
+     * deep red brown. grain: how much of the floor boards' own material shows as its grain (1: as on the boards).
      * planks: for the beam's front, its top and its ends, which of the material's planks runs along it (counted
      * from 0) and where that plank's own end lies in the material, a share of the repeat measured in the file:
      * the end is kept off the beam. */
-    mantel: { colour: [0.26, 0.143, 0.0536] as Rgb, grain: 1, planks: [[1, 0.2949], [4, 0.3076], [7, 0.0352]] as [number, number][], round: 0.014, checks: [] as [number, number, number][] },
+    mantel: {
+      /** even: how far the beam reads the room's far lights (the lamps' two points, the tree's one, the window's
+       * one, and the gleam of each) as from its own middle and not place by place along its length: 0 place by
+       * place, 1 all from the middle (Decisions (537) point 4 and (543) point 5). A constant of the beam's text (BEAM_EVEN), no uniform. At 0 the picture
+       * is as it was, to the byte. The candles and the fire stay place by place. */
+      even: 1,
+      colour: [0.275, 0.125, 0.04] as Rgb, grain: 0.5, planks: [[1, 0.2949], [4, 0.3076], [7, 0.0352]] as [number, number][], round: 0.014, checks: [] as [number, number, number][],
+      /** The beam's wood (Decisions (527) 8, (537) 6 and (543) 7): a hewn timber, not a planed board. The
+       * approved's beam is a deep red brown with dark lines along its length, long dry checks and a dark knot in
+       * its face. The colour above stood at 0.26, 0.143, 0.0536: the red is up and the green and the blue are
+       * down, so the wood is redder at the same level. grain stood at 1 (the plank's picture as on the boards):
+       * at 0.5 its broad figure, loops that read as a sawn board, is weak, and the lines along the beam are
+       * drawn by rule instead.
+       * checks: dark cracks along the grain, drawn by rule in the beam's text on its front and its top, three
+       * lanes across a face. every: the length of a lane's cell, metres (a cell holds one check or none);
+       * wide: a check's half breadth at its middle, metres; tone: how dark it is (1 black); share: the share of
+       * the cells that hold one.
+       * knots: two in the front face, each where along the beam (0 its left end, 1 its right), how far up the
+       * face (0 its foot, 1 its top) and the heart's breadth, metres. The larger stands in the clear face left
+       * of the greens' sag. knotLook: how dark the heart and the ring round it, and how far the grain parts
+       * about a knot (1: by about the heart's breadth).
+       * facets: the broadaxe's shallow facets along the beam: one's length, metres, and by how much the tone
+       * changes from one to the next.
+       * lines: the fine grain, dark lines along the beam's length. per: how many to a metre across the face;
+       * along: how fast a line changes along the beam, to a metre; dark: by how much a dark line darkens the
+       * wood; from: from which value of the rule's noise (0 to 1) the wood is dark. */
+      hewn: {
+        checks: { every: 0.55, wide: 0.003, tone: 0.8, share: 0.62 },
+        knots: [[0.35, 0.42, 0.014], [0.8, 0.26, 0.007]] as [number, number, number][],
+        knotLook: { heart: 0.85, ring: 0.12, part: 1 },
+        facets: { long: 0.11, tone: 0.07 },
+        lines: { per: 80, along: 0.9, dark: 0.45, from: 0.5 },
+      },
+    },
     /** The garland on the mantel (stand-in): how many sprigs, a sprig's thickness and length, how far it sags out
      * over the beam's front at its middle, how far the tail hangs at the left end and at the right (the right one
      * stays above 1 m, where the tree's rings reach 0.64 m), and its colour. */
-    garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.22] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
+    garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.3] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
     /**
      * The mantel's greens where the fir's real needles are on: the fir's own shoots (buildFirShoots in
      * src/world/tree/fraser.ts) laid on the beam in place of the sprigs. A shoot is `long` metres, shortest to
@@ -1482,43 +1638,49 @@ export const roomSettings = {
      * and the greens. Fitted by measure on the body of the greens over the beam at the hero lens, 1600 wide, green
      * pixels alone (green no less than red and more than blue), the median of their light: the approved has 0.0083
      * lit, 0.0080 with the tree dark and 0.0038 with the lamps out.
+     * `open` (Decision (513)): each shoot takes a share of that light by how open it stands to the room. `rest` is
+     * the least share, a shoot deep under the mass; a shoot is covered by the shoots whose middles lie over it or
+     * before it within `within` metres, and at a cover of `cover` it has lost half of what the rest leaves; `way`
+     * is how much of that goes by the shoot's own way, most where it points up and out, none where it points down
+     * and back. A share only dims, so `reach` is set for the shoot that stands wholly open.
      * `detail`: the detail each quality level asks of the fir (levelAsk in src/scenes/levels.ts: the level's most
      * triangles over High's), kept here until the scene hands the number itself.
      * `shoot`: the triangles of one shoot alone at each make (full, lighter, thin, far card), the larger of the
      * fir's two models, as tests/room-greens.test.ts measures them; `ruled` is the make each level is counted at.
      */
     greens: {
-      edge: 170,
+      edge: 140,
       edgeLeft: 1.2,
-      body: 250,
+      body: 300,
       front: 30,
-      tails: [130, 50] as [number, number],
-      long: [0.08, 0.13] as [number, number],
+      tails: [130, 100] as [number, number],
+      long: [0.09, 0.17] as [number, number],
       swing: 30,
       lift: 0.003,
       inset: {
-        edge: -0.003, edgeLift: [-0.01, 0] as [number, number], body: [0.06, 0.1] as [number, number], end: [0.08, 0.2] as [number, number], endTo: 0.015, endOut: 0, endMore: 6, rightEnd: 0.93,
+        edge: -0.003, edgeLift: [-0.01, 0] as [number, number], body: [0.06, 0.1] as [number, number], end: [0.08, 0.2] as [number, number], endTo: 0.05, endOut: 0, endMore: 3, rightEnd: 0.93,
         behind: [0.15, 0.2] as [number, number], behindAt: [0.295, 0.385] as [number, number],
       },
       outward: 0.85,
       droop: [-0.25, 0.02] as [number, number],
       droopSwag: [-0.6, -0.15] as [number, number],
       top: [
-        [0, 0.15], [0.012, 0.15], [0.025, 0.04], [0.15, 0.04], [0.17, 0.07], [0.21, 0.07], [0.23, 0.04], [0.305, 0.04],
-        [0.32, 0.09], [0.38, 0.15], [0.43, 0.14], [0.55, 0.125], [0.655, 0.105], [0.685, 0.04], [0.775, 0.04], [0.79, 0.075],
-        [0.85, 0.075], [0.865, 0.04], [0.93, 0.04], [0.945, 0.11], [1, 0.11],
+        [0, 0.19], [0.02, 0.19], [0.05, 0.04], [0.15, 0.04], [0.17, 0.07], [0.21, 0.07], [0.23, 0.04], [0.3, 0.04],
+        [0.32, 0.12], [0.38, 0.2], [0.43, 0.18], [0.5, 0.155], [0.56, 0.1], [0.64, 0.04], [0.775, 0.04], [0.79, 0.075],
+        [0.85, 0.075], [0.865, 0.04], [0.93, 0.04], [0.95, 0.17], [1, 0.17],
       ] as [number, number][],
       low: 0.04,
       thick: 0.35,
-      tall: 0.08,
+      tall: 0.12,
       needle: 0.012,
-      swag: { from: 0.36, to: 0.66, off: 0.012, drop: [0.03, 0.068] as [number, number], lean: 40, least: 0.35 },
-      drop: [0.5, 0.22] as [number, number],
-      tailOpen: [88, 90] as [number, number],
-      tailWide: [0.02, 0.06] as [number, number],
+      swag: { from: 0.36, to: 0.66, off: 0.012, drop: [0.04, 0.08] as [number, number], lean: 40, least: 0.35 },
+      drop: [0.5, 0.3] as [number, number],
+      tailOpen: [80, 80] as [number, number],
+      tailWide: [0.08, 0.09] as [number, number],
       tailDeep: 0.4,
       fire: 0.15,
-      reach: { lit: 0.285, out: 0.13 },
+      reach: { lit: 0.462, out: 0.226 },
+      open: { rest: 0.22, within: 0.08, cover: 1.5, way: 0.6 },
       detail: { high: 1, medium: 1200000 / 2600000, low: 450000 / 2600000 },
       shoot: { full: 5016, lighter: 304, thin: 57, far: 4 },
       ruled: { high: 'lighter', medium: 'thin', low: 'far' } as const,
@@ -1589,6 +1751,17 @@ export const roomSettings = {
        * Set beside the approved evening picture (S1e), whose logs take the fire on their tops and are dark on
        * their faces: its front log's top reads 0.34 with its brightest tenth near 0.85, ours 0.30 and 0.78. */
       char: { blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55] as Rgb, far: 1, reach: [0, 0.12], low: 0.25 },
+      /** The logs' bark by the coals (Decision (451) point 3): the share of the coals' level that a log's face
+       * takes as lit bark where it looks squarely out of the mouth and down at the bed, less as it turns from
+       * it and none on a face that looks up or back. A constant of the log's text (LOG_BARK), no uniform. The
+       * approved evening picture's logs show bark on the faces that look into the room, lit dull orange by the
+       * coals before and under them; ours stood near black there, since the fire's one place of light stands
+       * behind those faces. MEASURED at the first view, the view's own lens, 1600 by 893, in one box on the logs,
+       * at 0, 0.07, 0.12 and 0.16: lit, the share of the box under 0.005 of scene light 29, 8.5, 5.4, 4.4 of a
+       * hundred (the approved 2.1) and its darkest tenth's edge 0.0020, 0.0054, 0.0069, 0.0089 (0.0182); with
+       * the lamps out the box's middle 0.0026, 0.0078, 0.0137, 0.0187 (0.0121). 0.12 is the highest of them
+       * that keeps the lamps out's middle within a fifth over the approved's. */
+      barkLit: 0.12,
     },
     /**
      * The wood stack (stand-in): split firewood heaped in the plan's box, on the floor at the breast's left

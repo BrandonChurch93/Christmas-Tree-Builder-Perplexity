@@ -133,8 +133,10 @@ describe('the night outside the window', () => {
     const [cells, share, radius, light] = set.fineSnow;
     // It is no size of flake: the three sizes stand as they stood, counted by themselves in the test above.
     expect(set.flakes.length).toBe(3);
-    // Its count in a square metre: 1114 laid in the drawing kept, held under 1200.
-    expect(cells * cells * share).toBeLessThan(1200);
+    // Its count in a square metre: 1822 laid in the drawing kept (2025 cells at a share of 0.9), held under 1900.
+    // Restated from 1114 held under 1200 on the lead's word (Decision (440) point 2): that number pinned the
+    // drawing kept then and was no bound of the form. The bound of the form is the room to stray, below.
+    expect(cells * cells * share).toBeLessThan(1900);
     expect(cells * cells * share).toBeGreaterThan(0);
     // Finer than the finest size: more cells in a metre and a smaller flake in metres.
     expect(cells).toBeGreaterThan(Math.max(...set.flakes.map((k) => k[0]!)));
@@ -259,7 +261,22 @@ describe('the window\'s two sashes', () => {
     expect(marked).toBe(36 * 2 * 3 * set.panes.across * (set.panes.rows / 2));
     const m = paint!.material as THREE.ShaderMaterial;
     expect(m.uniforms.uPaneEdge!.value.toArray()).toEqual([...edge.colour]);
-    expect(m.fragmentShader).toContain('if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow, 1.0); return; }');
+    // The head's line and the foot's keep a share of the left line's light (Decision (438) point 1): the approved's
+    // line is strong down a pane's left side alone. A strip's mark is 3 less its share, and the surface reads it so:
+    // at a share of 1 the mark is 2 and the line's light is its colour times 1, as before.
+    expect(edge.keeps.head).toBeGreaterThan(0);
+    expect(edge.keeps.head).toBeLessThan(edge.keeps.foot);
+    expect(edge.keeps.foot).toBeLessThan(1);
+    const each = 36 * 2 * set.panes.across * (set.panes.rows / 2);
+    const carrying = (mark: number): number => {
+      let n = 0;
+      for (let i = 0; i < uv.count; i++) if (Math.abs(uv.getX(i) - mark) < 1e-6) n += 1;
+      return n;
+    };
+    expect(carrying(2)).toBe(each);
+    expect(carrying(3 - edge.keeps.foot)).toBe(each);
+    expect(carrying(3 - edge.keeps.head)).toBe(each);
+    expect(m.fragmentShader).toContain('if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow * (3.0 - vUv.x), 1.0); return; }');
     // No other dark paint in the room carries the mark.
     let others = 0;
     room.group.traverse((o) => {

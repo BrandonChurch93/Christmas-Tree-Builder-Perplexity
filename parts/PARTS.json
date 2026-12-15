@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "5888236b129e14b3e330485571e8d910af6d3d644c1deb9f1c87fea7104f1412",
+   "standInHash": "620a6a3cd59d6501d7d9a80d246c11a4cc4ce633a519594c7209e2b7eda3a5b9",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "5888236b129e14b3e330485571e8d910af6d3d644c1deb9f1c87fea7104f1412",
+   "standInHash": "620a6a3cd59d6501d7d9a80d246c11a4cc4ce633a519594c7209e2b7eda3a5b9",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "d129bccd98308387074ab1a13cbc1aa1be2bc39fb5dc829f09a7176415720509",
+   "standInHash": "cf4071180761b0fbd85801dbd3bfece01e48f9a98ec5cc3b9e8f176fc025974d",
    "note": "One level that scales the unlit room and tree."
   },
   {

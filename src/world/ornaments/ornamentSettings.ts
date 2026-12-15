@@ -29,6 +29,102 @@ export function realOrnamentsOn(): boolean {
   return ornamentsFromAddress(lookSearch());
 }
 
+// The deal's own word (decision (367), point 3). A theme's ornaments are dealt on the real fir's outer places
+// (src/scenes/placing.ts, dealTree) unless the search the page reads its look from says -deal; the word is on
+// without being named. A test or a tool sets it by setDealLook; null hands the choice back.
+let dealAsked: boolean | null = null;
+
+/** Switches the deal on or off by hand; null hands the choice back to the search the page reads its look from. */
+export function setDealLook(on: boolean | null): void {
+  dealAsked = on;
+}
+
+/** Whether an address leaves the deal on: every address but one whose look word holds -deal. */
+export function dealFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-deal');
+}
+
+/** True while a theme's ornaments are dealt on the outer places of a tree that knows the air before its places. */
+export function dealOn(): boolean {
+  if (dealAsked !== null) return dealAsked;
+  return dealFromAddress(lookSearch());
+}
+
+// The balls' gleam has a word of its own (decision (367), point 4). The glass mirrors the lit fir it hangs in, a
+// Satin ball carries the strand's bulbs as small points and a small Mirror ball reads the shared picture as finely
+// as its width asks (`ballGleam` below; ./balls.ts) unless the search the page reads its look from says -ballgleam;
+// the word is on without being named. It is not the look unit's word gleam, which is the needles'. A test or a
+// tool sets it by setBallGleamLook; null hands the choice back. The word is read when the glass's drawing is made.
+let ballGleamAsked: boolean | null = null;
+
+/** Switches the balls' gleam on or off by hand; null hands the choice back to the search the page reads its look from. */
+export function setBallGleamLook(on: boolean | null): void {
+  ballGleamAsked = on;
+}
+
+/** Whether an address leaves the balls' gleam on: every address but one whose look word holds -ballgleam. */
+export function ballGleamFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-ballgleam');
+}
+
+/** True while the glass is drawn with the balls' gleam. */
+export function ballGleamOn(): boolean {
+  if (ballGleamAsked !== null) return ballGleamAsked;
+  return ballGleamFromAddress(lookSearch());
+}
+
+// The glitter's pale colours have a word of their own (decision (367), point 6). A flake lays its warm hue on the
+// light it gives back only where the ball's colour is strong; as the colour pales the hue turns to the lacquer's
+// own, 1.2 times over white (`glitter.pale` and `glitter.own` below; ./balls.ts), so a silver ball is not a pewter
+// and an ice blue is not a grey green. No flake of a pale ball is drawn white (decision (465), point 3). The
+// search the page reads its look from takes it off by -flakehue; the word is on without being named. A test or a
+// tool sets it by setFlakeHueLook; null hands the choice back. The word is read when the glass's drawing is made.
+let flakeHueAsked: boolean | null = null;
+
+/** Switches the pale glitter's own hue (the lacquer's, `glitter.own` times over white) on or off by hand; null hands the choice back to the page's search. */
+export function setFlakeHueLook(on: boolean | null): void {
+  flakeHueAsked = on;
+}
+
+/** Whether an address leaves the pale glitter's own hue (the lacquer's, `glitter.own` times over white) on: every address but one whose look word holds -flakehue. */
+export function flakeHueFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-flakehue');
+}
+
+/** True while a pale glitter ball's flakes are drawn in the lacquer's own hue, `glitter.own` times over white, and not in the flake's warm hue. */
+export function flakeHueOn(): boolean {
+  if (flakeHueAsked !== null) return flakeHueAsked;
+  return flakeHueFromAddress(lookSearch());
+}
+
+// The glitter's value has a word of its own (decision (367), point 6, the second step). A lacquer is given by its
+// colour's hue alone, so a dark colour's ball stood as light as a bright one's (Burgundy as Red, Pearl as Silver).
+// With this word the glitter's lacquer carries the colour's value as well (`glitter.value` below; ./balls.ts,
+// lacquerOf), measured from the catalogue's red, which is not moved; the gold keeps the hue it is listed with.
+// The search the page reads its look from takes it off by -flakevalue; the word is on without being named. A test
+// or a tool sets it by setFlakeValueLook; null hands the choice back. The word is read when a ball is built.
+let flakeValueAsked: boolean | null = null;
+
+/** Switches the glitter's value on or off by hand; null hands the choice back to the page's search. */
+export function setFlakeValueLook(on: boolean | null): void {
+  flakeValueAsked = on;
+}
+
+/** Whether an address leaves the glitter's value on: every address but one whose look word holds -flakevalue. */
+export function flakeValueFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-flakevalue');
+}
+
+/** True while a glitter ball's lacquer carries its colour's value. */
+export function flakeValueOn(): boolean {
+  if (flakeValueAsked !== null) return flakeValueAsked;
+  return flakeValueFromAddress(lookSearch());
+}
+
 export const ornamentSettings = {
   /**
    * What is built today, one list for the fir and the door (the lead's ruling of 10:30 AM MT, Dec 13): each row a
@@ -344,6 +440,24 @@ export const ornamentSettings = {
    * is in, not seen in any pair: nothing is claimed for it until a picture shows where it lies.
    * rim: toward its edge the ball is seen through more lacquer: inside `wide` (the cosine of
    * the angle to the eye) the lacquer's colour deepens by up to `deep` (a power) and what is kept falls to `keeps`.
+   * pale (decision (547), the one fault of the balls at the first view): the mirror shows a bright light paler.
+   * MEASURED at the first view (1440 by 900, 800 lamps): the brightest third of a Mirror gold stood at saturation
+   * .47 where the approved golds' stands at .26 and our Satin's at .32 since satin.pale; the brightest third of a
+   * Mirror red at hue 12, an orange, where the approved reds' stands at -4 and the red asked at 355: gold balls
+   * with yellow lights and red balls with orange ones, since the light a ball in the fir reads stands near
+   * 1, 0.65, 0.37 and the lacquer dyes it again. The darkest and the middle third agreed with the approved. So,
+   * as satin.pale does: a share of what the mirror reads (the room and the bulbs) is drawn to its own greatest
+   * part before the lacquer colours it, `body` where that greatest part is `from` or less (the scene's light,
+   * before the exposure), `sheen` where it is `to` or more, an even step between. The greatest part is kept, so a
+   * ball's value stays where it stood and a dark room leaves a dark ball. The old silvering (Mercury) reads the
+   * same light and takes the same share; the glitter and the satin are not touched. The step ends at 0.6 and not
+   * at the satin's 0.9: a mirror's bright third reads a light near 0.45, and with 0.9 it took a third of the
+   * share (the first drawing: the golds' brightest third .39, the reds' hue 9). MEASURED with the word on, the
+   * second drawing: the Mirror golds' brightest third .34 and .35, as the Satin's .34, their whole .42 and .44
+   * from .54 and .55; the Mirror reds' brightest third hue 6, their whole 5 from 8; no value moved (.62, .60).
+   * A setting of the look, not a law of glass. on: the one word: false, the mirror shows its light as it reads
+   * it, and the glass's drawing text is the same to the letter as before the word was born. ON by the lead's
+   * word on the sheet of the second drawing (decision (552), point 3).
    */
   mirror: {
     lacquer: { power: 0.6, gain: 0.95, hues: [{ of: '#C9A24B', hue: [1, 0.4022, 0.0461] as Rgb }] },
@@ -359,6 +473,7 @@ export const ornamentSettings = {
     mottle: { cells: 7, deep: 0.1, haze: 0.05 },
     dust: { cells: 80, share: 0, size: 0.2, gives: 0.8, from: 0.33, to: 0.92, hairs: { every: 8, share: 0, reach: [0.05, 0.1] as readonly [number, number], thick: 0.012, gives: 0.7 } },
     rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
+    pale: { on: true as boolean, body: 0, sheen: 0.9, from: 0.2, to: 0.6 },
   },
   /**
    * The finish Mercury: antique silvering (kit/02-SUBJECT.md line 64: "mottled, speckled, darker patches"), read
@@ -461,8 +576,56 @@ export const ornamentSettings = {
    * gleam: the share of that gleam the lacquer gives back in its own colour. soft: the share it gives of the soft
    * light that falls on it from all the room, in its own colour. white: the share of the gleam it gives back
    * uncoloured, head on and at the lowest angle (the pale edge of the patches in O1).
+   * points (decision (455), with the balls' gleam): the strand's bulbs as small sharp points in the ball, in the
+   * bulbs' own light and none of the lacquer's, so that a warm white strand burns white in a Champagne ball (the
+   * approved's golds are pale glass with white sparkle; ours stood as smooth caramel, saturation .58 for .32).
+   * on: the one word: false, the ball carries its points as before (ballGleam.points and ballGleam.white).
+   * It stands off for Release A (decision (473)): the points fall on the rim, since the strand is behind the
+   * balls, and at a plain screen they join into a bright ring round the ball.
+   * wide: the least width of a point in pixels, round in the picture (the lacquer spreads it; the mirror's own
+   * least, lights.least). burns: how many times brighter a bulb's glass is than the picture holds: a point spread
+   * wider than the bulb is dimmed only by what is left over that. gain: the share of the bulb's drawn light a
+   * point carries. With the strand off there are no points. Most of the points stand near the ball's rim: the
+   * strand is in the fir behind the ball, and a bulb a degrees from straight behind shows at cos(a / 2) of the
+   * radius.
+   * most, apart, through, white and keep (decisions (525) and (532), the second drawing of the points, the word
+   * still off): THE POINTS ARE NOT MIRRORED. They are placed by a rule of the look, so that they keep to the
+   * body; a lacquered ball lets no light through, and no glass shows the strand so. The reason: a round mirror
+   * shows a bulb that stands a degrees from straight behind the ball at cos(a / 2) of its radius, and the strand
+   * is all behind and beside the ball, so a true mirror carries it only
+   * from 0.64 of the radius to the rim: with the rim faded the points stood as bright arcs at 0.7 of the radius
+   * (the first sitting of (525)). So the points are no mirror's: a point stands where the eye's own line, gone on
+   * through the ball and leant outward by `through` radians at the rim (in the share of the face's lean), passes
+   * the bulb. The bulb straight behind the ball stands in its middle, one 70 degrees off at 0.7 of the radius on
+   * its own side. keep: the share of the radius from which a point fades and at which it is gone: none on the
+   * outer fifth. most: how many bulbs the Satin's own list holds, the nearest first; apart: the least angle in
+   * degrees, seen from the ball's middle, between two bulbs of that list, so that two close together are one
+   * point and no blot. The list stands in the row past the places the other glass reads, so no other glass sees
+   * one bulb more. burns is 12 where the first drawing had 60: at a plain screen a ball is some 26 pixels wide
+   * and a point spread to its least width is dimmed to a third, a soft speck; at twice the pixels it is whole.
+   * white: the share of a point drawn to its own greatest part, as the pale draws the sheen: the warm white
+   * strand's points stood cream (254, 227, 181 on the screen at the second sitting) where the approved's are
+   * white; a coloured set's points keep their hue, paler. At 0.6 the points burnt to white blots and the Matte
+   * kind's median saturation fell to .28, under its bar of .30 (the third sitting); it stands at 0.3. A setting
+   * of the look, not a law of glass.
+   * pale (decisions (485) and (499), the golds at the first view): the satin shows the light it reads paler. The
+   * Champagne lacquer is pale already (0.80, 0.71, 0.53), but the light a ball in the fir reads, the warm strand's
+   * and the room's, stands near 1, 0.65, 0.37, so the ball stood as smooth caramel (the Matte kind's median
+   * saturation .58 where the approved's pale champagne has .32). A share of the wide gleam is drawn to its own
+   * greatest part before the lacquer colours it, and the share goes by how bright the gleam is: body where its
+   * greatest part is from or less (the scene's light, before the exposure), sheen where it is to or more, an even
+   * step between. So the sheen goes pale and the body stays gold; one share for both (0.54, the first drawing)
+   * made a pewter of the whole ball. The soft light takes the body's share. The greatest part is kept, so the
+   * ball's value stays where it stood, and a dark room leaves a dark gold ball: with the lamps out the gleam is
+   * dim all over and the body's share is all there is. A setting of the look, not a law of glass. on: the one
+   * word, turned on by the lead's decision (518) on the second drawing's sheet: false, the satin shows its light as
+   * it reads it, and the glass's drawing text is the same to the letter as before the word was born.
    */
-  satin: { lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number] },
+  satin: {
+    lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number],
+    points: { on: false as boolean, wide: 1.2, burns: 12, gain: 1, most: 40, apart: 14, through: 1.75, white: 0.3, keep: [0.7, 0.8] as readonly [number, number] },
+    pale: { on: true as boolean, body: 0.25, sheen: 0.9, from: 0.2, to: 0.9 },
+  },
   /**
    * The glitter finish, read off O1 and O1g: the ball's lacquer under a coat of fine flakes, each a small mirror
    * of the ball's colour lying its own way. The flakes stand in a field of the ball's own (kit/03-METHOD.md: a
@@ -510,10 +673,27 @@ export const ornamentSettings = {
    * of 0.056; the gold ball's mean 0.333, 0.167, 0.066 (O1g 0.333, 0.167, 0.068). In the fir at 96 px across
    * (hang 445, preview, 6 samples): 84 points with red over 0.9 and green over 0.5 of full where the second
    * drawing had 30, the palest 254, 216, 200 of 255; none is white.
+   * pale (decision (367), point 6; the word -flakehue takes it off): the flake's warm hue stands whole where the
+   * lacquer's own saturation (1 less its least part over its greatest, as `lacquerOf` gives it) is pale[1] or
+   * more; at pale[0] or less it is the lacquer's own, `own` times over white (the note on own below), and
+   * between the two it passes from the one to the other. The catalogue's lacquers stand at: Red 0.93, Burgundy 0.83,
+   * Gold 0.78, Navy 0.71, Forest 0.70; Ice Blue 0.36, Blush 0.36, Champagne 0.34; Silver 0.07, Pearl 0.07. The
+   * first five stand over pale[1] and are drawn as they were, to the byte. MEASURED through the door before it
+   * (640 px, preview): Silver drawn at hue 32 and saturation 0.17 (a pewter), Ice Blue at hue 65 (a grey green),
+   * Blush at hue 15 (a copper). own: under pale[0] the flake's hue is the lacquer's own, this many times over
+   * white (white alone, a first read, left Ice Blue at hue 165 and Blush at 8 under the door's warm light).
+   * value (the word -flakevalue takes it off): the lacquer is weighed by its colour's greatest part over that of
+   * the colour `of` (the catalogue's red, which so stands at 1 and is not moved), raised to `power`: Silver
+   * 1.18, Ice Blue 1.25, Champagne 1.30, Blush 1.30, Pearl 1.40. A colour with a listed hue of its own (the gold)
+   * is not weighed. value.dark (decision (436), point 2): a colour darker than the measure is weighed by the
+   * gentler `power` (Burgundy 0.71, Forest 0.64, Navy 0.61), and `white` times what the weight takes off is taken
+   * from each part of the lacquer, never under nothing: the flake's white share is not the lacquer's, so a plain
+   * weight left it standing and Navy drew near black with grey flakes (at the door hue 253, saturation .09, where
+   * the unweighed row read 232 and .155), Forest a little yellow (104 where 116).
    */
   glitter: {
     lacquer: { power: 0.6, gain: 0.9, hues: [{ of: '#C9A24B', hue: [1.32, 0.43, 0.105] as Rgb }] }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.19, spark: 0.9, grain: 0.75,
-    copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74],
+    copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74], pale: [0.4, 0.65] as readonly [number, number], own: 1.2, value: { of: '#B3121E', power: 0.5, dark: { power: 0.3, white: 0.25 } },
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
@@ -593,6 +773,26 @@ export const ornamentSettings = {
    * a still are not of the live app: they keep `size` and their six faces a frame at every level.
    */
   picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25, ownAt: ['high', 'medium'] as readonly string[], onceAt: ['low'] as readonly string[], lowSize: 128 },
+  /**
+   * The balls' gleam (decision (367), point 4; the word -ballgleam takes it off), read off S1e's balls beside ours
+   * at the first view (MEASURED Dec 14: a Mirror Red of ours had 39 in 100 of its disc under a quarter of its
+   * mean, its darkest tenth at 0.006 of its brightest where the approved's stand at 0.05 to 0.09; a Satin ball
+   * of ours 3 to 4 bright points where the approved's have 20 to 31). It moves no ball that has a picture of its
+   * own (the door's, and the widest in the fir once it takes one): that picture holds the lit fir and its bulbs.
+   * fir: the crown in the shared picture's place is the lit fir and not its shade alone: over its own colour
+   * times the scene's level it gives back the light of all the bulbs together where the ball hangs (the look
+   * unit's far light, read once a pixel) in this colour, the lit needles' own (warm, as the fir stands about its
+   * bulbs in the first view). With the strand off it is the shade as before. body: a new mirror's lacquer gives
+   * back this share of the soft light that falls on it from the lit fir and the room, in its own colour (the
+   * satin's gives 0.08 and the glitter's 0.12 of it); the old silvering does not. most: the bulbs a ball is told,
+   * in place of `lights.most`; the low level, which takes its picture once, keeps `lights.most`. points: the
+   * share of a bulb's light that a Satin ball carries as a small point where its mirrored line passes the bulb,
+   * as a Mirror ball does, over its wide gleam; white: how much of that point is uncoloured (drawn round in
+   * the picture instead, a third read, such a point stood as beads along a small Mirror ball's rim: not taken).
+   * fine: the most texels of the shared picture a Mirror ball reads to one pixel: a ball narrower than that
+   * asks reads a smaller copy of the picture (a ball 44 pixels wide read 12 to a pixel and showed stairs).
+   */
+  ballGleam: { fir: [0.08, 0.1, 0.035] as Rgb, body: 0.25, most: 16, points: 0.6, white: 0.5, fine: 2 },
   /**
    * The tree in the shared picture's place, where a mirrored line runs into the crown: the crown is a cone a little
    * inside the tree's outline (share), a metre of it hides this much (thick), and it shows as this colour times

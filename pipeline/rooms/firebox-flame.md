@@ -243,3 +243,107 @@ The last drawing is taken and the flame is closed. Not reached, told once, for t
 
 A rule for every gate from here ((246) point 4): a line that fails, by number or by eye, goes in a short mail
 first (the line, its picture, the mend); the mend goes on in private and stands only by the lead's word.
+
+## The flame's white body (Decision (472)): the kept bars set beside the head, before any trial
+
+Dec 15, 2:42 to 2:45 AM MT, head 341d300's build, the hero's own lens 1600 by 893, lit at the five moments and
+with the lamps out at 0, 1.4 and 2.8 s. Nothing is changed yet. All MEASURED.
+
+THE KEPT BARS' BOX NO LONGER FITS THE FRAME. The script that took read 15 gives read 15's numbers again on read
+15's own frames (0.63 0.62 0.40 0.57 0.54; upright 0.47 0.32 0.25 0.30 0.36; points 6 7 6 5 6), so the script
+is the same. But the hero's frame has moved since read 15: the flame's body stood at columns 421 to 503 and
+rows 569 to 687, and stands now at columns 377 to 465 and rows 561 to 688, so 44 dots further left and 7%
+larger. The script's box (columns 405 to 560) cuts today's body at its left. The box is laid again by the
+body's own move and growth: columns 360 to 526, rows 509 to 670.
+
+| the kept bar (lit, five moments, body over 0.7) | read 15, kept | head 341d300, old box (cut, no read) | head 341d300, the box laid again |
+| --- | --- | --- | --- |
+| breadth over free height: middle 0.45 to 0.70, none under 0.36 | 0.63 0.62 0.40 0.57 0.54, middle 0.57 | 0.43 0.55 0.45 0.36 0.50 | 0.50 0.50 0.31 0.43 0.56, middle 0.50, ONE UNDER 0.36 (1.4 s) |
+| the same over 0.5: middle over 0.42 | 0.65 0.62 0.33 0.50 0.50, middle 0.50 | | 0.71 0.75 0.24 0.50 0.50, middle 0.50 |
+| upright: middle 0.28 to 0.46, none over 0.52 | 0.47 0.32 0.25 0.30 0.36, middle 0.32 | 0.28 0.19 0.20 0.24 0.18 | 0.45 0.32 0.22 0.30 0.36, middle 0.32 |
+| the same over 0.5: middle under 0.55 | 0.39 0.22 0.33 0.31 0.33 | | 0.40 0.24 0.33 0.35 0.30, middle 0.33 |
+| points: middle 6 or more, none under 4 | 6 7 6 5 6 | 6 5 4 5 7 | 7 7 5 6 8, middle 7 |
+| the body's area, dots | 4704 4534 4400 4573 4931 | | 5561 5389 5214 5441 5881 |
+| lamps out, breadth over free height at 0 s: 0.12 or more | 0.21 (0.21 and 0.24 at 1.4 and 2.8 s) | | 0.31 (0.19 and 0.19) |
+
+So one kept line fails on the head as it stands, before the drawing: the breadth over free height at 1.4 s is
+0.31, under 0.36.
+
+The two measures of (459) point 6 (the opening's box of the present frame), lit at 0, 0.7, 1.4, 2.1, 2.8 s:
+white 11.0 10.8 10.4 11.0 11.7% of the opening (S1e 6.8%); near colourless 61 60 66 73 67% of the flame (S1e
+43%). Lamps out at 0, 1.4, 2.8 s: white 0.5 0.4 0.5% (S1-out 0.1%); near colourless 53 50 54% (S1-out 20%).
+The logs' box: lit near black 5.4 5.5 5.5 5.4 5.5%, middle 0.0566 0.0583 0.0546 0.0536 0.0540; lamps out near
+black 34.1%, middle 0.0137.
+
+THE RULE for this one drawing (Decision (491) point 1, named before the first trial read): the kept bars are read
+with the box laid again (columns 360 to 526, rows 509 to 670; read 15's box was columns 405 to 560, rows 520 to
+670, and no third is laid), at the same five moments. Every line that holds before holds after. The one line
+that fails before, the breadth over free height at 1.4 s (0.31), may not read lower after. The white bar (9%
+or under) and the near colourless bar (52% or under) are held at all five moments.
+
+- Read 1 (thin.white 0.06 and not 0.015, by the tool's set, no build), 2:49 to 2:52 AM MT. Lit: white 6.4 6.5
+  6.1 6.5 6.8%; near colourless 41 41 44 50 45%: both bars hold at the five moments. Lamps out: white 0.0%,
+  near colourless 0% at the three moments (before 0.5% and 53%; S1-out 0.1% and 20%), the flame's mean colour
+  255 222 127. The kept bars: breadth over free height 0.37 0.40 0.29 0.50 0.40, middle 0.40, UNDER 0.45, and
+  0.29 at 1.4 s, lower than before (second reading 0.49 0.60 0.32 0.41 0.40, middle 0.41, UNDER 0.42); upright
+  0.48 0.37 0.29 0.37 0.41, middle 0.37; points 10 9 8 8 9; area 5214 5069 4961 5140 5535; lamps out at 0 s
+  0.18. Why, REASONED: a tip narrower than the white's depth is yellow now, and the yellow rim does not stand
+  over 0.7 of the picture's green, so the body's points read slimmer by about half a dot a side. The logs' box:
+  near black 5.5%, lamps out 34.4% and 0.0134. By eye: tongues with yellow flanks and a white heart; with the
+  lamps out one slim yellow flame.
+- Read 2 (thin.white 0.06 and thin.deep 0.009 and not 0.012), 2:57 to 2:59 AM MT. Lit: white 7.6 7.7 7.3 7.7
+  8.0%; near colourless 44 45 47 53 48%: ONE OVER 52% (2.1 s). The kept bars: breadth over free height 0.50 0.42
+  0.29 0.40 0.40, middle 0.40, under 0.45 (second reading 0.67 0.46 0.35 0.42 0.33, middle 0.42, not over
+  0.42); upright 0.53 0.39 0.35 0.40 0.41, ONE OVER 0.52; points 9 9 8 9 8; area 5830 5474 5401 5531 5998;
+  lamps out at 0 s 0.28, white 0.0%, near colourless 0%. A shallower thin edge makes the body larger and its
+  points no broader: it is not the lever for the breadth. Worse than read 1 on every count.
+- What the breadth's number stands on, READ from the points one by one (read 1 against before): the same large
+  points stand as before (at 0 s the body 107 dots free, at 1.4 s 94 dots free and 77 broad); what is new are
+  points 4 to 6 dots free and 1 to 3 dots broad, where a tip that was white with its neighbour now stands
+  parted from it by a yellow cleft. The number is the middle of 5 to 10 such points, and a point enters at 4
+  dots free. So it falls when the body parts into more small points, which is what the lead's eye asks for.
+- The boxes on read 1 against before, 0 s: nine of the ten boxes of the left third read the same to four
+  places, lit and with the lamps out; the brick at the back, which holds the flame's licks, 0.2431 to 0.2382 lit
+  (0.75 to 0.73 of S1e's) and 0.0137 to 0.0137 with the lamps out. The logs' box lit: its 5th, 10th and 25th of
+  a hundred 0.0049 0.0068 0.0164 (before 0.0049 0.0069 0.0169), near black 5.5% (5.4%), the middle 0.0527
+  (0.0566: the flame's foot in the box is yellow now), its mean 0.2542 (0.2649); lamps out near black 34.4%,
+  middle 0.0134. The opening's mean light lit 0.3388 (0.3464), lamps out 0.0335 (0.0356). Outside the opening,
+  lit: 215 dots at the flame's own left edge (the largest 6 of 255) and about 950 on the tree's balls, which
+  mirror the fire (the largest 90).
+- A slip of mine: the trial numbers did not go through the room's own test file before read 1, as my rule has
+  it. Checked after read 2: thin.white 0.06 passes every line of it; thin.deep 0.009 would break the lick's
+  line there (thin.deep over the lick's slimness stands at 0.16 m), so read 2's number could not stand
+  without that test's number moved.
+
+### Taken: thin.white 0.06, that one number alone (Decision (496))
+
+The lead took read 1 by eye on sheet 579, which (472) point 5 sets over the numbers: tongues with yellow flanks
+about a paler heart, the fire no smaller. The two bars hold at all five moments (white 6.1 to 6.8% for 9% or
+under; near colourless 41 to 50% for 52% or under).
+
+THREE KEPT LINES FAIL on it. Their bars stand unchanged, no moment is chosen anew, no measure is changed:
+
+| the kept line (the box laid again, the five moments, lit) | its bar | before | read 1 | |
+| --- | --- | --- | --- | --- |
+| breadth over free height, the middle of the five | 0.45 to 0.70 | 0.50 | 0.40 | FAILS |
+| the same at 1.4 s (Decision (491) point 1: not lower than before) | 0.31 or over | 0.31 | 0.29 | FAILS |
+| the same, the second reading (body over 0.5), the middle | over 0.42 | 0.50 | 0.41 | FAILS |
+
+The cause, READ from the points one by one: the large points stand as before; new small tips of 4 to 6 dots
+free and 1 to 3 dots broad, parted from their neighbours by yellow clefts, pull the middle down. The lead set
+(491) point 1 aside for these three lines alone, by (496) point 3. Whether a point should enter the measure at
+more than 4 dots free is left for after release A.
+
+With the lamps out the flame is a slim yellow flame with no pale heart (white 0.0%, near colourless 0%), where
+S1-out has a small one (0.1%, 20%). Taken as it is for release A; not chased ((496) point 4).
+
+At Medium and Low, READ in living.ts, not drawn: the flame's text has no word for a level, its numbers are
+handed once when the room is made, and the room's branch for the level (setQuality) sets the stones' make, the
+fir's shoots, the sheets' size and the floor's own words and names no flame. So the flame draws by the same
+numbers at Low, Medium and High. What the look does to it at each level is not the room's and was not read.
+
+THE PROOF of the commit (7a93b7a; Decision (496) point 5), 3:13 to 3:15 AM MT: with the number standing in
+roomSettings.ts and a build made, the same box, the five moments lit and the lamps out at 0 s. All six pictures
+are the same files to the byte as read 1's, which was set by the tool. So every number of read 1 stands for
+the commit, with no noise to name. The gate on it: tsc 0, tests 0 (2164 of 2164), build 0, parts 0, sizes 0,
+determinism 0. Rows 250. Pin moved with the number: the flame's thin numbers in tests/room-living.test.ts.

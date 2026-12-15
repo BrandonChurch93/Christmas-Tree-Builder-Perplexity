@@ -457,8 +457,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   });
 
   it('draws the gleam on the boards broad and weak, and names the one reading it does not bring in', () => {
-    // One number sets the gleam's breadth and the strength follows it (70 and 0.8 before), so the pool before the
-    // hearth is broad and soft and the middle of the fire's streak does not grow with the lamps on.
+    // One number sets the gleam's breadth and the strength follows it (70 and 0.8 before), so the gleam is broad
+    // and soft. Since the pool's mend of Dec 14 the fire takes a share of that gleam only (the floor's constant
+    // FLOOR_POOL, held in tests/room-floor-mirror.test.ts) and the mirror's fire body carries the streak before
+    // the hearth; the two numbers here stay as they were.
     expect(roomSettings.living.surfaces.floorGleamNarrow).toBe(16);
     expect(roomSettings.living.surfaces.floorGloss).toBe(0.395);
     expect(livingText).toContain('power = uFloorPower;');
@@ -478,22 +480,60 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
     // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
     // inside when it is within a tenth of the approved picture's.
-    // THE CORNER LENS COLUMN WAS READ AGAIN on Dec 13, on the tree of 974b18b with the candles at 19.5 and 0.19
-    // (the commit this record came in with), 1600 wide, Evening lit, the lamps out, and the tree bare and dark:
-    // 0.122, 0.013 and 0.118. The numbers that stood here before (0.1596, 0.0163 and 0.1539, read after the plan
-    // moved the hearth and lowered its slab) were no longer what the views gave: 0.123 and 0.014 were read two
-    // commits earlier, and which commit moved them is not known. The scene cannot leave the tree out, so no
-    // reading was made without it. TODAY THE BOX IS SHORT of the approved in all three states: 0.84, 0.72 and
-    // 0.76 of it. OPEN, with the firebox, where the fire's gleam before the hearth is fitted. The lines below
-    // say what holds, so that the day a reading comes inside this record is read and written again.
-    const box = { lit: [0.146, 0.156, 0.122], out: [0.018, 0.0278, 0.013], bare: [0.155, 0.1431, 0.118] };
+    // THE CORNER LENS COLUMN WAS READ AGAIN on Dec 14, on the drawing this record came in with (the fire's pool,
+    // its second and kept drawing, built over abb7ef5: the fire's share of the broad gleam 0.28, the mirror's
+    // fire body 6, wide 0.075, tall 0.6), the views corner, corner-out and corner-bare of tools/room-views.mjs,
+    // look all, 1600 by 893, lamps 62: 0.1075 lit, 0.01622 with the lamps out, 0.0966 with the tree bare and dark.
+    // ITS HISTORY: 0.1596, 0.0163 and 0.1539 after the plan moved the hearth and lowered its slab; 0.122, 0.013
+    // and 0.118 on Dec 13 on the tree of 974b18b (0.84, 0.72 and 0.76 of the approved); 0.1235, 0.0143 and 0.1111
+    // at abb7ef5 on Dec 14 before the pool's mend (0.85, 0.79 and 0.72); 0.1016, 0.0154 and 0.0910 on the pool's
+    // first drawing (the share 0.2). The scene cannot leave the tree out, so no reading was made without it.
+    // TODAY: lit and bare the box is SHORT and further from the approved than before the mend, 0.74 and 0.62 of
+    // it; with the lamps out it comes inside by a hair, 0.90 of it (0.903 by all the digits of both pictures).
+    // WHY THE LIT AND THE BARE FELL: the mend took the broad pool off the boards and gave the streak to the
+    // mirror's fire body, and this box lies beside the streak in ours (its left edge on the streak's middle)
+    // where the approved's begins 41 columns left of its streak. It sat on the old pool's place. Weighed by the
+    // lead on the sheet and taken: the bars of the mend were the hero lens's four (the mean and the 95th before
+    // the hearth, the dark boards, the streak's width), each of which ends nearer the approved.
+    const box = { lit: [0.146, 0.156, 0.1075], out: [0.018, 0.0278, 0.01622], bare: [0.155, 0.1431, 0.0966] };
     const inside = (approved: number, ours: number): boolean => ours >= approved * 0.9 && ours <= approved * 1.1;
     expect(inside(box.lit[0], box.lit[2])).toBe(false);
     expect(inside(box.bare[0], box.bare[2])).toBe(false);
-    expect(inside(box.out[0], box.out[2])).toBe(false);
-    expect(box.lit[2] / box.lit[0]).toBeCloseTo(0.84, 2);
-    expect(box.out[2] / box.out[0]).toBeCloseTo(0.72, 2);
-    expect(box.bare[2] / box.bare[0]).toBeCloseTo(0.76, 2);
+    expect(inside(box.out[0], box.out[2])).toBe(true);
+    expect(box.lit[2] / box.lit[0]).toBeCloseTo(0.74, 2);
+    expect(box.out[2] / box.out[0]).toBeCloseTo(0.9, 2);
+    expect(box.bare[2] / box.bare[0]).toBeCloseTo(0.62, 2);
+    // A SECOND WITNESS, the same lens with a box laid alike on both pictures: rows 795 to 857 of 1600 by 893, from
+    // 9 columns left of the streak's middle to 215 right of it. The approved (its streak's middle at column 489):
+    // 0.128 lit, 0.139 bare (a 0.135 told for the bare one read earlier was not reproduced). Ours laid at middle
+    // 432 and at middle 427, lit then bare: the first drawing, then the kept one. THE BOX MOVES BY 0.011 IN FIVE
+    // COLUMNS, more than the 0.006 between the two drawings, so it is no firm measure between two near drawings:
+    // lit, the kept one is the nearer at 432 and the first at 427. Bare, the kept one is the nearer at both.
+    const alike = { approved: [0.128, 0.139], at432: [[0.115, 0.105], [0.121, 0.111]], at427: [[0.126, 0.116], [0.132, 0.122]] };
+    const off = (k: number, ours: number[]): number => Math.abs(ours[k] - alike.approved[k]);
+    expect(off(0, alike.at432[1])).toBeLessThan(off(0, alike.at432[0]));
+    expect(off(0, alike.at427[1])).toBeGreaterThan(off(0, alike.at427[0]));
+    expect(off(1, alike.at432[1])).toBeLessThan(off(1, alike.at432[0]));
+    expect(off(1, alike.at427[1])).toBeLessThan(off(1, alike.at427[0]));
+    expect(alike.at427[1][0] - alike.at432[1][0]).toBeGreaterThan(alike.at432[1][0] - alike.at432[0][0]);
+    // THE HERO LENS'S FOUR, the mend's bars (hero at its own lens, 1600 by 893, look all, lamps 62, beside S1e
+    // brought to 1600 by 893; before the hearth is box 380,810 to 560,890, the dark boards 600,810 to 780,890, the
+    // streak rows 835 to 865): the approved, abb7ef5, the first drawing, the kept one. Each ends nearer the
+    // approved than at abb7ef5.
+    const hero = { mean: [0.2033, 0.2575, 0.1911, 0.2051], top: [0.6334, 0.5147, 0.5988, 0.6081], dark: [0.0224, 0.0414, 0.039, 0.0392], wide: [47, 142, 49, 49] };
+    for (const four of Object.values(hero)) expect(Math.abs(four[3] - four[0])).toBeLessThan(Math.abs(four[1] - four[0]));
+    expect(Math.abs(hero.mean[3] - hero.mean[0])).toBeLessThan(Math.abs(hero.mean[2] - hero.mean[0]));
+    // WITH THE LAMPS OUT (the view out beside S1-out, the same boxes), the approved, abb7ef5, the first, the kept:
+    // the mean and the 95th before the hearth end FURTHER over the approved with the kept drawing than with the
+    // first, by 0.0018 and 0.0054. Weighed by the lead against the lit gain and taken; the dark boards and the
+    // width stand as with the first. THE GAP THAT STAYS, named and not opened: the streak's straight even sides,
+    // the boards beside it under the approved's glow, and with the lamps out a streak about twice as broad as the
+    // approved's and fainter at its peak (39 columns for 18, 0.076 for 0.121).
+    const lampsOut = { mean: [0.0197, 0.0249, 0.0249, 0.0267], top: [0.0811, 0.0652, 0.0951, 0.1005], dark: [0.0123, 0.0193, 0.0191, 0.0191], wide: [18, 132, 39, 39] };
+    expect(lampsOut.mean[3] - lampsOut.mean[2]).toBeCloseTo(0.0018, 4);
+    expect(lampsOut.top[3] - lampsOut.top[2]).toBeCloseTo(0.0054, 4);
+    expect(lampsOut.mean[3]).toBeGreaterThan(lampsOut.mean[0]);
+    expect(lampsOut.wide[3]).toBeGreaterThan(2 * lampsOut.wide[0]);
     // THE HERO LENS COLUMN IS OUT OF USE and held to nothing here. Its three numbers are the old plan's: the box
     // they were read in (0.36, 0.86, 0.48, 0.93) lay on the streak before the hearth moved and lies beside it now
     // (0.054 lit, 0.016 with the lights out). No approved picture is made through that lens, and where a box is
@@ -503,27 +543,31 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // again: it stays an open point, and the bound is not widened.
     expect(box.out[0] * 1.1).toBeCloseTo(0.0198, 6);
     // The same box in thirds from left to right, corner lens: approved, then ours. The approved pictures have the
-    // streak too. Ours is steeper, and the gloss does not change that (12.4 to 1 at 0.46, 12.1 to 1 at 0.395).
-    // Ours READ AGAIN on Dec 13 with the box above, cut in three equal widths (the approved's three read 0.278,
-    // 0.121 and 0.035 lit by that cut, within two parts in a hundred of the record): ours is steeper still,
-    // 15.7 to 1, for its middle third stands at half of what was written here (0.066 lit, where 0.134 stood).
+    // streak too. Ours READ AGAIN on Dec 14 on the kept drawing of the pool, the box cut in three equal widths.
+    // ITS HISTORY, ours lit, lamps out and bare: on Dec 13 0.2924, 0.0659, 0.0186; 0.0274, 0.0071, 0.0053; 0.2877,
+    // 0.0612, 0.014 (15.7 to 1 lit, the streak 12.4 times stronger lit than out for the approved's 12.6); at
+    // abb7ef5 0.2741, 0.0678, 0.031; 0.0257, 0.0071, 0.0103; 0.2643, 0.0577, 0.0141.
+    // TODAY ours is steeper than the approved lit (9.7 to 1 for 8.1) and its middle third stands at a quarter of
+    // the approved's (0.029 on 0.121): the streak is narrow now and the broad pool beside it is gone, and that
+    // is where the box falls short.
     const thirds = {
-      lit: [[0.2825, 0.1208, 0.0347], [0.2924, 0.0659, 0.0186]],
-      out: [[0.0309, 0.0118, 0.0113], [0.0274, 0.0071, 0.0053]],
-      bare: [[0.2889, 0.1379, 0.0388], [0.2877, 0.0612, 0.014]],
+      lit: [[0.2825, 0.1208, 0.0347], [0.2676, 0.0293, 0.0276]],
+      out: [[0.0309, 0.0118, 0.0113], [0.0343, 0.0045, 0.01]],
+      bare: [[0.2889, 0.1379, 0.0388], [0.2595, 0.0213, 0.0115]],
     };
     const steep = (t: number[]): number => t[0] / t[2];
     expect(steep(thirds.lit[0])).toBeGreaterThan(8);
     expect(steep(thirds.lit[1])).toBeGreaterThan(steep(thirds.lit[0]));
-    // Why the whole box is 9.4 times brighter lit than with the lights out and the approved one 8.1 times: not
-    // the streak. The streak alone (the left third less the right) is 12.4 times stronger lit than out in ours and
-    // 12.6 times in the approved pictures. The boards beside it (the right third) are darker in ours, and more so
-    // with the lights out (0.005 on 0.011) than lit (0.019 on 0.035). The middle third is short too (0.066 on
-    // 0.121 lit, 0.007 on 0.012 with the lights out): that is where the box falls short of the approved.
+    // The streak alone (the left third less the right) is 9.9 times stronger lit than out in ours and 12.6 times
+    // in the approved pictures: with the lamps out ours is now the stronger (0.034 on 0.031 in the left third),
+    // which is the cost named above. The boards beside it (the right third) stand at 0.8 of the approved's lit
+    // and 0.9 with the lamps out, where they stood at a half both ways on Dec 13: the tree's glints lie there now.
     const streak = (k: number): number => (thirds.lit[k][0] - thirds.lit[k][2]) / (thirds.out[k][0] - thirds.out[k][2]);
     expect(streak(0)).toBeCloseTo(12.6, 1);
-    expect(streak(1)).toBeCloseTo(12.4, 1);
-    expect(thirds.out[1][2] / thirds.out[0][2]).toBeLessThan(thirds.lit[1][2] / thirds.lit[0][2]);
+    expect(streak(1)).toBeCloseTo(9.9, 1);
+    expect(thirds.out[1][0]).toBeGreaterThan(thirds.out[0][0]);
+    expect(thirds.lit[1][2] / thirds.lit[0][2]).toBeCloseTo(0.8, 1);
+    expect(thirds.out[1][2] / thirds.out[0][2]).toBeCloseTo(0.9, 1);
     expect(thirds.lit[1][1] / thirds.lit[0][1]).toBeLessThan(0.6);
     // The other eight patches at the corner lens, lit at Evening, before and after: none moved. In the order
     // plaster right of the tree, plaster beside the window, ceiling, stone, rug, left drape, right drape, books.
@@ -763,13 +807,23 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(round).toEqual([0, 0, 0, 0]);
     expect(roomSettings.living.grate.split.cut).toBe(0.5);
     // The char. A log's top takes the fire warm, whole beside a flame's foot and fallen to a dark brown 0.12 m
-    // along the log from it; its faces stay char; it glows from below only, by the coals' own level.
+    // along the log from it; it glows from below only, by the coals' own level. Its faces stayed char until
+    // Decision (451) point 3: a face that looks out of the mouth now takes the coals' light as lit bark.
     const char = roomSettings.living.grate.char;
     expect(char).toEqual({ blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
     expect(livingText).toContain('glow = uEmber * (smoothstep(0.55, 0.85, fbm(uv * 16.0 + uTime * 0.05)) + uChar.w * crack) * uCoals * under;');
+    // The bark by the coals: one number and one line, a constant of the text and no uniform. It is a share of the
+    // coals' level, over none and under the whole; it goes by the coals alone (so it keeps their low share with
+    // the lamps out), shows the bark and its cracks, and is nothing on a face that looks up or back.
+    const barkLit = roomSettings.living.grate.barkLit;
+    expect(barkLit).toBeGreaterThan(0);
+    expect(barkLit).toBeLessThan(1);
+    expect(livingText).toContain('glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;');
+    expect(livingText).not.toContain('uniform float LOG_BARK');
+    expect([...livingText.matchAll(/LOG_BARK \*/g)].length).toBe(1);
     const plan = roomPlan('living');
     const room = buildLivingRoom(plan);
     const u = uniformsOf(room);
@@ -824,7 +878,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
 
   it('draws the thin of a tongue as its orange, weaker than its body and with no sheet behind it, by the app clock alone', () => {
     const thin = roomSettings.living.flame.thin;
-    expect(thin).toEqual({ deep: 0.012, strong: 0.25, white: 0.015, rim: 0.6 });
+    expect(thin).toEqual({ deep: 0.012, strong: 0.25, white: 0.06, rim: 0.6 });
     // The thin edge is a few millimetres deep, far under a tongue's half breadth, and the white begins deeper in.
     expect(thin.deep).toBeGreaterThan(0);
     expect(thin.deep).toBeLessThan(roomSettings.living.flame.tongues.ground[0] / 2);
@@ -1472,8 +1526,11 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('if (uBaked > 0.5 && (uKind == 4 || uKind == 11) && p.x < uCase.x && p.z < uCase.y) {');
     expect(livingText).toContain('vec3 d = vec3(0.0, p.y, uCase.z) - uRegAt[3];');
     expect(livingText).toContain('+ q * q * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * uCase.w;');
-    // One block and no more: the right case keeps the rule until its own row.
-    expect([...livingText.matchAll(/p\.x < uCase\.x && p\.z < uCase\.y/g)].length).toBe(2);
+    // One block and no more: the right case keeps the rule until its own row. The left case's box is asked three
+    // times in the text: for its paint, for this block, and for the fall of light into a shelf (2 before the
+    // left case was dressed; the fall is the right case's own rule and no second block of this one).
+    expect([...livingText.matchAll(/p\.x < uCase\.x && p\.z < uCase\.y/g)].length).toBe(3);
+    expect([...livingText.matchAll(/uBaked > 0\.5 && \(uKind == 4 \|\| uKind == 11\) && p\.x < uCase\.x && p\.z < uCase\.y/g)].length).toBe(1);
     const plan = roomPlan('living');
     const box = plan.boxes.find((b) => b.name === 'bookshelf left')!;
     const room = buildLivingRoom(plan);
@@ -1524,6 +1581,13 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // One place and no more: the share stands on the tree's line alone, so it goes by the tree's glow as the
     // room is handed it and is nothing when the tree is dark.
     expect([...livingText.matchAll(/\* besideTree/g)].length).toBe(1);
+    // The mantel's beam takes the tree's light by a share of its own in the same factor (Decision (438) point 3):
+    // a constant of the text, no uniform, 1 or over and no more than the right case's share.
+    const onMantel = roomSettings.living.layers.tree.onMantel;
+    expect(onMantel).toBeGreaterThanOrEqual(1);
+    expect(onMantel).toBeLessThanOrEqual(c.besideTree.share);
+    expect(livingText).toContain('if (uKind == 20) besideTree = TREE_ON_MANTEL;');
+    expect(livingText).not.toContain('uniform float TREE_ON_MANTEL');
     const plan = roomPlan('living');
     const box = plan.boxes.find((b) => b.name === 'bookshelf right')!;
     const room = buildLivingRoom(plan);
@@ -1601,8 +1665,28 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const room = buildLivingRoom(plan);
     const right = room.group.getObjectByName('bookshelf right (stand-in)')!;
     const left = room.group.getObjectByName('bookshelf left (stand-in)')!;
-    // The left case is not dressed: its books stand to the byte as they stood (corners, where they are, and
-    // their red beside their green), and it holds no frame.
+    // The left case is dressed by a table of its own (bookcase.dressLeft), by the right's pieces: groups with open
+    // shelf between them, leaning books and lying piles. The first view sees its right quarter, laid as the
+    // approved room's: a pile and a run on the lowest shelf; a run, a leaning book, a pile and a run on the
+    // second; the two upper nearly full. Restated once with the kept drawing (packed before: 9432 corners,
+    // -101230.58755838871, red over green 1.3833516364596161, no lying book). It holds no frame and no dark row.
+    const dl = c.dressLeft;
+    expect(dl.shelves).toEqual([
+      [['run', 0.2], ['lean', 2], ['skip', 0.34], ['pile', 4], ['run', 0.62], ['skip', 0.72], ['pile', 3], ['run', 0.97]],
+      [['run', 0.12], ['pile', 3], ['skip', 0.3], ['run', 0.56], ['lean', 1], ['skip', 0.66], ['run', 0.765], ['lean', 1], ['skip', 0.805], ['pile', 3], ['run', 0.985]],
+      [['run', 0.3], ['lean', 1], ['pile', 3], ['skip', 0.5], ['run', 0.97]],
+      [['pile', 3], ['run', 0.44], ['skip', 0.5], ['run', 0.985]],
+    ]);
+    expect(dl.shelves.length).toBe(c.shelves);
+    // A leaning or a lying book of the left case takes one of its own few bindings, none of them red: with the
+    // right's warm five the left's red over green stood 1.4270, over the bar of the right's less 0.2.
+    expect(dl.warm).toEqual([1, 2, 6, 5, 3]);
+    // The left's bindings stand at their own colours. A third down (0.667) was drawn too: there the lowest
+    // shelf's fronts stood at 9.0 of 255 on a back of 8.0 (means of three channels at the first view) and hardly
+    // parted from it; at 1 they stand at 13.2 on 8.0, and each shelf's mean stands nearer the approved room's.
+    // Named with it: on the second shelf the fronts' red stands 36.7 on the approved room's 31.1, which is the
+    // bindings' hue and is not mended here.
+    expect(dl.tone).toBe(1);
     const books = (stand: THREE.Object3D): THREE.BufferGeometry => (stand.getObjectByName('books') as THREE.Mesh).geometry;
     const sums = (g: THREE.BufferGeometry): [number, number, number] => {
       const at = g.getAttribute('position');
@@ -1614,11 +1698,34 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       return [at.count, where, red / green];
     };
     const [leftCorners, leftWhere, leftHue] = sums(books(left));
-    expect(leftCorners).toBe(9432);
-    expect(leftWhere).toBeCloseTo(-101230.58755838871, 6);
-    expect(leftHue).toBeCloseTo(1.3833516364596161, 12);
-    const leftMeasure = books(left).getAttribute('uv');
-    for (let i = 0; i < leftMeasure.count; i++) expect(leftMeasure.getY(i)).toBeGreaterThanOrEqual(0);
+    expect(leftCorners).toBe(8928);
+    expect(leftWhere).toBeCloseTo(-91770.46058428288, 6);
+    expect(leftHue).toBeCloseTo(1.3636382276735817, 12);
+    {
+      const g = books(left);
+      const at = g.getAttribute('position');
+      const normal = g.getAttribute('normal');
+      const measure = g.getAttribute('uv');
+      const leftBox = plan.boxes.find((b) => b.name === 'bookshelf left')!;
+      let leaning = 0;
+      let lying = 0;
+      for (let b = 0; b < at.count; b += 36) {
+        let turned = false;
+        for (let i = b; i < b + 36; i++) if (Math.abs(normal.getY(i)) > 0.05 && Math.abs(normal.getY(i)) < 0.99) turned = true;
+        if (turned) leaning++;
+        if (measure.getY(b) < -0.5) lying++;
+      }
+      // 248 books, five of them leaning and nineteen lying in six piles; no frame's mark (-3) among them.
+      expect(at.count / 36).toBe(248);
+      expect(leaning).toBe(5);
+      expect(lying).toBe(19);
+      for (let i = 0; i < at.count; i++) {
+        expect(measure.getY(i)).toBeGreaterThanOrEqual(-2);
+        expect(at.getY(i)).toBeGreaterThan(c.cupboard - 1e-6);
+        expect(at.getY(i)).toBeLessThan(leftBox.size[1]);
+        expect(normal.getX(i) * normal.getX(i) + normal.getY(i) * normal.getY(i) + normal.getZ(i) * normal.getZ(i)).toBeCloseTo(1, 6);
+      }
+    }
     // The right case: fewer books than packed (140 before), three of them leaning, ten lying in three piles,
     // three in the dark cloth, each book 36 corners.
     const g = books(right);
@@ -1670,6 +1777,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(c.insideRight).toEqual({ from: 0.06, to: 0.3, share: 0.55 });
     expect(livingText).toContain('float inShelf = mix(SHELF_SHADE.z, 1.0, smoothstep(SHELF_SHADE.x, SHELF_SHADE.y, p.z));');
     expect(livingText).toContain('lit *= inShelf; spec *= inShelf;');
+    // The left case takes the same fall with the same three numbers since its shelves stand in groups: an open
+    // stretch showed its back panel lighter than the books beside it (24.9 22.4 22.5 of 255 at the hero lens on
+    // the approved's 8.5 9.7 8.2; 12.3 10.7 10.7 with the fall). One condition, no uniform and no constant more.
+    expect(livingText).toContain('if ((uKind == 4 || uKind == 11) && ((p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z) || (p.x < uCase.x && p.z < uCase.y))) {');
     // THE FRONT (the lead's decisions 342 and 345): the right case's front faces over the cupboard stand
     // lighter by height, the paint's own value, 1 at the cupboard's top; the boards' fronts lighter again, by
     // no more than 1.3 times the sides'. THE AIM, lit, hero lens: the right stile's red within 5 of the
@@ -1701,7 +1812,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('gives the right bookcase face stiles, taller board fronts and a crown, in its one mesh of paint', () => {
     // Measured on the approved room at the hero lens, 1600 wide: its stile reads 9 columns where ours read 4,
     // a board's front 9 rows where ours read 6, its head with the crown 43 rows where ours read 13. As built
-    // ours read 9 columns, 9 to 10 rows and 40 rows. The right case alone; the left case stands to the byte.
+    // ours read 9 columns, 9 to 10 rows and 40 rows. The right case alone; the left case's paint and knobs stand to the byte.
     const c = roomSettings.living.bookcase;
     const j = c.joineryRight;
     expect(j).toEqual({ stile: 0.068, stileDeep: 0.02, lip: 0.045, lipDeep: 0.012, crown: { under: 0.045, steps: [[-0.015, 0.012], [0.02, 0.03], [0.06, 0.05]] } });
@@ -1738,9 +1849,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(corners).toBe(648 + 9 * 36);
     expect(top).toBeCloseTo(box.size[1] + over, 6);
     expect(room.drawCalls).toBe(54);
-    // The left case, each of its three meshes, as it stood before the joinery.
+    // The left case, each of its three meshes: its paint and its knobs as they stood before the joinery, its
+    // books as dressed (9432 and -101230.58755838871 while they stood packed).
     expect(sums('bookshelf left', 'darkPaint').slice(0, 2)).toEqual([1368, -20417.543882489204]);
-    expect(sums('bookshelf left', 'books').slice(0, 2)).toEqual([9432, -101230.58755838871]);
+    expect(sums('bookshelf left', 'books').slice(0, 2)).toEqual([8928, -91770.46058428288]);
     expect(sums('bookshelf left', 'cupboard knobs').slice(0, 2)).toEqual([10584, -146138.57904410362]);
     room.dispose();
   });
@@ -2234,6 +2346,10 @@ describe('the room turned about the trunk', () => {
         ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms[name]!.value;
       const files = (): string[] => asked.filter((url) => url.startsWith('./assets/rooms/'));
       const of = (size: number): string[] => files().filter((url) => url.endsWith(`-${size}.webp`));
+      // The full set, what High reads: the 1024 files, and for the boards' colour the one larger file that takes
+      // its 1024 file's place there (surfaces.boardsMap.colourAtHigh). Medium and Low read neither.
+      expect(roomSettings.living.surfaces.boardsMap.colourAtHigh).toBe(2048);
+      const fullSet = (): string[] => [...of(1024), ...of(2048)];
       const answer = (pick: (url: string) => boolean, how: 'come' | 'fail' = 'come'): void => {
         for (const [url, entries] of late) if (pick(url)) { for (const e of entries.splice(0)) e[how](); }
       };
@@ -2249,12 +2365,17 @@ describe('the room turned about the trunk', () => {
       const filmReady = film.ready();
       expect(files()).toEqual([]);
       expect(await settledAfter(filmReady)).toBe(false);
-      expect(of(1024).length).toBe(files().length);
+      expect(fullSet().length).toBe(files().length);
+      // The boards' colour alone is the larger file at High; their form and both of the stone's are the set's.
+      expect(of(2048)).toEqual(['./assets/rooms/living-boards-colour-2048.webp']);
+      expect(of(1024).sort()).toEqual(['./assets/rooms/living-boards-form-1024.webp', './assets/rooms/living-stone-colour-1024.webp', './assets/rooms/living-stone-form-1024.webp']);
       expect(files().length).toBeGreaterThanOrEqual(2);
       expect(of(512)).toEqual([]);
       answer(() => true);
       await expect(filmReady).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(film, 'uStoneOn')).toBe(1);
+      // The fine grain by rule comes in by the colour's own pixels: 2048 a side at High.
+      expect(uniformOf(film, 'uBoardsSize')).toBe(2048);
       // Told high again, nothing more is asked for.
       const whole = files().length;
       film.setQuality('high');
@@ -2270,10 +2391,11 @@ describe('the room turned about the trunk', () => {
       const phoneReady = phone.ready();
       await Promise.resolve();
       expect(of(512).length).toBe(whole);
-      expect(of(1024)).toEqual([]);
+      expect(fullSet()).toEqual([]);
       answer(() => true);
       await phoneReady;
       expect(uniformOf(phone, 'uStoneOn')).toBe(1);
+      expect(uniformOf(phone, 'uBoardsSize')).toBe(512);
       const lighter = uniformOf(phone, 'uStoneColour') as THREE.Texture;
       // Medium reads the same set as low: nothing is asked for.
       phone.setQuality('medium');
@@ -2282,7 +2404,7 @@ describe('the room turned about the trunk', () => {
       // A change to high: the room asks for the full set by itself and draws the lighter one until both files
       // of a material are there. ready() asked after the change waits for them.
       phone.setQuality('high');
-      expect(of(1024).length).toBe(whole);
+      expect(fullSet().length).toBe(whole);
       const swapped = phone.ready();
       expect(await settledAfter(swapped)).toBe(false);
       answer((url) => url.includes('stone-colour'));
@@ -2304,7 +2426,7 @@ describe('the room turned about the trunk', () => {
       expect(of(512).length).toBe(whole);
       const between = phone.ready();
       phone.setQuality('high');
-      expect(of(1024)).toEqual([]);
+      expect(fullSet()).toEqual([]);
       await expect(between).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       await expect(phone.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(phone, 'uStoneColour')).toBe(full);

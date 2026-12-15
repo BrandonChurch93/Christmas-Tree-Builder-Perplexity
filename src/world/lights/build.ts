@@ -9,12 +9,12 @@
 // that is not drawn has a matrix of nothing. Sockets and wire hang under that mesh as its children.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { amountOn, lightByAmount, lookOn, lookSettings } from '../../core/lookSettings';
+import { amountOn, fullerShare, lightByAmount, lookOn, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import { reachAt, type GrownTree } from '../tree/grow';
 import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
-import { BULB_POOL_GLSL, poolOf, type TreePool } from './pool';
+import { BULB_POOL_GLSL, phoneSwell, pixelsAMetreAt, poolOf, type TreePool } from './pool';
 import { buildStandInBulbs, motionLevel, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
 
@@ -1208,6 +1208,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const lamped = third && lookOn('lamp');
   const LP = lookSettings.lights.lampTrial;
   const pointed = third && (lamped || byAmount.share > 0);
+  // The far lamp's own size past 600 bulbs (the look word `fuller`, lookSettings.lights.fullerTrial): from the lamp's own at 600 bulbs to the trial's at 800 and over. Up to 600, and without the word, the lamp's own.
+  const lampSwell = lamped && lookOn('fuller') ? LP.swell + (lookSettings.lights.fullerTrial.swell - LP.swell) * fullerShare(tree.heightFt, count) : LP.swell;
   const farDefines: Record<string, number> = { ...(pointed ? { POINTED: 1 } : {}), ...(lamped ? { LAMP: 1 } : {}) };
   const glassDefines: Record<string, number> = { ...hullDefines, ...farDefines };
   const glassVertex = third ? GLASS_VERTEX_SPARK3 : second ? GLASS_VERTEX_SPARK2 : sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
@@ -1244,7 +1246,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     // The second drawing of `spark`, and the third on its base, lay a far glass's soft edge over what stands behind it.
     ...(based ? SOFT_GLASS_MARKS : {}),
   });
-  if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(lamped ? LP.swell : third ? T.swell : second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
+  if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(lamped ? lampSwell : third ? T.swell : second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
   if (sparked) glassMaterial.uniforms.uBall = { value: K.round };
   if (second) {
     glassMaterial.uniforms.uTurn = { value: new THREE.Vector2(K.second.turn[0], K.second.turn[1]) };
@@ -1435,13 +1437,24 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     // the strand draws; nothing is built again.
     const u = glassMaterial.uniforms;
     const none = [1, 1, 1] as const;
+    // The look word `phone` (lookSettings.lights.phoneTrial), at that level alone: the lamps deep in the crown are
+    // dimmed as the lamp's own drawing dims them, and the swell goes by the pixels a metre takes at the fir (below).
+    const phoned = lookOn('phone');
+    const PH = lookSettings.lights.phoneTrial;
     const tell = (whole: boolean): void => {
       (u.uForm!.value as THREE.Vector3).y = whole ? LP.stretch : T.stretch;
+      // The lamp's size past 600 bulbs goes with the lamp: at that level the glass has the third's own.
+      (u.uSwell!.value as THREE.Vector3).x = whole ? lampSwell : T.swell;
       (u.uPeak!.value as THREE.Vector3).fromArray(whole ? LP.peak : T.peak);
       (u.uPoint!.value as THREE.Vector3).fromArray(whole ? LP.point : byAmount.share > 0 ? byAmount.point : none);
       // Past both ends of the crown's reach no lamp is dimmed: the share stays 1.
-      (u.uDim!.value as THREE.Vector3).fromArray(whole ? LP.dim : LAMP_UNDIMMED);
+      (u.uDim!.value as THREE.Vector3).fromArray(whole || (phoned && PH.dim) ? LP.dim : LAMP_UNDIMMED);
     };
+    // The fir's middle and the lens, for the pixels a metre takes there; the picture's size as the strand's own teller reads it.
+    const firAt = new THREE.Vector3();
+    const lensAt = new THREE.Vector3();
+    const size = new THREE.Vector2();
+    const halfHeight = tree.heightFt * 0.3048 * 0.5;
     let whole = true;
     for (const part of [mesh, ...mesh.children]) {
       const before = part.onBeforeRender;
@@ -1450,6 +1463,17 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
         if (now !== whole) {
           whole = now;
           tell(whole);
+        }
+        if (!now && phoned) {
+          // A lens that comes nearer finds more pixels a metre, and the swell comes back to the whole.
+          const renderer = told[0];
+          const camera = told[2];
+          const target = renderer.getRenderTarget();
+          const rows = target ? target.height : renderer.getDrawingBufferSize(size).y;
+          firAt.setFromMatrixPosition(mesh.matrixWorld);
+          firAt.y += halfHeight;
+          const away = firAt.distanceTo(lensAt.setFromMatrixPosition(camera.matrixWorld));
+          (u.uSwell!.value as THREE.Vector3).x = phoneSwell(T.swell, pixelsAMetreAt(rows, camera.projectionMatrix.elements[5]!, away));
         }
         before.apply(this, told);
       };

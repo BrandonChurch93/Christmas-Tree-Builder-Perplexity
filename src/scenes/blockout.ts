@@ -978,7 +978,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     stand.part?.setLevel(floor);
     tellTrim(gifts.part);
     gifts.part?.setLevel(floor);
-    for (const s of strands.values()) s.bulbs.setTime(lightsClock ?? time, s.motion, (1 + bulbLift) * bulbMaster);
+    for (const s of strands.values()) {
+      // Row 160: the bulbs are told whether this picture is whole (a still or a film frame) before they are told the time.
+      s.bulbs.setWhole?.(whole);
+      s.bulbs.setTime(lightsClock ?? time, s.motion, (1 + bulbLift) * bulbMaster);
+    }
     // Decision (375): the scene's own order for its solid things, said at every picture (orderPart).
     orderPart(treeMesh?.group, 'tree');
     orderPart(snow.part?.group, 'snow');

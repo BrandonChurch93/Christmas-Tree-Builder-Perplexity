@@ -168,6 +168,14 @@ export interface TreePool {
   setWhole(on: boolean): void;
   /** True while the far light of the amount before is shown and the new one waits for the amount to rest. */
   readonly farWaits: boolean;
+  /** Half the fir's height in metres: how far over its foot its middle stands. */
+  readonly middle: number;
+  /**
+   * The look word `phone`: the needles tell, before they draw, the pixels a metre takes at the fir. Where no place
+   * reads a lamp of its own the share of the far light a needle takes goes by them (phoneLift); elsewhere nothing
+   * moves. Never told, nothing moves.
+   */
+  small(pixelsAMetre: number): void;
   dispose(): void;
 }
 
@@ -385,6 +393,42 @@ export function poolCells(places: Float32Array, count: number, reach: number, ce
 const lumaOf = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /**
+ * The far lamp's swell on a small picture (the look word `phone`, lookSettings.lights.phoneTrial): the swell it
+ * is drawn with at the level whose places read no lamp of their own, by the pixels a metre takes at the fir.
+ * Whole at `whole` of them or more, less in proportion below, and never under 1: the glass's own size at its
+ * least width. A count that is no number, or none, leaves the swell whole.
+ */
+export function phoneSwell(swell: number, pixelsAMetre: number): number {
+  const whole = lookSettings.lights.phoneTrial.whole;
+  if (!(pixelsAMetre > 0) || !(pixelsAMetre < whole)) return swell;
+  return Math.max(1, (swell * pixelsAMetre) / whole);
+}
+
+/**
+ * The wide light a needle takes on a small picture (the look word `phone`, lookSettings.lights.phoneTrial.lift):
+ * what the share of the far light is multiplied by at the level whose places read no lamp of their own. There a
+ * swollen lamp's glow lit the fir; as the swell falls with the fir's size the needles take more of the lamps'
+ * wide light instead: 1 at `whole` pixels a metre or more, and 1 + the lift times the share of `whole` that is
+ * wanting below. The lift goes by the amount as the warm pool's far share does (warmByAmount): `lift[0]` up to
+ * 600 bulbs, a straight line to `lift[1]` at 800 (`share` is the amount's own, lightByAmount). A count that is no
+ * number, or none, leaves it 1.
+ */
+export function phoneLift(pixelsAMetre: number, share: number): number {
+  const PH = lookSettings.lights.phoneTrial;
+  if (!(pixelsAMetre > 0) || !(pixelsAMetre < PH.whole)) return 1;
+  const lift = PH.lift[0] + (PH.lift[1] - PH.lift[0]) * Math.min(1, Math.max(0, share));
+  return 1 + lift * (1 - pixelsAMetre / PH.whole);
+}
+
+/**
+ * The pixels a metre takes at a place `away` metres from the lens, in a picture `rows` high whose lens has the
+ * projection's own measure `lens` (its matrix's sixth number, 1 over the tangent of half its angle).
+ */
+export function pixelsAMetreAt(rows: number, lens: number, away: number): number {
+  return (rows * lens) / 2 / Math.max(away, 1e-6);
+}
+
+/**
  * The warm pool by the amount (lookSettings.lights.warmTrial): what a lamp's own near light on a needle is
  * multiplied by, and the share of the far light a needle takes. The near light stands at the level `near` up to
  * 600 bulbs, and past them it falls by the power `ease` of the amount's own lowering, far less than the wide
@@ -472,6 +516,9 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
   // The hue of the lamps the far light that stands was made with, and whether the lamps laid last are of it.
   let farHue: [number, number, number] = [0, 0, 0];
   let alike = false;
+  // The share of the far light a needle takes, as the word warm has it, and what the word phone multiplies it by.
+  let warmFar = 1;
+  let lift = 1;
   const told = (): void => {
     uniforms.uBulbPool.value.w = total > 0 ? reads : 0;
     let from = Infinity;
@@ -494,7 +541,8 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     // The warm pool (the look word `warm`; the needles' shader alone reads it): where a place reads lamps of its
     // own, what a lamp's near light on a needle is multiplied by and the share of the far light a needle takes.
     const warm = warmByAmount(amount, lookOn('warm') && total > 0 && reads > 0);
-    uniforms.uBulbWarm.value.set(warm[0], warm[1]);
+    warmFar = warm[1];
+    uniforms.uBulbWarm.value.set(warm[0], warmFar * lift);
   };
   // The far light follows the bulbs' colours: made again when it is stale or a lit bulb's hue has moved from the
   // one it was made with, and only scaled when the bulbs are brighter or dimmer than they were.
@@ -708,6 +756,14 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     },
     get farWaits() {
       return farWaits;
+    },
+    middle: heightFt * 0.3048 * 0.5,
+    small(pixelsAMetre) {
+      // While the far light of the amount before is shown, the lift is that amount's too.
+      const next = total > 0 && reads === 0 ? phoneLift(pixelsAMetre, (farWaits ? farOf : amount).share) : 1;
+      if (next === lift) return;
+      lift = next;
+      uniforms.uBulbWarm.value.y = warmFar * lift;
     },
     dispose() {
       held.length = 0;
