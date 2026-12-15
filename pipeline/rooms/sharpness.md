@@ -155,3 +155,20 @@ about 0.6 mm. An earlier 0.56 mm was the pixel's short way and did not count the
 
 By the rule a step can be whole there only at about 200 to 400 cells a metre. The flags' grain as it stands ends
 at 193 cells a metre.
+
+## The crawl measure and a mirror, read on Dec 14 (Decisions (374) point 3 and (377))
+
+The crawl measure sets a picture at 1600 against the same at 3200 brought down two by two in linear light, and
+tells the mean difference as a share of the mean light. Taken through the app's window (`--size 1600x900 --frame
+window` and `--size 3200x1800 --frame window`) the two are not one view: the app frames the scene for the window,
+and the larger picture fits the smaller only when shifted. Boards, stone and plaster fit at one shift (70 pixels
+of the larger before the gifts). A mirror's light does not: it lies where the eye sees it, and the eye is not the
+same in the two. MEASURED on the boards' mirror: the boards fit best at 70, the mirror's own light at 68, and at
+70 it differs from itself by 14 parts in 100.
+
+So through the window the measure reads a mirror as crawl that is none: 3.89 in 100 as the boards stood, 5.76
+with the third drawing of the mirror, 5.55 to 5.71 with three mends of its edges that could not move it.
+
+With one lens for both sizes (`--only hero --scale 1` and `--scale 2`, no `--size`), box 600,826 to 1000,890 on
+the boards before the gifts (opened drawn): 2.91 in 100 as the boards stood, 2.93 with the mirror's fourth
+drawing, 1.005 times. For anything that gives light back by the line of sight, measure with one lens.
