@@ -203,3 +203,26 @@ ratio 1 is given none. The crawl measure between the two ratios then reads the d
 on the boards' finer streaks at strength 0.3, corner box 4,680 to 220,894 of the 1600 by 900 window at the closest
 view looking down: 6.71 in 100 with them for 2.54 as the boards stood, while at ratio 1 they move 1,055 pixels of
 the frame and at ratio 2 177,737. Fine contrast in that box: ratio 1 0.1306 for 0.1304; ratio 2 0.0741 for 0.0668.
+
+## The boards' finer streaks stand at 0.3, and the corner's rows stand under them (Decisions (387), (392) point 3 and (394))
+
+`surfaces.boardsMap.finer`: streaks at 1,600 and 800 a metre across a board, 30 a metre along, strength 0.3, a
+constant of the text and no uniform. No streak is drawn narrower than two of the screen's own pixels and each is
+whole at four (`tests/room-boards-finer.test.ts` holds both numbers). Low draws none.
+
+MEASURED. The first view at 1600 by 900 and at 3200 by 1800 is byte for byte the fourth's (no streak there is over
+two pixels wide). Low's first view is byte for byte Low of 5a64a64. Off by its word, the closest view looking down
+is byte for byte as the boards stood.
+
+THE CORNER'S ROWS STAND. In the lower left of the closest view looking down at 3200 by 1800 the stepped bars are
+still read under the streaks. They are in the file's own pixels (1024 over 1.7 m; one of its pixels covers nine
+to ten of the picture's there) and in its colour, not its form, so a rule laid over them covers and does not
+remove them. Fine contrast in box 0,1500 to 300,1800: 0.0594 as the boards stood, 0.0655 with the streaks, 0.0506
+with the streaks and the rounder read of the file. The rounder read is out for release A: it made the upper board
+softer than it stood and cost 1.2 times in the tool's run. What would cure the rows is a larger file.
+
+Told beside it and on no list (Decision (394)): the two numbers of the section above (crawl between ratio 2
+brought down and ratio 1, 6.71 in 100 for 2.54; fine contrast at ratio 2, 0.0741 for 0.0668, 1.111 times) count
+the grain a dense screen is given and a plain one is not. That nothing shimmers at one ratio as the lens moves is
+REASONED from the rule (a streak fades out by its own width on the screen), not measured: no frames of a slow
+drag were taken.

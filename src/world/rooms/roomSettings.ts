@@ -901,6 +901,13 @@ export const roomSettings = {
         files: 1024 as 0 | 1024 | 512, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
         relief: 1, shine: 4, tone: 0.7, seam: { from: 0.97, dark: 0.6, dull: 0.5 },
         fine: { strength: 0.12, across: 400, along: 12 },
+        /** finer: streaks finer than fine's, for the closest lens (Decision (387) point 3). There one pixel of the
+         * material covers nine or ten of the picture's and its own grain lines stand as soft bars. across: how
+         * many streaks lie in a metre across a board at the finest (1600: 0.6 mm wide), with a second size at half
+         * that count; along: how many in a metre along it; strength: how far a streak moves the wood's light. A
+         * size is drawn only where its streak is over two pixels of the picture wide, whole at four, so the first
+         * view draws none. Low draws none. Off by its word gives the boards as they stood. */
+        finer: { on: true as boolean, across: 1600, along: 30, strength: 0.3 },
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
        * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before

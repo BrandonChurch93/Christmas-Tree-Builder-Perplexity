@@ -375,6 +375,21 @@ void main() {
       float covered = sqrt(max(0.5 * (spread - sqrt(max(spread * spread - 4.0 * area * area, 0.0))), 0.0)) * uBoardsSize;
       float under = smoothstep(1.0, 2.0, 1.0 / max(covered, 0.0001));
       albedo *= 1.0 + uBoardsFine.x * under * (fbm(vec2(p.x * uBoardsFine.y + bi * 17.0, (p.z + piece * 3.1) * uBoardsFine.z)) - 0.5);
+      // Closer still the material's own grain lines, one or two of its pixels wide, are drawn as soft bars many
+      // pixels of the picture wide. Finer streaks cover them (surfaces.boardsMap.finer; BOARDS_FINER is a constant
+      // of the text: how many lie in a metre across a board, how many along, and their strength, 0 when off), in
+      // two sizes, the count and half the count. Each size is drawn by its own width on the screen: none where a
+      // streak is two pixels of the picture wide or less, whole at four, so a lens further off or a screen of
+      // ratio 1 draws none it cannot hold (that nothing then shimmers is reasoned, not measured). A streak's place
+      // is told inside its own board.
+      if (BOARDS_FINER.z > 0.0) {
+        vec2 wide = vec2(2.0, 1.0) / (BOARDS_FINER.x * max(length(vec2(dFdx(p.x), dFdy(p.x))), 0.0000001));
+        vec2 drawn = under * smoothstep(2.0, 4.0, wide);
+        if (drawn.x > 0.0) {
+          vec2 inside = vec2(fract(p.x / uBoard) * uBoard * BOARDS_FINER.x + 97.0 * boardOwn.x, (along + piece * 5.7) * BOARDS_FINER.y);
+          albedo *= 1.0 + BOARDS_FINER.z * (drawn.x * (vnoise(inside * vec2(0.5, 1.0) + 31.7) - 0.5) + drawn.y * (vnoise(inside * vec2(1.0, 2.0)) - 0.5));
+        }
+      }
       vec2 turn = form.xy * 2.0 - 1.0;
       n = normalize(n + uBoardsLook.z * vec3(turn.x, 0.0, turn.y));
       float smoothness = clamp(1.0 + uBoardsLook.w * (uBoardsMean.w - form.b), 0.0, 3.0);
@@ -2748,6 +2763,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
+  // The boards' finer streaks (surfaces.boardsMap.finer), as the text reads them, drawn or not drawn: how many in
+  // a metre across a board and along it, and their strength (0 when off or not drawn).
+  const bf = set.surfaces.boardsMap.finer;
+  const finerWord = (drawn: boolean): string => `vec3(${bf.across.toFixed(4)}, ${bf.along.toFixed(4)}, ${(drawn && bf.on ? bf.strength : 0).toFixed(4)})`;
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const programs = roomPrograms();
   // The shade inside the right case's shelves (bookcase.insideRight), as the text reads it: where the fall ends
@@ -2763,8 +2782,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // A kind with a program of its own holds its number in the text (roomSettings.ts, RoomPrograms). The
         // uniform stays in the list either way, for the tools and the tests that read a material's kind.
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
-        // So are the boards' mirror's four (FLOOR_MIRROR, FLOOR_LIE, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights },
+        // So are the boards' mirror's four (FLOOR_MIRROR, FLOOR_LIE, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
+        // the boards' finer streaks (BOARDS_FINER).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true) },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -5157,12 +5177,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // The fir's own rule picks a shoot's make by its size in the picture, with the level's detail; at Low every shoot is a far card.
       greens?.setDetail(handedDetail ?? set.greens.detail[level]);
       greens?.setAllFar(level === 'low');
-      // Low draws the boards as they stood before the mirror, to the byte (Decision (380) point 3). The mirror's
-      // strengths are constants of the text, so the floor's own two are set to what the word off gives and the
-      // floor's program is made again, once, when the level goes to Low or leaves it. No other material moves.
+      // Low draws the boards as they stood before the mirror and the finer streaks, to the byte (Decisions (380)
+      // point 3 and (387) point 3). Their strengths are constants of the text, so the floor's own are set to what
+      // the words off give and the floor's program is made again, once, when the level goes to Low or leaves it.
+      // No other material moves.
       const floor = made.get('floor');
-      const words = mirrorWords(fm.on && level !== 'low');
-      if (floor?.defines && (floor.defines.FLOOR_MIRROR !== words.FLOOR_MIRROR || floor.defines.FLOOR_LIE !== words.FLOOR_LIE)) {
+      const words: Record<string, string> = { ...mirrorWords(fm.on && level !== 'low'), BOARDS_FINER: finerWord(level !== 'low') };
+      if (floor?.defines && Object.entries(words).some(([name, value]) => floor.defines?.[name] !== value)) {
         Object.assign(floor.defines, words);
         floor.needsUpdate = true;
       }
