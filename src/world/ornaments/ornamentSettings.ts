@@ -707,6 +707,17 @@ export const ornamentSettings = {
      * the glass's drawing text is the same to the letter as before the word was born.
      */
     whiten: { on: true as boolean, sheen: 0.9, from: 0.2, to: 0.6 },
+    /**
+     * The pale glitter's body (fault 6 of the Release A line: a visitor who asks for Silver is given a brown-grey
+     * ball, 33/.41/.50 for the 213/.05/.82 asked). A flake mirrors the room, and the room is warm; on a strong
+     * colour that is the ball's own warmth, on a pale one it is the whole of its colour. With the word on, the
+     * room's light in a pale ball's flakes, and the soft light on its lacquer, are drawn to their own greatest
+     * part at every brightness, by `share` times the ball's paleness (one less the `strong` of `pale` above): a
+     * Silver or a Pearl takes the whole share, an Ice Blue about half, a red none. It acts only while the pale
+     * glitter's own hue is on (-flakehue takes both off). on: the one word: false, the glass's drawing text is
+     * the same to the letter as before the word was born.
+     */
+    body: { on: false as boolean, share: 0.7 },
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has

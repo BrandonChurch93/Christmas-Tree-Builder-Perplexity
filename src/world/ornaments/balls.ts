@@ -1310,6 +1310,12 @@ void main() {
     lit = mix(lit, vec3(whitenLit), ${glsl(ornamentSettings.glitter.whiten.sheen)} * smoothstep(${glsl(ornamentSettings.glitter.whiten.from)}, ${glsl(ornamentSettings.glitter.whiten.to)}, whitenLit));
     float whitenPoints = max(points.r, max(points.g, points.b));
     points = mix(points, vec3(whitenPoints), ${glsl(ornamentSettings.glitter.whiten.sheen)} * smoothstep(${glsl(ornamentSettings.glitter.whiten.from)}, ${glsl(ornamentSettings.glitter.whiten.to)}, whitenPoints));
+    ` : ''}${pale && ornamentSettings.glitter.body.on ? `// The pale glitter's body (glitter.body): a pale ball's flakes show the room's light paler at every
+    // brightness, by the share the ball's paleness gives, so a silver ball in a warm room is not a brown one. A
+    // strong colour takes none of it.
+    float bodyBy = ${glsl(ornamentSettings.glitter.body.share)} * (1.0 - strong);
+    lit = mix(lit, vec3(max(lit.r, max(lit.g, lit.b))), bodyBy);
+    soft = mix(soft, vec3(max(soft.r, max(soft.g, soft.b))), bodyBy);
     ` : ''}// A lit bulb in a flake: a share of it comes back uncoloured, so the brightest stand as white points (O1's glints).
     col = vLacquer * uGlitterOf.z * soft + uGlitterOf.x * thin * edge * (tint * lit + uGlitterDrift.w * max(vec3(0.0), vec3(1.0) - tint) * points);
   } else if (vWhat.x < 0.5 && vWhat.z > 0.5 && vWhat.z < 1.5) {
