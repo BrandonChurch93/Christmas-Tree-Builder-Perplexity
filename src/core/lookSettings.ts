@@ -3,6 +3,8 @@
 // stay in config/showcase.json and are read from there.
 // Lengths are in metres, colours are linear light (not screen values), angles are in degrees.
 
+import * as exact from './exact';
+
 export type Rgb = readonly [number, number, number];
 
 export interface TwigLevelRule {
@@ -121,6 +123,17 @@ export function farRule(): FarRule {
   return lookOn('carry') ? { ...lookSettings.lights.far, ...lookSettings.lights.carry } : lookSettings.lights.far;
 }
 
+/**
+ * The lamps a strand counts for in the rule of the amount: the rule was read on the first fir (`amount.first`
+ * feet high), and there a strand counts as it is, to the last number. On a fir of another height the same count
+ * sits closer or wider on a smaller or larger mantle, and counts for `count` times the ratio of the two heights
+ * to the power `amount.close`: by the lamps for each metre of the fir. No bulb is added or taken away by it.
+ */
+export function amountOn(heightFt: number, count: number): number {
+  const A = lookSettings.lights.amount;
+  return heightFt === A.first || !(heightFt > 0) ? count : count * exact.pow(A.first / heightFt, A.close);
+}
+
 /** How far along the amount's line a strand of `count` bulbs stands: 0 up to `from` bulbs, 1 at `to` and over. */
 export function amountShare(count: number): number {
   const A = lookSettings.lights.amount;
@@ -141,7 +154,9 @@ export function lightByAmount(count: number, far: FarRule = farRule()): LightByA
   const line = (from: number, to: number): number => (share >= 1 ? to : from + (to - from) * share);
   // The level's line alone is bent (decision (351)): straight to `bend[1]` at `bend[0]` bulbs, straight on from there.
   const knee = (A.bend[0] - A.from) / (A.to - A.from);
-  const level = share >= 1 ? A.strength : share <= knee ? strength + (A.bend[1] - strength) * (share / knee) : A.bend[1] + (A.strength - A.bend[1]) * ((share - knee) / (1 - knee));
+  // Past `to` (a count the first fir never holds; a lower fir's closer lamps count for more, amountOn): all the
+  // lamps together throw what `to` lamps throw, so each one's level falls as the count rises.
+  const level = share >= 1 ? (count > A.to ? A.strength * A.to / count : A.strength) : share <= knee ? strength + (A.bend[1] - strength) * (share / knee) : A.bend[1] + (A.strength - A.bend[1]) * ((share - knee) / (1 - knee));
   return {
     share,
     strength: level,
@@ -544,8 +559,15 @@ export const lookSettings = {
      * from there; the fade, the reach and the point go straight from end to end. On the straight line the
      * brightness between read 65, 64 and 68 at 650, 700 and 750 bulbs (600 has 62, 800 has 63); bent, 64, 62
      * and 64, with 36, 28 and 25 bulbs in 100 burnt. A bend of 0.70 gave 62 at 750, one of 0.78 gave 66.
+     * The lamps for each metre (decision (351), point 3): the rule was read on the fir of `first` feet, where a
+     * strand counts as it is. On a fir of another height the count is taken times the heights' ratio to the
+     * power `close` (amountOn), and past `to` the level falls as `to` over that count: the lamps together throw
+     * what `to` throw. Read on the 6 ft fir alone, whose lamps sit 1.46 times as close along the wire as the
+     * first fir's at the same count and are drawn larger, the fir filling the same view: there a strand of 400
+     * counts for 1,021, one of 600 for 1,532. As it stood the 6 ft fir read 73, 99 and 94 between the bulbs at
+     * 400, 600 and 800 (the first fir 50, 62 and 63) with 55, 54 and 39 in 100 burnt (46, 51 and 27).
      */
-    amount: { from: 600, to: 800, strength: 0.65, bend: [750, 0.74] as readonly [number, number], fade: 0.7, reach: 0.8, point: [0.001, 2, 0.6] as readonly [number, number, number] },
+    amount: { from: 600, to: 800, strength: 0.65, bend: [750, 0.74] as readonly [number, number], first: 7.5, close: 4.2, fade: 0.7, reach: 0.8, point: [0.001, 2, 0.6] as readonly [number, number, number] },
     /**
      * The pools (the look word `pools`, a trial that is off): a bulb's near light is thinned by the needles that
      * stand between the bulb and the place it lights, to 1 in e every `fade` metres, as the far light already is

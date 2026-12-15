@@ -32,7 +32,7 @@
 //   vec3 glow = bulbGlowAt(place, -1);   // the sum of both, whatever way a surface faces
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
-import { farRule, lightByAmount, lookOn, lookSettings, type FarRule } from '../../core/lookSettings';
+import { amountOn, farRule, lightByAmount, lookOn, lookSettings, type FarRule } from '../../core/lookSettings';
 import type { GrownTree } from '../tree/grow';
 import type { Strand } from './strand';
 
@@ -367,7 +367,7 @@ export function poolCells(places: Float32Array, count: number, reach: number, ce
 
 const lumaOf = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
-function makePool(): TreePool {
+function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool {
   const P = lookSettings.lights.pool;
   const FAR = farRule();
   const uniforms: PoolUniforms = {
@@ -387,8 +387,9 @@ function makePool(): TreePool {
   const held: Held[] = [];
   let data = new Float32Array(8);
   let total = 0;
-  // The fir's light by the amount (lookSettings.lights.amount): by the fullest strand held. Up to 600 bulbs it is
-  // the pool's strength and the far rule itself.
+  // The fir's light by the amount (lookSettings.lights.amount): by the fullest strand held, counted as on the
+  // first fir (amountOn: on a fir of another height by its lamps for each metre). Up to 600 bulbs it is the
+  // pool's strength and the far rule itself.
   let amount = lightByAmount(0, FAR);
   let cells = 1;
   let reads = poolReads(1);
@@ -474,7 +475,7 @@ function makePool(): TreePool {
       total += h.source.strand.count;
       fullest = Math.max(fullest, h.source.strand.count);
     }
-    amount = lightByAmount(fullest, FAR);
+    amount = lightByAmount(amountOn(heightFt, fullest), FAR);
     data = new Float32Array(Math.max(1, total) * 8);
     places = new Float32Array(Math.max(1, total) * 4);
     for (const h of held) {
@@ -584,7 +585,7 @@ const POOLS = new WeakMap<GrownTree, TreePool>();
 export function poolOf(tree: GrownTree): TreePool {
   let pool = POOLS.get(tree);
   if (!pool) {
-    pool = makePool();
+    pool = makePool(tree.heightFt);
     POOLS.set(tree, pool);
   }
   return pool;

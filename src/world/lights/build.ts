@@ -9,7 +9,7 @@
 // that is not drawn has a matrix of nothing. Sockets and wire hang under that mesh as its children.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { lightByAmount, lookOn, lookSettings } from '../../core/lookSettings';
+import { amountOn, lightByAmount, lookOn, lookSettings } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import { reachAt, type GrownTree } from '../tree/grow';
@@ -1172,8 +1172,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const based = second || third;
   // The shape for the whole tree only bounds the third's round; the fine shape draws itself.
   const hullDefines: Record<string, number> = third && !fine ? { HULL: 1 } : {};
-  // The rule of the amount (lookSettings.lights.amount): past 600 bulbs the third's far glass is pointed. Up to 600 the glass is drawn by the same words as before.
-  const byAmount = lightByAmount(count);
+  // The rule of the amount (lookSettings.lights.amount): past 600 bulbs, counted as on the first fir (amountOn), the third's far glass is pointed. Up to 600 the glass is drawn by the same words as before.
+  const byAmount = lightByAmount(amountOn(tree.heightFt, count));
   const pointed = third && byAmount.share > 0;
   const glassDefines: Record<string, number> = pointed ? { ...hullDefines, POINTED: 1 } : hullDefines;
   const glassVertex = third ? GLASS_VERTEX_SPARK3 : second ? GLASS_VERTEX_SPARK2 : sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { amountShare, farRule, lightByAmount, lookSettings, setLook } from '../src/core/lookSettings';
+import { amountOn, amountShare, farRule, lightByAmount, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
 import { farLight, farOfOne, poolOf } from '../src/world/lights/pool';
 import { setColours } from '../src/world/lights/standin';
@@ -11,7 +11,8 @@ import { growTree } from '../src/world/tree/grow';
 // The rule of the amount (decision (346), lookSettings.lights.amount): the fir's light by how many bulbs its strand
 // holds. Up to 600 bulbs nothing moves; from there a straight line to 800, where the thrown light is weaker and
 // wider and the far glass is pointed. The level's line alone is bent at 750 bulbs (decision (351)): on the straight
-// line the fir between the bulbs read 68 there, 5 over the first view's.
+// line the fir between the bulbs read 68 there, 5 over the first view's. On a fir of another height the strand
+// counts by its lamps for each metre (decision (351), point 3): the 6 ft fir's lamps sit closer and count for more.
 
 const SEED = config.seed;
 const A = lookSettings.lights.amount;
@@ -91,7 +92,92 @@ describe('the rule of the amount: the fir\'s light by how many bulbs the strand 
       expect(now.point[2]).toBeLessThan(was.point[2]);
       was = now;
     }
-    expect(lightByAmount(1200)).toEqual(at);
+    // Past 800 (a count the first fir never holds): the far light and the point stay, and the lamps together
+    // throw what 800 throw.
+    const past = lightByAmount(1200);
+    expect(past.far).toEqual(at.far);
+    expect(past.point).toEqual(at.point);
+    expect(past.share).toBe(1);
+    expect(past.strength).toBeCloseTo(A.strength * 800 / 1200, 12);
+    expect(lightByAmount(1600).strength).toBeCloseTo(A.strength / 2, 12);
+    expect(lightByAmount(800.5).strength).toBeLessThan(A.strength);
+  });
+
+  it('counts a strand as it is on the first fir, and by the lamps for each metre on a fir of another height', () => {
+    expect(A.first).toBe(config.catalogue.heightsFt[config.catalogue.heightsFt.length - 1]);
+    expect(A.first).toBe(7.5);
+    expect(A.close).toBe(4.2);
+    // The first fir: the count itself, to the last number, at every amount of the step.
+    for (let count = 0; count <= STEP.max; count += STEP.step) expect(amountOn(7.5, count)).toBe(count);
+    for (const count of [1, 24, 599, 600, 601, 800]) expect(lightByAmount(amountOn(7.5, count))).toEqual(lightByAmount(count));
+    // The 6 ft fir: its lamps sit closer, and each counts for about two and a half.
+    const k = Math.pow(7.5 / 6, 4.2);
+    expect(k).toBeCloseTo(2.5528, 4);
+    for (const count of [200, 400, 600, 800]) expect(amountOn(6, count)).toBeCloseTo(count * k, 9);
+    expect(Math.round(amountOn(6, 400))).toBe(1021);
+    // 200 on the 6 ft fir still counts for under 600: nothing moves there. From 250 it does.
+    expect(amountOn(6, 200)).toBeLessThan(A.from);
+    expect(lightByAmount(amountOn(6, 200)).far).toBe(F);
+    expect(lightByAmount(amountOn(6, 200)).strength).toBe(P.strength);
+    expect(amountOn(6, 250)).toBeGreaterThan(A.from);
+    // At 400, 600 and 800 the 6 ft fir stands past the line's end: the widest light, the full point, and a level
+    // that falls as the count rises.
+    const levels = [400, 600, 800].map((count) => lightByAmount(amountOn(6, count)));
+    for (const light of levels) {
+      expect(light.share).toBe(1);
+      expect([light.far.fade, light.far.reach]).toEqual([A.fade, A.reach]);
+      expect(light.point).toEqual([...A.point]);
+    }
+    expect(levels[0]!.strength).toBeCloseTo(0.5092, 4);
+    expect(levels[1]!.strength).toBeCloseTo(0.3395, 4);
+    expect(levels[2]!.strength).toBeCloseTo(0.2546, 4);
+    // Step by step on the 6 ft fir the level never rises with the count.
+    let was = Infinity;
+    for (let count = STEP.min; count <= STEP.max; count += STEP.step) {
+      const now = lightByAmount(amountOn(6, count)).strength;
+      expect(now).toBeLessThanOrEqual(was);
+      was = now;
+    }
+    // A taller fir's lamps sit wider and count for fewer; a height that is no height counts as the first fir.
+    expect(amountOn(9, 800)).toBeLessThan(800);
+    expect(amountOn(0, 700)).toBe(700);
+    expect(amountOn(Number.NaN, 700)).toBe(700);
+  });
+
+  it('gives the pool and the glass of the 6 ft fir the light of its lamps for each metre, and leaves the first fir alone', () => {
+    setLook('fraser', true);
+    setLook('lights', true);
+    setLook('spark', true);
+    const low = growTree('fraser', 6, SEED);
+    const k = Math.pow(7.5 / 6, 4.2);
+    const pool = poolOf(low);
+    for (const count of [400, 600, 800]) {
+      const bulbs = buildBulbs(low, windStrand(low, count, SEED), 'micro', setColours('warm', ''));
+      pool.sync();
+      expect(pool.uniforms.uBulbPool.value.x).toBeCloseTo(A.strength * A.to / (count * k), 12);
+      expect(pool.uniforms.uFarShape.value.y).toBeCloseTo(1 / A.fade, 12);
+      expect(pool.uniforms.uFarShape.value.z).toBeCloseTo(1 / (A.reach * A.reach), 12);
+      const glass = (bulbs.mesh as THREE.InstancedMesh).material as THREE.ShaderMaterial;
+      expect(glass.defines).toEqual({ HULL: 1, POINTED: 1 });
+      expect((glass.uniforms.uPoint!.value as THREE.Vector3).toArray()).toEqual([...A.point]);
+      bulbs.dispose();
+    }
+    // 200 bulbs on the 6 ft fir: as it stood.
+    const few = buildBulbs(low, windStrand(low, 200, SEED), 'micro', setColours('warm', ''));
+    pool.sync();
+    expect(pool.uniforms.uBulbPool.value.x).toBe(P.strength);
+    expect(pool.uniforms.uFarShape.value.y).toBe(1 / F.fade);
+    expect(((few.mesh as THREE.InstancedMesh).material as THREE.ShaderMaterial).defines).toEqual({ HULL: 1 });
+    few.dispose();
+    // The first fir with as many: the pool's own strength at 400 and 600, the amount's at 800.
+    const first = growTree('fraser', 7.5, SEED);
+    const own = poolOf(first);
+    for (const [count, strength] of [[400, P.strength], [600, P.strength], [800, A.strength]] as const) {
+      const bulbs = buildBulbs(first, windStrand(first, count, SEED), 'micro', setColours('warm', ''));
+      own.sync();
+      expect(own.uniforms.uBulbPool.value.x).toBe(strength);
+      bulbs.dispose();
+    }
   });
 
   it('starts from the far rule it is handed: with the word carry the line runs from the carry\'s numbers', () => {
