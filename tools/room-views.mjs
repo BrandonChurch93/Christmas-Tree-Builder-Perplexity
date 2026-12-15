@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--programs six] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame] [--level medium] [--stance 0,-10,1]
+// npm run room:views -- [--only hero,hearth] [--tier preview] [--scale 1] [--look fraser,room] [--out out/work/rooms/views] [--size 1080x1920] [--frame window] [--set name=values;name=values] [--programs six] [--strand cool] [--lamps 100] [--glow 0.5] [--time 0.25] [--noflame] [--level medium] [--stance 0,-10,1] [--ratio 2]
 // Draws the fixed study views of the Fireside Living Room (kit/shared/quality-bar.md, rule 51): one fixed design,
 // the Classic Red and Gold theme, and fixed cameras. The hero, bare and lights out views take the camera and the
 // design of the look unit's views of the same names (tools/look-views.mjs), so the two can be laid over each other.
@@ -101,7 +101,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const only = arg('only', null)?.split(',');
   // A word this tool does not know, or a view after --only that is not in its list, ends the run with one line and
   // draws nothing: passed over in silence, a mistyped word left --only empty and the whole list was drawn.
-  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'lights', 'glow', 'time', 'noflame', 'level', 'nudge', 'programs', 'stance'];
+  const WORDS = ['only', 'tier', 'scale', 'look', 'out', 'size', 'frame', 'set', 'strand', 'lamps', 'lights', 'glow', 'time', 'noflame', 'level', 'nudge', 'programs', 'stance', 'ratio'];
   const unknownWord = process.argv.slice(2).find((a) => a.startsWith('--') && !WORDS.includes(a.slice(2)));
   if (unknownWord) { console.error(`room:views: no word ${unknownWord}; it knows ${WORDS.map((w) => `--${w}`).join(' ')}. Nothing drawn.`); process.exit(1); }
   if (process.argv.includes('--only') && (!only || only[0].startsWith('--'))) { console.error('room:views: --only names no view. Nothing drawn.'); process.exit(1); }
@@ -120,6 +120,12 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const tries = (arg('set', '') || '').split(';').filter(Boolean).map((t) => { const [name, v] = t.split('='); return { name, values: v.split(',').map(Number) }; });
   // --size 1080x1920 draws every view asked for at that size and not at its own, to see one view at the film's sizes.
   const sized = arg('size', '') ? arg('size', '').split('x').map(Number) : null;
+  // --ratio 2 with --size draws the picture at twice the window's pixels each way while the app frames the view for
+  // the window named by --size: what a screen of ratio 2 shows beside a screen of ratio 1, through one lens. Two
+  // sizes asked by --size alone are two windows, and the app frames each its own way (pipeline/rooms/sharpness.md).
+  const ratio = Number(arg('ratio', '1'));
+  if (!(ratio >= 1)) throw new Error(`room:views: --ratio takes a number of 1 or more, not ${arg('ratio', '')}`);
+  if (ratio !== 1 && !sized) throw new Error('room:views: --ratio needs --size, the window the app frames the view for');
   // With a size asked for, a view with no camera of its own is drawn as the visitor's photo of that size (the app's
   // Save image: the scene framed for a window that is the frame, and for a photo frame that is all of it), so the
   // tool shows what the photo shows. --frame window draws it as the app's window of that size, where an upright
@@ -180,7 +186,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
     for (const view of VIEWS) {
       if (only && !only.includes(view.id)) continue;
       const v = nudge && view.camera ? { ...view, camera: sideways(view.camera, nudge) } : view;
-      const size = sized ? { width: sized[0], height: sized[1] } : { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
+      const size = sized ? { width: Math.round(sized[0] * ratio), height: Math.round(sized[1] * ratio) } : { width: Math.round(v.size[0] * scale), height: Math.round(v.size[1] * scale) };
       // The room's baked light sheets load after the page opens: wait until none is still on its way.
       await cap.page.waitForFunction(() => !window.__CTB_ROOM_LIGHT || window.__CTB_ROOM_LIGHT.pending === 0, { timeout: 15000 }).catch(() => {});
       if (glow !== null) {
@@ -237,7 +243,7 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
       }
       const started = Date.now();
       if (level && v.camera) throw new Error(`room:views: --level draws the app's own view; ${v.id} has a lens of its own`);
-      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, lights, stance, windowed, at, level }) => {
+      const result = await cap.page.evaluate(async ({ v, size, tier, strand, lamps, lights, stance, windowed, at, level, pane }) => {
         const api = window.__CTB;
         if (!level) api.setFormat(size);
         // With a size asked for (--size, the formats) the scene is told its window too, and that the photo frame is
@@ -245,8 +251,8 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         // app window under --frame window). The study views at their own sizes keep the framing of the look unit's
         // views of the same names, so that the two can still be laid over each other.
         if (windowed) {
-          api.setWindow(size);
-          api.setPhotoFrame(windowed === 'photo' ? { x: 0, y: 0, width: size.width, height: size.height } : null);
+          api.setWindow(pane);
+          api.setPhotoFrame(windowed === 'photo' ? { x: 0, y: 0, width: pane.width, height: pane.height } : null);
         }
         api.setDiagnostic('final');
         api.setTheme('classic');
@@ -268,8 +274,8 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
         // How much of the picture's height the whole tree's box takes (the topper's tip to the base and the gifts),
         // where the scene can say (it can with a window).
         const box = windowed ? api.treeBox() : null;
-        return { ...out, treeShare: box ? (box.bottom - box.top) / size.height : null };
-      }, { v, size, tier, strand, lamps, lights, stance, windowed: sized ? frame : '', at: Number(arg('time', '0')), level });
+        return { ...out, treeShare: box ? (box.bottom - box.top) / pane.height : null };
+      }, { v, size, tier, strand, lamps, lights, stance, windowed: sized ? frame : '', at: Number(arg('time', '0')), level, pane: sized ? { width: sized[0], height: sized[1] } : size });
       const file = join(dir, `${v.id}.png`);
       if (level) {
         if (result.level !== level) throw new Error(`room:views: the page stands at ${result.level}, not at ${level}`);

@@ -191,3 +191,15 @@ arcs of a board's figure) the plain smoothing between two file pixels draws it a
 The rule's streaks at 400 a metre (2.5 mm) are coarser than the file's own pixel, so they add nothing there.
 Finer streaks alone (1,600 and 800 a metre, each drawn only where it is over two picture pixels wide) give grain
 on the plain boards but leave the stepped bars standing under them.
+
+## One lens for a stance, and a detail only a dense screen draws, read on Dec 14 (Decisions (380) point 1 and (387) point 3)
+
+`npm run room:views -- --size 1600x900 --frame window --ratio 2 --stance 0,15,1` draws twice the pixels each way
+while the app frames the view for the window named: one lens at both sizes for a view the visitor stands in, as
+`--scale` gives for a view at its own size.
+
+A detail drawn by its own width on the screen (none at two picture pixels or less) is drawn at ratio 2 where
+ratio 1 is given none. The crawl measure between the two ratios then reads the detail itself as crawl. MEASURED
+on the boards' finer streaks at strength 0.3, corner box 4,680 to 220,894 of the 1600 by 900 window at the closest
+view looking down: 6.71 in 100 with them for 2.54 as the boards stood, while at ratio 1 they move 1,055 pixels of
+the frame and at ratio 2 177,737. Fine contrast in that box: ratio 1 0.1306 for 0.1304; ratio 2 0.0741 for 0.0668.
