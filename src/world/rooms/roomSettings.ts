@@ -1289,14 +1289,16 @@ export const roomSettings = {
      * has 0.55. NOT reached: the grain and the fine flakes stand at about three fifths of the approved's, and the
      * fine kind alone, made six times brighter, still shows short runs of three to five flakes on a line.
      * THE WINDOW'S MEND (Decisions (435) point 2 and (440)), at the first view, lit, 1600 by 893, the twelve panes'
-     * boxes, the approved, ours before and ours now, all MEASURED: flakes in 10,000 pixels 28.3, 31.3, 27.0; a
-     * flake's peak over the night in the middle 8.4, 10.6, 8.8 and at the ninth 15.3, 21.1, 17.2; the grain 0.233,
-     * 0.138, 0.177; fine faint flakes in 10,000 pixels 30.9, 16.7, 29.2; the night without flakes 0.0651, 0.0543,
-     * 0.0533. What moved: flake from 0.9 to 0.62, the largest size's own light from 1 to 0.9, the three shares
+     * boxes, the approved, ours before and ours now, all MEASURED: flakes in 10,000 pixels 28.3, 31.3, 27.6; a
+     * flake's peak over the night in the middle 8.4, 10.6, 8.5 and at the ninth 15.3, 21.1, 17.5; the grain 0.233,
+     * 0.138, 0.173; fine faint flakes in 10,000 pixels 30.9, 16.7, 29.5; the night without flakes 0.0651, 0.0543,
+     * 0.0548. What moved: flake from 0.9 to 0.62, the largest size's own light from 1 to 0.9, the three shares
      * down by a twentieth, the fine snow from 0.55 of its cells at a light of 0.15 to 0.9 at 0.19 (1822 in a square
-     * metre, from 1114), the streaks' depth from 0.5 to 0.9. NOT reached: the grain's bar of 0.18, missed by
-     * 0.003 and taken there by the lead's word. The grain in that measure follows the number of fine flakes:
-     * brighter fine snow is counted among the flakes and leaves the grain. The cells stay at 45 a metre. */
+     * metre, from 1114). The streaks' depth did not move: it was tried at 0.9 in read 3, broke the two bounds of
+     * the form (no deeper than the drifts, the haze never over the whole night) and stands at 0.5. NOT reached:
+     * the grain's bar of 0.18, missed by 0.007 and taken there by the lead's word. The grain in that measure
+     * follows the number of fine flakes: brighter fine snow is counted among the flakes and leaves the grain. The
+     * cells stay at 45 a metre. */
     outside: {
       skyHigh: [0.0084, 0.042, 0.11] as Rgb,
       skyLow: [0.0126, 0.058, 0.147] as Rgb,
