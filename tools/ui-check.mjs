@@ -2897,6 +2897,8 @@ async function releaseSeen() {
       const asked = Date.now();
       cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
       const page = cap.page;
+      // A picture or a press on such a page may take longer than the browser's own 30 s: three minutes each.
+      page.setDefaultTimeout(180000);
       await loaderGone(page, 300000);
       const opened = await page.evaluate(() => ({ look: new URLSearchParams(location.search).get('look') }));
       tell(`release, ${size}: the first view`, `${((Date.now() - asked) / 1000).toFixed(0)} s from the address asked to the loader gone; the address says ${opened.look === null ? 'no look word' : `look=${opened.look}`}`);
@@ -2912,7 +2914,9 @@ async function releaseSeen() {
       check(`release, ${size}: the page opened with no word says it holds the release list`, first.list === 'release', `data-list=${first.list}`);
       check(`release, ${size}: the step row is the list's and has no ${want.themesStep}`, first.steps.join(',') === want.steps.join(',') && !first.steps.includes(want.themesStep), first.steps.join(', '));
       check(`release, ${size}: the page opens on ${want.steps[0]}`, first.on.join(',') === want.steps[0], `the step row marks ${first.on.join(', ') || 'none'}${first.scene ? `; the scene says ${first.scene}` : ''}`);
+      const pictured = Date.now();
       await page.screenshot({ path: `${dir}/${size}-first.jpg`, type: 'jpeg', quality: 86 });
+      tell(`release, ${size}: the first picture`, `${((Date.now() - pictured) / 1000).toFixed(0)} s to take it`);
       const overs = [];
       for (const step of want.steps) {
         await page.click(`#rail [data-a="step"][data-v="${step}"]`);
