@@ -305,3 +305,24 @@ at 1.7 s, 227.6 147.1 52.2 at 3.3 s, 227.4 146.4 51.7 at 5.9 s. The back under t
 503,513, ours 408,517 to 495,542): approved 72.4 32.5 8.2; ours 73.8 30.2 4.6. The level is one number
 (fire.onBrick, 2, the share of the fire's light the firebrick gives back). It is not at an end, but in these
 boxes the cheek already stands at or over the approved, so it has nothing left to give there.
+
+## The plaster with the lamps out, read again after the right case's shelves (decision 338, held point)
+
+Asked: is the plaster's level with the lamps out one number. Read in numbers only, hero lens, look=all, 1600 by
+893, on the renders of the right case's third drawing (38f8432); no drawing was made for it.
+
+| place | ours | approved S1-out | scene light wanted (display levels to 2.2, reasoned) |
+| --- | --- | --- | --- |
+| the wall under the window, red by thirds (as read before, not again) | 148.4 138.5 128.6 | 146.0 140.1 129.8 | about 1.0 |
+| the box by the left drape (as read before, not again) | 152.4 120.5 85.6 | 163.4 126.4 93.7 | about 1.17 |
+| right of the right case under the ceiling (columns 880 to 905, rows 110 to 170) | 87.7 63.6 40.5 | 122.5 92.9 66.3 | about 2.1 |
+
+The same strip right of the case reads 135.2 on 150.2 lit and 121.7 on 141.4 with the tree dark.
+
+It is not one number: three places want three lifts, and the shortfall grows toward the ceiling and toward the
+corner by the case, which is the shape of the wall's fall and the corner's shade with the lamps out. Both are
+closed. The level itself rides the tree's bulbs (the box by the drape read 24.5, 140.0 and 162.1 red at 50, 600
+and 800 bulbs on the join above). Nothing was built. It waits for after release A, to be read again once the
+release's bulbs stand on main.
+
+Two boxes drawn first for this read lay on the approved's drape and on its branches and were thrown out.

@@ -1,0 +1,193 @@
+# The living room's sharpness, in numbers
+
+Asked in Decision (350) 5(b), after Brandon's word of Dec 14, 11:13 AM MT that our scenes read soft where his
+picture is sharp. Nothing is built for it. The numbers are the tool's own print:
+
+    npm run room:sharpness -- --size 1440x900 --ratio 2 --feet 7.5
+
+It reads the files' sizes, the plan and the app's own camera (viewCamera in src/scenes/blockout.ts) and lays a grid of
+40 by 40 places on each surface. Only places in the frame and before the lens count. What the tree or a piece of
+furniture hides is not taken out. One check against a picture: the firebox mouth's corners worked out this way land
+on the mouth's corners in the first view's 1440 by 900 picture within about 3 pixels, by eye.
+
+A surface under 1 texel a real pixel is drawn larger than its file holds.
+
+## What draws each surface
+
+- Stone (the breast): two files, 1024 a side over 1.5 m (683 texels a metre) for High, 512 (341) for Medium and Low.
+- Boards: two files, 1024 a side over 1.7 m (602 a metre), 512 (301); a grain by rule stands in where the file is
+  drawn larger than it holds (2.5 mm streaks down to 0.6 mm).
+- Baked light: four sheets of 512 a side over a sheet 12.985 m a side, 39.4 texels a metre, one texel 25.4 mm. It
+  lies under every surface. The plaster and the ceiling have no drawing of their own beside it.
+- Brick, drapes, rug, book spines, hearth slab: by rule in the room's text, no texels. Mantel greens: geometry.
+
+## The print of Dec 14 (ratio 2 at 1440 by 900, the 7.5 ft tree)
+
+```
+room:sharpness: window 1440 by 900, pixel ratio 2 (2880 by 1800 real pixels), a 7.5 ft tree
+baked light: 512 texels over a sheet 12.985 m a side: 39.4 texels a metre (a texel is 25.4 mm)
+stone: 1024 over 1.5 m: 683 a metre; 512: 341. boards: 1024 over 1.7 m: 602 a metre; 512: 301
+
+first view: camera -0.89, 1.03, 5.26 looks at -0.89, 1.03, 0.00, lens 34.5 degrees
+  surface | share of it in the frame | real pixels a metre, least, middle, most | a pixel covers mm, middle | texels a pixel at the middle and where nearest: 1024 file; 512 file | baked light, middle and where nearest
+  stone, the breast front | 99% | 509, 556, 617 | 1.80 | 1.23, 1.11; 0.61, 0.55 | 0.071, 0.064
+  brick, the firebox back | 100% | 519, 533, 547 | 1.88 | by rule | 0.074, 0.072
+  boards, the whole floor | 41% | 347, 541, 891 | 1.85 | 1.11, 0.68; 0.56, 0.34 | 0.073, 0.044
+  plaster, the right wall | 65% | 410, 476, 606 | 2.10 | by rule | 0.083, 0.065
+  plaster, the left wall | none of it
+  ceiling | 15% | 325, 414, 593 | 2.41 | by rule | 0.095, 0.066
+  drapes, both | 63% | 501, 535, 621 | 1.87 | by rule | 0.074, 0.064
+  rug | 21% | 636, 754, 916 | 1.33 | by rule | 0.052, 0.043
+  book spines, the right case | 100% | 423, 456, 493 | 2.19 | by rule | 0.086, 0.080
+  book spines, the left case | 36% | 602, 649, 743 | 1.54 | by rule | 0.061, 0.053
+  mantel greens | 100% | 509, 568, 639 | 1.76 | by rule | 0.069, 0.062
+  hearth slab, the top | 100% | 365, 433, 542 | 2.31 | by rule | 0.091, 0.073
+
+closest, level: camera -0.15, 1.03, 0.90 looks at -0.15, 1.03, 0.00, lens 34.5 degrees
+  surface | share of it in the frame | real pixels a metre, least, middle, most | a pixel covers mm, middle | texels a pixel at the middle and where nearest: 1024 file; 512 file | baked light, middle and where nearest
+  stone, the breast front | none of it
+  brick, the firebox back | none of it
+  boards, the whole floor | none of it
+  plaster, the right wall | 19% | 1068, 1283, 1917 | 0.78 | by rule | 0.031, 0.021
+  plaster, the left wall | none of it
+  ceiling | none of it
+  drapes, both | none of it
+  rug | none of it
+  book spines, the right case | 40% | 1159, 1334, 1699 | 0.75 | by rule | 0.030, 0.023
+  book spines, the left case | none of it
+  mantel greens | none of it
+  hearth slab, the top | none of it
+
+closest, looking down: camera -0.23, 0.35, 1.30 looks at -0.23, 0.00, 0.00, lens 34.5 degrees
+  surface | share of it in the frame | real pixels a metre, least, middle, most | a pixel covers mm, middle | texels a pixel at the middle and where nearest: 1024 file; 512 file | baked light, middle and where nearest
+  stone, the breast front | none of it
+  brick, the firebox back | none of it
+  boards, the whole floor | 9% | 762, 1360, 2445 | 0.74 | 0.44, 0.25; 0.22, 0.12 | 0.029, 0.016
+  plaster, the right wall | 17% | 929, 1120, 1601 | 0.89 | by rule | 0.035, 0.025
+  plaster, the left wall | none of it
+  ceiling | none of it
+  drapes, both | none of it
+  rug | none of it
+  book spines, the right case | 40% | 998, 1171, 1535 | 0.85 | by rule | 0.034, 0.026
+  book spines, the left case | none of it
+  mantel greens | none of it
+  hearth slab, the top | 10% | 1634, 1794, 2113 | 0.56 | by rule | 0.022, 0.019
+
+closest, looking up: camera -0.15, 2.30, 0.89 looks at -0.15, 2.46, 0.00, lens 34.5 degrees
+  surface | share of it in the frame | real pixels a metre, least, middle, most | a pixel covers mm, middle | texels a pixel at the middle and where nearest: 1024 file; 512 file | baked light, middle and where nearest
+  stone, the breast front | none of it
+  brick, the firebox back | none of it
+  boards, the whole floor | none of it
+  plaster, the right wall | 14% | 1073, 1291, 1773 | 0.77 | by rule | 0.031, 0.022
+  plaster, the left wall | none of it
+  ceiling | 7% | 866, 1396, 2307 | 0.72 | by rule | 0.028, 0.017
+  drapes, both | none of it
+  rug | none of it
+  book spines, the right case | 25% | 1166, 1343, 1710 | 0.74 | by rule | 0.029, 0.023
+  book spines, the left case | none of it
+  mantel greens | none of it
+  hearth slab, the top | none of it
+```
+
+## Read
+
+- Under 1 at every view: the plaster and the ceiling (0.02 to 0.1), whose only drawing is the baked light. No
+  shade's edge in the room is sharper than 25 mm.
+- Under 1 on High: the boards near the lens at the first view (0.68) and looking down at the closest view (0.25 to
+  0.44).
+- Under 1 on Medium and Low: the stone (0.55 to 0.61) and all the boards.
+- The hearth slab at the closest view looking down: a pixel is 0.56 mm and the rule's finest grain is 4 mm, 7 pixels.
+- The ceiling at the closest view looking up: one texel of the baked light lies over 35 to 59 pixels.
+
+Not read: which level a dense screen is given, the page's own smoothing of edges and its finish, closeness between
+0 and 1, upright windows.
+
+## What larger files would cost (Decision (362) 4, no work done, Dec 14)
+
+The boards at 2048 for High alone. On the card two files of 2048 with their smaller levels are about 44.7 MB
+against 11.2 MB (4 bytes a pixel and a third more for the levels; no file compressed for the card is made), so
+about 33.5 MB more. Download: the 1024 pair is 269 KB; a 2048 pair is about 1.0 MB. It gives 1205 texels a metre:
+1.35 nearest at the first view, 0.89 at the middle and 0.49 nearest looking down at the closest view, still under 1
+there. The grain by rule (boardsMap.fine) already stands in where the file is spread, for no megabytes.
+
+The baked light at 1024. On the card four sheets are about 16.8 MB against 4.2 MB. Download: 236 KB now, about
+0.9 MB. The bake is made at 1024 and the pack halves it; the masters kept on the build machine are not the whole
+set, so it needs bakes again. One texel would still lie over 17 to 30 pixels at the closest view looking up, and
+the unhalved master carries more grain. Two smoother readings of the 512 sheets were named in its place: a smooth
+curve between texels on the ceiling, or a harder smoothing of the ceiling's own piece in the pack. Neither is built.
+
+## The ceiling's cloud, read on Dec 14 (Decisions (364) point 4 and (370))
+
+The closest view looking up at 1440 by 900, ratio 1. The ceiling's part of the picture was laid back into the
+light sheet's own texels by the app's camera, four samples a texel, and one block of bare ceiling read (32 by 48
+texels; a texel lies over 9 to 25 pixels there, 14 in the middle). The picture's unevenness by width, as a share of
+the block's mean light, and the width of its blotches at half height. All MEASURED; the block was not opened drawn.
+
+| band | unevenness | blotch width |
+|---|---|---|
+| under a quarter texel | 1.10% | 0.2 texels (the picture's own grain) |
+| a quarter to a half | 0.25% | 0.6 |
+| a half to 1 | 0.18% | 1.7 |
+| 1 to 2 texels | 0.31% | 4.6 to 4.8 |
+| 2 to 4 texels | 0.58% | 7.2 to 7.4 |
+| 4 to 8 texels | 0.72% | 8.6 to 11.9 |
+
+At 1 to 2 texels there is next to nothing; what is there at the bake's scale is 5 to 12 texels wide. A smooth
+curve between texels would not cure it. The widest bands also hold the light's true fall across the block.
+
+The four sheets themselves, in the ceiling's piece (173 by 212 texels): off a 2 texel smooth the piece stands 0.4
+to 0.6 of one step of the file's 255, and 55 to 80% of neighbouring texels hold the same level. The mean level is
+37 to 86 of 255, so one step is 1.2 to 2.7% of a layer's light. The cloud is the files' own steps (REASONED from
+these numbers). The cure at the next bake is in README.md; the cure at draw time (the mean of a few reads about the
+place, on the ceiling alone) is ordered by Decision (370) point 3 and not built yet.
+
+## The flags' finer grain, read on Dec 14 (Decisions (369) point 5 and (374) point 5)
+
+One step of grain at 800 cells a metre was built on the flags behind its own word, fading by the flags' own rule
+(whole where a pixel covers a quarter of a grain by its longer way on the stone, gone at half). MEASURED: at the
+closest view looking down at 3200 by 1800, 21 pixels of 5,760,000 moved; the first view was the same picture to
+the byte at 1600 by 900 and at 3200 by 1800. It was drawn nowhere a visitor can stand and was not committed.
+
+Why: the slab lies at the far left of that view and is seen low. Three reads with the fade's two shares set as a
+step (no picture opened): with the grain gone past 1.25 mm a pixel, 7,124 pixels of the slab's corner moved; past
+2.5 mm, 7,374; so nearly all of the slab there has a pixel's longer way under 1.25 mm, and by the first run over
+about 0.6 mm. An earlier 0.56 mm was the pixel's short way and did not count the slant.
+
+By the rule a step can be whole there only at about 200 to 400 cells a metre. The flags' grain as it stands ends
+at 193 cells a metre.
+
+## The crawl measure and a mirror, read on Dec 14 (Decisions (374) point 3 and (377))
+
+The crawl measure sets a picture at 1600 against the same at 3200 brought down two by two in linear light, and
+tells the mean difference as a share of the mean light. Taken through the app's window (`--size 1600x900 --frame
+window` and `--size 3200x1800 --frame window`) the two are not one view: the app frames the scene for the window,
+and the larger picture fits the smaller only when shifted. Boards, stone and plaster fit at one shift (70 pixels
+of the larger before the gifts). A mirror's light does not: it lies where the eye sees it, and the eye is not the
+same in the two. MEASURED on the boards' mirror: the boards fit best at 70, the mirror's own light at 68, and at
+70 it differs from itself by 14 parts in 100.
+
+So through the window the measure reads a mirror as crawl that is none: 3.89 in 100 as the boards stood, 5.76
+with the third drawing of the mirror, 5.55 to 5.71 with three mends of its edges that could not move it.
+
+With one lens for both sizes (`--only hero --scale 1` and `--scale 2`, no `--size`), box 600,826 to 1000,890 on
+the boards before the gifts (opened drawn): 2.91 in 100 as the boards stood, 2.93 with the mirror's fourth
+drawing, 1.005 times. For anything that gives light back by the line of sight, measure with one lens.
+
+## The flags' finer grain at 300 cells, and the boards' hatch at the closest view, read on Dec 14 (Decisions (377) point 4, (374) point 8 and (387))
+
+The flags' one more step, drawn once at 300 cells a metre (a grain 3.3 mm, strength 0.12), closest view looking
+down at 3200 by 1800 (stance 0,15,1): 8,281 of 5,760,000 pixels move over 0.0005, all on the slab's sliver at the
+far left, mean change 5 in 100 of the light there, fine contrast 0.1335 to 0.1362. Hearth view: no pixel moves.
+First view: byte for byte the same. By eye at its own pixels the two cannot be told apart. It stays out and the
+slab is closed for release A.
+
+The fine hatch on the boards at the lower left of that view is not the rule's fine streaks (`boardsMap.fine`):
+with their strength at 0 it stands unchanged (fine contrast in box 0,1500 to 300,1800: 0.0594 with, 0.0592
+without). It is the material's own grain enlarged. The file is 1024 pixels over 1.7 m, 1.66 mm a pixel along and
+across; its grain lines are one to two of its pixels wide; in that corner one of its pixels covers nine to ten of
+the picture's (stripes of 18 to 20 picture pixels a period). Where a grain line runs aslant the file's grid (the
+arcs of a board's figure) the plain smoothing between two file pixels draws it as steps: the cross pattern.
+
+The rule's streaks at 400 a metre (2.5 mm) are coarser than the file's own pixel, so they add nothing there.
+Finer streaks alone (1,600 and 800 a metre, each drawn only where it is over two picture pixels wide) give grain
+on the plain boards but leave the stepped bars standing under them.
