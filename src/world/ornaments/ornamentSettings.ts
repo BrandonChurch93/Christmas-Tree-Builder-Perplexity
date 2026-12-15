@@ -569,6 +569,26 @@ export const ornamentSettings = {
    * point carries. With the strand off there are no points. Most of the points stand near the ball's rim: the
    * strand is in the fir behind the ball, and a bulb a degrees from straight behind shows at cos(a / 2) of the
    * radius.
+   * most, apart, through, white and keep (decisions (525) and (532), the second drawing of the points, the word
+   * still off): THE POINTS ARE NOT MIRRORED. They are placed by a rule of the look, so that they keep to the
+   * body; a lacquered ball lets no light through, and no glass shows the strand so. The reason: a round mirror
+   * shows a bulb that stands a degrees from straight behind the ball at cos(a / 2) of its radius, and the strand
+   * is all behind and beside the ball, so a true mirror carries it only
+   * from 0.64 of the radius to the rim: with the rim faded the points stood as bright arcs at 0.7 of the radius
+   * (the first sitting of (525)). So the points are no mirror's: a point stands where the eye's own line, gone on
+   * through the ball and leant outward by `through` radians at the rim (in the share of the face's lean), passes
+   * the bulb. The bulb straight behind the ball stands in its middle, one 70 degrees off at 0.7 of the radius on
+   * its own side. keep: the share of the radius from which a point fades and at which it is gone: none on the
+   * outer fifth. most: how many bulbs the Satin's own list holds, the nearest first; apart: the least angle in
+   * degrees, seen from the ball's middle, between two bulbs of that list, so that two close together are one
+   * point and no blot. The list stands in the row past the places the other glass reads, so no other glass sees
+   * one bulb more. burns is 12 where the first drawing had 60: at a plain screen a ball is some 26 pixels wide
+   * and a point spread to its least width is dimmed to a third, a soft speck; at twice the pixels it is whole.
+   * white: the share of a point drawn to its own greatest part, as the pale draws the sheen: the warm white
+   * strand's points stood cream (254, 227, 181 on the screen at the second sitting) where the approved's are
+   * white; a coloured set's points keep their hue, paler. At 0.6 the points burnt to white blots and the Matte
+   * kind's median saturation fell to .28, under its bar of .30 (the third sitting); it stands at 0.3. A setting
+   * of the look, not a law of glass.
    * pale (decisions (485) and (499), the golds at the first view): the satin shows the light it reads paler. The
    * Champagne lacquer is pale already (0.80, 0.71, 0.53), but the light a ball in the fir reads, the warm strand's
    * and the room's, stands near 1, 0.65, 0.37, so the ball stood as smooth caramel (the Matte kind's median
@@ -584,7 +604,7 @@ export const ornamentSettings = {
    */
   satin: {
     lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number],
-    points: { on: false as boolean, wide: 1.2, burns: 60, gain: 1 },
+    points: { on: false as boolean, wide: 1.2, burns: 12, gain: 1, most: 40, apart: 14, through: 1.75, white: 0.3, keep: [0.7, 0.8] as readonly [number, number] },
     pale: { on: true as boolean, body: 0.25, sheen: 0.9, from: 0.2, to: 0.9 },
   },
   /**

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BULB_POOL_GLSL } from '../src/world/lights/pool';
-import { ballFragment, buildRealBalls, bulbsFor, bulbsMost, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
+import { ballFragment, buildRealBalls, bulbsFor, bulbsMost, bulbsRow, pointsFor, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballGleamFromAddress, ballGleamOn, ornamentSettings, setBallGleamLook } from '../src/world/ornaments/ornamentSettings';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
 
@@ -13,6 +13,9 @@ const S = ornamentSettings;
 
 // A number as the glass's text writes it.
 const glslOf = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
+
+// The share of a point the glass keeps by where it stands on the ball (satin.points.keep), as the text writes it.
+const KEEP = `(1.0 - smoothstep(${glslOf(S.satin.points.keep[0])}, ${glslOf(S.satin.points.keep[1])}, lean))`;
 
 // What a reading gives with the satin's points turned on or off by their one word; the word is put back after.
 function satinPoints<T>(on: boolean, read: () => T): T {
@@ -115,7 +118,7 @@ describe('the balls\' gleam (decision (367), point 4)', () => {
     expect(text).toContain('vec3 gleam = wideRoom(vWorld, way, uSatinIs.x, uLods - uSatinIs.y) + wideBulbs(way, uSatinIs.x);');
     const old = `col += ${G.points} * mix(vLacquer, vec3(1.0), ${G.white}) * bulbs(way);`;
     const withPoints = satinPoints(true, () => ballFragment());
-    expect(withPoints).toContain(`col += ${glslOf(S.satin.points.gain)} * satinBulbs(way);`);
+    expect(withPoints).toContain(`col += ${glslOf(S.satin.points.gain)} * ${KEEP} * specks;`);
     expect(withPoints).not.toContain(old);
     expect(satinPoints(false, () => ballFragment())).toContain(old);
     expect(text).toBe(S.satin.points.on ? withPoints : satinPoints(false, () => ballFragment()));
@@ -216,6 +219,58 @@ describe('the balls\' gleam (decision (367), point 4)', () => {
     setBallGleamLook(false);
     expect(satinPoints(true, () => ballFragment())).toBe(satinPoints(false, () => ballFragment()));
     expect(satinPoints(true, () => ballFragment())).not.toContain('satinBulbs');
+    setBallGleamLook(null);
+  });
+
+  it('keeps the satin\'s points to the body, with a list of their own, the word still off (decision (525))', () => {
+    setBallGleamLook(true);
+    const P = S.satin.points;
+    // The word stands off: nothing a visitor sees is changed by this drawing.
+    expect(P.on).toBe(false);
+    const on = satinPoints(true, () => ballFragment());
+    const off = satinPoints(false, () => ballFragment());
+    // No point on the outer fifth of the ball: gone where the face leans from the eye by keep[1] of the radius.
+    expect(P.keep[1]).toBeLessThanOrEqual(0.8);
+    expect(P.keep[0]).toBeLessThan(P.keep[1]);
+    expect(P.keep[0]).toBeGreaterThan(0);
+    // A point stands where the eye's line, gone on through the ball and leant outward, passes the bulb: the bulbs
+    // behind the ball over its body, and at the rim's fade a bulb no farther round than beside the ball.
+    expect(on).toContain('vec3 leant = n - facing * eye;');
+    expect(on).toContain(`float turn = ${glslOf(P.through)} * lean;`);
+    expect(on).toContain('vec3 behind = lean > 1e-5 ? -eye * cos(turn) + (leant / lean) * sin(turn) : -eye;');
+    expect(on).toContain('vec3 specks = satinBulbs(behind);');
+    // A share of a point is drawn to its own greatest part: never past it, and none of the lacquer's colour.
+    expect(on).toContain(`specks = mix(specks, vec3(max(specks.r, max(specks.g, specks.b))), ${glslOf(P.white)});`);
+    expect(P.white).toBeGreaterThanOrEqual(0);
+    expect(P.white).toBeLessThanOrEqual(1);
+    expect(on).toContain(`col += ${glslOf(P.gain)} * ${KEEP} * specks;`);
+    // The note says it true: the points are not mirrored.
+    expect(on).toContain('The points are NOT mirrored: they are placed by a rule of the');
+    expect(P.through * P.keep[1]).toBeLessThanOrEqual(Math.PI / 2);
+    expect(off).not.toContain('vec3 behind');
+    expect(off).not.toContain(KEEP);
+    // The points read their own list past the places every glass reads; every other reading keeps its count.
+    const most = bulbsMost();
+    expect(satinPoints(true, () => bulbsRow())).toBe(most + P.most);
+    expect(satinPoints(false, () => bulbsRow())).toBe(most);
+    const at = on.indexOf('vec3 satinBulbs(vec3 way) {');
+    const body = on.slice(at, on.indexOf('\n}', at));
+    expect(body).toContain(`for (int j = ${most}; j < ${most + P.most}; j += 1) {`);
+    const loops = (t: string): number => t.split(`for (int j = 0; j < ${most}; j += 1) {`).length - 1;
+    expect(loops(off)).toBeGreaterThan(0);
+    expect(loops(on)).toBe(loops(off));
+    // The list: nearest first, within reach, none inside the ball, no two within `apart` degrees from the ball's middle.
+    const bulb = (i: number, x: number, y: number, z: number): ToldBulb => ({ mesh: 0, i, x, y, z, half: 0.006 });
+    const all = [bulb(0, 0.2, 0, 0), bulb(1, 0.1, 0, 0), bulb(2, 0.1, 0.01, 0), bulb(3, 0, 0.3, 0), bulb(4, 0, 0, 0.02), bulb(5, 0, 0, S.lights.reach + 0.1), bulb(6, -0.25, 0, 0)];
+    // 1 is the nearest; 2 stands 5.7 degrees from it and 0 straight behind it: one point; 4 is in the ball, 5 out of reach.
+    expect(pointsFor([0, 0, 0], 0.03, all).map((q) => q.l.i)).toEqual([1, 6, 3]);
+    expect(pointsFor([0, 0, 0], 0.03, all, 2).map((q) => q.l.i)).toEqual([1, 6]);
+    expect(pointsFor([0, 0, 0], 0.03, all, 40, 0).map((q) => q.l.i)).toEqual([1, 2, 0, 6, 3]);
+    expect(P.apart).toBeGreaterThan(0);
+    expect(P.most).toBeGreaterThan(0);
+    // With the balls' gleam off the row is the settings' own.
+    setBallGleamLook(false);
+    expect(satinPoints(true, () => bulbsRow())).toBe(bulbsMost());
     setBallGleamLook(null);
   });
 });

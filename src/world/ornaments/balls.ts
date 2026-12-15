@@ -367,9 +367,31 @@ export function bulbsMost(): number {
   return ballGleamOn() ? ornamentSettings.ballGleam.most : ornamentSettings.lights.most;
 }
 
+/** How many bulbs a ball's row holds: the most it is told (bulbsMost), and past those the Satin's own list of
+ * points while that word is on (satin.points.most more). With the word off, the same as bulbsMost. */
+export function bulbsRow(): number {
+  return bulbsMost() + (ballGleamOn() && ornamentSettings.satin.points.on ? ornamentSettings.satin.points.most : 0);
+}
+
+/** The bulbs a Satin ball carries as points (satin.points): the nearest to its middle first, none farther than
+ * `lights.reach` and none inside the ball, and each at least `apart` degrees, seen from the ball's middle, from
+ * every one taken before it, so that two bulbs close together are one point and not a blot; no more than `most`.
+ * Among equals the earlier mesh, then the earlier bulb. */
+export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], most: number = ornamentSettings.satin.points.most, apart: number = ornamentSettings.satin.points.apart): { l: ToldBulb; far: number }[] {
+  const within = cos((apart * Math.PI) / 180);
+  const taken: { l: ToldBulb; far: number; way: V3 }[] = [];
+  for (const q of bulbsFor(centre, radius, all, all.length)) {
+    const way: V3 = [(q.l.x - centre[0]) / q.far, (q.l.y - centre[1]) / q.far, (q.l.z - centre[2]) / q.far];
+    if (taken.some((t) => t.way[0] * way[0] + t.way[1] * way[1] + t.way[2] * way[2] > within)) continue;
+    taken.push({ l: q.l, far: q.far, way });
+    if (taken.length >= most) break;
+  }
+  return taken.map(({ l, far }) => ({ l, far }));
+}
+
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow());
 }
 
 /** Where the glass's corners are put, as text: what the tests hold the shapes' sums against. */
@@ -701,7 +723,7 @@ void main() {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most): string => /* glsl */ `
 uniform samplerCube tRoom;
 uniform float uOwn;
 uniform mat4 uToBox;
@@ -989,13 +1011,14 @@ vec3 bulbs(vec3 way) {
   return sum * uLights.y;
 }${gleam && ornamentSettings.satin.points.on ? `
 
-// The lit bulbs in a satin ball: each a small round point of the bulb's own light where the mirrored line passes
-// it, the lacquer's colour not in it. A bulb the picture shows wider than satin.points.wide pixels is drawn as
+// The lit bulbs in a satin ball: each a small round point of the bulb's own light where the line it is given
+// passes it (no mirrored line: the points are placed by a rule of the look, satin.points), the lacquer's colour not in it. A bulb the picture shows wider than satin.points.wide pixels is drawn as
 // wide as it is. A smaller one the lacquer spreads to that many pixels, round in the picture (by the picture's
 // two steps in the mirrored line a place of the ball is so many pixels from the bulb's point, so at the ball's
 // rim, where the mirrored line turns fast, a point stays a point and is no ring). A bulb's glass is
 // satin.points.burns times brighter than the picture holds: a point spread wider than its bulb is dimmed only by
-// what is left over that, and none is brighter than the bulb is drawn.
+// what is left over that, and none is brighter than the bulb is drawn. The points have a list of their own in
+// the row, past the places the other glass reads (pointsFor): no two of its bulbs close together.
 vec3 satinBulbs(vec3 way) {
   if (uLights.x < 0.5 || uOwn > 0.5) return vec3(0.0);
   vec3 r = normalize(mat3(uToTree) * way);
@@ -1010,7 +1033,7 @@ vec3 satinBulbs(vec3 way) {
   float px = least * length(fwidth(r));
   int row = int(vId + 0.5);
   vec3 sum = vec3(0.0);
-  for (int j = 0; j < ${most}; j += 1) {
+  for (int j = ${most}; j < ${places}; j += 1) {
     vec4 a = texelFetch(tLights, ivec2(2 * j, row), 0);
     if (a.w <= 0.0) continue;
     vec3 to = a.xyz - vLocal;
@@ -1299,10 +1322,23 @@ void main() {
     soft = mix(soft, vec3(max(soft.r, max(soft.g, soft.b))), ${glsl(ornamentSettings.satin.pale.body)});` : ''}
     float face = uSatin.z + (uSatin.w - uSatin.z) * pow(1.0 - facing, 5.0);
     col = vLacquer * (uSatin.x * gleam + uSatin.y * soft) + face * gleam;${gleam ? (ornamentSettings.satin.points.on ? `
-    // The balls' gleam: over its wide gleam the satin carries each bulb as a small sharp point where its mirrored
-    // line passes the bulb, in the bulb's own light: white under a warm white strand, the set's colour under a
-    // coloured one, never the lacquer's (decision (455)). With the strand off there is none.
-    col += ${glsl(ornamentSettings.satin.points.gain)} * satinBulbs(way);` : `
+    // The balls' gleam: over its wide gleam the satin carries each bulb as a small sharp point, in the bulb's own
+    // light: white under a warm white strand, the set's colour under a coloured one, never the lacquer's (decision
+    // (455)). With the strand off there is none. The points are NOT mirrored: they are placed by a rule of the
+    // look and keep to the body (decisions (525) and (532)). A round mirror
+    // shows the strand, which is in the fir behind the ball, only from 0.64 of its radius to its rim: a ring and
+    // a dotted row. So a point stands where the eye's own line, gone on through the ball and leant outward by
+    // satin.points.through of the face's lean, passes the bulb: the bulb straight behind the ball in its middle,
+    // one off to a side toward that side. And none stands where the face is turned so far from the eye as the
+    // outer fifth of a round ball is (satin.points.keep). A setting of the look, not a law of glass.
+    vec3 leant = n - facing * eye;
+    float lean = length(leant);
+    float turn = ${glsl(ornamentSettings.satin.points.through)} * lean;
+    vec3 behind = lean > 1e-5 ? -eye * cos(turn) + (leant / lean) * sin(turn) : -eye;
+    // A share of a point is drawn to its own greatest part (satin.points.white): a warm white bulb's glint reads white.
+    vec3 specks = satinBulbs(behind);
+    specks = mix(specks, vec3(max(specks.r, max(specks.g, specks.b))), ${glsl(ornamentSettings.satin.points.white)});
+    col += ${glsl(ornamentSettings.satin.points.gain)} * (1.0 - smoothstep(${glsl(ornamentSettings.satin.points.keep[0])}, ${glsl(ornamentSettings.satin.points.keep[1])}, lean)) * specks;` : `
     // The balls' gleam: over its wide gleam the satin carries each bulb as a small point where its mirrored line
     // passes the bulb, as the mirror does, a share of it uncoloured (the lacquer's own clear face).
     col += ${glsl(ornamentSettings.ballGleam.points)} * mix(vLacquer, vec3(1.0), ${glsl(ornamentSettings.ballGleam.white)}) * bulbs(way);`) : ''}
@@ -1745,12 +1781,14 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const G = S.lights;
   // How many a ball is told at the most: the gleam's count while its word is on, read here once (bulbsMost).
   const most = bulbsMost();
-  const lightData = new Float32Array(Math.max(1, count) * most * 8);
-  const lightTex = new THREE.DataTexture(lightData, most * 2, Math.max(1, count), THREE.RGBAFormat, THREE.FloatType);
+  // How many places a ball's row holds: `most`, and the Satin's own list of points past them while that word is on (bulbsRow).
+  const row = bulbsRow();
+  const lightData = new Float32Array(Math.max(1, count) * row * 8);
+  const lightTex = new THREE.DataTexture(lightData, row * 2, Math.max(1, count), THREE.RGBAFormat, THREE.FloatType);
   lightTex.needsUpdate = true;
   // For each ball's each place: which mesh the bulb is of, which bulb, and how dim its distance makes it.
-  const lightOf = new Int32Array(Math.max(1, count) * most * 2).fill(-1);
-  const lightDim = new Float32Array(Math.max(1, count) * most);
+  const lightOf = new Int32Array(Math.max(1, count) * row * 2).fill(-1);
+  const lightDim = new Float32Array(Math.max(1, count) * row);
   let bulbMeshes: readonly THREE.InstancedMesh[] = [];
   let bulbKey = '';
 
@@ -1877,7 +1915,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row);
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
@@ -2096,18 +2134,21 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       for (let b = 0; b < count; b += 1) {
         const near = bulbsFor(balls[b]!.centre, balls[b]!.radius, all, told);
         mostTold = Math.max(mostTold, near.length);
-        near.forEach((q, j) => {
-          const o = (b * most + j) * 8;
-          lightData.set([q.l.x, q.l.y, q.l.z, q.l.half], o);
-          lightOf[(b * most + j) * 2] = q.l.mesh;
-          lightOf[(b * most + j) * 2 + 1] = q.l.i;
+        const tell = (q: { l: ToldBulb; far: number }, slot: number): void => {
+          const k = b * row + slot;
+          lightData.set([q.l.x, q.l.y, q.l.z, q.l.half], k * 8);
+          lightOf[k * 2] = q.l.mesh;
+          lightOf[k * 2 + 1] = q.l.i;
           const t = Math.min(1, Math.max(0, (q.far / G.reach - G.fade) / (1 - G.fade)));
-          lightDim[b * most + j] = 1 - t * t * (3 - 2 * t);
-        });
+          lightDim[k] = 1 - t * t * (3 - 2 * t);
+        };
+        near.forEach((q, j) => tell(q, j));
+        // The Satin's own list of points stands past the places every glass reads, so no other glass sees a bulb more.
+        if (row > most) pointsFor(balls[b]!.centre, balls[b]!.radius, all, row - most).forEach((q, j) => tell(q, most + j));
       }
       stats.bulbs = [all.length, mostTold];
     }
-    for (let k = 0; k < count * most; k += 1) {
+    for (let k = 0; k < count * row; k += 1) {
       const mesh = lightOf[k * 2]! >= 0 ? bulbMeshes[lightOf[k * 2]!] : undefined;
       const colours = mesh?.instanceColor?.array;
       if (!colours) continue;
