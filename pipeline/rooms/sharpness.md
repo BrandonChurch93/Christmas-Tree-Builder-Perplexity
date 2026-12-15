@@ -226,3 +226,32 @@ brought down and ratio 1, 6.71 in 100 for 2.54; fine contrast at ratio 2, 0.0741
 the grain a dense screen is given and a plain one is not. That nothing shimmers at one ratio as the lens moves is
 REASONED from the rule (a streak fades out by its own width on the screen), not measured: no frames of a slow
 drag were taken.
+
+## The boards' colour at 2048 for High, one trial, read on Dec 14 (Decision (392) point 4)
+
+The recipe's own command with 2048 added made `living-boards-colour-2048.webp` (952,850 bytes) and made the four
+shipped files again byte for byte. High, and so the film, reads it for the colour alone; the form stays the 1024
+file; Medium and Low read the 512 set as before. The mantel's beam takes its grain from the same material and
+reads the larger file too. Before is the pool's kept drawing (b2d58d8); after is the same tree with the one file
+and its reading added. All by the views tool, look all, lamps 62, this machine's software browser.
+
+- (a) Medium and Low, the app's window 1600 by 900 at the level: each the same picture to the byte before and after.
+- (b) what the page holds at High as a card holds it (1920 by 1080 at ratio 2, the page's own report, read once
+  it had stopped changing): 165.07 MB before, 181.07 MB after, of the level's 320. The one texture goes from
+  5,592,404 to 22,369,620 bytes with its smaller levels: 16.00 MB more.
+- (c) the host's check: shipped 3.30 MB before, 4.21 MB after, of 95; first load 1.68 MB both, of 14; the largest
+  file 1.52 MB both, of 20.
+- (d) the closest view looking down at 3200 by 1800 (the app's window, stance 0,15,1): 353,903 of 5,760,000
+  pixels move by more than 2 of 255, all in rows 535 to 1799 (not sorted one by one by what they lie on; the
+  boards fill that part). In the lower left corner the stepped rows are gone: the
+  rings are drawn as fine lines. Fineness measured as the mean step between neighbouring pixels over the mean
+  light, in 100: the upper board (box 100,1260 to 500,1420) 5.86 before and 7.99 after; the lower left corner
+  (8,1560 to 300,1788) 5.29 and 7.89; the middle board (250,1450 to 600,1600) 5.42 and 7.65. The means of the
+  three boxes stand within 0.001.
+- (e) the first view at High, the hero at its own lens: at 1600 by 893, 89,045 of 1,428,800 pixels move at all,
+  2,263 by more than 2 of 255, none by more than 8 (the most 6); at 3200 by 1786, 417,041 of 5,715,200 move at
+  all, 43,270 by more than 2, 235 by more than 8 (the most 16). They lie on the boards and on the mantel's beam
+  (1,617 of the 2,263 on the beam). Crawl on the boards before the gifts with one lens at both sizes: 2.93 in 100 before and
+  after.
+- (f) the time the tool takes for one view: the closest view at 3200 by 1800 59.2 s before and 58.9 s after; the
+  hero at 1600 by 893 21.7 s and 21.6 s. One run each, so no more is read from it than that nothing grew.
