@@ -616,10 +616,15 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(faceOf.speckle[0]).toBeGreaterThan(0);
     expect(faceOf.wander[0]).toBeGreaterThan(0);
     expect(faceOf.wander[0]).toBeLessThan(0.01);
-    // The brick is buff, not red brown: its green stands within a tenth of its red.
+    // The brick is an orange brown, chosen Tuesday Dec 15 by Decision (557). It is not the buff it was (green
+    // within a tenth of red), which read a pale yellow where the approved is orange, and not the red brown
+    // before that (blue under half of red), which read one deep orange: its green stands between 0.7 and 0.85
+    // of its red, its blue under its green and over 0.55 of its red.
     const brick = roomSettings.living.surfaces.brick;
-    expect(brick[1] / brick[0]).toBeGreaterThan(0.9);
+    expect(brick[1] / brick[0]).toBeGreaterThan(0.7);
+    expect(brick[1] / brick[0]).toBeLessThan(0.85);
     expect(brick[2]).toBeLessThan(brick[1]);
+    expect(brick[2] / brick[0]).toBeGreaterThan(0.55);
     const mouth = roomPlan('living').boxes.find((b) => b.name === 'firebox')!.size[1];
     expect(mouth / size[1]).toBeGreaterThan(11.4);
     expect(mouth / size[1]).toBeLessThan(11.9);

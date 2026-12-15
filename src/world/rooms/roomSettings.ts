@@ -1010,11 +1010,16 @@ export const roomSettings = {
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
       mortar: [0.06, 0.052, 0.045] as Rgb,
-      /** The firebrick's own colour: a buff brick. It stood at 0.34, 0.25, 0.16, a red brown, and under the fire
-       * the near cheek read one deep orange: of its light 0.778 red, 0.212 green, 0.010 blue at the hero lens
-       * where the approved has 0.710, 0.256, 0.034. Now 0.722, 0.259, 0.019. The blue is not reached: the
-       * approved's brightest brick runs toward white as a photo does, and no rule of ours does that. */
-      brick: [0.4, 0.37, 0.27] as Rgb,
+      /** The firebrick's own colour: an orange brown brick. It stood first at 0.34, 0.25, 0.16, a red brown, and
+       * under the fire the near cheek read one deep orange: of its light 0.778 red, 0.212 green, 0.010 blue at
+       * the hero lens where the approved has 0.710, 0.256, 0.034. Then at 0.4, 0.37, 0.27, a buff, which gave
+       * 0.722, 0.259, 0.019 there but read a pale yellow over the whole opening where the approved is orange.
+       * MEASURED on the whole brick of the opening at the hero lens, 1600 wide, the flame's dots left out, the
+       * approved against the buff: red over green in light 2.90 against 2.55 lit and 4.48 against 3.86 with the
+       * lamps out, red over blue 20.5 against 20.3. So the green comes down and the blue keeps its share: now
+       * 2.85 and 4.55, red over blue 18.9. NOT reached: with the lamps out the far cheek alone reads redder than
+       * the approved (5.8 to 6.7 where it has 4.3 to 5.4), and the cheek's top stays darker than the approved's. */
+      brick: [0.44, 0.34, 0.29] as Rgb,
       /** A firebrick's length and the height of a course, joint and all, in metres. The course stood at 0.07,
        * written in the rule: 11 courses in the mouth's 0.77 m. MEASURED on the approved lit picture at the hero
        * lens, 2752 wide, up the near cheek: the joints lie 29 pixels apart where ours lay 31.2, and 11.65 courses
