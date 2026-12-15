@@ -1,7 +1,8 @@
 // A REVIEW CONTROL (row 94 of kit/REQUESTS.md): the "Real units" switch of the live page. It leaves with the last
 // stand-in. Off as the page opens with no look word; a press loads the page again in its own frame with look=all
-// added, a second press with it taken off (src/app/realUnits.ts). The preloader stands while the units load, as on
-// any load of the page.
+// added, a second press with it taken off (src/app/realUnits.ts). Once the flip is turned (LOOK_OPENS_REAL of
+// src/core/lookSettings.ts) it is on as the page opens with no look word, and off loads the page with look=plain.
+// The preloader stands while the units load, as on any load of the page.
 //
 // It is mounted by the live page alone (src/main.ts), never by the film's interface (src/ui/film.ts) and never on a
 // capture page, so no film frame and no capture can hold it. It keeps no state and touches no saved copy.
