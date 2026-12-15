@@ -283,8 +283,12 @@ export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, orname
  * even, over: the fir's places stand thickest on its lowest boughs, and a deal by distance alone hangs a fringe
  * along the tree's foot. The height between the lowest and the highest place is cut in `even` bands; a band takes
  * its share of the count as the side of a cone has it (as wide as the tree is there) and `over` more, and no more.
+ * foot: the lowest band takes this share of its cone's share (decision (407), point 4): the lowest boughs' tips all
+ * stand at one height, and at the cone's whole share their balls stood in a row along the tree's foot (MEASURED Dec
+ * 14 on the first view of the 7.5 ft fir: 7 of 16 whole in sight there at 1, 5 of 11 at 0.6; at 0.5 the first view
+ * falls under its 34 whole in sight, at 0.7 a third of the height falls under 30 red in 100).
  */
-export const DEAL = { rungs: [0, 2], weigh: [1, 0.6], bands: 3, even: 8, over: 1 } as const;
+export const DEAL = { rungs: [0, 2], weigh: [1, 0.6], bands: 3, even: 8, over: 1, foot: 0.6 } as const;
 
 /**
  * The kinds in the order they are dealt in: the colours take turns, like colours as far apart in the round as can
@@ -375,7 +379,7 @@ export function dealTree(tree: GrownTree, around: Around, cat: Catalogue, kinds:
   const evenOf = (at: number): number => (head > foot ? Math.min(DEAL.even - 1, Math.floor(((hangPoint(tree, at).y - foot) / (head - foot)) * DEAL.even)) : 0);
   const wide = Array.from({ length: DEAL.even }, (_, b) => Math.max(0, Math.max(tree.height, head) - (foot + ((b + 0.5) / DEAL.even) * (head - foot))));
   const all = wide.reduce((sum, w) => sum + w, 0);
-  const cap = wide.map((w) => Math.round((most * w) / (all || 1)) + DEAL.over);
+  const cap = wide.map((w, b) => Math.round(((most * w) / (all || 1)) * (b === 0 ? DEAL.foot : 1)) + DEAL.over);
   const held = new Array<number>(DEAL.even).fill(0);
   const first = Math.floor(hash01(seed, 0, n) * n);
   while (dealt.length < most) {

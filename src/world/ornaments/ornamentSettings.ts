@@ -51,6 +51,30 @@ export function dealOn(): boolean {
   return dealFromAddress(lookSearch());
 }
 
+// The balls' gleam has a word of its own (decision (367), point 4). The glass mirrors the lit fir it hangs in, a
+// Satin ball carries the strand's bulbs as small points and a small Mirror ball reads the shared picture as finely
+// as its width asks (`ballGleam` below; ./balls.ts) unless the search the page reads its look from says -ballgleam;
+// the word is on without being named. It is not the look unit's word gleam, which is the needles'. A test or a
+// tool sets it by setBallGleamLook; null hands the choice back. The word is read when the glass's drawing is made.
+let ballGleamAsked: boolean | null = null;
+
+/** Switches the balls' gleam on or off by hand; null hands the choice back to the search the page reads its look from. */
+export function setBallGleamLook(on: boolean | null): void {
+  ballGleamAsked = on;
+}
+
+/** Whether an address leaves the balls' gleam on: every address but one whose look word holds -ballgleam. */
+export function ballGleamFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-ballgleam');
+}
+
+/** True while the glass is drawn with the balls' gleam. */
+export function ballGleamOn(): boolean {
+  if (ballGleamAsked !== null) return ballGleamAsked;
+  return ballGleamFromAddress(lookSearch());
+}
+
 export const ornamentSettings = {
   /**
    * What is built today, one list for the fir and the door (the lead's ruling of 10:30 AM MT, Dec 13): each row a
@@ -615,6 +639,26 @@ export const ornamentSettings = {
    * a still are not of the live app: they keep `size` and their six faces a frame at every level.
    */
   picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25, ownAt: ['high', 'medium'] as readonly string[], onceAt: ['low'] as readonly string[], lowSize: 128 },
+  /**
+   * The balls' gleam (decision (367), point 4; the word -ballgleam takes it off), read off S1e's balls beside ours
+   * at the first view (MEASURED Dec 14: a Mirror Red of ours had 39 in 100 of its disc under a quarter of its
+   * mean, its darkest tenth at 0.006 of its brightest where the approved's stand at 0.05 to 0.09; a Satin ball
+   * of ours 3 to 4 bright points where the approved's have 20 to 31). It moves no ball that has a picture of its
+   * own (the door's, and the widest in the fir once it takes one): that picture holds the lit fir and its bulbs.
+   * fir: the crown in the shared picture's place is the lit fir and not its shade alone: over its own colour
+   * times the scene's level it gives back the light of all the bulbs together where the ball hangs (the look
+   * unit's far light, read once a pixel) in this colour, the lit needles' own (warm, as the fir stands about its
+   * bulbs in the first view). With the strand off it is the shade as before. body: a new mirror's lacquer gives
+   * back this share of the soft light that falls on it from the lit fir and the room, in its own colour (the
+   * satin's gives 0.08 and the glitter's 0.12 of it); the old silvering does not. most: the bulbs a ball is told,
+   * in place of `lights.most`; the low level, which takes its picture once, keeps `lights.most`. points: the
+   * share of a bulb's light that a Satin ball carries as a small point where its mirrored line passes the bulb,
+   * as a Mirror ball does, over its wide gleam; white: how much of that point is uncoloured (drawn round in
+   * the picture instead, a third read, such a point stood as beads along a small Mirror ball's rim: not taken).
+   * fine: the most texels of the shared picture a Mirror ball reads to one pixel: a ball narrower than that
+   * asks reads a smaller copy of the picture (a ball 44 pixels wide read 12 to a pixel and showed stairs).
+   */
+  ballGleam: { fir: [0.08, 0.1, 0.035] as Rgb, body: 0.25, most: 16, points: 0.6, white: 0.5, fine: 2 },
   /**
    * The tree in the shared picture's place, where a mirrored line runs into the crown: the crown is a cone a little
    * inside the tree's outline (share), a metre of it hides this much (thick), and it shows as this colour times

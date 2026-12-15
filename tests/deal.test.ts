@@ -203,6 +203,12 @@ describe('the deal of a theme on the real fir (decision (367), point 3)', () => 
       });
     }
 
+    // The row at the foot (decision (407), point 4): the lowest band takes a share of its cone's share. The two
+    // bars above hold that share from both sides: at 0.5 the first view fell to 33 whole in sight, at 0.7 a
+    // third's red fell to 2 of 8.
+    expect(DEAL.foot).toBeGreaterThan(0.5);
+    expect(DEAL.foot).toBeLessThan(0.7);
+
     // With the word off the fill rule hangs the theme as it did, and that deal reads lower by the same count.
     setDealLook(false);
     const filled = fillTree(tree, around, cat, [], kinds, COUNT, config.seed);

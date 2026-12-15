@@ -1,0 +1,159 @@
+// The balls' gleam (decision (367), point 4): the glass mirrors the lit fir it hangs in, a Satin ball carries the
+// strand's bulbs as small points, and a small Mirror ball reads the shared picture as finely as its width asks.
+// It stands behind a word of its own and is on unless the look word says -ballgleam. No picture is drawn here: the
+// tests read the rules the drawing is built from, with the word on and with it off.
+import * as THREE from 'three';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BULB_POOL_GLSL } from '../src/world/lights/pool';
+import { ballFragment, buildRealBalls, bulbsFor, bulbsMost, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
+import { ballGleamFromAddress, ballGleamOn, ornamentSettings, setBallGleamLook } from '../src/world/ornaments/ornamentSettings';
+import { boxSpace } from '../src/world/ornaments/roomSpace';
+
+const S = ornamentSettings;
+
+/** A renderer that draws nothing. */
+function renderer(): THREE.WebGLRenderer {
+  let target: unknown = null;
+  return {
+    info: { render: { calls: 0, triangles: 0 } },
+    coordinateSystem: THREE.WebGLCoordinateSystem,
+    getRenderTarget: () => target,
+    setRenderTarget: (t: unknown) => { target = t; },
+    getActiveCubeFace: () => 0,
+    getActiveMipmapLevel: () => 0,
+    getDrawingBufferSize: (v: THREE.Vector2) => v.set(960, 540),
+    render: () => {},
+    renderBufferDirect: () => {},
+  } as unknown as THREE.WebGLRenderer;
+}
+
+/** One small ball in a plain box and a row of thirty lit bulbs beside it, every one within the reach. */
+function stage() {
+  const ball: PlacedBall = { centre: [0, 1, 0], radius: 0.02, capRadius: 0.011, plainCap: false, colour: [0.6, 0.4, 0.1], stem: null, seed: 1 };
+  const real = buildRealBalls([ball], { crown: null, pictureAt: [0, 1, 0], space: boxSpace('test', [-3, 0, -3], [3, 3, 3]) });
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.006, 6, 4), new THREE.MeshBasicMaterial(), 30);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < 30; i += 1) bulbs.setMatrixAt(i, m.makeTranslation(0.05 + 0.015 * i, 1, 0));
+  const scene = new THREE.Scene();
+  scene.add(real.group, bulbs);
+  scene.updateMatrixWorld(true);
+  real.setBulbs([bulbs]);
+  const lens = new THREE.PerspectiveCamera(30, 16 / 9, 0.01, 30);
+  lens.position.set(0, 1, 3);
+  lens.lookAt(0, 1, 0);
+  lens.updateMatrixWorld(true);
+  const drawer = real.group.children[0] as THREE.Mesh;
+  const draw = (): void => drawer.onBeforeRender(renderer(), scene, lens, drawer.geometry, drawer.material as THREE.Material, null as never);
+  return { real, draw };
+}
+
+describe('the balls\' gleam (decision (367), point 4)', () => {
+  afterEach(() => setBallGleamLook(null));
+
+  it('is on unless the look word says -ballgleam, and is not the needles\' word gleam', () => {
+    expect(ballGleamFromAddress('')).toBe(true);
+    expect(ballGleamFromAddress('?look=all')).toBe(true);
+    expect(ballGleamFromAddress('?look=plain')).toBe(true);
+    expect(ballGleamFromAddress('?look=all,-gleam')).toBe(true);
+    expect(ballGleamFromAddress('?look=all,-ballgleam')).toBe(false);
+    setBallGleamLook(false);
+    expect(ballGleamOn()).toBe(false);
+    setBallGleamLook(true);
+    expect(ballGleamOn()).toBe(true);
+  });
+
+  it('leaves the drawing as it was with the word off: no lit crown, no finer copy, the short list of bulbs', () => {
+    setBallGleamLook(false);
+    const text = ballFragment();
+    expect(text).not.toContain('firGlow');
+    expect(text).not.toContain('fineLod');
+    expect(text).toContain('vec3 seen = room(vWorld, way, 0.0);');
+    expect(text).toContain('vec3 gleam = wideRoom(vWorld, way, uSatinIs.x, uLods - uSatinIs.y) + wideBulbs(way, uSatinIs.x);');
+    expect(text).toContain('return mix(seen, uCrown.rgb, 1.0 - exp(-uCrown.a * inside));');
+    expect(text).toContain(`j < ${S.lights.most}; j += 1`);
+    expect(bulbsMost()).toBe(S.lights.most);
+    expect(text.replace(BULB_POOL_GLSL, '').split('bulbFarAt(').length).toBe(2);
+    // A bulb's point is drawn in the mirror's own measure, as it was.
+    expect(text).toContain('float wide = max(size, px);\n    float off = sqrt(max(0.0, 2.0 - 2.0 * dot(r, to / far)));\n    float spot = (1.0 - smoothstep(0.6 * wide, wide, off)) * (size * size) / (wide * wide);');
+    expect(text).not.toContain('dFdx(r)');
+  });
+
+  it('draws the lit fir in the crown\'s place, the bulbs as points in the satin and a finer copy in a small mirror, with no uniform more', () => {
+    setBallGleamLook(false);
+    const before = ballFragment();
+    setBallGleamLook(true);
+    const text = ballFragment();
+    const G = S.ballGleam;
+    // No uniform line in or out: the gleam's numbers stand in the text as constants, set where the text is made.
+    const uniforms = (t: string): string[] => t.split('\n').filter((line) => line.startsWith('uniform '));
+    expect(uniforms(text)).toEqual(uniforms(before));
+    // The crown gives back the bulbs' light together in the lit needles' colour, on a ball with no picture of its own.
+    expect(text).toContain(`if (vWhat.x < 0.5 && uOwn < 0.5 && uCrown.a > 0.0) firGlow = vec3(${G.fir.join(', ')}) * bulbFarAt((uToTree * vec4(vWorld, 1.0)).xyz);`);
+    // The lit fir is lighter than its shade in every colour, and warm: more red than blue.
+    G.fir.forEach((c, i) => expect(c).toBeGreaterThan(S.crown.colour[i]!));
+    expect(G.fir[0]).toBeGreaterThan(G.fir[2]);
+    expect(text).toContain('return mix(seen, uCrown.rgb + firGlow, 1.0 - exp(-uCrown.a * inside));');
+    // The pool's far light is read twice now: once for the crown in the glass, once for cap and wire as before.
+    expect(text.replace(BULB_POOL_GLSL, '').split('bulbFarAt(').length).toBe(3);
+    // The satin keeps its wide gleam whole and carries each bulb as a small point over it, a share of it uncoloured.
+    expect(text).toContain('vec3 gleam = wideRoom(vWorld, way, uSatinIs.x, uLods - uSatinIs.y) + wideBulbs(way, uSatinIs.x);');
+    expect(text).toContain(`col += ${G.points} * mix(vLacquer, vec3(1.0), ${G.white}) * bulbs(way);`);
+    expect(G.points).toBeGreaterThan(0);
+    expect(G.white).toBeGreaterThanOrEqual(0);
+    expect(G.white).toBeLessThanOrEqual(1);
+    // A new mirror's lacquer gives back a share of the soft light on it; the old silvering and the ball with its
+    // own picture do not.
+    expect(text).toContain(`if (!old && uOwn < 0.5) col += (1.0 - face) * ${G.body} * vLacquer * soft;`);
+    expect(before).not.toContain('* vLacquer * soft;');
+    // A small mirror reads a smaller copy of the shared picture; the ball with its own picture reads it as it did.
+    expect(text).toContain('if (uOwn > 0.5) return 0.0;');
+    expect(text).toContain(`return clamp(uLods + log2(max(span * ${2 / Math.PI / G.fine}, 1e-6)), 0.0, uLods);`);
+    expect(text).toContain('vec3 seen = room(vWorld, way, finer);');
+    expect(text).toContain('room(vWorld, way, max(uOldMilk.y, finer))');
+    // The law by hand: a face of 256 is cut in 256 texels over a quarter turn. Where a pixel spans 16 of them the
+    // copy read is the one three halvings down, which leaves `fine` texels to the pixel; where it spans less than
+    // `fine` the picture is read whole.
+    const lod = (span: number, faces: number): number => Math.min(Math.log2(faces), Math.max(0, Math.log2(faces) + Math.log2(span * (2 / Math.PI / G.fine))));
+    const texel = Math.PI / 2 / 256;
+    expect(lod(16 * texel, 256)).toBeCloseTo(Math.log2(16 / G.fine), 9);
+    expect(lod(G.fine * texel, 256)).toBeCloseTo(0, 9);
+    expect(lod(0.5 * texel, 256)).toBe(0);
+    // A bulb's point is drawn in the mirror's own measure with the gleam as without it.
+    expect(text).toContain('float wide = max(size, px);\n    float off = sqrt(max(0.0, 2.0 - 2.0 * dot(r, to / far)));\n    float spot = (1.0 - smoothstep(0.6 * wide, wide, off)) * (size * size) / (wide * wide);');
+    expect(text).not.toContain('dFdx(r)');
+    // The loops run over the gleam's count.
+    expect(text).toContain(`j < ${G.most}; j += 1`);
+    expect(bulbsMost()).toBe(G.most);
+    expect(G.most).toBeGreaterThan(S.lights.most);
+  });
+
+  it('tells a ball the gleam\'s count of bulbs, nearest first, and the low level of the live page its short list', () => {
+    setBallGleamLook(true);
+    const row: ToldBulb[] = Array.from({ length: 30 }, (_, i) => ({ mesh: 0, i, x: 0.05 + 0.015 * i, y: 0, z: 0, half: 0.006 }));
+    const told = bulbsFor([0, 0, 0], 0.02, row);
+    expect(told.length).toBe(S.ballGleam.most);
+    expect(told.map((q) => q.l.i)).toEqual(Array.from({ length: S.ballGleam.most }, (_, i) => i));
+    expect(bulbsFor([0, 0, 0], 0.02, row, S.lights.most).length).toBe(S.lights.most);
+    // On the page: a film frame or a still, and the live page at High, tell the gleam's count; the live page at Low,
+    // which takes its picture once, keeps the settings' short list.
+    const { real, draw } = stage();
+    real.setWhole(true);
+    real.setTime(1);
+    draw();
+    expect(real.stats.bulbs).toEqual([30, S.ballGleam.most]);
+    real.setWhole(false);
+    real.setQuality('high');
+    real.setTime(2);
+    draw();
+    expect(real.stats.bulbs).toEqual([30, S.ballGleam.most]);
+    real.setQuality('low');
+    real.setTime(3);
+    draw();
+    expect(real.stats.bulbs).toEqual([30, S.lights.most]);
+    real.setQuality('high');
+    real.setTime(4);
+    draw();
+    expect(real.stats.bulbs).toEqual([30, S.ballGleam.most]);
+    real.dispose();
+  });
+});
