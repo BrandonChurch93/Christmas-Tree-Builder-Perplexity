@@ -626,3 +626,56 @@ Left and named for the quality hours (Decision (438) point 4): the stone under t
 (1.82), the left jamb (1.28), the boards under the case (0.23), the books at about a half (the left case, closed).
 With them (Decision (445) point 4): the sash's line at a pane's foot at Low and Medium, 3.23 by the page's own
 frame of sixteen panes, told and not met against the first view's 3.1.
+
+## The worst fault of the room at the first view, lit: a read, no build (Decision (449) point 6)
+
+Dec 14, about 11:31 to 11:40 PM MT, head 77eaa02. No drawing was made and no picture taken for it: the read is of
+the pictures in hand, ours at the view's own lens, 1600 by 893, look all (the mantel's read, share 1.94), beside
+S1e brought down from 2752 wide to 1600, the boxes laid by hand on each. Scene light unless a line says of 255.
+
+By my eye, worst first, of what is the room's:
+
+1. THE FIRE. The logs are a flat black shape with a thin lit top, under a flame that is one white body; the
+   coals are an even bright orange sprinkle. S1e's logs show bark on their faces, lit dull orange from the coals,
+   and its flame parts into tongues.
+2. THE STONE. Squarer blocks, flatter faces, darker and wider joints; the jambs are coursed blocks.
+3. THE GLASS'S WARM DOTS. The tree's lights mirrored in the panes are few round discs where S1e has many fine
+   points in the shape of a tree.
+4. The wall by the tree, the candles in tall glasses, the fir on the mantel: smaller, each named before.
+
+MEASURED:
+
+| what | S1e | ours |
+| --- | --- | --- |
+| logs' box (125 by 55 px and 150 by 55 px, by hand; it holds the flame's foot and the grate too): share under 0.005 | 2% | 29% |
+| the same: middle light | 0.183 | 0.050 |
+| the same: its dark part (under 0.05), share and mean colour of 255 | 31%, 69 31 12 | 50%, 31 15 8 |
+| the same with the lamps out (S1-out): share under 0.005; middle light | 27%; 0.0121 | 60%; 0.0026 |
+| fire's opening: white (all three of 255 at 235 or over) | 6.8% | 11.0% |
+| the flame (light over 0.6): share of it with purity under 0.1 | 43% | 61% |
+| stone over the mantel: joints (0.6 e-folds under the near mean), share of the box | 12.8% | 19.0% |
+| the same: a joint's breadth along a row, middle and ninth tenth | 2 and 6 px | 2 and 10 px |
+| the same: strong edges lying level or upright within 12 degrees (27% is no leaning) | 36% | 45% |
+| the glass (both at 2752 wide, ours enlarged by the tool): warm spots, their middle breadth | 19, 4.1 px | 26, 6.4 px |
+| the same: warm area as a share of the glass read (S1e 12 panes, ours 16) | 0.25% | 1.14% |
+| the panes' night by rows from the head down | 0.077 0.079 0.055 0.074 | 0.094 0.069 0.054 0.049 |
+| wall beside the star; under it; left of the star; under the window | 0.245 0.385 0.186 0.227 | 0.234 0.331 0.190 0.208 |
+
+The panes do fall from head to foot by number (1.9 times); S1e's do not fall evenly, its third row is its
+darkest. The wall by the tree is 0.86 to 1.02 of S1e's in these four boxes.
+
+THE CAUSE of the logs' black faces, READ in living.ts: a log (kind 10) has the colour 0.05 0.035 0.025; it takes
+the fire's light from the fire's one place, which stands 0.26 m over the slab and 0.08 m behind the hearth's
+front, so a face that looks out at the room looks away from it; the top's tone begins only where a face leans up
+by 0.3; the glow is on faces that lean down by 0.3 or more. A face that looks level out of the mouth has none of
+the three. The coals that lie before and under the front log give it no light.
+
+WHAT ONE DRAWING WOULD CHANGE (not built): a log's face that looks out of the mouth takes the coals' light as lit
+bark, by one number (a share of the coals' level) and one factor in the log's own lines, a constant of the text,
+rows 250, no bake. It would move the logs alone: at the first view lit, with the lamps out (by the coals' own
+level) and at Low and Medium alike if the log's text is one at the three levels, which was NOT read.
+
+COUNTS: the flame's last drawing is made (firebox-flame.md); its white body would be a further drawing by name.
+The logs' look has three commits (11dfd5d, 1e68984, b5e379f); whether each was a counted drawing was NOT checked.
+The stone is closed; that its blocks are built relief that stands in the baked sheets is carried from the notes
+and commit lines and was NOT read again, and if so a new shape of stone needs a bake and is not for the release.
