@@ -220,9 +220,9 @@ the fir on the mantel (151bcc2, 9037ce5), the greens' share of light (00f0242), 
   bare boards left of the rug, five sixths of it the two lamp points; every one lies under the sheet's top
   row 436, the real page's sheet does not let them print through, and with the sheet down none is in the
   frame. HIDDEN AT EVERY HEIGHT OF THE SHEET; a note for the quality list.
-- The tablet. "On the tablet the boards fall toward the frame's foot" was wrong, read on the left quarter
-  alone: it shows the pale boards too, less, 28742 px, 2.9% of its frame, rows 900 to 1193, every one under
-  its sheet's top row 702; with the sheet down none.
+- The tablet. "On the tablet the boards fall toward the frame's foot" was read on the left quarter alone and
+  does not stand for the whole frame: the tablet shows the pale boards too, less, 28742 px, 2.9% of its
+  frame, rows 900 to 1193, every one under its sheet's top row 702; with the sheet down none.
 - "NOT read on the phone and the tablet: Medium and Low, a turned or tilted stance" no longer stands for
   Medium and Low and for the tilts (first-view.md, on 341d300): at Medium nothing reads by eye; at Low the
   tree's bulbs stand larger and the boards are plain; the tablet at tilt 15 holds no ceiling at either height
