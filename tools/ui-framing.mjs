@@ -186,7 +186,7 @@ try {
     const wide = got.ring.right - got.ring.left;
     const mid = [(got.ring.left + got.ring.right) / 2, (got.ring.top + got.ring.bottom) / 2];
     const byRule = 2 * Math.max(got.place.r * 1.4, 0.7 * got.rem);
-    console.log(`${want.key}, ${size}, ${got.real ? `look=${got.real}` : 'stand-ins'}: the selected ornament is ${got.ornament.design}, ${got.ornament.finish}, ${got.ornament.colour}, ${got.ornament.size}`);
+    console.log(`${want.key}, ${size}, ${got.real && got.real !== 'plain' ? `look=${got.real}` : 'stand-ins'}: the selected ornament is ${got.ornament.design}, ${got.ornament.finish}, ${got.ornament.colour}, ${got.ornament.size}`);
     console.log(`  the ring ${r1(wide)} px wide, its middle at ${r1(mid[0])}, ${r1(mid[1])}; approved ${want.width} px at ${want.at[0]}, ${want.at[1]}; ours is ${r1(Math.abs(wide - want.width))} px ${wide < want.width ? 'narrower' : 'wider'}, ${(wide / want.width).toFixed(2)} of the approved`);
     console.log(`  the ball's radius on the screen as the scene gives it: ${got.place.r.toFixed(2)} px (${(2 * got.place.r).toFixed(1)} px across); the rule, the larger of 1.4 radii and 0.7 rem (${got.rem} px), gives ${r1(byRule)} px: ${Math.abs(byRule - wide) <= 0.5 ? 'the ring drawn agrees' : 'the ring drawn does NOT agree'}${got.place.r * 1.4 < 0.7 * got.rem ? '; the ring stands at its floor of 0.7 rem' : ''}`);
     console.log(`  the tag "${got.tagWords}" ${got.tag ? `${r1(got.tag.right - got.tag.left)} by ${r1(got.tag.bottom - got.tag.top)} at ${r1(got.tag.left)}, ${r1(got.tag.top)}` : 'not drawn'}`);

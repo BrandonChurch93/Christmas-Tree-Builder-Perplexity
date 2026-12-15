@@ -118,7 +118,7 @@ async function readSize(size) {
   const page = await context.newPage();
   const tap = async (x, y) => { if (size.touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); await sleep(900); };
   try {
-    await page.goto(`${site.url}?mode=live&level=${size.level}`, { waitUntil: 'commit', timeout: 170000 });
+    await page.goto(`${site.url}?mode=live&level=${size.level}&look=plain`, { waitUntil: 'commit', timeout: 170000 });
     await page.waitForFunction(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading', null, { timeout: 170000, polling: 500 });
     const rail = page.locator('#rail').getByRole('button', { name: stepName, exact: true });
     await rail.first().evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));

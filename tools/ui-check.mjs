@@ -1917,7 +1917,7 @@ async function stoodSeen(names) {
     for (const name of names) {
       const [width, height] = SIZES[name];
       const at = `${name} ${width} by ${height}`;
-      const { page, errors, letIn } = await open(width, height, 'loader=0');
+      const { page, errors, letIn } = await open(width, height, 'loader=0&look=plain');
       let before = null;
       try {
         await page.waitForFunction(() => { const l = document.getElementById('loader'); return !!l && getComputedStyle(l).display !== 'none' && !document.getElementById('app').dataset.title && !document.getElementById('app').dataset.words; }, null, { timeout: STOOD_WAIT_MS });
@@ -2080,8 +2080,9 @@ async function slowSeen(names, cases, room = false) {
   const BULB = Number(/BULB_MS = (\d+)/.exec(loaderText)?.[1] ?? NaN);
   // The address: the plain one, where the page draws the stand-in room and asks for no light sheet, or the one that
   // builds the real living room and its four sheets.
-  const query = room ? '?look=room' : '';
-  const where = room ? 'address ?look=room' : 'the plain address';
+  // THE FLIP (decision (336)): the plain one says look=plain, so it stays the stand-ins when a page with no look word opens real.
+  const query = room ? '?look=room' : '?look=plain';
+  const where = room ? 'address ?look=room' : 'the plain address, ?look=plain';
   const browser = await chromium.launch({
     channel: 'chromium',
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbars'],
