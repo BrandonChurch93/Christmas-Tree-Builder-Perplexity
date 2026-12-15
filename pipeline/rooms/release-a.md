@@ -164,3 +164,72 @@ git: the commit is an ancestor of that head.
 - Row 149 (the right bookcase). DONE on main at f41b5cf, every bar of rows 138 and 149 held by my measure
   (bookcase-light.md), two of them by under one level of 255; its dressing and joinery at 0cbcad5 and 38f8432,
   on main. What stays under is point 6 above.
+
+## Corrections, Tuesday Dec 15 (Decision (271): at 4:30 PM MT the line is only corrected)
+
+Drafted in the morning on agent/rooms-stone and read again at 4:30 PM MT. The line above stands as written
+at 7a74646; each point below says what no longer stands and how the new claim is known. Heads: agent/rooms-plan
+holds source to 896b23f (the beam); agent/rooms-stone holds the mortar at cdfe9ec, which rides the last cut only
+by the lead's word.
+
+What moved since 7a74646, in order: the lamps' pool on the ceiling (341d300), the flame's white body (7a93b7a),
+the fir on the mantel (151bcc2, 9037ce5), the greens' share of light (00f0242), the stone under the candles
+(8f78141), the beam (896b23f), the mortar (386b3a1, cdfe9ec on agent/rooms-stone).
+
+- Point 1, the chimney's stone. "Darker and wider joints" was half wrong: the joints were dark, not wide. READ
+  at the hero lens on Dec 15 (stone-edge.md): the approved room's band of mortar is broader than ours (8 to 12
+  dots on 3 to 5) and lit near the level of its stones; ours stood at 0.24 of its stones, a dark ring. With the
+  mortar's mend (cdfe9ec, if it rides), MEASURED in the box of the breast over the mantel, the approved first:
+  dark dots in a patch 3 broad 8.8%, ours 14.3% before and 4.5% now; with the lamps out 11.2%, 19.5% and 11.5%.
+  What stands: squarer blocks and flatter faces than the approved's rounded fieldstone, a narrower band of
+  mortar, coursed jambs; lit, fewer deep shade lines than the approved (the 1st of the shares 0.256 on 0.148);
+  the mortar one flat colour with no grain. The form waits for a bake.
+- Point 2, the fire. "One white body" no longer stands (7a93b7a): tongues with yellow flanks about a paler
+  heart, by the lead's eye on sheet 579. MEASURED at five moments: white 6.1 to 6.8% of the opening (approved
+  6.8%), near colourless 41 to 50% of the flame (approved 43%). Three kept lines of the flame's breadth fail
+  on it and were set aside by the lead for those lines alone (firebox-flame.md, Decision (496) 3). The grate,
+  the coals and the logs' ends stand as told.
+- Point 3, the mantel. The fir was drawn again (9037ce5: a fuller body, higher ends, a longer right tail) and
+  takes its light by how open each shoot stands (00f0242). MEASURED at the hero lens, green dots under 0.2,
+  ours on the approved: the middle 0.0075 on 0.0077; the upper tenth 0.0170 on 0.0192 (it was 0.0115). So
+  "takes none of the room's light" no longer stands. What stands: both tails hang dark (left 0.0049 on 0.0040,
+  right 0.0032 on 0.0079), and by the lead's eye on picture 597 the greens are thin where the approved's are
+  full. Closed for the release.
+  The beam (896b23f) is a hewn red brown timber with lines, checks and a knot, lit from its middle. MEASURED:
+  its box 0.911 of the approved lit and 0.872 with the lamps out; its eight columns 0.83 to 1.22 of the
+  approved's lit; with the lamps out column 5 stands at 0.67 where 0.75 was asked, FAILED and taken as it
+  falls. "Paler and less red" no longer stands; what stands by eye: its lines softer and broader than the
+  approved's, its knot faint, its red brown duller.
+  The stone under the candles (8f78141, and the mortar's share of a candle at cdfe9ec). MEASURED at the first
+  view, the approved first, then ours: left over the flame 0.171 and 0.172; left beside 0.367 and 0.381;
+  right over 0.155 and 0.167; right beside 0.366 and 0.223, which stays under.
+  The candles' glasses stand as told.
+- Point 7, the ceiling. Added (341d300): the lamps' baked pool on the ceiling is pressed over a knee, so the
+  white band a phone showed at tilt 15 with its sheet down is gone; the largest fall 0.344 to 0.281 at the
+  frame's top row. MEASURED, first-view.md.
+- Medium and Low. "NOT read at Medium and Low: the ten boxes, the stone's joints, the fire's box" no longer
+  stands. MEASURED on 341d300 in eleven boxes at the wide window, lit and lamps out: every box 0.945 to 1.000
+  of High but one, the boards before the hearth at Low, lit, 1.43 of High in the mean with the same middle
+  (the Low level's boards with no mirror, as told). The stone's joints with the mortar's mend: dark and broad
+  14.7% to 5.8% at Medium and 15.4% to 4.8% at Low, as at High. The beam and the greens were read once at each
+  (first-view.md). A frame time is still NOT read.
+- The phone. Its lens as the page opens is 65.70 degrees with a shift of 0.254 of the height (read back from
+  the page), not the 60.45 the far half's reasoning took. With the page's lens at tilt 0: 4274 px, 1.3% of
+  the frame, rows 739 to 843, of floor past the open front, all under the sheet; none of the far half by rule.
+  The pale boards at the frame's foot (63165 px, 19.2% of the frame) are the lamps' own light by rule on the
+  bare boards left of the rug, five sixths of it the two lamp points; every one lies under the sheet's top
+  row 436, the real page's sheet does not let them print through, and with the sheet down none is in the
+  frame. HIDDEN AT EVERY HEIGHT OF THE SHEET; a note for the quality list.
+- The tablet. "On the tablet the boards fall toward the frame's foot" was wrong, read on the left quarter
+  alone: it shows the pale boards too, less, 28742 px, 2.9% of its frame, rows 900 to 1193, every one under
+  its sheet's top row 702; with the sheet down none.
+- "NOT read on the phone and the tablet: Medium and Low, a turned or tilted stance" no longer stands for
+  Medium and Low and for the tilts (first-view.md, on 341d300): at Medium nothing reads by eye; at Low the
+  tree's bulbs stand larger and the boards are plain; the tablet at tilt 15 holds no ceiling at either height
+  of its sheet. A turned stance, the closest view and the real page on the tablet are still NOT read.
+- Not done for this line, added: no kept view is retaken; the film's frames are not drawn by me; the phone's
+  window was not opened with the mortar's mend; the part's names were not read again on the built room.
+
+What is still a stand-in, in one line: every part still carries "(stand-in)" in its name by rule, 23 names
+READ at 6b8ba23 and not read again; no part of the room a visitor gets at look=all is a blockout box; the
+mirror over the mantel is NOT BUILT by ruling.
