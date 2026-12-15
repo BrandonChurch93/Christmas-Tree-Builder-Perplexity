@@ -499,3 +499,36 @@ Reads after it (red unless three are given):
 
 The bands stand at 0.57, 0.35, 0.48. The right side board's inner face, which showed over about 40 columns
 before the stile, shows over about 30 now (about 821 to 850); the approved shows next to none of it.
+
+## The left case dressed (Dec 14, three drawings, as read; not yet committed in code)
+
+All reads at the hero's own lens, 1600 by 893, look=all, lamps 62, 8 bit means of 255 at true tone. The boxes
+are laid by hand on each picture; the approved's and ours are not the same places.
+
+The table is `bookcase.dressLeft`, by the right case's pieces. The first view sees the case from about 0.70 of
+its clear breadth on (reckoned 0.74 before the first drawing; a pile laid at 0.72 stands whole in the frame).
+
+| | approved | before (e4e39cf) | first | second | third |
+| --- | --- | --- | --- | --- | --- |
+| back panel, second shelf | 8.5 9.7 8.2 | no open shelf | 24.9 22.4 22.5 | 12.3 10.7 10.7 | the same |
+| back panel, lowest shelf | 12.0 12.6 12.0 | no open shelf | 18.6 17.6 17.7 | 8.3 7.8 7.9 | the same |
+| books' fronts, second shelf | 31.1 22.5 13.7 | | 27.0 14.9 9.6 | the same | the same |
+| books' fronts, lowest shelf | 40.2 25.7 16.5 | | 11.3 8.1 7.2 | the same | 11.4 8.2 7.3 |
+| books' fronts, third shelf | 36.9 25.7 17.8 | 24.7 13.3 9.5 | 19.9 10.8 6.5 | | 19.0 9.9 5.6 |
+| books' fronts, top shelf | 28.3 19.2 11.9 | 29.1 17.5 11.5 | 17.0 9.3 5.4 | | 16.9 9.1 5.3 |
+
+- First: the groups, the piles, the bindings at 0.667 of their colours. An open stretch of shelf showed its back
+  panel lighter than the books beside it; the approved's opening is the darkest thing in its case.
+- Second: the right case's fall of light into a shelf (SHELF_SHADE, the same three numbers) laid on the left
+  case too, and one leaning book in the first view's quarter. The picture's value at the back fell by half, not
+  by the share 0.55. The bindings' red over green rose to 1.4270 on a bar under 1.3944 (the right's 1.5944 less
+  0.2), since a leaning or a lying book took the right's warm five.
+- Third: the left's leaning and lying books take a set of their own (the brown, the two tans, the dark grey, a
+  green; the approved's left piles hold no red): 1.3636.
+- Lamps out, the back beside S1-out: second shelf 4.9 5.3 6.6 on the approved's 3.9 5.2 5.9, lowest 4.2 4.5 5.4
+  on 5.3 6.4 7.9.
+- First against third, right of column 330: 33 single pixels moved, steps of 1 to 6, all on the tree's
+  ornaments, bulbs and the gifts. Reasoned and not proved: they mirror the room.
+- What the numbers say of the level: ours' books stood under the approved's before the third came off them, and
+  stand at about half of it now. What read loud beside the approved was the hue (red 1.8 to 1.9 times green on
+  the approved's 1.4 to 1.5), not the level.
