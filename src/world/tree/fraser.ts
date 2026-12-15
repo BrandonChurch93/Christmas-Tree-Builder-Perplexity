@@ -727,8 +727,36 @@ void main() {
       vec3 bulbLight[4];
       int bulbs = bulbsAt(inTree, bulbTo, bulbLight);
       vec3 Nt = normalize(mat3(uToTree) * N);
+#ifdef GLINT
+      // The look word glint: a waxy needle mirrors a lamp that stands beside it. Seen small, the needles of a brush
+      // face many ways and only one here and there throws the lamp to the lens: specks of light among the green
+      // round each lamp. The fir is cut in places of GLINT_CELLS to a metre in its own frame; each place has one
+      // facing, turned off the shoot's by up to GLINT_TURN, and shows the lamp's mirror in a round of its middle.
+      // Seen near, where a place would stand some pixels wide, the specks are gone (GLINT_NEAR, metres a pixel):
+      // there a needle shows its own shine.
+      vec3 Vt = normalize(mat3(uToTree) * V);
+      vec3 glintAt = inTree * float(GLINT_CELLS);
+      vec3 glintTurn = fract(floor(glintAt) * vec3(0.1031, 0.1030, 0.0973));
+      glintTurn += dot(glintTurn, glintTurn.yxz + 33.33);
+      glintTurn = fract((glintTurn.xxy + glintTurn.yxx) * glintTurn.zyx);
+      vec3 glintFaces = normalize((dot(Nt, Vt) < 0.0 ? -Nt : Nt) + (glintTurn - 0.5) * float(GLINT_TURN));
+      vec2 glintNear = vec2(GLINT_NEAR);
+      // Metres of the fir to a pixel across the line of sight: the lesser stretch of a pixel on the face seen, so a
+      // needle seen edge on, whose pixel is long along it, is not taken for a far one.
+      vec3 glintDx = dFdx(inTree);
+      vec3 glintDy = dFdy(inTree);
+      vec3 glintStretch = vec3(dot(glintDx, glintDx), dot(glintDy, glintDy), dot(glintDx, glintDy));
+      float glintPixel = sqrt(max(0.5 * (glintStretch.x + glintStretch.y) - sqrt(0.25 * (glintStretch.x - glintStretch.y) * (glintStretch.x - glintStretch.y) + glintStretch.z * glintStretch.z), 0.0));
+      float glintSeen = needle || card ? smoothstep(0.5, float(GLINT_ROUND), length(fract(glintAt) - 0.5)) * smoothstep(glintNear.x, glintNear.y, glintPixel) : 0.0;
+      vec3 glint = vec3(0.0);
+#endif
       for (int i = 0; i < bulbs; i += 1) {
         float facing = dot(Nt, bulbTo[i].xyz);
+#ifdef GLINT
+        // The mirror is of the lamp itself: its own colour, not the warmed light the needles' green takes, and
+        // paler than the lamp by GLINT_PALE, as a point that bright burns toward white.
+        vec3 mirrored = mix(bulbLight[i], vec3(dot(bulbLight[i], vec3(0.2126, 0.7152, 0.0722))), float(GLINT_PALE));
+#endif
 #ifdef WARM_TINT
         // The look word warm: a lamp's own light on the needles beside it is strong, short and warm: uBulbWarm.x
         // times what it was (the pool tells it, by the amount), in the lamp's colour times WARM_TINT. The tint goes
@@ -736,6 +764,10 @@ void main() {
         // with no more red than blue, so a cool lamp throws a cool pool and a white one a white (tintShare).
         float warmth = (bulbLight[i].r - bulbLight[i].b) / max(float(WARM_FULL) * (bulbLight[i].r + bulbLight[i].b), 1e-9);
         bulbLight[i] *= (warmth >= 1.0 ? vec3(WARM_TINT) : mix(vec3(1.0), vec3(WARM_TINT), max(warmth, 0.0))) * uBulbWarm.x;
+#endif
+#if defined(GLINT) && defined(WARM_TINT)
+        // With the word warm a lamp's near light is uBulbWarm.x times itself, and its mirror with it.
+        mirrored *= uBulbWarm.x;
 #endif
 #ifdef POOL_GREEN
         // The look word poolgreen: a bulb near a needle lights its green, as the bulbs' light together does below.
@@ -747,7 +779,13 @@ void main() {
 #else
         pool += bulbLight[i] * (albedo * (uPoolNeedle.x + (1.0 - uPoolNeedle.x) * max(facing, 0.0)) + uThrough * (through * uPoolNeedle.y * max(-facing, 0.0)));
 #endif
+#ifdef GLINT
+        glint += mirrored * pow(max(dot(glintFaces, normalize(bulbTo[i].xyz + Vt)), 0.0), float(GLINT_POWER));
+#endif
       }
+#ifdef GLINT
+      pool += glint * (float(GLINT) * glintSeen);
+#endif
     }
 #ifdef GRAIN
     vec3 poolNear = pool;
@@ -787,6 +825,12 @@ const v3 = (c: Rgb): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 function grainDefines(): Record<string, string> {
   const G = lookSettings.fraser.grainTrial;
   return { GRAIN: G.deep.toFixed(3), GRAIN_MID: G.mid.toFixed(3), GRAIN_LIFT: G.lift.toFixed(3), GRAIN_DIM: G.dim.toFixed(5) };
+}
+
+/** The look word `glint` in the needles' shader (lookSettings.fraser.glintTrial): the specks of a lamp's mirror on the needles beside it. */
+function glintDefines(): Record<string, string> {
+  const G = lookSettings.fraser.glintTrial;
+  return { GLINT: G.gain.toFixed(3), GLINT_POWER: G.power.toFixed(1), GLINT_TURN: G.turn.toFixed(3), GLINT_CELLS: (1 / G.cell).toFixed(2), GLINT_ROUND: G.round.toFixed(3), GLINT_PALE: G.pale.toFixed(3), GLINT_NEAR: `${G.near[0].toFixed(5)}, ${G.near[1].toFixed(5)}` };
 }
 
 /** A colour between two, the share `t` of the second. */
@@ -1671,7 +1715,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

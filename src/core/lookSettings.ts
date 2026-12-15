@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -53,8 +53,11 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The fifteenth, by decision (361), point 3, the second thing, with the bar of decision (373), point 3: `grain`,
  * the inside of the shoot (lookSettings.fraser.grainTrial): the far shoot's tone deepened, the stems greened, the
  * black hollows lifted. Its lines stand with its numbers there. No triangle, no draw call and no uniform is added.
+ * The sixteenth, by decision (397), point 4, the first cure of its ranking: `glint`, the specks of a lamp's
+ * mirror on the needles beside it (lookSettings.fraser.glintTrial). Its lines stand with its numbers there. No
+ * triangle, no draw call and no uniform is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1284,6 +1287,30 @@ export const lookSettings = {
      * the fir plainer, 47 and 52 in 100: not taken.
      */
     grainTrial: { deep: 1.9, mid: 0.8, stem: [0.029, 0.04, 0.018] as Rgb, near: 0.5, lift: 3, dim: 0.003 },
+    /**
+     * The look word `glint` (decision (397), point 4, the first cure): the specks of a lamp's mirror on the
+     * needles beside it. Against the approved first view the fir stood in broad smooth fans with a third of
+     * the lit points: the approved's 773 points are 171 lamps and some 600 specks on the needles round them.
+     * A waxy needle mirrors a lamp; seen small, the needles of a brush face many ways and one here and there
+     * throws the lamp to the lens. The fir is cut in places `cell` metres wide in its own frame; each has one
+     * facing, turned off the shoot's by up to `turn`, and shows the lamp's mirror by the power `power` in a
+     * round of its middle (whole within `round` of a place's width from its middle, gone at half), `gain`
+     * times the lamp's near light, in the lamp's own colour made paler by `pale`. `near` (metres of the fir to
+     * a pixel): closer than its first the specks are gone, from its second they are whole; the first view
+     * stands at 0.0043 at pixel ratio 1 and 0.0022 at 2, a window of 3840 by 2160 at 0.0018. A pixel is
+     * measured across the line of sight (the lesser stretch of its two sides on the face seen): read with the
+     * slant in it, needles seen edge on in the nearest view took white smears (26,512 pixels moved there, up to
+     * 204 steps; measured so, 5,299 by at most 2 steps, and the first view to the byte as drawn).
+     * Three drawings at the first view, beads off, pixel ratio 2, 4 samples, at 600 and 800 bulbs (approved in
+     * brackets). The first (gain 1.5, power 40, turn 1.2, cell 0.0065, round 0.28, in the warmed light): lit
+     * points 215 and 274 to 357 and 410 (773), the specks one pixel and orange. The second (gain 5, power 60,
+     * cell 0.009, round 0.3): 488 and 531, but burnt in 100 from 7 and 7 to 27 and 23, past the approved's 15.
+     * The third, these numbers: lit points 414 and 456; burnt in 100 21 and 14 (15); the plain green share 41
+     * and 44 from 42 and 45 (32); the brightest needles 143 and 139 from 141 and 137 (143); the fir between
+     * the lamps 62 and 62; the burnt core 1.1. Light and dark in the shoot passes the approved: 0.390 and
+     * 0.388 from 0.377 and 0.379 (0.383); black stands, 8.9 and 4.3 from 8.8 and 4.3 (4.2).
+     */
+    glintTrial: { gain: 2.2, power: 30, turn: 1.4, cell: 0.013, round: 0.1, pale: 0.5, near: [0.0009, 0.0014] as readonly [number, number] },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },
