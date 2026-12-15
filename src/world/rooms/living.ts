@@ -327,8 +327,13 @@ void main() {
   vec3 albedo = uBase;
   vec3 glow = vec3(0.0);
   float gloss = 0.0, power = 24.0, height = 0.0, bump = 0.0, sheen = 0.0, cheek = 0.0;
+  // The face as it is built, before a material turns it: the varnish lies smoother than the wood's grain, and
+  // the boards' mirror below reads it.
+  vec3 boardFace = n;
   // A length of a board's own two numbers, for the boards' mirror below.
   vec2 boardOwn = vec2(0.5);
+  // How far this place lies from the board's nearest seam or end: in pixels of the picture, and in metres.
+  vec2 boardIn = vec2(1000.0);
   if (uKind == 1) {
     // Boards run toward the open front; each has its own tone, grain and length.
     float bi = floor(p.x / uBoard);
@@ -344,6 +349,8 @@ void main() {
       float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
       float piece = uBoardsEnds * floor(along / 1.4);
       boardOwn = vec2(h21(vec2(bi, 13.0 + piece)), h21(vec2(bi, 19.0 + piece)));
+      vec2 toSeam = vec2((1.0 - gx) * 0.5 * uBoard, uBoardsEnds > 0.5 ? (1.0 - abs(fract(along / 1.4) - 0.5) * 2.0) * 0.7 : 1000.0);
+      boardIn = vec2(min(toSeam.x / max(length(vec2(dFdx(p.x), dFdy(p.x))), 0.00001), toSeam.y / max(length(vec2(dFdx(p.z), dFdy(p.z))), 0.00001)), min(toSeam.x, toSeam.y));
       float column = floor(h21(vec2(bi, 7.0 + piece)) * uBoardsLay.x);
       vec2 lie = p.xz / uBoardsLay.y;
       vec2 at = vec2(uBoardsLay.w + (column + 0.5) / uBoardsLay.x + (fract(p.x / uBoard) - 0.5) * uBoardsCut / uBoardsLay.x, lie.y + h21(vec2(bi, 11.0 + piece)));
@@ -378,6 +385,8 @@ void main() {
     float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
     float tone = h21(vec2(bi, floor(along / 1.4)));
     boardOwn = vec2(h21(vec2(bi, 13.0 + floor(along / 1.4))), h21(vec2(bi, 19.0 + floor(along / 1.4))));
+    vec2 toSeam = vec2((1.0 - gx) * 0.5 * uBoard, (1.0 - abs(fract(along / 1.4) - 0.5) * 2.0) * 0.7);
+    boardIn = vec2(min(toSeam.x / max(length(vec2(dFdx(p.x), dFdy(p.x))), 0.00001), toSeam.y / max(length(vec2(dFdx(p.z), dFdy(p.z))), 0.00001)), min(toSeam.x, toSeam.y));
     float grain = fbm(vec2(p.x * 90.0 + tone * 40.0, p.z * 4.0));
     albedo *= 0.55 + 0.75 * tone + 0.5 * (grain - 0.4);
     float gz = abs(fract(along / 1.4) - 0.5) * 2.0;
@@ -1090,7 +1099,7 @@ void main() {
   // board lies a little its own way across (FLOOR_LIE.x), so the mirrored body breaks from board to board; its
   // own polish (FLOOR_LIE.y) is set on its gloss where the board is drawn. No second drawing of the room.
   if (uKind == 1 && FLOOR_MIRROR.x + FLOOR_MIRROR.y > 0.0) {
-    vec3 lie = normalize(vec3(n.x + FLOOR_LIE.x * (2.0 * boardOwn.x - 1.0), n.y, n.z));
+    vec3 lie = normalize(vec3(boardFace.x + FLOOR_LIE.x * (2.0 * boardOwn.x - 1.0), boardFace.y, boardFace.z));
     vec3 back = reflect(-v, lie);
     float gives = (FLOOR_MIRROR.w + (1.0 - FLOOR_MIRROR.w) * pow(1.0 - max(dot(v, lie), 0.0), 5.0)) * (1.0 + FLOOR_LIE.y * (2.0 * boardOwn.y - 1.0)) * step(0.0, back.y);
     float level = max(dot(back.xz, back.xz), 0.0001);
@@ -1104,11 +1113,19 @@ void main() {
     float streaks = 0.0;
     for (int k = 0; k < 2; k++) {
       vec2 own = h22(vec2(floor(column), 31.0 + 26.0 * float(k)));
-      float across = (fract(column) - 0.5 - 0.6 * (own.x - 0.5)) / thin;
+      float across = (fract(column) - 0.5 - 0.3 * (own.x - 0.5)) / thin;
       float up = (atTree.y - mix(FLOOR_BODIES.x, FLOOR_BODIES.y, own.y)) / FLOOR_LIGHTS.z;
       streaks += exp(-across * across - up * up) * FLOOR_LIGHTS.y / thin;
     }
-    spec += uTreeCol * (FLOOR_MIRROR.x * gives * (1.0 - smoothstep(-softTree, softTree, pastTree)) * (FLOOR_LIGHTS.w + streaks) * uTree);
+    // A streak falls to nothing inside its own column, so no hard line stands where one column ends.
+    streaks *= smoothstep(0.0, 0.15, min(fract(column), 1.0 - fract(column)));
+    // The tree's glints take the board's own tone (FLOOR_LIE.z: the share), as a varnish over wood gives light
+    // back warm, and each fades out before the board's seam or end (FLOOR_EDGE: over so many metres of the board,
+    // and over no less than so many pixels of the picture), so the cut from board to board is no hard line. The
+    // fade is told on the board and not in pixels: an edge a pixel wide is another edge in a larger picture.
+    vec3 warm = mix(vec3(1.0), albedo / max(max(albedo.r, albedo.g), max(albedo.b, 0.001)), FLOOR_LIE.z);
+    float inBoard = smoothstep(0.0, 1.0, min(boardIn.y / FLOOR_EDGE.x, boardIn.x / FLOOR_EDGE.y));
+    spec += uTreeCol * warm * (FLOOR_MIRROR.x * gives * inBoard * (1.0 - smoothstep(-softTree, softTree, pastTree)) * (FLOOR_LIGHTS.w + streaks) * uTree);
     float toFire = max(dot(uFireAt - p, back), 0.0);
     float pastFire = length(uFireAt - p - back * toFire) - FLOOR_BODIES.w;
     float softFire = FLOOR_MIRROR.z * max(toFire, 0.3);
@@ -2722,7 +2739,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // softness and what a board gives back seen straight on; a board's own lie and polish; the two bodies' measures.
   const fm = set.surfaces.floorMirror;
   const floorMirror = `vec4(${(fm.on ? fm.tree : 0).toFixed(4)}, ${(fm.on ? fm.fire : 0).toFixed(4)}, ${fm.soft.toFixed(4)}, ${fm.straight.toFixed(4)})`;
-  const floorLie = `vec2(${(fm.on ? fm.lean : 0).toFixed(4)}, ${(fm.on ? fm.uneven : 0).toFixed(4)})`;
+  const floorLie = `vec3(${(fm.on ? fm.lean : 0).toFixed(4)}, ${(fm.on ? fm.uneven : 0).toFixed(4)}, ${fm.tint.toFixed(4)})`;
+  const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
   const made = new Map<Kind, THREE.ShaderMaterial>();
@@ -2740,8 +2758,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // A kind with a program of its own holds its number in the text (roomSettings.ts, RoomPrograms). The
         // uniform stays in the list either way, for the tools and the tests that read a material's kind.
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
-        // So are the boards' mirror's four (FLOOR_MIRROR, FLOOR_LIE, FLOOR_BODIES, FLOOR_LIGHTS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights },
+        // So are the boards' mirror's four (FLOOR_MIRROR, FLOOR_LIE, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

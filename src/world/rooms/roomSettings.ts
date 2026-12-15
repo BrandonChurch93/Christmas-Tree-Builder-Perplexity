@@ -938,8 +938,11 @@ export const roomSettings = {
        * the tree's lit body on the trunk's line, metres, widest at the foot. fireWide: the fire's glow, its radius.
        * streak: the tree is many small lights, each drawn out by the polish along the line of sight; room: a
        * streak's room across the tree, metres; thin: its width as a share of that; drawn: how far up and down the
-       * tree one light is drawn out, metres; wash: the faint share given back between the streaks. */
-      floorMirror: { on: true as boolean, tree: 0.6, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, treeFoot: 0.25, treeTop: 2.15, treeWide: 0.6, fireWide: 0.22, streak: { room: 0.09, thin: 0.26, drawn: 0.4, wash: 0.1 } },
+       * tree one light is drawn out, metres; wash: the faint share given back between the streaks. tint: the share of
+       * the board's own tone the tree's glints take (Decision (374) point 3); seam: a glint fades out before the
+       * board's seam or end over so many metres of the board and over no fewer than so many pixels of the
+       * picture, so the cut is no hard line and does not crawl. */
+      floorMirror: { on: true as boolean, tree: 0.5, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.22, streak: { room: 0.09, thin: 0.26, drawn: 0.4, wash: 0.1 } },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
