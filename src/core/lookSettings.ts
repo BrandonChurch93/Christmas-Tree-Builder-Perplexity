@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -1683,6 +1683,20 @@ export const lookSettings = {
     from: 0.04,
     share: 0.125,
     span: 8,
+    /**
+     * The look word `dot` (row 139, decision (474); a trial that is off): where the brightest of a pixel's five
+     * (itself and its four corners) is a bright thing and the smoothing makes the pixel brighter than it was, what
+     * the eye has of it is held to `hold` of the way from the pixel to that brightest. `bright`: the light after the
+     * exposure of that brightest from which the hold begins and from which it is whole; under the first the rule is
+     * the plain one. The blur is of the light as it is, so without the hold a dark pixel beside a bulb takes light
+     * that clips to the bulb's cream, and a bulb of three pixels stands as a tile of four (the proof at 1000 by
+     * 400, one sample: 243 small bright spots of 3 by 3 px with the smoothing off, 185 of 4 by 4 with it). No pass
+     * and no read is added. Read at 1000 by 400, one sample, with `hold` 0 (no pixel beside a bright thing is made
+     * brighter): 3,738 pixels move; small bright spots of 4 by 4 px and over 42 for 56, their mean side 3.29 px for
+     * 3.56; a bar of the window no rougher (16.01 for 16.05 by the step between a pixel and its 3 by 3). With
+     * `bright` from 0.25 the mantel and the gifts were rougher (11.99 for 10.46), so it starts at 0.5.
+     */
+    dot: { hold: 0, bright: [0.5, 1] as readonly [number, number] },
   },
   /**
    * The halo's gains and mosts with the look word `spark` on (lights.sparkTrial, the bulb's form): the finest
