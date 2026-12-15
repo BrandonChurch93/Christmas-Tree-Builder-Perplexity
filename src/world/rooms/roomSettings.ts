@@ -279,6 +279,19 @@ export const roomSettings = {
         rim: [0.008, 0.014] as [number, number], chip: 0.04, wander: 0.002, foot: 0.3, knee: [0.3, 0.72] as [number, number],
         faces: { high: 2, medium: 2, low: 1 } as const,
       },
+      /** A wall stone's edge rounded, Decision (362): the faces stay flat and only the edge falls. on: the switch;
+       * off, the stones and the mortar stand as they stood before it. Beside the approved lit room at the first
+       * view the built breast read as flat pavers with thin dark joints, the approved's as rough stones with
+       * rounded, lit edges in pale mortar. in: how far inside the front's rim the front begins to fall, the least
+       * and the most, a stone's point by its own measure (metres); with the rim's own 0.008 to 0.014 the fall takes
+       * the stone's last 2 to 3 cm. drop: how far the front has fallen at the rim, least and most. Between the two
+       * the front is an arc: flat where it begins, and at the rim turned twice as far as its chord, so the rim's
+       * normal is worked out from in and drop and is no number of its own. foot: the share of its tone a stone
+       * keeps where its side meets the mortar (front.foot is 0.3). bedLight: the share of the light at its place
+       * the mortar keeps down in the joint (stone.bedLight is 0.45), so the joint shows the mortar's own tone.
+       * relief: how strongly the measured material's normal turns a stone's (stone.map.relief is 1), so a flat
+       * face is rough under a low light as a cleft rock face is. */
+      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.4, bedLight: 0.7, relief: 2 },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
       /** The wall stones are one warm family, as the approved room's, and differ in light more than in hue: each

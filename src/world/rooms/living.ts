@@ -2475,7 +2475,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCorner: { value: new THREE.Vector2(set.corner.dark, set.corner.reach) },
     uUnder: { value: new THREE.Vector2(set.underTree.dark, set.underTree.reach) },
     uMortar: { value: v3(set.surfaces.mortar) },
-    uBedLight: { value: set.stone.bedLight },
+    uBedLight: { value: set.stone.rounded.on ? set.stone.rounded.bedLight : set.stone.bedLight },
     uRugBlue: { value: v3(set.surfaces.rugBlue) },
     uRugRose: { value: v3(set.rug.rose) },
     uRugCream: { value: v3(set.rug.cream) },
@@ -2592,7 +2592,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uSideBounce: { value: set.baked.sideBounce },
     uStoneBump: { value: set.stone.fine },
     uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneMaps.on, uStoneAcross: { value: set.stone.map.across },
-    uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.map.relief, set.stone.map.shine) },
+    uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.rounded.on ? set.stone.rounded.relief : set.stone.map.relief, set.stone.map.shine) },
     uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
     uBoardsColour: boardsMaps.colour, uBoardsForm: boardsMaps.form, uBoardsOn: boardsMaps.on, uBoardsCut: { value: set.surfaces.boardsMap.cut },
     uBoardsEnds: { value: set.surfaces.boardsMap.ends },
@@ -2994,6 +2994,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // A wall stone: a flat front, cleft in one to three broad planes with a narrow step between two, and a
       // chipped rim that falls to the mortar over a round shoulder. A front's piece is flat and its normal is its own.
       const f = c.front;
+      // The edge rounded (stone.rounded): the front keeps its planes and begins to fall a little inside its rim.
+      const round = c.rounded.on && !turns ? c.rounded : null;
       const footAt = c.bed - 0.002;
       // The outline with its long edges cut in pieces, each new point a little off the line, so the rim is chipped.
       const foot: [number, number][] = [];
@@ -3038,25 +3040,56 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         for (const k of clefts) z += Math.min(1, Math.max(0, (k.a * x + k.b * y - k.c) / f.band + 0.5)) * (k.step + k.gx * (x - k.px) + k.gy * (y - k.py));
         return Math.max(c.bed + 0.004, z);
       };
-      // Where a cleft's two lines cross the rim a point is set, on the rim and at the foot alike, so the front and
-      // the rim's fall share every point and no gap opens between them.
+      // Rounded, the flat front ends at a ring inside the rim: each point of the rim drawn in again by its own
+      // measure. A point on the breast's own corner stays where it is. Not rounded, the ring is the rim itself.
+      const ring: [number, number][] = !round ? rim : rim.map((q, i) => {
+        if (fixed[i]) return [q[0], q[1]];
+        const dx = q[0] - cx, dy = q[1] - cy;
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
+        const keep = Math.max(0.5, 1 - (round.in[0] + (round.in[1] - round.in[0]) * r(500 + i)) / Math.max(l, 0.3 * reach));
+        return [cx + dx * keep, cy + dy * keep];
+      });
+      // Where a cleft's two lines cross the front's edge a point is set, on the rim and at the foot alike, so the
+      // front and the rim's fall share every point and no gap opens between them.
       const lines: [number, number, number][] = [];
       for (const k of clefts) lines.push([k.a, k.b, k.c - f.band / 2], [k.a, k.b, k.c + f.band / 2]);
       for (const [a, b, at] of lines) {
-        for (let i = 0; i < rim.length; i++) {
-          const p = rim[i]!, q = rim[(i + 1) % rim.length]!;
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
           const fp = a * p[0] + b * p[1] - at, fq = a * q[0] + b * q[1] - at;
           if (!((fp < 0 && fq > 0) || (fp > 0 && fq < 0))) continue;
           const t = fp / (fp - fq);
-          const g = foot[i]!, h = foot[(i + 1) % rim.length]!;
-          rim.splice(i + 1, 0, [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+          const g = foot[i]!, h = foot[(i + 1) % ring.length]!;
+          if (ring !== rim) {
+            const m = rim[i]!, n2 = rim[(i + 1) % ring.length]!;
+            rim.splice(i + 1, 0, [m[0] + (n2[0] - m[0]) * t, m[1] + (n2[1] - m[1]) * t]);
+          }
+          ring.splice(i + 1, 0, [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
           foot.splice(i + 1, 0, [g[0] + (h[0] - g[0]) * t, g[1] + (h[1] - g[1]) * t]);
           fixed.splice(i + 1, 0, false);
           i += 1;
         }
       }
       const M = rim.length;
-      const footTint = [tint[0]! * f.foot, tint[1]! * f.foot, tint[2]! * f.foot];
+      const footShare = round ? round.foot : f.foot;
+      const footTint = [tint[0]! * footShare, tint[1]! * footShare, tint[2]! * footShare];
+      // Rounded, the front has fallen at its rim by the point's own measure and looks out there as an arc does that
+      // begins flat at the ring: turned twice as far as the chord from the ring to the rim, away from the ring.
+      const rimFall: number[] = rim.map((q, i) => {
+        if (!round || fixed[i]) return 0;
+        const top = high(q[0], q[1]);
+        return Math.min(round.drop[0] + (round.drop[1] - round.drop[0]) * r(600 + i), Math.max(0, top - (c.bed + 0.004)));
+      });
+      const rimOut: [number, number, number][] = rim.map((q, i) => {
+        const g = ring[i]!;
+        const ox = q[0] - g[0], oy = q[1] - g[1];
+        const wide = Math.sqrt(ox * ox + oy * oy);
+        if (!round || fixed[i] || wide < 1e-6) return [0, 0, 0];
+        // The chord falls by t to the metre; twice its angle falls by 2t over (1 less t squared).
+        const t = Math.min(0.9, rimFall[i]! / wide);
+        const out = (2 * t) / (1 - t * t);
+        return [(ox / wide) * out, (oy / wide) * out, 0];
+      });
       // The rim's fall: two faces from each piece of the outline up to the front's rim, a steep side from the
       // mortar to the shoulder's knee and a shorter one that rounds over from the knee to the front. At the rim the
       // shoulder looks as the front does there, at the knee as the two faces do between them, and at the foot as
@@ -3069,7 +3102,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       };
       const fall: (typeof stoneFalls)[number] = { from: stoneAt.length / 3, to: 0, at: [], nm: [], cl: [], map: mapAt };
       const pushOne = (p: Laid): void => { fall.at.push(...p.at); fall.nm.push(...p.nm); fall.cl.push(...p.cl); };
-      const kneeTone = f.foot + (1 - f.foot) * f.knee[1];
+      const kneeTone = footShare + (1 - footShare) * f.knee[1];
       const kneeTint = [tint[0]! * kneeTone, tint[1]! * kneeTone, tint[2]! * kneeTone];
       // A face's own normal: across its lower edge and up to the middle of its upper edge, out of the stone.
       const across = (a0: number[], a1: number[], b0: number[], b1: number[]): [number, number, number] => {
@@ -3082,8 +3115,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (let i = 0; i < M; i++) {
         const j = (i + 1) % M;
         if (fixed[i] && fixed[j]) continue;
-        const t0 = [rim[i]![0], rim[i]![1], high(rim[i]![0], rim[i]![1])];
-        const t1 = [rim[j]![0], rim[j]![1], high(rim[j]![0], rim[j]![1])];
+        const t0 = [rim[i]![0], rim[i]![1], high(rim[i]![0], rim[i]![1]) - rimFall[i]!];
+        const t1 = [rim[j]![0], rim[j]![1], high(rim[j]![0], rim[j]![1]) - rimFall[j]!];
         const f0 = [foot[i]![0], foot[i]![1], fixed[i] ? t0[2]! : footAt];
         const f1 = [foot[j]![0], foot[j]![1], fixed[j] ? t1[2]! : footAt];
         const knee = (q: number[], t: number[]): number[] => [q[0]! + (t[0]! - q[0]!) * f.knee[0], q[1]! + (t[1]! - q[1]!) * f.knee[0], q[2]! + (t[2]! - q[2]!) * f.knee[1]];
@@ -3097,14 +3130,15 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           if (isFixed) { const a = slope(top[0]!, top[1]!); return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint }; }
           return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(side[0] + round[0], side[1] + round[1], side[2] + round[2]), cl: kneeTint };
         };
-        const up = (q: number[]): Laid => {
+        const up = (q: number[], at: number): Laid => {
           const a = slope(q[0]!, q[1]!);
-          return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint };
+          const o = rimOut[at]!;
+          return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0] + o[0] * a[2], a[1] + o[1] * a[2], a[2]), cl: tint };
         };
         push(low(f0, fixed[i]!, t0)); push(low(f1, fixed[j]!, t1)); push(mid(k1, fixed[j]!, t1));
         push(low(f0, fixed[i]!, t0)); push(mid(k1, fixed[j]!, t1)); push(mid(k0, fixed[i]!, t0));
-        push(mid(k0, fixed[i]!, t0)); push(mid(k1, fixed[j]!, t1)); push(up(t1));
-        push(mid(k0, fixed[i]!, t0)); push(up(t1)); push(up(t0));
+        push(mid(k0, fixed[i]!, t0)); push(mid(k1, fixed[j]!, t1)); push(up(t1, j));
+        push(mid(k0, fixed[i]!, t0)); push(up(t1, j)); push(up(t0, i));
         // The same piece as one face. The shoulder is round and the face is its chord: at the rim it looks as the
         // front does there, at the foot it has turned twice as far from the front as the chord has, as an arc does,
         // and never past lying flat in the wall: the foot stands on the mortar.
@@ -3115,13 +3149,34 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const d = 2 * (a[0] * chord[0] + a[1] * chord[1] + a[2] * chord[2]);
           return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(d * chord[0] - a[0], d * chord[1] - a[1], Math.max(d * chord[2] - a[2], 0)), cl: footTint };
         };
-        pushOne(foot1(f0, fixed[i]!, t0)); pushOne(foot1(f1, fixed[j]!, t1)); pushOne(up(t1));
-        pushOne(foot1(f0, fixed[i]!, t0)); pushOne(up(t1)); pushOne(up(t0));
+        pushOne(foot1(f0, fixed[i]!, t0)); pushOne(foot1(f1, fixed[j]!, t1)); pushOne(up(t1, j));
+        pushOne(foot1(f0, fixed[i]!, t0)); pushOne(up(t1, j)); pushOne(up(t0, i));
       }
       fall.to = stoneAt.length / 3;
       stoneFalls.push(fall);
+      // Rounded: the arc from the ring out to the rim, one piece to each piece of the rim. At the ring it looks as
+      // the front does there; at the rim as the fall's upper edge does, so the two meet with no crease.
+      if (round) {
+        for (let i = 0; i < M; i++) {
+          const j = (i + 1) % M;
+          if (fixed[i] && fixed[j]) continue;
+          const inner = (at: number): Laid => {
+            const q = ring[at]!;
+            const a = slope(q[0], q[1]);
+            return { at: place(q[0], q[1], high(q[0], q[1])), nm: lean(a[0], a[1], a[2]), cl: tint };
+          };
+          const outer = (at: number): Laid => {
+            const q = rim[at]!;
+            const a = slope(q[0], q[1]);
+            const o = rimOut[at]!;
+            return { at: place(q[0], q[1], high(q[0], q[1]) - rimFall[at]!), nm: lean(a[0] + o[0] * a[2], a[1] + o[1] * a[2], a[2]), cl: tint };
+          };
+          push(outer(i)); push(outer(j)); push(inner(j));
+          push(outer(i)); push(inner(j)); push(inner(i));
+        }
+      }
       // The front: cut along the clefts' lines into its planes and the steps between them, each a flat piece.
-      let pieces: [number, number][][] = [rim];
+      let pieces: [number, number][][] = [ring];
       for (const [a, b, at] of lines) {
         pieces = pieces.flatMap((q) => [clip(q, a, b, at), clip(q, -a, -b, -at)]).filter((q) => q.length >= 3 && Math.abs(polygonArea(q)) > 1e-8);
       }
