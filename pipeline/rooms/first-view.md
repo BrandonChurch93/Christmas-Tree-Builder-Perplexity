@@ -351,3 +351,40 @@ a box is laid on the streak sets its number.
 
 390 by 844 (the app's window, one lens at ratio 1 and 2), box 34,390 to 182,446 before the gifts: crawl 3.70 in
 100 with the mirror for 3.55 without, 1.043 times.
+
+## The fire's pool on the boards, its two drawings read on Dec 14 (Decisions (402), (403) and (404))
+
+The mend: the fire's gleam on the boards has a share of its own, a constant of the floor's text (`FLOOR_POOL`, no
+uniform, no row added), and the mirror's fire body, drawn tall, carries the streak. floorGloss and
+floorGleamNarrow stay. No bake. The first drawing: the broad share 0.2, the body 6, wide 0.075, tall 0.6. The
+second, which is the kept one: the broad share 0.28, the rest the same. The pool is closed for release A.
+
+The same lens and boxes as the section above. abb7ef5 / the first / the second / the approved:
+
+- lit, before the hearth: mean 0.2575 / 0.1911 / 0.2051 / 0.2033; 95th 0.5147 / 0.5988 / 0.6081 / 0.6334.
+- lit, the dark boards: 0.0414 / 0.0390 / 0.0392 / 0.0224.
+- lit, the streak: width at half its peak 142 / 49 / 49 / 47 columns; peak 0.333 / 0.538 / 0.548 / 0.666 at
+  column 457 / 474 / 474 / 477.
+- lamps out: mean 0.0249 / 0.0249 / 0.0267 / 0.0197; 95th 0.0652 / 0.0951 / 0.1005 / 0.0811; dark boards 0.0193 /
+  0.0191 / 0.0191 / 0.0123; width 132 / 39 / 39 / 18; peak 0.030 / 0.073 / 0.076 / 0.121. The second's cost
+  against the first: the mean 0.0018 and the 95th 0.0054 further over the approved. Weighed by the lead against
+  the lit gain and taken.
+- the tree's half on both drawings: crawl in box 600,826 to 1000,890 with one lens at both sizes 2.93 in 100 for
+  2.91 with the mirror's older settings, 1.005 times; red over blue of the brightest twentieth by the gifts 3.81.
+- Low's first view is byte for byte Low of 5a64a64 on both drawings.
+
+The corner lens, the box of `pipeline/rooms/patches.py` named floor in front of the hearth, abb7ef5 / the first /
+the second / the approved: lit 0.123 / 0.102 / 0.107 / 0.146; lamps out 0.014 / 0.015 / 0.016 / 0.018; bare 0.111 /
+0.091 / 0.097 / 0.155. That box sat on the old pool's place and lies beside the streak now.
+
+The corner lens with a box laid alike on both pictures (rows 795 to 857 of 1600 by 893, from 9 columns left of the
+streak's middle to 215 right of it; the approved's middle at column 489): the approved 0.128 lit and 0.139 bare
+(the 0.135 told for the bare on the day before this read was not reproduced). Ours laid at middle 432: the first
+0.115 lit and 0.105 bare, the second 0.121 and 0.111. Ours laid at middle 427: the first 0.126 and 0.116, the
+second 0.132 and 0.122 (abb7ef5 at 427: 0.139 and 0.127). The box moves by 0.011 in five columns, more than the
+0.006 between the two drawings: it is no firm measure between two near drawings. The bare ends nearer with the
+second at both layings.
+
+THE GAP THAT STAYS, named and not opened: the streak's sides run straight and even where the approved's are broken
+at the joints; the boards beside the streak are still under the approved's glow; lamps out the streak is about
+twice as broad as the approved's and fainter at its peak, on boards lighter than those of S1-out.
