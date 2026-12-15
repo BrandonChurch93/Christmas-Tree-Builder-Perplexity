@@ -920,7 +920,8 @@ export function growTree(species: string, heightFt: number, seed: number, forked
     : plain;
   // The look word `whorl`, a trial: the shoots of the top stand in order (see TopOrder).
   const order = bent.forks?.topOrder && known === 'fraser' && lookSettings.fraser.real && lookOn('whorl') ? bent.forks.topOrder : undefined;
-  const rule: SpeciesRule = bent;
+  // The look word `sprig`, a trial: the forked fir grows more, smaller shoots (lookSettings.fraser.sprigTrial).
+  const rule: SpeciesRule = bent.forks && known === 'fraser' && lookSettings.fraser.real && lookOn('sprig') ? { ...bent, forks: { ...bent.forks, ...lookSettings.fraser.sprigTrial } } : bent;
   const whole = stream(seed, `tree:${known}:${heightFt}`);
   const height = heightFt * FEET;
   // The look word `size`: the real fir that forks grows broader and comes lower, and carries a reach of its own.
