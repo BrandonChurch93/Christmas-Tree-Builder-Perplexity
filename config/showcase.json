@@ -148,6 +148,9 @@
     },
     "probeFrames": 90,
     "stepDownBelowFps": 42,
+    "stepDownBelowFpsFine": 30,
+    "sharpStartRatio": 2,
+    "maxCanvasPixels": 8294400,
     "targetFps": 60
   },
   "film": {
@@ -214,7 +217,7 @@
       "screenshot": "Christmas Tree Builder - Screenshot NN - <plain description> - <Resolution>"
     },
     "nextPreview": 4,
-    "nextScreenshot": 432
+    "nextScreenshot": 435
   },
   "defaults": {
     "species": "fraser",

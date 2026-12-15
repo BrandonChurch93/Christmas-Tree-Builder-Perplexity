@@ -17,7 +17,12 @@
 // target rate), and never over 1000 over stepDownBelowFps. A page slower than 1000 over targetFps times LIMIT_ROOM
 // at 1 sample stays at 1. At rest the count starts at 2 and is tried upward, TRIAL_FRAMES frames a trial. A trial
 // whose middle time is over the limit, or OVER_IN_A_ROW frames in a row over it, goes one down, and that count is
-// closed for this level for the visit. A change of level opens the trials again.
+// closed for this level for the visit. A change of level opens the trials again, and so does a change of the pixel
+// ratio the level is drawn at (row 157: the sharp start, and the step from it to the level's own ratio).
+//
+// THE METER'S QUIET PAGE (row 157, point 2): `pageSteady` says whether the newest frame was drawn with no preloader
+// standing, nothing waited for and no cue playing. The level meter counts no other frame (src/main.ts), and the
+// still's own count of the meter's first frames counts the same ones.
 //
 // LOW (row 129): at Low the picture rests as at the other levels, and is asked with 1 sample all the same, so that
 // Low need not hold what the renderer makes for a frame of more samples alone. (READ in src/core/renderer.ts as it
@@ -71,9 +76,10 @@ export interface StillReport {
 export interface StillRule {
   /**
    * The samples to ask this frame with. `now` is the frame's time in milliseconds, `quiet` whether nothing moved
-   * between the frame before and this one, `level` the level the page draws at.
+   * between the frame before and this one, `level` the level the page draws at, `ratio` the real pixels to a CSS
+   * pixel it is drawn at (1 unless told), `steady` whether the level meter counts this frame (true unless told).
    */
-  ask(now: number, quiet: boolean, level: LevelName): number;
+  ask(now: number, quiet: boolean, level: LevelName, ratio?: number, steady?: boolean): number;
   /** Sets the review word while the page runs: 1 to 4 as the address's word, null gives the rule back to itself. */
   force(count: number | null): void;
   report(): StillReport;
@@ -91,6 +97,7 @@ export function createStillRule(levels: Levels, word: number | null = null): Sti
   let lastNow: number | null = null;
   let lastAsked = 1;
   let lastLevel: LevelName | null = null;
+  let lastRatio = 1;
   let moving: number[] = [];
   /** Frames with a time that counts since the page opened: the level meter's first 90 are left to it. */
   let counted = 0;
@@ -148,18 +155,19 @@ export function createStillRule(levels: Levels, word: number | null = null): Sti
   };
 
   return {
-    ask(now, quiet, level) {
+    ask(now, quiet, level, ratio = 1, steady = true) {
       const ms = lastNow === null ? null : now - lastNow;
       lastNow = now;
-      if (level !== lastLevel) {
-        // A change of level: the times of the level before say nothing here, and its closed counts are open again.
+      if (level !== lastLevel || ratio !== lastRatio) {
+        // A change of level, or of the ratio it is drawn at: the times before say nothing here, and the closed counts are open again.
         lastLevel = level;
+        lastRatio = ratio;
         closed = CEILING + 1;
         moving = [];
         quietSince = null;
         endRest();
       } else if (ms !== null && Number.isFinite(ms) && ms > 0 && ms <= LONGEST_FRAME_MS) {
-        counted += 1;
+        if (steady) counted += 1;
         // The time between two frames is the time of the frame before: it belongs to the count that one was asked with.
         if (lastAsked === 1) {
           moving.push(ms);
@@ -250,6 +258,8 @@ export interface Seen {
   level: LevelName;
   width: number;
   height: number;
+  /** The real pixels to a CSS pixel the picture is drawn at; left out, 1. */
+  ratio?: number;
 }
 
 /** No cue plays between two moments: every part is the same one, and nothing of it is on its way. */
@@ -282,7 +292,16 @@ export function quiet(before: Seen | null, now: Seen, seconds: number): boolean 
   const h = before.guide;
   if ((g === null) !== (h === null) || (g && h && (g[0] !== h[0] || g[1] !== h[1] || g[2] !== h[2] || g[3] !== h[3]))) return false;
   if (!sameMoment(before.moment, now.moment) || now.lamps !== before.lamps) return false;
-  return now.level === before.level && now.width === before.width && now.height === before.height;
+  return now.level === before.level && now.width === before.width && now.height === before.height && (now.ratio ?? 1) === (before.ratio ?? 1);
+}
+
+/**
+ * Whether the level meter counts the frame `now` (row 157, point 2): the preloader is gone, nothing is waited for,
+ * and no cue plays between the frame before and this one (the lamps as they were too). A hand on the tree, a turn
+ * of the view and a resting picture are all counted: they are the visit.
+ */
+export function steady(before: Seen | null, now: Seen): boolean {
+  return before !== null && !now.waits && !before.waits && sameMoment(before.moment, now.moment) && now.lamps === before.lamps;
 }
 
 /** The page's part: made on the first frame, for the live page only. */
@@ -294,6 +313,7 @@ interface PageStill {
   before: Seen | null;
   beforeNow: number;
   marked: number;
+  steady: boolean;
 }
 let page: PageStill | null | undefined;
 /** A count set before the page's rule was made: it is given to the rule at its making, over the address's word. */
@@ -313,6 +333,11 @@ export function forceStill(count: number | null): number | null {
   return count;
 }
 
+/** Whether the level meter counts the live page's newest frame (`steady`): false before the first frame and on a page that is not live. */
+export function pageSteady(): boolean {
+  return page ? page.steady : false;
+}
+
 /** The samples the live page's newest frame was asked with: 1 on a page that is not the live page, or has drawn none. */
 export function stillAsked(): number {
   return page ? page.rule.report().asked : 1;
@@ -322,11 +347,11 @@ export function stillAsked(): number {
  * The samples the live frame is asked with: the one call of the ask in src/main.ts. On a page that is not the live
  * page it is always 1. The count asked is written on the interface's root as data-samples, for a check to read.
  */
-export function stillSamples(now: number, level: LevelName, scene: StillScene, levels: Levels, canvas: HTMLElement): number {
+export function stillSamples(now: number, level: LevelName, scene: StillScene, levels: Levels, canvas: HTMLElement, ratio = 1): number {
   if (page === undefined) {
     if (document.body.dataset.mode !== 'live') page = null;
     else {
-      const p: PageStill = { rule: createStillRule(levels, ahead !== undefined ? ahead : stillFromAddress(location.search)), root: null, down: new Set(), came: false, before: null, beforeNow: 0, marked: 0 };
+      const p: PageStill = { rule: createStillRule(levels, ahead !== undefined ? ahead : stillFromAddress(location.search)), root: null, down: new Set(), came: false, before: null, beforeNow: 0, marked: 0, steady: false };
       // A hand on the tree: a pointer down on the picture until it is let go anywhere, a wheel, a key.
       canvas.addEventListener('pointerdown', (e) => p.down.add(e.pointerId), { capture: true, passive: true });
       for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, (e) => p.down.delete(e.pointerId), { capture: true, passive: true });
@@ -360,9 +385,11 @@ export function stillSamples(now: number, level: LevelName, scene: StillScene, l
     level: drawn,
     width: window.innerWidth,
     height: window.innerHeight,
+    ratio,
   };
   p.came = false;
-  const asked = p.rule.ask(now, quiet(p.before, seen, (now - p.beforeNow) / 1000), drawn);
+  p.steady = steady(p.before, seen);
+  const asked = p.rule.ask(now, quiet(p.before, seen, (now - p.beforeNow) / 1000), drawn, ratio, p.steady);
   p.before = seen;
   p.beforeNow = now;
   if (root && asked !== p.marked) {

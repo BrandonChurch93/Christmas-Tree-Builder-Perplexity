@@ -4,30 +4,39 @@
 // The real units are switched on by the address word look=all (src/core/lookSettings.ts). The switch reloads the
 // page with that word added, or with it taken off. Every other word of the address is kept as it stands, and so is
 // what follows the #. Nothing here reads or writes any saved copy: the address alone says which units are drawn.
+//
+// THE FLIP (decision (336)): whether the units are on is read through lookSearch, the one call every reader of the
+// look word asks, so the switch says what the page draws. While LOOK_OPENS_REAL says a page with no look word opens
+// real, such a page reads as on, and off is written as look=plain: taking the word off would switch nothing off.
 
 import { codeFromHash, hashFromCode } from './design';
 import { LIST_WHOLE, LIST_WORD } from './release';
 import { REVIEW_BUILD } from './review';
+import { LOOK_OPENS_REAL, LOOK_PLAIN, lookSearch } from '../core/lookSettings';
 
 /** The address word that switches the real units on, and the value that names every one of them. */
 export const UNITS_WORD = 'look';
 export const UNITS_ALL = 'all';
 
-/** Whether an address asks for every real unit: its look word names all. `search` is the part from the ? on. */
-export function unitsOn(search: string): boolean {
-  const asked = new URLSearchParams(search).get(UNITS_WORD);
+/**
+ * Whether a page draws every real unit: its look, as lookSearch reads it, names all. `search` is the part of the
+ * address from the ? on; `opensReal` is the flip's constant unless a test says otherwise.
+ */
+export function unitsOn(search: string, opensReal: boolean = LOOK_OPENS_REAL): boolean {
+  const asked = new URLSearchParams(lookSearch(search, opensReal)).get(UNITS_WORD);
   return asked !== null && asked.split(',').some((n) => n.trim() === UNITS_ALL);
 }
 
 /**
- * The address to load for the switch set to `on`: the same address with look=all added, or with the look word
- * taken off. The other words keep their order and their spelling; a look word that named only some units is
- * replaced by all, or taken off whole.
+ * The address to load for the switch set to `on`: the same address with look=all added; or, for off, with the look
+ * word taken off, and look=plain in its place while a page with no look word opens real. The other words keep
+ * their order and their spelling; a look word that named only some units is replaced, or taken off whole.
  */
-export function unitsAddress(href: string, on: boolean): string {
+export function unitsAddress(href: string, on: boolean, opensReal: boolean = LOOK_OPENS_REAL): string {
   const { path, words, hash } = split(href);
   const kept = words.filter((w) => !named(w, UNITS_WORD));
   if (on) kept.push(`${UNITS_WORD}=${UNITS_ALL}`);
+  else if (opensReal) kept.push(`${UNITS_WORD}=${LOOK_PLAIN}`);
   return join(path, kept, hash);
 }
 

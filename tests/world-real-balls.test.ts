@@ -8,7 +8,7 @@ import { bulbAt } from '../src/world/lights/strand';
 import { growTree, hangPoint } from '../src/world/tree/grow';
 import { BULB_POOL_GLSL } from '../src/world/lights/pool';
 import * as THREE from 'three';
-import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbsFor, finishCode, hookOf, isQuilted, isRibbed, lacquerOf, ownFacesFor, pictureBytes, SHAPE_DROP, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
+import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbsFor, finishCode, finishNumber, hookOf, isQuilted, isRibbed, lacquerOf, ownFacesFor, pictureBytes, SHAPE_DROP, thinOf, type PlacedBall, type ToldBulb } from '../src/world/ornaments/balls';
 import { ballShape, hookShape, MAT_SHEET, MAT_WIRE, slitTop } from '../src/world/ornaments/ballShape';
 import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
@@ -251,7 +251,10 @@ describe('the real glass balls', () => {
     const gold = lacquerOf(linear('#C9A24B'), 'Mercury');
     for (let i = 0; i < 3; i += 1) expect(gold[i]!).toBeCloseTo(Q.lacquer.gain * hue[i]! ** Q.lacquer.power, 6);
     const ball: PlacedBall = { centre: [0, 1, 0], radius: 0.0335, capRadius: 0.011, plainCap: false, colour: linear('#B3121E'), stem: null, seed: 5, finish: 'Mercury' };
-    expect(Array.from(ballRows([ball]).slice(4, 8))[3]).toBe(3);
+    // The number the drawing reads for it is the finish's whole 3 and, past the whole, how thick its lacquer lies:
+    // the red is deep, so its number runs the whole span past 3, and stays under the half the finishes are told by.
+    expect(Array.from(ballRows([ball]).slice(4, 8))[3]).toBeCloseTo(3.4, 6);
+    expect(Array.from(ballRows([{ ...ball, colour: linear('#C9A24B') }]).slice(4, 8))[3]).toBe(3);
     // The drawing: neither the glitter's lines nor the satin's take it; the mirror's do, and lay its age only on it.
     const text = ballFragment();
     expect(text).toContain('if (vWhat.x < 0.5 && vWhat.z > 1.5 && vWhat.z < 2.5) {');
@@ -280,7 +283,8 @@ describe('the real glass balls', () => {
     for (const name of ['uOldMilk.z', 'uOldCells', 'uOldShare', 'uOldSize', 'uOldGone', 'uOldChips', 'uOldDeep.z', 'uOldWall', 'uOldEdge']) expect(aged, name).toContain(name);
     // A light lacquer lies thin and a deep one thick, by the lacquer's own brightness: one rule for O2's gold and
     // O3's red. The veil is the lacquer's own colour, and a deep lacquer has little of it.
-    expect(old).toContain('float light = smoothstep(uOldThin.x, uOldThin.y, dot(vLacquer, vec3(0.2126, 0.7152, 0.0722)));');
+    // The turn reads how deep the asked colour is, not its hue alone: the number of the ball's finish carries it.
+    expect(old).toContain('float light = smoothstep(uOldThin.x, uOldThin.y, dot(vLacquer, vec3(0.2126, 0.7152, 0.0722))) * clamp(1.0 - (vWhat.z - 3.0) / 0.4, 0.0, 1.0);');
     expect(old).toContain('vec3 lac = old ? mix(pow(vLacquer, vec3(uOldDeep.x)) * uOldDeep.y, mix(vLacquer, vec3(1.0), uOldThin.z), light) : vLacquer;');
     expect(aged).toContain('col += soft * vLacquer * uOldMilk.z * mix(uOldDeep.z, 1.0, light);');
     // The wall of clear glass is laid last of the age, over spots and chips: outside the silvering there is none.
@@ -311,6 +315,33 @@ describe('the real glass balls', () => {
     expect(bright('#6B1524')).toBeLessThanOrEqual(Q.thin.from);
     expect(bright('#B3121E')).toBeLessThanOrEqual(Q.thin.from);
     expect(Q.thin.white).toBeLessThan(1);
+    // A deep colour of a bright hue lies thick: the lacquer of Forest, of Navy and of a deep teal is as bright as
+    // the gold's or brighter than the red's, and the colour itself is deep. The approved pair does not move by it:
+    // the gold may lie as thin as before (1, and its number the whole 3), the red was thick and is.
+    const own = (hex: string): number => { const c = linear(hex); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    expect(Q.thin.deep[0]).toBeLessThan(Q.thin.deep[1]);
+    expect(bright('#1F5A3A')).toBeGreaterThan(Q.thin.to);
+    expect(bright('#1F8F8A')).toBeGreaterThan(Q.thin.to);
+    expect(bright('#1B2A52')).toBeGreaterThan(Q.thin.from);
+    for (const deep of ['#1F5A3A', '#1F8F8A', '#1B2A52', '#B3121E', '#6B1524']) {
+      expect(own(deep), deep).toBeLessThanOrEqual(Q.thin.deep[0]);
+      expect(thinOf(linear(deep)), deep).toBe(0);
+      expect(finishNumber({ colour: linear(deep), finish: 'Mercury' }), deep).toBeCloseTo(3.4, 12);
+    }
+    // Every pale colour of the catalogue lies as it did: its number is the whole 3, the drawing's turn times 1.
+    for (const pale of ['#C9A24B', '#E2CEA5', '#C5CAD0', '#F2EEE6', '#9CC6DA', '#E3A3AE']) {
+      expect(own(pale), pale).toBeGreaterThanOrEqual(Q.thin.deep[1]);
+      expect(thinOf(linear(pale)), pale).toBe(1);
+      expect(finishNumber({ colour: linear(pale), finish: 'Mercury' }), pale).toBe(3);
+    }
+    // Between the two it turns evenly, and no number reaches the half the next finish would be told by; a finish
+    // that is not the old silvering carries nothing past its whole, whatever its colour.
+    const mid = thinOf([0.3, 0.3, 0.3]);
+    expect(mid).toBeCloseTo(0.5, 12);
+    expect(finishNumber({ colour: [0.3, 0.3, 0.3], finish: 'Mercury' })).toBeCloseTo(3.2, 12);
+    expect(finishNumber({ colour: [0, 0, 0], finish: 'Mercury' })).toBeLessThan(3.5);
+    for (const finish of ['Mirror', 'Satin', 'Glitter'] as const) expect(finishNumber({ colour: linear('#1F5A3A'), finish })).toBe(finishCode(finish));
+    expect(finishNumber({ colour: linear('#1F5A3A') })).toBe(0);
     expect(Q.thick.over).toBeGreaterThanOrEqual(1);
     expect(Q.thick.keeps).toBeLessThanOrEqual(1);
     expect(Q.thick.veil).toBeLessThan(1);

@@ -14,6 +14,11 @@
 // already holds of a bulb is taken off that bulb's own near light. At the level where a place reads no bulb of its
 // own the far light holds each bulb's near light as well, as far as a cell can, and is made again for that level.
 //
+// The amount (lookSettings.lights.amount, lightByAmount). Past 600 bulbs in the fullest strand held, the thrown
+// light is weaker and the far light fades and reaches farther, by a straight line to 800 bulbs: more lamps, each
+// throwing less and wider, so the fir between them does not wash. Up to 600 bulbs the numbers are the pool's and
+// the far rule's own, and nothing here moves.
+//
 // The pools (the look word `pools`, a trial that is off; lookSettings.lights.pools). With it a bulb's near light
 // is thinned by the needles between the bulb and the place, as the far light is, and where a place reads a bulb of
 // its own the far light is held back to a share of itself. The far light's picture is not made otherwise: one
@@ -27,7 +32,7 @@
 //   vec3 glow = bulbGlowAt(place, -1);   // the sum of both, whatever way a surface faces
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
-import { farRule, lookOn, lookSettings } from '../../core/lookSettings';
+import { amountOn, farRule, lightByAmount, lookOn, lookSettings, type FarRule, type LightByAmount } from '../../core/lookSettings';
 import type { GrownTree } from '../tree/grow';
 import type { Strand } from './strand';
 
@@ -122,6 +127,7 @@ export interface PoolUniforms extends Record<string, THREE.IUniform> {
   uFarInv: { value: THREE.Vector3 };
   uBulbFar: { value: THREE.Vector4 };
   uFarShape: { value: THREE.Vector4 };
+  uBulbWarm: { value: THREE.Vector2 };
 }
 
 /** The far light is drawn while this is true. Nothing but a study sets it false, to tell what the far light costs and gives. */
@@ -154,7 +160,23 @@ export interface TreePool {
   readonly far: { bytes: number; made: number; cells: readonly [number, number, number] };
   /** Brings colours and shown bulbs up to this frame. Costs nothing when nothing changed. */
   sync(): void;
+  /**
+   * Whether the frame about to be drawn is a film frame or a still (true: nothing waits, the far light is made the
+   * moment it is stale) or a frame of the live page (false: the far light may rest while the amount moves, see
+   * lookSettings.lights.farRest). Never told, it is true.
+   */
+  setWhole(on: boolean): void;
+  /** True while the far light of the amount before is shown and the new one waits for the amount to rest. */
+  readonly farWaits: boolean;
   dispose(): void;
+}
+
+/** The clock the far light rests by, in milliseconds: the page's own, or none where there is no page clock. */
+let restClock: (() => number) | null = typeof performance !== 'undefined' && typeof performance.now === 'function' ? () => performance.now() : null;
+
+/** Another clock for the far light's rest, or none (null): with none the far light never waits. The tests give their own. */
+export function setFarClock(next: (() => number) | null): void {
+  restClock = next;
 }
 
 function cellsTexture(data: Float32Array, nx: number, ny: number, nz: number): THREE.Data3DTexture {
@@ -188,9 +210,8 @@ function farTexture(data: Uint16Array, nx: number, ny: number, nz: number): THRE
   return t;
 }
 
-/** What the far light holds of one bulb `dd` metres squared away, for a bulb of strength 1 and soft radius 1. */
-export function farOfOne(dd: number): number {
-  const F = farRule();
+/** What the far light holds of one bulb `dd` metres squared away, for a bulb of strength 1 and soft radius 1, by the far rule `F` (left out: the rule as it stands, with no amount). */
+export function farOfOne(dd: number, F: FarRule = farRule()): number {
   const left = Math.max(1 - dd / (F.reach * F.reach), 0);
   return (left * left * exact.exp(-Math.sqrt(dd) / F.fade)) / (dd + F.core * F.core);
 }
@@ -200,20 +221,18 @@ export function farOfOne(dd: number): number {
  * or the bulb's own near light, whichever is more, so the tree keeps the light the nearest bulbs would have given.
  * No cell holds a place nearer its bulb than half its own width. For a bulb of strength 1 and soft radius 1.
  */
-export function wholeOfOne(dd: number): number {
-  const F = farRule();
+export function wholeOfOne(dd: number, F: FarRule = farRule()): number {
   const P = lookSettings.lights.pool;
   const least = Math.max(dd, F.cell * F.cell * 0.25);
   const left = Math.max(1 - least / (P.reach * P.reach), 0);
-  return Math.max(farOfOne(dd), (left * left) / (least + P.soft * P.soft));
+  return Math.max(farOfOne(dd, F), (left * left) / (least + P.soft * P.soft));
 }
 
 // The far light of one bulb by its distance squared, in steps of the reach squared: looked up, not worked out, for
 // every bulb and every cell near it.
 const FAR_STEPS = 2048;
 const farTables = new Map<string, Float32Array>();
-function farSteps(whole: boolean): Float32Array {
-  const F = farRule();
+function farSteps(whole: boolean, F: FarRule): Float32Array {
   const P = lookSettings.lights.pool;
   const key = `${F.reach} ${F.fade} ${F.core} ${whole ? `${F.cell} ${P.reach} ${P.soft}` : ''}`;
   let values = farTables.get(key);
@@ -221,7 +240,7 @@ function farSteps(whole: boolean): Float32Array {
     values = new Float32Array(FAR_STEPS + 1);
     for (let i = 0; i < FAR_STEPS; i += 1) {
       const dd = ((i + 0.5) / FAR_STEPS) * F.reach * F.reach;
-      values[i] = whole ? wholeOfOne(dd) : farOfOne(dd);
+      values[i] = whole ? wholeOfOne(dd, F) : farOfOne(dd, F);
     }
     farTables.set(key, values);
   }
@@ -234,8 +253,7 @@ function farSteps(whole: boolean): Float32Array {
  * those bulbs are (their shares, weighed by their light). `places` holds x y z and its share of the strand a bulb,
  * `light` three numbers a bulb. Half floats.
  */
-export function farLight(places: Float32Array, light: Float32Array, count: number, gain: number, whole = false): { data: Uint16Array; sums: Float32Array; min: [number, number, number]; n: [number, number, number] } {
-  const F = farRule();
+export function farLight(places: Float32Array, light: Float32Array, count: number, gain: number, whole = false, F: FarRule = farRule()): { data: Uint16Array; sums: Float32Array; min: [number, number, number]; n: [number, number, number] } {
   if (count === 0) return { data: new Uint16Array(4), sums: new Float32Array(4), min: [0, 0, 0], n: [1, 1, 1] };
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
@@ -254,7 +272,7 @@ export function farLight(places: Float32Array, light: Float32Array, count: numbe
   const cells = n[0] * n[1] * n[2];
   const sums = new Float32Array(cells * 4);
   const weight = new Float32Array(cells);
-  const steps = farSteps(whole);
+  const steps = farSteps(whole, F);
   const toStep = FAR_STEPS / (reach * reach);
   for (let i = 0; i < count; i += 1) {
     const x = places[i * 4]!;
@@ -366,7 +384,37 @@ export function poolCells(places: Float32Array, count: number, reach: number, ce
 
 const lumaOf = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
-function makePool(): TreePool {
+/**
+ * The warm pool by the amount (lookSettings.lights.warmTrial): what a lamp's own near light on a needle is
+ * multiplied by, and the share of the far light a needle takes. The near light stands at the level `near` up to
+ * 600 bulbs, and past them it falls by the power `ease` of the amount's own lowering, far less than the wide
+ * light does: a lamp lights the needles beside it nearly as strongly on a full fir. Past the rule's end (a strand
+ * that counts for more than 800, as on the 6 ft fir, whose lamps sit closer) it falls by the power `past` of the
+ * further lowering: the pools of lamps that close lie over each other. The far light's share goes
+ * by a straight line from `far[0]` up to 600 bulbs to `far[1]` at 800. Off (no word, or a level whose places read
+ * no lamp of their own) it is 1 and 1: nothing moves.
+ */
+export function warmByAmount(amount: LightByAmount, on: boolean): [number, number] {
+  if (!on) return [1, 1];
+  const W = lookSettings.lights.warmTrial;
+  const P = lookSettings.lights.pool;
+  const end = lookSettings.lights.amount.strength;
+  const level = W.near * exact.pow(Math.max(amount.strength, end) / P.strength, W.ease) * exact.pow(Math.min(amount.strength, end) / end, W.past);
+  return [level / amount.strength, W.far[0] + (W.far[1] - W.far[0]) * amount.share];
+}
+
+/**
+ * The share of the warm tint a lamp's near light on a needle takes (the look word `warm`; decision (388), point
+ * 3), by the lamp's own light as the pool holds it: 1 for a lamp as warm as Warm White (red over blue by
+ * `warmTrial.full` of their sum, or more), 0 for one with no more red than blue, a straight line between. The
+ * needles' shader reads the same rule (src/world/tree/fraser.ts, WARM_FULL). A dark lamp takes none and gives none.
+ */
+export function tintShare(r: number, b: number): number {
+  const warmth = (r - b) / Math.max(lookSettings.lights.warmTrial.full * (r + b), 1e-9);
+  return warmth >= 1 ? 1 : Math.max(warmth, 0);
+}
+
+function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool {
   const P = lookSettings.lights.pool;
   const FAR = farRule();
   const uniforms: PoolUniforms = {
@@ -381,11 +429,16 @@ function makePool(): TreePool {
     uFarInv: { value: new THREE.Vector3(1, 1, 1) },
     uBulbFar: { value: new THREE.Vector4(0, 0, 1, FAR.edge) },
     uFarShape: { value: new THREE.Vector4(FAR.core * FAR.core, 1 / FAR.fade, 1 / (FAR.reach * FAR.reach), P.strength * P.soft * P.soft) },
+    uBulbWarm: { value: new THREE.Vector2(1, 1) },
   };
   interface Held { source: PoolSource; first: number; version: number; from: number; to: number }
   const held: Held[] = [];
   let data = new Float32Array(8);
   let total = 0;
+  // The fir's light by the amount (lookSettings.lights.amount): by the fullest strand held, counted as on the
+  // first fir (amountOn: on a fir of another height by its lamps for each metre). Up to 600 bulbs it is the
+  // pool's strength and the far rule itself.
+  let amount = lightByAmount(0, FAR);
   let cells = 1;
   let reads = poolReads(1);
   let places = new Float32Array(4);
@@ -397,6 +450,28 @@ function makePool(): TreePool {
   let farBytes = 8;
   let farMade = 0;
   let farCells: [number, number, number] = [1, 1, 1];
+  // The far light at rest (decision (361), point 7; lookSettings.lights.farRest). A strand of 800 takes the far
+  // light a tenth of a second and more to make, and a hand that drags the amount passes stop after stop: made at
+  // each, the page stood still at each. On a frame of the live page a change of the strands finds the far light
+  // that stands kept as it stood (its picture, its level and the rule it was made by); the lamps and their near
+  // light are the new strand's at once, and the far light is made once, when `ms` have passed with no further
+  // change. Every film frame and still is made at once, as ever (setWhole), and so is the first strand on a tree,
+  // a strand of another colour, and a change of the tree's level to or from the one that reads no lamp: no kept
+  // picture depends on the clock.
+  let whole = true;
+  // A strand came or went since the far light was made; and since the last frame.
+  let farLaid = false;
+  let farNew = false;
+  // The level of the far light that stands, and the amount it was made for, kept while the new one waits.
+  let farKept = 0;
+  let farOf = amount;
+  let farWaits = false;
+  let changedAt = 0;
+  let readAt = NaN;
+  let stood = 0;
+  // The hue of the lamps the far light that stands was made with, and whether the lamps laid last are of it.
+  let farHue: [number, number, number] = [0, 0, 0];
+  let alike = false;
   const told = (): void => {
     uniforms.uBulbPool.value.w = total > 0 ? reads : 0;
     let from = Infinity;
@@ -410,10 +485,16 @@ function makePool(): TreePool {
     // needles between and the far light is held back, with what it holds of one bulb held back alike.
     const pools = lookOn('pools') && total > 0 && reads > 0 ? lookSettings.lights.pools : null;
     const back = pools ? pools.far : 1;
-    uniforms.uBulbPool.value.x = P.strength * (pools ? pools.strength : 1);
+    uniforms.uBulbPool.value.x = amount.strength * (pools ? pools.strength : 1);
     uniforms.uBulbThin.value = pools ? 1 / pools.fade : 0;
-    uniforms.uFarShape.value.w = P.strength * P.soft * P.soft * back;
+    // While the far light of the amount before is shown, it is read by the rule it was made by.
+    const by = farWaits ? farOf : amount;
+    uniforms.uFarShape.value.set(FAR.core * FAR.core, 1 / by.far.fade, 1 / (by.far.reach * by.far.reach), by.strength * P.soft * P.soft * back);
     uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale * back : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
+    // The warm pool (the look word `warm`; the needles' shader alone reads it): where a place reads lamps of its
+    // own, what a lamp's near light on a needle is multiplied by and the share of the far light a needle takes.
+    const warm = warmByAmount(amount, lookOn('warm') && total > 0 && reads > 0);
+    uniforms.uBulbWarm.value.set(warm[0], warm[1]);
   };
   // The far light follows the bulbs' colours: made again when it is stale or a lit bulb's hue has moved from the
   // one it was made with, and only scaled when the bulbs are brighter or dimmer than they were.
@@ -448,7 +529,7 @@ function makePool(): TreePool {
         for (let a = 0; a < 3; a += 1) farBuilt[i * 3 + a] = l > 1e-6 ? data[i * 8 + 4 + a]! : mean[a]! / lit;
         farSum += lumaOf(farBuilt[i * 3]!, farBuilt[i * 3 + 1]!, farBuilt[i * 3 + 2]!);
       }
-      const made = farLight(places, farBuilt, total, P.strength * P.soft * P.soft, reads === 0);
+      const made = farLight(places, farBuilt, total, amount.strength * P.soft * P.soft, reads === 0, amount.far);
       uniforms.tBulbFar.value.dispose();
       uniforms.tBulbFar.value = farTexture(made.data, made.n[0], made.n[1], made.n[2]);
       uniforms.uFarMin.value.set(made.min[0], made.min[1], made.min[2]);
@@ -457,17 +538,67 @@ function makePool(): TreePool {
       farCells = made.n;
       farMade += 1;
       farStale = false;
+      farLaid = false;
+      farOf = amount;
+      farHue = hueOf(mean);
     }
     farScale = sum / farSum;
+  };
+  // While the new far light waits: the one that stands at the level it stood at, or nothing when every bulb is dark.
+  const farHeld = (): void => {
+    let lit = false;
+    for (let i = 0; i < total && !lit; i += 1) lit = lumaOf(data[i * 8 + 4]!, data[i * 8 + 5]!, data[i * 8 + 6]!) > 1e-6;
+    farScale = lit ? farKept : 0;
+  };
+  // The lit bulbs' colour together, as a hue: for telling a change of the amount from a change of the colour.
+  const hueOf = (sum: readonly number[]): [number, number, number] => {
+    const l = lumaOf(sum[0]!, sum[1]!, sum[2]!);
+    return l > 1e-9 ? [sum[0]! / l, sum[1]! / l, sum[2]! / l] : [0, 0, 0];
+  };
+  // Whether the lamps that stand now are of the colour the far light that stands was made with: only then is it
+  // kept. Another colour's far light under the new lamps would be a wrong picture and not an old one.
+  const farAlike = (): boolean => {
+    const sum = [0, 0, 0];
+    for (let i = 0; i < total; i += 1) for (let a = 0; a < 3; a += 1) sum[a] += data[i * 8 + 4 + a]!;
+    const now = hueOf(sum);
+    // No lamp lit: nothing is shown of the far light, whatever its colour.
+    if (now[0] + now[1] + now[2] === 0) return true;
+    for (let a = 0; a < 3; a += 1) if (Math.abs(now[a]! - farHue[a]!) > FAR.hue) return false;
+    return true;
+  };
+  // Whether the far light waits (see above). The parts of the tree ask in turn, many times a frame: the clock is
+  // read only on a frame of the live page, and only while a far light stands that can be kept.
+  const farRests = (): boolean => {
+    const fresh = farNew;
+    farNew = false;
+    if (!farLaid || !farStale) return false;
+    const clock = whole ? null : restClock;
+    const ms = lookSettings.lights.farRest.ms;
+    if (!clock || !(ms > 0) || farMade === 0 || !(farKept > 0) || total === 0) return false;
+    if (fresh) alike = farAlike();
+    if (!alike) return false;
+    const now = clock();
+    if (fresh) {
+      changedAt = now;
+      stood = 0;
+    } else if (now === readAt) stood += 1;
+    else stood = 0;
+    readAt = now;
+    // A clock that runs back or stands is no live page's: nothing waits by it. One that stands is known by so
+    // many askings in a row with the same reading, more than the parts of a tree ask in several frames.
+    return now >= changedAt && now - changedAt < ms && stood < lookSettings.lights.farRest.stands;
   };
   // The bulbs' places and the cells are made again whenever a strand comes or goes.
   const lay = (): void => {
     total = 0;
+    let fullest = 0;
     for (const h of held) {
       h.first = total;
       h.version = -1;
       total += h.source.strand.count;
+      fullest = Math.max(fullest, h.source.strand.count);
     }
+    amount = lightByAmount(amountOn(heightFt, fullest), FAR);
     data = new Float32Array(Math.max(1, total) * 8);
     places = new Float32Array(Math.max(1, total) * 4);
     for (const h of held) {
@@ -481,7 +612,11 @@ function makePool(): TreePool {
         places[(h.first + i) * 4 + 3] = s.bulbs[i * h.source.floats + 3]!;
       }
     }
+    // The far light that stands is kept by its level, for a frame of the live page while the amount moves.
+    if (!farStale && farMade > 0) farKept = farScale;
     farStale = true;
+    farLaid = true;
+    farNew = true;
     farScale = 0;
     const made = poolCells(places, total, P.reach, P.cell);
     cells = made.n[0] * made.n[1] * made.n[2];
@@ -526,7 +661,11 @@ function makePool(): TreePool {
     setDetail(detail) {
       const now = poolReads(detail);
       // Where a place reads no bulb of its own the far light holds the whole light: it is made again for that.
-      if ((now === 0) !== (reads === 0)) farStale = true;
+      // At once, whatever the amount does: the far light that stands is of the other kind.
+      if ((now === 0) !== (reads === 0)) {
+        farStale = true;
+        farLaid = false;
+      }
       reads = now;
       told();
     },
@@ -559,8 +698,16 @@ function makePool(): TreePool {
       }
       if (changed) uniforms.tBulbs.value.needsUpdate = true;
       // Made again too when the level went to or from the one that reads no bulb, once it has been made at all.
-      if (changed || (farStale && farMade > 0)) farFollows();
+      farWaits = farRests();
+      if (farWaits) farHeld();
+      else if (changed || (farStale && farMade > 0)) farFollows();
       told();
+    },
+    setWhole(on) {
+      whole = on;
+    },
+    get farWaits() {
+      return farWaits;
     },
     dispose() {
       held.length = 0;
@@ -577,7 +724,7 @@ const POOLS = new WeakMap<GrownTree, TreePool>();
 export function poolOf(tree: GrownTree): TreePool {
   let pool = POOLS.get(tree);
   if (!pool) {
-    pool = makePool();
+    pool = makePool(tree.heightFt);
     POOLS.set(tree, pool);
   }
   return pool;

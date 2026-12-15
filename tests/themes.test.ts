@@ -30,6 +30,17 @@ describe("a theme's own ornaments", () => {
     }
   });
 
+  it("asks classic's five kinds Large: the Matte Satin and the Ribbed Mirror in Champagne, not Gold (row 159)", () => {
+    expect(THEME_KINDS.classic.map((k) => `${k.size} ${k.design} ${k.finish} ${k.colour}`)).toEqual([
+      'Large Mercury Mirror Red',
+      'Large Matte Satin Champagne',
+      'Large Ribbed Mirror Champagne',
+      'Large Quilted Glitter Red',
+      'Large Teardrop Mirror Champagne',
+    ]);
+    expect(THEME_KINDS.classic.some((k) => k.colour === 'Gold')).toBe(false);
+  });
+
   it('gives a theme the catalogue does not list the kinds of the default theme', () => {
     expect(themeKinds('no such theme', defaults)).toBe(THEME_KINDS[defaults.theme]);
   });

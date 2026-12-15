@@ -237,6 +237,9 @@ uniform float uLeaderOver; // how far over the leader the lens must stand to see
 uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
 uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky; 6 no light: the two faces of the needles in two flat colours
 uniform mat4 uToTree; // from the room to the tree's own frame, where the strand's bulbs have their places
+#ifdef WARM_TINT
+uniform vec2 uBulbWarm; // the look word warm: what a lamp's own near light on a needle is multiplied by, and the share of the far light a needle takes
+#endif
 uniform vec4 uPoolNeedle; // of a bulb's light: the share a needle takes whatever way it faces and the share of its through light it passes; of the far light: the share it takes and the share of its through light it passes
 ${BULB_POOL_GLSL}
 void main() {
@@ -320,6 +323,12 @@ void main() {
     }
     float share = 1.0 / max(px.a, 0.004);
     cardTone = min(px.r * share, 1.0) * 1.25;
+#ifdef GRAIN
+    // The look word grain: light and dark inside the far shoot. The picture's tone (dark at a needle's foot along
+    // the stem, light at its tip, each needle a little lighter or darker than the next) is deepened about its
+    // middle GRAIN_MID by the power GRAIN: the feet darker, the tips and the light needles lighter.
+    cardTone = float(GRAIN_MID) * pow(cardTone / float(GRAIN_MID), float(GRAIN));
+#endif
     cardBody = cardTone;
     cardUpright = upright;
     cardLine = min(px.g * share, 1.0);
@@ -720,6 +729,14 @@ void main() {
       vec3 Nt = normalize(mat3(uToTree) * N);
       for (int i = 0; i < bulbs; i += 1) {
         float facing = dot(Nt, bulbTo[i].xyz);
+#ifdef WARM_TINT
+        // The look word warm: a lamp's own light on the needles beside it is strong, short and warm: uBulbWarm.x
+        // times what it was (the pool tells it, by the amount), in the lamp's colour times WARM_TINT. The tint goes
+        // by the lamp's own warmth (decision (388), point 3): whole for a lamp as warm as Warm White, none for one
+        // with no more red than blue, so a cool lamp throws a cool pool and a white one a white (tintShare).
+        float warmth = (bulbLight[i].r - bulbLight[i].b) / max(float(WARM_FULL) * (bulbLight[i].r + bulbLight[i].b), 1e-9);
+        bulbLight[i] *= (warmth >= 1.0 ? vec3(WARM_TINT) : mix(vec3(1.0), vec3(WARM_TINT), max(warmth, 0.0))) * uBulbWarm.x;
+#endif
 #ifdef POOL_GREEN
         // The look word poolgreen: a bulb near a needle lights its green, as the bulbs' light together does below.
         // The silver band shows pale only on a needle turned squarely to a lamp; under a bulb among the needles
@@ -732,10 +749,25 @@ void main() {
 #endif
       }
     }
+#ifdef GRAIN
+    vec3 poolNear = pool;
+#endif
     // And the light of all the bulbs together, from no one way: read at every quality level. Half of it comes
     // from behind a needle and shows through it; the silver bands, which only a needle turned squarely to a lamp
     // shows pale, are not in it.
+#ifdef WARM_TINT
+    // And the wide light of all the lamps together is uBulbWarm.y of itself (the pool tells it: 1 where a place reads no lamp of its own).
+    pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w)) * uBulbWarm.y;
+#else
     pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w));
+#endif
+#ifdef GRAIN
+    // The look word grain: where that wide light is all but gone (a hollow of the crown far from every lamp) the
+    // shoot stood black. There it is lifted, up to 1 + GRAIN_LIFT times where there is next to none; where the
+    // light it gives is GRAIN_DIM, by a third of that, and at five times GRAIN_DIM it stands as it stood.
+    vec3 wide = pool - poolNear;
+    pool = poolNear + wide * (1.0 + float(GRAIN_LIFT) * exp(-dot(wide, vec3(0.2126, 0.7152, 0.0722)) / float(GRAIN_DIM)));
+#endif
   }
 #ifdef YOUNG_STEM
   // And it takes less of a bulb's light, as that wood does: no pale rod under the bulbs.
@@ -750,6 +782,21 @@ void main() {
 }`;
 
 const v3 = (c: Rgb): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
+
+/** The look word `grain` in the needles' shader (lookSettings.fraser.grainTrial): how much the far shoot's tone is deepened, and about which middle. */
+function grainDefines(): Record<string, string> {
+  const G = lookSettings.fraser.grainTrial;
+  return { GRAIN: G.deep.toFixed(3), GRAIN_MID: G.mid.toFixed(3), GRAIN_LIFT: G.lift.toFixed(3), GRAIN_DIM: G.dim.toFixed(5) };
+}
+
+/** A colour between two, the share `t` of the second. */
+const between = (a: Rgb, b: Rgb, t: number): THREE.Vector3 => new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+
+/** The look word `warm` in the needles' shader (lookSettings.lights.warmTrial): the near light's tint and the warmth of a lamp that takes the whole of it. Its level and the far light's share are the pool's to tell (uBulbWarm). */
+function warmDefines(): Record<string, string> {
+  const W = lookSettings.lights.warmTrial;
+  return { WARM_TINT: W.tint.map((v) => v.toFixed(3)).join(', '), WARM_FULL: W.full.toFixed(3) };
+}
 
 /** The parts of a needle's light a study can draw by themselves, to see what each gives. */
 export const FRASER_TERMS = ['all', 'body', 'shine', 'through', 'silver', 'sky', 'faces'] as const;
@@ -1515,6 +1562,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const shade = shadeTextures(shadow);
 
   // The far shoot's picture, with its smaller sizes worked out here so they are the same on every machine.
+  // The look word grain (decision (361)) was drawn and judged for the fir, not for a room's greens: like the word
+  // comb (decision (293)), it is not read for the shoots of a caller that keeps the kept picture.
+  const grained = combed && lookOn('grain');
   const picture = shootPicture(seed, combed);
   const shootTex = new THREE.DataTexture(picture[0]!.data, picture[0]!.width, picture[0]!.height, THREE.RGBAFormat, THREE.UnsignedByteType);
   shootTex.mipmaps = picture.map((l) => ({ data: l.data, width: l.width, height: l.height })) as unknown as typeof shootTex.mipmaps;
@@ -1546,7 +1596,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // No topper: the leader's twigs are whole.
     uTopperFoot: { value: NO_TOPPER },
     uLeaderOver: { value: F.limbForks.thinTop.leaderOver },
-    uCardStem: { value: lookOn('midrib') ? v3(F.midrib.stem) : forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
+    uCardStem: { value: grained ? v3(F.grainTrial.stem) : lookOn('midrib') ? v3(F.midrib.stem) : forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
     uYoungStem: { value: new THREE.Vector2(young[0], young[1]) },
     uYoungWood: { value: v3(F.bark.youngWood) },
     uTop: { value: v3(F.colour.top).multiply(tint) },
@@ -1554,8 +1604,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uUnder: { value: v3(F.colour.under).multiply(tint) },
     uBand: { value: forkedLook ? v3(F.limbForks.pale) : v3(F.colour.band) },
     uThrough: { value: v3(F.colour.through).multiply(tint) },
-    uStem: { value: v3(F.colour.stem) },
-    uStemDark: { value: v3(F.colour.stemDark) },
+    uStem: { value: grained ? between(F.colour.stem, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stem) },
+    uStemDark: { value: grained ? between(F.colour.stemDark, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stemDark) },
     uBud: { value: v3(lookOn('needle') ? F.needleMake.bud.colour : lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
     uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
     uThroughShare: { value: F.throughShare },
@@ -1621,7 +1671,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

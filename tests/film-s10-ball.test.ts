@@ -48,7 +48,9 @@ async function under(parts: readonly LookPart[], real = false, noStem: ((at: num
   const first = seat.at === null ? null : seat.design.ornaments.find((o) => o.at === seat.at) ?? null;
   const tree = treeOf(theme.species, theme.heightFt, config.seed);
   const around = aroundFor(theme, config.seed);
-  const isSet = (o: Ornament): boolean => familyOf(o.design, cat) === film.BALL_FAMILY && o.colour === film.BALL_SET.colour && o.finish === film.BALL_SET.finish && o.size === film.BALL_SET.size;
+  // The film's mark is told by its design too (the lead's decision (371) of Dec 14): the theme's own gold balls may
+  // be Large Champagne Mirror ones, and they are Ribbed, never the film's smooth Mercury.
+  const isSet = (o: Ornament): boolean => familyOf(o.design, cat) === film.BALL_FAMILY && film.isFilmBall(o);
   return { film, said, frame, ballLook, theme, seated: seat.design, first, tree, around, isSet, familyOf, placing, grow, dressing: await import('../src/world/ornaments/build'), balls: await import('../src/world/ornaments/balls') };
 }
 afterEach(() => { vi.restoreAllMocks(); vi.doUnmock('../src/world/ornaments/balls'); vi.resetModules(); });
@@ -64,7 +66,9 @@ const mm = (m: number): string => `${(m * 1000).toFixed(0)} mm`;
 
 /** The gold mirror ball of a design that `setBall` picks: the one that hangs nearest the film's place, never `not`. */
 function goldPick(w: World, design: Design, not: Ornament | null): Ornament {
-  const golds = w.film.ballsOf(design, cat, w.film.BALL_COLOUR, w.film.BALL_FINISH, not);
+  const golds = w.film.ballsOf(design, cat, w.film.goldOf(design, cat, not), w.film.BALL_FINISH, not);
+  expect(w.film.BALL_COLOURS).toContain(w.film.goldOf(design, cat, not));
+  expect(golds.every((o) => o.finish === w.film.BALL_FINISH && w.film.BALL_COLOURS.includes(o.colour))).toBe(true);
   return [...golds].sort((a, b) => far(w, a.at) - far(w, b.at) || a.at - b.at)[0]!;
 }
 
@@ -186,6 +190,43 @@ describe("S10's ball and the fit rules", () => {
     expect(second.passed).toBeGreaterThan(first.passed);
     expect(far(next, second.to)).toBeGreaterThanOrEqual(far(next, first.to));
     console.log(`S10's ball on a made design: to hang ${first.to} (${first.passed} nearer places not open); with no stem there, to hang ${second.to} (${second.passed} not open)`);
+  }, 480000);
+
+  it('finds the same balls whichever of the two golds the theme names, and one ball of the film\'s mark among Large Champagne Mirror ones (decision (371))', async () => {
+    for (const real of [false, true]) {
+      const w = await under(real ? ['fraser', 'room', 'lights'] : [], real);
+      const GOLD = w.film.goldOf(w.seated, cat, w.first);
+      const other = w.film.BALL_COLOURS.find((c) => c !== GOLD)!;
+      expect([GOLD, other].sort()).toEqual(['Champagne', 'Gold']);
+      // The theme both ways: its gold balls in the one gold and in the other, and its Ribbed ones Large, so that with
+      // Champagne they carry the film's colour, finish and size, all but its design.
+      const way = (colour: string): Design => ({ ...w.seated, ornaments: w.seated.ornaments.map((o) => (o === w.first || w.familyOf(o.design, cat) !== w.film.BALL_FAMILY || o.colour !== GOLD ? o : { ...o, colour, size: o.design === 'Ribbed' ? w.film.BALL_SET.size : o.size })) });
+      const sets = [GOLD, other].map((colour) => {
+        const design = way(colour);
+        const first = design.ornaments.find((o) => o.at === w.first!.at)!;
+        expect(w.film.goldOf(design, cat, first)).toBe(colour);
+        const golds = w.film.ballsOf(design, cat, null, w.film.BALL_FINISH, first);
+        expect(golds.length).toBeGreaterThan(1);
+        expect(golds.every((o) => o.design === 'Ribbed' && o.colour === colour && o.finish === w.film.BALL_FINISH)).toBe(true);
+        const set = w.film.setBall(design, cat, config.seed, first);
+        // One ball of the mark, the smooth one, though the theme's own Ribbed balls beside it may be Large Champagne Mirror too.
+        const marked = w.film.filmBalls(set.design, cat, first);
+        expect(marked.length, colour).toBe(1);
+        expect(marked[0]).toMatchObject({ ...w.film.BALL_SET, at: set.at });
+        expect(w.film.goldOf(set.design, cat, first)).toBe(colour);
+        expect(set.said).toContain(` ${colour} ${w.film.BALL_FINISH} ball at hang `);
+        return { at: set.at, golds: golds.map((o) => o.at), picked: /at hang (\d+) hangs as/.exec(set.said)![1], moved: set.design.ornaments.map((o) => o.at) };
+      });
+      expect(sets[1]).toEqual(sets[0]);
+      expect(sets[0]!.at).not.toBeNull();
+    }
+    // A design that hangs no mirror ball in either gold is handed back as it is, and the line names both.
+    const w = await under([]);
+    const none: Design = { ...w.seated, ornaments: w.seated.ornaments.filter((o) => !w.film.BALL_COLOURS.includes(o.colour)) };
+    const out = w.film.setBall(none, cat, config.seed, null);
+    expect(out.design).toBe(none);
+    expect(out.at).toBeNull();
+    expect(out.said).toBe(`${w.film.BALL_SHOT} ball: the design hangs no Gold or Champagne Mirror ball; nothing is changed`);
   }, 480000);
 
   it('makes what hangs in its way give way to the nearest place where it fits, and never the first ornament', async () => {

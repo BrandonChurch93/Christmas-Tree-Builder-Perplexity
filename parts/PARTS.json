@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "0d8c4849a6553ecade3df0ce67945e45d1b2c36b56bc69b1c7e9faa26ab6e01a",
+   "standInHash": "d129bccd98308387074ab1a13cbc1aa1be2bc39fb5dc829f09a7176415720509",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1269,7 +1269,7 @@
    "files": [
     "src/scenes/themes.ts"
    ],
-   "standInHash": "f610c7024462bc794aaabd8ce69bb703c3bca10b8bb10391037c43ad6c30398c",
+   "standInHash": "d4f5ed95a72122a219ad1439139047179b9b683132dc8a3bf190e760e02544f2",
    "note": "A theme sets the design and hangs its own ornaments by the fill rule. The kinds each theme is made of are first values read off the approved theme pictures at a small size."
   },
   {
