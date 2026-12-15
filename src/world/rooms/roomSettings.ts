@@ -1713,6 +1713,12 @@ export const roomSettings = {
       from: 0.19,
       deep: 0.28,
       tip: 0.045,
+      /** A bar's front end turns up in a curve and leans forward, where an upright post stood on it until Tuesday
+       * Dec 15 (Decision (574)): against the coals the seven posts read as a fence, and the approved room's bars
+       * sweep forward and up. lean: how far before the bars' end the tip stands. from: how far behind the bars'
+       * end the turn begins. thick: the round end's radius. pieces: the straight pieces the curve is drawn in.
+       * All metres but the count. The tip's height is grate.tip, as it was. */
+      end: { lean: 0.04, from: 0.015, thick: 0.007, pieces: 3 },
       logs: [
         [0.028, 0.05, 0.4, 0.05, 0.508, 0.16],
         [0.075, 0.05, 0.27, 0.045, 0.4, -0.12],

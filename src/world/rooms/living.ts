@@ -72,6 +72,16 @@ const KERB_SHADE = 0.001;
 const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19, beam: 20, wax: 21, cordwood: 22 } as const;
 type Kind = keyof typeof KIND;
 
+/** A grate bar's front end: the middle line of the curve it turns up in, at the share t of its way (0 where the
+ * level bar ends, 1 at its tip). Told as [height over the slab's top, distance before the firebox's back], metres.
+ * The curve leaves the bar level, passes toward the bars' own end and rises to a tip that stands grate.tip over
+ * the bar's middle and end.lean before the bars' end, so the tip leans forward and no part of it is upright. */
+export const grateEnd = (grate: { from: number; deep: number; up: number; tip: number; end: { lean: number; from: number } }, t: number): [number, number] => {
+  const s = 1 - t;
+  const last = grate.from + grate.deep;
+  return [grate.up + 0.006 + t * t * grate.tip, s * s * (last - grate.end.from) + 2 * s * t * last + t * t * (last + grate.end.lean)];
+};
+
 const NOISE = /* glsl */ `
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec2 h22(vec2 p) { float n = h21(p); return vec2(n, h21(p + n * 17.0 + 3.1)); }
@@ -2978,6 +2988,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     if (!list) kinds.set(kind, (list = []));
     list.push([lo[0]!, lo[1]!, lo[2]!, hi[0]!, hi[1]!, hi[2]!, mark]);
   };
+  // Corners that are no box (a leaning rod) and wear the surface of a piece's gathered boxes: they are drawn in
+  // that same mesh, so they add no draw of their own. The piece must hold a box of that surface.
+  const loose = new Map<THREE.Object3D, Map<Kind, { at: number[]; normal: number[] }>>();
+  const looseOf = (to: THREE.Object3D, kind: Kind): { at: number[]; normal: number[] } => {
+    let kinds = loose.get(to);
+    if (!kinds) loose.set(to, (kinds = new Map()));
+    let list = kinds.get(kind);
+    if (!list) kinds.set(kind, (list = { at: [], normal: [] }));
+    return list;
+  };
   const box = (to: THREE.Object3D, kind: Kind, size: readonly number[], at: readonly number[]): void =>
     span(to, kind, [at[0]! - size[0]! / 2, at[1]! - size[1]! / 2, at[2]! - size[2]! / 2], [at[0]! + size[0]! / 2, at[1]! + size[1]! / 2, at[2]! + size[2]! / 2]);
   const BOX_FACES: [number[], number[][]][] = [
@@ -3132,10 +3152,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
             }
           }
         }
+        const more = loose.get(to)?.get(kind);
+        if (more) {
+          at.push(...more.at);
+          normal.push(...more.normal);
+          for (let i = 0; i < more.at.length / 3; i++) marks.push(0, 0);
+        }
         mesh(to, kind, kind, at, normal, undefined, list.some((b) => b[6] !== 0) ? marks : undefined);
       }
     }
     gathered.clear();
+    loose.clear();
   };
 
   // Fieldstone laid dry on a face: courses of stones, each of its own size, shape and tone, each a bevelled and
@@ -4428,11 +4455,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // before the front log, which lies on the mouth's line.
       const bars = [z + set.grate.from, z + set.grate.from + set.grate.deep];
       const rails = [bars[0]! + 0.04, bars[1]! - 0.04];
+      const end = set.grate.end;
+      const iron = looseOf(g, 'darkPaint');
       for (const at of rails) span(g, 'darkPaint', [mid - wide / 2, y + up - 0.015, at - 0.01], [mid + wide / 2, y + up, at + 0.01]);
       for (let i = 0; i < 7; i++) {
         const x = mid - wide / 2 + (wide * (i + 0.5)) / 7;
-        span(g, 'darkPaint', [x - 0.008, y + up, bars[0]!], [x + 0.008, y + up + 0.012, bars[1]!]);
-        span(g, 'darkPaint', [x - 0.008, y + up + 0.012, bars[1]! - 0.014], [x + 0.008, y + up + 0.012 + set.grate.tip, bars[1]!]);
+        // A bar lies level to where its front end begins to turn, and from there it turns up and forward in a
+        // curve of round leaning pieces (grateEnd), as a forged bar does. No post stands upright on it.
+        span(g, 'darkPaint', [x - 0.008, y + up, bars[0]!], [x + 0.008, y + up + 0.012, bars[1]! - end.from]);
+        for (let k = 0; k < end.pieces; k++) {
+          const a = grateEnd(set.grate, k / end.pieces);
+          const b = grateEnd(set.grate, (k + 1) / end.pieces);
+          rod(iron.at, iron.normal, [x, y + a[0], z + a[1]], [x, y + b[0], z + b[1]], end.thick, 6);
+        }
       }
       for (const x of [mid - wide / 2 + 0.03, mid + wide / 2 - 0.03]) for (const at of rails) span(g, 'darkPaint', [x - 0.01, y, at - 0.01], [x + 0.01, y + up, at + 0.01]);
       const base = y + up + 0.012;
