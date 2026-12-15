@@ -172,3 +172,52 @@ Still weak, by the builder's eye on sheets 614 and 616: the bright patches are s
 within, where the approved has small hard points and pale ash; the patches' share stands at 0.20, short of the
 approved's 0.37; with the lamps out more dots stand over 0.25 than the approved has (23% to 17%). The front's
 largest piece stands at the bar (45), not under it.
+
+## Drawing 3 of three, the last (Decision (595) 3), Tuesday Dec 15
+
+Not riding the cut of Dec 16. Drawing 2's softness failed by the lead's eye: soft blots where the approved has
+small hard points and pale ash between. The order: the lump's own share of its level up from 0.1 toward 0.25, the
+step held under 0.50; the frame time of the new noise measured; Medium, Low and the first view opened.
+
+One number moved: the slow noise's share 0.9 to 0.8 (the lump's own share 0.1 to 0.2). The text is drawing 2's,
+line for line. Tried in numbers, unopened, hero lens, lit at 0 s and lamps out:
+
+| own share | step lit (bar 0.50) | step lamps out (bar 0.55) | dots over 0.25 lit, out | middle lit, out |
+|---|---|---|---|---|
+| 0.10 (drawing 2) | 0.467 | 0.495 | 27.3%, 23.3% | 0.112, 0.085 |
+| 0.15 | 0.478 | 0.511 | 26.6%, 21.3% | 0.110, 0.084 |
+| 0.20 (stands) | 0.494 | 0.532 | 24.7%, 19.9% | 0.112, 0.083 |
+| 0.25 | 0.512 | 0.556 | not kept | not kept |
+
+At 0.25 the step passes both bars, so 0.20 is the largest own share that holds them. MEASURED at 0.20 over the
+pulse, lit, at 0, 0.7, 1.4 and 2.1 s: the middle 0.109 to 0.112, dots over 0.25 23.6% to 24.7%, the step 0.473
+to 0.494 (the worst is 0 s). Dull red 51.1%, dark 24.2%, hot pieces 28 of 5.0 dots, patches' share 0.17, lying
+0.39 at -85 degrees. Lamps out: dull 40.9%, dark 39.2%, pieces 27 of 4.2. Largest glowing piece at the front: 44
+lit, 44 out. The greens' watch: 3,199 green dots in both at the hero lens, none moved, apart 0.000000; the whole
+box prints 0.0075 before and after, 0.0067 lit and 0.0034 lamps out at the first view.
+
+What it costs against drawing 2, in numbers: the step is nearer its bar (0.494 to 0.50), the hot pieces are
+smaller (5.0 dots to 6.7; the approved 11.4) and the patches' share falls (0.17 to 0.20; the approved 0.37). What
+it gains: with the lamps out the dots over 0.25 stand nearer the approved (19.9% to 16.8%; drawing 2 23.3%).
+
+By the builder's eye on sheets 617 and 619, not a score: a little more grain inside the patches than drawing 2,
+a small step, not the approved's hard points. The pale ash between the points is not drawn at all: a dull lump
+here is dull red or dark, never pale. That is a colour of the lumps, not a share, and no drawing is left for it.
+
+Frame time, MEASURED on this machine only: the views tool's page, software drawing on 4 processors, no card.
+Forty frames timed from one frame's call to the next, at rest, before the still; the middle frame, in ms, two
+runs each, taken in turn (after, before, after, before):
+
+| | before (3b8721c) | after (drawing 3) |
+|---|---|---|
+| High, 1440 by 900 | 2000, 1967 | 1983, 1983 |
+| Low, 390 by 844 | 1700, 1750 | 1683, 1733 |
+
+No difference stands over the spread between two runs of one build (33 ms at High, 50 ms at Low). The measure is
+weak: a frame costs about 2 s here whatever the size, so this machine's time is not spent filling dots, and the
+bed is some 2,000 dots of 1.4 million. On a laptop's or a phone's card the cost is UNKNOWN. REASONED from the
+text: the new noise is read once for a dot of the bed and for no other dot, three turns of eight reads each.
+
+Medium, Low and the first view (sheets 620 and 621), by the builder's eye: the bed reads at each as it does at
+the hero lens, dull red with patches lying across; no level shows a fault of its own. Dots moved against the
+standing bed: hero lens 3,359, first view High 3,327, Medium 3,892, Low 3,880, first view lamps out 3,363.
