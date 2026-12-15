@@ -1247,3 +1247,32 @@ ours stands 1.5 to 1.8 times S1e's from 20 to 140 rows up (0.602 on 0.327, 0.485
 approved's shape and about one and a half times its level, and the joints keep too much of it. The fit at the
 corner lens (the settings' note on the candles) read the second strip as level with the approved's; the two
 lenses do not agree, and the first view is the one a visitor meets.
+- left beside (not written above before the read, measured before it): S1e 0.367; 0.217, 0.519, 2.4; 6.95; 217 148 89; 0. Ours 0.576; 0.426, 0.653, 1.5; 5.85; 249 189 112; 38.
+
+Read 1, NOT KEPT (mail 232, picture 593; Decision (530) 1). The means, all in the candles' rule of the room's
+text: a wall stone's face turned from a candle keeps 0.1 of its light where it kept 0.3; the mortar keeps 0.2
+of a candle's light where it kept 0.7; the candles' strength 19.5 to 9.75 and reach 0.19 to 0.21, for every
+kind. The boxes after (level; ratio; red over blue; middle colour; share over 0.6):
+
+- left over 0.159; 4.8; 8.4; 156 97 56; 0. Left beside 0.377; 4.5; 8.3; 220 150 83; 0.
+- right over 0.136; 9.7; 7.3; 144 90 55; 1. Right beside 0.212; 7.8; 9.3; 177 111 62; 4 (under S1e's 0.366).
+- bands of 20 rows up over the left pair: S1e 0.222, 0.170, 0.100, 0.073, 0.061; before 0.370, 0.275, 0.176,
+  0.104, 0.076; read 1 0.191, 0.160, 0.105, 0.069, 0.053.
+- lamps out, the four boxes: 0.027, 0.014, 0.062, 0.039 before and after.
+- the line that failed: the greens at the hero lens, lit, 0.007342 to 0.007494 against the bound 0.0063 to 0.0073.
+
+Read 2, the mend (Decision (530) 2), NOT KEPT ON MY OWN (mail 233): the candles' strength 19.5 and reach 0.19
+stand for every kind that is not the wall's stone or its mortar; those two take the candles by a share (0.5),
+a reach (0.21), a turned face (0.1) and a mortar's share (0.2) of their own, constants of the text
+(CANDLE_STONE), no uniform. The stone stands as in read 1 to the box (0.159, 0.377, 0.137, 0.212). The greens
+at the hero lens print 0.007491 all the same, so my reason of mail 232 (the fir's own candle light) was wrong.
+
+The cause, measured on the two hero lens stills (e153b9a against read 2): 487 of the 3194 green dots counted in
+both rose, by about 1.5, 1.4 and 0.6 of 255, and every one of them touches a dot of stone that fell; none
+fell. Over the whole still 2423 dots rose and 120,210 fell, and 2402 of the 2423 touch a dot that fell. The
+green dots that touch no fallen dot (2657) have the same middle before and after, 0.007641; two dots off
+(2369) 0.007542 and 0.007542; three off (2133) 0.007364 and 0.007364. Read, not run apart: the finish pass
+sharpens the scene's light (the look word keen, src/core/renderer.ts). Reasoned from that: a dark needle beside
+pale stone is pressed down by the sharpening, and less so when the stone behind it is less pale. The fir did
+not move; its edge dots in the picture did. The greens' number at the hero lens holds a share of the stone's
+light behind them, and any read that darkens that stone raises it. Not run: a read with the sharpening off.
