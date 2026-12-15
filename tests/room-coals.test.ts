@@ -48,7 +48,7 @@ describe('the coals\' bed', () => {
     expect(bed.glow).toBe(1.05);
     // The lumps stay: 200 to the metre, 5 mm across.
     expect(bed.grain).toBe(200);
-    expect(bed.drift).toEqual({ share: 0.8, spread: 1.8, grain: 55, rise: 1.6 });
+    expect(bed.drift).toEqual({ share: 0.9, spread: 1.8, grain: 55, rise: 1.6 });
   });
 
   it('is a dull red bed with points: a middle coal glows at under a quarter of a high one', () => {
@@ -66,6 +66,9 @@ describe('the coals\' bed', () => {
   it('draws a coal\'s level more from the slow noise than from its own number, and names the noise in the text once', () => {
     expect(bed.drift.share).toBeGreaterThan(0.5);
     expect(bed.drift.share).toBeLessThan(1);
+    // The lump's own share stays under a quarter: at 0.25 the step from dot to dot passed its bars at the hero
+    // lens (0.512 lit over 0.50, 0.556 with the lamps out over 0.55, measured on the third drawing).
+    expect(1 - bed.drift.share).toBeLessThan(0.25);
     expect(livingText).toContain('float level = mix(lump.y, clamp(0.5 + (fbm3(vec3(p.x, p.y * COAL_DRIFT.w, p.z) * COAL_DRIFT.z) - 0.5) * COAL_DRIFT.y, 0.0, 1.0), COAL_DRIFT.x);');
     expect(livingText).toContain('float heat = smoothstep(uLump.z, uLump.w, level);');
     // A constant of the text, no uniform: the room's rows stay as they were.
