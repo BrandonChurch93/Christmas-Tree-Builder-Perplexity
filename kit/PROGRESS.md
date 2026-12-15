@@ -210,7 +210,7 @@ none
 
 ## Running jobs
 
-As these records are written (10:42 PM MT, Dec 14, 2026) no job of the lead's runs (MEASURED at 10:41 PM MT by the process list): the check of the 43rd batch ended with its move to main at 10:13:47 PM MT and the live job after the deploy at 10:23:54 PM MT, every exit 0 (logs in out/work/live/); next the cut and check of the 44th batch (out/work/make_c44.sh, out/work/check_c44.sh), after the seventy-fifth status.
+As these records are written (11:00 PM MT, Dec 14, 2026) one job of the lead's runs (MEASURED at 10:58 PM MT by the process list): the cut and check of the 44th batch, started detached at 10:58:06 PM MT by out/work/make_c44.sh on main f80f1e7 with the heads d8d085c, aefd4b9, 7a80730, 47b2944 and fd661bc; the copy is /tmp/ctb-check-c44 at head 5239f53 and its logs are in out/work/check_c44/. Never start a second copy. It has ended when summary.txt there reads done and extra_summary.txt reads extra done.
 
 ## Running agents
 
@@ -246,13 +246,13 @@ Status sent Dec 13, 2026 with the time 11:08 PM MT, before these records (these 
 
 ## Push log
 
-Newest last. The 363 older entries are in `kit/PROGRESS-ARCHIVE.md`, word for word.
+Newest last. The 364 older entries are in `kit/PROGRESS-ARCHIVE.md`, word for word.
 
-- Dec 14, 2026, at 9:30:23 PM MT. `524ac62` (records for the seventy-fourth status, with Screenshots 432 to 434; no code).
 - Dec 14, 2026, at 10:13:47 PM MT. `85235a8` (THE 43RD CHECKED BATCH, the merge of the copy `dce8685`: code).
+- Dec 14, 2026, at 10:42:52 PM MT. `f80f1e7` (records for the seventy-fifth status, with Screenshots 435 and 436; no code).
 
 ## Session log
 
-Newest last. The 182 older entries are in `kit/PROGRESS-ARCHIVE.md`, word for word.
+Newest last. The 183 older entries are in `kit/PROGRESS-ARCHIVE.md`, word for word.
 
-- Dec 14, 2026, 10:42 PM MT, a short entry by the lead's hand, for the stretch since 9:29 PM MT. The seventy-fourth status went out dated 9:29 PM MT (records `524ac62`, pushed at 9:30:23 PM MT). THE 43RD BATCH went to main as the merge `85235a8` (pushed at 10:13:47 PM MT) and to the live preview by 10:14:41 PM MT; the lead's live job read every exit 0 by 10:23:54 PM MT. Eighteen decisions sent, (422) to (439); mails 380 to 413 kept word for word; Screenshots 435 and 436 kept and shared; rows 160 to 164 written to `kit/REQUESTS.md` at 10:33 PM MT. This run's wake-up did its first duties: the files read in full, the pull, the references and the clock's start. Ruled: the ceiling closed for the release; the Dark Studio's plan taken as a plan; the window's read accepted and one drawing of its flakes ordered; the gleam and facet taken; the deal's mend taken with one bar moved by one ball; the glitter's sheet taken for eight colours; the trial's third run, since passed by the builder's count; the interface's one head `fd661bc` for the 44th and its work on the side alone; the sash's pale line and the mantel's share of the tree's glow, ordered after the flakes. SLIPS, told plainly: the lead's words by eye on the window's level and hue were wrong by the builder's numbers and are taken back; the lead's reasoning on the deal's cause was wrong in one part; the first draft of (430) was caught before sending and the first of (433) was overtaken unsent; a reader's fault (it looked at alpha alone) and a script's syntax fault, both caught; one note gave a box's bounds as if included; a good many notes refused as too long and written again shorter; several notes written late, one after a compaction; one tail shared its call; a reduced copy of a picture written in a note's call. Compactions 467 to 477. No new miss; 85 stand.
+- Dec 14, 2026, 11:00 PM MT, a short entry by the lead's hand, between statuses, for the stretch since 10:42 PM MT. The seventy-fifth status went out dated 10:42 PM MT, as a final message after 10:49 PM MT, its notice suppressed (records `f80f1e7`, pushed at 10:42:52 PM MT). MAILS 414 TO 419 KEPT word for word. The film builder pushed the ornaments' mend (`d8d085c`; STATED: 35 whole in sight at the first view against a bar of 34). THE WINDOW: decision (440) chose read 3 of the flakes with its test's cap restated to under 1900 (1822 laid); read 3's streaks broke a bound of the form in the builder's own test, so (442) took the drawing with the streaks as kept; pushed as `aefd4b9` (STATED: grain 0.173 against 0.18, missed by 0.007 and told so; faint flakes 29.5 beside the approved's 30.9; gate 2160 of 2160 in 223 files). Its pictures 553 and 554 were opened whole by the lead: BY EYE finer and more faint flakes than before, no static. THE OPENING: with its constant turned, 8 of the interface builder's tests and 4 of the look builder's read red (STATED); (441) ordered both cures; the look builder's is pushed (`7a80730`, tests alone; STATED 8 of 8 both ways). THE 44TH BATCH WAS CUT at 10:58:06 PM MT (decision (443)): main `f80f1e7` with `d8d085c`, `aefd4b9`, `7a80730` and the side `fd661bc`; five merges exit 0, the copy's head `5239f53`, 44 files differ from main, typecheck exit 0; the constant NOT turned, its turn rides the 45th with the interface builder's cure. Compactions 478 and 479: after the 479th the tail came first, alone, but the compaction's own reads came late, after a builder was answered, told plainly. No new miss; 85 stand.
