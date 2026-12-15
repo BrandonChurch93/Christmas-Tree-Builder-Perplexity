@@ -720,6 +720,17 @@ export const ornamentSettings = {
      * out. With it false the glass's drawing text is the same to the letter as before the word was born.
      */
     body: { on: true as boolean, share: 0.7 },
+    /**
+     * The pale glitter's ground (a debt of the body's word: every pale glitter ball is dark for its name, value
+     * .50 to .53 where .82 to .95 is asked; a visitor who asks for Pearl is given a mid grey). Under its flakes a
+     * ball's lacquer gives back a share of the room's soft light (`soft` above); a pale lacquer gives back more
+     * of it than a strong one. With the word on that share is raised by `share` times the ball's paleness (one
+     * less the `strong` of `pale` above): a Silver or a Pearl takes the whole of it, an Ice Blue about half, a
+     * red none. The light is the lacquer's colour, so a Pearl, whose lacquer is the lighter, rises more than a
+     * Silver. It acts only while the pale glitter's own hue is on (-flakehue takes it off). on: the one word:
+     * false, the glass's drawing text is the same to the letter as before the word was born.
+     */
+    ground: { on: false as boolean, share: 0.5 },
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has

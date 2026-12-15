@@ -1316,8 +1316,12 @@ void main() {
     float bodyBy = ${glsl(ornamentSettings.glitter.body.share)} * (1.0 - strong);
     lit = mix(lit, vec3(max(lit.r, max(lit.g, lit.b))), bodyBy);
     soft = mix(soft, vec3(max(soft.r, max(soft.g, soft.b))), bodyBy);
+    ` : ''}${pale && ornamentSettings.glitter.ground.on ? `// The pale glitter's ground (glitter.ground): under a pale ball's flakes the lacquer is pale too and gives back
+    // more of the room's soft light, by the share the ball's paleness gives, so a pearl ball is not a mid grey.
+    // A strong colour takes none of it.
+    float groundBy = ${glsl(ornamentSettings.glitter.ground.share)} * (1.0 - strong);
     ` : ''}// A lit bulb in a flake: a share of it comes back uncoloured, so the brightest stand as white points (O1's glints).
-    col = vLacquer * uGlitterOf.z * soft + uGlitterOf.x * thin * edge * (tint * lit + uGlitterDrift.w * max(vec3(0.0), vec3(1.0) - tint) * points);
+    col = vLacquer * ${pale && ornamentSettings.glitter.ground.on ? '(uGlitterOf.z + groundBy)' : 'uGlitterOf.z'} * soft + uGlitterOf.x * thin * edge * (tint * lit + uGlitterDrift.w * max(vec3(0.0), vec3(1.0) - tint) * points);
   } else if (vWhat.x < 0.5 && vWhat.z > 0.5 && vWhat.z < 1.5) {
     // Satin glass: a lacquer that scatters. It shows the room as a wide gleam about the mirrored line and as the
     // soft light that falls on it, both in the lacquer's colour; over them a little of the gleam in its own white,
