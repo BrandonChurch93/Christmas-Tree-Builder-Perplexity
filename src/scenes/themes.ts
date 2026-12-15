@@ -18,8 +18,8 @@ export const THEME_KINDS: Readonly<Record<string, readonly Kind[]>> = {
   // thirds of the tree and Medium above, and no Small.
   classic: [
     kind('Mercury', 'Mirror', 'Red', 'Large'),
-    kind('Matte', 'Satin', 'Gold', 'Large'),
-    kind('Ribbed', 'Mirror', 'Gold', 'Large'),
+    kind('Matte', 'Satin', 'Champagne', 'Large'),
+    kind('Ribbed', 'Mirror', 'Champagne', 'Large'),
     kind('Quilted', 'Glitter', 'Red', 'Large'),
     kind('Teardrop', 'Mirror', 'Champagne', 'Large'),
   ],
@@ -86,4 +86,12 @@ export function themeDesign(themeId: string, cat: Catalogue, defaults: Defaults,
 /** The first view: the default theme, dressed. */
 export function firstView(cat: Catalogue, defaults: Defaults, seed: number): Design {
   return themeDesign(defaults.theme, cat, defaults, seed);
+}
+
+/**
+ * The view the live page opens on (the lead's decision (332), point 4): the first view with its garland off. The
+ * ornaments hang where the first view hangs them, clear of the garland's lay, so putting the garland on moves none.
+ */
+export function visitorsFirstView(cat: Catalogue, defaults: Defaults, seed: number): Design {
+  return { ...firstView(cat, defaults, seed), garland: null };
 }

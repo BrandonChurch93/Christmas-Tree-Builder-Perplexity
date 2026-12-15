@@ -148,6 +148,9 @@
     },
     "probeFrames": 90,
     "stepDownBelowFps": 42,
+    "stepDownBelowFpsFine": 30,
+    "sharpStartRatio": 2,
+    "maxCanvasPixels": 8294400,
     "targetFps": 60
   },
   "film": {

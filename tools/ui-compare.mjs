@@ -329,7 +329,7 @@ try {
     await page.setViewportSize({ width, height });
     if (p.loader !== undefined) {
       // The preloader held at the approved picture's share, its changes of colour and light ended, beside the mock's.
-      await page.goto(`${base}&loader=${p.loader}`, { waitUntil: 'load' });
+      await page.goto(`${base}&loader=${p.loader}`, { waitUntil: 'load', timeout: 120000 });
       held = true;
       await page.waitForFunction((n) => document.getElementById('pct')?.textContent === String(n), p.loader, { timeout: 120000 });
       await page.addStyleTag({ content: '#loader *{transition:none !important}' });
@@ -375,7 +375,7 @@ try {
     }
     if (held) {
       // Back from a held preloader to the page as it opens.
-      await page.goto(base, { waitUntil: 'load' });
+      await page.goto(base, { waitUntil: 'load', timeout: 120000 });
       await page.waitForFunction(() => !!window.__CTB && !document.getElementById('loader'), null, { timeout: 120000 });
       held = false;
     }

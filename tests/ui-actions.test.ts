@@ -38,6 +38,37 @@ describe('what a control does to the design', () => {
     expect(themeOf(applyEdit(first, { room: other.id }, ctx).design, ctx)).not.toBe(themeOf(first, ctx));
   });
 
+  it('starts over on the tree the page opens on: nothing hung and no garland, the rest the first view\'s', () => {
+    // The lead's decision (332), point 4: the bead string is off at the first view and after Start over, and stays a
+    // choice in its step. The theme keeps its garland, so Start over is the theme's design but for the string.
+    const over = applyStartOver(ctx);
+    expect(over.cause).toBe('theme');
+    expect(over.design.ornaments).toEqual([]);
+    expect(over.design.garland).toBeNull();
+    expect(first.garland).not.toBeNull();
+    expect({ ...over.design, garland: first.garland, ornaments: first.ornaments }).toEqual(first);
+    // One press of the garland's tile gives the first view's garland, drape and rows as the theme has them.
+    const on = applyEdit(over.design, { garland: first.garland }, ctx).design;
+    expect([on.garland, on.drape, on.rows]).toEqual([first.garland, first.drape, first.rows]);
+    expect(themeOf(on, ctx)).toBe(config.defaults.theme);
+    // The theme's tile still puts the string on.
+    expect(applyTheme(config.defaults.theme, ctx).design.garland).toBe(first.garland);
+  });
+
+  it('still wears its theme with the garland off, and not with another garland', () => {
+    // The lead's decision (352), point 2: the page opens with the bead string off, and its card is the theme's still.
+    for (const t of cat.themes) {
+      const worn = applyTheme(t.id, ctx).design;
+      expect(themeOf({ ...worn, garland: null }, ctx)).toBe(t.id);
+    }
+    expect(themeOf(applyStartOver(ctx).design, ctx)).toBe(config.defaults.theme);
+    // Another garland than the theme's is a change like any other, and so is any of the other ten with the garland off.
+    const another = cat.garlands.find((g) => g !== first.garland)!;
+    expect(themeOf(applyEdit(first, { garland: another }, ctx).design, ctx)).toBeUndefined();
+    const other = cat.rooms.find((r) => r.id !== first.room)!;
+    expect(themeOf(applyEdit(applyStartOver(ctx).design, { room: other.id }, ctx).design, ctx)).not.toBe(config.defaults.theme);
+  });
+
   it('fills, restyles, copies and removes ornaments the same way each time', () => {
     const bare = applyStartOver(ctx).design;
     expect(bare.ornaments.length).toBe(0);
