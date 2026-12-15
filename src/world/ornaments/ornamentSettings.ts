@@ -569,10 +569,19 @@ export const ornamentSettings = {
    * point carries. With the strand off there are no points. Most of the points stand near the ball's rim: the
    * strand is in the fir behind the ball, and a bulb a degrees from straight behind shows at cos(a / 2) of the
    * radius.
+   * pale (decision (485), the golds at the first view): the satin shows the light it reads paler. The Champagne
+   * lacquer is pale already (0.80, 0.71, 0.53), but the light a ball in the fir reads, the warm strand's and the
+   * room's, stands near 1, 0.54, 0.24, so the ball stood as smooth caramel (the Matte kind's median saturation
+   * .58 where the approved's pale champagne has .32; a ball of white lacquer would read about .47). share: this
+   * much of the light read, the wide gleam and the soft light both, is drawn to its own greatest part before the
+   * lacquer colours it; the greatest part is kept, so the ball's value stays where it stood, and a dark room
+   * leaves a dark ball. A setting of the look, not a law of glass. on: the one word: false, the satin shows its
+   * light as it reads it, and the glass's drawing text is the same to the letter.
    */
   satin: {
     lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number],
     points: { on: false as boolean, wide: 1.2, burns: 60, gain: 1 },
+    pale: { on: false as boolean, share: 0.54 },
   },
   /**
    * The glitter finish, read off O1 and O1g: the ball's lacquer under a coat of fine flakes, each a small mirror
