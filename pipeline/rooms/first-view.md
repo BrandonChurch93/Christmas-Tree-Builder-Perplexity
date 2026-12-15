@@ -1166,3 +1166,9 @@ of the same light, not the candle's colour.
 - High as a card holds it, pixel ratio 2, a picture of 3840 by 2160 under software drawing: a sitting reads
   about 3 frames at rest (the page rests and draws few), so the sixteen take six sittings. After four
   sittings (4:19:49 to 4:29:56 AM MT): 11 frames, the heaviest 669,529 triangles and 131 draw calls.
+- the budget as a card holds it, the fullest design, read 3 in the working tree: High 669,529 triangles of
+  2,600,000, 131 draw calls of 260, 245.06 MB of 320 (sixteen frames at rest over five sittings, 4:19:49 to
+  4:35:22 AM MT); Medium 595,813 of 1,200,000, 129 of 200, 136.93 MB of 180 (sixteen frames over three
+  sittings, 4:35:30 to 4:44:06 AM MT). The fifth sitting at High held the lock 5 minutes 14 seconds, over the
+  4 minutes a sitting is given: it was asked long so the still of two samples could close, and it should have
+  been asked shorter and once more.
