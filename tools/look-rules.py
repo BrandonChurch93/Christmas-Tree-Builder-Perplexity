@@ -202,7 +202,8 @@ def run(dr, n):
 # Reads DIR/STATE.json, the list tools/look-states.mjs wrote, and the frames DIR/STEM-off-K.png and DIR/STEM-on-K.png
 # with their records (.log). For each view: whether word off at the first turn is the file known from 615b95de (where
 # one is known); whether on is off to the byte, or how many px differ and where; the draw calls and triangles; and,
-# where the fir's box is known, by the kept rules at the frames' own pixels: the fir's mean light in its triangle,
+# by the kept rules at the frames' own pixels, in the fir's box (the kept one, or where none is kept the one found
+# from the word off picture, which the line says): the fir's mean light in its triangle,
 # the lit points told apart (catch), the small bright points gone at the next frame (pop: counts a frame, frames a
 # tenth of a degree apart), the step, and on the 1440x900 view at ratio 2 the pale share in the pale rule's window.
 def sha(p):
@@ -220,9 +221,33 @@ def state_frames(dr, v, w):
     return {k: os.path.join(dr, f"{v['stem']}-{w}-{k}.png") for k in v['turns'] if os.path.exists(os.path.join(dr, f"{v['stem']}-{w}-{k}.png"))}
 
 
-def state_word(v, files):
+def find_box(p):
+    """The fir's box found from a picture, for a window with no kept box: the largest piece of the picture where
+    the green stands before the red and the blue. On the windows with a kept box it finds the same top and foot within
+    a few px (the phone at High apart: its top 64 px lower) and stands 2 to 5 parts in 100 of the width inside each
+    side: a near read, good for word off against word on in one window, not against another window's numbers."""
+    A = np.asarray(Image.open(p).convert('RGB'), dtype=np.float32)
+    r, g, b = A[..., 0], A[..., 1], A[..., 2]
+    gr = (g > r * 1.05) & (g > b * 1.05)
+    d = ndi.uniform_filter(gr.astype(np.float32), size=max(3, round(A.shape[0] / 60))) > 0.35
+    lab, n = ndi.label(d)
+    if n == 0:
+        return None
+    k = int(np.argmax(ndi.sum(d, lab, np.arange(1, n + 1)))) + 1
+    ys, xs = np.where(lab == k)
+    return (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+
+
+def state_box(v, off, on):
+    """The view's kept box; where none is kept, the box found from the first picture of word off (of on, if off has none)."""
+    if v.get('box'):
+        return tuple(v['box']), True
+    fs = off or on
+    return (find_box(fs[sorted(fs)[0]]) if fs else None), False
+
+
+def state_word(v, files, box):
     """The numbers of one word in one view: files is {turn: path}."""
-    box = tuple(v['box'])
     ks = sorted(files)
     L = np.stack([lum(files[k], box) for k in ks])
     h, w = L.shape[1:]
@@ -276,13 +301,16 @@ def state(dr, name):
             recs = [record(p[:-4] + '.log') for p in fs.values() if os.path.exists(p[:-4] + '.log')]
             if recs:
                 print(f"   {w:3s}: draw calls {sorted(set(r[0] for r in recs))} | triangles {min(r[1] for r in recs)} to {max(r[1] for r in recs)}")
-        if not v.get('box'):
-            print("   the fir's box is not known for this window: no number by the rules here, the eye and the px above")
+        box, kept = state_box(v, off, on)
+        if not box:
+            print("   no fir's box is kept for this window and none is found: no number by the rules here, the eye and the px above")
             continue
+        if not kept:
+            print(f"   no fir's box is kept for this window: found from the picture, {box}, the same for both words: a near read, off against on alone")
         for w, fs in (('off', off), ('on', on)):
             if not fs:
                 continue
-            r = state_word(v, fs)
+            r = state_word(v, fs, box)
             line = f"   {w:3s}: fir mean {r['mean']:.1f} ({r['px']} px) | {catch_line(r['catch'])}"
             if 'step' in r:
                 line += f" | step {r['step']:.2f}, over 40 a step {r['over40']:.2f}% | small points a frame {r['points']:.0f}, px of them gone at the next frame {r['gone']:.1f} = {r['pop']:.2f}% ({r['steps']} steps)"
@@ -311,8 +339,9 @@ def sheet(dr, name, out):
         pair = []
         for w, p in (('off', off[k]), ('on', on[k])):
             im = Image.open(p).convert('RGB')
-            if v.get('box'):
-                x0, y0, x1, y1 = v['box']
+            box = state_box(v, off, on)[0]
+            if box:
+                x0, y0, x1, y1 = box
                 m = round((y1 - y0) * 0.06)
                 im = im.crop((max(0, x0 - m), max(0, y0 - m), min(im.width, x1 + m), min(im.height, y1 + m)))
             if im.height > 1000:

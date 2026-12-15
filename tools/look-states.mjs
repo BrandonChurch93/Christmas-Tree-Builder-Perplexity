@@ -8,6 +8,9 @@
 // node tools/look-states.mjs --state phone     the phone, 390x844: Low at ratio 1.25 (one turn) and High at ratio 2
 // node tools/look-states.mjs --state far       the far views at ratio 1 (one turn each): 1440x900 High, 1280x720 High,
 //                                              1920x1080 High, 1440x900 Low
+// node tools/look-states.mjs --state 4k        the 4K window, 3840x2160 at ratio 1, High: a sitting of its own, since
+//                                              its picture is the largest of all (two turns: the pair at turn 0, and
+//                                              the pair a tenth of a degree on if the clock lets it be begun)
 //   [--word nearlamp]     the word tried (nearlamp when not given)
 //   [--words both|off|on] which of the two is drawn (both); with one alone the other's frames must stand in --dir
 //   [--turns 0,1,2]       the tree's turns in tenths of a degree (0,1,2: three frames a tenth of a degree apart); a
@@ -55,6 +58,8 @@ const STATES = {
       { id: 'high', window: [390, 844], ratio: 2, level: 'high', box: [200, 208, 568, 704], design: {}, lightsOut: false, bulbs: `${WARM}, phone at High` },
     ],
   },
+  // No box is kept for this window: the rules find the fir's box from the word off picture and say so.
+  '4k': { says: 'the 4K window, 3840x2160', views: [{ id: '', window: [3840, 2160], ratio: 1, level: 'high', box: null, design: {}, lightsOut: false, bulbs: `${WARM}, 4K window`, turns: [0, 1] }] },
   far: {
     says: 'the far views, ratio 1',
     views: [

@@ -13,8 +13,8 @@ const plan = (...more: string[]) => {
 };
 
 describe('the tool that tries a look word in one state', () => {
-  it('names the five states, each a sitting of eight frames at most, word off beside word on', () => {
-    for (const state of ['cool', 'out', 'medium', 'phone', 'far']) {
+  it('names the five states and the 4K window, each a sitting of eight frames at most, word off beside word on', () => {
+    for (const state of ['cool', 'out', 'medium', 'phone', 'far', '4k']) {
       const p = plan('--state', state);
       expect(p.status, state).toBe(0);
       expect(p.lines.length, state).toBeGreaterThan(0);
@@ -40,6 +40,13 @@ describe('the tool that tries a look word in one state', () => {
     const far = plan('--state', 'far').lines;
     expect(far.every((l) => l.includes('at ratio 1,') && l.includes('turn 0 deg'))).toBe(true);
     expect(far.length).toBe(8);
+    // The 4K window (decision (620), point 3): a sitting of its own, High at ratio 1, the pair at turn 0 first.
+    const big = plan('--state', '4k').lines;
+    expect(big.length).toBe(4);
+    expect(big.every((l) => l.includes('3840x2160 at ratio 1, high'))).toBe(true);
+    expect(big[0]).toContain('4k-off-0: look=all |');
+    expect(big[1]).toContain('4k-on-0: look=all,nearlamp |');
+    expect(far.some((l) => l.includes('3840x2160'))).toBe(false);
   });
 
   it('takes another word, one word alone and other turns; and refuses a state it does not know', () => {
