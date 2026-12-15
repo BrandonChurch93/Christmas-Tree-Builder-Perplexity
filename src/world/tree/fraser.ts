@@ -1535,6 +1535,15 @@ export function slimAt(detail: number): boolean {
   return detail >= lookSettings.fraser.slim.offBelow;
 }
 
+/**
+ * The look word `bold`: by how many sizes a far shoot's pictures are read smaller on a canvas of this many rows
+ * (lookSettings.fraser.boldTrial). 0 at a laptop's 900 rows and at the phone's 1,055; 0.75 at 1,800; 1.01 at 2,160.
+ */
+export function boldAt(rows: number): number {
+  const B = lookSettings.fraser.boldTrial;
+  return Math.min(B.most, Math.max(0, exact.log(Math.max(rows, 1) / B.rows) / Math.LN2 - B.free));
+}
+
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const grown = drawnTwigs(tree, forked);
@@ -1890,6 +1899,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   let key = '';
   let detail = 1;
   const twigletAsked = lookOn('twiglet');
+  const bold = lookOn('bold') && lookOn('comb');
   const sort = (renderer: THREE.WebGLRenderer, camera: THREE.Camera): void => {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
@@ -1900,6 +1910,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // Several samples a pixel (the live look): a card's edge is coverage. One sample: a plain cut.
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     shared.uCut.value = many ? 0.06 : 0.5;
+    if (bold) shared.uCard.value.z = F.card.picture.sharper - boldAt(height);
     const everyFar = allFar || fraserShoots.value === 2;
     const everyNear = allNear || fraserShoots.value === 1;
     // The twigs of a tuft stand last and are a topper's: with none on the tree the lists are made without them.
@@ -2004,6 +2015,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     const cut = shared.uCut.value;
     shared.uCut.value = many ? 0.06 : 0.5;
+    const sharper = shared.uCard.value.z;
+    if (bold) shared.uCard.value.z = F.card.picture.sharper - boldAt(target ? target.height : renderer.getDrawingBufferSize(size).y);
     for (let variant = 0; variant < models; variant += 1) {
       const n = everyFarCount[variant]!;
       if (n === 0) continue;
@@ -2019,6 +2032,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       b.geometry.instanceCount = b.n;
     }
     shared.uCut.value = cut;
+    shared.uCard.value.z = sharper;
   };
   // The room's fire by name: the fire's lamp among the four the needles draw.
   const fire = fireLamp(room, shared.uLightColour.value);

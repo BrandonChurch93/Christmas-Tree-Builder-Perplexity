@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -1302,6 +1302,24 @@ export const lookSettings = {
      * of dots cuts the cover as without the word, and the two cuts pass into one another over one size.
      */
     comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
+    /**
+     * The far shoot's stroke as a share of the picture (the look word `bold`, a trial and off: decision (548),
+     * points 5 and 6). It works only with the word `comb` on.
+     * MEASURED in the fir's green alone (lamps, balls and beads masked), light and dark by scale over the mean:
+     * at 2880 by 1800 and 4 samples ours stood 0.243 at the pixel where approved S1e at its own pixels stands
+     * 0.208, and 0.120 at 3 to 6 pixels where S1e stands 0.144; the same picture of ours halved stood 0.167,
+     * 0.121, 0.121 and 0.140 where S1e at a laptop's size stands 0.170, 0.125, 0.139 and 0.149. READ in
+     * src/world/tree/twig.ts: the comb's stroke is `least` pixels wide whatever the canvas's rows, so on a dense
+     * screen and in a 4K window the same fir is drawn in strokes half as wide a share of it: hair. S1e's needles
+     * are 2 to 3 pixels of its 1,536 rows.
+     * With the word a far shoot's pictures are read smaller, by as many sizes as the canvas has doublings of rows
+     * over `rows`, less `free`, and never by more than `most`: each size smaller holds half as many strokes,
+     * each twice as wide, and the cover the true needles have (comb, above). So the stroke is a share of the
+     * picture, as the halo is (haloOwn). A canvas of `rows` times 2 to the `free` rows or fewer is not touched:
+     * the laptop's 900, and the phone's 1,055 at Low (844 at a ratio of 1.25). No triangle, no draw call, no
+     * texture and no shader text is added; one number of a uniform the far shoot has moves.
+     */
+    boldTrial: { rows: 900, free: 0.25, most: 1.25 },
     /**
      * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
      * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the
