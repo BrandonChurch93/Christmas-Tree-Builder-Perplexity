@@ -42,14 +42,67 @@ vec3 smoothOne(vec3 m) {
   return lb < least || lb > most ? a : b;
 }`;
 
+// The look word `dot` (row 139, decision (474)): the same rule, and one hold after it. The blur is of the light as it
+// is, so a dark pixel beside a bulb (many times white) takes a share of the bulb's light that clips to the bulb's own
+// cream: a bulb of three pixels stands as a flat tile of four or five. With the word, where the brightest of a
+// pixel's five (itself and its four corners) is a bright thing and the smoothing makes the pixel brighter than it
+// was, what the eye has of it is held to `hold` of the way from the pixel to that brightest: its colour is the
+// blur's, its light no more than that. A pixel made darker, an edge with no bright thing at it, and what counts as
+// an edge are as they were. The text above stands to the letter for a page without the word.
+const SMOOTH_ONE_END = `  return lb < least || lb > most ? a : b;
+}`;
+const SMOOTH_ONE_DOT_END = `  vec3 r = lb < least || lb > most ? a : b;
+  float bite = smoothstep(uSmoothHold.y, uSmoothHold.z, most);
+  float top = mid + mix(1.0, uSmoothHold.x, bite) * (most - mid);
+  if (bite > 0.0 && seenLight(r) > top) {
+    float want = top * top / max(1.0 - top * top, 1e-4);
+    r *= want / max(luma(r) * exp2(uExposure), 1e-6);
+  }
+  return r;
+}`;
+/**
+ * GLSL of the finish pass with the look word `dot`: the rule and its hold; expects uSmoothHold besides (the hold,
+ * and the two bright marks as the eye has them: dotHoldOf).
+ */
+export const SMOOTH_ONE_DOT_GLSL = `uniform vec3 uSmoothHold;${SMOOTH_ONE_GLSL.replace(SMOOTH_ONE_END, SMOOTH_ONE_DOT_END)}`;
+
+/** The look word `dot`'s numbers (lookSettings.smooth.dot). */
+export interface DotHold {
+  /** Of the way from the pixel to the brightest of its five, as the eye has it, what a pixel made brighter may take. */
+  readonly hold: number;
+  /**
+   * The light after the exposure of the brightest of the five from which the hold begins, and from which it is
+   * whole. Under the first nothing is held: an edge with no bright thing at it is the plain rule's to the last bit.
+   */
+  readonly bright: readonly [number, number];
+}
+
+/** What the pass is told (uSmoothHold): the hold, and the two bright marks as the eye has them. */
+export function dotHoldOf(dot: DotHold): [number, number, number] {
+  const seen = (l: number): number => Math.sqrt(l / (1 + l));
+  return [dot.hold, seen(dot.bright[0]), seen(dot.bright[1])];
+}
+
+/**
+ * The finish's other text (decision (486), point 3 (a)). With the look word `dot` on the finish has two texts: dot's
+ * for a frame of one sample, the plain one for a frame of more. The first frame of a page is drawn while its
+ * preloader stands and draws one of the two; the other is compiled then, once, so that neither the first still nor
+ * the first move compiles a text under the visitor's hand. With the word off there is one text and none is named.
+ */
+export function otherFinishText(word: boolean, drewDot: boolean): 'plain' | 'dot' | null {
+  if (!word) return null;
+  return drewDot ? 'plain' : 'dot';
+}
+
 type Rgb3 = [number, number, number];
 
 /**
  * The same rule in plain numbers, for the tests: `read(x, y)` gives the picture's light at a place in pixels (a
  * pixel's middle is at a whole number), between pixels as the graphics card reads it; `gain` is 2 to the exposure.
- * Returns the smoothed light of the pixel (x, y). y grows upward, as in the pass.
+ * Returns the smoothed light of the pixel (x, y). y grows upward, as in the pass. `dot`, where it is given, is the
+ * look word `dot`'s rule (lookSettings.smooth.dot); left out, the rule is the plain one to the last bit.
  */
-export function smoothOneAt(read: (x: number, y: number) => Rgb3, x: number, y: number, rule: SmoothRule, gain = 1): Rgb3 {
+export function smoothOneAt(read: (x: number, y: number) => Rgb3, x: number, y: number, rule: SmoothRule, gain = 1, dot?: DotHold): Rgb3 {
   const seen = (c: Rgb3): number => {
     const l = Math.max(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], 0) * gain;
     return Math.sqrt(l / (1 + l));
@@ -77,7 +130,17 @@ export function smoothOneAt(read: (x: number, y: number) => Rgb3, x: number, y: 
   const s = at(0.5);
   const b: Rgb3 = [a[0] * 0.5 + 0.25 * (r[0] + s[0]), a[1] * 0.5 + 0.25 * (r[1] + s[1]), a[2] * 0.5 + 0.25 * (r[2] + s[2])];
   const lb = seen(b);
-  return lb < least || lb > most ? a : b;
+  const out = lb < least || lb > most ? a : b;
+  // The look word `dot`: beside a bright thing, a pixel made brighter is held to `hold` of the way to the brightest of its five.
+  if (dot === undefined) return out;
+  const [hold, from, whole] = dotHoldOf(dot);
+  const t = Math.min(1, Math.max(0, (most - from) / (whole - from)));
+  const bite = t * t * (3 - 2 * t);
+  const top = mid + (1 + (hold - 1) * bite) * (most - mid);
+  if (!(bite > 0) || seen(out) <= top) return out;
+  const want = (top * top) / Math.max(1 - top * top, 1e-4);
+  const scale = want / Math.max((0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]) * gain, 1e-6);
+  return [out[0] * scale, out[1] * scale, out[2] * scale];
 }
 
 // The look word `keen` (decision (270), cure (i)): a light sharpening of the scene's light in the same pass, before
