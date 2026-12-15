@@ -631,8 +631,9 @@ void main() {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
   } else if (uKind == 4) {
     // A box of the paint's mesh whose corners are marked is the pale line at a pane's edge: the night's light on
-    // the glass's rim, drawn at the window's own level and not lit, as the far wall's pane is.
-    if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow, 1.0); return; }
+    // the glass's rim, drawn at the window's own level and not lit, as the far wall's pane is. The mark
+    // is 3 less the share of that light the strip keeps: 2 at a pane's left side, more at its head and foot.
+    if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow * (3.0 - vUv.x), 1.0); return; }
     albedo *= 0.8 + 0.4 * fbm(uv * vec2(3.0, 40.0)); gloss = uPaintShine.x; power = uPaintShine.y;
     // A cupboard's door is a raised frame round a sunk panel, and the two stand 12 mm apart: too little for the
     // room's light to tell them. The frame lays a contact shade on the panel along its inner edge, deepest under
@@ -3714,6 +3715,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       // Each pane's pale line: a thin strip at the face of the bars along the pane's left side, its foot and its
       // head, as the approved room's panes have it. Marked boxes of the same mesh, so no draw is added.
+      // The mark says how much of the line's light a strip keeps: 2 is all of it (the left side), and the foot and
+      // the head carry 3 less their share, so the surface reads the share as 3 less the mark.
       const e = sash.edge;
       for (let i = 0; i < across; i++) {
         const left = i === 0 ? p0 : p0 + ((p1 - p0) * i) / across + sash.bar / 2;
@@ -3722,8 +3725,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const low0 = k === 0 ? q0 : q0 + ((q1 - q0) * k * 2) / rows + sash.bar / 2;
           const high0 = k === rows / 2 - 1 ? q1 : q0 + ((q1 - q0) * (k + 1) * 2) / rows - sash.bar / 2;
           on('darkPaint', [left, low0, front - e.deep], [left + e.wide, high0, front + e.proud], 2);
-          on('darkPaint', [left + e.wide, low0, front - e.deep], [right, low0 + e.wide, front + e.proud], 2);
-          on('darkPaint', [left + e.wide, high0 - e.wide, front - e.deep], [right, high0, front + e.proud], 2);
+          on('darkPaint', [left + e.wide, low0, front - e.deep], [right, low0 + e.wide, front + e.proud], 3 - e.keeps.foot);
+          on('darkPaint', [left + e.wide, high0 - e.wide, front - e.deep], [right, high0, front + e.proud], 3 - e.keeps.head);
         }
       }
     };

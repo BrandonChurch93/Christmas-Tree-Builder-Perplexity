@@ -1212,9 +1212,15 @@ export const roomSettings = {
      * the approved room at the hero lens, 2752 wide: 2 px broad where a bar is 9 to 11, its middle 113, 176, 219
      * lit, 152, 197, 239 with the lamps out and 108, 171, 217 with the tree dark, on a pane of 26, 58, 93. wide:
      * its breadth; deep and proud: how far behind the bars' face it begins and how far before it it ends, metres;
-     * colour: its light, at the window's own level, not lit by the room. */
+     * colour: its light, at the window's own level, not lit by the room. keeps: the shares of the left line's
+     * light that the head's line and the foot's keep (Decision (438) point 1): the approved's line is strong
+     * down a pane's left side alone and faint at its head and foot. At 1 and 1 the three lines are one colour,
+     * as they were, and the picture is the same to the byte. MEASURED at the first view, lit, 1600 by 893, the
+     * line's peak next to a bar over the pane's inside, the approved's three states, ours before and ours now:
+     * the head 1.65, 1.84, 2.00 against 8.31 and 1.98; the foot 2.70, 1.77, 2.89 against 4.90 and 2.64; the left
+     * side 8.23, 8.40, 8.74 against 7.77 and 7.84. Four reads set the head's share; the foot's stood at the first. */
     sash: {
-      edge: { wide: 0.0036, deep: 0.002, proud: 0.0004, colour: [0.128, 0.34, 0.61] as Rgb },
+      edge: { wide: 0.0036, deep: 0.002, proud: 0.0004, colour: [0.128, 0.34, 0.61] as Rgb, keeps: { head: 0.3, foot: 0.45 } },
       stile: 0.03, top: 0.045, meeting: 0.045, bottom: 0.06, bar: 0.018, deep: 0.014,
       upper: [0.07, 0.05] as [number, number], lower: [0.034, 0.012] as [number, number],
       latch: [0.06, 0.012, 0.02] as [number, number, number],

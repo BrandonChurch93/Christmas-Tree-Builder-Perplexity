@@ -551,3 +551,41 @@ bounds forbid; with the streaks as kept it is not read. As read: flakes 27.8, pe
 faint flakes 21.5.
 
 A rule taken from this night: a trial's numbers go through the room's own test file before the first read.
+
+## The sash's pale line at a pane's head and foot (Decision (438) point 1)
+
+Dec 14, about 10:45 to 11:06 PM MT. The line at a pane's left, foot and head was one colour. The approved's is
+strong down the left side alone. Now the head's strip and the foot's keep a share of the left line's light
+(`sash.edge.keeps`, head 0.3, foot 0.45). A strip's mark in the paint's mesh is 3 less its share and the paint's
+text reads the share as 3 less the mark: one changed line of the text, no new uniform, rows 250.
+
+MEASURED by the read across bars (the peak in the 5 px next to a bar over the pane's inside, the middle of the
+bars), each ours a 1600 by 893 picture at look all, which the tool enlarges to 2752 wide before it measures:
+
+| state | boxes | head | foot | left |
+| --- | --- | --- | --- | --- |
+| the approved: S1e, S1-out, S1-bare | 12 | 1.65, 1.84, 2.00 | 2.70, 1.77, 2.89 | 8.23, 8.40, 8.74 |
+| the bars | | 1.4 to 2.4 | 1.7 to 3.1 | within a tenth of 7.77 |
+| first view, lit, before the flakes' mend | 12 | 8.31 | 4.90 | 7.77 |
+| first view, lit, now | 12 | 1.98 | 2.64 | 7.84 |
+| first view, lamps out, before (aefd4b9) | 12 | 8.13 | 6.24 | 7.89 |
+| first view, lamps out, now | 12 | 2.00 | 2.64 | 7.89 |
+| first view, tree dark, now | 12 | 2.00 | 2.64 | 7.89 |
+| Low, lit, before (aefd4b9) | 16 | 6.43 | 7.90 | 6.89 |
+| Low, lit, now | 16 | 1.85 | 3.23 | 6.89 |
+| Medium, lit, before (aefd4b9) | 16 | 6.43 | 7.90 | 6.89 |
+| Medium, lit, now | 16 | 1.85 | 3.23 | 6.89 |
+
+The three bars are held at the first view. The left side moved from 7.77 to 7.84 with the flakes' mend, not with
+this one (read at the head's share of 0.27 on the new flakes: 7.84). At Low and Medium, the live page's own frame
+with sixteen whole panes, the foot reads 3.23, over the first view's bar of 3.1; the bar was named at the first
+view and no share was set by the Low picture. The head's share took four reads: 0.22 gave 1.45, 0.27 gave 1.51,
+0.32 gave 2.19, 0.3 gave 1.98. The line's peak does not follow its share evenly: the page's tone makes a faint
+line fainter than its share (REASONED from the reads, about the share to the power 1.2).
+THE PROOF: with both shares at 1 the first view's picture is the same file to the byte as the head before
+(aefd4b9), MEASURED by a compare of the two files.
+NOT run: tree dark before at this frame; the closest view; the frame's time (no draw, no triangle, no read added).
+
+The views tool's stop under `--level` stood at 15 s and bit three times this night on a busy machine (the tree
+at rest only after six frames of the page, a frame near 4 s at a load of 3.8 on 2 processors). It stands at 60 s
+now, the rest's own rule unchanged (Decision (400) point 4).
