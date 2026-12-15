@@ -243,3 +243,34 @@ The last drawing is taken and the flame is closed. Not reached, told once, for t
 
 A rule for every gate from here ((246) point 4): a line that fails, by number or by eye, goes in a short mail
 first (the line, its picture, the mend); the mend goes on in private and stands only by the lead's word.
+
+## The flame's white body (Decision (472)): the kept bars set beside the head, before any trial
+
+Dec 15, 2:42 to 2:45 AM MT, head 341d300's build, the hero's own lens 1600 by 893, lit at the five moments and
+with the lamps out at 0, 1.4 and 2.8 s. Nothing is changed yet. All MEASURED.
+
+THE KEPT BARS' BOX NO LONGER FITS THE FRAME. The script that took read 15 gives read 15's numbers again on read
+15's own frames (0.63 0.62 0.40 0.57 0.54; upright 0.47 0.32 0.25 0.30 0.36; points 6 7 6 5 6), so the script
+is the same. But the hero's frame has moved since read 15: the flame's body stood at columns 421 to 503 and
+rows 569 to 687, and stands now at columns 377 to 465 and rows 561 to 688, so 44 dots further left and 7%
+larger. The script's box (columns 405 to 560) cuts today's body at its left. The box is laid again by the
+body's own move and growth: columns 360 to 526, rows 509 to 670.
+
+| the kept bar (lit, five moments, body over 0.7) | read 15, kept | head 341d300, old box (cut, no read) | head 341d300, the box laid again |
+| --- | --- | --- | --- |
+| breadth over free height: middle 0.45 to 0.70, none under 0.36 | 0.63 0.62 0.40 0.57 0.54, middle 0.57 | 0.43 0.55 0.45 0.36 0.50 | 0.50 0.50 0.31 0.43 0.56, middle 0.50, ONE UNDER 0.36 (1.4 s) |
+| the same over 0.5: middle over 0.42 | 0.65 0.62 0.33 0.50 0.50, middle 0.50 | | 0.71 0.75 0.24 0.50 0.50, middle 0.50 |
+| upright: middle 0.28 to 0.46, none over 0.52 | 0.47 0.32 0.25 0.30 0.36, middle 0.32 | 0.28 0.19 0.20 0.24 0.18 | 0.45 0.32 0.22 0.30 0.36, middle 0.32 |
+| the same over 0.5: middle under 0.55 | 0.39 0.22 0.33 0.31 0.33 | | 0.40 0.24 0.33 0.35 0.30, middle 0.33 |
+| points: middle 6 or more, none under 4 | 6 7 6 5 6 | 6 5 4 5 7 | 7 7 5 6 8, middle 7 |
+| the body's area, dots | 4704 4534 4400 4573 4931 | | 5561 5389 5214 5441 5881 |
+| lamps out, breadth over free height at 0 s: 0.12 or more | 0.21 (0.21 and 0.24 at 1.4 and 2.8 s) | | 0.31 (0.19 and 0.19) |
+
+So one kept line fails on the head as it stands, before the drawing: the breadth over free height at 1.4 s is
+0.31, under 0.36.
+
+The two measures of (459) point 6 (the opening's box of the present frame), lit at 0, 0.7, 1.4, 2.1, 2.8 s:
+white 11.0 10.8 10.4 11.0 11.7% of the opening (S1e 6.8%); near colourless 61 60 66 73 67% of the flame (S1e
+43%). Lamps out at 0, 1.4, 2.8 s: white 0.5 0.4 0.5% (S1-out 0.1%); near colourless 53 50 54% (S1-out 20%).
+The logs' box: lit near black 5.4 5.5 5.5 5.4 5.5%, middle 0.0566 0.0583 0.0546 0.0536 0.0540; lamps out near
+black 34.1%, middle 0.0137.
