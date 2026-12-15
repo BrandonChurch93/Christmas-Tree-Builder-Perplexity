@@ -959,6 +959,12 @@ export const lookSettings = {
      * last along it), and none is shorter than `least`.
      * A level that asks less detail than `lowBelow` (Low asks 0.173, Medium 0.46) draws the share `lowShare` of
      * them, the same ones at every look: no place rests on them, so the levels may differ here.
+     * In a near picture the added shoots are ranked apart from the tree's own, nearest first, against `caps`: how
+     * many of them are drawn at the full make at most, how many at the lighter make or better, how many as thin
+     * needles; the rest are far cards. So an added shoot never takes the make from a shoot of the tree's own, which
+     * holds the make it holds with no shoot added, at any eye (decision (542), point 4; at film frame 599 the
+     * shoot that bears the hook lost its three buds to them). None is full: a full shoot is 10,476 triangles, a
+     * lighter one 664, a thin one 122, a card 12, so the caps cost 53,500 triangles at most in one pass.
      * DRAWN three times at the first view with 800 bulbs, the bead string off (2880 by 1800, High). How far the
      * strokes run one way, over rounds of 4, 8 and 16 px: the fir as it stands .373 .265 .186, the approved
      * picture .313 .215 .134. The share of black in 100: 4.9 and 4.2. The lamps that count: 130 and 171.
@@ -970,7 +976,7 @@ export const lookSettings = {
      *      62,332 triangles more at High, 54,223 at Medium, 22,658 at Low on one tool, no draw call more.
      * The dark and the lamps fall with the metres of needle added, whatever the turn: about 300 m is the most.
      */
-    twiglet: { from: 0.07, clear: 0.03, step: 0.04, most: 3, lean: 55, leanWide: 15, roll: 0, rollWide: 90, long: [0.26, 0.2] as readonly [number, number], least: 0.018, lowBelow: 0.3, lowShare: 0.5 },
+    twiglet: { from: 0.07, clear: 0.03, step: 0.04, most: 3, lean: 55, leanWide: 15, roll: 0, rollWide: 90, long: [0.26, 0.2] as readonly [number, number], least: 0.018, lowBelow: 0.3, lowShare: 0.5, caps: [0, 50, 190] as readonly [number, number, number] },
     /**
      * Long shoots with shorter needles (the look word `slim`, a trial, off and not under the word all; decision
      * (528), point 3). Beside the lit lamps a long shoot of the lower limbs reads as a broad feather and a bough
@@ -983,8 +989,13 @@ export const lookSettings = {
      * the dark and the lamps the tufts took (first view, 800 bulbs: black 4.9 in 100 as it stands, 3.5 with the
      * tufts alone, 4.7 with both; lamps that count 130, 122, 135). Only the tree's own shoots take it: a room's
      * greens are drawn as they were with the word on (decision (535), point 3).
+     * A level that asks less detail than `offBelow` (Low asks 0.173, Medium 0.46) does not take the word: its
+     * needles are whole and none of the added shoots is drawn or counted, so Low with the word is Low without it,
+     * to the pixel (decision (541), point 2). On a phone at Low the word made the lamp wider against the laptop's
+     * than the bar of (492), point 5 allows (15.4 against 10.0 in 1000 of the fir, 1.54 times; the bar is 1.5).
+     * What Low still pays with the word: the added shoots are made and held, not drawn.
      */
-    slim: { from: 0.07, to: 0.14, share: 0.5 },
+    slim: { from: 0.07, to: 0.14, share: 0.5, offBelow: 0.3 },
     forked: true,
     /**
      * How the forked fir chooses its hang points (kit/REQUESTS.md, row 97): the places with the most free air before

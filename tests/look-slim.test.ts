@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
-import { addedShoots, buildFirShoots, buildFraserTwigs, drawnTwigs } from '../src/world/tree/fraser';
+import { addedShoots, buildFirShoots, buildFraserTwigs, drawnTwigs, LEVEL_FULL, LEVEL_MID, LEVEL_NONE, LEVEL_THIN, slimAt, sortTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
 const WORDS = ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const;
@@ -50,6 +50,32 @@ const drawnOf = (built: ReturnType<typeof buildFraserTwigs>): THREE.ShaderMateri
   const list = [...found];
   built.dispose();
   return list;
+};
+
+/** One picture of a built fir at a level's detail: every batch it draws, with the shoots of it in their order and the switch of the word. */
+const pictureOf = (built: ReturnType<typeof buildFraserTwigs>, detail: number, topperFoot: number | null): { card: boolean; shoots: number[]; slim: number }[] => {
+  built.mesh.updateMatrixWorld(true);
+  built.setDetail(detail);
+  built.setTopperFoot(topperFoot);
+  const out: { card: boolean; shoots: number[]; slim: number }[] = [];
+  const renderer = {
+    info: { autoReset: true },
+    getRenderTarget: () => null,
+    setRenderTarget: () => undefined,
+    getDrawingBufferSize: (v: THREE.Vector2) => v.set(1920, 1080),
+    getContextAttributes: () => ({ antialias: false }),
+    render: () => undefined,
+    renderBufferDirect: (_c: unknown, _s: unknown, geometry: THREE.InstancedBufferGeometry, material: THREE.ShaderMaterial) => {
+      const list = (material.uniforms.tList!.value as THREE.DataTexture).image.data as unknown as Float32Array;
+      out.push({ card: material.defines?.CARD !== undefined, shoots: Array.from(list.subarray(0, geometry.instanceCount)), slim: material.uniforms.uSlim!.value as number });
+    },
+  } as unknown as THREE.WebGLRenderer;
+  const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
+  camera.position.set(0.5, 1.9, 1.8);
+  camera.lookAt(0, 1.9, 0);
+  camera.updateMatrixWorld(true);
+  built.mesh.onBeforeRender(renderer, new THREE.Scene(), camera, built.mesh.geometry, built.mesh.material as THREE.Material, null as never);
+  return out;
 };
 
 /** A room's greens of the fir's own shoots, as a room hands them to buildFirShoots: shoots from 0.09 to 0.17 m, near and far. */
@@ -116,7 +142,7 @@ describe('the look word slim', () => {
     const block = shader.slice(from, shader.indexOf('#endif', from));
     const lines = block.split('\n').map((line) => line.trim()).filter((line) => line.length > 0 && !line.startsWith('//') && !line.startsWith('#'));
     // One line: kinds 0 and 1 are needles, 2 the stem, 3 the bud, 4 the far card; it writes `wide` and nothing else.
-    expect(lines).toEqual(['if (aKind < 1.5 || aKind > 3.5) wide *= mix(1.0, LONG_SLIM.z, smoothstep(LONG_SLIM.x, LONG_SLIM.y, a.w));']);
+    expect(lines).toEqual(['if (uSlim > 0.5 && (aKind < 1.5 || aKind > 3.5)) wide *= mix(1.0, LONG_SLIM.z, smoothstep(LONG_SLIM.x, LONG_SLIM.y, a.w));']);
     // Along the shoot a vertex stands by the shoot's own length (`size`), which the switch does not write.
     expect(block).not.toMatch(/\bsize\s*[*+\-/]?=/);
   });
@@ -136,6 +162,97 @@ describe('the look word slim', () => {
     expect(on.trianglesFar - off.trianglesFar).toBe(added * on.perTwig[2]);
     // The fir's far cards stay under the bar tests/look-fraser.test.ts holds for them.
     expect(on.trianglesFar).toBeLessThan(315000);
+  });
+
+  it('is not taken by a level that asks little detail: Low with the word draws the shoots of Low without it, each at its make, and the switch is off', () => {
+    const S = lookSettings.fraser.slim;
+    // Low asks 0.173 and Medium 0.46 (src/scenes/levels.ts): the mark stands between them.
+    expect(slimAt(0.173)).toBe(false);
+    expect(slimAt(0.46)).toBe(true);
+    expect(slimAt(1)).toBe(true);
+    expect(S.offBelow).toBeGreaterThan(0.173);
+    expect(S.offBelow).toBeLessThan(0.46);
+    const tree = grown(false);
+    const added = addedShoots(tree).length / TWIG_FLOATS;
+    const first = drawnTwigs(tree).length / TWIG_FLOATS;
+    // With a topper on the tree and with none: a topper's tuft stands after the added shoots in the list.
+    for (const topper of [null, tree.height - 0.2]) {
+      const off = buildFraserTwigs(tree, config.seed);
+      const offLow = pictureOf(off, 0.173, topper);
+      off.dispose();
+      setLook('slim', true);
+      const on = buildFraserTwigs(tree, config.seed);
+      const onLow = pictureOf(on, 0.173, topper);
+      const onMedium = pictureOf(on, 0.46, topper);
+      on.dispose();
+      setLook('slim', false);
+      expect(offLow.reduce((sum, b) => sum + b.shoots.length, 0)).toBeGreaterThan(1000);
+      // No added shoot is drawn at Low; a shoot of the tuft is the shoot it is without the word, its number moved on by the added ones.
+      const back = onLow.map((b) => ({ card: b.card, shoots: b.shoots.map((i) => (i >= first + added ? i - added : i)) }));
+      expect(onLow.every((b) => b.shoots.every((i) => i < first || i >= first + added))).toBe(true);
+      expect(back).toEqual(offLow.map((b) => ({ card: b.card, shoots: b.shoots })));
+      if (topper !== null) expect(onLow.some((b) => b.shoots.some((i) => i >= first + added))).toBe(true);
+      // The needles are whole at Low and shorter at Medium.
+      expect(onLow.every((b) => b.slim === 0)).toBe(true);
+      expect(onMedium.every((b) => b.slim === 1)).toBe(true);
+      expect(onMedium.some((b) => b.shoots.some((i) => i >= first && i < first + added))).toBe(true);
+    }
+  });
+
+  it('tells a twig after the added shoots by the number it has without them: a topper\'s tuft keeps its variants and its tints', () => {
+    const tree = grown(true);
+    const m = drawn(tree)[0]!;
+    expect(m.defines?.ADDED_SHOOTS).toBe('');
+    const added = addedShoots(tree).length / TWIG_FLOATS;
+    const first = drawnTwigs(tree).length / TWIG_FLOATS;
+    expect((m.uniforms.uAdded!.value as THREE.Vector2).toArray()).toEqual([first, first + added]);
+    const shader = m.vertexShader;
+    expect(shader).toContain('uint no = uint(id >= uAdded.y ? id - (uAdded.y - uAdded.x) : id);');
+    // Nothing of a twig's own chance is read from its place in the list.
+    expect(shader).not.toMatch(/hash\(uint\(id\)/);
+    setLook('slim', false);
+    for (const off of drawn(tree)) expect(off.defines?.ADDED_SHOOTS).toBeUndefined();
+  });
+
+  it('takes no make from a shoot of the tree\'s own: those are ranked alone against the caps as they stand, the added ones after them against their own', () => {
+    const tree = grown(false);
+    const own = drawnTwigs(tree);
+    const more = addedShoots(tree);
+    const n = own.length / TWIG_FLOATS;
+    const count = n + more.length / TWIG_FLOATS;
+    const both = new Float32Array(own.length + more.length);
+    both.set(own);
+    both.set(more, own.length);
+    const F = lookSettings.fraser;
+    const caps = F.twiglet.caps;
+    expect(caps[0]).toBe(0);
+    const tally = (levels: Uint8Array, from: number, to: number): number[] => {
+      const t = [0, 0, 0, 0, 0];
+      for (let i = from; i < to; i += 1) t[levels[i]!]! += 1;
+      return t;
+    };
+    let capsMet = false;
+    // Eyes near a bough, at a limb's tip, inside the crown and across the room; a small picture and a very large one.
+    for (const eye of [[0.4, 1.6, 1.1], [0.2, 1.2, 0.7], [0.05, 2.0, 0.3], [0, 1.2, 3]] as const) {
+      for (const px of [2000, 1e6]) {
+        for (const detail of [1, 0.46]) {
+          const off = sortTwigs(own, n, eye, px, new Uint8Array(n), detail);
+          const on = sortTwigs(both, count, eye, px, new Uint8Array(count), detail, undefined, [n, count]);
+          expect(Array.from(on.subarray(0, n))).toEqual(Array.from(off));
+          const keep = F.detailLeast + (1 - F.detailLeast) * detail;
+          const t = tally(on, n, count);
+          expect(t[LEVEL_FULL]).toBe(0);
+          expect(t[LEVEL_MID]).toBeLessThanOrEqual(Math.round(caps[1] * keep));
+          expect(t[LEVEL_THIN]).toBeLessThanOrEqual(Math.round(caps[2] * keep));
+          if (t[LEVEL_MID] === Math.round(caps[1] * keep) && t[LEVEL_THIN] === Math.round(caps[2] * keep)) capsMet = true;
+          // Where none is asked none is drawn, and the tree's own are still as they were.
+          const none = sortTwigs(both, count, eye, px, new Uint8Array(count), detail, undefined, [n, count], false);
+          expect(Array.from(none.subarray(0, n))).toEqual(Array.from(off));
+          expect(tally(none, n, count)[LEVEL_NONE]).toBe(count - n);
+        }
+      }
+    }
+    expect(capsMet).toBe(true);
   });
 
   it('is for the tree\'s own shoots alone: a room\'s greens are drawn as they were with the word on', () => {

@@ -32,6 +32,12 @@ uniform float uKeepNeedles;
 uniform vec4 uThin; // between which two heights the needles of a shoot grow shorter, to what share, and the share the leader's own keep
 uniform float uLeaderKeeps; // the share of its needles the leader keeps: under 1 they stand sparse and the pale stem shows between them
 uniform float uTopperFoot; // where a topper's sleeve begins, in metres over the tree's foot
+#ifdef ADDED_SHOOTS
+uniform ivec2 uAdded; // the added shoots of the look words twiglet and slim: the number of the first, and of the first twig after them
+#endif
+#ifdef LONG_SLIM
+uniform float uSlim; // 1 where the level draws the look word slim, 0 where it does not (a level under lookSettings.fraser.slim.offBelow)
+#endif
 uniform vec2 uRoundTop; // between which two heights a shoot's needles come to stand all round its stem
 uniform vec3 uTuft; // the tuft under a topper: the number of its first twig, of the first that is needles with no stem, and of the first that is another twig laid again
 uniform vec2 uTuftRoom; // the room about the leader's line a sleeve needs, and how far past the sleeve's foot a needle may stand outside it
@@ -61,6 +67,13 @@ float hash(uint x) {
 }
 void main() {
   int id = int(texelFetch(tList, ivec2(gl_InstanceID % ${ROW}, gl_InstanceID / ${ROW}), 0).r + 0.5);
+#ifdef ADDED_SHOOTS
+  // The added shoots (the look words twiglet and slim) stand in the list before a topper's tuft. A twig after them
+  // is told from its fellows by the number it has without them, so the tuft is drawn the same with the word.
+  uint no = uint(id >= uAdded.y ? id - (uAdded.y - uAdded.x) : id);
+#else
+  uint no = uint(id);
+#endif
   vec4 a = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4, id / ${ROW}), 0);
   vec4 b = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 1, id / ${ROW}), 0);
   vec3 dir = b.xyz;
@@ -69,7 +82,7 @@ void main() {
   // about the stem by its own number, so the needles stand out from it all round and not to one side.
   float leader = dot(a.xz, a.xz) < 1e-6 ? 1.0 : 0.0;
   if (leader > 0.5 && uLeaderKeeps < 1.0) {
-    float turned = 6.2831853 * hash(uint(id) + 331u);
+    float turned = 6.2831853 * hash(no + 331u);
     vec3 round_ = vec3(cos(turned), 0.0, sin(turned));
     level = normalize(round_ - dir * dot(round_, dir));
   }
@@ -86,7 +99,8 @@ void main() {
   // The look word slim, a trial: a long shoot carries shorter needles (from which length, to which, and the share).
   // Only its needles and its far card: the stem and the bud (kinds 2 and 3) keep their line, length and thickness,
   // so the wood under a hook, a lamp or a bead rest is drawn as it was.
-  if (aKind < 1.5 || aKind > 3.5) wide *= mix(1.0, LONG_SLIM.z, smoothstep(LONG_SLIM.x, LONG_SLIM.y, a.w));
+  // A level that asks little detail (Low) does not take the word: there the needles are whole, to the pixel (decision (541)).
+  if (uSlim > 0.5 && (aKind < 1.5 || aKind > 3.5)) wide *= mix(1.0, LONG_SLIM.z, smoothstep(LONG_SLIM.x, LONG_SLIM.y, a.w));
 #endif
   vLeader = leader;
 #ifdef YOUNG_STEM
@@ -107,7 +121,7 @@ void main() {
   if (roundTop > 0.0 && aKind < 3.5) placed.z -= float(ONE_STEM) * aFoot * aFoot / uModelLength * roundTop;
 #endif
   if (roundTop > 0.0 && aKind < 1.5) {
-    float turned = 6.2831853 * fract(aNeedle.w * 61.0 + hash(uint(id) + 517u)) * roundTop;
+    float turned = 6.2831853 * fract(aNeedle.w * 61.0 + hash(no + 517u)) * roundTop;
     mat2 about = mat2(cos(turned), sin(turned), -sin(turned), cos(turned));
     placed.xz = about * placed.xz;
     faced.xz = about * faced.xz;
@@ -142,7 +156,7 @@ void main() {
   vKind = aKind;
   // The last number of a twig holds how far out in the crown it is, and 2 more when it stands at a limb's tip.
   float tipTwig = step(1.5, b.w);
-  vTwig = vec3(tipTwig, hash(uint(id)), hash(uint(id) + 977u));
+  vTwig = vec3(tipTwig, hash(no), hash(no + 977u));
   // The crown's own shade at this twig: what the twigs between it and each light let through, and how much of
   // the sky it sees at its base and at its tip.
   vLit = texelFetch(tTwigs, ivec2((id % ${ROW}) * 4 + 2, id / ${ROW}), 0);
@@ -1157,8 +1171,13 @@ export function drawnTwigs(tree: GrownTree, forked = fraserForks()): Float32Arra
  * between it and the camera than the look settings say is a card, since nothing of its needles can be seen.
  * The nearest twigs come first, and three caps keep the cost of a close frame in bounds: past each cap a twig steps
  * down one make of needles, and only past the last does it become a card. `detail` is the level's ask, 0 to 1.
+ * `added` names the shoots the drawing adds (the look words `twiglet` and `slim`; from which number, to before
+ * which). They never stand among the tree's own: those are ranked first and alone, against the caps as they stand,
+ * so each holds the very make it holds with no shoot added, at any eye (decision (542), point 4). The added ones
+ * are ranked after them against caps of their own (the look settings' fraser.twiglet.caps), none at the full make.
+ * With `addedDrawn` false none of them is drawn.
  */
-export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView): Uint8Array {
+export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true): Uint8Array {
   const F = lookSettings.fraser;
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
@@ -1171,11 +1190,14 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   const sx = m ? exact.hypot(m[0]!, m[4]!, m[8]!) : 0;
   const sy = m ? exact.hypot(m[1]!, m[5]!, m[9]!) : 0;
   const near: { i: number; d: number }[] = [];
+  const nearAdded: { i: number; d: number }[] = [];
   for (let i = 0; i < count; i += 1) {
     const o = i * TWIG_FLOATS;
     const half = twigs[o + 6]! / 2;
-    // A spray with no length (deep inside the crown, where a fir is bare) is not drawn.
-    if (half === 0) {
+    // A spray with no length (deep inside the crown, where a fir is bare) is not drawn. Nor is an added shoot
+    // where none is asked.
+    const isAdded = i >= added[0] && i < added[1];
+    if (half === 0 || (isAdded && !addedDrawn)) {
       out[i] = LEVEL_NONE;
       continue;
     }
@@ -1207,7 +1229,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
       if ((d * inside) / 5 > F.hiddenPast) level = LEVEL_CARD;
     }
     out[i] = level;
-    if (level !== LEVEL_CARD) near.push({ i, d });
+    if (level !== LEVEL_CARD) (isAdded ? nearAdded : near).push({ i, d });
   }
   near.sort((a, b) => a.d - b.d || a.i - b.i);
   let full = 0;
@@ -1223,6 +1245,26 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
     else if (level === LEVEL_MID) mid += 1;
     else if (level === LEVEL_THIN) thin += 1;
     out[i] = level;
+  }
+  // The added shoots, nearest first, against their own caps: they take no place of the tree's own.
+  if (nearAdded.length > 0) {
+    const caps = F.twiglet.caps;
+    const most = [Math.round(caps[0] * keep), Math.round(caps[1] * keep), Math.round(caps[2] * keep)] as const;
+    nearAdded.sort((a, b) => a.d - b.d || a.i - b.i);
+    let fullAdded = 0;
+    let midAdded = 0;
+    let thinAdded = 0;
+    for (let k = 0; k < nearAdded.length; k += 1) {
+      const i = nearAdded[k]!.i;
+      let level = out[i]!;
+      if (level === LEVEL_FULL && fullAdded >= most[0]) level = LEVEL_MID;
+      if (level === LEVEL_MID && fullAdded + midAdded >= most[1]) level = LEVEL_THIN;
+      if (level === LEVEL_THIN && thinAdded >= most[2]) level = LEVEL_CARD;
+      if (level === LEVEL_FULL) fullAdded += 1;
+      else if (level === LEVEL_MID) midAdded += 1;
+      else if (level === LEVEL_THIN) thinAdded += 1;
+      out[i] = level;
+    }
   }
   return out;
 }
@@ -1488,6 +1530,11 @@ export function addedShoots(tree: GrownTree): Float32Array {
   return new Float32Array(out);
 }
 
+/** Whether a level of this detail draws the look word `slim`: Medium and High do, Low does not (decision (541), point 2). */
+export function slimAt(detail: number): boolean {
+  return detail >= lookSettings.fraser.slim.offBelow;
+}
+
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const grown = drawnTwigs(tree, forked);
@@ -1694,7 +1741,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // a shoot nothing is said of holds 0, as every twig of the tree does.
     if (lightOf && i < lightOf.length) data[i * 16 + 15] = 1 - Math.min(1, Math.max(0, lightOf[i]!));
     // Above `plainAbove` a twig is one shoot alone, as the open top of a fir has them.
-    variantOf[i] = y > plainAbove && F.plainVariants > 0 ? F.variants + (mix32(i + 1) % F.plainVariants) : mix32(i + 1) % F.variants;
+    // A twig after the added shoots (a topper's tuft) takes the variant it has without them.
+    const no = i >= added[1] ? i - (added[1] - added[0]) : i;
+    variantOf[i] = y > plainAbove && F.plainVariants > 0 ? F.variants + (mix32(no + 1) % F.plainVariants) : mix32(no + 1) % F.variants;
   }
   const twigTex = new THREE.DataTexture(data, ROW * 4, rows, THREE.RGBAFormat, THREE.FloatType);
   twigTex.needsUpdate = true;
@@ -1734,6 +1783,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uTuftRoom: { value: new THREE.Vector2(tuft[3], tuft[4]) },
     // No topper: the leader's twigs are whole.
     uTopperFoot: { value: NO_TOPPER },
+    // The look word slim: 1 where the level draws it. Read by the text only with the word (LONG_SLIM).
+    uSlim: { value: 1 },
+    // The added shoots' place in the list. Read by the text only where shoots are added (ADDED_SHOOTS).
+    uAdded: { value: new THREE.Vector2(added[0], added[1]) },
     uLeaderOver: { value: F.limbForks.thinTop.leaderOver },
     uCardStem: { value: grained ? v3(F.grainTrial.stem) : lookOn('midrib') ? v3(F.midrib.stem) : forkedLook ? v3(F.limbForks.stem) : v3(F.colour.stem).multiplyScalar(0.9) },
     uYoungStem: { value: new THREE.Vector2(young[0], young[1]) },
@@ -1810,7 +1863,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
@@ -1836,6 +1889,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const size = new THREE.Vector2();
   let key = '';
   let detail = 1;
+  const twigletAsked = lookOn('twiglet');
   const sort = (renderer: THREE.WebGLRenderer, camera: THREE.Camera): void => {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
@@ -1854,7 +1908,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     if (now === key) return;
     key = now;
     levels.fill(LEVEL_NONE, shown);
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view);
+    // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
+    // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
+    // the pixel (decision (541), point 2).
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked));
     // The look word `twiglet`: a level that asks little detail draws a share of the added shoots, the same ones always.
     if (added[0] < added[1] && detail < F.twiglet.lowBelow) {
       for (let i = added[0]; i < added[1] && i < shown; i += 1) if (hash01(i, 0, 1229) >= F.twiglet.lowShare) levels[i] = LEVEL_NONE;
@@ -2026,6 +2083,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     },
     setDetail(next) {
       detail = next;
+      shared.uSlim.value = slimAt(next) ? 1 : 0;
       pool.setDetail(next);
     },
     dispose() {
