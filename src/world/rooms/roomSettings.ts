@@ -1767,8 +1767,11 @@ export const roomSettings = {
          * through the space and pressed flat, the bright coals lie in layers, across the bed from any side, as
          * the approved has them. share: the slow noise's share of the level. spread: how far it is spread about
          * its middle, so that it runs the range a lump's own number does. grain: its turns to the metre along
-         * the floor. rise: how many times closer its turns lie upward. A constant of the text (COAL_DRIFT). */
-        drift: { share: 0.9, spread: 1.8, grain: 55, rise: 1.6 },
+         * the floor. rise: how many times closer its turns lie upward. A constant of the text (COAL_DRIFT).
+         * The share stood at 0.9 and the bed read soft, blots where the approved has small hard points. At 0.8
+         * the lump's own number has twice the say and the step holds under its bar at the worst of four moments
+         * (0.494 lit against 0.50, MEASURED at the hero lens); at 0.75 it passes the bar (0.512), so 0.8. */
+        drift: { share: 0.8, spread: 1.8, grain: 55, rise: 1.6 },
         /** With the lamps out the coals keep this share of their evening glow (the bed and the logs' undersides,
          * as drawn; the fire's light sinks further, layers.fire.lowWithLampsOut). */
         low: 0.9,

@@ -48,7 +48,7 @@ describe('the coals\' bed', () => {
     expect(bed.glow).toBe(1.05);
     // The lumps stay: 200 to the metre, 5 mm across.
     expect(bed.grain).toBe(200);
-    expect(bed.drift).toEqual({ share: 0.9, spread: 1.8, grain: 55, rise: 1.6 });
+    expect(bed.drift).toEqual({ share: 0.8, spread: 1.8, grain: 55, rise: 1.6 });
   });
 
   it('is a dull red bed with points: a middle coal glows at under a quarter of a high one', () => {
