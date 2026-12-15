@@ -7,6 +7,19 @@
     <link rel="icon" href="data:," />
     <title>Christmas Tree Builder</title>
     <meta name="description" content="Decorate Your Tree. Choose a tree, string the lights, hang the ornaments, pick a room and take a photo." />
+    <!-- Heard from the start: a file of the page that fails to come before the first lines in the body listen. A style
+         sheet in the head holds those lines back until it has come or failed, so its failure, and a quick failure of
+         the script beside it, is told before they run. It cannot be told afterwards by looking at the link: in one
+         browser a failed link bears an empty sheet (SEEN Dec 15, 2:56 PM MT). Kept here, read there: a script and a
+         style sheet, nothing else; a face asked for ahead, a picture or an icon is not kept, and the faces' sheet
+         is passed by where it is read (DECISION (613) 3, Dec 15). -->
+    <script id="early">
+      window.__ctbFailed = [];
+      addEventListener('error', function (e) {
+        var t = e.target;
+        if (window.__ctbFailed && t && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) window.__ctbFailed.push(t);
+      }, true);
+    </script>
     <!-- The four faces the preloader's words are drawn in, asked for beside the script (src/ui/ui.css: .ld h1, .ld .pct, .ld .ov and .ld .st, #loader .tip). -->
     <link rel="preload" href="./fonts/Boska-300.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./fonts/Satoshi-300.woff2" as="font" type="font/woff2" crossorigin />
@@ -117,12 +130,12 @@
         };
         addEventListener('error', drop, true);
         addEventListener('unhandledrejection', drop);
-        // A style sheet named above these lines has come or failed by now: the browser holds these lines back for it,
-        // so its failure was told before anyone here listened. One that failed has no sheet, and is heard here.
-        var links = document.querySelectorAll('link[rel="stylesheet"]');
-        for (var i = 0; i < links.length; i += 1) {
-          if (!links[i].sheet && (!links[i].media || links[i].media === 'all')) drop({ target: links[i] });
-        }
+        // What failed before these lines listened was kept by the lines in the head (the script "early"): a style
+        // sheet named in the head holds these lines back until it has come or failed. It is heard now, in the order
+        // it failed, by the same rule; and the keeping ends.
+        var early = window.__ctbFailed || [];
+        window.__ctbFailed = null;
+        for (var i = 0; i < early.length; i += 1) drop({ target: early[i] });
       })();
     </script>
     <div id="note"></div>

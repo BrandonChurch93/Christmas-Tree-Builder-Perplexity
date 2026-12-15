@@ -50,7 +50,7 @@ interface Store {
 
 /** Runs the page's first lines on a made up page: the address after the question mark, the window, the fonts, and
  *  the tab's own store, which a visit keeps from one loading of the page to the next. */
-function run(search: string, width: number, height: number, fonts?: { load(font: string): Promise<unknown> }, store?: Store, noteRead = true, links: readonly object[] = []) {
+function run(search: string, width: number, height: number, fonts?: { load(font: string): Promise<unknown> }, store?: Store, noteRead = true, early?: readonly object[]) {
   const full = strandHtml('full');
   const phone = strandHtml('phone');
   const els: Record<string, Fake> = {
@@ -73,9 +73,9 @@ function run(search: string, width: number, height: number, fonts?: { load(font:
   const root = { style: {} as Record<string, string> };
   const heard: Record<string, (e?: unknown) => void> = {};
   const dropped: string[] = [];
-  const win = store ? { sessionStorage: store } : {};
-  // `links`: the style sheets the page names above its first lines, as they stand when those lines run.
-  const doc = { getElementById: (id: string) => (id === 'note' ? (read.note ? note : null) : els[id]), querySelectorAll: () => links, documentElement: root, fonts };
+  // `early`: what the lines in the head kept, the files that failed before these lines listened.
+  const win: { sessionStorage?: Store; __ctbFailed?: readonly object[] | null } = { ...(store ? { sessionStorage: store } : {}), ...(early ? { __ctbFailed: early } : {}) };
+  const doc = { getElementById: (id: string) => (id === 'note' ? (read.note ? note : null) : els[id]), documentElement: root, fonts };
   new Function('document', 'location', 'innerWidth', 'innerHeight', 'addEventListener', 'removeEventListener', 'window', 'setTimeout', first)(
     doc,
     { search, reload: () => { loads += 1; } },
@@ -323,31 +323,79 @@ describe('the preloader that stands in index.html', () => {
     expect(page.note.textContent).toBe(LINE);
   });
   // DECISION (600) 3 (b), Dec 15, the three debts of the rule above.
-  it('hears a style sheet of the page that failed before its first lines ran: it stands above them with no sheet', () => {
+  it('hears a file of the page that failed before its first lines ran: the lines in the head kept it', () => {
     // The built page names its style sheet in the head. The browser holds the first lines back until it has come or
-    // failed, so the failure is told before they listen (SEEN Dec 15, 1:13 PM MT). By then a sheet that failed has none.
+    // failed, so the failure is told before they listen (SEEN Dec 15, 1:13 PM MT). Looking at the link afterwards
+    // does not tell it: in one browser a failed link bears an empty sheet (SEEN Dec 15, 2:56 PM MT).
     const store = tabStore();
-    const gone = { ...SHEET, sheet: null };
     for (const nth of [1, 2]) {
-      const page = run('', 1440, 900, undefined, store, true, [gone]);
+      const page = run('', 1440, 900, undefined, store, true, [SHEET]);
       expect([page.timers.map((t) => t.ms), page.app.isConnected, page.note.textContent, store.kept.get('ctb-again')]).toEqual([[2000], true, '', String(nth)]);
+      // The keeping ends when it is read.
+      expect(page.win.__ctbFailed).toBeNull();
     }
     // The count is spent: the line, and the preloader is left as the rule for a sheet leaves it.
-    const spent = run('', 1440, 900, undefined, store, true, [gone]);
+    const spent = run('', 1440, 900, undefined, store, true, [SHEET]);
     expect([spent.timers.length, spent.loads(), spent.app.isConnected, spent.note.textContent]).toEqual([0, 0, true, LINE]);
-    // Not heard: a sheet that came; the faces' sheet; a sheet for another medium, which holds no line back and may
-    // still be on its way; and nothing at all on a page that names no sheet of its own (the page as it is written).
+    // The script that failed early is heard the same way, once, though the sheet failed beside it.
+    const both = tabStore();
+    const two = run('', 1440, 900, undefined, both, true, [SCRIPT, SHEET]);
+    expect([two.timers.map((t) => t.ms), both.kept.get('ctb-again')]).toEqual([[2000], '1']);
+    // Where the count cannot be kept the page does not come again at all: the line at the first coming, no timer.
+    for (const shut of [undefined, { getItem: () => { throw new Error('refused'); }, setItem: () => { throw new Error('refused'); } } as Store]) {
+      const page = run('', 390, 844, undefined, shut, true, [SHEET]);
+      expect([page.timers.length, page.loads(), page.app.isConnected, page.note.textContent]).toEqual([0, 0, true, LINE]);
+    }
+    // Not heard, DECISION (613) 3 (a): the faces' sheet, a face asked for ahead, a picture, though each was kept or
+    // handed in: no count begun, no line. Nor where nothing was kept, nor on a page with no lines in the head at all.
     const fine = tabStore();
     const others = [
-      { ...SHEET, sheet: {} },
-      { tagName: 'LINK', rel: 'stylesheet', href: 'https://tree.example/fonts/fonts.css', sheet: null },
-      { ...SHEET, sheet: null, media: 'print' },
+      { tagName: 'LINK', rel: 'stylesheet', href: 'https://tree.example/fonts/fonts.css' },
+      { tagName: 'LINK', rel: 'preload', href: 'https://tree.example/fonts/Boska-300.woff2' },
+      { tagName: 'IMG' },
     ];
-    for (const page of [run('', 1440, 900, undefined, fine, true, others), run('', 1440, 900, undefined, fine)]) {
+    for (const page of [run('', 1440, 900, undefined, fine, true, others), run('', 1440, 900, undefined, fine, true, []), run('', 1440, 900, undefined, fine)]) {
       expect([page.timers.length, page.app.isConnected, page.note.textContent, fine.kept.size]).toEqual([0, true, '', 0]);
     }
-    // It is asked after the listening has begun, so no failure falls between the two.
-    expect(first.indexOf("document.querySelectorAll('link[rel=\"stylesheet\"]')")).toBeGreaterThan(first.indexOf("addEventListener('error', drop, true)"));
+    // It is read after the listening has begun, so no failure falls between the two.
+    expect(first.indexOf('window.__ctbFailed')).toBeGreaterThan(first.indexOf("addEventListener('error', drop, true)"));
+  });
+  it('keeps in the head what fails to come, from before the first style sheet and the script are named', () => {
+    const head = html.slice(0, html.indexOf('</head>'));
+    const early = /<script id="early">\n([\s\S]*?)<\/script>/.exec(head)?.[1] ?? '';
+    expect(early).not.toBe('');
+    // Above every style sheet and every script the head names; what the build adds comes last in the head (READ in
+    // the built page), so it stands above the page's own sheet and script too.
+    const at = head.indexOf('<script id="early">');
+    for (const m of head.matchAll(/<link rel="stylesheet"|<script /g)) expect(m.index === at || m.index! > at).toBe(true);
+    expect(head.indexOf('<link rel="stylesheet"')).toBeGreaterThan(at);
+    // Run on a made up window. It keeps nothing more once the first lines have read it.
+    const win: { __ctbFailed?: unknown[] | null } = {};
+    const heard: { name: string; fn: (e: unknown) => void; capture: unknown }[] = [];
+    new Function('window', 'addEventListener', early)(win, (name: string, fn: (e: unknown) => void, capture: unknown) => {
+      heard.push({ name, fn, capture });
+    });
+    expect(heard.map((h) => [h.name, h.capture])).toEqual([['error', true]]);
+    expect(win.__ctbFailed).toEqual([]);
+    // It keeps a style sheet and a script that failed, in their order, and nothing else: not a face asked for
+    // ahead, not a picture, not an icon, not an error told to the window itself (DECISION (613) 3 (a)).
+    const faces = { tagName: 'LINK', rel: 'stylesheet', href: 'https://tree.example/fonts/fonts.css' };
+    heard[0]!.fn({ target: SHEET });
+    heard[0]!.fn({ target: { tagName: 'LINK', rel: 'preload', href: 'https://tree.example/fonts/Boska-300.woff2' } });
+    heard[0]!.fn({ target: { tagName: 'LINK', rel: 'icon' } });
+    heard[0]!.fn({ target: { tagName: 'IMG' } });
+    heard[0]!.fn({ target: win });
+    heard[0]!.fn({});
+    heard[0]!.fn({ target: faces });
+    heard[0]!.fn({ target: SCRIPT });
+    expect(win.__ctbFailed).toEqual([SHEET, faces, SCRIPT]);
+    // The faces' sheet is kept and then passed by where it is read: no count, no line, the page stands without its faces.
+    const none = tabStore();
+    const read = run('', 1440, 900, undefined, none, true, [faces]);
+    expect([read.timers.length, read.note.textContent, none.kept.size]).toEqual([0, '', 0]);
+    win.__ctbFailed = null;
+    heard[0]!.fn({ target: SCRIPT });
+    expect(win.__ctbFailed).toBeNull();
   });
   it('marks the note for its line and tells it as an alert, and the interface leaves a marked note alone', () => {
     const page = run('', 1440, 900);
