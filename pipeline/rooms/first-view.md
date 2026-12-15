@@ -1049,3 +1049,24 @@ The tilts folded in (stills by the views tool, High, lit, 2:35 to 2:37 AM MT). M
 - the phone, its sheet down, tilt 0, after the band's mend against before: 6.7% of the dots differ, the
   ceiling's top rows; the largest fall 0.344 to 0.281 at the top row; the ceiling's most in the frame stays
   0.362, which lies where the lamps' pool is not.
+
+## The fir on the mantel (Decision (501)): what was counted before the first build
+
+Asked by (501) 3: numbers alone in `greens` of roomSettings.ts; more body on the beam's top between and
+beside the candles, a fuller and wider tail at each end, the right tail longer; three reads at most.
+
+The triangles, MEASURED by the room's own count (greensTriangles and the room's triangles, the fir on), at
+3:22 to 3:24 AM MT, Dec 15, on head 4d816c0:
+- before, 630 shoots (rope 170, body 250, fringe 30, tails 130 and 50): the greens draw 191,520 at High,
+  46,687 at Medium, 2,520 at Low; the room in all 236,685, 91,852 and 41,815.
+- the room's bound, a tenth of the level's most (tests/room-greens.test.ts): 260,000, 120,000, 45,000.
+- High is the tight one: 706 shoots is the most that stays under it (259,789); 707 breaks it (260,093). So
+  no read may lay more than 706 shoots, 76 more than before. More body beyond that comes from the top
+  line's height, the shoots' length and where they lie, which cost no triangle.
+
+A bound READ before the build: line 90 of tests/room-greens.test.ts holds the right tail's drop at or under
+the stand-in's own right tail, `garland.tail[1]`, 0.22 m, and the fir's drop is 0.22 m already. By numbers in
+`greens` alone the right tail cannot hang lower. Told to the lead in mail 221 before any build; read 1 is
+drawn with the bound held.
+
+NOT RUN at this point: the measure's budget line on the live page.
