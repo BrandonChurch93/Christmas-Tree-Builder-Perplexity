@@ -310,3 +310,7 @@ or under) and the near colourless bar (52% or under) are held at all five moment
   middle 0.0134. The opening's mean light lit 0.3388 (0.3464), lamps out 0.0335 (0.0356). Outside the opening,
   lit: 215 dots at the flame's own left edge (the largest 6 of 255) and about 950 on the tree's balls, which
   mirror the fire (the largest 90).
+- A slip of mine: the trial numbers did not go through the room's own test file before read 1, as my rule has
+  it. Checked after read 2: thin.white 0.06 passes every line of it; thin.deep 0.009 would break the lick's
+  line there (thin.deep over the lick's slimness stands at 0.16 m), so read 2's number could not stand
+  without that test's number moved.
