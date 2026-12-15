@@ -4,7 +4,7 @@
 // metre takes at the fir, and the lamps deep in the crown are dimmed. Off, and not under the word all.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookLeftOut, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { phoneSwell, pixelsAMetreAt } from '../src/world/lights/pool';
 
 const P = lookSettings.lights.phoneTrial;
@@ -13,13 +13,15 @@ const swell = lookSettings.lights.sparkTrial.third.swell;
 afterEach(() => setLook('phone', false));
 
 describe('the look word phone', () => {
-  it('is a trial that is off by itself, not kept, and not under the word all', () => {
+  it('is a trial that is off by itself, not kept, on under the word all as its twentieth, and off again by -phone (decision (506), point 3)', () => {
     expect(LOOK_TRIALS).toContain('phone');
     expect(LOOK_KEPT).not.toContain('phone');
-    expect(LOOK_WITH_ALL).not.toContain('phone');
+    expect(LOOK_WITH_ALL).toHaveLength(20);
+    expect(LOOK_WITH_ALL[19]).toBe('phone');
     expect(lookOn('phone')).toBe(false);
-    expect(lookAsked(['all'])).not.toContain('phone');
-    expect(lookAsked(['all', 'phone'])).toContain('phone');
+    expect(lookAsked(['all'])).toContain('phone');
+    expect(lookAsked(['phone'])).toContain('phone');
+    expect(lookLeftOut(['all', '-phone'])).toContain('phone');
   });
 
   it('leaves the swell whole where a metre takes as many pixels as on the laptop, or more', () => {

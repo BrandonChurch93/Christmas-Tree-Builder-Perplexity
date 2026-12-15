@@ -65,8 +65,11 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The nineteenth, by decision (486), point 3 (b): `dot`, the hold in the smoothing of a one-sample frame (row 139;
  * lookSettings.smooth.dot). Only a frame of one sample moves: a still of more samples never takes its text. No
  * triangle, no draw call and no pass is added; the finish has a second text and one uniform with the word.
+ * The twentieth, by decision (506), point 3: `phone`, the lamp on a small picture at the level whose places read
+ * no lamp of their own (lookSettings.lights.phoneTrial). Its lines stand with its numbers there. High and Medium
+ * do not move by a pixel; no triangle, no draw call, no texture and no shader text is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -831,7 +834,7 @@ export const lookSettings = {
     fullerTrial: { swell: 3.5 },
     /**
      * The lamp on a small picture at the level whose places read no lamp of their own (Low; the look word `phone`,
-     * off and not under the word all; decision (492)). A far lamp is sized in pixels: grown to `bulb.leastPixels`
+     * decision (492); under the word all as its twentieth by decision (506), point 3). A far lamp is sized in pixels: grown to `bulb.leastPixels`
      * and drawn `swell` times that, whatever the picture's size. On a phone the fir stands far fewer pixels high
      * and the lamp the same: 390 by 844 at ratio 1, the bead string off, a lit point's width read 26.0 in 1000 of
      * the fir's height where 1440 by 900 at Medium reads 10.6, and the fir's box 8.76 in 100 near white where the
