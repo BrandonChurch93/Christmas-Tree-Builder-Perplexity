@@ -227,6 +227,13 @@ agent/rooms-brick), the grate's front (f186e8d, 578660c on agent/rooms-grate).
   measure, and thin). Beside it and not moved: the coals read as bright orange grains where the approved has a
   darker red bed with small points (the lead's eye on 606), and the front log's near end overhangs the grate's
   end, since the grate stands to one side of the logs.
+  The coals' bed, a debt for after the release (coals-bed.md on agent/rooms-coals at 3b8721c, notes only; it
+  rides no cut). MEASURED at the hero lens in the bed before the grate's front rail, scene light, the approved
+  first: the middle 0.126 and ours 0.260 lit, 0.084 and 0.219 with the lamps out; dots over 0.25 26% and 51%
+  lit; the step from one dot to its neighbour over the bed's mean 0.41 and 0.66. So ours stands at twice the
+  approved's level and as a rougher field of single dots. Three drawings by settings alone were opened on Dec
+  15 and none is committed: the level and the step can each be met, but larger lumps leave the bed's front as a
+  row of flat teeth. NOT REACHED: a darker, softer bed with a fine front; it asks a line of the room's text.
 - Point 3, the mantel. The fir was drawn again (9037ce5: a fuller body, higher ends, a longer right tail) and
   takes its light by how open each shoot stands (00f0242). MEASURED at the hero lens, green dots under 0.2,
   ours on the approved: the middle 0.0075 on 0.0077; the upper tenth 0.0170 on 0.0192 (it was 0.0115). So
