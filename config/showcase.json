@@ -217,7 +217,7 @@
       "screenshot": "Christmas Tree Builder - Screenshot NN - <plain description> - <Resolution>"
     },
     "nextPreview": 4,
-    "nextScreenshot": 425
+    "nextScreenshot": 429
   },
   "defaults": {
     "species": "fraser",
@@ -626,7 +626,7 @@
         "heightFt": 7.5,
         "snow": "none",
         "room": "living",
-        "ornaments": 48,
+        "ornaments": 72,
         "lights": 600,
         "bulb": "micro",
         "colour": "warm",

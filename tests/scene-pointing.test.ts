@@ -8,6 +8,7 @@ import { FREE_RADIUS, pickAt, placeOf, type Sight } from '../src/scenes/pointing
 import { seatOf, seatsOf, sideAt } from '../src/scenes/pointing';
 import { firstView } from '../src/scenes/themes';
 import { treeOf } from '../src/scenes/trees';
+import { photoWholeOf } from '../src/scenes/whole';
 import { stepInsideLeftWall } from '../src/scenes/walls';
 import { roomPlan } from '../src/world/rooms/plan';
 import { hangPoint } from '../src/world/tree/grow';
@@ -123,14 +124,13 @@ describe('pointing on the live side of the scene', () => {
     expect(near.length).toBeGreaterThan(3);
     const first = near[0]!;
     const p = scene.place!(first.at)!;
-    // The scene's lens at this window is the frame function's camera, stepped 4.3 cm to the side to stand inside the
-    // living room's left wall, with the shift that keeps the tree's place (stepInsideLeftWall, src/scenes/walls.ts).
-    const stepped = stepInsideLeftWall(roomPlan('living'), frameTree(win.width, win.height, tree.height).camera, win.width / win.height);
-    expect(p).toEqual(placeOf({ ...dressed, camera: stepped }, first.at));
-    // A hang point on the near side of the tree goes less than 1 px to the left by the step.
-    expect(placeOf(dressed, first.at)!.x - p.x).toBeGreaterThan(0);
-    expect(placeOf(dressed, first.at)!.x - p.x).toBeLessThan(1);
-    expect(placeOf(dressed, first.at)!.y).toBeCloseTo(p.y, 9);
+    // The scene's lens at this window is the frame function's camera for what the tree carries (its topper, its base
+    // and gifts), handed to the left wall's rule (stepInsideLeftWall, src/scenes/walls.ts), which leaves it where it
+    // is: since the hero's share was raised no frame of the page stands within 0.05 m of the wall's line.
+    const whole = photoWholeOf(tree, { topper: design.topper, topperSize: design.topperSize }, { base: design.base, gifts: design.gifts }, config.seed);
+    const framed = frameTree(win.width, win.height, tree.height, undefined, whole).camera;
+    expect(stepInsideLeftWall(roomPlan('living'), framed, win.width / win.height)).toBe(framed);
+    expect(p).toEqual(placeOf({ ...dressed, camera: framed }, first.at));
     const got = scene.pick!(p.x, p.y)!;
     expect(design.ornaments.some((o) => o.at === got)).toBe(true);
     // The tree turned half round: the ornament goes to the far side and is neither placed nor picked.

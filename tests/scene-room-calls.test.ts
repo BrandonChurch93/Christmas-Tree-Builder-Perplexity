@@ -8,7 +8,7 @@ import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
 import { buildTimeline } from '../src/film/timeline';
-import { TREE_GLOW_WHOLE, createBlockout, treeGlow } from '../src/scenes/blockout';
+import { TREE_GLOW_WHOLE, createBlockout, firstViewBulbs, treeGlow } from '../src/scenes/blockout';
 import { createFilmDriver } from '../src/scenes/filmDriver';
 import { wallChecks } from '../src/scenes/framingChecks';
 import { LEVEL_ORDER, levelAsk } from '../src/scenes/levels';
@@ -74,23 +74,53 @@ const drawnAt = (frame: number): string => {
 describe('the tree glow handed to a room', () => {
   const warm = new THREE.Color(1, 0.5, 0.25);
   const cold = new THREE.Color(0, 0.5, 1);
-  it('is 1 for a whole strand at its steady glow, the share drawn while it climbs, and 0 with no bulb', () => {
+  // Row 154 (the lead's decision (326) of Dec 14): the glow follows the strand's amount. It is whole at the first
+  // view's count, which is read from the first view's design and held nowhere as a number.
+  const full = firstViewBulbs(config);
+  it('is 1 for the first view\'s whole strand at its steady glow, the share drawn while it climbs, and 0 with no bulb', () => {
     const into = new THREE.Color(0, 0, 0);
     expect(TREE_GLOW_WHOLE).toBe(1);
-    expect(treeGlow([{ count: 400, shown: 400, mean: warm }], 0, into)).toBe(1);
+    expect(full).toBe(first.lights);
+    expect(full).toBeGreaterThan(0);
+    expect(treeGlow([{ count: full, shown: full, mean: warm }], 0, into, full)).toBe(1);
     expect([into.r, into.g, into.b]).toEqual([1, 0.5, 0.25]);
-    expect(treeGlow([{ count: 400, shown: 100, mean: warm }], 0, into)).toBeCloseTo(0.25, 12);
+    expect(treeGlow([{ count: full, shown: full / 4, mean: warm }], 0, into, full)).toBeCloseTo(0.25, 12);
     // A film shot that lifts the bulbs lifts the glow with them.
-    expect(treeGlow([{ count: 400, shown: 400, mean: warm }], 0.5, into)).toBeCloseTo(1.5, 12);
+    expect(treeGlow([{ count: full, shown: full, mean: warm }], 0.5, into, full)).toBeCloseTo(1.5, 12);
     // No strand, or no bulb drawn: 0, and the colour is left as it was.
     into.setRGB(0.1, 0.2, 0.3);
-    expect(treeGlow([], 0, into)).toBe(0);
-    expect(treeGlow([{ count: 400, shown: 0, mean: warm }], 0, into)).toBe(0);
+    expect(treeGlow([], 0, into, full)).toBe(0);
+    expect(treeGlow([{ count: full, shown: 0, mean: warm }], 0, into, full)).toBe(0);
     expect([into.r, into.g, into.b]).toEqual([0.1, 0.2, 0.3]);
+  });
+  it('follows the strand\'s amount: the plain share of the first view\'s count, with no cap over 1', () => {
+    const into = new THREE.Color(0, 0, 0);
+    // Light adds: a whole strand of half the bulbs gives half the glow, of a twelfth a twelfth, and a strand of
+    // more bulbs than the first view's gives more than 1.
+    for (const count of [full / 12, full / 2, full, (full * 4) / 3]) expect(treeGlow([{ count, shown: count, mean: warm }], 0, into, full)).toBeCloseTo(count / full, 12);
+    expect(treeGlow([{ count: full * 2, shown: full * 2, mean: warm }], 0, into, full)).toBe(2);
+    // Every amount the app offers, whole and at rest: its own share, and fewer bulbs never give more.
+    const amounts = config.catalogue.themes.map((t) => t.lights).filter((n) => n > 0).sort((a, b) => a - b);
+    expect(amounts.length).toBeGreaterThan(1);
+    let last = 0;
+    for (const n of amounts) {
+      const glow = treeGlow([{ count: n, shown: n, mean: warm }], 0, into, full);
+      expect(glow).toBeCloseTo(n / full, 12);
+      expect(glow).toBeGreaterThanOrEqual(last);
+      last = glow;
+    }
+    // While a strand climbs it is the bulbs drawn over the first view's count, never more than the strand has.
+    expect(treeGlow([{ count: full / 2, shown: full / 4, mean: warm }], 0, into, full)).toBeCloseTo(0.25, 12);
+    expect(treeGlow([{ count: full / 2, shown: full, mean: warm }], 0, into, full)).toBeCloseTo(0.5, 12);
+    // Where the first view has no strand no count is given, and a strand's own count is the whole.
+    expect(treeGlow([{ count: 400, shown: 400, mean: warm }], 0, into)).toBe(1);
+    expect(treeGlow([{ count: 400, shown: 100, mean: warm }], 0, into, 0)).toBeCloseTo(0.25, 12);
   });
   it('takes two strands that pass each other as one strand, its colour the mean by bulbs drawn', () => {
     const into = new THREE.Color(0, 0, 0);
-    expect(treeGlow([{ count: 400, shown: 300, mean: warm }, { count: 400, shown: 100, mean: cold }], 0, into)).toBe(1);
+    // Together they count no more bulbs than the larger strand has.
+    expect(treeGlow([{ count: full, shown: full, mean: warm }, { count: full / 2, shown: full / 2, mean: cold }], 0, into, full)).toBe(1);
+    expect(treeGlow([{ count: full, shown: (full * 3) / 4, mean: warm }, { count: full, shown: full / 4, mean: cold }], 0, into, full)).toBe(1);
     expect(into.r).toBeCloseTo(0.75, 12);
     expect(into.g).toBeCloseTo(0.5, 12);
     expect(into.b).toBeCloseTo(0.4375, 12);
@@ -116,6 +146,13 @@ describe('the blockout and a room', () => {
     scene.setTime(4);
     expect(seen.glow.at(-1)!.strength).toBe(0);
     expect(seen.time.at(-1)).toBe(4);
+    // Row 154: a strand of half the first view's bulbs, at rest, glows half as much on the room, and one of a
+    // third more a third more.
+    for (const [lights, at] of [[first.lights / 2, 30], [(first.lights * 4) / 3, 60]] as const) {
+      scene.setDesign({ ...first, lights });
+      for (let t = at - 20; t <= at; t += 0.5) scene.setTime(t);
+      expect(seen.glow.at(-1)!.strength).toBeCloseTo(lights / first.lights, 12);
+    }
     scene.dispose();
   });
 

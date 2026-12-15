@@ -27,7 +27,9 @@ export const STANDIN_SET_COLOURS: Readonly<Record<string, readonly number[]>> = 
   cool: [0xdbe8ff],
   multi: [0xff3b30, 0x2ecc71, 0x2f7bff, 0xffcc33, 0xff8a1e],
   candy: [0xff2a2a, 0xfff4ea],
-  frost: [0xbfe3ff, 0xffffff],
+  // Frost's blue is told from cool white on the tree at its own pixels (decision (306), point 3): with the paler
+  // 0xbfe3ff the two looks differed in 1 place in 100 of the fir, with this one in 4.5 (Candy Cane: 14.9).
+  frost: [0x5ab4ff, 0xffffff],
 };
 
 export function setColours(set: string, custom: string): THREE.Color[] {

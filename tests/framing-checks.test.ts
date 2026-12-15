@@ -4,7 +4,7 @@ import type { Config } from '../src/core/config';
 import { reachAt } from '../src/world/tree/grow';
 import { baseEdge, baseProfile, topperBox } from '../src/world/trim/standin';
 import { freeArea, pickLayout } from '../src/ui/layout';
-import { FREE_TRUNK_AT, HERO_TREE_SHARE, frameTree, type Framed } from '../src/scenes/framing';
+import { FREE_TRUNK_AT, HERO_TREE_SHARE, frameTree, heroShare, type Framed } from '../src/scenes/framing';
 import { HERO_SHARE, HERO_TRUNK, MACRO_EDGE, dressedShape, framingChecks, framingVerdict, type Framer, type FramingLine } from '../src/scenes/framingChecks';
 import { treeOf } from '../src/scenes/trees';
 
@@ -63,8 +63,13 @@ describe('the framing checks', () => {
       expect(now['sheet']!.detail.includes(said), said).toBe(layout === 'sheet');
     }
     expect(now['hero wide']!.detail).toContain(`${cat.species.length * cat.heightsFt.length} trees`);
-    // What the hero wide reads is what the framing rule aims for.
-    expect(now['hero wide']!.detail).toContain(`fills ${(HERO_TREE_SHARE * 100).toFixed(1)} to ${(HERO_TREE_SHARE * 100).toFixed(1)} percent of the height`);
+    // What the hero wide reads is what the framing rule aims for: with no dressing handed in, the share at which the
+    // tallest topper's room and the floor round the tree both fit (heroShare), which is under HERO_TREE_SHARE for
+    // both heights (69.8 and 75.1 percent).
+    const shares = cat.heightsFt.map((ft) => heroShare(treeOf(cat.species[0]!.id, ft, config.seed).height));
+    expect(Math.max(...shares)).toBeLessThan(HERO_TREE_SHARE);
+    expect(now['hero wide']!.detail).toContain(`fills ${(Math.min(...shares) * 100).toFixed(1)} to ${(Math.max(...shares) * 100).toFixed(1)} percent of the height`);
+    expect(now['hero wide']!.detail).toContain('fills 69.8 to 75.1 percent of the height');
     // Brief 8, ruling 1: the trunk's mark is the middle of the free area of the one wide screen (desktop), not HERO_TRUNK_AT of the window.
     expect(now['hero wide']!.detail).toContain(`stands at ${(WIDE_TRUNK_AT * 100).toFixed(1)} to ${(WIDE_TRUNK_AT * 100).toFixed(1)} percent of the width`);
     // The panel's edge and the sheet's edge are the layout rule's.
@@ -105,7 +110,8 @@ describe('the framing checks', () => {
   });
 
   it('fails the hero wide for a tree too small or too large, at the kit\'s limits and not before', () => {
-    const at = (share: number): FramingLine[] => framingChecks(config, farther(HERO_TREE_SHARE / share));
+    // Every tree at one share: each frame's camera farther or nearer by its own tree's share over the share asked.
+    const at = (share: number): FramingLine[] => framingChecks(config, (w, h, t) => farther(heroShare(t) / share)(w, h, t));
     for (const inside of [0.62, 0.7, 0.78]) expect(byName(at(inside))['hero wide']!.ok, `${inside}`).toBe(true);
     for (const outside of [0.5, 0.619, 0.781, 0.9]) {
       const l = byName(at(outside))['hero wide']!;

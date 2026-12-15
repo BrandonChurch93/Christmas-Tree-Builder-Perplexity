@@ -15,10 +15,23 @@ const [W, H] = [config.formats.hd.width, config.formats.hd.height];
 // be turned, which the framing rule's own sum does not take); the shift moves the picture by its share.
 const across = (f: FilmFraming, point: readonly [number, number, number]): number =>
   inFrame({ position: f.position, target: f.target, fov, aperture: 0, focus: 1 }, W / H, point).x + f.shift[0];
-const framings = (h: number): Record<'hero' | 'panel', FilmFraming> => {
+/** A framing slid along the left wall's normal until its lens stands `inside` metres inside the wall's line (under zero, outside it). */
+const slidTo = (f: FilmFraming, inside: number): FilmFraming => {
+  const by = inside - inPlan(plan, f.position)[0];
+  const { cos: c, sin: s } = roomTurn(plan);
+  return { position: [f.position[0] + by * c, f.position[1], f.position[2] - by * s], target: [f.target[0] + by * c, f.target[1], f.target[2] - by * s], shift: f.shift };
+};
+/**
+ * The film's two framings of a tree, and with them the panel frame as it stood before the hero's share was raised
+ * (the lead's ruling of 10:46 AM MT, Dec 14): that frame of the 7.5 ft tree stood 5 mm outside the left wall's line,
+ * and no frame of the film stands near it now. `outside` is today's panel frame slid out to that place, so the
+ * step is still tried on a lens that needs it.
+ */
+const framings = (h: number): Record<'hero' | 'panel' | 'outside', FilmFraming> => {
   const hero = heroFrame(h);
-  const panel = frameTree(W, H, h).camera;
-  return { hero: { position: hero.position, target: hero.target, shift: hero.shift }, panel: { position: panel.position, target: panel.target, shift: panel.shift } };
+  const c = frameTree(W, H, h).camera;
+  const panel: FilmFraming = { position: c.position, target: c.target, shift: c.shift };
+  return { hero: { position: hero.position, target: hero.target, shift: hero.shift }, panel, outside: slidTo(panel, -0.005) };
 };
 
 describe('the film\'s lens and the left wall', () => {
@@ -44,15 +57,19 @@ describe('the film\'s lens and the left wall', () => {
         }
       }
     }
-    // The lens's distance inside the left wall in the living room, in metres, before and after. Only the panel
-    // frame of the 7.5 ft tree at 1920 by 1080 stood outside, by 5 mm (the measure tool's line, tools/measure.mjs
-    // --framing); the other three stand well inside and are not moved (measured: the hero 1.085 m and 0.232 m, the
-    // 6 ft tree's panel frame 0.896 m).
-    expect(inside['panel 2.286']![0]).toBeCloseTo(-0.005, 3);
-    expect(inside['panel 2.286']![1]).toBeCloseTo(0.05, 12);
-    for (const name of ['hero 1.8288', 'panel 1.8288', 'hero 2.286']) {
+    // The lens's distance inside the left wall in the living room, in metres, before and after. At a share of 0.7
+    // the panel frame of the 7.5 ft tree at 1920 by 1080 stood outside, by 5 mm. With the hero's share raised the
+    // lens stands nearer the tree and so farther from the wall: all four of the film's framings stand well inside
+    // and are not moved (measured, with no dressing handed in: the hero 1.076 m and 0.524 m, the panel frame 0.886 m
+    // and 0.303 m, the 6 ft tree first). The frame slid out to the old place is stepped to 0.05 m.
+    for (const name of ['hero 1.8288', 'panel 1.8288', 'hero 2.286', 'panel 2.286']) {
       expect(inside[name]![0], name).toBeGreaterThan(0.2);
       expect(inside[name]![1], name).toBe(inside[name]![0]);
+    }
+    expect(inside['panel 2.286']![0]).toBeCloseTo(0.3, 2);
+    for (const h of [1.8288, 2.286]) {
+      expect(inside[`outside ${h}`]![0]).toBeCloseTo(-0.005, 12);
+      expect(inside[`outside ${h}`]![1]).toBeCloseTo(0.05, 12);
     }
   });
 
@@ -76,13 +93,13 @@ describe('the film\'s lens and the left wall', () => {
   });
 
   it('would move the trunk by more than 1 cm if the point looked at went with the lens step for step, which is why it turns', () => {
-    const f = framings(2.286).panel;
+    const f = framings(2.286).outside;
     const short = LENS_INSIDE_LEFT_WALL - inPlan(plan, f.position)[0];
-    const { cos: c, sin: s } = roomTurn(plan);
-    const slid: FilmFraming = { position: [f.position[0] + short * c, f.position[1], f.position[2] - short * s], target: [f.target[0] + short * c, f.target[1], f.target[2] - short * s], shift: f.shift };
+    const slid = slidTo(f, LENS_INSIDE_LEFT_WALL);
     const metres = 2 * Math.tan((fov * Math.PI) / 360) * (W / H) * Math.hypot(slid.position[0], slid.position[2]);
-    // 0.055 m along the normal, of which cos 47.5 degrees = 0.676 lies across the picture: 3.7 cm.
-    expect(short).toBeCloseTo(0.055, 3);
-    expect(Math.abs(across(slid, [0, 0, 0]) - across(f, [0, 0, 0])) * metres).toBeGreaterThan(0.03);
+    // 0.055 m along the normal, of which cos 47.5 degrees = 0.676 lies across the picture: 3.7 cm at the lens, and
+    // 2.9 cm at the trunk as this sum takes it (it was over 3 cm from the farther lens of the share of 0.7).
+    expect(short).toBeCloseTo(0.055, 12);
+    expect(Math.abs(across(slid, [0, 0, 0]) - across(f, [0, 0, 0])) * metres).toBeGreaterThan(0.025);
   });
 });

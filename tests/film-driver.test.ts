@@ -8,7 +8,7 @@ import { createBlockout, STAR_BURST_FLOOR, TOPPER_GLOW_LEVEL } from '../src/scen
 import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, S10_FILLS, S10_PULL_BY, S10_PUSH, S10_WHOLE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
-import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, BALL_PLACE, BALL_SET, BALL_LENS_CLEAR, ballPushFrom, filmBalls, FIRST_COLOUR, FIRST_FINISH, FIRST_SIZE, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, seatFirst, setBall, shownDesign } from '../src/scenes/filmDriver';
+import { BALL_COLOUR, BALL_FAMILY, BALL_FINISH, BALL_MIRRORS, BALL_PLACE, BALL_SET, BALL_LENS_CLEAR, ballPushFrom, filmBalls, FIRST_COLOUR, FIRST_FINISH, firstSize, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, seatFirst, setBall, shownDesign } from '../src/scenes/filmDriver';
 import { strandBulbs, treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ballShape, MAT_WIRE } from '../src/world/ornaments/ballShape';
@@ -414,7 +414,10 @@ describe('the film on the scene', () => {
     const plain = filmSubjects(studio, config);
     expect(plain.ball).toEqual(ornamentCentre(tree, { at: near.at, family: BALL_FAMILY, size: near.size }));
     const out2 = level([0, 0, 0], plain.ball);
-    expect(plain.ballOut).toEqual([out2[0], 0, out2[1]]);
+    // As above: the same way to the last figure but one, whichever ball of the design the rule picks.
+    expect(plain.ballOut[1]).toBe(0);
+    expect(plain.ballOut[0]).toBeCloseTo(out2[0], 12);
+    expect(plain.ballOut[2]).toBeCloseTo(out2[1], 12);
   });
 
   it("keeps S06's focus on the plane of the ball's middle through the shot, a ball of the catalogue's sizes", () => {
@@ -629,9 +632,9 @@ describe('the film on the scene', () => {
     expect(first).toBeDefined();
     expect(familyOf(first.design, cat)).toBe(BALL_FAMILY);
     expect(first.colour).toBe(FIRST_COLOUR);
-    // By rule it is the design's Small red mirror ball, seated where S06's lens sees it (tests/film-first-ball.test.ts).
+    // By rule it is the design's red mirror ball of the smallest size it hangs, seated where S06's lens sees it (tests/film-first-ball.test.ts).
     expect(first.finish).toBe(FIRST_FINISH);
-    expect(first.size).toBe(FIRST_SIZE);
+    expect(first.size).toBe(firstSize(fr.design, cat));
     expect(seatFirst(fr.design, cat, config.seed).at).toBe(first.at);
     // It hangs toward the lens side of the tree, and it is the one ornament S06 shows.
     expect(hangPoint(tree, first.at).z).toBeGreaterThan(0);

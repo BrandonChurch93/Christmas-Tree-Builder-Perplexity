@@ -3,7 +3,7 @@
 // Lengths are in metres in the plan's own measure (src/world/rooms/plan.ts), colours are linear light.
 
 import { pow } from '../../core/exact';
-import { lookOn } from '../../core/lookSettings';
+import { lookOn, lookSearch } from '../../core/lookSettings';
 import type { StoneRule } from './fieldstone';
 import type { KerbRule } from './kerb';
 
@@ -31,7 +31,11 @@ export function realRoomOn(): boolean {
   // The shared switch says yes by itself: while it is on the room is on, whatever this file's own switch holds.
   if (lookOn('room')) return true;
   if (asked !== null) return asked;
-  return typeof location !== 'undefined' && typeof location.search === 'string' && roomFromAddress(location.search);
+  // The page's look is read through the one call of src/core/lookSettings.ts and not from the address itself
+  // (decision (256), point 2): so a live page with no look word opens on the real room once the shared constant
+  // says the page opens real, and a capture, autopilot or probe page reads its address as written. Where there
+  // is no page (Node) the call hands back nothing and the room is off.
+  return roomFromAddress(lookSearch());
 }
 
 /**
@@ -712,15 +716,20 @@ export const roomSettings = {
        * term in height at the floor, running straight to 1 at the ceiling. corner: the share it takes of the
        * room's own corner shade (corner.dark and corner.reach below), counted toward the ceiling and the upright
        * corners and not toward the floor: the approved's walls are not dark at their foot. */
-      fillOnPlaster: { upright: 0.65, foot: 0.34, corner: 1 },
-      /** The plaster walls' fall toward the ceiling (Decision (265) point 4): their whole light at the ceiling,
-       * as a share of what the rest gives, and how far under the ceiling the whole stands again, metres, even
-       * between. In every state, over the corner shade the fill takes. MEASURED at the hero lens in one box on
-       * the wall by the left drape, the red of 255 by thirds from the top: lit, the approved 167 178 192, ours
-       * before 177 184 188, now 169 181 188; the tree dark 144 154 162, 156 163 160, 147 159 160; lamps out 149
-       * 162 180, 146 155 168, 138 152 168. The wall under the window lies under the reach and does not move. Two
-       * reads set the pair. */
-      wallFall: { ceiling: 0.79, reach: 0.6 },
+      fillOnPlaster: { upright: 0.65, foot: 0.34, corner: 0.4 },
+      /** The plaster walls' fall toward the ceiling (Decisions (265) point 4, (278) point 3 and (283)): their whole
+       * light at the ceiling, as a share of what the rest gives (ceiling), and how far under the ceiling the whole
+       * stands again, metres, even between (reach). It lies over the corner shade the fill takes. The pair follows
+       * the lamps: out with the lamps out, evening at the evening setting and above, each number on the straight
+       * line between by the lamps' level (lampsOn). Why two: with the lamps out there is no fill for the corner
+       * shade to ease, so the deeper fall works alone there and goes the wrong way.
+       * MEASURED at the hero lens. Lit, with fillOnPlaster.corner at 0.4: right of the tree's top the plaster
+       * right under the ceiling over the plaster 110 to 140 px under it reads 0.564 (approved 0.60); one box on
+       * the wall by the left drape, the red of 255 by thirds from the top, 164.6 174.6 184.1 (approved 167 178
+       * 192), its coarse 7.1 and its mean 174.5 141.6 111.3. With the lamps out, the head's pair: the same read
+       * 0.425 (approved 0.529), the box's mean 152.4 120.5 85.6 (approved 163.4 126.4 93.7). The far half past
+       * the open front takes the same share, so no step is added under the ceiling where the baked room ends. */
+      wallFall: { evening: { ceiling: 0.66, reach: 0.75 }, out: { ceiling: 0.79, reach: 0.6 } },
       /** The ceiling's share of two layers. The tree's light on it: so much of it, and spread about this level of
        * the sheet (0 to 1, as stored and squared) by this power, so that under 1 the spot right above the tree's top
        * is less and wider. Of the window's light it keeps this share. */
@@ -753,6 +762,14 @@ export const roomSettings = {
         brickRoom: 0.12,
         /** The share of the fire that burns on while the lamps are out: 1 leaves the fire as it is. */
         lowWithLampsOut: 0.08,
+        /** The lamps' setting, as a share of the slider, from which upward the fire is whole: the page's Dark
+         * stop. A room at Dark keeps a full fire, as a room at Evening does; under it the fire sinks on a straight
+         * line in the lamps' own light to where the low line below stands (lowUpToLamps), so nothing jumps. */
+        wholeFromLamps: 0.08,
+        /** Under this setting of the lamps (a share of the slider) the fire stays on the line it ran on before
+         * the Dark stop was given a full fire: the lamps' light over evening's. It is the level the film holds
+         * the lamps at for its lights out (0.03 of evening's 0.62), so the film's low fire is as it was. */
+        lowUpToLamps: 0.0186,
         /** The share of the fire's light the firebrick gives back. Set beside the approved lit picture, where the
          * back bricks at the flame's height read 0.21 and ours 0.17 at this value (0.03 at 0.3); the courses still
          * read, so the brick is not burnt out. Set again with the back sooted from the flame's foot (fireboxSoot):
@@ -1000,23 +1017,66 @@ export const roomSettings = {
       knob: [0.5, 0.33, 0.1] as Rgb,
       shelves: 4,
       gaps: 0.07,
-      thick: [0.022, 0.05],
+      thick: [0.018, 0.04],
       tall: [0.55, 0.86],
       deep: [0.13, 0.19],
       colours: [
         [0.16, 0.03, 0.025], [0.1, 0.05, 0.025], [0.22, 0.15, 0.08], [0.03, 0.07, 0.04],
-        [0.03, 0.045, 0.09], [0.3, 0.26, 0.19], [0.05, 0.04, 0.035],
+        [0.03, 0.045, 0.09], [0.28, 0.19, 0.1], [0.05, 0.04, 0.035],
+        [0.2, 0.065, 0.025], [0.025, 0.04, 0.075], [0.035, 0.06, 0.03],
       ] as readonly Rgb[],
-      /** Old bindings fade toward one brown. worn: that brown, as light as the seven are in the mean. toWorn: how
-       * far each of the seven goes toward it (0 keeps the colour, 1 is the brown alone). light: the whole after
-       * that, as a share of what it was. */
+      /** Old bindings fade toward one brown. worn: that brown, as light as the first seven colours are in the
+       * mean. toWorn: how far each colour goes toward it (0 keeps the colour, 1 is the brown alone). light: the
+       * whole after that, as a share of what it was; at 1 the bindings stand at their own colours, since a
+       * spine takes its light as colour and not as gleam. */
       worn: [0.152, 0.086, 0.057] as Rgb,
-      toWorn: 0.6,
-      light: 0.65,
+      /** The left case's own brown (row 138): its bindings fade toward this one, a drab, less red and less blue
+       * than the other, so that its shelves stand in the approved pictures' colour under the wall's light it
+       * now takes. The right case keeps the brown above. */
+      wornLeft: [0.076, 0.085, 0.046] as Rgb,
+      toWorn: 0.25,
+      light: 1,
+      /** A spine's own drawing, by rule. edge: the tone a rounded leather back falls to at its two edges (a cloth
+       * back, which is flat, falls half as far). leather: the share of bindings in leather; the rest are cloth.
+       * band: a raised band's breadth as a share of the book's height, how much lighter its upper side stands and
+       * how much darker its lower. panel: the share of books with a title panel, its foot and its top up the
+       * spine, its inset from each edge as a share of the spine's breadth, how far it covers the binding, a gilt
+       * rule's breadth up the spine and the lettering's strength. labels: a dark leather label, a red one, and
+       * the paper one of a cloth binding. gloss: a spine's own gleam, none on cloth, a little and tight on
+       * leather. */
+      spine: {
+        edge: 0.55,
+        leather: 0.6,
+        band: { wide: 0.014, light: 0.35, shade: 0.3 },
+        panel: { share: 0.6, from: 0.64, to: 0.79, inset: 0.1, over: 0.85, rule: 0.008, letters: 0.3 },
+        gloss: { cloth: 0, leather: 0.02, power: 40 },
+        labels: [[0.035, 0.022, 0.018], [0.11, 0.02, 0.016], [0.13, 0.09, 0.045]] as readonly Rgb[],
+      },
+      /** The cupboard doors' shade, by rule: the sunk panel's tone and the raised frame's, the contact shade the
+       * frame lays on the panel at its inner edge (its depth there, its reach in metres), and the top rail's own
+       * shade under it (its depth, its reach). */
+      doorShade: { panel: 0.93, rail: 1.08, contact: 0.4, reach: 0.02, under: 0.25, underReach: 0.06 },
       /** The gilt bands across a spine: one every so many metres up the book, so many metres broad, of this
        * colour, laid over the binding by this share, and on this share of the books only. Before: every 0.091 m,
        * 0.009 m broad, [0.45, 0.3, 0.1] by 0.7, on every book. */
       gilt: { every: 0.13, wide: 0.005, colour: [0.27, 0.18, 0.06] as Rgb, over: 0.5, share: 0.5 },
+      /** The left bookcase stands out of the bake (kit/REQUESTS.md row 138). Its paint and its books take the baked
+       * light of the left wall beside them, at their own height: the wall is read so far before the case's front
+       * (before, metres), and the case takes this share of it (share), since the wall is turned to the window and
+       * the tree more squarely than the case's front is. A rule, not the bake's truth: at the next bake the case's
+       * own front goes on the sheet and this goes. The gleam stays the rule's. */
+      beside: { before: 0.2, share: 1.33 },
+      /** The left case's own paint (the right case keeps the room's dark paint until its own row). */
+      paint: [0.061, 0.076, 0.077] as Rgb,
+      /** The right case's own paint (row 149): warmer than the room's dark paint, less green and much less blue,
+       * as the approved room's cupboard beside the tree stands warm where ours stood grey. It is darker than the
+       * room's paint because the case now takes the tree's light by its share. */
+      paintRight: [0.052, 0.0495, 0.04] as Rgb,
+      /** The right case beside the tree (row 149): its books and its paint take the tree's light, the rule's
+       * point and its bounce, by this share. A rule, not the bake's truth: at the next bake the case's own front
+       * goes on the sheet and this goes. lightRight: the level of the right case's bindings, as light is the left's, the hue kept. */
+      besideTree: { share: 2 },
+      lightRight: 1,
     },
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */
