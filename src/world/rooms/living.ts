@@ -1059,7 +1059,10 @@ void main() {
   // is thin, less; the light climbs the brick as the flame climbs (uFollow: how much, the sheet's foot, its height).
   if (uKind == 3) a *= 1.0 + uFollow.x * 2.0 * (fbm(vec2(0.0, (p.y - uFollow.y) / uFollow.z * 2.2 - uTime * 1.6)) - 0.5);
   if (uKind == 17) a *= uBrickFire;
-  lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
+  // Of the fire's broad gleam the boards keep a share (FLOOR_POOL, a constant of the text; 1 where the mirror is
+  // not drawn): the approved boards give the fire back as a narrow streak with dark boards beside it, which the
+  // mirror's fire body carries, not as one wide pool.
+  lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * (uKind == 1 ? FLOOR_POOL.x : 1.0) * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);
   if (ruled) shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
@@ -1102,7 +1105,7 @@ void main() {
   // sheet and this goes. It is the tree's light, so it follows the strand and falls away with it.
   float besideTree = (uKind == 4 || uKind == 11) && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z ? uCaseRight.w : 1.0;
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree; spec += treeGleam;
-  // The boards' mirror (surfaces.floorMirror; FLOOR_MIRROR, FLOOR_LIE, FLOOR_BODIES and FLOOR_LIGHTS are constants
+  // The boards' mirror (surfaces.floorMirror; FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_BODIES and FLOOR_LIGHTS are constants
   // set where the material is made). Beside the broad pool above, a polished board gives back what stands along
   // the mirrored line of sight: the tree's lit body, from its foot to its top on the trunk's line and widest at
   // the foot, and the fire's glow in the mouth. The polish is soft, so a body's edge is soft by the way to it
@@ -1141,8 +1144,13 @@ void main() {
     vec3 warm = mix(vec3(1.0), albedo / max(max(albedo.r, albedo.g), max(albedo.b, 0.001)), FLOOR_LIE.z);
     float inBoard = smoothstep(0.0, 1.0, min(boardIn.y / FLOOR_EDGE.x, boardIn.x / FLOOR_EDGE.y));
     spec += uTreeCol * warm * (FLOOR_MIRROR.x * gives * inBoard * (1.0 - smoothstep(-softTree, softTree, pastTree)) * (FLOOR_LIGHTS.w + streaks) * uTree);
-    float toFire = max(dot(uFireAt - p, back), 0.0);
-    float pastFire = length(uFireAt - p - back * toFire) - FLOOR_BODIES.w;
+    // The fire's body stands upright over the fire's place, FLOOR_BODIES.w wide to each side and FLOOR_POOL.y
+    // tall to each side of it (a flame is tall, and a soft polish draws a light out along the line of sight):
+    // where the mirrored line of sight crosses the upright sheet through the fire that faces it, how far it
+    // passes the body.
+    float toFire = max(dot(uFireAt.xz - p.xz, back.xz) / level, 0.0);
+    vec3 atFire = p + back * toFire - uFireAt;
+    float pastFire = length(vec2(length(atFire.xz), atFire.y * FLOOR_BODIES.w / FLOOR_POOL.y)) - FLOOR_BODIES.w;
     float softFire = FLOOR_MIRROR.z * max(toFire, 0.3);
     spec += uFireCol * (FLOOR_MIRROR.y * gives * (1.0 - smoothstep(-softFire, softFire, pastFire)) * mouth * uFire * waver);
   }
@@ -2753,13 +2761,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The boards' mirror (surfaces.floorMirror), as the text reads it: the tree's and the fire's strength, the polish's
   // softness and what a board gives back seen straight on; a board's own lie and polish; the two bodies' measures.
   const fm = set.surfaces.floorMirror;
-  // The two that carry its strengths, drawn or not drawn: not drawn they are what the word off gives.
-  const mirrorWords = (drawn: boolean): { FLOOR_MIRROR: string; FLOOR_LIE: string } => ({
+  // The three that carry its strengths, drawn or not drawn: not drawn they are what the word off gives (no
+  // strength, no lean, and the whole of the fire's broad gleam kept).
+  const mirrorWords = (drawn: boolean): { FLOOR_MIRROR: string; FLOOR_LIE: string; FLOOR_POOL: string } => ({
     FLOOR_MIRROR: `vec4(${(drawn ? fm.tree : 0).toFixed(4)}, ${(drawn ? fm.fire : 0).toFixed(4)}, ${fm.soft.toFixed(4)}, ${fm.straight.toFixed(4)})`,
     FLOOR_LIE: `vec3(${(drawn ? fm.lean : 0).toFixed(4)}, ${(drawn ? fm.uneven : 0).toFixed(4)}, ${fm.tint.toFixed(4)})`,
+    FLOOR_POOL: `vec2(${(drawn ? fm.pool : 1).toFixed(4)}, ${fm.fireTall.toFixed(4)})`,
   });
   const floorMirror = mirrorWords(fm.on).FLOOR_MIRROR;
   const floorLie = mirrorWords(fm.on).FLOOR_LIE;
+  const floorPool = mirrorWords(fm.on).FLOOR_POOL;
   const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
@@ -2782,9 +2793,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // A kind with a program of its own holds its number in the text (roomSettings.ts, RoomPrograms). The
         // uniform stays in the list either way, for the tools and the tests that read a material's kind.
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
-        // So are the boards' mirror's four (FLOOR_MIRROR, FLOOR_LIE, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
+        // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
         // the boards' finer streaks (BOARDS_FINER).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true) },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true) },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

@@ -457,8 +457,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   });
 
   it('draws the gleam on the boards broad and weak, and names the one reading it does not bring in', () => {
-    // One number sets the gleam's breadth and the strength follows it (70 and 0.8 before), so the pool before the
-    // hearth is broad and soft and the middle of the fire's streak does not grow with the lamps on.
+    // One number sets the gleam's breadth and the strength follows it (70 and 0.8 before), so the gleam is broad
+    // and soft. Since the pool's mend of Dec 14 the fire takes a share of that gleam only (the floor's constant
+    // FLOOR_POOL, held in tests/room-floor-mirror.test.ts) and the mirror's fire body carries the streak before
+    // the hearth; the two numbers here stay as they were.
     expect(roomSettings.living.surfaces.floorGleamNarrow).toBe(16);
     expect(roomSettings.living.surfaces.floorGloss).toBe(0.395);
     expect(livingText).toContain('power = uFloorPower;');
@@ -478,22 +480,60 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // A record of what the study views measured in the box before the hearth (tools/room-views.mjs and
     // pipeline/rooms/patches.py; a test cannot draw them): approved, the hero lens, the corner lens. A reading is
     // inside when it is within a tenth of the approved picture's.
-    // THE CORNER LENS COLUMN WAS READ AGAIN on Dec 13, on the tree of 974b18b with the candles at 19.5 and 0.19
-    // (the commit this record came in with), 1600 wide, Evening lit, the lamps out, and the tree bare and dark:
-    // 0.122, 0.013 and 0.118. The numbers that stood here before (0.1596, 0.0163 and 0.1539, read after the plan
-    // moved the hearth and lowered its slab) were no longer what the views gave: 0.123 and 0.014 were read two
-    // commits earlier, and which commit moved them is not known. The scene cannot leave the tree out, so no
-    // reading was made without it. TODAY THE BOX IS SHORT of the approved in all three states: 0.84, 0.72 and
-    // 0.76 of it. OPEN, with the firebox, where the fire's gleam before the hearth is fitted. The lines below
-    // say what holds, so that the day a reading comes inside this record is read and written again.
-    const box = { lit: [0.146, 0.156, 0.122], out: [0.018, 0.0278, 0.013], bare: [0.155, 0.1431, 0.118] };
+    // THE CORNER LENS COLUMN WAS READ AGAIN on Dec 14, on the drawing this record came in with (the fire's pool,
+    // its second and kept drawing, built over abb7ef5: the fire's share of the broad gleam 0.28, the mirror's
+    // fire body 6, wide 0.075, tall 0.6), the views corner, corner-out and corner-bare of tools/room-views.mjs,
+    // look all, 1600 by 893, lamps 62: 0.1075 lit, 0.01622 with the lamps out, 0.0966 with the tree bare and dark.
+    // ITS HISTORY: 0.1596, 0.0163 and 0.1539 after the plan moved the hearth and lowered its slab; 0.122, 0.013
+    // and 0.118 on Dec 13 on the tree of 974b18b (0.84, 0.72 and 0.76 of the approved); 0.1235, 0.0143 and 0.1111
+    // at abb7ef5 on Dec 14 before the pool's mend (0.85, 0.79 and 0.72); 0.1016, 0.0154 and 0.0910 on the pool's
+    // first drawing (the share 0.2). The scene cannot leave the tree out, so no reading was made without it.
+    // TODAY: lit and bare the box is SHORT and further from the approved than before the mend, 0.74 and 0.62 of
+    // it; with the lamps out it comes inside by a hair, 0.90 of it (0.903 by all the digits of both pictures).
+    // WHY THE LIT AND THE BARE FELL: the mend took the broad pool off the boards and gave the streak to the
+    // mirror's fire body, and this box lies beside the streak in ours (its left edge on the streak's middle)
+    // where the approved's begins 41 columns left of its streak. It sat on the old pool's place. Weighed by the
+    // lead on the sheet and taken: the bars of the mend were the hero lens's four (the mean and the 95th before
+    // the hearth, the dark boards, the streak's width), each of which ends nearer the approved.
+    const box = { lit: [0.146, 0.156, 0.1075], out: [0.018, 0.0278, 0.01622], bare: [0.155, 0.1431, 0.0966] };
     const inside = (approved: number, ours: number): boolean => ours >= approved * 0.9 && ours <= approved * 1.1;
     expect(inside(box.lit[0], box.lit[2])).toBe(false);
     expect(inside(box.bare[0], box.bare[2])).toBe(false);
-    expect(inside(box.out[0], box.out[2])).toBe(false);
-    expect(box.lit[2] / box.lit[0]).toBeCloseTo(0.84, 2);
-    expect(box.out[2] / box.out[0]).toBeCloseTo(0.72, 2);
-    expect(box.bare[2] / box.bare[0]).toBeCloseTo(0.76, 2);
+    expect(inside(box.out[0], box.out[2])).toBe(true);
+    expect(box.lit[2] / box.lit[0]).toBeCloseTo(0.74, 2);
+    expect(box.out[2] / box.out[0]).toBeCloseTo(0.9, 2);
+    expect(box.bare[2] / box.bare[0]).toBeCloseTo(0.62, 2);
+    // A SECOND WITNESS, the same lens with a box laid alike on both pictures: rows 795 to 857 of 1600 by 893, from
+    // 9 columns left of the streak's middle to 215 right of it. The approved (its streak's middle at column 489):
+    // 0.128 lit, 0.139 bare (a 0.135 told for the bare one read earlier was not reproduced). Ours laid at middle
+    // 432 and at middle 427, lit then bare: the first drawing, then the kept one. THE BOX MOVES BY 0.011 IN FIVE
+    // COLUMNS, more than the 0.006 between the two drawings, so it is no firm measure between two near drawings:
+    // lit, the kept one is the nearer at 432 and the first at 427. Bare, the kept one is the nearer at both.
+    const alike = { approved: [0.128, 0.139], at432: [[0.115, 0.105], [0.121, 0.111]], at427: [[0.126, 0.116], [0.132, 0.122]] };
+    const off = (k: number, ours: number[]): number => Math.abs(ours[k] - alike.approved[k]);
+    expect(off(0, alike.at432[1])).toBeLessThan(off(0, alike.at432[0]));
+    expect(off(0, alike.at427[1])).toBeGreaterThan(off(0, alike.at427[0]));
+    expect(off(1, alike.at432[1])).toBeLessThan(off(1, alike.at432[0]));
+    expect(off(1, alike.at427[1])).toBeLessThan(off(1, alike.at427[0]));
+    expect(alike.at427[1][0] - alike.at432[1][0]).toBeGreaterThan(alike.at432[1][0] - alike.at432[0][0]);
+    // THE HERO LENS'S FOUR, the mend's bars (hero at its own lens, 1600 by 893, look all, lamps 62, beside S1e
+    // brought to 1600 by 893; before the hearth is box 380,810 to 560,890, the dark boards 600,810 to 780,890, the
+    // streak rows 835 to 865): the approved, abb7ef5, the first drawing, the kept one. Each ends nearer the
+    // approved than at abb7ef5.
+    const hero = { mean: [0.2033, 0.2575, 0.1911, 0.2051], top: [0.6334, 0.5147, 0.5988, 0.6081], dark: [0.0224, 0.0414, 0.039, 0.0392], wide: [47, 142, 49, 49] };
+    for (const four of Object.values(hero)) expect(Math.abs(four[3] - four[0])).toBeLessThan(Math.abs(four[1] - four[0]));
+    expect(Math.abs(hero.mean[3] - hero.mean[0])).toBeLessThan(Math.abs(hero.mean[2] - hero.mean[0]));
+    // WITH THE LAMPS OUT (the view out beside S1-out, the same boxes), the approved, abb7ef5, the first, the kept:
+    // the mean and the 95th before the hearth end FURTHER over the approved with the kept drawing than with the
+    // first, by 0.0018 and 0.0054. Weighed by the lead against the lit gain and taken; the dark boards and the
+    // width stand as with the first. THE GAP THAT STAYS, named and not opened: the streak's straight even sides,
+    // the boards beside it under the approved's glow, and with the lamps out a streak about twice as broad as the
+    // approved's and fainter at its peak (39 columns for 18, 0.076 for 0.121).
+    const lampsOut = { mean: [0.0197, 0.0249, 0.0249, 0.0267], top: [0.0811, 0.0652, 0.0951, 0.1005], dark: [0.0123, 0.0193, 0.0191, 0.0191], wide: [18, 132, 39, 39] };
+    expect(lampsOut.mean[3] - lampsOut.mean[2]).toBeCloseTo(0.0018, 4);
+    expect(lampsOut.top[3] - lampsOut.top[2]).toBeCloseTo(0.0054, 4);
+    expect(lampsOut.mean[3]).toBeGreaterThan(lampsOut.mean[0]);
+    expect(lampsOut.wide[3]).toBeGreaterThan(2 * lampsOut.wide[0]);
     // THE HERO LENS COLUMN IS OUT OF USE and held to nothing here. Its three numbers are the old plan's: the box
     // they were read in (0.36, 0.86, 0.48, 0.93) lay on the streak before the hearth moved and lies beside it now
     // (0.054 lit, 0.016 with the lights out). No approved picture is made through that lens, and where a box is
@@ -503,27 +543,31 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // again: it stays an open point, and the bound is not widened.
     expect(box.out[0] * 1.1).toBeCloseTo(0.0198, 6);
     // The same box in thirds from left to right, corner lens: approved, then ours. The approved pictures have the
-    // streak too. Ours is steeper, and the gloss does not change that (12.4 to 1 at 0.46, 12.1 to 1 at 0.395).
-    // Ours READ AGAIN on Dec 13 with the box above, cut in three equal widths (the approved's three read 0.278,
-    // 0.121 and 0.035 lit by that cut, within two parts in a hundred of the record): ours is steeper still,
-    // 15.7 to 1, for its middle third stands at half of what was written here (0.066 lit, where 0.134 stood).
+    // streak too. Ours READ AGAIN on Dec 14 on the kept drawing of the pool, the box cut in three equal widths.
+    // ITS HISTORY, ours lit, lamps out and bare: on Dec 13 0.2924, 0.0659, 0.0186; 0.0274, 0.0071, 0.0053; 0.2877,
+    // 0.0612, 0.014 (15.7 to 1 lit, the streak 12.4 times stronger lit than out for the approved's 12.6); at
+    // abb7ef5 0.2741, 0.0678, 0.031; 0.0257, 0.0071, 0.0103; 0.2643, 0.0577, 0.0141.
+    // TODAY ours is steeper than the approved lit (9.7 to 1 for 8.1) and its middle third stands at a quarter of
+    // the approved's (0.029 on 0.121): the streak is narrow now and the broad pool beside it is gone, and that
+    // is where the box falls short.
     const thirds = {
-      lit: [[0.2825, 0.1208, 0.0347], [0.2924, 0.0659, 0.0186]],
-      out: [[0.0309, 0.0118, 0.0113], [0.0274, 0.0071, 0.0053]],
-      bare: [[0.2889, 0.1379, 0.0388], [0.2877, 0.0612, 0.014]],
+      lit: [[0.2825, 0.1208, 0.0347], [0.2676, 0.0293, 0.0276]],
+      out: [[0.0309, 0.0118, 0.0113], [0.0343, 0.0045, 0.01]],
+      bare: [[0.2889, 0.1379, 0.0388], [0.2595, 0.0213, 0.0115]],
     };
     const steep = (t: number[]): number => t[0] / t[2];
     expect(steep(thirds.lit[0])).toBeGreaterThan(8);
     expect(steep(thirds.lit[1])).toBeGreaterThan(steep(thirds.lit[0]));
-    // Why the whole box is 9.4 times brighter lit than with the lights out and the approved one 8.1 times: not
-    // the streak. The streak alone (the left third less the right) is 12.4 times stronger lit than out in ours and
-    // 12.6 times in the approved pictures. The boards beside it (the right third) are darker in ours, and more so
-    // with the lights out (0.005 on 0.011) than lit (0.019 on 0.035). The middle third is short too (0.066 on
-    // 0.121 lit, 0.007 on 0.012 with the lights out): that is where the box falls short of the approved.
+    // The streak alone (the left third less the right) is 9.9 times stronger lit than out in ours and 12.6 times
+    // in the approved pictures: with the lamps out ours is now the stronger (0.034 on 0.031 in the left third),
+    // which is the cost named above. The boards beside it (the right third) stand at 0.8 of the approved's lit
+    // and 0.9 with the lamps out, where they stood at a half both ways on Dec 13: the tree's glints lie there now.
     const streak = (k: number): number => (thirds.lit[k][0] - thirds.lit[k][2]) / (thirds.out[k][0] - thirds.out[k][2]);
     expect(streak(0)).toBeCloseTo(12.6, 1);
-    expect(streak(1)).toBeCloseTo(12.4, 1);
-    expect(thirds.out[1][2] / thirds.out[0][2]).toBeLessThan(thirds.lit[1][2] / thirds.lit[0][2]);
+    expect(streak(1)).toBeCloseTo(9.9, 1);
+    expect(thirds.out[1][0]).toBeGreaterThan(thirds.out[0][0]);
+    expect(thirds.lit[1][2] / thirds.lit[0][2]).toBeCloseTo(0.8, 1);
+    expect(thirds.out[1][2] / thirds.out[0][2]).toBeCloseTo(0.9, 1);
     expect(thirds.lit[1][1] / thirds.lit[0][1]).toBeLessThan(0.6);
     // The other eight patches at the corner lens, lit at Evening, before and after: none moved. In the order
     // plaster right of the tree, plaster beside the window, ceiling, stone, rug, left drape, right drape, books.

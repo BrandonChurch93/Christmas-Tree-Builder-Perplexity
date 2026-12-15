@@ -370,7 +370,7 @@ The same lens and boxes as the section above. abb7ef5 / the first / the second /
   against the first: the mean 0.0018 and the 95th 0.0054 further over the approved. Weighed by the lead against
   the lit gain and taken.
 - the tree's half on both drawings: crawl in box 600,826 to 1000,890 with one lens at both sizes 2.93 in 100 for
-  2.91 with the mirror's older settings, 1.005 times; red over blue of the brightest twentieth by the gifts 3.81.
+  2.91 as the boards stood before the mirror, 1.005 times; red over blue of the brightest twentieth by the gifts 3.81.
 - Low's first view is byte for byte Low of 5a64a64 on both drawings.
 
 The corner lens, the box of `pipeline/rooms/patches.py` named floor in front of the hearth, abb7ef5 / the first /
