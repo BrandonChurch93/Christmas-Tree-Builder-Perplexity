@@ -433,6 +433,10 @@ The pale line at a pane's left side is no brighter than the approved's. What doe
 quarter higher over the night and there is a tenth more of them; the night between them is smoother, with 0.59 of
 the grain and 0.54 of the faint flakes; the upper right pane is lighter than any of the approved's; a pane's right
 side stands at 1.47 times its inside where the approved's stands at 0.92. By the rule named before the read nothing is built.
+CORRECTED after a read across the bars, each side of a pane by itself (mail 192): there is no line at a pane's right
+side, in the approved or in ours; the 1.47 above was the bar's own soft edge in the box. The pale line stands at a
+pane's left, head and foot. The peak next to the bar over the pane's inside, S1e / ours: left 8.23 / 7.77, head 1.65
+/ 8.31, foot 2.70 / 4.90. The approved's line is strong at the left alone; ours is as bright at the head and foot.
 
 ## The left third with the lamps out against S1-out (Decision (430) point 6b, the read, nothing built)
 
@@ -472,3 +476,41 @@ jamb stand over it (1.82 and 1.28 times), the mantel's face under it (0.55), the
 (0.97). The approved's breast falls to 0.42 to 0.77 of its lit self when the lamps go out; ours under the mantel
 rises to 1.24. The books stand at half (the left case, closed, and as far under when lit). The boards under the
 case are next to black, 0.23 of the approved's.
+
+## The flakes and the grain: five reads in numbers for the window's mend (Decision (435) point 2)
+
+Dec 14, about 10:36 to 10:43 PM MT. All MEASURED by the same boxes and the same tool as the panes' read above, at
+the first view, lit, look all, 1600 by 893, the page's own frame, each a picture the tool wrote and no eye opened.
+A read sets the surface's settings for one picture and builds nothing. None of these is a drawing and none is kept.
+
+The bars: flakes in 10,000 px 26.5 to 28.3; a flake's peak over the night 7.56 to 9.24 in the middle, the ninth
+nearer 15.3 than 21.1; grain 0.18 to 0.25; level, blue and purity within a twentieth of 69.0, 116, 0.822; the night
+without flakes at or under 0.0678.
+
+| read | flake | shares of the three sizes | light of the largest | fine snow (share, light) | streaks | flakes | peak | ninth | grain | faint | level | night |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S1e | | | | | | 28.3 | 8.4 | 15.3 | 0.233 | 30.9 | 74.0 | 0.0651 |
+| head | 0.9 | 0.3, 0.45, 0.8 | 1 | 0.55, 0.15 | 60, 9, 0.5 | 31.3 | 10.6 | 21.1 | 0.138 | 16.7 | 69.0 | 0.0543 |
+| 1 | 0.72 | 0.27, 0.405, 0.72 | 1 | 0.8, 0.19 | 60, 9, 0.5 | 30.1 | 9.2 | 20.1 | 0.164 | 24.4 | 69.0 | 0.0547 |
+| 2 | 0.65 | 0.27, 0.405, 0.72 | 1 | 0.9, 0.16 | 60, 9, 0.8 | 25.0 | 9.3 | 19.0 | 0.174 | 28.6 | 68.7 | 0.0537 |
+| 3 | 0.62 | 0.285, 0.43, 0.76 | 0.9 | 0.9, 0.19 | 60, 9, 0.9 | 27.0 | 8.8 | 17.2 | 0.177 | 29.2 | 68.7 | 0.0533 |
+| 4 | 0.62 | 0.29, 0.44, 0.78 | 0.9 | 0.59, 0.22 | 90, 12, 0.9 | 27.8 | 8.1 | 17.2 | 0.154 | 21.5 | 70.0 | 0.0556 |
+| 5 | 0.62 | 0.275, 0.415, 0.735 | 0.9 | 0.59, 0.32 | 60, 9, 0.5 | 33.3 | 7.4 | 15.7 | 0.141 | 17.5 | 69.0 | 0.0541 |
+
+What the reads say. The flakes' bars are held together at read 4: the light down to 0.62 (three tenths, not the
+fifth offered: at a fifth, read 1, the peak stood at the bar's edge only because fine snow was counted among the
+flakes), the shares down by a thirtieth (the dimmer flakes drop out of the count by themselves), the largest size's
+light at 0.9. The grain's bar is held by none of the five. The grain in this measure is the spread of the light off
+the flakes, and it follows the count of the fine snow: at 0.9 of its cells filled it reads 0.174 to 0.177, at 0.59
+it reads 0.154. Reads 1 to 3 laid 1620 to 1822 fine flakes in a square metre, and tests/room-window.test.ts holds
+that count under 1200 (0.592 of the cells at 45 a metre): they could not have stood without that test moved, which
+was seen only after read 3. Brighter fine snow does not serve (read 5): it is counted among the flakes (33.3) and
+leaves the grain (0.141). The haze's streaks, deeper and finer, did not move the grain that the reads can tell
+(read 4 against the count's own share). NOT reached: grain 0.18 inside the fine snow's count as the test holds it.
+NOT run: any read at Low, Medium or lamps out with these settings; any read with more than 45 cells a metre.
+
+## A known fault of the views tool (Decision (438) point 5)
+
+Setting the fire's or the tree's layer to none through the tool's set word (`uFire=0`, `uTree=0`) changed no pixel
+of the picture. The cause is not looked for. Nobody may trust that setting as a proof that a layer is off. The
+window's layer (`uWindow=0`) and the strand (`--lights 0`) do answer.
