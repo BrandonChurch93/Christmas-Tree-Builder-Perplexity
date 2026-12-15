@@ -1388,3 +1388,31 @@ window's point is read from the middle, and the gleam of the lamps, the window a
 eye's line taken from the middle. The fire and the candles stay place by place. What rise is left after that
 (1.2 times lit with the wood drawn in one flat tone) is the picture's own dark corners (the finish darkens the
 left columns by 6 to 9 in 100) and, with the grain on, the plank's own tone along its length.
+
+### The beam's three reads (Decisions (537) and (543))
+
+Each read: the first view at the window 1440 by 900, High, lit and lamps out, and the hero lens 1600 by 893 for
+the box of (438) 3; the 8 columns as shares of S1e's and S1-out's own. MEASURED.
+
+| read | what stood | lit over S1e, columns 1 to 8 | highest over lowest | lamps out over S1-out, columns 1 to 8 | highest over lowest | the box lit | the box lamps out |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| before (8f78141) | place by place, share 1.94 | 0.71 0.75 0.92 1.13 1.05 1.48 1.78 1.90 | 2.8 | 0.58 0.72 0.96 1.18 1.15 1.64 2.22 2.54 | 8.8 | 0.870 | not taken |
+| 1 | number 1, share 1.0, colour 0.26 0.129 0.044, plank's grain 1.6, checks, knots, facets | 0.92 0.90 1.01 1.17 0.90 1.09 1.18 1.24 | 1.38 | 1.11 1.02 1.09 1.02 0.68 0.75 0.81 0.79 | 1.46 | 0.896 | 0.794 |
+| 2 | share 1.08, colour 0.275 0.125 0.04, plank's grain 1.3, the larger knot in the clear face, checks broader and longer | 0.95 0.96 1.07 1.15 0.83 1.10 1.18 1.16 | 1.34 | 1.18 1.15 1.21 1.05 0.67 0.81 0.86 0.77 | 1.45 | 0.913 | 0.843 |
+| 3, kept | share 1.15, plank's grain 0.5, fine lines by rule, the knot darker and in column 4 | 1.00 1.01 1.03 0.98 0.83 1.08 1.19 1.22 | 1.28 | 1.24 1.25 1.21 0.97 0.67 0.81 0.90 0.82 | 1.45 | 0.911 | 0.872 |
+
+The bars ((537) 4 d): lit, the highest over the lowest at most 1.5 and each column 0.75 to 1.25 of S1e's: held
+at all three reads. Lamps out, at most 2.5 and each column 0.75 to 1.25 of S1-out's: column 5 FAILS at all three
+(0.68, 0.67, 0.67); the lit rules and no cure by the share is made ((543) 2). The box ((438) 3), 0.9 to 1.05
+lit and 0.7 to 0.95 lamps out: lit 0.896 failed at read 1, held at reads 2 and 3. That box read 0.870 at
+8f78141 before this piece; why it fell from the 0.913 of (438) is not searched ((543) 3). It holds more than
+the face: 9.5 in 100 of its dots are green and its lower rows are the stone under the beam.
+
+Read 3 followed the lead's eye on read 1 ((543) 7): the plank's picture, whose loops read as a sawn board, is
+weakened to a half, and dark lines along the length are drawn by rule in the beam's text (BEAM_LINES). Two
+probes in numbers set it (not opened): the larger knot, darker, stood in column 5's band and took 7 in 100 off
+that column, which had no room; it stands in column 4 now, which had. NOT REACHED at read 3, by my eye: the
+lines are soft and broader than S1e's fine dark lines. The three reads are used.
+
+Dots moved outside the beam, first view against 8f78141 (read 1): lit 640, lamps out 879, all on the tree's
+glass balls and drops, which mirror the room and the beam in it. No fault ((543) 4).
