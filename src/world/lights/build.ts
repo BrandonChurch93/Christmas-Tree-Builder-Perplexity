@@ -78,6 +78,9 @@ function roomLightUniforms(light: NeedleLight, shade: ShadeTextures): Record<str
   };
 }
 
+/** The lamp's dimming where no lamp is dimmed: whole, with its two marks past every place of the crown. */
+const LAMP_UNDIMMED = [1, 1e6, 2e6] as const;
+
 /** Pixels a metre takes at one metre from the lens, told to every shader of the strand before it draws. */
 function pixelsTeller(px: { value: number }): THREE.Object3D['onBeforeRender'] {
   const size = new THREE.Vector2();
@@ -432,6 +435,10 @@ uniform float uBall;
 uniform vec2 uTurn;
 uniform vec3 uDeep;
 uniform vec3 uForm;
+#ifdef LAMP
+uniform vec3 uDim;
+varying float vDim;
+#endif
 attribute float aOut;
 varying vec3 vColour;
 varying vec3 vNormal;
@@ -461,6 +468,10 @@ void main() {
   float half_ = uHalf * scale;
   vFar = 1.0 - back;
   vColour = instanceColor / (grow * grow);
+#ifdef LAMP
+  // The lamp (the look word lamp): a far glass deep in the needles is dimmer, uDim.x of itself at the deepest.
+  vDim = mix(uDim.x, 1.0, smoothstep(uDim.y, uDim.z, aOut));
+#endif
   vNear = smoothstep(uNearFrom.x, uNearFrom.y, across);
   vMid = centre.xyz;
   vAxis = axis;
@@ -528,6 +539,9 @@ uniform vec3 uTip;
 #ifdef POINTED
 uniform vec3 uPoint;
 #endif
+#ifdef LAMP
+varying float vDim;
+#endif
 uniform vec2 uFoot;
 varying vec3 vColour;
 varying vec3 vNormal;
@@ -567,6 +581,9 @@ void main() {
   // The peak's light is the bulb's own colour, not paled: it tops out near white in the picture, and what goes
   // round it (the halo) is gold.
   float hold = min(1.0, uTop.x / max(most, 1e-5));
+#ifdef LAMP
+  hold *= vDim;
+#endif
 #ifdef POINTED
   // The pointed glass (the rule of the amount, past 600 bulbs): the held light is uPoint.z of itself on the capsule's
   // middle line and falls to uPoint.x of that at the round's edge, by the power uPoint.y of the round's own facing.
@@ -643,6 +660,9 @@ uniform vec3 uDeep;
 uniform vec3 uTop;
 uniform vec3 uForm;
 uniform vec3 uSkirt;
+#ifdef LAMP
+uniform vec3 uDim;
+#endif
 attribute float aOut;
 varying vec3 vColour;
 varying float vMost;
@@ -664,6 +684,9 @@ void main() {
   vec3 lit = instanceColor / (grow * grow) * (uBody + uCore);
   float most = dot(lit, vec3(0.2126, 0.7152, 0.0722));
   float held = min(1.0, uTop.x / max(most, 1e-5)) * uSkirt.y * (1.0 - back);
+#ifdef LAMP
+  held *= mix(uDim.x, 1.0, smoothstep(uDim.y, uDim.z, aOut));
+#endif
   vColour = lit * held;
   vMost = most * held;
   vAxis2 = axis.xy * uForm.y;
@@ -1174,8 +1197,12 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const hullDefines: Record<string, number> = third && !fine ? { HULL: 1 } : {};
   // The rule of the amount (lookSettings.lights.amount): past 600 bulbs, counted as on the first fir (amountOn), the third's far glass is pointed. Up to 600 the glass is drawn by the same words as before.
   const byAmount = lightByAmount(amountOn(tree.heightFt, count));
-  const pointed = third && byAmount.share > 0;
-  const glassDefines: Record<string, number> = pointed ? { ...hullDefines, POINTED: 1 } : hullDefines;
+  // The lamp (the look word `lamp`, lookSettings.lights.lampTrial): the third's far glass is a round and not a capsule, pointed at every amount by the word's own point, and dimmer the deeper it sits in the needles.
+  const lamped = third && lookOn('lamp');
+  const LP = lookSettings.lights.lampTrial;
+  const pointed = third && (lamped || byAmount.share > 0);
+  const farDefines: Record<string, number> = { ...(pointed ? { POINTED: 1 } : {}), ...(lamped ? { LAMP: 1 } : {}) };
+  const glassDefines: Record<string, number> = { ...hullDefines, ...farDefines };
   const glassVertex = third ? GLASS_VERTEX_SPARK3 : second ? GLASS_VERTEX_SPARK2 : sparked ? GLASS_VERTEX_SPARK : lookOn('glow') ? GLASS_VERTEX_GLOW : GLASS_VERTEX;
   const glassFragment = third ? GLASS_FRAGMENT_SPARK3 : second ? GLASS_FRAGMENT_SPARK2 : sparked ? GLASS_FRAGMENT_SPARK : GLASS_FRAGMENT;
   if (based) {
@@ -1210,7 +1237,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     // The second drawing of `spark`, and the third on its base, lay a far glass's soft edge over what stands behind it.
     ...(based ? SOFT_GLASS_MARKS : {}),
   });
-  if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(third ? T.swell : second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
+  if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(lamped ? LP.swell : third ? T.swell : second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
   if (sparked) glassMaterial.uniforms.uBall = { value: K.round };
   if (second) {
     glassMaterial.uniforms.uTurn = { value: new THREE.Vector2(K.second.turn[0], K.second.turn[1]) };
@@ -1225,14 +1252,15 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     glassMaterial.uniforms.uTop = { value: new THREE.Vector3(T.top, T.rim[0], T.rim[1]) };
     glassMaterial.uniforms.uPale = { value: new THREE.Vector3(T.pale[0], T.pale[1], T.pale[2]) };
     // The capsule: its round and its straight part in the far form, and how far out the bounding shape's points stand (its sides' corners clear the round).
-    glassMaterial.uniforms.uForm = { value: new THREE.Vector3(T.rim[0], T.stretch, T.clear / exact.cos(Math.PI / M.glass.sides)) };
-    glassMaterial.uniforms.uPeak = { value: new THREE.Vector3(T.peak[0], T.peak[1], T.peak[2]) };
+    glassMaterial.uniforms.uForm = { value: new THREE.Vector3(T.rim[0], lamped ? LP.stretch : T.stretch, T.clear / exact.cos(Math.PI / M.glass.sides)) };
+    glassMaterial.uniforms.uPeak = lamped ? { value: new THREE.Vector3(LP.peak[0], LP.peak[1], LP.peak[2]) } : { value: new THREE.Vector3(T.peak[0], T.peak[1], T.peak[2]) };
     glassMaterial.uniforms.uEdge = { value: T.rim[2] };
     glassMaterial.uniforms.uPeakTurn = { value: new THREE.Vector2(T.peakTurn[0], T.peakTurn[1]) };
     glassMaterial.uniforms.uTip = { value: new THREE.Vector3(T.near.tip[0], T.near.tip[1], T.near.tip[2]) };
     glassMaterial.uniforms.uFoot = { value: new THREE.Vector2(T.near.foot[0], T.near.foot[1]) };
     glassMaterial.uniforms.uSkirt = { value: new THREE.Vector3(T.skirt[0], T.skirt[1], T.skirt[2]) };
-    if (pointed) glassMaterial.uniforms.uPoint = { value: new THREE.Vector3(byAmount.point[0], byAmount.point[1], byAmount.point[2]) };
+    if (pointed) glassMaterial.uniforms.uPoint = lamped ? { value: new THREE.Vector3(LP.point[0], LP.point[1], LP.point[2]) } : { value: new THREE.Vector3(byAmount.point[0], byAmount.point[1], byAmount.point[2]) };
+    if (lamped) glassMaterial.uniforms.uDim = { value: new THREE.Vector3(LP.dim[0], LP.dim[1], LP.dim[2]) };
     glassMaterial.uniforms.uSkirtPale = { value: new THREE.Vector2(T.skirtPale[0], T.skirtPale[1]) };
   }
   const mesh = new THREE.InstancedMesh(glass, glassMaterial, Math.max(1, count));
@@ -1289,6 +1317,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     flat.setIndex([0, 1, 2, 0, 2, 3]);
     flat.setAttribute('aOut', glass.getAttribute('aOut'));
     const skirtMaterial = new THREE.ShaderMaterial({
+      ...(lamped ? { defines: { LAMP: 1 } } : {}),
       uniforms: glassMaterial.uniforms,
       vertexShader: third ? SKIRT_VERTEX_SPARK3 : SKIRT_VERTEX,
       fragmentShader: third ? SKIRT_FRAGMENT_SPARK3 : SKIRT_FRAGMENT,
@@ -1362,7 +1391,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     // The fine glass reads the same place in the crown as the plain one (the second drawing of `spark`).
     const outs = glass.getAttribute('aOut');
     if (outs) fineGlass.setAttribute('aOut', outs);
-    const fineGlassMaterial = new THREE.ShaderMaterial({ ...(pointed ? { defines: { POINTED: 1 } } : {}), uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? SOFT_GLASS_MARKS : {}) });
+    const fineGlassMaterial = new THREE.ShaderMaterial({ ...(pointed ? { defines: farDefines } : {}), uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? SOFT_GLASS_MARKS : {}) });
     const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
     const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
     const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));
@@ -1391,6 +1420,33 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     };
     for (const part of [mesh, sockets, nearGlass, nearSockets]) part.onBeforeRender = before;
     near.push(fineGlass, fineSocket, fineGlassMaterial, fineSocketMaterial, nearGlass, nearSockets, pickTexture);
+  }
+  if (lamped) {
+    // The lamp at the level whose places read no lamp of their own (Low): the warm pool does not reach that
+    // level, and a small dim lamp without its pool leaves the fir darker there. The glass is told the third's own
+    // numbers at that level (its point the amount's, or none) and the lamp's at the others, before any part of
+    // the strand draws; nothing is built again.
+    const u = glassMaterial.uniforms;
+    const none = [1, 1, 1] as const;
+    const tell = (whole: boolean): void => {
+      (u.uForm!.value as THREE.Vector3).y = whole ? LP.stretch : T.stretch;
+      (u.uPeak!.value as THREE.Vector3).fromArray(whole ? LP.peak : T.peak);
+      (u.uPoint!.value as THREE.Vector3).fromArray(whole ? LP.point : byAmount.share > 0 ? byAmount.point : none);
+      // Past both ends of the crown's reach no lamp is dimmed: the share stays 1.
+      (u.uDim!.value as THREE.Vector3).fromArray(whole ? LP.dim : LAMP_UNDIMMED);
+    };
+    let whole = true;
+    for (const part of [mesh, ...mesh.children]) {
+      const before = part.onBeforeRender;
+      part.onBeforeRender = function (...told) {
+        const now = pool.reads > 0;
+        if (now !== whole) {
+          whole = now;
+          tell(whole);
+        }
+        before.apply(this, told);
+      };
+    }
   }
   const glassTriangles = glass.index!.count / 3;
   const socketTriangles = socket.index!.count / 3;

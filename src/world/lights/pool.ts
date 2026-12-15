@@ -32,7 +32,7 @@
 //   vec3 glow = bulbGlowAt(place, -1);   // the sum of both, whatever way a surface faces
 import * as exact from '../../core/exact';
 import * as THREE from 'three';
-import { amountOn, farRule, lightByAmount, lookOn, lookSettings, type FarRule } from '../../core/lookSettings';
+import { amountOn, farRule, lightByAmount, lookOn, lookSettings, type FarRule, type LightByAmount } from '../../core/lookSettings';
 import type { GrownTree } from '../tree/grow';
 import type { Strand } from './strand';
 
@@ -127,6 +127,7 @@ export interface PoolUniforms extends Record<string, THREE.IUniform> {
   uFarInv: { value: THREE.Vector3 };
   uBulbFar: { value: THREE.Vector4 };
   uFarShape: { value: THREE.Vector4 };
+  uBulbWarm: { value: THREE.Vector2 };
 }
 
 /** The far light is drawn while this is true. Nothing but a study sets it false, to tell what the far light costs and gives. */
@@ -367,6 +368,25 @@ export function poolCells(places: Float32Array, count: number, reach: number, ce
 
 const lumaOf = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
+/**
+ * The warm pool by the amount (lookSettings.lights.warmTrial): what a lamp's own near light on a needle is
+ * multiplied by, and the share of the far light a needle takes. The near light stands at the level `near` up to
+ * 600 bulbs, and past them it falls by the power `ease` of the amount's own lowering, far less than the wide
+ * light does: a lamp lights the needles beside it nearly as strongly on a full fir. Past the rule's end (a strand
+ * that counts for more than 800, as on the 6 ft fir, whose lamps sit closer) it falls by the power `past` of the
+ * further lowering: the pools of lamps that close lie over each other. The far light's share goes
+ * by a straight line from `far[0]` up to 600 bulbs to `far[1]` at 800. Off (no word, or a level whose places read
+ * no lamp of their own) it is 1 and 1: nothing moves.
+ */
+export function warmByAmount(amount: LightByAmount, on: boolean): [number, number] {
+  if (!on) return [1, 1];
+  const W = lookSettings.lights.warmTrial;
+  const P = lookSettings.lights.pool;
+  const end = lookSettings.lights.amount.strength;
+  const level = W.near * exact.pow(Math.max(amount.strength, end) / P.strength, W.ease) * exact.pow(Math.min(amount.strength, end) / end, W.past);
+  return [level / amount.strength, W.far[0] + (W.far[1] - W.far[0]) * amount.share];
+}
+
 function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool {
   const P = lookSettings.lights.pool;
   const FAR = farRule();
@@ -382,6 +402,7 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     uFarInv: { value: new THREE.Vector3(1, 1, 1) },
     uBulbFar: { value: new THREE.Vector4(0, 0, 1, FAR.edge) },
     uFarShape: { value: new THREE.Vector4(FAR.core * FAR.core, 1 / FAR.fade, 1 / (FAR.reach * FAR.reach), P.strength * P.soft * P.soft) },
+    uBulbWarm: { value: new THREE.Vector2(1, 1) },
   };
   interface Held { source: PoolSource; first: number; version: number; from: number; to: number }
   const held: Held[] = [];
@@ -419,6 +440,10 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     uniforms.uBulbThin.value = pools ? 1 / pools.fade : 0;
     uniforms.uFarShape.value.set(FAR.core * FAR.core, 1 / amount.far.fade, 1 / (amount.far.reach * amount.far.reach), amount.strength * P.soft * P.soft * back);
     uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale * back : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
+    // The warm pool (the look word `warm`; the needles' shader alone reads it): where a place reads lamps of its
+    // own, what a lamp's near light on a needle is multiplied by and the share of the far light a needle takes.
+    const warm = warmByAmount(amount, lookOn('warm') && total > 0 && reads > 0);
+    uniforms.uBulbWarm.value.set(warm[0], warm[1]);
   };
   // The far light follows the bulbs' colours: made again when it is stale or a lit bulb's hue has moved from the
   // one it was made with, and only scaled when the bulbs are brighter or dimmer than they were.

@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -42,8 +42,16 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * (lit points 260 to 273 against 344, width at half height 8.0 to 7.0 px against 6.2, burnt core 2.8 to 2.6 px
  * against 1.6, share over 200 6.8% to 5.6% against 4.6%, brightness between 55 to 58 against 63) for 1,200
  * triangles and one draw call.
+ * Its thirteenth and fourteenth are lamp and warm (decision (361), point 3, the first and the third thing, taken
+ * together): the far glass a small round, pointed at every amount and dimmed by its depth, and a lamp's own light
+ * on the needles beside it strong, short and warm with the wide light lowered. At the first view, beads off, at
+ * pixel ratio 2 and 4 samples beside the approved picture at its own pixels, at 600 and at 800 bulbs: the burnt
+ * core 2.5 and 3.0 px to 1.1 and 1.1 (the approved's 1.1), burnt in 100 31 and 32 to 8 and 8 (15), lit points
+ * 129 and 177 to 212 and 241 (773), light and dark in the shoot 0.281 and 0.283 to 0.361 and 0.361 (0.383), the
+ * brightest needles 122 and 115 to 138 and 133 (143), the plain green share 57 and 60 in 100 to 45 and 49 (32),
+ * the fir between the lamps 64 and 63 to 62 and 61 (60). No triangle, no draw call and no fragment row is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -741,6 +749,42 @@ export const lookSettings = {
         ringTop: 0.25,
       },
     },
+    /**
+     * The lamp (the look word `lamp`, decision (361), point 3, the first thing): the far glass of the third
+     * drawing of `spark` as a small round star and not a white capsule. With the word the far glass has no
+     * straight part (`stretch`: a round from every side), it is drawn `swell` times its size, and it is pointed
+     * at every amount by `point` (the amount's own point, which comes in past 600 bulbs, gives way to it): its
+     * held light is `point[2]` of itself in its middle and falls to `point[0]` of that at the round's edge by
+     * the power `point[1]` of the round's own facing. Each lamp is dimmed by how deep it sits: `dim[0]` of
+     * itself where its place over the crown's reach is `dim[1]` or less, whole from `dim[2]` (the same place the
+     * third's sizes go by), the light round it with it. `peak` takes the place of the third's: how far over the
+     * top a lamp whose tip turns to the lens goes, in how large a place of the round, and where along it.
+     * Nothing else of the third moves, and a glass seen from near is as it was. At the level whose places read
+     * no lamp of their own (Low) the glass is told the third's own numbers and is drawn as it was: the warm pool
+     * does not reach that level, and the small dim lamp without it left the fir darker there (its middle
+     * brightness 73 to 67).
+     */
+    lampTrial: {
+      swell: 4.4, stretch: 0,
+      point: [0.001, 3, 0.8] as readonly [number, number, number],
+      dim: [0.6, 0.85, 1.12] as readonly [number, number, number],
+      peak: [1.2, 0.3, 0.5] as readonly [number, number, number],
+    },
+    /**
+     * The warm pool (the look word `warm`, decision (361), point 3, the third thing): a lamp's own light on the
+     * needles beside it strong, short and warm, with the wide light of all the lamps together lowered. On the
+     * needles alone (the pool tells it, src/world/lights/pool.ts warmByAmount; the needles' shader reads it,
+     * src/world/tree/fraser.ts; the shoot's own twig and buds are drawn with them and take it too): the limbs'
+     * wood, the wire, the sockets, the ornaments and the trim read the pool as they did. With the word a lamp's near light on a needle stands at the level `near` up to 600 bulbs (the
+     * pool's is 1.4); past them, where the rule of the amount lowers the fir's light, it falls only by the
+     * power `ease` of that lowering (at 800 bulbs the rule's level is 0.46 of the pool's, the near light's
+     * 0.83 of `near`). Where a strand counts for more than 800 (the 6 ft fir, whose lamps sit closer) it falls
+     * from there by the power `past` of the rule's further lowering: with the power `ease` alone the 6 ft fir
+     * between its lamps read 71 at 800 bulbs against the first fir's 61. It is the lamp's colour times `tint`. The far light on a needle is `far[0]` of itself
+     * up to 600 bulbs and `far[1]` at 800, by a straight line. At the level whose places read no lamp of their
+     * own (Low) nothing moves.
+     */
+    warmTrial: { near: 4, ease: 0.25, past: 0.75, tint: [1.25, 1, 0.75] as readonly [number, number, number], far: [1, 0.8] as readonly [number, number] },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */

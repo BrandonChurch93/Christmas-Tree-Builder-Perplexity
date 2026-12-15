@@ -237,6 +237,9 @@ uniform float uLeaderOver; // how far over the leader the lens must stand to see
 uniform vec2 uCrown; // how much of the crown's own shade is used, and how much twigs differ
 uniform float uTerm; // which part of the light is drawn: 0 all of it; 1 the body under the lamps; 2 the shines; 3 the light through the needles; 4 the silver; 5 the sky; 6 no light: the two faces of the needles in two flat colours
 uniform mat4 uToTree; // from the room to the tree's own frame, where the strand's bulbs have their places
+#ifdef WARM_TINT
+uniform vec2 uBulbWarm; // the look word warm: what a lamp's own near light on a needle is multiplied by, and the share of the far light a needle takes
+#endif
 uniform vec4 uPoolNeedle; // of a bulb's light: the share a needle takes whatever way it faces and the share of its through light it passes; of the far light: the share it takes and the share of its through light it passes
 ${BULB_POOL_GLSL}
 void main() {
@@ -720,6 +723,11 @@ void main() {
       vec3 Nt = normalize(mat3(uToTree) * N);
       for (int i = 0; i < bulbs; i += 1) {
         float facing = dot(Nt, bulbTo[i].xyz);
+#ifdef WARM_TINT
+        // The look word warm: a lamp's own light on the needles beside it is strong, short and warm: uBulbWarm.x
+        // times what it was (the pool tells it, by the amount), in the lamp's colour times WARM_TINT.
+        bulbLight[i] *= vec3(WARM_TINT) * uBulbWarm.x;
+#endif
 #ifdef POOL_GREEN
         // The look word poolgreen: a bulb near a needle lights its green, as the bulbs' light together does below.
         // The silver band shows pale only on a needle turned squarely to a lamp; under a bulb among the needles
@@ -735,7 +743,12 @@ void main() {
     // And the light of all the bulbs together, from no one way: read at every quality level. Half of it comes
     // from behind a needle and shows through it; the silver bands, which only a needle turned squarely to a lamp
     // shows pale, are not in it.
+#ifdef WARM_TINT
+    // And the wide light of all the lamps together is uBulbWarm.y of itself (the pool tells it: 1 where a place reads no lamp of its own).
+    pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w)) * uBulbWarm.y;
+#else
     pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w));
+#endif
   }
 #ifdef YOUNG_STEM
   // And it takes less of a bulb's light, as that wood does: no pale rod under the bulbs.
@@ -750,6 +763,12 @@ void main() {
 }`;
 
 const v3 = (c: Rgb): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
+
+/** The look word `warm` in the needles' shader (lookSettings.lights.warmTrial): the near light's tint. Its level and the far light's share are the pool's to tell (uBulbWarm). */
+function warmDefines(): Record<string, string> {
+  const W = lookSettings.lights.warmTrial;
+  return { WARM_TINT: W.tint.map((v) => v.toFixed(3)).join(', ') };
+}
 
 /** The parts of a needle's light a study can draw by themselves, to see what each gives. */
 export const FRASER_TERMS = ['all', 'body', 'shine', 'through', 'silver', 'sky', 'faces'] as const;
@@ -1621,7 +1640,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
