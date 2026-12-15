@@ -905,3 +905,33 @@ THE PAGE'S LENS ON THE PHONE is 65.70 degrees, shift 0.2539 of the height, read 
 release line's reasoning took 60.45. With the page's lens, at tilt 0: 4274 px (1.3% of the frame, rows 739
 to 843, under the sheet) of floor past the open front, none of the far half by rule, no ceiling past the
 open front.
+
+## The white band on the ceiling at tilt 15, the phone with its sheet down: the cause (Decision (466), a read, nothing built)
+
+Dec 15, 1:16 AM MT. SEEN on the real page at 390 by 844, High, lit, look all, the sheet down, tilt 15 (the
+tilt's upper end): a cream band right across the frame, rows 80 to 119 of 844 at 0.751 mean, 0.90 at its
+brightest row. MEASURED through the tool's same frame (lens 47.19 degrees, read back from the page; the eye
+0.79 m from the left wall, 5.05 m from the back wall, 2.60 m up, 0.10 m under the ceiling):
+
+| the same frame | rows 90 to 110, the band | the ceiling's dots over 0.60 | the ceiling's dots over 0.40 |
+|---|---|---|---|
+| as drawn, lit | 0.821, 0.947, 0.942 | 16834, 5.1% of the frame, rows 74 to 120 | 27837, 8.5%, rows 42 to 124 |
+| the rule's two lamp points off | 0.821, 0.947, 0.942: not a figure moved | the same | the same |
+| the baked lamps' layer off | 0.051, 0.051, 0.058 | none | none |
+| the room's lights out (S1-out's state) | 0.119, 0.121, 0.140 | none | none |
+
+THE CAUSE: the baked lamps' layer on the ceiling, the pool of the first lamp's light right over it. The dots
+over 0.60 lie 1.61 to 3.09 m from the left wall and 3.02 to 4.37 m from the back wall; the lamp stands at
+2.35, 3.8, 2.2 m up, 0.5 m under the ceiling. The layer's term there is 0.44 in the mean and 0.945 at its
+most, and the picture stands at 0.997 at its most: at the top of what a picture holds. It falls with the
+lamps and leaves no colour behind. It is the room's light. It is seen as a band because the eye stands
+0.10 m under it and sees the pool nearly edge on.
+
+WHO SEES IT. The phone, sheet down, tilt 15: 5.1% of the frame. The phone, sheet up, tilt 15: 2031 dots,
+0.6% of the frame, the top rows, under the top buttons. The wide window 1440 by 900 at tilt 15 through the
+tool's frame (lens 34.51 degrees, the eye 2.29 m up): NO CEILING IN THE FRAME at all, so no band. The real
+page at 1440 by 900 with its interface was asked for a picture and gave none in 30 s on this machine; NOT
+seen. At tilt 0 no first view holds a dot of ceiling over 0.40: phone up (ceiling 6.2% of the frame, at
+most 0.357), phone down (23.2%, 0.362), tablet up (3.8%, 0.347), tablet down (7.3%, 0.347); the ceiling in
+those frames lies 2.64 m and more from the left wall and no nearer the open front than 3.43 m from the back
+wall, and the lamps' term on it is 0.062 at its most (phone, sheet up).
