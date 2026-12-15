@@ -11,7 +11,7 @@ import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from '
 import { crownShade, shadeAt, type CrownShade } from './shade';
 import { mainBow, makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
-import { BULB_POOL_GLSL, emptyPool, poolOf, type TreePool } from '../lights/pool';
+import { BULB_POOL_GLSL, emptyPool, pixelsAMetreAt, poolOf, type TreePool } from '../lights/pool';
 import { fireLamp, type RoomLight } from './roomLight';
 
 /** Twigs in a row of the twig texture and of a list texture. */
@@ -1894,10 +1894,23 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   };
   // The room's fire by name: the fire's lamp among the four the needles draw.
   const fire = fireLamp(room, shared.uLightColour.value);
+  // The look word `phone` (lookSettings.lights.phoneTrial.lift): the pool is told the pixels a metre takes at the
+  // fir's middle before the needles draw, and where no place reads a lamp the needles' share of the wide light goes by them.
+  const phoned = lookOn('phone');
+  const firAt = new THREE.Vector3();
+  const lensAt = new THREE.Vector3();
+  const rowsOf = new THREE.Vector2();
   drawer.onBeforeRender = (renderer, scene, camera) => {
     if (sent !== renderer) send(renderer as THREE.WebGLRenderer);
     // The bulbs as they are this frame, and where the tree stands.
     pool.sync();
+    if (phoned) {
+      const target = (renderer as THREE.WebGLRenderer).getRenderTarget();
+      const rows = target ? target.height : (renderer as THREE.WebGLRenderer).getDrawingBufferSize(rowsOf).y;
+      firAt.setFromMatrixPosition(drawer.matrixWorld);
+      firAt.y += pool.middle;
+      pool.small(pixelsAMetreAt(rows, camera.projectionMatrix.elements[5]!, firAt.distanceTo(lensAt.setFromMatrixPosition(camera.matrixWorld))));
+    }
     shared.uToTree.value.copy(drawer.matrixWorld).invert();
     if (fraserPicture.far) {
       drawEveryFar(renderer as THREE.WebGLRenderer, scene, camera);

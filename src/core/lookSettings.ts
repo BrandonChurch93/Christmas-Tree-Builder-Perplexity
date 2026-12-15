@@ -852,8 +852,21 @@ export const lookSettings = {
      * middle light on the phone goes from 103 to 64 (the laptop at Medium has 78). High and Medium are not
      * touched: the word is read only where no place reads a lamp. No triangle, no draw call, no texture and no
      * shader text is added; two numbers are told to the glass before the strand draws.
+     * `lift` (decision (506), point 5): with the swell lowered the points stood but little needle was lit, and
+     * the fir read hardly lit beside the laptop's. At that level a needle takes only the wide light of all the
+     * lamps (no lamp of its own), and its share of it (uBulbWarm.y, the needles' alone, read with the word warm)
+     * is multiplied by 1 + the lift times the share of `whole` that the pixels a metre fall short by: nothing
+     * at `whole` or more. The lift is `lift[0]` up to 600 bulbs and `lift[1]` at 800, a straight line between,
+     * as warmTrial.far goes. DRAWN, lamp alone, the fir's middle light (the laptop at Medium 78, with Cool
+     * White at 800 90): ratio 1 from 64 to 85, ratio 1.25 from 64 to 81; Cool White at 800 from 82 to 101 and
+     * from 81 to 98. One lift for both amounts did not serve: 1.5 gave Cool White at 800 109 and 105 (over 1.15
+     * times the laptop's), 1 gave the release's lamps 78 and 76. The width with it: 14.5 and 12.2 in 1000 of the
+     * fir's height, Cool White at 800 17.4 and 14.4 (the laptop 10.6 and 12.0). ITS COST IN LOOK: the wide light
+     * is even, so a lamp stands out less from its needles: at ratio 1 with Cool White at 800 the lit points
+     * that count fell from 122 to 103. No triangle, no draw call, no texture, no uniform and no shader text is
+     * added; one number is told before the needles draw.
      */
-    phoneTrial: { whole: 305, dim: true },
+    phoneTrial: { whole: 305, dim: true, lift: [1.5, 1] as readonly [number, number] },
     /**
      * The warm pool (the look word `warm`, decision (361), point 3, the third thing): a lamp's own light on the
      * needles beside it strong, short and warm, with the wide light of all the lamps together lowered. On the
