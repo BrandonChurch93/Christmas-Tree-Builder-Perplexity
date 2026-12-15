@@ -264,7 +264,7 @@ export const copy = {
        * "Medium, 1251 by 1791, 1.5 to 1, stepped at 24 frames a second".
        */
       drawnAt: (level: string, width: number, height: number, ratio = 1, steppedAt: number | null = null): string =>
-        `${level.charAt(0).toUpperCase()}${level.slice(1)}, ${width} by ${height}, ${Number(ratio.toFixed(2))} to 1${steppedAt === null ? '' : `, stepped at ${Math.round(steppedAt)} frames a second`}`,
+        `${level.charAt(0).toUpperCase()}${level.slice(1)}, ${width} by ${height}, ${Number(ratio.toFixed(2))} to 1${steppedAt === null ? '' : `, stepped at ${steppedAt < 1 ? 'under 1 frame' : Math.round(steppedAt) === 1 ? '1 frame' : `${Math.round(steppedAt)} frames`} a second`}`,
     },
     /** The probe page (?mode=probe, src/app/probe.ts): it times the tree on a device and shows the result as text. */
     probe: {
