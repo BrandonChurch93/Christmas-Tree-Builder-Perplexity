@@ -18,8 +18,8 @@ export const THEME_KINDS: Readonly<Record<string, readonly Kind[]>> = {
   // thirds of the tree and Medium above, and no Small.
   classic: [
     kind('Mercury', 'Mirror', 'Red', 'Large'),
-    kind('Matte', 'Satin', 'Gold', 'Large'),
-    kind('Ribbed', 'Mirror', 'Gold', 'Large'),
+    kind('Matte', 'Satin', 'Champagne', 'Large'),
+    kind('Ribbed', 'Mirror', 'Champagne', 'Large'),
     kind('Quilted', 'Glitter', 'Red', 'Large'),
     kind('Teardrop', 'Mirror', 'Champagne', 'Large'),
   ],
