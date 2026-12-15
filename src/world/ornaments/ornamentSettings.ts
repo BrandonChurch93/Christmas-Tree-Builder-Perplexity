@@ -75,6 +75,30 @@ export function ballGleamOn(): boolean {
   return ballGleamFromAddress(lookSearch());
 }
 
+// The glitter's pale colours have a word of their own (decision (367), point 6). A flake lays its warm hue on the
+// light it gives back only where the ball's colour is strong; as the colour pales the hue turns to white
+// (`glitter.pale` below; ./balls.ts), so a silver ball is not a pewter and an ice blue is not a grey green. The
+// search the page reads its look from takes it off by -flakehue; the word is on without being named. A test or a
+// tool sets it by setFlakeHueLook; null hands the choice back. The word is read when the glass's drawing is made.
+let flakeHueAsked: boolean | null = null;
+
+/** Switches the pale glitter's white flakes on or off by hand; null hands the choice back to the page's search. */
+export function setFlakeHueLook(on: boolean | null): void {
+  flakeHueAsked = on;
+}
+
+/** Whether an address leaves the pale glitter's white flakes on: every address but one whose look word holds -flakehue. */
+export function flakeHueFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-flakehue');
+}
+
+/** True while a pale glitter ball's flakes are drawn white. */
+export function flakeHueOn(): boolean {
+  if (flakeHueAsked !== null) return flakeHueAsked;
+  return flakeHueFromAddress(lookSearch());
+}
+
 export const ornamentSettings = {
   /**
    * What is built today, one list for the fir and the door (the lead's ruling of 10:30 AM MT, Dec 13): each row a
@@ -556,10 +580,18 @@ export const ornamentSettings = {
    * of 0.056; the gold ball's mean 0.333, 0.167, 0.066 (O1g 0.333, 0.167, 0.068). In the fir at 96 px across
    * (hang 445, preview, 6 samples): 84 points with red over 0.9 and green over 0.5 of full where the second
    * drawing had 30, the palest 254, 216, 200 of 255; none is white.
+   * pale (decision (367), point 6; the word -flakehue takes it off): the flake's warm hue stands whole where the
+   * lacquer's own saturation (1 less its least part over its greatest, as `lacquerOf` gives it) is pale[1] or
+   * more, and is white where it is pale[0] or less. The catalogue's lacquers stand at: Red 0.93, Burgundy 0.83,
+   * Gold 0.78, Navy 0.71, Forest 0.70; Ice Blue 0.36, Blush 0.36, Champagne 0.34; Silver 0.07, Pearl 0.07. The
+   * first five stand over pale[1] and are drawn as they were, to the byte. MEASURED through the door before it
+   * (640 px, preview): Silver drawn at hue 32 and saturation 0.17 (a pewter), Ice Blue at hue 65 (a grey green),
+   * Blush at hue 15 (a copper). own: under pale[0] the flake's hue is the lacquer's own, this many times over
+   * white (white alone, a first read, left Ice Blue at hue 165 and Blush at 8 under the door's warm light).
    */
   glitter: {
     lacquer: { power: 0.6, gain: 0.9, hues: [{ of: '#C9A24B', hue: [1.32, 0.43, 0.105] as Rgb }] }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.19, spark: 0.9, grain: 0.75,
-    copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74],
+    copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74], pale: [0.4, 0.65] as readonly [number, number], own: 1.2,
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has

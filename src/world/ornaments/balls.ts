@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { ballGleamOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { ballGleamOn, flakeHueOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -348,7 +348,7 @@ export function bulbsMost(): number {
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn());
 }
 
 /** Where the glass's corners are put, as text: what the tests hold the shapes' sums against. */
@@ -680,7 +680,7 @@ void main() {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean): string => /* glsl */ `
 uniform samplerCube tRoom;
 uniform float uOwn;
 uniform mat4 uToBox;
@@ -1211,7 +1211,13 @@ void main() {
     // Seen edge on, the flakes stand a little in one another's way.
     float edge = 1.0 - (1.0 - uGlitterRim.w) * smoothstep(uGlitterRim.z, 1.0, turned);
     vec3 soft = room(vWorld, n, uLods - 1.0);
-    vec3 tint = mix(vLacquer, vec3(1.0), uGlitterOf.y) * uGlitterHue.rgb;
+    ${pale ? `// The pale glitter: as the lacquer's own colour pales the flake's warm hue gives way to the lacquer's own
+    // hue (a share of it over white), so a pale ball's flakes are of its colour. A strong colour (the red, the
+    // gold) takes the warm hue whole, as it did.
+    float paleMost = max(vLacquer.r, max(vLacquer.g, vLacquer.b));
+    float strong = smoothstep(${glsl(ornamentSettings.glitter.pale[0])}, ${glsl(ornamentSettings.glitter.pale[1])}, 1.0 - min(vLacquer.r, min(vLacquer.g, vLacquer.b)) / max(paleMost, 1e-6));
+    vec3 flakeHue = strong >= 1.0 ? uGlitterHue.rgb : mix(max(mix(vec3(1.0), vLacquer / max(paleMost, 1e-6), ${glsl(ornamentSettings.glitter.own)}), vec3(0.0)), uGlitterHue.rgb, strong);
+    vec3 tint = mix(vLacquer, vec3(1.0), uGlitterOf.y) * flakeHue;` : 'vec3 tint = mix(vLacquer, vec3(1.0), uGlitterOf.y) * uGlitterHue.rgb;'}
     // A lit bulb in a flake: a share of it comes back uncoloured, so the brightest stand as white points (O1's glints).
     col = vLacquer * uGlitterOf.z * soft + uGlitterOf.x * thin * edge * (tint * lit + uGlitterDrift.w * max(vec3(0.0), vec3(1.0) - tint) * points);
   } else if (vWhat.x < 0.5 && vWhat.z > 0.5 && vWhat.z < 1.5) {
@@ -1799,7 +1805,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);

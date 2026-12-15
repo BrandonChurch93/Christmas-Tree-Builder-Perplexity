@@ -12,7 +12,7 @@ import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbs
 import { ballShape, hookShape, MAT_SHEET, MAT_WIRE, slitTop } from '../src/world/ornaments/ballShape';
 import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
-import { ornamentSettings, setBallGleamLook, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
+import { ornamentSettings, setBallGleamLook, setFlakeHueLook, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
 import { ORNAMENT_HOOK, ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { themeKinds } from '../src/scenes/themes';
 import { fillTree } from '../src/scenes/placing';
@@ -23,8 +23,9 @@ const cat = config.catalogue as never;
 
 // The balls' gleam (decision (367), point 4) has its own word and its own file, tests/world-ball-gleam.test.ts.
 // This file holds the drawing as it stands with that word off: the rules it reads are the ones before the gleam.
-beforeAll(() => setBallGleamLook(false));
-afterAll(() => setBallGleamLook(null));
+// So with the pale glitter's word (decision (367), point 6), whose file is tests/world-flake-hue.test.ts.
+beforeAll(() => { setBallGleamLook(false); setFlakeHueLook(false); });
+afterAll(() => { setBallGleamLook(null); setFlakeHueLook(null); });
 
 /** The first view's design on a Fraser fir of this height, as the page settles it, with its tree and its strand. */
 /**
