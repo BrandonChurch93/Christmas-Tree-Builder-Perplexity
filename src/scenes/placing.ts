@@ -227,6 +227,17 @@ export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, orname
   // A fill of several kinds on a bare tree is a theme's (src/scenes/themes.ts is the one caller that asks it; a
   // visitor's press hangs one kind): where the tree knows the air before its places, it is dealt on the outer ones.
   if (ornaments.length === 0 && kinds.length > 1 && tree.hangBefore && dealOn()) return dealTree(tree, around, cat, kinds, count, seed);
+  return fillRule(tree, around, cat, ornaments, kinds, count, seed);
+}
+
+/**
+ * The fill rule itself, as fillTree tells it, with no deal before it. The deal hands it what its walk left short,
+ * so a deal that gives no place at all ends here and is never dealt again (decision (465)).
+ */
+function fillRule(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], kinds: readonly Kind[], count: number, seed: number): Ornament[] {
+  const n = tree.hangCount;
+  const out: Ornament[] = [];
+  if (n === 0 || kinds.length === 0 || count <= 0) return out;
   const sizes = cat.ornamentSizes;
   const spaces: OrnamentSpace[] = [];
   /** Hang points that carry an ornament. */
@@ -460,7 +471,7 @@ export function dealTree(tree: GrownTree, around: Around, cat: Catalogue, kinds:
     told.filled = 0;
   }
   if (out.length < most) {
-    const rest = fillTree(tree, around, cat, out, kinds, most - out.length, seed);
+    const rest = fillRule(tree, around, cat, out, kinds, most - out.length, seed);
     if (told) told.filled = rest.length;
     out.push(...rest);
   }
