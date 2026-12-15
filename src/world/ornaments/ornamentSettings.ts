@@ -714,10 +714,12 @@ export const ornamentSettings = {
      * room's light in a pale ball's flakes, and the soft light on its lacquer, are drawn to their own greatest
      * part at every brightness, by `share` times the ball's paleness (one less the `strong` of `pale` above): a
      * Silver or a Pearl takes the whole share, an Ice Blue about half, a red none. It acts only while the pale
-     * glitter's own hue is on (-flakehue takes both off). on: the one word: false, the glass's drawing text is
-     * the same to the letter as before the word was born.
+     * glitter's own hue is on (-flakehue takes both off). on: the one word. It ships ON by the lead's decision
+     * (585), after four sittings: Silver, Pearl, Ice Blue and Blush with the room lit, the first view as it opens
+     * (where no pixel moves, for the balls dealt there are strong colours), and Silver and Ice Blue with the lamps
+     * out. With it false the glass's drawing text is the same to the letter as before the word was born.
      */
-    body: { on: false as boolean, share: 0.7 },
+    body: { on: true as boolean, share: 0.7 },
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has

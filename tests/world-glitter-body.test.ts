@@ -51,9 +51,11 @@ function drawn(light: readonly [number, number, number], hex: string): [number, 
 afterEach(() => setFlakeHueLook(null));
 
 describe("the pale glitter's body is drawn paler, behind one word", () => {
-  it('ships with the word off', () => {
-    expect(B.on).toBe(false);
-    expect(ballFragment()).not.toContain('bodyBy');
+  it('ships with the word on, by decision (585)', () => {
+    expect(B.on).toBe(true);
+    // What ships is the text with the word on.
+    expect(ballFragment()).toBe(body(true, () => ballFragment()));
+    expect(ballFragment()).toContain('bodyBy');
   });
 
   it('is in the text with the word on and not a letter of it with the word off', () => {
