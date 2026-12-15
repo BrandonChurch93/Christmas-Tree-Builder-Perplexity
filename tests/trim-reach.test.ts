@@ -227,9 +227,9 @@ describe('what the real trimmings reach for', () => {
 
   it('reads the page\'s look through the flip\'s one call, so a page with no look word follows the constant', () => {
     // Decision (336): the trimmings' reader asks lookSearch (src/core/lookSettings.ts), not the address itself.
-    // While the constant says no, a page is read as its address is written.
-    expect(LOOK_OPENS_REAL).toBe(false);
-    expect(trimOnPage('')).toBe(false);
+    // While the constant says no, a page is read as its address is written. The constant is the lead's to turn
+    // (decision (439), point 3): this test follows it and does not pin it.
+    expect(trimOnPage('')).toBe(LOOK_OPENS_REAL);
     expect(trimOnPage('?look=all')).toBe(true);
     expect(trimOnPage('', false)).toBe(false);
     // Once it says yes: a live page with no look word draws the real trimmings; plain names the stand-ins; a page

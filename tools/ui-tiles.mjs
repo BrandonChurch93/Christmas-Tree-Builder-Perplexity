@@ -28,7 +28,7 @@
 //                                       look=all; every other is taken on stand-ins, only to prove the line, and is
 //                                       written apart and named so. Written to out/work/ui/tiles/ alone: this line
 //                                       puts no file into public/assets/tiles and no row into the list.
-//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --take <name> [--finish Glitter,Mercury] [--swatches | --designs] [--design Ribbed] [--witness] [--opaque Quilted,...] [--seconds 280]
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --take <name> [--finish Glitter,Mercury] [--colour Forest,Navy] [--swatches | --designs] [--design Ribbed] [--witness] [--opaque Quilted,...] [--seconds 280]
 //                                       one sitting or more, after npm run build: takes the pictures of the real
 //                                       ornaments from the door for one ornament alone (kit/REQUESTS.md row 99;
 //                                       ?scene=study&study=one, src/world/ornaments/door.ts). The tool ASKS THE DOOR
@@ -40,7 +40,8 @@
 //                                       asked once for each finish it stands in (ornamentSettings.built): a row
 //                                       that names the finish. --design names the designs taken, the others left.
 //                                       --finish takes by finish: the swatches of the finishes named and the designs
-//                                       whose show look is of one of them. --witness takes the first swatch of each
+//                                       whose show look is of one of them. --colour takes the swatches of the colours
+//                                       named alone (the designs are not held back by it: say --swatches). --witness takes the first swatch of each
 //                                       finish drawn and the first design alone. Each picture: square, taken at three
 //                                       times its file's side (288 and 768 px) with half the final tier's samples
 //                                       (16; 144 to a dot of the file) at time 0, the ornament's box at the share
@@ -187,7 +188,7 @@ if (process.argv.includes('--looks')) {
 }
 
 // The words after a part's name that are no --word and no --word's value.
-const wordsAfter = (part) => process.argv.slice(process.argv.indexOf(part) + 1).filter((w, i, list) => !w.startsWith('--') && !(i > 0 && ['--finish', '--opaque', '--seconds', '--design'].includes(list[i - 1])));
+const wordsAfter = (part) => process.argv.slice(process.argv.indexOf(part) + 1).filter((w, i, list) => !w.startsWith('--') && !(i > 0 && ['--finish', '--opaque', '--seconds', '--design', '--colour'].includes(list[i - 1])));
 const takeFolder = (name) => join(root, 'out/work/ui/tiles', `take-${name}`);
 /** A row's place in the catalogue's order: the swatches by finish and colour, then the designs. */
 const rowOrder = (cat) => {
@@ -223,8 +224,12 @@ if (process.argv.includes('--take')) {
   });
   // --design names the designs taken, the others left: as --design Ribbed.
   const only = word('--design', null)?.split(',') ?? null;
+  // --colour names the colours whose swatches are taken, the others left: as --colour Forest,Navy (row 156).
+  const colours = word('--colour', null)?.split(',') ?? null;
+  const strange = (colours ?? []).filter((c) => !cat.colours.some(([n]) => n === c));
+  if (strange.length) { console.error(`ui-tiles: the catalogue holds no colour named ${strange.join(', ')}; it holds ${cat.colours.map(([n]) => n).join(', ')}`); process.exit(2); }
   const asks = [];
-  if (!process.argv.includes('--designs')) for (const finish of cat.finishes) for (const [colour] of cat.colours) asks.push({ row: { design: '', finish, colour }, words: { finish, colour }, px: 96 });
+  if (!process.argv.includes('--designs')) for (const finish of cat.finishes) for (const [colour] of cat.colours) if (!colours || colours.includes(colour)) asks.push({ row: { design: '', finish, colour }, words: { finish, colour }, px: 96 });
   if (!process.argv.includes('--swatches')) for (const design of cat.ornamentFamilies.flatMap((f) => f.designs)) {
     if (only && !only.includes(design)) continue;
     const own = doorAnswer({ design, finish: null, colour: null, size: null, ground: null }, cat);

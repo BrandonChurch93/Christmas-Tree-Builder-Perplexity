@@ -10,7 +10,8 @@ import { floorShadeGeometry, floorShadeLent, floorShadeShape, joinFloorShade, ri
 import { keeper } from './kept';
 import { skirtRule, skirtShape } from './skirt';
 import type { BaseProfile, Gift, StandInPart } from './standin';
-import { trimSettings } from './trimSettings';
+import { clothWhole, trimSettings } from './trimSettings';
+import { farRule, lookSettings } from '../../core/lookSettings';
 
 const VERTEX = /* glsl */ `
 in vec3 cloth;
@@ -35,6 +36,7 @@ in vec3 vCloth;
 uniform vec3 uCloth;
 uniform vec4 uWeave; // one thread and its gap, how dark the gap, how uneven the yarn, the sheen
 uniform vec4 uTold; // a thread is told apart between these two widths in pixels; the mottle and its patch
+uniform float uClothBulbs; // what the cloth takes of the bulbs' light: 1 up to 600 bulbs, less past them (row 155)
 out vec4 colour;
 ${HASH_GLSL}
 void main() {
@@ -64,10 +66,26 @@ void main() {
   // A gift by a place hides the bulbs over it as it hides the room.
   float shaded = hollow * giftShade(vWorld.xz);
   vec3 room = trimRoom(vWorld, n) * shaded;
-  vec3 bulbs = trimBulbs(vWorld, n) * shaded;
+  vec3 bulbs = trimBulbs(vWorld, n) * (shaded * uClothBulbs);
   float along = 1.0 - max(dot(n, view), 0.0);
   colour = vec4(cloth * (room + bulbs) * (1.0 + uWeave.w * along * along * along), 1.0);
 }`;
+
+/**
+ * What the cloth takes of the bulbs' light (row 155, decision (464)), by the fade of the tree's far light as it is
+ * drawn now, in metres. The far light's fade is the amount's own line (lookSettings.lights.amount): the far rule's
+ * own up to 600 bulbs, the amount's at 800 and over, a straight line between. At the far rule's own fade and
+ * under, the cloth takes the light whole: exactly 1, so nothing moves there. At the amount's fade and over it
+ * takes `trimSettings.cloth.bulbsPast`. It follows the far light that is drawn, so while that rests on the
+ * amount before (lookSettings.lights.farRest) the cloth rests with it. `whole`: the word cloth=whole, 1 always.
+ */
+export function clothBulbs(fade: number, whole: boolean = clothWhole()): number {
+  const from = farRule().fade;
+  const to = lookSettings.lights.amount.fade;
+  if (whole || !(fade > from) || !(to > from)) return 1;
+  const past = trimSettings.cloth.bulbsPast;
+  return 1 + (past - 1) * Math.min(1, (fade - from) / (to - from));
+}
 
 /** The real skirt: a part of the scene as its stand-in is, and the gifts that stand on it are told to it. */
 export interface RealSkirt extends StandInPart {
@@ -144,8 +162,12 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   const C = trimSettings.cloth;
   const light = trimLight(tree);
   const contact = contactUniforms();
+  // The cloth's share of the bulbs' light, set before each picture from the far light as it is drawn then.
+  const takes = { value: 1 };
+  const farShape = light.uniforms.uFarShape as { value: THREE.Vector4 } | undefined;
   const lent = lend({
     ...light.uniforms,
+    uClothBulbs: takes,
     uCloth: { value: new THREE.Vector3(...C.colour) },
     uWeave: { value: new THREE.Vector4(C.pitch, C.shade, C.slub, C.sheen) },
     uTold: { value: new THREE.Vector4(C.told[0], C.told[1], C.mottle, C.mottleSize) },
@@ -177,6 +199,8 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   let nearest: 0 | 1 | 2 = 0;
   mesh.onBeforeRender = (r, scene, camera) => {
     light.before(scene);
+    // The far light's shape holds one over its fade second (uFarShape of ../lights/pool.ts), brought up to this frame just above.
+    takes.value = farShape && farShape.value.y > 0 ? clothBulbs(1 / farShape.value.y) : 1;
     // The shape by the cloth's width in this picture: the draw's range is read after this call, so it holds at once.
     show(pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 2 * S.reach, S.shapeFrom, nearest));
   };

@@ -84,9 +84,12 @@ describe('the steps', () => {
   });
 
   it('gives a dragged slider its words without drawing the step again', () => {
-    const more = applyEdit(first, { lights: cat.lightAmount.max }, ctx).design;
-    expect(liveText(at('Lights', more), ctx).lights).not.toBe(liveText(at('Lights'), ctx).lights);
-    expect(liveText(at('Lights', more), ctx).lights).toContain(String(cat.lightAmount.max));
+    // An amount that is not the first design's own: the first stands at the most since row 161, so the least is taken.
+    const amount = first.lights === cat.lightAmount.max ? cat.lightAmount.min : cat.lightAmount.max;
+    const other = applyEdit(first, { lights: amount }, ctx).design;
+    expect(other.lights).toBe(amount);
+    expect(liveText(at('Lights', other), ctx).lights).not.toBe(liveText(at('Lights'), ctx).lights);
+    expect(liveText(at('Lights', other), ctx).lights).toContain(String(amount));
   });
 
   it('escapes what it writes into markup', () => {

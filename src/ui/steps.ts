@@ -102,6 +102,12 @@ const acts = (label: string, a: string, next: string): string =>
   `<div class="acts"><button class="btn sec" type="button" data-a="${a}">${esc(label)}</button><button class="btn pri" type="button" data-a="next">${esc(next)}</button></div>`;
 const head = (title: string, right: string, act?: { label: string; a: string }): string =>
   `<div class="sec-h"><h2>${esc(title)}</h2>${right ? `<span class="sec-r" data-em="head">${esc(right)}</span>` : ''}${act ? `<button class="sec-act" type="button" data-a="${act.a}">${esc(act.label)}</button>` : ''}</div>`;
+/**
+ * What a paper swatch is called for the ear: the design's own name of the paper (Kraft and red), as its title has it
+ * for the eye. Only a paper with no name falls back to its place in the row (Wrapping 3). The walk of (479) 6 heard
+ * Wrapping 1 to 4 where the design names all four; decision (493) 4.
+ */
+export const paperName = (name: string | null | undefined, place: number): string => (name && name.trim() ? name : copy.base.wrapping(place + 1));
 const wrap = (body: string, fixed: string, actions: string): string =>
   `<div class="scroll-wrap"><div class="scroll">${body}</div><div class="sb"><i></i></div></div><div class="fixed">${fixed}</div>${actions}`;
 
@@ -279,7 +285,7 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
           (several(cat.bases) ? tiles(cat.bases.map((n) => tile(n, n === d.base, { a: 'base', v: n, pic: baseArt(n) })).join('')) : '') +
             `<div class="row2"><div class="grp">${sub(copy.base.gifts)}<div class="step" role="group" aria-label="${esc(copy.base.gifts)}"><button type="button" aria-label="${esc(copy.base.fewer)}" data-a="gifts" data-v="-1"${d.gifts <= cat.gifts.min ? ' disabled' : ''}>${icon('minus')}</button><span aria-live="polite">${d.gifts}</span><button type="button" aria-label="${esc(copy.base.more)}" data-a="gifts" data-v="1"${d.gifts >= cat.gifts.max ? ' disabled' : ''}>${icon('plus')}</button></div></div>` +
             `<div class="grp">${sub(copy.base.paper)}<div class="sw paper" role="group" aria-label="${esc(copy.base.paper)}">${cat.papers
-              .map(([n, c, r], i) => `<button type="button" class="${n === d.paper ? 'on' : ''}" aria-pressed="${n === d.paper}" style="--c:${esc(c ?? '')};--r:${esc(r ?? '')}" aria-label="${esc(copy.base.wrapping(i + 1))}" title="${esc(n ?? '')}" data-a="paper" data-v="${esc(n ?? '')}"><i></i><b></b></button>`)
+              .map(([n, c, r], i) => `<button type="button" class="${n === d.paper ? 'on' : ''}" aria-pressed="${n === d.paper}" style="--c:${esc(c ?? '')};--r:${esc(r ?? '')}" aria-label="${esc(paperName(n, i))}" title="${esc(n ?? '')}" data-a="paper" data-v="${esc(n ?? '')}"><i></i><b></b></button>`)
               .join('')}</div></div></div>`,
           '',
           acts(SURPRISE.label, SURPRISE.a, next),
