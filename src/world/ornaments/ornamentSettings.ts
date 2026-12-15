@@ -440,6 +440,23 @@ export const ornamentSettings = {
    * is in, not seen in any pair: nothing is claimed for it until a picture shows where it lies.
    * rim: toward its edge the ball is seen through more lacquer: inside `wide` (the cosine of
    * the angle to the eye) the lacquer's colour deepens by up to `deep` (a power) and what is kept falls to `keeps`.
+   * pale (decision (547), the one fault of the balls at the first view): the mirror shows a bright light paler.
+   * MEASURED at the first view (1440 by 900, 800 lamps): the brightest third of a Mirror gold stood at saturation
+   * .47 where the approved golds' stands at .26 and our Satin's at .32 since satin.pale; the brightest third of a
+   * Mirror red at hue 12, an orange, where the approved reds' stands at -4 and the red asked at 355: gold balls
+   * with yellow lights and red balls with orange ones, since the light a ball in the fir reads stands near
+   * 1, 0.65, 0.37 and the lacquer dyes it again. The darkest and the middle third agreed with the approved. So,
+   * as satin.pale does: a share of what the mirror reads (the room and the bulbs) is drawn to its own greatest
+   * part before the lacquer colours it, `body` where that greatest part is `from` or less (the scene's light,
+   * before the exposure), `sheen` where it is `to` or more, an even step between. The greatest part is kept, so a
+   * ball's value stays where it stood and a dark room leaves a dark ball. The old silvering (Mercury) reads the
+   * same light and takes the same share; the glitter and the satin are not touched. The step ends at 0.6 and not
+   * at the satin's 0.9: a mirror's bright third reads a light near 0.45, and with 0.9 it took a third of the
+   * share (the first drawing: the golds' brightest third .39, the reds' hue 9). MEASURED with the word on, the
+   * second drawing: the Mirror golds' brightest third .34 and .35, as the Satin's .34, their whole .42 and .44
+   * from .54 and .55; the Mirror reds' brightest third hue 6, their whole 5 from 8; no value moved (.62, .60).
+   * A setting of the look, not a law of glass. on: the one word: false, the mirror shows its light as it reads
+   * it, and the glass's drawing text is the same to the letter as before the word was born.
    */
   mirror: {
     lacquer: { power: 0.6, gain: 0.95, hues: [{ of: '#C9A24B', hue: [1, 0.4022, 0.0461] as Rgb }] },
@@ -455,6 +472,7 @@ export const ornamentSettings = {
     mottle: { cells: 7, deep: 0.1, haze: 0.05 },
     dust: { cells: 80, share: 0, size: 0.2, gives: 0.8, from: 0.33, to: 0.92, hairs: { every: 8, share: 0, reach: [0.05, 0.1] as readonly [number, number], thick: 0.012, gives: 0.7 } },
     rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
+    pale: { on: false as boolean, body: 0, sheen: 0.9, from: 0.2, to: 0.6 },
   },
   /**
    * The finish Mercury: antique silvering (kit/02-SUBJECT.md line 64: "mottled, speckled, darker patches"), read

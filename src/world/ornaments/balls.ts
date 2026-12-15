@@ -1362,7 +1362,11 @@ void main() {
     // The soft copy is kept by itself: silver with its lacquer worn off reads the room from it alone.
     vec3 dim = old ? room(vWorld, way, uOldMilk.y) : seen;`}
     if (old) seen = mix(seen, dim, uOldMilk.x);
-    seen += bulbs(way);
+    seen += bulbs(way);${ornamentSettings.mirror.pale.on ? `
+    // The mirror shows a bright light paler (mirror.pale): a share of what it reads is drawn to its own greatest
+    // part before the lacquer colours it, the body's share where it is dim and the sheen's where it is bright.
+    float paleTop = max(seen.r, max(seen.g, seen.b));
+    seen = mix(seen, vec3(paleTop), mix(${glsl(ornamentSettings.mirror.pale.body)}, ${glsl(ornamentSettings.mirror.pale.sheen)}, smoothstep(${glsl(ornamentSettings.mirror.pale.from)}, ${glsl(ornamentSettings.mirror.pale.to)}, paleTop)));` : ''}
     vec3 soft = room(vWorld, n, uLods - 2.0);
     // Toward the rim the ball is seen through more of its lacquer.
     vec3 rimIs = old ? uOldRim : uRim;
