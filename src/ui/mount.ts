@@ -35,7 +35,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, pickLayout, type FreeArea, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
@@ -383,11 +383,14 @@ export function mountUi(host: UiHost): Ui {
       if (!s) continue;
       const over = !sheet && s.scrollHeight > s.clientHeight + 6;
       w.classList.toggle('fade', over);
+      if (!over) w.classList.remove('end');
       const th = w.querySelector<HTMLElement>('.sb i');
       if (over && th) {
         const upd = (): void => {
           th.style.height = `${(s.clientHeight / s.scrollHeight) * 100}%`;
           th.style.top = `${(s.scrollTop / s.scrollHeight) * 100}%`;
+          // At the list's end the fade at its foot is lifted: the last name reads whole.
+          w.classList.toggle('end', listAtEnd(s.scrollTop, s.clientHeight, s.scrollHeight));
         };
         upd();
         s.onscroll = upd;

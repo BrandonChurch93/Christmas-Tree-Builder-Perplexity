@@ -85,6 +85,8 @@ svg{display:block}
 .scroll{flex:1 1 auto;min-height:0;overflow:hidden auto;scrollbar-width:none;padding-bottom:.25rem}
 .scroll::-webkit-scrollbar{display:none}
 .scroll-wrap.fade .scroll{-webkit-mask-image:linear-gradient(#000 calc(100% - 3.25rem),rgba(0,0,0,0));mask-image:linear-gradient(#000 calc(100% - 3.25rem),rgba(0,0,0,0))}
+/* At the list's end nothing more lies under its foot: the fade is lifted and the last name reads whole (the walk of (479) 6). */
+.scroll-wrap.fade.end .scroll{-webkit-mask-image:none;mask-image:none}
 .sb{position:absolute;right:-.8rem;top:0;bottom:0;width:3px;border-radius:2px;background:rgba(244,236,221,.07);display:none}
 .scroll-wrap.fade .sb{display:block}
 .sb i{position:absolute;left:0;width:100%;border-radius:2px;background:rgba(244,236,221,.34)}
