@@ -51,7 +51,7 @@ const cam = (position, target, fov, aperture = 0) => ({
 /** m2: the Large gold mirror balls of a design, the one that stands most squarely between the trunk and the
  * firebox's mouth with the clearest sight; the lens on the line from the ball to the mouth. */
 async function m2Pick(load, design, tree, twigs) {
-  const { ballsOf, BALL_COLOUR, BALL_FINISH } = await load('/src/scenes/filmDriver.ts');
+  const { ballsOf, goldOf, BALL_FINISH } = await load('/src/scenes/filmDriver.ts');
   const { ornamentCentre, ORNAMENT_WIDTH } = await load('/src/world/ornaments/standin.ts');
   const { inTheWay } = await load('/src/world/study/firstBall.ts');
   const { roomPlan, inWorld } = await load('/src/world/rooms/plan.ts');
@@ -59,7 +59,7 @@ async function m2Pick(load, design, tree, twigs) {
   const firebox = plan.boxes.find((b) => b.name === 'firebox');
   if (!firebox) throw new Error('dress:views: the living room has no firebox to turn the lens of m2 from');
   const mouth = inWorld(plan, firebox.at);
-  const gold = ballsOf(design, config.catalogue, BALL_COLOUR, BALL_FINISH).filter((o) => o.size === 'Large');
+  const gold = ballsOf(design, config.catalogue, goldOf(design, config.catalogue), BALL_FINISH).filter((o) => o.size === 'Large');
   const rows = gold.map((o) => {
     const c = ornamentCentre(tree, { at: o.at, family: 'glass', size: o.size });
     const to = [mouth[0] - c[0], mouth[1] - c[1], mouth[2] - c[2]];
@@ -90,7 +90,7 @@ async function foundCameras() {
       const { growTree, hangPoint } = await load('/src/world/tree/grow.ts');
       const { drawnTwigs } = await load('/src/world/tree/fraser.ts');
       const { themeDesign } = await load('/src/scenes/themes.ts');
-      const { ballsOf, FIRST_COLOUR, BALL_COLOUR, BALL_FINISH } = await load('/src/scenes/filmDriver.ts');
+      const { ballsOf, FIRST_COLOUR, BALL_FINISH } = await load('/src/scenes/filmDriver.ts');
       const { ornamentCentre, ORNAMENT_WIDTH } = await load('/src/world/ornaments/standin.ts');
       const { firstBallChoices, levelCamera, inTheWay } = await load('/src/world/study/firstBall.ts');
       const { roomPlan, inWorld } = await load('/src/world/rooms/plan.ts');
