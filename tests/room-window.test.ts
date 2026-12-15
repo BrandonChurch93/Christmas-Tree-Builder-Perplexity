@@ -133,8 +133,10 @@ describe('the night outside the window', () => {
     const [cells, share, radius, light] = set.fineSnow;
     // It is no size of flake: the three sizes stand as they stood, counted by themselves in the test above.
     expect(set.flakes.length).toBe(3);
-    // Its count in a square metre: 1114 laid in the drawing kept, held under 1200.
-    expect(cells * cells * share).toBeLessThan(1200);
+    // Its count in a square metre: 1822 laid in the drawing kept (2025 cells at a share of 0.9), held under 1900.
+    // Restated from 1114 held under 1200 on the lead's word (Decision (440) point 2): that number pinned the
+    // drawing kept then and was no bound of the form. The bound of the form is the room to stray, below.
+    expect(cells * cells * share).toBeLessThan(1900);
     expect(cells * cells * share).toBeGreaterThan(0);
     // Finer than the finest size: more cells in a metre and a smaller flake in metres.
     expect(cells).toBeGreaterThan(Math.max(...set.flakes.map((k) => k[0]!)));

@@ -11,7 +11,8 @@
 //   --part     one of open, themes, tree, lights, ornaments, trimmings, rooms, finish. Left out: the first not walked.
 //   --sitting  the seconds one run may take (150). A run ends before a step it cannot end inside; the next run of
 //              the same part goes on from there. A part that will take over about 6 minutes is named with its cost.
-//   --look     passed on to the page (--look all: the real fir and room).
+//   --look     passed on to the page (--look all: the real fir and room). With none the page is told look=plain,
+//              the stand-ins, whichever way a page with no look word opens (decision (336)).
 //   --out      where the work goes (out/work/pass). Under it <fps>fps/<size>.mp4, <size>.steps.json, <size>.steps.md
 //              and the frames in <size>/.
 //   --again    forget what was walked at this size and frame rate and begin again.
@@ -289,7 +290,7 @@ async function openPage(address) {
   return { context, page, turn, styles, gone };
 }
 
-const address = (hash) => `${site.url}?mode=live&level=${size.level}${look ? `&look=${look}` : ''}&${WHOLE_WORD}${hash ?? ''}`;
+const address = (hash) => `${site.url}?mode=live&level=${size.level}&look=${look || 'plain'}&${WHOLE_WORD}${hash ?? ''}`;
 const first = todo[0].kind === 'open';
 const upBegan = Date.now();
 let view;

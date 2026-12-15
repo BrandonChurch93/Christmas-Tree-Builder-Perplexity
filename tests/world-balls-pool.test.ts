@@ -2,11 +2,16 @@
 // own names, on every ball but the one with its own picture, so that a bulb reaches a ball from one place only.
 // No picture is drawn here: a renderer that only writes down what it is handed stands in for the graphics card.
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../src/world/lights/pool';
 import { ballFragment, buildRealBalls, type PlacedBall } from '../src/world/ornaments/balls';
-import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
+import { ornamentSettings, setBallGleamLook } from '../src/world/ornaments/ornamentSettings';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
+
+// The balls' gleam (decision (367), point 4) has its own word and its own file, tests/world-ball-gleam.test.ts: with
+// it on the glass's crown reads the pool's far light as well. This file holds the drawing with that word off.
+beforeAll(() => setBallGleamLook(false));
+afterAll(() => setBallGleamLook(null));
 
 type Drawn = { batch: string; own: number; material: THREE.ShaderMaterial };
 

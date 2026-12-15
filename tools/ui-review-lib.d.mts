@@ -1,6 +1,15 @@
 export const WHOLE_WORD: string;
 export const NEEDS_WHOLE: string;
 export function wholeQuery(query?: string): string;
+export const PLAIN_WORD: string;
+export function plainQuery(query?: string): string;
+export const STEADY_FRAMES: number;
+export const STEADY_DEG: number;
+export function steadyAt(turns: readonly number[], asked: number, within: number): number;
+export function steadyFailed(asked: number, read: number, frames: number, doing: string): string;
+export function pressSaid(at: number, got: { x: number; y: number; by: number } | null): string;
+export function unitsPressedOn(from: string, to: string): boolean;
+export function unitsPressedOff(start: string, back: string): { ok: boolean; written: string };
 export interface BuildKind {
   controls: boolean;
   list: boolean;

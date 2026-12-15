@@ -586,7 +586,7 @@ describe('the tools of the interface and the two lists', () => {
     const stop = (line: string): void => void stops.push(line);
     // A review build's page holds the whole: the tool goes on.
     await openWhole(page('whole'), { stop })({ query: 'scene=blockout', mode: 'live' });
-    expect(asked.at(-1)).toBe('live:scene=blockout&list=whole');
+    expect(asked.at(-1)).toBe('live:scene=blockout&look=plain&list=whole');
     expect(stops).toEqual([]);
     // A build without the word holds the release list whatever is asked: the tool stops, with the line that says why.
     await expect(openWhole(page('release'), { stop })({ query: 'scene=blockout', mode: 'live' })).rejects.toThrow();
@@ -637,3 +637,31 @@ describe('the tools of the interface and the two lists', () => {
     expect(text('tools/ui-pass.mjs')).toContain('&${WHOLE_WORD}');
   });
 });
+
+describe('the visitor\'s sitting and the first view (decision (415))', () => {
+  it('tells the seconds to the first view, judges nothing by them, and waits long enough for the real units', () => {
+    const tool = text('tools/ui-check.mjs');
+    const from = tool.indexOf('async function releaseSeen() {');
+    const walk = tool.slice(from, tool.indexOf('\nasync function ', from + 1));
+    expect(walk).toContain('await loaderGone(page, 300000);');
+    expect(walk).toContain('tell(`release, ${size}: the first view`, ');
+    expect(walk).toContain("cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });");
+    // Every other sitting keeps its own wait.
+    expect(tool).toContain("const loaderGone = (page, timeout = 120000) => page.waitForFunction(() => !document.getElementById('loader'), null, { timeout });");
+    expect(tool.match(/loaderGone\(page, \d+\)/g)).toEqual(['loaderGone(page, 300000)']);
+  });
+
+  it('gives a picture and a press three minutes on that page, and tells how long the first picture took', () => {
+    // The trial's first run: at the laptop size the first picture did not come within the browser's own 30 s.
+    const tool = text('tools/ui-check.mjs');
+    const from = tool.indexOf('async function releaseSeen() {');
+    const walk = tool.slice(from, tool.indexOf('\nasync function ', from + 1));
+    const set = walk.indexOf('page.setDefaultTimeout(180000);');
+    expect(set).toBeGreaterThan(-1);
+    expect(set).toBeLessThan(walk.indexOf('await loaderGone(page, 300000);'));
+    expect(walk).toContain('tell(`release, ${size}: the first picture`, ');
+    // No other sitting's limit moves by it.
+    expect(tool.match(/setDefaultTimeout\(/g)).toHaveLength(1);
+  });
+});
+

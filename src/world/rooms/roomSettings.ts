@@ -896,11 +896,21 @@ export const roomSettings = {
        * boards: a pixel of the full set is 1.66 mm), so the wood does not go soft there; it serves the app and the
        * film alike and needs no larger file. strength: how far a streak moves the wood's light (0.12: 6 parts in
        * 100 either way). across, along: how many streaks lie in a metre across a board and along it, before the
-       * finer ones the rule adds (400 and 12: 2.5 mm wide and 8 cm long, down to a quarter of that). */
+       * finer ones the rule adds (400 and 12: 2.5 mm wide and 8 cm long, down to a quarter of that).
+       * colourAtHigh: the size of the colour's file alone at High, and so in the film (2048: a pixel of it is
+       * 0.83 mm, so the closest view's near boards keep their grain lines fine); 0 reads the set's. The form's
+       * file stays the set's at every level, and Medium and Low read what they read before. */
       boardsMap: {
-        files: 1024 as 0 | 1024 | 512, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
+        files: 1024 as 0 | 1024 | 512, colourAtHigh: 2048 as 0 | 2048, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
         relief: 1, shine: 4, tone: 0.7, seam: { from: 0.97, dark: 0.6, dull: 0.5 },
         fine: { strength: 0.12, across: 400, along: 12 },
+        /** finer: streaks finer than fine's, for the closest lens (Decision (387) point 3). There one pixel of the
+         * material covers nine or ten of the picture's and its own grain lines stand as soft bars. across: how
+         * many streaks lie in a metre across a board at the finest (1600: 0.6 mm wide), with a second size at half
+         * that count; along: how many in a metre along it; strength: how far a streak moves the wood's light. A
+         * size is drawn only where its streak is over two pixels of the picture wide, whole at four, so the first
+         * view draws none. Low draws none. Off by its word gives the boards as they stood. */
+        finer: { on: true as boolean, across: 1600, along: 30, strength: 0.3 },
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
        * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before
@@ -941,8 +951,17 @@ export const roomSettings = {
        * tree one light is drawn out, metres; wash: the faint share given back between the streaks. tint: the share of
        * the board's own tone the tree's glints take (Decision (374) point 3); seam: a glint fades out before the
        * board's seam or end over so many metres of the board and over no fewer than so many pixels of the
-       * picture, so the cut is no hard line and does not crawl. */
-      floorMirror: { on: true as boolean, tree: 0.5, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.22, streak: { room: 0.09, thin: 0.26, drawn: 0.4, wash: 0.1 } },
+       * picture, so the cut is no hard line and does not crawl. One step toward the approved's crisper glints
+       * (Decision (380) point 5): thin 0.26 to 0.18 and tree 0.5 to 0.7, narrower and stronger by about the same
+       * share. Before the gifts at the hero lens the 99th of the light rose from 0.205 to 0.232 (the approved
+       * 0.375) and the crawl with one lens at both sizes read 2.92 in 100 (2.93 at the fourth, 2.91 the bar's base).
+       * The fire's streak (Decisions (374) point 6 and (402)): the approved boards give the fire back as a narrow
+       * bright streak with dark boards beside it, not as one wide pool. pool: the share of the fire's broad gleam
+       * (floorGloss, floorGleamNarrow) the boards keep; the lamps', the tree's and the window's gleam are not
+       * touched. fireWide, fireTall: the mirror's fire body, metres to each side of the fire's place across and
+       * up (a flame is tall, and the polish draws it out along the line of sight). fire: its strength; the board
+       * gives back little seen from above, so the number is large beside the tree's. */
+      floorMirror: { on: true as boolean, tree: 0.7, fire: 6, pool: 0.28, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.075, fireTall: 0.6, streak: { room: 0.09, thin: 0.18, drawn: 0.4, wash: 0.1 } },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
@@ -1157,6 +1176,26 @@ export const roomSettings = {
         pile: { long: [0.2, 0.25] as [number, number], deep: 0.15 },
         frame: { wide: 0.17, tall: 0.22, rim: 0.022, thick: 0.018, behind: 0.02, back: 8, wood: [0.06, 0.04, 0.022] as Rgb, mount: [0.3, 0.26, 0.19] as Rgb, print: [0.12, 0.1, 0.075] as Rgb },
       },
+      /** The left case's shelves as they are dressed, by the same pieces as the right's (dressRight says what a
+       * piece is, and its lean and its piles' measures serve here too): the approved room's
+       * left case stands in groups with open shelf between them, three books lying under a run's foot on its two
+       * lower shelves and its two upper shelves nearly full, where ours stood packed book by book from end to end.
+       * The first view sees the right quarter of the case's breadth only (from about 0.74 on), and that quarter is
+       * laid as the approved room's is; the rest is laid in the same manner, since a visitor who turns sees it.
+       * warm: which of the bindings' colours a leaning or a lying book takes here (the brown, the two tans, the
+       * dark grey and a green: the approved room's left piles are brown, tan and a grey green, and none is red).
+       * tone: the share of their own colours the left case's bindings stand at. It is 1, their own colours: at a
+       * third down (0.667) the lowest shelf's books hardly parted from the case's back in the first view. */
+      dressLeft: {
+        shelves: [
+          [['run', 0.2], ['lean', 2], ['skip', 0.34], ['pile', 4], ['run', 0.62], ['skip', 0.72], ['pile', 3], ['run', 0.97]],
+          [['run', 0.12], ['pile', 3], ['skip', 0.3], ['run', 0.56], ['lean', 1], ['skip', 0.66], ['run', 0.765], ['lean', 1], ['skip', 0.805], ['pile', 3], ['run', 0.985]],
+          [['run', 0.3], ['lean', 1], ['pile', 3], ['skip', 0.5], ['run', 0.97]],
+          [['pile', 3], ['run', 0.44], ['skip', 0.5], ['run', 0.985]],
+        ] as readonly (readonly (readonly ['run' | 'lean' | 'pile' | 'skip', number])[])[],
+        warm: [1, 2, 6, 5, 3] as readonly number[],
+        tone: 1,
+      },
     },
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */
@@ -1225,7 +1264,7 @@ export const roomSettings = {
      * and up it, and how deep they are as a share of the haze, up and down alike.
      * fineSnow: the fine snow far behind the three sizes, a kind of its own told the same four ways (cells in a
      * metre, the share of them filled, a flake's radius as a share of its cell, its light): many, small and faint.
-     * It is not one of the three sizes and is not counted with them. 1114 lie in a square metre.
+     * It is not one of the three sizes and is not counted with them. 1822 lie in a square metre.
      * MEASURED on the glass alone, the hero lens, the approved, ours before and ours now: the grain of the night
      * off the flakes (the spread of the light over its local middle) 0.233, 0.072, 0.134; fine faint flakes in
      * 10,000 pixels 30.9, 5.1, 19.0; a flake's length over its breadth 1.36, 1.19, 1.27 (flakeForm.long came from
@@ -1233,7 +1272,16 @@ export const roomSettings = {
      * tenth 0.0374, 0.0374, 0.0384 and the brightest tenth 0.1073, 0.1109, 0.1020 moved off. In cells of 64 a
      * metre at a radius of 0.2 the fine snow stood in rows: a flake had 0.36 of its cell to stray in. Here it
      * has 0.55. NOT reached: the grain and the fine flakes stand at about three fifths of the approved's, and the
-     * fine kind alone, made six times brighter, still shows short runs of three to five flakes on a line. */
+     * fine kind alone, made six times brighter, still shows short runs of three to five flakes on a line.
+     * THE WINDOW'S MEND (Decisions (435) point 2 and (440)), at the first view, lit, 1600 by 893, the twelve panes'
+     * boxes, the approved, ours before and ours now, all MEASURED: flakes in 10,000 pixels 28.3, 31.3, 27.0; a
+     * flake's peak over the night in the middle 8.4, 10.6, 8.8 and at the ninth 15.3, 21.1, 17.2; the grain 0.233,
+     * 0.138, 0.177; fine faint flakes in 10,000 pixels 30.9, 16.7, 29.2; the night without flakes 0.0651, 0.0543,
+     * 0.0533. What moved: flake from 0.9 to 0.62, the largest size's own light from 1 to 0.9, the three shares
+     * down by a twentieth, the fine snow from 0.55 of its cells at a light of 0.15 to 0.9 at 0.19 (1822 in a square
+     * metre, from 1114), the streaks' depth from 0.5 to 0.9. NOT reached: the grain's bar of 0.18, missed by
+     * 0.003 and taken there by the lead's word. The grain in that measure follows the number of fine flakes:
+     * brighter fine snow is counted among the flakes and leaves the grain. The cells stay at 45 a metre. */
     outside: {
       skyHigh: [0.0084, 0.042, 0.11] as Rgb,
       skyLow: [0.0126, 0.058, 0.147] as Rgb,
@@ -1245,10 +1293,10 @@ export const roomSettings = {
       },
       groundLay: { left: 0.18, right: 0.45, soft: 0.025 },
       haze: { colour: [0.0432, 0.1776, 0.3864] as Rgb, high: 0.41, low: 0.17, uneven: 0.85, drifts: [13, 9] as [number, number], edge: 0.3, middle: 0.6, streaks: [60, 9, 0.5] as [number, number, number] },
-      flakes: [[8, 0.3, 0.08, 0.7], [15, 0.45, 0.08, 0.85], [28, 0.8, 0.088, 1]] as [number, number, number, number][],
-      fineSnow: [45, 0.55, 0.14, 0.15] as [number, number, number, number],
+      flakes: [[8, 0.285, 0.08, 0.7], [15, 0.43, 0.08, 0.85], [28, 0.76, 0.088, 0.9]] as [number, number, number, number][],
+      fineSnow: [45, 0.9, 0.14, 0.19] as [number, number, number, number],
       flakeForm: { unlike: 1, long: 1.7, streaks: 0.05, streak: 2.6 },
-      flake: 0.9,
+      flake: 0.62,
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,
       /** The night's fall with height (Decision (265) point 3): its light at the head of the view and at its

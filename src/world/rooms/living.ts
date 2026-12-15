@@ -221,7 +221,8 @@ uniform float uBoardsOn, uBoardsCut, uBoardsEnds;
 // The seam between two boards under the material: where it starts, as a share of the way from a board's middle to
 // its edge; how much darker its middle is; how much less it shines.
 uniform vec3 uBoardsSeam;
-// Fine grain by rule under the material's own pixels. uBoardsSize: how many pixels a side the files in hand have.
+// Fine grain by rule under the material's own pixels. uBoardsSize: how many pixels a side the colour's file in
+// hand has.
 // uBoardsFine: how strong the grain is, how many of its streaks lie in a metre across a board, and along it.
 uniform float uBoardsSize;
 uniform vec3 uBoardsFine;
@@ -375,6 +376,21 @@ void main() {
       float covered = sqrt(max(0.5 * (spread - sqrt(max(spread * spread - 4.0 * area * area, 0.0))), 0.0)) * uBoardsSize;
       float under = smoothstep(1.0, 2.0, 1.0 / max(covered, 0.0001));
       albedo *= 1.0 + uBoardsFine.x * under * (fbm(vec2(p.x * uBoardsFine.y + bi * 17.0, (p.z + piece * 3.1) * uBoardsFine.z)) - 0.5);
+      // Closer still the material's own grain lines, one or two of its pixels wide, are drawn as soft bars many
+      // pixels of the picture wide. Finer streaks cover them (surfaces.boardsMap.finer; BOARDS_FINER is a constant
+      // of the text: how many lie in a metre across a board, how many along, and their strength, 0 when off), in
+      // two sizes, the count and half the count. Each size is drawn by its own width on the screen: none where a
+      // streak is two pixels of the picture wide or less, whole at four, so a lens further off or a screen of
+      // ratio 1 draws none it cannot hold (that nothing then shimmers is reasoned, not measured). A streak's place
+      // is told inside its own board.
+      if (BOARDS_FINER.z > 0.0) {
+        vec2 wide = vec2(2.0, 1.0) / (BOARDS_FINER.x * max(length(vec2(dFdx(p.x), dFdy(p.x))), 0.0000001));
+        vec2 drawn = under * smoothstep(2.0, 4.0, wide);
+        if (drawn.x > 0.0) {
+          vec2 inside = vec2(fract(p.x / uBoard) * uBoard * BOARDS_FINER.x + 97.0 * boardOwn.x, (along + piece * 5.7) * BOARDS_FINER.y);
+          albedo *= 1.0 + BOARDS_FINER.z * (drawn.x * (vnoise(inside * vec2(0.5, 1.0) + 31.7) - 0.5) + drawn.y * (vnoise(inside * vec2(1.0, 2.0)) - 0.5));
+        }
+      }
       vec2 turn = form.xy * 2.0 - 1.0;
       n = normalize(n + uBoardsLook.z * vec3(turn.x, 0.0, turn.y));
       float smoothness = clamp(1.0 + uBoardsLook.w * (uBoardsMean.w - form.b), 0.0, 3.0);
@@ -1044,7 +1060,10 @@ void main() {
   // is thin, less; the light climbs the brick as the flame climbs (uFollow: how much, the sheet's foot, its height).
   if (uKind == 3) a *= 1.0 + uFollow.x * 2.0 * (fbm(vec2(0.0, (p.y - uFollow.y) / uFollow.z * 2.2 - uTime * 1.6)) - 0.5);
   if (uKind == 17) a *= uBrickFire;
-  lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * mouth * uFire * waver;
+  // Of the fire's broad gleam the boards keep a share (FLOOR_POOL, a constant of the text; 1 where the mirror is
+  // not drawn): the approved boards give the fire back as a narrow streak with dark boards beside it, which the
+  // mirror's fire body carries, not as one wide pool.
+  lit += (a * mouth + uFireBounce) * uFire * waver; spec += s * (uKind == 1 ? FLOOR_POOL.x : 1.0) * mouth * uFire * waver;
   // Layer 3, the window: the night shines in.
   a = vec3(0.0); s = vec3(0.0);
   if (ruled) shine(uWinAt, uWinCol, 0.2, p, n, v, gloss, power, a, s);
@@ -1087,7 +1106,7 @@ void main() {
   // sheet and this goes. It is the tree's light, so it follows the strand and falls away with it.
   float besideTree = (uKind == 4 || uKind == 11) && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z ? uCaseRight.w : 1.0;
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree; spec += treeGleam;
-  // The boards' mirror (surfaces.floorMirror; FLOOR_MIRROR, FLOOR_LIE, FLOOR_BODIES and FLOOR_LIGHTS are constants
+  // The boards' mirror (surfaces.floorMirror; FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_BODIES and FLOOR_LIGHTS are constants
   // set where the material is made). Beside the broad pool above, a polished board gives back what stands along
   // the mirrored line of sight: the tree's lit body, from its foot to its top on the trunk's line and widest at
   // the foot, and the fire's glow in the mouth. The polish is soft, so a body's edge is soft by the way to it
@@ -1101,7 +1120,7 @@ void main() {
   if (uKind == 1 && FLOOR_MIRROR.x + FLOOR_MIRROR.y > 0.0) {
     vec3 lie = normalize(vec3(boardFace.x + FLOOR_LIE.x * (2.0 * boardOwn.x - 1.0), boardFace.y, boardFace.z));
     vec3 back = reflect(-v, lie);
-    float gives = (FLOOR_MIRROR.w + (1.0 - FLOOR_MIRROR.w) * pow(1.0 - max(dot(v, lie), 0.0), 5.0)) * (1.0 + FLOOR_LIE.y * (2.0 * boardOwn.y - 1.0)) * step(0.0, back.y);
+    float gives = (FLOOR_MIRROR.w + (1.0 - FLOOR_MIRROR.w) * pow(1.0 - clamp(dot(v, lie), 0.0, 1.0), 5.0)) * (1.0 + FLOOR_LIE.y * (2.0 * boardOwn.y - 1.0)) * step(0.0, back.y);
     float level = max(dot(back.xz, back.xz), 0.0001);
     float toTree = max(dot(uTreeAt.xz - p.xz, back.xz) / level, 0.0);
     vec3 atTree = p + back * toTree;
@@ -1126,19 +1145,24 @@ void main() {
     vec3 warm = mix(vec3(1.0), albedo / max(max(albedo.r, albedo.g), max(albedo.b, 0.001)), FLOOR_LIE.z);
     float inBoard = smoothstep(0.0, 1.0, min(boardIn.y / FLOOR_EDGE.x, boardIn.x / FLOOR_EDGE.y));
     spec += uTreeCol * warm * (FLOOR_MIRROR.x * gives * inBoard * (1.0 - smoothstep(-softTree, softTree, pastTree)) * (FLOOR_LIGHTS.w + streaks) * uTree);
-    float toFire = max(dot(uFireAt - p, back), 0.0);
-    float pastFire = length(uFireAt - p - back * toFire) - FLOOR_BODIES.w;
+    // The fire's body stands upright over the fire's place, FLOOR_BODIES.w wide to each side and FLOOR_POOL.y
+    // tall to each side of it (a flame is tall, and a soft polish draws a light out along the line of sight):
+    // where the mirrored line of sight crosses the upright sheet through the fire that faces it, how far it
+    // passes the body.
+    float toFire = max(dot(uFireAt.xz - p.xz, back.xz) / level, 0.0);
+    vec3 atFire = p + back * toFire - uFireAt;
+    float pastFire = length(vec2(length(atFire.xz), atFire.y * FLOOR_BODIES.w / FLOOR_POOL.y)) - FLOOR_BODIES.w;
     float softFire = FLOOR_MIRROR.z * max(toFire, 0.3);
     spec += uFireCol * (FLOOR_MIRROR.y * gives * (1.0 - smoothstep(-softFire, softFire, pastFire)) * mouth * uFire * waver);
   }
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
-  spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
+  spec += sheen * uSheen * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
   // The hide's sheen: seen low, a face of the hide gives back the room above and behind it, the lamps' warm
   // ceiling, the fire and the tree, each by its own state. A fold that tips from the eye shows the room and one
   // that tips to the eye shows the floor (uHideTip: from which lift of the mirrored line the room shows, to which
   // it shows whole), so the sheen breaks along the creases. uHideRoom: the lamps', the fire's and the tree's share.
   if (uKind == 6) {
-    float low = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    float low = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
     float room = smoothstep(uHideTip.x, uHideTip.y, reflect(-v, n).y);
     spec += low * room * (uHideRoom.x * uUp * uLamps + uHideRoom.y * uFireCol * uFire * waver + uHideRoom.z * uTreeCol * uTree);
   }
@@ -1478,11 +1502,13 @@ void main() {
   }
   // The mortar lies down in the hollow between the stones and sees a share only of the room (uBedLight).
   if (uKind == 19) { lit *= uBedLight; spec *= uBedLight; }
-  // The light that reaches into a shelf of the right case falls with the way in from the case's front: whole at
+  // The light that reaches into a shelf of either case falls with the way in from the case's front: whole at
   // the books' fronts, a share of it at the back panel (SHELF_SHADE, a constant set where the material is made:
   // where the fall ends and where it begins, metres from the back wall, and the share). The paint and the books
-  // inside the case take it, on every light alike; what stands at the case's front or before it does not.
-  if ((uKind == 4 || uKind == 11) && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z) {
+  // inside a case take it, on every light alike; what stands at the case's front or before it does not. The
+  // left case takes it since its shelves stand in groups: an open stretch of shelf showed its back panel lighter
+  // than the books beside it, where the approved room's opening is the darkest thing in the case.
+  if ((uKind == 4 || uKind == 11) && ((p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z) || (p.x < uCase.x && p.z < uCase.y))) {
     float inShelf = mix(SHELF_SHADE.z, 1.0, smoothstep(SHELF_SHADE.x, SHELF_SHADE.y, p.z));
     lit *= inShelf; spec *= inShelf;
   }
@@ -1704,7 +1730,9 @@ float tongues(vec2 q, float ground, float tall, float seed) {
     float high = tall * uShape.y * max(1.0 - m * m, 0.0) * mix(uTall.z, 1.0, vnoise(vec2(i * 3.17 + seed, uTime * uTongue.w + own.y * 10.0)));
     // Its half breadth at this height: none at the point, growing fastest there and ever slower toward the foot
     // (uTall.w: at 2 evenly, over 2 the side turns in to the point later and stands upright longer).
-    float under = q.y / max(high, 0.0001);
+    // The height is held at zero from below: a power of a number under zero has no defined answer, and at a
+    // sheet's lowest edge the height can be told a hair under it.
+    float under = max(q.y, 0.0) / max(high, 0.0001);
     deep = max(deep, uTongue.z * uShape.z * high / uTall.w * (1.0 - pow(under, uTall.w)) - abs(q.x - mid));
   }
   return deep;
@@ -1833,7 +1861,7 @@ varying vec3 vN;
 varying vec3 vV;
 varying vec2 vHalo;
 void main() {
-  float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), uLook.y);
+  float edge = pow(1.0 - min(abs(dot(normalize(vN), normalize(vV))), 1.0), uLook.y);
   float ends = max(smoothstep(1.0 - uEnds.x, 1.0 - 0.5 * uEnds.x, vHalo.x), 1.0 - smoothstep(0.5 * uEnds.y, uEnds.y, vHalo.x));
   float shown = clamp(uLook.x + uLook.z * max(edge, ends), 0.0, 1.0);
   gl_FragColor = vec4(uGlass * mix(uLook.w, 1.0, uBurn), shown);
@@ -2406,34 +2434,39 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // asks for the other size and keeps drawing the set in hand until both new files are there, then swaps and
   // lets the old ones go. A change taken back before its files came drops them: they are let go as they come.
   // A size that failed is not asked for again; the set in hand, if any, stays drawn.
-  interface MapsTurn { size: number; dropped: boolean; done: () => void; wait: Promise<void> }
+  interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void> }
   interface Maps {
     name: 'stone' | 'boards';
     files: number;
     held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
     inHand: number;
+    inHandColour: number;
     failed: number;
+    failedColour: number;
     coming: MapsTurn | null;
   }
   const laid: Maps[] = [];
   let quality: RoomQuality | null = null;
   const material = (name: 'stone' | 'boards', files: number): Maps['held'] => {
     const held = { on: { value: 0 }, size: { value: 0 }, colour: { value: null as THREE.Texture | null }, form: { value: null as THREE.Texture | null } };
-    laid.push({ name, files, held, inHand: 0, failed: 0, coming: null });
+    laid.push({ name, files, held, inHand: 0, inHandColour: 0, failed: 0, failedColour: 0, coming: null });
     return held;
   };
   const ask = (m: Maps): Promise<void> => {
     const size = m.files <= 0 ? 0 : quality === null ? m.files : set.materialSets[quality];
+    // The boards' colour alone has a larger file for High (surfaces.boardsMap.colourAtHigh); the form stays the
+    // set's, and so does every file of a room that was told no level or another one.
+    const colour = size > 0 && m.name === 'boards' && quality === 'high' && set.surfaces.boardsMap.colourAtHigh > 0 ? set.surfaces.boardsMap.colourAtHigh : size;
     if (m.coming) {
-      if (m.coming.size === size) return m.coming.wait;
+      if (m.coming.size === size && m.coming.colour === colour) return m.coming.wait;
       m.coming.dropped = true;
       m.coming.done();
       m.coming = null;
     }
-    if (size <= 0 || size === m.inHand || size === m.failed) return Promise.resolve();
+    if (size <= 0 || (size === m.inHand && colour === m.inHandColour) || (size === m.failed && colour === m.failedColour)) return Promise.resolve();
     let done: () => void = () => {};
     const wait = new Promise<void>((settled) => { done = settled; });
-    const turn: MapsTurn = { size, dropped: false, done, wait };
+    const turn: MapsTurn = { size, colour, dropped: false, done, wait };
     m.coming = turn;
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 2;
@@ -2461,17 +2494,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         m.held.colour.value = got.colour;
         m.held.form.value = got.form;
         m.held.on.value = 1;
-        m.held.size.value = size;
+        m.held.size.value = colour;
         m.inHand = size;
+        m.inHandColour = colour;
       } else {
         got.colour?.dispose();
         got.form?.dispose();
         m.failed = size;
+        m.failedColour = colour;
       }
       done();
     };
     for (const map of ['colour', 'form'] as const) {
-      loader.load(`./assets/rooms/living-${m.name}-${map}-${size}.webp`, (t) => {
+      loader.load(`./assets/rooms/living-${m.name}-${map}-${map === 'colour' ? colour : size}.webp`, (t) => {
         if (gone || turn.dropped) {
           t.dispose();
           settle();
@@ -2738,16 +2773,23 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The boards' mirror (surfaces.floorMirror), as the text reads it: the tree's and the fire's strength, the polish's
   // softness and what a board gives back seen straight on; a board's own lie and polish; the two bodies' measures.
   const fm = set.surfaces.floorMirror;
-  // The two that carry its strengths, drawn or not drawn: not drawn they are what the word off gives.
-  const mirrorWords = (drawn: boolean): { FLOOR_MIRROR: string; FLOOR_LIE: string } => ({
+  // The three that carry its strengths, drawn or not drawn: not drawn they are what the word off gives (no
+  // strength, no lean, and the whole of the fire's broad gleam kept).
+  const mirrorWords = (drawn: boolean): { FLOOR_MIRROR: string; FLOOR_LIE: string; FLOOR_POOL: string } => ({
     FLOOR_MIRROR: `vec4(${(drawn ? fm.tree : 0).toFixed(4)}, ${(drawn ? fm.fire : 0).toFixed(4)}, ${fm.soft.toFixed(4)}, ${fm.straight.toFixed(4)})`,
     FLOOR_LIE: `vec3(${(drawn ? fm.lean : 0).toFixed(4)}, ${(drawn ? fm.uneven : 0).toFixed(4)}, ${fm.tint.toFixed(4)})`,
+    FLOOR_POOL: `vec2(${(drawn ? fm.pool : 1).toFixed(4)}, ${fm.fireTall.toFixed(4)})`,
   });
   const floorMirror = mirrorWords(fm.on).FLOOR_MIRROR;
   const floorLie = mirrorWords(fm.on).FLOOR_LIE;
+  const floorPool = mirrorWords(fm.on).FLOOR_POOL;
   const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
+  // The boards' finer streaks (surfaces.boardsMap.finer), as the text reads them, drawn or not drawn: how many in
+  // a metre across a board and along it, and their strength (0 when off or not drawn).
+  const bf = set.surfaces.boardsMap.finer;
+  const finerWord = (drawn: boolean): string => `vec3(${bf.across.toFixed(4)}, ${bf.along.toFixed(4)}, ${(drawn && bf.on ? bf.strength : 0).toFixed(4)})`;
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const programs = roomPrograms();
   // The shade inside the right case's shelves (bookcase.insideRight), as the text reads it: where the fall ends
@@ -2763,8 +2805,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // A kind with a program of its own holds its number in the text (roomSettings.ts, RoomPrograms). The
         // uniform stays in the list either way, for the tools and the tests that read a material's kind.
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
-        // So are the boards' mirror's four (FLOOR_MIRROR, FLOOR_LIE, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights },
+        // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
+        // the boards' finer streaks (BOARDS_FINER).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true) },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -3939,7 +3982,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const bookcase = (g: THREE.Object3D, lo: [number, number, number], hi: [number, number, number], seed: number, left: boolean): void => {
     const c = set.bookcase;
     const worn = left ? c.wornLeft : c.worn;
-    const light = left ? c.light : c.lightRight;
+    const light = left ? c.light * c.dressLeft.tone : c.lightRight;
     const top = hi[1] - c.board * 2;
     span(g, 'darkPaint', lo, [lo[0] + c.side, hi[1], hi[2]]);
     span(g, 'darkPaint', [hi[0] - c.side, lo[1], lo[2]], hi);
@@ -4021,10 +4064,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // its own shade of it.
     const bound = (colour: readonly number[], shade: number): number[] => colour.map((v, i) => (v + (worn[i]! - v) * c.toWorn) * light * (0.6 + 0.8 * shade));
     const binding = (pick: number, shade: number): number[] => bound(c.colours[Math.floor(pick * c.colours.length)]!, shade);
-    // A leaning or a lying book of the dressed case is one of the warm bindings (bookcase.dressRight.warm).
-    const warm = (pick: number, shade: number): number[] => bound(c.colours[c.dressRight.warm[Math.floor(pick * c.dressRight.warm.length)]!]!, shade);
-    // The right case's shelves are dressed by hand (bookcase.dressRight): runs of upright books, books leaning on
-    // a run, flat piles, and one picture frame, with the rest of a shelf left empty.
+    // A leaning or a lying book of a dressed case is one of that case's own few bindings (bookcase.dressRight.warm,
+    // bookcase.dressLeft.warm).
+    const warmOf = left ? c.dressLeft.warm : c.dressRight.warm;
+    const warm = (pick: number, shade: number): number[] => bound(c.colours[warmOf[Math.floor(pick * warmOf.length)]!]!, shade);
+    // Both cases' shelves are dressed by hand (bookcase.dressRight, bookcase.dressLeft): runs of upright books,
+    // books leaning on a run, flat piles, and in the right case one picture frame, with the rest of a shelf left
+    // empty. The left case's table names its own pieces and its own few bindings for a leaning or a lying book;
+    // the lean and the piles' measures are the right's.
     const frameAt: number[] = [];
     const frameNormal: number[] = [];
     const frameColour: number[] = [];
@@ -4041,7 +4088,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       let stood: [number, number][] = [];
       let leanedAt = -1;
       let leanedThick = 0;
-      for (const [what, much] of d.shelves[level] ?? []) {
+      for (const [what, much] of (left ? c.dressLeft.shelves : d.shelves)[level] ?? []) {
         if (what === 'skip') { x = Math.max(x, x0 + much * clear); stood = []; leanedAt = -1; continue; }
         if (what === 'run' || what === 'dark') {
           if (what === 'run') stood = [];
@@ -4138,23 +4185,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           span(g, 'darkPaint', [lo[0], floorAt - c.board, lo[2]], [hi[0], floorAt, hi[2] - BOARD_BACK - j.lipDeep]);
           span(g, 'darkPaint', [lo[0], floorAt - j.lip, hi[2] - BOARD_BACK - j.lipDeep], [hi[0], floorAt, hi[2] - BOARD_BACK]);
         }
-        dressed(level, floorAt);
-        continue;
       }
-      let x = lo[0] + c.side + 0.008;
-      for (let k = 0; x < hi[0] - c.side - 0.05; k++) {
-        const r = (i: number): number => hash01(seed * 31 + level, k, i);
-        if (r(0) < c.gaps) { x += 0.05 + 0.12 * r(1); continue; }
-        const thick = c.thick[0] + (c.thick[1] - c.thick[0]) * r(2);
-        const tall = (pitch - c.board) * (c.tall[0] + (c.tall[1] - c.tall[0]) * r(3));
-        const deep = c.deep[0] + (c.deep[1] - c.deep[0]) * r(4);
-        // A binding's colour: one of the seven, faded toward the one worn brown, and the whole so light.
-        const tint = c.colours[Math.floor(r(5) * c.colours.length)]!.map((v, i) => (v + (worn[i]! - v) * c.toWorn) * light);
-        const shade = 0.6 + 0.8 * r(6);
-        const front = hi[2] - 0.03 - 0.02 * r(7);
-        book([x, floorAt, front - deep], [x + thick, floorAt + tall, front], [tint[0] * shade, tint[1] * shade, tint[2] * shade]);
-        x += thick + 0.002;
-      }
+      dressed(level, floorAt);
     }
     // The frame's slabs come last in the books' mesh, after every book.
     at.push(...frameAt);
@@ -5157,12 +5189,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // The fir's own rule picks a shoot's make by its size in the picture, with the level's detail; at Low every shoot is a far card.
       greens?.setDetail(handedDetail ?? set.greens.detail[level]);
       greens?.setAllFar(level === 'low');
-      // Low draws the boards as they stood before the mirror, to the byte (Decision (380) point 3). The mirror's
-      // strengths are constants of the text, so the floor's own two are set to what the word off gives and the
-      // floor's program is made again, once, when the level goes to Low or leaves it. No other material moves.
+      // Low draws the boards as they stood before the mirror and the finer streaks, to the byte (Decisions (380)
+      // point 3 and (387) point 3). Their strengths are constants of the text, so the floor's own are set to what
+      // the words off give and the floor's program is made again, once, when the level goes to Low or leaves it.
+      // No other material moves.
       const floor = made.get('floor');
-      const words = mirrorWords(fm.on && level !== 'low');
-      if (floor?.defines && (floor.defines.FLOOR_MIRROR !== words.FLOOR_MIRROR || floor.defines.FLOOR_LIE !== words.FLOOR_LIE)) {
+      const words: Record<string, string> = { ...mirrorWords(fm.on && level !== 'low'), BOARDS_FINER: finerWord(level !== 'low') };
+      if (floor?.defines && Object.entries(words).some(([name, value]) => floor.defines?.[name] !== value)) {
         Object.assign(floor.defines, words);
         floor.needsUpdate = true;
       }
