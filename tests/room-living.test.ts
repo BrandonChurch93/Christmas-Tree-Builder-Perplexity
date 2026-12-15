@@ -1571,6 +1571,13 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // One place and no more: the share stands on the tree's line alone, so it goes by the tree's glow as the
     // room is handed it and is nothing when the tree is dark.
     expect([...livingText.matchAll(/\* besideTree/g)].length).toBe(1);
+    // The mantel's beam takes the tree's light by a share of its own in the same factor (Decision (438) point 3):
+    // a constant of the text, no uniform, 1 or over and no more than the right case's share.
+    const onMantel = roomSettings.living.layers.tree.onMantel;
+    expect(onMantel).toBeGreaterThanOrEqual(1);
+    expect(onMantel).toBeLessThanOrEqual(c.besideTree.share);
+    expect(livingText).toContain('if (uKind == 20) besideTree = TREE_ON_MANTEL;');
+    expect(livingText).not.toContain('uniform float TREE_ON_MANTEL');
     const plan = roomPlan('living');
     const box = plan.boxes.find((b) => b.name === 'bookshelf right')!;
     const room = buildLivingRoom(plan);

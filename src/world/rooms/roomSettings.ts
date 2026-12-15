@@ -847,6 +847,15 @@ export const roomSettings = {
          * layer, weighed by the tree's gain. Read off the sheet on the one face beside the books that is turned
          * from the tree (the chimney breast's left cheek, 0.010 to 0.014). */
         bounce: 0.01,
+        /** The mantel's own share of the tree's light, the rule's point and its bounce together (Decision (438)
+         * point 3). The rule knows the tree as one point well to the mantel's right, and the beam's face, which
+         * looks into the room, took little of it: in a box on the face ours stood at 0.80 of the approved's lit and
+         * at 0.55 with the lamps out. 1 is the tree's light as it was, to the byte. A constant of the beam's text
+         * (TREE_ON_MANTEL), no uniform. It is the tree's light, so it falls away with the strand. MEASURED in that
+         * box at the view's own lens, 1600 by 893, at 1, at 1.5 and at 1.94: lit 0.80, 0.86, 0.91 of the approved's;
+         * lamps out 0.55, 0.75, 0.94. The bars were 0.9 to 1.05 lit and 0.7 to 0.95 with the lamps out, the lit one
+         * ruling. Nine other boxes of the left third did not move. */
+        onMantel: 1.94,
       },
     },
     /** How dark a corner is where two surfaces meet, and how far from the corner the shade reaches. */

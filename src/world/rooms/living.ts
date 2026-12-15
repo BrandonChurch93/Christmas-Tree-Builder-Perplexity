@@ -1106,6 +1106,10 @@ void main() {
   // gleam is not shared. A rule and not the bake's truth: at the next bake the case's own front goes on the
   // sheet and this goes. It is the tree's light, so it follows the strand and falls away with it.
   float besideTree = (uKind == 4 || uKind == 11) && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z ? uCaseRight.w : 1.0;
+  // The mantel's beam takes the tree's light by a share of its own, in the same factor (TREE_ON_MANTEL, the
+  // settings' layers.tree.onMantel, a constant of the text): its face looks into the room, the one point stands
+  // well to its right, and the rule gave the face less of the tree than the approved room's beam shows.
+  if (uKind == 20) besideTree = TREE_ON_MANTEL;
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree; spec += treeGleam;
   // The boards' mirror (surfaces.floorMirror; FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_BODIES and FLOOR_LIGHTS are constants
   // set where the material is made). Beside the broad pool above, a polished board gives back what stands along
@@ -2808,7 +2812,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
         // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
         // the boards' finer streaks (BOARDS_FINER).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true) },
+        // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4) },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

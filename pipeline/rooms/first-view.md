@@ -589,3 +589,40 @@ NOT run: tree dark before at this frame; the closest view; the frame's time (no 
 The views tool's stop under `--level` stood at 15 s and bit three times this night on a busy machine (the tree
 at rest only after six frames of the page, a frame near 4 s at a load of 3.8 on 2 processors). It stands at 60 s
 now, the rest's own rule unchanged (Decision (400) point 4).
+
+## The mantel's face: its own share of the tree's light (Decision (438) point 3)
+
+Dec 14, about 11:14 to 11:22 PM MT. The beam takes the tree's light, the rule's point and its bounce together, by
+a share of its own: `layers.tree.onMantel`, 1.94, a constant of the beam's text (TREE_ON_MANTEL) in the factor the
+right case's share stands in. One number, one factor, no uniform, rows 250, no bake.
+
+MEASURED in the ten boxes of the left third's read above, each picture at the view's own lens, 1600 by 893, look
+all, the boxes laid as shares of each picture at its own size (nothing enlarged), scene light, ours over the
+approved's:
+
+| box | lit, before | lit, now | lamps out, before | lamps out, now |
+| --- | --- | --- | --- | --- |
+| mantel, its face | 0.80 | 0.91 | 0.55 | 0.94 |
+| books, the upper shelves | 0.61 | 0.61 | 0.49 | 0.49 |
+| books, the lower shelves | 0.58 | 0.58 | 0.52 | 0.52 |
+| cupboard doors | 0.83 | 0.83 | 0.83 | 0.83 |
+| stone over the mantel | 1.16 | 1.16 | 0.97 | 0.97 |
+| stone under the mantel | 1.13 | 1.13 | 1.82 | 1.82 |
+| stone, the left jamb | 1.05 | 1.05 | 1.28 | 1.28 |
+| brick at the back | 0.75 | 0.75 | 0.68 | 0.68 |
+| boards before the hearth | 1.04 | 1.04 | 1.34 | 1.34 |
+| boards under the case | 1.57 | 1.57 | 0.23 | 0.23 |
+
+The mantel's face in scene light: lit 0.0619 to 0.0704 beside S1e's 0.0771 (0.913); lamps out 0.0285 to 0.0493
+beside S1-out's 0.0522 (0.944). The bars, 0.9 to 1.05 lit and 0.7 to 0.95 with the lamps out, are both held,
+each by little: 0.013 over the lit bar's foot and 0.006 under the other's head. Two reads set the share: at 1.5
+the lit read 0.86 and the lamps out 0.75; the lit one ruled. The nine other boxes stand to the last figure.
+THE PROOF: with the share at 1 the first view's picture, lit, is the same file to the byte as fd826b4's. With
+the lamps out that compare was NOT made (the picture for it failed to draw and was not taken again).
+NOT run: Low and Medium; the closest view; the frame's time. A first pair of reads laid the boxes on pictures of
+another frame (the visitor's photo, where the view's own lens was meant) and is thrown away.
+
+Left and named for the quality hours (Decision (438) point 4): the stone under the mantel with the lamps out
+(1.82), the left jamb (1.28), the boards under the case (0.23), the books at about a half (the left case, closed).
+With them (Decision (445) point 4): the sash's line at a pane's foot at Low and Medium, 3.23 by the page's own
+frame of sixteen panes, told and not met against the first view's 3.1.
