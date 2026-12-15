@@ -1304,7 +1304,13 @@ void main() {
     float strong = smoothstep(${glsl(ornamentSettings.glitter.pale[0])}, ${glsl(ornamentSettings.glitter.pale[1])}, 1.0 - min(vLacquer.r, min(vLacquer.g, vLacquer.b)) / max(paleMost, 1e-6));
     vec3 flakeHue = strong >= 1.0 ? uGlitterHue.rgb : mix(max(mix(vec3(1.0), vLacquer / max(paleMost, 1e-6), ${glsl(ornamentSettings.glitter.own)}), vec3(0.0)), uGlitterHue.rgb, strong);
     vec3 tint = mix(vLacquer, vec3(1.0), uGlitterOf.y) * flakeHue;` : 'vec3 tint = mix(vLacquer, vec3(1.0), uGlitterOf.y) * uGlitterHue.rgb;'}
-    // A lit bulb in a flake: a share of it comes back uncoloured, so the brightest stand as white points (O1's glints).
+    ${ornamentSettings.glitter.whiten.on ? `// The glitter shows a bright light paler (glitter.whiten), as the mirror and the satin do: what a flake gives
+    // back is drawn to its own greatest part where it is bright, before the lacquer colours it.
+    float whitenLit = max(lit.r, max(lit.g, lit.b));
+    lit = mix(lit, vec3(whitenLit), ${glsl(ornamentSettings.glitter.whiten.sheen)} * smoothstep(${glsl(ornamentSettings.glitter.whiten.from)}, ${glsl(ornamentSettings.glitter.whiten.to)}, whitenLit));
+    float whitenPoints = max(points.r, max(points.g, points.b));
+    points = mix(points, vec3(whitenPoints), ${glsl(ornamentSettings.glitter.whiten.sheen)} * smoothstep(${glsl(ornamentSettings.glitter.whiten.from)}, ${glsl(ornamentSettings.glitter.whiten.to)}, whitenPoints));
+    ` : ''}// A lit bulb in a flake: a share of it comes back uncoloured, so the brightest stand as white points (O1's glints).
     col = vLacquer * uGlitterOf.z * soft + uGlitterOf.x * thin * edge * (tint * lit + uGlitterDrift.w * max(vec3(0.0), vec3(1.0) - tint) * points);
   } else if (vWhat.x < 0.5 && vWhat.z > 0.5 && vWhat.z < 1.5) {
     // Satin glass: a lacquer that scatters. It shows the room as a wide gleam about the mirrored line and as the

@@ -694,6 +694,16 @@ export const ornamentSettings = {
   glitter: {
     lacquer: { power: 0.6, gain: 0.9, hues: [{ of: '#C9A24B', hue: [1.32, 0.43, 0.105] as Rgb }] }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.19, spark: 0.9, grain: 0.75,
     copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74], pale: [0.4, 0.65] as readonly [number, number], own: 1.2, value: { of: '#B3121E', power: 0.5, dark: { power: 0.3, white: 0.25 } },
+    /**
+     * The glitter shows a bright light paler (fault 3 of the Release A line: the glitter's sparkles are orange where
+     * the approved's are white). A lit bulb in a flake comes back uncoloured so that the brightest stand as white
+     * points, but the bulb's own light is warm, and so were the points. With the word on, what a flake gives back
+     * is drawn to its own greatest part where it is bright, before the lacquer colours it: the law of mirror.pale
+     * and satin.pale, on the one finish that had none. sheen: the share drawn where the light is bright; from, to:
+     * the light (greatest part) between which the share comes in. on: the one word: false, the glass's drawing
+     * text is the same to the letter as before the word was born.
+     */
+    whiten: { on: false as boolean, sheen: 0.9, from: 0.2, to: 0.6 },
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
