@@ -78,7 +78,9 @@ export function ballGleamOn(): boolean {
 // The glitter's pale colours have a word of their own (decision (367), point 6). A flake lays its warm hue on the
 // light it gives back only where the ball's colour is strong; as the colour pales the hue turns to the lacquer's
 // own, 1.2 times over white (`glitter.pale` and `glitter.own` below; ./balls.ts), so a silver ball is not a pewter
-// and an ice blue is not a grey green. No flake of a pale ball is drawn white (decision (465), point 3). The
+// and an ice blue is not a grey green. No flake of a pale ball is given a white hue (decision (465), point 3);
+// since decision (576) the bright light a flake gives back is itself drawn paler before that hue is laid on it
+// (`glitter.whiten` below), so a pale ball's sparkles stand white or in the lacquer's own pale colour. The
 // search the page reads its look from takes it off by -flakehue; the word is on without being named. A test or a
 // tool sets it by setFlakeHueLook; null hands the choice back. The word is read when the glass's drawing is made.
 let flakeHueAsked: boolean | null = null;
@@ -700,10 +702,11 @@ export const ornamentSettings = {
      * points, but the bulb's own light is warm, and so were the points. With the word on, what a flake gives back
      * is drawn to its own greatest part where it is bright, before the lacquer colours it: the law of mirror.pale
      * and satin.pale, on the one finish that had none. sheen: the share drawn where the light is bright; from, to:
-     * the light (greatest part) between which the share comes in. on: the one word: false, the glass's drawing
-     * text is the same to the letter as before the word was born.
+     * the light (greatest part) between which the share comes in. on: the one word. It is on since decision
+     * (576), after four sittings: red, Silver, Ice Blue and Pearl, the room lit and its lamps out. With it false
+     * the glass's drawing text is the same to the letter as before the word was born.
      */
-    whiten: { on: false as boolean, sheen: 0.9, from: 0.2, to: 0.6 },
+    whiten: { on: true as boolean, sheen: 0.9, from: 0.2, to: 0.6 },
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has

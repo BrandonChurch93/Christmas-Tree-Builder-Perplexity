@@ -1,7 +1,8 @@
 // The glitter's paler light (fault 3 of the Release A line: the glitter's sparkles are orange where the approved's
 // are white): behind one word, the light a flake gives back is drawn to its own greatest part where it is bright,
-// before the lacquer colours it, by the law the mirror and the satin have. No picture is drawn here: the tests read
-// the glass's drawing text with the word on and with it off, and work the rule by number.
+// before the lacquer colours it, by the law the mirror and the satin have. The word is on since decision (576).
+// No picture is drawn here: the tests read the glass's drawing text with the word on and with it off, and work
+// the rule by number.
 import { describe, expect, it } from 'vitest';
 import { ballFragment } from '../src/world/ornaments/balls';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
@@ -31,8 +32,11 @@ function drawn(light: readonly [number, number, number]): [number, number, numbe
 }
 
 describe('the glitter shows a bright light paler, behind one word', () => {
-  it('ships with the word off', () => {
-    expect(W.on).toBe(false);
+  it('ships with the word on, by decision (576)', () => {
+    expect(W.on).toBe(true);
+    // What ships is the text with the word on.
+    expect(ballFragment()).toBe(whiten(true, () => ballFragment()));
+    expect(ballFragment()).toContain('whitenPoints');
   });
 
   it('is in the text with the word on and not a letter of it with the word off', () => {
