@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/core/config';
 import { LEVEL_ORDER, LONGEST_FRAME_MS, WARM_UP_SHARE, pixelRatioFor, startLevel } from '../src/scenes/levels';
@@ -48,6 +49,8 @@ function level(name: ProbeLevel['level'], frameMs: number[], more: Partial<Probe
     trianglesDrawn: 1234567,
     trianglesScene: 987654,
     drawCalls: 120,
+    first: { ms: 431.4, drawMs: 412.2, readBack: true, programs: 37, programsNew: name === 'high' ? null : 5 },
+    longestWarmMs: 38.26,
     ...more,
   };
 }
@@ -57,6 +60,7 @@ function result(more: Partial<ProbeResult> = {}): ProbeResult {
   return {
     commit: 'abc1234',
     address: '?mode=probe&look=fraser',
+    roomPrograms: null,
     realFir: true,
     graphics: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M2 Pro, Unspecified Version)',
     browser: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
@@ -189,7 +193,7 @@ describe('the probe page: the form of its result', () => {
   it('starts with its name and holds one fact a line', () => {
     expect(text.split('\n')[0]).toBe(PROBE_HEAD);
     expect(read).not.toBeNull();
-    expect(Object.keys(read.head)).toEqual(['Build', 'Address', 'Tree', 'Graphics', 'Browser', 'Window', 'Tab hidden during the run']);
+    expect(Object.keys(read.head)).toEqual(['Build', 'Address', 'Address word roomPrograms', 'Tree', 'Graphics', 'Browser', 'Window', 'Tab hidden during the run']);
     expect(read.head.Build).toBe('abc1234');
     expect(read.head.Address).toBe('?mode=probe&look=fraser');
     expect(read.head.Tree).toBe('the real fir');
@@ -203,7 +207,7 @@ describe('the probe page: the form of its result', () => {
   it('gives each level in order, with its pixel ratio, both rates, its frames and its triangles', () => {
     expect(read.levels.map((l) => l.level)).toEqual([...LEVEL_ORDER]);
     for (const l of read.levels) {
-      expect(Object.keys(l.lines)).toEqual(['Pixel ratio', 'Frames a second', 'Frames counted', 'Triangles', 'Draw calls']);
+      expect(Object.keys(l.lines)).toEqual(['Pixel ratio', 'First picture', 'Longest frame not counted', 'Frames a second', 'Frames counted', 'Triangles', 'Draw calls']);
       expect(l.lines['Frames a second']).toBe('60.0 middle (16.7 ms), 60.0 slowest twentieth (16.7 ms)');
       expect(l.lines['Frames counted']).toBe(`${L.probeFrames} of ${L.probeFrames}, after ${plan.warmUp} warm-up frames not counted`);
       expect(l.lines.Triangles).toBe('1,234,567 drawn, 987,654 in the scene');
@@ -273,6 +277,46 @@ describe('the probe page: the form of its result', () => {
     expect(r.run).toBe('Run: nothing was measured, this browser gave no WebGL2');
     expect(t).not.toMatch(/[\u2014\u2013!\t]/);
     expect(readProbeText(probeCannotDrawText({ commit: null, address: '', browser: 'x', window: { width: 1, height: 1, pixelRatio: 1 } }))!.head.Build).toBe('not told its commit');
+  });
+
+  // kit/REQUESTS.md row 146: what the first picture cost, the programs held then, the longest warm-up frame, and the
+  // word roomPrograms as the address has it.
+  it('tells for each level what its first picture cost, how it was bounded, the programs held then and the longest warm-up frame', () => {
+    for (const l of read.levels) {
+      // The first level has none before it; each later level says how many of its programs the level before did not hold.
+      expect(l.lines['First picture']).toBe(`431 ms from the level set to its first picture drawn, 412 ms of it the draw, ended by one pixel read back after the draw; 37 programs held${l.level === 'high' ? '' : ', 5 of them not held at the level before'}`);
+      expect(l.lines['Longest frame not counted']).toBe('38.3 ms, among the warm-up frames');
+    }
+    const other = readProbeText(
+      probeText(
+        result({
+          levels: [
+            level('high', at(60, plan.counted), { first: { ms: 2040.6, drawMs: 2031, readBack: false, programs: null, programsNew: null }, longestWarmMs: null }),
+            level('medium', at(60, plan.counted), { first: { ms: 12, drawMs: 9, readBack: true, programs: 1, programsNew: 0 } }),
+            level('low', [], { first: null, longestWarmMs: null }),
+          ],
+        }),
+        L,
+      ),
+    )!;
+    expect(other.levels[0]!.lines['First picture']).toBe('2,041 ms from the level set to its first picture drawn, 2,031 ms of it the draw, ended as the draw call returned; programs held not told');
+    expect(other.levels[0]!.lines['Longest frame not counted']).toBe('none, no warm-up frame was timed');
+    expect(other.levels[1]!.lines['First picture']).toMatch(/; 1 program held, 0 of them not held at the level before$/);
+    expect(other.levels[2]!.lines['First picture']).toBe('none drawn');
+  });
+
+  it('says the word roomPrograms as the address has it, or that the address has none', () => {
+    expect(read.head['Address word roomPrograms']).toBe('not in the address');
+    for (const word of ['six', 'none', 'all']) {
+      const said = readProbeText(probeText(result({ address: `?mode=probe&look=all&roomPrograms=${word}`, roomPrograms: word }), L))!;
+      expect(said.head['Address word roomPrograms']).toBe(word);
+      expect(said.head.Address).toBe(`?mode=probe&look=all&roomPrograms=${word}`);
+    }
+    expect(readProbeText(probeText(result({ roomPrograms: '' }), L))!.head['Address word roomPrograms']).toBe('written with no value');
+    // The probe reads the address and asks nothing of the rooms' folder.
+    const source = readFileSync(new URL('../src/app/probe.ts', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/from '[^']*world\/rooms/);
+    expect(source).toMatch(/new URLSearchParams\(location\.search\)\.get\('roomPrograms'\)/);
   });
 
   it('is plain text: no em dash, no exclamation point, no tab, no line longer than a phone wraps well', () => {

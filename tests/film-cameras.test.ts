@@ -5,7 +5,7 @@ import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
 import * as THREE from 'three';
 import { viewOffset } from '../src/core/shift';
-import { CARD_FOCUS, CARD_LANDS_BEATS, filmCameraAt, type FilmCamera } from '../src/film/cameras';
+import { CARD_FOCUS, CARD_LANDS_BEATS, S06_ACROSS, S06_AWAY, S06_BALL, S06_WIDE, filmCameraAt, placeInFilmFrame, s06Back, shotCamera, type FilmCamera } from '../src/film/cameras';
 import { endCardWords } from '../src/film/cut';
 import { verticalFovDeg } from '../src/film/lens';
 import { buildTimeline } from '../src/film/timeline';
@@ -15,6 +15,7 @@ import { printLens } from '../src/scenes/photoPrint';
 import { firstView } from '../src/scenes/themes';
 import { createFilmDriver } from '../src/scenes/filmDriver';
 import { MACRO_EDGE } from '../src/scenes/framingChecks';
+import { ornamentWidth } from '../src/world/ornaments/standin';
 
 const config = raw as unknown as Config;
 const tl = buildTimeline(shots as unknown as ShotsFile, config);
@@ -223,6 +224,57 @@ describe('the film cameras', () => {
         expect(at.y).toBeCloseTo(0.5, 6);
         expect(Math.min(at.x, 1 - at.x)).toBeGreaterThanOrEqual(MACRO_EDGE);
       }
+    }
+  });
+
+  it('stand back from S06\'s first ball by its width over M1\'s, so a ball of any size is as wide in the frame as M1\'s and whole from side to side', () => {
+    // The lead's decision (316) of Dec 14. The rule holds no size: the lens stands S06_AWAY from a ball of the
+    // width that is set for (the catalogue's smallest, M1's), and as many times as far as the ball is wider.
+    const cat = config.catalogue;
+    expect(S06_BALL).toBe(ornamentWidth(cat.ornamentSizes[0]!));
+    for (const size of cat.ornamentSizes) expect(ornamentWidth(size)).toBeGreaterThanOrEqual(S06_BALL);
+    expect(s06Back(S06_BALL / 2)).toBe(1);
+    expect(s06Back(0)).toBe(1);
+    const s = shot('S06');
+    const aspect = 16 / 9;
+    // A made ball: k times as wide, hung k times as far under its stem. Before a lens k times as far it is the
+    // same picture, frame for frame.
+    const made = (k: number) => {
+      const r = (S06_BALL / 2) * k;
+      return { ...driverSubjects(), ornamentAt: 1, ornamentRadius: r, stem: [0, 1 + 0.034 * k, 0.6] as [number, number, number] };
+    };
+    const read = (k: number, f: number) => {
+      const sub = made(k);
+      const c = shotCamera(tl, s, (f - s.startFrame) / fps, sub);
+      const mid = placeInFilmFrame(c, aspect, sub.ornament)!;
+      const stem = placeInFilmFrame(c, aspect, sub.stem)!;
+      const wide = sub.ornamentRadius / (2 * mid.away * mid.half) / aspect;
+      return { c, mid, stem, wide, far: d(c.position, sub.ornament) };
+    };
+    const widths = [...new Set([...cat.ornamentSizes.map((size) => ornamentWidth(size)), 2 * S06_BALL])];
+    expect(widths.length).toBeGreaterThan(1);
+    for (const width of widths) {
+      const k = width / S06_BALL;
+      expect(s06Back(width / 2)).toBe(k);
+      // The push starts S06_AWAY[0] times k from the ball's middle.
+      expect(read(k, s.startFrame).far).toBeCloseTo(S06_AWAY[0] * k, 12);
+      for (let f = s.startFrame; f < s.endFrame; f += 1) {
+        const one = read(1, f);
+        const now = read(k, f);
+        expect(now.far, `frame ${f}`).toBeCloseTo(one.far * k, 12);
+        // The same picture: the ball as wide, its middle and its stem at the same places of the frame.
+        expect(now.wide, `frame ${f}`).toBeCloseTo(one.wide, 12);
+        expect(now.mid.x, `frame ${f}`).toBeCloseTo(S06_ACROSS, 9);
+        expect(now.mid.y, `frame ${f}`).toBeCloseTo(one.mid.y, 9);
+        expect(now.stem.y, `frame ${f}`).toBeCloseTo(one.stem.y, 9);
+        // Both sides of the ball stand inside the frame, the left one clear of the frame's own line.
+        expect(now.mid.x + now.wide, `frame ${f}`).toBeLessThan(1);
+        expect(now.mid.x - now.wide, `frame ${f}`).toBeGreaterThanOrEqual(MACRO_EDGE);
+        // A ball of M1's size stands where it stood before the rule: the lens is not moved at all.
+        if (k === 1) expect(now.c).toEqual(one.c);
+      }
+      // When the push ends the ball is as wide as M1's, within half a hundredth of the frame's width.
+      expect(Math.abs(2 * read(k, s.endFrame - 1).wide - S06_WIDE)).toBeLessThan(0.005);
     }
   });
 

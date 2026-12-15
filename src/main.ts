@@ -22,6 +22,8 @@ import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
+import { listHeld, releaseCatalogue, releaseFall } from './app/release';
+import { REVIEW_BUILD } from './app/review';
 import { stillSamples } from './app/rest';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
@@ -88,8 +90,15 @@ function start(): void {
   }
   budget?.watch(renderer.gl);
 
+  // THE HAND-OVER (row 145, src/app/release.ts): the live page is handed the catalogue cut to the release list, and
+  // every other page the whole catalogue (the film, the capture, the autopilot and the probe are not a visitor's
+  // door). In a review build alone the address word list=whole hands the live page the whole catalogue, for the
+  // compare beside the approved sheets. Which list the page holds stands on its body, where a tool can read it.
+  const whole = config.catalogue;
+  const list = !withUi ? 'whole' : REVIEW_BUILD ? listHeld(location.search, true) : 'release';
+  const cat = list === 'release' ? releaseCatalogue(whole, config.defaults) : whole;
+  if (withUi) document.body.dataset.list = list;
   // The design a visitor starts from: the link's, then the one kept in this browser, then the first view.
-  const cat = config.catalogue;
   let store: DesignStore | null = null;
   let firstDesign = firstView(cat, config.defaults, config.seed);
   if (withUi) {
@@ -100,9 +109,18 @@ function start(): void {
     } catch {
       storage = null;
     }
-    const from = startingDesign({ hash: location.hash, storage }, cat, config.defaults, hang);
+    // A link and the saved copy are coded against the whole catalogue; what such a design holds off the list falls
+    // on the list as the store takes it (`releaseFall`, then the repair against the catalogue the page was handed).
+    const from = startingDesign({ hash: location.hash, storage }, whole, config.defaults, hang);
     if (from.source !== 'first') firstDesign = from.design;
-    store = createDesignStore(firstDesign, { catalogue: cat, defaults: config.defaults, hang, storage });
+    store = createDesignStore(firstDesign, {
+      catalogue: cat,
+      codes: whole,
+      before: cat === whole ? undefined : (raw) => releaseFall(raw, whole, cat),
+      defaults: config.defaults,
+      hang,
+      storage,
+    });
     firstDesign = store.get();
     // A tree opened by a link: the code leaves the address at the first change, and the changed design is saved.
     dropLinkOnChange(store, () => location, history);
@@ -208,9 +226,12 @@ function start(): void {
   if (withUi && store && easer && scene.view) {
     const e = easer;
     const s = store;
+    // The scene opens its view on the first step of the whole catalogue. Where that step has left the row (Themes,
+    // under the release list) the page opens on the first step of the row it was handed: Tree.
+    if (!cat.steps.includes(scene.view.step)) api.setView({ ...scene.view, step: cat.steps[0]! });
     const start = scene.view;
     ui = mountUi({
-      config,
+      config: cat === whole ? config : { ...config, catalogue: cat },
       store: s,
       view: () => e.view() ?? start,
       // The stance glides to its aim; the step, the selection, lights out and photo mode are played, so the lamps fade.
@@ -247,8 +268,9 @@ function start(): void {
       playFilm: (frame) => page().playFilm?.(frame) ?? null,
       filmPlaying: () => page().filmPlaying?.() ?? null,
     });
-    // A review control (row 94): the Real units switch, on the live page only. It leaves with the last stand-in.
-    mountRealUnits(ui.root, location);
+    // The review controls (rows 94 and 144): the Real units switch and Measure this device, on the live page of a
+    // review build only (src/app/review.ts). A build without the build word mounts neither and does not hold them.
+    if (REVIEW_BUILD) mountRealUnits(ui.root, location);
     // Row 71: the scene tells of each load by this call (src/scenes/scene.ts, `SceneLoad`), and its card shows it
     // (src/ui/busy.ts). The scene names the part as the panel names the card. Its share runs from 0 to 1, as the
     // interface's does (src/ui/busy.ts: "the share loaded, from 0 to 1", kept there by `busyShare`), so it goes in as

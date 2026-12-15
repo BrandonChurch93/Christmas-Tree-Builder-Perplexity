@@ -6,7 +6,7 @@ import type { Config } from '../core/config';
 import * as exact from '../core/exact';
 import { familyOf, type Catalogue, type Design, type Ornament } from '../app/design';
 import { openingView, type View } from '../app/view';
-import { type FilmCamera, type FilmSubjects, type V3, S06_AWAY, S10_PUSH, frameOfTime, macroSubject, shotCamera } from '../film/cameras';
+import { type FilmCamera, type FilmSubjects, type V3, S06_AWAY, S10_PUSH, frameOfTime, macroSubject, s06Back, shotCamera } from '../film/cameras';
 import { type InterfaceState, shotInterface } from '../film/interfaceCues';
 import { type FilmLook, shotLook } from '../film/looks';
 import { type Timeline, shotAtFrame } from '../film/timeline';
@@ -24,6 +24,7 @@ import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { heroFrame } from './blockout';
 import { editDesign, type Edit } from './edits';
 import { frameTree } from './framing';
+import { photoWholeOf } from './whole';
 import type { Moment, StrandShown } from './playing';
 import { themeDesign } from './themes';
 import { type Around, inTheWay, nearestFit, spaceOf, touching } from './placing';
@@ -262,9 +263,22 @@ export const PICKING_SHOT = 'S07';
 export const FIRST_SHOT = 'S06';
 
 // ---- S06's first ball, by rule (the lead's rulings of 12:05 AM, 12:39 AM and 1:03 AM MT, Dec 13).
-/** The first ornament of the film is the Small red ball in its mirror finish. */
+/**
+ * The first ornament of the film is a red ball in its mirror finish: the smallest such ball the design hangs
+ * (`firstSize`; the lead's decision (301) of Dec 14: the rule reads the size from the design and holds no value of
+ * a theme, so a theme whose kinds are Large, which hangs no Small ball, still has its first ball).
+ */
 export const FIRST_FINISH = 'Mirror';
-export const FIRST_SIZE = 'Small';
+/** True for a ball the film's first may be: a glass ball, red, in its mirror finish, of any size. */
+export function firstKind(o: Pick<Ornament, 'design' | 'colour' | 'finish'>, cat: Catalogue): boolean {
+  return familyOf(o.design, cat) === BALL_FAMILY && o.colour === FIRST_COLOUR && o.finish === FIRST_FINISH;
+}
+/** The size of the film's first ball in a design: the smallest its red mirror balls have (the catalogue's sizes run from small to large); null where it hangs none. */
+export function firstSize(design: Pick<Design, 'ornaments'>, cat: Catalogue): string | null {
+  let least = Infinity;
+  for (const o of design.ornaments) if (firstKind(o, cat)) least = Math.min(least, cat.ornamentSizes.indexOf(o.size));
+  return Number.isFinite(least) && least >= 0 ? cat.ornamentSizes[least]! : null;
+}
 /**
  * The places the film names for its two balls (the lead's decision (125) of 9:36 PM MT, Dec 13): the middle of the
  * ball as it is drawn, in the scene's own measures, metres from the foot of the tree, in which every room is stood.
@@ -274,7 +288,11 @@ export const FIRST_SIZE = 'Small';
  */
 export const FIRST_PLACE: Readonly<V3> = [-0.151, 1.362, 0.419];
 export const BALL_PLACE: Readonly<V3> = [-0.64, 0.343, 0.106];
-/** S06's lens at five places of its arc: degrees round the ball and metres from its middle (src/film/cameras.ts, S06). */
+/**
+ * S06's lens at five places of its arc: degrees round the ball and metres from its middle (src/film/cameras.ts, S06),
+ * before a ball of M1's size. Before a wider ball the lens stands back by its width over M1's (s06Back), and the
+ * sight is asked from there (showsToFirstLens).
+ */
 export const FIRST_LENS: readonly (readonly [number, number])[] = [0, 1, 2, 3, 4].map((i) => [-10 + 5 * i, S06_AWAY[0] + ((S06_AWAY[1] - S06_AWAY[0]) * i) / 4] as const);
 /** A shoot whose stem passes this near the hang point is the growth the ball hangs from: it may stand in the frame. */
 export const FIRST_OWN = 0.05;
@@ -307,7 +325,9 @@ export function showsToFirstLens(tree: GrownTree, at: number, size: string, fini
   const mid: V3 = [c[0], c[1] + (top - r) / 2, c[2]];
   const round = (top + r) / 2;
   const own = new Set(firBetween(tree, [p.x, p.y, p.z], [p.x, p.y - 0.001, p.z], FIRST_OWN, { needles: 0, list: true }).shootList);
-  for (const [deg, away] of FIRST_LENS) {
+  const back = s06Back(r);
+  for (const [deg, near] of FIRST_LENS) {
+    const away = near * back;
     const a = (deg * Math.PI) / 180;
     const ca = exact.cos(a) * away;
     const sa = exact.sin(a) * away;
@@ -399,7 +419,7 @@ const mm = (m: number): string => `${(m * 1000).toFixed(0)} mm`;
 
 /**
  * The film's design with its first ball held to the film's place (FIRST_PLACE; the lead's decision (125)). The ball
- * is the design's own Small red mirror ball that hangs nearest the place, and it hangs at the open hang place
+ * is the design's own red mirror ball of the smallest size it hangs (firstSize), the one nearest the place, and it hangs at the open hang place
  * nearest the place. A place is open to it where nothing that is not an ornament stands in its way by the hang rule
  * (inTheWay: the strand's wire, the trunk, the base, a gift, the garland as its beads rest), where its hook finds a
  * stem (`hookSeats`: a real ball's hook is seated by the dressing's own answer; a stand-in hangs at any point) and
@@ -421,14 +441,15 @@ export function seatFirst(design: Design, cat: Catalogue, seed: number): FirstSe
     return seat;
   };
   const tree = treeOf(design.species, design.heightFt, seed);
-  const smalls = design.ornaments.filter((o) => familyOf(o.design, cat) === BALL_FAMILY && o.colour === FIRST_COLOUR && o.finish === FIRST_FINISH && o.size === FIRST_SIZE);
+  const size = firstSize(design, cat);
+  const smalls = design.ornaments.filter((o) => firstKind(o, cat) && o.size === size);
   let pick: Ornament | null = null;
   let pickFar = Infinity;
   for (const o of smalls) {
     const far = farFrom(tree, o, FIRST_PLACE);
     if (far < pickFar || (far === pickFar && pick !== null && o.at < pick.at)) { pick = o; pickFar = far; }
   }
-  if (!pick) return done(null, 'first ball: the design hangs no Small red mirror ball; nothing is moved');
+  if (!pick) return done(null, 'first ball: the design hangs no red mirror ball; nothing is moved');
   const own = pick;
   const turn = (at: number): number => firstTurn(tree, at, own.size);
   const around = aroundFor(design, seed);
@@ -570,11 +591,14 @@ export function filmSubjects(design: Design, config: Pick<Config, 'seed' | 'form
     ? drawnCentre(tree, { at: gold.at, family: BALL_FAMILY, design: gold.design, size: gold.size, finish: gold.finish })
     : nearestToLens(hung.filter((p) => p[0] !== ornament[0] || p[1] !== ornament[1] || p[2] !== ornament[2]), h * 0.3, h * 0.55) ?? ornament;
   const bulb = nearestToLens(bulbs, h * 0.4, h * 0.6) ?? twig;
-  const hero = heroFrame(h);
+  // What the film's tree carries when it is whole: the hero wide and the interface shots are framed for it, as the
+  // page frames its first view for the tree it shows (heroShare, src/scenes/framing.ts).
+  const whole = photoWholeOf(tree, { topper: design.topper, topperSize: design.topperSize }, { base: design.base, gifts: design.gifts }, config.seed);
+  const hero = heroFrame(h, whole);
   // The topper as the trim part stands it on this tree: S09 puts its middle in its place in the frame.
   const star = topperBoxOf(tree, design.topper, design.topperSize);
   // The interface shots are framed for the wide layout at the film's full size.
-  const panel = frameTree(config.formats.hd.width, config.formats.hd.height, h).camera;
+  const panel = frameTree(config.formats.hd.width, config.formats.hd.height, h, undefined, whole).camera;
   return {
     treeHeight: h,
     hero: insideLeftWall(plan, { position: hero.position, target: hero.target, shift: hero.shift }),

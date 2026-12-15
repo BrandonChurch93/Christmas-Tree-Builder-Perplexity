@@ -6,7 +6,12 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-save.mjs
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { openCapture, root } from './lib/browser.mjs';
+import { openCapture as openPage, root } from './lib/browser.mjs';
+import { openWhole } from './ui-review-lib.mjs';
+
+// The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
+// hold it: a page that holds the release list stops the tool at once with a line that says so (./ui-review-lib.mjs).
+const openCapture = openWhole(openPage);
 
 const config = JSON.parse(await readFile(join(root, 'config', 'showcase.json'), 'utf8'));
 const out = join(root, 'out', 'work', 'ui', 'save');

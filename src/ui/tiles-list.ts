@@ -23,7 +23,7 @@ export interface TileRow {
 
 // THE SECOND TAKING. Each file is taken from the door twice and entered when the two are the same to the byte
 // (tools/ui-tiles.mjs --enter). The 39 files named below are entered on one taking and their second is owed
-// (the lead's DECISION (258), Dec 14); the other 5 of the 44 were taken twice to the same bytes.
+// (the lead's DECISION (258), Dec 14); the other 7 of the 46 were taken twice to the same bytes.
 // owed: ball-mirror-burgundy.be5b29a1.webp
 // owed: ball-mirror-gold.7f743bb2.webp
 // owed: ball-mirror-champagne.2a820f40.webp
@@ -106,6 +106,8 @@ export const TILES: readonly TileRow[] = [
   { design: '', finish: 'Mercury', colour: 'Blush', drawn: 'Mercury, Blush', file: 'ball-mercury-blush.2962bd5b.webp', px: 96, bytes: 3536 },
   { design: 'Mercury', finish: '', colour: '', drawn: 'Mercury, Gold', file: 'mercury.000901ce.webp', px: 256, bytes: 9858 },
   { design: 'Matte', finish: '', colour: '', drawn: 'Satin, Forest', file: 'matte.105292ca.webp', px: 256, bytes: 7124 },
+  { design: 'Ribbed', finish: 'Mirror', colour: '', drawn: 'Mirror, Champagne', file: 'ribbed-mirror.e11cee99.webp', px: 256, bytes: 11322 },
+  { design: 'Ribbed', finish: 'Satin', colour: '', drawn: 'Satin, Champagne', file: 'ribbed-satin.223bf78d.webp', px: 256, bytes: 10082 },
   { design: 'Quilted', finish: '', colour: '', drawn: 'Mirror, Silver', file: 'quilted.2f9faccb.webp', px: 256, bytes: 13468 },
   { design: 'Teardrop', finish: '', colour: '', drawn: 'Mercury, Burgundy', file: 'teardrop.894d36cb.webp', px: 256, bytes: 7580 },
 ];

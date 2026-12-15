@@ -20,6 +20,18 @@ export type Listener = (design: Design, kind: ChangeKind) => void;
 export interface StoreOptions {
   catalogue: Catalogue;
   defaults: Defaults;
+  /**
+   * The catalogue the share code and the saved copy are written against, where it is not `catalogue`: the whole
+   * catalogue under a page that offers a cut of it (src/app/release.ts), so a code made before the cut still opens
+   * and a code made under it still opens when the cut grows. Left out: `catalogue`.
+   */
+  codes?: Catalogue;
+  /**
+   * What is done to every design on its way in, before it is repaired against `catalogue`: under a cut catalogue,
+   * the fall of what is off the list (src/app/release.ts, `releaseFall`). Every door goes through it, because every
+   * design the store takes does: the first one, a change, a reset. Left out: nothing.
+   */
+  before?: (raw: unknown) => unknown;
   /** The hang points of each tree, once trees exist. Ornaments are kept inside the tree they hang on. */
   hang?: HangLookup;
   /** Where the design is saved after every change. Leave out for no saving. */
@@ -74,15 +86,16 @@ interface Step {
 }
 
 export function createDesignStore(initial: unknown, options: StoreOptions): DesignStore {
-  const { catalogue, defaults, hang } = options;
+  const { catalogue, defaults, hang, before } = options;
+  const codes = options.codes ?? catalogue;
   const storage = options.storage ?? null;
   const limit = Math.max(1, Math.floor(options.limit ?? DEFAULT_UNDO_LIMIT));
   const listeners = new Set<Listener>();
 
   const step = (raw: unknown): Step => {
     // repairDesign builds a new object every time, so freezing it never freezes something the caller still holds.
-    const design = freeze(repairDesign(raw, catalogue, defaults, hang));
-    return { design, code: encodeDesign(design, catalogue) };
+    const design = freeze(repairDesign(before ? before(raw) : raw, catalogue, defaults, hang));
+    return { design, code: encodeDesign(design, codes) };
   };
 
   let present = step(initial);
@@ -93,7 +106,7 @@ export function createDesignStore(initial: unknown, options: StoreOptions): Desi
   let lastSaveWorked = false;
 
   const settle = (kind: ChangeKind): void => {
-    lastSaveWorked = saveDesign(storage, present.design, catalogue);
+    lastSaveWorked = saveDesign(storage, present.design, codes);
     // Everyone hears about the change, even when one listener fails. The first failure is then passed on.
     let failure: unknown;
     let failed = false;
