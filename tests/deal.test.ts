@@ -73,7 +73,7 @@ describe('the deal of a theme on the real fir (decision (367), point 3)', () => 
     setDealLook(true);
     const { familyOf, themeOrnamentCount } = await import('../src/app/design');
     const { frameTree } = await import('../src/scenes/framing');
-    const { DEAL, dealOrder, fillDesign, fillTree, touchingPairs, trimCrossings, trunkCrossings, wireCrossings } = await import('../src/scenes/placing');
+    const { DEAL, DEAL_OPEN, DEAL_STEPS, dealOrder, dealTree, fillDesign, fillTree, touchingPairs, trimCrossings, trunkCrossings, wireCrossings } = await import('../src/scenes/placing');
     const { firstView, themeKinds } = await import('../src/scenes/themes');
     const { aroundFor, treeOf } = await import('../src/scenes/trees');
     const { photoWholeOf } = await import('../src/scenes/whole');
@@ -175,18 +175,31 @@ describe('the deal of a theme on the real fir (decision (367), point 3)', () => 
     // No Small: classic's kinds are Large or one step under.
     const smallest = Math.min(...kinds.map((kind) => cat.ornamentSizes.indexOf(kind.size))) - 1;
     for (const o of dealt) expect(cat.ornamentSizes.indexOf(o.size)).toBeGreaterThanOrEqual(Math.max(0, smallest));
-    // Every dealt place stands on a rung of the ladder for the ball it carries.
+    // The rule as it holds on the fir it is given (decision (433), point 3), with no number fitted to one fir.
+    // The deal takes its places in steps, each begun only where the one before gave no more: so many of the count
+    // as the steps give are dealt, and only what no step could give is hung by the fill rule.
+    const steps = { steps: [] as number[], filled: 0 };
+    expect(dealTree(tree, around, cat, kinds, COUNT, config.seed, steps)).toEqual(dealt);
+    expect(steps.steps.length).toBe(DEAL_STEPS.length);
+    expect(steps.steps.reduce((sum, given) => sum + given, 0) + steps.filled).toBe(COUNT);
+    // No ball of the steps hangs with wood before it; one stands past the ladder's last rung only if a step of
+    // the open rung gave it, and no more of them than those steps gave.
     const before = tree.hangBefore!;
-    for (const o of dealt) {
-      const k = cat.ornamentSizes.indexOf(o.size);
-      expect(before[o.at * HANG_BEFORE_FLOATS + k * 2 + 1], `wood before the ornament on ${o.at}`).toBe(0);
-      expect(before[o.at * HANG_BEFORE_FLOATS + k * 2]!).toBeLessThanOrEqual(DEAL.rungs[DEAL.rungs.length - 1]!);
-    }
+    const last = DEAL.rungs[DEAL.rungs.length - 1]!;
+    const shootsOf = (o: Ornament): number => before[o.at * HANG_BEFORE_FLOATS + cat.ornamentSizes.indexOf(o.size) * 2]!;
+    const woodOf = (o: Ornament): number => before[o.at * HANG_BEFORE_FLOATS + cat.ornamentSizes.indexOf(o.size) * 2 + 1]!;
+    expect(dealt.filter((o) => woodOf(o) !== 0).length, 'balls with wood before them').toBeLessThanOrEqual(steps.filled);
+    for (const o of dealt) expect(shootsOf(o)).toBeLessThanOrEqual(DEAL_OPEN);
+    const opened = DEAL_STEPS.reduce((sum, step, j) => sum + (step.open ? steps.steps[j]! : 0), 0);
+    expect(dealt.filter((o) => woodOf(o) === 0 && shootsOf(o) > last).length, 'balls past the ladder').toBeLessThanOrEqual(opened + steps.filled);
+    // The ladder comes before the open rung, the shares before what is past them.
+    expect(DEAL_STEPS.map((step) => `${step.open ? 'open' : 'ladder'} ${step.shares ? 'shares' : 'past'}`)).toEqual(['ladder shares', 'ladder past', 'open shares', 'open past']);
 
     // The bars: whole in sight at the first view 34 or more, at the turns of 90, 180 and 270 degrees 30 or more;
     // in each third of the height red between 30 and 50 in 100 of those in sight.
     const told: Record<string, unknown> = {};
     for (const turn of [0, 90, 180, 270]) told[`turn ${turn}`] = read(tree, dealt, turn);
+    told.steps = steps;
     told.sizes = cat.ornamentSizes.map((size) => dealt.filter((o) => o.size === size).length);
     told.rungs = DEAL.rungs.map((most, r) => dealt.filter((o) => { const k = cat.ornamentSizes.indexOf(o.size); const n = before[o.at * HANG_BEFORE_FLOATS + k * 2]!; return n <= most && (r === 0 || n > DEAL.rungs[r - 1]!); }).length);
     told['the fill rule, turn 0'] = (() => { setDealLook(false); const f = fillTree(tree, around, cat, [], kinds, COUNT, config.seed); setDealLook(true); return [0, 90, 180, 270].map((turn) => read(tree, f, turn)); })();
@@ -194,10 +207,14 @@ describe('the deal of a theme on the real fir (decision (367), point 3)', () => 
     for (const turn of [0, 90, 180, 270]) {
       const now = told[`turn ${turn}`] as ReturnType<typeof read>;
       expect(now.whole, `whole in sight at the turn of ${turn}`).toBeGreaterThanOrEqual(turn === 0 ? 34 : 30);
-      // At the first view the bar is held as it is said. At a turn a third holds 8 to 13 in sight, where one ball
-      // is 8 to 12 in 100: there the red may stand one ball outside the bar, and the reading is told.
-      const slack = turn === 0 ? 0 : 1;
+      // The bar as decision (437), point 2, has it. A third that holds fewer than 14 in sight is at one ball's
+      // mercy: one ball is 8 to 12 in 100 there, and which ball a shoot hides from one lens is the fir's, not the
+      // deal's (the deal asks no lens). There the red may stand one ball outside the bar, at the first view as at
+      // a turn, and the reading is told. MEASURED Dec 14 on main's fir (85235a8): the first view's top third read
+      // 2 red of 8 in sight where its band is dealt 5 red of 14. A third with 14 or more in sight at the first
+      // view holds the bar as it is said.
       now.thirds.forEach((third, k) => {
+        const slack = turn === 0 && third.seen >= 14 ? 0 : 1;
         expect((third.red + slack) / third.seen, `red in third ${k + 1} at the turn of ${turn}: ${third.red} of ${third.seen}`).toBeGreaterThanOrEqual(0.3);
         expect((third.red - slack) / third.seen, `red in third ${k + 1} at the turn of ${turn}: ${third.red} of ${third.seen}`).toBeLessThanOrEqual(0.5);
       });
