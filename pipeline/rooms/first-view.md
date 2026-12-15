@@ -989,3 +989,39 @@ THE BARS of Decision (468) point 3, as restated by (478):
 The ceiling of the phone with its sheet down at tilt 0 (no first view) holds sheet levels up to 0.08 and so
 dims a little by the knee; told to the lead before the build (0.36 toward 0.30, REASONED, not read after).
 NOT READ: the tablet at tilt 15; the wide window holds no ceiling at tilt 15.
+
+## The reads not run before the release (Decision (459) point 5), on head 341d300
+
+Dec 15, 2:04 to 2:15 AM MT. All by the level tool where a level is named: the visitor's photo of the live
+page, which stands nearer than the maker's still, so the boxes were laid again by hand on its frame and one
+box set serves the three levels.
+
+(c) Medium and Low at the wide window (1600 by 893, the app's window), mean scene light in each box, High
+first, then Medium and Low as shares of High. MEASURED:
+
+| box | lamps out: High | Medium | Low | lit: High | Medium | Low |
+|---|---|---|---|---|---|---|
+| books, the upper shelves | 0.0034 | 1.000 | 1.000 | 0.0087 | 1.000 | 1.000 |
+| books, the lower shelves | 0.0029 | 1.000 | 1.000 | 0.0071 | 1.000 | 1.000 |
+| cupboard doors | 0.0029 | 1.000 | 1.000 | 0.0047 | 1.000 | 1.000 |
+| stone over the mantel | 0.0406 | 0.994 | 0.986 | 0.0956 | 0.997 | 0.981 |
+| mantel, its face | 0.0864 | 0.985 | 0.985 | 0.0933 | 0.985 | 0.985 |
+| stone under the mantel | 0.0826 | 0.999 | 0.996 | 0.0528 | 0.994 | 0.971 |
+| stone, the left jamb | 0.0281 | 0.986 | 0.976 | 0.0487 | 0.961 | 0.945 |
+| brick at the back | 0.0278 | 1.000 | 1.000 | 0.3370 | 1.000 | 1.000 |
+| boards before the hearth | 0.0106 | 0.982 | 0.913 | 0.0473 | 0.980 | 1.430 |
+| boards under the case | 0.0007 | 0.986 | 0.991 | 0.0070 | 0.981 | 0.991 |
+| the fire's box (the logs, the flame's foot) | 0.0575 | 1.000 | 1.000 | 0.3523 | 1.000 | 1.000 |
+
+One box stands out: the boards before the hearth at Low, lit, 1.43 of High in the mean; its middle is the
+same (0.0404 for 0.0407). SEEN: at Low the boards have no mirror, so the tree's streaks are gone and the
+fire's warm pool lies wider and softer there. That is the Low level's boards as release-a.md tells them, not
+a new fault. Every other box is 0.945 to 1.000 of High.
+
+(d) The tree dark at the first view, High (a still, 1600 by 893, the app's window, the strand at 0 bulbs):
+opened; the room stands lit by its lamps and its fire, the tree unlit with its beads and balls; nothing of
+the room's breaks.
+
+The wide window 1440 by 900 at tilt -10 (a still; the eye 0.34 m up): opened. SEEN: the fire's reflection
+is a broad warm column on the boards; at the frame's foot the rug's fringe reads as a row of white tabs
+before a dark edge with pale blocks in it.
