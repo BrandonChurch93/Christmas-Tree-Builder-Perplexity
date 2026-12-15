@@ -1416,3 +1416,35 @@ lines are soft and broader than S1e's fine dark lines. The three reads are used.
 
 Dots moved outside the beam, first view against 8f78141 (read 1): lit 640, lamps out 879, all on the tree's
 glass balls and drops, which mirror the room and the beam in it. No fault ((543) 4).
+
+Retaken at read 3 against 8f78141, the first view: outside the beam's own patch lit 636 dots moved (613 on the
+tree's glass balls and drops, 23 at the beam's left end and in small openings of the greens where the beam shows
+between shoots, the shoots' blended edge dots there moving by 1); lamps out 845 (828 on the tree, 17 in those
+openings). MEASURED. The beam's own patch holds 17821 moved dots lit and 17846 with the lamps out.
+
+### The beam at the read kept: Medium, Low, the byte proofs, the gate (head 896b23f)
+
+Medium and Low, the page's own first frame at 1440 by 900 with the sheet's place empty, lit, 8 columns across
+the beam's face: Medium 0.053 0.094 0.092 0.083 0.099 0.115 0.108 0.115, where 8f78141 stood at 0.045 to 0.185;
+the highest over the lowest goes from 4.09 to 2.18, and column 1 there holds the greens' tail, not bare wood.
+Low is the same to the third figure. The lines, the knot and the checks show on both. No plainer grain is made
+for Low. The frame's time is NOT MEASURED.
+
+The byte proofs ((537) 4 a, (543) 6), the first view at 1440 by 900, High, against 8f78141's own stills. First,
+the lamps and the tree alone evened, the number at 0, the share at 1.94: lit, the same file. Second, all the
+evened lights in (the lamps, the window's point, the tree, the gleam of each), the number at 0, the share at
+1.94, on 8f78141's wood: lit the same file (sha256 bc13538e034f97fec1c2...) and lamps out the same file
+(ecd112a01536ea0819f5...). MEASURED, compared byte for byte.
+
+The greens' watch ((531) 3) at the read kept. By the code: the diff moves no line of the greens' settings,
+records or text, nor the candles' own strength and reach; tests/room-greens.test.ts ran green, 14 of 14, no line
+moved. At the hero lens: 3197 green dots in both, 1 moved, 3192 touching no moved dot, their middle 0.007491
+before and now. The whole box: hero lens 0.007491 before and now (S1e 0.0077), first view 0.0067 and 0.0067,
+lamps out 0.0034 and 0.0034.
+
+The gate on the source as committed: tsc 0; the tests 2171 of 2171 in 225 files (2166 in 224 before; the 5 new
+are tests/room-beam.test.ts); build 0; parts 0, 122 parts, no hash written; sizes 0; determinism 0 at the
+first run. The rows stand at 250. No committed test line moved.
+
+Why the box of (438) 3 read 0.870 at 8f78141 where it read 0.913 at (438): not searched before the release
+((543) 3).
