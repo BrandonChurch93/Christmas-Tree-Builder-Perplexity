@@ -832,6 +832,9 @@ void main() {
 #ifdef GRAIN
     vec3 poolNear = pool;
 #endif
+#ifdef FORM
+    vec3 poolUnformed = pool;
+#endif
     // And the light of all the bulbs together, from no one way: read at every quality level. Half of it comes
     // from behind a needle and shows through it; the silver bands, which only a needle turned squarely to a lamp
     // shows pale, are not in it.
@@ -840,6 +843,12 @@ void main() {
     pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w)) * uBulbWarm.y;
 #else
     pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w));
+#endif
+#ifdef FORM
+    // The look word form: on a far shoot that wide light comes through the crown as the room's light does, so it
+    // takes FORM of the crown's shade over FORM_MEAN, the shade's mean on the far shoots seen: the foot of a shoot
+    // darker, its tip lighter, and the green's light as it was. A near needle and a bulb's own light are not touched.
+    if (card) pool = poolUnformed + (pool - poolUnformed) * max(1.0 + float(FORM) * (shade / float(FORM_MEAN) - 1.0), 0.0);
 #endif
 #ifdef GRAIN
     // The look word grain: where that wide light is all but gone (a hollow of the crown far from every lamp) the
@@ -1544,6 +1553,21 @@ export function boldAt(rows: number): number {
   return Math.min(B.most, Math.max(0, exact.log(Math.max(rows, 1) / B.rows) / Math.LN2 - B.free));
 }
 
+/**
+ * The look word `form` (lookSettings.fraser.formTrial): what a far shoot takes of the wide light of all the lamps
+ * where the crown's shade is this much. 1 at the shade's mean, so the green keeps its light; never under 0.
+ */
+export function formAt(shade: number): number {
+  const F = lookSettings.fraser.formTrial;
+  return Math.max(1 + F.share * (shade / F.mean - 1), 0);
+}
+
+/** The look word `form` in the needles' shader: the share of the crown's shade the wide light takes, and the shade's mean. */
+function formDefines(): Record<string, string> {
+  const F = lookSettings.fraser.formTrial;
+  return { FORM: F.share.toFixed(3), FORM_MEAN: F.mean.toFixed(3) };
+}
+
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const grown = drawnTwigs(tree, forked);
@@ -1872,7 +1896,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(lookOn('form') ? formDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

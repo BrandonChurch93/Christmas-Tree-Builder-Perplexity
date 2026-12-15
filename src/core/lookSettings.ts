@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'form';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'form'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -1320,6 +1320,32 @@ export const lookSettings = {
      * texture and no shader text is added; one number of a uniform the far shoot has moves.
      */
     boldTrial: { rows: 900, free: 0.25, most: 1.25 },
+    /**
+     * The wide light of all the lamps on a far shoot, by the shoot's form (the look word `form`, a trial and off:
+     * decision (572), points 6 to 9). It rides no list.
+     * MEASURED at 2880 by 1800, High, 800 bulbs, one sample, in the fir's green alone (lamps, balls and beads
+     * masked): with the wide light whole, at half and at none the green's mean stood 51.6, 39.3 and 26.3, so that
+     * light is 49 of 100 of the green's light; its light and dark at 3 to 6 and at 6 to 12 pixels stood 4.9, 5.0,
+     * 5.1 and 5.7, 5.8, 5.9 grey levels: the wide light carries no form. Over the mean that is 0.096 and 0.110
+     * where approved S1e stands 0.105 and 0.115, and at 4 samples 0.092 and 0.100.
+     * READ in src/world/tree/fraser.ts: the crown's shade (the foot of a far shoot under the tips before it, one
+     * shoot in the shade of its neighbours, the hollow deep in the crown) falls on the room's light alone. That
+     * stands for a bulb among the needles it lights; the light of all the lamps together comes through the crown
+     * as the room's does.
+     * With the word a far shoot takes the wide light by `share` of that shade, over `mean`, the shade's mean on
+     * the far shoots seen, so the green keeps its light: the foot of a shoot darker, its tip lighter. A near
+     * needle, a stem and a bulb's own light are not touched. Lowering the wide light alone was not taken: at
+     * half the black of the fir's box stood 12.5 of 100 where S1e has 4.2. No triangle, no draw call, no
+     * texture and no uniform is added; the needles' program has three more lines with the word.
+     * WITH THE WORD, at 4 samples: at 2880 by 1800 the two bands stand 0.104 and 0.111 (from 0.092 and 0.100),
+     * the green's mean 49.1 (48.8), lit points 590 (580), lamps 138 (135); at 3840 by 2160, 0.102 and 0.109 (from
+     * 0.090 and 0.098), mean 48.4 (48.5). ITS COST: the black of the fir's box rises from 4.7 to 6.9 of 100, and
+     * the light and dark at the pixel from 0.237 to 0.252 where S1e stands 0.201. A share of 2 closed the bands
+     * past S1e (0.110, 0.117) with 8.1 of 100 black; a floor of 0.3 under the darkest took the black to 7.6 alone
+     * and was not kept. The half way fall about a lamp's core does not answer to the wide light (4.8 pixels, 4.7
+     * with the word; S1e 3.1): its cause is another.
+     */
+    formTrial: { share: 1.5, mean: 0.69 },
     /**
      * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
      * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the
