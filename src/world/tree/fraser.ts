@@ -747,7 +747,7 @@ void main() {
       vec3 glintDy = dFdy(inTree);
       vec3 glintStretch = vec3(dot(glintDx, glintDx), dot(glintDy, glintDy), dot(glintDx, glintDy));
       float glintPixel = sqrt(max(0.5 * (glintStretch.x + glintStretch.y) - sqrt(0.25 * (glintStretch.x - glintStretch.y) * (glintStretch.x - glintStretch.y) + glintStretch.z * glintStretch.z), 0.0));
-      float glintSeen = needle || card ? smoothstep(0.5, float(GLINT_ROUND), length(fract(glintAt) - 0.5)) * smoothstep(glintNear.x, glintNear.y, glintPixel) : 0.0;
+      float glintSeen = needle || card ? (1.0 - smoothstep(float(GLINT_ROUND), 0.5, length(fract(glintAt) - 0.5))) * smoothstep(glintNear.x, glintNear.y, glintPixel) : 0.0;
       vec3 glint = vec3(0.0);
 #endif
       for (int i = 0; i < bulbs; i += 1) {

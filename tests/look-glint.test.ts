@@ -188,7 +188,30 @@ describe('the specks of a lamp on the needles stand behind the word glint', () =
     expect(text).toContain('glint += mirrored * pow(max(dot(glintFaces, normalize(bulbTo[i].xyz + Vt)), 0.0), float(GLINT_POWER));');
     expect(text).toContain('pool += glint * (float(GLINT) * glintSeen);');
     // Needles and far shoots show it; wood and buds do not. Seen near, it is gone.
-    expect(text).toContain('float glintSeen = needle || card ? smoothstep(0.5, float(GLINT_ROUND), length(fract(glintAt) - 0.5)) * smoothstep(glintNear.x, glintNear.y, glintPixel) : 0.0;');
+    expect(text).toContain('float glintSeen = needle || card ? (1.0 - smoothstep(float(GLINT_ROUND), 0.5, length(fract(glintAt) - 0.5))) * smoothstep(glintNear.x, glintNear.y, glintPixel) : 0.0;');
+  });
+
+  it('a smoothstep stands with its first edge below its second (decision (405), point 5)', () => {
+    // The shading language leaves a smoothstep undefined when its first edge is not below its second. The round
+    // of a place falls from its middle outward: one less the step from GLINT_ROUND up to the half, never the
+    // step written from the half down.
+    lookFromAddress('?look=all');
+    const text = drawn().find((d) => d.defines.GLINT !== undefined)!.fragment;
+    expect(text).not.toMatch(/smoothstep\(0\.5, float\(GLINT_ROUND\)/);
+    expect(G.round).toBeGreaterThanOrEqual(0);
+    expect(G.round).toBeLessThan(0.5);
+    expect(G.near[0]).toBeLessThan(G.near[1]);
+    // And every smoothstep of the fir's shaders written with two plain numbers has them in order.
+    let read = 0;
+    for (const d of drawn()) {
+      for (const source of [d.vertex, d.fragment]) {
+        for (const m of source.matchAll(/smoothstep\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,/g)) {
+          read += 1;
+          expect(Number(m[1]), m[0]).toBeLessThan(Number(m[2]));
+        }
+      }
+    }
+    expect(read).toBeGreaterThan(10);
   });
 
   it("a room's greens are not told the word: it was drawn and judged for the fir (as the words comb and grain)", () => {
