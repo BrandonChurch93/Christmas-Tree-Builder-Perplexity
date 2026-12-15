@@ -81,4 +81,53 @@ describe('the boards\' mirror', () => {
     // The boards alone: no other kind draws it.
     expect(text.split('FLOOR_MIRROR.x + FLOOR_MIRROR.y').length - 1).toBe(1);
   });
+
+  it('is not drawn at Low, which keeps the boards as they stood, and is drawn at Medium and High', () => {
+    // Decision (380) point 3: Low stays untouched. The strengths are constants of the text, so the floor's own
+    // two are set to what the word off gives and the floor's program alone is made again, once at each crossing.
+    const room = buildLivingRoom(plan);
+    const seen = new Set<THREE.ShaderMaterial>();
+    room.group.traverse((o) => {
+      const material = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      if (material && material.defines && 'SHELF_SHADE' in material.defines) seen.add(material);
+    });
+    const floor = [...seen].find((m) => m.name === 'room floor');
+    if (!floor) throw new Error('the room has no floor material');
+    const others = [...seen].filter((m) => m !== floor);
+    const drawn = { FLOOR_MIRROR: 'vec4(0.5000, 0.3000, 0.0500, 0.0400)', FLOOR_LIE: 'vec3(0.0700, 0.4500, 0.5500)' };
+    const off = { FLOOR_MIRROR: 'vec4(0.0000, 0.0000, 0.0500, 0.0400)', FLOOR_LIE: 'vec3(0.0000, 0.0000, 0.5500)' };
+    const made = others.map((m) => m.version);
+    const first = floor.version;
+    const steps: ['high' | 'medium' | 'low', typeof drawn, number][] = [
+      ['high', drawn, 0], ['low', off, 1], ['low', off, 1], ['medium', drawn, 2], ['high', drawn, 2], ['low', off, 3],
+    ];
+    for (const [level, words, remade] of steps) {
+      room.setQuality(level);
+      expect(floor.defines).toMatchObject(words);
+      expect(floor.version).toBe(first + remade);
+      // No other material is touched: each keeps the mirror's constants as built and is not made again.
+      for (const m of others) expect(m.defines).toMatchObject(drawn);
+      expect(others.map((m) => m.version)).toEqual(made);
+    }
+    // Off by its word it is off at every level, and no level makes the floor's program again.
+    const was = word.on;
+    word.on = false;
+    try {
+      const plain = buildLivingRoom(plan);
+      let boards: THREE.ShaderMaterial | undefined;
+      plain.group.traverse((o) => {
+        const material = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+        if (material && material.name === 'room floor') boards = material;
+      });
+      if (!boards) throw new Error('the room has no floor material');
+      const start = boards.version;
+      for (const level of ['high', 'low', 'medium'] as const) {
+        plain.setQuality(level);
+        expect(boards.defines).toMatchObject(off);
+        expect(boards.version).toBe(start);
+      }
+    } finally {
+      word.on = was;
+    }
+  });
 });

@@ -2738,8 +2738,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The boards' mirror (surfaces.floorMirror), as the text reads it: the tree's and the fire's strength, the polish's
   // softness and what a board gives back seen straight on; a board's own lie and polish; the two bodies' measures.
   const fm = set.surfaces.floorMirror;
-  const floorMirror = `vec4(${(fm.on ? fm.tree : 0).toFixed(4)}, ${(fm.on ? fm.fire : 0).toFixed(4)}, ${fm.soft.toFixed(4)}, ${fm.straight.toFixed(4)})`;
-  const floorLie = `vec3(${(fm.on ? fm.lean : 0).toFixed(4)}, ${(fm.on ? fm.uneven : 0).toFixed(4)}, ${fm.tint.toFixed(4)})`;
+  // The two that carry its strengths, drawn or not drawn: not drawn they are what the word off gives.
+  const mirrorWords = (drawn: boolean): { FLOOR_MIRROR: string; FLOOR_LIE: string } => ({
+    FLOOR_MIRROR: `vec4(${(drawn ? fm.tree : 0).toFixed(4)}, ${(drawn ? fm.fire : 0).toFixed(4)}, ${fm.soft.toFixed(4)}, ${fm.straight.toFixed(4)})`,
+    FLOOR_LIE: `vec3(${(drawn ? fm.lean : 0).toFixed(4)}, ${(drawn ? fm.uneven : 0).toFixed(4)}, ${fm.tint.toFixed(4)})`,
+  });
+  const floorMirror = mirrorWords(fm.on).FLOOR_MIRROR;
+  const floorLie = mirrorWords(fm.on).FLOOR_LIE;
   const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
@@ -5152,6 +5157,15 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // The fir's own rule picks a shoot's make by its size in the picture, with the level's detail; at Low every shoot is a far card.
       greens?.setDetail(handedDetail ?? set.greens.detail[level]);
       greens?.setAllFar(level === 'low');
+      // Low draws the boards as they stood before the mirror, to the byte (Decision (380) point 3). The mirror's
+      // strengths are constants of the text, so the floor's own two are set to what the word off gives and the
+      // floor's program is made again, once, when the level goes to Low or leaves it. No other material moves.
+      const floor = made.get('floor');
+      const words = mirrorWords(fm.on && level !== 'low');
+      if (floor?.defines && (floor.defines.FLOOR_MIRROR !== words.FLOOR_MIRROR || floor.defines.FLOOR_LIE !== words.FLOOR_LIE)) {
+        Object.assign(floor.defines, words);
+        floor.needsUpdate = true;
+      }
       if (mapsBegun && !gone) mapsWait = askAll();
     },
     setDetail(detail) {
