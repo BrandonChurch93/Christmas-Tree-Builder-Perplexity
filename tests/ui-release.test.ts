@@ -650,5 +650,18 @@ describe('the visitor\'s sitting and the first view (decision (415))', () => {
     expect(tool).toContain("const loaderGone = (page, timeout = 120000) => page.waitForFunction(() => !document.getElementById('loader'), null, { timeout });");
     expect(tool.match(/loaderGone\(page, \d+\)/g)).toEqual(['loaderGone(page, 300000)']);
   });
+
+  it('gives a picture and a press three minutes on that page, and tells how long the first picture took', () => {
+    // The trial's first run: at the laptop size the first picture did not come within the browser's own 30 s.
+    const tool = text('tools/ui-check.mjs');
+    const from = tool.indexOf('async function releaseSeen() {');
+    const walk = tool.slice(from, tool.indexOf('\nasync function ', from + 1));
+    const set = walk.indexOf('page.setDefaultTimeout(180000);');
+    expect(set).toBeGreaterThan(-1);
+    expect(set).toBeLessThan(walk.indexOf('await loaderGone(page, 300000);'));
+    expect(walk).toContain('tell(`release, ${size}: the first picture`, ');
+    // No other sitting's limit moves by it.
+    expect(tool.match(/setDefaultTimeout\(/g)).toHaveLength(1);
+  });
 });
 

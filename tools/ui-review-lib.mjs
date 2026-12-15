@@ -43,6 +43,42 @@ export function plainQuery(query = '') {
   return [...words.filter((w) => w !== 'look' && w !== 'look='), PLAIN_WORD].join('&') + (at < 0 ? '' : text.slice(at));
 }
 
+/**
+ * THE SWAY (decision (399)): a live page left alone for 6 s sways up to 2 degrees to each side, once round in 24 s
+ * (src/app/easing.ts), and a hand on it puts the sway out over half a second. A tool that presses a place it read
+ * from the page waits first, on the page's own frames and not on the wall, until the view's turn reads the turn it
+ * asked on two frames in a row. STEADY_FRAMES is the limit; past it the tool fails loudly.
+ */
+export const STEADY_FRAMES = 240;
+/** How near the asked turn a frame's turn must read, in degrees: a glide lands on its aim, so this is a float's room. */
+export const STEADY_DEG = 0.001;
+
+/**
+ * The turns read frame by frame, in degrees: the count of frames after which the asked turn had been read on two
+ * frames in a row, or 0 where it never was. Round the circle: 359.9995 reads as 0. It is run inside the page too, by
+ * its own text, so it names nothing outside itself.
+ */
+export function steadyAt(turns, asked, within) {
+  const near = (t) => Math.abs(((((t - asked) % 360) + 540) % 360) - 180) <= within;
+  for (let n = 2; n <= turns.length; n += 1) if (near(turns[n - 1]) && near(turns[n - 2])) return n;
+  return 0;
+}
+
+/** What a tool says when the view did not come to the asked turn: loud, with what was asked, what was read and where. */
+export function steadyFailed(asked, read, frames, doing) {
+  return `THE VIEW DID NOT REST ON THE ASKED TURN: asked ${Number(asked).toFixed(3)} degrees, read ${Number(read).toFixed(3)} after ${frames} frames, during ${doing}. A live page left alone sways (src/app/easing.ts); no place was read and nothing was pressed.`;
+}
+
+/**
+ * Where a press on a hung ornament went, for a line's detail. `by` is 0 at its hang point's place, the pixels from
+ * it where a neighbour's ball covers that place, and -1 where the scene picks the ornament nowhere within reach.
+ */
+export function pressSaid(at, got) {
+  if (!got) return `the ornament on ${at} has no place on the picture`;
+  const where = got.by === 0 ? 'its hang point' : got.by > 0 ? `${got.by} px from its hang point, which a neighbour covers` : 'its hang point: the scene picks it nowhere within 48 px';
+  return `the ornament on ${at} pressed at ${got.x.toFixed(0)}, ${got.y.toFixed(0)}, ${where}`;
+}
+
 /** The words of an address, in their order: what stands between the ? and the #. */
 const wordsOf = (address) => (String(address).split('#')[0].split('?')[1] ?? '').split('&').filter(Boolean);
 const isLook = (word) => word === 'look' || word.startsWith('look=');
