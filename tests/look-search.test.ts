@@ -1,11 +1,15 @@
 // The search a page reads its look from (decision (256), point 2, the flip prepared): one call in core that every
-// reader of the look word asks. Today it gives the page's own search, so nothing moves. While the one constant
-// LOOK_OPENS_REAL says so, a live page whose address has no look word reads look=all; a capture, autopilot or
-// probe page reads its address as written. The word plain names the stand-ins whole: it names no part.
+// reader of the look word asks. While the one constant LOOK_OPENS_REAL says no it gives the page's own search, so
+// nothing moves. While it says yes, a live page whose address has no look word reads look=all; a capture,
+// autopilot or probe page reads its address as written. The word plain names the stand-ins whole: it names no part.
+// No test here reads the constant's answer as a fixed one (decision (441), point 5): each follows the constant or
+// says which lay it means by the call's second word, so the file stands green before the lead's turn and after it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOOK_KEPT, LOOK_OPENS_REAL, LOOK_PLAIN, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookFromAddress, lookLeftOut, lookOn, lookSearch, setLook } from '../src/core/lookSettings';
 
 const PARTS = ['fraser', 'room', 'lights'] as const;
+/** Searches of every kind a page is opened with. */
+const SEARCHES = ['', '?', '?frame=270', '?look=all', '?look=plain', '?mode=probe', '?mode=capture&frame=599', '?look=fraser,lights,-glow&level=low', '?look=', '?budget&level=low'] as const;
 const allOff = (): void => {
   for (const word of PARTS) setLook(word, false);
   for (const word of LOOK_TRIALS) setLook(word, LOOK_KEPT.includes(word));
@@ -17,26 +21,31 @@ afterEach(() => {
 });
 
 describe('the search a page reads its look from', () => {
-  it('the constant of the flip says no: a page opens on the stand-ins until the lead turns it', () => {
-    expect(LOOK_OPENS_REAL).toBe(false);
+  it('the constant of the flip is one yes or no, and the call with no second word follows it', () => {
+    expect(typeof LOOK_OPENS_REAL).toBe('boolean');
+    // The lay a bare live page opens on: the stand-ins while it says no, the real units once the lead turns it.
+    expect(lookSearch('')).toBe(LOOK_OPENS_REAL ? '?look=all' : '');
+    expect(new URLSearchParams(lookSearch('?level=low')).get('look')).toBe(LOOK_OPENS_REAL ? 'all' : null);
+    for (const search of SEARCHES) expect(lookSearch(search), search).toBe(lookSearch(search, LOOK_OPENS_REAL));
   });
 
-  it('while the constant says no it gives every search back as written', () => {
-    for (const search of ['', '?', '?frame=270', '?look=all', '?look=plain', '?mode=probe', '?mode=capture&frame=599', '?look=fraser,lights,-glow&level=low', '?look=', '?budget&level=low']) {
-      expect(lookSearch(search), search).toBe(search);
-      expect(lookSearch(search, false), search).toBe(search);
-    }
+  it('under the answer no it gives every search back as written', () => {
+    for (const search of SEARCHES) expect(lookSearch(search, false), search).toBe(search);
   });
 
   it('with no search given it takes the page\'s own, and where there is no page it is empty', () => {
     expect(typeof location).toBe('undefined');
     expect(lookSearch()).toBe('');
+    expect(lookSearch(undefined, false)).toBe('');
     expect(lookSearch(undefined, true)).toBe('');
     vi.stubGlobal('location', { search: '?level=low' });
-    expect(lookSearch()).toBe('?level=low');
+    expect(lookSearch(undefined, false)).toBe('?level=low');
     expect(lookSearch(undefined, true)).toBe('?level=low&look=all');
+    expect(lookSearch()).toBe(LOOK_OPENS_REAL ? '?level=low&look=all' : '?level=low');
     vi.stubGlobal('location', { search: '?look=plain' });
+    expect(lookSearch(undefined, false)).toBe('?look=plain');
     expect(lookSearch(undefined, true)).toBe('?look=plain');
+    expect(lookSearch()).toBe('?look=plain');
   });
 
   it('while the constant says yes a live page with no look word reads look=all, the rest of its search kept', () => {
@@ -74,10 +83,14 @@ describe('the search a page reads its look from', () => {
     for (const word of LOOK_TRIALS) expect(lookOn(word), word).toBe(LOOK_KEPT.includes(word));
   });
 
-  it('the look\'s own reader takes the call\'s answer: no word and the word plain alike today; the real units once the constant says yes', () => {
+  it('the look\'s own reader takes the call\'s answer: under no, no word and the word plain alike; under yes, the real units', () => {
+    allOff();
+    lookFromAddress(lookSearch('', false));
+    for (const word of PARTS) expect(lookOn(word), word).toBe(false);
+    // With no second word the bare page's lay is the constant's.
     allOff();
     lookFromAddress(lookSearch(''));
-    for (const word of PARTS) expect(lookOn(word), word).toBe(false);
+    for (const word of PARTS) expect(lookOn(word), word).toBe(LOOK_OPENS_REAL);
     allOff();
     lookFromAddress(lookSearch('', true));
     for (const word of PARTS) expect(lookOn(word), word).toBe(true);
