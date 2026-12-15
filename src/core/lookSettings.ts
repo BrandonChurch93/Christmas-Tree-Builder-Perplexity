@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -65,8 +65,15 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The nineteenth, by decision (486), point 3 (b): `dot`, the hold in the smoothing of a one-sample frame (row 139;
  * lookSettings.smooth.dot). Only a frame of one sample moves: a still of more samples never takes its text. No
  * triangle, no draw call and no pass is added; the finish has a second text and one uniform with the word.
+ * The twentieth, by decision (506), point 3: `phone`, the lamp on a small picture at the level whose places read
+ * no lamp of their own (lookSettings.lights.phoneTrial). Its lines stand with its numbers there. High and Medium
+ * do not move by a pixel; no triangle, no draw call, no texture and no shader text is added.
+ * The twenty-first, by decisions (539), point 6, (541), point 5 and (542): `slim`, the third make against the
+ * fans of the lower boughs (lookSettings.fraser.slim): a long shoot's needles shorter, and small shoots of the
+ * drawing's own between the shoots. Its lines stand with its numbers there. Low does not move by a pixel; at
+ * Medium and High the fir carries 12,721 far cards more, and no draw call is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -827,8 +834,46 @@ export const lookSettings = {
      * moves, nor with the strand off, nor at Low, where the word is off as the lamp is. At Medium it is on as at
      * High: lamps that count 109 to 138, lit points 537 to 627. The 6 ft fir with 800 bulbs: 103 to 134 and 430
      * to 507. Frost against Cool over 24 steps at 800 bulbs: 7.22 to 6.66 in 100 of the fir's box.
+     * THE FLOORS at this view (decision (460), point 4; decision (539), point 2): the lit points 600 or more and
+     * the lamps that count 130 or more. With the look word `slim` on the lit points' floor is 570 (it reads 580,
+     * with 135 lamps that count: fraser.slim); the lamps' floor does not move.
      */
     fullerTrial: { swell: 3.5 },
+    /**
+     * The lamp on a small picture at the level whose places read no lamp of their own (Low; the look word `phone`,
+     * decision (492); under the word all as its twentieth by decision (506), point 3). A far lamp is sized in pixels: grown to `bulb.leastPixels`
+     * and drawn `swell` times that, whatever the picture's size. On a phone the fir stands far fewer pixels high
+     * and the lamp the same: 390 by 844 at ratio 1, the bead string off, a lit point's width read 26.0 in 1000 of
+     * the fir's height where 1440 by 900 at Medium reads 10.6, and the fir's box 8.76 in 100 near white where the
+     * laptop's has 1.00; the lamps fused in chains. With the word, at that level alone, the glass's swell goes by
+     * the pixels a metre takes at the fir: whole at `whole` of them or more, less in proportion below, and never
+     * under 1 (the glass's own size at its least width). The first view at 1440 by 900 has 293 (a 7.5 ft fir
+     * 670 px high) and the phone's at ratio 1 has 124. `whole` stands a little over the laptop's: at 293 the
+     * phone's width at Cool White with 800 bulbs read 1.56 times the laptop's, a hair over the bar of one and a
+     * half (decision (492), point 5). With `dim` the lamps deep in the crown are dimmed there as the lamp's own
+     * drawing dims them at the other levels (lampTrial.dim): at Cool White with 800 bulbs the lit points still
+     * joined without it. DRAWN WITH THE WORD at ratio 1 (the swell 1.79): 15.2 and 0.76, with Cool White at 800
+     * 18.0 and 0.52 (the laptop 12.0 and 1.80: one and a half times, AT THE EDGE, the read goes in steps of
+     * one pixel of a point's area); at ratio 1.25 12.2 and 0.94, 15.9 and 0.74. On a picture where a metre
+     * takes 293 px Low draws its lamp 0.96 of its size with the word. ITS COST IN LOOK: the fused lamps lit the fir; its
+     * middle light on the phone goes from 103 to 64 (the laptop at Medium has 78). High and Medium are not
+     * touched: the word is read only where no place reads a lamp. No triangle, no draw call, no texture and no
+     * shader text is added; two numbers are told to the glass before the strand draws.
+     * `lift` (decision (506), point 5): with the swell lowered the points stood but little needle was lit, and
+     * the fir read hardly lit beside the laptop's. At that level a needle takes only the wide light of all the
+     * lamps (no lamp of its own), and its share of it (uBulbWarm.y, the needles' alone, read with the word warm)
+     * is multiplied by 1 + the lift times the share of `whole` that the pixels a metre fall short by: nothing
+     * at `whole` or more. The lift is `lift[0]` up to 600 bulbs and `lift[1]` at 800, a straight line between,
+     * as warmTrial.far goes. DRAWN, lamp alone, the fir's middle light (the laptop at Medium 78, with Cool
+     * White at 800 90): ratio 1 from 64 to 85, ratio 1.25 from 64 to 81; Cool White at 800 from 82 to 101 and
+     * from 81 to 98. One lift for both amounts did not serve: 1.5 gave Cool White at 800 109 and 105 (over 1.15
+     * times the laptop's), 1 gave the release's lamps 78 and 76. The width with it: 14.5 and 12.2 in 1000 of the
+     * fir's height, Cool White at 800 17.4 and 14.4 (the laptop 10.6 and 12.0). ITS COST IN LOOK: the wide light
+     * is even, so a lamp stands out less from its needles: at ratio 1 with Cool White at 800 the lit points
+     * that count fell from 122 to 103. No triangle, no draw call, no texture, no uniform and no shader text is
+     * added; one number is told before the needles draw.
+     */
+    phoneTrial: { whole: 305, dim: true, lift: [1.5, 1] as readonly [number, number] },
     /**
      * The warm pool (the look word `warm`, decision (361), point 3, the third thing): a lamp's own light on the
      * needles beside it strong, short and warm, with the wide light of all the lamps together lowered. On the
@@ -908,6 +953,60 @@ export const lookSettings = {
      * forked says whether the whole tree grows so; the limb study can ask for it by itself.
      */
     limbForks: { year: 0.085, years: [3, 6], angle: 45, sway: 10, lead: 1, side: 1, least: 0.04, up: 0.5, green: 2, deep: 2, spread: 0.45, tilt: 0.4, cup: 0.15, reach: [-0.1, 0.1], liftSway: 34, liftMost: 60, topWhorl: { shoot: 0.105, lift: [32, 50] }, whorl: 0.9, whorlSpread: 0.5, roll: 80, betweenAt: [0.1, 0.9], foot: { below: 0.25, longer: 0, down: 28, edge: 0.12, few: 0.3, sway: 0.45, swayBetween: 0.2, downBetween: 0.5 }, betweenTop: 0.75, leaderTwigs: 1, underBud: [3, 0.028, 0.012, 0.9], between: 7, leaderTip: 0.07, bud: [0.022, 0.009], thinTop: { from: 0.62, to: 0.8, share: 0.9, leader: 0.8, leaderKeeps: 0.98, leaderOver: 0.57 }, over: { outlineBy: [[0.1, 0.266], [0.2, 0.274], [0.3, 0.283], [0.383, 0.255], [0.44, 0.225], [0.5, 0.199], [0.559, 0.186], [0.65, 0.155], [0.735, 0.122], [0.86, 0.08], [0.9, 0.02], [1, 0.012]], lift: [12, 52], liftCurve: 0.7, upturn: 0.05, betweenBelow: 2, betweenReach: 1, limbHang: { below: 0.3, power: 1.5, leave: 16, stray: 0.45 } }, silver: 1.2, silverFew: 3, silverLeast: 0.03, silverEnd: [0.45, 0.1], upper: { from: 0.45, full: 0.65, lift: [32, 52], between: 0.4, bare: 0.25, limbs: 0.9, hangFrom: 0.3, hangClear: 0.1 }, hangWithin: 1, hangAbove: 0.16, layers: { share: 0, apart: 0.14, keep: 1, back: 0.06, from: 0.41, full: 0.45, flat: 1, level: 0, over: 0.02, plate: 0.015, reach: 1.5, near: 0.8, own: 0, lie: 0.8, loose: 0.2 }, boughs: { share: 1, apart: 0.15, keep: 1, back: 0.06, from: 0.24, full: 0.45, flat: 1, level: 0, over: 0.02, plate: 0.03, reach: 1.5, near: 0.8, own: 0, lie: 0.8, loose: 0.2, fan: 0.3, stray: 0.1, lean: 0.15, sag: 0.15, notch: 0.08, edge: 0.55, wave: 0.05, waves: [[1, 1], [2, 0.8], [3, 0.5]], drift: [2.5, 4], hold: [0.41, 0.45], proud: [0.02, 0.14] }, size: { by: 1.095, upTo: 0.86, reach: [[6, 0.62], [7.5, 0.764]], edge: [[6, 0.0965], [7.5, 0.0888]], droop: 1, clear: 0.2, near: [[6, 0.2423], [7.5, 0.281]] }, lap: { arch: 0.1, crest: 0.6, lie: 0, spread: 0.3, cup: 0.1, roll: 50 }, topOrder: { from: 0.725, whorl: [45, 54], under: [35, 49], long: [0.095, 0.1], turn: 0.04, round: [0.72, 0.76] }, drawIn: 1, shootMost: 0.17, leaderRound: 3, youngThick: 0.5, tint: [0.6, 0.81, 0.8] as Rgb, pale: [0.137, 0.146, 0.134] as Rgb, needles: 1, stem: [0.11, 0.075, 0.048] as Rgb, stemShows: 1, youngBark: [0.3, 0.02], youngWood: [0.22, 0.04] as readonly [number, number] },
+    /**
+     * Small shoots of the drawing's own (the look word `twiglet`, a trial, off and not under the word all;
+     * decisions (519), point 5, and (522)). The wood and the shoots grow as they do; these are added after, in a
+     * list that only the needles' drawing reads (addedShoots in ../world/tree/fraser.ts). No hang place moves, and
+     * the lamps' lay, the balls' seat, the packing and the beads' rest read the grown shoots as before. They cast
+     * nothing in the crown's shade, so the shade the lamps and the trim are lit by stays as it is.
+     * A grown shoot of `from` metres and more carries one small shoot for every `step` metres of its length past
+     * `clear`, at most `most`. Each leaves the shoot `lean` degrees off its way (give or take `leanWide`), turned
+     * round it to one side and the other in turn, `roll` degrees up out of the spray's plane and give or take
+     * `rollWide`, so that the spray is no flat fan. Its length is the shoot's times `long` (from the first to the
+     * last along it), and none is shorter than `least`.
+     * A level that asks less detail than `lowBelow` (Low asks 0.173, Medium 0.46) draws the share `lowShare` of
+     * them, the same ones at every look: no place rests on them, so the levels may differ here.
+     * In a near picture the added shoots are ranked apart from the tree's own, nearest first, against `caps`: how
+     * many of them are drawn at the full make at most, how many at the lighter make or better, how many as thin
+     * needles; the rest are far cards. So an added shoot never takes the make from a shoot of the tree's own, which
+     * holds the make it holds with no shoot added, at any eye (decision (542), point 4; at film frame 599 the
+     * shoot that bears the hook lost its three buds to them). None is full: a full shoot is 10,476 triangles, a
+     * lighter one 664, a thin one 122, a card 12, so the caps cost 53,500 triangles at most in one pass.
+     * DRAWN three times at the first view with 800 bulbs, the bead string off (2880 by 1800, High). How far the
+     * strokes run one way, over rounds of 4, 8 and 16 px: the fir as it stands .373 .265 .186, the approved
+     * picture .313 .215 .134. The share of black in 100: 4.9 and 4.2. The lamps that count: 130 and 171.
+     *   1. 13,616 shoots, 694 m (the grown shoots are 1,047 m), turned up out of the spray: .314 .214 .149,
+     *      but the crown fills (black 2.7) and 23 lamps that count are hidden.
+     *   2. 7,388 shoots, 300 m, in the spray's plane: black 4.1, 10 lamps fewer, .347 .243 .169: the long
+     *      strokes still read.
+     *   3. THESE: 12,721 short tufts, 329 m, all round the shoot: .329 .226 .156, 8 lamps fewer, black 3.5;
+     *      62,332 triangles more at High, 54,223 at Medium, 22,658 at Low on one tool, no draw call more.
+     * The dark and the lamps fall with the metres of needle added, whatever the turn: about 300 m is the most.
+     */
+    twiglet: { from: 0.07, clear: 0.03, step: 0.04, most: 3, lean: 55, leanWide: 15, roll: 0, rollWide: 90, long: [0.26, 0.2] as readonly [number, number], least: 0.018, lowBelow: 0.3, lowShare: 0.5, caps: [0, 50, 190] as readonly [number, number, number] },
+    /**
+     * Long shoots with shorter needles (the look word `slim`; decision (528), point 3; on with the word `all` as
+     * its twenty-first by decisions (539), point 6, (541), point 5 and (542). Beside the lit lamps a long shoot of the lower limbs reads as a broad feather and a bough
+     * of them as a fan. With the word the needles' drawing gives a shoot of `to` metres and more needles of the
+     * share `share` of their size, a shoot of `from` metres and less its own, and between the two by its length.
+     * Only the needles change: every shoot's stem is drawn on its own line at its own length, so the wood still
+     * runs under every hook, lamp and bead rest, and nothing that is grown or read by the lay, the seat, the
+     * packing or the rests moves. The word draws the tufts of `twiglet` as well, so that one word is the whole
+     * make: the tufts fill between the shoots what the shorter needles open, and the shorter needles give back
+     * the dark and the lamps the tufts took (first view, 800 bulbs: black 4.9 in 100 as it stands, 3.5 with the
+     * tufts alone, 4.7 with both; lamps that count 130, 122, 135). Only the tree's own shoots take it: a room's
+     * greens are drawn as they were with the word on (decision (535), point 3).
+     * A level that asks less detail than `offBelow` (Low asks 0.173, Medium 0.46) does not take the word: its
+     * needles are whole and none of the added shoots is drawn or counted, so Low with the word is Low without it,
+     * to the pixel (decision (541), point 2). On a phone at Low the word made the lamp wider against the laptop's
+     * than the bar of (492), point 5 allows (15.4 against 10.0 in 1000 of the fir, 1.54 times; the bar is 1.5).
+     * What Low still pays with the word: the added shoots are made and held, not drawn.
+     * THE FLOORS at the first view with 800 bulbs (the measure of lights.fullerTrial's lines; decision (539), point
+     * 2): with the word the lit points read 570 or more, without it 600 or more; the lamps that count 130 or more
+     * either way. READ with the word as it stands here: lit points 580, lamps that count 135, black 4.7 in 100
+     * (without it 637, 130 and 4.9).
+     */
+    slim: { from: 0.07, to: 0.14, share: 0.5, offBelow: 0.3 },
     forked: true,
     /**
      * How the forked fir chooses its hang points (kit/REQUESTS.md, row 97): the places with the most free air before

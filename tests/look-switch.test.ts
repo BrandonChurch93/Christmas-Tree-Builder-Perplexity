@@ -55,8 +55,8 @@ describe('the kept list: what the word all switches on with the three real parts
 
   afterEach(start);
 
-  it('is nineteen trials: boughs, size, whorl, lowseat, tuft, topwood, onestem, poolgreen, bandpaint, comb, keen, spark, lamp, warm, grain, glint, facet, fuller, dot; none of them is on from the start', () => {
-    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot']);
+  it('is twenty-one trials: boughs, size, whorl, lowseat, tuft, topwood, onestem, poolgreen, bandpaint, comb, keen, spark, lamp, warm, grain, glint, facet, fuller, dot, phone, slim; none of them is on from the start', () => {
+    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim']);
     for (const word of LOOK_WITH_ALL) {
       expect(LOOK_TRIALS).toContain(word);
       expect(LOOK_KEPT).not.toContain(word);
