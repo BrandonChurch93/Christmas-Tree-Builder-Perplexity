@@ -4,7 +4,7 @@
 // functions are pure, and tests/ui-actions.test.ts holds every control to them.
 import { lightStops } from './amount';
 import { copy } from './copy';
-import { designFromTheme, openingDesign, removeOrnament, type Catalogue, type Defaults, type Design } from '../app/design';
+import { designFromTheme, openingDesign, removeOrnament, sameDesign, type Catalogue, type Defaults, type Design } from '../app/design';
 import { hash01 } from '../core/random';
 import { editDesign, type Edit } from '../scenes/edits';
 import { copyOrnament, fillDesign, moveOrnament, placeOrnament, type Kind } from '../scenes/placing';
@@ -113,20 +113,35 @@ const pickOf = <T>(list: readonly T[], seed: number, turn: number, salt: number,
 /**
  * Surprise me, for the open step: another pick of that step's parts. `turn` counts the presses, so the same press on
  * the same page gives the same pick and nothing depends on the clock.
+ *
+ * A press does not leave the design as it stood while the list in hand holds another pick for the step (the lead's
+ * decision (573), point 4). The press's own pick is taken first. Where it lands on the design as it stands, it is made
+ * once more with the present value of every part of the step set aside: each part that has another pick then moves.
+ * On the release list the Tree step has one species and one snow, so only the height can move, and the first press
+ * on a fresh page picked the height the tree already had: a visitor's first press did nothing.
  */
 export function applySurprise(design: Design, step: string, turn: number, ctx: Ctx): Outcome {
+  const first = surpriseOf(design, step, turn, ctx, false);
+  if (!sameDesign(first.design, design, ctx.cat)) return first;
+  return surpriseOf(design, step, turn, ctx, true);
+}
+
+/** One pick for the open step. With `other` the present value of every part of the step is set aside. */
+function surpriseOf(design: Design, step: string, turn: number, ctx: Ctx, other: boolean): Outcome {
   const { cat, seed } = ctx;
   const p = <T>(list: readonly T[], salt: number, not?: T): T => pickOf(list, seed, turn, salt, not);
-  const amount = (range: { min: number; max: number; step?: number }, salt: number): number => {
+  /** The present value of a part, to be set aside in the second pick; nothing in the first. */
+  const now = <T>(value: T): T | undefined => (other ? value : undefined);
+  const amount = (range: { min: number; max: number; step?: number }, salt: number, not?: number): number => {
     const step = range.step ?? 1;
     const steps = Math.floor((range.max - range.min) / step);
-    return range.min + step * Math.min(steps, Math.floor(hash01(seed, turn, salt) * (steps + 1)));
+    return p(Array.from({ length: steps + 1 }, (_, i) => range.min + step * i), salt, not);
   };
   switch (step) {
     case 'Themes':
       return applyTheme(p(cat.themes.map((t) => t.id), 1, themeOf(design, ctx)), ctx);
     case 'Tree':
-      return applyEdit(design, { species: p(cat.species.map((s) => s.id), 2, design.species), heightFt: p(cat.heightsFt, 3), snow: p(cat.snow.map((s) => s.id), 4) }, ctx);
+      return applyEdit(design, { species: p(cat.species.map((s) => s.id), 2, design.species), heightFt: p(cat.heightsFt, 3, now(design.heightFt)), snow: p(cat.snow.map((s) => s.id), 4, now(design.snow)) }, ctx);
     case 'Lights': {
       // The amount is a stop of the slider for the bulb that came up, and never the stop that is no lights.
       const bulb = p(cat.bulbs.map((b) => b.id), 5, design.bulb);
@@ -134,19 +149,19 @@ export function applySurprise(design: Design, step: string, turn: number, ctx: C
         design,
         {
           bulb,
-          lightColour: p(cat.lightColours.map((c) => c.id).filter((id) => id !== 'custom'), 6),
-          lights: p(lightStops(cat, bulb).filter((n) => n > 0), 7),
-          motion: p(cat.lightMotions.map((m) => m.id), 8),
+          lightColour: p(cat.lightColours.map((c) => c.id).filter((id) => id !== 'custom'), 6, now(design.lightColour)),
+          lights: p(lightStops(cat, bulb).filter((n) => n > 0), 7, now(design.lights)),
+          motion: p(cat.lightMotions.map((m) => m.id), 8, now(design.motion)),
         },
         ctx,
       );
     }
     case 'Garland':
-      return applyEdit(design, { garland: p(cat.garlands, 9, design.garland ?? undefined), drape: p(cat.garlandDrapes, 10), rows: amount(cat.garlandRows, 11) }, ctx);
+      return applyEdit(design, { garland: p(cat.garlands, 9, design.garland ?? undefined), drape: p(cat.garlandDrapes, 10, now(design.drape)), rows: amount(cat.garlandRows, 11, now(design.rows)) }, ctx);
     case 'Topper':
-      return applyEdit(design, { topper: p(cat.toppers, 12, design.topper), topperSize: p(cat.topperSizes, 13) }, ctx);
+      return applyEdit(design, { topper: p(cat.toppers, 12, design.topper), topperSize: p(cat.topperSizes, 13, now(design.topperSize)) }, ctx);
     case 'Base':
-      return applyEdit(design, { base: p(cat.bases, 14, design.base), gifts: amount(cat.gifts, 15), paper: p(cat.papers.map((x) => x[0]!), 16) }, ctx);
+      return applyEdit(design, { base: p(cat.bases, 14, design.base), gifts: amount(cat.gifts, 15, now(design.gifts)), paper: p(cat.papers.map((x) => x[0]!), 16, now(design.paper)) }, ctx);
     case 'Room':
       return applyRoom(design, p(cat.rooms.map((r) => r.id), 17, design.room), ctx);
     default:
