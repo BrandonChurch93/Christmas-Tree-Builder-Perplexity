@@ -4,7 +4,7 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { openCapture as openPage } from './lib/browser.mjs';
-import { openWhole } from './ui-review-lib.mjs';
+import { openWhole, pressSaid, steadyAt, steadyFailed, STEADY_DEG, STEADY_FRAMES } from './ui-review-lib.mjs';
 import { withModules } from './lib/load-ts.mjs';
 
 // The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
@@ -1282,6 +1282,35 @@ async function busyUnmeasured(page, size, [width, height], action, value, got, h
 //   Move, then a press on a panel button: by the pointer Move lifts nothing, so the ornament stays hung, and Move
 //     still waits until Escape;
 //   carried by the arrow keys, then a press on a panel button: it is put back where it hung and the page says so.
+// Where a press takes the ornament hung on `at`: its hang point's place when the scene picks it there, and when a
+// neighbour's ball lies over that place (a full tree seen closer), the nearest place on the ornament itself that
+// the scene picks as it. A visitor presses the ornament where it shows. The carry check and the touch walk both
+// press by this (decisions (337) and (348)).
+const pressWhere = (page, at) =>
+  page.evaluate((a) => {
+    const p = window.__CTB.place(a);
+    if (!p) return null;
+    const mine = (x, y) => window.__CTB.pick(x, y) === a && document.elementFromPoint(x, y)?.id === 'view';
+    if (mine(p.x, p.y)) return { x: p.x, y: p.y, by: 0 };
+    for (let r = 4; r <= 48; r += 4) {
+      for (const [dx, dy] of [[0, r], [-r / 2, r], [r / 2, r], [-r, 0], [r, 0], [0, -r]]) {
+        if (mine(p.x + dx, p.y + dy)) return { x: p.x + dx, y: p.y + dy, by: r };
+      }
+    }
+    return { x: p.x, y: p.y, by: -1 };
+  }, at);
+
+// THE SWAY (decision (399)): before a place is read to be pressed, the view rests on the turn the walk asked. Waited
+// on the page's own frames, not on the wall: the turn is read at each frame until it reads the asked turn on two
+// frames in a row (steadyAt, run in the page by its own text). Past STEADY_FRAMES the walk stops, loudly.
+const steadyTurn = async (page, asked, doing) => {
+  const got = await page.evaluate(
+    `(() => { const at = ${steadyAt.toString()}; return new Promise((done) => { const turns = []; const step = () => { turns.push(window.__CTB.info().view.turn); const n = at(turns, ${Number(asked)}, ${STEADY_DEG}); if (n > 0 || turns.length >= ${STEADY_FRAMES}) done({ at: n, frames: turns.length, read: turns[turns.length - 1] }); else requestAnimationFrame(step); }; requestAnimationFrame(step); }); })()`,
+  );
+  if (!(got.at > 0)) throw new Error(steadyFailed(asked, got.read, got.frames, doing));
+  return got;
+};
+
 async function carrySeen(how) {
   const byTouch = how === 'touch';
   const [width, height] = byTouch ? SIZES.phone : SIZES.laptop;
@@ -1331,23 +1360,13 @@ async function carrySeen(how) {
     };
     const ats = () => page.evaluate(() => window.__CTB.info().design.ornaments.map((o) => o.at));
     const placeOf = (at) => page.evaluate((a) => window.__CTB.place(a), at);
-    // Where a press takes the ornament hung on `at`: its hang point's place when the scene picks it there, and when a
-    // neighbour's ball lies over that place (a full tree seen closer), the nearest place on the ornament itself that
-    // the scene picks as it. A visitor presses the ornament where it shows.
+    // An ornament is pressed where the scene picks it (pressWhere, above); where each press went is kept for the
+    // lines' details.
+    const where = new Map();
     const bodyOf = async (at) => {
-      const got = await page.evaluate((a) => {
-        const p = window.__CTB.place(a);
-        if (!p) return null;
-        const mine = (x, y) => window.__CTB.pick(x, y) === a && document.elementFromPoint(x, y)?.id === 'view';
-        if (mine(p.x, p.y)) return { x: p.x, y: p.y, by: 0 };
-        for (let r = 4; r <= 48; r += 4) {
-          for (const [dx, dy] of [[0, r], [-r / 2, r], [r / 2, r], [-r, 0], [r, 0], [0, -r]]) {
-            if (mine(p.x + dx, p.y + dy)) return { x: p.x + dx, y: p.y + dy, by: r };
-          }
-        }
-        return { x: p.x, y: p.y, by: -1 };
-      }, at);
-      if (process.env.CTB_TOUCH_TRACE && got) console.error(`${name}: the ornament on ${at} is pressed at ${got.x.toFixed(0)}, ${got.y.toFixed(0)}${got.by === 0 ? ', its hang point' : got.by > 0 ? `, ${got.by} px from its hang point, which a neighbour covers` : ', its hang point: the scene picks it nowhere within 48 px'}`);
+      const got = await pressWhere(page, at);
+      where.set(at, pressSaid(at, got));
+      if (process.env.CTB_TOUCH_TRACE && got) console.error(`${name}: ${pressSaid(at, got)}`);
       return got;
     };
     const freeSpots = (want, apart) =>
@@ -1442,7 +1461,7 @@ async function carrySeen(how) {
     check(
       `${name}: Move, then a press on a branch, places the ornament; the picture taking the focus does not put it back`,
       armed1.move === 'true' && armed1.selected === hung && d2.length === d1.length && moved !== undefined && !d2.includes(hung) && !/Put back/.test(after1.said),
-      `Move pressed (aria-pressed ${armed1.move}); pressed hang point ${to.at}; the ornament left ${hung} and hangs on ${moved}; ${d1.length} then ${d2.length} ornaments; focus on ${after1.focus}; said "${after1.said}"`,
+      `${where.get(hung)}; Move pressed (aria-pressed ${armed1.move}); pressed hang point ${to.at}; the ornament left ${hung} and hangs on ${moved}; ${d1.length} then ${d2.length} ornaments; focus on ${after1.focus}; said "${after1.said}"`,
     );
     if (moved === undefined) throw new Error('the ornament did not move, so the next two readings cannot be made');
 
@@ -1459,7 +1478,7 @@ async function carrySeen(how) {
     check(
       `${name}: Move, then a press on a panel button, leaves the ornament where it hangs (Move lifts nothing until a branch is pressed); Move still waits, and Escape lets it go`,
       armed2.move === 'true' && same(d3, d2) && d3.includes(moved) && !/Put back/.test(after2.said) && freed.move === 'false' && same(await ats(), d2),
-      `Move pressed (${armed2.move}); pressed ${after2.focus}; the design is ${same(d3, d2) ? 'the same' : 'changed'}, the ornament on ${moved}; Move after the press ${after2.move}, selected ${after2.selected}; said "${after2.said}"; after Escape Move ${freed.move}`,
+      `${where.get(moved)}; Move pressed (${armed2.move}); pressed ${after2.focus}; the design is ${same(d3, d2) ? 'the same' : 'changed'}, the ornament on ${moved}; Move after the press ${after2.move}, selected ${after2.selected}; said "${after2.said}"; after Escape Move ${freed.move}`,
     );
 
     // 3. Carried by the arrow keys, then a press on a panel button: put back, and said.
@@ -3780,7 +3799,6 @@ async function touchWalk(page, cdp, size, half = null) {
       },
       [want, apart],
     );
-  const placeOf = (at) => page.evaluate((a) => window.__CTB.place(a), at);
   // The first of the points that lies bare on the picture now (no tag, no button over it).
   const bare = (points) => page.evaluate((ps) => ps.find((p) => document.elementFromPoint(p.x, p.y)?.id === 'view') ?? null, points);
   const marker = () =>
@@ -3856,7 +3874,10 @@ async function touchWalk(page, cdp, size, half = null) {
   });
   if (off) await tap(off);
   const cleared = (await info()).view.selected;
-  const ph = await placeOf(hung);
+  // The ornament is pressed where the scene picks it, as the carry check presses it (decision (348), point 3), once
+  // the view rests on the turn the pinch left it at (decision (399)).
+  const rested = await steadyTurn(page, v1.turn, 'the tap on the hung ornament');
+  const ph = await pressWhere(page, hung);
   await tap(ph);
   await settle(600);
   const m1 = await marker();
@@ -3864,7 +3885,7 @@ async function touchWalk(page, cdp, size, half = null) {
   line(
     'a tap on a hung ornament selects it and its tag shows with Move, Copy and Remove',
     off !== null && cleared === null && m1.selected === hung && m1.shown && m1.tag.length > 3 && m1.buttons.every((b) => b.hit && b.inside && b.label),
-    `${off ? `a tap beside the tree at ${off.x.toFixed(0)}, ${off.y.toFixed(0)} left selected ${cleared}` : 'no bare place beside the tree to tap'}; a tap on hang point ${hung} selected ${m1.selected}; tag "${m1.tag}"; buttons ${labels}`,
+    `${off ? `a tap beside the tree at ${off.x.toFixed(0)}, ${off.y.toFixed(0)} left selected ${cleared}` : 'no bare place beside the tree to tap'}; ${pressSaid(hung, ph)} (the view stood on its turn of ${v1.turn.toFixed(3)} degrees for two frames in a row after ${rested.frames}), selected ${m1.selected}; tag "${m1.tag}"; buttons ${labels}`,
   );
   // The tag as a picture, for a report: CTB_TAG_PICTURE=/path/name.jpg.
   if (process.env.CTB_TAG_PICTURE) await page.screenshot({ path: process.env.CTB_TAG_PICTURE.replace(/(\.\w+)$/, `-${size.replace(/\s+/g, '-')}$1`), type: 'jpeg', quality: 88 });
@@ -3921,8 +3942,12 @@ async function touchWalk(page, cdp, size, half = null) {
   // Copy
   await settle(500);
   let m2 = await marker();
+  let again2 = '';
   if (m2.selected !== moved && moved !== undefined) {
-    await tap(await placeOf(moved));
+    await steadyTurn(page, v1.turn, 'the tap that selects the moved ornament again');
+    const pm = await pressWhere(page, moved);
+    again2 = `${pressSaid(moved, pm)}, to select it again; `;
+    await tap(pm);
     await settle(500);
     m2 = await marker();
   }
@@ -3934,19 +3959,23 @@ async function touchWalk(page, cdp, size, half = null) {
   const src = all.find((o) => o.at === moved);
   const dup = all.find((o) => !d2.includes(o.at));
   const same = !!src && !!dup && Object.keys(src).every((k) => k === 'at' || JSON.stringify(src[k]) === JSON.stringify(dup[k]));
-  line('Copy, then a tap on a free place, hangs the same ornament there', d3a.length === d2.length && all.length === d2.length + 1 && same, `Copy pressed with ${m2.selected} selected: ${d3a.length} ornaments, none added by the press; tapped hang point ${to2?.at}; ${all.length} ornaments, the new one on ${dup?.at}, ${same ? 'the same in every field but its place' : 'not the same'}`);
+  line('Copy, then a tap on a free place, hangs the same ornament there', d3a.length === d2.length && all.length === d2.length + 1 && same, `${again2}Copy pressed with ${m2.selected} selected: ${d3a.length} ornaments, none added by the press; tapped hang point ${to2?.at}; ${all.length} ornaments, the new one on ${dup?.at}, ${same ? 'the same in every field but its place' : 'not the same'}`);
   // Remove
   await settle(500);
   let m3 = await marker();
+  let again3 = '';
   if (m3.selected === null && dup) {
-    await tap(await placeOf(dup.at));
+    await steadyTurn(page, v1.turn, 'the tap that selects the copy');
+    const pd = await pressWhere(page, dup.at);
+    again3 = `${pressSaid(dup.at, pd)}, to select it; `;
+    await tap(pd);
     await settle(500);
     m3 = await marker();
   }
   const gone = m3.selected;
   await tap(button(m3, 'sel-remove'));
   const d4 = await ats();
-  line('Remove takes the selected ornament off', gone !== null && !d4.includes(gone) && d4.length === all.length - 1, `Remove pressed with ${gone} selected; ${all.length} then ${d4.length} ornaments`);
+  line('Remove takes the selected ornament off', gone !== null && !d4.includes(gone) && d4.length === all.length - 1, `${again3}Remove pressed with ${gone} selected; ${all.length} then ${d4.length} ornaments`);
   await note('the taps on the tag');
 
   // 3. One finger dragged on the tree turns it and hangs nothing.
