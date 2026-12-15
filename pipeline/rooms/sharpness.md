@@ -140,3 +140,18 @@ to 0.6 of one step of the file's 255, and 55 to 80% of neighbouring texels hold 
 37 to 86 of 255, so one step is 1.2 to 2.7% of a layer's light. The cloud is the files' own steps (REASONED from
 these numbers). The cure at the next bake is in README.md; the cure at draw time (the mean of a few reads about the
 place, on the ceiling alone) is ordered by Decision (370) point 3 and not built yet.
+
+## The flags' finer grain, read on Dec 14 (Decisions (369) point 5 and (374) point 5)
+
+One step of grain at 800 cells a metre was built on the flags behind its own word, fading by the flags' own rule
+(whole where a pixel covers a quarter of a grain by its longer way on the stone, gone at half). MEASURED: at the
+closest view looking down at 3200 by 1800, 21 pixels of 5,760,000 moved; the first view was the same picture to
+the byte at 1600 by 900 and at 3200 by 1800. It was drawn nowhere a visitor can stand and was not committed.
+
+Why: the slab lies at the far left of that view and is seen low. Three reads with the fade's two shares set as a
+step (no picture opened): with the grain gone past 1.25 mm a pixel, 7,124 pixels of the slab's corner moved; past
+2.5 mm, 7,374; so nearly all of the slab there has a pixel's longer way under 1.25 mm, and by the first run over
+about 0.6 mm. An earlier 0.56 mm was the pixel's short way and did not count the slant.
+
+By the rule a step can be whole there only at about 200 to 400 cells a metre. The flags' grain as it stands ends
+at 193 cells a metre.
