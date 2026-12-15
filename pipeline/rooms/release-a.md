@@ -72,11 +72,11 @@ blockout box. NOT BUILT: a mirror over the mantel, by ruling (the approved first
 
 ## Medium and Low
 
-READ in the room's code (setQuality): by level the room changes the stones' sheets (1024 px at High, 512 at
-Medium and Low; one face at Low for two), the fir on the mantel (fewer shoots at Medium; at Low every shoot a far
-card) and, at Low alone, the boards, which are drawn without the mirror and without the finer streaks. Nothing
-else of the room moves by level: the fire, the logs, the window, the cases, the plaster and the baked light are
-one at the three.
+READ in the room's code (setQuality and the settings): by level the room changes the size of the measured
+materials' files (1024 px a side at High, 512 at Medium and Low), the fall at a stone's edge (two faces at High
+and Medium, one at Low), the fir on the mantel (a lighter make of shoot at Medium; at Low every shoot a far card)
+and, at Low alone, the boards, which are drawn without the mirror and without the finer streaks. The code says
+no other material moves: the fire, the logs, the window and the cases are one at the three.
 
 - The window's glass is the same to the pixel at Low and Medium (MEASURED at 7a74646, the app's window 1600 by
   893). There the warm dots read 37 spots, 4.8 px and 0.25% of fifteen panes, and the sash's pale line at a
@@ -98,8 +98,10 @@ tool does not draw the sheet), opened by me at 7a74646; by eye unless a number s
 - On the phone, lit, the boards at the frame's foot stand 2.5 times lighter than those in the middle of the
   floor (0.153 for 0.061 of scene light, the left quarter of the frame, MEASURED): a pale plain floor where the
   approved room's boards are dark. With the lamps out they are dark (0.004). On the tablet the boards fall
-  toward the frame's foot (0.158 to 0.043) and no such pale part shows. The cause was NOT read, and the app's
-  sheet lies over that part of a phone's window, so how much of it a visitor sees was NOT read either.
+  toward the frame's foot (0.158 to 0.043) in that quarter. By the reasoning of the next part these are the
+  room's own boards and not the far half's floor (which lies in no frame at tilt 0 but for one point at the
+  phone's foot). Why they stand so light there was NOT read, and the app's sheet lies over that part of a
+  phone's window, so how much of it a visitor sees was NOT read either.
 - The far half of the room: see the next part; at these two windows its floor and ceiling can come into the
   frame when the visitor tilts.
 - NOT read on the phone and the tablet: Medium and Low, a turned or tilted stance, the closest view, like boxes
