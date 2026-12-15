@@ -42,14 +42,18 @@ level of light, not baked. Where a visitor can see it, REASONED by laying its su
 with the page's own camera (hiding by furniture not counted; tilt -10, 0 and 15, far and closest, lit or lamps
 out alike, since the lamps do not move the camera):
 
-- At a wide window (1600 by 893): none of the far half lies in the frame in any of the six stances.
-- At a phone's window (390 by 844), far: its floor lies in the lower part of the frame at tilt -10 (rows 389 to
-  820) and at the frame's foot at tilt 0; its ceiling lies in the top of the frame at tilt 15 (rows 7 to 144).
-  Closest, none.
-- ITS WALLS lie in no frame of these twelve stances, lit or lamps out. A visitor sees them only mirrored in the
-  tree's balls (first-view.md). The step on the side walls where the baked room ends, 1.14 to 1.72 in display
-  levels with the lamps out (MEASURED, first-view.md), is therefore seen in the balls alone.
-- Not read: windows between these two sizes, and the film's own cameras.
+- At the three wide windows (1920 by 1080, 1440 by 900, 1194 by 834) and at 1600 by 893: none of the far half
+  lies in the frame in any of the six stances.
+- At the two upright windows (834 by 1194 and 390 by 844), far: its floor lies in the lower part of the frame at
+  tilt -10 (rows 588 to 1185 of 1194; rows 389 to 820 of 844) and, on the phone alone, at one point of the frame's
+  foot at tilt 0; its ceiling lies in the top of the frame at tilt 15 (rows 8 to 242 of 1194; rows 7 to 144 of
+  844). Closest, none.
+- ITS WALLS lie in no frame of these thirty stances at the page's five window sizes, lit or lamps out. A visitor
+  sees them only mirrored in the tree's balls (REASONED in first-view.md from 23 small places on the tree that
+  moved with the far half's level). The step on the side walls where the baked room ends and the far half's one
+  level begins, the two sides 1.14 to 1.48 times apart in display levels with the lamps out (MEASURED at the view
+  from past the open front, first-view.md), is therefore seen in the balls alone.
+- Not read: a window between these sizes, the photo's formats, and the film's own cameras.
 
 ## Not done for this draft
 
