@@ -141,6 +141,10 @@ describe('the mantel\'s candles', () => {
     expect(text).toContain('smoothstep(-0.03, 0.02, p.y - uBeam.x - 0.5 * uBeam.y)');
     // The wax glows in the candles' own colour, by no facing, and only while the candles burn.
     expect(text).toContain('lit += uWaxCol * (uWaxLit.x + uWaxLit.y * glow) * uCandleLit;');
+    // The glow has a peak: a stick's side looks away from its own flame, and the leftmost stick has no candle
+    // on the side the page's first view sees. Mid stick it read 64 52 44 of 255 at Dark with no peak, beside
+    // its neighbour's 227 red; with the peak 210 161 107. No floor: a stick is brightest by its flame.
+    expect(roomSettings.living.candles.waxGlow).toEqual([0, 2, 0.06]);
     // The flame takes no random call and no timer.
     const from = text.indexOf('const CANDLE_VERTEX');
     const shaders = text.slice(from, text.indexOf('const v3 =', from));

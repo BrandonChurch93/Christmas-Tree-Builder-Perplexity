@@ -1377,8 +1377,14 @@ export const roomSettings = {
       /** waxGlow: the light a flame sends into its own wax, in the candles' colour: a floor down the whole stick, a
        * peak on top of it where the wax is nearest the flame, and the reach the peak falls over, metres. The dark
        * wax needed it; the cream wax takes enough from the candles' light and the room's: lit, mid stick, the
-       * approved has 0.304 and 0.370, ours 0.355 and 0.455 with none, 0.475 and 0.588 with a peak of 1. */
-      waxGlow: [0, 0, 0.06] as [number, number, number],
+       * approved has 0.304 and 0.370, ours 0.355 and 0.455 with none, 0.475 and 0.588 with a peak of 1.
+       * It stood at none on that read, taken at the hero lens. The page's own first view stands further left and
+       * sees the side of the leftmost stick that no other candle lights, and a stick's side looks away from its
+       * own flame: mid stick it read 64 52 44 of 255 at Dark and 163 140 107 at Evening beside its neighbour's
+       * 227 and 238 red, a burning candle with a dark stick. With a peak of 2 it reads 210 161 107 at Dark, 231
+       * 192 141 at Evening and 243 211 165 at Bright (the approved's left candle, lit: 223 171 114), and the
+       * other three stand at 238 to 254 red, none at 255. Read at 1440 by 900. */
+      waxGlow: [0, 2, 0.06] as [number, number, number],
       /** sticks: each candle's own radius and height, metres, left to right. glasses: the same for the glass round
        * each. Measured by hand on the approved lit picture at the hero lens, 2752 wide, at 454 pixels a metre (the
        * firebox's mouth, 0.76 m, is 345 pixels there), to about 3 pixels: the wax 35, 34, 27 and 27 pixels wide and
