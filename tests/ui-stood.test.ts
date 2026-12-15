@@ -50,7 +50,7 @@ interface Store {
 
 /** Runs the page's first lines on a made up page: the address after the question mark, the window, the fonts, and
  *  the tab's own store, which a visit keeps from one loading of the page to the next. */
-function run(search: string, width: number, height: number, fonts?: { load(font: string): Promise<unknown> }, store?: Store, noteRead = true) {
+function run(search: string, width: number, height: number, fonts?: { load(font: string): Promise<unknown> }, store?: Store, noteRead = true, links: readonly object[] = []) {
   const full = strandHtml('full');
   const phone = strandHtml('phone');
   const els: Record<string, Fake> = {
@@ -59,7 +59,13 @@ function run(search: string, width: number, height: number, fonts?: { load(font:
     'strand-full': fake({ w: full.width, h: full.height }),
     'strand-phone': fake({ w: phone.width, h: phone.height }),
   };
-  const note: { textContent: string } = { textContent: '' };
+  const note = {
+    textContent: '',
+    attrs: {} as Record<string, string>,
+    setAttribute(name: string, value: string) {
+      this.attrs[name] = value;
+    },
+  };
   const timers: { fn: () => void; ms: number }[] = [];
   let loads = 0;
   // The note stands under the first lines in the page; `noteRead` false: the page is not read that far yet.
@@ -68,7 +74,8 @@ function run(search: string, width: number, height: number, fonts?: { load(font:
   const heard: Record<string, (e?: unknown) => void> = {};
   const dropped: string[] = [];
   const win = store ? { sessionStorage: store } : {};
-  const doc = { getElementById: (id: string) => (id === 'note' ? (read.note ? note : null) : els[id]), documentElement: root, fonts };
+  // `links`: the style sheets the page names above its first lines, as they stand when those lines run.
+  const doc = { getElementById: (id: string) => (id === 'note' ? (read.note ? note : null) : els[id]), querySelectorAll: () => links, documentElement: root, fonts };
   new Function('document', 'location', 'innerWidth', 'innerHeight', 'addEventListener', 'removeEventListener', 'window', 'setTimeout', first)(
     doc,
     { search, reload: () => { loads += 1; } },
@@ -314,6 +321,78 @@ describe('the preloader that stands in index.html', () => {
     page.read.note = true;
     page.heard.DOMContentLoaded!();
     expect(page.note.textContent).toBe(LINE);
+  });
+  // DECISION (600) 3 (b), Dec 15, the three debts of the rule above.
+  it('hears a style sheet of the page that failed before its first lines ran: it stands above them with no sheet', () => {
+    // The built page names its style sheet in the head. The browser holds the first lines back until it has come or
+    // failed, so the failure is told before they listen (SEEN Dec 15, 1:13 PM MT). By then a sheet that failed has none.
+    const store = tabStore();
+    const gone = { ...SHEET, sheet: null };
+    for (const nth of [1, 2]) {
+      const page = run('', 1440, 900, undefined, store, true, [gone]);
+      expect([page.timers.map((t) => t.ms), page.app.isConnected, page.note.textContent, store.kept.get('ctb-again')]).toEqual([[2000], true, '', String(nth)]);
+    }
+    // The count is spent: the line, and the preloader is left as the rule for a sheet leaves it.
+    const spent = run('', 1440, 900, undefined, store, true, [gone]);
+    expect([spent.timers.length, spent.loads(), spent.app.isConnected, spent.note.textContent]).toEqual([0, 0, true, LINE]);
+    // Not heard: a sheet that came; the faces' sheet; a sheet for another medium, which holds no line back and may
+    // still be on its way; and nothing at all on a page that names no sheet of its own (the page as it is written).
+    const fine = tabStore();
+    const others = [
+      { ...SHEET, sheet: {} },
+      { tagName: 'LINK', rel: 'stylesheet', href: 'https://tree.example/fonts/fonts.css', sheet: null },
+      { ...SHEET, sheet: null, media: 'print' },
+    ];
+    for (const page of [run('', 1440, 900, undefined, fine, true, others), run('', 1440, 900, undefined, fine)]) {
+      expect([page.timers.length, page.app.isConnected, page.note.textContent, fine.kept.size]).toEqual([0, true, '', 0]);
+    }
+    // It is asked after the listening has begun, so no failure falls between the two.
+    expect(first.indexOf("document.querySelectorAll('link[rel=\"stylesheet\"]')")).toBeGreaterThan(first.indexOf("addEventListener('error', drop, true)"));
+  });
+  it('marks the note for its line and tells it as an alert, and the interface leaves a marked note alone', () => {
+    const page = run('', 1440, 900);
+    page.heard.error!({ target: SCRIPT });
+    expect([page.note.textContent, page.note.attrs]).toEqual([LINE, { 'data-told': '', role: 'alert' }]);
+    // A page with nothing failed marks nothing.
+    expect(run('', 1440, 900).note.attrs).toEqual({});
+    // The guard: the interface's own notes are written by one function, and it writes nothing into a marked note.
+    const main = text('src/main.ts');
+    const say = /function say\(text: string\): void \{\n([\s\S]*?)\n\}/.exec(main)?.[1] ?? '';
+    const lines = say.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('//'));
+    expect(lines).toEqual(["if (note.hasAttribute('data-told')) return;", 'note.textContent = text;']);
+    expect(main.match(/note\.textContent\s*=/g)?.length).toBe(1);
+    expect(text('src/ui/mount.ts').includes("getElementById('note')")).toBe(false);
+  });
+  it('sets that line where a visitor sees it at once: the middle of the window, 20 px, full cream on a plate of the ground', () => {
+    // My own bar, named to the lead before it was built (Dec 15, 1:37 PM MT): the middle of the window each way,
+    // above all else, 20 px at weight 500 in the machine's own face, no wider than 88 percent of the window, and
+    // 7 to 1 or more against its own plate, which is the page's ground.
+    const rule = (selector: string): Record<string, string> => {
+      const body = new RegExp(`${selector.replace(/[[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(html)?.[1] ?? '';
+      return Object.fromEntries(body.split(';').map((d) => d.trim()).filter((d) => d !== '').map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]));
+    };
+    const told = rule('#note[data-told]');
+    expect([told.left, told.top, told.bottom, told.transform]).toEqual(['50%', '50%', 'auto', 'translate(-50%, -50%)']);
+    expect([told.font, told.width, told['max-width'], told['box-sizing'], told['text-align']]).toEqual(['500 20px/1.4 system-ui, sans-serif', 'max-content', '88vw', 'border-box', 'center']);
+    expect([told.color, told.background]).toEqual(['#F4ECDD', '#0B0907']);
+    // The plate is the page's own ground, so the line reads the same on the empty page and over anything else.
+    expect(rule('html, body').background).toBe(told.background);
+    // Contrast, as the web's rule counts it, from the two colours.
+    const light = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * (r as number) + 0.7152 * (g as number) + 0.0722 * (b as number);
+    };
+    const contrast = (light(told.color as string) + 0.05) / (light(told.background as string) + 0.05);
+    expect(contrast).toBeGreaterThanOrEqual(7);
+    expect(Math.round(contrast * 10) / 10).toBe(16.9);
+    // Above all else: over every layer the interface's style sheet names.
+    const layers = [...css.matchAll(/z-index:\s*(-?\d+)/g)].map((m) => Number(m[1]));
+    expect(Number(told['z-index'])).toBeGreaterThan(Math.max(...layers));
+    // Every other note stays as it was: small and quiet at the lower left, and a marked note changes nothing else of it.
+    const plain = rule('#note');
+    expect([plain.position, plain.left, plain.bottom, plain.font, plain.color]).toEqual(['fixed', '12px', '10px', '500 12px/1.4 system-ui, sans-serif', 'rgba(244, 236, 221, 0.62)']);
+    expect(told.position).toBeUndefined();
+    expect(html.indexOf('#note[data-told] {')).toBeGreaterThan(html.indexOf('#note {'));
   });
   it('is taken over by the interface node for node', () => {
     const mount = text('src/ui/mount.ts');
