@@ -19,6 +19,8 @@ afterEach(() => {
 /** The 7.5 ft fir as the release grows it (every word of all), with the word twiglet or without. */
 const grown = (twiglet: boolean): ReturnType<typeof growTree> => {
   for (const word of WORDS) setLook(word, true);
+  // The word slim, under all, draws the added shoots too: it is left out here, so that the word twiglet is read alone.
+  setLook('slim', false);
   setLook('twiglet', twiglet);
   return growTree('fraser', 7.5, config.seed);
 };

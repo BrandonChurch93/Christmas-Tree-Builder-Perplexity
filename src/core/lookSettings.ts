@@ -68,8 +68,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The twentieth, by decision (506), point 3: `phone`, the lamp on a small picture at the level whose places read
  * no lamp of their own (lookSettings.lights.phoneTrial). Its lines stand with its numbers there. High and Medium
  * do not move by a pixel; no triangle, no draw call, no texture and no shader text is added.
+ * The twenty-first, by decisions (539), point 6, (541), point 5 and (542): `slim`, the third make against the
+ * fans of the lower boughs (lookSettings.fraser.slim): a long shoot's needles shorter, and small shoots of the
+ * drawing's own between the shoots. Its lines stand with its numbers there. Low does not move by a pixel; at
+ * Medium and High the fir carries 12,721 far cards more, and no draw call is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -830,6 +834,9 @@ export const lookSettings = {
      * moves, nor with the strand off, nor at Low, where the word is off as the lamp is. At Medium it is on as at
      * High: lamps that count 109 to 138, lit points 537 to 627. The 6 ft fir with 800 bulbs: 103 to 134 and 430
      * to 507. Frost against Cool over 24 steps at 800 bulbs: 7.22 to 6.66 in 100 of the fir's box.
+     * THE FLOORS at this view (decision (460), point 4; decision (539), point 2): the lit points 600 or more and
+     * the lamps that count 130 or more. With the look word `slim` on the lit points' floor is 570 (it reads 580,
+     * with 135 lamps that count: fraser.slim); the lamps' floor does not move.
      */
     fullerTrial: { swell: 3.5 },
     /**
@@ -978,8 +985,8 @@ export const lookSettings = {
      */
     twiglet: { from: 0.07, clear: 0.03, step: 0.04, most: 3, lean: 55, leanWide: 15, roll: 0, rollWide: 90, long: [0.26, 0.2] as readonly [number, number], least: 0.018, lowBelow: 0.3, lowShare: 0.5, caps: [0, 50, 190] as readonly [number, number, number] },
     /**
-     * Long shoots with shorter needles (the look word `slim`, a trial, off and not under the word all; decision
-     * (528), point 3). Beside the lit lamps a long shoot of the lower limbs reads as a broad feather and a bough
+     * Long shoots with shorter needles (the look word `slim`; decision (528), point 3; on with the word `all` as
+     * its twenty-first by decisions (539), point 6, (541), point 5 and (542). Beside the lit lamps a long shoot of the lower limbs reads as a broad feather and a bough
      * of them as a fan. With the word the needles' drawing gives a shoot of `to` metres and more needles of the
      * share `share` of their size, a shoot of `from` metres and less its own, and between the two by its length.
      * Only the needles change: every shoot's stem is drawn on its own line at its own length, so the wood still
@@ -994,6 +1001,10 @@ export const lookSettings = {
      * to the pixel (decision (541), point 2). On a phone at Low the word made the lamp wider against the laptop's
      * than the bar of (492), point 5 allows (15.4 against 10.0 in 1000 of the fir, 1.54 times; the bar is 1.5).
      * What Low still pays with the word: the added shoots are made and held, not drawn.
+     * THE FLOORS at the first view with 800 bulbs (the measure of lights.fullerTrial's lines; decision (539), point
+     * 2): with the word the lit points read 570 or more, without it 600 or more; the lamps that count 130 or more
+     * either way. READ with the word as it stands here: lit points 580, lamps that count 135, black 4.7 in 100
+     * (without it 637, 130 and 4.9).
      */
     slim: { from: 0.07, to: 0.14, share: 0.5, offBelow: 0.3 },
     forked: true,

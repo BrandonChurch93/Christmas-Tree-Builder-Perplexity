@@ -1,5 +1,6 @@
-// The look word `slim` (decision (528), points 3 and 4): the third make against the fans of the lower boughs, a
-// trial that is off and not under the word all. With the word the needles' drawing gives a long shoot shorter
+// The look word `slim` (decision (528), points 3 and 4): the third make against the fans of the lower boughs, off
+// by itself and on under the word all as its twenty-first (decisions (539), point 6, (541), point 5 and (542)).
+// With the word the needles' drawing gives a long shoot shorter
 // needles, by its length, and draws the tufts of the word twiglet between the shoots. The growth, the wood, the
 // hang places and the drawn shoots (what the lamps' lay, the balls' seat, the packing and the beads' rest read)
 // stay to the letter, and every shoot's stem is drawn on its own line at its own length and thickness: only the
@@ -7,7 +8,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookLeftOut, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { addedShoots, buildFirShoots, buildFraserTwigs, drawnTwigs, LEVEL_FULL, LEVEL_MID, LEVEL_NONE, LEVEL_THIN, slimAt, sortTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
@@ -92,13 +93,15 @@ const greens = (): { defines: Record<string, unknown>; vertex: string; fragment:
 };
 
 describe('the look word slim', () => {
-  it('is a trial that is off: not kept, not under the word all, and asked only by its own name', () => {
+  it('is a trial that is off by itself, not kept, on under the word all as its twenty-first, and off again by -slim', () => {
     expect(LOOK_TRIALS).toContain('slim');
-    expect(LOOK_WITH_ALL).not.toContain('slim');
     expect(LOOK_KEPT).not.toContain('slim');
+    expect(LOOK_WITH_ALL).toHaveLength(21);
+    expect(LOOK_WITH_ALL[20]).toBe('slim');
     expect(lookOn('slim')).toBe(false);
-    expect(lookAsked(['all'])).not.toContain('slim');
-    expect(lookAsked(['all', 'slim'])).toContain('slim');
+    expect(lookAsked(['all'])).toContain('slim');
+    expect(lookAsked(['slim'])).toContain('slim');
+    expect(lookLeftOut(['all', '-slim'])).toContain('slim');
   });
 
   it('moves nothing that is grown: the shoots, the wood, the hang places and the drawn shoots stay to the letter', () => {
@@ -257,6 +260,7 @@ describe('the look word slim', () => {
 
   it('is for the tree\'s own shoots alone: a room\'s greens are drawn as they were with the word on', () => {
     for (const word of WORDS) setLook(word, true);
+    setLook('slim', false);
     const off = greens();
     setLook('slim', true);
     const on = greens();
