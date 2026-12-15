@@ -2,9 +2,9 @@
 // real units, a tool that means the stand-ins says look=plain. The tools were written on the stand-ins, so the one
 // way they open a live page says it for them, and a tool that names a look keeps its own.
 import { describe, expect, it } from 'vitest';
-import { unitsOn } from '../src/app/realUnits';
+import { unitsAddress, unitsOn } from '../src/app/realUnits';
 import { LOOK_PLAIN, lookSearch } from '../src/core/lookSettings';
-import { PLAIN_WORD, openWhole, plainQuery, wholeQuery } from '../tools/ui-review-lib.mjs';
+import { PLAIN_WORD, openWhole, plainQuery, unitsPressedOff, unitsPressedOn, wholeQuery } from '../tools/ui-review-lib.mjs';
 
 describe('the tools of the interface and the look word', () => {
   it('says look=plain once where a query names no look, before a design\'s code, and leaves a named look as written', () => {
@@ -54,5 +54,31 @@ describe('the tools of the interface and the look word', () => {
     // The visitor's sitting says no word at all: it opens as the build's own lay has it.
     await openWhole(page('release'), { whole: false, stop })({ query: 'scene=blockout', mode: 'live' });
     expect(asked.at(-1)).toBe('live:scene=blockout');
+  });
+
+  it('reads the Real units switch by the page\'s own rule, whichever way the flip lies', () => {
+    const start = `http://h/app/?mode=live&${wholeQuery(plainQuery('scene=blockout&review=94'))}#d=AB`;
+    for (const opensReal of [false, true]) {
+      const on = unitsAddress(start, true, opensReal);
+      expect(on).toBe('http://h/app/?mode=live&scene=blockout&review=94&list=whole&look=all#d=AB');
+      expect(unitsPressedOn(start, on)).toBe(true);
+      const off = unitsAddress(on, false, opensReal);
+      expect(unitsPressedOff(start, off)).toEqual({ ok: true, written: opensReal ? 'look=plain' : 'taken off' });
+      // What the page loads then says off, as the walk asks of the switch beside this.
+      expect(unitsOn(off.slice(off.indexOf('?'), off.indexOf('#')), opensReal)).toBe(false);
+    }
+    // Red: a word lost, a word more, another look, another path, another tree, the look still all.
+    expect(unitsPressedOn(start, 'http://h/app/?mode=live&scene=blockout&list=whole&look=all#d=AB')).toBe(false);
+    expect(unitsPressedOn(start, 'http://h/app/?mode=live&scene=blockout&review=94&look=all&list=whole#d=AB')).toBe(false);
+    expect(unitsPressedOn(start, start)).toBe(false);
+    const stood = 'http://h/app/?mode=live&scene=blockout&review=94&list=whole';
+    expect(unitsPressedOff(start, `${stood}#d=AB`).ok).toBe(true);
+    expect(unitsPressedOff(start, `${stood}&look=plain#d=AB`).ok).toBe(true);
+    expect(unitsPressedOff(start, `${stood}&look=all#d=AB`)).toEqual({ ok: false, written: 'look=all' });
+    expect(unitsPressedOff(start, `${stood}&look=fraser#d=AB`).ok).toBe(false);
+    expect(unitsPressedOff(start, 'http://h/app/?mode=live&scene=blockout&list=whole#d=AB').ok).toBe(false);
+    expect(unitsPressedOff(start, `${stood}&smooth=off#d=AB`).ok).toBe(false);
+    expect(unitsPressedOff(start, `${stood}#d=CD`).ok).toBe(false);
+    expect(unitsPressedOff(start, 'http://h/other/?mode=live&scene=blockout&review=94&list=whole#d=AB').ok).toBe(false);
   });
 });

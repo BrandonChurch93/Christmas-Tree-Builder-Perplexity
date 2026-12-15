@@ -24,7 +24,7 @@
 // Exit 0: every line holds. 1: one or more do not.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { openCapture as openPage, openFilm } from './lib/browser.mjs';
-import { openWhole } from './ui-review-lib.mjs';
+import { openWhole, unitsPressedOff, unitsPressedOn } from './ui-review-lib.mjs';
 
 // The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
 // hold it: a page that holds the release list stops the tool at once with a line that says so (./ui-review-lib.mjs).
@@ -182,15 +182,17 @@ async function sheet() {
       const look = await page.evaluate(() => new URLSearchParams(location.search).get('look'));
       const savedOn = await saved();
       shots.push({ name: `${size}, on: the real units (${(tOn / 1000).toFixed(0)} s from the press to the first view on this machine, STATED)`, png: await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide', timeout: 120000 }), width, height });
-      const kept = wordsOf(off.url);
-      check(`${size}: one press loads the page with look=all added and every other word kept as it stood`, look === 'all' && JSON.stringify(wordsOf(on.url)) === JSON.stringify([...kept, 'look=all']) && on.checked === 'true', `${wordsOf(off.url).join(' ')} then ${wordsOf(on.url).join(' ')}; the switch says ${on.checked}`);
+      check(`${size}: one press loads the page with look=all in the look word's place and every other word kept as it stood`, look === 'all' && unitsPressedOn(off.url, on.url) && on.checked === 'true', `${wordsOf(off.url).join(' ')} then ${wordsOf(on.url).join(' ')}; the switch says ${on.checked}`);
       check(`${size}: the preloader stands while the real units load`, loaderSeen, `${(tOn / 1000).toFixed(1)} s from the press to the first view (STATED: this machine's software drawing)`);
       check(`${size}: the press leaves every saved copy as it was`, savedOff === savedOn, `${savedOff.length} letters saved before, ${savedOn.length} after`);
-      // A second press: the word is taken off.
-      await Promise.all([page.waitForURL((u) => !u.search.includes('look='), { timeout: 60000, waitUntil: 'commit' }), page.click('[data-review="units"]', { timeout: 120000 })]);
+      // A second press: the stand-ins again. THE FLIP (decision (336)): the word is taken off where a page with no
+      // look word opens on the stand-ins, and is written look=plain where such a page opens real. Either way the
+      // page that loads must say off, and every other word of the address stands as the walk found it.
+      await Promise.all([page.waitForURL((u) => !u.search.includes('look=all'), { timeout: 60000, waitUntil: 'commit' }), page.click('[data-review="units"]', { timeout: 120000 })]);
       await opened(page);
       const back = { url: page.url(), ...(await page.evaluate(readPlace)) };
-      check(`${size}: a second press loads the page with the word taken off, at the address it started from`, back.url === off.url && back.checked === 'false', `${back.url === off.url ? 'the same address' : `${off.url} then ${back.url}`}; the switch says ${back.checked}`);
+      const again = unitsPressedOff(off.url, back.url);
+      check(`${size}: a second press loads the stand-ins again: the switch says off, every other word as it stood, the look word taken off or look=plain`, again.ok && back.checked === 'false', `the look word is ${again.written}${again.written === 'taken off' ? ' (this build opens on the stand-ins with no look word)' : again.written === 'look=plain' ? ' (this build opens real with no look word)' : ''}; ${off.url} then ${back.url}; the switch says ${back.checked}`);
       check(`${size}: the pages raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
       console.log(`${size}: ${((Date.now() - t0) / 1000).toFixed(1)} s in all`);
     } catch (err) {
