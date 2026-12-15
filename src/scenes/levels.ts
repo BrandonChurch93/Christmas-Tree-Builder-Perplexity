@@ -22,6 +22,12 @@ export const LEVEL_ORDER: readonly LevelName[] = ['high', 'medium', 'low'];
 
 /** A frame that took longer than this was not drawn by a page in view (a tab in the background, a pause): it is not counted. */
 export const LONGEST_FRAME_MS = 500;
+/**
+ * So many frames over `LONGEST_FRAME_MS` one after the other, on a quiet page that draws at the sharp start's ratio,
+ * are a step down to the next rung (row 157: no device ends worse than before the sharp start). One long frame is
+ * a pause, as ever; a hidden page comes back with one.
+ */
+export const SHARP_LONG_RUN = 5;
 
 /** The first frames of a page are spent compiling and loading; this share of the probe's frames is not counted. */
 export const WARM_UP_SHARE = 1 / 3;
@@ -206,6 +212,8 @@ export function createLevelMeter(levels: Levels, probed: LevelName = 'high', at:
   let sharp = at.sharp ?? false;
   let stepped: MeterStep | null = null;
   let frames: number[] = [];
+  /** The frames over `LONGEST_FRAME_MS` that came one after the other on a sharp rung. */
+  let long: number[] = [];
   let counted = 0;
   /** The page's way down on the screen as it is now. */
   const rungs = (): Rung[] => ladder(levels, probed, ratioOf(at.devicePixelRatio?.() ?? 1), fine, at.sharp ?? false);
@@ -239,7 +247,24 @@ export function createLevelMeter(levels: Levels, probed: LevelName = 'high', at:
       return counted;
     },
     push(ms: number, quiet = true): LevelName | null {
-      if (!quiet || !(Number.isFinite(ms) && ms > 0 && ms <= LONGEST_FRAME_MS)) return null;
+      if (!quiet || !(Number.isFinite(ms) && ms > 0)) return null;
+      if (ms > LONGEST_FRAME_MS) {
+        // A frame this long is a pause and is not counted, as before. But on a sharp rung a run of them, one after
+        // the other on a quiet page, is the sharp canvas itself being too much for the device: without this the
+        // meter would never count its frames there and the page would stay sharper, and slower, than it was before
+        // the sharp start. So such a run is one rung down. On a level's own ratio nothing is changed.
+        const way = rungs();
+        const on: Rung | null = level === null ? (way[0] ?? null) : { level, sharp };
+        if (!on || !on.sharp || !way.some((r) => r.level === on.level && r.sharp)) return null;
+        long.push(ms);
+        if (long.length < SHARP_LONG_RUN) return null;
+        const to = level === null ? (way[1] ?? null) : under(on);
+        const fps = 1000 / [...long].sort((x, y) => x - y)[long.length >> 1]!;
+        long = [];
+        frames = [];
+        return to ? step(to, fps) : null;
+      }
+      long = [];
       frames.push(ms);
       counted += 1;
       if (frames.length < levels.probeFrames) return null;

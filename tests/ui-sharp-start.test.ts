@@ -4,7 +4,7 @@
 // src/app/probe.ts and src/ui/units.ts.
 import { describe, expect, it } from 'vitest';
 import { loadConfig, type LevelName } from '../src/core/config';
-import { barFor, canvasFor, createLevelMeter, ladder, pixelRatioFor, startLevel, type LevelMeter } from '../src/scenes/levels';
+import { LONGEST_FRAME_MS, SHARP_LONG_RUN, barFor, canvasFor, createLevelMeter, ladder, pixelRatioFor, startLevel, type LevelMeter } from '../src/scenes/levels';
 import { followScreen, sharpFromAddress } from '../src/app/sharp';
 import { createStillRule, quiet, steady, type Seen, type StillMoment } from '../src/app/rest';
 import { probeSharp, probeStart, probeText, readProbeText, type ProbeResult } from '../src/app/probe';
@@ -175,6 +175,49 @@ describe('row 157, bar (c): the order of the steps', () => {
     run(meter, 60, L.probeFrames, dpr);
     dpr = 1;
     expect(run(meter, 20, L.probeFrames, dpr)).toEqual(['low@1']);
+  });
+  it('a device too slow to be counted at the sharp start (every frame over the longest counted) still comes down to the level\'s own ratio, and there the rule is the old one', () => {
+    // Found in the browser's sitting: at 1.5 s a frame the meter counted nothing and the page stayed sharp for good.
+    const long = LONGEST_FRAME_MS + 1;
+    const feed = (meter: LevelMeter, ms: number, n: number, dpr: number, quietPage = true): string[] => {
+      const said: string[] = [];
+      for (let i = 0; i < n; i += 1) {
+        const next = meter.push(ms, quietPage);
+        if (next !== null) said.push(`${next}@${pixelRatioFor(L, next, dpr, meter.sharp)}`);
+      }
+      return said;
+    };
+    // A phone at the probe: the run of long frames is one rung down, to Low's own ratio. No further: as before.
+    const phone = createLevelMeter(L, 'low', { sharp: true, fine: false, devicePixelRatio: () => 3 });
+    expect(feed(phone, long, SHARP_LONG_RUN - 1, 3)).toEqual([]);
+    expect(feed(phone, long, 1, 3)).toEqual(['low@1.25']);
+    expect(phone.stepped?.fps).toBeCloseTo(1000 / long, 6);
+    expect(feed(phone, 1500, 400, 3)).toEqual([]);
+    // A tablet: Medium at 2 to Medium at 1.5 and no further by long frames, as a tablet at Medium stood before.
+    const tablet = createLevelMeter(L, 'medium', { sharp: true, fine: false, devicePixelRatio: () => 2 });
+    expect(feed(tablet, 2300, 400, 2)).toEqual(['medium@1.5']);
+    // A fine pointer at High on a screen of 2 stands at High's own ratio: long frames are not read there, as before.
+    // Once it has stepped to Medium at 2, a sharp rung, a run of them brings it to Medium's own ratio and no further.
+    const mac = createLevelMeter(L, 'high', { sharp: true, fine: true, devicePixelRatio: () => 2 });
+    expect(feed(mac, 900, 400, 2)).toEqual([]);
+    expect(run(mac, 20, L.probeFrames, 2)).toEqual(['medium@2']);
+    expect(feed(mac, 900, 400, 2)).toEqual(['medium@1.5']);
+    // One long frame, or a few with a counted frame between, is a pause as ever; and a page not quiet says nothing.
+    const paused = createLevelMeter(L, 'medium', { sharp: true, fine: false, devicePixelRatio: () => 2 });
+    for (let i = 0; i < 40; i += 1) {
+      expect(feed(paused, long, SHARP_LONG_RUN - 1, 2)).toEqual([]);
+      expect(feed(paused, 10, 1, 2)).toEqual([]);
+    }
+    expect(feed(paused, 5000, 400, 2, false)).toEqual([]);
+    expect(paused.sharp).toBe(true);
+    // Where the screen gives no sharp rung (a ratio of 1, or a level named at its own ratio) long frames are not read at all.
+    for (const sharp of [true, false]) {
+      const plain = createLevelMeter(L, 'high', { sharp, fine: true, devicePixelRatio: () => (sharp ? 1 : 2) });
+      expect(feed(plain, 2000, 400, 1)).toEqual([]);
+      expect(plain.level).toBeNull();
+      expect(plain.stepped).toBeNull();
+    }
+    expect(feed(createLevelMeter(L, 'high'), 2000, 400, 1)).toEqual([]);
   });
 });
 
