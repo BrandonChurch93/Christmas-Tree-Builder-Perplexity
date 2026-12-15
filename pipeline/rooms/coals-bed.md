@@ -116,3 +116,59 @@ number, so neighbours agree without growing. That moves the text's pins and is n
 
 Not run on any drawing: the full gate, determinism, Medium and Low read by eye (stills of drawing 1 were taken,
 not read), the watch at the first view.
+
+## The text mend (Decision (586) 4), Tuesday Dec 15: two drawings of three
+
+Not riding the cut of Dec 16; held on agent/rooms-coals for the first batch after the release.
+
+What stands on this head. The lumps stay at 200 to the metre. A coal's level for its glow is 0.9 of a slow noise
+and 0.1 of the lump's own number (it was the coal's own level: 0.6 of the lump's number, 0.4 of a noise of the
+floor's plan). The slow noise is read through the bed's space, pressed flat: 55 turns to the metre along the
+floor, 1.6 times closer upward, spread 1.8 about its middle. The thinning before the mouth, the beat and the
+char's tone keep the coal's own level, their lines of the text unmoved. Settings: rim 0.28 to 0.05, glow 1.3 to
+1.05, from 0.2 to 0, whole 0.6 to 1.3, red 0.35 to 0.9. Two functions are new in the surface text (a noise
+through a space, and three turns of it); one constant (COAL_DRIFT); no uniform, the rows stay 250.
+
+Drawing 1 (sheets 612 and 613) failed by the builder's eye: smooth ribbons at even spacing and slanted patches.
+It took the level over from the slow noise by how many lumps lie under a dot, read from the face's own turn to
+the eye, and laid the noise on the lumps' plan. REASONED from the text and the still enlarged 8 times: the heap
+is flat faces, each face turned its own way, so each took its own share and the faces showed.
+
+What the numbers taught between the drawings (probes read in numbers, none opened; hero lens, scene light):
+
+- The step from dot to dot is held by the rim more than by the level. With the level mended and the rim at 0.28
+  the step stood at 0.63 lit (0.66 before); rim 0.14, 0.52; rim 0.05, 0.45. At one lump to a dot a dot falls on a
+  rim or on a middle by chance.
+- The hero lens sees the heap's upright faces, not its top: a centimetre along the bed is 2.5 dots, a centimetre
+  up 3 dots, a centimetre of the top's depth half a dot across the line of sight. A noise of the floor's plan
+  does not change up a face and stood as upright stripes (steepest change at 15 degrees, the approved 87).
+  Sheared by the height it slanted (at -53 to -70 degrees). Read through the space it lies across (-87).
+- Where the level and the thinning went by one noise, every coal left at the bed's front glowed together: the
+  largest glowing piece there rose from 45 dots to 87. With a noise of its own it stands at 45.
+- A coarse cell's number in place of the slow noise (70 to the metre) left the step at 0.66 to 0.79.
+
+Drawing 2 (sheets 614, 615, 616), MEASURED, the bed before the front rail, approved / before / drawing 2:
+
+| | approved | 578660c | drawing 2 |
+|---|---|---|---|
+| lit, middle | 0.126 | 0.260 | 0.112 |
+| lit, dots over 0.25 | 26.3% | 51.1% | 27.3% |
+| lit, dull red dots | 48.5% | 29.8% | 46.6% |
+| lit, dark dots | 25.3% | 19.0% | 26.1% |
+| lit, step dot to dot | 0.411 | 0.656 | 0.467 |
+| lit, hot pieces and mean size | 21 of 11.4 | 42 of 6.9 | 23 of 6.7 |
+| lit, patches' share and how they lie | 0.37, 0.54 at 87 | 0.11, 0.18 at -70 | 0.20, 0.42 at -87 |
+| lamps out, middle | 0.084 | 0.219 | 0.085 |
+| lamps out, dots over 0.25 | 16.8% | 45.7% | 23.3% |
+| lamps out, step dot to dot | 0.502 | 0.724 | 0.495 |
+| largest glowing piece at the front, lit and out | | 39 and 45 | 45 and 44 |
+
+Over the pulse, lit, at 0, 0.7, 1.4 and 2.1 s: the middle 0.108 to 0.112, dots over 0.25 26.1% to 27.3%, the step
+0.459 to 0.467. The greens' watch: 3,199 green dots counted in both at the hero lens, none moved, apart 0.000000;
+the whole box prints 0.0075 before and after there, 0.0067 lit and 0.0034 with the lamps out at the first view.
+Outside the hearth some 320 to 370 dots move at each view, in the tree's balls, which mirror the hearth.
+
+Still weak, by the builder's eye on sheets 614 and 616: the bright patches are soft at their edges and smooth
+within, where the approved has small hard points and pale ash; the patches' share stands at 0.20, short of the
+approved's 0.37; with the lamps out more dots stand over 0.25 than the approved has (23% to 17%). The front's
+largest piece stands at the bar (45), not under it.
