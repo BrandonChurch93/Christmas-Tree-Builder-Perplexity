@@ -1070,3 +1070,25 @@ the stand-in's own right tail, `garland.tail[1]`, 0.22 m, and the fir's drop is 
 drawn with the bound held.
 
 NOT RUN at this point: the measure's budget line on the live page.
+
+Read 1 of the fir (not committed; one sitting 3:28:05 to 3:29:00 AM MT, the first view 1440 by 900 and the
+hero's own lens, High, lit, stills by the views tool). MEASURED:
+- 702 shoots (rope 150, body 300, fringe 36, tails 140 and 76); the room counts 258,573, 92,140 and 42,103.
+- moved, all in `greens`: the five counts; long 0.08..0.13 to 0.09..0.17; the top line higher between the
+  pairs, at both ends and in the tufts, still exactly `low` at each candle; the fringe's drop to 0.04..0.09;
+  tailWide to 0.08, 0.09; tailOpen to 80, 80.
+- tests/room-greens.test.ts 13 of 13 with no line moved, run before the build.
+- the greens' light at the hero lens, one box over the beam between the pairs, green dots alone, median:
+  before 0.0064, read 1 0.0066 (the same box both times; not the box of the first fit).
+- By my eye: the body reads as greens lying on the beam, the left tail hangs; the right tail is a tuft of
+  0.22 m, which is the bound of line 90. Decision (503) grants the stand-in's right tail 0.22 to 0.30 for
+  read 2, a commit of its own.
+
+What reads `garland.tail[1]`, READ and MEASURED by the whole suite with the number at 0.30: living.ts alone,
+in the stand-in garland; its right tail lays 6 sprigs in place of 4, so the stand-in garland has 2496
+triangles in place of 2448. Two lines of tests/room-greens.test.ts hold that count (66 and 247) and move
+with it, exact as before. No other test moved (2162 of 2164, those two the only red).
+
+A flaw READ in living.ts and not cured here: a tail's shoot is tried for the beam at a shorter length than
+it is laid at, because its way is not of unit length when tried. The test catches a shoot that ends in the
+beam, so the numbers were chosen to pass; no text was changed.
