@@ -1147,3 +1147,16 @@ that rule is mostly flame. With them left out the gap stands: our upper tenth is
 quarter 0.74. The rule also passes over S1e's warmest shoots, where red stands over green; with green no
 less than 0.87 of red and over 1.2 of blue, under 0.2: S1e 2666 dots, 0.0095, 0.0173, 0.0360; read 3 4189
 dots, 0.0072, 0.0097, 0.0124.
+- determinism on read 3 (4:06:08 to 4:07:34 AM MT): exit 0.
+- the budget's measure, `npm run measure -- --budget --look all`, by parts, each one sitting under the lock
+  with `--sitting 150`: the candidates in Node (6 s, no browser); the search over seven designs at High
+  (4:12:38 to 4:14:47 AM MT, 96 s of reading, one sitting): the fullest design is taken, 360,596 triangles and
+  110 draw calls in a frame at a pixel ratio of 1. The three levels as a card holds them and as this machine
+  draws them follow, one sitting each.
+
+What the greens' own light can and cannot do (READ in the code, not drawn; asked of the lead in mail 227):
+its numbers are `fire`, `reach.lit` and `reach.out`, and each moves every shoot alike. The fir's door takes
+one share of light a shoot (`lightOf`, 0 to 1, kit/REQUESTS.md row 122); the room hands none today. A share
+by the shoot's distance from the nearest flame would light the shoots by the candles more than the rest
+with no shader text. It is laid when the room is made, so it does not follow the lamps, and it gives more
+of the same light, not the candle's colour.
