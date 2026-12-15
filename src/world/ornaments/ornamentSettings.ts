@@ -368,7 +368,10 @@ export const ornamentSettings = {
    * dark with pale specks (O3).
    * lacquer: as the mirror's, from the mirror's own hues.
    * thin: an old lacquer of a light colour lies thin and lets the silver through. From the lacquer's brightness
-   * `from` to `to` it gains up to `white` of white: the gold is a pale champagne on its lamps.
+   * `from` to `to` it gains up to `white` of white: the gold is a pale champagne on its lamps. deep: the turn reads
+   * how deep the asked colour itself is, not its hue alone: a colour whose own brightness is under the first lies
+   * thick whatever its hue (Forest and a deep teal are of a bright hue and deep), one over the second as its
+   * lacquer's brightness says (the gold stands over it, and every paler colour of the catalogue).
    * thick: a deep lacquer (under `from`) lies thick: it colours the mirror `over` times over and keeps `keeps` of
    * it, and has `veil` of the milk's veil: the red drop is deeper than a new mirror of its colour, and not milky.
    * milk: old silver is not clear. `soft`: the share of the mirrored room read from a copy halved `copy` times,
@@ -422,7 +425,7 @@ export const ornamentSettings = {
      * colour. All three are its own: a change to a new mirror's pits moves none of them.
      */
     pits: { share: 0.8, size: 0.34, keeps: [0.42, 0.27, 0.13] as Rgb },
-    thin: { from: 0.4, to: 0.6, white: 0.75 },
+    thin: { from: 0.4, to: 0.6, white: 0.75, deep: [0.24, 0.36] as readonly [number, number] },
     thick: { over: 1.3, keeps: 0.5, veil: 0.08 },
     milk: { soft: 0.7, copy: 3, veil: 0.9 },
     worn: { cells: 5, deep: 0.5, haze: 0.3 },
