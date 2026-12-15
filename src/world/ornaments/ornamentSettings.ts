@@ -440,6 +440,24 @@ export const ornamentSettings = {
    * is in, not seen in any pair: nothing is claimed for it until a picture shows where it lies.
    * rim: toward its edge the ball is seen through more lacquer: inside `wide` (the cosine of
    * the angle to the eye) the lacquer's colour deepens by up to `deep` (a power) and what is kept falls to `keeps`.
+   * pale (decision (547), the one fault of the balls at the first view): the mirror shows a bright light paler.
+   * MEASURED at the first view (1440 by 900, 800 lamps): the brightest third of a Mirror gold stood at saturation
+   * .47 where the approved golds' stands at .26 and our Satin's at .32 since satin.pale; the brightest third of a
+   * Mirror red at hue 12, an orange, where the approved reds' stands at -4 and the red asked at 355: gold balls
+   * with yellow lights and red balls with orange ones, since the light a ball in the fir reads stands near
+   * 1, 0.65, 0.37 and the lacquer dyes it again. The darkest and the middle third agreed with the approved. So,
+   * as satin.pale does: a share of what the mirror reads (the room and the bulbs) is drawn to its own greatest
+   * part before the lacquer colours it, `body` where that greatest part is `from` or less (the scene's light,
+   * before the exposure), `sheen` where it is `to` or more, an even step between. The greatest part is kept, so a
+   * ball's value stays where it stood and a dark room leaves a dark ball. The old silvering (Mercury) reads the
+   * same light and takes the same share; the glitter and the satin are not touched. The step ends at 0.6 and not
+   * at the satin's 0.9: a mirror's bright third reads a light near 0.45, and with 0.9 it took a third of the
+   * share (the first drawing: the golds' brightest third .39, the reds' hue 9). MEASURED with the word on, the
+   * second drawing: the Mirror golds' brightest third .34 and .35, as the Satin's .34, their whole .42 and .44
+   * from .54 and .55; the Mirror reds' brightest third hue 6, their whole 5 from 8; no value moved (.62, .60).
+   * A setting of the look, not a law of glass. on: the one word: false, the mirror shows its light as it reads
+   * it, and the glass's drawing text is the same to the letter as before the word was born. ON by the lead's
+   * word on the sheet of the second drawing (decision (552), point 3).
    */
   mirror: {
     lacquer: { power: 0.6, gain: 0.95, hues: [{ of: '#C9A24B', hue: [1, 0.4022, 0.0461] as Rgb }] },
@@ -455,6 +473,7 @@ export const ornamentSettings = {
     mottle: { cells: 7, deep: 0.1, haze: 0.05 },
     dust: { cells: 80, share: 0, size: 0.2, gives: 0.8, from: 0.33, to: 0.92, hairs: { every: 8, share: 0, reach: [0.05, 0.1] as readonly [number, number], thick: 0.012, gives: 0.7 } },
     rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
+    pale: { on: true as boolean, body: 0, sheen: 0.9, from: 0.2, to: 0.6 },
   },
   /**
    * The finish Mercury: antique silvering (kit/02-SUBJECT.md line 64: "mottled, speckled, darker patches"), read
@@ -569,6 +588,26 @@ export const ornamentSettings = {
    * point carries. With the strand off there are no points. Most of the points stand near the ball's rim: the
    * strand is in the fir behind the ball, and a bulb a degrees from straight behind shows at cos(a / 2) of the
    * radius.
+   * most, apart, through, white and keep (decisions (525) and (532), the second drawing of the points, the word
+   * still off): THE POINTS ARE NOT MIRRORED. They are placed by a rule of the look, so that they keep to the
+   * body; a lacquered ball lets no light through, and no glass shows the strand so. The reason: a round mirror
+   * shows a bulb that stands a degrees from straight behind the ball at cos(a / 2) of its radius, and the strand
+   * is all behind and beside the ball, so a true mirror carries it only
+   * from 0.64 of the radius to the rim: with the rim faded the points stood as bright arcs at 0.7 of the radius
+   * (the first sitting of (525)). So the points are no mirror's: a point stands where the eye's own line, gone on
+   * through the ball and leant outward by `through` radians at the rim (in the share of the face's lean), passes
+   * the bulb. The bulb straight behind the ball stands in its middle, one 70 degrees off at 0.7 of the radius on
+   * its own side. keep: the share of the radius from which a point fades and at which it is gone: none on the
+   * outer fifth. most: how many bulbs the Satin's own list holds, the nearest first; apart: the least angle in
+   * degrees, seen from the ball's middle, between two bulbs of that list, so that two close together are one
+   * point and no blot. The list stands in the row past the places the other glass reads, so no other glass sees
+   * one bulb more. burns is 12 where the first drawing had 60: at a plain screen a ball is some 26 pixels wide
+   * and a point spread to its least width is dimmed to a third, a soft speck; at twice the pixels it is whole.
+   * white: the share of a point drawn to its own greatest part, as the pale draws the sheen: the warm white
+   * strand's points stood cream (254, 227, 181 on the screen at the second sitting) where the approved's are
+   * white; a coloured set's points keep their hue, paler. At 0.6 the points burnt to white blots and the Matte
+   * kind's median saturation fell to .28, under its bar of .30 (the third sitting); it stands at 0.3. A setting
+   * of the look, not a law of glass.
    * pale (decisions (485) and (499), the golds at the first view): the satin shows the light it reads paler. The
    * Champagne lacquer is pale already (0.80, 0.71, 0.53), but the light a ball in the fir reads, the warm strand's
    * and the room's, stands near 1, 0.65, 0.37, so the ball stood as smooth caramel (the Matte kind's median
@@ -579,12 +618,13 @@ export const ornamentSettings = {
    * made a pewter of the whole ball. The soft light takes the body's share. The greatest part is kept, so the
    * ball's value stays where it stood, and a dark room leaves a dark gold ball: with the lamps out the gleam is
    * dim all over and the body's share is all there is. A setting of the look, not a law of glass. on: the one
-   * word: false, the satin shows its light as it reads it, and the glass's drawing text is the same to the letter.
+   * word, turned on by the lead's decision (518) on the second drawing's sheet: false, the satin shows its light as
+   * it reads it, and the glass's drawing text is the same to the letter as before the word was born.
    */
   satin: {
     lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number],
-    points: { on: false as boolean, wide: 1.2, burns: 60, gain: 1 },
-    pale: { on: false as boolean, body: 0.25, sheen: 0.9, from: 0.2, to: 0.9 },
+    points: { on: false as boolean, wide: 1.2, burns: 12, gain: 1, most: 40, apart: 14, through: 1.75, white: 0.3, keep: [0.7, 0.8] as readonly [number, number] },
+    pale: { on: true as boolean, body: 0.25, sheen: 0.9, from: 0.2, to: 0.9 },
   },
   /**
    * The glitter finish, read off O1 and O1g: the ball's lacquer under a coat of fine flakes, each a small mirror
