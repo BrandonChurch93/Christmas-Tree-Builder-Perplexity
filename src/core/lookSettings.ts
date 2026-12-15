@@ -1300,7 +1300,12 @@ export const lookSettings = {
      * round of its middle (whole within `round` of a place's width from its middle, gone at half), `gain`
      * times the lamp's near light, in the lamp's own colour made paler by `pale`. `near` (metres of the fir to
      * a pixel): closer than its first the specks are gone, from its second they are whole; the first view
-     * stands at 0.0043 at pixel ratio 1 and 0.0022 at 2, a window of 3840 by 2160 at 0.0018. A pixel is
+     * stands at 0.0043 at pixel ratio 1 and 0.0022 at 2, a window of 3840 by 2160 at 0.0018. Drawn first
+     * at 0.0009 to 0.0014 the specks died between 1.3 and 2 times of that window with nothing in their place
+     * (4,581 specks at 1.3 times, 5 at 2). The cure of decision (419), point 5: at 0.0005 to 0.0009 they stood
+     * whole at 2 times, 8,250 of them, but 157 over 6 px wide (7 at the first view) and the widest 13.6 px:
+     * discs. These numbers, its second drawing: 5,807 at 1.3 times, 6,308 at 1.6, 2,744 and fainter at 2 (21
+     * over 6 px wide, the widest 8.5), 9 at 2.5, none at 3, where the needles stand apart. A pixel is
      * measured across the line of sight (the lesser stretch of its two sides on the face seen): read with the
      * slant in it, needles seen edge on in the nearest view took white smears (26,512 pixels moved there, up to
      * 204 steps; measured so, 5,299 by at most 2 steps, and the first view to the byte as drawn).
@@ -1313,7 +1318,7 @@ export const lookSettings = {
      * the lamps 62 and 62; the burnt core 1.1. Light and dark in the shoot passes the approved: 0.390 and
      * 0.388 from 0.377 and 0.379 (0.383); black stands, 8.9 and 4.3 from 8.8 and 4.3 (4.2).
      */
-    glintTrial: { gain: 2.2, power: 30, turn: 1.4, cell: 0.013, round: 0.1, pale: 0.5, near: [0.0009, 0.0014] as readonly [number, number] },
+    glintTrial: { gain: 2.2, power: 30, turn: 1.4, cell: 0.013, round: 0.1, pale: 0.5, near: [0.0007, 0.0011] as readonly [number, number] },
     /**
      * The look word `facet` (decision (397), point 4, the third cure; on by decision (419), point 4): the share
      * of a lamp's near light a place of the fir takes. A far shoot is one flat face to a lamp beside it, and a

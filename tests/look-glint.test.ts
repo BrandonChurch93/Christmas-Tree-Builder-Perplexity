@@ -84,14 +84,14 @@ describe('the specks of a lamp on the needles stand behind the word glint', () =
     expect(lookOn('warm')).toBe(true);
   });
 
-  it('holds the numbers of its third drawing', () => {
+  it('holds the numbers of its third drawing, and of its fade the second drawing of the cure of decision (419), point 5', () => {
     expect(G.gain).toBe(2.2);
     expect(G.power).toBe(30);
     expect(G.turn).toBe(1.4);
     expect(G.cell).toBe(0.013);
     expect(G.round).toBe(0.1);
     expect(G.pale).toBe(0.5);
-    expect(G.near).toEqual([0.0009, 0.0014]);
+    expect(G.near).toEqual([0.0007, 0.0011]);
     // A place is wider than a needle (2 mm) and far narrower than a lamp's reach.
     expect(G.cell).toBeGreaterThan(0.002);
     expect(G.cell).toBeLessThan(lookSettings.lights.pool.reach / 4);
@@ -104,6 +104,16 @@ describe('the specks of a lamp on the needles stand behind the word glint', () =
     // 530 px at ratio 1 at 0.0043, and in a window of 3840 by 2160 at 0.0018.
     expect(G.near[0]).toBeLessThan(G.near[1]);
     expect(G.near[1]).toBeLessThan((7.5 * 0.3048) / 1272);
+    // The fade stands nearer than it was drawn first (0.0009 to 0.0014: the specks died between 1.3 and 2 times
+    // of that window with nothing in their place): whole to 1.6 times of it, half at 2 times, gone at 2.6, where
+    // the needles stand apart with their own light. Not nearer: whole at 2 times a place is 14 px wide and the
+    // widest specks read as discs (157 over 6 px wide for 7 at the first view).
+    const window4k = (7.5 * 0.3048) / 1272;
+    expect(window4k / 1.6).toBeGreaterThanOrEqual(G.near[1]);
+    expect(window4k / 2).toBeGreaterThan(G.near[0]);
+    expect(window4k / 2).toBeLessThan(G.near[1]);
+    expect(window4k / 2.6).toBeLessThanOrEqual(G.near[0]);
+    expect(G.cell / G.near[1]).toBeLessThan(12);
   });
 
   it('a mirror turned to the lamp shows it whole, and one turned 30 degrees off shows next to none', () => {
@@ -165,7 +175,7 @@ describe('the specks of a lamp on the needles stand behind the word glint', () =
       expect(cells).toBe('76.92');
       expect(round).toBe('0.100');
       expect(pale).toBe('0.500');
-      expect(near).toBe('0.00090, 0.00140');
+      expect(near).toBe('0.00070, 0.00110');
       expect(rest).toEqual(before[i]!.defines);
     }
   });
