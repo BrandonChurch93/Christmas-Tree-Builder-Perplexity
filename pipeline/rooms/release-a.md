@@ -171,7 +171,7 @@ Drafted in the morning on agent/rooms-stone and read again at 4:30 PM MT. The li
 at 7a74646; each point below says what no longer stands and how the new claim is known. Heads: agent/rooms-plan
 holds source to 896b23f (the beam); agent/rooms-stone holds the mortar at cdfe9ec, which rides the 46th cut by
 the lead's word (Decision (554)); agent/rooms-brick holds the firebrick's colour at c657761, which rides the
-last cut only when the lead has opened its sheet.
+last cut at head e12a339 by the lead's word (Decision (560)); agent/rooms-flame holds notes only.
 
 What moved since 7a74646, in order: the lamps' pool on the ceiling (341d300), the flame's white body (7a93b7a),
 the fir on the mantel (151bcc2, 9037ce5), the greens' share of light (00f0242), the stone under the candles
@@ -195,13 +195,23 @@ agent/rooms-brick).
   6.8%), near colourless 41 to 50% of the flame (approved 43%). Three kept lines of the flame's breadth fail
   on it and were set aside by the lead for those lines alone (firebox-flame.md, Decision (496) 3). The grate,
   the coals and the logs' ends stand as told.
-  The firebox's brick (c657761, if it rides). It stood a pale yellow buff where the approved is orange; its
+  The firebox's brick (c657761, riding the last cut by Decision (560), closed at one read of three; what
+  follows as NOT REACHED is a debt). It stood a pale yellow buff where the approved is orange; its
   colour went from 0.4 0.37 0.27 to 0.44 0.34 0.29, one read of three. MEASURED at the hero lens on the whole
   brick of the opening, the approved, before, now: red over green in light 2.90, 2.55, 2.85 lit and 4.48, 3.86,
   4.55 with the lamps out; orange share 44.5, 26.7, 35.5 in 100. NOT REACHED (firebox-brick.md): the approved's
   cheek is a brighter, fuller orange to its top and ours is duller and darker there; a pale place stays at the
   cheek's foot by the flame; with the lamps out ours is darker (0.058 for 0.077) and the cheek redder; a few
   balls on the tree mirror the opening and move with it.
+  The flame's even points, a debt for after the release (firebox-flame.md, Decisions (560) to (570)). By the
+  lead's eye the flame is a smooth pale mass with even points where the approved's is ragged about a white
+  heart. MEASURED over ten moments at the hero lens, the approved first: a point's breadth over its free height
+  0.63, ours 0.40 in the middle and 0.29 at the lowest; rim over the root of the area 10.6, ours 6.6; the
+  flame fills 64% of its hull, ours 75%; share of the opening 14.8%, ours 13.4 to 15.1%. Fifteen trials of a
+  swell of the crown were read in numbers and none opened: a shorter point is a smaller flame, a taller one a
+  more upright outline, and none held the lead's two bars (the share never under 12%, upright never over
+  0.52) with a gain. The flame's text stands as at 7a93b7a. NOT REACHED: clefts and parted flames, a crown
+  that moves; they ask the tongues' pinned breadth and ground, not one factor.
 - Point 3, the mantel. The fir was drawn again (9037ce5: a fuller body, higher ends, a longer right tail) and
   takes its light by how open each shoot stands (00f0242). MEASURED at the hero lens, green dots under 0.2,
   ours on the approved: the middle 0.0075 on 0.0077; the upper tenth 0.0170 on 0.0192 (it was 0.0115). So
