@@ -789,3 +789,35 @@ read. On the fifteen panes the dots fall from 0.48% to 0.25%, the approved's own
 the snow: outside the box of cols 1255 to 1366 and rows 283 to 551 (the left two columns of panes, where the
 dots stand) no pixel of the picture moved; inside it, farther than 9 px from any warm pixel of either picture,
 96 px moved, each by 1 of 255 (the old discs' soft rims).
+
+### Taken as built (Decision (454)), 7a74646; the reads at the other states
+
+The lead restated the warm area's bar after its numbers: as named (under 0.6% of sixteen panes) it is missed at
+0.92% and no drawing of the dots could meet it; its meaning, the dots' own share falling by about half toward
+S1e's 0.25%, is held on the fifteen panes without the armchair's pane (0.48% to 0.25%). FROM NOW THE DOTS' WARM
+AREA IS READ ON THOSE FIFTEEN PANES. The tree's shape, half a tree cut by the window's left edge, is the
+mirror's rule and the plan and is not asked of glassLights. Left for the quality hours, in the lead's hand: the
+warm dots' strength (the approved has a few larger, brighter points with a glow among the small ones, its ninth
+of ten 7.7 px for our 4.9; that wants sizes that differ, a new line of text).
+
+MEASURED on Dec 15, 12:16 to 12:24 AM MT, one sitting of 8 minutes under the lock, each state drawn with the
+numbers before (150, 0.011, 2.0) and now (300, 0.005, 2.3); the window tool enlarges ours to 2752 wide:
+
+| state | spots | middle breadth | warm area | highest warm row | moved outside the glass |
+| --- | --- | --- | --- | --- | --- |
+| lamps out, High, own lens, 16 panes: before | 15 | 9.8 px | 0.43% | 600 | |
+| lamps out: now | 37 | 4.4 px | 0.22% | 521 | 2 px by 1 of 255 |
+| Low, the app's window 1600 by 893, lit, 15 panes: before | 18 | 10.3 px | 0.57% | 566 | |
+| Low: now | 37 | 4.8 px | 0.25% | 441 | 76 px by 1 of 255 |
+| Medium, the same: before | 18 | 10.3 px | 0.57% | 566 | |
+| Medium: now | 37 | 4.8 px | 0.25% | 441 | 76 px by 1 of 255 |
+
+With the lamps out the armchair is not warm, so all sixteen panes are read. At Low and Medium the glass's box is
+the same to the pixel (0 px moved between the two levels), and the armchair's pane there holds 49 dim crumbs of
+the armchair, alike before and now, left out. The app's window stands a little nearer than the view's own lens,
+so the same points read 4.8 px there. The pixels moved outside the glass lie on the left stile's wood beside
+the old discs, each by 1 of 255. Farther than 9 px from any warm pixel of either picture: lamps out 104 px by
+1; Low and Medium 294 px by 1. The specks stand at each state; nothing else in the glass moved.
+THE CLOSEST VIEW (the app's window 1600 by 893, High, lit, turn 0, tilt 0, closest): the window is not in the
+frame, and the picture is the same file to the byte before and now. NOT read: the closest view turned or
+tilted, tree dark, a frame time.
