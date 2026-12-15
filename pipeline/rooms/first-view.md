@@ -1160,3 +1160,9 @@ one share of light a shoot (`lightOf`, 0 to 1, kit/REQUESTS.md row 122); the roo
 by the shoot's distance from the nearest flame would light the shoots by the candles more than the rest
 with no shader text. It is laid when the room is made, so it does not follow the lamps, and it gives more
 of the same light, not the candle's colour.
+- the lock (Decision (513) 3): the folder /tmp/ctb-check-c45b does not exist on this machine (read 4:19:54
+  AM MT), so the lead's check and this builder's browser do not share a lock; the five minutes between
+  sittings are not owed to it, and the budget's sittings run one after another, each under 4 minutes.
+- High as a card holds it, pixel ratio 2, a picture of 3840 by 2160 under software drawing: a sitting reads
+  about 3 frames at rest (the page rests and draws few), so the sixteen take six sittings. After four
+  sittings (4:19:49 to 4:29:56 AM MT): 11 frames, the heaviest 669,529 triangles and 131 draw calls.
