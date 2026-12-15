@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -971,6 +971,19 @@ export const lookSettings = {
      * The dark and the lamps fall with the metres of needle added, whatever the turn: about 300 m is the most.
      */
     twiglet: { from: 0.07, clear: 0.03, step: 0.04, most: 3, lean: 55, leanWide: 15, roll: 0, rollWide: 90, long: [0.26, 0.2] as readonly [number, number], least: 0.018, lowBelow: 0.3, lowShare: 0.5 },
+    /**
+     * Long shoots with shorter needles (the look word `slim`, a trial, off and not under the word all; decision
+     * (528), point 3). Beside the lit lamps a long shoot of the lower limbs reads as a broad feather and a bough
+     * of them as a fan. With the word the needles' drawing gives a shoot of `to` metres and more needles of the
+     * share `share` of their size, a shoot of `from` metres and less its own, and between the two by its length.
+     * Only the needles change: every shoot's stem is drawn on its own line at its own length, so the wood still
+     * runs under every hook, lamp and bead rest, and nothing that is grown or read by the lay, the seat, the
+     * packing or the rests moves. The word draws the tufts of `twiglet` as well, so that one word is the whole
+     * make: the tufts fill between the shoots what the shorter needles open, and the shorter needles give back
+     * the dark and the lamps the tufts took (first view, 800 bulbs: black 4.9 in 100 as it stands, 3.5 with the
+     * tufts alone, 4.7 with both; lamps that count 130, 122, 136).
+     */
+    slim: { from: 0.07, to: 0.14, share: 0.5 },
     forked: true,
     /**
      * How the forked fir chooses its hang points (kit/REQUESTS.md, row 97): the places with the most free air before
