@@ -2025,6 +2025,31 @@ export function greensLight(): NeedleLight {
 }
 
 /**
+ * The share of its light each of the mantel's greens is drawn in, one number a shoot in the order of `shoots`
+ * (seven numbers a shoot, as layGreens hands them), by how open the shoot stands to the room. A shoot is covered
+ * by the shoots whose middles lie over it or before it within the settings' `open.within` metres, each counted
+ * softly by its distance and by how squarely it lies over or before; a shoot whose own way points up or out to
+ * the room takes more. It is had from the records alone, with no chance in it, so neighbours take alike.
+ */
+export function greensOpen(shoots: Float32Array): Float32Array {
+  const O = roomSettings.living.greens.open;
+  const n = shoots.length / 7;
+  const mid = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) mid[i] = shoots[((i / 3) | 0) * 7 + (i % 3)]! + shoots[((i / 3) | 0) * 7 + 3 + (i % 3)]! * shoots[((i / 3) | 0) * 7 + 6]! * 0.5;
+  return Float32Array.from({ length: n }, (_, i) => {
+    let cover = 0;
+    for (let j = 0; j < n; j++) {
+      const dx = mid[j * 3]! - mid[i * 3]!, dy = mid[j * 3 + 1]! - mid[i * 3 + 1]!, dz = mid[j * 3 + 2]! - mid[i * 3 + 2]!;
+      const far = dx * dx + dy * dy + dz * dz;
+      const near = 1 - far / (O.within * O.within);
+      if (near > 0 && dy + dz > 0) cover += near * near * (dy + dz) / Math.sqrt(2 * far);
+    }
+    const faces = Math.min(1, Math.max(0, 0.5 + 0.5 * (shoots[i * 7 + 4]! + shoots[i * 7 + 5]!) * Math.SQRT1_2));
+    return O.rest + (1 - O.rest) * (1 - O.way + O.way * faces) / (1 + cover / O.cover);
+  });
+}
+
+/**
  * The lay of the mantel's greens for the fir's own shoots: seven numbers a shoot (its foot, its way at unit
  * length, its length in metres) in the room group's frame. `lo` and `hi` are the beam's corners in the plan's
  * measure. In this order: a thin rope along the beam's front edge, a body behind it that stands as high as the
@@ -4744,7 +4769,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // The garland. With the fir's real needles on, its greens are the fir's own shoots, laid here as a bough.
         const gl = set.garland;
         const bough = layGreens(plan, lo, hi);
-        greens = buildFirShoots(bough, greensLight());
+        greens = buildFirShoots(bough, greensLight(), undefined, greensOpen(bough));
         if (greens) {
           greenShoots = bough.length / 7;
           greens.mesh.name = 'garland';

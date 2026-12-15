@@ -1564,6 +1564,11 @@ export const roomSettings = {
      * and the greens. Fitted by measure on the body of the greens over the beam at the hero lens, 1600 wide, green
      * pixels alone (green no less than red and more than blue), the median of their light: the approved has 0.0083
      * lit, 0.0080 with the tree dark and 0.0038 with the lamps out.
+     * `open` (Decision (513)): each shoot takes a share of that light by how open it stands to the room. `rest` is
+     * the least share, a shoot deep under the mass; a shoot is covered by the shoots whose middles lie over it or
+     * before it within `within` metres, and at a cover of `cover` it has lost half of what the rest leaves; `way`
+     * is how much of that goes by the shoot's own way, most where it points up and out, none where it points down
+     * and back. A share only dims, so `reach` is set for the shoot that stands wholly open.
      * `detail`: the detail each quality level asks of the fir (levelAsk in src/scenes/levels.ts: the level's most
      * triangles over High's), kept here until the scene hands the number itself.
      * `shoot`: the triangles of one shoot alone at each make (full, lighter, thin, far card), the larger of the
@@ -1600,7 +1605,8 @@ export const roomSettings = {
       tailWide: [0.08, 0.09] as [number, number],
       tailDeep: 0.4,
       fire: 0.15,
-      reach: { lit: 0.285, out: 0.13 },
+      reach: { lit: 0.462, out: 0.226 },
+      open: { rest: 0.22, within: 0.08, cover: 1.5, way: 0.6 },
       detail: { high: 1, medium: 1200000 / 2600000, low: 450000 / 2600000 },
       shoot: { full: 5016, lighter: 304, thin: 57, far: 4 },
       ruled: { high: 'lighter', medium: 'thin', low: 'far' } as const,
