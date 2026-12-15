@@ -169,6 +169,8 @@ async function sheet() {
       const t0 = Date.now();
       await opened(page);
       const off = { url: page.url(), ...(await page.evaluate(readPlace)) };
+      // THE FLIP (decision (336)): the walk starts on the stand-ins by name, whichever way a page with no look word opens.
+      check(`${size}: the walk starts on the stand-ins: its address says look=plain and the switch says off`, wordsOf(off.url).includes('look=plain') && off.checked === 'false', `${wordsOf(off.url).join(' ')}; the switch says ${off.checked}`);
       const saved = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
       const savedOff = await saved();
       shots.push({ name: `${size}, off: stand-ins`, png: await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }), width, height });
