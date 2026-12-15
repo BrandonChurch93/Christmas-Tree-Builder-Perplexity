@@ -1172,3 +1172,36 @@ of the same light, not the candle's colour.
   sittings, 4:35:30 to 4:44:06 AM MT). The fifth sitting at High held the lock 5 minutes 14 seconds, over the
   4 minutes a sitting is given: it was asked long so the still of two samples could close, and it should have
   been asked shorter and once more.
+
+### The greens' share of light by how open a shoot stands (Decision (513) 5, (524))
+
+Read 3 of the fir is pushed as 9037ce5 over 151bcc2 (the stand-in's right tail 0.22 to 0.30, lines 66 and 247 of
+tests/room-greens.test.ts 2448 to 2496). On top of it, not committed while this is written:
+
+- the rule: a shoot is covered by the shoots whose middles lie over it or before it within 0.08 m, counted
+  softly by distance and by how squarely they lie over or before; its own way adds, most where it points up and
+  out. share = rest + (1 - rest) x (1 - way + way x facing) / (1 + cover / cover's number). Had from the shoots'
+  records alone (greensOpen in living.ts, 17 lines), handed through the look builder's door as it stands
+  (the fourth argument of buildFirShoots). No shader text, no bake, no triangle more, rows 250.
+- a share only dims, so reach rises to hold the middle; line 282 of tests/room-greens.test.ts moves with it.
+- the bounds, named before the first read: lit, the middle by the first fit's rule 0.0063 to 0.0073 in the
+  first-view box (430,290,620,372) and in the hero lens box; lamps out 0.0030 to 0.0037 in the first-view box.
+- the reads (hero lens 1600 by 893, dots over 0.2 left out: middle, upper tenth, upper tenth over middle; then
+  the first-view box lit and lamps out). S1e 0.0077, 0.0192, 2.51. Read 3 as pushed 0.0067, 0.0115, 1.73; box
+  0.0069, 0.0033.
+  1. rest 0.15, within 0.08, cover 1.5, way 0.6, reach 0.542 and 0.247: 0.0085, 0.0205, 2.41; box 0.0074,
+     0.0035. Not kept: over the lit bound in both boxes.
+  2. rest 0.22, reach 0.442 and 0.219: 0.0068, 0.0157, 2.30; box 0.0062, 0.0032. Not kept: under the lit
+     bound in the first-view box by 0.0001.
+  3. rest 0.22, reach 0.462 and 0.226: 0.0073 (unrounded 0.007342), 0.0170, 2.31; box 0.0066, 0.0034. The
+     hero lens box lies on the bound's upper edge: it holds as printed at four places and is over by 0.00004
+     unrounded. Told to the lead (mail 230); kept or not by the lead's word.
+- the light does not rise quite straight with reach: from read 2 to read 3 reach rose by 4.5 in a hundred and
+  the hero lens middle by 7.3. A straight proportion from one read is good to about 0.0002 and no better.
+- not reached, and the rule's own doing: the tails sink. Seen dots at the hero lens, the middle: left tail
+  0.0078 as pushed, 0.0049 at read 3 of the share (S1e 0.0040); right tail 0.0059, then 0.0032 (S1e 0.0079).
+  A tail is a dense hanging column, its shoots lie under one another and point down. The lead takes the loss
+  ((524) 5) and the right tail goes to the lead's open items. The one number that would lift them for all
+  shoots alike is `rest`, and it costs spread.
+- tried in numbers only and left: counting what lies over and what lies before as two covers and taking the
+  mean of the two. It lifts the tails by nothing (their middles 0.31 against 0.30), so the simpler sum stands.
