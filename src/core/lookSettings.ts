@@ -3,6 +3,8 @@
 // stay in config/showcase.json and are read from there.
 // Lengths are in metres, colours are linear light (not screen values), angles are in degrees.
 
+import * as exact from './exact';
+
 export type Rgb = readonly [number, number, number];
 
 export interface TwigLevelRule {
@@ -20,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -33,8 +35,26 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * Its eighth word is poolgreen (decision (230), point 2): the hue of the needles beside a bulb, closed at two drawings.
  * Its ninth is bandpaint (decision (261), point 2): the pale line of the needle's under side stands inside its
  * gate only with it.
+ * Its tenth and eleventh are comb and keen (decision (288), points 1 and 2): the fir's sharpness, taken together at
+ * their first try (the far shoot's picture of strokes, and the light sharpening of the finish pass at 0.4).
+ * Its twelfth is spark (decision (306), point 4 (b)): the bulb's form, its third drawing the standing one. At the
+ * first view with 600 bulbs at 16 samples it moves each of the bulbs' five numbers toward the approved picture's
+ * (lit points 260 to 273 against 344, width at half height 8.0 to 7.0 px against 6.2, burnt core 2.8 to 2.6 px
+ * against 1.6, share over 200 6.8% to 5.6% against 4.6%, brightness between 55 to 58 against 63) for 1,200
+ * triangles and one draw call.
+ * Its thirteenth and fourteenth are lamp and warm (decision (361), point 3, the first and the third thing, taken
+ * together): the far glass a small round, pointed at every amount and dimmed by its depth, and a lamp's own light
+ * on the needles beside it strong, short and warm with the wide light lowered. At the first view, beads off, at
+ * pixel ratio 2 and 4 samples beside the approved picture at its own pixels, at 600 and at 800 bulbs: the burnt
+ * core 2.5 and 3.0 px to 1.1 and 1.1 (the approved's 1.1), burnt in 100 31 and 32 to 8 and 8 (15), lit points
+ * 129 and 177 to 212 and 241 (773), light and dark in the shoot 0.281 and 0.283 to 0.361 and 0.361 (0.383), the
+ * brightest needles 122 and 115 to 138 and 133 (143), the plain green share 57 and 60 in 100 to 45 and 49 (32),
+ * the fir between the lamps 64 and 63 to 62 and 61 (60). No triangle, no draw call and no fragment row is added.
+ * The fifteenth, by decision (361), point 3, the second thing, with the bar of decision (373), point 3: `grain`,
+ * the inside of the shoot (lookSettings.fraser.grainTrial): the far shoot's tone deepened, the stems greened, the
+ * black hollows lifted. Its lines stand with its numbers there. No triangle, no draw call and no uniform is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -62,8 +82,11 @@ export function lookOn(part: LookPart): boolean {
 export interface HaloNumbers { readonly rows: number; readonly from: number; readonly cap: number; readonly gain: readonly number[]; readonly most: readonly number[] }
 let haloSparked: HaloNumbers | null = null;
 let haloSparkedThird: HaloNumbers | null = null;
-/** Which drawing of the word `spark` stands: 1 as kept by decision (131); 2 and 3 are asked by setSparkDrawing. */
-let sparkDrawing: 1 | 2 | 3 = 1;
+/**
+ * Which drawing of the word `spark` stands: the third (decision (306), point 4 (b)), so the word alone and the word
+ * `all` draw it; the first (decision (131)) and the second are asked by spark:1 and spark:2, or by setSparkDrawing.
+ */
+let sparkDrawing: 1 | 2 | 3 = 3;
 
 /**
  * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
@@ -109,6 +132,48 @@ export function setSparkDrawing(drawing: 1 | 2 | 3): void {
 export interface FarRule { cell: number; reach: number; core: number; fade: number; needle: number; through: number; wood: number; edge: number; hue: number }
 export function farRule(): FarRule {
   return lookOn('carry') ? { ...lookSettings.lights.far, ...lookSettings.lights.carry } : lookSettings.lights.far;
+}
+
+/**
+ * The lamps a strand counts for in the rule of the amount: the rule was read on the first fir (`amount.first`
+ * feet high), and there a strand counts as it is, to the last number. On a fir of another height the same count
+ * sits closer or wider on a smaller or larger mantle, and counts for `count` times the ratio of the two heights
+ * to the power `amount.close`: by the lamps for each metre of the fir. No bulb is added or taken away by it.
+ */
+export function amountOn(heightFt: number, count: number): number {
+  const A = lookSettings.lights.amount;
+  return heightFt === A.first || !(heightFt > 0) ? count : count * exact.pow(A.first / heightFt, A.close);
+}
+
+/** How far along the amount's line a strand of `count` bulbs stands: 0 up to `from` bulbs, 1 at `to` and over. */
+export function amountShare(count: number): number {
+  const A = lookSettings.lights.amount;
+  return Math.min(1, Math.max(0, (count - A.from) / (A.to - A.from)));
+}
+
+/** The fir's light for a strand of `count` bulbs: the thrown light's strength, the far light's rule and the far glass's point. */
+export interface LightByAmount { share: number; strength: number; far: FarRule; point: readonly [number, number, number] }
+/**
+ * The rule of the amount (lookSettings.lights.amount). Up to `from` bulbs it gives the pool's own strength, the
+ * far rule itself (the very one handed in) and a point of 1, 1, 1, which is no point: nothing moves there.
+ */
+export function lightByAmount(count: number, far: FarRule = farRule()): LightByAmount {
+  const A = lookSettings.lights.amount;
+  const share = amountShare(count);
+  const strength = lookSettings.lights.pool.strength;
+  if (share <= 0) return { share: 0, strength, far, point: [1, 1, 1] };
+  const line = (from: number, to: number): number => (share >= 1 ? to : from + (to - from) * share);
+  // The level's line alone is bent (decision (351)): straight to `bend[1]` at `bend[0]` bulbs, straight on from there.
+  const knee = (A.bend[0] - A.from) / (A.to - A.from);
+  // Past `to` (a count the first fir never holds; a lower fir's closer lamps count for more, amountOn): all the
+  // lamps together throw what `to` lamps throw, so each one's level falls as the count rises.
+  const level = share >= 1 ? (count > A.to ? A.strength * A.to / count : A.strength) : share <= knee ? strength + (A.bend[1] - strength) * (share / knee) : A.bend[1] + (A.strength - A.bend[1]) * ((share - knee) / (1 - knee));
+  return {
+    share,
+    strength: level,
+    far: { ...far, fade: line(far.fade, A.fade), reach: line(far.reach, A.reach) },
+    point: [line(1, A.point[0]), line(1, A.point[1]), line(1, A.point[2])],
+  };
 }
 
 /** The share of the leader over the top whorl that the strand's winding goes on for: the lay's, or the lower one of the word `lowseat`. */
@@ -482,8 +547,38 @@ export const lookSettings = {
      * way lights with an edge `edge` of its length wide. At the level where a place reads no bulb of its own the
      * picture holds each bulb's near light too, from half a cell out.
      * The picture is made again when a lit bulb's hue moves by more than `hue` (of a colour of brightness 1).
+     * `fade` was 0.15 m and is 0.30 by decision (334), point 1: on the first view with the bead string off the
+     * black places of the fir away from its lights (weighted light under 12 of 255) go from 10.7 in 100 to 6.7
+     * (the approved S1e has 4.2), the fir's middle brightness from 55 to 62 (63), its brightest needles from 116
+     * to 120 (143), with as many lit points and the same core. At 0.40 the green goes towards olive and the
+     * bulbs' burnt cores widen. The light and dark inside a shoot is not in this number: 0.214 to 0.227 of the
+     * approved's 0.355 at the page's own pixels, 0.264 to 0.260 of 0.383 at twice them.
      */
-    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.15, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
+    far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.3, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
+    /**
+     * The amount (decision (346)): the fir's light by how many bulbs its strand holds. No look word: it is the
+     * fir's light at every amount. Up to `from` bulbs the light is as the pool and the far light say, and nothing
+     * moves. From there a straight line to `to` bulbs, where the thrown light's strength is `strength` (the pool's
+     * is 1.4), the far light fades in `fade` metres and reaches `reach` metres (0.30 and 0.42 are its own), and a
+     * far glass's held light is pointed: `point[0]` of itself at the round's edge, by the power `point[1]` of the
+     * round's own facing, and `point[2]` of itself in its middle. Read on the first view with 800 bulbs (the
+     * Fraser of 7.5 ft, micro, warm, steady, the beads off, 4 samples): as it stood 800 washed, the brightness
+     * between the bulbs 75 where the approved S1e has 63, 47 bulbs in 100 burnt and the fir away from the bulbs
+     * black over 6.8% of it; with these 63, 27 in 100 and 3.1% (S1e 16 in 100 and 3.6%). Without the pointed
+     * glass the same light gave 68 and 49 in 100. The rule goes by the count alone and was read on that one tree.
+     * The level's line alone is bent (decision (351)): straight to `bend[1]` at `bend[0]` bulbs and straight on
+     * from there; the fade, the reach and the point go straight from end to end. On the straight line the
+     * brightness between read 65, 64 and 68 at 650, 700 and 750 bulbs (600 has 62, 800 has 63); bent, 64, 62
+     * and 64, with 36, 28 and 25 bulbs in 100 burnt. A bend of 0.70 gave 62 at 750, one of 0.78 gave 66.
+     * The lamps for each metre (decision (351), point 3): the rule was read on the fir of `first` feet, where a
+     * strand counts as it is. On a fir of another height the count is taken times the heights' ratio to the
+     * power `close` (amountOn), and past `to` the level falls as `to` over that count: the lamps together throw
+     * what `to` throw. Read on the 6 ft fir alone, whose lamps sit 1.46 times as close along the wire as the
+     * first fir's at the same count and are drawn larger, the fir filling the same view: there a strand of 400
+     * counts for 1,021, one of 600 for 1,532. As it stood the 6 ft fir read 73, 99 and 94 between the bulbs at
+     * 400, 600 and 800 (the first fir 50, 62 and 63) with 55, 54 and 39 in 100 burnt (46, 51 and 27).
+     */
+    amount: { from: 600, to: 800, strength: 0.65, bend: [750, 0.74] as readonly [number, number], first: 7.5, close: 4.2, fade: 0.7, reach: 0.8, point: [0.001, 2, 0.6] as readonly [number, number, number] },
     /**
      * The pools (the look word `pools`, a trial that is off): a bulb's near light is thinned by the needles that
      * stand between the bulb and the place it lights, to 1 in e every `fade` metres, as the far light already is
@@ -493,6 +588,16 @@ export const lookSettings = {
      * stays darker. At the level where a place reads no bulb of its own nothing changes.
      */
     pools: { fade: 0.04, far: 0.5, strength: 3 },
+    /**
+     * The far light at rest (decision (361), point 7). On a frame of the live page that the scene has told the
+     * pool is no still (setWhole(false) of the strand's bulbs; untold, nothing waits), a change of the strands
+     * leaves the far light of the amount before standing and makes the new one once, when no further change has
+     * come for `ms` milliseconds: the hand that drags the amount is not made to wait a tenth of a second at each
+     * stop it passes. The lamps and their near light are the new amount's at once. 0: never waits. A clock
+     * that stands (a page whose time is held) is known by `stands` askings in a row with one reading, and is
+     * waited by no longer.
+     */
+    farRest: { ms: 250, stands: 2000 },
     /**
      * The carry (the look word `carry`, a trial that is off): the lit tree's tone at the hero. Between its bulbs
      * the lit fir is darker than S1-lights: next to a bulb its needles are as bright (103 of 255 against 107), 6 to
@@ -561,8 +666,8 @@ export const lookSettings = {
        */
       mark: 8,
       /**
-       * Which drawing of the word stands: 1 as kept by decision (131), 2 the second and 3 the third (below),
-       * trials: asked by the word spark:2 or spark:3 in a page's address (setSparkDrawing).
+       * Which drawing of the word stands: 3, the third (below), by decision (306), point 4 (b); 1 as kept by
+       * decision (131) and 2 the second are asked by the word spark:1 or spark:2 in a page's address (setSparkDrawing).
        */
       get variant(): 1 | 2 | 3 {
         return sparkDrawing;
@@ -657,6 +762,48 @@ export const lookSettings = {
         ringTop: 0.25,
       },
     },
+    /**
+     * The lamp (the look word `lamp`, decision (361), point 3, the first thing): the far glass of the third
+     * drawing of `spark` as a small round star and not a white capsule. With the word the far glass has no
+     * straight part (`stretch`: a round from every side), it is drawn `swell` times its size, and it is pointed
+     * at every amount by `point` (the amount's own point, which comes in past 600 bulbs, gives way to it): its
+     * held light is `point[2]` of itself in its middle and falls to `point[0]` of that at the round's edge by
+     * the power `point[1]` of the round's own facing. Each lamp is dimmed by how deep it sits: `dim[0]` of
+     * itself where its place over the crown's reach is `dim[1]` or less, whole from `dim[2]` (the same place the
+     * third's sizes go by), the light round it with it. `peak` takes the place of the third's: how far over the
+     * top a lamp whose tip turns to the lens goes, in how large a place of the round, and where along it.
+     * Nothing else of the third moves, and a glass seen from near is as it was. At the level whose places read
+     * no lamp of their own (Low) the glass is told the third's own numbers and is drawn as it was: the warm pool
+     * does not reach that level, and the small dim lamp without it left the fir darker there (its middle
+     * brightness 73 to 67).
+     */
+    lampTrial: {
+      swell: 4.4, stretch: 0,
+      point: [0.001, 3, 0.8] as readonly [number, number, number],
+      dim: [0.6, 0.85, 1.12] as readonly [number, number, number],
+      peak: [1.2, 0.3, 0.5] as readonly [number, number, number],
+    },
+    /**
+     * The warm pool (the look word `warm`, decision (361), point 3, the third thing): a lamp's own light on the
+     * needles beside it strong, short and warm, with the wide light of all the lamps together lowered. On the
+     * needles alone (the pool tells it, src/world/lights/pool.ts warmByAmount; the needles' shader reads it,
+     * src/world/tree/fraser.ts; the shoot's own twig and buds are drawn with them and take it too): the limbs'
+     * wood, the wire, the sockets, the ornaments and the trim read the pool as they did. With the word a lamp's near light on a needle stands at the level `near` up to 600 bulbs (the
+     * pool's is 1.4); past them, where the rule of the amount lowers the fir's light, it falls only by the
+     * power `ease` of that lowering (at 800 bulbs the rule's level is 0.46 of the pool's, the near light's
+     * 0.83 of `near`). Where a strand counts for more than 800 (the 6 ft fir, whose lamps sit closer) it falls
+     * from there by the power `past` of the rule's further lowering: with the power `ease` alone the 6 ft fir
+     * between its lamps read 71 at 800 bulbs against the first fir's 61. With the word grain's deeper tone a
+     * power of 0.75 left it 5.4 over the first fir's at 800 (65.9 against 60.5; the bar is 5), so it is 0.85:
+     * the first fir, whose strand never counts for more than 800, is not touched by it. It is the lamp's colour times `tint`, by the
+     * lamp's own warmth (decision (388), point 3; tintShare of src/world/lights/pool.ts): the whole tint for a
+     * lamp whose light has red over blue by `full` of their sum or more (Warm White's is 0.38 of it), none for one
+     * with no more red than blue (Cool White, Frost's blue, a white), by a straight line between. Before, every
+     * lamp's pool was warmed alike, and a Cool White lamp threw a pale mint pool. The far light on a needle is `far[0]` of itself
+     * up to 600 bulbs and `far[1]` at 800, by a straight line. At the level whose places read no lamp of their
+     * own (Low) nothing moves.
+     */
+    warmTrial: { near: 4, ease: 0.25, past: 0.85, tint: [1.25, 1, 0.75] as readonly [number, number, number], full: 0.3, far: [1, 0.8] as readonly [number, number] },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */
@@ -993,6 +1140,24 @@ export const lookSettings = {
      */
     bandPaint: { between: 0.5 },
     /**
+     * The far shoot's picture as a comb (the look word `comb`: decision (270), point 2 (ii), and (277); on the
+     * kept list by decision (288), with `keen`).
+     * MEASURED on the first view at 1440 by 900 at rest: the needles' own sharpness stood at 0.61 of approved
+     * S1e's, and fell with more samples (0.55 at 16), where real needles on every shoot read 0.86. READ in
+     * src/world/tree/fraser.ts: a far shoot was its mean cover cut by a pattern of dots, which the samples of a
+     * frame add up to a veil; and a needle is 0.5 px wide there, so its rows cannot show as rows.
+     * With the word each smaller size of the picture is traced anew and is no mean of the larger: of the shoot's
+     * own needles it keeps a share, the same needles at every size and fewer at each smaller one, and draws each
+     * kept needle as wide as `least` pixels on the screen at the distance that size is read from, so the rows
+     * stand as strokes one can see. The share kept is found so that the cut leaves the cover the true needles
+     * have, at every size. The card is then cut plainly at `cut` of the cover and by no pattern; the samples of
+     * a frame smooth the strokes' edges and add nothing up to a veil.
+     * across: the picture's places across each view with the word (a power of two, so every size halves evenly).
+     * far: the size of the picture (0 the largest) from which a shoot is too small for strokes: there the pattern
+     * of dots cuts the cover as without the word, and the two cuts pass into one another over one size.
+     */
+    comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
+    /**
      * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
      * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the
      * word needle on: T1c's needle narrows to 0.84 of its middle breadth over the last 8 in 100 of its length
@@ -1095,6 +1260,30 @@ export const lookSettings = {
      * no twig is touched.
      */
     topWood: { tone: 1, pool: 0.2 },
+    /**
+     * The inside of the shoot (the look word `grain`, decision (361), point 3, the second thing): light and dark
+     * inside the far shoot, and the twig's wood greened. A far shoot's picture holds its needles' tone, dark at a
+     * needle's foot along the stem and light at its tip, each needle a little lighter or darker than the next;
+     * with the word that tone is deepened about its middle `mid` by the power `deep`. The stem a far shoot's
+     * picture shows was a tan twice as light as the needles (0.11, 0.075, 0.048) and stood as a net of brown
+     * lines through the fir; with the word it is `stem`, an olive green near the needles' own depth. The stem of
+     * a twig drawn with its real needles goes the share `near` of the way to it. The limbs' wood is not touched.
+     * The black hollows (decision (373), point 3): with the lamps small, the hollows of the crown far from every
+     * lamp stood black at 600 bulbs (10.4 in 100 of the fir under a brightness of 12 in 255; the approved has
+     * 4.2). Nine in ten of those places are far shoots, and three quarters of their light is the wide light of
+     * all the lamps together. With the word that light is lifted where it is all but gone: times 1 + `lift`
+     * where there is next to none, by `lift` over e where the light it gives a shoot is `dim`, and not at all
+     * from about five times `dim` on. It never falls as the light rises.
+     * No uniform is added: four marks in the program, and three colours told anew.
+     * Its three drawings, first view, beads off, ratio 2, 4 samples, at 600 and at 800 bulbs (the approved in
+     * brackets): the first (deep 1.6, stem 0.036, 0.05, 0.022, no lift) took the net of lines away and lost light
+     * and dark in the shoot, 0.361 to 0.347 (0.383). The second, these numbers: light and dark 0.377 and 0.379;
+     * the plain green share 42 and 45 in 100 from 45 and 49 (32); the brightest needles 141 and 137 from 138 and
+     * 133 (143); lit points 215 and 274 from 212 and 241 (773); black 8.8 and 4.3 in 100 from 10.4 and 5.5
+     * (4.2); the fir between the lamps 62 and 62. The third (dim 0.006) brought black to 4.8 and 1.4 and made
+     * the fir plainer, 47 and 52 in 100: not taken.
+     */
+    grainTrial: { deep: 1.9, mid: 0.8, stem: [0.029, 0.04, 0.018] as Rgb, near: 0.5, lift: 3, dim: 0.003 },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },
@@ -1362,6 +1551,28 @@ export const lookSettings = {
    * or 2160 rows high. Under `rows` the share is still held, but a bulb smaller than a pixel feeds it less.
    */
   haloOwn: { rows: 540, from: 1, cap: 40, gain: [1.2, 0.12, 0.012, 0, 0, 0], most: [5, 0.35, 0.05, 0, 0, 0] },
+  /**
+   * The look word `keen` (decision (270), cure (i); on the kept list at this strength by decision (288), with
+   * `comb`): a light sharpening in the finish pass, on the scene's light
+   * before the halo is added, on a frame of any number of samples (src/core/smoothOne.ts, KEEN_GLSL). The common
+   * contrast-adaptive rule: the middle and its four neighbours; each neighbour pulls against the middle by a
+   * weight that the least and the most of the five bound, so nothing is pushed under black, and where the five
+   * reach the bright mark nothing is changed: no pale rim grows round a bulb or a bough.
+   * strength: 0 none, 1 the rule's most (each neighbour pulls a fifth of the middle where the five allow it).
+   * white: the bright mark, the light after the exposure from which a place is bright (a bulb, a bead's glint).
+   * On a frame of one sample a pixel the smoothing has changed is left to the smoothing.
+   * dense (decision (294)): the rule where the canvas holds two real pixels to one CSS pixel of the page, a dense
+   * screen, where a needle is two pixels wide and the same strength shows less. Between a canvas ratio of 1 and
+   * of 2 the strength and the mark run on a straight line (keenRuleAt in src/core/smoothOne.ts); at ratio 1 the
+   * rule is the one above to the last bit, so no frame drawn at ratio 1 moves. With it, by the same share: no
+   * pixel is pushed darker than the darkest of its five (no black dot grows among the needles), and the bright
+   * test reads the brightest of the three colours (an ember is bright in red alone).
+   * Measured on the dense screen's first view at 2880 x 1800, 4 samples (fine detail and depth against the approved
+   * picture's; the hearth's embers moved by over 24 steps; black dots in the fir's box): 0.4 with mark 4 and none
+   * of the three: 0.68, 0.75, 1.3%, 1.37%. 0.7 so: 0.84, 0.96, 5.4%, 1.68%. 0.8 with mark 2 and the three:
+   * 0.83, 0.86, 2.6%, 1.21%. 0.8 with mark 1: 0.83, 0.86, 1.4%, 1.21%: kept. Bars: 0.80, 2%, 1.4%.
+   */
+  keen: { strength: 0.4, white: 4, dense: { strength: 0.8, white: 1 } },
   /**
    * Row 90, way A: a frame of one sample (the live page while it moves) is smoothed in the finish pass, with no
    * buffer and no pass of its own (src/core/smoothOne.ts). `one`: whether it is done (setSmooth, ?smooth=off).

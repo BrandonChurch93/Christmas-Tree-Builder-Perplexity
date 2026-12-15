@@ -132,6 +132,8 @@ export const ROOM_PLANS: Readonly<Record<string, RoomPlan>> = {
       { name: 'fire', size: [0.6, 0.3, 0.04], at: [3.355, 0.31, 0.57], colour: 0xff8a3c, glow: 5, onSwitch: 0 },
       { name: 'hearth slab', size: [1.47, 0.1, 0.38], at: [3.435, 0.05, 0.71], colour: 0x66625d },
       { name: 'mantel', size: [1.61, 0.15, 0.22], at: [3.375, 1.335, 0.63], colour: 0x5a4c40 },
+      // The built right case carries a crown (roomSettings.living.bookcase.joineryRight) that stands 0.06 m
+      // over this box and 0.05 m before its front. The box is not the mesh.
       { name: 'bookshelf right', size: [1.37, 2.6, 0.38], at: [4.765, 1.3, 0.19], colour: 0x3a3835 },
       { name: 'armchair', size: [1.2, 0.91, 1.2], at: [4.8, 0.455, 3.45], colour: 0x5d4b3f },
       // The rug's box is square to the room; the built room lays its mesh turned 5 degrees about this middle

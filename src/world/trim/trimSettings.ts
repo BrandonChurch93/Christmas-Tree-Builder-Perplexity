@@ -1,6 +1,7 @@
 // The trim settings. Every tuning value of the real trimmings lives here, in one place, and is typed nowhere else.
 // Numbers the kit sets stay in config/showcase.json; the measures other folders read stay in ./standin.ts.
 // Lengths are metres unless a line says otherwise; colours are linear light; angles are radians.
+import { LOOK_OPENS_REAL, lookSearch } from '../../core/lookSettings';
 
 export type Rgb = readonly [number, number, number];
 
@@ -19,7 +20,8 @@ export interface PackSlot {
   lean?: Span;
 }
 
-// The switch. The page draws the stand-in trimmings unless its address says ?look=trim or ?look=all.
+// The switch. The page draws the stand-in trimmings unless its look says trim or all (?look=trim, ?look=all, or a
+// live page with no look word once the flip is turned: trimOnPage below).
 // A test or a tool sets it by setTrimLook; null hands the choice back to the page address.
 let asked: boolean | null = null;
 
@@ -34,10 +36,19 @@ export function trimFromAddress(search: string): boolean {
   return names.includes('trim') || names.includes('all');
 }
 
+/**
+ * Whether a page asks for the real trimmings (the flip, decision (336)): its look is read through lookSearch of
+ * src/core/lookSettings.ts and not from the address itself. So while LOOK_OPENS_REAL says the page opens real, a
+ * live page with no look word draws the real trimmings, and ?look=plain names the stand-ins. With no search given
+ * it is the page's own; where there is no page (Node) nothing is asked.
+ */
+export function trimOnPage(search?: string, opensReal: boolean = LOOK_OPENS_REAL): boolean {
+  return trimFromAddress(lookSearch(search, opensReal));
+}
+
 /** True while the real trimmings are drawn in place of their stand-ins. */
 export function realTrimOn(): boolean {
-  if (asked !== null) return asked;
-  return typeof location !== 'undefined' && typeof location.search === 'string' && trimFromAddress(location.search);
+  return asked ?? trimOnPage();
 }
 
 export const trimSettings = {

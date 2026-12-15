@@ -23,7 +23,13 @@
 // --sheet takes the real units' time: on this machine's software drawing they need about 26 s to the first view.
 // Exit 0: every line holds. 1: one or more do not.
 import { mkdir, writeFile } from 'node:fs/promises';
-import { openCapture, openFilm } from './lib/browser.mjs';
+import { openCapture as openPage, openFilm } from './lib/browser.mjs';
+import { openWhole } from './ui-review-lib.mjs';
+
+// The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
+// hold it: a page that holds the release list stops the tool at once with a line that says so (./ui-review-lib.mjs).
+// The switch this tool reads is itself mounted in a review build alone.
+const openCapture = openWhole(openPage);
 import { withModules } from './lib/load-ts.mjs';
 
 const OUT = 'out/work/ui/units';

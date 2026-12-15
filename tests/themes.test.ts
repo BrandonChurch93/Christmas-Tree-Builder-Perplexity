@@ -3,7 +3,7 @@ import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { decodeDesign, designFromTheme, encodeDesign, listsOf, repairDesign, sameDesign } from '../src/app/design';
 import { hangPoint } from '../src/world/tree/grow';
-import { fillTree, settleDesign, strandOnly, touchingPairs, trimCrossings, wireCrossings } from '../src/scenes/placing';
+import { fillTree, gradedSize, settleDesign, strandOnly, touchingPairs, trimCrossings, wireCrossings } from '../src/scenes/placing';
 import { firstView, THEME_KINDS, themeDesign, themeKinds } from '../src/scenes/themes';
 import { aroundFor, hangLookup, strandFor, treeOf } from '../src/scenes/trees';
 
@@ -30,6 +30,17 @@ describe("a theme's own ornaments", () => {
     }
   });
 
+  it("asks classic's five kinds Large: the Matte Satin and the Ribbed Mirror in Champagne, not Gold (row 159)", () => {
+    expect(THEME_KINDS.classic.map((k) => `${k.size} ${k.design} ${k.finish} ${k.colour}`)).toEqual([
+      'Large Mercury Mirror Red',
+      'Large Matte Satin Champagne',
+      'Large Ribbed Mirror Champagne',
+      'Large Quilted Glitter Red',
+      'Large Teardrop Mirror Champagne',
+    ]);
+    expect(THEME_KINDS.classic.some((k) => k.colour === 'Gold')).toBe(false);
+  });
+
   it('gives a theme the catalogue does not list the kinds of the default theme', () => {
     expect(themeKinds('no such theme', defaults)).toBe(THEME_KINDS[defaults.theme]);
   });
@@ -52,7 +63,7 @@ describe('a theme as a whole design', () => {
     }
   });
 
-  it("hangs only the theme's kinds, each its fair share, in all three sizes with the larger ones lower", () => {
+  it("hangs only the theme's kinds, each its fair share, in the sizes the fill grades from each kind's own, with the larger ones lower", () => {
     for (const theme of cat.themes) {
       const d = themeDesign(theme.id, cat, defaults, seed);
       const tree = treeOf(theme.species, theme.heightFt, seed);
@@ -67,13 +78,28 @@ describe('a theme as a whole design', () => {
         expect(n, `${theme.id} ${key}`).toBeGreaterThanOrEqual(Math.floor(theme.ornaments / kinds.length));
         expect(n, `${theme.id} ${key}`).toBeLessThanOrEqual(Math.ceil(theme.ornaments / kinds.length));
       }
+      // What the fill hangs for a kind's chosen size (gradedSize, src/scenes/placing.ts): one size larger on the lowest
+      // third of the hang points, one smaller on the highest third, the chosen size between, and no size the catalogue
+      // does not hold. A tight tree may finish a size or two smaller, never larger. So a theme of Medium kinds wears
+      // all three sizes and a theme of Large kinds wears Large and Medium alone.
+      const sizes = cat.ornamentSizes;
+      const wanted = new Set<string>();
+      for (const o of d.ornaments) {
+        const graded = kinds.filter((k) => k.design === o.design && k.finish === o.finish && k.colour === o.colour).map((k) => gradedSize(tree, o.at, k.size, sizes));
+        for (const g of graded) wanted.add(g);
+        expect(sizes, `${theme.id} ${o.size}`).toContain(o.size);
+        expect(graded.some((g) => sizes.indexOf(o.size) <= sizes.indexOf(g)), `${theme.id} ${o.design} ${o.size} at ${o.at}`).toBe(true);
+      }
+      const worn = sizes.filter((size) => d.ornaments.some((o) => o.size === size));
+      // Every size the grading asks for on this tree is worn, and more than one is.
+      for (const size of wanted) expect(worn, `${theme.id} ${size}`).toContain(size);
+      expect(worn.length, theme.id).toBeGreaterThanOrEqual(2);
       const heightOf = (size: string): number => {
         const of = d.ornaments.filter((o) => o.size === size);
-        expect(of.length, `${theme.id} ${size}`).toBeGreaterThan(0);
         return of.reduce((sum, o) => sum + hangPoint(tree, o.at).y, 0) / of.length;
       };
-      expect(heightOf('Large'), theme.id).toBeLessThan(heightOf('Medium'));
-      expect(heightOf('Medium'), theme.id).toBeLessThan(heightOf('Small'));
+      // `sizes` runs from small to large: each size worn hangs higher, in the mean, than the next larger one worn.
+      for (let i = 1; i < worn.length; i += 1) expect(heightOf(worn[i]!), `${theme.id} ${worn[i]} under ${worn[i - 1]}`).toBeLessThan(heightOf(worn[i - 1]!));
     }
   });
 

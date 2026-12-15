@@ -11,7 +11,12 @@
 // Pictures and touch.json go to out/work/ui/, which is not kept in the repo.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { openCapture, root } from './lib/browser.mjs';
+import { openCapture as openPage, root } from './lib/browser.mjs';
+import { openWhole } from './ui-review-lib.mjs';
+
+// The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
+// hold it: a page that holds the release list stops the tool at once with a line that says so (./ui-review-lib.mjs).
+const openCapture = openWhole(openPage);
 
 const SIZES = {
   desktop: [1920, 1080],

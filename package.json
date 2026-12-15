@@ -32,6 +32,7 @@
     "room:compare": "node tools/room-compare.mjs",
     "room:bake": "node tools/room-bake.mjs",
     "room:stones": "node tools/room-stones.mjs",
+    "room:sharpness": "node tools/room-sharpness.mjs",
     "keep": "node tools/keep.mjs",
     "budget": "node tools/budget.mjs",
     "determinism": "node tools/determinism.mjs",
