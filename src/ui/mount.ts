@@ -33,7 +33,7 @@ import {
   type Outcome,
 } from './actions';
 import { copy } from './copy';
-import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
+import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
 import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
@@ -1144,18 +1144,31 @@ export function mountUi(host: UiHost): Ui {
     }
   }
 
-  async function save(): Promise<void> {
-    const shot = await host.photo(host.view().photoFrame);
-    const a = document.createElement('a');
-    a.href = shot.url;
-    a.download = copy.added.photoFile(copy.product.name, shot.width, shot.height);
-    a.click();
-    const flash = $('#flash');
-    flash.classList.remove('go');
-    void flash.offsetWidth;
-    flash.classList.add('go');
-    say(copy.added.photoSaved);
-  }
+  // The shutter and Save: the line that the photo is being made, one paint, the draw, then the file, the flash and
+  // the line that it is saved (./photo.ts, `createShutter`). Held from the press to the end: no second press takes.
+  const save = createShutter({
+    hold: (on) => {
+      for (const b of $$('#photo [data-a="save"]')) {
+        if (on) b.setAttribute('aria-disabled', 'true');
+        else b.removeAttribute('aria-disabled');
+      }
+    },
+    say: () => say(copy.added.photoMaking),
+    // A frame's turn, then a task after it: the browser has painted once between the two.
+    paint: () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0))),
+    draw: () => host.photo(host.view().photoFrame),
+    saved: (shot) => {
+      const a = document.createElement('a');
+      a.href = shot.url;
+      a.download = copy.added.photoFile(copy.product.name, shot.width, shot.height);
+      a.click();
+      const flash = $('#flash');
+      flash.classList.remove('go');
+      void flash.offsetWidth;
+      flash.classList.add('go');
+      say(copy.added.photoSaved);
+    },
+  });
 
   function openAsk(from: HTMLElement | null): void {
     askFrom = from;
