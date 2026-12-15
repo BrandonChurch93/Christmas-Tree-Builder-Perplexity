@@ -172,6 +172,86 @@ export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer
 }
 
 /**
+ * The order the scene's solid things are drawn in, part by part (the lead's decision (375) of Dec 14). The library
+ * draws solid things in the order of their materials' numbers, and a number is given when a material is made: so a
+ * part built anew was drawn after a part that kept its material (the ornaments keep theirs from one list to the
+ * next, row 127; the trimmings keep theirs), where on a page just opened it was drawn before it. Where two solid
+ * things pass through each other the later one takes the samples of their seam, so classic, another theme and
+ * classic again was not classic to the byte (two pixels at the edge of one ball). The scene says the order itself,
+ * in the order it builds its parts on a page just opened, and no number of a material comes into it between two
+ * parts: a picture is then what the scene holds, never how it came to hold it.
+ */
+export const DRAW_ORDER = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'stand', 'gifts'] as const;
+export type DrawPart = (typeof DRAW_ORDER)[number];
+/** One part's step in the library's own order number (`renderOrder`), under 1: an order a builder gave its mesh still comes first. */
+export const DRAW_STEP = 1 / 16;
+/** One mesh's step inside a part whose meshes are ordered one by one (the ornaments, whose materials are kept each apart). */
+export const DRAW_EACH = DRAW_STEP / 256;
+/** The parts whose meshes are ordered one by one, as they stand in the part, and not by their materials' numbers. */
+export const DRAW_EACH_OF: readonly DrawPart[] = ['ornaments'];
+const drawOrders = new WeakMap<THREE.Object3D, { own: number; set: number }>();
+/**
+ * The place of a mesh's PART among the scene's parts, for a tie alone (the lead's decision (386)). Where the library's
+ * order leaves two meshes even (one material and one depth for solid things, one depth for see-through ones) it lets
+ * the meshes' numbers decide, and a number is given when a mesh is made: a strand wound anew alone was then drawn
+ * after the base's shade on the floor, which it was drawn before. The scene's sorts (`solidSort`, `seeThroughSort`)
+ * are the library's own, word for word, with the part's place asked before the mesh's number: nothing the library
+ * orders by depth, by a said order or by a material is moved, and inside one part the meshes' numbers decide as they
+ * did (a part is built whole, in one order).
+ */
+const drawTies = new WeakMap<THREE.Object3D, number>();
+/** A mesh's part's place in a tie, from 1 in DRAW_ORDER; 0 for a mesh that is no part's (the scene's own sheets, made first). */
+export function drawTie(o: THREE.Object3D): number {
+  return drawTies.get(o) ?? 0;
+}
+interface SortItem { id: number; object: THREE.Object3D; material: { id: number }; materialVariant?: number; groupOrder: number; renderOrder: number; z: number }
+const byTie = (a: SortItem, b: SortItem): number => drawTie(a.object) - drawTie(b.object) || a.id - b.id;
+/** The library's order for solid things (painterSortStable, three 0.187), the part's place asked before the mesh's number. */
+export function solidSort(a: SortItem, b: SortItem): number {
+  if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+  if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
+  if (a.material.id !== b.material.id) return a.material.id - b.material.id;
+  if (a.materialVariant !== b.materialVariant) return (a.materialVariant ?? 0) - (b.materialVariant ?? 0);
+  if (a.z !== b.z) return a.z - b.z;
+  return byTie(a, b);
+}
+/** The library's order for see-through things (reversePainterSortStable), the part's place asked before the mesh's number. */
+export function seeThroughSort(a: SortItem, b: SortItem): number {
+  if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+  if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
+  if (a.z !== b.z) return b.z - a.z;
+  return byTie(a, b);
+}
+/**
+ * Gives every solid mesh of a part its place in the scene's order: the order its builder gave it (0 for most) and
+ * the part's step. A mesh with a see-through material keeps its builder's order alone: those are drawn from the back
+ * to the front, by the library's rule, and the scene does not change that. Every mesh, solid or not, is told its
+ * part's place for a tie (drawTie). Said again at every picture, so a mesh a part adds late, or one whose material
+ * changes its kind, has its place.
+ */
+export function orderPart(root: THREE.Object3D | null | undefined, part: DrawPart): void {
+  if (!root) return;
+  const rank = DRAW_ORDER.indexOf(part) + 1;
+  const step = rank * DRAW_STEP;
+  const each = DRAW_EACH_OF.includes(part);
+  let i = 0;
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh && !(o as THREE.Points).isPoints && !(o as THREE.Line).isLine) return;
+    const was = drawOrders.get(o);
+    // A builder that set its mesh's order since the last picture is heard: that is its own order now.
+    const own = was && was.set === o.renderOrder ? was.own : o.renderOrder;
+    const materials = Array.isArray(m.material) ? m.material : [m.material];
+    const solid = materials.every((q) => q && !q.transparent);
+    const set = solid ? own + step + (each ? Math.min(i, 255) * DRAW_EACH : 0) : own;
+    o.renderOrder = set;
+    drawOrders.set(o, { own, set });
+    drawTies.set(o, rank);
+    i += 1;
+  });
+}
+
+/**
  * The blend of the flash's sheet, with the material's `blending` at CustomBlending: the picture's colour gains the
  * sheet's colour times the sheet's alpha, as the library's adding blend gives it, and the picture's alpha gains
  * nothing and stays what it was (row 136).
@@ -557,6 +637,13 @@ const NO_SHIFT: readonly [number, number] = [0, 0];
 export function createBlockout(config: Config, first: Design): BlockoutScene {
   const scene = new THREE.Scene();
   scene.name = 'blockout (stand-in)';
+  // Decision (386): the renderer that draws this scene sorts by the scene's own two sorts, the library's with the
+  // scene's place asked in a tie. A thing of another scene has no such place and is sorted as the library sorts it.
+  scene.onBeforeRender = (renderer) => {
+    const r = renderer as Partial<Pick<THREE.WebGLRenderer, 'setOpaqueSort' | 'setTransparentSort'>>;
+    r.setOpaqueSort?.(solidSort);
+    r.setTransparentSort?.(seeThroughSort);
+  };
   scene.background = new THREE.Color(0x050608);
   const camera = new THREE.PerspectiveCamera(verticalFovDeg(FIRST_VIEW_FOCAL_MM, FIRST_VIEW_ASPECT), FIRST_VIEW_ASPECT, 0.05, 60);
   const cat = config.catalogue;
@@ -892,6 +979,17 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     tellTrim(gifts.part);
     gifts.part?.setLevel(floor);
     for (const s of strands.values()) s.bulbs.setTime(lightsClock ?? time, s.motion, (1 + bulbLift) * bulbMaster);
+    // Decision (375): the scene's own order for its solid things, said at every picture (orderPart).
+    orderPart(treeMesh?.group, 'tree');
+    orderPart(snow.part?.group, 'snow');
+    for (const s of strands.values()) orderPart(s.bulbs.mesh, 'bulbs');
+    orderPart(room?.group, 'room');
+    orderPart(ornaments.part?.group, 'ornaments');
+    orderPart(garland.part?.group, 'garland');
+    orderPart(topper.part?.group, 'topper');
+    orderPart(base.part?.group, 'base');
+    orderPart(stand.part?.group, 'stand');
+    orderPart(gifts.part?.group, 'gifts');
   };
 
   // Builds what a moment draws. Each part is rebuilt only when what it is made from changes.
