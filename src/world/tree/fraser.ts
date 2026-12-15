@@ -731,8 +731,11 @@ void main() {
         float facing = dot(Nt, bulbTo[i].xyz);
 #ifdef WARM_TINT
         // The look word warm: a lamp's own light on the needles beside it is strong, short and warm: uBulbWarm.x
-        // times what it was (the pool tells it, by the amount), in the lamp's colour times WARM_TINT.
-        bulbLight[i] *= vec3(WARM_TINT) * uBulbWarm.x;
+        // times what it was (the pool tells it, by the amount), in the lamp's colour times WARM_TINT. The tint goes
+        // by the lamp's own warmth (decision (388), point 3): whole for a lamp as warm as Warm White, none for one
+        // with no more red than blue, so a cool lamp throws a cool pool and a white one a white (tintShare).
+        float warmth = (bulbLight[i].r - bulbLight[i].b) / max(float(WARM_FULL) * (bulbLight[i].r + bulbLight[i].b), 1e-9);
+        bulbLight[i] *= (warmth >= 1.0 ? vec3(WARM_TINT) : mix(vec3(1.0), vec3(WARM_TINT), max(warmth, 0.0))) * uBulbWarm.x;
 #endif
 #ifdef POOL_GREEN
         // The look word poolgreen: a bulb near a needle lights its green, as the bulbs' light together does below.
@@ -789,10 +792,10 @@ function grainDefines(): Record<string, string> {
 /** A colour between two, the share `t` of the second. */
 const between = (a: Rgb, b: Rgb, t: number): THREE.Vector3 => new THREE.Vector3(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
 
-/** The look word `warm` in the needles' shader (lookSettings.lights.warmTrial): the near light's tint. Its level and the far light's share are the pool's to tell (uBulbWarm). */
+/** The look word `warm` in the needles' shader (lookSettings.lights.warmTrial): the near light's tint and the warmth of a lamp that takes the whole of it. Its level and the far light's share are the pool's to tell (uBulbWarm). */
 function warmDefines(): Record<string, string> {
   const W = lookSettings.lights.warmTrial;
-  return { WARM_TINT: W.tint.map((v) => v.toFixed(3)).join(', ') };
+  return { WARM_TINT: W.tint.map((v) => v.toFixed(3)).join(', '), WARM_FULL: W.full.toFixed(3) };
 }
 
 /** The parts of a needle's light a study can draw by themselves, to see what each gives. */

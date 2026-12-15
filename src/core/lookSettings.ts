@@ -785,11 +785,15 @@ export const lookSettings = {
      * from there by the power `past` of the rule's further lowering: with the power `ease` alone the 6 ft fir
      * between its lamps read 71 at 800 bulbs against the first fir's 61. With the word grain's deeper tone a
      * power of 0.75 left it 5.4 over the first fir's at 800 (65.9 against 60.5; the bar is 5), so it is 0.85:
-     * the first fir, whose strand never counts for more than 800, is not touched by it. It is the lamp's colour times `tint`. The far light on a needle is `far[0]` of itself
+     * the first fir, whose strand never counts for more than 800, is not touched by it. It is the lamp's colour times `tint`, by the
+     * lamp's own warmth (decision (388), point 3; tintShare of src/world/lights/pool.ts): the whole tint for a
+     * lamp whose light has red over blue by `full` of their sum or more (Warm White's is 0.38 of it), none for one
+     * with no more red than blue (Cool White, Frost's blue, a white), by a straight line between. Before, every
+     * lamp's pool was warmed alike, and a Cool White lamp threw a pale mint pool. The far light on a needle is `far[0]` of itself
      * up to 600 bulbs and `far[1]` at 800, by a straight line. At the level whose places read no lamp of their
      * own (Low) nothing moves.
      */
-    warmTrial: { near: 4, ease: 0.25, past: 0.85, tint: [1.25, 1, 0.75] as readonly [number, number, number], far: [1, 0.8] as readonly [number, number] },
+    warmTrial: { near: 4, ease: 0.25, past: 0.85, tint: [1.25, 1, 0.75] as readonly [number, number, number], full: 0.3, far: [1, 0.8] as readonly [number, number] },
     /** The wire as it is drawn: two green strands twisted round each other, one ribbon that faces the lens. */
     wire: {
       /** A piece of the drawn wire is this long, and longer on a long wire: the whole wire is drawn in no more than `pieces` of them. */

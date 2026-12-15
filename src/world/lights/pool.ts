@@ -387,6 +387,17 @@ export function warmByAmount(amount: LightByAmount, on: boolean): [number, numbe
   return [level / amount.strength, W.far[0] + (W.far[1] - W.far[0]) * amount.share];
 }
 
+/**
+ * The share of the warm tint a lamp's near light on a needle takes (the look word `warm`; decision (388), point
+ * 3), by the lamp's own light as the pool holds it: 1 for a lamp as warm as Warm White (red over blue by
+ * `warmTrial.full` of their sum, or more), 0 for one with no more red than blue, a straight line between. The
+ * needles' shader reads the same rule (src/world/tree/fraser.ts, WARM_FULL). A dark lamp takes none and gives none.
+ */
+export function tintShare(r: number, b: number): number {
+  const warmth = (r - b) / Math.max(lookSettings.lights.warmTrial.full * (r + b), 1e-9);
+  return warmth >= 1 ? 1 : Math.max(warmth, 0);
+}
+
 function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool {
   const P = lookSettings.lights.pool;
   const FAR = farRule();

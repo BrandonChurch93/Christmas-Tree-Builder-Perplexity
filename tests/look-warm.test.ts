@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, amountOn, lightByAmount, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
-import { poolOf, warmByAmount } from '../src/world/lights/pool';
+import { poolOf, tintShare, warmByAmount } from '../src/world/lights/pool';
 import { setColours } from '../src/world/lights/standin';
 import { windStrand } from '../src/world/lights/strand';
 import { buildFraserTwigs } from '../src/world/tree/fraser';
@@ -68,6 +68,63 @@ const pooled = (heightFt: number, count: number, detail = 1) => {
   bulbs.dispose();
   return { told, rest };
 };
+
+/** The share of the tint each lit lamp of a set takes, as the pool holds its light, at a motion and a time. */
+const shares = (set: string, custom = '', motion = 'steady', time = 0): number[] => {
+  setLook('fraser', true);
+  setLook('lights', true);
+  const tree = growTree('fraser', 6, SEED);
+  const pool = poolOf(tree);
+  const bulbs = buildBulbs(tree, windStrand(tree, 200, SEED), 'micro', setColours(set, custom));
+  bulbs.setTime(time, motion);
+  pool.sync();
+  const data = pool.uniforms.tBulbs.value.image.data as Float32Array;
+  const out: number[] = [];
+  for (let i = 0; i < pool.bulbs; i += 1) {
+    const [r, g, b] = [data[i * 8 + 4]!, data[i * 8 + 5]!, data[i * 8 + 6]!];
+    if (r + g + b > 1e-6) out.push(tintShare(r, b));
+  }
+  bulbs.dispose();
+  return out;
+};
+
+describe('the tint goes by the lamp\'s own warmth (decision (388), point 3)', () => {
+  it('is whole for every Warm White lamp, steady and at each motion: its pool is not moved', () => {
+    for (const [motion, time] of [['steady', 0], ['twinkle', 0.37], ['twinkle', 3.1], ['fade', 0.9], ['fade', 2.2], ['chase', 0.4], ['chase', 1.7]] as const) {
+      const got = shares('warm', '', motion, time);
+      expect(got.length).toBeGreaterThan(0);
+      for (const s of got) expect(s).toBe(1);
+    }
+    // With room to spare: Warm White's red over blue is 0.38 of their sum, the bar is `full`.
+    expect(lookSettings.lights.warmTrial.full).toBe(0.3);
+  });
+
+  it('is none for Cool White and for both of Frost\'s lamps, whole for a red or a yellow, and between for a pink', () => {
+    for (const s of shares('cool')) expect(s).toBe(0);
+    for (const s of shares('frost')) expect(s).toBe(0);
+    // Candy Cane: the red whole, the warm white a little.
+    const candy = shares('candy');
+    expect(candy[0]).toBe(1);
+    expect(candy[1]).toBeGreaterThan(0);
+    expect(candy[1]).toBeLessThan(0.2);
+    // Multicolor: red, green, blue, yellow, orange.
+    const multi = shares('multi').slice(0, 5);
+    expect([multi[0], multi[2], multi[3], multi[4]]).toEqual([1, 0, 1, 1]);
+    expect(multi[1]).toBe(0);
+    const pink = shares('custom', '#ff5fa2')[0]!;
+    expect(pink).toBeGreaterThan(0);
+    expect(pink).toBeLessThanOrEqual(1);
+    console.log(`tint shares: candy white ${candy[1]!.toFixed(3)}, multi ${multi.map((v) => v.toFixed(3)).join(' ')}, pink #ff5fa2 ${pink.toFixed(3)}`);
+  });
+
+  it('tells a dark lamp nothing and never more than the whole', () => {
+    expect(tintShare(0, 0)).toBe(0);
+    expect(tintShare(1, 0)).toBe(1);
+    expect(tintShare(0.5, 0.5)).toBe(0);
+    expect(tintShare(0.2, 0.9)).toBe(0);
+    expect(tintShare(0.65, 0.5)).toBeCloseTo((0.15 / 1.15) / 0.3, 9);
+  });
+});
 
 describe('the warm pool of a lamp on the needles beside it stands behind the word warm', () => {
   it('is a trial that the word all switches on, off as the page opens', () => {
@@ -180,8 +237,9 @@ describe('the warm pool of a lamp on the needles beside it stands behind the wor
       expect(m.fragment).toBe(before[i]!.fragment);
       expect(m.vertex).toBe(before[i]!.vertex);
       expect(m.triangles).toBe(before[i]!.triangles);
-      const { WARM_TINT: mark, ...rest } = m.defines;
+      const { WARM_TINT: mark, WARM_FULL: full, ...rest } = m.defines;
       expect(mark).toBe('1.250, 1.000, 0.750');
+      expect(full).toBe('0.300');
       expect(rest).toEqual(before[i]!.defines);
       if (m.defines.CARD !== undefined) cards += 1;
     }
@@ -194,7 +252,9 @@ describe('the warm pool of a lamp on the needles beside it stands behind the wor
     expect(one.vertex).not.toContain('WARM_TINT');
     expect(one.fragment.match(/#ifdef WARM_TINT/g)!.length).toBe(3);
     expect(one.fragment).toContain('#ifdef WARM_TINT\nuniform vec2 uBulbWarm;');
-    expect(one.fragment).toContain('bulbLight[i] *= vec3(WARM_TINT) * uBulbWarm.x;');
+    expect(one.fragment).toContain('float warmth = (bulbLight[i].r - bulbLight[i].b) / max(float(WARM_FULL) * (bulbLight[i].r + bulbLight[i].b), 1e-9);');
+    // A lamp as warm as Warm White takes the tint itself and no sum that could round: its pool is as it was to the byte.
+    expect(one.fragment).toContain('bulbLight[i] *= (warmth >= 1.0 ? vec3(WARM_TINT) : mix(vec3(1.0), vec3(WARM_TINT), max(warmth, 0.0))) * uBulbWarm.x;');
     const far = 'pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w))';
     expect(one.fragment.split(far).length).toBe(3);
     expect(one.fragment).toContain(`${far} * uBulbWarm.y;\n#else\n`);
