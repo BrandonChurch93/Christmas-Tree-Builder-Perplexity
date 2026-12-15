@@ -433,3 +433,42 @@ The pale line at a pane's left side is no brighter than the approved's. What doe
 quarter higher over the night and there is a tenth more of them; the night between them is smoother, with 0.59 of
 the grain and 0.54 of the faint flakes; the upper right pane is lighter than any of the approved's; a pane's right
 side stands at 1.47 times its inside where the approved's stands at 0.92. By the rule named before the read nothing is built.
+
+## The left third with the lamps out against S1-out (Decision (430) point 6b, the read, nothing built)
+
+READ, no drawing. Ours: the tool's view `out` (the page's own first frame, 1600 by 893, look all, the lamps out,
+the tree lit, High) on 277834c, and the view `hero` the same way for the lit side. The approved S1-out and S1e
+brought to 1600 wide. Since 57d4d8f (the first view stands nearer, in main) that frame lies close to the
+approved's; the pictures taken before it (the "hero lens" of the panes' read above) stand a little farther off.
+Boxes laid by the things in them, drawn on picture 552. Scene light, the box's mean.
+
+| box | S1-out | ours out | ours over S1-out | out over lit, approved | out over lit, ours | ours over S1e, lit |
+| --- | --- | --- | --- | --- | --- | --- |
+| books, the upper shelves | 0.0056 | 0.0027 | 0.49 | 0.54 | 0.43 | 0.61 |
+| books, the lower shelves | 0.0055 | 0.0028 | 0.52 | 0.47 | 0.42 | 0.58 |
+| cupboard doors | 0.0033 | 0.0028 | 0.83 | 0.61 | 0.61 | 0.83 |
+| stone over the mantel | 0.0349 | 0.0337 | 0.97 | 0.42 | 0.35 | 1.16 |
+| the mantel's face | 0.0522 | 0.0285 | 0.55 | 0.68 | 0.46 | 0.80 |
+| stone under the mantel | 0.0313 | 0.0570 | 1.82 | 0.77 | 1.24 | 1.13 |
+| stone, the left jamb | 0.0279 | 0.0356 | 1.28 | 0.53 | 0.65 | 1.05 |
+| brick at the back | 0.0203 | 0.0137 | 0.68 | 0.06 | 0.06 | 0.75 |
+| boards before the hearth | 0.0158 | 0.0213 | 1.34 | 0.10 | 0.13 | 1.04 |
+| boards under the case | 0.0030 | 0.0007 | 0.23 | 0.73 | 0.11 | 1.57 |
+
+Colours of 255 with the lamps out, S1-out / ours: the mantel's face 85 52 38 / 55 37 27; stone under the mantel
+60 41 28 / 81 55 36; stone over it 63 45 36 / 63 41 27; boards under the case 13 9 7 / 5 2 1.
+
+Whose light it is, ours with the lamps out, two reads in numbers (the same view with the window's light at none,
+and with the strand taken off the tree): the share of a box's light each takes away. Stone over the mantel: the
+window 0.22, the strand 0.94. The mantel's face 0.30 and 0.89. Stone under the mantel 0.10 and 0.98. The books
+0.44 and 0.76. Boards under the case 0.16 and 0.70. The two shares sum to more than one in every box off the fire
+(by 0.07 to 0.20), so they are not on one line; REASONED, not measured: the grade's foot takes more from a darker
+picture. The fire's own share was not read: the tool's setting of the fire's and the tree's layers to none changed
+no pixel.
+
+WHAT THE NUMBERS SAY. The left third is not under the approved as one. With the lamps out the breast is lit by
+the tree's strand nearly alone, and that light lies otherwise than in S1-out: the stone under the mantel and the
+jamb stand over it (1.82 and 1.28 times), the mantel's face under it (0.55), the stone over the mantel with it
+(0.97). The approved's breast falls to 0.42 to 0.77 of its lit self when the lamps go out; ours under the mantel
+rises to 1.24. The books stand at half (the left case, closed, and as far under when lit). The boards under the
+case are next to black, 0.23 of the approved's.
