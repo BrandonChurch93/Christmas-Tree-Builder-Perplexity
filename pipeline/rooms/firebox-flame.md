@@ -274,3 +274,39 @@ white 11.0 10.8 10.4 11.0 11.7% of the opening (S1e 6.8%); near colourless 61 60
 43%). Lamps out at 0, 1.4, 2.8 s: white 0.5 0.4 0.5% (S1-out 0.1%); near colourless 53 50 54% (S1-out 20%).
 The logs' box: lit near black 5.4 5.5 5.5 5.4 5.5%, middle 0.0566 0.0583 0.0546 0.0536 0.0540; lamps out near
 black 34.1%, middle 0.0137.
+
+THE RULE for this one drawing (Decision (491) point 1, named before the first trial read): the kept bars are read
+with the box laid again (columns 360 to 526, rows 509 to 670; read 15's box was columns 405 to 560, rows 520 to
+670, and no third is laid), at the same five moments. Every line that holds before holds after. The one line
+that fails before, the breadth over free height at 1.4 s (0.31), may not read lower after. The white bar (9%
+or under) and the near colourless bar (52% or under) are held at all five moments.
+
+- Read 1 (thin.white 0.06 and not 0.015, by the tool's set, no build), 2:49 to 2:52 AM MT. Lit: white 6.4 6.5
+  6.1 6.5 6.8%; near colourless 41 41 44 50 45%: both bars hold at the five moments. Lamps out: white 0.0%,
+  near colourless 0% at the three moments (before 0.5% and 53%; S1-out 0.1% and 20%), the flame's mean colour
+  255 222 127. The kept bars: breadth over free height 0.37 0.40 0.29 0.50 0.40, middle 0.40, UNDER 0.45, and
+  0.29 at 1.4 s, lower than before (second reading 0.49 0.60 0.32 0.41 0.40, middle 0.41, UNDER 0.42); upright
+  0.48 0.37 0.29 0.37 0.41, middle 0.37; points 10 9 8 8 9; area 5214 5069 4961 5140 5535; lamps out at 0 s
+  0.18. Why, REASONED: a tip narrower than the white's depth is yellow now, and the yellow rim does not stand
+  over 0.7 of the picture's green, so the body's points read slimmer by about half a dot a side. The logs' box:
+  near black 5.5%, lamps out 34.4% and 0.0134. By eye: tongues with yellow flanks and a white heart; with the
+  lamps out one slim yellow flame.
+- Read 2 (thin.white 0.06 and thin.deep 0.009 and not 0.012), 2:57 to 2:59 AM MT. Lit: white 7.6 7.7 7.3 7.7
+  8.0%; near colourless 44 45 47 53 48%: ONE OVER 52% (2.1 s). The kept bars: breadth over free height 0.50 0.42
+  0.29 0.40 0.40, middle 0.40, under 0.45 (second reading 0.67 0.46 0.35 0.42 0.33, middle 0.42, not over
+  0.42); upright 0.53 0.39 0.35 0.40 0.41, ONE OVER 0.52; points 9 9 8 9 8; area 5830 5474 5401 5531 5998;
+  lamps out at 0 s 0.28, white 0.0%, near colourless 0%. A shallower thin edge makes the body larger and its
+  points no broader: it is not the lever for the breadth. Worse than read 1 on every count.
+- What the breadth's number stands on, READ from the points one by one (read 1 against before): the same large
+  points stand as before (at 0 s the body 107 dots free, at 1.4 s 94 dots free and 77 broad); what is new are
+  points 4 to 6 dots free and 1 to 3 dots broad, where a tip that was white with its neighbour now stands
+  parted from it by a yellow cleft. The number is the middle of 5 to 10 such points, and a point enters at 4
+  dots free. So it falls when the body parts into more small points, which is what the lead's eye asks for.
+- The boxes on read 1 against before, 0 s: nine of the ten boxes of the left third read the same to four
+  places, lit and with the lamps out; the brick at the back, which holds the flame's licks, 0.2431 to 0.2382 lit
+  (0.75 to 0.73 of S1e's) and 0.0137 to 0.0137 with the lamps out. The logs' box lit: its 5th, 10th and 25th of
+  a hundred 0.0049 0.0068 0.0164 (before 0.0049 0.0069 0.0169), near black 5.5% (5.4%), the middle 0.0527
+  (0.0566: the flame's foot in the box is yellow now), its mean 0.2542 (0.2649); lamps out near black 34.4%,
+  middle 0.0134. The opening's mean light lit 0.3388 (0.3464), lamps out 0.0335 (0.0356). Outside the opening,
+  lit: 215 dots at the flame's own left edge (the largest 6 of 255) and about 950 on the tree's balls, which
+  mirror the fire (the largest 90).
