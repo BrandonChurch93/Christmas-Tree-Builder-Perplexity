@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
-import { addedShoots, buildFraserTwigs, drawnTwigs } from '../src/world/tree/fraser';
+import { addedShoots, buildFirShoots, buildFraserTwigs, drawnTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
 const WORDS = ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const;
@@ -25,8 +25,10 @@ const grown = (slim: boolean): ReturnType<typeof growTree> => {
 };
 
 /** What a fir is drawn with: a renderer that draws nothing writes down the materials the fir asks it to draw with. */
-const drawn = (tree: ReturnType<typeof growTree>): THREE.ShaderMaterial[] => {
-  const built = buildFraserTwigs(tree, config.seed);
+const drawn = (tree: ReturnType<typeof growTree>): THREE.ShaderMaterial[] => drawnOf(buildFraserTwigs(tree, config.seed));
+
+/** The materials a built set of shoots asks to be drawn with. */
+const drawnOf = (built: ReturnType<typeof buildFraserTwigs>): THREE.ShaderMaterial[] => {
   built.mesh.updateMatrixWorld(true);
   const found = new Set<THREE.ShaderMaterial>();
   const renderer = {
@@ -48,6 +50,19 @@ const drawn = (tree: ReturnType<typeof growTree>): THREE.ShaderMaterial[] => {
   const list = [...found];
   built.dispose();
   return list;
+};
+
+/** A room's greens of the fir's own shoots, as a room hands them to buildFirShoots: shoots from 0.09 to 0.17 m, near and far. */
+const greens = (): { defines: Record<string, unknown>; vertex: string; fragment: string }[] => {
+  const list = new Float32Array(40 * TWIG_FLOATS);
+  for (let i = 0; i < 40; i += 1) list.set([-0.3 + i * 0.012, 1.5, 0, i % 2 === 0 ? 0.6 : -0.6, -0.2, 0.77, 0.09 + (i % 9) * 0.01], i * TWIG_FLOATS);
+  const out: { defines: Record<string, unknown>; vertex: string; fragment: string }[] = [];
+  for (const far of [false, true]) {
+    const built = buildFirShoots(list)!;
+    built.setAllFar(far);
+    for (const m of drawnOf(built)) out.push({ defines: { ...m.defines }, vertex: m.vertexShader, fragment: m.fragmentShader });
+  }
+  return out;
 };
 
 describe('the look word slim', () => {
@@ -121,5 +136,17 @@ describe('the look word slim', () => {
     expect(on.trianglesFar - off.trianglesFar).toBe(added * on.perTwig[2]);
     // The fir's far cards stay under the bar tests/look-fraser.test.ts holds for them.
     expect(on.trianglesFar).toBeLessThan(315000);
+  });
+
+  it('is for the tree\'s own shoots alone: a room\'s greens are drawn as they were with the word on', () => {
+    for (const word of WORDS) setLook(word, true);
+    const off = greens();
+    setLook('slim', true);
+    const on = greens();
+    expect(off.length).toBeGreaterThan(0);
+    expect(off.some((m) => m.defines.CARD !== undefined)).toBe(true);
+    for (const m of on) expect(m.defines.LONG_SLIM).toBeUndefined();
+    // Every switch and both texts the same: the greens stay to the pixel (decision (535), point 3).
+    expect(on).toEqual(off);
   });
 });

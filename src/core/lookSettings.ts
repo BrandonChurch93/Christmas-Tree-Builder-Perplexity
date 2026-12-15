@@ -981,7 +981,8 @@ export const lookSettings = {
      * packing or the rests moves. The word draws the tufts of `twiglet` as well, so that one word is the whole
      * make: the tufts fill between the shoots what the shorter needles open, and the shorter needles give back
      * the dark and the lamps the tufts took (first view, 800 bulbs: black 4.9 in 100 as it stands, 3.5 with the
-     * tufts alone, 4.7 with both; lamps that count 130, 122, 136).
+     * tufts alone, 4.7 with both; lamps that count 130, 122, 135). Only the tree's own shoots take it: a room's
+     * greens are drawn as they were with the word on (decision (535), point 3).
      */
     slim: { from: 0.07, to: 0.14, share: 0.5 },
     forked: true,
