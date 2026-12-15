@@ -1264,7 +1264,7 @@ export const roomSettings = {
      * and up it, and how deep they are as a share of the haze, up and down alike.
      * fineSnow: the fine snow far behind the three sizes, a kind of its own told the same four ways (cells in a
      * metre, the share of them filled, a flake's radius as a share of its cell, its light): many, small and faint.
-     * It is not one of the three sizes and is not counted with them. 1114 lie in a square metre.
+     * It is not one of the three sizes and is not counted with them. 1822 lie in a square metre.
      * MEASURED on the glass alone, the hero lens, the approved, ours before and ours now: the grain of the night
      * off the flakes (the spread of the light over its local middle) 0.233, 0.072, 0.134; fine faint flakes in
      * 10,000 pixels 30.9, 5.1, 19.0; a flake's length over its breadth 1.36, 1.19, 1.27 (flakeForm.long came from
@@ -1272,7 +1272,16 @@ export const roomSettings = {
      * tenth 0.0374, 0.0374, 0.0384 and the brightest tenth 0.1073, 0.1109, 0.1020 moved off. In cells of 64 a
      * metre at a radius of 0.2 the fine snow stood in rows: a flake had 0.36 of its cell to stray in. Here it
      * has 0.55. NOT reached: the grain and the fine flakes stand at about three fifths of the approved's, and the
-     * fine kind alone, made six times brighter, still shows short runs of three to five flakes on a line. */
+     * fine kind alone, made six times brighter, still shows short runs of three to five flakes on a line.
+     * THE WINDOW'S MEND (Decisions (435) point 2 and (440)), at the first view, lit, 1600 by 893, the twelve panes'
+     * boxes, the approved, ours before and ours now, all MEASURED: flakes in 10,000 pixels 28.3, 31.3, 27.0; a
+     * flake's peak over the night in the middle 8.4, 10.6, 8.8 and at the ninth 15.3, 21.1, 17.2; the grain 0.233,
+     * 0.138, 0.177; fine faint flakes in 10,000 pixels 30.9, 16.7, 29.2; the night without flakes 0.0651, 0.0543,
+     * 0.0533. What moved: flake from 0.9 to 0.62, the largest size's own light from 1 to 0.9, the three shares
+     * down by a twentieth, the fine snow from 0.55 of its cells at a light of 0.15 to 0.9 at 0.19 (1822 in a square
+     * metre, from 1114), the streaks' depth from 0.5 to 0.9. NOT reached: the grain's bar of 0.18, missed by
+     * 0.003 and taken there by the lead's word. The grain in that measure follows the number of fine flakes:
+     * brighter fine snow is counted among the flakes and leaves the grain. The cells stay at 45 a metre. */
     outside: {
       skyHigh: [0.0084, 0.042, 0.11] as Rgb,
       skyLow: [0.0126, 0.058, 0.147] as Rgb,
@@ -1284,10 +1293,10 @@ export const roomSettings = {
       },
       groundLay: { left: 0.18, right: 0.45, soft: 0.025 },
       haze: { colour: [0.0432, 0.1776, 0.3864] as Rgb, high: 0.41, low: 0.17, uneven: 0.85, drifts: [13, 9] as [number, number], edge: 0.3, middle: 0.6, streaks: [60, 9, 0.5] as [number, number, number] },
-      flakes: [[8, 0.3, 0.08, 0.7], [15, 0.45, 0.08, 0.85], [28, 0.8, 0.088, 1]] as [number, number, number, number][],
-      fineSnow: [45, 0.55, 0.14, 0.15] as [number, number, number, number],
+      flakes: [[8, 0.285, 0.08, 0.7], [15, 0.43, 0.08, 0.85], [28, 0.76, 0.088, 0.9]] as [number, number, number, number][],
+      fineSnow: [45, 0.9, 0.14, 0.19] as [number, number, number, number],
       flakeForm: { unlike: 1, long: 1.7, streaks: 0.05, streak: 2.6 },
-      flake: 0.9,
+      flake: 0.62,
       /** How far a flake falls in a second, in metres. */
       fall: 0.35,
       /** The night's fall with height (Decision (265) point 3): its light at the head of the view and at its

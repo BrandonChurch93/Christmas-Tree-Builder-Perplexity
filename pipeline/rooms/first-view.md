@@ -514,3 +514,40 @@ NOT run: any read at Low, Medium or lamps out with these settings; any read with
 Setting the fire's or the tree's layer to none through the tool's set word (`uFire=0`, `uTree=0`) changed no pixel
 of the picture. The cause is not looked for. Nobody may trust that setting as a proof that a layer is off. The
 window's layer (`uWindow=0`) and the strand (`--lights 0`) do answer.
+
+## The window's mend as built (Decisions (435) point 2, (440) and (442))
+
+Dec 14, about 10:47 PM MT. The drawing is read 3 of the table above with the haze's streaks left as kept (60, 9,
+0.5). Read 3 set their depth to 0.9, and that breaks two bounds of the form in tests/room-window.test.ts: the
+streaks no deeper than the drifts (0.85), and the haze at its most never over the whole night (the depth at or
+under 0.589). The bounds were not moved. In the settings: flake 0.9 to 0.62; the three sizes' shares 0.3, 0.45, 0.8
+to 0.285, 0.43, 0.76; the largest size's own light 1 to 0.9; the fine snow from 0.55 of its cells at a light of
+0.15 to 0.9 at 0.19, 1822 in a square metre where 1114 lay. The test's pin of that count is restated from under
+1200 to under 1900 on the lead's word. No text of a surface moved, no bake, the cells stay at 45 a metre.
+
+MEASURED on the drawing as built, same boxes and tool, each ours a 1600 by 893 picture at look all:
+
+| state | boxes | flakes in 10,000 px | peak, middle | peak, ninth | grain | faint flakes | level | blue | night without flakes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S1e | 12 | 28.3 | 8.4 | 15.3 | 0.233 | 30.9 | 74.0 | 124 | 0.0651 |
+| first view, lit, before | 12 | 31.3 | 10.6 | 21.1 | 0.138 | 16.7 | 69.0 | 116 | 0.0543 |
+| first view, lit, now | 12 | 27.6 | 8.5 | 17.5 | 0.173 | 29.5 | 69.3 | 116 | 0.0548 |
+| first view, lamps out, now | 12 | 27.6 | 8.4 | 17.5 | 0.173 | 29.6 | 69.3 | 116 | 0.0548 |
+| Low, lit, before | 16 | 29.1 | 10.7 | 21.3 | 0.125 | 13.9 | 69.7 | 116 | 0.0560 |
+| Low, lit, now | 16 | 26.9 | 8.5 | 17.3 | 0.161 | 25.2 | 70.0 | 116 | 0.0562 |
+| Medium, lit, now | 16 | 26.9 | 8.5 | 17.3 | 0.161 | 25.2 | 70.0 | 116 | 0.0562 |
+
+Every bar is held but the grain's: 0.173 against 0.18, MISSED by 0.007 and taken there by the lead's word; not
+rounded up. Low and Medium are the live page's own picture at that level, whose frame shows sixteen whole panes;
+their numbers are by those sixteen boxes and are not the first view's twelve. Low and Medium read alike to the
+last figure on the panes. NOT run: Medium before; lamps out before at this frame; the frame's time.
+CORRECTED: the Low grain of 0.209 told in mail 190 was read by the first view's twelve boxes laid on the Low
+picture, where they fall across bars. By the Low picture's own boxes it was 0.125.
+
+THE WAY BACK, if the fine snow reads as static to the lead's eye (Decision (440) point 5), is read 4 of the table:
+flake 0.62; shares 0.29, 0.44, 0.78; the largest size's light 0.9; fine snow 0.59 of its cells at a light of
+0.22 (1195 in a square metre, inside the old pin). Read 4 also set the streaks to 90, 12, 0.9, which the same
+bounds forbid; with the streaks as kept it is not read. As read: flakes 27.8, peak 8.1, ninth 17.2, grain 0.154,
+faint flakes 21.5.
+
+A rule taken from this night: a trial's numbers go through the room's own test file before the first read.
