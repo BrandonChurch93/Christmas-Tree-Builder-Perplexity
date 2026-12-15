@@ -948,8 +948,11 @@ export const roomSettings = {
        * tree one light is drawn out, metres; wash: the faint share given back between the streaks. tint: the share of
        * the board's own tone the tree's glints take (Decision (374) point 3); seam: a glint fades out before the
        * board's seam or end over so many metres of the board and over no fewer than so many pixels of the
-       * picture, so the cut is no hard line and does not crawl. */
-      floorMirror: { on: true as boolean, tree: 0.5, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.22, streak: { room: 0.09, thin: 0.26, drawn: 0.4, wash: 0.1 } },
+       * picture, so the cut is no hard line and does not crawl. One step toward the approved's crisper glints
+       * (Decision (380) point 5): thin 0.26 to 0.18 and tree 0.5 to 0.7, narrower and stronger by about the same
+       * share. Before the gifts at the hero lens the 99th of the light rose from 0.205 to 0.232 (the approved
+       * 0.375) and the crawl with one lens at both sizes read 2.92 in 100 (2.93 at the fourth, 2.91 the bar's base). */
+      floorMirror: { on: true as boolean, tree: 0.7, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.22, streak: { room: 0.09, thin: 0.18, drawn: 0.4, wash: 0.1 } },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],

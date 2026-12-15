@@ -30,13 +30,15 @@ describe('the boards\' mirror', () => {
     }
   };
 
-  it('stands on when pushed, at the numbers of the fourth drawing', () => {
+  it('stands on when pushed, at the numbers of the fourth drawing and the one step after it', () => {
     // Decisions (374) point 3 and (377): the tree's glints take the board's tone, lie over twice the width at a
-    // lower strength, and fade before a seam over a measure of the board and not of the picture.
+    // lower strength, and fade before a seam over a measure of the board and not of the picture. Decision (380)
+    // point 5, one step: each glint narrower and stronger by about the same share (thin 0.26 to 0.18, tree 0.5
+    // to 0.7), so what the boards give back in all stays near what it was.
     expect(roomSettings.living.surfaces.floorMirror).toEqual({
-      on: true, tree: 0.5, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1],
+      on: true, tree: 0.7, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1],
       treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.22,
-      streak: { room: 0.09, thin: 0.26, drawn: 0.4, wash: 0.1 },
+      streak: { room: 0.09, thin: 0.18, drawn: 0.4, wash: 0.1 },
     });
   });
 
@@ -49,11 +51,11 @@ describe('the boards\' mirror', () => {
     const on = read(true);
     expect(on.length).toBeGreaterThan(10);
     for (const defines of on) {
-      expect(defines.FLOOR_MIRROR).toBe('vec4(0.5000, 0.3000, 0.0500, 0.0400)');
+      expect(defines.FLOOR_MIRROR).toBe('vec4(0.7000, 0.3000, 0.0500, 0.0400)');
       expect(defines.FLOOR_LIE).toBe('vec3(0.0700, 0.4500, 0.5500)');
       expect(defines.FLOOR_EDGE).toBe('vec2(0.0100, 1.0000)');
       expect(defines.FLOOR_BODIES).toBe('vec4(0.2500, 2.1500, 1.2000, 0.2200)');
-      expect(defines.FLOOR_LIGHTS).toBe('vec4(0.0900, 0.2600, 0.4000, 0.1000)');
+      expect(defines.FLOOR_LIGHTS).toBe('vec4(0.0900, 0.1800, 0.4000, 0.1000)');
     }
     for (const name of NAMES) expect(text).not.toMatch(new RegExp(`uniform\\s+\\w+\\s+${name}\\b`));
     expect(text).not.toMatch(/uniform\s+\w+\s+uFloorMirror/);
@@ -94,7 +96,7 @@ describe('the boards\' mirror', () => {
     const floor = [...seen].find((m) => m.name === 'room floor');
     if (!floor) throw new Error('the room has no floor material');
     const others = [...seen].filter((m) => m !== floor);
-    const drawn = { FLOOR_MIRROR: 'vec4(0.5000, 0.3000, 0.0500, 0.0400)', FLOOR_LIE: 'vec3(0.0700, 0.4500, 0.5500)' };
+    const drawn = { FLOOR_MIRROR: 'vec4(0.7000, 0.3000, 0.0500, 0.0400)', FLOOR_LIE: 'vec3(0.0700, 0.4500, 0.5500)' };
     const off = { FLOOR_MIRROR: 'vec4(0.0000, 0.0000, 0.0500, 0.0400)', FLOOR_LIE: 'vec3(0.0000, 0.0000, 0.5500)' };
     const made = others.map((m) => m.version);
     const first = floor.version;
