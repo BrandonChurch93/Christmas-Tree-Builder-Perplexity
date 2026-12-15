@@ -1327,8 +1327,14 @@ export const roomSettings = {
      * (radius), each a soft disc of this radius (disc), all in metres. light: a bulb's own light, as a count of
      * the strand's colour at the level the room is told. gives: the share of a light the glass gives back seen
      * straight on; seen aslant it gives back more, by the rule for glass. glass: how far behind the wall's inner
-     * face the glass lies. A count of 0 draws none. */
-    glassLights: { count: 150, foot: 0.4, top: 2.0, radius: 0.7, disc: 0.011, light: 200, gives: 0.04, glass: 0.055 },
+     * face the glass lies. A count of 0 draws none.
+     * The approved room's mirrored lights are many small points; ours stood as few broad discs (150 of radius
+     * 0.011, the cone's top at 2.0). MEASURED at the first view, the view's own lens, enlarged to the approved
+     * picture's 2752 wide, in the panes the armchair does not stand before, warm spots (red over blue, lighter
+     * than 0.08 of scene light): the approved 19 spots, a middle breadth of 4.1 px, 0.25 of a hundred of the
+     * glass read; ours before 15, 9.8 px, 0.48; ours now 37, 4.4 px, 0.25. The top stands at the 7.5 ft tree's
+     * own height, so the points reach over the meeting rail as the approved's do. */
+    glassLights: { count: 300, foot: 0.4, top: 2.3, radius: 0.7, disc: 0.005, light: 200, gives: 0.04, glass: 0.055 },
     /** The flames: how bright the core is, and its colours from the core to the edge. The core stood at 1, 0.82,
      * 0.45 and the body read yellow where the approved lit picture's is white at its heart: 1, 0.92, 0.72 now. */
     flame: {
