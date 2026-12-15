@@ -326,3 +326,28 @@ and 800 bulbs on the join above). Nothing was built. It waits for after release 
 release's bulbs stand on main.
 
 Two boxes drawn first for this read lay on the approved's drape and on its branches and were thrown out.
+
+## The fire's pool on the boards, read at abb7ef5 on Dec 14 before its first drawing (Decisions (374) point 6 and (402))
+
+Hero at its own lens, 1600 by 893, look all, lamps 62, beside the approved S1e brought to 1600 by 893 (LANCZOS),
+the same boxes on both, light as the picture stores it brought to linear. Ours / the approved:
+
+- before the hearth, box 380,810 to 560,890: mean 0.2575 / 0.2033; 95th 0.5147 / 0.6334.
+- the dark boards between the hearth and the gifts, box 600,810 to 780,890: mean 0.0414 / 0.0224. With the tree's
+  share of the mirror at nothing the box reads 0.0269: the tree's glints and wash are 0.0145 of it.
+- the streak across rows 835 to 865, smoothed over 9 columns: width at half its peak 142 columns / 47; its peak
+  0.333 at column 457 / 0.666 at column 477.
+- lamps out (the view `out` beside S1-out): mean 0.0249 / 0.0197; 95th 0.0652 / 0.0811; dark boards 0.0193 /
+  0.0123; width 132 / 18; peak 0.030 / 0.121.
+
+The layers, read by drawing each alone: the fire's one point in the boards' broad gleam is 0.227 of the 0.2575
+before the hearth; the mirror's fire body at 0.3 is 0.020 of it, 120 columns wide at half its peak 0.035.
+
+The corner lens (the views `corner`, `corner-out`, `corner-bare`, look all, 1600 by 893), the box of
+`pipeline/rooms/patches.py` named floor in front of the hearth, ours / the approved: lit 0.123 / 0.146, lamps out
+0.014 / 0.018, the tree bare and dark 0.111 / 0.155. The streak's middle stands at column 489 in the approved and
+at 427 in ours, so the approved's box begins 41 columns left of its streak and ours on the streak's middle: where
+a box is laid on the streak sets its number.
+
+390 by 844 (the app's window, one lens at ratio 1 and 2), box 34,390 to 182,446 before the gifts: crawl 3.70 in
+100 with the mirror for 3.55 without, 1.043 times.
