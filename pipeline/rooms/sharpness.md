@@ -172,3 +172,22 @@ with the third drawing of the mirror, 5.55 to 5.71 with three mends of its edges
 With one lens for both sizes (`--only hero --scale 1` and `--scale 2`, no `--size`), box 600,826 to 1000,890 on
 the boards before the gifts (opened drawn): 2.91 in 100 as the boards stood, 2.93 with the mirror's fourth
 drawing, 1.005 times. For anything that gives light back by the line of sight, measure with one lens.
+
+## The flags' finer grain at 300 cells, and the boards' hatch at the closest view, read on Dec 14 (Decisions (377) point 4, (374) point 8 and (387))
+
+The flags' one more step, drawn once at 300 cells a metre (a grain 3.3 mm, strength 0.12), closest view looking
+down at 3200 by 1800 (stance 0,15,1): 8,281 of 5,760,000 pixels move over 0.0005, all on the slab's sliver at the
+far left, mean change 5 in 100 of the light there, fine contrast 0.1335 to 0.1362. Hearth view: no pixel moves.
+First view: byte for byte the same. By eye at its own pixels the two cannot be told apart. It stays out and the
+slab is closed for release A.
+
+The fine hatch on the boards at the lower left of that view is not the rule's fine streaks (`boardsMap.fine`):
+with their strength at 0 it stands unchanged (fine contrast in box 0,1500 to 300,1800: 0.0594 with, 0.0592
+without). It is the material's own grain enlarged. The file is 1024 pixels over 1.7 m, 1.66 mm a pixel along and
+across; its grain lines are one to two of its pixels wide; in that corner one of its pixels covers nine to ten of
+the picture's (stripes of 18 to 20 picture pixels a period). Where a grain line runs aslant the file's grid (the
+arcs of a board's figure) the plain smoothing between two file pixels draws it as steps: the cross pattern.
+
+The rule's streaks at 400 a metre (2.5 mm) are coarser than the file's own pixel, so they add nothing there.
+Finer streaks alone (1,600 and 800 a metre, each drawn only where it is over two picture pixels wide) give grain
+on the plain boards but leave the stepped bars standing under them.
