@@ -65,7 +65,7 @@ export const RELEASE: ReleaseList = {
   ],
   ornamentSizes: ['Small', 'Medium', 'Large'],
   garlands: ['Crystal Beads'],
-  garlandDrapes: ['Spiral', 'Swag', 'Cascade'],
+  garlandDrapes: ['Spiral', 'Swag'],
   garlandRows: { min: 2, max: 9 },
   toppers: ['Gold Star'],
   topperSizes: ['Small', 'Medium', 'Large'],
