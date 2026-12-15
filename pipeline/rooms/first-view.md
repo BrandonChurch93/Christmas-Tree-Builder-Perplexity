@@ -1216,3 +1216,34 @@ tests/room-greens.test.ts 2448 to 2496). On top of it, not committed while this 
   parts green with the register as it stood, sizes 0, determinism green (5:13:54 to 5:15:18 AM MT). The
   budget's measure was not run again: the share rides in the shoot's own record, and the views tool tells the
   same 231 draw calls and 439,874 triangles at the first view before and after it.
+
+### The stone above the beam under the candles' light (Decision (527) 6)
+
+Named before the first read. The boxes, on the stone behind each pair at the first view, lit: ours in the still
+of the views tool at the window 1440 by 900, the approved S1e shrunk from 2752 to 1598 wide (the size at which
+the mantel stands as long as ours).
+
+- left pair, over the glasses: ours (300,195,440,243), S1e (310,180,440,228)
+- left pair, beside the tall candle at the flame's height: ours (302,250,322,290), S1e (312,205,340,240)
+- right pair, over the glasses: ours (545,230,670,275), S1e (585,205,690,250)
+- right pair, beside it at the flame's height: ours (540,255,585,283), S1e (560,235,610,262)
+
+Measured in each: the level (the middle of the dots' light); the joints and the faces (the 10th and the 90th of
+the dots' light, and the 90th over the 10th); how warm (the middle red over the middle blue, in light, and the
+middle colour of 255); how near white (the share of dots lighter than 0.6). With the lamps out the same boxes
+are read before and after, and nothing may move.
+
+Before, at e153b9a (level; 10th, 90th, their ratio; red over blue; middle colour; share over 0.6), S1e first:
+
+- left over: S1e 0.171; 0.070, 0.377, 5.4; 7.2; 159 101 62; 0. Ours 0.291; 0.158, 0.487, 3.1; 8.7; 200 132 73; 1.
+- right over: S1e 0.155; 0.017, 0.435, 25.7; 6.2; 149 98 62; 0. Ours 0.268; 0.059, 0.507, 8.6; 7.7; 190 127 73; 6.
+- right beside: S1e 0.366; 0.108, 0.543, 5.0; 6.7; 215 148 90; 3. Ours 0.370; 0.226, 0.619, 2.7; 7.6; 219 149 86; 12.
+
+And by bands of 20 rows up from the beam's top over each pair (the middle of the light): over the left pair
+ours stands 1.5 to 1.8 times S1e's from 20 to 140 rows up (0.602 on 0.327, 0.485 on 0.311, 0.358 on 0.222,
+0.261 on 0.170, 0.156 on 0.100, 0.102 on 0.073); over the right pair 1.4 to 1.9 times from 20 to 100 rows up
+(0.306 on 0.220, 0.202 on 0.141, 0.182 on 0.096, 0.118 on 0.085). The 10th of each band, the joints, stands at
+0.2 to 0.4 in ours over the left pair where S1e's is 0.045 to 0.083. So at the first view the pool has the
+approved's shape and about one and a half times its level, and the joints keep too much of it. The fit at the
+corner lens (the settings' note on the candles) read the second strip as level with the approved's; the two
+lenses do not agree, and the first view is the one a visitor meets.
