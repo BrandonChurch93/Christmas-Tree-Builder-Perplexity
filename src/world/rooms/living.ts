@@ -1109,6 +1109,10 @@ void main() {
   // The firebox stands in its own shadow: of the room's other light it takes a share only.
   float inRoom = (uKind == 3 || uKind == 17) ? uBrickRoom : 1.0;
   lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;
+  // The wax of a candle takes the lamps' light by a share of its own (the second of WAX_TAKES). Here the light is
+  // the lamps' alone. The approved room's stick is the colour of its own flame come through the wax and not the
+  // cream a lamp makes of it; what the lamps do not give it, the glow's floor does, below, in every state.
+  if (uKind == 21) lit *= WAX_TAKES.y;
   // Layer 2, the fire: it shines out of the firebox's mouth, and wavers.
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
@@ -1603,13 +1607,16 @@ void main() {
       lit += c * uCandleCol * uCandleLit * shade * (walled ? CANDLE_STONE.z : 1.0) * (uKind == 19 ? CANDLE_STONE.y / uBedLight : 1.0);
     }
     // Wax is not stone. Its side looks away from its own flame, yet the flame's light goes into the wax and it
-    // glows in a colour of its own (uWaxCol): whole where the wax is no further from the flame than the wick
-    // stands over it (the second of WAX_TAKES), and from there it falls by the same share over each reach
-    // (the third of uWaxLit), so the top of a stick burns and its foot keeps the room's light. By no facing.
+    // glows in a colour of its own (uWaxCol): whole where the wax is no further from its flame than the stick's
+    // own top rim is (WAX_RIMS, one for each stick: a thin stick's rim stands nearer its flame than a thick
+    // one's, and by one distance for all four its top took twice the light and stood as a white band), and
+    // from there it falls by the same share over each reach (the third of uWaxLit). Under that a floor (the
+    // first of uWaxLit) carries the stick in the same colour wherever the candles burn: it is the flame's,
+    // and goes out with it. By no facing.
     if (uKind == 21) {
       float glow = 0.0;
       for (int i = 0; i < 4; i++) {
-        glow += exp(-max(length(uCandleAt[i] - p) - WAX_TAKES.y, 0.0) / uWaxLit.z);
+        glow += exp(-max(length(uCandleAt[i] - p) - WAX_RIMS[i], 0.0) / uWaxLit.z);
       }
       lit += uWaxCol * (uWaxLit.x + uWaxLit.y * glow) * uCandleLit;
     }
@@ -2970,10 +2977,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // And the slow noise in a coal's level: its share, spread, turns to the metre and rise (COAL_DRIFT).
         // And the wall stone's own numbers under the candles: what a turned face keeps, the mortar's share, the
         // stone's share of the strength and the stone's reach (CANDLE_STONE).
-        // And the wax's own numbers under the candles: its skin's share of their light and how far the wick
-        // stands over the wax (WAX_TAKES).
+        // And the wax's own numbers: its skin's share of the candles' light and its share of the lamps'
+        // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.wick.toFixed(4)})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

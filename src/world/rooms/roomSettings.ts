@@ -1529,28 +1529,30 @@ export const roomSettings = {
        * with the lamps out the approved has 0.060 and 0.144, the old grey brown wax had 0.010 and 0.039, this 0.029
        * and 0.104. Not reached: the wax is not in the bake and takes the tree's light by rule only. */
       wax: [0.8, 0.74, 0.6] as Rgb,
-      /** waxGlow: the light a flame sends into its own wax. A floor down the whole stick; the glow where the wax
-       * is no further from the flame than the wick stands over it; and the reach, metres, over which it falls by
-       * the same share each time (to 0.37 of itself), so it is whole at the top of the stick and gone half the
-       * way down the tallest. waxGlowColour: its colour, deeper than the candles' own, light gone through wax.
+      /** waxGlow: the light a flame sends into its own wax. A floor down the whole stick, wherever the candles
+       * burn; the glow at the stick's own top rim; and the reach, metres, over which the glow falls by the same
+       * share each time (to 0.37 of itself), so it is whole at the top of the stick and down to the floor half
+       * the way down the tallest. waxGlowColour: its colour, deeper than the candles' own, light gone through wax.
        * waxTakes: the share of the candles' light the wax takes on its skin. At nothing: any share lights a
        * stick's foot more than its middle (the three other candles stand nearer the foot than the stick's own
        * flame does), and the approved shows no stick so.
-       * Before, the glow was a floor and a peak that fell slowly (to half at 0.06 m), and the skin took the
-       * candles whole: the stick stood one flat bright cream from top to foot and its flame was lost on it.
+       * waxOfLamps: the share of the lamps' light the wax takes (Decision (604) 1). The approved's stick is the
+       * colour of its own flame come through the wax and not the cream a lamp makes of it: its lower stick
+       * reads 189 132 82 at Evening, where ours under the lamps' whole light read 172 145 110. What the lamps do
+       * not give, the floor does, so the stick holds its light at Dark, where the lamps give next to none.
+       * Before all this the glow was a peak that fell slowly (to half at 0.06 m), and the skin took the candles
+       * whole: the stick stood one flat bright cream from top to foot and its flame was lost on it.
        * MEASURED at the hero lens, 1600 by 893, in the picture's light made linear, the approved brought to the
-       * same width, four moments alike to the third place. The leftmost stick every 2 dots down from its top:
-       * the approved 0.92 0.87 0.78 0.68 0.57 0.48 0.41 0.36 0.31 0.28 0.26 0.25; before 0.65 0.64 0.62 0.61
-       * 0.59 0.58 0.57 0.55 0.54 0.57 0.60 0.62; now 0.94 0.88 0.79 0.68 0.59 0.48 0.41 0.35 0.32 0.30 0.29
-       * 0.28. The stick's body (mid stick on the first and third, the lowest rows clear of the fir on the
-       * others), approved, before, now:
-       * 0.285 0.567 0.303; 0.598 0.699 0.487; 0.344 0.742 0.41; 0.807 0.696 0.764. Top over foot on the first:
-       * 3.45, 0.98, 3.14.
-       * Not reached: the lower stick stays a grey cream where the approved's is an orange tan (172 145 110
-       * beside 189 132 82), and the approved's sticks are brighter at their sides than down their middle. */
-      waxGlow: [0, 140, 0.009] as [number, number, number],
+       * same width. The leftmost stick every 2 dots down from its top: the approved 0.92 0.87 0.78 0.68 0.57
+       * 0.48 0.41 0.36 0.31 0.28 0.26 0.25; before 0.65 0.64 0.62 0.61 0.59 0.58 0.57 0.55 0.54 0.57 0.60 0.62;
+       * now 0.95 0.89 0.80 0.70 0.61 0.51 0.43 0.36 0.31 0.29 0.27 0.26. Its lower stick now 189 135 84.
+       * The glow was first whole at one distance for all four, the wick's height (drawing 1): a thin stick's rim
+       * stands nearer its flame, took twice the glow and stood as a hard white band across its top.
+       * Not reached: the approved's sticks are brighter at their sides than down their middle. */
+      waxGlow: [0.4, 14, 0.01] as [number, number, number],
       waxGlowColour: [1.0, 0.4, 0.1] as Rgb,
       waxTakes: 0,
+      waxOfLamps: 0.4,
       /** sticks: each candle's own radius and height, metres, left to right. glasses: the same for the glass round
        * each. Measured by hand on the approved lit picture at the hero lens, 2752 wide, at 454 pixels a metre (the
        * firebox's mouth, 0.76 m, is 345 pixels there), to about 3 pixels: the wax 35, 34, 27 and 27 pixels wide and
@@ -1558,7 +1560,7 @@ export const roomSettings = {
       sticks: [[0.038, 0.137], [0.037, 0.1], [0.03, 0.125], [0.03, 0.095]] as [number, number][],
       glasses: [[0.048, 0.214], [0.047, 0.176], [0.039, 0.18], [0.041, 0.163]] as [number, number][],
       /** wick: how far the middle of a flame stands over its wax; the candle's light comes from there, and the
-       * glow in the wax is counted from there. */
+       * glow in the wax is counted from there to each stick's own top rim. */
       wick: 0.024,
       /** blaze: the flame itself, a small drop of light. wide: its radius, tall: its height, metres; bright: how
        * bright its heart is drawn; edge: its colour at the rim, where the heart wears the flame's own colour.
