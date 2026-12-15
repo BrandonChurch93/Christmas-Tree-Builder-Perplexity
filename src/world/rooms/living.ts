@@ -1502,11 +1502,13 @@ void main() {
   }
   // The mortar lies down in the hollow between the stones and sees a share only of the room (uBedLight).
   if (uKind == 19) { lit *= uBedLight; spec *= uBedLight; }
-  // The light that reaches into a shelf of the right case falls with the way in from the case's front: whole at
+  // The light that reaches into a shelf of either case falls with the way in from the case's front: whole at
   // the books' fronts, a share of it at the back panel (SHELF_SHADE, a constant set where the material is made:
   // where the fall ends and where it begins, metres from the back wall, and the share). The paint and the books
-  // inside the case take it, on every light alike; what stands at the case's front or before it does not.
-  if ((uKind == 4 || uKind == 11) && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z) {
+  // inside a case take it, on every light alike; what stands at the case's front or before it does not. The
+  // left case takes it since its shelves stand in groups: an open stretch of shelf showed its back panel lighter
+  // than the books beside it, where the approved room's opening is the darkest thing in the case.
+  if ((uKind == 4 || uKind == 11) && ((p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z) || (p.x < uCase.x && p.z < uCase.y))) {
     float inShelf = mix(SHELF_SHADE.z, 1.0, smoothstep(SHELF_SHADE.x, SHELF_SHADE.y, p.z));
     lit *= inShelf; spec *= inShelf;
   }
@@ -3980,7 +3982,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const bookcase = (g: THREE.Object3D, lo: [number, number, number], hi: [number, number, number], seed: number, left: boolean): void => {
     const c = set.bookcase;
     const worn = left ? c.wornLeft : c.worn;
-    const light = left ? c.light : c.lightRight;
+    const light = left ? c.light * c.dressLeft.tone : c.lightRight;
     const top = hi[1] - c.board * 2;
     span(g, 'darkPaint', lo, [lo[0] + c.side, hi[1], hi[2]]);
     span(g, 'darkPaint', [hi[0] - c.side, lo[1], lo[2]], hi);
@@ -4062,10 +4064,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // its own shade of it.
     const bound = (colour: readonly number[], shade: number): number[] => colour.map((v, i) => (v + (worn[i]! - v) * c.toWorn) * light * (0.6 + 0.8 * shade));
     const binding = (pick: number, shade: number): number[] => bound(c.colours[Math.floor(pick * c.colours.length)]!, shade);
-    // A leaning or a lying book of the dressed case is one of the warm bindings (bookcase.dressRight.warm).
-    const warm = (pick: number, shade: number): number[] => bound(c.colours[c.dressRight.warm[Math.floor(pick * c.dressRight.warm.length)]!]!, shade);
-    // The right case's shelves are dressed by hand (bookcase.dressRight): runs of upright books, books leaning on
-    // a run, flat piles, and one picture frame, with the rest of a shelf left empty.
+    // A leaning or a lying book of a dressed case is one of that case's own few bindings (bookcase.dressRight.warm,
+    // bookcase.dressLeft.warm).
+    const warmOf = left ? c.dressLeft.warm : c.dressRight.warm;
+    const warm = (pick: number, shade: number): number[] => bound(c.colours[warmOf[Math.floor(pick * warmOf.length)]!]!, shade);
+    // Both cases' shelves are dressed by hand (bookcase.dressRight, bookcase.dressLeft): runs of upright books,
+    // books leaning on a run, flat piles, and in the right case one picture frame, with the rest of a shelf left
+    // empty. The left case's table names its own pieces and its own few bindings for a leaning or a lying book;
+    // the lean and the piles' measures are the right's.
     const frameAt: number[] = [];
     const frameNormal: number[] = [];
     const frameColour: number[] = [];
@@ -4082,7 +4088,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       let stood: [number, number][] = [];
       let leanedAt = -1;
       let leanedThick = 0;
-      for (const [what, much] of d.shelves[level] ?? []) {
+      for (const [what, much] of (left ? c.dressLeft.shelves : d.shelves)[level] ?? []) {
         if (what === 'skip') { x = Math.max(x, x0 + much * clear); stood = []; leanedAt = -1; continue; }
         if (what === 'run' || what === 'dark') {
           if (what === 'run') stood = [];
@@ -4179,23 +4185,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           span(g, 'darkPaint', [lo[0], floorAt - c.board, lo[2]], [hi[0], floorAt, hi[2] - BOARD_BACK - j.lipDeep]);
           span(g, 'darkPaint', [lo[0], floorAt - j.lip, hi[2] - BOARD_BACK - j.lipDeep], [hi[0], floorAt, hi[2] - BOARD_BACK]);
         }
-        dressed(level, floorAt);
-        continue;
       }
-      let x = lo[0] + c.side + 0.008;
-      for (let k = 0; x < hi[0] - c.side - 0.05; k++) {
-        const r = (i: number): number => hash01(seed * 31 + level, k, i);
-        if (r(0) < c.gaps) { x += 0.05 + 0.12 * r(1); continue; }
-        const thick = c.thick[0] + (c.thick[1] - c.thick[0]) * r(2);
-        const tall = (pitch - c.board) * (c.tall[0] + (c.tall[1] - c.tall[0]) * r(3));
-        const deep = c.deep[0] + (c.deep[1] - c.deep[0]) * r(4);
-        // A binding's colour: one of the seven, faded toward the one worn brown, and the whole so light.
-        const tint = c.colours[Math.floor(r(5) * c.colours.length)]!.map((v, i) => (v + (worn[i]! - v) * c.toWorn) * light);
-        const shade = 0.6 + 0.8 * r(6);
-        const front = hi[2] - 0.03 - 0.02 * r(7);
-        book([x, floorAt, front - deep], [x + thick, floorAt + tall, front], [tint[0] * shade, tint[1] * shade, tint[2] * shade]);
-        x += thick + 0.002;
-      }
+      dressed(level, floorAt);
     }
     // The frame's slabs come last in the books' mesh, after every book.
     at.push(...frameAt);

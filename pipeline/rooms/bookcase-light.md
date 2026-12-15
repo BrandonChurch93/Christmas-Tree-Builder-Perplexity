@@ -500,7 +500,7 @@ Reads after it (red unless three are given):
 The bands stand at 0.57, 0.35, 0.48. The right side board's inner face, which showed over about 40 columns
 before the stile, shows over about 30 now (about 821 to 850); the approved shows next to none of it.
 
-## The left case dressed (Dec 14, three drawings, as read; not yet committed in code)
+## The left case dressed (Dec 14, three drawings and one of the tone, as read)
 
 All reads at the hero's own lens, 1600 by 893, look=all, lamps 62, 8 bit means of 255 at true tone. The boxes
 are laid by hand on each picture; the approved's and ours are not the same places.
@@ -532,3 +532,33 @@ its clear breadth on (reckoned 0.74 before the first drawing; a pile laid at 0.7
 - What the numbers say of the level: ours' books stood under the approved's before the third came off them, and
   stand at about half of it now. What read loud beside the approved was the hue (red 1.8 to 1.9 times green on
   the approved's 1.4 to 1.5), not the level.
+
+### Kept: the third's table and set, the bindings at their own colours (tone 1)
+
+One render more, the third with `bookcase.dressLeft.tone` at 1, and no other thing changed. The books' fronts,
+same boxes (approved, third at 0.667, at 1):
+
+| shelf | approved | at 0.667 | at 1 | mean of three: approved, 0.667, 1 |
+| --- | --- | --- | --- | --- |
+| top | 28.3 19.2 11.9 | 16.9 9.1 5.3 | 23.9 13.9 8.5 | 19.8, 10.4, 15.4 |
+| third | 36.9 25.7 17.8 | 19.0 9.9 5.6 | 26.4 14.3 8.0 | 26.8, 11.5, 16.2 |
+| second | 31.1 22.5 13.7 | 27.0 14.9 9.6 | 36.7 21.5 14.7 | 22.4, 17.2, 24.3 |
+| lowest | 40.2 25.7 16.5 | 11.4 8.2 7.3 | 16.6 12.1 10.8 | 27.5, 9.0, 13.2 |
+
+- Read channel by channel, the second shelf's red stands 5.6 over the approved's at 1. Read in the mean of
+  three channels, as the hues differ, each shelf stands nearer at 1 and the second stands 1.9 over. The lead
+  ruled by the mean (decision 420): the tone is 1. The red on the second shelf is the bindings' hue and is not
+  mended here.
+- The backs do not move with the tone: 12.3 10.7 10.7 on the second shelf, 8.3 7.8 7.9 on the lowest. Fronts
+  over back, means of three: second 24.3 over 11.2, lowest 13.2 over 8.0 (at 0.667: 17.2 over 11.2, 9.0 over
+  8.0).
+- Lamps out, the crop opened beside S1-out at both tones: no book glows.
+- First against the third inside columns 0 to 330: 71,163 pixels moved, all in columns 0 to 306 and rows 0 to
+  501 (the shelves' own outline); 0 in columns 307 to 330 (the stones' edge); 0 in rows 502 to 892 (the
+  cupboard, the boards).
+- The mesh as kept: 8928 corners, 248 books, 5 leaning and 19 lying in six piles; red over green
+  1.3636382276735817. The right case's books: 3924 corners, the same sum as before.
+- Low: the hero drawn once at Low at 0.667 and opened whole: the case reads, nothing in it is black. Not drawn
+  again at 1. Medium was not drawn. The closest view was not drawn.
+- Left for later, on the lead's list: the bindings' hue, the dark bindings on the lowest shelf, the light on
+  the two lower shelves (the lowest still 14.3 under the approved's in the mean).

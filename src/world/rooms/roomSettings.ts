@@ -1176,6 +1176,26 @@ export const roomSettings = {
         pile: { long: [0.2, 0.25] as [number, number], deep: 0.15 },
         frame: { wide: 0.17, tall: 0.22, rim: 0.022, thick: 0.018, behind: 0.02, back: 8, wood: [0.06, 0.04, 0.022] as Rgb, mount: [0.3, 0.26, 0.19] as Rgb, print: [0.12, 0.1, 0.075] as Rgb },
       },
+      /** The left case's shelves as they are dressed, by the same pieces as the right's (dressRight says what a
+       * piece is, and its lean and its piles' measures serve here too): the approved room's
+       * left case stands in groups with open shelf between them, three books lying under a run's foot on its two
+       * lower shelves and its two upper shelves nearly full, where ours stood packed book by book from end to end.
+       * The first view sees the right quarter of the case's breadth only (from about 0.74 on), and that quarter is
+       * laid as the approved room's is; the rest is laid in the same manner, since a visitor who turns sees it.
+       * warm: which of the bindings' colours a leaning or a lying book takes here (the brown, the two tans, the
+       * dark grey and a green: the approved room's left piles are brown, tan and a grey green, and none is red).
+       * tone: the share of their own colours the left case's bindings stand at. It is 1, their own colours: at a
+       * third down (0.667) the lowest shelf's books hardly parted from the case's back in the first view. */
+      dressLeft: {
+        shelves: [
+          [['run', 0.2], ['lean', 2], ['skip', 0.34], ['pile', 4], ['run', 0.62], ['skip', 0.72], ['pile', 3], ['run', 0.97]],
+          [['run', 0.12], ['pile', 3], ['skip', 0.3], ['run', 0.56], ['lean', 1], ['skip', 0.66], ['run', 0.765], ['lean', 1], ['skip', 0.805], ['pile', 3], ['run', 0.985]],
+          [['run', 0.3], ['lean', 1], ['pile', 3], ['skip', 0.5], ['run', 0.97]],
+          [['pile', 3], ['run', 0.44], ['skip', 0.5], ['run', 0.985]],
+        ] as readonly (readonly (readonly ['run' | 'lean' | 'pile' | 'skip', number])[])[],
+        warm: [1, 2, 6, 5, 3] as readonly number[],
+        tone: 1,
+      },
     },
     /** The window's panes, counted in the approved room: so many across, so many rows (half of them in each of
      * the two sashes), and how tall the meeting rail between the sashes is, metres. */

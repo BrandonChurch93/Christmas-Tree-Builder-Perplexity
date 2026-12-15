@@ -1516,8 +1516,11 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(livingText).toContain('if (uBaked > 0.5 && (uKind == 4 || uKind == 11) && p.x < uCase.x && p.z < uCase.y) {');
     expect(livingText).toContain('vec3 d = vec3(0.0, p.y, uCase.z) - uRegAt[3];');
     expect(livingText).toContain('+ q * q * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * uCase.w;');
-    // One block and no more: the right case keeps the rule until its own row.
-    expect([...livingText.matchAll(/p\.x < uCase\.x && p\.z < uCase\.y/g)].length).toBe(2);
+    // One block and no more: the right case keeps the rule until its own row. The left case's box is asked three
+    // times in the text: for its paint, for this block, and for the fall of light into a shelf (2 before the
+    // left case was dressed; the fall is the right case's own rule and no second block of this one).
+    expect([...livingText.matchAll(/p\.x < uCase\.x && p\.z < uCase\.y/g)].length).toBe(3);
+    expect([...livingText.matchAll(/uBaked > 0\.5 && \(uKind == 4 \|\| uKind == 11\) && p\.x < uCase\.x && p\.z < uCase\.y/g)].length).toBe(1);
     const plan = roomPlan('living');
     const box = plan.boxes.find((b) => b.name === 'bookshelf left')!;
     const room = buildLivingRoom(plan);
@@ -1645,8 +1648,28 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const room = buildLivingRoom(plan);
     const right = room.group.getObjectByName('bookshelf right (stand-in)')!;
     const left = room.group.getObjectByName('bookshelf left (stand-in)')!;
-    // The left case is not dressed: its books stand to the byte as they stood (corners, where they are, and
-    // their red beside their green), and it holds no frame.
+    // The left case is dressed by a table of its own (bookcase.dressLeft), by the right's pieces: groups with open
+    // shelf between them, leaning books and lying piles. The first view sees its right quarter, laid as the
+    // approved room's: a pile and a run on the lowest shelf; a run, a leaning book, a pile and a run on the
+    // second; the two upper nearly full. Restated once with the kept drawing (packed before: 9432 corners,
+    // -101230.58755838871, red over green 1.3833516364596161, no lying book). It holds no frame and no dark row.
+    const dl = c.dressLeft;
+    expect(dl.shelves).toEqual([
+      [['run', 0.2], ['lean', 2], ['skip', 0.34], ['pile', 4], ['run', 0.62], ['skip', 0.72], ['pile', 3], ['run', 0.97]],
+      [['run', 0.12], ['pile', 3], ['skip', 0.3], ['run', 0.56], ['lean', 1], ['skip', 0.66], ['run', 0.765], ['lean', 1], ['skip', 0.805], ['pile', 3], ['run', 0.985]],
+      [['run', 0.3], ['lean', 1], ['pile', 3], ['skip', 0.5], ['run', 0.97]],
+      [['pile', 3], ['run', 0.44], ['skip', 0.5], ['run', 0.985]],
+    ]);
+    expect(dl.shelves.length).toBe(c.shelves);
+    // A leaning or a lying book of the left case takes one of its own few bindings, none of them red: with the
+    // right's warm five the left's red over green stood 1.4270, over the bar of the right's less 0.2.
+    expect(dl.warm).toEqual([1, 2, 6, 5, 3]);
+    // The left's bindings stand at their own colours. A third down (0.667) was drawn too: there the lowest
+    // shelf's fronts stood at 9.0 of 255 on a back of 8.0 (means of three channels at the first view) and hardly
+    // parted from it; at 1 they stand at 13.2 on 8.0, and each shelf's mean stands nearer the approved room's.
+    // Named with it: on the second shelf the fronts' red stands 36.7 on the approved room's 31.1, which is the
+    // bindings' hue and is not mended here.
+    expect(dl.tone).toBe(1);
     const books = (stand: THREE.Object3D): THREE.BufferGeometry => (stand.getObjectByName('books') as THREE.Mesh).geometry;
     const sums = (g: THREE.BufferGeometry): [number, number, number] => {
       const at = g.getAttribute('position');
@@ -1658,11 +1681,34 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       return [at.count, where, red / green];
     };
     const [leftCorners, leftWhere, leftHue] = sums(books(left));
-    expect(leftCorners).toBe(9432);
-    expect(leftWhere).toBeCloseTo(-101230.58755838871, 6);
-    expect(leftHue).toBeCloseTo(1.3833516364596161, 12);
-    const leftMeasure = books(left).getAttribute('uv');
-    for (let i = 0; i < leftMeasure.count; i++) expect(leftMeasure.getY(i)).toBeGreaterThanOrEqual(0);
+    expect(leftCorners).toBe(8928);
+    expect(leftWhere).toBeCloseTo(-91770.46058428288, 6);
+    expect(leftHue).toBeCloseTo(1.3636382276735817, 12);
+    {
+      const g = books(left);
+      const at = g.getAttribute('position');
+      const normal = g.getAttribute('normal');
+      const measure = g.getAttribute('uv');
+      const leftBox = plan.boxes.find((b) => b.name === 'bookshelf left')!;
+      let leaning = 0;
+      let lying = 0;
+      for (let b = 0; b < at.count; b += 36) {
+        let turned = false;
+        for (let i = b; i < b + 36; i++) if (Math.abs(normal.getY(i)) > 0.05 && Math.abs(normal.getY(i)) < 0.99) turned = true;
+        if (turned) leaning++;
+        if (measure.getY(b) < -0.5) lying++;
+      }
+      // 248 books, five of them leaning and nineteen lying in six piles; no frame's mark (-3) among them.
+      expect(at.count / 36).toBe(248);
+      expect(leaning).toBe(5);
+      expect(lying).toBe(19);
+      for (let i = 0; i < at.count; i++) {
+        expect(measure.getY(i)).toBeGreaterThanOrEqual(-2);
+        expect(at.getY(i)).toBeGreaterThan(c.cupboard - 1e-6);
+        expect(at.getY(i)).toBeLessThan(leftBox.size[1]);
+        expect(normal.getX(i) * normal.getX(i) + normal.getY(i) * normal.getY(i) + normal.getZ(i) * normal.getZ(i)).toBeCloseTo(1, 6);
+      }
+    }
     // The right case: fewer books than packed (140 before), three of them leaning, ten lying in three piles,
     // three in the dark cloth, each book 36 corners.
     const g = books(right);
@@ -1714,6 +1760,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(c.insideRight).toEqual({ from: 0.06, to: 0.3, share: 0.55 });
     expect(livingText).toContain('float inShelf = mix(SHELF_SHADE.z, 1.0, smoothstep(SHELF_SHADE.x, SHELF_SHADE.y, p.z));');
     expect(livingText).toContain('lit *= inShelf; spec *= inShelf;');
+    // The left case takes the same fall with the same three numbers since its shelves stand in groups: an open
+    // stretch showed its back panel lighter than the books beside it (24.9 22.4 22.5 of 255 at the hero lens on
+    // the approved's 8.5 9.7 8.2; 12.3 10.7 10.7 with the fall). One condition, no uniform and no constant more.
+    expect(livingText).toContain('if ((uKind == 4 || uKind == 11) && ((p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z) || (p.x < uCase.x && p.z < uCase.y))) {');
     // THE FRONT (the lead's decisions 342 and 345): the right case's front faces over the cupboard stand
     // lighter by height, the paint's own value, 1 at the cupboard's top; the boards' fronts lighter again, by
     // no more than 1.3 times the sides'. THE AIM, lit, hero lens: the right stile's red within 5 of the
@@ -1745,7 +1795,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
   it('gives the right bookcase face stiles, taller board fronts and a crown, in its one mesh of paint', () => {
     // Measured on the approved room at the hero lens, 1600 wide: its stile reads 9 columns where ours read 4,
     // a board's front 9 rows where ours read 6, its head with the crown 43 rows where ours read 13. As built
-    // ours read 9 columns, 9 to 10 rows and 40 rows. The right case alone; the left case stands to the byte.
+    // ours read 9 columns, 9 to 10 rows and 40 rows. The right case alone; the left case's paint and knobs stand to the byte.
     const c = roomSettings.living.bookcase;
     const j = c.joineryRight;
     expect(j).toEqual({ stile: 0.068, stileDeep: 0.02, lip: 0.045, lipDeep: 0.012, crown: { under: 0.045, steps: [[-0.015, 0.012], [0.02, 0.03], [0.06, 0.05]] } });
@@ -1782,9 +1832,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(corners).toBe(648 + 9 * 36);
     expect(top).toBeCloseTo(box.size[1] + over, 6);
     expect(room.drawCalls).toBe(54);
-    // The left case, each of its three meshes, as it stood before the joinery.
+    // The left case, each of its three meshes: its paint and its knobs as they stood before the joinery, its
+    // books as dressed (9432 and -101230.58755838871 while they stood packed).
     expect(sums('bookshelf left', 'darkPaint').slice(0, 2)).toEqual([1368, -20417.543882489204]);
-    expect(sums('bookshelf left', 'books').slice(0, 2)).toEqual([9432, -101230.58755838871]);
+    expect(sums('bookshelf left', 'books').slice(0, 2)).toEqual([8928, -91770.46058428288]);
     expect(sums('bookshelf left', 'cupboard knobs').slice(0, 2)).toEqual([10584, -146138.57904410362]);
     room.dispose();
   });
