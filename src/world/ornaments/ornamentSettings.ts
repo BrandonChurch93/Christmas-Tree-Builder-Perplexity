@@ -29,6 +29,28 @@ export function realOrnamentsOn(): boolean {
   return ornamentsFromAddress(lookSearch());
 }
 
+// The deal's own word (decision (367), point 3). A theme's ornaments are dealt on the real fir's outer places
+// (src/scenes/placing.ts, dealTree) unless the search the page reads its look from says -deal; the word is on
+// without being named. A test or a tool sets it by setDealLook; null hands the choice back.
+let dealAsked: boolean | null = null;
+
+/** Switches the deal on or off by hand; null hands the choice back to the search the page reads its look from. */
+export function setDealLook(on: boolean | null): void {
+  dealAsked = on;
+}
+
+/** Whether an address leaves the deal on: every address but one whose look word holds -deal. */
+export function dealFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-deal');
+}
+
+/** True while a theme's ornaments are dealt on the outer places of a tree that knows the air before its places. */
+export function dealOn(): boolean {
+  if (dealAsked !== null) return dealAsked;
+  return dealFromAddress(lookSearch());
+}
+
 export const ornamentSettings = {
   /**
    * What is built today, one list for the fir and the door (the lead's ruling of 10:30 AM MT, Dec 13): each row a

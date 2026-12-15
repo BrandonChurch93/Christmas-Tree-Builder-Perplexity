@@ -12,7 +12,8 @@ import { familyOf, hangOrnament, removeOrnament, type Catalogue, type Design, ty
 import * as exact from '../core/exact';
 import { hash01 } from '../core/random';
 import { wireNear, WIRE_WIDTH, type Strand } from '../world/lights/strand';
-import { hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
+import { HANG_BEFORE_FLOATS, hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
+import { dealOn } from '../world/ornaments/ornamentSettings';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
 import type { laidAsked } from '../world/trim/beadRest';
 import { garlandNearOf } from '../world/trim/build';
@@ -223,6 +224,9 @@ export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, orname
   const n = tree.hangCount;
   const out: Ornament[] = [];
   if (n === 0 || kinds.length === 0 || count <= 0) return out;
+  // A fill of several kinds on a bare tree is a theme's (src/scenes/themes.ts is the one caller that asks it; a
+  // visitor's press hangs one kind): where the tree knows the air before its places, it is dealt on the outer ones.
+  if (ornaments.length === 0 && kinds.length > 1 && tree.hangBefore && dealOn()) return dealTree(tree, around, cat, kinds, count, seed);
   const sizes = cat.ornamentSizes;
   const spaces: OrnamentSpace[] = [];
   /** Hang points that carry an ornament. */
@@ -266,6 +270,159 @@ export function fillTree(tree: GrownTree, around: Around, cat: Catalogue, orname
       out.push(o);
     }
   }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * The deal's numbers (decision (367), point 3). A first reading, open to tuning.
+ * rungs: the most shoots that may stand before a ball on the level line straight out from the trunk, for each rung
+ * of the deal's ladder (0 is free air; the fir counts them, GrownTree.hangBefore). A place on no rung is not dealt.
+ * weigh: how far from what hangs a place of each rung counts: a place of a lower rung is taken only where the free
+ * air leaves a hole, so the tree is dressed evenly all round and not only where its free places stand thick.
+ * bands: the bands of the height in each of which the colours take turns round the tree.
+ * even, over: the fir's places stand thickest on its lowest boughs, and a deal by distance alone hangs a fringe
+ * along the tree's foot. The height between the lowest and the highest place is cut in `even` bands; a band takes
+ * its share of the count as the side of a cone has it (as wide as the tree is there) and `over` more, and no more.
+ */
+export const DEAL = { rungs: [0, 2], weigh: [1, 0.6], bands: 3, even: 8, over: 1 } as const;
+
+/**
+ * The kinds in the order they are dealt in: the colours take turns, like colours as far apart in the round as can
+ * be. The colour with the most kinds is set first, its kinds at even steps; each next colour takes even steps of
+ * what is left. Returns places in `kinds`.
+ */
+export function dealOrder(kinds: readonly Kind[]): number[] {
+  const groups = new Map<string, number[]>();
+  kinds.forEach((kind, k) => groups.set(kind.colour, [...(groups.get(kind.colour) ?? []), k]));
+  const order = new Array<number>(kinds.length).fill(-1);
+  let free = kinds.map((_, slot) => slot);
+  for (const group of [...groups.values()].sort((a, b) => b.length - a.length || a[0]! - b[0]!)) {
+    const take = group.map((_, j) => free[Math.floor((j * free.length) / group.length)]!);
+    group.forEach((k, j) => (order[take[j]!] = k));
+    free = free.filter((slot) => !take.includes(slot));
+  }
+  return order;
+}
+
+/**
+ * A theme's ornaments dealt on a bare tree that knows the air before its places (decision (367), point 3): the
+ * outer places first, evenly all round the tree, each colour evenly by height. The same tree, kinds, count and
+ * seed give the same deal every time, and no lens is asked: the turned tree stands the same.
+ *
+ * THE PLACES. A place is dealt where every kind of the theme hangs with no more shoots before it than a rung of
+ * the ladder allows (DEAL.rungs) and in nothing's way, each kind at its graded size or, where that size has shoots
+ * before it and a smaller one has not, as many steps smaller; never smaller than one step under the kind's own
+ * size, the smallest the grading itself hangs. The lowest rung is taken first for a place, then the fewest steps
+ * down. The places are then taken as "Fill tree" takes them, each the one farthest from all that hangs, a lower
+ * rung's place counting nearer by its weight; none touches another whichever kinds the two carry.
+ *
+ * THE KINDS. Every dealt place takes any kind, so the kinds are dealt after the places: the height between the
+ * lowest and the highest dealt place is cut in bands (DEAL.bands), and in each band the kinds take turns round the
+ * tree in the order of dealOrder, one count running on from band to band. So in any band, seen from any side,
+ * each colour has its share of the ornaments in sight, within one.
+ *
+ * Where the ladder's places end before the count, the rest is hung by the fill rule, between what is dealt.
+ */
+export function dealTree(tree: GrownTree, around: Around, cat: Catalogue, kinds: readonly Kind[], count: number, seed: number): Ornament[] {
+  const n = tree.hangCount;
+  const before = tree.hangBefore;
+  const most = Math.min(count, cat.ornamentMax);
+  if (n === 0 || kinds.length === 0 || most <= 0 || !before) return [];
+  const sizes = cat.ornamentSizes;
+  /** The shoots before a ball of a size at a place; wood before it counts as past every rung. */
+  const shoots = (at: number, size: string): number => {
+    const k = sizes.indexOf(size);
+    if (k < 0 || (k + 1) * 2 > HANG_BEFORE_FLOATS) return Infinity;
+    return before[at * HANG_BEFORE_FLOATS + k * 2 + 1] ? Infinity : before[at * HANG_BEFORE_FLOATS + k * 2]!;
+  };
+  /** The size of a kind at a place, `down` steps under its graded size and never under one step below its own. */
+  const sizeAt = (at: number, kind: Kind, down: number): string => {
+    const own = sizes.indexOf(kind.size);
+    if (own < 0) return kind.size;
+    return sizes[Math.max(sizes.indexOf(gradedSize(tree, at, kind.size, sizes)) - down, Math.max(0, own - 1), 0)]!;
+  };
+  // Each place's rung and its steps down, or no rung at all.
+  const rung = new Int8Array(n).fill(-1);
+  const down = new Uint8Array(n);
+  const room: (OrnamentSpace | null)[] = new Array<OrnamentSpace | null>(n).fill(null);
+  for (let at = 0; at < n; at += 1) {
+    for (let r = 0; r < DEAL.rungs.length && rung[at]! < 0; r += 1) {
+      for (let d = 0; d < sizes.length && rung[at]! < 0; d += 1) {
+        // A step down that changes no kind's size is the step before it: not asked twice.
+        if (d > 0 && kinds.every((kind) => sizeAt(at, kind, d) === sizeAt(at, kind, d - 1))) break;
+        if (!kinds.every((kind) => shoots(at, sizeAt(at, kind, d)) <= DEAL.rungs[r]! && !inTheWay(tree, around, cat, { at, design: kind.design, size: sizeAt(at, kind, d) }))) continue;
+        rung[at] = r;
+        down[at] = d;
+      }
+    }
+    if (rung[at]! < 0) continue;
+    // The room the place takes whichever kind it carries: as wide as the widest, as deep as the deepest.
+    const all = kinds.map((kind) => spaceOf(tree, { at, design: kind.design, size: sizeAt(at, kind, down[at]!) }, cat));
+    room[at] = { ...all[0]!, bottom: Math.min(...all.map((s) => s.bottom)), radius: Math.max(...all.map((s) => s.radius)) };
+  }
+  // The places, as the fill takes them: the farthest from all that hangs, a lower rung counting nearer.
+  const near = new Float64Array(n).fill(Infinity);
+  const blocked = new Uint8Array(n);
+  const dealt: number[] = [];
+  // Each band of the height and the most it takes: its share of a cone's side from the lowest place to the tip.
+  let foot = Infinity;
+  let head = -Infinity;
+  for (let at = 0; at < n; at += 1) {
+    const y = hangPoint(tree, at).y;
+    foot = Math.min(foot, y);
+    head = Math.max(head, y);
+  }
+  const evenOf = (at: number): number => (head > foot ? Math.min(DEAL.even - 1, Math.floor(((hangPoint(tree, at).y - foot) / (head - foot)) * DEAL.even)) : 0);
+  const wide = Array.from({ length: DEAL.even }, (_, b) => Math.max(0, Math.max(tree.height, head) - (foot + ((b + 0.5) / DEAL.even) * (head - foot))));
+  const all = wide.reduce((sum, w) => sum + w, 0);
+  const cap = wide.map((w) => Math.round((most * w) / (all || 1)) + DEAL.over);
+  const held = new Array<number>(DEAL.even).fill(0);
+  const first = Math.floor(hash01(seed, 0, n) * n);
+  while (dealt.length < most) {
+    let best = -1;
+    let bestBy = -1;
+    for (let k = 0; k < n; k += 1) {
+      const i = (first + k) % n;
+      if (blocked[i] || rung[i]! < 0 || held[evenOf(i)]! >= cap[evenOf(i)]!) continue;
+      // On a bare tree every place is as far as any: the seed picks where to begin, on the highest rung there is.
+      const by = (near[i] === Infinity ? 1e9 : near[i]!) * DEAL.weigh[rung[i]!]!;
+      if (by > bestBy) {
+        best = i;
+        bestBy = by;
+      }
+    }
+    if (best < 0) break;
+    blocked[best] = 1;
+    if (dealt.some((at) => touching(room[best]!, room[at]!))) continue;
+    dealt.push(best);
+    held[evenOf(best)]! += 1;
+    const p = hangPoint(tree, best);
+    for (let i = 0; i < n; i += 1) {
+      const q = hangPoint(tree, i);
+      const d = exact.hypot(q.x - p.x, q.y - p.y, q.z - p.z);
+      if (d < near[i]!) near[i] = d;
+    }
+  }
+  // The kinds: band by band from the foot up, round the tree in each, one count running on.
+  const heights = dealt.map((at) => hangPoint(tree, at).y);
+  const low = Math.min(...heights);
+  const high = Math.max(...heights);
+  const bandOf = (y: number): number => (high > low ? Math.min(DEAL.bands - 1, Math.floor(((y - low) / (high - low)) * DEAL.bands)) : 0);
+  const roundOf = (at: number): number => {
+    const p = hangPoint(tree, at);
+    const round = exact.hypot(p.x, p.z) > 1e-9 ? exact.atan2(p.x, p.z) : 0;
+    return round < 0 ? round + 2 * Math.PI : round;
+  };
+  const walk = dealt
+    .map((at) => ({ at, band: bandOf(hangPoint(tree, at).y), round: roundOf(at) }))
+    .sort((a, b) => a.band - b.band || a.round - b.round || a.at - b.at);
+  const order = dealOrder(kinds);
+  const out: Ornament[] = walk.map(({ at }, j) => {
+    const kind = kinds[order[j % order.length]!]!;
+    return { ...kind, at, size: sizeAt(at, kind, down[at]!) };
+  });
+  // Where the ladder's places end short of the count, the fill rule hangs the rest between them, its own way.
+  if (out.length < most) out.push(...fillTree(tree, around, cat, out, kinds, most - out.length, seed));
   return out.sort((a, b) => a.at - b.at);
 }
 
