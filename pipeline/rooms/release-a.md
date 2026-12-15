@@ -171,12 +171,14 @@ Drafted in the morning on agent/rooms-stone and read again at 4:30 PM MT. The li
 at 7a74646; each point below says what no longer stands and how the new claim is known. Heads: agent/rooms-plan
 holds source to 896b23f (the beam); agent/rooms-stone holds the mortar at cdfe9ec, which rides the 46th cut by
 the lead's word (Decision (554)); agent/rooms-brick holds the firebrick's colour at c657761, which rides the
-last cut at head e12a339 by the lead's word (Decision (560)); agent/rooms-flame holds notes only.
+last cut by the lead's word (Decision (560)); agent/rooms-flame holds notes only; agent/rooms-grate stands on
+all of these (MEASURED by git) and holds the grate's front at 578660c, which rides the last cut at head
+c6996b9 or a later head of notes alone, by the lead's word (Decision (580)).
 
 What moved since 7a74646, in order: the lamps' pool on the ceiling (341d300), the flame's white body (7a93b7a),
 the fir on the mantel (151bcc2, 9037ce5), the greens' share of light (00f0242), the stone under the candles
 (8f78141), the beam (896b23f), the mortar (386b3a1, cdfe9ec on agent/rooms-stone), the firebrick's colour (c657761 on
-agent/rooms-brick).
+agent/rooms-brick), the grate's front (f186e8d, 578660c on agent/rooms-grate).
 
 - Point 1, the chimney's stone. "Darker and wider joints" was half wrong: the joints were dark, not wide. READ
   at the hero lens on Dec 15 (stone-edge.md): the approved room's band of mortar is broader than ours (8 to 12
@@ -212,15 +214,19 @@ agent/rooms-brick).
   more upright outline, and none held the lead's two bars (the share never under 12%, upright never over
   0.52) with a gain. The flame's text stands as at 7a93b7a. NOT REACHED: clefts and parted flames, a crown
   that moves; they ask the tongues' pinned breadth and ground, not one factor.
-  The grate's front (grate-front.md; f186e8d rides the last cut by Decision (577); 578660c rides only on the
-  lead's word after sheet 606). The seven upright posts on the bars' ends, which read as a fence and stood up
-  to 17.4 mm inside the front log, are gone: each bar's end turns up and forward in a curve. At f186e8d seven
-  ends, at 578660c five heavier ones in a longer sweep, their tips 0.13 m before the mouth's plane, on the slab.
-  MEASURED: no new draw; the grate's mesh 240 triangles to 660 (f186e8d) or 612 (578660c); no bar's end stands
-  through a log or a coal. DEBTS, by name: THE IRON'S WARMTH FROM THE COALS (the approved's iron is a warm dark
-  brown, 0.0158 0.0041 0.0017 in its darkest third; ours a neutral black, 0.0055 0.0048 0.0054; no row before
-  the release, by Decision (577) 7); the curve is drawn in straight pieces and reads as a slant with a slight
-  bend, not a round hook.
+  The grate's front (578660c, riding the last cut by Decision (580); grate-front.md). "A row of square upright
+  tips" no longer stands. The seven upright posts on the bars' ends, which stood up to 17.4 mm inside the front
+  log, are gone: five bars for seven, each end turned up and forward in a curve of four round leaning pieces,
+  the tips 0.13 m before the mouth's plane, on the slab. MEASURED: no new draw; the grate's mesh 240 triangles
+  to 612; no bar's end stands through a log or a coal; the same iron at High, Medium and Low. By the lead's eye
+  on sheet 606: five heavier ends in a longer sweep read as a grate and no longer as a rake, lit and lamps out.
+  DEBTS, by name (Decision (580) 5): THE IRON'S WARMTH FROM THE COALS (the approved's iron is a warm dark brown,
+  0.0158 0.0041 0.0017 in its darkest third; ours a flat neutral black, 0.0055 0.0048 0.0054; it asks a row,
+  none before the release); THE END'S CURVE IN STRAIGHT PIECES (each end reads as a straight slant with a
+  slight bend where the approved's is a round hook); THE 0.44 MM TO THE NEAREST LOG (clear, by the test's
+  measure, and thin). Beside it and not moved: the coals read as bright orange grains where the approved has a
+  darker red bed with small points (the lead's eye on 606), and the front log's near end overhangs the grate's
+  end, since the grate stands to one side of the logs.
 - Point 3, the mantel. The fir was drawn again (9037ce5: a fuller body, higher ends, a longer right tail) and
   takes its light by how open each shoot stands (00f0242). MEASURED at the hero lens, green dots under 0.2,
   ours on the approved: the middle 0.0075 on 0.0077; the upper tenth 0.0170 on 0.0192 (it was 0.0115). So
