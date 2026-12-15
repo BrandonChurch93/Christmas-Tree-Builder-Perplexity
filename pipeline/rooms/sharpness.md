@@ -101,3 +101,17 @@ closest, looking up: camera -0.15, 2.30, 0.89 looks at -0.15, 2.46, 0.00, lens 3
 
 Not read: which level a dense screen is given, the page's own smoothing of edges and its finish, closeness between
 0 and 1, upright windows.
+
+## What larger files would cost (Decision (362) 4, no work done, Dec 14)
+
+The boards at 2048 for High alone. On the card two files of 2048 with their smaller levels are about 44.7 MB
+against 11.2 MB (4 bytes a pixel and a third more for the levels; no file compressed for the card is made), so
+about 33.5 MB more. Download: the 1024 pair is 269 KB; a 2048 pair is about 1.0 MB. It gives 1205 texels a metre:
+1.35 nearest at the first view, 0.89 at the middle and 0.49 nearest looking down at the closest view, still under 1
+there. The grain by rule (boardsMap.fine) already stands in where the file is spread, for no megabytes.
+
+The baked light at 1024. On the card four sheets are about 16.8 MB against 4.2 MB. Download: 236 KB now, about
+0.9 MB. The bake is made at 1024 and the pack halves it; the masters kept on the build machine are not the whole
+set, so it needs bakes again. One texel would still lie over 17 to 30 pixels at the closest view looking up, and
+the unhalved master carries more grain. Two smoother readings of the 512 sheets were named in its place: a smooth
+curve between texels on the ceiling, or a harder smoothing of the ceiling's own piece in the pack. Neither is built.
