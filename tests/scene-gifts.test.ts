@@ -10,7 +10,7 @@ import { themeDesign } from '../src/scenes/themes';
 import { aroundFor, aroundKey, treeOf } from '../src/scenes/trees';
 import { photoWholeOf, wholeRings } from '../src/scenes/whole';
 import type { GrownTree } from '../src/world/tree/grow';
-import { familyOf } from '../src/app/design';
+import { familyOf, themeOrnamentCount } from '../src/app/design';
 import { ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { laidAsked, restedBeads } from '../src/world/trim/beadRest';
 import { giftsStanding } from '../src/world/trim/build';
@@ -154,7 +154,9 @@ describe('the garland in the scene (rows 119 and 123)', () => {
     expect(bare).not.toBe(drawn);
     // The test's own sum, not the rule's: each ball's glass against each big bead as it rests.
     const B = trimSettings.beads;
-    expect(d.ornaments.length).toBe(48);
+    // The theme's own count (decision (301): read from the design's theme, not written here).
+    expect(d.ornaments.length).toBeGreaterThan(0);
+    expect(d.ornaments.length).toBe(themeOrnamentCount(config.defaults.theme, cat));
     let big = 0;
     let nearest = Infinity;
     for (const o of d.ornaments) {

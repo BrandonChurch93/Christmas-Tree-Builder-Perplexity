@@ -9,6 +9,7 @@ import { HERO_ASPECT, frameTree, type FramedCamera } from '../src/scenes/framing
 import { pickAt, placeOf, type Sight } from '../src/scenes/pointing';
 import { firstView } from '../src/scenes/themes';
 import { treeOf } from '../src/scenes/trees';
+import { photoWholeOf } from '../src/scenes/whole';
 import { LENS_INSIDE_LEFT_WALL, insideLeftWall, stepInsideLeftWall } from '../src/scenes/walls';
 import { ROOM_SIZE, inPlan, roomPlan, roomTurn } from '../src/world/rooms/plan';
 
@@ -46,16 +47,40 @@ const views = (): View[] => {
   return out;
 };
 const ALL = views();
+/**
+ * The same views with the lens 0.46 m to the left, as level and as square as they were. Since the hero's share
+ * was raised (the lead's ruling of 10:46 AM MT, Dec 14) the page's lens stands nearer the tree and so farther from the
+ * left wall, and none of its frames comes within 0.05 m of the wall's line: at the share of 0.7, 161 of them did, 44
+ * of them behind it. The rule is kept for a frame that would, and is tried here on these.
+ */
+const LEFT = 0.46;
+const OUT: View[] = ALL.map((v) => ({
+  ...v,
+  name: `${v.name}, ${LEFT} m left`,
+  camera: { ...v.camera, position: [v.camera.position[0] - LEFT, v.camera.position[1], v.camera.position[2]], target: [v.camera.target[0] - LEFT, v.camera.target[1], v.camera.target[2]] },
+}));
 
 describe('the page\'s lens and the left wall', () => {
   it('stands 0.05 m inside the left wall\'s line in each of the 5,200 views of each room, the film\'s own number', () => {
     expect(LENS_INSIDE_LEFT_WALL).toBe(0.05);
     expect(ALL.length).toBe(5200);
+    // The page's own frames: every one stands inside by more than the rule asks, in every room, and none is moved.
+    for (const room of ROOMS) {
+      const plan = roomPlan(room);
+      let least = Infinity;
+      for (const v of ALL) {
+        least = Math.min(least, inPlan(plan, v.camera.position)[0]);
+        expect(stepInsideLeftWall(plan, v.camera, v.aspect), `${room} ${v.name}`).toBe(v.camera);
+      }
+      // Living room: the nearest is the 7.5 ft tree at 844 by 390, level and not closer, 0.288 m inside.
+      if (room === 'living') expect(least).toBeCloseTo(0.2881, 3);
+      else expect(least, room).toBeGreaterThan(2);
+    }
     const before: Record<string, { behind: number; near: number; least: number; step: number }> = {};
     for (const room of ROOMS) {
       const plan = roomPlan(room);
       const tally = { behind: 0, near: 0, least: Infinity, step: 0 };
-      for (const v of ALL) {
+      for (const v of OUT) {
         const was = inPlan(plan, v.camera.position)[0];
         if (was < 0) tally.behind += 1;
         if (was < LENS_INSIDE_LEFT_WALL) tally.near += 1;
@@ -75,17 +100,17 @@ describe('the page\'s lens and the left wall', () => {
       }
       before[room] = tally;
     }
-    // What the frames ask for before the step. Living room: 44 views stand behind the wall's line (the lens in the
-    // wall's body), 161 nearer than 0.05 m, the least 2.1 cm behind it, and the longest step is 10.5 cm. The other two
-    // rooms are not turned as far and their lenses stand metres inside: nothing is moved there.
-    expect(before.living!.behind).toBe(44);
-    expect(before.living!.near).toBe(161);
-    expect(before.living!.least).toBeCloseTo(-0.0211, 3);
-    expect(before.living!.step).toBeCloseTo(0.1053, 3);
+    // What the frames set 0.46 m left ask for before the step. Living room: 48 views stand behind the
+    // wall's line (the lens in the wall's body), 172 nearer than 0.05 m, the least 2.3 cm behind it, and the longest
+    // step is 10.8 cm. The other two rooms are not turned as far and their lenses stand metres inside: nothing is moved there.
+    expect(before.living!.behind).toBe(48);
+    expect(before.living!.near).toBe(172);
+    expect(before.living!.least).toBeCloseTo(-0.0226, 3);
+    expect(before.living!.step).toBeCloseTo(0.1075, 3);
     expect(before.living!.step).toBeCloseTo((LENS_INSIDE_LEFT_WALL - before.living!.least) / roomTurn(roomPlan('living')).cos, 9);
     for (const room of ['cabin', 'studio'] as const) {
       expect(before[room]!.near, room).toBe(0);
-      expect(before[room]!.least, room).toBeGreaterThan(2);
+      expect(before[room]!.least, room).toBeGreaterThan(1.5);
     }
   });
 
@@ -94,7 +119,7 @@ describe('the page\'s lens and the left wall', () => {
     let across = 0;
     let down = 0;
     let moved = 0;
-    for (const v of ALL) {
+    for (const v of OUT) {
       const held = stepInsideLeftWall(plan, v.camera, v.aspect);
       if (held === v.camera) continue;
       moved += 1;
@@ -119,32 +144,34 @@ describe('the page\'s lens and the left wall', () => {
         expect(b.away, v.name).toBeCloseTo(a.away, 12);
       }
     }
-    expect(moved).toBe(161);
-    // The most across is 0.57 px (MEASURED): the tip of the 2.286 m tree at 3440 x 1440, pitched 6 degrees, not closer.
+    expect(moved).toBe(172);
+    // The most across is 0.74 px (MEASURED).
+    expect(across).toBeCloseTo(0.74, 2);
     expect(across).toBeLessThan(1);
     expect(down).toBeLessThan(1e-9);
   });
 
-  it('is the scene\'s own lens on the page: the widest window stands 0.05 m inside and the tree stands where the frame function puts it', () => {
+  it('is the scene\'s own lens on the page: every window\'s frame stands inside by itself now, and the scene draws from the frame\'s own place', () => {
     const plan = roomPlan('living');
-    const b = createBlockout(config, firstView(cat, config.defaults, config.seed));
-    for (const [width, height] of [[3840, 1080], [1920, 1080], [844, 390]] as const) {
+    const design = firstView(cat, config.defaults, config.seed);
+    const tree = treeOf(design.species, design.heightFt, config.seed);
+    // The frame beside a panel is made for what the tree carries (its topper, its base and gifts).
+    const whole = photoWholeOf(tree, { topper: design.topper, topperSize: design.topperSize }, { base: design.base, gifts: design.gifts }, config.seed);
+    const b = createBlockout(config, design);
+    for (const [width, height] of [[3840, 1080], [1920, 1080], [844, 390], [390, 844]] as const) {
       b.setWindow({ width, height });
       b.setTime(0);
-      const framed = frameTree(width, height, 2.286).camera;
-      expect(inPlan(plan, framed.position)[0]).toBeLessThan(0);
-      expect(inPlan(plan, b.camera.position.toArray())[0]).toBeCloseTo(LENS_INSIDE_LEFT_WALL, 9);
-      expect(b.lens().shift![0]).toBeGreaterThan(framed.shift[0]);
-      expect(b.lens().shift![1]).toBe(framed.shift[1]);
+      const framed = frameTree(width, height, tree.height, undefined, whole).camera;
+      // At the share of 0.7 the three landscape frames stood behind the wall's line and were stepped to 0.05 m.
+      expect(inPlan(plan, framed.position)[0], `${width}`).toBeGreaterThan(0.25);
+      expect(stepInsideLeftWall(plan, framed, width / height)).toBe(framed);
+      expect(b.camera.position.toArray()).toEqual(framed.position);
+      expect(b.lens().shift).toEqual(framed.shift);
     }
-    // A window whose frame stands inside is drawn from the frame's own place.
-    b.setWindow({ width: 390, height: 844 });
-    b.setTime(0);
-    expect(b.camera.position.toArray()).toEqual(frameTree(390, 844, 2.286).camera.position);
     b.dispose();
   });
 
-  it('is the one lens the place and the pick of a hang point read: the stepped and shifted lens that draws the picture', () => {
+  it('is the one lens the place and the pick of a hang point read: the lens that draws the picture, as the wall\'s rule hands it back', () => {
     const plan = roomPlan('living');
     const design = firstView(cat, config.defaults, config.seed);
     const tree = treeOf(design.species, design.heightFt, config.seed);
@@ -153,9 +180,11 @@ describe('the page\'s lens and the left wall', () => {
       const scene = createBlockout(config, design);
       scene.setWindow(win);
       scene.setTime(0);
-      const frame = frameTree(win.width, win.height, tree.height).camera;
+      const frame = frameTree(win.width, win.height, tree.height, undefined, photoWholeOf(tree, { topper: design.topper, topperSize: design.topperSize }, { base: design.base, gifts: design.gifts }, config.seed)).camera;
+      // The scene hands its frame to the wall's rule, which leaves it where it is: no frame of the page stands near
+      // the wall since the hero's share was raised (the step itself is tried in the tests above and below).
       const stepped = stepInsideLeftWall(plan, frame, win.width / win.height);
-      expect(stepped).not.toBe(frame);
+      expect(stepped).toBe(frame);
       // The lens that draws.
       expect(scene.camera.position.toArray()).toEqual(stepped.position);
       expect(scene.lens().shift).toEqual(stepped.shift);
@@ -175,9 +204,8 @@ describe('the page\'s lens and the left wall', () => {
         if (was) expect(was.y).toBeCloseTo(p.y, 9);
       }
       expect(seen, `${win.width}`).toBeGreaterThan(3);
-      // Not the frame's own camera: an ornament on the near side stands some pixels left of where that would put it.
-      expect(moved, `${win.width}`).toBeGreaterThan(0.5);
-      expect(moved, `${win.width}`).toBeLessThan(6);
+      // The frame's own camera now: nothing stands anywhere else than it puts it.
+      expect(moved, `${win.width}`).toBe(0);
       scene.dispose();
     }
   });

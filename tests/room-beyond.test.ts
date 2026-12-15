@@ -216,6 +216,8 @@ describe('the room past its open front', () => {
     const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'living.ts'), 'utf8');
     expect(text).toContain('if (uBaked > 0.5 && p.z > uFar.x) {');
     expect(text).toContain('float farShare = smoothstep(uFar.x, uFar.x + uFar.y, p.z);');
-    expect(text).toContain('lit = mix(lit, level, farShare);');
+    // The level takes the walls' fall toward the ceiling as the baked room does (Decision (278) point 2), so no
+    // step is added under the ceiling where the baked room ends; on every face but a wall's plaster the share is 1.
+    expect(text).toContain('lit = mix(lit, level * wallFall, farShare);');
   });
 });

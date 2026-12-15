@@ -16,6 +16,20 @@ describe('the stand-in bulbs', () => {
     expect(setColours('custom', '#C9A24B')[0]!.getHexString()).toBe('c9a24b');
   });
 
+  it("keeps Frost's blue apart from cool white, and its white beside it (decision (306), point 3)", () => {
+    const rgb = (hex: number): number[] => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+    const [blue, white] = STANDIN_SET_COLOURS.frost!.map(rgb) as [number[], number[]];
+    const cool = rgb(STANDIN_SET_COLOURS.cool![0]!);
+    expect(STANDIN_SET_COLOURS.frost).toEqual([0x5ab4ff, 0xffffff]);
+    expect(white).toEqual([255, 255, 255]);
+    // Blue first, then green, then red, as ice is: and its red at least 100 steps under cool white's.
+    expect(blue[2]).toBe(255);
+    expect(blue[1]!).toBeGreaterThan(blue[0]!);
+    expect(cool[0]! - blue[0]!).toBeGreaterThanOrEqual(100);
+    // Not a plain blue: the green stays over two thirds of the blue.
+    expect(blue[1]! / blue[2]!).toBeGreaterThan(2 / 3);
+  });
+
   it('draws one flagged point a bulb, where the strand puts it', () => {
     const strand = windStrand(growTree('fraser', 7.5, config.seed), 400, config.seed);
     const bulbs = buildStandInBulbs(strand, 'micro', setColours('multi', '#C9A24B'));

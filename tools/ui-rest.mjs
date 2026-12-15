@@ -19,7 +19,13 @@
 // Every time printed is of this machine's software drawing: STATED, not a time of a visitor's machine.
 // Exit 0: every line holds. 1: one or more do not.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { openCapture } from './lib/browser.mjs';
+import { openCapture as openPage } from './lib/browser.mjs';
+import { openWhole } from './ui-review-lib.mjs';
+
+// The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
+// hold it, so they open on the view its numbers were taken at: a page that holds the release list stops the tool at
+// once with a line that says so (./ui-review-lib.mjs).
+const openCapture = openWhole(openPage);
 import { stillBuffer } from './ui-rest-lib.mjs';
 
 const OUT = 'out/work/ui/rest';

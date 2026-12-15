@@ -14,12 +14,14 @@ const kind = (design: string, finish: string, colour: string, size = 'Medium'): 
 
 /** The ornaments each theme is made of. They take turns over the tree; the fill rule grades their sizes by height. */
 export const THEME_KINDS: Readonly<Record<string, readonly Kind[]>> = {
+  // Classic's kinds are Large (row 151): the fill then hangs Large on the lower two
+  // thirds of the tree and Medium above, and no Small.
   classic: [
-    kind('Mercury', 'Mirror', 'Red'),
-    kind('Matte', 'Satin', 'Gold'),
-    kind('Ribbed', 'Mirror', 'Gold'),
-    kind('Quilted', 'Glitter', 'Red'),
-    kind('Teardrop', 'Mirror', 'Champagne'),
+    kind('Mercury', 'Mirror', 'Red', 'Large'),
+    kind('Matte', 'Satin', 'Gold', 'Large'),
+    kind('Ribbed', 'Mirror', 'Gold', 'Large'),
+    kind('Quilted', 'Glitter', 'Red', 'Large'),
+    kind('Teardrop', 'Mirror', 'Champagne', 'Large'),
   ],
   scandi: [
     kind('Heart', 'Satin', 'Red'),

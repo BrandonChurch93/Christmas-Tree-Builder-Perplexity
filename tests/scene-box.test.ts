@@ -52,7 +52,8 @@ describe('the box of the whole tree in the window', () => {
       scene.setTime(0);
       const box = scene.treeBox()!;
       const aspect = s.width / s.height;
-      const cam = frameTree(s.width, s.height, tree.height).camera;
+      // The scene frames beside a panel for what this tree carries (its topper, its base and gifts).
+      const cam = frameTree(s.width, s.height, tree.height, undefined, whole).camera;
       const at = (p: [number, number, number]): { x: number; y: number } => {
         const w = placeInFrame(cam, aspect, p);
         return { x: w.x * s.width, y: w.y * s.height };

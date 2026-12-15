@@ -3,11 +3,19 @@
 // when any fails. Run after npm run build, one browser job at a time:
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { openCapture } from './lib/browser.mjs';
+import { openCapture as openPage } from './lib/browser.mjs';
+import { openWhole } from './ui-review-lib.mjs';
 import { withModules } from './lib/load-ts.mjs';
+
+// The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
+// hold it: a page that holds the release list stops the tool at once with a line that says so (./ui-review-lib.mjs).
+// `--release` alone opens its pages with no word, as a visitor meets them, and they must hold the release list.
+const openCapture = openWhole(openPage, { whole: !process.argv.includes('--release') });
 
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
+// A line that is told and not judged: it is printed in its place and is no part of the count.
+const tell = (name, detail = '') => results.push({ name, ok: true, told: true, detail: String(detail) });
 
 // node tools/ui-check.mjs --level runs only this: the quality levels seen in the page, in two readings.
 // One, by the page's real frame times: the page runs as built, nothing is fed, and the line prints the frame rate
@@ -568,9 +576,10 @@ async function rests() {
   }
 }
 function finish() {
-  for (const r of results) console.log(`${r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
-  const failed = results.filter((r) => !r.ok).length;
-  console.log(`uicheck: ${results.length - failed} of ${results.length} checks hold`);
+  for (const r of results) console.log(`${r.told ? 'told   ' : r.ok ? 'ok     ' : 'FAILED '} ${r.name}${r.detail ? `: ${r.detail}` : ''}`);
+  const judged = results.filter((r) => !r.told);
+  const failed = judged.filter((r) => !r.ok).length;
+  console.log(`uicheck: ${judged.length - failed} of ${judged.length} checks hold`);
   process.exit(failed ? 1 : 0);
 }
 // node tools/ui-check.mjs --states runs only this: the states of the controls as the browser draws them, at the desktop
@@ -1013,8 +1022,14 @@ async function keysSeen(size = 'laptop') {
     // The keyboard is never held on the tree. First of three states: the marker on a hang point.
     const out1 = await press('Tab');
     const in1 = await press('Shift+Tab');
+    // The marker rides its hang point, and the tree under it sways when the page is left alone (src/app/easing.ts: 2
+    // degrees to each side, once round in 24 s; a key stills it over half a second). A read just after a key may fall
+    // while the sway goes out, so two reads of one hang point can differ by the sway's reach on the screen: MEASURED 6.9
+    // px across at laptop size on the 40th batch's copy, none down. "Comes back to it" is the hang point's; the pixels
+    // are told beside and held within that reach.
+    const SWAY_PX = 8;
     check('keys: when Tab leaves the picture the hint is the pointer\'s again, and when Shift with Tab comes back it is the keys\' before any arrow is pressed', !out1.hintKeys && out1.hint === HINT.pointer && in1.hintKeys && in1.hint === HINT.hang, `away "${out1.hint}"; back "${in1.hint}"`);
-    check('keys: with the marker on, Tab leaves the picture and the marker goes; Shift with Tab comes back to it', !out1.focus.startsWith('canvas') && out1.x === null && in1.focus.startsWith('canvas') && in1.x === a.x && in1.y === a.y, `Tab went to ${out1.focus}; back on ${in1.focus} with the marker at ${in1.x}, ${in1.y}`);
+    check('keys: with the marker on, Tab leaves the picture and the marker goes; Shift with Tab comes back to it', !out1.focus.startsWith('canvas') && out1.x === null && in1.focus.startsWith('canvas') && in1.at !== null && in1.at === a.at && Math.abs(in1.x - a.x) <= SWAY_PX && Math.abs(in1.y - a.y) <= SWAY_PX, `Tab went to ${out1.focus}; back on ${in1.focus} with the marker on hang point ${in1.at} (before: ${a.at}) at ${in1.x}, ${in1.y} (before: ${a.x}, ${a.y}; within ${SWAY_PX} px, the sway's reach)`);
     const b = await press('ArrowRight');
     check('keys: Right steps the marker to the right at about the same height', b.x !== null && a.x !== null && b.x > a.x && Math.abs(b.y - a.y) <= height * 0.06, `${a.x}, ${a.y} to ${b.x}, ${b.y}: ${b.said}`);
     const c = await press('ArrowUp');
@@ -1303,6 +1318,25 @@ async function carrySeen(how) {
     };
     const ats = () => page.evaluate(() => window.__CTB.info().design.ornaments.map((o) => o.at));
     const placeOf = (at) => page.evaluate((a) => window.__CTB.place(a), at);
+    // Where a press takes the ornament hung on `at`: its hang point's place when the scene picks it there, and when a
+    // neighbour's ball lies over that place (a full tree seen closer), the nearest place on the ornament itself that
+    // the scene picks as it. A visitor presses the ornament where it shows.
+    const bodyOf = async (at) => {
+      const got = await page.evaluate((a) => {
+        const p = window.__CTB.place(a);
+        if (!p) return null;
+        const mine = (x, y) => window.__CTB.pick(x, y) === a && document.elementFromPoint(x, y)?.id === 'view';
+        if (mine(p.x, p.y)) return { x: p.x, y: p.y, by: 0 };
+        for (let r = 4; r <= 48; r += 4) {
+          for (const [dx, dy] of [[0, r], [-r / 2, r], [r / 2, r], [-r, 0], [r, 0], [0, -r]]) {
+            if (mine(p.x + dx, p.y + dy)) return { x: p.x + dx, y: p.y + dy, by: r };
+          }
+        }
+        return { x: p.x, y: p.y, by: -1 };
+      }, at);
+      if (process.env.CTB_TOUCH_TRACE && got) console.error(`${name}: the ornament on ${at} is pressed at ${got.x.toFixed(0)}, ${got.y.toFixed(0)}${got.by === 0 ? ', its hang point' : got.by > 0 ? `, ${got.by} px from its hang point, which a neighbour covers` : ', its hang point: the scene picks it nowhere within 48 px'}`);
+      return got;
+    };
     const freeSpots = (want, apart) =>
       page.evaluate(
         ([n, far]) => {
@@ -1347,15 +1381,42 @@ async function carrySeen(how) {
     await pressOn('#rail [data-a="step"][data-v="Ornaments"]');
     await settle(600);
     const d0 = await ats();
-    const spots = await freeSpots(6, byTouch ? 30 : 90);
-    if (spots.length < 3) throw new Error(`only ${spots.length} free hang points in sight`);
+    // Decision (337): by touch at the phone size a full tree shows few free places at rest, and a visitor reaches one
+    // by the page's own gestures. What lies free at rest is told, not judged; the check then comes closer by the pinch
+    // (two fingers from 70 to 110 px apart, once, as the touch walk does) and must find its 3 or more there.
+    const rest = await freeSpots(6, byTouch ? 30 : 90);
+    let closer = '';
+    if (byTouch) {
+      const cdp = await context.newCDPSession(page);
+      const room = await page.evaluate(() => {
+        const ys = [];
+        for (let at = 0; at < 4000; at++) {
+          const p = window.__CTB.place(at);
+          if (p) ys.push(p.y);
+        }
+        return { x: innerWidth / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, closer: window.__CTB.info().view.closer };
+      });
+      const two = (d) => [{ x: Math.round(room.x - d / 2), y: Math.round(room.y), id: 0 }, { x: Math.round(room.x + d / 2), y: Math.round(room.y), id: 1 }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: two(70) });
+      for (let i = 1; i <= 6; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: two(70 + (40 * i) / 6) });
+        await page.waitForTimeout(24);
+      }
+      await page.waitForTimeout(120);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await settle(900);
+      closer = `; closer by the pinch (two fingers from 70 to 110 px apart, closer ${room.closer.toFixed(3)} to ${(await page.evaluate(() => window.__CTB.info().view.closer)).toFixed(3)})`;
+    }
+    const spots = byTouch ? await freeSpots(6, 30) : rest;
+    tell(`${name}: free hang points in sight`, `at rest ${rest.length} of the 6 asked for${closer}${byTouch ? `: ${spots.length}` : ''}; ${d0.length} ornaments hang`);
+    if (spots.length < 3) throw new Error(`only ${spots.length} free hang points in sight${byTouch ? ' at the closer view' : ''} (${rest.length} at rest; ${d0.length} ornaments hang)`);
     await press(spots[0]);
     const d1 = await ats();
     const hung = d1.find((x) => !d0.includes(x));
     if (hung === undefined) throw new Error('the first press hung nothing');
 
     // 1. Move, then a press on a branch.
-    await press(await placeOf(hung));
+    await press(await bodyOf(hung));
     await settle(500);
     await pressOn('#marker [data-a="sel-move"]');
     const armed1 = await now();
@@ -1374,7 +1435,7 @@ async function carrySeen(how) {
 
     // 2. Move, then a press on a panel button: the ornament has not left its place, so there is nothing to put back.
     const chip = '#content [data-a="family"]:not(.on)';
-    await press(await placeOf(moved));
+    await press(await bodyOf(moved));
     await settle(500);
     await pressOn('#marker [data-a="sel-move"]');
     const armed2 = await now();
@@ -1390,7 +1451,7 @@ async function carrySeen(how) {
 
     // 3. Carried by the arrow keys, then a press on a panel button: put back, and said.
     if ((await now()).selected !== moved) {
-      await press(await placeOf(moved));
+      await press(await bodyOf(moved));
       await settle(500);
     }
     const home = await placeOf(moved);
@@ -1423,7 +1484,7 @@ async function carrySeen(how) {
         colours: window.__CTB.info().design.ornaments.map((o) => `${o.at}:${o.colour}`).join(' '),
       }));
     if ((await now()).selected !== moved) {
-      await press(await placeOf(moved));
+      await press(await bodyOf(moved));
       await settle(500);
     }
     await pressOn('#marker [data-a="sel-move"]');
@@ -2740,17 +2801,160 @@ if (process.argv.includes('--labels')) {
   finish();
 }
 
+// node tools/ui-check.mjs --release runs only this: THE VISITOR'S SITTING (the lead's decision (284), point 4 (c)).
+// The live page is opened with NO word, as a visitor meets it, at laptop and at phone size, and must say it holds the
+// release list (data-list on its body). Read at each size: the step row is the list's and has no Themes; the page
+// opens on Tree; on every step the panel offers the listed entries alone, each row read against the release
+// catalogue cut in Node (src/app/release.ts), and no tile of a row with one entry is drawn; with Ribbed chosen the
+// panel offers Mirror and Satin alone. A picture of every step at both sizes goes to out/work/ui/release/.
+async function releaseSeen() {
+  const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+  const want = await withModules(async (load) => {
+    const { releaseCatalogue, finishesFor, THEMES_STEP } = await load('/src/app/release.ts');
+    const { lightStops } = await load('/src/ui/amount.ts');
+    const rc = releaseCatalogue(config.catalogue, config.defaults);
+    const designs = rc.ornamentFamilies.flatMap((f) => f.designs);
+    return {
+      steps: rc.steps,
+      themesStep: THEMES_STEP,
+      finishes: Object.fromEntries(designs.map((n) => [n, [...finishesFor(n, rc)]])),
+      stops: lightStops(rc, rc.bulbs[0].id),
+      rows: {
+        heightFt: rc.heightsFt.map(String),
+        lightColour: rc.lightColours.filter((c) => c.id !== 'custom').map((c) => c.id),
+        motion: rc.lightMotions.map((m) => m.id),
+        family: rc.ornamentFamilies.map((f) => f.id),
+        'brush-design': designs,
+        'brush-colour': rc.colours.map(([n]) => n),
+        'brush-size': [...rc.ornamentSizes],
+        garland: [...rc.garlands],
+        drape: [...rc.garlandDrapes],
+        topperSize: [...rc.topperSizes],
+        paper: rc.papers.map(([n]) => n),
+      },
+      garlandRows: [rc.garlandRows.min, rc.garlandRows.max],
+      gifts: [rc.gifts.min, rc.gifts.max],
+    };
+  });
+  // The rows each step's panel holds, and the rows of one entry that are not drawn on the release list.
+  const PANEL = { Tree: ['heightFt'], Lights: ['lightColour', 'motion'], Ornaments: ['family', 'brush-design', 'brush-finish', 'brush-colour', 'brush-size'], Garland: ['garland', 'drape'], Topper: ['topperSize'], Base: ['paper'], Room: [] };
+  const NOT_DRAWN = ['theme', 'species', 'snow', 'bulb', 'topper', 'base', 'room'];
+  const dir = 'out/work/ui/release';
+  mkdirSync(dir, { recursive: true });
+  const panel = (page) => page.evaluate(() => {
+    const rows = {};
+    for (const el of document.querySelectorAll('#content button[data-a][data-v]')) (rows[el.dataset.a] ??= []).push(el.dataset.v);
+    const sliders = {};
+    for (const el of document.querySelectorAll('#content input[type="range"][data-a]')) sliders[el.dataset.a] = [Number(el.min), Number(el.max), Number(el.value)];
+    const app = document.getElementById('app');
+    return {
+      rows, sliders,
+      design: document.querySelector('#content [data-a="brush-design"][aria-pressed="true"]')?.dataset.v ?? null,
+      finish: document.querySelector('#content [data-a="brush-finish"][aria-pressed="true"]')?.dataset.v ?? null,
+      over: [...document.querySelectorAll('[data-a="startOver"]')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => (e.closest('#rail') ? 'the step row' : e.closest('.over-row') ? 'the panel' : 'elsewhere')),
+      layout: app?.dataset.layout ?? null,
+    };
+  });
+  for (const size of ['laptop', 'phone']) {
+    const [width, height] = SIZES[size];
+    let cap = null;
+    try {
+      cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });
+      const page = cap.page;
+      await loaderGone(page);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(1500);
+      const first = await page.evaluate(() => ({
+        list: document.body.dataset.list ?? null,
+        steps: [...document.querySelectorAll('#rail [data-a="step"]')].map((b) => b.dataset.v),
+        on: [...document.querySelectorAll('#rail [data-a="step"][aria-current="page"]')].map((b) => b.dataset.v),
+        scene: window.__CTB?.view?.().step ?? null,
+        review: !!document.getElementById('hud-review') || !!document.querySelector('.hud-review'),
+      }));
+      check(`release, ${size}: the page opened with no word says it holds the release list`, first.list === 'release', `data-list=${first.list}`);
+      check(`release, ${size}: the step row is the list's and has no ${want.themesStep}`, first.steps.join(',') === want.steps.join(',') && !first.steps.includes(want.themesStep), first.steps.join(', '));
+      check(`release, ${size}: the page opens on ${want.steps[0]}`, first.on.join(',') === want.steps[0], `the step row marks ${first.on.join(', ') || 'none'}${first.scene ? `; the scene says ${first.scene}` : ''}`);
+      await page.screenshot({ path: `${dir}/${size}-first.jpg`, type: 'jpeg', quality: 86 });
+      const overs = [];
+      for (const step of want.steps) {
+        await page.click(`#rail [data-a="step"][data-v="${step}"]`);
+        await page.mouse.move(width / 2, 2);
+        await page.waitForTimeout(1500);
+        const got = await panel(page);
+        const wrong = [];
+        for (const a of PANEL[step] ?? []) {
+          const listed = a === 'brush-finish' ? want.finishes[got.design] ?? [] : want.rows[a];
+          const drawn = got.rows[a] ?? [];
+          if (drawn.join('|') !== listed.join('|')) wrong.push(`${a}: drawn ${drawn.join(', ') || 'nothing'}; listed ${listed.join(', ')}`);
+        }
+        for (const a of NOT_DRAWN) if (got.rows[a]) wrong.push(`${a}: ${got.rows[a].join(', ')} drawn, a row of one entry`);
+        if (step === 'Lights' && (got.sliders.lights?.[1] !== want.stops.length - 1 || got.sliders.lights?.[0] !== 0)) wrong.push(`the amount's slider runs ${got.sliders.lights?.slice(0, 2).join(' to ')}, the list's stops are ${want.stops.length}`);
+        if (step === 'Garland' && (got.sliders.rows?.[0] !== want.garlandRows[0] || got.sliders.rows?.[1] !== want.garlandRows[1])) wrong.push(`the rows' slider runs ${got.sliders.rows?.slice(0, 2).join(' to ')}, the list says ${want.garlandRows.join(' to ')}`);
+        const held = (PANEL[step] ?? []).map((a) => `${a} ${(got.rows[a] ?? []).length}`).join(', ');
+        const others = Object.keys(got.rows).filter((a) => !(PANEL[step] ?? []).includes(a)).map((a) => `${a} ${got.rows[a].length}`).join(', ');
+        check(`release, ${size}, ${step}: the panel offers the listed entries alone`, wrong.length === 0, wrong.length ? wrong.join('; ') : `${held || 'no row of the list'}${others ? `; beside them ${others}` : ''}${Object.keys(got.sliders).length ? `; sliders ${Object.entries(got.sliders).map(([a, v]) => `${a} ${v[0]} to ${v[1]}`).join(', ')}` : ''}`);
+        overs.push(`${step}: ${got.over.join(' and ') || 'nowhere'}`);
+        if (step === 'Garland') {
+          // The garland may be none, so its one tile works as on and off ((310), point 4): a press takes the beads off,
+          // a second brings them back, the drape and the rows as they were.
+          const worn = () => page.evaluate(() => ({
+            on: [...document.querySelectorAll('#content [data-a="garland"]')].map((b) => `${b.dataset.v} ${b.getAttribute('aria-pressed')}`).join(', '),
+            head: document.querySelector('#content .sec-h .sec-r')?.textContent ?? '',
+            drape: document.querySelector('#content [data-a="drape"][aria-pressed="true"], #content [data-a="drape"][aria-checked="true"]')?.dataset.v ?? null,
+            rows: Number(document.querySelector('#content input[data-a="rows"]')?.value),
+          }));
+          const one = want.rows.garland[0];
+          const before = await worn();
+          await page.click(`#content [data-a="garland"][data-v="${one}"]`);
+          await page.waitForTimeout(700);
+          const bare = await worn();
+          await page.click(`#content [data-a="garland"][data-v="${one}"]`);
+          await page.waitForTimeout(700);
+          const back = await worn();
+          check(`release, ${size}, Garland: the one tile works as on and off, a press takes ${one} off and a second brings it back, drape and rows kept`,
+            before.on === `${one} true` && bare.on === `${one} false` && back.on === `${one} true` && bare.drape === before.drape && back.drape === before.drape && bare.rows === before.rows && back.rows === before.rows && bare.head !== before.head && back.head === before.head,
+            `before: ${before.on}, head "${before.head}", ${before.drape}, ${before.rows} rows; pressed: ${bare.on}, head "${bare.head}", ${bare.drape}, ${bare.rows} rows; pressed again: ${back.on}, head "${back.head}", ${back.drape}, ${back.rows} rows`);
+        }
+        await page.screenshot({ path: `${dir}/${size}-${step.toLowerCase()}.jpg`, type: 'jpeg', quality: 86 });
+      }
+      check(`release, ${size}: Start over is in sight on ${want.steps[0]}`, overs[0] !== `${want.steps[0]}: nowhere`, overs.join('; '));
+      // Ribbed stands in Mirror and Satin only: with it chosen the panel offers those two and wears one of them.
+      await page.click('#rail [data-a="step"][data-v="Ornaments"]');
+      await page.click('#content [data-a="brush-design"][data-v="Ribbed"]');
+      await page.waitForTimeout(600);
+      const ribbed = await panel(page);
+      check(`release, ${size}: with Ribbed chosen the panel offers its own finishes alone`, (ribbed.rows['brush-finish'] ?? []).join('|') === want.finishes.Ribbed.join('|') && want.finishes.Ribbed.includes(ribbed.finish), `offered ${(ribbed.rows['brush-finish'] ?? []).join(', ')}; worn ${ribbed.finish}; listed ${want.finishes.Ribbed.join(', ')}`);
+      await page.mouse.move(width / 2, 2);
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `${dir}/${size}-ornaments-ribbed.jpg`, type: 'jpeg', quality: 86 });
+      check(`release, ${size}: the review controls are ${first.review ? 'in the page (a review build)' : 'not in the page'}; the page raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
+    } catch (err) {
+      check(`release, ${size}: the sitting ran to its end`, false, String(err).split('\n')[0]);
+    } finally {
+      if (cap) await cap.close();
+    }
+  }
+}
+if (process.argv.includes('--release')) {
+  await releaseSeen();
+  finish();
+}
+
 // node tools/ui-check.mjs --probe runs only this: the probe page (?mode=probe, src/app/probe.ts) opened at phone size
 // on the software renderer. It waits for the page to end by itself and reads the block of text the page shows, with
 // the page's own reader (readProbeText). While the first level is timed the tab is told it is hidden for a moment,
 // so the result has to name it. Then Copy is pressed twice: once allowed, once refused. The word `fraser` adds
 // look=fraser to the address, so the real fir is timed; CTB_PROBE_PICTURE=<file.jpg> keeps a picture of the page.
+// A word roomPrograms=<value> is added to the address as written, and the result has to say it (row 146).
 async function probeSeen() {
   const config = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
   const levels = config.levels;
   const order = ['high', 'medium', 'low'];
   const [width, height] = SIZES.phone;
-  const fraser = process.argv.includes('fraser');
+  // The word `all` asks look=all, every real unit, as the review control Measure this device does; it is drawn smaller.
+  const all = process.argv.includes('all');
+  const fraser = all || process.argv.includes('fraser');
+  const roomWord = process.argv.find((a) => /^roomPrograms=\w+$/.test(a)) ?? null;
   const { readProbeText, PROBE_BOUND_SECONDS, words } = await withModules(async (load) => {
     const probe = await load('/src/app/probe.ts');
     const copy = await load('/src/ui/copy.ts');
@@ -2758,7 +2962,7 @@ async function probeSeen() {
   });
   // Half a real pixel to a CSS pixel, as the level check draws small: the software renderer then counts real frames
   // inside the bound. Each level's own pixel ratio is held in Node (tests/ui-probe.test.ts, tests/scene-levels.test.ts).
-  const cap = await openCapture({ query: fraser ? 'look=fraser' : '', viewport: { width, height }, mode: 'probe', ratio: 0.5 });
+  const cap = await openCapture({ query: [all ? 'look=all' : fraser ? 'look=fraser' : '', roomWord ?? ''].filter(Boolean).join('&'), viewport: { width, height }, mode: 'probe', ratio: all ? 0.25 : 0.5 });
   try {
     const page = cap.page;
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -2835,6 +3039,16 @@ async function probeSeen() {
         else if (Number(counted[1]) < levels.probeFrames && !counted[3]) bad.push(`${l.level}: short of its frames and not said to be stopped`);
         if (counted && Number(counted[1]) > 0 && !/^[\d.]+ middle \([\d.]+ ms\), [\d.]+ slowest twentieth \([\d.]+ ms\)$/.test(l.lines['Frames a second'] ?? '')) bad.push(`${l.level}: ${l.lines['Frames a second']}`);
         if (!/^[\d,]+ drawn, [\d,]+ in the scene$/.test(l.lines.Triangles ?? '') || /^0 drawn/.test(l.lines.Triangles)) bad.push(`${l.level}: triangles ${l.lines.Triangles}`);
+      }
+      // Row 146: the word roomPrograms as the address has it, and for each level its first picture and its longest warm-up frame.
+      const wordSaid = roomWord ? roomWord.split('=')[1] : 'not in the address';
+      if (read.head['Address word roomPrograms'] !== wordSaid) bad.push(`roomPrograms: ${read.head['Address word roomPrograms']}, wanted ${wordSaid}`);
+      for (const l of read.levels) {
+        const first = /^([\d,]+) ms from the level set to its first picture drawn, ([\d,]+) ms of it the draw, ended by one pixel read back after the draw; (\d+) programs? held(?:, (\d+) of them not held at the level before)?$/.exec(l.lines['First picture'] ?? '');
+        const num = (t) => Number(t.replace(/,/g, ''));
+        if (!first || num(first[1]) < num(first[2]) || num(first[2]) <= 0 || Number(first[3]) < 1) bad.push(`${l.level}: first picture ${l.lines['First picture']}`);
+        else if ((first[4] === undefined) !== (l.level === order[0])) bad.push(`${l.level}: programs not held before ${first[4] ?? 'not said'}`);
+        if (!/^[\d.]+ ms, among the warm-up frames$/.test(l.lines['Longest frame not counted'] ?? '')) bad.push(`${l.level}: longest ${l.lines['Longest frame not counted']}`);
       }
       if (!read.live) bad.push('no line on the level the live page would start at');
       if (!read.run || !/^Run: ended /.test(read.run)) bad.push(`run: ${read.run}`);
@@ -3569,8 +3783,30 @@ async function touchWalk(page, cdp, size, half = null) {
   const d0 = await ats();
   const said0 = await onTree();
   const apart = size === 'phone' ? 26 : 46;
+  // Decision (337): with a full tree the phone's first view shows few free places, and a visitor reaches one by the
+  // page's own gestures. So what lies free at rest is told and not judged. The walk then makes its own room by the
+  // page's own path, closer by the pinch (two fingers from 70 to 110 px apart, once: a third of the way, where the
+  // tree still stands whole with bare picture beside it); there it must find its 5 or more, and it goes on from there.
+  const rest = await freeSpots(8, apart);
+  const v0 = await calm();
+  tell(`${size}, by touch: free hang points in sight at rest`, `${rest.length} of the 8 asked for, ${apart} px from one another and 30 px clear of what hangs; closer ${v0.closer.toFixed(3)}; ${d0.length} ornaments hang`);
+  const room = await page.evaluate(() => {
+    const ys = [];
+    for (let at = 0; at < 4000; at++) {
+      const p = window.__CTB.place(at);
+      if (p) ys.push(p.y);
+    }
+    return { x: innerWidth / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  });
+  trace('the pinch that makes room');
+  await pinch(room, 70, 110);
+  const v1 = await calm();
   const spots = await freeSpots(8, apart);
-  line('the page is a sheet with touch and the scene gives free hang points to tap', /^sheet/.test(layout) && spots.length >= 5, `${layout}; ${spots.length} free hang points in sight; ${d0.length} ornaments hang`);
+  line(
+    'the page is a sheet with touch and the scene gives free hang points to tap',
+    /^sheet/.test(layout) && spots.length >= 5,
+    `${layout}; at rest ${rest.length} free hang points in sight; closer by the pinch (two fingers from 70 to 110 px apart at ${room.x.toFixed(0)}, ${room.y.toFixed(0)}; closer ${v0.closer.toFixed(3)} to ${v1.closer.toFixed(3)}): ${spots.length} free hang points in sight; ${d0.length} ornaments hang`,
+  );
   if (spots.length < 5) return;
 
   let afterPinch = null;
@@ -3727,7 +3963,7 @@ async function touchWalk(page, cdp, size, half = null) {
   line(
     'two fingers moved apart bring the camera closer, moved together take it back, inside its limits',
     c1 > c0 && c2 >= c1 && c2 <= 1 && c3 < c2 && c4 <= c3 && c4 >= 0 && JSON.stringify(afterPinch.design.ornaments) === JSON.stringify(after.design.ornaments),
-    `closer ${c0.toFixed(3)} at rest; fingers 70 to 110 px apart: ${c1.toFixed(3)}; 40 to 280 px: ${c2.toFixed(3)} (the limit is 1); 280 to 40 px: ${c3.toFixed(3)}; once more: ${c4.toFixed(3)} (the limit is 0); nothing hung (${afterPinch.design.ornaments.length} ornaments)`,
+    `closer ${c0.toFixed(3)} before; fingers 70 to 110 px apart: ${c1.toFixed(3)}; 40 to 280 px: ${c2.toFixed(3)} (the limit is 1); 280 to 40 px: ${c3.toFixed(3)}; once more: ${c4.toFixed(3)} (the limit is 0); nothing hung (${afterPinch.design.ornaments.length} ornaments)`,
   );
   await note('the pinch on the tree');
 

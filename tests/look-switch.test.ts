@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookFromAddress, lookLeftOut, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookFromAddress, lookLeftOut, lookOn, lookSettings, setLook, setSparkDrawing } from '../src/core/lookSettings';
 
 afterEach(() => {
   setLook('fraser', false);
@@ -55,8 +55,8 @@ describe('the kept list: what the word all switches on with the three real parts
 
   afterEach(start);
 
-  it('is nine trials: boughs, size, whorl, lowseat, tuft, topwood, onestem, poolgreen, bandpaint; none of them is on from the start', () => {
-    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint']);
+  it('is twelve trials: boughs, size, whorl, lowseat, tuft, topwood, onestem, poolgreen, bandpaint, comb, keen, spark; none of them is on from the start', () => {
+    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark']);
     for (const word of LOOK_WITH_ALL) {
       expect(LOOK_TRIALS).toContain(word);
       expect(LOOK_KEPT).not.toContain(word);
@@ -67,12 +67,39 @@ describe('the kept list: what the word all switches on with the three real parts
     for (const word of LOOK_TRIALS) expect(lookOn(word), word).toBe(LOOK_KEPT.includes(word));
   });
 
+  it("the bulb's form rides the word all at its third drawing, the standing one; the first and the second are asked by number (decision (306), point 4 (b))", () => {
+    const S = lookSettings.lights.sparkTrial;
+    // Before any word: the third stands, and with the word off the halo is the halo's own.
+    expect(S.variant).toBe(3);
+    expect(lookSettings.halo).toBe(lookSettings.haloOwn);
+    lookFromAddress('?look=all');
+    expect(lookOn('spark')).toBe(true);
+    expect(S.variant).toBe(3);
+    expect(lookSettings.halo).toEqual({ ...lookSettings.haloOwn, ...S.third.halo });
+    // Left out by its name with a minus, as every word of the kept list.
+    start();
+    lookFromAddress('?look=all,-spark');
+    expect(lookOn('spark')).toBe(false);
+    expect(lookSettings.halo).toBe(lookSettings.haloOwn);
+    // The first and the second by number, for a comparison; the third comes back by its own.
+    try {
+      lookFromAddress('?look=all,spark:1');
+      expect([lookOn('spark'), S.variant]).toEqual([true, 1]);
+      lookFromAddress('?look=all,spark:2');
+      expect(S.variant).toBe(2);
+      lookFromAddress('?look=all,spark:3');
+      expect(S.variant).toBe(3);
+    } finally {
+      setSparkDrawing(3);
+    }
+  });
+
   it('all switches the three parts and the kept list on, and no other trial; the three on from the start stay on', () => {
     lookFromAddress('?look=all');
     for (const word of PARTS) expect(lookOn(word), word).toBe(true);
     for (const word of LOOK_TRIALS) expect(lookOn(word), word).toBe(LOOK_WITH_ALL.includes(word) || LOOK_KEPT.includes(word));
     // The trials that stay off under all, by name.
-    for (const word of ['lap', 'pools', 'shoot', 'midrib', 'farlight', 'needle', 'carry', 'finebulb', 'spark', 'gleam', 'blade', 'bowroll'] as const) expect(lookOn(word), word).toBe(false);
+    for (const word of ['lap', 'pools', 'shoot', 'midrib', 'farlight', 'needle', 'carry', 'finebulb', 'gleam', 'blade', 'bowroll'] as const) expect(lookOn(word), word).toBe(false);
     // The seat, the face and the spot are on by the start and not by the word all.
     expect(lookAsked(['all']).sort()).toEqual([...PARTS, ...LOOK_WITH_ALL].sort());
     for (const word of ['seen', 'face', 'glow'] as const) expect(lookOn(word), word).toBe(true);
