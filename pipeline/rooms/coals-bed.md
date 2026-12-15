@@ -221,3 +221,14 @@ text: the new noise is read once for a dot of the bed and for no other dot, thre
 Medium, Low and the first view (sheets 620 and 621), by the builder's eye: the bed reads at each as it does at
 the hero lens, dull red with patches lying across; no level shows a fault of its own. Dots moved against the
 standing bed: hero lens 3,359, first view High 3,327, Medium 3,892, Low 3,880, first view lamps out 3,363.
+
+## The ruling (Decision (598) 1 to 3), Tuesday Dec 15
+
+Drawing 2 is the coals' bed for the first batch after the release. The slow noise's share is set back to 0.9.
+By the lead's eye on sheet 617 drawings 2 and 3 read nearly alike, so the numbers decide: drawing 2 holds the
+bars with room (0.467 lit, 0.495 lamps out) where drawing 3 stood 0.006 under the bar lit, and its pieces are
+nearer the approved in size (6.7 dots to 5.0) and in the patches' share (0.20 to 0.17). Kept of drawing 3: the
+test now holds the lump's own share under a quarter, where the step passed its bars.
+
+A debt of the bed, had by neither drawing: the approved's pale ash between its points and its deep red. Both of
+ours are amber orange. No fourth drawing.
