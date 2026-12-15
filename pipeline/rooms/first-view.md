@@ -326,3 +326,228 @@ and 800 bulbs on the join above). Nothing was built. It waits for after release 
 release's bulbs stand on main.
 
 Two boxes drawn first for this read lay on the approved's drape and on its branches and were thrown out.
+
+## The fire's pool on the boards, read at abb7ef5 on Dec 14 before its first drawing (Decisions (374) point 6 and (402))
+
+Hero at its own lens, 1600 by 893, look all, lamps 62, beside the approved S1e brought to 1600 by 893 (LANCZOS),
+the same boxes on both, light as the picture stores it brought to linear. Ours / the approved:
+
+- before the hearth, box 380,810 to 560,890: mean 0.2575 / 0.2033; 95th 0.5147 / 0.6334.
+- the dark boards between the hearth and the gifts, box 600,810 to 780,890: mean 0.0414 / 0.0224. With the tree's
+  share of the mirror at nothing the box reads 0.0269: the tree's glints and wash are 0.0145 of it.
+- the streak across rows 835 to 865, smoothed over 9 columns: width at half its peak 142 columns / 47; its peak
+  0.333 at column 457 / 0.666 at column 477.
+- lamps out (the view `out` beside S1-out): mean 0.0249 / 0.0197; 95th 0.0652 / 0.0811; dark boards 0.0193 /
+  0.0123; width 132 / 18; peak 0.030 / 0.121.
+
+The layers, read by drawing each alone: the fire's one point in the boards' broad gleam is 0.227 of the 0.2575
+before the hearth; the mirror's fire body at 0.3 is 0.020 of it, 120 columns wide at half its peak 0.035.
+
+The corner lens (the views `corner`, `corner-out`, `corner-bare`, look all, 1600 by 893), the box of
+`pipeline/rooms/patches.py` named floor in front of the hearth, ours / the approved: lit 0.123 / 0.146, lamps out
+0.014 / 0.018, the tree bare and dark 0.111 / 0.155. The streak's middle stands at column 489 in the approved and
+at 427 in ours, so the approved's box begins 41 columns left of its streak and ours on the streak's middle: where
+a box is laid on the streak sets its number.
+
+390 by 844 (the app's window, one lens at ratio 1 and 2), box 34,390 to 182,446 before the gifts: crawl 3.70 in
+100 with the mirror for 3.55 without, 1.043 times.
+
+## The fire's pool on the boards, its two drawings read on Dec 14 (Decisions (402), (403) and (404))
+
+The mend: the fire's gleam on the boards has a share of its own, a constant of the floor's text (`FLOOR_POOL`, no
+uniform, no row added), and the mirror's fire body, drawn tall, carries the streak. floorGloss and
+floorGleamNarrow stay. No bake. The first drawing: the broad share 0.2, the body 6, wide 0.075, tall 0.6. The
+second, which is the kept one: the broad share 0.28, the rest the same. The pool is closed for release A.
+
+The same lens and boxes as the section above. abb7ef5 / the first / the second / the approved:
+
+- lit, before the hearth: mean 0.2575 / 0.1911 / 0.2051 / 0.2033; 95th 0.5147 / 0.5988 / 0.6081 / 0.6334.
+- lit, the dark boards: 0.0414 / 0.0390 / 0.0392 / 0.0224.
+- lit, the streak: width at half its peak 142 / 49 / 49 / 47 columns; peak 0.333 / 0.538 / 0.548 / 0.666 at
+  column 457 / 474 / 474 / 477.
+- lamps out: mean 0.0249 / 0.0249 / 0.0267 / 0.0197; 95th 0.0652 / 0.0951 / 0.1005 / 0.0811; dark boards 0.0193 /
+  0.0191 / 0.0191 / 0.0123; width 132 / 39 / 39 / 18; peak 0.030 / 0.073 / 0.076 / 0.121. The second's cost
+  against the first: the mean 0.0018 and the 95th 0.0054 further over the approved. Weighed by the lead against
+  the lit gain and taken.
+- the tree's half on both drawings: crawl in box 600,826 to 1000,890 with one lens at both sizes 2.93 in 100 for
+  2.91 as the boards stood before the mirror, 1.005 times; red over blue of the brightest twentieth by the gifts 3.81.
+- Low's first view is byte for byte Low of 5a64a64 on both drawings.
+
+The corner lens, the box of `pipeline/rooms/patches.py` named floor in front of the hearth, abb7ef5 / the first /
+the second / the approved: lit 0.123 / 0.102 / 0.107 / 0.146; lamps out 0.014 / 0.015 / 0.016 / 0.018; bare 0.111 /
+0.091 / 0.097 / 0.155. That box sat on the old pool's place and lies beside the streak now.
+
+The corner lens with a box laid alike on both pictures (rows 795 to 857 of 1600 by 893, from 9 columns left of the
+streak's middle to 215 right of it; the approved's middle at column 489): the approved 0.128 lit and 0.139 bare
+(the 0.135 told for the bare on the day before this read was not reproduced). Ours laid at middle 432: the first
+0.115 lit and 0.105 bare, the second 0.121 and 0.111. Ours laid at middle 427: the first 0.126 and 0.116, the
+second 0.132 and 0.122 (abb7ef5 at 427: 0.139 and 0.127). The box moves by 0.011 in five columns, more than the
+0.006 between the two drawings: it is no firm measure between two near drawings. The bare ends nearer with the
+second at both layings.
+
+THE GAP THAT STAYS, named and not opened: the streak's sides run straight and even where the approved's are broken
+at the joints; the boards beside the streak are still under the approved's glow; lamps out the streak is about
+twice as broad as the approved's and fainter at its peak, on boards lighter than those of S1-out.
+
+## The panes at the first view against S1e (Decision (430) point 6a, the read, nothing built)
+
+READ, no drawing. The pictures: ours at the page's first view (1600 by 893, the app window's frame with the
+sheet's place empty, look all, lamps 62, High, head f5eecbc, the room's code the same as on this head), ours at the
+hero lens (same size and look), ours Low at the first view, ours lamps out at the hero lens, and the approved S1e
+and S1-out at their own 2752 by 1536. Ours are brought to 2752 wide before measuring, so a pane is as broad in
+each: 96 px in S1e, 95 at the hero lens, 99 at the first view. The boxes are the glass alone, 7 px inside each
+pane's edge, no bar in any; 12 panes of S1e, 16 of ours at the hero lens, the 12 that show at the first view.
+The tool is scratch (`/tmp/bx/panes.py` and beside it), not in the tree.
+
+MEASURED, S1e / ours first view / ours hero lens:
+
+- the glass's colour, mean of 255: 28.4 81.3 127.4 / 28.7 74.2 119.7 / 31.1 78.0 124.2.
+- level (mean of the three), middle: 74.0 / 69.0 / 72.3; its tenth 53.3 / 50.3 / 52.7; its ninth 106.3 / 100.3 /
+  106.0.
+- the blue alone, middle: 124 / 116 / 121. Blue over red: 4.49 / 4.16 / 3.99. How pure the colour (greatest less
+  least over greatest), middle: 0.816 / 0.822 / 0.815.
+- the night without its flakes, scene light, middle: 0.0651 / 0.0543 / 0.0600; darkest tenth 0.0374 / 0.0299 /
+  0.0334; brightest tenth 0.1073 / 0.1009 / 0.1087. The approved's own three (S1e, S1-bare, S1-out) run 0.0651 to
+  0.0678 in the middle.
+- pane by pane, the night's middle: S1e 0.051 to 0.098; ours first view 0.031 to 0.120, the lightest the upper
+  right pane, 1.22 times the approved's lightest, the darkest at the sill.
+- flakes in 10,000 px: 28.3 / 31.3 / 30.2 (the approved's three 26.5 to 28.3). Middle size 18 / 18 / 19 px. Cover
+  8.48 / 8.96 / 8.94 per cent.
+- a flake's peak over the night around it, middle: 8.4 / 10.6 / 9.4; ninth 15.3 / 21.1 / 19.0.
+- a flake's edge (steepest step in one px over its rise): 0.51 / 0.49 / 0.47. Long over broad 1.36 / 1.26 / 1.25.
+- the night's grain off the flakes: 0.233 / 0.138 / 0.134. Faint flakes in 10,000 px: 30.9 / 16.7 / 18.7.
+- the pale line at a pane's left side, read across each upright bar between two panes (the middle light of the
+  panes' middle three fifths by height, 8 bars in each, 12 at the hero lens): its peak over that pane's inside,
+  middle 9.18 / 7.77 / 5.82 (S1-out 8.73); its colour 139 200 238 / 109 188 234 / 100 171 215; its breadth 4 / 4 / 3
+  px; the bar's breadth 6 / 8 / 8 px. The pane's right side over its inside: 0.92 / 1.47 / 1.14 (S1-out 1.05).
+  A first read of the rim by a mask of the blue (the glass's outer 5 px over its inside, 0.96 / 1.45 / 1.26) was
+  wrong and is withdrawn: the mask lost the approved's pale line and found 5 of its 12 panes.
+
+Lamps out, hero lens, S1-out / ours: level middle 75.7 / 72.3; blue 122 / 121; blue over red 3.68 / 4.01; night
+0.0678 / 0.0600; peak 8.8 / 9.4; grain 0.192 / 0.133. Low at the first view: level 69.3, blue 115, night 0.0555,
+peak 10.6, grain 0.209.
+
+WHAT THE NUMBERS SAY: the glass is not lighter and not bluer than S1e's. It stands a little under it in level
+(0.83 times in scene light at the first view) and in blue. The flakes are no larger and no sharper at the edge.
+The pale line at a pane's left side is no brighter than the approved's. What does differ: the flakes stand a
+quarter higher over the night and there is a tenth more of them; the night between them is smoother, with 0.59 of
+the grain and 0.54 of the faint flakes; the upper right pane is lighter than any of the approved's; a pane's right
+side stands at 1.47 times its inside where the approved's stands at 0.92. By the rule named before the read nothing is built.
+CORRECTED after a read across the bars, each side of a pane by itself (mail 192): there is no line at a pane's right
+side, in the approved or in ours; the 1.47 above was the bar's own soft edge in the box. The pale line stands at a
+pane's left, head and foot. The peak next to the bar over the pane's inside, S1e / ours: left 8.23 / 7.77, head 1.65
+/ 8.31, foot 2.70 / 4.90. The approved's line is strong at the left alone; ours is as bright at the head and foot.
+
+## The left third with the lamps out against S1-out (Decision (430) point 6b, the read, nothing built)
+
+READ, no drawing. Ours: the tool's view `out` (the page's own first frame, 1600 by 893, look all, the lamps out,
+the tree lit, High) on 277834c, and the view `hero` the same way for the lit side. The approved S1-out and S1e
+brought to 1600 wide. Since 57d4d8f (the first view stands nearer, in main) that frame lies close to the
+approved's; the pictures taken before it (the "hero lens" of the panes' read above) stand a little farther off.
+Boxes laid by the things in them, drawn on picture 552. Scene light, the box's mean.
+
+| box | S1-out | ours out | ours over S1-out | out over lit, approved | out over lit, ours | ours over S1e, lit |
+| --- | --- | --- | --- | --- | --- | --- |
+| books, the upper shelves | 0.0056 | 0.0027 | 0.49 | 0.54 | 0.43 | 0.61 |
+| books, the lower shelves | 0.0055 | 0.0028 | 0.52 | 0.47 | 0.42 | 0.58 |
+| cupboard doors | 0.0033 | 0.0028 | 0.83 | 0.61 | 0.61 | 0.83 |
+| stone over the mantel | 0.0349 | 0.0337 | 0.97 | 0.42 | 0.35 | 1.16 |
+| the mantel's face | 0.0522 | 0.0285 | 0.55 | 0.68 | 0.46 | 0.80 |
+| stone under the mantel | 0.0313 | 0.0570 | 1.82 | 0.77 | 1.24 | 1.13 |
+| stone, the left jamb | 0.0279 | 0.0356 | 1.28 | 0.53 | 0.65 | 1.05 |
+| brick at the back | 0.0203 | 0.0137 | 0.68 | 0.06 | 0.06 | 0.75 |
+| boards before the hearth | 0.0158 | 0.0213 | 1.34 | 0.10 | 0.13 | 1.04 |
+| boards under the case | 0.0030 | 0.0007 | 0.23 | 0.73 | 0.11 | 1.57 |
+
+Colours of 255 with the lamps out, S1-out / ours: the mantel's face 85 52 38 / 55 37 27; stone under the mantel
+60 41 28 / 81 55 36; stone over it 63 45 36 / 63 41 27; boards under the case 13 9 7 / 5 2 1.
+
+Whose light it is, ours with the lamps out, two reads in numbers (the same view with the window's light at none,
+and with the strand taken off the tree): the share of a box's light each takes away. Stone over the mantel: the
+window 0.22, the strand 0.94. The mantel's face 0.30 and 0.89. Stone under the mantel 0.10 and 0.98. The books
+0.44 and 0.76. Boards under the case 0.16 and 0.70. The two shares sum to more than one in every box off the fire
+(by 0.07 to 0.20), so they are not on one line; REASONED, not measured: the grade's foot takes more from a darker
+picture. The fire's own share was not read: the tool's setting of the fire's and the tree's layers to none changed
+no pixel.
+
+WHAT THE NUMBERS SAY. The left third is not under the approved as one. With the lamps out the breast is lit by
+the tree's strand nearly alone, and that light lies otherwise than in S1-out: the stone under the mantel and the
+jamb stand over it (1.82 and 1.28 times), the mantel's face under it (0.55), the stone over the mantel with it
+(0.97). The approved's breast falls to 0.42 to 0.77 of its lit self when the lamps go out; ours under the mantel
+rises to 1.24. The books stand at half (the left case, closed, and as far under when lit). The boards under the
+case are next to black, 0.23 of the approved's.
+
+## The flakes and the grain: five reads in numbers for the window's mend (Decision (435) point 2)
+
+Dec 14, about 10:36 to 10:43 PM MT. All MEASURED by the same boxes and the same tool as the panes' read above, at
+the first view, lit, look all, 1600 by 893, the page's own frame, each a picture the tool wrote and no eye opened.
+A read sets the surface's settings for one picture and builds nothing. None of these is a drawing and none is kept.
+
+The bars: flakes in 10,000 px 26.5 to 28.3; a flake's peak over the night 7.56 to 9.24 in the middle, the ninth
+nearer 15.3 than 21.1; grain 0.18 to 0.25; level, blue and purity within a twentieth of 69.0, 116, 0.822; the night
+without flakes at or under 0.0678.
+
+| read | flake | shares of the three sizes | light of the largest | fine snow (share, light) | streaks | flakes | peak | ninth | grain | faint | level | night |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S1e | | | | | | 28.3 | 8.4 | 15.3 | 0.233 | 30.9 | 74.0 | 0.0651 |
+| head | 0.9 | 0.3, 0.45, 0.8 | 1 | 0.55, 0.15 | 60, 9, 0.5 | 31.3 | 10.6 | 21.1 | 0.138 | 16.7 | 69.0 | 0.0543 |
+| 1 | 0.72 | 0.27, 0.405, 0.72 | 1 | 0.8, 0.19 | 60, 9, 0.5 | 30.1 | 9.2 | 20.1 | 0.164 | 24.4 | 69.0 | 0.0547 |
+| 2 | 0.65 | 0.27, 0.405, 0.72 | 1 | 0.9, 0.16 | 60, 9, 0.8 | 25.0 | 9.3 | 19.0 | 0.174 | 28.6 | 68.7 | 0.0537 |
+| 3 | 0.62 | 0.285, 0.43, 0.76 | 0.9 | 0.9, 0.19 | 60, 9, 0.9 | 27.0 | 8.8 | 17.2 | 0.177 | 29.2 | 68.7 | 0.0533 |
+| 4 | 0.62 | 0.29, 0.44, 0.78 | 0.9 | 0.59, 0.22 | 90, 12, 0.9 | 27.8 | 8.1 | 17.2 | 0.154 | 21.5 | 70.0 | 0.0556 |
+| 5 | 0.62 | 0.275, 0.415, 0.735 | 0.9 | 0.59, 0.32 | 60, 9, 0.5 | 33.3 | 7.4 | 15.7 | 0.141 | 17.5 | 69.0 | 0.0541 |
+
+What the reads say. The flakes' bars are held together at read 4: the light down to 0.62 (three tenths, not the
+fifth offered: at a fifth, read 1, the peak stood at the bar's edge only because fine snow was counted among the
+flakes), the shares down by a thirtieth (the dimmer flakes drop out of the count by themselves), the largest size's
+light at 0.9. The grain's bar is held by none of the five. The grain in this measure is the spread of the light off
+the flakes, and it follows the count of the fine snow: at 0.9 of its cells filled it reads 0.174 to 0.177, at 0.59
+it reads 0.154. Reads 1 to 3 laid 1620 to 1822 fine flakes in a square metre, and tests/room-window.test.ts holds
+that count under 1200 (0.592 of the cells at 45 a metre): they could not have stood without that test moved, which
+was seen only after read 3. Brighter fine snow does not serve (read 5): it is counted among the flakes (33.3) and
+leaves the grain (0.141). The haze's streaks, deeper and finer, did not move the grain that the reads can tell
+(read 4 against the count's own share). NOT reached: grain 0.18 inside the fine snow's count as the test holds it.
+NOT run: any read at Low, Medium or lamps out with these settings; any read with more than 45 cells a metre.
+
+## A known fault of the views tool (Decision (438) point 5)
+
+Setting the fire's or the tree's layer to none through the tool's set word (`uFire=0`, `uTree=0`) changed no pixel
+of the picture. The cause is not looked for. Nobody may trust that setting as a proof that a layer is off. The
+window's layer (`uWindow=0`) and the strand (`--lights 0`) do answer.
+
+## The window's mend as built (Decisions (435) point 2, (440) and (442))
+
+Dec 14, about 10:47 PM MT. The drawing is read 3 of the table above with the haze's streaks left as kept (60, 9,
+0.5). Read 3 set their depth to 0.9, and that breaks two bounds of the form in tests/room-window.test.ts: the
+streaks no deeper than the drifts (0.85), and the haze at its most never over the whole night (the depth at or
+under 0.589). The bounds were not moved. In the settings: flake 0.9 to 0.62; the three sizes' shares 0.3, 0.45, 0.8
+to 0.285, 0.43, 0.76; the largest size's own light 1 to 0.9; the fine snow from 0.55 of its cells at a light of
+0.15 to 0.9 at 0.19, 1822 in a square metre where 1114 lay. The test's pin of that count is restated from under
+1200 to under 1900 on the lead's word. No text of a surface moved, no bake, the cells stay at 45 a metre.
+
+MEASURED on the drawing as built, same boxes and tool, each ours a 1600 by 893 picture at look all:
+
+| state | boxes | flakes in 10,000 px | peak, middle | peak, ninth | grain | faint flakes | level | blue | night without flakes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| S1e | 12 | 28.3 | 8.4 | 15.3 | 0.233 | 30.9 | 74.0 | 124 | 0.0651 |
+| first view, lit, before | 12 | 31.3 | 10.6 | 21.1 | 0.138 | 16.7 | 69.0 | 116 | 0.0543 |
+| first view, lit, now | 12 | 27.6 | 8.5 | 17.5 | 0.173 | 29.5 | 69.3 | 116 | 0.0548 |
+| first view, lamps out, now | 12 | 27.6 | 8.4 | 17.5 | 0.173 | 29.6 | 69.3 | 116 | 0.0548 |
+| Low, lit, before | 16 | 29.1 | 10.7 | 21.3 | 0.125 | 13.9 | 69.7 | 116 | 0.0560 |
+| Low, lit, now | 16 | 26.9 | 8.5 | 17.3 | 0.161 | 25.2 | 70.0 | 116 | 0.0562 |
+| Medium, lit, now | 16 | 26.9 | 8.5 | 17.3 | 0.161 | 25.2 | 70.0 | 116 | 0.0562 |
+
+Every bar is held but the grain's: 0.173 against 0.18, MISSED by 0.007 and taken there by the lead's word; not
+rounded up. Low and Medium are the live page's own picture at that level, whose frame shows sixteen whole panes;
+their numbers are by those sixteen boxes and are not the first view's twelve. Low and Medium read alike to the
+last figure on the panes. NOT run: Medium before; lamps out before at this frame; the frame's time.
+CORRECTED: the Low grain of 0.209 told in mail 190 was read by the first view's twelve boxes laid on the Low
+picture, where they fall across bars. By the Low picture's own boxes it was 0.125.
+
+THE WAY BACK, if the fine snow reads as static to the lead's eye (Decision (440) point 5), is read 4 of the table:
+flake 0.62; shares 0.29, 0.44, 0.78; the largest size's light 0.9; fine snow 0.59 of its cells at a light of
+0.22 (1195 in a square metre, inside the old pin). Read 4 also set the streaks to 90, 12, 0.9, which the same
+bounds forbid; with the streaks as kept it is not read. As read: flakes 27.8, peak 8.1, ninth 17.2, grain 0.154,
+faint flakes 21.5.
+
+A rule taken from this night: a trial's numbers go through the room's own test file before the first read.
