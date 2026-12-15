@@ -82,7 +82,7 @@ export async function openCapture({ query = '', viewport = { width: 1280, height
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${site.url}${site.url.includes('?') ? '&' : '?'}mode=${mode}${query ? '&' + query : ''}`, { waitUntil: 'load' });
+  await page.goto(`${site.url}${site.url.includes('?') ? '&' : '?'}mode=${mode}${query ? '&' + query : ''}`, { waitUntil: 'load', timeout: 180000 });
   try {
     await page.waitForFunction(() => !!window.__CTB, null, { timeout: 180000 });
     await page.evaluate(() => window.__CTB.ready);
