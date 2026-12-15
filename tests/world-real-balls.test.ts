@@ -926,7 +926,7 @@ describe('the real glass balls', () => {
     expect(lines).toContain('if (sheet && !cup && vField.y < uTabs.z + 0.04 && uTabs.x > 0.5) {');
     expect(lines).toContain('if (d < 0.0 && high < 0.7 * uTabs.w && gap > 1.5 * px) discard;');
     expect(lines).toContain('pressed *= 1.0 - uTabsIs.w * clamp(0.5 - d / px, 0.0, 1.0) * min(1.0, gap / px);');
-    const rule = text.slice(text.indexOf('float pressed = 1.0;'), text.indexOf('float facing = max(dot(n, eye), 0.0);', text.indexOf('float pressed = 1.0;')));
+    const rule = text.slice(text.indexOf('float pressed = 1.0;'), text.indexOf('float facing = clamp(dot(n, eye), 0.0, 1.0);', text.indexOf('float pressed = 1.0;')));
     expect(rule).toContain('bosses(at)');
     // No clock, no chance and no lens in it, and no picture read: the cap's own place and the ball's own number.
     expect(rule).not.toMatch(/uTime|cameraPosition|gl_FragCoord|hash3|texture|vWorld/);
@@ -974,5 +974,28 @@ describe('the real glass balls', () => {
     expect(pictureBytes(512) / 2 ** 20).toBeCloseTo(16, 0);
     expect(pictureBytes(1024) / 2 ** 20).toBeCloseTo(64, 0);
     expect(pictureBytes(1024) / pictureBytes(512)).toBeCloseTo(4, 3);
+  });
+
+  it('raises no number under zero to a power (decision (412), point 3)', () => {
+    // GLSL leaves pow(x, y) undefined for x under 0, and for x at 0 with y at 0 or under. The three powers of one
+    // less the facing take a facing held to 0..1: a normal a hair longer than one gave a base a hair under zero.
+    const text = ballFragment();
+    expect(text).not.toContain('float facing = max(dot(n, eye), 0.0);');
+    expect(text.split('float facing = clamp(dot(n, eye), 0.0, 1.0);').length - 1).toBe(3);
+    // Every power the program takes, read one by one on Dec 14: a new one is read before this number moves.
+    //   pow(hash3(...), uPitLaw.y): a hash in 0..1, a power over zero.
+    //   pow(longer, ...) twice: longer is 1.3 or more.
+    //   pow(1.0 - facing, 5.0) twice and pow(1.0 - (sheet ? facing : max(facing, ...)), 5.0): the three above.
+    //   pow(vLacquer, vec3(uOldDeep.x)), pow(lac, vec3(1.0 + rimIs.y * rim)), pow(vLacquer, vec3(uOldGone.y)):
+    //   a lacquer is never under zero (lacquerOf) and each power is over zero.
+    expect(text.split('pow(').length - 1).toBe(9);
+    expect(text.split('pow(1.0 - ').length - 1).toBe(3);
+    for (const finish of BALL_FINISHES) for (const c of lacquerOf([0.7, 0.07, 0.12], finish)) expect(c).toBeGreaterThanOrEqual(0);
+    expect(ornamentSettings.mirror.pits.skew).toBeGreaterThan(0);
+    expect(ornamentSettings.mirror.pits.lay.oval).toBeGreaterThan(0);
+    expect(ornamentSettings.mirror.rim.deep).toBeGreaterThanOrEqual(0);
+    expect(ornamentSettings.mercury.rim.deep).toBeGreaterThanOrEqual(0);
+    expect(ornamentSettings.mercury.thick.over).toBeGreaterThan(0);
+    expect(ornamentSettings.mercury.spots.deep).toBeGreaterThan(0);
   });
 });

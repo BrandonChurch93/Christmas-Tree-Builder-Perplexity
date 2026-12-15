@@ -1219,7 +1219,7 @@ void main() {
     // soft light that falls on it, both in the lacquer's colour; over them a little of the gleam in its own white,
     // more at a low angle. No line of the room is seen in it, and it wears none of the mirror's age.
     if (dot(n, eye) < 0.0) n = -n;
-    float facing = max(dot(n, eye), 0.0);
+    float facing = clamp(dot(n, eye), 0.0, 1.0);
     vec3 way = reflect(-eye, n);
     vec3 gleam = wideRoom(vWorld, way, uSatinIs.x, uLods - uSatinIs.y) + wideBulbs(way, uSatinIs.x);
     vec3 soft = room(vWorld, n, uLods - 1.0);
@@ -1235,7 +1235,7 @@ void main() {
     float k = uWave.y;
     vec3 g = vec3(sin(b.y * k + vWhat.y), sin(b.z * k * 1.31 + vWhat.y * 1.7), sin(b.x * k * 0.83 + vWhat.y * 2.3));
     n = normalize(n + uWave.x * (g - n * dot(g, n)));
-    float facing = max(dot(n, eye), 0.0);
+    float facing = clamp(dot(n, eye), 0.0, 1.0);
     float face = uGlass + (1.0 - uGlass) * pow(1.0 - facing, 5.0);
     vec3 way = reflect(-eye, n);
     // The finish Mercury is the mirror with its age laid over it: old silver is not clear, so a share of the room
@@ -1468,7 +1468,7 @@ void main() {
       // A pebble's top is rubbed bright and the pit beside it holds the dark: the mean is kept.
       pressed *= 1.0 + grainFine * uPress.z * 2.0 * pebble.x;
     }
-    float facing = max(dot(n, eye), 0.0);
+    float facing = clamp(dot(n, eye), 0.0, 1.0);
     // A wire is thinner than a few pixels: its edge, where the glancing light would be a whole bulb, is held back,
     // or the wire glitters in single pixels.
     float face = pow(1.0 - (sheet ? facing : max(facing, uSteelIs.z)), 5.0);
