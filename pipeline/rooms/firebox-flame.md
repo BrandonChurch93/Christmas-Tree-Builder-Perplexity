@@ -347,3 +347,30 @@ roomSettings.ts and a build made, the same box, the five moments lit and the lam
 are the same files to the byte as read 1's, which was set by the tool. So every number of read 1 stands for
 the commit, with no noise to name. The gate on it: tsc 0, tests 0 (2164 of 2164), build 0, parts 0, sizes 0,
 determinism 0. Rows 250. Pin moved with the number: the flame's thin numbers in tests/room-living.test.ts.
+
+## The flame's even points (Decision (560) point 5), Tuesday Dec 15: the read before any drawing
+
+Opened anew by (560) for three reads; the low fire's rule stays. Branch agent/rooms-flame off e12a339. All
+MEASURED at the hero lens 1600 by 893, lit, ours at 0, 0.7, 1.4, 2.1 and 2.8 s on c657761's build.
+
+- By my eye on the flame enlarged three times beside the approved: ours is a comb of like leaf tongues under
+  one smooth dome, cream with broad yellow flanks; the approved's is one white mass with a spire, a lower
+  shoulder and a parted lobe, its rim torn.
+- A new measure (the body = red over 0.92 and green over 0.86 of the picture, the largest piece), the approved /
+  ours: 86 by 112 dots, 14.8% of the opening / 86 to 89 by 112 to 130, 13.4 to 14.9%; its rim over the root of
+  its area 10.6 / 6.4 to 7.3; it fills 64% of its hull / 69 to 77%; the spread of its points' heights 0.20 of
+  its height / 0.12 to 0.14; its lowest point 0.35 / 0.56 to 0.66; pieces parted from it 413 dots / 42 to 102.
+- The kept tool on the same frames (body over 0.7, the box laid again), the approved / ours: breadth over free
+  height 0.63 / 0.40 0.38 0.29 0.47 0.40; upright 0.39 / 0.48 0.39 0.30 0.38 0.40; points 8 / 10 9 8 8 9; a
+  point stands free 7.5 dots / 6.5 8.0 10.0 7.5 11.0; high 120 / 108 93 95 97 112; broad 101 / 86 to 90.
+- READ in the text: a tongue's height is its place's height under one curve times 0.9 to 1 by its own time
+  (tongues.sinks 0.9), so the crown is even by rule.
+- Probe in numbers, not opened (sinks 0.45, tall 0.7 and 0.3): the spread of heights 0.07 to 0.23, but by the
+  kept tool breadth over free height 0.27 0.29 0.44 0.29 0.49, upright 0.52 0.50 0.42 0.54 0.60, points 7 8 5
+  5 5, and a point stands free 13 to 43 dots where the approved's stands 7.5. Lower sinking makes long
+  fingers, which is away from the approved: its points are short on an uneven mass. Left; the settings are
+  thrown back. (Reads 5 to 10 of the last drawing walked sinks from 0.5 to 0.9 for the same bars.)
+- Probe in numbers, not opened (the breadth the tongues stand inside 0.9 for 1.25, by the tool's set): the body
+  only narrows (broad 71 to 75 dots where the approved's is 101), the rim 6.1 to 7.7. Left.
+- Found on the way: the tool's set cannot hold the tallest tongue's share, which the room writes again with the
+  lamps; a trial of it needs a build.
