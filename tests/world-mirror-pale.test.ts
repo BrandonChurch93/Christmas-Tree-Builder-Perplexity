@@ -75,7 +75,7 @@ describe('the mirror shows a bright light paler, behind one word', () => {
     expect(rule([0.3, 0.3, 0.3])).toEqual([0.3, 0.3, 0.3]);
   });
 
-  it('stands off until the lead opens its sheet (decision (547), point 3)', () => {
-    expect(ornamentSettings.mirror.pale.on).toBe(false);
+  it('stands on, by the lead\'s word on the sheet of the second drawing (decision (552), point 3)', () => {
+    expect(ornamentSettings.mirror.pale.on).toBe(true);
   });
 });

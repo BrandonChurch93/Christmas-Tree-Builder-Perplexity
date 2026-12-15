@@ -456,7 +456,8 @@ export const ornamentSettings = {
    * second drawing: the Mirror golds' brightest third .34 and .35, as the Satin's .34, their whole .42 and .44
    * from .54 and .55; the Mirror reds' brightest third hue 6, their whole 5 from 8; no value moved (.62, .60).
    * A setting of the look, not a law of glass. on: the one word: false, the mirror shows its light as it reads
-   * it, and the glass's drawing text is the same to the letter as before the word was born.
+   * it, and the glass's drawing text is the same to the letter as before the word was born. ON by the lead's
+   * word on the sheet of the second drawing (decision (552), point 3).
    */
   mirror: {
     lacquer: { power: 0.6, gain: 0.95, hues: [{ of: '#C9A24B', hue: [1, 0.4022, 0.0461] as Rgb }] },
@@ -472,7 +473,7 @@ export const ornamentSettings = {
     mottle: { cells: 7, deep: 0.1, haze: 0.05 },
     dust: { cells: 80, share: 0, size: 0.2, gives: 0.8, from: 0.33, to: 0.92, hairs: { every: 8, share: 0, reach: [0.05, 0.1] as readonly [number, number], thick: 0.012, gives: 0.7 } },
     rim: { wide: 0.5, deep: 1.2, keeps: 0.62 },
-    pale: { on: false as boolean, body: 0, sheen: 0.9, from: 0.2, to: 0.6 },
+    pale: { on: true as boolean, body: 0, sheen: 0.9, from: 0.2, to: 0.6 },
   },
   /**
    * The finish Mercury: antique silvering (kit/02-SUBJECT.md line 64: "mottled, speckled, darker patches"), read
