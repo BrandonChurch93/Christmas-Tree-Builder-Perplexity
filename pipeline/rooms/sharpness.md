@@ -137,9 +137,84 @@ curve between texels would not cure it. The widest bands also hold the light's t
 
 The four sheets themselves, in the ceiling's piece (173 by 212 texels): off a 2 texel smooth the piece stands 0.4
 to 0.6 of one step of the file's 255, and 55 to 80% of neighbouring texels hold the same level. The mean level is
-37 to 86 of 255, so one step is 1.2 to 2.7% of a layer's light. The cloud is the files' own steps (REASONED from
-these numbers). The cure at the next bake is in README.md; the cure at draw time (the mean of a few reads about the
-place, on the ceiling alone) is ordered by Decision (370) point 3 and not built yet.
+37 to 86 of 255, so one step of the stored root is 1.2 to 2.7% of it. The light is the root's square, so one step
+is twice that of a layer's light, 2.3 to 5.4% (at the piece's mean, green: lamps 4.9%, tree 2.6%, fire 5.8%,
+window 5.9%). An earlier state of this note gave the root's share as the light's; that was wrong by two.
+
+It also said here: the cloud is the files' own steps, REASONED from these numbers. THAT WAS WRONG FOR THE
+PICTURE, and is struck. What was measured after it follows.
+
+### The cloud's cause, measured (Dec 14, evening, head f5eecbc; Decisions (370) point 3, (421), (423))
+
+The float masters the shipped sheets were packed from stand on the bake's machine (bake b20; a pack of them equals
+the shipped files in 1.0000 of the ceiling's piece, all four). On them, ceiling's piece, green, as a share of the
+piece's mean light:
+
+| layer | the 8 bit steps (file against the pack's float) | the bake's grain left after the pack's 2 texel smooth (reasoned from the masters' grain a texel) | steps left by a mean of four reads 1.5 texels out |
+| --- | --- | --- | --- |
+| lamps | 1.01% | about 0.46% | 0.26% |
+| tree | 0.63% | about 0.65% | 0.16% |
+| fire | 1.41% | about 1.75% | 0.38% |
+| window | 1.35% | about 0.78% | 0.39% |
+
+Four reads at the corners where four texels meet are, by the sheet's own soft read, the level mean of 4 by 4 texels;
+sixteen single reads 2 texels apart leave the same (0.26, 0.15, 0.33, 0.37). The mean bends the true fall by 0.5 to
+1.1% of the light at the worst place, the bright pool over a lamp (read on a 10 texel smooth, which holds no hard
+edge). A guard that lets a read join only within about two steps of the middle read keeps the steepest places
+(the mean parts from the one read by 0.6 steps at most, where the plain mean parts by 1.4 to 9.1) and leaves more
+of the steps (against the float: lamps 1.13%, tree 0.80%, fire 1.10%, window 1.38%).
+
+The mean of four reads was then built in private (the ceiling's piece alone, a constant of the text, no uniform)
+and drawn at the view and block of the table above, with the ceiling's plaster as it is and with its mottle taken
+off. Unevenness as a share of the block's mean light:
+
+| | 1 to 2 texels | 2 to 4 texels | 4 to 8 texels |
+| --- | --- | --- | --- |
+| as it stands: mottle on, one read | 0.328% | 0.621% | 0.845% |
+| mottle on, the mean of four reads | 0.327% | 0.619% | 0.850% |
+| the ceiling's mottle off, one read | 0.088% | 0.142% | 0.416% |
+| the ceiling's mottle off, the mean of four reads | 0.071% | 0.119% | 0.415% |
+
+- The mean of four reads draws (204,519 pixels of the up view moved, each by 1 level of 255; 8,469 in the first
+  view at High, 39 of them by 2), and changes a band by 0.04 to 0.07% of the light. It does not cure the cloud.
+- The cloud is the plaster's own mottle, drawn by rule: `albedo *= 0.92 + 0.16 * fbm(uv * 6.0)` in living.ts, one
+  line for the walls' plaster and the ceiling alike. Its largest blotch is 17 cm (6.6 texels), its finer ones 8 and
+  4 cm. Taking it off the ceiling takes the unevenness from 0.33 to 0.09% and from 0.62 to 0.14%; what that
+  changed is alike to what stood before at -0.96 and -0.97 (at -1 it would be the cloud itself).
+- What is left with the mottle off, 0.09 and 0.14%, is the files' steps with the bake's grain; the widest band's
+  0.42% is the light's true fall across the block (reasoned, as above).
+- In the lit room the stepped layers are thinned on the ceiling: the lamps' fill by rule lies over them and the
+  tree's layer is spread by a power of a quarter. So the files' steps, large against a layer's own light, are small
+  in the picture.
+- The mean of four reads is not committed (twelve reads more a ceiling's pixel for 0.02% of the light in a band).
+  Whether the ceiling should carry less of the plaster's mottle than the walls is the lead's to rule. The cure at
+  the next bake (README.md) stays right for the files.
+- Not read: the time of the four reads, Low and Medium with them, any other view. No picture of these trials was
+  opened; they are numbers only.
+
+### The approved room's ceiling beside ours, by the first view's lens (Decision (424) point 2)
+
+One box of bare ceiling laid by hand on each picture at 1600 by 893 (S1e: columns 720 to 1050, rows 3 to 30,
+the JPEG drawn down from 2752 wide; ours on f5eecbc, High, look=all, lamps 62: columns 800 to 1100, rows 2 to
+30). A curved plane is taken off each box first, so the light's broad fall is not counted. Unevenness as a share
+of the box's mean light, by band, in pixels of the 1600 frame:
+
+| | 1 to 2 px | 2 to 4 px | 4 to 8 px | over 8 px |
+| --- | --- | --- | --- | --- |
+| S1e | 0.71% | 1.06% | 1.35% | 2.91% |
+| ours | 0.44% | 0.43% | 0.49% | 0.99% |
+
+A second, smaller pair of boxes read the same (S1e 0.71, 1.07, 1.36, 2.51; ours 0.41, 0.38, 0.46, 0.67). Read at
+its own 2752 with the bands scaled alike, S1e gives the same numbers (0.70, 1.07, 1.38, 2.95), so the drawing
+down does not make them.
+
+- S1e's ceiling is not calmer than ours: it is 1.6 to 2.9 times as uneven in every band. A sheet of the two
+  strips, opened, shows it too: soft clouds on the approved ceiling, ours nearly even.
+- What of S1e's number is the file's: it is a JPEG with blocks of 8 px at its own size, 4.65 px at 1600. In the
+  box the mean step across a block's line is 2.09 levels of 255 where it is 1.30 inside a block, so the file's
+  blocks are in the bands of 2 to 8 px, and how much of them is not told apart. The band over 8 px lies past a
+  block's size, and there S1e stands at 2.9 times ours: that is the made picture's own cloud.
+- So by the lead's rule the ceiling's mottle is not lowered and nothing is built: the ceiling ships as it stands.
 
 ## The flags' finer grain, read on Dec 14 (Decisions (369) point 5 and (374) point 5)
 
