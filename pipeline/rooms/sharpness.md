@@ -1,0 +1,103 @@
+# The living room's sharpness, in numbers
+
+Asked in Decision (350) 5(b), after Brandon's word of Dec 14, 11:13 AM MT that our scenes read soft where his
+picture is sharp. Nothing is built for it. The numbers are the tool's own print:
+
+    npm run room:sharpness -- --size 1440x900 --ratio 2 --feet 7.5
+
+It reads the files' sizes, the plan and the app's own camera (viewCamera in src/scenes/blockout.ts) and lays a grid of
+40 by 40 places on each surface. Only places in the frame and before the lens count. What the tree or a piece of
+furniture hides is not taken out. One check against a picture: the firebox mouth's corners worked out this way land
+on the mouth's corners in the first view's 1440 by 900 picture within about 3 pixels, by eye.
+
+A surface under 1 texel a real pixel is drawn larger than its file holds.
+
+## What draws each surface
+
+- Stone (the breast): two files, 1024 a side over 1.5 m (683 texels a metre) for High, 512 (341) for Medium and Low.
+- Boards: two files, 1024 a side over 1.7 m (602 a metre), 512 (301); a grain by rule stands in where the file is
+  drawn larger than it holds (2.5 mm streaks down to 0.6 mm).
+- Baked light: four sheets of 512 a side over a sheet 12.985 m a side, 39.4 texels a metre, one texel 25.4 mm. It
+  lies under every surface. The plaster and the ceiling have no drawing of their own beside it.
+- Brick, drapes, rug, book spines, hearth slab: by rule in the room's text, no texels. Mantel greens: geometry.
+
+## The print of Dec 14 (ratio 2 at 1440 by 900, the 7.5 ft tree)
+
+```
+room:sharpness: window 1440 by 900, pixel ratio 2 (2880 by 1800 real pixels), a 7.5 ft tree
+baked light: 512 texels over a sheet 12.985 m a side: 39.4 texels a metre (a texel is 25.4 mm)
+stone: 1024 over 1.5 m: 683 a metre; 512: 341. boards: 1024 over 1.7 m: 602 a metre; 512: 301
+
+first view: camera -0.89, 1.03, 5.26 looks at -0.89, 1.03, 0.00, lens 34.5 degrees
+  surface | share of it in the frame | real pixels a metre, least, middle, most | a pixel covers mm, middle | texels a pixel at the middle and where nearest: 1024 file; 512 file | baked light, middle and where nearest
+  stone, the breast front | 99% | 509, 556, 617 | 1.80 | 1.23, 1.11; 0.61, 0.55 | 0.071, 0.064
+  brick, the firebox back | 100% | 519, 533, 547 | 1.88 | by rule | 0.074, 0.072
+  boards, the whole floor | 41% | 347, 541, 891 | 1.85 | 1.11, 0.68; 0.56, 0.34 | 0.073, 0.044
+  plaster, the right wall | 65% | 410, 476, 606 | 2.10 | by rule | 0.083, 0.065
+  plaster, the left wall | none of it
+  ceiling | 15% | 325, 414, 593 | 2.41 | by rule | 0.095, 0.066
+  drapes, both | 63% | 501, 535, 621 | 1.87 | by rule | 0.074, 0.064
+  rug | 21% | 636, 754, 916 | 1.33 | by rule | 0.052, 0.043
+  book spines, the right case | 100% | 423, 456, 493 | 2.19 | by rule | 0.086, 0.080
+  book spines, the left case | 36% | 602, 649, 743 | 1.54 | by rule | 0.061, 0.053
+  mantel greens | 100% | 509, 568, 639 | 1.76 | by rule | 0.069, 0.062
+  hearth slab, the top | 100% | 365, 433, 542 | 2.31 | by rule | 0.091, 0.073
+
+closest, level: camera -0.15, 1.03, 0.90 looks at -0.15, 1.03, 0.00, lens 34.5 degrees
+  surface | share of it in the frame | real pixels a metre, least, middle, most | a pixel covers mm, middle | texels a pixel at the middle and where nearest: 1024 file; 512 file | baked light, middle and where nearest
+  stone, the breast front | none of it
+  brick, the firebox back | none of it
+  boards, the whole floor | none of it
+  plaster, the right wall | 19% | 1068, 1283, 1917 | 0.78 | by rule | 0.031, 0.021
+  plaster, the left wall | none of it
+  ceiling | none of it
+  drapes, both | none of it
+  rug | none of it
+  book spines, the right case | 40% | 1159, 1334, 1699 | 0.75 | by rule | 0.030, 0.023
+  book spines, the left case | none of it
+  mantel greens | none of it
+  hearth slab, the top | none of it
+
+closest, looking down: camera -0.23, 0.35, 1.30 looks at -0.23, 0.00, 0.00, lens 34.5 degrees
+  surface | share of it in the frame | real pixels a metre, least, middle, most | a pixel covers mm, middle | texels a pixel at the middle and where nearest: 1024 file; 512 file | baked light, middle and where nearest
+  stone, the breast front | none of it
+  brick, the firebox back | none of it
+  boards, the whole floor | 9% | 762, 1360, 2445 | 0.74 | 0.44, 0.25; 0.22, 0.12 | 0.029, 0.016
+  plaster, the right wall | 17% | 929, 1120, 1601 | 0.89 | by rule | 0.035, 0.025
+  plaster, the left wall | none of it
+  ceiling | none of it
+  drapes, both | none of it
+  rug | none of it
+  book spines, the right case | 40% | 998, 1171, 1535 | 0.85 | by rule | 0.034, 0.026
+  book spines, the left case | none of it
+  mantel greens | none of it
+  hearth slab, the top | 10% | 1634, 1794, 2113 | 0.56 | by rule | 0.022, 0.019
+
+closest, looking up: camera -0.15, 2.30, 0.89 looks at -0.15, 2.46, 0.00, lens 34.5 degrees
+  surface | share of it in the frame | real pixels a metre, least, middle, most | a pixel covers mm, middle | texels a pixel at the middle and where nearest: 1024 file; 512 file | baked light, middle and where nearest
+  stone, the breast front | none of it
+  brick, the firebox back | none of it
+  boards, the whole floor | none of it
+  plaster, the right wall | 14% | 1073, 1291, 1773 | 0.77 | by rule | 0.031, 0.022
+  plaster, the left wall | none of it
+  ceiling | 7% | 866, 1396, 2307 | 0.72 | by rule | 0.028, 0.017
+  drapes, both | none of it
+  rug | none of it
+  book spines, the right case | 25% | 1166, 1343, 1710 | 0.74 | by rule | 0.029, 0.023
+  book spines, the left case | none of it
+  mantel greens | none of it
+  hearth slab, the top | none of it
+```
+
+## Read
+
+- Under 1 at every view: the plaster and the ceiling (0.02 to 0.1), whose only drawing is the baked light. No
+  shade's edge in the room is sharper than 25 mm.
+- Under 1 on High: the boards near the lens at the first view (0.68) and looking down at the closest view (0.25 to
+  0.44).
+- Under 1 on Medium and Low: the stone (0.55 to 0.61) and all the boards.
+- The hearth slab at the closest view looking down: a pixel is 0.56 mm and the rule's finest grain is 4 mm, 7 pixels.
+- The ceiling at the closest view looking up: one texel of the baked light lies over 35 to 59 pixels.
+
+Not read: which level a dense screen is given, the page's own smoothing of edges and its finish, closeness between
+0 and 1, upright windows.
