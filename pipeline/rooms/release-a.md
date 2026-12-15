@@ -49,6 +49,17 @@ four baked sheets, with the measured stone and boards.
    was not to move with that mend and did not: 7.84 lit, and 7.89 with the lamps out before it and after. All
    MEASURED, first-view.md; the window's tool enlarges ours to 2752 wide before it measures.
 
+11. The fire's logs. Mended on Dec 14 (1440ba2): a log's face that looks out of the mouth takes the coals' light
+   as bark. MEASURED in one box on the logs at the first view, scene light (first-view.md): lit, the share of the
+   box near black fell from 29 to 5.4 of a hundred (the approved 2.1). What stays under: lit, the faces stand at
+   0.38 to 0.48 of the approved room's level (the box's 5th, 10th and 25th of a hundred) and are smoother and
+   plainer than its rough grey bark; with the lamps out they are an even red brown (red on blue 47.2 on 4.2 of
+   255) where the approved has black bark with glowing edges (38.2 on 10.2); the box's middle stands at 0.0566
+   for 0.1827, which is the flame's form before the logs and not the bark. By the lead's eye, enlarged twice: the
+   grate reads as a row of square upright tips where the approved has low curved bars, the coals as a flat spill
+   of even bright chips where it has a deep red bed, and the logs' ends show no pale cut wood. All named for the
+   quality hours. Low and Medium take the same lines by the code (READ); not drawn there by me.
+
 ## The far half of the room (Decision (281) point 4)
 
 The room past its open front, where the camera stands, is drawn as a plain floor, ceiling and three walls at one
@@ -74,8 +85,8 @@ out alike, since the lamps do not move the camera):
 No view was drawn for it. The kept views are not retaken (they wait until the batch stands on main). Low and
 Medium were not read again but for the window (point 10). Points 4, 5 and 8 are carried from the standing list
 as they were last told and want a fresh read before the line is sent. Points 7 and 10 were restated on Dec 14
-at head 77eaa02 from that night's reads; the rest of this draft still stands on head 6b8ba23 and was not read
-again.
+at head 77eaa02 from that night's reads, and point 11 was added at head 1440ba2; the rest of this draft still
+stands on head 6b8ba23 and was not read again.
 
 ## The rooms builder's open rows of the requests file (Decision (449) point 7)
 
