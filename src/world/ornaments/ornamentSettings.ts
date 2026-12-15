@@ -76,24 +76,25 @@ export function ballGleamOn(): boolean {
 }
 
 // The glitter's pale colours have a word of their own (decision (367), point 6). A flake lays its warm hue on the
-// light it gives back only where the ball's colour is strong; as the colour pales the hue turns to white
-// (`glitter.pale` below; ./balls.ts), so a silver ball is not a pewter and an ice blue is not a grey green. The
+// light it gives back only where the ball's colour is strong; as the colour pales the hue turns to the lacquer's
+// own, 1.2 times over white (`glitter.pale` and `glitter.own` below; ./balls.ts), so a silver ball is not a pewter
+// and an ice blue is not a grey green. No flake of a pale ball is drawn white (decision (465), point 3). The
 // search the page reads its look from takes it off by -flakehue; the word is on without being named. A test or a
 // tool sets it by setFlakeHueLook; null hands the choice back. The word is read when the glass's drawing is made.
 let flakeHueAsked: boolean | null = null;
 
-/** Switches the pale glitter's white flakes on or off by hand; null hands the choice back to the page's search. */
+/** Switches the pale glitter's own hue (the lacquer's, `glitter.own` times over white) on or off by hand; null hands the choice back to the page's search. */
 export function setFlakeHueLook(on: boolean | null): void {
   flakeHueAsked = on;
 }
 
-/** Whether an address leaves the pale glitter's white flakes on: every address but one whose look word holds -flakehue. */
+/** Whether an address leaves the pale glitter's own hue (the lacquer's, `glitter.own` times over white) on: every address but one whose look word holds -flakehue. */
 export function flakeHueFromAddress(search: string): boolean {
   const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
   return !names.includes('-flakehue');
 }
 
-/** True while a pale glitter ball's flakes are drawn white. */
+/** True while a pale glitter ball's flakes are drawn in the lacquer's own hue, `glitter.own` times over white, and not in the flake's warm hue. */
 export function flakeHueOn(): boolean {
   if (flakeHueAsked !== null) return flakeHueAsked;
   return flakeHueFromAddress(lookSearch());
@@ -620,7 +621,8 @@ export const ornamentSettings = {
    * drawing had 30, the palest 254, 216, 200 of 255; none is white.
    * pale (decision (367), point 6; the word -flakehue takes it off): the flake's warm hue stands whole where the
    * lacquer's own saturation (1 less its least part over its greatest, as `lacquerOf` gives it) is pale[1] or
-   * more, and is white where it is pale[0] or less. The catalogue's lacquers stand at: Red 0.93, Burgundy 0.83,
+   * more; at pale[0] or less it is the lacquer's own, `own` times over white (the note on own below), and
+   * between the two it passes from the one to the other. The catalogue's lacquers stand at: Red 0.93, Burgundy 0.83,
    * Gold 0.78, Navy 0.71, Forest 0.70; Ice Blue 0.36, Blush 0.36, Champagne 0.34; Silver 0.07, Pearl 0.07. The
    * first five stand over pale[1] and are drawn as they were, to the byte. MEASURED through the door before it
    * (640 px, preview): Silver drawn at hue 32 and saturation 0.17 (a pewter), Ice Blue at hue 65 (a grey green),
