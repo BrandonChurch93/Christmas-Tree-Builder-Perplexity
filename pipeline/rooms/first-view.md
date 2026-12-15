@@ -749,3 +749,43 @@ LEFT, for the quality hours, not closed:
   logged from a running page: the log takes the lamps by uLamps (the line "lit += ... * uLamps * inRoom", with
   inRoom 1 for a log), and setLevel sets that to 0 at the lamps out level; so a share of uLamps adds nothing
   with the lamps out.
+
+## The warm dots in the glass, one drawing by name (Decision (451) point 7): its reads, NOT committed
+
+Dec 14, 11:53 to 11:59 PM MT, on head 1440ba2. The numbers of glassLights alone, no new line of text, no bake,
+rows 250. Each trial's numbers went through the room's test files before its read. Three reads: count 300 and
+disc 0.005; count 400, disc 0.005 and top 2.3; count 300, disc 0.005 and top 2.3 (the drawing). Before: count
+150, disc 0.011, top 2.0.
+
+A FAULT OF MY OWN MEASURE, found at the first read: the measure of mail 199 (warm: red over blue and lighter
+than 0.08 of scene light, in the panes found on our picture) took the armchair for a warm spot, where it stands
+before the pane at the window's lower right: one piece of 1508 px and ten crumbs, 1558 px of the 2560 told as
+the dots' warm area, and eleven of the 26 spots. The dots themselves stood at 15 spots, a middle breadth of
+9.8 px (not 6.4) and 0.48% of the glass of the fifteen other panes (not 1.14%). The approved's read has no
+armchair in it and stands: 19 spots, 4.1 px, 0.25%.
+
+MEASURED at the first view, the view's own lens, 1600 by 893, look all, High, lit; the window tool enlarges
+ours to 2752 wide:
+
+| | spots | middle breadth | ninth of ten | warm area | highest warm row |
+| --- | --- | --- | --- | --- | --- |
+| S1e, 12 panes | 19 | 4.1 px | 7.7 px | 0.25% | 445 |
+| as named in mail 199, 16 panes: before | 26 | 6.4 px | 11.4 px | 1.14% | 600 |
+| as named: 300, 0.005 | 44 | 4.1 px | 4.7 px | 0.88% | 600 |
+| as named: 400, 0.005, top 2.3 | 57 | 4.4 px | 4.9 px | 0.98% | 495 |
+| as named: 300, 0.005, top 2.3 | 48 | 4.3 px | 4.9 px | 0.92% | 521 |
+| without the armchair's pane, 15 panes: before | 15 | 9.8 px | 11.6 px | 0.48% | 600 |
+| 15 panes: 300, 0.005 | 33 | 4.2 px | 4.8 px | 0.20% | 600 |
+| 15 panes: 400, 0.005, top 2.3 | 46 | 4.4 px | 4.9 px | 0.31% | 495 |
+| 15 panes: 300, 0.005, top 2.3 | 37 | 4.4 px | 4.9 px | 0.25% | 521 |
+
+The rows of our panes at 2752 wide: 204 to 379, 392 to 561, 593 to 756, 780 to 942. With the top at 2.0 no
+point stood over the meeting rail; with it at 2.3 (the 7.5 ft tree's own height, 2.29 m) the points reach into
+the second row of panes.
+
+THE BARS of (451) 7: the middle breadth under 5 px: held on either measure (4.3 and 4.4). The warm area under
+0.6% as named: MISSED at 0.92%, and it cannot be met by the dots, since the armchair alone is 0.69% of that
+read. On the fifteen panes the dots fall from 0.48% to 0.25%, the approved's own share. The panes' night and
+the snow: outside the box of cols 1255 to 1366 and rows 283 to 551 (the left two columns of panes, where the
+dots stand) no pixel of the picture moved; inside it, farther than 9 px from any warm pixel of either picture,
+96 px moved, each by 1 of 255 (the old discs' soft rims).
