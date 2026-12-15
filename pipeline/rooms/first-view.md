@@ -679,3 +679,45 @@ COUNTS: the flame's last drawing is made (firebox-flame.md); its white body woul
 The logs' look has three commits (11dfd5d, 1e68984, b5e379f); whether each was a counted drawing was NOT checked.
 The stone is closed; that its blocks are built relief that stands in the baked sheets is carried from the notes
 and commit lines and was NOT read again, and if so a new shape of stone needs a bake and is not for the release.
+
+## The logs' bark, drawing 1 (Decision (451) points 3 to 6): its reads, NOT committed
+
+Dec 14, about 11:39 to 11:46 PM MT, on head 77eaa02's code. The drawing as granted: in the log's own lines one
+added line, the coals' light on a face by how squarely it looks out of the mouth and down at the bed, as bark
+with its cracks, by one number (`grate.barkLit`, a constant of the text, LOG_BARK), no uniform, rows 250, no
+bake. The numbers went through the room's test file before the first read.
+
+THE ROOM'S BRANCH FOR LOW, READ through (setQuality in living.ts): it sets the stones' make, the fir's shoots,
+the size of the sheets asked for and the floor's own words, and says "No other material moves". The log's text
+and its numbers are one at Low, Medium and High.
+
+MEASURED in the box of mail 199 (150 by 55 px of ours, 125 by 55 of the approved's), the view's own lens, 1600
+by 893, look all, scene light:
+
+| | near black | middle | dark part, colour of 255 | 5th, 10th, 25th of a hundred |
+| --- | --- | --- | --- | --- |
+| S1e | 2.1% | 0.1827 | 69.3 31.0 12.3 | 0.0102 0.0182 0.0393 |
+| before, lit | 29% | 0.0497 | 31 15 8 | 0.0015 0.0020 0.0041 |
+| share 0.07, lit | 8.5% | 0.0525 | 49.7 19.8 8.0 | 0.0041 0.0054 0.0113 |
+| share 0.12, lit | 5.4% | 0.0566 | 60.0 23.1 8.2 | 0.0049 0.0069 0.0169 |
+| share 0.16, lit | 4.4% | 0.0615 | 64.0 24.6 8.4 | 0.0053 0.0089 0.0208 |
+| S1-out | 27.2% | 0.0121 | 38.2 16.0 10.2 | 0.0018 0.0023 0.0046 |
+| before, lamps out | 60% | 0.0026 | 27 11 4 | 0.0000 0.0003 0.0013 |
+| share 0.07, lamps out | 40.9% | 0.0078 | 39.8 14.2 4.1 | 0.0010 0.0017 0.0026 |
+| share 0.12, lamps out | 34.1% | 0.0137 | 47.2 16.5 4.2 | 0.0013 0.0020 0.0033 |
+| share 0.16, lamps out | 29.5% | 0.0187 | 51.6 18.0 4.3 | 0.0014 0.0020 0.0038 |
+
+THE BARS: near black lit under 10%: held at each share. The middle lit between 0.11 and 0.20: MISSED at each
+share. It rises about 0.001 for each 0.01 of share, so it would want a share near 0.65. Why: half of our box is
+dark and the middle stands at the edge of the dark half, among the flame's foot and the coals; S1e's box is
+dark over 31% only, so its middle stands in the bright part. The middle of the box measures how much of the box
+is bright, not how light the faces are; the box's low parts (the 5th to the 25th of a hundred) are the faces.
+The guard with the lamps out (near black not under 22%, the middle not over 0.0145): held at 0.07 and at 0.12,
+broken at 0.16 (0.0187). The dark part's colour: red nears S1e's (31 to 60 of 69 at 0.12), blue hardly moves
+(8.2 of 12.3), so red over blue goes from 3.9 past S1e's 5.6 to 7.3.
+Outside the box at 0.12, lit: 536 px moved, 0.038% of the picture, the largest 108 of 255: 470 of them within
+40 px of the box, where the logs reach past its foot and its left edge; the rest single dots on the tree, its
+balls mirroring the fire, the largest 10. Lamps out: 561 px, the largest 104.
+THE PROOF: with the share at 0 the first view at the own lens is the same file to the byte as before, lit and
+with the lamps out.
+By (451) point 6 the drawing is not pushed while a lit bar is missed. Three reads of five were used.
