@@ -169,26 +169,39 @@ git: the commit is an ancestor of that head.
 
 Drafted in the morning on agent/rooms-stone and read again at 4:30 PM MT. The line above stands as written
 at 7a74646; each point below says what no longer stands and how the new claim is known. Heads: agent/rooms-plan
-holds source to 896b23f (the beam); agent/rooms-stone holds the mortar at cdfe9ec, which rides the last cut only
-by the lead's word.
+holds source to 896b23f (the beam); agent/rooms-stone holds the mortar at cdfe9ec, which rides the 46th cut by
+the lead's word (Decision (554)); agent/rooms-brick holds the firebrick's colour at c657761, which rides the
+last cut only when the lead has opened its sheet.
 
 What moved since 7a74646, in order: the lamps' pool on the ceiling (341d300), the flame's white body (7a93b7a),
 the fir on the mantel (151bcc2, 9037ce5), the greens' share of light (00f0242), the stone under the candles
-(8f78141), the beam (896b23f), the mortar (386b3a1, cdfe9ec on agent/rooms-stone).
+(8f78141), the beam (896b23f), the mortar (386b3a1, cdfe9ec on agent/rooms-stone), the firebrick's colour (c657761 on
+agent/rooms-brick).
 
 - Point 1, the chimney's stone. "Darker and wider joints" was half wrong: the joints were dark, not wide. READ
   at the hero lens on Dec 15 (stone-edge.md): the approved room's band of mortar is broader than ours (8 to 12
   dots on 3 to 5) and lit near the level of its stones; ours stood at 0.24 of its stones, a dark ring. With the
-  mortar's mend (cdfe9ec, if it rides), MEASURED in the box of the breast over the mantel, the approved first:
+  mortar's mend (cdfe9ec), MEASURED in the box of the breast over the mantel, the approved first:
   dark dots in a patch 3 broad 8.8%, ours 14.3% before and 4.5% now; with the lamps out 11.2%, 19.5% and 11.5%.
   What stands: squarer blocks and flatter faces than the approved's rounded fieldstone, a narrower band of
   mortar, coursed jambs; lit, fewer deep shade lines than the approved (the 1st of the shares 0.256 on 0.148);
   the mortar one flat colour with no grain. The form waits for a bake.
+  By the lead's eye on pictures 599 and 601 (Decision (554)): the dark rings are gone; with the lamps out a
+  faint paler net stands on the upper breast; at Low the joints read as a broader pale tan net where the before
+  had dark lines. Three reads were used and there is no fourth. NOT REACHED: the approved's stones are larger
+  and rounder with deeper shade lines; the paler net with the lamps out and at Low stands as it is.
 - Point 2, the fire. "One white body" no longer stands (7a93b7a): tongues with yellow flanks about a paler
   heart, by the lead's eye on sheet 579. MEASURED at five moments: white 6.1 to 6.8% of the opening (approved
   6.8%), near colourless 41 to 50% of the flame (approved 43%). Three kept lines of the flame's breadth fail
   on it and were set aside by the lead for those lines alone (firebox-flame.md, Decision (496) 3). The grate,
   the coals and the logs' ends stand as told.
+  The firebox's brick (c657761, if it rides). It stood a pale yellow buff where the approved is orange; its
+  colour went from 0.4 0.37 0.27 to 0.44 0.34 0.29, one read of three. MEASURED at the hero lens on the whole
+  brick of the opening, the approved, before, now: red over green in light 2.90, 2.55, 2.85 lit and 4.48, 3.86,
+  4.55 with the lamps out; orange share 44.5, 26.7, 35.5 in 100. NOT REACHED (firebox-brick.md): the approved's
+  cheek is a brighter, fuller orange to its top and ours is duller and darker there; a pale place stays at the
+  cheek's foot by the flame; with the lamps out ours is darker (0.058 for 0.077) and the cheek redder; a few
+  balls on the tree mirror the opening and move with it.
 - Point 3, the mantel. The fir was drawn again (9037ce5: a fuller body, higher ends, a longer right tail) and
   takes its light by how open each shoot stands (00f0242). MEASURED at the hero lens, green dots under 0.2,
   ours on the approved: the middle 0.0075 on 0.0077; the upper tenth 0.0170 on 0.0192 (it was 0.0115). So
