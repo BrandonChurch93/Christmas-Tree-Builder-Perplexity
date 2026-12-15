@@ -76,3 +76,32 @@ Medium were not read again but for the window (point 10). Points 4, 5 and 8 are 
 as they were last told and want a fresh read before the line is sent. Points 7 and 10 were restated on Dec 14
 at head 77eaa02 from that night's reads; the rest of this draft still stands on head 6b8ba23 and was not read
 again.
+
+## The rooms builder's open rows of the requests file (Decision (449) point 7)
+
+Read on Dec 14, about 11:37 to 11:42 PM MT, against main at 4581f8d; nothing built. "On main" is MEASURED by
+git: the commit is an ancestor of that head.
+
+- Row 50 (no lens sees the shell's end). DONE on main: the blockout room's shell at f30c649 and a1a6ca8, the
+  built room's at fa9c8d9. The film builder's test of the shell's end is in the tree (tests/scene-shell-end.test.ts)
+  and green in the full tests at 77eaa02. The proof by a loud clear colour was not made again by me.
+- Row 59 (one switch for the real room). DONE on main at 033da5a: realRoomOn() answers true while lookOn('room')
+  is true (read on main), with its test in tests/room-look.test.ts.
+- Row 62 (the photo formats drawn as photos). DONE on main at e667626: tools/room-views.mjs draws them through
+  api.photo with setPhotoFrame (read on main, lines 249 and 262).
+- Row 75 (the wheel's flare in the Dark Studio). NOT FOR RELEASE A: no code of the studio before the lead's word.
+- Row 81 (no 256 px lens at the tree's place draws the room in more than 45 draws). NOT MEASURED: the room's own
+  count of its draws is pinned at 54 on main (tests/room-candles.test.ts), the number the row holds; the worst
+  lens stood at 43 by reasoning and was never run by me. No act was asked.
+- Row 82 (a room past the open front). BUILT on main: the far part at 438699d, the fall's mend at 48acb23. The
+  line on where a visitor sees the far half's walls is in this file (above) on agent/rooms-plan at 7b0ee56, not
+  on main yet. NOT DONE: the far part's named faults that wait for the ball beside M2.
+- Row 105 (tests/scene-loop-walls.test.ts reads three lines of tools/look-views.mjs by their words). NOT DONE:
+  it still reads them at lines 103, 104 and 155. A test's change only; not for release A unless the lead says.
+- Row 138 (the left bookcase). DONE on main at e32922a, drawing 3 with its bars held. The later dressing of the
+  case (c916d7e) is on agent/rooms-plan and not on main yet. What stays under is point 1 above.
+- Row 141 (the left wall past the bookcase's end at 3840 by 1080). NOT DONE, nothing read or drawn. It is seen
+  at that one window only by the film builder's sum; not for release A unless the lead says.
+- Row 149 (the right bookcase). DONE on main at f41b5cf, every bar of rows 138 and 149 held by my measure
+  (bookcase-light.md), two of them by under one level of 255; its dressing and joinery at 0cbcad5 and 38f8432,
+  on main. What stays under is point 6 above.
