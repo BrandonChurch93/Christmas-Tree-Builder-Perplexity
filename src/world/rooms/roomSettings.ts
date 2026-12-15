@@ -1525,7 +1525,7 @@ export const roomSettings = {
     /** The garland on the mantel (stand-in): how many sprigs, a sprig's thickness and length, how far it sags out
      * over the beam's front at its middle, how far the tail hangs at the left end and at the right (the right one
      * stays above 1 m, where the tree's rings reach 0.64 m), and its colour. */
-    garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.22] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
+    garland: { sprigs: 90, thick: 0.013, long: 0.15, sag: 0.05, tail: [0.42, 0.3] as [number, number], colour: [0.022, 0.045, 0.02] as Rgb },
     /**
      * The mantel's greens where the fir's real needles are on: the fir's own shoots (buildFirShoots in
      * src/world/tree/fraser.ts) laid on the beam in place of the sprigs. A shoot is `long` metres, shortest to

@@ -63,7 +63,7 @@ describe("the mantel's greens", () => {
     expect(lookSettings.fraser.real).toBe(false);
     const room = buildLivingRoom(plan);
     const garland = room.group.getObjectByName('garland') as THREE.Mesh;
-    expect(garland.geometry.getAttribute('position').count / 3).toBe(2448);
+    expect(garland.geometry.getAttribute('position').count / 3).toBe(2496);
     expect(garland.onBeforeRender).toBe(THREE.Object3D.prototype.onBeforeRender);
     room.dispose();
   });
@@ -244,7 +244,7 @@ describe("the mantel's greens", () => {
         const worst = q === 'low' ? shoots * one.far : full * one.full + lighter * one.lighter + thin * one.thin + (shoots - full - lighter - thin) * one.far;
         const counted = Math.max(ruled, worst);
         expect(greensTriangles(shoots, q), q).toBe(counted);
-        expect(plain.triangles, q).toBe(standIn.triangles - 2448 + counted);
+        expect(plain.triangles, q).toBe(standIn.triangles - 2496 + counted);
         expect(plain.triangles, q).toBeLessThan(config.levels[q].maxTriangles / 10);
       }
       const garland = plain.group.getObjectByName('garland') as THREE.Mesh;
