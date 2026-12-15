@@ -221,7 +221,8 @@ uniform float uBoardsOn, uBoardsCut, uBoardsEnds;
 // The seam between two boards under the material: where it starts, as a share of the way from a board's middle to
 // its edge; how much darker its middle is; how much less it shines.
 uniform vec3 uBoardsSeam;
-// Fine grain by rule under the material's own pixels. uBoardsSize: how many pixels a side the files in hand have.
+// Fine grain by rule under the material's own pixels. uBoardsSize: how many pixels a side the colour's file in
+// hand has.
 // uBoardsFine: how strong the grain is, how many of its streaks lie in a metre across a board, and along it.
 uniform float uBoardsSize;
 uniform vec3 uBoardsFine;
@@ -2429,34 +2430,39 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // asks for the other size and keeps drawing the set in hand until both new files are there, then swaps and
   // lets the old ones go. A change taken back before its files came drops them: they are let go as they come.
   // A size that failed is not asked for again; the set in hand, if any, stays drawn.
-  interface MapsTurn { size: number; dropped: boolean; done: () => void; wait: Promise<void> }
+  interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void> }
   interface Maps {
     name: 'stone' | 'boards';
     files: number;
     held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
     inHand: number;
+    inHandColour: number;
     failed: number;
+    failedColour: number;
     coming: MapsTurn | null;
   }
   const laid: Maps[] = [];
   let quality: RoomQuality | null = null;
   const material = (name: 'stone' | 'boards', files: number): Maps['held'] => {
     const held = { on: { value: 0 }, size: { value: 0 }, colour: { value: null as THREE.Texture | null }, form: { value: null as THREE.Texture | null } };
-    laid.push({ name, files, held, inHand: 0, failed: 0, coming: null });
+    laid.push({ name, files, held, inHand: 0, inHandColour: 0, failed: 0, failedColour: 0, coming: null });
     return held;
   };
   const ask = (m: Maps): Promise<void> => {
     const size = m.files <= 0 ? 0 : quality === null ? m.files : set.materialSets[quality];
+    // The boards' colour alone has a larger file for High (surfaces.boardsMap.colourAtHigh); the form stays the
+    // set's, and so does every file of a room that was told no level or another one.
+    const colour = size > 0 && m.name === 'boards' && quality === 'high' && set.surfaces.boardsMap.colourAtHigh > 0 ? set.surfaces.boardsMap.colourAtHigh : size;
     if (m.coming) {
-      if (m.coming.size === size) return m.coming.wait;
+      if (m.coming.size === size && m.coming.colour === colour) return m.coming.wait;
       m.coming.dropped = true;
       m.coming.done();
       m.coming = null;
     }
-    if (size <= 0 || size === m.inHand || size === m.failed) return Promise.resolve();
+    if (size <= 0 || (size === m.inHand && colour === m.inHandColour) || (size === m.failed && colour === m.failedColour)) return Promise.resolve();
     let done: () => void = () => {};
     const wait = new Promise<void>((settled) => { done = settled; });
-    const turn: MapsTurn = { size, dropped: false, done, wait };
+    const turn: MapsTurn = { size, colour, dropped: false, done, wait };
     m.coming = turn;
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 2;
@@ -2484,17 +2490,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         m.held.colour.value = got.colour;
         m.held.form.value = got.form;
         m.held.on.value = 1;
-        m.held.size.value = size;
+        m.held.size.value = colour;
         m.inHand = size;
+        m.inHandColour = colour;
       } else {
         got.colour?.dispose();
         got.form?.dispose();
         m.failed = size;
+        m.failedColour = colour;
       }
       done();
     };
     for (const map of ['colour', 'form'] as const) {
-      loader.load(`./assets/rooms/living-${m.name}-${map}-${size}.webp`, (t) => {
+      loader.load(`./assets/rooms/living-${m.name}-${map}-${map === 'colour' ? colour : size}.webp`, (t) => {
         if (gone || turn.dropped) {
           t.dispose();
           settle();

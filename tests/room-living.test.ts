@@ -2278,6 +2278,10 @@ describe('the room turned about the trunk', () => {
         ((room.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms[name]!.value;
       const files = (): string[] => asked.filter((url) => url.startsWith('./assets/rooms/'));
       const of = (size: number): string[] => files().filter((url) => url.endsWith(`-${size}.webp`));
+      // The full set, what High reads: the 1024 files, and for the boards' colour the one larger file that takes
+      // its 1024 file's place there (surfaces.boardsMap.colourAtHigh). Medium and Low read neither.
+      expect(roomSettings.living.surfaces.boardsMap.colourAtHigh).toBe(2048);
+      const fullSet = (): string[] => [...of(1024), ...of(2048)];
       const answer = (pick: (url: string) => boolean, how: 'come' | 'fail' = 'come'): void => {
         for (const [url, entries] of late) if (pick(url)) { for (const e of entries.splice(0)) e[how](); }
       };
@@ -2293,12 +2297,17 @@ describe('the room turned about the trunk', () => {
       const filmReady = film.ready();
       expect(files()).toEqual([]);
       expect(await settledAfter(filmReady)).toBe(false);
-      expect(of(1024).length).toBe(files().length);
+      expect(fullSet().length).toBe(files().length);
+      // The boards' colour alone is the larger file at High; their form and both of the stone's are the set's.
+      expect(of(2048)).toEqual(['./assets/rooms/living-boards-colour-2048.webp']);
+      expect(of(1024).sort()).toEqual(['./assets/rooms/living-boards-form-1024.webp', './assets/rooms/living-stone-colour-1024.webp', './assets/rooms/living-stone-form-1024.webp']);
       expect(files().length).toBeGreaterThanOrEqual(2);
       expect(of(512)).toEqual([]);
       answer(() => true);
       await expect(filmReady).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(film, 'uStoneOn')).toBe(1);
+      // The fine grain by rule comes in by the colour's own pixels: 2048 a side at High.
+      expect(uniformOf(film, 'uBoardsSize')).toBe(2048);
       // Told high again, nothing more is asked for.
       const whole = files().length;
       film.setQuality('high');
@@ -2314,10 +2323,11 @@ describe('the room turned about the trunk', () => {
       const phoneReady = phone.ready();
       await Promise.resolve();
       expect(of(512).length).toBe(whole);
-      expect(of(1024)).toEqual([]);
+      expect(fullSet()).toEqual([]);
       answer(() => true);
       await phoneReady;
       expect(uniformOf(phone, 'uStoneOn')).toBe(1);
+      expect(uniformOf(phone, 'uBoardsSize')).toBe(512);
       const lighter = uniformOf(phone, 'uStoneColour') as THREE.Texture;
       // Medium reads the same set as low: nothing is asked for.
       phone.setQuality('medium');
@@ -2326,7 +2336,7 @@ describe('the room turned about the trunk', () => {
       // A change to high: the room asks for the full set by itself and draws the lighter one until both files
       // of a material are there. ready() asked after the change waits for them.
       phone.setQuality('high');
-      expect(of(1024).length).toBe(whole);
+      expect(fullSet().length).toBe(whole);
       const swapped = phone.ready();
       expect(await settledAfter(swapped)).toBe(false);
       answer((url) => url.includes('stone-colour'));
@@ -2348,7 +2358,7 @@ describe('the room turned about the trunk', () => {
       expect(of(512).length).toBe(whole);
       const between = phone.ready();
       phone.setQuality('high');
-      expect(of(1024)).toEqual([]);
+      expect(fullSet()).toEqual([]);
       await expect(between).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       await expect(phone.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(phone, 'uStoneColour')).toBe(full);

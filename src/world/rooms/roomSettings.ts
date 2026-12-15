@@ -896,9 +896,12 @@ export const roomSettings = {
        * boards: a pixel of the full set is 1.66 mm), so the wood does not go soft there; it serves the app and the
        * film alike and needs no larger file. strength: how far a streak moves the wood's light (0.12: 6 parts in
        * 100 either way). across, along: how many streaks lie in a metre across a board and along it, before the
-       * finer ones the rule adds (400 and 12: 2.5 mm wide and 8 cm long, down to a quarter of that). */
+       * finer ones the rule adds (400 and 12: 2.5 mm wide and 8 cm long, down to a quarter of that).
+       * colourAtHigh: the size of the colour's file alone at High, and so in the film (2048: a pixel of it is
+       * 0.83 mm, so the closest view's near boards keep their grain lines fine); 0 reads the set's. The form's
+       * file stays the set's at every level, and Medium and Low read what they read before. */
       boardsMap: {
-        files: 1024 as 0 | 1024 | 512, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
+        files: 1024 as 0 | 1024 | 512, colourAtHigh: 2048 as 0 | 2048, ends: 0 as 0 | 1, planks: 9, first: 0.9993, cut: 0.688, across: 1.7, mean: [0.2065, 0.1105, 0.0512] as Rgb, rough: 0.4693, light: 1, hue: 1,
         relief: 1, shine: 4, tone: 0.7, seam: { from: 0.97, dark: 0.6, dull: 0.5 },
         fine: { strength: 0.12, across: 400, along: 12 },
         /** finer: streaks finer than fine's, for the closest lens (Decision (387) point 3). There one pixel of the
