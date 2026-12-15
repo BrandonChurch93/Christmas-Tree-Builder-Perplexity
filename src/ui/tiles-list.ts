@@ -22,8 +22,8 @@ export interface TileRow {
 }
 
 // THE SECOND TAKING. Each file is taken from the door twice and entered when the two are the same to the byte
-// (tools/ui-tiles.mjs --enter). The 39 files named below are entered on one taking and their second is owed
-// (the lead's DECISION (258), Dec 14); the other 7 of the 46 were taken twice to the same bytes.
+// (tools/ui-tiles.mjs --enter). The 37 files named below are entered on one taking and their second is owed
+// (the lead's DECISION (258), Dec 14); the other 9 of the 46 were taken twice to the same bytes.
 // owed: ball-mirror-burgundy.be5b29a1.webp
 // owed: ball-mirror-gold.7f743bb2.webp
 // owed: ball-mirror-champagne.2a820f40.webp
@@ -56,8 +56,6 @@ export interface TileRow {
 // owed: ball-mercury-champagne.de947dc4.webp
 // owed: ball-mercury-silver.07d04984.webp
 // owed: ball-mercury-pearl.40dfa130.webp
-// owed: ball-mercury-forest.23731468.webp
-// owed: ball-mercury-navy.5c1407ba.webp
 // owed: ball-mercury-ice-blue.b7ed9954.webp
 // owed: ball-mercury-blush.2962bd5b.webp
 // owed: matte.105292ca.webp
@@ -100,8 +98,8 @@ export const TILES: readonly TileRow[] = [
   { design: '', finish: 'Mercury', colour: 'Champagne', drawn: 'Mercury, Champagne', file: 'ball-mercury-champagne.de947dc4.webp', px: 96, bytes: 3512 },
   { design: '', finish: 'Mercury', colour: 'Silver', drawn: 'Mercury, Silver', file: 'ball-mercury-silver.07d04984.webp', px: 96, bytes: 3402 },
   { design: '', finish: 'Mercury', colour: 'Pearl', drawn: 'Mercury, Pearl', file: 'ball-mercury-pearl.40dfa130.webp', px: 96, bytes: 3470 },
-  { design: '', finish: 'Mercury', colour: 'Forest', drawn: 'Mercury, Forest', file: 'ball-mercury-forest.23731468.webp', px: 96, bytes: 3628 },
-  { design: '', finish: 'Mercury', colour: 'Navy', drawn: 'Mercury, Navy', file: 'ball-mercury-navy.5c1407ba.webp', px: 96, bytes: 3488 },
+  { design: '', finish: 'Mercury', colour: 'Forest', drawn: 'Mercury, Forest', file: 'ball-mercury-forest.aae5911b.webp', px: 96, bytes: 3522 },
+  { design: '', finish: 'Mercury', colour: 'Navy', drawn: 'Mercury, Navy', file: 'ball-mercury-navy.41739148.webp', px: 96, bytes: 3488 },
   { design: '', finish: 'Mercury', colour: 'Ice Blue', drawn: 'Mercury, Ice Blue', file: 'ball-mercury-ice-blue.b7ed9954.webp', px: 96, bytes: 3400 },
   { design: '', finish: 'Mercury', colour: 'Blush', drawn: 'Mercury, Blush', file: 'ball-mercury-blush.2962bd5b.webp', px: 96, bytes: 3536 },
   { design: 'Mercury', finish: '', colour: '', drawn: 'Mercury, Gold', file: 'mercury.000901ce.webp', px: 256, bytes: 9858 },
