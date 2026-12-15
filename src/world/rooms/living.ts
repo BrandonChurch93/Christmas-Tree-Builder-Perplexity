@@ -327,6 +327,8 @@ void main() {
   vec3 albedo = uBase;
   vec3 glow = vec3(0.0);
   float gloss = 0.0, power = 24.0, height = 0.0, bump = 0.0, sheen = 0.0, cheek = 0.0;
+  // A length of a board's own two numbers, for the boards' mirror below.
+  vec2 boardOwn = vec2(0.5);
   if (uKind == 1) {
     // Boards run toward the open front; each has its own tone, grain and length.
     float bi = floor(p.x / uBoard);
@@ -341,6 +343,7 @@ void main() {
       // smooth place shines more than a rough one.
       float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
       float piece = uBoardsEnds * floor(along / 1.4);
+      boardOwn = vec2(h21(vec2(bi, 13.0 + piece)), h21(vec2(bi, 19.0 + piece)));
       float column = floor(h21(vec2(bi, 7.0 + piece)) * uBoardsLay.x);
       vec2 lie = p.xz / uBoardsLay.y;
       vec2 at = vec2(uBoardsLay.w + (column + 0.5) / uBoardsLay.x + (fract(p.x / uBoard) - 0.5) * uBoardsCut / uBoardsLay.x, lie.y + h21(vec2(bi, 11.0 + piece)));
@@ -368,18 +371,19 @@ void main() {
       vec2 turn = form.xy * 2.0 - 1.0;
       n = normalize(n + uBoardsLook.z * vec3(turn.x, 0.0, turn.y));
       float smoothness = clamp(1.0 + uBoardsLook.w * (uBoardsMean.w - form.b), 0.0, 3.0);
-      gloss = uGloss * (1.0 - uBoardsSeam.z * seam) * 0.95 * smoothness;
+      gloss = uGloss * (1.0 - uBoardsSeam.z * seam) * 0.95 * smoothness * (1.0 + FLOOR_LIE.y * (2.0 * boardOwn.y - 1.0));
       power = uFloorPower;
       sheen = (1.0 - uBoardsSeam.z * seam) * 0.85 * smoothness;
     } else {
     float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
     float tone = h21(vec2(bi, floor(along / 1.4)));
+    boardOwn = vec2(h21(vec2(bi, 13.0 + floor(along / 1.4))), h21(vec2(bi, 19.0 + floor(along / 1.4))));
     float grain = fbm(vec2(p.x * 90.0 + tone * 40.0, p.z * 4.0));
     albedo *= 0.55 + 0.75 * tone + 0.5 * (grain - 0.4);
     float gz = abs(fract(along / 1.4) - 0.5) * 2.0;
     float gap = max(smoothstep(0.95, 0.995, gx), smoothstep(0.996, 0.9995, gz));
     albedo *= 1.0 - 0.75 * gap;
-    gloss = uGloss * (1.0 - gap) * (0.7 + 0.5 * grain);
+    gloss = uGloss * (1.0 - gap) * (0.7 + 0.5 * grain) * (1.0 + FLOOR_LIE.y * (2.0 * boardOwn.y - 1.0));
     // The seam is a dark line and no more. It had a sunk edge once (height = -gap, bump 0.003): the edge is a few
     // millimetres wide, thinner than a pixel from across the room, so the side of it turned to the fire came out
     // as single bright dots along the seams in the fire's glow.
@@ -1074,6 +1078,42 @@ void main() {
   // sheet and this goes. It is the tree's light, so it follows the strand and falls away with it.
   float besideTree = (uKind == 4 || uKind == 11) && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z ? uCaseRight.w : 1.0;
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree; spec += treeGleam;
+  // The boards' mirror (surfaces.floorMirror; FLOOR_MIRROR, FLOOR_LIE, FLOOR_BODIES and FLOOR_LIGHTS are constants
+  // set where the material is made). Beside the broad pool above, a polished board gives back what stands along
+  // the mirrored line of sight: the tree's lit body, from its foot to its top on the trunk's line and widest at
+  // the foot, and the fire's glow in the mouth. The polish is soft, so a body's edge is soft by the way to it
+  // (FLOOR_MIRROR.z), and a board gives back more the more aslant it is seen (FLOOR_MIRROR.w seen straight on).
+  // The tree is many small lights and a soft polish draws each out along the line of sight, so its body is given
+  // back as thin streaks toward the eye and a faint wash between them (FLOOR_LIGHTS: a streak's room across the
+  // tree in metres, its width as a share of that, how far up and down the tree one light is drawn out, and the
+  // wash's share). A streak thinner than a pixel is drawn a pixel wide and as much fainter. Each length of a
+  // board lies a little its own way across (FLOOR_LIE.x), so the mirrored body breaks from board to board; its
+  // own polish (FLOOR_LIE.y) is set on its gloss where the board is drawn. No second drawing of the room.
+  if (uKind == 1 && FLOOR_MIRROR.x + FLOOR_MIRROR.y > 0.0) {
+    vec3 lie = normalize(vec3(n.x + FLOOR_LIE.x * (2.0 * boardOwn.x - 1.0), n.y, n.z));
+    vec3 back = reflect(-v, lie);
+    float gives = (FLOOR_MIRROR.w + (1.0 - FLOOR_MIRROR.w) * pow(1.0 - max(dot(v, lie), 0.0), 5.0)) * (1.0 + FLOOR_LIE.y * (2.0 * boardOwn.y - 1.0)) * step(0.0, back.y);
+    float level = max(dot(back.xz, back.xz), 0.0001);
+    float toTree = max(dot(uTreeAt.xz - p.xz, back.xz) / level, 0.0);
+    vec3 atTree = p + back * toTree;
+    float wideThere = FLOOR_BODIES.z * clamp((FLOOR_BODIES.y - atTree.y) / (FLOOR_BODIES.y - FLOOR_BODIES.x), 0.0, 1.0);
+    float pastTree = max(length(atTree.xz - uTreeAt.xz) - wideThere, max(FLOOR_BODIES.x - atTree.y, atTree.y - FLOOR_BODIES.y));
+    float softTree = FLOOR_MIRROR.z * max(toTree, 0.3);
+    float column = dot(atTree.xz - uTreeAt.xz, vec2(-back.z, back.x)) * inversesqrt(level) / FLOOR_LIGHTS.x;
+    float thin = max(FLOOR_LIGHTS.y, fwidth(column));
+    float streaks = 0.0;
+    for (int k = 0; k < 2; k++) {
+      vec2 own = h22(vec2(floor(column), 31.0 + 26.0 * float(k)));
+      float across = (fract(column) - 0.5 - 0.6 * (own.x - 0.5)) / thin;
+      float up = (atTree.y - mix(FLOOR_BODIES.x, FLOOR_BODIES.y, own.y)) / FLOOR_LIGHTS.z;
+      streaks += exp(-across * across - up * up) * FLOOR_LIGHTS.y / thin;
+    }
+    spec += uTreeCol * (FLOOR_MIRROR.x * gives * (1.0 - smoothstep(-softTree, softTree, pastTree)) * (FLOOR_LIGHTS.w + streaks) * uTree);
+    float toFire = max(dot(uFireAt - p, back), 0.0);
+    float pastFire = length(uFireAt - p - back * toFire) - FLOOR_BODIES.w;
+    float softFire = FLOOR_MIRROR.z * max(toFire, 0.3);
+    spec += uFireCol * (FLOOR_MIRROR.y * gives * (1.0 - smoothstep(-softFire, softFire, pastFire)) * mouth * uFire * waver);
+  }
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - max(v.y, 0.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
   // The hide's sheen: seen low, a face of the hide gives back the room above and behind it, the lamps' warm
@@ -2678,6 +2718,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The right case's front faces by height (bookcase.frontRight), as the text reads it.
   const caseFront = `vec3(${set.bookcase.cupboard.toFixed(4)}, ${(set.bookcase.cupboard + set.bookcase.frontRight.over).toFixed(4)}, ${(caseRight ? set.bookcase.frontRight.gain : 1).toFixed(4)})`;
   const caseBoards = `vec2(${((caseRight ? caseRight.at[2] + caseRight.size[2] / 2 : 0) - BOARD_BACK / 2).toFixed(4)}, ${(caseRight ? set.bookcase.frontRight.boards : 1).toFixed(4)})`;
+  // The boards' mirror (surfaces.floorMirror), as the text reads it: the tree's and the fire's strength, the polish's
+  // softness and what a board gives back seen straight on; a board's own lie and polish; the two bodies' measures.
+  const fm = set.surfaces.floorMirror;
+  const floorMirror = `vec4(${(fm.on ? fm.tree : 0).toFixed(4)}, ${(fm.on ? fm.fire : 0).toFixed(4)}, ${fm.soft.toFixed(4)}, ${fm.straight.toFixed(4)})`;
+  const floorLie = `vec2(${(fm.on ? fm.lean : 0).toFixed(4)}, ${(fm.on ? fm.uneven : 0).toFixed(4)})`;
+  const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
+  const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const programs = roomPrograms();
   // The shade inside the right case's shelves (bookcase.insideRight), as the text reads it: where the fall ends
@@ -2693,7 +2740,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // A kind with a program of its own holds its number in the text (roomSettings.ts, RoomPrograms). The
         // uniform stays in the list either way, for the tools and the tests that read a material's kind.
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards },
+        // So are the boards' mirror's four (FLOOR_MIRROR, FLOOR_LIE, FLOOR_BODIES, FLOOR_LIGHTS).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

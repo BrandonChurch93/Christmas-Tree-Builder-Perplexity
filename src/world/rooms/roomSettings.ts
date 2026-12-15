@@ -929,6 +929,17 @@ export const roomSettings = {
        * picture's nearest boards read 0.025 at 0.30, warm light the rule does not give at that place; and the
        * boards right under the window lose the same share, read by no lens yet. */
       floorGleamOfWindow: 0.12,
+      /** The boards' mirror, Decision (362): beside the broad pool, a polished board gives back by rule what stands
+       * along the mirrored line of sight, the tree's lit body and the fire's glow, with no second drawing of the
+       * room. on: the switch; off, the boards are as they stood at 5a64a64. tree, fire: how strong each is given
+       * back. soft: the polish's softness, the share of the way to a body over which its edge fades. straight: what
+       * a board gives back seen straight on (1 seen along the floor). lean: how far a length of a board lies its own
+       * way across, as a slope; uneven: how far its polish leaves the mean either way. treeFoot, treeTop, treeWide:
+       * the tree's lit body on the trunk's line, metres, widest at the foot. fireWide: the fire's glow, its radius.
+       * streak: the tree is many small lights, each drawn out by the polish along the line of sight; room: a
+       * streak's room across the tree, metres; thin: its width as a share of that; drawn: how far up and down the
+       * tree one light is drawn out, metres; wash: the faint share given back between the streaks. */
+      floorMirror: { on: true as boolean, tree: 0.6, fire: 0.3, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, treeFoot: 0.25, treeTop: 2.15, treeWide: 0.6, fireWide: 0.22, streak: { room: 0.09, thin: 0.26, drawn: 0.4, wash: 0.1 } },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
