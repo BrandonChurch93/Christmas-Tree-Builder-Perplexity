@@ -1733,7 +1733,7 @@ export const roomSettings = {
       /** The bed's to is over 1: the coals spill before the mouth's line onto the slab, thinning to single
        * coals at their far end, as the approved picture has them before the grate's feet. */
       bed: {
-        wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 200, glow: 1.3,
+        wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 200, glow: 1.05,
         /** The bed is a low heap of lumps. cells: the squares across and from back to front. high: how far the
          * heap's crest stands over the bed's own thickness, metres (the bars stand 0.055 over the slab and the
          * logs lie on them). crest: where the crest lies from the bed's back to its front (a share). lumps: how
@@ -1745,8 +1745,30 @@ export const roomSettings = {
          * dark char. rim: the dark rim's breadth, a share of a lump. from, whole: the levels between which a lump
          * begins to glow and glows whole (a lump's level runs 0 to 1). deep: a lump's length from back to front as a
          * multiple of its breadth (the eye looks along the bed, low). red: the share of the ember's green and blue that
-         * a lump keeps at the foot of its glow (a cooler coal is redder). */
-        lump: { char: 0.3, rim: 0.28, from: 0.2, whole: 0.6, deep: 2, red: 0.35 },
+         * a lump keeps at the foot of its glow (a cooler coal is redder).
+         * Tuesday Dec 15 (Decisions (580) 6 and (586) 4): the bed read as bright orange grains where the approved
+         * room has a darker red bed with small points. MEASURED at the hero lens in the bed before the grate's
+         * front rail, scene light, the approved first: lit, the middle 0.126 and ours 0.260, dots over 0.25 26%
+         * and 51%; with the lamps out 0.084 and 0.219, 17% and 46%. So a coal now begins to glow at level 0 and
+         * none glows whole by this rise (whole stands over 1): most coals are a dull red and only the highest
+         * stand out as points. The approved's dull coals keep over half the hot ones' share of green, so red
+         * stands near 1. from, whole and red were 0.2, 0.6 and 0.35. The rim was 0.28: at the hero lens a lump
+         * is about a dot, a dot falls on a rim or on a middle by chance, and the rim alone held the step from a
+         * dot to its neighbour at 0.63 of the bed's mean with the level mended (MEASURED); so it is a hairline. */
+        lump: { char: 0.3, rim: 0.05, from: 0, whole: 1.3, deep: 2, red: 0.9 },
+        /** A coal's level for its glow. At 200 lumps to the metre a lump is about a dot at the hero lens, and by
+         * its own number each dot differed from the next: the step from a dot to its neighbour stood at 0.66 of
+         * the bed's mean where the approved has 0.41 (MEASURED). Larger lumps mend the step and leave the bed's
+         * front as flat teeth, the heap's own faces (three drawings, coals-bed.md). So the lumps stay, and the
+         * level is drawn for a share from a slow noise and for the rest from the lump's own number: neighbours
+         * agree, and no lump grows. The slow noise is read through the bed's space, not on the floor's plan: the
+         * hero lens sees the heap's upright faces far more than its top (a centimetre up is 3 dots, a centimetre
+         * of the top's depth half a dot), and a noise of the plan alone runs down those faces as stripes. Read
+         * through the space and pressed flat, the bright coals lie in layers, across the bed from any side, as
+         * the approved has them. share: the slow noise's share of the level. spread: how far it is spread about
+         * its middle, so that it runs the range a lump's own number does. grain: its turns to the metre along
+         * the floor. rise: how many times closer its turns lie upward. A constant of the text (COAL_DRIFT). */
+        drift: { share: 0.9, spread: 1.8, grain: 55, rise: 1.6 },
         /** With the lamps out the coals keep this share of their evening glow (the bed and the logs' undersides,
          * as drawn; the fire's light sinks further, layers.fire.lowWithLampsOut). */
         low: 0.9,

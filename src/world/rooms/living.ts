@@ -284,6 +284,14 @@ int pieceOf(vec3 p, vec3 n) {
   return -1;
 }
 ${NOISE}
+// The same noise through a space, for what lies in layers: a layer of the grid is the flat noise moved aside.
+float vnoise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec2 a = i.xy + i.z * vec2(37.0, 17.0), b = a + vec2(37.0, 17.0);
+  return mix(mix(mix(h21(a), h21(a + vec2(1.0, 0.0)), f.x), mix(h21(a + vec2(0.0, 1.0)), h21(a + vec2(1.0, 1.0)), f.x), f.y),
+             mix(mix(h21(b), h21(b + vec2(1.0, 0.0)), f.x), mix(h21(b + vec2(0.0, 1.0)), h21(b + vec2(1.0, 1.0)), f.x), f.y), f.z);
+}
+float fbm3(vec3 p) { return (0.5 * vnoise3(p) + 0.25 * vnoise3(p * 2.03 + 7.1) + 0.125 * vnoise3(p * 4.1 + 3.3)) / 0.875; }
 // Stones: the distance to the nearest joint, and two numbers of the stone's own.
 vec3 stones(vec2 x) {
   vec2 n = floor(x), f = fract(x);
@@ -976,8 +984,15 @@ void main() {
     float body = smoothstep(0.0, uLump.y, lump.x);
     albedo *= uLump.x * (0.6 + 0.8 * coal);
     // A cooler coal is redder: at the foot of its glow it keeps uBed.w of the ember's green and blue, whole of them when hot.
-    float heat = smoothstep(uLump.z, uLump.w, coal);
-    glow = uEmber * vec3(1.0, mix(uBed.w, 1.0, heat), mix(uBed.w, 1.0, heat)) * uBed.y * body * heat * (1.0 + smoothstep(0.6, 0.8, coal)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;
+    // A coal's level for its glow is drawn more from a slow noise and less from its own number: a lump is about
+    // a dot at the first view, and by its own number each dot differed from the next. The slow noise is read
+    // through the bed's space, pressed flat, so the bright coals lie in layers across the heap's upright faces
+    // and do not run down them (COAL_DRIFT: the slow noise's share of the level, how far it is spread about its
+    // middle, its turns to the metre along the floor, and how many times closer they lie upward; a constant of
+    // the text). The thinning and the beat keep the coal's own level.
+    float level = mix(lump.y, clamp(0.5 + (fbm3(vec3(p.x, p.y * COAL_DRIFT.w, p.z) * COAL_DRIFT.z) - 0.5) * COAL_DRIFT.y, 0.0, 1.0), COAL_DRIFT.x);
+    float heat = smoothstep(uLump.z, uLump.w, level);
+    glow = uEmber * vec3(1.0, mix(uBed.w, 1.0, heat), mix(uBed.w, 1.0, heat)) * uBed.y * body * heat * (1.0 + smoothstep(0.6, 0.8, level)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;
   } else if (uKind == 11) {
     // A book: its own colour, and gilt bands across its spine.
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
@@ -2947,10 +2962,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // And the hewn beam's checks, knots and facets (BEAM_CHECKS, BEAM_KNOT_A, BEAM_KNOT_B, BEAM_KNOT_LOOK, BEAM_FACETS, BEAM_LINES).
         // And how far the beam reads the far lights as from its own middle, and where that middle stands (BEAM_EVEN).
         // And the share of the coals' light a log's face takes as lit bark (LOG_BARK).
+        // And the slow noise in a coal's level: its share, spread, turns to the metre and rise (COAL_DRIFT).
         // And the wall stone's own numbers under the candles: what a turned face keeps, the mortar's share, the
         // stone's share of the strength and the stone's reach (CANDLE_STONE).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
