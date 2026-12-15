@@ -10,7 +10,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
-import { openCapture, root } from './lib/browser.mjs';
+import { openCapture as openPage, root } from './lib/browser.mjs';
+import { openWhole } from './ui-review-lib.mjs';
+
+// The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
+// hold it: a page that holds the release list stops the tool at once with a line that says so (./ui-review-lib.mjs).
+const openCapture = openWhole(openPage);
 import { withModules } from './lib/load-ts.mjs';
 
 const LAPTOP = [1440, 900];
@@ -324,7 +329,7 @@ try {
     await page.setViewportSize({ width, height });
     if (p.loader !== undefined) {
       // The preloader held at the approved picture's share, its changes of colour and light ended, beside the mock's.
-      await page.goto(`${base}&loader=${p.loader}`, { waitUntil: 'load' });
+      await page.goto(`${base}&loader=${p.loader}`, { waitUntil: 'load', timeout: 120000 });
       held = true;
       await page.waitForFunction((n) => document.getElementById('pct')?.textContent === String(n), p.loader, { timeout: 120000 });
       await page.addStyleTag({ content: '#loader *{transition:none !important}' });
@@ -370,7 +375,7 @@ try {
     }
     if (held) {
       // Back from a held preloader to the page as it opens.
-      await page.goto(base, { waitUntil: 'load' });
+      await page.goto(base, { waitUntil: 'load', timeout: 120000 });
       await page.waitForFunction(() => !!window.__CTB && !document.getElementById('loader'), null, { timeout: 120000 });
       held = false;
     }

@@ -10,12 +10,16 @@ import { FLOOR_RADIUS, HERO_TRUNK_AT, TOPPER_ROOM, frameTree, placeInFrame, type
 import { firstView } from '../src/scenes/themes';
 import { stepInsideLeftWall } from '../src/scenes/walls';
 import { treeOf } from '../src/scenes/trees';
+import { lookTopOf, photoWholeOf } from '../src/scenes/whole';
 import { ROOM_SIZE, roomPlan, roomTurn } from '../src/world/rooms/plan';
+import { topperBoxOf } from '../src/world/trim/build';
 import { reachAt } from '../src/world/tree/grow';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
 const bare: Design = firstDesign(cat, config.defaults);
+/** How far a design's dressing reaches: what the scene hands its frame (src/scenes/whole.ts). */
+const wholeOf = (d: Design) => photoWholeOf(treeOf(d.species, d.heightFt, config.seed), { topper: d.topper, topperSize: d.topperSize }, { base: d.base, gifts: d.gifts }, config.seed);
 const hung: Design = hangOrnament(hangOrnament(bare, { ...defaultOrnament(cat), at: 7 }, cat), { ...defaultOrnament(cat), at: 40 }, cat);
 
 describe('the view', () => {
@@ -193,15 +197,16 @@ describe('the view in the blockout', () => {
     // and starts highest: 1 - (ceiling - 0.1 - eye) / sin(TILT_MAX) / the frame's distance. Above a sheet the eye is the
     // sheet's own, 0.107 m over the tree's middle, 1.25 m, and with the 32.6 mm lens the sum is
     // 1 - (2.7 - 0.1 - 1.25) / sin(15 degrees) / 5.257 = 0.008, 4 cm of 5.26 m. The lead's limit is 3 percent.
-    // In landscape, from the one eye at 1.03 m, the same sum is 1 - (2.7 - 0.1 - 1.03) / sin(15 degrees) / 5.257 =
-    // -0.154, under nothing: the arc tops out at 1.03 + 5.257 * sin(15 degrees) = 2.39 m, 0.21 m under the cap.
+    // In landscape, from the one eye at 1.03 m, under the tallest topper's room (4.898 m back since the hero's share
+    // was raised), the same sum is 1 - (2.7 - 0.1 - 1.03) / sin(15 degrees) / 4.898 = -0.239, under nothing: the arc
+    // tops out at 1.03 + 4.898 * sin(15 degrees) = 2.30 m, 0.30 m under the cap.
     const top = Math.sin((TILT_MAX * Math.PI) / 180);
     const sum = (c: FramedCamera): number => 1 - (ROOM_SIZE.height - VIEW_UNDER_CEILING - c.target[1]) / top / c.position[2];
     const tall = firstViewCamera(2.286);
     const sheet = viewCamera(2.286, { tilt: 0, closer: 0 }, { width: 834, height: 1194 });
     const worked = sum(sheet);
-    expect(sum({ ...tall, shift: [0, 0] })).toBeCloseTo(-0.154, 3);
-    expect(tall.target[1] + tall.position[2] * top).toBeCloseTo(2.39, 2);
+    expect(sum({ ...tall, shift: [0, 0] })).toBeCloseTo(-0.239, 3);
+    expect(tall.target[1] + tall.position[2] * top).toBeCloseTo(2.3, 2);
     expect(most.share, most.what).toBeCloseTo(worked, 9);
     expect(most.share, most.what).toBeGreaterThan(0);
     expect(most.share, most.what).toBeLessThan(0.03);
@@ -224,14 +229,15 @@ describe('the view in the blockout', () => {
     }
     expect(was).toBeLessThan(sheet.position[2] - 0.03);
     // And in landscape, where no tree of the catalogue reaches the cap from the one eye, it is held on a tree that
-    // does: 2.8 m, whose first view stands 5.257 * 2.8 / 2.286 = 6.439 m back and passes the cap at
-    // asin((2.7 - 0.1 - 1.03) / 6.439) = 14.1 degrees. A hundredth of a degree moves the camera by under 5 mm of
+    // does: 3 m, whose first view stands 6.397 m back (the hero's share of 0.755) and passes the cap at
+    // asin((2.7 - 0.1 - 1.03) / 6.397) = 14.2 degrees. A hundredth of a degree moves the camera by under 5 mm of
     // distance (the steepest the cap runs is (ceiling - 0.1 - eye) cos / sin squared = 25.6 m a radian there, 4.5 mm
     // a hundredth), the camera stays under the cap, and at the top of the tilt it has come in to 1.57 / sin 15 = 6.066 m.
-    const high = 2.8;
+    const high = 3;
     const far = (c: FramedCamera): number => Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]);
     let before = far(viewCamera(high, { tilt: TILT_MAX - 2, closer: 0 }));
-    expect(before).toBeCloseTo((tall.position[2] * high) / 2.286, 9);
+    expect(before).toBeCloseTo(firstViewCamera(high).position[2], 9);
+    expect(before).toBeCloseTo(6.397, 3);
     for (let tilt = TILT_MAX - 2 + 0.01; tilt <= TILT_MAX + 1e-9; tilt += 0.01) {
       const c = viewCamera(high, { tilt: Math.min(TILT_MAX, tilt), closer: 0 });
       const d = far(c);
@@ -336,7 +342,7 @@ describe('the view in the blockout', () => {
     expect(b.scene.children.find((o) => o.userData.part === 'room')!.rotation.y).toBeCloseTo(roomTurn(roomPlan(config.defaults.room)).angle, 12);
     // The camera follows the view's tilt and closeness, and a still's own camera still wins.
     b.setTime(0);
-    const want = viewCamera(treeOf(b.design.species, b.design.heightFt, config.seed).height, v);
+    const want = viewCamera(treeOf(b.design.species, b.design.heightFt, config.seed).height, v, null, null, wholeOf(b.design));
     expect(want.position[2]).toBeLessThan(firstViewCamera(2.286).position[2]);
     expect(b.camera.position.z).toBeCloseTo(want.position[2], 6);
     expect(b.camera.position.y).toBeCloseTo(want.position[1], 6);
@@ -452,6 +458,86 @@ describe('the view framed for a window', () => {
     }
   });
 
+  it('looks, closest and as far up as it goes, at the middle of the topper as it is drawn, and at the tip of the leader with none', () => {
+    // Decision (358): the room kept for the tallest topper is not what is drawn. The closest view looking up ends at
+    // the middle of the topper's own box, so a star stands in the middle of a wide window and not at its foot.
+    const place = (c: FramedCamera, aspect: number, p: readonly [number, number, number]): { x: number; y: number } => {
+      const q = inFrame(c, aspect, p);
+      return { x: q.x + c.shift[0], y: q.y + c.shift[1] };
+    };
+    const up = { tilt: TILT_MIN, closer: 1 };
+    for (const heightFt of [6, 7.5]) {
+      const tree = treeOf('fraser', heightFt, config.seed);
+      const h = tree.height;
+      // No topper: the tip of the leader.
+      expect(lookTopOf(tree, null)).toBe(h);
+      expect(viewCamera(h, up, { width: 1440, height: 900 }, null, photoWholeOf(tree, null, null, config.seed), undefined, lookTopOf(tree, null)).target[1]).toBeCloseTo(h, 12);
+      for (const topper of cat.toppers) {
+        for (const topperSize of cat.topperSizes) {
+          const on = { topper, topperSize };
+          const box = topperBoxOf(tree, topper, topperSize);
+          const top = lookTopOf(tree, on);
+          expect(top).toBe((box.bottom + box.top) / 2);
+          const whole = photoWholeOf(tree, on, null, config.seed);
+          for (const [width, height] of [[1440, 900], [1600, 900], [1920, 1080], [834, 1194], [390, 844]] as const) {
+            const framed = frameTree(width, height, h, undefined, whole);
+            const eye = framed.camera.target[1];
+            const c = viewCamera(h, up, { width, height }, null, whole, undefined, top);
+            expect(c.target[1]).toBeCloseTo(top, 12);
+            const free = framed.free;
+            const down = (y: number): number => (place(c, width / height, [0, y, 0]).y - free.top) / (free.bottom - free.top);
+            if (framed.layout !== 'sheet') {
+              // Bar (a): beside a panel the topper's middle stands between 0.40 and 0.60 down the free part.
+              expect(down(top)).toBeGreaterThan(0.4);
+              expect(down(top)).toBeLessThan(0.6);
+            } else if (topper === 'Gold Star') {
+              // Bar (b): above a sheet the star stays whole in the free part, under the pills and over the sheet.
+              expect(down(box.top)).toBeGreaterThan(0);
+              expect(down(box.bottom)).toBeLessThan(1);
+              for (const side of [-1, 1]) {
+                const x = place(c, width / height, [(side * box.width) / 2, top, 0]).x;
+                expect(x).toBeGreaterThan(free.left);
+                expect(x).toBeLessThan(free.right);
+              }
+            }
+            // Bar (c): from afar every tilt looks where it looked, the look down does not read the topper, and a
+            // view that is not told the topper looks at the middle of the room kept for one, as before.
+            for (let tilt = TILT_MIN; tilt <= TILT_MAX; tilt += 1) {
+              expect(viewAim(h, { tilt, closer: 0 }, eye, top)).toBe(eye);
+              if (tilt >= 0) for (const closer of [0.25, 0.5, 1]) expect(viewAim(h, { tilt, closer }, eye, top)).toBe(viewAim(h, { tilt, closer }, eye));
+              expect(viewCamera(h, { tilt, closer: 0 }, { width, height }, null, whole, undefined, top)).toEqual(viewCamera(h, { tilt, closer: 0 }, { width, height }, null, whole));
+            }
+            expect(viewAim(h, up, eye, h + TOPPER_ROOM / 2)).toBe(viewAim(h, up, eye));
+            // Higher at every degree it looks up, and never over the topper's middle: the bend does not turn back.
+            for (const closer of [0.5, 1]) {
+              let last = Infinity;
+              for (let tilt = TILT_MIN; tilt <= 0; tilt += 0.5) {
+                const a = viewAim(h, { tilt, closer }, eye, top);
+                expect(a).toBeLessThan(last);
+                expect(a).toBeLessThanOrEqual(eye + closer * (top - eye) + 1e-12);
+                last = a;
+              }
+            }
+            // Looking up, the camera stands under the height it looks at, so under the ceiling as before.
+            expect(c.position[1]).toBeLessThan(top);
+            expect(c.position[1]).toBeLessThan(ROOM_SIZE.height - VIEW_UNDER_CEILING);
+          }
+        }
+      }
+    }
+    // The scene hands its own topper in: the page's camera looks at the star it carries, and at the tip when it is taken off.
+    const design = firstView(cat, config.defaults, config.seed);
+    const b = createBlockout(config, design);
+    const tree = treeOf(design.species, design.heightFt, config.seed);
+    b.setView({ ...b.view, ...up });
+    b.setTime(0);
+    const whole = photoWholeOf(tree, { topper: design.topper, topperSize: design.topperSize }, { base: design.base, gifts: design.gifts }, config.seed);
+    const want = viewCamera(tree.height, up, null, null, whole, undefined, lookTopOf(tree, { topper: design.topper, topperSize: design.topperSize }));
+    expect(b.camera.position.y).toBeCloseTo(want.position[1], 6);
+    expect(b.camera.position.z).toBeCloseTo(want.position[2], 6);
+    b.dispose();
+  });
+
   it('shows above a sheet about as much of the tree as the first view shows on a desktop, so a close view keeps the lens of its frame', () => {
     const hero = Math.tan((frameTree(1920, 1080, 2.286).camera.fov * Math.PI) / 360);
     for (const h of heights) {
@@ -471,17 +557,19 @@ describe('the view framed for a window', () => {
     const h = treeOf(b.design.species, b.design.heightFt, config.seed).height;
     expect(b.window).toBeNull();
     b.setTime(0);
-    // With no window the still is the hero frame, and that carries the move the one eye asks for and no other.
-    expect(b.lens().shift).toEqual(heroFrame(h).shift);
+    // With no window the still is the hero frame for what the tree carries, and that carries the move the one eye
+    // asks for and no other.
+    const whole = wholeOf(b.design);
+    expect(b.lens().shift).toEqual(heroFrame(h, whole).shift);
     expect(b.lens().shift?.[0]).toBe(0);
     expect(b.camera.fov).toBe(firstViewCamera(h).fov);
-    // The frame function's camera, brought inside the living room's left wall where the frame would stand it nearer
-    // than 0.05 m to the wall's line: a step to the side and a shift across that keep the tree's place in the frame
-    // (stepInsideLeftWall, src/scenes/walls.ts; tests/scene-lens-inside.test.ts). Of these five windows the three with
-    // the panel at the left are stepped, by 8.2, 4.3 and 4.3 cm; the two above a sheet stand where the frame puts them.
+    // The frame function's camera for what the tree carries, handed to the living room's left wall's rule, which
+    // would step a lens nearer than 0.05 m to the wall's line to the side (stepInsideLeftWall, src/scenes/walls.ts;
+    // tests/scene-lens-inside.test.ts). Since the hero's share was raised none of these five windows is stepped: at
+    // the share of 0.7 the three with the panel at the left were, by 8.2, 4.3 and 4.3 cm.
     const stepped: number[] = [];
     for (const [width, height] of windows) {
-      const frame = frameTree(width, height, h).camera;
+      const frame = frameTree(width, height, h, undefined, whole).camera;
       const framed = stepInsideLeftWall(roomPlan('living'), frame, width / height);
       stepped.push(Math.round((framed.position[0] - frame.position[0]) * 1000));
       b.setWindow({ width, height });
@@ -493,7 +581,7 @@ describe('the view framed for a window', () => {
       expect(framed.position.slice(1)).toEqual(frame.position.slice(1));
       expect(framed.shift[1]).toBe(frame.shift[1]);
     }
-    expect(stepped).toEqual([82, 43, 43, 0, 0]);
+    expect(stepped).toEqual([0, 0, 0, 0, 0]);
     // On a phone the picture is moved up, so the lens looks at a point above the frame's middle.
     b.setWindow({ width: 390, height: 844 });
     b.setTime(0);
@@ -506,8 +594,8 @@ describe('the view framed for a window', () => {
     b.setWindow(null);
     b.setTime(0);
     expect(b.window).toBeNull();
-    expect(b.lens().shift).toEqual(heroFrame(h).shift);
-    expect(b.camera.position.toArray()).toEqual(firstViewCamera(h).position);
+    expect(b.lens().shift).toEqual(heroFrame(h, whole).shift);
+    expect(b.camera.position.toArray()).toEqual(firstViewCamera(h, whole).position);
     b.dispose();
   });
 });

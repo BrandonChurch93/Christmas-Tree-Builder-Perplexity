@@ -8,7 +8,7 @@
 import { LEVEL_ORDER, levelAsk } from './levels';
 import * as THREE from 'three';
 import type { Config, LevelName } from '../core/config';
-import { colourHex, familyOf, type Design, type Ornament } from '../app/design';
+import { colourHex, designFromTheme, familyOf, type Design, type Ornament } from '../app/design';
 import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
 import type { GrownTree } from '../world/tree/grow';
@@ -21,12 +21,12 @@ import { buildStandInRoom, type StandInRoom } from '../world/rooms/standin';
 import { buildOrnaments, type BuiltOrnaments } from '../world/ornaments/build';
 import type { BallStats } from '../world/ornaments/balls';
 import { roomSpace } from '../world/ornaments/roomSpace';
-import { buildBase, buildGarland, buildGifts, buildTopper, topperBoxOf } from '../world/trim/build';
+import { buildBase, buildGarland, buildGifts, buildTopper, topperBoxOf, topperIsReal } from '../world/trim/build';
 import { baseEdge, baseProfile, type StandInPart } from '../world/trim/standin';
 import { packGifts } from './gifts';
-import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
+import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, heroShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
-import { photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
+import { lookTopOf, photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
 import type { AppScene, SceneLoad, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
 import { advance, ask, partsAt, settledOn, wholeMoment, type Moment, type Play } from './playing';
@@ -70,17 +70,20 @@ export const BLOCKOUT_STANDINS = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 
 export const FIRST_VIEW_FOCAL_MM = HERO_FOCAL_MM;
 /** The first view is framed for this shape of picture. */
 export const FIRST_VIEW_ASPECT = HERO_ASPECT;
-/** The tree fills this share of the frame height, and its trunk stands this far across the frame (kit/02-SUBJECT.md, Framing checks). */
+/** The tree fills this share of the frame height where its topper and its floor let it (heroShare), and its trunk stands this far across the frame (kit/02-SUBJECT.md, Framing checks). */
 export const FIRST_VIEW_TREE_SHARE = HERO_TREE_SHARE;
 export const FIRST_VIEW_TRUNK_AT = HERO_TRUNK_AT;
 /** The camera's eye above the floor, in metres: one for every tree (src/scenes/framing.ts, HERO_EYE). */
 export const FIRST_VIEW_EYE = HERO_EYE;
 
-/** Where the first view's camera stands for a tree of a height: level, square to the back wall, the trunk right of centre. */
-export function firstViewCamera(treeHeight: number): StillCamera {
+/**
+ * Where the first view's camera stands for a tree of a height: level, square to the back wall, the trunk right of
+ * centre. `whole` is how far the tree's dressing reaches (its topper, its base and gifts); left out, the tallest topper's room.
+ */
+export function firstViewCamera(treeHeight: number, whole?: PhotoWhole): StillCamera {
   const fov = verticalFovDeg(FIRST_VIEW_FOCAL_MM, FIRST_VIEW_ASPECT);
   const half = Math.tan((fov * Math.PI) / 360);
-  const back = treeHeight / FIRST_VIEW_TREE_SHARE / (2 * half);
+  const back = treeHeight / heroShare(treeHeight, whole) / (2 * half);
   const across = (FIRST_VIEW_TRUNK_AT - 0.5) * 2 * back * half * FIRST_VIEW_ASPECT;
   const eye = FIRST_VIEW_EYE;
   return { position: [-across, eye, back], target: [-across, eye, 0], fov, aperture: 0, focus: back };
@@ -88,11 +91,12 @@ export function firstViewCamera(treeHeight: number): StillCamera {
 
 /**
  * The hero frame: the first view's camera with its picture moved in the frame as the first view beside the panel is
- * (heroRaise), so the tallest topper keeps its room under the top edge from the one eye. The hero wide of the cut.
+ * (heroRaise), so the topper keeps its margin under the top edge and the floor round the tree its margin over the
+ * bottom edge from the one eye. The hero wide of the cut, which hands in what its design carries.
  */
-export function heroFrame(treeHeight: number): FramedCamera {
-  const c = firstViewCamera(treeHeight);
-  return { ...c, shift: [0, -heroRaise(treeHeight, c.position[2])] };
+export function heroFrame(treeHeight: number, whole?: PhotoWhole): FramedCamera {
+  const c = firstViewCamera(treeHeight, whole);
+  return { ...c, shift: [0, -heroRaise(treeHeight, c.position[2], whole)] };
 }
 
 /** The nearest the camera comes to the trunk line, in metres, when it looks at the height the first view looks at or above it. */
@@ -107,14 +111,21 @@ export const VIEW_AIM_LOW = 0;
  * starts at the same carry and bends, so that it too comes to its end at the last degree and not before, and is lower
  * at every degree on the way: way = carry * share - (carry - length) * share squared. (The carry is never more than
  * twice the shorter way, so the bend never turns back.)
+ *
+ * `top` is the highest point looked at, in metres above the floor: the middle of the topper as it is drawn, or the tip
+ * of the leader of a tree that carries none (lookTopOf, ./whole). Left out, it is the middle of the room kept for the
+ * tallest topper, as for a tree whose topper is not told. The carry is the room's whichever topper is on, so the look
+ * down does not move when a topper comes or goes; the way up starts at that carry and bends to end at `top`.
  */
-function aimFrom(eye: number, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): number {
-  const up = treeHeight + TOPPER_ROOM / 2 - eye;
+function aimFrom(eye: number, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, top: number = treeHeight + TOPPER_ROOM / 2): number {
+  const room = treeHeight + TOPPER_ROOM / 2 - eye;
   const down = eye - VIEW_AIM_LOW;
-  const carry = Math.min(Math.max(up, down), 2 * Math.min(up, down));
+  const carry = Math.min(Math.max(room, down), 2 * Math.min(room, down));
   const share = view.tilt < 0 ? view.tilt / TILT_MIN : view.tilt / TILT_MAX;
-  const length = view.tilt < 0 ? up : down;
-  const way = carry * share - (carry - length) * share * share;
+  const length = view.tilt < 0 ? top - eye : down;
+  // A topper drawn low on its leader ends the way up sooner than the room does: the bend still never turns back.
+  const lead = view.tilt < 0 ? Math.min(carry, 2 * length) : carry;
+  const way = lead * share - (lead - length) * share * share;
   return eye + view.closer * (view.tilt < 0 ? way : -way);
 }
 
@@ -126,12 +137,13 @@ function nearestFrom(eye: number, treeHeight: number, aim: number): number {
  * The height a view looks at, in metres above the floor. From afar it is the first view's, a little above the middle of
  * the tree, at every tilt. As the camera comes closer the tilt carries the point looked at along the tree, the way a
  * person standing near a tree looks up at its topper and down at its gifts: looking up as far as the tilt goes, the
- * closest view looks at the middle of the room kept for a topper; looking down as far as it goes, at VIEW_AIM_LOW.
+ * closest view looks at `top`, the middle of the topper as it is drawn (the tip of the leader with none; left out, the
+ * middle of the room kept for a topper); looking down as far as it goes, at VIEW_AIM_LOW.
  * So the topper and the base can be reached at every closeness, and the camera nears neither the ceiling nor the floor.
  * `eye` is the height the frame it starts from looks at: the first view's in landscape, and above a sheet the sheet's own.
  */
-export function viewAim(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, eye: number = FIRST_VIEW_EYE): number {
-  return aimFrom(eye, treeHeight, view);
+export function viewAim(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, eye: number = FIRST_VIEW_EYE, top?: number): number {
+  return aimFrom(eye, treeHeight, view, top);
 }
 
 /**
@@ -153,10 +165,90 @@ export function viewNearest(treeHeight: number, aim: number, eye: number = FIRST
  * first view's, and keeps that frame's lens and its shift at every tilt and closeness, so the point looked at stays
  * in the middle of the part of the window the interface leaves free. Above a sheet that part shows about as much of
  * the tree as the first view's lens shows on a desktop (tests/view.test.ts), so a close view there needs no narrower
- * lens. With no window it starts from the first view.
+ * lens. With no window it starts from the first view. `top` is the highest point the closest view looks at (viewAim).
  */
-export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null): FramedCamera {
-  return viewFrom(firstFrame(treeHeight, size, photo, whole, free), treeHeight, view);
+export function viewCamera(treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null, top?: number): FramedCamera {
+  return viewFrom(firstFrame(treeHeight, size, photo, whole, free), treeHeight, view, top);
+}
+
+/**
+ * The order the scene's solid things are drawn in, part by part (the lead's decision (375) of Dec 14). The library
+ * draws solid things in the order of their materials' numbers, and a number is given when a material is made: so a
+ * part built anew was drawn after a part that kept its material (the ornaments keep theirs from one list to the
+ * next, row 127; the trimmings keep theirs), where on a page just opened it was drawn before it. Where two solid
+ * things pass through each other the later one takes the samples of their seam, so classic, another theme and
+ * classic again was not classic to the byte (two pixels at the edge of one ball). The scene says the order itself,
+ * in the order it builds its parts on a page just opened, and no number of a material comes into it between two
+ * parts: a picture is then what the scene holds, never how it came to hold it.
+ */
+export const DRAW_ORDER = ['tree', 'snow', 'bulbs', 'room', 'ornaments', 'garland', 'topper', 'base', 'stand', 'gifts'] as const;
+export type DrawPart = (typeof DRAW_ORDER)[number];
+/** One part's step in the library's own order number (`renderOrder`), under 1: an order a builder gave its mesh still comes first. */
+export const DRAW_STEP = 1 / 16;
+/** One mesh's step inside a part whose meshes are ordered one by one (the ornaments, whose materials are kept each apart). */
+export const DRAW_EACH = DRAW_STEP / 256;
+/** The parts whose meshes are ordered one by one, as they stand in the part, and not by their materials' numbers. */
+export const DRAW_EACH_OF: readonly DrawPart[] = ['ornaments'];
+const drawOrders = new WeakMap<THREE.Object3D, { own: number; set: number }>();
+/**
+ * The place of a mesh's PART among the scene's parts, for a tie alone (the lead's decision (386)). Where the library's
+ * order leaves two meshes even (one material and one depth for solid things, one depth for see-through ones) it lets
+ * the meshes' numbers decide, and a number is given when a mesh is made: a strand wound anew alone was then drawn
+ * after the base's shade on the floor, which it was drawn before. The scene's sorts (`solidSort`, `seeThroughSort`)
+ * are the library's own, word for word, with the part's place asked before the mesh's number: nothing the library
+ * orders by depth, by a said order or by a material is moved, and inside one part the meshes' numbers decide as they
+ * did (a part is built whole, in one order).
+ */
+const drawTies = new WeakMap<THREE.Object3D, number>();
+/** A mesh's part's place in a tie, from 1 in DRAW_ORDER; 0 for a mesh that is no part's (the scene's own sheets, made first). */
+export function drawTie(o: THREE.Object3D): number {
+  return drawTies.get(o) ?? 0;
+}
+interface SortItem { id: number; object: THREE.Object3D; material: { id: number }; materialVariant?: number; groupOrder: number; renderOrder: number; z: number }
+const byTie = (a: SortItem, b: SortItem): number => drawTie(a.object) - drawTie(b.object) || a.id - b.id;
+/** The library's order for solid things (painterSortStable, three 0.187), the part's place asked before the mesh's number. */
+export function solidSort(a: SortItem, b: SortItem): number {
+  if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+  if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
+  if (a.material.id !== b.material.id) return a.material.id - b.material.id;
+  if (a.materialVariant !== b.materialVariant) return (a.materialVariant ?? 0) - (b.materialVariant ?? 0);
+  if (a.z !== b.z) return a.z - b.z;
+  return byTie(a, b);
+}
+/** The library's order for see-through things (reversePainterSortStable), the part's place asked before the mesh's number. */
+export function seeThroughSort(a: SortItem, b: SortItem): number {
+  if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
+  if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder;
+  if (a.z !== b.z) return b.z - a.z;
+  return byTie(a, b);
+}
+/**
+ * Gives every solid mesh of a part its place in the scene's order: the order its builder gave it (0 for most) and
+ * the part's step. A mesh with a see-through material keeps its builder's order alone: those are drawn from the back
+ * to the front, by the library's rule, and the scene does not change that. Every mesh, solid or not, is told its
+ * part's place for a tie (drawTie). Said again at every picture, so a mesh a part adds late, or one whose material
+ * changes its kind, has its place.
+ */
+export function orderPart(root: THREE.Object3D | null | undefined, part: DrawPart): void {
+  if (!root) return;
+  const rank = DRAW_ORDER.indexOf(part) + 1;
+  const step = rank * DRAW_STEP;
+  const each = DRAW_EACH_OF.includes(part);
+  let i = 0;
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh && !(o as THREE.Points).isPoints && !(o as THREE.Line).isLine) return;
+    const was = drawOrders.get(o);
+    // A builder that set its mesh's order since the last picture is heard: that is its own order now.
+    const own = was && was.set === o.renderOrder ? was.own : o.renderOrder;
+    const materials = Array.isArray(m.material) ? m.material : [m.material];
+    const solid = materials.every((q) => q && !q.transparent);
+    const set = solid ? own + step + (each ? Math.min(i, 255) * DRAW_EACH : 0) : own;
+    o.renderOrder = set;
+    drawOrders.set(o, { own, set });
+    drawTies.set(o, rank);
+    i += 1;
+  });
 }
 
 /**
@@ -189,22 +281,28 @@ export function flashLight(flash: number, photo: boolean, into: THREE.Color): TH
  * guide's, with no panel and no sheet; `whole` says how far this tree's topper, base and gifts reach, so the guide
  * holds all of them. Else it is the layout's, in the part of the window the interface leaves free: the part `free`
  * names when the interface has said so (the sheet lowered to its handle), or the part worked out from the window.
+ * Beside a panel the layout's frame reads `whole` too: it keeps the room over the tree its topper takes and no more
+ * (left out, the tallest topper's), and the floor its gifts cover where that is wider than the floor the rooms keep
+ * clear. With no window it is the hero frame of the cut, by the same rule.
  */
 export function firstFrame(treeHeight: number, size: WindowSize | null = null, photo: PhotoRect | null = null, whole?: PhotoWhole, free?: FreeArea | null): FramedCamera {
-  if (!size) return heroFrame(treeHeight);
+  if (!size) return heroFrame(treeHeight, whole);
   if (photo) return framePhoto(size, photo, treeHeight, whole);
-  return (free ? frameTree(size.width, size.height, treeHeight, free) : frameTree(size.width, size.height, treeHeight)).camera;
+  return frameTree(size.width, size.height, treeHeight, free ?? undefined, whole).camera;
 }
 
 /** The visitor's camera stays this far under the ceiling of the room's plan (ROOM_SIZE.height, one for every room), in metres. */
 export const VIEW_UNDER_CEILING = 0.1;
 
-/** A view from the frame it starts from: the visitor's tilt and closeness, with that frame's lens and shift kept. */
-export function viewFrom(first: FramedCamera, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>): FramedCamera {
+/**
+ * A view from the frame it starts from: the visitor's tilt and closeness, with that frame's lens and shift kept.
+ * `top` is the highest point the closest view looks at (viewAim): the middle of the topper as drawn, or the leader's tip.
+ */
+export function viewFrom(first: FramedCamera, treeHeight: number, view: Pick<View, 'tilt' | 'closer'>, top?: number): FramedCamera {
   if (view.tilt === 0 && view.closer === 0) return first;
   const back = first.position[2];
   const eye = first.target[1];
-  const aim = aimFrom(eye, treeHeight, view);
+  const aim = aimFrom(eye, treeHeight, view, top);
   const tilt = (view.tilt * Math.PI) / 180;
   const rise = Math.sin(tilt);
   // The arc is held under the ceiling: where the camera would pass VIEW_UNDER_CEILING under it, it comes in toward
@@ -399,10 +497,12 @@ export interface RoomCalls {
   /** The app clock in seconds: the same time the bulbs and the film are drawn at. */
   setTime(seconds: number): void;
   /**
-   * The tree's glow now. Strength 1 is TREE_GLOW_WHOLE: the tree's whole strand drawn at its steady glow, as the app
-   * shows a lit tree at rest. It is the share of the strand's bulbs that are drawn (under 1 while a strand climbs or
-   * leaves), times the film's lift of the bulbs (1 at rest and in the app, above 1 only where a shot lifts them). It
-   * is 0 on a tree with no strand and while no bulb is drawn. A bulb's own motion (twinkle, fade, chase) is not in it:
+   * The tree's glow now. Strength 1 is TREE_GLOW_WHOLE: the first view's strand, whole, drawn at its steady glow, as
+   * the app shows its first tree at rest. It follows the strand's amount (row 154, the lead's decision (326) of
+   * Dec 14): the bulbs drawn over the first view's count, the plain share since light adds, so a strand of fewer
+   * bulbs gives less and one of more gives more than 1, with no cap. It is under the strand's own whole while the
+   * strand climbs or leaves, and it is times the film's lift of the bulbs (1 at rest and in the app, above 1 only
+   * where a shot lifts them). It is 0 on a tree with no strand and while no bulb is drawn. A bulb's own motion (twinkle, fade, chase) is not in it:
    * the room has the clock. The colour is the mean of the drawn bulbs' colours in the renderer's working (linear)
    * colour space, one object reused each frame: copy it, do not keep it. With strength 0 it is the last colour drawn.
    */
@@ -433,8 +533,15 @@ export interface RoomCalls {
 }
 /** The room as the scene holds it: today's room, with each of the calls where the room has it. */
 export type RoomNow = StandInRoom & Partial<RoomCalls>;
-/** The strength of the tree's glow with its whole strand drawn at its steady glow. */
+/** The strength of the tree's glow with the first view's whole strand drawn at its steady glow. */
 export const TREE_GLOW_WHOLE = 1;
+/**
+ * How many bulbs the first view's strand has: the count the tree's glow is whole at (row 154). Read from the default
+ * theme as the config has it, so it is no value of this file's; 0 where the first view has no strand.
+ */
+export function firstViewBulbs(config: Pick<Config, 'catalogue' | 'defaults'>): number {
+  return strandBulbs(designFromTheme(config.defaults.theme, config.catalogue, config.defaults));
+}
 
 /**
  * Where the tree is told its leader ends in the drawing (kit/REQUESTS.md row 117): the foot of the topper's box
@@ -460,8 +567,13 @@ export function fineBulbs(frame: Pick<FilmFrame, 'subject'> | null): boolean {
   return frame !== null && frame.subject !== null;
 }
 
-/** The tree's glow for the strands drawn: each with how many bulbs it has, how many are drawn and their mean colour. */
-export function treeGlow(strands: readonly { count: number; shown: number; mean: THREE.Color }[], lift: number, into: THREE.Color): number {
+/**
+ * The tree's glow for the strands drawn: each with how many bulbs it has, how many are drawn and their mean colour.
+ * `full` is the count the glow is whole at, the first view's (firstViewBulbs): the glow is the bulbs drawn over that
+ * count. Two strands that pass each other are one strand: together they count no more bulbs than the larger has.
+ * Where no count is given (a first view with no strand) the strand's own count is the whole.
+ */
+export function treeGlow(strands: readonly { count: number; shown: number; mean: THREE.Color }[], lift: number, into: THREE.Color, full = 0): number {
   let whole = 0;
   let shown = 0;
   let r = 0;
@@ -477,7 +589,7 @@ export function treeGlow(strands: readonly { count: number; shown: number; mean:
   }
   if (whole <= 0 || shown <= 0) return 0;
   into.setRGB(r / shown, g / shown, b / shown);
-  return TREE_GLOW_WHOLE * Math.min(1, shown / whole) * Math.max(0, 1 + lift);
+  return TREE_GLOW_WHOLE * (Math.min(whole, shown) / (full > 0 ? full : whole)) * Math.max(0, 1 + lift);
 }
 
 /** The mean of a strand's colours. */
@@ -485,6 +597,25 @@ function meanColour(colours: readonly THREE.Color[]): THREE.Color {
   const mean = new THREE.Color(0, 0, 0);
   for (const c of colours) mean.add(c);
   return colours.length ? mean.multiplyScalar(1 / colours.length) : mean.setRGB(1, 1, 1);
+}
+
+/**
+ * The tree lights as a user set them, in one word: off (no strand), or the count, the type and the colour set, with
+ * the custom colour only while that set is chosen. The motion is no part of it: a running mode changes nothing a
+ * user set.
+ */
+export function lightsSet(design: Pick<Design, 'species' | 'lights' | 'bulb' | 'lightColour' | 'customLight'>): string {
+  const n = strandBulbs(design);
+  if (n <= 0) return 'off';
+  return `${n}:${design.bulb}:${design.lightColour}${design.lightColour === 'custom' ? `:${design.customLight.toUpperCase()}` : ''}`;
+}
+
+/**
+ * What stands at the tree's foot as a user set it, in one word: the base, the count of gifts and, while there are
+ * gifts, their paper. The balls' picture of the room shows the cloth and the gifts (decision (295), point 2).
+ */
+export function footSet(design: Pick<Design, 'base' | 'gifts' | 'paper'>): string {
+  return `${design.base}:${design.gifts}${design.gifts > 0 ? `:${design.paper}` : ''}`;
 }
 
 /** The lamp setting the room is drawn at: the design's own, or 0 while the view has the lights out. The design keeps its setting. */
@@ -506,6 +637,13 @@ const NO_SHIFT: readonly [number, number] = [0, 0];
 export function createBlockout(config: Config, first: Design): BlockoutScene {
   const scene = new THREE.Scene();
   scene.name = 'blockout (stand-in)';
+  // Decision (386): the renderer that draws this scene sorts by the scene's own two sorts, the library's with the
+  // scene's place asked in a tie. A thing of another scene has no such place and is sorted as the library sorts it.
+  scene.onBeforeRender = (renderer) => {
+    const r = renderer as Partial<Pick<THREE.WebGLRenderer, 'setOpaqueSort' | 'setTransparentSort'>>;
+    r.setOpaqueSort?.(solidSort);
+    r.setTransparentSort?.(seeThroughSort);
+  };
   scene.background = new THREE.Color(0x050608);
   const camera = new THREE.PerspectiveCamera(verticalFovDeg(FIRST_VIEW_FOCAL_MM, FIRST_VIEW_ASPECT), FIRST_VIEW_ASPECT, 0.05, 60);
   const cat = config.catalogue;
@@ -544,6 +682,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let room: RoomNow | null = null;
   // The tree's glow handed to the room: its colour is kept from frame to frame.
   const glowColour = new THREE.Color(1, 1, 1);
+  // Row 154: the count the tree's glow is whole at, the first view's.
+  const glowFull = firstViewBulbs(config);
   // The detail the tree was last told, for `treeDetail`: null until a tree has been told one.
   let detailTold: number | null = null;
   // The dip through dark of a change of room: one black sheet before the lens, as dark as the moment says, in the scene
@@ -719,10 +859,17 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The share of the garland the film has drawn on, from its top (S08: the look's `fx.headAt` while `fx.head` is
   // 'garland'); 1, the whole garland, in every other shot and in the app.
   let garlandDrawn = 1;
-  // What of the room the balls' picture shows, as the balls were last told it: the room, its two switches and the
-  // lamps. A change is told to the balls by name (`stale`), which is what takes the picture anew at a level that
-  // takes it once (ornamentSettings.picture.onceAt); a steady frame tells nothing.
+  // What of the room the balls' picture shows, as the balls were last told it: the room, its two switches, the
+  // lamps, the tree lights as the user set them (the room in the picture stands in their glow) and the base with
+  // its gifts (they stand in the picture). A change is
+  // told to the balls by name (`stale`), which is what takes the picture anew at a level that takes it once
+  // (ornamentSettings.picture.onceAt); a steady frame tells nothing.
   let ballsRoom = '';
+  // The tree lights as the design at rest sets them (lightsSet). While a change plays (the colour race, a theme
+  // coming on) the last design at rest stands, so the word comes once, when the change has ended.
+  let ballsLights = '';
+  // The base and the gifts as the design at rest sets them (footSet), held the same way.
+  let ballsFoot = '';
   let filmFrame: FilmFrame | null = null;
   let card: EndCard | null = null;
   let print: PhotoPrint | null = null;
@@ -749,7 +896,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     if (room?.setTreeGlow) {
       const drawn: { count: number; shown: number; mean: THREE.Color }[] = [];
       for (const s of strands.values()) drawn.push({ count: s.bulbs.count, shown: s.bulbs.shown, mean: s.mean });
-      room.setTreeGlow(treeGlow(drawn, bulbLift, glowColour) * bulbMaster, glowColour);
+      room.setTreeGlow(treeGlow(drawn, bulbLift, glowColour, glowFull) * bulbMaster, glowColour);
     }
     // The unlit tree takes the room's level, a little more while its own bulbs are on, and what the room's
     // fire, stove or colour wheel throws on it while that switch is on.
@@ -779,7 +926,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       if (ballsWaited >= BALLS_WAIT_FRAMES) endBallsWait('end');
       else ballsWaited += 1;
     }
-    const roomNow = `${r.room}|${r.switches[0] ? 1 : 0}${r.switches[1] ? 1 : 0}|${lampsNow()}`;
+    // Decision (269) point 2: the tree lights join the key by what the design says, never by a value a clock
+    // moves: a twinkle, the colour race, the film's lift and the fire are no part of it.
+    const rest = advance(play, time, cat);
+    // Decision (295) point 2: the cloth and the gifts stand in the picture and a user changes them by hand, so they
+    // join the same way: by the design at rest, once, when a played change has ended and they stand in their place.
+    if (rest.from === null) { ballsLights = lightsSet(rest.to); ballsFoot = footSet(rest.to); }
+    const roomNow = `${r.room}|${r.switches[0] ? 1 : 0}${r.switches[1] ? 1 : 0}|${lampsNow()}|${ballsLights}|${ballsFoot}`;
     if (roomNow !== ballsRoom) {
       // The first word (a scene just opened) is of no change: the balls take their picture at their build.
       if (ballsRoom !== '') ornaments.part?.stale();
@@ -826,6 +979,17 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     tellTrim(gifts.part);
     gifts.part?.setLevel(floor);
     for (const s of strands.values()) s.bulbs.setTime(lightsClock ?? time, s.motion, (1 + bulbLift) * bulbMaster);
+    // Decision (375): the scene's own order for its solid things, said at every picture (orderPart).
+    orderPart(treeMesh?.group, 'tree');
+    orderPart(snow.part?.group, 'snow');
+    for (const s of strands.values()) orderPart(s.bulbs.mesh, 'bulbs');
+    orderPart(room?.group, 'room');
+    orderPart(ornaments.part?.group, 'ornaments');
+    orderPart(garland.part?.group, 'garland');
+    orderPart(topper.part?.group, 'topper');
+    orderPart(base.part?.group, 'base');
+    orderPart(stand.part?.group, 'stand');
+    orderPart(gifts.part?.group, 'gifts');
   };
 
   // Builds what a moment draws. Each part is rebuilt only when what it is made from changes.
@@ -1036,24 +1200,42 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     wallsOpen = names.length > 0;
   };
-  // What the tree carries now, for photo mode's frame: how far its topper, base and gifts reach. Measured again only when one of them changes.
+  // What the tree carries now, for the frame beside a panel and photo mode's: how far its topper, base and gifts reach. Measured again only when one of them changes.
   let wholeKey = '';
   let wholeKept: PhotoWhole | undefined;
-  const wholeNow = (): PhotoWhole | undefined => {
-    if (!photoFor) return undefined;
+  // The highest point the closest view looks at: the middle of the topper as drawn, the leader's tip with none.
+  let topKept = 0;
+  const wholeNow = (): PhotoWhole => {
     const tp = moment.topper;
     const bs = moment.base;
-    const key = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}` : 'none'}|${bs ? `${bs.base}|${bs.gifts}` : 'none'}`;
+    // The real star's box is not the stand-in's (topperBoxOf), so which of the two is drawn is part of the key.
+    const key = `${treeKey}|${tp ? `${tp.topper}|${tp.topperSize}|${topperIsReal(tp.topper) ? 'real' : 'plain'}` : 'none'}|${bs ? `${bs.base}|${bs.gifts}` : 'none'}`;
     if (key !== wholeKey || !wholeKept) {
       wholeKept = photoWholeOf(tree, tp, bs, config.seed);
+      topKept = lookTopOf(tree, tp);
       wholeKey = key;
     }
     return wholeKept;
   };
+  // What the frame beside a panel was last made for, on which tree: a topper or a base changed on the same tree by
+  // a played design (the page's own edits) glides the frame to its new place, as a change of the free area does. A
+  // design that is set (setDesign: a still, a frame of the film, a link) switches at once and forgets it.
+  let dressedFor: { tree: string; whole: PhotoWhole } | null = null;
+  const firstNow = (): FramedCamera => {
+    const whole = wholeNow();
+    // The floor moves the frame only past the floor the rooms keep clear (heroEnds).
+    const same = (a: PhotoWhole, b: PhotoWhole): boolean => a.above === b.above && Math.max(FLOOR_RADIUS, a.floor) === Math.max(FLOOR_RADIUS, b.floor);
+    if (dressedFor && dressedFor.tree === treeKey && !same(dressedFor.whole, whole) && frameFor && !photoFor && !play.reduced) {
+      const from = firstWith(dressedFor.whole);
+      freeGlide = { from, at: time };
+    }
+    dressedFor = { tree: treeKey, whole };
+    return firstWith(whole);
+  };
   // The frame the views start from now: the one the window, the guide and the free area ask for, or on its way there
   // while a glide plays. A clock set back before the glide began ends it.
-  const firstNow = (): FramedCamera => {
-    const to = firstFrame(tree.height, frameFor, photoFor, wholeNow(), freeFor);
+  const firstWith = (whole: PhotoWhole): FramedCamera => {
+    const to = firstFrame(tree.height, frameFor, photoFor, whole, freeFor);
     if (!freeGlide) return to;
     const share = time < freeGlide.at ? 1 : glideShare(time - freeGlide.at);
     if (share >= 1) {
@@ -1065,8 +1247,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The visitor's lens belongs in the room, as the film's does: a view that would stand in the left wall, or nearer its
   // line than the film's lens may, steps to its right until it stands inside, and the lens's shift keeps the tree where
   // the frame put it (stepInsideLeftWall, src/scenes/walls.ts). The lens stays level across and square to the back wall.
-  const ownCamera = (): FramedCamera =>
-    stepInsideLeftWall(roomPlan(moment.room.room), viewFrom(firstNow(), tree.height, view), frameFor ? frameFor.width / frameFor.height : HERO_ASPECT);
+  const ownCamera = (): FramedCamera => {
+    const first = firstNow();
+    return stepInsideLeftWall(roomPlan(moment.room.room), viewFrom(first, tree.height, view, topKept), frameFor ? frameFor.width / frameFor.height : HERO_ASPECT);
+  };
   // The whole tree as rings about the trunk, for its box in the window. Measured again only when the tree or what it carries changes.
   let ringsKey = '';
   let ringsKept: Ring[] | null = null;
@@ -1112,6 +1296,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     },
     setDesign(next: Design) {
       play = settledOn(next, play.reduced);
+      // At once: the frame is the new dressing's own from the next picture on, with no glide.
+      dressedFor = null;
       draw(wholeMoment(next));
     },
     get view() {

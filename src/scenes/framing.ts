@@ -4,15 +4,18 @@
 // stands under the pills and its topper rises between them.
 // A pure function of the window's size and the tree's height. Nothing here reads the page or draws.
 //
-// The camera always stands level and square to the back wall, at the same height and, where the window lets it, at the
-// same distance as in the first view, so the tree is seen the same way on every screen. What changes is where the
-// picture sits in the frame. With the panel at the left the camera steps to the side, as in the first view. Above a
-// sheet it cannot step down to the floor, so the lens's picture is moved up in the frame instead (`shift`), the way a
-// view camera's lens is shifted: the horizon stays level and upright lines stay upright.
+// The camera always stands level and square to the back wall, so the tree is seen the same way on every screen. What
+// changes is how far back it stands and where the picture sits in the frame. With the panel at the left it is the
+// hero frame: the camera at the one eye, as near as shows the tree at the hero's share with the topper that is on and
+// the floor its dressing covers both inside the frame (heroShare), stepped to the side. Above a sheet, and in photo
+// mode, it stands farther back, at its own distance (STAND_TREE_SHARE), with a longer lens; above a sheet it cannot
+// step down to the floor, so the lens's picture is moved up in the frame instead (`shift`), the way a view camera's
+// lens is shifted: the horizon stays level and upright lines stay upright.
 //
 // The frame knows no room. Where its camera would stand in the living room's left wall, or nearer than 5 cm to the
 // wall's line, the scene steps it to the side and shifts the picture back across (stepInsideLeftWall,
-// src/scenes/walls.ts): still level and square to the back wall, and the tree where this file puts it.
+// src/scenes/walls.ts): still level and square to the back wall, and the tree where this file puts it. At the hero's
+// share of today no frame of the page comes that near; the rule stays for one that would.
 import { verticalFovDeg } from '../film/lens';
 import { freeArea, pickLayout, LANDSCAPE_MIN_ASPECT, type FreeArea, type LayoutName } from '../ui/layout';
 import { topperBoxOf } from '../world/trim/build';
@@ -26,17 +29,32 @@ import type { StillCamera } from './scene';
  */
 export const HERO_FOCAL_MM = 32.6;
 export const HERO_ASPECT = 16 / 9;
-/** The tree fills this share of the frame's height, and its trunk stands this far across the frame (kit/02-SUBJECT.md, Framing checks). */
-export const HERO_TREE_SHARE = 0.7;
+/**
+ * The tree's named height, floor to the tip of the leader, fills this share of the frame's height where the frame has
+ * the room for it, and its trunk stands this far across the frame (kit/02-SUBJECT.md, Framing checks: 62 to 78 per
+ * cent). It was 0.7; the lead's ruling of 10:46 AM MT, Dec 14 raised it, off a read of the first view beside S1e: the
+ * fir's own tip and lowest bough stand inside the named height, so at 0.7 the fir took 0.581 of the frame where S1e's
+ * takes 0.664, and the room behind it read 0.91 to 0.94 of S1e's. The number is the one at which the three measures
+ * of the room taken in that read (the window's height, the curtain rod over the fir's foot, the chimney's width) all
+ * come nearest S1e's: nearer the lens the chimney, which is seen more squarely from there, grows past S1e's before the
+ * window reaches it. A tree whose topper and floor do not both fit at this share stands smaller (heroShare).
+ */
+export const HERO_TREE_SHARE = 0.755;
 export const HERO_TRUNK_AT = 0.6;
+/**
+ * Where the camera of a sheet's view and of photo mode stands: as far back as shows the tree at this share of the
+ * hero's frame. It is the hero's place as it stood before the share above was raised; the sheet's rule and photo
+ * mode's size the tree by their own lenses from there, and neither moved with the hero.
+ */
+export const STAND_TREE_SHARE = 0.7;
 /**
  * The first view beside the panel is the hero frame taken in the free area and not in the window (ruled in brief 8 off
  * the approved pictures UI-D and UI-N): the trunk stands at this share of the free area's width.
  */
 export const FREE_TRUNK_AT = 0.5;
 /**
- * And the picture is raised by a lens shift (the camera stays level) until the room kept for a topper stands this far
- * under the top edge, as a share of the frame's height: no topper is cut, and the gifts' foot rises with it.
+ * The top of the topper that is on stands no nearer the top edge than this, as a share of the frame's height: the
+ * picture is moved by a lens shift (the camera stays level) when it would, so no topper is cut.
  */
 export const HERO_TOP_MARGIN = 0.03;
 /** The most the picture is raised, as a share of the frame's height: what the approved pictures show (UI-D, UI-N). */
@@ -154,18 +172,58 @@ export interface Framed {
   camera: FramedCamera;
 }
 
+/** Half the hero lens's height at one metre. */
+const heroHalf = (): number => Math.tan((verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT) * Math.PI) / 360);
+
 /**
- * How far the hero frame is raised, as a share of the frame's height, for a tree and the camera's distance from it:
- * the hero wide of the cut and the first view beside the panel alike, so every view obeys one rule. The top of the
- * topper's room stands at 0.5 - (treeHeight + TOPPER_ROOM - eye) / (2 * back * half) of the height before the move; it
- * comes to HERO_TOP_MARGIN both ways. Above zero the picture is raised, never by more than HERO_RAISE_MOST. Under zero
- * it is lowered: a tall tree seen from the one eye would have its topper's room cut by the top edge, and the lowering
- * keeps the tallest topper its HERO_TOP_MARGIN.
+ * Where the top of a tree's topper and the near edge of the floor its dressing covers show in the hero's frame before
+ * any move, as shares of its height from the top, for the camera's distance. `whole` is how far this tree's dressing
+ * reaches (the topper over the tip, the base and gifts along the floor); left out, the tallest topper's room. The
+ * floor is never taken narrower than FLOOR_RADIUS, so the frame does not move with every gift, and its edge is taken
+ * straight before the trunk, the nearest it can stand to the lens.
  */
-export function heroRaise(treeHeight: number, back: number): number {
-  const half = Math.tan((verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT) * Math.PI) / 360);
-  const roomTop = 0.5 - (treeHeight + TOPPER_ROOM - HERO_EYE) / (2 * back * half);
-  return Math.min(HERO_RAISE_MOST, roomTop - HERO_TOP_MARGIN);
+function heroEnds(treeHeight: number, back: number, whole: PhotoWhole | undefined): { top: number; floor: number } {
+  const above = whole && Number.isFinite(whole.above) ? Math.max(0, whole.above) : TOPPER_ROOM;
+  const floor = whole && Number.isFinite(whole.floor) ? Math.max(FLOOR_RADIUS, whole.floor) : FLOOR_RADIUS;
+  const tall = 2 * back * heroHalf();
+  return { top: 0.5 - (treeHeight + above - HERO_EYE) / tall, floor: 0.5 + HERO_EYE / (tall * Math.max(0.02, 1 - floor / back)) };
+}
+
+/**
+ * The share of the frame's height a tree's named height takes in the hero frame: HERO_TREE_SHARE, or the largest
+ * share under it at which the top of the topper keeps HERO_TOP_MARGIN under the top edge while the floor the
+ * dressing covers keeps FRAME_MARGIN over the bottom edge (`whole`, as heroEnds reads it), with the picture raised
+ * by HERO_RAISE_MOST at the most. From the one eye a short tree has more of the frame under the horizon than over
+ * it, so its floor is what stops it; a tall tree under a tall topper is stopped by both.
+ */
+export function heroShare(treeHeight: number, whole?: PhotoWhole): number {
+  const fits = (share: number): boolean => {
+    const ends = heroEnds(treeHeight, treeHeight / share / (2 * heroHalf()), whole);
+    return ends.floor - ends.top <= 1 - FRAME_MARGIN - HERO_TOP_MARGIN && ends.floor - (1 - FRAME_MARGIN) <= HERO_RAISE_MOST;
+  };
+  if (fits(HERO_TREE_SHARE)) return HERO_TREE_SHARE;
+  let lo = LEAST_TREE_SHARE;
+  let hi = HERO_TREE_SHARE;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * How far the hero frame is raised, as a share of the frame's height, for a tree, the camera's distance from it and
+ * what the tree carries (`whole`; left out, the tallest topper's room): the hero wide of the cut and the first view
+ * beside the panel alike, so every view obeys one rule. The picture stays where the level lens puts it unless an end
+ * of the tree would be cut. It is raised (above zero) as far as brings the floor of the dressing FRAME_MARGIN over
+ * the bottom edge, never by more than HERO_RAISE_MOST, and lowered (under zero) as far as keeps the top of the
+ * topper HERO_TOP_MARGIN under the top edge. Where the two cannot both be had, at a distance nearer than heroShare
+ * gives, the topper keeps its margin.
+ */
+export function heroRaise(treeHeight: number, back: number, whole?: PhotoWhole): number {
+  const ends = heroEnds(treeHeight, back, whole);
+  return Math.min(ends.top - HERO_TOP_MARGIN, HERO_RAISE_MOST, Math.max(0, ends.floor - (1 - FRAME_MARGIN)));
 }
 
 const px = (v: number): number => (Number.isFinite(v) && v >= 1 ? v : 1);
@@ -183,15 +241,19 @@ export function placeInFrame(camera: FramedCamera, aspect: number, point: readon
 /**
  * The camera that frames a tree of a height in a window. `free` is the part of the window the interface leaves to the
  * tree; left out, it is what the interface at rest leaves (a sheet that is dragged down hands in a larger one).
+ * `whole` is how far the tree's dressing reaches: the topper that is on over the tip of the leader, the base and
+ * gifts along the floor, in metres; left out, the room of the tallest topper is kept. Only the panel layouts read it:
+ * a sheet's view keeps the tallest topper's room.
  *
  * Panel at the left (wide, compact): the hero framing, with the trunk moved to the right just as far as it takes to
- * keep the floor round the tree clear of the panel, and the tree made smaller only when the window is too narrow.
+ * keep the floor round the tree clear of the panel, and the tree made smaller only when the window is too narrow or
+ * its topper and its floor do not both fit the height (heroShare).
  * Sheet: the trunk in the middle of the free part, the tree as large as fits above the sheet with its topper and the
  * floor round it in view. Where the widest topper passes between the pills (`free.between`), the room kept for a
  * topper rises between them to the top of the frame and the tip of the tree itself stays under them, as the approved
  * phone and upright tablet screens show it. Where it does not pass, the topper's room stays under the pills too.
  */
-export function frameTree(width: number, height: number, treeHeight: number, free: FreeArea = freeArea(width, height)): Framed {
+export function frameTree(width: number, height: number, treeHeight: number, free: FreeArea = freeArea(width, height), whole?: PhotoWhole): Framed {
   const { layout } = pickLayout(width, height);
   const aspect = px(width) / px(height);
   const fov = verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT);
@@ -224,12 +286,14 @@ export function frameTree(width: number, height: number, treeHeight: number, fre
       }
       return hi;
     };
-    let share = HERO_TREE_SHARE;
+    // The hero's size for this tree and what stands over its tip (heroShare).
+    const most = heroShare(treeHeight, whole);
+    let share = most;
     let trunkAt = trunkFor(share);
     if (at(share, trunkAt).right > rightLimit) {
       // Too narrow for the hero's size: the largest tree that stands between the panel and the right edge.
-      let lo = LEAST_TREE_SHARE;
-      let hi = HERO_TREE_SHARE;
+      let lo = Math.min(LEAST_TREE_SHARE, most);
+      let hi = most;
       for (let i = 0; i < 60; i++) {
         const mid = (lo + hi) / 2;
         if (at(mid, trunkFor(mid)).right <= rightLimit) lo = mid;
@@ -239,11 +303,11 @@ export function frameTree(width: number, height: number, treeHeight: number, fre
       trunkAt = trunkFor(share);
     }
     const { back, across } = at(share, trunkAt);
-    return { layout, free, camera: { position: [-across, eye, back], target: [-across, eye, 0], fov, aperture: 0, focus: back, shift: [0, -heroRaise(treeHeight, back)] } };
+    return { layout, free, camera: { position: [-across, eye, back], target: [-across, eye, 0], fov, aperture: 0, focus: back, shift: [0, -heroRaise(treeHeight, back, whole)] } };
   }
 
-  // A sheet: the camera stands where the hero's does, in the middle, and the lens is as long as fits the tree in.
-  const back = treeHeight / HERO_TREE_SHARE / (2 * half);
+  // A sheet: the camera stands in the middle, at its own distance (STAND_TREE_SHARE), and the lens is as long as fits the tree in.
+  const back = treeHeight / STAND_TREE_SHARE / (2 * half);
   // How far above and below the horizon the frame must reach, as slopes from the lens: to the top of the topper's room,
   // to the tip of the tree, and down to the nearest of the floor round it. And how far to each side.
   const up = (treeHeight + TOPPER_ROOM - eye) / back;
@@ -349,8 +413,8 @@ export function framePhoto(window: { width: number; height: number }, rect: Phot
   // stands above a sheet, the photo's eye is that view's; in landscape it is the one eye.
   const from = rect.standing ?? window;
   const eye = pickLayout(from.width, from.height).layout === 'sheet' ? treeHeight / 2 + EYE_ABOVE_MIDDLE : HERO_EYE;
-  const heroHalf = Math.tan((verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT) * Math.PI) / 360);
-  const back = treeHeight / HERO_TREE_SHARE / (2 * heroHalf);
+  const lensHalf = heroHalf();
+  const back = treeHeight / STAND_TREE_SHARE / (2 * lensHalf);
   // The camera for the rectangle alone: where it stands across, half its lens, and its shift inside the rectangle.
   let across = 0;
   let half: number;
@@ -364,7 +428,7 @@ export function framePhoto(window: { width: number; height: number }, rect: Phot
     up = (treeHeight + above - eye) / back;
     under = eye / Math.max(0.1, back - floor);
     // A longer lens from the hero's place: the crown at its share of the rectangle's height, or the whole tree inside it.
-    half = Math.max((heroHalf * HERO_TREE_SHARE) / PHOTO_TREE_SHARE, (up + under) / (2 * room));
+    half = Math.max((lensHalf * STAND_TREE_SHARE) / PHOTO_TREE_SHARE, (up + under) / (2 * room));
     across = (HERO_TRUNK_AT - 0.5) * 2 * back * half * shape;
   } else {
     const side = FLOOR_RADIUS / Math.sqrt(Math.max(0.01, back * back - FLOOR_RADIUS * FLOOR_RADIUS));

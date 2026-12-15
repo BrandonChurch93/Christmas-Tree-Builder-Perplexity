@@ -10,6 +10,7 @@ import type { Config } from '../src/core/config';
 import { defaultOrnament, familyOf } from '../src/app/design';
 import { firstView } from '../src/scenes/themes';
 import type { Ctx } from '../src/ui/actions';
+import { RELEASE } from '../src/app/release';
 import { stepHtml, type PanelState } from '../src/ui/steps';
 import { SWATCH_PX, TILE_FILE, TILE_FOLDER, TILE_PX, lookPicture, tilePicture, tileRow } from '../src/ui/tiles';
 import { LOOK_TILES, TILES, type LookRow, type TileRow } from '../src/ui/tiles-list';
@@ -38,9 +39,17 @@ describe('the pictures on the tiles', () => {
       expect(Number.isInteger(r.bytes) && r.bytes > 0, r.file).toBe(true);
       // A swatch is the plain ball by finish and catalogue colour: its row names both, so it follows the brush and
       // a colour of the visitor's own finds no row. A design tile shows the design in a look of its own: its row
-      // names neither, so it does not follow the brush.
+      // names neither, so it does not follow the brush. One kind of design goes the other way (decision (273), B.3):
+      // a design built in other finishes than its show look's (Ribbed) has no picture of that look. It has a row
+      // for each finish of the release list's it stands in and none alone, so its tile follows the brush's finish.
       if (r.design === '') expect([r.finish !== '', r.colour !== ''], r.file).toEqual([true, true]);
-      else expect([r.finish, r.colour], r.file).toEqual(['', '']);
+      else if (r.finish === '') expect(r.colour, r.file).toBe('');
+      else {
+        expect(r.colour, r.file).toBe('');
+        expect(TILES.some((x) => x.design === r.design && x.finish === ''), r.file).toBe(false);
+        expect(RELEASE.ornaments.find((x) => x.design === r.design)?.finishes ?? [], r.file).toContain(r.finish);
+        expect(RELEASE.ornaments.find((x) => x.design === r.design)!.finishes.length, r.file).toBeLessThan(cat.finishes.length);
+      }
       keys.add(`${r.design}|${r.finish}|${r.colour}`);
       files.add(r.file);
     }

@@ -394,7 +394,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4",
+   "standInHash": "9dd3dac6416044e0d2b09b997da5a0425ab2f6cec3a51dbe554f70b80714429c",
    "note": "Plain boxes at the right size with the right openings. The blockout room's shell runs on past the room for the film's lenses (row 50): the floor, the ceiling and the side walls to 8.6 m deep, and the floor, the ceiling and the back wall 2.4 m under the left wall's line; the built room's shell follows sideways by the same reach and runs 4.5 m past the front by its own measure, closed by a front wall behind every lens; what is added takes the baked light of the nearest edge of the piece it lengthens, no bake. STOPGAP in the built room: the lamps' light come back off the ceiling and the walls is made by rule (baked.fillDark), not baked, in every state with the lamps on, the tree dark or lit; neither of those states is counted as done until a bake holds that light and the rule is struck. The room weighs its baked layers by one set of weights in all three states, and the tree's layer at 0.35 of its gain beside lamps at the evening setting (baked.beside). Known short with the lights out: the right drape and the rug, which nothing in the bake reaches then."
   },
   {
@@ -407,7 +407,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4",
+   "standInHash": "9dd3dac6416044e0d2b09b997da5a0425ab2f6cec3a51dbe554f70b80714429c",
    "note": "A plain box shown while its switch is on."
   },
   {
@@ -420,7 +420,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4",
+   "standInHash": "9dd3dac6416044e0d2b09b997da5a0425ab2f6cec3a51dbe554f70b80714429c",
    "note": "A plain box shown while its switch is on; nothing falls."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "5cd9aa6ab2c1936c979ba4717c3bea059e3124bb8ad6b5070410dce851a89138",
+   "standInHash": "d129bccd98308387074ab1a13cbc1aa1be2bc39fb5dc829f09a7176415720509",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1269,7 +1269,7 @@
    "files": [
     "src/scenes/themes.ts"
    ],
-   "standInHash": "e1f81b2d928fd683509637e5a5617303ad21b6f83e46a7060f85c9caf851615d",
+   "standInHash": "d4f5ed95a72122a219ad1439139047179b9b683132dc8a3bf190e760e02544f2",
    "note": "A theme sets the design and hangs its own ornaments by the fill rule. The kinds each theme is made of are first values read off the approved theme pictures at a small size."
   },
   {
@@ -1282,7 +1282,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4"
+   "standInHash": "9dd3dac6416044e0d2b09b997da5a0425ab2f6cec3a51dbe554f70b80714429c"
   },
   {
    "id": "room-studio",
@@ -1294,7 +1294,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4"
+   "standInHash": "9dd3dac6416044e0d2b09b997da5a0425ab2f6cec3a51dbe554f70b80714429c"
   },
   {
    "id": "colour-wheel",
@@ -1306,7 +1306,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4",
+   "standInHash": "9dd3dac6416044e0d2b09b997da5a0425ab2f6cec3a51dbe554f70b80714429c",
    "note": "A plain box shown while its switch is on; it does not turn."
   },
   {
@@ -1319,7 +1319,7 @@
     "src/world/rooms/plan.ts",
     "src/world/rooms/standin.ts"
    ],
-   "standInHash": "3c4f3e978e5b8e9a7081f74d38f40b376b9f06af8b9011c441bb1ff0602ef8b4"
+   "standInHash": "9dd3dac6416044e0d2b09b997da5a0425ab2f6cec3a51dbe554f70b80714429c"
   },
   {
    "id": "ui-preloader",
@@ -1342,7 +1342,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "05d5d7f7af596b48429d90a3aa9bb9d18725e99c9d5f1eb7c3a1c10d9fd35877",
+   "standInHash": "bfb187f5238376b12b9d25293f7b1862c916e71d42a68dfb82b1e338583f6372",
    "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1354,7 +1354,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "05d5d7f7af596b48429d90a3aa9bb9d18725e99c9d5f1eb7c3a1c10d9fd35877",
+   "standInHash": "bfb187f5238376b12b9d25293f7b1862c916e71d42a68dfb82b1e338583f6372",
    "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "f88207aee2953820d22123d465b85cc5fed938be7ab48d81dc3c255d855c5883",
+   "standInHash": "19b051d61030725e00d8647c3089e9e64a8a11d210f3a1926960808a411e7e47",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "f88207aee2953820d22123d465b85cc5fed938be7ab48d81dc3c255d855c5883",
+   "standInHash": "19b051d61030725e00d8647c3089e9e64a8a11d210f3a1926960808a411e7e47",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "f88207aee2953820d22123d465b85cc5fed938be7ab48d81dc3c255d855c5883",
+   "standInHash": "19b051d61030725e00d8647c3089e9e64a8a11d210f3a1926960808a411e7e47",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1402,7 +1402,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "f88207aee2953820d22123d465b85cc5fed938be7ab48d81dc3c255d855c5883",
+   "standInHash": "19b051d61030725e00d8647c3089e9e64a8a11d210f3a1926960808a411e7e47",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {
@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "7851095ddb6dd803467f56d522bd0edad59a5e2be048d2f8264c8f7bc06cf126",
+   "standInHash": "0f576d4470d96ee0873e617f7e0adafdf18d8f895053050939e24e8ca1f03cbb",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {

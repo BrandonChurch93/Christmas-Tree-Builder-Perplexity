@@ -145,9 +145,184 @@ under the approved's in all three. The number is written into the test's note; t
 
 The step on the side walls where the baked room ends and the far half's one level begins, lamps out (new view
 far-out of room:views: from beside the tree straight at the far wall; before is the same view with
-uWallFall=1,0.6). Left wall, baked side against far side, in display levels: at mid height 51 37 26 against 72
-61 63, before and now alike; right under the ceiling 49 34 24 against 64 53 54 before, 42 29 20 against 64 53 54
-now (red 1.31 times before, 1.52 now). Right wall right under the ceiling: 52 46 51 against 67 57 59 before, 44
-38 43 now (red 1.29, 1.52); at mid height 58 51 56 against 68 58 61, alike. So the step stands as it stood at mid
-height and grew in the 0.6 m under the ceiling: the fall is laid before the far half's level is mixed in and the
-far half takes none of it. 77334 dots of the view moved by over 2 levels, the greatest by 10.
+uWallFall=1,0.6). Read 10 to 18 px under each wall's top and at mid height, the red of the far side over the
+red of the baked side. A first read of the left wall's far side lay on the ceiling's far edge and not on the
+wall (it gave 1.31 before and 1.52 now) and is struck; these stand:
+
+| place | before the fall | the fall on the room alone (9ddc565) |
+| --- | --- | --- |
+| left wall under the ceiling, display levels | 1.44 (49.9 34.6 22.9 against 72.0 61.6 64.0) | 1.72 (41.8 28.5 18.3 against 72.0 61.6 64.0) |
+| right wall under the ceiling, display levels | 1.27 (53.1 46.7 51.8 against 67.4 57.6 59.8) | 1.51 (44.8 39.1 43.5 against 67.4 57.5 59.8) |
+| left wall under the ceiling, scene light | 1.52 | 1.85 |
+| right wall under the ceiling, scene light | 1.26 | 1.52 |
+| left wall at mid height, display levels | 1.40 | 1.40 |
+| right wall at mid height, display levels | 1.14 | 1.14 |
+
+So the step stands as it stood at mid height and grew in the 0.6 m under the ceiling: the fall is laid on the
+baked room and the far half's level takes none of it.
+
+## The hero lens at Dark and at Bright (Decision (274) point 4), Dec 14
+
+room:views, view hero, look=all, 1600x893, --lamps 8 and --lamps 100, at head 7258818; Evening is the hero
+picture of the wall's fall. Display levels.
+
+| place | Dark (8) | Evening (62) | Bright (100) |
+| --- | --- | --- | --- |
+| whole picture's mean | 61.2 48.3 38.5 | 81.9 63.5 49.5 | 102.5 80.7 62.9 |
+| share at 250 or over in any colour | 0.010 | 0.019 | 0.021 |
+| share under 6 in all three | 0.146 | 0.017 | 0.011 |
+| wall by the left drape | 154.6 122.4 87.7 | 179.1 146.1 115.4 | 214.4 182.7 151.9 |
+| left case's shelves (row 138's box) | 9.2 5.6 5.6 | 30.1 19.9 15.0 | 49.8 34.3 25.0 |
+| left case's cupboard | 4.0 3.0 3.7 | 20.5 14.6 12.6 | 34.0 26.7 23.1 |
+| right case's shelves | 21.2 12.7 10.9 | 32.5 20.4 15.3 | 50.3 32.8 23.2 |
+
+By the builder's eye: at Dark the left bookcase falls to near black (row 138's lamps-out fault met at Dark, the
+rule's lamp fill falling with the lamps); at Bright nothing fails. At Dark the flame stands small and narrow
+(505 dots of white body against 6052 and 6155): its breadth, height and licks go by the lamps from the
+lamps-out form to Evening's (setFire in living.ts). No approved picture stands at either setting.
+
+## The step's mend and the corner's drawing (Decisions (278) and (281)), in private on Dec 14, not committed here
+
+The step's mend: the walls' fall is taken once as a share (wallFall) and given alike to the baked room, where
+its line stood, and to the far half's one level. The line itself is not moved after the far half's mix, since
+candle light is added between the two. With the pair as it stands (0.79 over 0.6 m), view far-out, read on the
+wall: left 1.48 in display levels (1.44 before the fall) and 1.54 in scene light (1.53); right 1.28 (1.27) and
+1.26 (1.26); mid height 1.40 and 1.14, the same. At the hero lens the tree dark is the same to the byte; lit
+219 dots differ (greatest step 9) and lamps out 107 (greatest 5), in 23 small places on the tree (REASONED: the
+balls mirror the far half's upper walls).
+
+The corner's drawing, hero lens lit, look=all, 1600x893. The bars: the corner's read 0.55 to 0.65, the box by
+the left drape low less top 18 to 32, coarse 7 to 12, its means within 5 of 179.1 146.1 115.4.
+
+| read | corner share | fall | corner's read | low less top | coarse | means |
+| --- | --- | --- | --- | --- | --- | --- |
+| head | 1 | 0.79 over 0.6 m | 0.494 | 19.5 | 8.0 | 179.1 146.1 115.4 |
+| 1 | 0.4 | 0.79 over 0.6 m | 0.643 | 14.3 | 5.6 | 181.1 148.0 117.2 |
+| 2 | 0.4 | 0.70 over 0.75 m | 0.597 | 17.7 | 6.5 | 175.9 142.9 112.5 |
+| 3 | 0.4 | 0.66 over 0.75 m | 0.564 | 19.5 | 7.1 | 174.5 141.6 111.3 |
+
+Read 3 holds all four, each thinly. With it: the tree dark reads 0.578 (approved 0.635), lamps out 0.364
+(approved 0.529; with lamps out there is no fill to ease and the deeper fall works alone); the box with lamps
+out stands at 145.6 114.3 80.6 (head 152.4 120.5 85.6, approved 163.4 126.4 93.7). The upright corner of the
+left wall by the case (view leftwall) stands 151.3 124.7 110.0 against 181.9 154.7 138.4 further off, as at
+head. The step with read 3's pair: left 1.51 in display levels on 1.44 before the fall (0.07 greater, 0.05
+allowed) and 1.55 on 1.53 in scene light; right 1.29 on 1.27 and 1.26 on 1.26. The lead rules which stands.
+
+## The pair follows the lamps (Decision (283)): committed with the step's mend and the corner
+
+The lead's order: the corner's pair (0.66 over 0.75 m) whole at the evening setting and above, the older pair
+(0.79 over 0.6 m) with the lamps out, each number on the straight line between by the lamps' level (wallFallAt
+in living.ts, the same line the fire and the tree's share run on). The share is still taken once, so the baked
+room and the far half take the same. The step's bar stays in display levels at 0.05 and holds, since with the
+lamps out the pair is the older one.
+
+By hash, all four as the lead named them: the hero lens lit is read 3's picture (d0d87531752ee7e6); the tree
+dark is read 3's (44eea674d0270f06); lamps out is the step's mend alone (8931f4cba35084d1); the view far-out
+with lamps out is the step's mend alone (8873dd8648d9fe6a), so the step stands 1.48 on 1.44 left and 1.28 on
+1.27 right, and with lamps out the corner's read stays 0.425 and the box 152.4 120.5 85.6.
+
+Told, no condition. At Dark (lamps 8), hero lens: the corner's read 0.438 (0.430 before), the box by the left
+drape 154.5 122.3 87.7, thirds 140.1 153.7 168.2. At Dark in the new view far (the far wall straight on, lit,
+--lamps 8): left wall under the ceiling 54.3 38.2 26.1 against 71.1 59.4 59.5, red 1.31, mid height 1.22;
+right wall 56.9 48.1 49.8 against 66.1 55.1 55.1, red 1.16, mid height 1.07.
+
+The five proof pictures now hash: the hero lens lit d0d87531752ee7e6, the tree dark 44eea674d0270f06, lamps out
+8931f4cba35084d1, film frame 270 2c702aaed4aed3f6 (47813 dots moved, greatest step 12), film frame 1800
+e48f62aed5bf9ef7 (2759 dots, greatest step 3).
+
+Open, not chased (the held point of Decision (274) point 5, after row 138): with the lamps out the wall stands
+under the approved, the box's mean 152.4 120.5 85.6 against 163.4 126.4 93.7 and the corner's read 0.425
+against 0.529.
+
+After the merge of main at d9c0d88 (ea6bb82), read at 1:00 PM MT, Dec 14: the hero lens lit hashes
+f62f8390a4cc21d8 and lamps out 742432050e814c03 (look=all). Against e32922a's pictures 79,451 and 78,793 dots
+differ: main's fir, not the room. No proof is restated on these before the 41st batch stands on main.
+
+## The fire at Dark (Decisions (278) point 5 and (296))
+
+A room at Dark (lamps 8) keeps Evening's fire. The law stands in one place, `fireBurns` in living.ts: whole from
+the Dark stop upward (`layers.fire.wholeFromLamps`, 0.08); up to the level the film holds the lamps at for its
+lights out (`layers.fire.lowUpToLamps`, 0.0186: 0.03 of evening's 62) the line the fire ran on before, to the
+digit; straight between the two in the lamps' own light. The tree's share and the candles stay on their own lines.
+
+Read on ea6bb82 (hero lens, look=all; film frames at 4 samples), before against after:
+
+- Evening the same to the byte (f62f8390a4cc21d8), lamps out the same to the byte (742432050e814c03), film
+  frames 1800 and 1830 the same to the byte (ee89093572947597, 1039a815f4b38808).
+- Dark: the flame's white body 5976 dots (505 before; Evening 6052). The picture hashes 84a65be2d2d034f8 (was
+  a7b466d1b0cb40bb). The left case 19.0 13.0 11.4 and 12.4 11.2 11.6 (15.9 11.6 11.0 and 9.3 9.6 11.0 before);
+  the share of the frame under 6: 0.039 (0.054).
+- What moves in the film: S19's going down (frames 1681 to about 1720: the fire holds whole until the lamps pass
+  slider 8 near frame 1711, then sinks to its low line by about 1717) and frame 944 of S10 (lamps at half: the
+  fire whole where it stood 0.379 of the way).
+
+A first form, a straight line from 0 to the Dark stop, was thrown back: the film's lights out holds slider 1.86
+and not 0, and its low fire would have stood 0.130 of the way to Evening's (0.007 before).
+
+## The read at 50, 600 and 800 bulbs (row 154's plain share; decision 338 point 6)
+
+Taken on a private join of 4ccbba9 with origin/agent/film-plan at 70b4dd8, nothing pushed from it. Hero lens,
+look=all, 1600 by 893, time 0, one take each. Mean red green blue of 255; in brackets the share of dots with any
+of the three at 250 or over. The join draws the first view's lens a little tighter and about 30 dots higher than
+this branch does (the film builder's frame by what the tree carries), so the boxes, which were left where they
+stand on this branch, lie about 30 dots lower on their things; each was looked at drawn and lies inside its thing,
+but for the wall by the left drape, which caught a branch tip and was moved to 1045,70 to 1120,170.
+
+| box | lit 50 | lit 600 | lit 800 | out 50 | out 600 | out 800 |
+| --- | --- | --- | --- | --- | --- | --- |
+| whole frame | 68.3 52.5 42.3 (1.64%) | 82.2 64.4 49.9 (2.25%) | 86.0 67.8 52.3 (2.59%) | 19.0 18.2 20.6 (0.11%) | 58.9 47.7 38.8 (0.67%) | 68.7 55.5 44.0 (0.97%) |
+| stone over the mantel | 96.2 62.2 40.8 | 97.3 63.2 41.6 | 97.7 63.6 41.9 | 12.6 9.9 11.7 | 69.6 45.7 30.2 | 84.6 56.2 36.0 |
+| stone under the mantel | 74.2 47.3 32.3 | 79.8 52.5 36.5 | 81.8 54.3 38.0 | 16.6 11.3 11.8 | 100.7 70.8 47.3 | 119.0 85.7 57.2 |
+| window panes with bars | 29.7 67.3 104.3 | 32.0 69.1 105.6 (0.20%) | 32.9 69.7 106.1 (0.25%) | 25.6 64.4 102.1 | 29.3 67.0 104.1 (0.20%) | 30.7 68.1 104.9 (0.25%) |
+| wall by the left drape (moved) | 145.9 115.2 91.4 | 164.2 131.9 103.4 | 169.9 137.2 107.4 | 24.5 18.4 15.6 | 140.0 109.2 76.9 | 162.1 129.3 92.4 |
+| wall under the window | 104.4 81.9 66.5 | 124.5 97.9 77.5 | 130.8 103.2 81.2 | 17.9 15.1 15.9 | 104.9 79.5 58.3 | 125.2 96.1 70.2 |
+| wall by the right case's stile | 136.2 106.8 83.8 | 153.4 122.5 94.3 (0.67%) | 159.3 128.4 98.3 (0.90%) | 13.9 9.6 6.9 | 107.1 81.2 53.5 (0.58%) | 129.4 100.6 67.1 (0.87%) |
+| right shelves | 31.8 18.6 10.3 | 42.8 25.5 14.1 | 46.4 27.9 15.5 | 4.7 3.0 2.8 | 39.0 22.6 12.9 | 49.3 29.4 16.8 |
+| right cupboard | 22.6 16.0 10.6 | 36.9 27.3 17.7 (0.07%) | 41.5 30.8 20.2 (0.11%) | 5.5 4.5 4.3 | 43.4 32.8 21.8 | 54.8 41.7 27.7 (0.07%) |
+| left shelves | 24.0 15.8 12.3 | 27.9 18.6 13.9 | 29.3 19.6 14.5 | 3.3 3.3 5.1 | 14.2 10.1 9.0 | 18.3 12.9 10.5 |
+
+Where no share is written it is 0.00%. The dots at 250 or over in the stile's strip, the panes and the cupboard
+are bulbs and their glints in the glass, not the surface. Counted over the frame (1,428,800 dots): the fire's
+mouth 13,524 to 13,559 lit and 895 out at every count; the candles 6,697 to 6,836 lit; the tree's own box 1,047,
+9,327 and 13,173 lit; the skirt and gifts' box 0, 0 and 956 lit and 0, 0 and 591 out; nowhere else does a count
+move with the bulbs. The 956 lie on the skirt's near left part and stand at 251.5 217.8 178.9: red alone at the
+top, no dot white, the folds still read. On the moved wall box the brightest single dot is 163, 183 and 190 lit.
+
+By eye, at 800: nothing of the room burns; the plaster right of the tree is the lightest surface and holds its
+grade; the skirt's left part is the one thing near the top. With lamps out at 800 the right half reads nearly as
+with lamps lit and the right case stands above its lit level (49.3 against 46.4), the ruled thing.
+By eye, at 50: lamps lit the room is whole. Lamps out the right two thirds still read as a room (window, drapes'
+edges, chair, the firebox, the gifts, faint spines in the right case); the left case and its cupboard are a
+black field (3.3 3.3 5.1) and the stone over the mantel is near it (12.6 9.9 11.7).
+
+Not run on the join: the tests, determinism, any other view. tests/room-living.test.ts holds no strength for a count.
+
+## The firebox's brick against the approved, in my boxes (told in decision 338 point 9)
+
+Hero lens of this branch, look=all, lit. The far cheek (the bright brick right of the flames; approved 520,492 to
+587,655, ours 548,515 to 608,650): approved 213.2 128.0 42.6; ours 230.8 151.8 54.9 at time 0, 220.5 137.8 47.2
+at 1.7 s, 227.6 147.1 52.2 at 3.3 s, 227.4 146.4 51.7 at 5.9 s. The back under the head (approved 400,490 to
+503,513, ours 408,517 to 495,542): approved 72.4 32.5 8.2; ours 73.8 30.2 4.6. The level is one number
+(fire.onBrick, 2, the share of the fire's light the firebrick gives back). It is not at an end, but in these
+boxes the cheek already stands at or over the approved, so it has nothing left to give there.
+
+## The plaster with the lamps out, read again after the right case's shelves (decision 338, held point)
+
+Asked: is the plaster's level with the lamps out one number. Read in numbers only, hero lens, look=all, 1600 by
+893, on the renders of the right case's third drawing (38f8432); no drawing was made for it.
+
+| place | ours | approved S1-out | scene light wanted (display levels to 2.2, reasoned) |
+| --- | --- | --- | --- |
+| the wall under the window, red by thirds (as read before, not again) | 148.4 138.5 128.6 | 146.0 140.1 129.8 | about 1.0 |
+| the box by the left drape (as read before, not again) | 152.4 120.5 85.6 | 163.4 126.4 93.7 | about 1.17 |
+| right of the right case under the ceiling (columns 880 to 905, rows 110 to 170) | 87.7 63.6 40.5 | 122.5 92.9 66.3 | about 2.1 |
+
+The same strip right of the case reads 135.2 on 150.2 lit and 121.7 on 141.4 with the tree dark.
+
+It is not one number: three places want three lifts, and the shortfall grows toward the ceiling and toward the
+corner by the case, which is the shape of the wall's fall and the corner's shade with the lamps out. Both are
+closed. The level itself rides the tree's bulbs (the box by the drape read 24.5, 140.0 and 162.1 red at 50, 600
+and 800 bulbs on the join above). Nothing was built. It waits for after release A, to be read again once the
+release's bulbs stand on main.
+
+Two boxes drawn first for this read lay on the approved's drape and on its branches and were thrown out.

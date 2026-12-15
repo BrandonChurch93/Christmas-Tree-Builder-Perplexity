@@ -2,7 +2,8 @@
 // stand-in for the page (src/ui/units.ts), and where it is mounted: the live page only.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BACK_WORD, MODE_PROBE, MODE_WORD, UNITS_ALL, UNITS_WORD, backAddress, probeAddress, unitsAddress, unitsOn } from '../src/app/realUnits';
+import { BACK_WORD, BACK_WORDS, MODE_PROBE, MODE_WORD, UNITS_ALL, UNITS_WORD, backAddress, probeAddress, unitsAddress, unitsOn } from '../src/app/realUnits';
+import { LOOK_OPENS_REAL, LOOK_PLAIN } from '../src/core/lookSettings';
 import { copy } from '../src/ui/copy';
 import { UNDER_GAP, mountRealUnits, stepUnder } from '../src/ui/units';
 
@@ -48,6 +49,42 @@ describe('the address of the Real units switch', () => {
       expect(unitsAddress(on, false), address).toBe(address);
       expect(unitsOn(new URL(unitsAddress(on, false)).search), address).toBe(false);
     }
+  });
+
+  it('follows the flip: on a page that opens real the switch reads on with no look word, and off writes look=plain', () => {
+    // Decision (336): on and off come from the one call every reader of the look word asks (lookSearch), and while
+    // the constant says a page with no look word opens real, off is written as look=plain.
+    expect(LOOK_OPENS_REAL).toBe(false);
+    expect(LOOK_PLAIN).toBe('plain');
+    expect(read('src/app/realUnits.ts')).toContain('new URLSearchParams(lookSearch(search, opensReal)).get(UNITS_WORD)');
+    // The page opens real: no look word is on, plain is off, a word that names some units is off, all is on.
+    expect(unitsOn('', true)).toBe(true);
+    expect(unitsOn('?level=high&scene=blockout', true)).toBe(true);
+    expect(unitsOn('?look=', true)).toBe(true);
+    expect(unitsOn('?look=plain', true)).toBe(false);
+    expect(unitsOn('?look=fraser', true)).toBe(false);
+    expect(unitsOn('?look=all', true)).toBe(true);
+    // Off writes look=plain in the look word's place, once, and keeps every other word and what follows the #.
+    expect(unitsAddress('https://site.example/', false, true)).toBe('https://site.example/?look=plain');
+    expect(unitsAddress('https://site.example/?look=all', false, true)).toBe('https://site.example/?look=plain');
+    expect(unitsAddress('https://site.example/?level=high&look=all&still=2#d=AbC', false, true)).toBe('https://site.example/?level=high&still=2&look=plain#d=AbC');
+    expect(unitsAddress('https://site.example/?look=plain', false, true)).toBe('https://site.example/?look=plain');
+    // On writes look=all as ever, so the address says what it draws whatever the constant says later.
+    expect(unitsAddress('https://site.example/?look=plain&level=low', true, true)).toBe('https://site.example/?level=low&look=all');
+    // There and back: each press changes what the switch reads, under either state of the constant.
+    for (const opensReal of [false, true]) {
+      for (const address of ['https://site.example/', 'https://site.example/?level=high', 'https://site.example/a/?scene=blockout&level=low#d=Zz', 'https://site.example/?look=plain', 'https://site.example/?look=all']) {
+        const was = unitsOn(new URL(address).search, opensReal);
+        const pressed = unitsAddress(address, !was, opensReal);
+        expect(unitsOn(new URL(pressed).search, opensReal), `${address} ${opensReal}`).toBe(!was);
+        const again = unitsAddress(pressed, was, opensReal);
+        expect(unitsOn(new URL(again).search, opensReal), `${address} ${opensReal}`).toBe(was);
+      }
+    }
+    // The way back from the probe may carry the word plain: it is a look word of the known form.
+    expect(backAddress(probeAddress('https://site.example/?look=plain'))).toBe('https://site.example/?look=plain');
+    // While the constant says no, nothing is written that was not written before.
+    expect(unitsAddress('https://site.example/?look=all', false, false)).toBe('https://site.example/');
   });
 });
 
@@ -216,12 +253,52 @@ describe('the address of Measure this device', () => {
       'https://site.example/?level=high',
       'https://site.example/a/?scene=blockout&level=low#d=Zz',
       'https://site.example/?level=low&look=all',
-      'https://site.example/?level=low&look=plain#d=AbC?x',
-      'https://site.example/?busy=species:noble:40&a=%20b&look=fraser,room',
-      'https://site.example/?x=1&mode=live&look=trim',
+      'https://site.example/?level=low&look=plain#d=AbC-x_9',
+      'https://site.example/?roomPrograms=six&smooth=off&look=fraser,room,-glow,spark:2',
+      'https://site.example/?scene=test&mode=live&look=trim',
     ]) expect(backAddress(probeAddress(address)), address).toBe(address);
     // A look word that stood before other words comes back after them: the same words, the same page.
     expect(backAddress(probeAddress('https://site.example/?look=fraser&level=low'))).toBe('https://site.example/?level=low&look=fraser');
+    // Words the way back does not know are dropped (decision (279), point 2): the page's own path, known words alone.
+    expect(backAddress(probeAddress('https://site.example/?busy=species:noble:40&a=%20b&look=fraser,room'))).toBe('https://site.example/?look=fraser,room');
+    expect(backAddress(probeAddress('https://site.example/?x=1&mode=live&look=trim&level'))).toBe('https://site.example/?mode=live&look=trim');
+    expect(backAddress(probeAddress('https://site.example/?level=low#d=AbC?x'))).toBe('https://site.example/?level=low');
+  });
+
+  // Decision (279), point 2: the back word's value comes from an address anyone can write.
+  it('builds the way back from the page\'s own path and known words alone, whatever the back word holds: a slash, a colon, another host, an unknown word', () => {
+    const own = 'https://site.example/tree/';
+    const from = (back: string, more = ''): string | null => backAddress(`${own}?${more}mode=probe&look=all&back=${encodeURIComponent(back)}`);
+    // One with a slash, one with a colon, one naming another host, one with an unknown word: none of it comes back.
+    for (const bad of [
+      'mode=live/../../other',
+      'mode=javascript:alert(1)',
+      'https://other.example/steal',
+      '//other.example/?mode=live',
+      'look=//other.example',
+      'still=9',
+      'mode=capture',
+      'look=All',
+      'look=fraser:22',
+      'mode',
+      'look',
+    ]) expect(from(bad), bad).toBe(own);
+    // A good word beside a bad one: the good one alone.
+    expect(from('mode=live&to=//other.example&look=fraser,-glow')).toBe(`${own}?mode=live&look=fraser,-glow`);
+    expect(from('look=all&next=https://other.example/')).toBe(`${own}?look=all`);
+    // The other words of the probe page's own address are held to the same lists.
+    expect(from('mode=live', 'level=low&level=//other.example&scene=x/y&roomPrograms=six&next=https:%2F%2Fother.example&')).toBe(`${own}?level=low&roomPrograms=six&mode=live`);
+    // What follows the # is kept only as a tree's share code.
+    expect(backAddress(`${own}?mode=probe&look=all&back=#d=AbC`)).toBe(`${own}#d=AbC`);
+    expect(backAddress(`${own}?mode=probe&look=all&back=#//other.example`)).toBe(own);
+    expect(backAddress(`${own}?mode=probe&look=all&back=#d=a/b:c`)).toBe(own);
+    // Every way back starts with the page's own path and holds nothing but known words.
+    for (const back of ['mode=live', 'https://other.example/', 'look=all&x=1']) {
+      const way = from(back)!;
+      expect(way.startsWith(own)).toBe(true);
+      expect(new URL(way).host).toBe('site.example');
+      for (const [name] of new URL(way).searchParams) expect(Object.keys(BACK_WORDS)).toContain(name);
+    }
   });
 
   it('offers no way back from a probe page opened by its own address, and gives back nothing but look and mode words', () => {

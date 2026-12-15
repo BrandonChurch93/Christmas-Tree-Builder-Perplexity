@@ -4,7 +4,7 @@
 // functions are pure, and tests/ui-actions.test.ts holds every control to them.
 import { lightStops } from './amount';
 import { copy } from './copy';
-import { designFromTheme, firstDesign, removeOrnament, type Catalogue, type Defaults, type Design } from '../app/design';
+import { designFromTheme, openingDesign, removeOrnament, type Catalogue, type Defaults, type Design } from '../app/design';
 import { hash01 } from '../core/random';
 import { editDesign, type Edit } from '../scenes/edits';
 import { copyOrnament, fillDesign, moveOrnament, placeOrnament, type Kind } from '../scenes/placing';
@@ -100,9 +100,9 @@ export function applyMove(design: Design, from: number, to: number, ctx: Ctx): O
   return outcome(placed.design, 'edit', { at: placed.at });
 }
 
-/** Start over: the first view's tree, lights, trimmings and room, with nothing hung. */
+/** Start over: the tree, lights, trimmings and room the page opens on, with nothing hung and no garland (decision (332), point 4). */
 export function applyStartOver(ctx: Ctx): Outcome {
-  return outcome(firstDesign(ctx.cat, ctx.defaults), 'theme');
+  return outcome(openingDesign(ctx.cat, ctx.defaults), 'theme');
 }
 
 const pickOf = <T>(list: readonly T[], seed: number, turn: number, salt: number, not?: T): T => {
@@ -163,11 +163,16 @@ export function applyRoom(design: Design, roomId: string, ctx: Ctx): Outcome {
 
 const THEME_FIELDS = ['species', 'heightFt', 'snow', 'bulb', 'lightColour', 'lights', 'motion', 'garland', 'topper', 'base', 'room'] as const;
 
-/** The theme a design still wears: the one whose tree, lights, trimmings and room it has. Undefined once any of them was changed. */
+/**
+ * The theme a design still wears: the one whose tree, lights, trimmings and room it has. Undefined once any of them
+ * was changed. A design with no garland still wears its theme when the other ten are the theme's (the lead's
+ * decision (352), point 2): the page opens with the garland off, and its card's name does not change when the
+ * visitor puts the garland on. Another garland than the theme's is a change like any other.
+ */
 export function themeOf(design: Design, ctx: Ctx): string | undefined {
   for (const t of ctx.cat.themes) {
     const d = designFromTheme(t.id, ctx.cat, ctx.defaults);
-    if (THEME_FIELDS.every((f) => d[f] === design[f])) return t.id;
+    if (THEME_FIELDS.every((f) => d[f] === design[f] || (f === 'garland' && design.garland === null))) return t.id;
   }
   return undefined;
 }

@@ -111,6 +111,18 @@ const along = (p: V3, d: V3, k: number): V3 => [p[0] + d[0] * k, p[1] + d[1] * k
 export const S06_AWAY: readonly [number, number] = [0.342, 0.272];
 /** S06: the ball's width at the push's end, as a share of the frame's width. M1's measure, which S06_AWAY is set to. */
 export const S06_WIDE = 0.435;
+/** S06: the width of the ball S06_AWAY is set for, in metres: the catalogue's smallest, which M1's ball is. */
+export const S06_BALL = 0.05;
+/**
+ * S06: how many times S06_AWAY the lens stands from the first ball: the ball's own width over the width S06_AWAY
+ * is set for (the lead's decision (316) of Dec 14). A design hangs the first ball in the smallest size it has,
+ * which need not be the catalogue's smallest; the lens stands back by the ball's width, so the ball is as wide in
+ * the frame as M1's whatever its size, and both its sides stand inside the frame. It is 1 for a ball of M1's size,
+ * and where S06 looks at a twig (no radius).
+ */
+export function s06Back(radius: number): number {
+  return radius > 0 ? (2 * radius) / S06_BALL : 1;
+}
 /** S06: where the ball's middle stands across the frame, the whole shot. */
 export const S06_ACROSS = 0.735;
 /** S06: the share of the ball's height under the bottom edge when the push ends. Before the end it is less. */
@@ -281,8 +293,11 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
     }
     case 'S06': {
       // A slow arc of about 20 degrees round the ornament with a push of 7 cm, to where the ball is as wide as M1's.
+      // Before a ball wider than M1's the lens stands back by its width over M1's (s06Back), and the push is as
+      // much longer.
       const e = smooth(u);
-      const away = lerp(S06_AWAY[0], S06_AWAY[1], e);
+      const back = s06Back(s.ornamentRadius);
+      const away = lerp(S06_AWAY[0], S06_AWAY[1], e) * back;
       const a = lerp(-10, 10, e) * RAD;
       const { out, right } = outOf(s.ornament);
       const eye = along(along(s.ornament, out, away * exact.cos(a)), right, away * exact.sin(a));
@@ -297,7 +312,7 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       if (s.ornamentAt === null) return make(eye, along(s.ornament, right, -frameWidth(away) * (S06_ACROSS - 0.5)), away);
       const tall = frameWidth(away) / ASPECT;
       const over = s.stem[1] - s.ornament[1];
-      const held = Math.min((over + s.ornamentRadius * (1 - 2 * S06_CUT)) / (frameWidth(S06_AWAY[1]) / ASPECT), 1 - S06_STEM_EDGE * ASPECT);
+      const held = Math.min((over + s.ornamentRadius * (1 - 2 * S06_CUT)) / (frameWidth(S06_AWAY[1] * back) / ASPECT), 1 - S06_STEM_EDGE * ASPECT);
       return make(eye, s.ornament, away, [S06_ACROSS - 0.5, 0.5 + (over - held * tall) / tall]);
     }
     case 'S07': {

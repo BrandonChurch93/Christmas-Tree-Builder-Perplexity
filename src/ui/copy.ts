@@ -148,7 +148,7 @@ export const copy = {
     shutter: 'Take the photo',
     save: 'Save image',
     copyLink: 'Copy link',
-    /** The caption under the theme name: "Fraser Fir, 48 ornaments, 400 lights". */
+    /** The caption under the theme name: "Fraser Fir, 72 ornaments, 600 lights". */
     caption: (species: string, ornaments: number, lights: number): string =>
       `${species}, ${plural(ornaments, 'ornament', 'ornaments')}, ${plural(lights, 'light', 'lights')}`,
   },
@@ -259,6 +259,12 @@ export const copy = {
       realUnits: 'Real units',
       /** A second review control (row 144): it loads the probe page with every real unit on. */
       measure: 'Measure this device',
+      /**
+       * A third review line (row 157): what the page draws at. "High, 2880 by 1800, 2 to 1"; after the meter stepped,
+       * "Medium, 1251 by 1791, 1.5 to 1, stepped at 24 frames a second".
+       */
+      drawnAt: (level: string, width: number, height: number, ratio = 1, steppedAt: number | null = null): string =>
+        `${level.charAt(0).toUpperCase()}${level.slice(1)}, ${width} by ${height}, ${Number(ratio.toFixed(2))} to 1${steppedAt === null ? '' : `, stepped at ${steppedAt < 1 ? 'under 1 frame' : Math.round(steppedAt) === 1 ? '1 frame' : `${Math.round(steppedAt)} frames`} a second`}`,
     },
     /** The probe page (?mode=probe, src/app/probe.ts): it times the tree on a device and shows the result as text. */
     probe: {

@@ -2,6 +2,8 @@
 // each quality level in turn, the best first, times the frames, and ends with the result as plain text a person can
 // select, one button that copies it and one line that says what to do with it. Nothing else of the interface is on it.
 // Asked from the live page by its review control Measure this device (row 144), it offers the way back to that page.
+// For each level it tells what the first picture cost and how many programs the renderer holds then, and the word
+// roomPrograms as the address has it (row 146): read from the address alone, nothing of the rooms' folder is asked.
 // With look=fraser in the address the real fir is drawn; every switch of the address is read as the live page reads it,
 // since src/main.ts builds the scene before it hands over here.
 //
@@ -10,7 +12,7 @@
 import type { Config, LevelName } from '../core/config';
 import type { FrameRequest, FrameStats, FrameSource } from '../core/renderer';
 import { lookOn } from '../core/lookSettings';
-import { LEVEL_ORDER, LONGEST_FRAME_MS, WARM_UP_SHARE, fpsOf, pixelRatioFor, startLevel } from '../scenes/levels';
+import { LEVEL_ORDER, LONGEST_FRAME_MS, WARM_UP_SHARE, barFor, canvasFor, fpsOf, ladder, pixelRatioFor, startLevel } from '../scenes/levels';
 import { copy } from '../ui/copy';
 import { backAddress } from './realUnits';
 
@@ -119,6 +121,34 @@ export interface ProbeStart {
   wanted: number;
   /** Frames a second as the rule reads them. */
   fps: number | null;
+  /** The floor the rule was read with: a fine pointer's or a coarse one's (row 157, (g)). Left out: the coarse one's. */
+  floor?: number;
+}
+
+/**
+ * The live page's sharp start on this device (row 157): the ratio and the canvas it starts at, its level's own
+ * ratio, which this page timed the level at, and the first step it takes when its meter finds it slow.
+ */
+export interface ProbeSharp {
+  level: LevelName;
+  ratio: number;
+  canvas: { width: number; height: number };
+  own: number;
+  /** Null where there is no step under the start. */
+  next: { level: LevelName; ratio: number } | null;
+}
+
+/** The sharp start of a live page that opens at `level` in this window, for a pointer that is fine or not. */
+export function probeSharp(levels: Levels, level: LevelName, devicePixelRatio: number, width: number, height: number, fine: boolean): ProbeSharp {
+  const at = canvasFor(levels, level, devicePixelRatio, width, height, true);
+  const under = ladder(levels, level, devicePixelRatio, fine, true)[1] ?? null;
+  return {
+    level,
+    ratio: at.ratio,
+    canvas: { width: at.width, height: at.height },
+    own: pixelRatioFor(levels, level, devicePixelRatio),
+    next: under ? { level: under.level, ratio: canvasFor(levels, under.level, devicePixelRatio, width, height, under.sharp).ratio } : null,
+  };
 }
 
 /**
@@ -127,13 +157,14 @@ export interface ProbeStart {
  * level the live page opens at, in order, the warm-up first. With fewer frames than the rule asks for (a level that
  * ended at the bound) the rule is read on those there are, and `frames` says how many.
  */
-export function probeStart(levels: Levels, frames: readonly number[], probed: LevelName, named: LevelName | null): ProbeStart {
+export function probeStart(levels: Levels, frames: readonly number[], probed: LevelName, named: LevelName | null, fine = false): ProbeStart {
+  const floor = barFor(levels, fine);
   if (named) return { level: named, probed: named, named: true, frames: 0, wanted: levels.probeFrames, fps: null };
   const live = frames.filter((ms) => ms <= LONGEST_FRAME_MS).slice(0, levels.probeFrames);
   const rule = live.length >= levels.probeFrames ? levels : { ...levels, probeFrames: live.length };
-  const level = live.length ? startLevel(rule, live, probed) : null;
+  const level = live.length ? startLevel(rule, live, probed, floor) : null;
   const fps = fpsOf(live.slice(Math.floor(rule.probeFrames * WARM_UP_SHARE)));
-  return { level: fps === null ? null : level, probed, named: false, frames: live.length, wanted: levels.probeFrames, fps };
+  return { level: fps === null ? null : level, probed, named: false, frames: live.length, wanted: levels.probeFrames, fps, ...(fine ? { floor } : {}) };
 }
 
 /** One level of the result. */
@@ -153,6 +184,33 @@ export interface ProbeLevel {
   trianglesDrawn: number;
   trianglesScene: number;
   drawCalls: number;
+  /** What the level's first picture cost (row 146). Null when the level ended before one was drawn. */
+  first: FirstPicture | null;
+  /** The longest of the warm-up frames, in milliseconds. Null when there was none. */
+  longestWarmMs: number | null;
+}
+
+/**
+ * What a level's first picture cost (kit/REQUESTS.md row 146). The time runs from the moment the level is set on the
+ * ready scene (for the first level that is the moment the scene says it is ready for its first frame) to the end of
+ * the first picture drawn at it, the wait for the browser's frame between them included. A card may finish after the
+ * draw call returns, so one pixel is read back after the draw: the read waits for the card, and the time ends there.
+ */
+export interface FirstPicture {
+  /** From the level set on the ready scene to the end of its first picture, in milliseconds. */
+  ms: number;
+  /** Of that, the draw call and the read back after it. */
+  drawMs: number;
+  /** True when one pixel was read back after the draw; false when the time ended as the draw call returned. */
+  readBack: boolean;
+  /** How many programs the renderer holds then, by its own info. Null when it does not tell. */
+  programs: number | null;
+  /**
+   * Of those, how many were not held at the first picture of the level before, by the renderer's own ids: a program
+   * made anew for this level has an id of its own. Null for the first level, which has none before it, and where
+   * the renderer does not tell.
+   */
+  programsNew: number | null;
 }
 
 /** The whole result, as the text is made from it. */
@@ -161,6 +219,8 @@ export interface ProbeResult {
   commit: string | null;
   /** The address's switches, as written: "?mode=probe&look=fraser". */
   address: string;
+  /** The address's word roomPrograms as written, read from the address alone. Null when the address has none. */
+  roomPrograms: string | null;
   /** True when the real fir is drawn (look=fraser). */
   realFir: boolean;
   /** The graphics card's name as the browser gives it. */
@@ -170,6 +230,8 @@ export interface ProbeResult {
   window: { width: number; height: number; pixelRatio: number };
   levels: readonly ProbeLevel[];
   start: ProbeStart;
+  /** The live page's sharp start (row 157); left out where the address names a level. */
+  sharp?: ProbeSharp;
   /** How often the tab was hidden during the run, and how many frames were left out for it. */
   hidden: { times: number; frames: number };
   /** The run from its first frame to its last, in seconds. */
@@ -194,6 +256,7 @@ export function probeText(r: ProbeResult, levels: Levels): string {
     PROBE_HEAD,
     `Build: ${r.commit ?? 'not told its commit'}`,
     `Address: ${r.address || 'no switches'}`,
+    `Address word roomPrograms: ${r.roomPrograms === null ? 'not in the address' : r.roomPrograms || 'written with no value'}`,
     `Tree: ${r.realFir ? 'the real fir' : 'stand-in shapes'}`,
     `Graphics: ${r.graphics}`,
     `Browser: ${r.browser}`,
@@ -203,10 +266,15 @@ export function probeText(r: ProbeResult, levels: Levels): string {
   for (const l of r.levels) {
     const mid = middle(l.frameMs);
     const slow = slowestTwentieth(l.frameMs);
+    const f = l.first;
     lines.push(
       '',
       `Level: ${l.level}`,
       `Pixel ratio: ${short(l.pixelRatio)}, canvas ${l.canvas.width} by ${l.canvas.height}`,
+      f
+        ? `First picture: ${whole(f.ms)} ms from the level set to its first picture drawn, ${whole(f.drawMs)} ms of it the draw, ${f.readBack ? 'ended by one pixel read back after the draw' : 'ended as the draw call returned'}; ${f.programs === null ? 'programs held not told' : `${f.programs} ${f.programs === 1 ? 'program' : 'programs'} held${f.programsNew === null ? '' : `, ${f.programsNew} of them not held at the level before`}`}`
+        : 'First picture: none drawn',
+      `Longest frame not counted: ${l.longestWarmMs === null ? 'none, no warm-up frame was timed' : `${one(l.longestWarmMs)} ms, among the warm-up frames`}`,
       l.frameMs.length
         ? `Frames a second: ${one(perSecond(mid))} middle (${one(mid)} ms), ${one(perSecond(slow))} slowest twentieth (${one(slow)} ms)`
         : 'Frames a second: none counted',
@@ -216,7 +284,7 @@ export function probeText(r: ProbeResult, levels: Levels): string {
     );
   }
   const s = r.start;
-  const floor = `the floor is ${levels.stepDownBelowFps}`;
+  const floor = `the floor is ${s.floor ?? levels.stepDownBelowFps}`;
   // The frames the live page's rule rests on: of the level's first frames of 500 ms or less, those after its warm-up share.
   const rests = `on frames ${Math.floor(s.frames * WARM_UP_SHARE) + 1} to ${s.frames} of that level`;
   const from = s.frames < s.wanted ? `, it asks for ${s.wanted} frames` : '';
@@ -228,6 +296,16 @@ export function probeText(r: ProbeResult, levels: Levels): string {
         ? `Live page would start at: not decided, no frame of ${LONGEST_FRAME_MS} ms or less at ${s.probed}`
         : `Live page would start at: ${s.level} (timed at ${s.probed}: ${one(s.fps)} frames a second by its rule ${rests}, ${floor}${from})`,
   );
+  // Row 157: the ratio the live page starts at. This page timed each level at the level's own ratio, and says so.
+  const q = r.sharp;
+  if (q && !s.named) {
+    const step = q.next ? `found slow there it steps first to ${q.next.level} at ${short(q.next.ratio)} to 1` : 'there is no step under it';
+    lines.push(
+      q.ratio > q.own
+        ? `Live page start ratio: ${short(q.ratio)} to 1 at ${q.level}, canvas ${q.canvas.width} by ${q.canvas.height} (the level's own is ${short(q.own)} to 1, and the timing above was taken at that); ${step}`
+        : `Live page start ratio: ${short(q.ratio)} to 1 at ${q.level}, canvas ${q.canvas.width} by ${q.canvas.height}, the level's own; ${step}`,
+    );
+  }
   const stopped = r.levels.filter((l) => l.stopped).map((l) => l.level);
   const missing = LEVEL_ORDER.filter((name) => !r.levels.some((l) => l.level === name));
   lines.push(
@@ -236,7 +314,7 @@ export function probeText(r: ProbeResult, levels: Levels): string {
       : stopped.length
         ? `Run: ended in ${one(r.seconds)} seconds, stopped at the bound of ${short(r.boundSeconds)} seconds on ${stopped.join(', ')}`
         : `Run: ended whole in ${one(r.seconds)} seconds`,
-    'How to read it: middle means half the frames were quicker. Slowest twentieth means one frame in twenty was slower. Frames come at the rate of the screen, so 60 or 120 means the device kept up.',
+    'How to read it: middle means half the frames were quicker. Slowest twentieth means one frame in twenty was slower. Frames come at the rate of the screen, so 60 or 120 means the device kept up. First picture is the wait before a level shows, most of it the card making its programs.',
   );
   return lines.join('\n');
 }
@@ -272,6 +350,8 @@ export interface ProbeRead {
   /** The line on the live page and the line on the run. */
   live: string | null;
   run: string | null;
+  /** The line on the live page's start ratio (row 157); left out of a result that has none. */
+  startRatio?: string;
 }
 
 /** Reads a result text back. Null when it does not start as a result does. */
@@ -290,6 +370,7 @@ export function readProbeText(text: string): ProbeRead | null {
       read.levels.push(level);
       into = level.lines;
     } else if (label === 'Live page' || label === 'Live page would start at') read.live = line;
+    else if (label === 'Live page start ratio') read.startRatio = line;
     else if (label === 'Run') read.run = line;
     else if (label !== 'How to read it') into[label] = value;
   }
@@ -305,6 +386,10 @@ export interface ProbeParts {
     readonly size: { width: number; height: number };
     setSize(width: number, height: number): void;
     render(src: FrameSource, req: FrameRequest): FrameStats;
+    /** Waits for the graphics card to finish what was drawn (one pixel read back). */
+    finish?(): void;
+    /** The renderer's own info: the programs it holds. */
+    readonly gl?: { readonly info: { readonly programs: readonly { readonly id?: number }[] | null } };
   };
   scene: FrameSource & { counts: { triangles: number }; setWindow?(size: { width: number; height: number } | null): void };
   /** Sets the quality level as the live page does. */
@@ -447,17 +532,21 @@ export function runProbe(parts: ProbeParts): void {
   let hiddenFrames = 0;
   let began = -1;
 
+  // Row 157, (g): a fine pointer (a mouse, a trackpad) has its own floor and its own order of steps.
+  const fine = !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
   const show = (error: string | null): void => {
     const probed = named ?? parts.level;
     const result: ProbeResult = {
       commit: buildCommit(),
       address: location.search,
+      roomPrograms: new URLSearchParams(location.search).get('roomPrograms'),
       realFir: lookOn('fraser'),
       graphics: renderer.graphics,
       browser: navigator.userAgent,
       window: { width: window.innerWidth, height: window.innerHeight, pixelRatio: window.devicePixelRatio || 1 },
       levels: done,
-      start: probeStart(config.levels, timed.get(probed) ?? [], probed, named),
+      start: probeStart(config.levels, timed.get(probed) ?? [], probed, named, fine),
+      ...(named ? {} : { sharp: probeSharp(config.levels, probed, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight, fine) }),
       hidden: { times: hiddenTimes, frames: hiddenFrames },
       seconds: began < 0 ? 0 : (performance.now() - began) / 1000,
       boundSeconds: plan.boundMs / 1000,
@@ -471,9 +560,16 @@ export function runProbe(parts: ProbeParts): void {
   let last = -1;
   let frames = 0;
   let first = -1;
+  // Row 146: when the level was set, and what its first picture cost.
+  let levelSet = 0;
+  let opened: FirstPicture | null = null;
+  /** The ids of the programs held at the first picture of the level before. Null before the first level. */
+  let heldBefore: ReadonlySet<number> | null = null;
 
   /** Sets a level as the live page does: the scene is told, and the canvas is sized by the level's pixel ratio. */
   const begin = (level: LevelName): number => {
+    levelSet = performance.now();
+    opened = null;
     parts.setLevel(level);
     const ratio = pixelRatioFor(config.levels, level, window.devicePixelRatio || 1);
     renderer.setSize(Math.max(2, Math.floor(window.innerWidth * ratio)), Math.max(2, Math.floor(window.innerHeight * ratio)));
@@ -490,11 +586,30 @@ export function runProbe(parts: ProbeParts): void {
   const frame = (now: number): void => {
     try {
       if (first < 0) first = now;
-      const ms = last < 0 ? null : now - last;
+      const opening = last < 0;
+      const ms = opening ? null : now - last;
       last = now;
       const hidden = hiddenSince || document.hidden;
       hiddenSince = document.hidden;
+      const drawFrom = opening ? performance.now() : 0;
       const stats = renderer.render(scene, { time: (now - first) / 1000, shutter: 0, samples: 1, frameIndex: frames });
+      if (opening) {
+        // The level's first picture: the read back waits for the card, so the time covers the work and not the call alone.
+        const readBack = typeof renderer.finish === 'function';
+        if (readBack) renderer.finish!();
+        const end = performance.now();
+        const held = renderer.gl?.info.programs ?? null;
+        const ids = held ? new Set(held.map((p) => p.id).filter((id): id is number => typeof id === 'number')) : null;
+        const told = held !== null && ids !== null && ids.size === held.length;
+        opened = {
+          ms: end - levelSet,
+          drawMs: end - drawFrom,
+          readBack,
+          programs: held ? held.length : null,
+          programsNew: told && heldBefore ? [...ids!].filter((id) => !heldBefore!.has(id)).length : null,
+        };
+        heldBefore = told ? ids : null;
+      }
       frames += 1;
       if (count.push(ms, hidden)) {
         const level = LEVEL_ORDER[at]!;
@@ -511,6 +626,8 @@ export function runProbe(parts: ProbeParts): void {
           trianglesDrawn: stats.trianglesDrawn,
           trianglesScene: scene.counts.triangles,
           drawCalls: stats.drawCalls,
+          first: opened,
+          longestWarmMs: count.warm.length ? Math.max(...count.warm) : null,
         });
         at += 1;
         if (at >= LEVEL_ORDER.length) {
