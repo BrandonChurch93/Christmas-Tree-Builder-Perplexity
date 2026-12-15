@@ -416,8 +416,12 @@ MEASURED, S1e / ours first view / ours hero lens:
 - a flake's peak over the night around it, middle: 8.4 / 10.6 / 9.4; ninth 15.3 / 21.1 / 19.0.
 - a flake's edge (steepest step in one px over its rise): 0.51 / 0.49 / 0.47. Long over broad 1.36 / 1.26 / 1.25.
 - the night's grain off the flakes: 0.233 / 0.138 / 0.134. Faint flakes in 10,000 px: 30.9 / 16.7 / 18.7.
-- the glass's outer 5 px over its inside, middle light: 0.96 (5 panes found by the mask) / 1.45 (12) / 1.26 (16);
-  that rim's colour 43 78 109 / 50 99 140 / 48 96 137.
+- the pale line at a pane's left side, read across each upright bar between two panes (the middle light of the
+  panes' middle three fifths by height, 8 bars in each, 12 at the hero lens): its peak over that pane's inside,
+  middle 9.18 / 7.77 / 5.82 (S1-out 8.73); its colour 139 200 238 / 109 188 234 / 100 171 215; its breadth 4 / 4 / 3
+  px; the bar's breadth 6 / 8 / 8 px. The pane's right side over its inside: 0.92 / 1.47 / 1.14 (S1-out 1.05).
+  A first read of the rim by a mask of the blue (the glass's outer 5 px over its inside, 0.96 / 1.45 / 1.26) was
+  wrong and is withdrawn: the mask lost the approved's pale line and found 5 of its 12 panes.
 
 Lamps out, hero lens, S1-out / ours: level middle 75.7 / 72.3; blue 122 / 121; blue over red 3.68 / 4.01; night
 0.0678 / 0.0600; peak 8.8 / 9.4; grain 0.192 / 0.133. Low at the first view: level 69.3, blue 115, night 0.0555,
@@ -425,7 +429,7 @@ peak 10.6, grain 0.209.
 
 WHAT THE NUMBERS SAY: the glass is not lighter and not bluer than S1e's. It stands a little under it in level
 (0.83 times in scene light at the first view) and in blue. The flakes are no larger and no sharper at the edge.
-What does differ: each pane carries a light rim on all four sides, 1.45 times its inside, where the approved's
-stands at its inside's level; the flakes stand a quarter higher over the night and a tenth more of them; the night
-between them is smoother, with half the grain and half the faint flakes; the upper right pane is lighter than any
-of the approved's. By the rule named before the read nothing is built.
+The pale line at a pane's left side is no brighter than the approved's. What does differ: the flakes stand a
+quarter higher over the night and there is a tenth more of them; the night between them is smoother, with 0.59 of
+the grain and 0.54 of the faint flakes; the upper right pane is lighter than any of the approved's; a pane's right
+side stands at 1.47 times its inside where the approved's stands at 0.92. By the rule named before the read nothing is built.
