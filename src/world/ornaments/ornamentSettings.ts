@@ -561,6 +561,8 @@ export const ornamentSettings = {
    * bulbs' own light and none of the lacquer's, so that a warm white strand burns white in a Champagne ball (the
    * approved's golds are pale glass with white sparkle; ours stood as smooth caramel, saturation .58 for .32).
    * on: the one word: false, the ball carries its points as before (ballGleam.points and ballGleam.white).
+   * It stands off for Release A (decision (473)): the points fall on the rim, since the strand is behind the
+   * balls, and at a plain screen they join into a bright ring round the ball.
    * wide: the least width of a point in pixels, round in the picture (the lacquer spreads it; the mirror's own
    * least, lights.least). burns: how many times brighter a bulb's glass is than the picture holds: a point spread
    * wider than the bulb is dimmed only by what is left over that. gain: the share of the bulb's drawn light a
@@ -570,7 +572,7 @@ export const ornamentSettings = {
    */
   satin: {
     lacquer: { power: 0.6, gain: 0.8 }, wide: 0.17, copy: 3, gleam: 0.9, soft: 0.08, white: [0.04, 0.3] as readonly [number, number],
-    points: { on: true as boolean, wide: 1.2, burns: 60, gain: 1 },
+    points: { on: false as boolean, wide: 1.2, burns: 60, gain: 1 },
   },
   /**
    * The glitter finish, read off O1 and O1g: the ball's lacquer under a coat of fine flakes, each a small mirror
