@@ -339,6 +339,9 @@ describe('row 157, point 3: the page says what it draws at', () => {
     expect(say('high', 2880, 1800, 2, null)).toBe('High, 2880 by 1800, 2 to 1');
     expect(say('medium', 1251, 1791, 1.5, 23.6)).toBe('Medium, 1251 by 1791, 1.5 to 1, stepped at 24 frames a second');
     expect(say('low', 487, 1055, 1.25, 18)).toBe('Low, 487 by 1055, 1.25 to 1, stepped at 18 frames a second');
+    // A device too slow to be counted: the words stay true and plain.
+    expect(say('low', 487, 1055, 1.25, 1.3)).toBe('Low, 487 by 1055, 1.25 to 1, stepped at 1 frame a second');
+    expect(say('medium', 1251, 1791, 1.5, 0.45)).toBe('Medium, 1251 by 1791, 1.5 to 1, stepped at under 1 frame a second');
     expect(say('high', 4605, 2590, 1.5309310892394863, null)).toBe('High, 4605 by 2590, 1.53 to 1');
   });
   it('is one line of text in the review controls\' holder, written anew at each call', () => {
