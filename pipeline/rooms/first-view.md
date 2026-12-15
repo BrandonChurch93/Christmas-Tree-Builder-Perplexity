@@ -1276,3 +1276,32 @@ sharpens the scene's light (the look word keen, src/core/renderer.ts). Reasoned 
 pale stone is pressed down by the sharpening, and less so when the stone behind it is less pale. The fir did
 not move; its edge dots in the picture did. The greens' number at the hero lens holds a share of the stone's
 light behind them, and any read that darkens that stone raises it. Not run: a read with the sharpening off.
+
+Read 2 is KEPT (Decision (531)), commit 8f78141. How the greens' bound is read from now, by that decision, which
+says itself that it changes the reading of the bound of (524) 3 after a read was taken:
+
+- A read that moves a line of the greens' own (their settings, records or text, or the candles' own strength
+  and reach as the greens read them) is held to the bound as written: 0.0063 to 0.0073 lit, 0.0030 to 0.0037
+  with the lamps out. The greens stay closed for the release and are not tuned to bring a print back.
+- A read that moves no line of the greens' own is held to a watch. (a) By the code: no such line moved, and
+  tests/room-greens.test.ts runs green with no line of it moved. (b) By the picture, at the hero lens: the still
+  of the head before the piece and the still of the read; the middle of the green dots counted in both that
+  touch no dot that moved between the two stands within 0.0001 in the one and the other, and the count of
+  those dots is told. (c) The whole box's print is told beside its print before, in all three boxes, and is no
+  bar while (a) and (b) hold; a print over S1e's own 0.0077 at the hero lens is flagged in the mail.
+- The code's places of the sharpening, read by the lead: src/core/smoothOne.ts from line 127, called at
+  src/core/renderer.ts line 308, on the kept list at src/core/lookSettings.ts line 57. It reads a dot and its
+  four neighbours one dot off and nothing farther.
+
+The watch on read 2, e153b9a against 8f78141 at the hero lens: whole box 3209 dots, middle 0.007342, to 3197
+dots, 0.007491 (S1e 0.0077). Green dots counted in both 3194; 487 rose, none fell. Those that touch no moved
+dot, the eight round each: 2244, middle 0.007433 in the one and 0.007433 in the other. First view lit 0.0066 to
+0.0067; lamps out 0.0034 to 0.0034. The counting tool stays on the builder's machine beside the views tool, not
+committed (/tmp/bx/watch.py BEFORE AFTER).
+
+Across the breast at the first view, by 14 columns from the breast's left edge, the middle of the stone's light
+(greens and the dots over 0.75 left out), low band at the flames' height:
+S1e 0.22 0.46 0.43 0.22 0.10 0.07 0.07 0.09 0.11 0.14 0.28 0.27 0.21 0.13;
+before 0.61 0.52 0.43 0.53 0.31 0.19 0.13 0.18 0.32 0.39 0.29 0.16 (the last two columns lie off our breast);
+read 2 0.42 0.35 0.23 0.35 0.18 0.13 0.09 0.12 0.19 0.24 0.14 0.08. The two lenses differ, so a column of ours
+is not the same stone's width as S1e's.
