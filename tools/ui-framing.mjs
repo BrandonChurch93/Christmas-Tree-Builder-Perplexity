@@ -249,7 +249,7 @@ try {
     const touch = await page.context().browser().newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
     try {
       const finger = await touch.newPage();
-      await finger.goto(page.url(), { waitUntil: 'load' });
+      await finger.goto(page.url(), { waitUntil: 'load', timeout: 180000 });
       await opened(finger);
       await finger.locator('#hud-tr [data-a="photo"]').tap();
       await inPhoto(finger, true);

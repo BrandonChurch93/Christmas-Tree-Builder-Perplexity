@@ -106,3 +106,22 @@ describe('the tools of the interface and the look word', () => {
     expect(text('tools/ui-framing.mjs')).toContain("got.real && got.real !== 'plain' ? `look=${got.real}` : 'stand-ins'");
   });
 });
+
+describe('the tools of the interface and the wait at an address (decision (429), point 2)', () => {
+  it('gives every address of the app that is waited on until its load three minutes, not the browser\'s own 30 s', () => {
+    // On the real units and a busy machine the page's load came after the browser's own 30 s (the trial of (415)).
+    // A page of a tool's own making (the mock, the tiles' sheet) is light and keeps the browser's wait; an address
+    // that is only waited on until it is committed returns at once.
+    const own = ['http://mock.test/', 'http://tiles.check/', 'about:blank'];
+    const tools = readdirSync(new URL('tools/', root)).filter((f) => /^ui-.*\.mjs$/.test(f));
+    let seen = 0;
+    for (const tool of tools) {
+      for (const line of text(`tools/${tool}`).split('\n')) {
+        if (!/\.(goto|reload)\(/.test(line) || own.some((o) => line.includes(o)) || line.includes("waitUntil: 'commit'")) continue;
+        seen += 1;
+        expect(line, `${tool}: ${line.trim()}`).toContain("waitUntil: 'load', timeout: 180000 }");
+      }
+    }
+    expect(seen).toBe(13);
+  });
+});

@@ -148,7 +148,7 @@ async function levelStep() {
           if (counted() > was) took[counted()] = before < 0 ? 0 : at - before;
         });
     }, { quick, slow, slowFrom, slowTo });
-    await cap.page.reload();
+    await cap.page.reload({ waitUntil: 'load', timeout: 180000 });
     await cap.page.waitForFunction(() => window.__CTB && typeof window.__UICHECK_FRAMES === 'function' && window.__UICHECK_FRAMES() > 2, null, { timeout: 120000 });
     const read = () =>
       cap.page.evaluate(() => {
@@ -237,7 +237,7 @@ async function levelReal() {
           if (counted() > was) took[counted()] = before < 0 ? 0 : at - before;
         });
     });
-    await cap.page.reload();
+    await cap.page.reload({ waitUntil: 'load', timeout: 180000 });
     await cap.page.waitForFunction(() => window.__CTB && typeof window.__UICHECK_FRAMES === 'function' && window.__UICHECK_FRAMES() > 2, null, { timeout: 120000 });
     const read = () =>
       cap.page.evaluate(() => {
@@ -755,7 +755,7 @@ async function sharedLink(page) {
 async function reopen(page, address) {
   const from = Date.now();
   await page.goto('about:blank');
-  await page.goto(address, { waitUntil: 'load' });
+  await page.goto(address, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !!window.__CTB, null, { timeout: 120000 });
   await page.evaluate(() => window.__CTB.ready);
   await loaderGone(page);
@@ -1328,7 +1328,7 @@ async function carrySeen(how) {
       page = await context.newPage();
       page.on('pageerror', (e) => errors.push(String(e)));
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-      await page.goto(address, { waitUntil: 'load' });
+      await page.goto(address, { waitUntil: 'load', timeout: 180000 });
       await page.waitForFunction(() => !!window.__CTB, null, { timeout: 180000 });
       await page.evaluate(() => window.__CTB.ready);
     }
@@ -1773,7 +1773,7 @@ async function hoverSeen(only = '') {
     page = await context.newPage();
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.goto(address, { waitUntil: 'load' });
+    await page.goto(address, { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction(() => !!window.__CTB, null, { timeout: 180000 });
     await page.evaluate(() => window.__CTB.ready);
     await loaderGone(page);
@@ -3134,7 +3134,7 @@ async function probeSeen() {
         return /webgl/.test(String(kind)) ? null : real.call(this, kind, ...rest);
       };
     });
-    await page.reload({ waitUntil: 'load' });
+    await page.reload({ waitUntil: 'load', timeout: 180000 });
     let plain = true;
     try {
       await page.waitForFunction(() => document.body.dataset.probe === 'done', null, { timeout: 30000 });
@@ -3606,7 +3606,7 @@ async function noWebglSeen(page, cap) {
   for (const size of ['laptop', 'phone']) {
     const [width, height] = SIZES[size];
     await page.setViewportSize({ width, height });
-    await page.reload({ waitUntil: 'load' });
+    await page.reload({ waitUntil: 'load', timeout: 180000 });
     await page.waitForSelector('#nogl', { timeout: 60000 });
     await page.waitForTimeout(300);
     const f = await page.evaluate(() => {
@@ -4240,7 +4240,7 @@ async function touchSeen(only = null, half = null) {
         const page = await context.newPage();
         page.on('pageerror', (e) => errors.push(String(e)));
         page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-        await page.goto(address, { waitUntil: 'load' });
+        await page.goto(address, { waitUntil: 'load', timeout: 180000 });
         await page.waitForFunction(() => !!window.__CTB, null, { timeout: 180000 });
         await page.evaluate(() => window.__CTB.ready);
         await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });
@@ -4759,7 +4759,7 @@ try {
   check('reduced motion: transitions end at once and the tree does not sway when left alone', calm < 0.001 && turn0 === turn1, `transition seconds ${calm}; turn ${turn0} then ${turn1} after 8.5 s; with motion allowed the turn went from ${free0} to ${free1} in the same time`);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  await page.reload({ waitUntil: 'load' });
+  await page.reload({ waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction(() => !document.getElementById('loader') && document.getElementById('meta')?.textContent, null, { timeout: 120000 });
   const again = await facts();
   check('a reload starts from the design that was kept', again.meta === over.meta && again.design.ornaments.length === 0, again.meta);
