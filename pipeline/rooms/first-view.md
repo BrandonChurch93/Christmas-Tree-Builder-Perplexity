@@ -871,3 +871,37 @@ page).
 THE TABLET SHOWS IT TOO, less: 28742 px, 2.9% of its frame, at its foot left of the rug pass 1.5 times its
 floor's middle, up to 0.143. Mail 207 said no pale part shows there; that was wrong, read on the left quarter
 alone.
+
+### How much a visitor sees of them (Decision (459) point 4 b), MEASURED
+
+The sheet has two heights and no other, READ in src/ui/layout.ts, src/ui/ui.css and src/ui/mount.ts: up, as
+the page opens (25.5 rem on a phone, its top at row 436 of 844; 28 rem on an upright tablet, its top at row
+702 of 1194), and down to its handle (2.75 rem, the panel's top at row 800 on the phone), where the scene
+frames the tree again in the larger free area with a narrower lens.
+
+| window | sheet | lens, degrees | bare boards over 1.5 times the floor's middle | where |
+|---|---|---|---|---|
+| phone 390 by 844 | up | 65.70 | 63165 px, 19.2% of the frame, rows 607 to 843 | every one under the sheet's top row 436 |
+| phone | down | 47.19 | none: the frame's foot lies 2.86 to 3.71 m from the back wall, on the rug and the boards before the skirt | not in the frame |
+| upright tablet 834 by 1194 | up | 53.72 | 28742 px, 2.9% of the frame, rows 900 to 1193 | every one under the sheet's top row 702 |
+| upright tablet | down | 33.30 | none: the frame's foot lies 2.00 to 3.19 m from the back wall | not in the frame |
+
+These four are the tool's pictures of the scene alone, the sheet not drawn. THE REAL PAGE at 390 by 844 was
+then opened once (one sitting of 75 s, the live page, High, look all, a picture of the whole page with its
+sheet): with the sheet up its glass stands at 0.0106 to 0.0136 of scene light with a spread of 0.001 where
+no word is written, whatever lies behind it (boards of 0.07 to 0.14 by the tool's picture), so the pale
+boards do not print through. With the sheet down, at tilt 0 and at tilt -10, the boards at the frame's foot
+are the dark boards with the tree's streaks; no pale board shows.
+
+So by rule (c) of the Decision: HIDDEN AT EVERY HEIGHT OF THE SHEET. A note for the quality list, nothing
+built. It would show only where a picture of the upright window is taken without the sheet: the tool's own
+"app window, the sheet's place empty" frame, as in picture 568, and nowhere a visitor stands. NOT read: the
+visitor's saved photo at an upright size (its frame is its own, row 92), and the real page on the tablet.
+
+No mend by numbers alone would have left the wide window unmoved: with the two lamp points off the boards
+3.0 to 3.5 m from the back wall moved too (0.044, 0.050, 0.065 to 0.037, 0.033, 0.030 on the phone).
+
+THE PAGE'S LENS ON THE PHONE is 65.70 degrees, shift 0.2539 of the height, read back from the page; the
+release line's reasoning took 60.45. With the page's lens, at tilt 0: 4274 px (1.3% of the frame, rows 739
+to 843, under the sheet) of floor past the open front, none of the far half by rule, no ceiling past the
+open front.
