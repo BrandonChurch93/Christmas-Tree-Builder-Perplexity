@@ -1117,3 +1117,33 @@ FOR THE QUALITY HOURS (Decision (505) 4, no cure before Wednesday): in layGreens
 for the beam with a way that is not of unit length (the fan is flattened by `tailDeep`), and is then laid at
 unit length, so it is tried shorter than it lies. The cure is to bring the way to unit length before the
 trial. Until then the test's own line guards the beam and the tail's numbers are chosen to pass it.
+
+The gate of read 3, as far as it is run (MEASURED, Dec 15):
+- the phone at Low, 390 by 844 (3:54:46 to 3:55:33 AM MT, the tool's level run, the page's own lens): the
+  mantel is cut by the left edge there; the beam's right end and the right tail show, nothing else of the
+  greens. 209 draw calls.
+- lamps out at the first view, 1440 by 900, High (4:00:37 to 4:01:04 AM MT): the greens go down with the
+  room. Green dots in one box over the body (430,290 to 620,372 of that picture), median: lit 0.0069 (before
+  this drawing 0.0065), lamps out 0.0033 (before 0.0032). By my eye they stand as one dark mass before the
+  dim stone, outline and tails legible, nothing glows.
+- the level run of the views tool does not frame as its still at High does: it lets the page come to rest
+  and takes the page's own lens (29.42 degrees at 1440 by 900 where the hero's still has 34.51), so the
+  beam is a fifth wider in a Medium or Low picture. No fault of the room's; a sheet must say it.
+
+The six numbers of Decision (508) 4, read from pictures in hand, no drawing (MEASURED). The first fit's box
+and rule are those of the scratch reader that gave the 0.0083: S1e shrunk to 1600 by 893, the dots with
+green no less than red and more than blue inside x 330 to 640, y 205 to 300. Ours at the hero lens, read
+3, the same rule over the beam's top edge between x 333 and 632 (the same shares of the beam; the hero's
+frame has moved since the first fit, so the box is laid anew and is not the first fit's own pixels).
+| | dots | median | upper quarter | upper tenth |
+| --- | --- | --- | --- | --- |
+| S1e, the rule as it was | 1735 | 0.0083 | 0.0143 | 0.0435 |
+| read 3, the rule as it was | 3250 | 0.0068 | 0.0093 | 0.0122 |
+| S1e, dots over 0.2 left out | 1598 | 0.0077 | 0.0122 | 0.0192 |
+| read 3, dots over 0.2 left out | 3175 | 0.0067 | 0.0090 | 0.0115 |
+What bends the rule as it was: the candles' flames and the wax's rims pass it (green no less than red), 137
+of S1e's 1735 dots and 75 of ours, each brighter than 0.2; in S1e they are 8 in 100, so its upper tenth by
+that rule is mostly flame. With them left out the gap stands: our upper tenth is 0.60 of S1e's and our upper
+quarter 0.74. The rule also passes over S1e's warmest shoots, where red stands over green; with green no
+less than 0.87 of red and over 1.2 of blue, under 0.2: S1e 2666 dots, 0.0095, 0.0173, 0.0360; read 3 4189
+dots, 0.0072, 0.0097, 0.0124.
