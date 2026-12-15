@@ -62,8 +62,11 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The eighteenth, by decision (467): `fuller`, the far lamp's own size past 600 bulbs
  * (lookSettings.lights.fullerTrial). Its lines stand with its number there. Nothing at 600 bulbs or under moves;
  * no triangle, no draw call and no uniform is added.
+ * The nineteenth, by decision (486), point 3 (b): `dot`, the hold in the smoothing of a one-sample frame (row 139;
+ * lookSettings.smooth.dot). Only a frame of one sample moves: a still of more samples never takes its text. No
+ * triangle, no draw call and no pass is added; the finish has a second text and one uniform with the word.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1684,7 +1687,7 @@ export const lookSettings = {
     share: 0.125,
     span: 8,
     /**
-     * The look word `dot` (row 139, decision (474); a trial that is off): where the brightest of a pixel's five
+     * The look word `dot` (row 139, decision (474); kept: off by itself, on under the word all by decision (486)): where the brightest of a pixel's five
      * (itself and its four corners) is a bright thing and the smoothing makes the pixel brighter than it was, what
      * the eye has of it is held to `hold` of the way from the pixel to that brightest. `bright`: the light after the
      * exposure of that brightest from which the hold begins and from which it is whole; under the first the rule is

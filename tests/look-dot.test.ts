@@ -1,7 +1,7 @@
 // The look word `dot` (row 139, decision (474)): a hold in the smoothing of a one-sample frame. The smoothing blurs
 // the light as it is, so a dark pixel beside a bulb takes light that clips to the bulb's cream and a bulb of three
 // pixels stands as a tile of four. With the word no pixel beside a bright thing is made brighter than it was.
-// A trial that is off: the finish's text without the word is the same to the letter.
+// Kept under the word all (decision (486)); without the word the finish's text is the same to the letter.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -44,15 +44,19 @@ const OWN: [number, number][] = [];
 for (let y = 7; y <= 13; y++) for (let x = 7; x <= 13; x++) (Math.abs(x - 10) <= 1 && Math.abs(y - 10) <= 1 ? OWN : RING).push([x, y]);
 
 describe('the smoothing of a one-sample frame holds what it adds beside a bright thing, behind the word dot', () => {
-  it('is a trial that is off, and the word all does not switch it on', () => {
+  it('is kept: off with no word, on under the word all as its nineteenth, and off again by -dot (decision (486), point 3 (b))', () => {
     expect(LOOK_TRIALS).toContain('dot');
     expect(LOOK_KEPT).not.toContain('dot');
-    expect(LOOK_WITH_ALL).not.toContain('dot');
+    expect(LOOK_WITH_ALL).toHaveLength(19);
+    expect(LOOK_WITH_ALL[18]).toBe('dot');
     expect(lookOn('dot')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('dot')).toBe(true);
+    off();
+    lookFromAddress('?look=all,-dot');
     expect(lookOn('dot')).toBe(false);
     off();
-    lookFromAddress('?look=all,dot');
+    lookFromAddress('?look=dot');
     expect(lookOn('dot')).toBe(true);
   });
 
