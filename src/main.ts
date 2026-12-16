@@ -18,6 +18,7 @@ import { createEaser, type Easer } from './app/easing';
 import { installGestures } from './app/input';
 import { copy } from './ui/copy';
 import { startingDesign } from './app/design';
+import { visitorsAddress } from './app/doors';
 import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
@@ -34,6 +35,15 @@ import { mountUi, showCannotDraw, type Ui } from './ui/mount';
 import { mountDrawnAt, mountRealUnits } from './ui/units';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
+
+declare global {
+  interface Window {
+    /** Set by the page's first lines (index.html) where they will load the page again. */
+    __ctbAgain?: boolean;
+    /** Set by the page's first lines (index.html) where they tell the line that the page did not load. */
+    __ctbTold?: boolean;
+  }
+}
 
 const params = new URLSearchParams(location.search);
 const note = document.getElementById('note') as HTMLDivElement;
@@ -60,6 +70,10 @@ function pickLevel(config: Config): LevelName {
 }
 
 function start(): void {
+  if (window.__ctbAgain || window.__ctbTold) return;
+  // Above: the page's first lines (index.html) heard that a file of the page did not come. Either they will load the
+  // page again in 2 seconds, or they have told the line that it did not load. Nothing is built for a page that is
+  // going, and nothing is set undressed behind the line.
   // The script is in: the preloader that stands in the page goes to its first mark (src/ui/loader.ts). One held for
   // review stays where it is held.
   if (params.get('loader') === null) standingRun(document)?.reach('script');
@@ -402,9 +416,14 @@ function start(): void {
   requestAnimationFrame(loop);
 }
 
-// The study scene (?scene=study, src/world/study): one part alone on a dark ground. Loaded only when asked for.
+// The study scene (?scene=study, src/world/study): one part alone on a dark ground. Loaded only when asked for, and
+// in a review build alone: the release's script does not ask for it (decision (661), point 4 (a)).
 let createStudy: typeof import('./world/study/scene').createStudy | null = null;
-if (params.get('scene') === 'study') {
+// THE CLOSED WORDS (src/app/doors.ts): a release build whose address holds one goes once to the same address without
+// it and starts nothing here; the page that comes is a visitor's. A review build starts where it is.
+const visitors = visitorsAddress(location);
+if (visitors !== null) location.replace(visitors);
+else if (REVIEW_BUILD && params.get('scene') === 'study') {
   void import('./world/study/scene').then((m) => {
     createStudy = m.createStudy;
     start();

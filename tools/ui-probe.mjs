@@ -7,10 +7,21 @@
 //   node tools/ui-probe.mjs --no-open  prints the address and opens nothing
 // Any other word with an equals sign is added to the address as written, for example level=medium.
 // The server stays up until Ctrl C.
-import { spawn } from 'node:child_process';
-import { serveDist } from './lib/browser.mjs';
+// The probe page is a review page: a release build closes mode=probe and opens a visitor's page in its place
+// (src/app/doors.ts). So the build is read first (tools/ui-review.mjs), and a build that is not a review build stops
+// the tool with one line.
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dist, serveDist } from './lib/browser.mjs';
+import { wordNotKept } from './ui-review-lib.mjs';
 
 const args = process.argv.slice(2);
+const kind = spawnSync(process.execPath, [fileURLToPath(new URL('./ui-review.mjs', import.meta.url)), dist, '--want', 'review'], { encoding: 'utf8' });
+if (kind.status !== 0) {
+  console.error(`${(kind.stdout || kind.stderr || '').trim().split('\n')[0]}`);
+  console.error(`probe: ${wordNotKept(['mode=probe'])}`);
+  process.exit(1);
+}
 const switches = ['mode=probe', ...(args.includes('standin') ? [] : ['look=fraser']), ...args.filter((a) => /^[a-z]+=[\w,.-]+$/i.test(a) && !a.startsWith('mode='))];
 const site = await serveDist();
 const address = `${site.url}?${switches.join('&')}`;

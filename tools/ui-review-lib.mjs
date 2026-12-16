@@ -17,6 +17,32 @@ export const WHOLE_WORD = 'list=whole';
 export const NEEDS_WHOLE =
   'STOPPED: this tool needs the whole catalogue and the page holds the release list. The build it was given is not a review build: build with VITE_CTB_REVIEW=1 and name that copy by CTB_DIST. Nothing was read.';
 
+/**
+ * The sayings of an address a page did not keep. `sayings` holds a word's name and what it must say, or null where
+ * the name alone is asked. A release build closes the words made for review and for the tools and goes to its
+ * address without them (src/app/doors.ts): a tool that opened a page by such a word then stands on a visitor's page.
+ */
+export function wordsLost(search, sayings) {
+  const held = new URLSearchParams(search);
+  return Object.entries(sayings)
+    .filter(([name, says]) => (says === null ? !held.has(name) : held.get(name) !== says))
+    .map(([name, says]) => (says === null ? name : `${name}=${says}`));
+}
+
+/** The line a tool stops with when the page did not keep a word it was opened by (decision (662), point 4 (c)). */
+export function wordNotKept(lost) {
+  return `STOPPED: the page did not keep its word: ${lost.join(', ')}. A release build closes it and goes to its address without it (src/app/doors.ts). The build this tool was given is not a review build: build with VITE_CTB_REVIEW=1 and name that copy by CTB_DIST. Nothing was read.`;
+}
+
+/** Reads the address the opened page stands at, and stops the tool with one line where a saying asked is not in it. */
+export async function keptWords(cap, sayings, stop = (line) => { console.error(line); process.exit(1); }) {
+  const lost = wordsLost(await cap.page.evaluate(() => location.search), sayings);
+  if (!lost.length) return;
+  await cap.close();
+  stop(wordNotKept(lost));
+  throw new Error(wordNotKept(lost));
+}
+
 /** A query with list=whole in it, once, and before a design's code where the query ends in one (#d=...). */
 export function wholeQuery(query = '') {
   const text = String(query);
