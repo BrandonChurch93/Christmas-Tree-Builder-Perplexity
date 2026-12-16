@@ -357,6 +357,8 @@ the tree in the middle and the window at the right.
    saturate stays 1.15: the difference lies in the picture the ground is drawn from, not
    in the rule. The tool (`npm run ground`) runs again when the lead says so, after the
    room's next tuning (the Evening flame) has reached main, and once more at the freeze.
+   (That was Dec 12. The weight is brightness .64 since Dec 15: told above, under this
+   section's table.)
 2. The type's contrast against the ground behind it, least of the six windows: the small
    heading (12 to 13.2 px, gold) 8.37 to 1 against the ground's mean and 7.89 to 1 against
    its brightest pixel; the words under the number (13 to 14.3 px) 7.94 and 7.79; the foot
@@ -507,6 +509,8 @@ Waiting on something built (finished interface):
    27, read 5:09 AM MT); the colour differs (a paler patch where the approved has an
    orange glow, a darker blue window). Drawn again on the lead's word when the room's
    tuning has reached main, and once more at the freeze.
+   (That reading is Dec 12's. The weight is brightness .64 since Dec 15: told in the
+   section "The preloader's ground, built to the approved picture", under its table.)
 6. The tree, the room and the gifts behind the interface, on every pair: the stand-in
    scene's. Not the interface's.
 
