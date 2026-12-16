@@ -70,6 +70,8 @@
 //   flock -w 3600 /tmp/ctb-browser.lock node tools/sharp-4k.mjs --side rest
 //   node tools/sharp-4k.mjs --table      no browser: reads the takes kept and prints the table, writes the sheets
 //   node tools/sharp-4k.mjs --side rest --views first --settle one   one frame at the count after the view is set, read in that frame
+//   The log names each step with the tool's clock (view set, frame handed over, frame DRAWN, READ BEGUN): a cut names its step.
+//   node tools/sharp-4k.mjs --approved   the approved pictures as PNG files, in a blank page (seconds)
 //   node tools/sharp-4k.mjs --approved   the approved copies alone, in a blank page (seconds)
 //   node tools/sharp-4k.mjs --selftest   no browser: the measure on made-up crops, each answer reckoned beforehand
 //   node tools/sharp-4k.mjs --read file.png --boxes "name=l,t,r,b;name=l,t,r,b"   no browser: one kept PNG by boxes, each one's span and what it would read with no floor
@@ -304,6 +306,11 @@ async function take() {
     const page = cap.page;
     await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: waitMs });
     const loaded = (Date.now() - began) / 1000;
+    // What the page says of its own steps, told with this tool's clock as it is said: a sitting cut at its cap names
+    // the step it fell in (Dec 16: a cut in the read step left a log that did not say so).
+    const step = { name: 'loaded', at: Date.now() };
+    const stepIs = (name) => { step.name = name; step.at = Date.now(); console.log(`  step, ${((Date.now() - began) / 1000).toFixed(0)} s after the start: ${name}`); };
+    page.on('console', (m) => { const t = m.text(); if (t.startsWith('CTB-PROOF ')) stepIs(t.slice(10)); });
     console.log(`  loaded in ${loaded.toFixed(0)} s`);
     for (const view of views) {
       const t0 = Date.now();
@@ -313,7 +320,7 @@ async function take() {
       const one = arg('settle', 'three') === 'one';
       let asked, settled, read;
       if (one) {
-        const watch = setInterval(() => console.log(`  ... ${view} ${side}, ${((Date.now() - t0) / 1000).toFixed(0)} s: waiting for the one frame`), 60000);
+        const watch = setInterval(() => console.log(`  ... ${view} ${side}, ${((Date.now() - t0) / 1000).toFixed(0)} s: in the step "${step.name}" for ${((Date.now() - step.at) / 1000).toFixed(0)} s`), 30000);
         const got = await page.evaluate(({ closer, turn, n, timeout, glass }) => new Promise((done) => {
           const api0 = window.__CTB;
           api0.setView({ ...(api0.info().view ?? {}), lightsOut: false, photo: false, selected: null, turn, tilt: 0, closer });
@@ -321,14 +328,38 @@ async function take() {
           const start = performance.now();
           let frames = 0;
           const seen = [];
+          // FRAMES DRAWN, not frames handed over: a mark laid in the drawing's own queue behind each frame says when the
+          // drawing process has done with it. Only for telling here: the read below waits for the frame by its nature.
+          let gl = null;
+          try { gl = document.querySelector('canvas')?.getContext('webgl2') ?? null; if (gl && !gl.fenceSync) gl = null; } catch { gl = null; }
+          const marks = [];
+          let drawn = 0, said = 0;
+          const poll = () => {
+            if (!gl) return;
+            try {
+              while (marks.length && gl.getSyncParameter(marks[0].s, gl.SYNC_STATUS) === gl.SIGNALED) {
+                const f = marks.shift();
+                gl.deleteSync(f.s);
+                drawn += 1;
+                console.log(`CTB-PROOF frame ${f.k} DRAWN ${Math.round(performance.now() - f.t)} ms after it was handed over (${f.now} samples)`);
+              }
+            } catch { gl = null; }
+          };
+          const timer = setInterval(poll, 250);
+          console.log(`CTB-PROOF view set; frames drawn ${gl ? 'can be told (marks in the queue)' : 'CANNOT be told from this page'}`);
           const tick = () => {
             frames += 1;
             const now = document.getElementById('app')?.dataset.samples ?? null;
+            if (gl) try { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); marks.push({ s, k: frames, t: performance.now(), now }); } catch { gl = null; }
+            if (performance.now() - said >= 1000) { said = performance.now(); console.log(`CTB-PROOF frame ${frames} handed over, the page says ${now} samples`); }
             seen.push([Math.round(performance.now() - start), now]);
             // A callback that comes under a second after the view was set is not a frame drawn after it.
             const at = now === String(n) && performance.now() - start >= 1000;
             if (!at && performance.now() - start <= timeout) { requestAnimationFrame(tick); return; }
-            const finish = (read) => done({ asked, settled: at, frames, seen, read });
+            clearInterval(timer);
+            poll();
+            const finish = (read) => done({ asked, settled: at, frames, seen, read, drawn, drawnKnown: gl !== null, left: marks.length });
+            console.log(`CTB-PROOF READ BEGUN at frame ${frames}: ${gl ? `${drawn} frame(s) drawn, ${marks.length} still in the queue` : 'frames drawn not known'}`);
             const api = window.__CTB, info = api.info(), line = document.getElementById('hud-drawn'), canvas = document.querySelector('canvas');
             const places = (info.design?.ornaments ?? []).map((o) => { const p = api.place(o.at); return p ? { at: o.at, x: p.x, y: p.y, r: p.r, ball: glass.includes(o.design), design: o.design ?? null, finish: o.finish ?? null, size: o.size ?? null } : null; }).filter(Boolean);
             finish({
@@ -351,7 +382,10 @@ async function take() {
         }), { closer: VIEWS[view].closer, turn, n: count, timeout: waitMs, glass });
         clearInterval(watch);
         ({ asked, settled, read } = got);
+        console.log(`  the asking ended ${((Date.now() - step.at) / 1000).toFixed(0)} s after the step "${step.name}"`);
         read.said.frames = got.frames;
+        read.said.drawn = got.drawnKnown ? got.drawn : null;
+        read.said.leftInQueue = got.drawnKnown ? got.left : null;
         read.said.seen = got.seen;
         console.log(`  SETTLED BY ONE FRAME: ${got.frames} frame(s) went by after the view was set; the page said, ms and samples: ${got.seen.map((q) => q.join(' ')).join('; ')}`);
       } else {
@@ -363,18 +397,46 @@ async function take() {
         // Three frames in a row drawn with the side's count, after two frames have gone by (the page's loop has seen the view).
         // What the page says of itself each half minute, so that a sitting cut at its cap tells what it had reached.
         const watch = setInterval(() => { page.evaluate(() => document.getElementById('app')?.dataset.samples ?? null).then((n) => console.log(`  ... ${view} ${side}, ${((Date.now() - t0) / 1000).toFixed(0)} s: the page says ${n} sample(s)`)).catch(() => {}); }, 30000);
+        // The rule counts frames DRAWN where the page can tell them (a mark in the drawing's own queue behind each
+        // frame), and frames handed over only where it cannot: then the log says so, and the read has its own clock.
+        stepIs('settling');
         settled = await page.evaluate(({ n, timeout }) => new Promise((done) => {
           const start = performance.now();
-          let frames = 0, run = 0;
+          let frames = 0, run = 0, over = false, said = 0;
+          let gl = null;
+          try { gl = document.querySelector('canvas')?.getContext('webgl2') ?? null; if (gl && !gl.fenceSync) gl = null; } catch { gl = null; }
+          const marks = [];
+          const end = (ok) => { if (over) return; over = true; clearInterval(timer); done(ok); };
+          const count = (ok) => { run = ok ? run + 1 : 0; if (run >= 3) end(true); };
+          const poll = () => {
+            if (!gl || over) return;
+            try {
+              while (!over && marks.length && gl.getSyncParameter(marks[0].s, gl.SYNC_STATUS) === gl.SIGNALED) {
+                const f = marks.shift();
+                gl.deleteSync(f.s);
+                console.log(`CTB-PROOF frame ${f.k} DRAWN ${Math.round(performance.now() - f.t)} ms after it was handed over (${f.now} samples)`);
+                if (f.k > 2) count(f.now === String(n));
+              }
+            } catch { gl = null; }
+          };
+          const timer = setInterval(poll, 250);
+          console.log(`CTB-PROOF settling by ${gl ? 'frames DRAWN (marks in the queue)' : 'frames HANDED OVER: this page cannot tell frames drawn'}`);
           const tick = () => {
+            if (over) return;
             frames += 1;
-            if (frames > 2) run = document.getElementById('app')?.dataset.samples === String(n) ? run + 1 : 0;
-            if (run >= 3) done(true); else if (performance.now() - start > timeout) done(false); else requestAnimationFrame(tick);
+            const now = document.getElementById('app')?.dataset.samples ?? null;
+            let marked = false;
+            if (gl) try { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); marks.push({ s, k: frames, t: performance.now(), now }); marked = true; } catch { gl = null; }
+            if (performance.now() - said >= 1000) { said = performance.now(); console.log(`CTB-PROOF frame ${frames} handed over, the page says ${now} samples`); }
+            if (!marked && frames > 2) count(now === String(n));
+            if (over) return;
+            if (performance.now() - start > timeout) end(false); else requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
         }), { n: count, timeout: waitMs });
         clearInterval(watch);
         // The canvas as the page's own loop has just drawn it: read in a frame callback queued behind the loop's own.
+        stepIs('READ BEGUN (its own asking)');
         read = await page.evaluate((glass) => new Promise((done) => requestAnimationFrame(() => {
           const api = window.__CTB, info = api.info(), line = document.getElementById('hud-drawn'), canvas = document.querySelector('canvas');
           const places = (info.design?.ornaments ?? []).map((o) => { const p = api.place(o.at); return p ? { at: o.at, x: p.x, y: p.y, r: p.r, ball: glass.includes(o.design), design: o.design ?? null, finish: o.finish ?? null, size: o.size ?? null } : null; }).filter(Boolean);
@@ -401,6 +463,7 @@ async function take() {
       const pic = decodePng(bytes);
       let lit = 0;
       for (let p = 0; p < pic.data.length; p += 4 * 997) lit += pic.data[p] + pic.data[p + 1] + pic.data[p + 2];
+      if (!one) console.log(`  the read ended ${((Date.now() - step.at) / 1000).toFixed(0)} s after it began`);
       const said = { ...read.said, view: asked, viewNow: read.said.view, side, wanted: count, settled, settledBy: one ? 'one frame' : 'three frames in a row after two', level, query, url: arg('url', null), picture: [pic.width, pic.height], empty: lit === 0, loadedSeconds: loaded, seconds: (Date.now() - t0) / 1000, faults: cap.errors.slice(0, 20) };
       writeFileSync(join(outDir, `${view}-${side}.json`), JSON.stringify(said, null, 1));
       console.log(`${view} ${side}: ${pic.width} by ${pic.height}, samples ${said.samples} (wanted ${count}, ${settled ? 'settled' : 'NOT SETTLED in the wait'}), ${said.seconds.toFixed(0)} s after a load of ${loaded.toFixed(0)} s${said.empty ? ', THE PICTURE IS EMPTY' : ''}`);
