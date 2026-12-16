@@ -22,6 +22,26 @@ export interface TwigModel {
   index: Uint32Array;
   triangles: number;
   needles: number;
+  /**
+   * A thin twig made with a body (ThinBody): how many of `index` come before the body's needles. The twig as it
+   * rides is drawn from those alone; the body's needles stand last. Left out where no body was asked.
+   */
+  bodyFrom?: number;
+}
+
+/**
+ * The body a thin shoot gains in the study of real needles on a large picture (lookSettings.fraser.thinStudy.body):
+ * needles more, of their own number, breadth, length and lie, each one triangle as a thin needle is. `density`
+ * needles a metre of shoot; `widen` times the needle's width at its wide end; `long` times its length; `lie` degrees
+ * nearer to its shoot than a needle of the make lies; `foot`: false a point at the foot and a blunt end, as the thin
+ * make's own needle, true its breadth at the foot and a point at the end, which covers the stem between the feet.
+ */
+export interface ThinBody {
+  density: number;
+  widen: number;
+  long: number;
+  lie: number;
+  foot: boolean;
 }
 
 export const KIND_NEEDLE = 0;
@@ -192,10 +212,10 @@ const rings = (): readonly (readonly [number, number])[] => {
 
 type NeedleFrame = (u: number) => { c: V3; a: V3; w: V3; n: V3 };
 
-function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: NeedleFrame, half: number, seed: number) => void): number {
+function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: NeedleFrame, half: number, seed: number) => void, body?: ThinBody): number {
   const F = lookSettings.fraser;
   // A traced shoot carries its needles at their true number and width: it is the picture a far shoot is drawn from.
-  const rule = trace ? F.levels[0]! : level === 3 ? F.thin : F.levels[level]!;
+  const rule = trace ? F.levels[0]! : body ? body : level === 3 ? F.thin : F.levels[level]!;
   // The look word `shoot`, a trial: each level may carry more needles a length.
   const M = F.shootMake;
   const dense = lookOn('shoot') ? (trace || level === 0 ? M.dense[0] : level === 1 ? M.dense[1] : M.dense[2]) : 1;
@@ -242,11 +262,11 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     // A needle on top of the shoot lies more along it.
     const lean = BL ? BL.sweep : N ? N.sweep : lookOn('shoot') ? M.sweep : F.sweep;
     const leans = lerp(lerp(lean[0], lean[1], t * t), N ? N.cup.lean : 0, cup);
-    const sweep = (leans * (1 - (N ? N.topAlong : F.topAlong) * onTop) + (r3 - 0.5) * (N ? N.sweepJitter : lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0])) * RAD;
+    const sweep = (leans * (1 - (N ? N.topAlong : F.topAlong) * onTop) + (r3 - 0.5) * (N ? N.sweepJitter : lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0]) - (body ? body.lie : 0)) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
     // A little shorter at the base and at the tip of the shoot: its sides run nearly parallel and its end is blunt, as on T1.
     const shape = F.shootShape[0] + F.shootShape[1] * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
-    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - F.topShort * onTop) * (N ? N.long * lerp(1, N.cup.long, cup) : 1);
+    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - F.topShort * onTop) * (N ? N.long * lerp(1, N.cup.long, cup) : 1) * (body ? body.long : 1);
     const bow = lerp(F.bow[0], F.bow[1], r1) * length;
     // It leaves the twig steeply and bends forward, toward the tip of the shoot.
     const curl = lerp(F.curl[0], F.curl[1], r2) * length;
@@ -334,6 +354,15 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
       // A thin needle is one triangle: a point at the foot and a blunt end, as a needle is, not a spike.
       const f0 = frame(0);
       const f1 = frame(1);
+      if (body && body.foot) {
+        // A needle of the study's body that covers the stem: its breadth at the foot, a point at its end.
+        const a = m.corner(add(f0.c, f0.w, -half), f0.n, f0.a, -1, 0, half, seed, KIND_FLAT_NEEDLE);
+        const b = m.corner(add(f0.c, f0.w, half), f0.n, f0.a, 1, 0, half, seed, KIND_FLAT_NEEDLE);
+        const c = m.corner(f1.c, f1.n, f1.a, 0, 1, half * 0.3, seed, KIND_FLAT_NEEDLE);
+        m.tri(a, b, c);
+        made += 1;
+        continue;
+      }
       const a = m.corner(f0.c, f0.n, f0.a, 0, 0, half * 0.3, seed, KIND_FLAT_NEEDLE);
       const b = m.corner(add(f1.c, f1.w, -half), f1.n, f1.a, -1, 1, half, seed, KIND_FLAT_NEEDLE);
       const c = m.corner(add(f1.c, f1.w, half), f1.n, f1.a, 1, 1, half, seed, KIND_FLAT_NEEDLE);
@@ -390,8 +419,12 @@ function shoots(rng: Rng, plain: boolean): Shoot[] {
   return list;
 }
 
-/** One twig model at a level of detail (0 full, 1 lighter, 2 a far card, 3 thin needles of one triangle each). `variant` picks one of the handful of twigs. */
-export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): TwigModel {
+/**
+ * One twig model at a level of detail (0 full, 1 lighter, 2 a far card, 3 thin needles of one triangle each). `variant` picks one of the handful of twigs.
+ * `body` (a thin twig alone): the study's needles more are made after the whole twig, from streams of their own, so
+ * the twig before them is the twig as it rides, corner for corner (TwigModel.bodyFrom).
+ */
+export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, body?: ThinBody): TwigModel {
   const F = lookSettings.fraser;
   const m = new Mesh();
   // The shoots come from their own stream, so the three levels of one variant are the same twig.
@@ -425,6 +458,8 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): T
       }
     }
   });
+  const bodyFrom = m.i.length;
+  if (level === 3 && body && body.density > 0) list.forEach((s, k) => needles(m, s, 3, stream(seed, `fraser twig ${variant} body ${k}`), undefined, body));
   return {
     position: new Float32Array(m.p),
     normal: new Float32Array(m.n),
@@ -435,6 +470,7 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number): T
     index: new Uint32Array(m.i),
     triangles: m.i.length / 3,
     needles: made,
+    ...(level === 3 && body ? { bodyFrom } : {}),
   };
 }
 

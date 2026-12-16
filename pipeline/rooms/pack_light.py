@@ -1,7 +1,10 @@
-# Packs the baked light masters (bake_room.py) into the sheets the page loads: each layer halved in size, its grain
+# Packs the baked light masters (bake_room.py) into the sheets the page loads: each layer halved in size (or kept at
+# the master's size, by the fifth word), its grain
 # smoothed inside each piece of the sheet (never across two pieces), and stored as an 8 bit PNG of the square root of
 # the light over the layer's range. Prints the bytes and the error against the float master, in stops.
-# Run: python3 pipeline/rooms/pack_light.py <room.json> <masters dir> <sheets dir> <settings .ts to write>
+# Run: python3 pipeline/rooms/pack_light.py <room.json> <masters dir> <sheets dir> <settings .ts to write> [shrink]
+# shrink is the whole number a master's side is divided by: 2 where it is not given (every bake up to b20), 1 keeps
+# the master's own size.
 # Needs numpy, scipy and Pillow on the machine that bakes; none of them reaches the browser.
 import sys, json, os, hashlib
 import numpy as np
@@ -20,6 +23,19 @@ for name in ["tree-direct"] + (["tree-room-direct"] if (walls, toward) != (1, 1)
         raise SystemExit(f"pack_light: the bake lacks master-{name}.npy; bake the layer {name} on this plan (bake_room.py) before packing")
 os.makedirs(sheets, exist_ok=True)
 SIGMA = 2.0
+SHRINK = int(sys.argv[5]) if len(sys.argv) > 5 else 2
+# The ceiling's piece lies low in the 8 bit files, where one step of the root is 2.3 to 5.4 per cent of a layer's
+# light and stands as flat terraces (sharpness.md, Decision (370) point 2). Where the pack rounds it, the root is
+# scattered by up to half a step either way, by a rule of the texel's own place (no chance, the same bytes every
+# time), so that a terrace's edge is spread over its neighbours and the mean stays. No other piece is scattered.
+SCATTER = ["ceiling"]
+def scatter(x0, y0, x1, y1, turn):
+    ys, xs = np.mgrid[y0:y1, x0:x1].astype(np.float64)
+    out = np.zeros((y1 - y0, x1 - x0, 3), dtype=np.float64)
+    for c in range(3):
+        a = 0.06711056 * (xs + 17.0 * c + 31.0 * turn) + 0.00583715 * (ys + 59.0 * c + 7.0 * turn)
+        out[:, :, c] = np.modf(52.9829189 * np.modf(a)[0])[0] - 0.5
+    return out.astype(np.float32)
 side = room["sheet"]["side"]
 facts = {}
 total = 0
@@ -50,10 +66,11 @@ for layer in LAYERS:
             if k != 1:
                 raise SystemExit("pack_light: the tree's layer is weighed by its sides or by its bounce, not by both")
             m = walls * m + (toward - walls) * np.load(os.path.join(masters, "master-tree-room.npy")).astype(np.float32)
-    n = m.shape[0] // 2
-    half = m.reshape(n, 2, n, 2, 3).mean(axis=(1, 3))
+    n = m.shape[0] // SHRINK
+    half = m.reshape(n, SHRINK, n, SHRINK, 3).mean(axis=(1, 3))
     smooth = np.zeros_like(half)
     inside = np.zeros((n, n), dtype=bool)
+    off = np.zeros_like(half)
     for g in room["sheet"]["regions"]:
         lu = sum(c * c for c in g["u"]) ** 0.5
         lv = sum(c * c for c in g["v"]) ** 0.5
@@ -69,12 +86,16 @@ for layer in LAYERS:
         for c in range(3):
             smooth[y0:y1, x0:x1, c] = np.where(mask > 0, ndi.gaussian_filter(part[:, :, c] * mask, SIGMA, mode="constant") / weight, 0)
         inside[y0:y1, x0:x1] |= mask > 0
+        if g["name"] in SCATTER:
+            # With the two texels round the piece, which hold the piece's own light.
+            sx0, sy0, sx1, sy1 = max(x0 - 2, 0), max(y0 - 2, 0), min(x1 + 2, n), min(y1 + 2, n)
+            off[sy0:sy1, sx0:sx1] = scatter(sx0, sy0, sx1, sy1, LAYERS.index(layer))
     # Two texels of the nearest piece round every piece, so a soft read at an edge never meets black.
     _, near = ndi.distance_transform_edt(~inside, return_indices=True)
     grown = ndi.binary_dilation(inside, iterations=2)
     filled = np.where(grown[:, :, None], smooth[near[0], near[1]], 0)
     top = float(smooth[inside].max())
-    code = np.clip(np.rint(np.sqrt(np.clip(filled / top, 0, 1)) * 255), 0, 255).astype(np.uint8)
+    code = np.clip(np.rint(np.sqrt(np.clip(filled / top, 0, 1)) * 255 + off), 0, 255).astype(np.uint8)
     path = os.path.join(sheets, f"living-light-{layer}.png")
     Image.fromarray(code[::-1]).save(path, optimize=True)
     size = os.path.getsize(path)
@@ -100,8 +121,8 @@ def master(name):
 round_room = walls * np.maximum(master("tree") - master("tree-direct"), 0)
 if (walls, toward) != (1, 1):
     round_room = round_room + (toward - walls) * np.maximum(master("tree-room") - master("tree-room-direct"), 0)
-n = round_room.shape[0] // 2
-round_half = round_room.reshape(n, 2, n, 2, 3).mean(axis=(1, 3))
+n = round_room.shape[0] // SHRINK
+round_half = round_room.reshape(n, SHRINK, n, SHRINK, 3).mean(axis=(1, 3))
 come_round = {}
 for g in room["sheet"]["regions"]:
     if not (g["name"].startswith("drape ") and g["name"].endswith(" face")):
@@ -129,4 +150,4 @@ with open(module, "w") as f:
     for name, value in come_round.items():
         f.write(f"  '{name}': {value:.6f},\n")
     f.write("} as const;\n")
-json.dump({"size": n, "total": total, "layers": facts, "treeRound": come_round}, open(os.path.join(masters, "pack.json"), "w"), indent=1)
+json.dump({"size": n, "shrink": SHRINK, "total": total, "layers": facts, "treeRound": come_round}, open(os.path.join(masters, "pack.json"), "w"), indent=1)

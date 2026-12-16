@@ -444,7 +444,9 @@ export function warmByAmount(amount: LightByAmount, on: boolean): [number, numbe
   const P = lookSettings.lights.pool;
   const end = lookSettings.lights.amount.strength;
   const level = W.near * exact.pow(Math.max(amount.strength, end) / P.strength, W.ease) * exact.pow(Math.min(amount.strength, end) / end, W.past);
-  return [level / amount.strength, W.far[0] + (W.far[1] - W.far[0]) * amount.share];
+  // The tree's light (the look word `lit`, lookSettings.lights.litTrial.far): the far light's share times the trial's.
+  const far = (W.far[0] + (W.far[1] - W.far[0]) * amount.share) * (lookOn('lit') ? lookSettings.lights.litTrial.far : 1);
+  return [level / amount.strength, far];
 }
 
 /**
