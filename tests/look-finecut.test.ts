@@ -95,6 +95,20 @@ const withoutTheEase = (text: string): string => {
   return out.join('\n');
 };
 
+/** The text without the lines of the word nearblade: what stands from #ifdef NEAR_BLADE to its own #endif. */
+const withoutTheBlade = (text: string): string => {
+  const out: string[] = [];
+  let deep = 0;
+  for (const line of text.split('\n')) {
+    const word = line.trim();
+    if (deep === 0 && word === '#ifdef NEAR_BLADE') deep = 1;
+    else if (deep > 0 && /^#if/.test(word)) deep += 1;
+    else if (deep > 0 && word === '#endif') deep -= 1;
+    else if (deep === 0) out.push(line);
+  }
+  return out.join('\n');
+};
+
 const ofTheWord = (m: Told): string[] => Object.keys(m.defines).filter((k) => k.startsWith('CARD_LONE'));
 
 describe("a finer cut of a room's greens stands behind the word finecut (decision (707), point 4)", () => {
@@ -102,7 +116,7 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
     expect(LOOK_TRIALS).toContain('finecut');
     expect(LOOK_KEPT).not.toContain('finecut');
     expect(LOOK_WITH_ALL).toContain('finecut');
-    expect(LOOK_WITH_ALL).toHaveLength(36);
+    expect(LOOK_WITH_ALL).toHaveLength(37);
     expect(LOOK_WITH_ALL[28]).toBe('finecut');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
     lookFromAddress('?look=fraser,room,lights');
@@ -125,7 +139,9 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
         expect(ofTheWord(m)).toEqual([]);
         // What the word adds stands between #ifdef CARD_LONE and #endif, and nowhere else.
         expect('NEAR_EASE' in m.defines).toBe(false);
-        expect(createHash('sha256').update(withoutTheEase(withoutTheWord(m.text))).digest('hex')).toBe(TODAY);
+        // The word nearblade (decision (849), point 3) added lines of its own between #ifdef NEAR_BLADE and #endif;
+        // without them the text is still today's, by the same pin.
+        expect(createHash('sha256').update(withoutTheBlade(withoutTheEase(withoutTheWord(m.text)))).digest('hex')).toBe(TODAY);
         expect(m.text).not.toBe(withoutTheWord(m.text));
       }
       expect(fineCutDefines()).toEqual({});
