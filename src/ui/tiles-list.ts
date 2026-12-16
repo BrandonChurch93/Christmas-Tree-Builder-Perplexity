@@ -283,8 +283,61 @@ export interface RampRule {
   readonly miss: number;
 }
 
-export const RAMPS: readonly RampRow[] = [];
+export const RAMPS: readonly RampRow[] = [
+  { finish: 'Mirror', colour: 'Red', stops: [[43, 3, 4], [81, 12, 13], [238, 122, 130]] },
+  { finish: 'Mirror', colour: 'Burgundy', stops: [[42, 7, 10], [83, 21, 28], [246, 156, 174]] },
+  { finish: 'Mirror', colour: 'Gold', stops: [[43, 24, 5], [85, 55, 17], [248, 220, 137]] },
+  { finish: 'Mirror', colour: 'Champagne', stops: [[44, 36, 25], [87, 75, 55], [246, 237, 212]] },
+  { finish: 'Mirror', colour: 'Silver', stops: [[42, 40, 37], [83, 80, 75], [243, 239, 234]] },
+  { finish: 'Mirror', colour: 'Pearl', stops: [[44, 40, 35], [87, 81, 71], [246, 240, 230]] },
+  { finish: 'Mirror', colour: 'Forest', stops: [[14, 40, 23], [37, 82, 51], [187, 243, 207]] },
+  { finish: 'Mirror', colour: 'Navy', stops: [[14, 19, 35], [35, 45, 73], [195, 213, 242]] },
+  { finish: 'Mirror', colour: 'Ice Blue', stops: [[30, 36, 36], [64, 75, 74], [228, 238, 236]] },
+  { finish: 'Mirror', colour: 'Blush', stops: [[43, 27, 26], [86, 60, 58], [248, 223, 219]] },
+  { finish: 'Satin', colour: 'Red', stops: [[53, 3, 6], [112, 15, 19], [249, 117, 125]] },
+  { finish: 'Satin', colour: 'Burgundy', stops: [[53, 9, 14], [113, 30, 39], [252, 153, 172]] },
+  { finish: 'Satin', colour: 'Gold', stops: [[54, 32, 7], [115, 76, 25], [252, 219, 131]] },
+  { finish: 'Satin', colour: 'Champagne', stops: [[55, 46, 33], [116, 101, 74], [250, 237, 210]] },
+  { finish: 'Satin', colour: 'Silver', stops: [[52, 50, 46], [111, 106, 97], [245, 240, 233]] },
+  { finish: 'Satin', colour: 'Pearl', stops: [[55, 50, 44], [116, 107, 93], [248, 240, 228]] },
+  { finish: 'Satin', colour: 'Forest', stops: [[20, 51, 30], [57, 107, 68], [184, 247, 206]] },
+  { finish: 'Satin', colour: 'Navy', stops: [[20, 26, 44], [52, 64, 97], [193, 213, 247]] },
+  { finish: 'Satin', colour: 'Ice Blue', stops: [[38, 46, 46], [90, 100, 96], [227, 239, 237]] },
+  { finish: 'Satin', colour: 'Blush', stops: [[54, 35, 34], [115, 82, 76], [252, 223, 219]] },
+  { finish: 'Glitter', colour: 'Red', stops: [[51, 6, 5], [127, 32, 31], [206, 103, 98]] },
+  { finish: 'Glitter', colour: 'Burgundy', stops: [[37, 5, 5], [101, 26, 31], [182, 97, 99]] },
+  { finish: 'Glitter', colour: 'Gold', stops: [[59, 29, 9], [137, 90, 47], [222, 172, 117]] },
+  { finish: 'Glitter', colour: 'Champagne', stops: [[64, 51, 27], [143, 124, 87], [223, 206, 162]] },
+  { finish: 'Glitter', colour: 'Silver', stops: [[54, 54, 54], [130, 129, 126], [209, 210, 211]] },
+  { finish: 'Glitter', colour: 'Pearl', stops: [[68, 63, 55], [148, 141, 130], [224, 218, 209]] },
+  { finish: 'Glitter', colour: 'Forest', stops: [[9, 27, 11], [42, 84, 48], [116, 168, 124]] },
+  { finish: 'Glitter', colour: 'Navy', stops: [[8, 11, 20], [37, 44, 66], [116, 122, 143]] },
+  { finish: 'Glitter', colour: 'Ice Blue', stops: [[29, 49, 57], [94, 121, 128], [165, 205, 216]] },
+  { finish: 'Glitter', colour: 'Blush', stops: [[64, 29, 31], [142, 92, 94], [226, 167, 175]] },
+  { finish: 'Mercury', colour: 'Red', stops: [[35, 3, 3], [117, 25, 26], [194, 126, 119]] },
+  { finish: 'Mercury', colour: 'Burgundy', stops: [[35, 5, 6], [115, 38, 44], [206, 134, 138]] },
+  { finish: 'Mercury', colour: 'Gold', stops: [[72, 54, 34], [138, 113, 80], [253, 239, 199]] },
+  { finish: 'Mercury', colour: 'Champagne', stops: [[73, 64, 49], [137, 125, 106], [253, 247, 229]] },
+  { finish: 'Mercury', colour: 'Silver', stops: [[71, 65, 59], [135, 128, 118], [252, 248, 241]] },
+  { finish: 'Mercury', colour: 'Pearl', stops: [[73, 66, 57], [137, 129, 117], [253, 248, 239]] },
+  { finish: 'Mercury', colour: 'Forest', stops: [[12, 30, 16], [69, 95, 66], [151, 214, 169]] },
+  { finish: 'Mercury', colour: 'Navy', stops: [[10, 14, 27], [58, 66, 91], [160, 170, 199]] },
+  { finish: 'Mercury', colour: 'Ice Blue', stops: [[61, 63, 60], [125, 125, 117], [245, 248, 244]] },
+  { finish: 'Mercury', colour: 'Blush', stops: [[72, 56, 51], [137, 116, 107], [253, 240, 233]] },
+];
 
-export const RAMP_GREYS: readonly RampGrey[] = [];
+export const RAMP_GREYS: readonly RampGrey[] = [
+  { file: 'mercury.000901ce.webp', at: [0.185, 0.4, 0.952] },
+  { file: 'matte.105292ca.webp', at: [0.164, 0.358, 0.911] },
+  { file: 'ribbed-mirror.e11cee99.webp', at: [0.142, 0.288, 0.933] },
+  { file: 'ribbed-satin.223bf78d.webp', at: [0.183, 0.395, 0.935] },
+  { file: 'quilted.2f9faccb.webp', at: [0.146, 0.3, 0.912] },
+  { file: 'teardrop.894d36cb.webp', at: [0.03, 0.093, 0.549] },
+];
 
-export const RAMP_RULES: readonly RampRule[] = [];
+export const RAMP_RULES: readonly RampRule[] = [
+  { finish: 'Mirror', a: [0.142, 0.253, 0.354], b: [0.035, 0.1, 0.652], miss: 11.1 },
+  { finish: 'Satin', a: [0.172, 0.323, 0.373], b: [0.05, 0.145, 0.643], miss: 13.5 },
+  { finish: 'Glitter', a: [0.266, 0.513, 0.555], b: [-0.01, 0.08, 0.363], miss: 7.5 },
+  { finish: 'Mercury', a: [0.301, 0.413, 0.524], b: [0.004, 0.165, 0.541], miss: 9.2 },
+];
