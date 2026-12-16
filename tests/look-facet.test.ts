@@ -143,12 +143,20 @@ describe("a place's share of a lamp's near light stands behind the word facet", 
       expect(m.colours).toEqual(before[i]!.colours);
       const { FACET: on, FACET_LOW: low, FACET_RISE: rise, FACET_POWER: power, FACET_CELLS: cells, FACET_NEAR: near, ...rest } = m.defines;
       expect(on).toBe('');
-      expect(low).toBe('0.550');
-      expect(rise).toBe('1.800');
+      // The least share and the rise are the word spread's, on under the word all (decision (593)).
+      expect(low).toBe('0.250');
+      expect(rise).toBe('3.000');
       expect(power).toBe('3.0');
       expect(cells).toBe('142.86');
       expect(near).toBe('0.00090, 0.00140');
       expect(rest).toEqual(before[i]!.defines);
+    }
+    // The word's own least share and rise, the word spread left out.
+    off();
+    lookFromAddress('?look=all,-spread');
+    for (const m of drawn()) {
+      expect(m.defines.FACET_LOW).toBe('0.550');
+      expect(m.defines.FACET_RISE).toBe('1.800');
     }
   });
 
