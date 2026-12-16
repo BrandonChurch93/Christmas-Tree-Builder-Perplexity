@@ -2,7 +2,7 @@
 // The tubes are the ones the stand-in draws (./standin.ts, limbGeometry); what is real here is the bark and the light.
 import * as THREE from 'three';
 import { farRule, lookOn, lookSettings } from '../../core/lookSettings';
-import { NO_TOPPER, shadeTextures, type NeedleLight, type ShadeTextures } from './fraser';
+import { NO_TOPPER, fineWoodDefines, shadeTextures, type NeedleLight, type ShadeTextures } from './fraser';
 import type { GrownTree } from './grow';
 import { BULB_POOL_GLSL, poolOf } from '../lights/pool';
 import { fireLamp, type RoomLight } from './roomLight';
@@ -69,6 +69,13 @@ void main() {
   float plates = noise(vOwn * vec3(90.0, 28.0, 90.0));
   float fine = noise(vOwn * 420.0);
   float bark = clamp(0.65 * plates + 0.35 * fine, 0.0, 1.0);
+#ifdef FINE_WOOD
+  // The look word finewood: a finer grain under the fine one, drawn where one of its cells is wide enough in the
+  // picture to be seen (FINE_WOOD_LEAST screen dots; whole from twice that).
+  float finerCells = 420.0 * float(FINE_WOOD);
+  float finerSeen = smoothstep(float(FINE_WOOD_LEAST), 2.0 * float(FINE_WOOD_LEAST), 1.0 / max(finerCells * max(length(dFdx(vOwn)), length(dFdy(vOwn))), 1e-6));
+  bark = clamp(bark + float(FINE_WOOD_GRAIN) * finerSeen * (noise(vOwn * finerCells) - 0.5), 0.0, 1.0);
+#endif
   vec3 albedo = mix(uBarkDark, uBark, smoothstep(0.25, 0.75, bark));
   // The rough surface turns the normal a little, by the slope of the pattern.
   vec3 N = normalize(vNormal + uRough * vec3(noise(vOwn * 300.0 + 7.0) - 0.5, noise(vOwn * 300.0 + 19.0) - 0.5, noise(vOwn * 300.0 + 31.0) - 0.5));
@@ -128,7 +135,8 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
   const v3 = (c: readonly [number, number, number]) => new THREE.Vector3(c[0], c[1], c[2]);
   const material = new THREE.ShaderMaterial({
     // The look word `topwood`, a trial: the top's young wood in the stem's brown, with its own share of a bulb's light.
-    defines: lookOn('topwood') ? { YOUNG_POOL: lookSettings.fraser.topWood.pool.toFixed(3) } : lookOn('shoot') ? { YOUNG_POOL: lookSettings.fraser.shootMake.woodPool.toFixed(3) } : {},
+    // The look word `finewood`, a trial: a finer grain under the bark's fine one (fineWoodDefines); nothing with the word off.
+    defines: { ...(lookOn('topwood') ? { YOUNG_POOL: lookSettings.fraser.topWood.pool.toFixed(3) } : lookOn('shoot') ? { YOUNG_POOL: lookSettings.fraser.shootMake.woodPool.toFixed(3) } : {}), ...fineWoodDefines() },
     vertexShader: VERT,
     fragmentShader: FRAG,
     uniforms: {

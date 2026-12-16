@@ -1,0 +1,81 @@
+// tools/look-makes.mjs (decisions (626) and (629), point 3): the fir at a window, by count, with no browser. Held
+// here: that it counts the REAL fir (the three real parts on, as the page draws it: the first count of decision
+// (626) stood on a fir grown without its forks, 3,225 shoots for 23,015), the page's own rule and caps, and the
+// numbers the count of Dec 15 stands on.
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { lookSettings } from '../src/core/lookSettings';
+
+const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
+const text = readFileSync(tool, 'utf8');
+interface Makes { full: number; mid: number; thin: number; card: number }
+interface Side { shoots: number; asked: Makes; drawn: Makes; underTheirAsk: number; triangles?: number; cardDotAcross: number[] | null }
+interface View { view: string; rows: number; ratio: number; detail: number; budget: number; perShoot: Makes; fir: Side; greens: Side; without?: { fir: Side } }
+// The count of Dec 15 stands without the two words that joined the kept list after it (decision (635): finecard
+// and thinfrom): it is asked with both taken off, and the tool's `without` is then the kept list as it stands.
+const DEC15 = ['--words', '-finecard,-thinfrom'];
+const count = (...more: string[]): View[] => {
+  const run = spawnSync(process.execPath, [tool, ...more, '--json'], { encoding: 'utf8' });
+  expect(run.status, run.stderr).toBe(0);
+  return JSON.parse(run.stdout) as View[];
+};
+
+describe('the tool that counts the fir at a window', () => {
+  it('counts the real fir, forked, with its added shoots and its tuft', () => {
+    expect(text).toContain("const kept = ['fraser', 'room', 'lights', ...L.LOOK_WITH_ALL];");
+    const [first] = count('--view', 'first');
+    expect(first!.fir.shoots).toBe(23015);
+    // The mantel's greens are the room's: 700 shoots as the room lays them on main at a9572107 (roomSettings.living.greens:
+    // body 250 -> 300, tails [130, 50] -> [130, 100], among its numbers); 630 before. The fir's own count did not move.
+    expect(first!.greens.shoots).toBe(700);
+    expect(first!.perShoot).toEqual({ full: 10476, mid: 664, thin: 122, card: 12 });
+  }, 60000);
+
+  it('reads the 4K window at High as the count of Dec 15 has it', () => {
+    const F = lookSettings.fraser;
+    expect([F.fullMost, F.midMost, F.thinMost, F.cardBelowPx]).toEqual([5, 100, 380, 1.48]);
+    expect(F.twiglet.caps).toEqual([0, 50, 190]);
+    const [first, between, nearest] = count(...DEC15);
+    expect([first!.view, between!.view, nearest!.view]).toEqual(['first', 'between', 'nearest']);
+    expect(first!.rows).toBe(2160);
+    expect(first!.budget).toBe(2600000);
+    // The first view: most shoots ask real needles, the caps give them to 570; the mantel's greens are cards whole.
+    expect(first!.fir.asked).toEqual({ full: 0, mid: 0, thin: 16801, card: 6214 });
+    expect(first!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 570, card: 22445 });
+    expect(first!.greens.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 700 });
+    expect(first!.fir.cardDotAcross![2]).toBeLessThan(1);
+    // The nearest view: the seen shoots that ask needles are far cards but for 720, and a card's dot passes 2 screen dots.
+    expect(nearest!.fir.asked).toEqual({ full: 2567, mid: 6224, thin: 0, card: 5610 });
+    expect(nearest!.fir.drawn).toEqual({ full: 5, mid: 145, thin: 570, card: 13681 });
+    expect(nearest!.fir.underTheirAsk).toBe(8786);
+    expect(nearest!.fir.cardDotAcross![2]).toBeGreaterThan(2);
+    expect(nearest!.fir.triangles).toBe(5 * 10476 + 145 * 664 + 570 * 122 + 13681 * 12);
+    // The kept list as it stands (decision (635)): the first view is far cards whole, and at the nearest view no
+    // shoot changes its make and a card's dot stays under 2 screen dots.
+    expect(first!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
+    expect(nearest!.without!.fir.drawn).toEqual(nearest!.fir.drawn);
+    expect(nearest!.without!.fir.cardDotAcross![2]).toBeLessThan(1.2);
+    expect(count('--view', 'first')[0]!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
+  }, 60000);
+
+  it('takes the window in the page\'s measure and the rows by the ratio, no more than the level lets', () => {
+    const [laptop] = count('--window', '1440x900', '--ratio', '2', '--view', 'first', ...DEC15);
+    expect(laptop!.rows).toBe(1800);
+    expect(laptop!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 192, card: 22823 });
+    expect(laptop!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
+    const [plain] = count('--window', '1440x900', '--view', 'first');
+    expect(plain!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
+    const [low] = count('--window', '390x844', '--ratio', '3', '--level', 'low', '--view', 'first');
+    expect(low!.ratio).toBe(1.25);
+    expect(low!.rows).toBe(1055);
+    expect(low!.detail).toBeCloseTo(450000 / 2600000, 4);
+    expect(low!.budget).toBe(450000);
+  }, 60000);
+
+  it('refuses a view or a level it does not know', () => {
+    const run = spawnSync(process.execPath, [tool, '--view', 'far'], { encoding: 'utf8' });
+    expect(run.status).toBe(2);
+    expect(spawnSync(process.execPath, [tool, '--level', 'best'], { encoding: 'utf8' }).status).toBe(2);
+  });
+});
