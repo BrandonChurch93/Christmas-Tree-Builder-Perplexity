@@ -554,14 +554,24 @@ export const OWN_PICTURE_FACES: Readonly<Record<string, number>> = { S10: 1024 }
 
 /**
  * The least count of samples a film frame is drawn with, by frame range (both ends in it), where a tier's own count
- * is too few (the lead's ruling of Dec 12, 11:22 PM MT). S10 pulls its focus from the glass to the room in it over
- * these frames: the room stands out of focus, and at the preview tier's four samples each shape in it stood four
- * times, one for each point on the lens, where the final tier's 32 draw one soft picture (MEASURED at frame 920 of
- * the preview's size). A tier takes the larger of its own count and the row's (`filmSamples`), so the final tier,
- * over every row, is untouched.
+ * is too few (the lead's ruling of Dec 12, 11:22 PM MT, and decision (647) of Dec 15, 8:44 PM MT). One row, S10
+ * from its first frame, for two causes:
+ *  - From 840 until the ball outgrows the frame, the room behind the ball stands far out of focus under an open
+ *    lens. MEASURED Dec 15 by the film's own driver: the lens is open, 15 mm across, on every frame of S10, and
+ *    until frame 883 the focus stands on the room in the ball (0.33 m off at frame 878), where the room behind the
+ *    ball lies metres off. MEASURED at frame 878 of the preview's size with the real units: an edge of a pale form
+ *    of that room fell in four flat steps over some 30 pixels. REASONED: at the preview tier's four samples each
+ *    shape of that room stood four times, one for each point on the lens, and the bands in the glass are the same
+ *    four pictures, of the glass's face and of the rim of the mirrored room, which lie some 2 cm off the focus.
+ *    That 16 samples make one soft picture of it is NOT MEASURED yet: it is proved at frame 878 at 4, 16 and 32.
+ *  - From 886 the focus is pulled through the glass to the room in it: the room stands out of focus, and at the
+ *    preview tier's four samples each shape in it stood four times, where the final tier's 32 draw one soft
+ *    picture (MEASURED at frame 920 of the preview's size; the ruling of Dec 12).
+ * A tier takes the larger of its own count and the row's (`filmSamples`), so the final tier, over every row, is
+ * untouched.
  */
 export const LEAST_SAMPLES: readonly { shot: string; from: number; to: number; samples: number }[] = [
-  { shot: 'S10', from: 886, to: 930, samples: 16 },
+  { shot: 'S10', from: 840, to: 930, samples: 16 },
 ];
 
 /**

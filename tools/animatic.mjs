@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run animatic -- [--from 0] [--to 59] [--tier look] [--format preview] [--every 1] [--keep] [--loop [--theme scandi]]
+// npm run animatic -- [--from 0] [--to 59] [--tier look] [--format preview] [--look all] [--every 1] [--keep] [--loop [--theme scandi]]
 // The film as a silent animatic: each frame asked from the frame interface of the blockout, one by one, saved as a
 // picture and joined into one file with no sound track (kit/05-ARCHITECTURE.md, Capture). Nothing here runs on a
 // clock: frame N is frame N whenever it is asked, so a range drawn today joins a range drawn tomorrow.
@@ -9,11 +9,14 @@
 //   --stub         a plain box in the place of the interface in the interface shots, to try the capture route
 //   --loop         the card's loop instead of the film: the tree of the first view (or of --theme) turning once
 //                  before a still camera, to out/work/animatic/loop-<from>-<to>.mp4; the range is in loop frames
+//   --look all     the look switches the page is opened with (fraser, a comma list, or all): the real units in place
+//                  of the stand-ins; the file then lies in out/work/animatic-look-<look>/ (tools/lib/film-look.mjs)
 // Writes out/work/animatic/animatic-<from>-<to>.mp4 and a record beside it.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FILM_WINDOW, distRevision, installStubInterface, openCapture, openFilm, saveFrame, root } from './lib/browser.mjs';
+import { animaticFolder, filmQuery } from './lib/film-look.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -28,6 +31,7 @@ let to = Number(arg('to', String(last)));
 const every = Number(arg('every', '1'));
 const tier = arg('tier', 'look');
 const format = arg('format', 'preview');
+const look = arg('look', null);
 const keep = process.argv.includes('--keep');
 // --loop draws the card's loop instead of the film: the tree turning once before a still camera (src/film/loop.ts).
 const isLoop = process.argv.includes('--loop');
@@ -48,7 +52,8 @@ const drawn = [];
 // another shape (the square and tall ones are for stills) is drawn in a window of its own size, with no interface.
 const size = config.formats[format];
 const filmShape = Math.abs(size.width / size.height - FILM_WINDOW.width / FILM_WINDOW.height) < 1e-6;
-const cap = filmShape ? await openFilm({ format, size, query: 'scene=blockout' }) : await openCapture({ query: `format=${format}&scene=blockout` });
+// The look switches the page is opened with (--look); without it the address is as it was (tools/lib/film-look.mjs).
+const cap = filmShape ? await openFilm({ format, size, query: filmQuery(look) }) : await openCapture({ query: `format=${format}&${filmQuery(look)}` });
 let shownOn = 0;
 let dir, name, framesDir, rate = fps;
 try {
@@ -63,7 +68,7 @@ try {
   if (!(Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to >= from && to <= last)) {
     throw new Error(`--from and --to are whole frames from 0 to ${last}, the first not after the last`);
   }
-  dir = join(root, 'out', 'work', 'animatic');
+  dir = join(root, 'out', 'work', animaticFolder(look));
   name = `${isLoop ? 'loop' : 'animatic'}-${String(from).padStart(4, '0')}-${String(to).padStart(4, '0')}${every > 1 ? `-every${every}` : ''}`;
   framesDir = join(dir, `${name}-frames`);
   rmSync(framesDir, { recursive: true, force: true });
@@ -96,6 +101,6 @@ if (ff.status !== 0) {
   process.exit(1);
 }
 if (!keep) rmSync(framesDir, { recursive: true, force: true });
-const record = { at: new Date().toISOString(), revision: distRevision(), interfaceFrames: shownOn, interface: stub ? 'a stand-in box' : 'what the page hands in, if anything', what: isLoop ? 'the loop of the card' : 'the film', out, from, to, every, tier, format, fps: rate, sound: 'none', seconds: (Date.now() - began) / 1000, frames: drawn };
+const record = { at: new Date().toISOString(), revision: distRevision(), ...(look ? { look } : {}), interfaceFrames: shownOn, interface: stub ? 'a stand-in box' : 'what the page hands in, if anything', what: isLoop ? 'the loop of the card' : 'the film', out, from, to, every, tier, format, fps: rate, sound: 'none', seconds: (Date.now() - began) / 1000, frames: drawn };
 writeFileSync(join(dir, `${name}.json`), `${JSON.stringify(record, null, 1)}\n`);
 console.log(`animatic: ${isLoop ? 'the loop, ' : ''}${drawn.length} frames (${from} to ${to}${every > 1 ? `, one in ${every}` : ''}) at ${config.formats[format].width} x ${config.formats[format].height}, ${tier} tier, no sound, in ${record.seconds.toFixed(0)} s: ${out}`);
