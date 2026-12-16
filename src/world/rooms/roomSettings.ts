@@ -656,6 +656,14 @@ export const roomSettings = {
      * window of the rule: a private drawing first (Decision (783)), to be made one with the plan and a new bake if
      * the word goes on. */
     windowNearer: { on: false as boolean, by: 0.21, wideLeft: 0.363, overLeft: 0.111, overRight: 0.225 },
+    /** strandFollow: how far the room's share of the tree's light takes the lit strand's colour, behind a word that
+     * is off (Decision (788), point 3: the film's light show on the fir, lamps out). follow: the power in place of
+     * layers.tree.follow (0.3) while the word is on. Why 0.5: the least round power at which the plain wall beside
+     * the tree reads bluer than grey under the Frost strand (blue over red above 1); at 0.3 the wall kept red over
+     * blue at 1.31 under that strand, so a blue strand laid no blue. The caps stay as they were: no channel above
+     * the strand's own strongest, and no strand lights the room more than warm white does. The level by the frame
+     * (a fade, a twinkle, a chase) is not here: the room takes the strength it is handed, and the scene hands it. */
+    strandFollow: { on: false as boolean, follow: 0.5 },
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */

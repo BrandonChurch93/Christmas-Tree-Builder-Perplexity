@@ -6130,9 +6130,11 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       // does (a cool white, by its blue) is scaled down to warm white's luminance. It is a cap only: no strand
       // gains by it, so a dim strand still dims the room and a plain colour keeps what it had.
       const tree = set.layers.tree;
-      const r = tree.colour[0] * pow(Math.max(0, colour.r) / tree.strand[0], tree.follow);
-      const g = tree.colour[1] * pow(Math.max(0, colour.g) / tree.strand[1], tree.follow);
-      const b = tree.colour[2] * pow(Math.max(0, colour.b) / tree.strand[2], tree.follow);
+      // The power is the settings' own, or strandFollow's while that word is on (a strand's colour followed further).
+      const follow = set.strandFollow.on ? set.strandFollow.follow : tree.follow;
+      const r = tree.colour[0] * pow(Math.max(0, colour.r) / tree.strand[0], follow);
+      const g = tree.colour[1] * pow(Math.max(0, colour.g) / tree.strand[1], follow);
+      const b = tree.colour[2] * pow(Math.max(0, colour.b) / tree.strand[2], follow);
       const most = Math.max(r, g, b);
       const hold = most > 0 ? Math.min(1, Math.max(colour.r, colour.g, colour.b) / most) : 1;
       const shifted = luminance(r, g, b);
