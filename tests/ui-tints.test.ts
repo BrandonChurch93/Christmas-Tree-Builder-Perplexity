@@ -10,8 +10,8 @@ import { colourHex, defaultOrnament, familyOf } from '../src/app/design';
 import { firstView } from '../src/scenes/themes';
 import type { Ctx } from '../src/ui/actions';
 import { stepHtml, type PanelState } from '../src/ui/steps';
-import { TILE_FILE, TILE_FOLDER, TINT_ID, TINT_LIGHT, TINT_MOST, garlandPicture, tileGains, tilePicture, tintFilters, tintOf, type Tints } from '../src/ui/tiles';
-import { GARLAND_TILES, LOOK_TILES, TILES, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type TileRow } from '../src/ui/tiles-list';
+import { TILE_FILE, TILE_FOLDER, TINT_ID, TINT_LIGHT, TINT_MOST, capUnder, garlandPicture, tileGains, tilePicture, tintFilters, tintOf, waistOf, type Tints } from '../src/ui/tiles';
+import { GARLAND_TILES, LOOK_TILES, TILES, TILE_WAISTS, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type TileRow } from '../src/ui/tiles-list';
 import { checkList, garlandName, hash8, slug, tintBy, tintFit, tintRule } from '../tools/ui-tiles-lib.mjs';
 
 const config = raw as unknown as Config;
@@ -153,6 +153,70 @@ describe('the tint of a design\'s picture', () => {
     const on = stepHtml(at('Ornaments', { design: 'Quilted', colour: 'Red' }), ctx, TILES, LOOK_TILES, GARLAND_TILES, { rows: TINTS, rules: TINT_RULES, over: TINT_OVER });
     expect(on).toContain('<svg class="tints"');
     expect([...on.matchAll(/<img [^>]*style="filter:url\(#tint-[0-9]+\)"[^>]*>/g)].length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps the cap out of the tint: with a waist the same file stands once more after the turned one, as drawn, above the waist alone', () => {
+    // The lead's decisions (691), point 4 (a), and (696), point 3. One number a picture: the row its cap ends at.
+    expect(capUnder(64, 256)).toBe(75);
+    expect(capUnder(63, 256)).toBe(75.39);
+    expect(capUnder(57, 256)).toBe(77.73);
+    const quilted = design('Quilted', 'Mirror, Silver');
+    const ask = { design: 'Quilted', finish: 'Mirror', colour: 'Red' };
+    const plain = `<img class="pic" src="${TILE_FOLDER}quilted.0a1b2c3d.webp" alt="" width="256" height="256" loading="lazy" draggable="false">`;
+    const turned = plain.replace('>', ' style="filter:url(#tint-0)">');
+    expect(tilePicture([quilted], ask, 'tint-0', 64)).toBe(turned + plain.replace('>', ' style="clip-path:inset(0 0 75% 0)">'));
+    expect(tilePicture([quilted], ask, 'tint-0', 63)).toBe(turned + plain.replace('>', ' style="clip-path:inset(0 0 75.39% 0)">'));
+    // With no tint the waist does nothing: the picture as drawn, once.
+    expect(tilePicture([quilted], ask, '', 64)).toBe(plain);
+    expect(tilePicture([quilted], ask, 'x', 64)).toBe(plain);
+    // A waist that is no whole row inside the picture: the picture is turned whole, as before the cover.
+    for (const bad of [0, -1, 256, 300, 63.5, Number.NaN, Number.POSITIVE_INFINITY]) expect(tilePicture([quilted], ask, 'tint-0', bad)).toBe(turned);
+    // A row answers for its file alone.
+    const waists = [{ file: 'quilted.0a1b2c3d.webp', waist: 63 }, { file: 'matte.0a1b2c3d.webp', waist: 62 }];
+    expect(waistOf({ ...made, waists }, quilted)).toBe(63);
+    expect(waistOf(made, quilted)).toBe(0);
+    expect(waistOf({ ...made, waists }, design('Ribbed', 'Mirror, Silver', 'Mirror'))).toBe(0);
+
+    // In the step. Quilted and Ribbed are turned by the one tint; Quilted has a waist and Ribbed none; Matte is dark,
+    // is not turned, and so shows no cap of its own though its waist is given.
+    const rows = [quilted, design('Ribbed', 'Mirror, Silver', 'Mirror'), design('Matte', 'Mirror, Navy')];
+    const red = at('Ornaments', { design: 'Quilted', finish: 'Mirror', colour: 'Red' });
+    const html = stepHtml(red, ctx, rows, [], [], { ...made, waists });
+    const imgs = [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+    expect(imgs.filter((i) => i.includes('quilted.'))).toEqual([turned, plain.replace('>', ' style="clip-path:inset(0 0 75.39% 0)">')]);
+    expect(imgs.filter((i) => i.includes('ribbed-mirror.'))).toEqual([turned.replace('quilted.', 'ribbed-mirror.')]);
+    expect(imgs.filter((i) => i.includes('matte.'))).toEqual([plain.replace('quilted.', 'matte.')]);
+    // The cap's showing stands right after its turned picture, and with the caps taken out the markup is that of the tint with no waists, to the byte.
+    expect(html).toContain(turned + plain.replace('>', ' style="clip-path:inset(0 0 75.39% 0)">'));
+    expect(html.replace(/<img [^>]* style="clip-path:inset\(0 0 [0-9.]+% 0\)">/g, '')).toBe(stepHtml(red, ctx, rows, [], [], made));
+    // In the colour the pictures were drawn in nothing is turned, and with the tint off nothing is: no cap stands alone.
+    expect(stepHtml(at('Ornaments', { design: 'Quilted', finish: 'Mirror', colour: 'Silver' }), ctx, rows, [], [], { ...made, waists })).not.toContain('clip-path');
+    expect(stepHtml(red, ctx, rows, [], [], null)).not.toContain('clip-path');
+
+    // The compiled list: one waist for each design's picture and for nothing else, a whole row inside the picture.
+    const designs = TILES.filter((r) => r.design !== '');
+    expect(TILE_WAISTS.map((w) => w.file).sort()).toEqual(designs.map((r) => r.file).sort());
+    for (const w of TILE_WAISTS) {
+      const row = designs.find((r) => r.file === w.file)!;
+      expect(Number.isInteger(w.waist) && w.waist > 0 && w.waist < row.px).toBe(true);
+      // The cap is the picture's upper part: between a sixth and a third of its height.
+      expect(w.waist / row.px).toBeGreaterThan(1 / 6);
+      expect(w.waist / row.px).toBeLessThan(1 / 3);
+    }
+    // The setting is off, so the page as compiled holds no cap's showing in any step or colour: it stands as today.
+    expect(TINT_ON).toBe(false);
+    for (const step of cat.steps) expect(stepHtml(at(step), ctx)).not.toContain('clip-path');
+    for (const colour of [...colours, '#FF4000']) expect(stepHtml(at('Ornaments', { design: 'Quilted', colour }), ctx)).not.toContain('clip-path');
+    // On, with the compiled numbers: every turned picture has its cap right after it, of the same file.
+    const on = stepHtml(at('Ornaments', { design: 'Quilted', colour: 'Red' }), ctx, TILES, LOOK_TILES, GARLAND_TILES, { rows: TINTS, rules: TINT_RULES, over: TINT_OVER, waists: TILE_WAISTS });
+    const turnedOn = [...on.matchAll(/<img [^>]*style="filter:url\(#tint-[0-9]+\)"[^>]*>/g)].length;
+    const pairs = [...on.matchAll(/<img class="pic" src="([^"]+)"[^>]* style="filter:url\(#tint-[0-9]+\)"><img class="pic" src="\1"[^>]* style="clip-path:inset\(0 0 [0-9.]+% 0\)">/g)].length;
+    expect(turnedOn).toBeGreaterThanOrEqual(3);
+    expect(pairs).toBe(turnedOn);
+    expect([...on.matchAll(/clip-path/g)].length).toBe(turnedOn);
+    // The compiled waists go to the page only where the setting is on.
+    const steps = readFileSync(new URL('../src/ui/steps.ts', import.meta.url), 'utf8');
+    expect(steps).toContain('TINT_ON ? { rows: TINTS, rules: TINT_RULES, over: TINT_OVER, waists: TILE_WAISTS } : null');
   });
 
   it('keeps the tint with the picture when the markup is written again, by the page and the style sheet', () => {

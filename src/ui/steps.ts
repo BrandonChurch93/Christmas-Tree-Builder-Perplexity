@@ -10,8 +10,8 @@ import { CANDLE, lightStops, stopOf } from './amount';
 import { bulbArt, strandArt, themeArt } from './art';
 import { baseArt, garlandArt, roomArt, snowArt, speciesArt, topperArt } from './choice-art';
 import { finishArt, ornamentArt } from './ornament-art';
-import { garlandPicture, lookPicture, tileGains, tilePicture, tileRow, tintFilters, type Gains, type Tints } from './tiles';
-import { GARLAND_TILES, LOOK_TILES, TILES, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type LookRow, type TileRow } from './tiles-list';
+import { garlandPicture, lookPicture, tileGains, tilePicture, tileRow, tintFilters, waistOf, type Gains, type Tints } from './tiles';
+import { GARLAND_TILES, LOOK_TILES, TILES, TILE_WAISTS, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type LookRow, type TileRow } from './tiles-list';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -166,7 +166,7 @@ export function nextLabel(step: string, cat: Catalogue): string {
 }
 
 /** The numbers compiled into the page (src/ui/tiles-list.ts), where the tint is on; null where it is off (TINT_ON). */
-const TINT_TABLE: Tints | null = TINT_ON ? { rows: TINTS, rules: TINT_RULES, over: TINT_OVER } : null;
+const TINT_TABLE: Tints | null = TINT_ON ? { rows: TINTS, rules: TINT_RULES, over: TINT_OVER, waists: TILE_WAISTS } : null;
 
 /**
  * The open step's markup. `pictures`: the pictures of the real ornaments that exist (src/ui/tiles-list.ts); with none
@@ -249,7 +249,7 @@ export function stepHtml(
         if (!gains) return tilePicture(pictures, ask);
         let at = turned.findIndex((g) => g[0] === gains[0] && g[1] === gains[1] && g[2] === gains[2]);
         if (at < 0) at = turned.push(gains) - 1;
-        return tilePicture(pictures, ask, `tint-${at}`);
+        return tilePicture(pictures, ask, `tint-${at}`, row && tints ? waistOf(tints, row) : 0);
       };
       return (
         head(s.step, right, fill) +
