@@ -103,7 +103,9 @@ export const RING_IN = 0.16;
 export const RING_FROM = { width: 1, colour: [255, 255, 255, 0.08] } as const;
 export const RING_TO = { width: 2, colour: [217, 174, 106, 1] } as const;
 /** The cards the film's cue can name by id (the lists read in src/film/interfaceCues.ts), by the action their tile holds. */
-export const RING_CARDS: readonly string[] = ['lightColour', 'theme', 'species'];
+export const RING_CARDS: readonly string[] = ['lightColour', 'theme', 'species', 'motion'];
+/** What can bear the ring in the panel: a card, or a name of the motion picker (decision (798), point 5). */
+export const RING_BEARERS = '#panel .tile, #panel .seg.motion button';
 
 /** The live page's `ease`, cubic-bezier(.25, .1, .25, 1): how far a change has come at a share of its time. */
 export function ease(part: number): number {
@@ -284,7 +286,7 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     if (ring) {
       root.style.setProperty('--film-ring-w', `${ring.width}px`);
       root.style.setProperty('--film-ring-c', ring.colour);
-      for (const el of root.querySelectorAll<HTMLElement>('#panel .tile.on')) if (el.dataset.v === ring.id && RING_CARDS.includes(el.dataset.a ?? '')) el.setAttribute('data-land', '');
+      for (const el of root.querySelectorAll<HTMLElement>(RING_BEARERS)) if (el.classList.contains('on') && el.dataset.v === ring.id && RING_CARDS.includes(el.dataset.a ?? '')) el.setAttribute('data-land', '');
     } else {
       root.style.removeProperty('--film-ring-w');
       root.style.removeProperty('--film-ring-c');
@@ -296,7 +298,7 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     let leaves = false;
     if (left && frame.ui?.picked) {
       const picked = frame.ui.picked.id;
-      const tiles = [...root.querySelectorAll<HTMLElement>('#panel .tile')].filter((el) => RING_CARDS.includes(el.dataset.a ?? ''));
+      const tiles = [...root.querySelectorAll<HTMLElement>(RING_BEARERS)].filter((el) => RING_CARDS.includes(el.dataset.a ?? ''));
       const on = tiles.find((el) => el.classList.contains('on') && el.dataset.v === picked);
       for (const el of tiles) {
         if (!on || el.classList.contains('on') || el.dataset.v !== left.id || el.dataset.a !== on.dataset.a) continue;

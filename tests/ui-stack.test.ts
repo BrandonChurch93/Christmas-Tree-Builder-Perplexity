@@ -36,7 +36,7 @@ describe('the free space of a step', () => {
     expect(css).toContain('.fixed{flex:none}');
     expect(css).toContain('.scroll-wrap.stack{flex:0 1 auto}');
     expect(css).toContain('.scroll-wrap.stack + .fixed{flex:1 0 auto}');
-    expect(css.split('.stack').length).toBe(3);
+    expect(css.split('.scroll-wrap.stack').length).toBe(3);
     // In the sheet both are laid out by the sheet's own rules.
     expect(css).toContain('[data-layout="sheet"] .scroll-wrap,[data-layout="sheet"] .scroll,[data-layout="sheet"] .fixed{display:contents}');
   });

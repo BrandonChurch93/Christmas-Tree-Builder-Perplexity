@@ -205,9 +205,10 @@ describe('the picked card\'s ring in the film', () => {
   });
 
   it('is set from the frame: a card is marked while its ring lands and no mark or value is left after', () => {
-    expect(RING_CARDS).toEqual(['lightColour', 'theme', 'species']);
+    expect(RING_CARDS).toEqual(['lightColour', 'theme', 'species', 'motion']);
     expect(css).toContain('#app.film .tile.on[data-land] .ph::after{box-shadow:inset 0 0 0 var(--film-ring-w,2px) var(--film-ring-c,var(--gold))}');
-    expect((css.match(/data-land/g) ?? []).length).toBe(1);
+    // A second rule bears the mark: a pressed motion's name (decision (798), point 5; tests/ui-motion-picker.test.ts).
+    expect((css.match(/data-land/g) ?? []).length).toBe(2);
     expect(film).toContain("for (const el of root.querySelectorAll('[data-land]')) el.removeAttribute('data-land');");
     expect(film).toContain("root.style.removeProperty('--film-ring-w');");
     expect(film).toContain("root.style.removeProperty('--film-ring-c');");
@@ -281,7 +282,7 @@ describe('the card that is left in the film (row 79)', () => {
 
   it('is set from the frame: the card is marked only while it is not on, beside the picked card, and nothing is left after', () => {
     expect(css).toContain('#app.film .tile:not(.on)[data-left] .ph::after{box-shadow:inset 0 0 0 var(--film-left-w,1px) var(--film-left-c,rgba(255,255,255,.08))}');
-    expect((css.match(/data-left/g) ?? []).length).toBe(1);
+    expect((css.match(/data-left/g) ?? []).length).toBe(2);
     expect(film).toContain("for (const el of root.querySelectorAll('[data-left]')) el.removeAttribute('data-left');");
     expect(film).toContain("root.style.removeProperty('--film-left-w');");
     expect(film).toContain("root.style.removeProperty('--film-left-c');");

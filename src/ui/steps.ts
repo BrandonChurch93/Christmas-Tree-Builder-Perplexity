@@ -86,8 +86,8 @@ function tile(name: string, on: boolean, o: TileOptions): string {
 const tiles = (inner: string, cls = '', cols = 3): string => `<div class="tiles ${cls}" style="--cols:${cols}">${inner}</div>`;
 const sub = (text: string, em = '', cls = '', key = ''): string =>
   `<p class="sub ${cls}">${esc(text)}${em || key ? `<em${key ? ` data-em="${key}"` : ''}>${esc(em)}</em>` : ''}</p>`;
-const seg = (a: string, label: string, items: readonly { v: string | number; name: string }[], sel: string | number): string =>
-  `<div class="seg" role="group" aria-label="${esc(label)}">${items
+const seg = (a: string, label: string, items: readonly { v: string | number; name: string }[], sel: string | number, more = ''): string =>
+  `<div class="seg${more ? ` ${more}` : ''}" role="group" aria-label="${esc(label)}">${items
     .map((i) => `<button type="button" class="${i.v === sel ? 'on' : ''}" aria-pressed="${i.v === sel}" data-a="${a}" data-v="${esc(i.v)}">${esc(i.name)}</button>`)
     .join('')}</div>`;
 const slider = (a: string, label: string, value: number, min: number, max: number, step: number, low: string, high: string, says?: string): string => {
@@ -114,6 +114,15 @@ const wrap = (body: string, fixed: string, actions: string, stack = false): stri
   `<div class="scroll-wrap${stack ? ' stack' : ''}"><div class="scroll">${body}</div><div class="sb"><i></i></div></div><div class="fixed">${fixed}</div>${actions}`;
 
 const SURPRISE = { label: copy.panel.surprise, a: 'surprise' } as const;
+
+/**
+ * How the motion picker seats its names (decision (798), point 5): up to four in one row, as it was; more in rows of
+ * three, so five sit three over two and six three over three. The picker seats whatever the list in hand holds.
+ */
+export const MOTION_ROW = 3;
+export function motionSeats(names: number): string {
+  return names > 4 ? 'motion rows' : 'motion';
+}
 
 /** Whether a visitor has chosen a custom light colour: the Custom card is on, or the colour it holds is no longer the one a design is born with. */
 export function customLightChosen(d: Pick<Design, 'lightColour' | 'customLight'>, cat: Catalogue): boolean {
@@ -236,7 +245,7 @@ export function stepHtml(
               2,
             )}</div>`,
           `<div class="grp">${sub(copy.lights.amount, amountText(d), '', 'lights')}${slider('lights', copy.lights.amount, stopOf(lightStops(cat, d.bulb), d.lights), 0, lightStops(cat, d.bulb).length - 1, 1, copy.lights.amountLow, copy.lights.amountHigh, amountText(d))}</div>` +
-            `<div class="grp">${sub(copy.lights.motion)}${seg('motion', copy.lights.motion, cat.lightMotions.map((m) => ({ v: m.id, name: m.name })), d.motion)}</div>`,
+            `<div class="grp">${sub(copy.lights.motion)}${seg('motion', copy.lights.motion, cat.lightMotions.map((m) => ({ v: m.id, name: m.name })), d.motion, motionSeats(cat.lightMotions.length))}</div>`,
           acts(SURPRISE.label, SURPRISE.a, next),
           true,
         )

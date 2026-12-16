@@ -187,6 +187,10 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .seg button{flex:1;height:2.125rem;border-radius:.3125rem;font-size:.8125rem;color:var(--ink-2);letter-spacing:.04em;white-space:nowrap;transition:all .16s ease}
 @media (hover:hover){.seg button:hover{color:var(--ink)}}
 .seg button.on{background:rgba(217,174,106,.18);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(217,174,106,.7)}
+/* The motion picker (decision (798), point 5). Each name is a small card with a card's pale line at rest, and the chosen one bears a chosen colour card's gold line and a fill that reads. More than four names sit in rows of three. */
+.seg.motion button{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.seg.motion button.on{background:rgba(217,174,106,.28);box-shadow:inset 0 0 0 2px var(--gold)}
+.seg.rows{display:grid;grid-template-columns:repeat(3,1fr)}
 .sld{display:flex;align-items:center;gap:.8rem;font-size:.75rem;color:var(--ink-3);letter-spacing:.03em}
 .trk{position:relative;flex:1;height:1.5rem}
 .trk::before{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;border-radius:2px;background:rgba(244,236,221,.17)}
@@ -731,6 +735,9 @@ button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.
 #app.film .tile.on[data-land] .ph::after{box-shadow:inset 0 0 0 var(--film-ring-w,2px) var(--film-ring-c,var(--gold))}
 /* The card that is left gives its ring back over the same .16 s, the same way: marked on those frames only. */
 #app.film .tile:not(.on)[data-left] .ph::after{box-shadow:inset 0 0 0 var(--film-left-w,1px) var(--film-left-c,rgba(255,255,255,.08))}
+/* A pressed motion in the film: the same ring lands on its name and goes back from the name that is left, by the same two marks. */
+#app.film .seg.motion button.on[data-land]{box-shadow:inset 0 0 0 var(--film-ring-w,2px) var(--film-ring-c,var(--gold))}
+#app.film .seg.motion button:not(.on)[data-left]{box-shadow:inset 0 0 0 var(--film-left-w,1px) var(--film-left-c,rgba(255,255,255,.08))}
 #app[data-film="lightsOut"] #panel,#app[data-film="lightsOut"] #marker,#app[data-film="lightsOut"] #hud-tl,#app[data-film="lightsOut"] #hud-bl,#app[data-film="lightsOut"] #hud-br{display:none}
 /* A control drawn alone keeps its own place in the full bar: the others keep their room and are not drawn. */
 #app[data-film="lightsOut"] #hud-tr>:not(#btn-out),#app[data-film="photoButton"] #hud-tr>:not(:last-child){visibility:hidden}
