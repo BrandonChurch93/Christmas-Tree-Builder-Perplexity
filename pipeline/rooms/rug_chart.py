@@ -40,11 +40,14 @@ SEED = 1216
 # S1e, the ground alone and the figure alone, at two places along the band (S1e's light turns the ground violet
 # at the far place and pink at the near one, and the room's light does not): MAUVE, its ground, a dusty plum,
 # and INDIGO, its figure, a dark blue a fifth as light as the ground.
+# The ground's level was fitted last, under the baked light of b21 at the hero lens: with S1e's mottle smoothed
+# by two dots the ground read level with S1e's in light and too blue, so its blue went from 0.225 to 0.178 and
+# its red from 0.24 to 0.26. The figure stays: lifted to the number of S1e's near place it read as blue lines.
 BRICK, NAVY, ROSE, CREAM, GOLD, PLUM, KIN, OLIVE, RUST, DUSTY, SLATE, PALE, MAUVE, MAROON, INDIGO = range(15)
 PALETTE = np.array([
     (0.24, 0.132, 0.091), (0.024, 0.024, 0.042), (0.2, 0.142, 0.146), (0.36, 0.305, 0.24), (0.21, 0.137, 0.07),
     (0.075, 0.042, 0.055), (0.105, 0.042, 0.024), (0.095, 0.075, 0.032), (0.212, 0.118, 0.091),
-    (0.31, 0.251, 0.218), (0.105, 0.098, 0.135), (0.252, 0.216, 0.174), (0.24, 0.19, 0.225), (0.165, 0.072, 0.047),
+    (0.31, 0.251, 0.218), (0.105, 0.098, 0.135), (0.252, 0.216, 0.174), (0.26, 0.19, 0.178), (0.165, 0.072, 0.047),
     (0.038, 0.036, 0.072),
 ])
 FOUNDATION = np.array((0.24, 0.2, 0.165))
