@@ -36,7 +36,8 @@ export interface TimedShot {
   frames: number;
   transition: string;
   look: string[];
-  lens: { focalMm: number; fStop: number; rig: string; verticalFovDeg: number };
+  /** `blur`: the shot's bound on its focus blur, a share of the frame's width, where the cut names one (CutLens). */
+  lens: { focalMm: number; fStop: number; rig: string; verticalFovDeg: number; blur?: number };
   cues: TimedCue[];
 }
 
@@ -119,7 +120,7 @@ export function buildTimeline(file: ShotsFile, config: Pick<Config, 'film' | 'ca
       frames: endFrame - startFrame,
       transition: s.transition,
       look: [...s.look],
-      lens: { focalMm: s.lens.focalMm, fStop: s.lens.fStop, rig: s.lens.rig, verticalFovDeg: verticalFovDeg(s.lens.focalMm, ASPECT) },
+      lens: { focalMm: s.lens.focalMm, fStop: s.lens.fStop, rig: s.lens.rig, verticalFovDeg: verticalFovDeg(s.lens.focalMm, ASPECT), ...(s.lens.blur !== undefined ? { blur: s.lens.blur } : {}) },
       cues: s.cues.map((c, i) => ({ index: i, at: c.at, frame: frameOf(c.at, `${s.code} cue ${i + 1}`), seconds: secondsOf(c.at), do: c.do, expect: c.expect })),
     };
   });

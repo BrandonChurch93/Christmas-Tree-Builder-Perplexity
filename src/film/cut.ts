@@ -1,6 +1,7 @@
 // The cut: the shot list and cue sheet as data, and the checks that keep them on the grid.
 // `npm run measure -- --cut` prints what checkCut returns (kit/07-QUALITY-BAR.md, Machine checks).
 import type { Config } from '../core/config';
+import { BLUR_LEAST, BLUR_MOST } from './lens';
 import {
   type Grid,
   type Position,
@@ -27,6 +28,12 @@ export interface CutCue {
 export interface CutLens {
   focalMm: number;
   fStop: number;
+  /**
+   * The most the shot's focus blur may be, as a share of the frame's width (a radius), inside BLUR_LEAST to
+   * BLUR_MOST: the opening is narrowed until neither a far point nor the shot's own aim is blurred by more
+   * (decision (787), point 4). Left out: the opening is the lens's own.
+   */
+  blur?: number;
   /** The grip in a word or two: Slider, Crane, Dolly, Locked. */
   rig: string;
   move: string;
@@ -388,6 +395,7 @@ export function checkCut(shots: ShotsFile, sheet: CueSheet, film: FilmConfig, dr
       }
       if (!(l.focalMm >= 12 && l.focalMm <= 200)) p.push(`${s.code} focal length ${l.focalMm} mm is outside 12 to 200`);
       if (!(l.fStop >= 1 && l.fStop <= 22)) p.push(`${s.code} f-stop ${l.fStop} is outside 1 to 22`);
+      if (l.blur !== undefined && !(l.blur >= BLUR_LEAST && l.blur <= BLUR_MOST)) p.push(`${s.code} blur ${l.blur} is outside ${BLUR_LEAST} to ${BLUR_MOST}`);
       for (const key of ['rig', 'move', 'framing', 'focus'] as const) if (!l[key]) p.push(`${s.code} lens plan has no ${key}`);
     }
     add('camera plan', p, `every shot has a lens, a move, a framing and a focus (cut/SHOTS.md)`);

@@ -40,7 +40,10 @@ describe('the film cameras', () => {
       // to the frame before the card is whole) the lens is still the photo's, S20's.
       const lens = s.code === 'S21' && f < cardWhole ? shot('S20').lens : s.lens;
       expect(c.fov).toBeCloseTo(verticalFovDeg(lens.focalMm, 16 / 9), 9);
-      expect(c.aperture).toBeCloseTo(lens.focalMm / lens.fStop / 2000, 12);
+      // The opening is the lens's own, but in a shot the cut bounds the focus blur of (CutLens.blur): no wider there.
+      if (lens.blur === undefined) expect(c.aperture).toBeCloseTo(lens.focalMm / lens.fStop / 2000, 12);
+      else expect(c.aperture).toBeLessThanOrEqual(lens.focalMm / lens.fStop / 2000);
+      expect(c.aperture).toBeGreaterThan(0);
       expect(c.focus).toBeGreaterThan(0);
       expect(d(c.position, c.target)).toBeGreaterThan(0.01);
       // No camera goes under the floor.

@@ -73,11 +73,28 @@ describe('the words of the address', () => {
 });
 
 describe('without the word', () => {
-  it('names no bound, and the openings and the samples of the frames are the shots own', async () => {
+  it('bounds each close shot by its own share in the cut and gives its final frames every lens point', async () => {
     const { api, asked } = open('?mode=capture&scene=blockout&look=all&fps=60');
     expect(filmBlur()).toBeNull();
     expect((api.info() as unknown as { lens?: unknown }).lens).toBeUndefined();
-    for (const n of [...CLOSE, ...WIDE]) {
+    // Decision (787), point 4: a spray of needles 0.0167, one object 0.03; the end card's large discs are its own.
+    expect(Object.fromEntries(tl.shots.filter((s) => s.lens.blur !== undefined).map((s) => [s.code, s.lens.blur]))).toEqual({ S01: 0.0167, S04: 0.03, S06: 0.03, S10: 0.03, S16: 0.0167, S18: 0.0167 });
+    expect(LENS_TAPS).toBe(256);
+    for (const n of CLOSE) {
+      const most = tl.shots.find((s) => n >= s.startFrame && n < s.endFrame)!.lens.blur!;
+      asked.length = 0;
+      await api.frame(2 * n, 'final');
+      const a = asked[0]!;
+      expect(a.aperture, `frame ${n}`).toBeLessThan(open0(n));
+      expect(a.aperture / a.focus / (2 * ASPECT * Math.tan((a.fov * Math.PI) / 360)), `frame ${n}`).toBeLessThanOrEqual(most + 1e-12);
+      expect(a.samples, `frame ${n}`).toBe(LENS_TAPS);
+      // The preview tier keeps its own samples under the same opening; the look tier its one.
+      asked.length = 0;
+      await api.frame(2 * n, 'preview');
+      expect(asked[0]!.aperture, `frame ${n}, preview`).toBe(a.aperture);
+      expect(asked[0]!.samples, `frame ${n}, preview`).toBe(filmSamples(config.tiers.preview.samples, n));
+    }
+    for (const n of WIDE) {
       asked.length = 0;
       await api.frame(2 * n, 'final');
       expect(asked[0]!.samples, `frame ${n}`).toBe(filmSamples(config.tiers.final.samples, n));
@@ -133,12 +150,14 @@ describe('under blur', () => {
     expect(blurShare(boundedAperture(a, 0.3, 0.3, fov, ASPECT, 1 / 60), 0.3, 0.3, fov, ASPECT)).toBeCloseTo(1 / 60, 12);
     // The focus far behind the subject (a rack): the subject's own blur is bounded too.
     expect(blurShare(boundedAperture(a, 3, 0.12, fov, ASPECT, 1 / 60), 3, 0.12, fov, ASPECT)).toBeCloseTo(1 / 60, 12);
-    // Points no further apart than 5 pixels of 1920: a sixtieth of the width asks 129, held to the taps.
-    expect(LENS_APART).toBe(5 / 1920);
-    expect(lensSamples(1 / 60, 1024)).toBe(129);
+    // Points no further apart than 3.5 pixels of 1920: a sixtieth of the width asks 263, held to the taps.
+    expect(LENS_APART).toBe(3.5 / 1920);
+    expect(lensSamples(1 / 60, 1024)).toBe(263);
     expect(lensSamples(1 / 60, 128)).toBe(128);
-    expect(lensSamples(1 / 120, 1024)).toBe(33);
-    expect(lensSamples(0.0014, 1024)).toBe(1);
+    expect(lensSamples(0.0167, LENS_TAPS)).toBe(256);
+    expect(lensSamples(0.03, LENS_TAPS)).toBe(256);
+    expect(lensSamples(1 / 120, 1024)).toBe(66);
+    expect(lensSamples(0.0009, 1024)).toBe(1);
     expect(lensSamples(0, 128)).toBe(1);
   });
 });

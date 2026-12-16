@@ -23,7 +23,7 @@ import type { ShotsFile } from '../film/cut';
 import { buildTimeline, filmOutline, momentAt, shotAtFrame } from '../film/timeline';
 import { filmSamples } from '../film/looks';
 import { cameraLensPoints } from '../film/cameras';
-import { filmLensFromAddress, setFilmBlur } from '../film/lens';
+import { LENS_TAPS, filmLensFromAddress, setFilmBlur } from '../film/lens';
 import { filmRun, runFrame, type FilmRun } from '../film/play';
 import { createFilmDriver, shownDesign, type FilmFrame } from '../scenes/filmDriver';
 import type { InterfaceState } from '../film/interfaceCues';
@@ -251,8 +251,9 @@ export function installApi(parts: ApiParts): CtbApi {
   const film = config.film;
   // The rate the film's frames are drawn at: the grid's own, or under the address's word a whole multiple of it.
   const rate = filmRateFromAddress(parts.search ?? (typeof location === 'undefined' ? '' : location.search), film.fps);
-  // The film's lens by the address (filmLensFromAddress, decision (784), point 3): under `blur` the film's opening is
-  // bounded and a frame takes the lens points its blur needs, up to `taps`. No word: no bound, as it always was.
+  // The film's lens by the address (filmLensFromAddress): `blur` puts one bound over every shot's opening in place of
+  // the shot's own in the cut, and `taps` beside it names the most lens points of a frame. No word: each shot's own
+  // bound and LENS_TAPS (decisions (784) point 3 and (787) point 4).
   const lens = filmLensFromAddress(parts.search ?? (typeof location === 'undefined' ? '' : location.search));
   setFilmBlur(lens.blur);
   // The cut, on the grid. A cut that does not fit the film fails here, at startup, not in a render.
@@ -631,9 +632,11 @@ export function installApi(parts: ApiParts): CtbApi {
       }
       // A frame the film asks more samples for than this tier's own takes them (LEAST_SAMPLES, src/film/looks.ts).
       const gridSeconds = grid / film.fps;
-      // Under the address's `blur` a frame of more than one sample takes the lens points its focus blur needs, by
-      // the camera of its frame of the grid (cameraLensPoints); with no such word, none more.
-      const lensPoints = lens.blur !== null && lens.taps !== null && driver && config.tiers[tier].samples > 1 ? cameraLensPoints(driver(gridSeconds).camera, lens.taps) : 0;
+      // A frame of the final tier takes the lens points its focus blur needs, by the camera of its frame of the grid
+      // (cameraLensPoints), so that the blur is a blur and not the scene so many times over. Under the address's
+      // `blur` every tier of more than one sample does, for a trial at a smaller cost.
+      const lensTier = lens.blur !== null ? config.tiers[tier].samples > 1 : tier === 'final';
+      const lensPoints = driver && lensTier ? cameraLensPoints(driver(gridSeconds).camera, lens.taps ?? LENS_TAPS) : 0;
       const out = draw(seconds, shutter, Math.max(filmSamples(config.tiers[tier].samples, grid), samples ?? 0, lensPoints), grain);
       // In an interface shot the scene is told the size of the picture in CSS pixels before the interface is drawn, so
       // the interface can ask where an ornament stands in it (`place`). The window of before comes back with the next

@@ -37,25 +37,30 @@ export function ownFaceShare(far: number, radius: number, fovDeg: number, height
 // many copies of the scene, one from each of its points on the lens. A copy is sharp, so a blur many times wider
 // than the copies stand apart is no blur: it is the scene drawn that many times over, as streaks, hatching and a
 // lattice of dots (a 100 mm lens at f/2.8, 12 cm from the needles, throws a far bulb over a disc a quarter of the
-// frame wide, and 32 copies of it stand 65 pixels apart at 1920). Under the address's word `blur` the film's
-// opening is bounded so that neither a far point nor the shot's own subject is blurred by more than that share of
-// the frame's width (a radius), and a frame takes as many lens points as stand no further apart than LENS_APART
-// (lensSamples), up to the address's `taps`. No word named: null, no bound, every camera and every frame's samples
-// are as they were, to the number (tests/film-lens.test.ts).
+// frame wide, and 32 copies of it stand 65 pixels apart at 1920). So a close shot's opening is bounded: neither a
+// far point nor the shot's own subject is blurred by more than a share of the frame's width (a radius), and a frame
+// of the final tier takes as many lens points as stand no further apart than LENS_APART (lensSamples), up to
+// LENS_TAPS. The share is the shot's own in the cut (CutLens.blur, inside BLUR_LEAST to BLUR_MOST: decision (787),
+// point 4); a shot the cut gives none keeps its lens's opening. The address's word `blur` puts one share over every
+// shot instead, for a trial (0 takes the focus blur away), and `taps` beside it the most points.
 let blurMost: number | null = null;
 
-/** How far apart a frame's lens points may stand in the picture, as a share of the frame's width: 5 pixels of 1920. */
-export const LENS_APART = 5 / 1920;
+/** The least and the most share of the frame's width a shot's blur may be bounded to in the cut. */
+export const BLUR_LEAST = 0.0167;
+export const BLUR_MOST = 0.03;
 
-/** The most lens points a frame takes when the address names a blur and no `taps`. */
-export const LENS_TAPS = 128;
+/** How far apart a frame's lens points may stand in the picture, as a share of the frame's width: 3.5 pixels of 1920. */
+export const LENS_APART = 3.5 / 1920;
 
-/** Sets the film's bound on its focus blur by hand, a share of the frame's width; null takes the bound away. */
+/** The most lens points a frame takes, when the address names no `taps`: every bounded close shot takes them all. */
+export const LENS_TAPS = 256;
+
+/** Sets one bound over every shot's focus blur by hand, a share of the frame's width; null gives each shot its own again. */
 export function setFilmBlur(share: number | null): void {
   blurMost = share !== null && Number.isFinite(share) && share >= 0 ? share : null;
 }
 
-/** The film's bound on its focus blur, a share of the frame's width (a radius); null when there is none. */
+/** The one bound over every shot's focus blur, a share of the frame's width (a radius); null when each shot has its own. */
 export function filmBlur(): number | null {
   return blurMost;
 }

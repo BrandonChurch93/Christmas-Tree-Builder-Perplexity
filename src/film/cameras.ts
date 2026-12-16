@@ -3,7 +3,7 @@
 // for alone, in any order, and comes out the same on every run. The lens of each shot is read from the timeline
 // (cut/shots.json); the moves follow the shot sheet and Film Draft 02.
 import * as exact from '../core/exact';
-import { apertureDiameterMm, blurShare, boundedAperture, lensSamples, verticalFovDeg } from './lens';
+import { apertureDiameterMm, blurShare, boundedAperture, filmBlur, lensSamples, verticalFovDeg } from './lens';
 import { type TimedShot, type Timeline, shotAtFrame } from './timeline';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -238,10 +238,11 @@ function cueAt(shot: TimedShot, index: number, fps: number): number {
  * whole of the photo's camera, and its own lens from the frame the card is whole (CARD_LANDS_BEATS).
  */
 export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmSubjects): FilmCamera {
-  // The opening under the film's bound on its focus blur (src/film/lens.ts; decision (784), point 3): with no bound
-  // named the camera is the open one, the same object.
+  // The opening under the bound on the shot's focus blur (src/film/lens.ts; decisions (784) point 3 and (787) point
+  // 4): the share the cut gives the shot, or the address's word `blur` over every shot. A shot with neither keeps the
+  // open camera, the same object.
   const cam = openCamera(timeline, shot, local, s);
-  const aperture = boundedAperture(cam.aperture, cam.focus, dist(cam.position, cam.target), cam.fov, ASPECT);
+  const aperture = boundedAperture(cam.aperture, cam.focus, dist(cam.position, cam.target), cam.fov, ASPECT, filmBlur() ?? shot.lens.blur ?? null);
   return aperture === cam.aperture ? cam : { ...cam, aperture };
 }
 

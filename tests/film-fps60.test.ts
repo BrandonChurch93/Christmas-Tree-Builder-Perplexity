@@ -11,7 +11,9 @@ import type { FrameRequest, FrameSource, Renderer } from '../src/core/renderer';
 import { filmRateFromAddress, installApi, type CtbApi, type FilmInterface } from '../src/capture/api';
 import type { ShotsFile } from '../src/film/cut';
 import { LEAST_SAMPLES, filmSamples } from '../src/film/looks';
-import { frameOfTime } from '../src/film/cameras';
+import { cameraLensPoints, frameOfTime } from '../src/film/cameras';
+import { LENS_TAPS } from '../src/film/lens';
+import { createFilmDriver } from '../src/scenes/filmDriver';
 import { buildTimeline, shotAtFrame } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
 import { firstView } from '../src/scenes/themes';
@@ -20,6 +22,11 @@ const config = raw as unknown as Config;
 const film = config.film;
 const first = firstView(config.catalogue, config.defaults, config.seed);
 const tl = buildTimeline(shots as unknown as ShotsFile, config);
+// The samples of a grid frame at a tier: the tier's own or the film's least for the frame, and at the final tier no
+// fewer than the lens points its camera's focus blur needs (decision (787), point 4; tests/film-lens.test.ts).
+const lensDriver = createFilmDriver(config, tl);
+const samplesOf = (n: number, tier: 'look' | 'preview' | 'final'): number =>
+  Math.max(filmSamples(config.tiers[tier].samples, n), tier === 'final' ? cameraLensPoints(lensDriver(n / 30).camera, LENS_TAPS) : 0);
 
 // `shot`: the shot the film's driver, its looks and its interface cues draw a time in, by the line they all read it by
 // (shotAtFrame(timeline, frameOfTime(timeline, seconds)): src/scenes/filmDriver.ts, src/film/looks.ts, src/film/interfaceCues.ts).
@@ -83,7 +90,7 @@ describe('the word of the address', () => {
 
 describe('without the word', () => {
   // What the frame interface asked the renderer for before the word was there, written out here and not read from the code.
-  const before = (n: number, tier: 'look' | 'preview' | 'final'): Omit<Asked, 'shot' | 'position'> => ({ time: n / 30, shutter: 180 / 360 / 30, samples: filmSamples(config.tiers[tier].samples, n), frameIndex: n });
+  const before = (n: number, tier: 'look' | 'preview' | 'final'): Omit<Asked, 'shot' | 'position'> => ({ time: n / 30, shutter: 180 / 360 / 30, samples: samplesOf(n, tier), frameIndex: n });
 
   it('holds the config the numbers above are written from', () => {
     expect([film.fps, film.frames, film.shutterDegrees]).toEqual([30, 2040, 180]);
@@ -138,7 +145,7 @@ describe('under fps=60', () => {
       for (const n of ACROSS) {
         asked.length = 0;
         await api.frame(2 * n, tier);
-        expect(asked[0]!, `frame ${2 * n}, ${tier}`).toMatchObject({ time: n / 30, shutter: 1 / 120, samples: filmSamples(config.tiers[tier].samples, n), frameIndex: n });
+        expect(asked[0]!, `frame ${2 * n}, ${tier}`).toMatchObject({ time: n / 30, shutter: 1 / 120, samples: samplesOf(n, tier), frameIndex: n });
       }
     }
   });
@@ -154,7 +161,7 @@ describe('under fps=60', () => {
       expect(a.time).toBeGreaterThan(n / 30);
       expect(a.time).toBeLessThan((n + 1) / 30);
       expect(a.shutter).toBe(1 / 120);
-      expect(a.samples).toBe(filmSamples(config.tiers.final.samples, n));
+      expect(a.samples).toBe(samplesOf(n, 'final'));
       expect(a.frameIndex).toBe(film.frames + n);
       expect(a.frameIndex).toBeGreaterThanOrEqual(film.frames);
       expect(a.shot).toBe(tl.shots.find((s) => n >= s.startFrame && n < s.endFrame)!.code);

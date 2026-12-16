@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "976025a3454d95aab109c929c717fab24b7e91918101945e2b6563e6b6b6b050",
+   "standInHash": "c73b89d4ffe25340677bc81ceb048af52d72c423bf1683eb40a68dd4f45141f8",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -1414,7 +1414,7 @@
    "files": [
     "src/film/timeline.ts"
    ],
-   "standInHash": "bc8f546959ae3f8c7e2d5f679c059889500a27fb5da0d28053114a38f7585ab1",
+   "standInHash": "caa1cf8ba7e69c9251bc4804bd5d696d87754429a545eaf2e2ef577e9dd4a076",
    "note": "On the grid of Film Draft 02 until a track exists."
   },
   {
@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "7fef8c94e691d612b579ef55628d9a770228b068f10ced042c7557e3a2bba588",
+   "standInHash": "da43feedba27c082271b396c1d78a70ca7632b0127d69e129b12f3572d4d6089",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
