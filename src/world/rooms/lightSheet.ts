@@ -27,16 +27,6 @@ export interface LightSheet {
   readonly regions: LightRegion[];
 }
 
-/**
- * STOPGAP, struck at the next bake: the armchair's box as the shipped sheets were baked, its height in metres.
- * The bake had the box 0.80 m high; the plan now draws it 0.91 m high (row 124: the chair's back went up), on the
- * same floor and with the same length and width. Until a new bake the sheet and its key read the chair's box no
- * higher than this, so every piece lies where the bake laid it; what of the chair stands over 0.80 m takes the
- * light of the top row of each side's piece. At the next bake, for whatever reason it comes, the box bakes at
- * the plan's height and this constant goes (tests/room-light.test.ts fails on the day the two are equal).
- */
-export const CHAIR_BAKED_HEIGHT = 0.8;
-
 /** The gap between two pieces on the sheet, metres: wide enough that one never bleeds into the next. */
 export const SHEET_GAP = 0.12;
 
@@ -57,7 +47,6 @@ export function lightSheet(plan: RoomPlan, cloth: DrapeSettings = roomSettings.l
   const mouth = box('firebox');
   // The armchair's box takes the room's light on its top and its four sides, so the chair is lit at its place.
   const chair = box('armchair') ?? { lo: [0.1, 0, D - 0.3] as V3, hi: [0.3, 0.2, D - 0.1] as V3 };
-  chair.hi[1] = Math.min(chair.hi[1], chair.lo[1] + CHAIR_BAKED_HEIGHT);
   const cs: V3 = [chair.hi[0] - chair.lo[0], chair.hi[1] - chair.lo[1], chair.hi[2] - chair.lo[2]];
   const hole = (wall: 'back' | 'left' | 'right'): [number, number, number, number][] =>
     plan.openings.filter((o) => o.wall === wall).map((o) => [o.from, o.to, o.sill, o.head]);
@@ -128,20 +117,16 @@ export function lightSheet(plan: RoomPlan, cloth: DrapeSettings = roomSettings.l
 }
 
 /** A short key of everything the sheet depends on: the page reads baked light only when its plan has this key. */
-/** asBaked false gives the key of the plan as it is drawn, with the chair's box at the plan's own height: the
- * page never reads it, a test does, to say how far the plan stands from the bake. */
-export function lightKey(plan: RoomPlan, cloth: DrapeSettings = roomSettings.living.curtain, asBaked = true): string {
+export function lightKey(plan: RoomPlan, cloth: DrapeSettings = roomSettings.living.curtain): string {
   const n = (v: number): string => v.toFixed(3);
+  // The armchair stands in the bake as it is drawn, not as the plan's box (bake b23), so its outline is in the key:
+  // its own size, its turn, its place in the box and its feet's height.
+  const chair = roomSettings.living.armchair;
   return [
     plan.tree.map(n).join(','),
-    ...plan.boxes.filter((b) => !b.flat && b.name !== 'snowfall' && b.name !== 'fire').map((b) => {
-      // The chair's box as the sheet reads it (CHAIR_BAKED_HEIGHT): standing on the same floor, no higher than baked.
-      const tall = asBaked && b.name === 'armchair' ? Math.min(b.size[1], CHAIR_BAKED_HEIGHT) : b.size[1];
-      const size = [b.size[0], tall, b.size[2]];
-      const at = [b.at[0], b.at[1] - b.size[1] / 2 + tall / 2, b.at[2]];
-      return `${b.name}:${size.map(n).join(',')}@${at.map(n).join(',')}`;
-    }),
+    ...plan.boxes.filter((b) => !b.flat && b.name !== 'snowfall' && b.name !== 'fire').map((b) => `${b.name}:${b.size.map(n).join(',')}@${b.at.map(n).join(',')}`),
     ...plan.openings.map((o) => `${o.name}:${o.wall}:${[o.from, o.to, o.sill, o.head].map(n).join(',')}`),
     ...drapesOf(plan, cloth).map((d) => `drape:${d.wall}:${[d.from, d.to, d.bottom, d.top, cloth.proud[0], drapeDeep(plan, cloth, d.wall, d.from), drapeDeep(plan, cloth, d.wall, d.to)].map(n).join(',')}`),
+    ...(plan.boxes.some((x) => x.name === 'armchair') ? [`armchair as drawn:${[chair.own[0], chair.own[1], chair.turn, chair.place[0], chair.place[1], chair.foot].map(n).join(',')}`] : []),
   ].join('|');
 }

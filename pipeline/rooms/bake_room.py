@@ -3,14 +3,18 @@
 # dark. The room is the plan's own boxes; the sheet's layout is the app's own (tools/room-bake.mjs writes room.json).
 # Each emitter is white, so the page can colour and dim its layer; the lamps keep their own colours.
 # The layers: fire, tree, window, and each lamp by itself (lamp0, lamp1, and lampx for the unseen half's own).
-# Run: blender -b --factory-startup --python pipeline/rooms/bake_room.py -- <room.json> <out dir> <size px> <samples> <layers>
+# Run: blender -b --factory-startup --python pipeline/rooms/bake_room.py -- <room.json> <out dir> <size px> <samples> <layers> [adaptive]
 # The same command gives the same bytes (seed 0, CPU). The float sheets it writes are masters and are not committed.
+# The sixth word is the adaptive sampling: "off" bakes every texel with the whole count of samples; a number is the
+# noise threshold at which a texel may stop early. With no sixth word the baker's own setting stands, as in every
+# bake up to b21: adaptive sampling on at threshold 0.01, so that the samples are a cap and not a count.
 import bpy, bmesh, sys, time, json, os, hashlib
 import numpy as np
 
 args = sys.argv[sys.argv.index("--") + 1:]
 room = json.load(open(args[0]))
 out, size, samples, layers = args[1], int(args[2]), int(args[3]), args[4].split(",")
+adaptive = args[5] if len(args) > 5 else None
 os.makedirs(out, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -18,6 +22,11 @@ scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
 scene.cycles.samples = samples
+if adaptive == "off":
+    scene.cycles.use_adaptive_sampling = False
+elif adaptive is not None:
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = float(adaptive)
 scene.cycles.use_denoising = False
 scene.cycles.seed = 0
 scene.cycles.use_animated_seed = False
@@ -88,10 +97,17 @@ LINEN = (0.42, 0.375, 0.325)
 IN = 0.004
 
 # The sheet: every piece a flat face a hair inside the room, cut round its holes, with its place on the sheet.
-bm = bmesh.new()
-uv = bm.loops.layers.uv.new("sheet")
+# Where the room file holds the armchair as drawn (bake b23), the chair's five pieces are a mesh of their own, the
+# planes of the plan's box round the drawn chair: they take the light that arrives there and stand in no ray's way,
+# so they shade neither the floor nor the chair inside them.
+as_drawn = room.get("chair")
+bm_room = bmesh.new()
+bm_chair = bmesh.new()
+uv_room = bm_room.loops.layers.uv.new("sheet")
+uv_chair = bm_chair.loops.layers.uv.new("sheet")
 mats = []
 for i, g in enumerate(room["sheet"]["regions"]):
+    bm, uv = (bm_chair, uv_chair) if as_drawn and g["name"].startswith("chair ") else (bm_room, uv_room)
     mats.append(material("sheet " + g["name"], LINEN if g["name"].startswith("drape") else COLOUR.get(g["name"], STONE)))
     lu = sum(c * c for c in g["u"]) ** 0.5
     lv = sum(c * c for c in g["v"]) ** 0.5
@@ -122,13 +138,27 @@ for i, g in enumerate(room["sheet"]["regions"]):
         place = {v: t for v, t in vs}
         for loop in f.loops:
             loop[uv].uv = place[loop.vert]
-me = bpy.data.meshes.new("sheet")
-bm.to_mesh(me)
-bm.free()
-sheet = bpy.data.objects.new("sheet", me)
-scene.collection.objects.link(sheet)
-for m in mats:
-    me.materials.append(m)
+def sheet_of(label, bm):
+    me = bpy.data.meshes.new(label)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(label, me)
+    scene.collection.objects.link(ob)
+    for m in mats:
+        me.materials.append(m)
+    return ob
+
+sheet = sheet_of("sheet", bm_room)
+chair_sheet = None
+if as_drawn:
+    chair_sheet = sheet_of("sheet of the chair", bm_chair)
+    chair_sheet.visible_diffuse = False
+    chair_sheet.visible_glossy = False
+    chair_sheet.visible_transmission = False
+    chair_sheet.visible_volume_scatter = False
+    chair_sheet.visible_shadow = False
+else:
+    bm_chair.free()
 
 def span(name):
     b = next((x for x in room["boxes"] if x["name"] == name), None)
@@ -169,10 +199,29 @@ TONE = {"mantel": (0.2, 0.12, 0.07), "armchair": (0.15, 0.07, 0.04), "wood stack
 for b in room["boxes"]:
     if b["name"] in ("hearth", "firebox", "hearth slab"):
         continue
+    if b["name"] == "armchair" and as_drawn:
+        continue
     lo, hi = span(b["name"])
     lo = [lo[0] + IN, lo[1] + IN, lo[2] + IN]
     hi = [hi[0] - IN, hi[1] - IN, hi[2] - IN]
     boxes(b["name"], [(lo, hi)], material(b["name"], TONE.get(b["name"], (0.03, 0.028, 0.026))))
+
+# The armchair as the page draws it: its feet, its leather and its throw, each a mesh of the drawn triangles, in
+# the tone the box had (the leather), the dark of the other things (the feet) and the wool's own colour (the throw).
+def drawn(label, flat, mat):
+    pts = [at(flat[i:i + 3]) for i in range(0, len(flat), 3)]
+    me = bpy.data.meshes.new(label)
+    me.from_pydata(pts, [], [(i, i + 1, i + 2) for i in range(0, len(pts), 3)])
+    me.update()
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(label, me)
+    scene.collection.objects.link(ob)
+    return ob
+
+if as_drawn:
+    drawn("armchair leather", as_drawn["leather"], material("armchair", TONE["armchair"]))
+    drawn("armchair feet", as_drawn["feet"], material("armchair feet", (0.03, 0.028, 0.026)))
+    drawn("armchair throw", as_drawn["throw"], material("armchair throw", tuple(as_drawn["throwColour"])))
 
 # The drapes, where the room has them: slices of cloth that stand off the wall as far as their folds do.
 if room.get("drapes"):
@@ -303,11 +352,17 @@ if room.get("fire"):
     fire_notes = {"strength_before": ON["fire"], "area_before_m2": area_before, "area_now_m2": area_now, "strength_now": ON["fire"] * area_before / area_now}
     ON["fire"] = fire_notes["strength_now"]
     print("FIRE", json.dumps(fire_notes), flush=True)
+res_chair = {"triangles": {k: len(as_drawn[k]) // 9 for k in ("feet", "leather", "throw")}} if as_drawn else None
 res = {"blender": bpy.app.version_string, "size": size, "samples": samples, "seed": 0, "threads": scene.render.threads, "key": room["key"], "layers": {}}
+res["adaptive"] = {"on": bool(scene.cycles.use_adaptive_sampling), "threshold": float(scene.cycles.adaptive_threshold), "least": int(scene.cycles.adaptive_min_samples), "word": adaptive}
 if fire_notes:
     res["fire"] = fire_notes
+if res_chair:
+    res["chair"] = res_chair
 bpy.ops.object.select_all(action="DESELECT")
 sheet.select_set(True)
+if chair_sheet:
+    chair_sheet.select_set(True)
 bpy.context.view_layer.objects.active = sheet
 for name in layers:
     # A layer named with "-direct" after it (tree-direct, window-direct) is the same layer with the light that comes
