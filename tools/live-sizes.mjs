@@ -201,7 +201,7 @@ let passed = 0, total = 0;
 for (const size of sizes) {
   const pass = ['--size', size.name];
   const how = { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, CTB_LIVE_URL: address } };
-  const run = lockable ? spawnSync('flock', ['-w', '1500', BROWSER_LOCK, process.execPath, self, ...pass], how) : spawnSync(process.execPath, [self, ...pass], how);
+  const run = lockable ? spawnSync('flock', ['-o', '-w', '1500', BROWSER_LOCK, process.execPath, self, ...pass], how) : spawnSync(process.execPath, [self, ...pass], how);
   const told = run.stdout?.split('\n').find((l) => l.startsWith('RESULT '));
   const result = told ? JSON.parse(told.slice(7)) : { lines: [['the walk ran to its end', false, withoutAddresses(`${run.stderr || run.stdout || run.error || 'no word from it'}`).slice(0, 400)]], seconds: null };
   record.sizes[size.name] = { window: [size.width, size.height], picture: `out/work/live/${size.name}.png`, secondsToFirstView: result.seconds, lines: result.lines.map(([what, pass, said]) => ({ what, pass, said })) };

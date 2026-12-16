@@ -82,7 +82,7 @@ describe('the tool that tries a look word in one state', () => {
     expect(text).toContain('const LIMIT = 225;');
     expect(text).toContain('const END = 236;');
     expect(text).toContain("process.env.CTB_BROWSER_LOCK ?? '/tmp/ctb-browser.lock'");
-    expect(text).toContain("['flock', '-w', wait, lock, ...own]");
+    expect(text).toContain("['flock', '-o', '-w', wait, lock, ...own]");
     // The browser's library is read in the sitting alone, never for the plan.
     expect(text).not.toMatch(/^import .*lib\/browser\.mjs/m);
     expect(text).toContain("await import('./lib/browser.mjs')");

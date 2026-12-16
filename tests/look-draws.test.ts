@@ -59,7 +59,7 @@ describe('the tool that reads the live page\'s draw calls at a view', () => {
     expect(text).toContain('const LIMIT = 225;');
     expect(text).toContain('const END = 236;');
     expect(text).toContain("process.env.CTB_BROWSER_LOCK ?? '/tmp/ctb-browser.lock'");
-    expect(text).toContain("['flock', '-w', wait, lock, ...own]");
+    expect(text).toContain("['flock', '-o', '-w', wait, lock, ...own]");
   });
 
   it('judges a record by the budget\'s own rule: the heaviest main picture and the heaviest face together', () => {
