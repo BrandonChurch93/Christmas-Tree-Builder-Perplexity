@@ -151,11 +151,11 @@ describe('the preloader that stands in index.html', () => {
       expect(stoodHtml()).toContain(`<template id="strand-${kind}" data-w="${width}" data-h="${height}">${s.html}</template>`);
     }
     // Decision (812), 3 (a): the lit bulbs breathe by the style sheet alone, so a long wait at one number does not
-    // read as a page that hangs. Nothing else in the standing form is animated: no unlit bulb, not the string, not
+    // read as a page that hangs. Nothing else in the standing form is animated but the unlit glass (below): not the string, not
     // the star, not the preloader itself. Four beats are spread over the string; under reduced motion all is still.
     expect(css).not.toMatch(/#loader[^{]*\{[^}]*animation:/);
     const moved = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]*\.(?:bulb|strand|star)[^{}]*)\{[^}]*animation[^}]*\}/g)].map((m) => m[1]!.trim());
-    expect(moved).toEqual(['.bulb.on i', '.bulb.on:nth-child(4n+1) i', '.bulb.on:nth-child(4n+2) i', '.bulb.on:nth-child(4n+3) i', '.bulb.on i', '.bulb:first-of-type i', '.bulb:first-of-type i']);
+    expect(moved).toEqual(['.bulb.on i', '.bulb.on:nth-child(4n+1) i', '.bulb.on:nth-child(4n+2) i', '.bulb.on:nth-child(4n+3) i', '.bulb.on i', '.bulb:first-of-type i', '.bulb:first-of-type i', '.bulb:not(.on):not(:first-of-type) i', '.bulb:not(.on):not(:first-of-type) i']);
     expect(css).toContain('@keyframes bulb-breathe{0%,100%{opacity:1}50%{opacity:.5}}');
     expect(css).toContain('.bulb.on i{animation:bulb-breathe 3.6s ease-in-out infinite}');
     expect(css).toContain('@media (prefers-reduced-motion:reduce){.bulb.on i{animation:none !important}}');
@@ -167,6 +167,13 @@ describe('the preloader that stands in index.html', () => {
     expect(css).toContain('#loader[data-v="tree"] .bulb.on i,#loader[data-v="tree"] .bulb:first-of-type i{box-shadow:');
     expect(css).toContain('\n.bulb:first-of-type i{animation:bulb-breathe 3.6s ease-in-out infinite}');
     expect(css).toContain('@media (prefers-reduced-motion:reduce){.bulb:first-of-type i{animation:none !important}}');
+    // Decision (833), 3: the whole unlit string breathes as one, softly and slowly, by the style sheet alone and on
+    // opacity alone, and is still under reduced motion. No bulb is lit by it, the string and the star do not move,
+    // and the lit bulbs keep their own breath.
+    expect(css).toContain('\n@keyframes strand-breathe{0%,100%{opacity:1}50%{opacity:.35}}');
+    expect(css).toContain('\n.bulb:not(.on):not(:first-of-type) i{animation:strand-breathe 5.4s ease-in-out infinite}');
+    expect(css).toContain('@media (prefers-reduced-motion:reduce){.bulb:not(.on):not(:first-of-type) i{animation:none !important}}');
+    expect([...css.matchAll(/@keyframes (?:bulb|strand)-breathe\{([^@]*?\})\}/g)].map((m) => m[1]!.replace(/[\d.%,]+\{opacity:[\d.]+\}/g, ''))).toEqual(['', '']);
     for (const kind of ['full', 'phone'] as const) expect(strandHtml(kind).html).toMatch(/<\/svg><span class="bulb" /);
   });
 
