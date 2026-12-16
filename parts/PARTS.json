@@ -1330,7 +1330,7 @@
    "files": [
     "src/ui/loader.ts"
    ],
-   "standInHash": "f8be113d178e1dd26ade9e71a7d0d15ceb4c08026328b3ae6f156e3872676572",
+   "standInHash": "4d455634a335f20ba3b7ac1f4e4a76e95d739f953294adb5915580b37bef9c47",
    "note": "Preloader A is written; the room behind the strand is drawn with gradients, not the picture of the room."
   },
   {
