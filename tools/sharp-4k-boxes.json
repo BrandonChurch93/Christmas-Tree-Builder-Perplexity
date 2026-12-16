@@ -1,0 +1,30 @@
+{
+  "about": "The boxes of tools/sharp-4k.mjs, as shares of a picture (left, top, right, bottom). approved and box: the approved picture under references/approved/ and the unit's place in it, set by the eye on Dec 15, 2026 from the pictures at 1100 dots across with a grid of tenths. ours: null takes the tool's rule where it has one (balls, star, cloth and gifts); every other unit is set by the eye on the first take's sheet and written here.",
+  "views": {
+    "first": {
+      "units": {
+        "needles": { "approved": "S1e.jpg", "box": [0.69, 0.5, 0.75, 0.64], "ours": null },
+        "lamps": { "approved": "S1e.jpg", "box": [0.56, 0.4, 0.66, 0.55], "ours": null },
+        "balls": { "approved": "S1e.jpg", "box": [0.655, 0.645, 0.695, 0.7], "ours": null },
+        "beads": { "approved": null, "box": null, "ours": null },
+        "star": { "approved": "S1e.jpg", "box": [0.575, 0.03, 0.625, 0.13], "ours": null },
+        "cloth and gifts": { "approved": "S1e.jpg", "box": [0.47, 0.76, 0.75, 0.9], "ours": null },
+        "stone": { "approved": "S1e.jpg", "box": [0.22, 0.02, 0.4, 0.26], "ours": null },
+        "books": { "approved": "S1e.jpg", "box": [0.0, 0.03, 0.14, 0.28], "ours": null }
+      }
+    },
+    "near": {
+      "units": {
+        "needles": { "approved": "T1c.jpg", "box": [0.36, 0.25, 0.76, 0.75], "ours": null },
+        "lamps": { "approved": "M2.jpg", "box": [0.39, 0.58, 0.45, 0.72], "ours": null },
+        "balls": { "approved": "M2.jpg", "box": [0.48, 0.0, 0.89, 0.9], "ours": null },
+        "cap and hook": { "approved": "M1.jpg", "box": [0.62, 0.0, 0.84, 0.58], "ours": null },
+        "beads": { "approved": null, "box": null, "ours": null },
+        "star": { "approved": null, "box": null, "ours": null },
+        "cloth and gifts": { "approved": null, "box": null, "ours": null },
+        "stone": { "approved": null, "box": null, "ours": null },
+        "books": { "approved": null, "box": null, "ours": null }
+      }
+    }
+  }
+}
