@@ -1947,7 +1947,9 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // books as dressed (9432 and -101230.58755838871 while they stood packed).
     expect(sums('bookshelf left', 'darkPaint').slice(0, 2)).toEqual([1368, -20417.543882489204]);
     expect(sums('bookshelf left', 'books').slice(0, 2)).toEqual([8928, -91770.46058428288]);
-    expect(sums('bookshelf left', 'cupboard knobs').slice(0, 2)).toEqual([10584, -146138.57904410362]);
+    // The knobs are 5 steps a side since Decision (817), 300 triangles each where they were 588 (10584 corners and
+    // -146138.57904410362 before): the room's count at High stays inside its bound with the drapes' eleventh fold.
+    expect(sums('bookshelf left', 'cupboard knobs').slice(0, 2)).toEqual([5400, -74560.49956011772]);
     room.dispose();
   });
 

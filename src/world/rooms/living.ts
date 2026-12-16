@@ -3593,7 +3593,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   /** A box with its edges rounded off by r, added to a list of places and normals to be drawn as one mesh. */
   /** round, where it is given, is the rounding along each of the three ways in place of r (an edge then turns
    * over as a part of an oval), and more is how many more rows each flat face is cut into each way. */
-  const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number, round?: readonly number[], more = 0): void => {
+  const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number, round?: readonly number[], more = 0, edge = 3): void => {
     if (round) {
       const rs = [0, 1, 2].map((a) => Math.min(round[a]!, 0.49 * (hi[a]! - lo[a]!)));
       const knots = (a: number): number[] => {
@@ -3640,7 +3640,10 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       return;
     }
     const rr = Math.min(r, 0.49 * (hi[0]! - lo[0]!), 0.49 * (hi[1]! - lo[1]!), 0.49 * (hi[2]! - lo[2]!));
-    const knots = (a: number): number[] => [lo[a]!, lo[a]! + 0.35 * rr, lo[a]! + 0.7 * rr, lo[a]! + rr, hi[a]! - rr, hi[a]! - 0.7 * rr, hi[a]! - 0.35 * rr, hi[a]!];
+    // A plain pillow's edge is rounded in three steps; a small thing may ask two (edge), the middle one at the half.
+    const knots = (a: number): number[] => (edge === 2
+      ? [lo[a]!, lo[a]! + 0.5 * rr, lo[a]! + rr, hi[a]! - rr, hi[a]! - 0.5 * rr, hi[a]!]
+      : [lo[a]!, lo[a]! + 0.35 * rr, lo[a]! + 0.7 * rr, lo[a]! + rr, hi[a]! - rr, hi[a]! - 0.7 * rr, hi[a]! - 0.35 * rr, hi[a]!]);
     const point = (p: number[]): { at: number[]; nm: number[] } => {
       const c = p.map((v, a) => Math.min(hi[a]! - rr, Math.max(lo[a]! + rr, v)));
       const d = [p[0]! - c[0]!, p[1]! - c[1]!, p[2]! - c[2]!];
@@ -4760,7 +4763,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       span(g, 'darkPaint', [x0 + c.rail, y0, z + 0.012], [x1 - c.rail, y0 + c.rail, z + 0.024]);
       span(g, 'darkPaint', [x0 + c.rail, y1 - c.rail, z + 0.012], [x1 - c.rail, y1, z + 0.024]);
       const kx = i % 2 === 0 ? x1 - c.rail / 2 : x0 + c.rail / 2;
-      pillow(knobAt, knobNormal, [kx - 0.014, y1 - c.rail / 2 - 0.014, z + 0.024], [kx + 0.014, y1 - c.rail / 2 + 0.014, z + 0.046], 0.012);
+      pillow(knobAt, knobNormal, [kx - 0.014, y1 - c.rail / 2 - 0.014, z + 0.024], [kx + 0.014, y1 - c.rail / 2 + 0.014, z + 0.046], 0.012, undefined, 0, c.knobRound);
     }
     const brass: number[] = [];
     for (let i = 0; i < knobAt.length; i += 3) brass.push(c.knob[0], c.knob[1], c.knob[2]);

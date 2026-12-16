@@ -1375,10 +1375,14 @@ export const roomSettings = {
       side: 0.035,
       board: 0.03,
       cupboard: 0.92,
-      /** The cupboard's doors (stand-ins): about how wide one is, how wide its frame is, and the knob's colour. */
+      /** The cupboard's doors (stand-ins): about how wide one is, how wide its frame is, and the knob's colour.
+       * knobRound: how many steps round each of the knob's rounded edges; with 2 a knob is 5 steps a side and 300
+       * triangles, where 3 made it 7 a side and 588 (Decision (817): the room's count at High stays inside its
+       * bound with the eleventh fold of the drapes; a knob is 28 mm across). */
       door: 0.46,
       rail: 0.055,
       knob: [0.5, 0.33, 0.1] as Rgb,
+      knobRound: 2,
       shelves: 4,
       gaps: 0.07,
       thick: [0.018, 0.04],
