@@ -76,6 +76,14 @@ export function doorSeed(drew: { design: string | null; finish: string }): numbe
   return (drew.finish === 'Mercury' && drew.design !== null ? D.shown[drew.design] : undefined) ?? D.seed;
 }
 
+/**
+ * How far a drift tilts the Glitter's flakes at the door (ornamentSettings.door.tilt), or nothing where the door
+ * names none: the ball then keeps the tilt it has in the room (ornamentSettings.glitter.drift.tilt).
+ */
+export function doorTilt(door: { tilt?: number } = ornamentSettings.door): number | undefined {
+  return typeof door.tilt === 'number' && Number.isFinite(door.tilt) ? door.tilt : undefined;
+}
+
 /** What the door answers to what is asked, by the catalogue and the list of what is built (the settings' own list when none is handed). */
 export function doorAnswer(ask: DoorAsk, cat: DoorCatalogue, built: typeof ornamentSettings.built = ornamentSettings.built): DoorAnswer {
   const D = ornamentSettings.door;

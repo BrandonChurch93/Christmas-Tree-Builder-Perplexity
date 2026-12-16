@@ -211,8 +211,12 @@ export const ornamentSettings = {
    * of the same quarter as the door's (the loop keeps its turn) and was picked at the desk, REASONED and not yet
    * drawn: of the hundred numbers 3, 7 ... 399 the one whose drifts take the least from the light at their
    * darkest place on the face, by a reckoning of the drifts against the door's three lamps.
+   * tilt: how far a drift tilts the Glitter's flakes at the door, in place of glitter.drift.tilt; left out, the
+   * door's ball keeps the room's. Half the room's: the door's studio is three lamps in a dim room, and a drift that
+   * turns a place off a lamp falls darker there than in any room of the film. REASONED by the same reckoning (the
+   * darkest place keeps about twice the light) and not yet drawn.
    */
-  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, glitter: 203, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
+  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, glitter: 203, tilt: 0.35, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
   /**
    * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
    * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dim

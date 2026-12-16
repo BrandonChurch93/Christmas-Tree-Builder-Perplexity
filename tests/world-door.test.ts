@@ -3,8 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, doorSeed, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
-import { wornShareOf } from '../src/world/ornaments/balls';
+import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, doorSeed, doorTilt, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
+import { buildRealBalls, wornShareOf } from '../src/world/ornaments/balls';
+import { boxSpace } from '../src/world/ornaments/roomSpace';
 import { isReal } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { createBallStudy, createOneStudy } from '../src/world/ornaments/study';
@@ -228,6 +229,53 @@ describe('the door for one ornament alone', () => {
     expect(D.glitter).not.toBe(D.seed);
     expect(D.glitter % 4).toBe(D.seed % 4);
     for (const finish of ['Mirror', 'Satin', 'Matte', 'Mercury']) expect(doorSeed({ design: null, finish }), finish).toBe(D.seed);
+  });
+
+  it('tilts the flakes of its Glitter ball by a number of its own, lower than the room\'s, and keeps the room\'s where it names none', () => {
+    const D = ornamentSettings.door;
+    const room = ornamentSettings.glitter.drift.tilt;
+    /** The drifts a group of balls hands its batches when it is drawn (cells, tilt, faces, glint): the renderer draws nothing and keeps what it is handed. */
+    const drifts = (root: THREE.Object3D): number[] => {
+      const seen: number[][] = [];
+      let target: unknown = null;
+      const r = {
+        info: { render: { calls: 0, triangles: 0 } },
+        coordinateSystem: THREE.WebGLCoordinateSystem,
+        getRenderTarget: () => target,
+        setRenderTarget: (t: unknown) => { target = t; },
+        getActiveCubeFace: () => 0,
+        getActiveMipmapLevel: () => 0,
+        getDrawingBufferSize: (v: THREE.Vector2) => v.set(960, 540),
+        render: () => {},
+        renderBufferDirect: (_c: unknown, _s: unknown, _g: unknown, material: THREE.ShaderMaterial) => {
+          seen.push((material.uniforms.uGlitterDrift!.value as THREE.Vector4).toArray());
+        },
+      } as unknown as THREE.WebGLRenderer;
+      const scene = new THREE.Scene();
+      root.updateMatrixWorld(true);
+      const lens = new THREE.PerspectiveCamera(30, 16 / 9, 0.01, 30);
+      lens.position.set(0, 0.5, 3);
+      lens.updateMatrixWorld(true);
+      const drawer = root.getObjectByName('glass balls')!.children[0] as THREE.Mesh;
+      drawer.onBeforeRender(r, scene, lens, drawer.geometry, drawer.material as THREE.Material, null as never);
+      expect(seen.length).toBeGreaterThan(0);
+      for (const one of seen) expect(one).toEqual(seen[0]);
+      return seen[0]!;
+    };
+    // The setting: a tilt of its own, under the room's; a door that names none hands nothing on.
+    expect(doorTilt()).toBe(D.tilt);
+    expect(D.tilt).toBeGreaterThan(0);
+    expect(D.tilt).toBeLessThan(room);
+    expect(doorTilt({})).toBe(undefined);
+    expect(doorTilt({ tilt: Number.NaN })).toBe(undefined);
+    // The door's ball is drawn by it, and by nothing else of the drifts that is not the room's.
+    const S = ornamentSettings.glitter;
+    expect(drifts(createOneStudy('?finish=Glitter&colour=Red').scene)).toEqual([S.drift.cells, D.tilt, S.faces, S.glint]);
+    // Balls built with no word of it (every ball of the fir) keep the room's tilt; a word of it is taken as it is.
+    const ball = { centre: [0, 1, 0] as [number, number, number], radius: 0.03, capRadius: 0.011, plainCap: false, colour: [0.6, 0.1, 0.1] as [number, number, number], stem: null, seed: 1, finish: 'Glitter' };
+    const ask = { crown: null, pictureAt: [0, 1, 0] as [number, number, number], space: boxSpace('test', [-3, 0, -3], [3, 3, 3]) };
+    expect(drifts(buildRealBalls([ball], ask).group)).toEqual([S.drift.cells, room, S.faces, S.glint]);
+    expect(drifts(buildRealBalls([ball], { ...ask, glitterTilt: 0.2 }).group)).toEqual([S.drift.cells, 0.2, S.faces, S.glint]);
     expect(new Set(Object.values(D.shown)).size).toBe(Object.keys(D.shown).length);
   });
 

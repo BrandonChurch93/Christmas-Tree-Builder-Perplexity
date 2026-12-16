@@ -424,6 +424,12 @@ export interface BallsAsk {
   pool?: TreePool;
   /** A layer the balls' own pictures see besides the frame's: what stands on it the balls show and the lens does not (the door's studio). */
   studio?: number;
+  /**
+   * How far a drift tilts the Glitter's flakes on these balls (ornamentSettings.glitter.drift.tilt where it is left
+   * out): the door names a lower one, since its studio is three lamps in a dim room and a drift that turns a place
+   * off a lamp there falls dark.
+   */
+  glitterTilt?: number;
 }
 
 /** What the last frame drew and what the pictures cost, for the study tool. */
@@ -1900,7 +1906,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, S.glitter.lean, S.glitter.doublings) },
     uGlitterIs: { value: new THREE.Vector4(S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
     uGlitterRim: { value: new THREE.Vector4(S.glitter.rim[0], S.glitter.rim[1], S.glitter.edge[0], S.glitter.edge[1]) },
-    uGlitterDrift: { value: new THREE.Vector4(S.glitter.drift.cells, S.glitter.drift.tilt, S.glitter.faces, S.glitter.glint) },
+    uGlitterDrift: { value: new THREE.Vector4(S.glitter.drift.cells, ask.glitterTilt ?? S.glitter.drift.tilt, S.glitter.faces, S.glitter.glint) },
     uGlitterLoose: { value: new THREE.Vector2(S.glitter.loose.share, S.glitter.loose.times) },
     uGlitterHue: { value: new THREE.Vector4(S.glitter.hue[0], S.glitter.hue[1], S.glitter.hue[2], S.glitter.grain) },
     uGlitterOf: { value: new THREE.Vector4(S.glitter.gives, S.glitter.white, S.glitter.soft, S.glitter.spark) },
