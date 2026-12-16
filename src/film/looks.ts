@@ -350,6 +350,12 @@ const decay = (age: number, rate: number): number => { const v = age >= 0 ? exac
  * draft's picture whatever stands under it, on the stand-ins and on the look that replaces them.
  */
 export const FADES = { inSeconds: 1.6, opens: 0.8, riser: 0.22, outFrom: 2.0, outSeconds: 1.9, shown: 0.001 } as const;
+/**
+ * S01: the strand that lights the spray (the lead's decision (800) of Dec 16, point 4: "a bulb or two in the frame
+ * lighting it"): its colour set, its motion and its share of its own light. The approved draft's S01 is bare of
+ * bulbs; with `share` 0 it is so again, for no bulb is drawn at no light.
+ */
+export const S01_STRAND = { colour: 'warm', motion: 'steady', share: 1 } as const;
 /** The dark as it is shown: nothing at or under the draft's own floor (FADES). */
 const shownDark = (v: number): number => (v > FADES.shown ? v : 0);
 /** A flash as it is shown: nothing under one step of an 8 bit picture. */
@@ -1103,6 +1109,11 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     case 'S01':
       // Picture fades in from black at the film's own pace (FADES.opens).
       bare();
+      // The strand is on the spray and lit, warm and steady (S01_STRAND): a bulb or two in the frame light the
+      // needles (the lead's decision (800) of Dec 16, point 4). Nothing else hangs. S02 cuts to the tree bare.
+      look.strands = [{ colour: S01_STRAND.colour, from: 0, to: 1 }];
+      look.master = S01_STRAND.share;
+      look.motion = S01_STRAND.motion;
       look.dark = shownDark(1 - smooth(local / FADES.opens));
       // Dust in the air, and the band of firelight that crosses the needles (DUST, SWEEP).
       look.fx.dust = DUST.S01;

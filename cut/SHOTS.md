@@ -96,7 +96,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Cues:
   - 7.1 (kick): Warm White on Steady: the strand as it was lit, flaring on
   - 7.2 (any): Multicolor on Twinkle: many colours, sparkling
-  - 7.3 (kick): Candy Cane on Chase: red and white, running
+  - 7.3 (kick): Candy Cane on Chase: red and white, running, twice as fast
   - 7.4 (any): Frost on Fade: ice blue and white, breathing
 
 ## S05 · Light colours

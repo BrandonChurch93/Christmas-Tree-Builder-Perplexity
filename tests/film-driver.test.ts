@@ -157,6 +157,9 @@ describe('the film on the scene', () => {
     expect(b.camera.position.toArray()).toEqual(driver(0).camera.position);
     expect(b.lens().aperture).toBeGreaterThan(0);
     expect(sheet('dip')).toBeDefined();
+    // S01's spray is lit by the strand on it: every bulb of the design is drawn, and none in S02.
+    expect(b.counts.bulbs).toBe(driver(0).design.lights);
+    b.setTime(shot('S02').startFrame / fps);
     expect(b.counts.bulbs).toBe(0);
     b.setTime(marks.dropFrame / fps);
     expect(sheet('dip')).toBeDefined();

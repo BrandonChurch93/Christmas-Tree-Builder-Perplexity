@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, FADES, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, BULB_POP, SWAP, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, FADES, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, BULB_POP, SWAP, filmLookAt, S01_STRAND } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -2061,12 +2061,14 @@ describe('the strand as it is lit', () => {
       // Where the master is 0 no strand is lit.
       if (look.master === 0) { expect(look.strands, `frame ${f}`).toEqual([]); offIn.add(s.code); }
       // The draft's own lines: 0 as born, 1 from the first bulb (`t >= tb(5)`), then what a shot's case sets.
-      const theirs = f < config.film.landmarks.firstBulbFrame ? 0
+      // The named difference: S01's spray is lit by the strand on it (S01_STRAND; decision (800), point 4).
+      const theirs = s.code === 'S01' ? S01_STRAND.share
+        : f < config.film.landmarks.firstBulbFrame ? 0
         : s.code === 'S10' ? 1 - Math.min(1, Math.max(0, (lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)))
         : 1;
       expect(look.master, `frame ${f}`).toBeCloseTo(theirs, 12);
     }
-    expect([...offIn].sort()).toEqual(['S01', 'S02', 'S10']);
+    expect([...offIn].sort()).toEqual(['S02', 'S10']);
   });
 });
 
