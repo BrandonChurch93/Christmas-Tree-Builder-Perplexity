@@ -18,7 +18,7 @@ import { hangPoint } from '../src/world/tree/grow';
 import { topperBox } from '../src/world/trim/standin';
 import { ROOM_SIZE, inPlan, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
-import { OWN_PICTURE_FACES, STAR_RAYS } from '../src/film/looks';
+import { OWN_PICTURE_FACES, showCue, STAR_RAYS } from '../src/film/looks';
 import { ownFaceShare } from '../src/film/lens';
 import { firstView, themeDesign } from '../src/scenes/themes';
 
@@ -538,18 +538,19 @@ describe('the film on the scene', () => {
     expect(filmSubjects(none, config).ball).toHaveLength(3);
   });
 
-  it('frames each bulb of S04 at one share of the frame height, whatever its size', () => {
+  it('stands S04 as far from its bulb as the cut says, the Micro at most a fifth of the frame height', () => {
     const s04 = shot('S04');
     const beat = 60 / config.film.bpm;
     const tan = Math.tan((s04.lens.verticalFovDeg * Math.PI) / 360);
-    const styles: string[] = [];
+    expect(s04.lens.away).toBeDefined();
     for (let i = 0; i < 4; i++) {
       const fr = driver(s04.startFrame / fps + i * beat + 0.1);
-      styles.push(fr.design.bulb);
-      const width = STANDIN_BULB_WIDTH[fr.design.bulb]!;
-      expect(width / (2 * fr.camera.focus * tan), fr.design.bulb).toBeCloseTo(BULB_SHARE, 9);
+      expect(fr.design.bulb).toBe('micro');
+      expect(fr.camera.focus).toBeCloseTo(s04.lens.away!, 9);
+      expect(STANDIN_BULB_WIDTH.micro! / (2 * fr.camera.focus * tan)).toBeLessThanOrEqual(0.2);
     }
-    expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
+    // With no nearness in the cut the old share stands, that a shot may yet go as near as it did.
+    expect(BULB_SHARE).toBe(0.45);
   });
 
   it('puts the lens of S09 on the floor in front of the tree, with the star a third of the way down the frame and the tree and the room under it', () => {
@@ -711,19 +712,20 @@ describe('the design the interface is handed in a film frame', () => {
     expect(later).toBeGreaterThan(0);
   });
 
-  it('a bulb shows as chosen on its cue\'s own frame, and the one before it on the frame before', () => {
-    // S04 is the shot that picks bulbs, one a beat; the themes of S13 change the bulb too.
-    const bulbs = config.catalogue.bulbs;
+  it('a state of the strand shows as chosen on its cue\'s own frame, and the one before it on the frame before', () => {
+    // S04 shows the one bulb of the release in four states, one a beat.
+    const s04 = shot('S04');
     const seen = new Set<string>();
-    for (const cue of shot('S04').cues) {
-      const named = bulbs.find((b) => cue.do.toLowerCase().startsWith(b.id) || cue.do.toLowerCase().startsWith(b.name.toLowerCase().split(' ').pop()!));
-      expect(named, cue.do).toBeDefined();
-      const shown = shownDesign(driver(cue.frame / fps));
-      expect(shown.bulb, cue.do).toBe(named!.id);
-      if (cue.index > 0) expect(shownDesign(driver((cue.frame - 1) / fps)).bulb, `the frame before ${cue.do}`).not.toBe(named!.id);
-      seen.add(shown.bulb);
+    for (const cue of s04.cues) {
+      const said = showCue(cue.do, config.catalogue);
+      const at = driver(cue.frame / fps);
+      const state = (fr: typeof at): string => `${fr.moment.strands.map((s) => s.of.lightColour).join('+')} ${fr.look.motion}`;
+      expect(at.design.bulb, cue.do).toBe('micro');
+      expect(state(at), cue.do).toBe(`${said.colour} ${said.motion}`);
+      if (cue.index > 0) expect(state(driver((cue.frame - 1) / fps)), `the frame before ${cue.do}`).not.toBe(state(at));
+      seen.add(state(at));
     }
-    expect(seen.size).toBe(shot('S04').cues.length);
+    expect(seen.size).toBe(s04.cues.length);
   });
 
   it('S07: the ornaments counted are the ones that hang at that frame, from few to all, with the picked one among them', () => {

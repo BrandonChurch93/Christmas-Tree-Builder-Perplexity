@@ -126,9 +126,10 @@
     "fStop": 2.8,
     "blur": 0.0167,
     "rig": "Slider",
-    "move": "Slider. Travels about 6 cm along the twig from stem to tip, left to right, easing in and out, about 12 cm from the needles.",
-    "framing": "The twig crosses the lower two thirds on a slight rising diagonal. The fire sits upper left as soft discs. The sharp needle cluster stays at least 8 percent of the frame width from every edge.",
-    "focus": "Starts far behind the twig so the whole frame is blur, racks forward and lands on the nearest row of needles at 2.1, then holds. A few millimetres deep."
+    "move": "Slider. Travels about 6 cm along the twig from stem to tip, left to right, easing in and out, about 45 cm from the needles.",
+    "framing": "One whole spray of the twig crosses the lower two thirds on a slight rising diagonal; no sharp needle is broader than a 60th of the frame's width. The fire sits upper left as soft discs. The sharp needle cluster stays at least 8 percent of the frame width from every edge.",
+    "focus": "On the spray from the first frame to the last. The depth behind it falls off.",
+    "away": 0.45
    }
   },
   {
@@ -225,42 +226,42 @@
   },
   {
    "code": "S04",
-   "name": "Bulb styles",
+   "name": "The strand in four states",
    "section": "B",
    "start": "7.1",
    "end": "8.1",
    "room": "Fireside Living Room",
-   "camera": "Four locked macros, one per beat, alternating left and right of the bulb.",
+   "camera": "Four locked close set-ups, one per beat, alternating left and right of a cluster of bulbs.",
    "transition": "Hard cuts on every beat",
    "look": [
     "L1",
     "M3"
    ],
-   "shows": "Micro, C9, Globe and Bubble bulbs, each lit, close enough to see the glass.",
+   "shows": "The Micro strand, close: three to six bulbs with the needles they light, in four states of the release.",
    "ui": "",
-   "light": "Each bulb flares as its cut lands, then settles to its steady glow.",
+   "light": "Each state stands whole as its cut lands, with a flare, and moves as its motion says.",
    "cues": [
     {
      "at": "7.1",
-     "do": "Micro bulb flares on",
+     "do": "Warm White on Steady: the strand as it was lit, flaring on",
      "expect": "kick",
      "t": 12.0
     },
     {
      "at": "7.2",
-     "do": "C9 bulb flares on",
+     "do": "Multicolor on Twinkle: many colours, sparkling",
      "expect": "any",
      "t": 12.5
     },
     {
      "at": "7.3",
-     "do": "Globe bulb flares on",
+     "do": "Candy Cane on Chase: red and white, running",
      "expect": "kick",
      "t": 13.0
     },
     {
      "at": "7.4",
-     "do": "Bubble light flares on",
+     "do": "Frost on Fade: ice blue and white, breathing",
      "expect": "any",
      "t": 13.5
     }
@@ -276,8 +277,9 @@
     "blur": 0.03,
     "rig": "Locked",
     "move": "Locked. Four set-ups, one per beat, no move inside a set-up.",
-    "framing": "One bulb each: Micro on the left third, Classic C9 on the right third, Globe on the left third, Bubble on the right third. The bulb stays at least 8 percent of the frame width from every edge.",
-    "focus": "On the glass of the bulb. The rest of the string falls to soft discs."
+    "framing": "A cluster of three to six Micro bulbs with the needles they light: the nearest bulb on the left third, the right third, the left, the right, no taller than a fifth of the frame. The nearest bulb stays at least 8 percent of the frame width from every edge.",
+    "focus": "On the nearest bulb. The others fall off as round soft discs.",
+    "away": 0.5
    }
   },
   {
@@ -816,7 +818,8 @@
     "rig": "Whip pan, then locked",
     "move": "Whip pan to the right that lands on the ball inside the first beat, then locked.",
     "framing": "The first ball with its cap and hook right of centre, five or six bulbs of the strand round it. The ball stays at least 8 percent of the frame width from every edge.",
-    "focus": "On the ball. The bulbs behind are soft round discs."
+    "focus": "On the ball. The bulbs behind are soft round discs.",
+    "away": 0.6
    }
   },
   {
@@ -860,7 +863,8 @@
     "rig": "Slider",
     "move": "Slider. A slow slide of about 5 cm past the bulb.",
     "framing": "One bulb on its wire, needles round it. The bulb stays at least 8 percent of the frame width from every edge.",
-    "focus": "On the glass of the bulb. The rest of the strand falls to soft round discs."
+    "focus": "On the glass of the bulb. The rest of the strand falls to soft round discs.",
+    "away": 0.5
    }
   },
   {

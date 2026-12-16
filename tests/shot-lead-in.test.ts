@@ -226,12 +226,13 @@ describe('the film by its own driver', () => {
     for (const s of tl.shots) expect(madeFrames(statesOf(s.code, { anyTree: true })).returns, s.code).toEqual([]);
   });
 
-  it('keeps the 190 holds of the plan and takes 29 lead-ins: S03 2, S12 7 and 20 in the light show', async () => {
+  it('keeps the 190 holds of the plan and takes 31 lead-ins: S03 2, S04 2, S12 7 and 20 in the light show', async () => {
     const film = await filmOf({});
     expect(film.holds).toBe(190);
-    expect(film.count).toEqual({ S03: 2, S12: 7, S13: 5, S14: 5, S15: 3, S16: 3, S17: 3, S18: 1 });
-    expect(film.seconds).toBe(464);
+    expect(film.count).toEqual({ S03: 2, S04: 2, S12: 7, S13: 5, S14: 5, S15: 3, S16: 3, S17: 3, S18: 1 });
+    expect(film.seconds).toBe(496);
     expect(film.leads('S03')).toEqual([{ before: 342, made: 240 }, { before: 358, made: 240 }]);
+    expect(film.leads('S04')).toEqual([{ before: 377, made: 375 }, { before: 393, made: 390 }]);
     expect(film.leads('S12')).toEqual([1097, 1113, 1129, 1145, 1161, 1177, 1193].map((f) => ({ before: f, made: 1080 })));
     expect(film.leads('S13').slice(0, 2)).toEqual([{ before: 1217, made: 1208 }, { before: 1233, made: 1231 }]);
   });
@@ -242,17 +243,17 @@ describe('the film by its own driver', () => {
     expect(film.count).toEqual({});
   });
 
-  it('takes the same 29 on any tree: no shot of the cut stands on another tree than the fir', async () => {
+  it('takes the same 31 on any tree: no shot of the cut stands on another tree than the fir', async () => {
     const film = await filmOf({ anyTree: true });
     expect(film.holds).toBe(190);
-    expect(film.count).toEqual({ S03: 2, S12: 7, S13: 5, S14: 5, S15: 3, S16: 3, S17: 3, S18: 1 });
-    expect(film.seconds).toBe(464);
+    expect(film.count).toEqual({ S03: 2, S04: 2, S12: 7, S13: 5, S14: 5, S15: 3, S16: 3, S17: 3, S18: 1 });
+    expect(film.seconds).toBe(496);
     expect(film.leads('S17').slice(0, 2)).toEqual([{ before: 1577, made: 1560 }, { before: 1593, made: 1591 }]);
   });
 
-  it('takes 55 with fade: 7 in each of S19, S20 and S21, and 5 more in the light show', async () => {
+  it('takes 58 with fade: 7 in each of S19, S20 and S21, 5 more in the light show and 1 more in S04', async () => {
     const film = await filmOf({ fade: true });
     expect(film.holds).toBe(190);
-    expect(film.count).toEqual({ S03: 2, S12: 7, S13: 7, S14: 7, S15: 3, S16: 3, S17: 3, S18: 2, S19: 7, S20: 7, S21: 7 });
+    expect(film.count).toEqual({ S03: 2, S04: 3, S12: 7, S13: 7, S14: 7, S15: 3, S16: 3, S17: 3, S18: 2, S19: 7, S20: 7, S21: 7 });
   });
 });

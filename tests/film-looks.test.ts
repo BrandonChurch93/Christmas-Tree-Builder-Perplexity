@@ -42,7 +42,10 @@ describe('the light cues, read from the timeline', () => {
 
   it('show the bulb, the colour set, the theme and the tree each cue names', () => {
     const ids = (code: string, read: (frame: number) => string | null): (string | null)[] => shot(code).cues.map((c) => read(c.frame + 14));
-    expect(ids('S04', (f) => lookAt(f).bulb)).toEqual(['micro', 'c9', 'globe', 'bubble']);
+    // S04 keeps the design's own bulb and shows its strand in four states.
+    expect(ids('S04', (f) => lookAt(f).bulb)).toEqual([null, null, null, null]);
+    expect(ids('S04', (f) => lookAt(f).strands[0]!.colour)).toEqual(['warm', 'multi', 'candy', 'frost']);
+    expect(ids('S04', (f) => lookAt(f).motion)).toEqual(['steady', 'twinkle', 'chase', 'fade']);
     expect(ids('S05', (f) => lookAt(f).strands[0]!.colour)).toEqual(['warm', 'cool', 'multi', 'candy']);
     // The light show (S13 to S18): the colour set and the motion each cue names, whole from 9 frames in.
     expect(ids('S13', (f) => lookAt(f).strands[0]!.colour)).toEqual(['multi', 'candy', 'frost', 'cool']);

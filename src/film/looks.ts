@@ -1114,10 +1114,16 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       }
       break;
     case 'S04':
-      // One bulb style a cue, each flaring as its cut lands.
+    {
+      // The strand in four states, one a cue (the release has one bulb, Micro; the lead's decision (790), point 6):
+      // a colour and a motion by the cue's own words (showCue), whole as its cut lands, each with its flare.
       lit();
-      look.bulb = cue ? (namedIn(cue.do, cat.bulbs, true)?.id ?? cat.bulbs[Math.min(index, cat.bulbs.length - 1)]!.id) : null;
+      const said = cue ? showCue(cue.do, cat) : SHOW_HOME;
+      look.motion = said.motion;
+      look.lightColour = said.colour;
+      look.strands = [{ colour: said.colour, ...(said.custom ? { custom: said.custom } : {}), from: 0, to: 1 }];
       break;
+    }
     case 'S05': {
       // One colour set a cue, racing up the string from the bottom at the draft's rate (SWAP).
       lit();
@@ -1528,7 +1534,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
   look.lightClock = look.motion === 'fade' ? fadeClock(timeline, filmNow) : look.motion === 'chase' ? CHASE_CLIMB_CLOCK * (local / beat) : filmNow;
   // In the light show each motion runs from its own cue at the pace the cue sheet gives it by the beats of the grid
   // (SHOW): Chase one run of the strand, Fade one breath, from its brightest, and Twinkle the film's seconds quickened.
-  if (LIGHT_SHOW_SHOTS.includes(shot.code) && cue) {
+  if ((LIGHT_SHOW_SHOTS.includes(shot.code) || shot.code === 'S04') && cue) {
     const pace = showCue(cue.do, cat).pace;
     look.lightClock =
       look.motion === 'chase' ? (SHOW.chaseClock * pace * age) / (SHOW.chaseBeats * beat)

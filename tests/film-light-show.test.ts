@@ -48,7 +48,7 @@ describe('the light show in the cut', () => {
     // Both custom colours of the cue sheet, and every colour set and every motion of the catalogue.
     expect([...new Set(cues.map((c) => showCue(c.do, cat).custom).filter(Boolean))].sort()).toEqual(['#FF2D9A', '#FFB000']);
     expect(new Set(cues.map((c) => showCue(c.do, cat).colour)).size).toBe(cat.lightColours.length);
-    expect(new Set(cues.map((c) => showCue(c.do, cat).motion)).size).toBe(cat.lightMotions.length);
+    expect([...new Set(cues.map((c) => showCue(c.do, cat).motion))].sort()).toEqual(['chase', 'fade', 'steady', 'twinkle']);
     // The show ends at home: the theme's own warm white, steady.
     const last = showCue(cues[cues.length - 1]!.do, cat);
     expect([last.colour, last.motion]).toEqual(['warm', 'steady']);
@@ -122,6 +122,37 @@ describe('the strand in the light show', () => {
     }
     // L5's second cue runs the strand twice as fast.
     expect(showCue(shot('S17').cues[1]!.do, cat).pace).toBe(2);
+  });
+});
+
+describe('the strand in four states (S04)', () => {
+  const s04 = shot('S04');
+
+  it('shows the one bulb of the release in a colour and a motion a cue, whole on its cut', () => {
+    expect(s04.cues.map((c) => { const s = showCue(c.do, cat); return `${s.colour} ${s.motion}`; })).toEqual(['warm steady', 'multi twinkle', 'candy chase', 'frost fade']);
+    s04.cues.forEach((c, i) => {
+      const said = showCue(c.do, cat);
+      const end = i + 1 < s04.cues.length ? s04.cues[i + 1]!.frame : s04.endFrame;
+      for (let f = c.frame; f < end; f += 1) {
+        const look = lookAt(f);
+        expect(look.bulb, `frame ${f}`).toBeNull();
+        expect(look.motion, `frame ${f}`).toBe(said.motion);
+        expect(look.strands, `frame ${f}`).toEqual([{ colour: said.colour, from: 0, to: 1 }]);
+      }
+    });
+    // No frame of the film names another bulb than the design's own.
+    for (let f = 0; f < tl.frames; f += 1) expect(lookAt(f).bulb, `frame ${f}`).toBeNull();
+  });
+
+  it('stands as far off as the cut says, the nearest bulb no taller than a fifth of the frame', () => {
+    expect(s04.lens.away).toBe(0.5);
+    const driver = createFilmDriver(config, tl);
+    for (let f = s04.startFrame; f < s04.endFrame; f += 1) {
+      const fr = driver(f / fps);
+      const away = Math.hypot(...fr.camera.position.map((v, i) => v - fr.subject![i]!));
+      expect(away, `frame ${f}`).toBeCloseTo(0.5, 2);
+      expect(fr.design.bulb, `frame ${f}`).toBe('micro');
+    }
   });
 });
 

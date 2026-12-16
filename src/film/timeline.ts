@@ -37,7 +37,8 @@ export interface TimedShot {
   transition: string;
   look: string[];
   /** `blur`: the shot's bound on its focus blur, a share of the frame's width, where the cut names one (CutLens). */
-  lens: { focalMm: number; fStop: number; rig: string; verticalFovDeg: number; blur?: number };
+  /** `away`: a close shot's nearness, the lens's distance from its subject in metres, where the cut names one. */
+  lens: { focalMm: number; fStop: number; rig: string; verticalFovDeg: number; blur?: number; away?: number };
   cues: TimedCue[];
 }
 
@@ -120,7 +121,7 @@ export function buildTimeline(file: ShotsFile, config: Pick<Config, 'film' | 'ca
       frames: endFrame - startFrame,
       transition: s.transition,
       look: [...s.look],
-      lens: { focalMm: s.lens.focalMm, fStop: s.lens.fStop, rig: s.lens.rig, verticalFovDeg: verticalFovDeg(s.lens.focalMm, ASPECT), ...(s.lens.blur !== undefined ? { blur: s.lens.blur } : {}) },
+      lens: { focalMm: s.lens.focalMm, fStop: s.lens.fStop, rig: s.lens.rig, verticalFovDeg: verticalFovDeg(s.lens.focalMm, ASPECT), ...(s.lens.blur !== undefined ? { blur: s.lens.blur } : {}), ...(s.lens.away !== undefined ? { away: s.lens.away } : {}) },
       cues: s.cues.map((c, i) => ({ index: i, at: c.at, frame: frameOf(c.at, `${s.code} cue ${i + 1}`), seconds: secondsOf(c.at), do: c.do, expect: c.expect })),
     };
   });

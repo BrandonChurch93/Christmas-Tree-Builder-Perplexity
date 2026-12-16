@@ -199,6 +199,8 @@ export const S12_ARC = { from: -40, to: 5 } as const;
  */
 export const SHOW_ORBIT = { half: 12.5, away: 2.5, up: 1.2, aim: 0.5 } as const;
 export const SHOW_ORNAMENT_AWAY = 0.6;
+/** How far the lens of S01 stands from the twig where the cut names no distance, in metres. */
+export const S01_AWAY = 0.45;
 export const SHOW_LOW = { from: -30, to: -10 } as const;
 export const SHOW_HOME_IN = 0.05;
 
@@ -280,14 +282,15 @@ function openCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmS
 
   switch (shot.code) {
     case 'S01': {
-      // Slider along the twig, about 6 cm, 12 cm from the needles. The focus racks in from far behind and lands on cue 2.
-      const away = 0.12;
+      // Slider along the twig, about 6 cm, the lens as far from the needles as the cut says (lens.away): far enough
+      // that one whole spray stands in the frame and no sharp needle is broader than a 60th of its width (the
+      // lead's decision (800) of Dec 16). The focus lies on the spray from the first frame to the last.
+      const away = shot.lens.away ?? S01_AWAY;
       // The frame is narrower than the travel, so the lens turns toward the cluster as it slides: the aim follows a
       // quarter of the way and the cluster drifts across the frame without leaving it.
       const slide = lerp(-0.03, 0.03, smooth(u));
       const cam = macro(s.twig, away, slide, -slide * SLIDER_HOLD);
-      const landed = smooth(local / Math.max(1e-6, cueAt(shot, 1, fps)));
-      return { ...cam, focus: lerp(3, away, landed) };
+      return cam;
     }
     case 'S02': {
       // Crane: from 0.35 m up at the stand to the hero framing, settled by 4.3 (three beats before the end of the shot).
@@ -305,7 +308,8 @@ function openCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmS
       // Four locked set-ups, one a beat: the bulb on the left third, the right third, the left, the right.
       // The lens stands where the bulb takes one share of the frame's height, so a large bulb is not a wall of light.
       const i = Math.min(3, Math.floor(local / beat + 1e-6));
-      const away = Math.max(BULB_NEAREST, s.bulbWidth / BULB_SHARE / (2 * exact.tan((fov * RAD) / 2)));
+      // As far off as the cut says (lens.away), for a cluster of bulbs with the needles they light.
+      const away = shot.lens.away ?? Math.max(BULB_NEAREST, s.bulbWidth / BULB_SHARE / (2 * exact.tan((fov * RAD) / 2)));
       return macro(s.bulb, away, 0, (i % 2 === 0 ? 1 : -1) * (frameWidth(away) / 6));
     }
     case 'S05': {
@@ -414,13 +418,14 @@ function openCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmS
       // L3. Whip pan to the right that lands on an ornament inside the first beat, then locked: the strand's
       // colour on the ornament's face.
       const { out } = outOf(s.ornament);
-      const eye = along(s.ornament, out, SHOW_ORNAMENT_AWAY);
+      const away = shot.lens.away ?? SHOW_ORNAMENT_AWAY;
+      const eye = along(s.ornament, out, away);
       const off = whipFrom(eye, s.ornament, s.leftEnd, fov) * (1 - easeOut(local / (WHIP_BEATS * beat)));
-      return make(eye, panned(eye, s.ornament, off), SHOW_ORNAMENT_AWAY - s.ornamentRadius);
+      return make(eye, panned(eye, s.ornament, off), away - s.ornamentRadius);
     }
     case 'S16': {
-      // L4. Slider: about 5 cm past the bulb, the lens turning toward it as in S01, at S04's distance.
-      const away = Math.max(BULB_NEAREST, s.bulbWidth / BULB_SHARE / (2 * exact.tan((fov * RAD) / 2)));
+      // L4. Slider: about 5 cm past the bulb, the lens turning toward it as in S01, as far off as the cut says.
+      const away = shot.lens.away ?? Math.max(BULB_NEAREST, s.bulbWidth / BULB_SHARE / (2 * exact.tan((fov * RAD) / 2)));
       const slide = lerp(-0.025, 0.025, smooth(u));
       return macro(s.bulb, away, slide, -slide * SLIDER_HOLD);
     }

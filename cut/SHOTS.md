@@ -21,7 +21,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 | S01 Needles, first light | 1.1 to 3.1 | 0 to 120 | clean | Fireside Living Room | 100 mm, f/2.8, 11.6 degrees | Slider |
 | S02 The bare tree | 3.1 to 5.1 | 120 to 240 | clean | Fireside Living Room | 32.6 mm, f/4, 34.5 degrees | Crane |
 | S03 Lights on | 5.1 to 7.1 | 240 to 360 | clean | Fireside Living Room | 35 mm, f/2.8, 32.3 degrees | Rising orbit |
-| S04 Bulb styles | 7.1 to 8.1 | 360 to 420 | clean | Fireside Living Room | 100 mm, f/2.8, 11.6 degrees | Locked |
+| S04 The strand in four states | 7.1 to 8.1 | 360 to 420 | clean | Fireside Living Room | 100 mm, f/2.8, 11.6 degrees | Locked |
 | S05 Light colours | 8.1 to 9.1 | 420 to 480 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Dolly |
 | S06 The first ornament | 9.1 to 11.1 | 480 to 600 | clean | Fireside Living Room | 85 mm, f/2.8, 13.6 degrees | Arc |
 | S07 Ornaments fill in | 11.1 to 13.1 | 600 to 720 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Orbit |
@@ -45,9 +45,9 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Bars 1.1 to 3.1, frames 0 to 120 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: T1c, M1.
 - Way in: Fade in from black, out of focus.
 - Lens: 100 mm at f/2.8 (11.6 degrees tall, lens opening 35.7 mm).
-- Move: Slider. Travels about 6 cm along the twig from stem to tip, left to right, easing in and out, about 12 cm from the needles.
-- Framing: The twig crosses the lower two thirds on a slight rising diagonal. The fire sits upper left as soft discs. The sharp needle cluster stays at least 8 percent of the frame width from every edge.
-- Focus: Starts far behind the twig so the whole frame is blur, racks forward and lands on the nearest row of needles at 2.1, then holds. A few millimetres deep.
+- Move: Slider. Travels about 6 cm along the twig from stem to tip, left to right, easing in and out, about 45 cm from the needles.
+- Framing: One whole spray of the twig crosses the lower two thirds on a slight rising diagonal; no sharp needle is broader than a 60th of the frame's width. The fire sits upper left as soft discs. The sharp needle cluster stays at least 8 percent of the frame width from every edge.
+- Focus: On the spray from the first frame to the last. The depth behind it falls off.
 - Shows: Bare Fraser fir needles, the fire as soft blobs behind.
 - Light: Firelight glows in from the left, dust drifts in the air, one band of warm light crosses the needles.
 - Cues:
@@ -83,21 +83,21 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
   - 6.1 (kick): Chase reaches the top: every bulb pulses and the room glows
   - 6.3 (any): Sparkle pass across the whole string
 
-## S04 · Bulb styles
+## S04 · The strand in four states
 
 - Bars 7.1 to 8.1, frames 360 to 420 (60 frames, 2 s). Clean shot. Room: Fireside Living Room. Approved pictures: L1, M3.
 - Way in: Hard cuts on every beat.
 - Lens: 100 mm at f/2.8 (11.6 degrees tall, lens opening 35.7 mm).
 - Move: Locked. Four set-ups, one per beat, no move inside a set-up.
-- Framing: One bulb each: Micro on the left third, Classic C9 on the right third, Globe on the left third, Bubble on the right third. The bulb stays at least 8 percent of the frame width from every edge.
-- Focus: On the glass of the bulb. The rest of the string falls to soft discs.
-- Shows: Micro, C9, Globe and Bubble bulbs, each lit, close enough to see the glass.
-- Light: Each bulb flares as its cut lands, then settles to its steady glow.
+- Framing: A cluster of three to six Micro bulbs with the needles they light: the nearest bulb on the left third, the right third, the left, the right, no taller than a fifth of the frame. The nearest bulb stays at least 8 percent of the frame width from every edge.
+- Focus: On the nearest bulb. The others fall off as round soft discs.
+- Shows: The Micro strand, close: three to six bulbs with the needles they light, in four states of the release.
+- Light: Each state stands whole as its cut lands, with a flare, and moves as its motion says.
 - Cues:
-  - 7.1 (kick): Micro bulb flares on
-  - 7.2 (any): C9 bulb flares on
-  - 7.3 (kick): Globe bulb flares on
-  - 7.4 (any): Bubble light flares on
+  - 7.1 (kick): Warm White on Steady: the strand as it was lit, flaring on
+  - 7.2 (any): Multicolor on Twinkle: many colours, sparkling
+  - 7.3 (kick): Candy Cane on Chase: red and white, running
+  - 7.4 (any): Frost on Fade: ice blue and white, breathing
 
 ## S05 · Light colours
 
