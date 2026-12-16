@@ -369,11 +369,14 @@ function openCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmS
       return make(eye, [0, eye[1] + out * exact.tan(up), 0], dist(eye, star));
     }
     case 'S10': {
-      // Dolly: one long push straight at the ball, from 1.2 m to 10 cm, slowing as it arrives at the beat of black.
+      // Dolly: one long push straight at the ball, from 1.2 m on, slowing as it arrives at the beat of black.
       // The lens stands off the ball on the way the subjects name (`ballOut`), level with its middle. It starts
       // where the subjects say (`ballFrom`): at 1.2 m, or nearer where a wall or a thing of the room stands there.
       const arrive = cueAt(shot, 2, fps);
-      const away = lerp(s.ballFrom, S10_PUSH.to, easeOut(local / Math.max(1e-6, arrive)));
+      // It ends as far off as the cut says (lens.away): while the ball's rim is still in the frame (the lead's
+      // decision (800) of Dec 16, point 7), so the focus never leaves the room in the ball for the glass's face.
+      const to = Math.min(s.ballFrom, shot.lens.away ?? S10_PUSH.to);
+      const away = lerp(s.ballFrom, to, easeOut(local / Math.max(1e-6, arrive)));
       // The aim: on the middle of ball, cap and loop while the three stand whole in the frame, then on the ball.
       const r = s.ballRadius;
       const tallAll = (r + s.ballOver) / (2 * away * exact.tan((fov * RAD) / 2));

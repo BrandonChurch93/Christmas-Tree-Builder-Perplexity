@@ -46,7 +46,7 @@ describe('the light show in the cut', () => {
       expect(said.custom !== null, c.do).toBe(said.colour === 'custom');
     }
     // Both custom colours of the cue sheet, and every colour set and every motion of the catalogue.
-    expect([...new Set(cues.map((c) => showCue(c.do, cat).custom).filter(Boolean))].sort()).toEqual(['#FF2D9A', '#FFB000']);
+    expect([...new Set(cues.map((c) => showCue(c.do, cat).custom).filter(Boolean))].sort()).toEqual(['#1438FF', '#FF2D9A']);
     expect(new Set(cues.map((c) => showCue(c.do, cat).colour)).size).toBe(cat.lightColours.length);
     expect([...new Set(cues.map((c) => showCue(c.do, cat).motion))].sort()).toEqual(['chase', 'fade', 'steady', 'twinkle']);
     // The show ends at home: the theme's own warm white, steady.
@@ -153,6 +153,23 @@ describe('the strand in four states (S04)', () => {
       expect(away, `frame ${f}`).toBeCloseTo(0.5, 2);
       expect(fr.design.bulb, `frame ${f}`).toBe('micro');
     }
+  });
+});
+
+describe('the bulbs\' light in the light show', () => {
+  it('takes no lift under a custom colour, and none and a share of its light in Cool White, whole from the climb on', () => {
+    const cues = LIGHT_SHOW_SHOTS.flatMap((code) => shot(code).cues.map((c) => ({ c, end: shot(code).cues[c.index + 1]?.frame ?? shot(code).endFrame })));
+    let held = 0;
+    for (const { c, end } of cues) {
+      const own = SHOW.hold[showCue(c.do, cat).colour ?? ''];
+      for (let f = c.frame + Math.ceil(SHOW.climb * fps); f < end; f += 1) {
+        const look = lookAt(f);
+        if (own) { expect(look.lift, `frame ${f}`).toBeCloseTo(own.lift, 9); expect(look.master, `frame ${f}`).toBeCloseTo(own.share, 9); held += 1; }
+        else { expect(look.lift, `frame ${f}`).toBeGreaterThanOrEqual(0.15 - 1e-9); expect(look.master, `frame ${f}`).toBe(1); }
+      }
+    }
+    expect(held).toBeGreaterThan(0);
+    expect(SHOW.hold).toEqual({ custom: { lift: 0, share: 1 }, cool: { lift: 0, share: 0.65 } });
   });
 });
 

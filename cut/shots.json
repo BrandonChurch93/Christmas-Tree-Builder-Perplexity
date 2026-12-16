@@ -381,7 +381,7 @@
    "lens": {
     "focalMm": 85,
     "fStop": 2.8,
-    "blur": 0.03,
+    "blur": 0.0167,
     "rig": "Arc",
     "move": "Slow arc of about 20 degrees around the ornament with a gentle push of 7 cm, from 34.2 cm to 27.2 cm.",
     "framing": "The red ball right of centre with its cap and wire hook in frame, the branch entering from the left. The frame is the approved M1's when the push ends, by three measures of that picture: the ball is 43.5 percent of the frame width wide (43.4 here), its middle stands 73.5 percent of the width across, and 45 percent of its height is under the bottom edge. The stem the ball hangs from stays in frame the whole shot at one place, where the end of the push puts it: about 25 percent of the frame height under the top edge with the real ball, as in M1. The ball stays at least 8 percent of the frame width from the left side and the top; on the right it comes as near the edge as M1's does, 4.8 percent. Before the end less of the ball is under the bottom edge: 19 percent at the start.",
@@ -569,9 +569,10 @@
     "fStop": 4,
     "blur": 0.03,
     "rig": "Dolly",
-    "move": "Dolly. One long push straight at a gold ball, from 1.2 m to 10 cm, slowing as it arrives. Where the hearth stands nearer the ball than 1.2 m on the lens's way, the push starts 5 cm before it.",
-    "framing": "The ball centred. By 16.3 the ball fills the frame and the room mirrored in it is the picture.",
-    "focus": "On the surface of the ball for the push, then pulled to the room in the reflection as it fills the frame."
+    "move": "Dolly. One long push straight at a gold ball, from 1.2 m to 31 cm, slowing as it arrives. Where the hearth stands nearer the ball than 1.2 m on the lens's way, the push starts 5 cm before it.",
+    "framing": "The ball centred. The push ends while the ball's rim is still in the frame, the ball 86 percent of the frame's height, and the room mirrored in it is the picture.",
+    "focus": "On the room in the ball's reflection, half a radius behind its glass, from the first frame to the last.",
+    "away": 0.31
    }
   },
   {
@@ -740,7 +741,7 @@
    "look": [
     "S1e"
    ],
-   "shows": "Nearer: the lights run round the branches and the ornaments take their colour. A colour no set has, the rainbow on the run, red and white in sparkle, an amber that swells.",
+   "shows": "Nearer: the lights run round the branches and the ornaments take their colour. A colour no set has, the rainbow on the run, red and white in sparkle, a deep blue that swells.",
    "ui": "",
    "light": "The lamps stay low. Each new colour climbs the strand over the one before; the band of Chase passes through the frame once every two beats.",
    "cues": [
@@ -764,7 +765,7 @@
     },
     {
      "at": "24.3",
-     "do": "Custom #FFB000 on Fade: one amber swells and sinks",
+     "do": "Custom #1438FF on Fade: one deep blue swells and sinks",
      "expect": "kick",
      "t": 47.0
     }

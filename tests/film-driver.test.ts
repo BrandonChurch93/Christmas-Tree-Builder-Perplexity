@@ -362,7 +362,10 @@ describe('the film on the scene', () => {
     const toFront: [number, number, number] = [(front[0] - mid[0]) / n, 0, (front[2] - mid[2]) / n];
     expect(ballPushFrom(plan, mid, toFront)).toBe(S10_PUSH.from);
     expect(ballPushFrom({ ...plan, boxes: [] }, inWorld(plan, [ROOM_SIZE.width / 2, 1.6, 0.6]), [-toFront[0], 0, -toFront[2]])).toBeCloseTo(0.6 - BALL_LENS_CLEAR, 9);
-    expect(before).toBeCloseTo(0.1, 9);
+    // The push ends as far off as the cut says, the ball's rim still in the frame; with no word in the cut, at S10_PUSH.to.
+    expect(before).toBeCloseTo(shot('S10').lens.away!, 9);
+    expect(shot('S10').lens.away).toBe(0.31);
+    expect(S10_PUSH.to).toBe(0.1);
     // The upper end of what the aim holds is the top of the loop on the cap, as the ornaments shape it: the highest
     // corner of wire in the ball's own shape (in radii of the cap over the ball's top). It stands under the stem,
     // so the hook's wire runs on up out of the frame, as M2's does. The three are whole from the first frame on.
@@ -440,16 +443,19 @@ describe('the film on the scene', () => {
       }
       nearest = Math.min(nearest, (c.focus - (away - r)) / (r / 2));
     }
-    // The ball is whole for a good part of the push, and the frame where it measures as the approved M2's is in it.
-    expect(whole).toBeGreaterThan(30);
-    // On the way in the focus leaves the image for the glass's face. How far it comes is the ball's size: a Large
-    // ball outgrows the frame before the first cue and the focus stands on its glass; a smaller one outgrows it
-    // later, when the pull to the room has begun.
-    expect(nearest).toBeLessThan(1);
+    // The ball is whole through the push to the black: the cut ends it while the rim is still in the frame, so the
+    // focus never leaves the room in the ball (the lead's decision (800) of Dec 16, point 7).
+    const lit = s10.cues[2]!.frame - s10.startFrame;
+    expect(whole).toBeGreaterThanOrEqual(lit);
+    expect(nearest).toBeGreaterThan(1 - 1e-9);
+    // With no nearness in the cut the push goes on to S10_PUSH.to and the focus leaves the image for the glass's
+    // face on the way in. How far it comes is the ball's size: a Large ball outgrows the frame before the first cue
+    // and the focus stands on its glass; a smaller one outgrows it later, when the pull to the room has begun.
+    const nearer = buildTimeline({ ...(shots as unknown as ShotsFile), shots: (shots as unknown as ShotsFile).shots.map((x) => (x.code === 'S10' ? { ...x, lens: { ...x.lens, away: undefined } } : x)) } as unknown as ShotsFile, config);
     for (const [half, most] of [[0.045, 0.02], [0.0335, 0.45]] as const) {
       let least = Infinity;
       for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
-        const c = filmCameraAt(tl, f / fps, { ...subjects, ballRadius: half });
+        const c = filmCameraAt(nearer, f / fps, { ...subjects, ballRadius: half });
         const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
         least = Math.min(least, (c.focus - (away - half)) / (half / 2));
       }

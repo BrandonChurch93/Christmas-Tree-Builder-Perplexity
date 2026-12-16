@@ -292,7 +292,7 @@
     },
     {
      "at": "24.3",
-     "do": "Custom #FFB000 on Fade: one amber swells and sinks",
+     "do": "Custom #1438FF on Fade: one deep blue swells and sinks",
      "expect": "kick"
     }
    ]

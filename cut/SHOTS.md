@@ -180,9 +180,9 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Bars 15.1 to 17.1, frames 840 to 960 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: M2.
 - Way in: Flare from the star.
 - Lens: 60 mm at f/4 (19.2 degrees tall, lens opening 15.0 mm).
-- Move: Dolly. One long push straight at a gold ball, from 1.2 m to 10 cm, slowing as it arrives. Where the hearth stands nearer the ball than 1.2 m on the lens's way, the push starts 5 cm before it.
-- Framing: The ball centred. By 16.3 the ball fills the frame and the room mirrored in it is the picture.
-- Focus: On the surface of the ball for the push, then pulled to the room in the reflection as it fills the frame.
+- Move: Dolly. One long push straight at a gold ball, from 1.2 m to 31 cm, slowing as it arrives. Where the hearth stands nearer the ball than 1.2 m on the lens's way, the push starts 5 cm before it.
+- Framing: The ball centred. The push ends while the ball's rim is still in the frame, the ball 86 percent of the frame's height, and the room mirrored in it is the picture.
+- Focus: On the room in the ball's reflection, half a radius behind its glass, from the first frame to the last.
 - Shows: The whole room, the fire and the lit tree, mirrored in a gold ball. Every light goes out on 16.4.
 - Light: Through bar 16 the lights surge and a streak opens across the frame, then every light cuts out.
 - Cues:
@@ -244,13 +244,13 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Move: Orbit at 1.2 m, the camera travelling to its right through 25 degrees.
 - Framing: The middle of the tree fills the frame: a little under half its height, the trunk line near the centre.
 - Focus: On the trunk at the lens's height. Deep enough that the near branches and their ornaments are sharp.
-- Shows: Nearer: the lights run round the branches and the ornaments take their colour. A colour no set has, the rainbow on the run, red and white in sparkle, an amber that swells.
+- Shows: Nearer: the lights run round the branches and the ornaments take their colour. A colour no set has, the rainbow on the run, red and white in sparkle, a deep blue that swells.
 - Light: The lamps stay low. Each new colour climbs the strand over the one before; the band of Chase passes through the frame once every two beats.
 - Cues:
   - 23.1 (kick): Custom #FF2D9A on Chase: a magenta no set has runs round the branches
   - 23.3 (kick): Multicolor on Chase: the rainbow runs, each ball mirrors it
   - 24.1 (kick): Candy Cane on Twinkle: red and white sparkle
-  - 24.3 (kick): Custom #FFB000 on Fade: one amber swells and sinks
+  - 24.3 (kick): Custom #1438FF on Fade: one deep blue swells and sinks
 
 ## S15 · Light show, a ball among the bulbs
 

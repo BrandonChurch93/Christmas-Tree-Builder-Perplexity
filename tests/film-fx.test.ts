@@ -2098,7 +2098,8 @@ describe('the black over the picture', () => {
       // The draft's own sums, word for word: its fade in a shot's case, its fade out in S21. `k` is the draft's
       // own share of the way out for every light (its master, lamp, fireK and shaft are 1 less it).
       const k = s.code === 'S10' && lt >= 3.5 - 2 / 30 - 1e-6 ? Math.min(1, Math.max(0, (lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30))) : 0;
-      const fade = s.code === 'S01' ? smooth(lt / 1.6)
+      // The second named difference: S01 opens in FADES.opens seconds and not the draft's 1.6 (decision (800), point 4).
+      const fade = s.code === 'S01' ? smooth(lt / FADES.opens)
         : s.code === 'S10' && lt >= 3.5 - 2 / 30 - 1e-6 ? 1 + (0.22 - 1) * k
         : s.code === 'S21' ? 1 - smooth((lt - 2.0) / 1.9)
         : 1;
@@ -2120,12 +2121,13 @@ describe('the black over the picture', () => {
     expect(s10At.endFrame - s10At.startFrame).toBe(4 * fps);
   });
 
-  it('S01 is clear 48 frames in; S21 is whole black from frame 117 of the shot to the film\'s end', () => {
-    // 1.6 s is 48 frames.
-    expect(1.6 * fps).toBe(48);
+  it('S01 is clear 24 frames in; S21 is whole black from frame 117 of the shot to the film\'s end', () => {
+    // 0.8 s is 24 frames: the needles read by 0.5 s, under less than a half of black, and no black is left at 1.0 s.
+    expect(FADES.opens * fps).toBe(24);
     expect(lookAt(s01.startFrame).dark).toBe(1);
-    expect(lookAt(s01.startFrame + 47).dark).toBeGreaterThan(0);
-    for (let f = s01.startFrame + 48; f < s01.endFrame; f += 1) expect(lookAt(f).dark, `frame ${f}`).toBe(0);
+    expect(lookAt(s01.startFrame + Math.round(0.5 * fps)).dark).toBeLessThan(0.45);
+    expect(lookAt(s01.startFrame + 23).dark).toBeGreaterThan(0);
+    for (let f = s01.startFrame + 24; f < s01.endFrame; f += 1) expect(lookAt(f).dark, `frame ${f}`).toBe(0);
     // 2.0 s and 1.9 s more is 3.9 s, which is 117 frames.
     const black = s21.startFrame + Math.round((2.0 + 1.9) * fps);
     expect(black - s21.startFrame).toBe(117);

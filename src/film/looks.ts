@@ -337,6 +337,10 @@ const decay = (age: number, rate: number): number => { const v = age >= 0 ? exac
  * over `outSeconds`. The draft draws no black thinner than `shown` (its test `< 0.999`), and neither does the
  * timeline.
  *
+ * `opens` is the film's own pace in S01, in the place of the draft's `inSeconds` (the lead's decision (800) of
+ * Dec 16, point 4: the needles read by 0.5 s and the frame is well lit by 1.0 s): 0.42 of black is left at 0.5 s and
+ * none from 0.8 s. `inSeconds` is kept by name and NOT USED by the timeline.
+ *
  * S10, the beat where every light goes out, is whole black: 1 less the lamps, so a half on the one frame between
  * and 1 through the beat (RISER). `riser` is the draft's own number for that beat (its `st.fade = lerp(1, 0.22, k)`),
  * kept here by name and NOT USED by the timeline. What was approved is the draft's picture and the kit's line ("one
@@ -345,7 +349,7 @@ const decay = (age: number, rate: number): number => { const v = age >= 0 ? exac
  * that goes through the screen's curve lets through 21 to 34 of 255, a ball that is seen. Whole black gives the
  * draft's picture whatever stands under it, on the stand-ins and on the look that replaces them.
  */
-export const FADES = { inSeconds: 1.6, riser: 0.22, outFrom: 2.0, outSeconds: 1.9, shown: 0.001 } as const;
+export const FADES = { inSeconds: 1.6, opens: 0.8, riser: 0.22, outFrom: 2.0, outSeconds: 1.9, shown: 0.001 } as const;
 /** The dark as it is shown: nothing at or under the draft's own floor (FADES). */
 const shownDark = (v: number): number => (v > FADES.shown ? v : 0);
 /** A flash as it is shown: nothing under one step of an 8 bit picture. */
@@ -963,10 +967,16 @@ export function fadeClock(timeline: Timeline, seconds: number): number {
  *  - `chaseClock`, `fadeClock`: how many seconds of the lights' clock one run of the chase and one breath of the
  *    fade take on the strand of the release, whose motions read (the look word `showmotion`: lookSettings.lights
  *    .motionTrial, chase.seconds and fade.seconds, both 2). The two pairs must stay equal.
+ *  - `hold`: what a colour that needs it holds of the bulbs' light, and with it of the glow the room is told (the
+ *    lead's decision (810) of Dec 16, points 4 and 5). `lift` stands in the place of the standing lift and its
+ *    pulse; `share` is the strand's share of its own light (the look's `master`). A custom colour takes no lift,
+ *    so the room is told the app's own strength of 1 and its wall stays a wall in coloured light. Cool White takes
+ *    no lift and shines at a share, that the needles keep their own green. Every other colour takes the standing
+ *    lift whole.
  *  - `standsAs`: the shot whose standing light the show's shots take (the tables of the approved draft): S12, the
  *    same tree whole in the same room, with its pulse of the bulbs on every beat.
  */
-export const SHOW = { lamps: 0.25, downSeconds: 0.25, upSeconds: 0.5, climb: 0.3, chaseBeats: 2, fadeBeats: 2, chaseClock: 2, fadeClock: 2, twinkle: 2, standsAs: 'S12' } as const;
+export const SHOW = { lamps: 0.25, downSeconds: 0.25, upSeconds: 0.5, climb: 0.3, chaseBeats: 2, fadeBeats: 2, chaseClock: 2, fadeClock: 2, twinkle: 2, standsAs: 'S12', hold: { custom: { lift: 0, share: 1 }, cool: { lift: 0, share: 0.65 } } as Readonly<Record<string, { lift: number; share: number }>> } as const;
 
 /** What a cue of the light show asks of the strand. */
 export interface ShowCue {
@@ -1087,11 +1097,13 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
 
   /** S11, the pulse of light on the beat (BURST), which the star's rays take whole (STAR_LATER). */
   let beatPulse = 0;
+  /** The light show: what the look before and the cue's own hold of the bulbs' light (SHOW.hold), and how far the new one has climbed. */
+  let showHold: { before: { lift: number; share: number } | null; now: { lift: number; share: number } | null; line: number } | null = null;
   switch (shot.code) {
     case 'S01':
-      // Picture fades in from black at the draft's pace (FADES).
+      // Picture fades in from black at the film's own pace (FADES.opens).
       bare();
-      look.dark = shownDark(1 - smooth(local / FADES.inSeconds));
+      look.dark = shownDark(1 - smooth(local / FADES.opens));
       // Dust in the air, and the band of firelight that crosses the needles (DUST, SWEEP).
       look.fx.dust = DUST.S01;
       look.fx.sweepAt = clamp01((local - SWEEP.from) / SWEEP.seconds);
@@ -1238,6 +1250,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // A new colour climbs the strand from the bottom over the one before, which stays lit above the line (SWAP),
       // in SHOW.climb seconds. Across a cut it stands whole on the cut's own frame; the show's first climbs in.
       const line = i > 0 || first ? clamp01(SWAP.over * clamp01(age / SHOW.climb)) : 1;
+      showHold = { before: SHOW.hold[before.colour ?? ''] ?? null, now: SHOW.hold[now.colour ?? ''] ?? null, line };
       const strand = (c: ShowCue, from: number, to: number): LookStrand => ({ colour: c.colour, ...(c.custom ? { custom: c.custom } : {}), from, to });
       const same = before.colour === now.colour && before.custom === now.custom;
       look.strands = line >= 1 - 1e-9 || same ? [strand(now, 0, 1)] : line <= 0 ? [strand(before, 0, 1)] : [strand(now, 0, line), strand(before, line, 1)];
@@ -1447,6 +1460,13 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
           case 'S20': look.lift = B.S20.base; break;
           default: break;
         }
+      }
+      // The light show holds the bulbs' light under a colour that needs it (SHOW.hold), passing from the look
+      // before to the cue's own as the new colour climbs the strand.
+      if (showHold) {
+        const { before, now: own, line } = showHold;
+        look.lift = (before ? before.lift : look.lift) * (1 - line) + (own ? own.lift : look.lift) * line;
+        look.master = (before ? before.share : 1) * (1 - line) + (own ? own.share : 1) * line;
       }
       // The glow the bulbs lay on the tree about them (GLOW).
       look.treeLight.glow = ofTree(GLOW) ?? 1;
