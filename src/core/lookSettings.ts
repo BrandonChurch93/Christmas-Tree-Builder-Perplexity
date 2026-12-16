@@ -92,8 +92,15 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The twenty-eighth, by decision (682), point 3: `greencomb`, a room's greens combed
  * (lookSettings.fraser.greenComb). Its lines stand with its numbers there. The fir is not touched by it: only
  * the mantel's greens move, and no triangle and no draw call is added.
+ * The twenty-ninth, by decision (723), point 2: `finecut`, a finer cut of a room's greens
+ * (lookSettings.fraser.fineCut), at every place and level. The fir is not touched by it, and no triangle and no
+ * draw call is added. A page is asked without it by ?look=all,-finecut.
+ * The thirtieth, by decision (723), point 2: `mildsmooth`, a milder smoothing of the one-sample frame
+ * (lookSettings.smooth.mild), AT HIGH ALONE: under the word all it acts only where the level's detail is at least
+ * lookSettings.smooth.mildOffBelow, so Medium and Low are smoothed as they were until they are measured. Asked by
+ * its own name (?look=all,mildsmooth) it acts at every level. A page is asked without it by ?look=all,-mildsmooth.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -105,11 +112,20 @@ export const LOOK_OPENS_REAL: boolean = true;
  */
 export const LOOK_PLAIN = 'plain';
 const switchedOn = new Set<LookPart>(LOOK_KEPT);
+/** Whether the word `mildsmooth` was asked by its own name (an address, setLook) and not by the word all alone. */
+let mildNamed = false;
+/** The detail the quality level that stands asks, 0 to 1 (levelAsk in src/scenes/levels.ts): 1, High, until told. */
+let lookDetail = 1;
+/** Tells the look the detail the quality level asks: the tree does it as it is told itself (src/world/tree/build.ts). */
+export function setLookDetail(detail: number): void {
+  lookDetail = detail;
+}
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
 export function setLook(part: LookPart, on: boolean): void {
   if (on) switchedOn.add(part);
   else switchedOn.delete(part);
+  if (part === 'mildsmooth') mildNamed = on;
 }
 
 /** Whether a real part is switched on. */
@@ -154,6 +170,9 @@ export function lookFromAddress(search: string): void {
   const names = asked.split(',').map((n) => n.trim());
   for (const part of lookAsked(names)) switchedOn.add(part);
   for (const part of lookLeftOut(names)) switchedOn.delete(part);
+  // The word mildsmooth by its own name acts at every level; under the word all alone, at High alone.
+  if (names.includes('mildsmooth')) mildNamed = true;
+  if (names.includes('-mildsmooth')) mildNamed = false;
   // ?look=...,spark:2 asks the second drawing of `spark` for this page (lights.sparkTrial.variant), spark:3 the third; spark:1 the first.
   const drawing = names.find((name) => /^spark:[123]$/.test(name));
   if (drawing) setSparkDrawing(drawing === 'spark:3' ? 3 : drawing === 'spark:2' ? 2 : 1);
@@ -1401,8 +1420,8 @@ export const lookSettings = {
      */
     greenComb: { cut: 0.5, grain: false },
     /**
-     * A FINER CUT OF A ROOM'S GREENS (the look word `finecut`, a trial, off and outside all: decision (707),
-     * point 4). The far card's cut is all or nothing at each pixel. Where a card's cover is thin it leaves pixels
+     * A FINER CUT OF A ROOM'S GREENS (the look word `finecut`: decision (707), point 4; kept under the word all
+     * by decision (723), point 2). The far card's cut is all or nothing at each pixel. Where a card's cover is thin it leaves pixels
      * that stand alone: square dots against the pale wall, which a still of more samples keeps (at 3840x2160 the
      * mantel's greens carry 489 lone dots in a still of 2, 234 of them strong; combed, 383).
      * With the word the cut reads the eight pixels about its own by the same rule, and keeps a pixel only where
@@ -2060,19 +2079,28 @@ export const lookSettings = {
       return smoothOne;
     },
     get from(): number {
-      return lookOn('mildsmooth') ? lookSettings.smooth.mild.from : lookSettings.smooth.own.from;
+      return lookSettings.smooth.mildOn ? lookSettings.smooth.mild.from : lookSettings.smooth.own.from;
     },
     get share(): number {
-      return lookOn('mildsmooth') ? lookSettings.smooth.mild.share : lookSettings.smooth.own.share;
+      return lookSettings.smooth.mildOn ? lookSettings.smooth.mild.share : lookSettings.smooth.own.share;
     },
     get span(): number {
-      return lookOn('mildsmooth') ? lookSettings.smooth.mild.span : lookSettings.smooth.own.span;
+      return lookSettings.smooth.mildOn ? lookSettings.smooth.mild.span : lookSettings.smooth.own.span;
     },
+    /**
+     * Whether the milder smoothing acts now: the word `mildsmooth` is on, and it was asked by its own name or the
+     * level that stands asks a detail of `mildOffBelow` or more (decision (723), point 2: under all at High alone).
+     */
+    get mildOn(): boolean {
+      return lookOn('mildsmooth') && (mildNamed || lookDetail >= lookSettings.smooth.mildOffBelow);
+    },
+    /** A level that asks less detail than this (Low asks 0.173, Medium 0.46, High 1) does not take `mildsmooth` under all. */
+    mildOffBelow: 1,
     /** The three as they ride: what `from`, `share` and `span` answer without the word `mildsmooth`. */
     own: { from: 0.04, share: 0.125, span: 8 },
     /**
-     * A MILDER SMOOTHING OF THE ONE-SAMPLE FRAME (the look word `mildsmooth`, a trial, off and outside all:
-     * decision (695), point 4). At the 4K first view the smoothing takes 41 to 47 in 100 of the edge of the fir's
+     * A MILDER SMOOTHING OF THE ONE-SAMPLE FRAME (the look word `mildsmooth`: decision (695), point 4; kept under
+     * the word all at High alone by decision (723), point 2: `mildOn`). At the 4K first view the smoothing takes 41 to 47 in 100 of the edge of the fir's
      * own needles (the mean step of brightness from a dot to its neighbour over the green places: 15.21, 10.10
      * and 8.63 at crown, mid fir and foot as it rides; 28.63, 17.07 and 14.91 with the smoothing off; the still
      * of 2 samples 26.79, 16.04 and 13.60: out-look/look-sharp-meas.py). With the word the three numbers are

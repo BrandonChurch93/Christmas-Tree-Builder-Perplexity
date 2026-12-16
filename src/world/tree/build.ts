@@ -2,7 +2,7 @@
 // part taking its stand-in's place as the look settings switch it on (src/core/lookSettings.ts).
 // Today the real parts are the Fraser fir's twigs (./fraser.ts) and the bark of its limbs (./limbs.ts), off by default.
 import type * as THREE from 'three';
-import { lookSettings } from '../../core/lookSettings';
+import { lookSettings, setLookDetail } from '../../core/lookSettings';
 import { buildFraserTwigs, sleeveFoot, type NeedleLight } from './fraser';
 import type { GrownTree } from './grow';
 import { barkFor } from './limbs';
@@ -48,12 +48,12 @@ export function topperSeat(tree: Pick<GrownTree, 'species' | 'height' | 'highest
 
 /**
  * The whole tree, behind the same shape the stand-in has. With every switch off it is the stand-in itself, and
- * setDetail does nothing. With the Fraser fir switched on, the stand-in's blades give way to real needles and its
+ * setDetail moves nothing of it (it tells the look the level alone). With the Fraser fir switched on, the stand-in's blades give way to real needles and its
  * limbs are drawn with bark in the room's light. `light` is the light the tree stands in: the living room's unless said.
  */
 export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roomLight.living): BuiltTree {
   const standIn = buildStandInTree(tree);
-  if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return Object.assign(standIn, { setDetail() {}, setTopperFoot() {}, setRoomLight() {} });
+  if (!(tree.species === 'fraser' && lookSettings.fraser.real)) return Object.assign(standIn, { setDetail(detail: number) { setLookDetail(detail); }, setTopperFoot() {}, setRoomLight() {} });
   const blades = standIn.group.getObjectByName('tree twigs (stand-in)') as THREE.Mesh | undefined;
   const bladeTriangles = blades ? (blades.geometry.index?.count ?? 0) / 3 : 0;
   if (blades) standIn.group.remove(blades);
@@ -80,6 +80,8 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
       real.setRoomLight(room);
     },
     setDetail(detail) {
+      // The look is told the level's detail too: the word mildsmooth under all acts at High alone (decision (723)).
+      setLookDetail(detail);
       real.setDetail(detail);
     },
     setTopperFoot(height) {

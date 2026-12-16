@@ -1,16 +1,23 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook, setLookDetail } from '../src/core/lookSettings';
 import { smoothOneAt } from '../src/core/smoothOne';
 
 // A milder smoothing of the one-sample frame (decision (695), point 4): the look word `mildsmooth`, a trial, off
-// and outside all. Without the word the smoothing's three numbers are today's, to the bit; with it fewer places
+// by itself; under the word all it acts at High alone (decision (723), point 2), by its own name at every level,
+// and ?look=all,-mildsmooth leaves it out. Without the word the smoothing's three numbers are today's, to the bit; with it fewer places
 // count as an edge, so the fir's fine grain is left as it was drawn and a strong edge is smoothed as ever.
 type Rgb3 = [number, number, number];
 
 afterEach(() => {
   lookFromAddress('');
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
   setLook('mildsmooth', false);
+  setLookDetail(1);
 });
+
+const TODAY = { from: 0.04, share: 0.125, span: 8 };
+const MILD = { from: 0.1, share: 0.35, span: 8 };
+const three = (): { from: number; share: number; span: number } => ({ from: lookSettings.smooth.from, share: lookSettings.smooth.share, span: lookSettings.smooth.span });
 
 /** A picture of two lights parted by a shallow stair (one step up every three pixels), read between pixels as a card reads it. */
 function stair(low: number, high: number): (x: number, y: number) => Rgb3 {
@@ -37,23 +44,52 @@ function changed(read: (x: number, y: number) => Rgb3): number {
 }
 
 describe('the look word mildsmooth: a milder smoothing of the one-sample frame (decision (695), point 4)', () => {
-  it('is a trial, off, and outside all', () => {
+  it('is a trial, off by itself, on under all, and left out by -mildsmooth', () => {
     expect(LOOK_TRIALS).toContain('mildsmooth');
     expect(LOOK_KEPT).not.toContain('mildsmooth');
-    expect(LOOK_WITH_ALL).not.toContain('mildsmooth');
+    expect(LOOK_WITH_ALL).toHaveLength(30);
+    expect(LOOK_WITH_ALL[29]).toBe('mildsmooth');
+    expect(lookOn('mildsmooth')).toBe(false);
+    lookFromAddress('?look=fraser,room,lights');
     expect(lookOn('mildsmooth')).toBe(false);
     lookFromAddress('?look=all');
-    expect(lookOn('mildsmooth')).toBe(false);
-    lookFromAddress('?look=all,mildsmooth');
     expect(lookOn('mildsmooth')).toBe(true);
+    lookFromAddress('?look=all,-mildsmooth');
+    expect([lookOn('mildsmooth'), lookSettings.smooth.mildOn]).toEqual([false, false]);
+    expect(three()).toEqual(TODAY);
   });
 
-  it('off, leaves today\'s numbers, alone and under all', () => {
+  it('under all acts at High alone: Medium and Low are smoothed as they were (decision (723), point 2)', () => {
+    expect(lookSettings.smooth.mildOffBelow).toBe(1);
+    lookFromAddress('?look=all');
+    // High asks a detail of 1, Medium 0.46, Low 0.173 (levelAsk in src/scenes/levels.ts); the tree tells it.
+    for (const [detail, mild] of [[1, true], [0.46, false], [0.173, false], [1, true]] as const) {
+      setLookDetail(detail);
+      expect([detail, lookSettings.smooth.mildOn]).toEqual([detail, mild]);
+      expect(three()).toEqual(mild ? MILD : TODAY);
+    }
+  });
+
+  it('by its own name acts at every level, so that Medium and Low can be measured; -mildsmooth takes it back', () => {
+    for (const ask of [() => lookFromAddress('?look=all,mildsmooth'), () => setLook('mildsmooth', true)]) {
+      ask();
+      for (const detail of [1, 0.46, 0.173]) {
+        setLookDetail(detail);
+        expect(three()).toEqual(MILD);
+      }
+      lookFromAddress('?look=all,-mildsmooth');
+      expect(three()).toEqual(TODAY);
+      setLookDetail(1);
+      expect(three()).toEqual(TODAY);
+    }
+  });
+
+  it('off, leaves today\'s numbers, alone and under all without it', () => {
     const today = { from: 0.04, share: 0.125, span: 8 };
     const { from, share, span } = lookSettings.smooth;
     expect({ from, share, span }).toEqual(today);
     expect(lookSettings.smooth.own).toEqual(today);
-    lookFromAddress('?look=all');
+    lookFromAddress('?look=all,-mildsmooth');
     expect({ from: lookSettings.smooth.from, share: lookSettings.smooth.share, span: lookSettings.smooth.span }).toEqual(today);
     expect(lookSettings.smooth.one).toBe(true);
   });
@@ -64,7 +100,8 @@ describe('the look word mildsmooth: a milder smoothing of the one-sample frame (
     const { from, share, span } = lookSettings.smooth;
     expect({ from, share, span }).toEqual(lookSettings.smooth.mild);
     expect(lookSettings.smooth.mild).toEqual({ from: 0.1, share: 0.35, span: 8 });
-    expect({ ...lookSettings.smooth, from: before.from, share: before.share, span: before.span }).toEqual(before);
+    expect(lookSettings.smooth.mildOn).toBe(true);
+    expect({ ...lookSettings.smooth, from: before.from, share: before.share, span: before.span, mildOn: before.mildOn }).toEqual(before);
   });
 
   it('on, leaves a faint edge as it was drawn and smooths a strong one as ever', () => {
