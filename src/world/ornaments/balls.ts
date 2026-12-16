@@ -62,7 +62,8 @@ export interface PlacedBall {
  * A ribbed ball's lobe at a place of the unit ball, in plain numbers: the sums of the drawing's own ribLobe
  * (RIBS_GLSL below), which tests/world-ribs.test.ts holds against that text. inside: how far the glass lies inside
  * the round; round, up: that depth's slope round the ball (by the waist's own length) and up it. ends: the two
- * heights of ornamentSettings.ribs.ends between which the lobes run out; left out, they run to the top and foot.
+ * heights of ornamentSettings.ribs.ends between which the lobes run out toward the cap; left out, they run to the
+ * top. Toward the foot they run whole in either case: there the creases meet in a point.
  */
 export function ribLobe(unit: V3, count: number, deep: number, crease: number, ends?: readonly [number, number]): { inside: number; round: number; up: number } {
   const waist = Math.sqrt(Math.max(1 - unit[1] * unit[1], 0));
@@ -72,11 +73,12 @@ export function ribLobe(unit: V3, count: number, deep: number, crease: number, e
   const fall = s < crease ? s * s : crease * crease + crease * (1 - crease) - (crease * (1 - s) * (1 - s)) / (1 - crease);
   const slope = s < crease ? 2 * s : (2 * crease * (1 - s)) / (1 - crease);
   if (!ends) return { inside: (deep * waist * fall) / crease, round: (deep * slope * Math.sign(t) * count) / (Math.PI * crease), up: (-deep * unit[1] * fall) / crease };
-  // The run-out toward cap and foot, as the quilting's: the share of the lobes that is kept at this height, and
-  // how fast that share falls going up the ball.
-  const w = Math.min(Math.max((Math.abs(unit[1]) - ends[0]) / (ends[1] - ends[0]), 0), 1);
+  // The run-out toward the cap, as the quilting's toward both ends: the share of the lobes that is kept at this
+  // height, and how fast that share falls going up the ball. Under the first height, and so in the whole lower
+  // half, the share is one and falls nowhere: the foot keeps its point.
+  const w = Math.min(Math.max((unit[1] - ends[0]) / (ends[1] - ends[0]), 0), 1);
   const keeps = 1 - w * w * (3 - 2 * w);
-  const fades = (-6 * w * (1 - w)) / (ends[1] - ends[0]) * Math.sign(unit[1]) * waist;
+  const fades = (-6 * w * (1 - w)) / (ends[1] - ends[0]) * waist;
   return { inside: (deep * waist * keeps * fall) / crease, round: (deep * keeps * slope * Math.sign(t) * count) / (Math.PI * crease), up: (deep * (waist * fades - unit[1] * keeps) * fall) / crease };
 }
 
@@ -568,9 +570,12 @@ vec3 ribLobe(vec3 unit, float count, vec2 is) {
 }
 `;
 
-/** The ribs with a run-out toward cap and foot, as the quilting has one: the same sums, with the share kept. */
+/**
+ * The ribs with a run-out toward the cap, as the quilting has one toward both ends: the same sums, with the share
+ * kept. The height is read with its sign, so under the middle the share kept is one: the foot keeps its point.
+ */
 const RIBS_ENDS_GLSL = /* glsl */ `
-uniform vec2 uRibsEnds; // the two heights between which the lobes run out toward cap and foot
+uniform vec2 uRibsEnds; // the two heights between which the lobes run out toward the cap
 vec3 ribLobe(vec3 unit, float count, vec2 is) {
   float waist = sqrt(max(1.0 - unit.y * unit.y, 0.0));
   // At the very top and foot there is no turn to read: any stands for it, since the lobes are nothing there.
@@ -578,9 +583,9 @@ vec3 ribLobe(vec3 unit, float count, vec2 is) {
   float s = 2.0 * abs(t);
   float fall = s < is.y ? s * s : is.y * is.y + is.y * (1.0 - is.y) - is.y * (1.0 - s) * (1.0 - s) / (1.0 - is.y);
   float slope = s < is.y ? 2.0 * s : 2.0 * is.y * (1.0 - s) / (1.0 - is.y);
-  float w = clamp((abs(unit.y) - uRibsEnds.x) / (uRibsEnds.y - uRibsEnds.x), 0.0, 1.0);
+  float w = clamp((unit.y - uRibsEnds.x) / (uRibsEnds.y - uRibsEnds.x), 0.0, 1.0);
   float keeps = 1.0 - w * w * (3.0 - 2.0 * w);
-  float fades = -6.0 * w * (1.0 - w) / (uRibsEnds.y - uRibsEnds.x) * sign(unit.y) * waist;
+  float fades = -6.0 * w * (1.0 - w) / (uRibsEnds.y - uRibsEnds.x) * waist;
   float deep = is.x * waist * keeps;
   return vec3(deep * fall / is.y, is.x * keeps * slope * sign(t) * count / (3.14159265 * is.y), is.x * (waist * fades - unit.y * keeps) * fall / is.y);
 }
