@@ -238,6 +238,16 @@ export const REST_FLOOR_MS = 200;
 /** This many resting frames over the floor, one after the other, close their make for the visit. */
 export const REST_OVER_IN_A_ROW = 2;
 
+/**
+ * Whether a rest lends the scene a finer LEVEL than the page moves on (High's rooms, ornaments and count of twigs),
+ * beside the density and the mark. Off: the first change of level made one frame of 50 s on the builder's own
+ * card (MEASURED once under software drawing, Dec 16, 2026; a visitor's card NOT MEASURED), and point 10 of
+ * decision (850) asks for no hitch. The way with it is built and tested (`restWay`, its last word); it waits for
+ * the lead's word. Without it a rest lends the density (the sharp rung of the level the page moves on) and the
+ * mark, by which the fir draws its own finest make.
+ */
+export const REST_LENDS_LEVEL: boolean = false;
+
 /** What a page tells of itself for the way of its rest. */
 export interface RestAt {
   /** A level is named in the address: the page keeps it at rest too. */
@@ -250,14 +260,17 @@ export interface RestAt {
 
 /**
  * The makes a desk page's rest may be drawn in, the finest first; the last is the moving frame itself.
- * A page that names no level: every rung from High's finest down to the rung it moves on, each marked rest.
+ * A page that names no level: the rungs of the level it moves on, from that level's sharp rung down to the rung
+ * it moves on, each marked rest; with `lendsLevel`, every rung from High's finest down to the rung it moves on.
  * A page that names a level keeps it: its own rung marked rest, then the moving frame. Low named in the address
  * rests as it moves (row 129: Low holds nothing more at rest).
  */
-export function restWay(levels: Levels, moving: Rung, at: RestAt): RestMake[] {
+export function restWay(levels: Levels, moving: Rung, at: RestAt, lendsLevel: boolean = REST_LENDS_LEVEL): RestMake[] {
   const last: RestMake = { level: moving.level, sharp: moving.sharp, mark: 'move' };
   if (at.named) return moving.level === STILL_NEVER_AT ? [last] : [{ ...last, mark: 'rest' }, last];
-  const rungs = ladder(levels, 'high', at.devicePixelRatio, true, at.sharp);
+  // Low is the level held for its memory: without the level's lending a page at Low rests as it moves.
+  if (!lendsLevel && moving.level === STILL_NEVER_AT) return [last];
+  const rungs = lendsLevel ? ladder(levels, 'high', at.devicePixelRatio, true, at.sharp) : ladder(levels, moving.level, at.devicePixelRatio, true, at.sharp).filter((r) => r.level === moving.level);
   let to = rungs.findIndex((r) => r.level === moving.level && r.sharp === moving.sharp);
   if (to < 0) to = rungs.findIndex((r) => r.level === moving.level);
   const way: RestMake[] = to < 0 ? [{ ...last, mark: 'rest' }] : rungs.slice(0, to + 1).map((r) => ({ level: r.level, sharp: r.sharp, mark: 'rest' as const }));
@@ -449,6 +462,8 @@ interface PageStill {
   rest: RestRule;
   /** The make of the newest frame; null before the first and on a page with no rest's way. */
   make: RestMake | null;
+  /** The newest frame of a desk page was a resting one, in whatever make. */
+  rested: boolean;
 }
 let page: PageStill | null | undefined;
 /** A count set before the page's rule was made: it is given to the rule at its making, over the address's word. */
@@ -513,16 +528,19 @@ export function restFrame(now: number, scene: StillScene, levels: Levels, canvas
   return frameOf(now, told.moving.level, scene, levels, canvas, told.ratio, told);
 }
 
-/** Whether the live page's newest frame was drawn as a moving one: true where the page has no rest's way. */
+/**
+ * Whether the live page's newest frame was a moving one (decision (850), point 4): false for every resting frame
+ * of a desk page, in whatever make it was drawn, the moving make too. True where the page has no rest's way.
+ */
 export function pageMoved(): boolean {
-  return !page || page.make === null || page.make.mark === 'move';
+  return !page || !page.rested;
 }
 
 /** What the rest's rule holds on the live page, and the samples of the newest frame; null on a page that is not live. */
 export function restReport(): (RestReport & { asked: number; resting: boolean }) | null {
   if (!page) return null;
   const still = page.rule.report();
-  return { ...page.rest.report(), make: page.make, asked: still.asked, resting: still.resting };
+  return { ...page.rest.report(), make: page.make, asked: still.asked, resting: page.rested };
 }
 
 /** Sets the floor of the live page's rest (null lifts it): for a check and a tool of a review build. */
@@ -535,7 +553,7 @@ function frameOf(now: number, level: LevelName, scene: StillScene, levels: Level
   if (page === undefined) {
     if (document.body.dataset.mode !== 'live') page = null;
     else {
-      const p: PageStill = { rule: createStillRule(levels, ahead !== undefined ? ahead : stillFromAddress(location.search)), root: null, down: new Set(), came: false, before: null, beforeNow: 0, marked: 0, steady: false, rest: createRestRule(), make: null };
+      const p: PageStill = { rule: createStillRule(levels, ahead !== undefined ? ahead : stillFromAddress(location.search)), root: null, down: new Set(), came: false, before: null, beforeNow: 0, marked: 0, steady: false, rest: createRestRule(), make: null, rested: false };
       // A hand on the tree: a pointer down on the picture until it is let go anywhere, a wheel, a key.
       canvas.addEventListener('pointerdown', (e) => p.down.add(e.pointerId), { capture: true, passive: true });
       for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, (e) => p.down.delete(e.pointerId), { capture: true, passive: true });
@@ -578,19 +596,25 @@ function frameOf(now: number, level: LevelName, scene: StillScene, levels: Level
   let make: RestMake;
   if (told) {
     // A desk page: the time of the frame before is told to the rest's rule first, then the make is picked.
-    // A count of 2 to 4 set by the review word is looked at whatever its time: its frames are not held to the floor.
-    p.rest.time(p.before && (p.rule.report().forced ?? 1) < 2 ? now - p.beforeNow : null, `${seen.width}x${seen.height}@${told.at.devicePixelRatio}`);
+    // A count of 2 to 4 set by the review word is looked at whatever its time, on any machine: its frames are not
+    // held to the floor, and its rest does not wait for the meter's first frames. The same where a review build's
+    // tool has lifted the floor.
+    const looked = (p.rule.report().forced ?? 1) > 1 || p.rest.report().floor === null;
+    const probing = told.probing && !looked;
+    p.rest.time(p.before && !looked ? now - p.beforeNow : null, `${seen.width}x${seen.height}@${told.at.devicePixelRatio}`);
     const way = restWay(levels, told.moving, told.at);
     const finest = p.rest.open(way);
-    const lent = !told.probing && (finest.level !== moving.level || finest.sharp !== moving.sharp);
+    const lent = !probing && (finest.level !== moving.level || finest.sharp !== moving.sharp);
     asked = p.rule.ask(now, still, drawn, ratio, p.steady, lent);
-    make = p.rest.pick(p.rule.report().resting && !told.probing, way);
+    p.rested = p.rule.report().resting && !probing;
+    make = p.rest.pick(p.rested, way);
     p.make = make;
   } else {
     // A phone or a tablet, as before (850): a frame asked with more than 1 sample is the resting one.
     asked = p.rule.ask(now, still, drawn, ratio, p.steady);
     make = { ...moving, mark: asked > 1 ? 'rest' : 'move' };
     p.make = null;
+    p.rested = false;
   }
   p.before = seen;
   p.beforeNow = now;

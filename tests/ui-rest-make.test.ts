@@ -4,24 +4,34 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/core/config';
 import { createLevelMeter, type Rung } from '../src/scenes/levels';
-import { REST_AFTER_MS, REST_FLOOR_MS, REST_OVER_IN_A_ROW, createRestRule, restWay, type RestMake, type StillMoment } from '../src/app/rest';
+import { REST_AFTER_MS, REST_FLOOR_MS, REST_LENDS_LEVEL, REST_OVER_IN_A_ROW, createRestRule, restWay, type RestMake, type StillMoment } from '../src/app/rest';
 
 const levels = loadConfig().levels;
 const said = (way: readonly RestMake[]): string[] => way.map((m) => `${m.level} ${m.sharp ? 'sharp' : 'own'} ${m.mark}`);
 
 describe('the rest: the way of its makes (point 5)', () => {
-  it('a page that names no level rests from High at the screen\'s own density down to the rung it moves on', () => {
+  it('a page that names no level rests at the sharp rung of the level it moves on: the screen\'s own density, up to the cap', () => {
     const at = { named: false, sharp: true, devicePixelRatio: 2 };
+    expect(REST_LENDS_LEVEL).toBe(false);
+    expect(said(restWay(levels, { level: 'medium', sharp: false }, at))).toEqual(['medium sharp rest', 'medium own rest', 'medium own move']);
+    expect(said(restWay(levels, { level: 'medium', sharp: true }, at))).toEqual(['medium sharp rest', 'medium sharp move']);
     // High's own ratio is the sharp start's (2 and 2 in the config), so High has no sharp rung of its own.
     expect(levels.high.pixelRatioMax).toBe(levels.sharpStartRatio);
-    expect(said(restWay(levels, { level: 'medium', sharp: false }, at))).toEqual(['high own rest', 'medium sharp rest', 'medium own rest', 'medium own move']);
-    expect(said(restWay(levels, { level: 'medium', sharp: true }, at))).toEqual(['high own rest', 'medium sharp rest', 'medium sharp move']);
     expect(said(restWay(levels, { level: 'high', sharp: false }, at))).toEqual(['high own rest', 'high own move']);
-    expect(said(restWay(levels, { level: 'low', sharp: false }, at))[0]).toBe('high own rest');
+    // Low is held for its memory: it rests as it moves.
+    expect(said(restWay(levels, { level: 'low', sharp: false }, at))).toEqual(['low own move']);
   });
-  it('at a screen of 1 real pixel to a CSS pixel there is no sharp rung: the levels alone', () => {
+  it('with the level\'s lending (off tonight, one constant): from High at the screen\'s own density down to the rung it moves on', () => {
+    const at = { named: false, sharp: true, devicePixelRatio: 2 };
+    expect(said(restWay(levels, { level: 'medium', sharp: false }, at, true))).toEqual(['high own rest', 'medium sharp rest', 'medium own rest', 'medium own move']);
+    expect(said(restWay(levels, { level: 'medium', sharp: true }, at, true))).toEqual(['high own rest', 'medium sharp rest', 'medium sharp move']);
+    expect(said(restWay(levels, { level: 'high', sharp: false }, at, true))).toEqual(['high own rest', 'high own move']);
+    expect(said(restWay(levels, { level: 'low', sharp: false }, at, true))[0]).toBe('high own rest');
+  });
+  it('at a screen of 1 real pixel to a CSS pixel there is no sharp rung: the level alone, or with the lending the levels', () => {
     const at = { named: false, sharp: true, devicePixelRatio: 1 };
-    expect(said(restWay(levels, { level: 'low', sharp: false }, at))).toEqual(['high own rest', 'medium own rest', 'low own rest', 'low own move']);
+    expect(said(restWay(levels, { level: 'medium', sharp: false }, at))).toEqual(['medium own rest', 'medium own move']);
+    expect(said(restWay(levels, { level: 'low', sharp: false }, at, true))).toEqual(['high own rest', 'medium own rest', 'low own rest', 'low own move']);
   });
   it('a level named in the address is kept at rest: its own rung marked rest; Low named rests as it moves', () => {
     const at = { named: true, sharp: false, devicePixelRatio: 2 };
@@ -32,8 +42,9 @@ describe('the rest: the way of its makes (point 5)', () => {
     for (const level of ['high', 'medium', 'low'] as const)
       for (const sharp of [true, false])
         for (const named of [true, false])
+          for (const lends of [true, false])
           for (const devicePixelRatio of [1, 1.5, 2, 3]) {
-            const way = restWay(levels, { level, sharp }, { named, sharp: true, devicePixelRatio });
+            const way = restWay(levels, { level, sharp }, { named, sharp: true, devicePixelRatio }, lends);
             expect(way[way.length - 1]).toEqual({ level, sharp, mark: 'move' });
             expect(way.slice(0, -1).every((m) => m.mark === 'rest')).toBe(true);
           }
@@ -41,7 +52,8 @@ describe('the rest: the way of its makes (point 5)', () => {
 });
 
 describe('the rest: the floor of 5 pictures a second (point 6 (b))', () => {
-  const way = restWay(levels, { level: 'low', sharp: false }, { named: false, sharp: true, devicePixelRatio: 1 });
+  // The longest way: the level's lending on, a page that moves at Low on a screen of 1 real pixel to a CSS pixel.
+  const way = restWay(levels, { level: 'low', sharp: false }, { named: false, sharp: true, devicePixelRatio: 1 }, true);
   /** Rests for `frames` frames on a machine where a frame of a make takes `cost(make)` ms; hands back each frame's make. */
   const rest = (rule: ReturnType<typeof createRestRule>, frames: number, cost: (m: RestMake) => number): RestMake[] => {
     const out: RestMake[] = [];
@@ -184,30 +196,32 @@ describe('the rest: the page, as the loop of src/main.ts drives it', () => {
     expect(v.seen[v.seen.length - 1]!.make.mark).toBe('rest');
   });
 
-  it('point 5: a page stepped down to Medium rests in High\'s make, and moves at Medium again', async () => {
-    // Moving at High 50 ms (20 a second, under the bar), at Medium 25 ms; a rest at High 120 ms, inside the floor.
-    const v = await visit((m) => (m.mark === 'rest' ? 120 : m.level === 'high' ? 50 : 25));
-    while (v.meter.level !== 'medium') {
+  /** A screen of 2: moving at High 50 ms and at Medium sharp 40 ms (both under the bar), at Medium's own ratio 25 ms; a rest 120 ms. */
+  const retina = (m: RestMake): number => (m.mark === 'rest' ? 120 : m.level === 'high' ? 50 : m.sharp ? 40 : 25);
+  const down = async () => {
+    const v = await visit(retina, 2);
+    while (!(v.meter.level === 'medium' && !v.meter.sharp)) {
       v.p.fire('canvas', 'wheel');
       v.frame();
     }
-    expect(v.moving.level).toBe('medium');
+    return v;
+  };
+
+  it('point 5: a page stepped down to Medium\'s own ratio rests at the screen\'s own density, and moves at its own ratio again', async () => {
+    const v = await down();
+    expect(v.moving).toEqual({ level: 'medium', sharp: false });
     for (let i = 0; i < 60; i += 1) v.frame();
-    expect(v.seen[v.seen.length - 1]!.make).toEqual({ level: 'high', sharp: false, mark: 'rest' });
+    expect(v.seen[v.seen.length - 1]!.make).toEqual({ level: 'medium', sharp: true, mark: 'rest' });
     // A lent make is asked with 1 sample: its time is spent on the finer make.
     expect(v.seen[v.seen.length - 1]!.samples).toBe(1);
     const from = v.clock();
     while (v.clock() - from < 30_000) v.frame();
-    expect(v.meter.level).toBe('medium');
-    expect(v.seen[v.seen.length - 1]!.make.level).toBe('high');
+    expect(v.moving).toEqual({ level: 'medium', sharp: false });
+    expect(v.seen[v.seen.length - 1]!.make).toEqual({ level: 'medium', sharp: true, mark: 'rest' });
   });
 
   it('point 6 (c): the hand\'s first move is answered by the very next frame in the moving make', async () => {
-    const v = await visit((m) => (m.mark === 'rest' ? 120 : m.level === 'high' ? 50 : 25));
-    while (v.meter.level !== 'medium') {
-      v.p.fire('canvas', 'wheel');
-      v.frame();
-    }
+    const v = await down();
     for (let i = 0; i < 60; i += 1) v.frame();
     expect(v.seen[v.seen.length - 1]!.make.mark).toBe('rest');
     for (const hand of [['canvas', 'pointerdown'], ['canvas', 'wheel'], ['canvas', 'keydown']] as const) {
@@ -215,17 +229,20 @@ describe('the rest: the page, as the loop of src/main.ts drives it', () => {
       expect(v.frame(), hand[1]).toEqual({ level: 'medium', sharp: false, mark: 'move' });
       v.p.fire('window', 'pointerup');
       for (let i = 0; i < 60; i += 1) v.frame();
-      expect(v.seen[v.seen.length - 1]!.make.mark, `${hand[1]}: at rest again`).toBe('rest');
+      expect(v.seen[v.seen.length - 1]!.make, `${hand[1]}: at rest again`).toEqual({ level: 'medium', sharp: true, mark: 'rest' });
     }
   });
 
-  it('point 6 (b): a card that cannot draw any resting make in 200 ms rests in its moving frame, and is still counted as moving', async () => {
+  it('point 6 (b): a card that cannot draw the resting make in 200 ms rests in its moving frame, and the meter counts none of it', async () => {
     const v = await visit((m) => (m.mark === 'rest' ? 900 : 28));
     while (v.meter.level === null) v.frame();
+    for (let i = 0; i < 60; i += 1) v.frame();
+    const counted = v.meter.counted;
     for (let i = 0; i < 200; i += 1) v.frame();
     // The rung the meter stands on, as the meter says it (it began at the sharp start).
     expect(v.seen[v.seen.length - 1]!.make).toEqual({ level: 'high', sharp: v.meter.sharp, mark: 'move' });
     expect(v.seen.filter((f) => f.make.mark === 'rest').length).toBe(1 + REST_OVER_IN_A_ROW);
+    expect(v.meter.counted).toBe(counted);
     expect(v.meter.level).toBe('high');
   });
 });
