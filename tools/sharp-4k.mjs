@@ -69,6 +69,8 @@
 //   flock -w 3600 /tmp/ctb-browser.lock node tools/sharp-4k.mjs --side turn [--views first,near] [--look all] [--url address]
 //   flock -w 3600 /tmp/ctb-browser.lock node tools/sharp-4k.mjs --side rest
 //   node tools/sharp-4k.mjs --table      no browser: reads the takes kept and prints the table, writes the sheets
+//   node tools/sharp-4k.mjs --side rest --views first --settle one   one frame at the count after the view is set, read in that frame
+//   node tools/sharp-4k.mjs --approved   the approved copies alone, in a blank page (seconds)
 //   node tools/sharp-4k.mjs --selftest   no browser: the measure on made-up crops, each answer reckoned beforehand
 //   node tools/sharp-4k.mjs --read file.png --boxes "name=l,t,r,b;name=l,t,r,b"   no browser: one kept PNG by boxes, each one's span and what it would read with no floor
 // [--window 3840x2160] [--ratio 1] [--level high] [--turn 0] [--out out/work/sharp-4k] [--wait 600] seconds for a picture
@@ -244,6 +246,39 @@ export function boxByRule(unit, said) {
 
 // ---------------------------------------------------------------- a sitting: one side, its views, one load
 
+// The approved pictures as PNG files, once: a page reads a JPEG, node does not. In a BLANK page of a browser of
+// their own, before the app is opened: a page that draws at 4K answers once a frame, and each copy asked of it
+// waited minutes (MEASURED Dec 16: 360 s and 300 s a copy, and the sitting was cut at its cap before any view).
+async function writeApproved() {
+  const boxes = JSON.parse(readFileSync(boxesFile, 'utf8'));
+  const names = new Set();
+  for (const v of Object.values(boxes.views)) for (const u of Object.values(v.units)) if (u.approved) names.add(u.approved);
+  const missing = [...names].filter((name) => !existsSync(join(outDir, `approved-${name.replace(/\.\w+$/, '')}.png`)));
+  if (!missing.length) return 0;
+  mkdirSync(outDir, { recursive: true });
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ channel: 'chromium' });
+  try {
+    const page = await browser.newPage();
+    for (const name of missing) {
+      const data = `data:image/jpeg;base64,${readFileSync(join(approvedDir, name)).toString('base64')}`;
+      const png = await page.evaluate(async (data) => {
+        const img = new Image();
+        img.src = data;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        return c.toDataURL('image/png');
+      }, data);
+      writeFileSync(join(outDir, `approved-${name.replace(/\.\w+$/, '')}.png`), Buffer.from(png.slice(png.indexOf(',') + 1), 'base64'));
+    }
+  } finally {
+    await browser.close();
+  }
+  return missing.length;
+}
+
 async function take() {
   const side = arg('side', null);
   if (!(side in SIDES)) throw new Error('--side takes rest or turn');
@@ -260,6 +295,8 @@ async function take() {
   // The designs that are glass balls, by the catalogue's own family (BALL_FAMILY, src/scenes/filmDriver.ts).
   const glass = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8')).catalogue.ornamentFamilies.find((f) => f.id === 'glass')?.designs ?? [];
   mkdirSync(outDir, { recursive: true });
+  const copied = await writeApproved();
+  if (copied) console.log(`  ${copied} approved cop${copied === 1 ? 'y' : 'ies'} written`);
   const began = Date.now();
   const query = `scene=blockout&level=${level}&still=${count}${look ? `&look=${look}` : ''}`;
   const cap = await openCapture({ query, viewport: { width, height }, mode: 'live', url: arg('url', null), ratio });
@@ -267,70 +304,104 @@ async function take() {
     const page = cap.page;
     await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: waitMs });
     const loaded = (Date.now() - began) / 1000;
-    // The approved pictures as PNG files, once and BEFORE the views (a sitting cut at its cap keeps them): a page reads a JPEG, node does not.
-    const boxes = JSON.parse(readFileSync(boxesFile, 'utf8'));
-    const names = new Set();
-    for (const v of Object.values(boxes.views)) for (const u of Object.values(v.units)) if (u.approved) names.add(u.approved);
-    for (const name of names) {
-      const to = join(outDir, `approved-${name.replace(/\.\w+$/, '')}.png`);
-      if (existsSync(to)) continue;
-      const data = `data:image/jpeg;base64,${readFileSync(join(approvedDir, name)).toString('base64')}`;
-      const png = await page.evaluate(async (data) => {
-        const img = new Image();
-        img.src = data;
-        await img.decode();
-        const c = document.createElement('canvas');
-        c.width = img.naturalWidth; c.height = img.naturalHeight;
-        c.getContext('2d').drawImage(img, 0, 0);
-        return c.toDataURL('image/png');
-      }, data);
-      writeFileSync(to, Buffer.from(png.slice(png.indexOf(',') + 1), 'base64'));
-    }
+    console.log(`  loaded in ${loaded.toFixed(0)} s`);
     for (const view of views) {
       const t0 = Date.now();
-      const asked = await page.evaluate(({ closer, turn }) => {
-        const api = window.__CTB;
-        api.setView({ ...(api.info().view ?? {}), lightsOut: false, photo: false, selected: null, turn, tilt: 0, closer });
-        return api.info().view;
-      }, { closer: VIEWS[view].closer, turn });
-      // Three frames in a row drawn with the side's count, after two frames have gone by (the page's loop has seen the view).
-      const settled = await page.evaluate(({ n, timeout }) => new Promise((done) => {
-        const start = performance.now();
-        let frames = 0, run = 0;
-        const tick = () => {
-          frames += 1;
-          if (frames > 2) run = document.getElementById('app')?.dataset.samples === String(n) ? run + 1 : 0;
-          if (run >= 3) done(true); else if (performance.now() - start > timeout) done(false); else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }), { n: count, timeout: waitMs });
-      // The canvas as the page's own loop has just drawn it: read in a frame callback queued behind the loop's own.
-      const read = await page.evaluate((glass) => new Promise((done) => requestAnimationFrame(() => {
-        const api = window.__CTB, info = api.info(), line = document.getElementById('hud-drawn'), canvas = document.querySelector('canvas');
-        const places = (info.design?.ornaments ?? []).map((o) => { const p = api.place(o.at); return p ? { at: o.at, x: p.x, y: p.y, r: p.r, ball: glass.includes(o.design), design: o.design ?? null, finish: o.finish ?? null, size: o.size ?? null } : null; }).filter(Boolean);
-        done({
-          png: api.png(),
-          said: {
-            samples: document.getElementById('app')?.dataset.samples ?? null,
-            review: line ? { level: line.dataset.level ?? null, canvas: line.dataset.canvas ?? null, ratio: line.dataset.ratio ?? null, stepped: line.dataset.stepped ?? null, words: line.textContent } : null,
-            canvas: canvas ? [canvas.width, canvas.height] : null,
-            window: [innerWidth, innerHeight],
-            devicePixelRatio,
-            view: info.view,
-            standins: info.standins ?? null,
-            lookSwitch: info.lookSwitch ?? null,
-            treeBox: api.treeBox(),
-            places,
-          },
-        });
-      })), glass);
+      // --settle one (the lead's (669) 4, for this proof alone): ONE frame at the side's count after the view is set,
+      // and the picture read in that same frame's callback. All in one asking: a page that draws at 4K answers once a
+      // frame, and each asking more would cost a frame (about 300 s at rest). The pins and the film keep their own rule.
+      const one = arg('settle', 'three') === 'one';
+      let asked, settled, read;
+      if (one) {
+        const watch = setInterval(() => console.log(`  ... ${view} ${side}, ${((Date.now() - t0) / 1000).toFixed(0)} s: waiting for the one frame`), 60000);
+        const got = await page.evaluate(({ closer, turn, n, timeout, glass }) => new Promise((done) => {
+          const api0 = window.__CTB;
+          api0.setView({ ...(api0.info().view ?? {}), lightsOut: false, photo: false, selected: null, turn, tilt: 0, closer });
+          const asked = api0.info().view;
+          const start = performance.now();
+          let frames = 0;
+          const seen = [];
+          const tick = () => {
+            frames += 1;
+            const now = document.getElementById('app')?.dataset.samples ?? null;
+            seen.push([Math.round(performance.now() - start), now]);
+            // A callback that comes under a second after the view was set is not a frame drawn after it.
+            const at = now === String(n) && performance.now() - start >= 1000;
+            if (!at && performance.now() - start <= timeout) { requestAnimationFrame(tick); return; }
+            const finish = (read) => done({ asked, settled: at, frames, seen, read });
+            const api = window.__CTB, info = api.info(), line = document.getElementById('hud-drawn'), canvas = document.querySelector('canvas');
+            const places = (info.design?.ornaments ?? []).map((o) => { const p = api.place(o.at); return p ? { at: o.at, x: p.x, y: p.y, r: p.r, ball: glass.includes(o.design), design: o.design ?? null, finish: o.finish ?? null, size: o.size ?? null } : null; }).filter(Boolean);
+            finish({
+              png: api.png(),
+              said: {
+                samples: document.getElementById('app')?.dataset.samples ?? null,
+                review: line ? { level: line.dataset.level ?? null, canvas: line.dataset.canvas ?? null, ratio: line.dataset.ratio ?? null, stepped: line.dataset.stepped ?? null, words: line.textContent } : null,
+                canvas: canvas ? [canvas.width, canvas.height] : null,
+                window: [innerWidth, innerHeight],
+                devicePixelRatio,
+                view: info.view,
+                standins: info.standins ?? null,
+                lookSwitch: info.lookSwitch ?? null,
+                treeBox: api.treeBox(),
+                places,
+              },
+            });
+          };
+          requestAnimationFrame(tick);
+        }), { closer: VIEWS[view].closer, turn, n: count, timeout: waitMs, glass });
+        clearInterval(watch);
+        ({ asked, settled, read } = got);
+        read.said.frames = got.frames;
+        read.said.seen = got.seen;
+        console.log(`  SETTLED BY ONE FRAME: ${got.frames} frame(s) went by after the view was set; the page said, ms and samples: ${got.seen.map((q) => q.join(' ')).join('; ')}`);
+      } else {
+        asked = await page.evaluate(({ closer, turn }) => {
+          const api = window.__CTB;
+          api.setView({ ...(api.info().view ?? {}), lightsOut: false, photo: false, selected: null, turn, tilt: 0, closer });
+          return api.info().view;
+        }, { closer: VIEWS[view].closer, turn });
+        // Three frames in a row drawn with the side's count, after two frames have gone by (the page's loop has seen the view).
+        // What the page says of itself each half minute, so that a sitting cut at its cap tells what it had reached.
+        const watch = setInterval(() => { page.evaluate(() => document.getElementById('app')?.dataset.samples ?? null).then((n) => console.log(`  ... ${view} ${side}, ${((Date.now() - t0) / 1000).toFixed(0)} s: the page says ${n} sample(s)`)).catch(() => {}); }, 30000);
+        settled = await page.evaluate(({ n, timeout }) => new Promise((done) => {
+          const start = performance.now();
+          let frames = 0, run = 0;
+          const tick = () => {
+            frames += 1;
+            if (frames > 2) run = document.getElementById('app')?.dataset.samples === String(n) ? run + 1 : 0;
+            if (run >= 3) done(true); else if (performance.now() - start > timeout) done(false); else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }), { n: count, timeout: waitMs });
+        clearInterval(watch);
+        // The canvas as the page's own loop has just drawn it: read in a frame callback queued behind the loop's own.
+        read = await page.evaluate((glass) => new Promise((done) => requestAnimationFrame(() => {
+          const api = window.__CTB, info = api.info(), line = document.getElementById('hud-drawn'), canvas = document.querySelector('canvas');
+          const places = (info.design?.ornaments ?? []).map((o) => { const p = api.place(o.at); return p ? { at: o.at, x: p.x, y: p.y, r: p.r, ball: glass.includes(o.design), design: o.design ?? null, finish: o.finish ?? null, size: o.size ?? null } : null; }).filter(Boolean);
+          done({
+            png: api.png(),
+            said: {
+              samples: document.getElementById('app')?.dataset.samples ?? null,
+              review: line ? { level: line.dataset.level ?? null, canvas: line.dataset.canvas ?? null, ratio: line.dataset.ratio ?? null, stepped: line.dataset.stepped ?? null, words: line.textContent } : null,
+              canvas: canvas ? [canvas.width, canvas.height] : null,
+              window: [innerWidth, innerHeight],
+              devicePixelRatio,
+              view: info.view,
+              standins: info.standins ?? null,
+              lookSwitch: info.lookSwitch ?? null,
+              treeBox: api.treeBox(),
+              places,
+            },
+          });
+        })), glass);
+      }
       const file = join(outDir, `${view}-${side}.png`);
       const bytes = Buffer.from(read.png.slice(read.png.indexOf(',') + 1), 'base64');
       writeFileSync(file, bytes);
       const pic = decodePng(bytes);
       let lit = 0;
       for (let p = 0; p < pic.data.length; p += 4 * 997) lit += pic.data[p] + pic.data[p + 1] + pic.data[p + 2];
-      const said = { ...read.said, view: asked, viewNow: read.said.view, side, wanted: count, settled, level, query, url: arg('url', null), picture: [pic.width, pic.height], empty: lit === 0, loadedSeconds: loaded, seconds: (Date.now() - t0) / 1000, faults: cap.errors.slice(0, 20) };
+      const said = { ...read.said, view: asked, viewNow: read.said.view, side, wanted: count, settled, settledBy: one ? 'one frame' : 'three frames in a row after two', level, query, url: arg('url', null), picture: [pic.width, pic.height], empty: lit === 0, loadedSeconds: loaded, seconds: (Date.now() - t0) / 1000, faults: cap.errors.slice(0, 20) };
       writeFileSync(join(outDir, `${view}-${side}.json`), JSON.stringify(said, null, 1));
       console.log(`${view} ${side}: ${pic.width} by ${pic.height}, samples ${said.samples} (wanted ${count}, ${settled ? 'settled' : 'NOT SETTLED in the wait'}), ${said.seconds.toFixed(0)} s after a load of ${loaded.toFixed(0)} s${said.empty ? ', THE PICTURE IS EMPTY' : ''}`);
       console.log(`  drawn at: ${said.review ? `level ${said.review.level}, canvas ${said.review.canvas}, ratio ${said.review.ratio} (the review line)` : `no review line on this page; canvas ${said.canvas?.join('x')}, window ${said.window.join('x')}, device ratio ${said.devicePixelRatio}, level asked ${level}`}`);
@@ -361,7 +432,7 @@ function table() {
       if (!existsSync(png) || !existsSync(json)) { console.log(`\n${view}, ${side}: not taken yet`); continue; }
       const said = JSON.parse(readFileSync(json, 'utf8'));
       const ours = decodePng(readFileSync(png));
-      console.log(`\n${view} view, ${side === 'rest' ? 'at rest' : 'while the tree turns (a one-sample frame)'}: ${ours.width} by ${ours.height}, drawn with ${said.samples} sample(s)`);
+      console.log(`\n${view} view, ${side === 'rest' ? 'at rest' : 'while the tree turns (a one-sample frame)'}: ${ours.width} by ${ours.height}, drawn with ${said.samples} sample(s)${said.settledBy === 'one frame' ? '. SETTLED BY ONE FRAME at the count after the view was set (this proof alone; not the rule of the pins)' : ''}`);
       console.log(`  drawn at: ${said.review ? `level ${said.review.level}, canvas ${said.review.canvas}, ratio ${said.review.ratio} (the review line)` : `no review line; canvas ${said.canvas?.join('x')}, window ${said.window.join('x')}, device ratio ${said.devicePixelRatio}, level asked ${said.level}`}`);
       console.log(`  each crop four numbers: by the tenth, by weight, the share of its dots that carry an edge (a step of at least a tenth of its span), and its span in steps of 255`);
       console.log(`  flat: a span under ${FLAT_STEPS} steps, no reading. thin: let in, under ${THIN_STEPS} steps, may read its grain. specks: fewer edge dots than one crossing edge carries. no edge: let in, no edge dot at all. glints: a reading over 1.41, the top for a true edge. native is ours at the screen's own dots.`);
@@ -486,4 +557,5 @@ function readBoxes() {
 if (has('read')) readBoxes();
 else if (has('selftest')) selftest();
 else if (has('table')) table();
+else if (has('approved')) console.log(`${await writeApproved()} approved copies written`);
 else await take();
