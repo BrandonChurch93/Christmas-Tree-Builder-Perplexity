@@ -144,6 +144,8 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .tile.custom .ph{display:grid;place-items:center;background:rgba(244,236,221,.05)}
 .tile.custom .ph svg{width:1.25rem;height:1.25rem;color:var(--ink-2);stroke-width:1.5}
 .tile.custom .ph span{position:absolute;left:.6rem;bottom:.4rem;font-size:.75rem;color:var(--ink)}
+/* A trial behind a word that is off (tick=corner; src/app/release.ts): the rule above takes the card's tick too and lays it over the name. Here the tick stands in the top corner, as on the other colour cards. */
+html[data-tick="corner"] .tile.custom .ph .ck{left:auto;right:.4rem;top:.4rem;bottom:auto;color:var(--on-gold)}
 
 /* chips */
 .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-bottom:1rem;flex:none}
