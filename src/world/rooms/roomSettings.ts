@@ -470,7 +470,16 @@ export const roomSettings = {
        * at 0.057. Not reached: the approved picture shows every stitch at the hero lens and ours leaves one out
        * under two picture points; with the lamps out ours is greyer (the light's hue, not the knit's); each cable
        * is one twist of two strands where the approved has wider plaits. */
-      knit: { cables: 5, border: 0.028, hem: 0.035, twist: 0.1, stitch: 0.008, strand: [0.2, 0.28, 0.45] as [number, number, number], stitches: 0.26, ribs: 6, tone: [0.42, 0.46] as [number, number], bump: 0.003 },
+      knit: { cables: 5, border: 0.028, hem: 0.035, twist: 0.1, stitch: 0.008, strand: [0.2, 0.28, 0.45] as [number, number, number], stitches: 0.26, ribs: 6, tone: [0.42, 0.46] as [number, number], bump: 0.003,
+        /** finer: the wool's fuzz and a stitch's furrow, for a screen that holds more than the first view's 1600
+         * across (Decision (624), cure 1). cells: how many of the fuzz lie in a metre; tone: how deep; furrow: how
+         * much darker the narrow line between two stitches lies (about its own mean). The fuzz is read in the
+         * room's own places, as the cloth lies still, and a cell is drawn by its own width on the screen, none at
+         * two picture points or less, whole at four; at 250 to the metre it stays under two on the whole throw at
+         * 1600 across. The furrow comes in as a stitch grows from four picture points long to six; at 1600 across
+         * a stitch is 3.8 at the most. */
+        finer: { on: true as boolean, cells: 250, tone: 0.4, furrow: 0.4 },
+      },
       ball: 200,
       /** The hide, by rule. patch is its soft patches to the metre and how deep their tone is, grain the fine grain
        * to the metre and how deep, crease the folds to the metre across and along the chair's depth, how far
