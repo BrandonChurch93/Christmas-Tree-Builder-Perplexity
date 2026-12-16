@@ -48,7 +48,7 @@ describe('the look word phone', () => {
   it('is a trial that is off by itself, not kept, on under the word all as its twentieth, and off again by -phone (decision (506), point 3)', () => {
     expect(LOOK_TRIALS).toContain('phone');
     expect(LOOK_KEPT).not.toContain('phone');
-    expect(LOOK_WITH_ALL).toHaveLength(25);
+    expect(LOOK_WITH_ALL).toHaveLength(27);
     expect(LOOK_WITH_ALL[19]).toBe('phone');
     expect(lookOn('phone')).toBe(false);
     expect(lookAsked(['all'])).toContain('phone');
@@ -149,10 +149,10 @@ describe('the look word phone', () => {
     // The word is asked once, and each of its two uses stands behind the level's own mark.
     expect(text.match(/lookOn\('phone'\)/g)?.length).toBe(1);
     expect(text).toContain('if (!now && phoned) {');
-    // Since the trial word `lit` (decision (659), point 9) a level that reads lamps takes that word's dimming or the
-    // lamp's own (lampDim); the level that reads none has the lamp's own with the word phone, as it had.
+    // A level that reads lamps takes the lamp's own dimming (lampDim; the trial word `lit` had its own here until
+    // decision (670), point 2); the level that reads none has the lamp's own with the word phone, as it had.
     expect(text).toContain('whole ? lampDim : phoned && PH.dim ? LP.dim : LAMP_UNDIMMED');
-    expect(text).toContain("const lampDim = lookOn('lit') ? lookSettings.lights.litTrial.dim : LP.dim;");
+    expect(text).toContain('const lampDim = LP.dim;');
     expect(text.match(/\bphoned\b/g)?.length).toBe(3);
   });
 });

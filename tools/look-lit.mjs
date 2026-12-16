@@ -16,6 +16,7 @@
 //                 low: as open at Low; lowbreath, mediumbreath, phonebreath: that level's or window's breath
 //                 phonebreath2, phonebreath3: the phone two and three breaths in
 //                 4kbreath: the 4K window's breath (0.00075, the desk's breath in dots)
+//         4kbetween  as 4k, half way in
 //   LOOK  the look words with a plus between them: all, all+lit
 //   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
 //
@@ -58,6 +59,8 @@ const VIEWS = {
   // The 4K window's breath (decision (682), point 3): 0.00075, the same share of a dot there as the desk's breath
   // is at 2880 dots across.
   '4kbreath': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.00075 },
+  // The wood at a 4K window (decision (670), point 3): as 4k, half way in.
+  '4kbetween': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.5 },
 };
 const LIMIT = 225;
 const END = 236;
