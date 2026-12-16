@@ -119,12 +119,13 @@ describe('the real glass balls', () => {
     expect(seeds.size).toBe(a.balls.length);
     // The glass's drawing is handed these and nothing else from outside: no time is among them. The strand's pool
     // (row 95) brings its own, by its own names, which cap and wire read: they are the look unit's and are told apart.
+    // uCapCure is the standing cap's (decision (759), point 2): the crown's dark and the grey of its wire.
     const text = ballFragment();
     const named = (glsl: string): string[] => [...glsl.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
     const pool = named(BULB_POOL_GLSL);
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
-      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterDrift', 'uGlitterHue', 'uGlitterIs', 'uGlitterLoose', 'uGlitterOf', 'uGlitterRim',
+      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCapCure', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterDrift', 'uGlitterHue', 'uGlitterIs', 'uGlitterLoose', 'uGlitterOf', 'uGlitterRim',
       'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPitShare', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRibsEnds', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
