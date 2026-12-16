@@ -355,6 +355,14 @@ int pieceOf(vec3 p, vec3 n) {
   return -1;
 }
 ${NOISE}
+// The same noise through a space, for what lies in layers: a layer of the grid is the flat noise moved aside.
+float vnoise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec2 a = i.xy + i.z * vec2(37.0, 17.0), b = a + vec2(37.0, 17.0);
+  return mix(mix(mix(h21(a), h21(a + vec2(1.0, 0.0)), f.x), mix(h21(a + vec2(0.0, 1.0)), h21(a + vec2(1.0, 1.0)), f.x), f.y),
+             mix(mix(h21(b), h21(b + vec2(1.0, 0.0)), f.x), mix(h21(b + vec2(0.0, 1.0)), h21(b + vec2(1.0, 1.0)), f.x), f.y), f.z);
+}
+float fbm3(vec3 p) { return (0.5 * vnoise3(p) + 0.25 * vnoise3(p * 2.03 + 7.1) + 0.125 * vnoise3(p * 4.1 + 3.3)) / 0.875; }
 // Stones: the distance to the nearest joint, and two numbers of the stone's own.
 vec3 stones(vec2 x) {
   vec2 n = floor(x), f = fract(x);
@@ -375,6 +383,24 @@ void shine(vec3 at, vec3 col, float soft, vec3 p, vec3 n, vec3 v, float gloss, f
   lit += e * max(dot(n, l) * 0.85 + 0.15, 0.0);
   spec += e * gloss * pow(max(dot(n, normalize(l + v)), 0.0), power) * step(0.0, dot(n, l)) * 4.0;
 }
+// What wax takes of one point's light over what a hard thing takes of it (shine, above). Light passes into wax and
+// comes out round the stick, so a stick lit from one side has no half that takes nothing: its light falls from
+// the face turned to the point to nothing at the face turned away, over the whole round (the first of WAX_ROUND,
+// how far past the side the light still comes, 0 none and 1 all the way round), by a share (the second). That
+// light has gone through the wax, so it takes the wax's own colour once more (uBase on the wax) and comes out
+// deeper than the light on the skin. It is a share of the point's light alone and goes out with it. No face is
+// turned for it: the face's own way is weighed by a softer rule, for the wax alone.
+// It stands where the candles are out (Decision (615) 3). A burning candle floods its own wax and the faint
+// light round the stick is not told beside it; with the lamps out the candles are out and it is what the eye
+// finds on the stick. So it falls as the candles come up, by their own step over the first little of the lamps'
+// light (the third of WAX_ROUND, the settings' candles.wake): whole with the lamps out, nothing once the candles
+// burn whole, and no step of its own between.
+vec3 waxRound(vec3 at, vec3 col, float soft, vec3 p, vec3 n) {
+  vec3 d = at - p;
+  float r2 = dot(d, d);
+  float t = dot(n, d * inversesqrt(r2));
+  return uBase * col / (r2 + soft) * max(WAX_ROUND.y * clamp((t + WAX_ROUND.x) / (1.0 + WAX_ROUND.x), 0.0, 1.0) - max(t * 0.85 + 0.15, 0.0), 0.0) * (1.0 - smoothstep(0.0, WAX_ROUND.z, uLamps));
+}
 // The knitted throw's form at a place of the cloth (how many cables across, how many metres up from the hem): how
 // high the wool stands there, 0 at a furrow's bottom to 1 at the top of the strand in front, and how far the place
 // lies from the middle of the strand it is on. Cables lie side by side along the cloth, each two strands that
@@ -382,6 +408,23 @@ void shine(vec3 at, vec3 col, float soft, vec3 p, vec3 n, vec3 v, float gloss, f
 // along it. A strand is round, rising from a level foot to a level top.
 // An angular figure's measure about its middle: a square with its corners cut, 1 at its rim.
 float rugGem(vec2 c) { c = abs(c); return max(max(c.x, c.y), 0.72 * (c.x + c.y)); }
+// A fine cell by rule through the room's space, drawn by its own width on the screen: q is a place in metres,
+// cells how many lie in a metre. The width is a cell's over the most metres one picture point covers there, so
+// the narrower way of a face seen at a slant. None is drawn at two points or less and a whole one at four, so a
+// lens further off or a smaller picture draws none it cannot hold, and where none is drawn nothing is read. The
+// grid closes on itself every 128 cells, so its numbers stay small and the cells stay whole far from the room's
+// corner. It gives from -1 to 1 about a mean of 0.
+float finerCell(vec3 q, float cells) {
+  float wide = 1.0 / (cells * max(max(length(dFdx(q)), length(dFdy(q))), 0.0000001));
+  float drawn = smoothstep(2.0, 4.0, wide);
+  if (drawn <= 0.0) return 0.0;
+  vec3 c = q * cells, i = floor(c), f = c - i; f = f * f * (3.0 - 2.0 * f);
+  vec3 a = mod(i, 128.0), b = mod(i + 1.0, 128.0);
+  vec2 la = vec2(61.0 * h21(vec2(a.z, 7.0))), lb = vec2(61.0 * h21(vec2(b.z, 7.0)));
+  float na = mix(mix(h21(a.xy + la), h21(vec2(b.x, a.y) + la), f.x), mix(h21(vec2(a.x, b.y) + la), h21(b.xy + la), f.x), f.y);
+  float nb = mix(mix(h21(a.xy + lb), h21(vec2(b.x, a.y) + lb), f.x), mix(h21(vec2(a.x, b.y) + lb), h21(b.xy + lb), f.x), f.y);
+  return drawn * (2.0 * mix(na, nb, f.z) - 1.0);
+}
 vec2 knitForm(vec2 c) {
   float cell = fract(c.x) - 0.5;
   float turn = (c.y / uKnit.z + floor(c.x) * 0.37) * 6.2832;
@@ -1047,8 +1090,15 @@ void main() {
     float body = smoothstep(0.0, uLump.y, lump.x);
     albedo *= uLump.x * (0.6 + 0.8 * coal);
     // A cooler coal is redder: at the foot of its glow it keeps uBed.w of the ember's green and blue, whole of them when hot.
-    float heat = smoothstep(uLump.z, uLump.w, coal);
-    glow = uEmber * vec3(1.0, mix(uBed.w, 1.0, heat), mix(uBed.w, 1.0, heat)) * uBed.y * body * heat * (1.0 + smoothstep(0.6, 0.8, coal)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;
+    // A coal's level for its glow is drawn more from a slow noise and less from its own number: a lump is about
+    // a dot at the first view, and by its own number each dot differed from the next. The slow noise is read
+    // through the bed's space, pressed flat, so the bright coals lie in layers across the heap's upright faces
+    // and do not run down them (COAL_DRIFT: the slow noise's share of the level, how far it is spread about its
+    // middle, its turns to the metre along the floor, and how many times closer they lie upward; a constant of
+    // the text). The thinning and the beat keep the coal's own level.
+    float level = mix(lump.y, clamp(0.5 + (fbm3(vec3(p.x, p.y * COAL_DRIFT.w, p.z) * COAL_DRIFT.z) - 0.5) * COAL_DRIFT.y, 0.0, 1.0), COAL_DRIFT.x);
+    float heat = smoothstep(uLump.z, uLump.w, level);
+    glow = uEmber * vec3(1.0, mix(uBed.w, 1.0, heat), mix(uBed.w, 1.0, heat)) * uBed.y * body * heat * (1.0 + smoothstep(0.6, 0.8, level)) * (1.0 - uPulse.x * (0.5 - 0.5 * (0.6 * sin(6.2832 * uPulse.y * uTime + coal * 12.0) + 0.4 * sin(6.2832 * uPulse.y * 2.3 * uTime + coal * 31.0 + 1.7)))) * uCoals;
   } else if (uKind == 11) {
     // A book: its own colour, and gilt bands across its spine.
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
@@ -1106,6 +1156,15 @@ void main() {
     float stitch = 0.5 - 0.5 * cos(6.2832 * (vUv.y / uKnit.w + 1.2 * abs(knit.y)));
     float inBody = step(0.0, vUv.x) * step(vUv.x, uKnit.x) * step(uKnit.y, vUv.y);
     albedo *= (uKnitLook.y + uKnitLook.z * knit.x) * (1.0 - uKnitStrand.w * fine * inBody * stitch);
+    // The wool's fuzz and a stitch's furrow (armchair.knit.finer; KNIT_FINER is a constant of the text: the fuzz's
+    // cells to the metre and how deep, and how deep the furrow, both 0 when off). The fuzz is read in the room's
+    // own places: the cloth lies still. The furrow is the dark between two stitches drawn narrow, less 0.27, its
+    // mean where the stitch's older dark lies under it, and comes in as a stitch grows from four picture points
+    // long to six. Both move the tone about its mean.
+    if (KNIT_FINER.y + KNIT_FINER.z > 0.0) {
+      float held = smoothstep(4.0, 6.0, uKnit.w / max(length(vec2(dFdx(vUv.y), dFdy(vUv.y))), 0.00001));
+      albedo *= (1.0 + KNIT_FINER.y * finerCell(p, KNIT_FINER.x)) * (1.0 - KNIT_FINER.z * held * inBody * (stitch * stitch * stitch - 0.27));
+    }
     // The knit's slant is worked out from its own rule: the form a small step to each side across and along the
     // cloth. The card's differences between neighbour picture points are one value for each square of four, and a
     // slant made of them stood in squares where a point of light fell on the cloth (with the lamps out). Only
@@ -1165,6 +1224,10 @@ void main() {
   // The firebox stands in its own shadow: of the room's other light it takes a share only.
   float inRoom = (uKind == 3 || uKind == 17) ? uBrickRoom : 1.0;
   lit += (a + mix(uDown, uUp, n.y * 0.5 + 0.5)) * uLamps * inRoom; spec += s * uLamps * inRoom;
+  // The wax of a candle takes the lamps' light by a share of its own (the second of WAX_TAKES). Here the light is
+  // the lamps' alone. The approved room's stick is the colour of its own flame come through the wax and not the
+  // cream a lamp makes of it; what the lamps do not give it, the glow's floor does, below, in every state.
+  if (uKind == 21) lit *= WAX_TAKES.y;
   // Layer 2, the fire: it shines out of the firebox's mouth, and wavers.
   a = vec3(0.0); s = vec3(0.0);
   float waver = 1.0 + uWaver.x * (0.6 * sin(6.2832 * uWaver.y * uTime) + 0.4 * sin(6.2832 * uWaver.y * 2.3 * uTime + 1.7));
@@ -1240,6 +1303,8 @@ void main() {
     lap *= 1.0 - smoothstep(0.0, uChairTall.z, through * length(way));
   }
   lit += (a * inward + uWinBounce) * uWindow * inRoom; spec += s * inward * uWindow * inRoom * lap;
+  // The wax takes the window's point round the stick (waxRound).
+  if (uKind == 21) lit += waxRound(uWinAt, uWinCol, 0.2, p, n) * inward * uWindow * inRoom;
   // Layer 4, the tree's glow.
   a = vec3(0.0); s = vec3(0.0);
   if (ruled) shine(uTreeAt, uTreeCol, 0.5, pFar, n, vFar, gloss, power, a, s);
@@ -1259,6 +1324,8 @@ void main() {
   // well to its right, and the rule gave the face less of the tree than the approved room's beam shows.
   if (uKind == 20) besideTree = TREE_ON_MANTEL;
   lit += (a * uTreeOnThings * uTreeSeen + uTreeCol * uTreeBounce * gain.y) * uTree * inRoom * besideTree; spec += treeGleam;
+  // And the tree's point likewise: with the lamps out and the candles out it is the tree that lights a stick.
+  if (uKind == 21) lit += waxRound(uTreeAt, uTreeCol, 0.5, p, n) * uTreeOnThings * uTreeSeen * uTree * inRoom;
   // The boards' mirror (surfaces.floorMirror; FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_BODIES and FLOOR_LIGHTS are constants
   // set where the material is made). Beside the broad pool above, a polished board gives back what stands along
   // the mirrored line of sight: the tree's lit body, from its foot to its top on the trunk's line and widest at
@@ -1653,16 +1720,22 @@ void main() {
       }
       // The mortar lies in a hollow under a light that stands low and near: it keeps its own share of a candle's
       // light (the second of CANDLE_STONE, with the hollow's share of the room's light taken out again below).
+      // Wax takes a candle's light on its skin by a share of its own (the first of WAX_TAKES): a stick's side looks
+      // away from its own flame, and what the flame gives its wax goes into it and shows as the glow below.
+      if (uKind == 21) c *= WAX_TAKES.x;
       lit += c * uCandleCol * uCandleLit * shade * (walled ? CANDLE_STONE.z : 1.0) * (uKind == 19 ? CANDLE_STONE.y / uBedLight : 1.0);
     }
     // Wax is not stone. Its side looks away from its own flame, yet the flame's light goes into the wax and it
-    // glows in the flame's colour: a floor down the whole stick and a peak at its top, by how near the flame is
-    // and by no facing.
+    // glows in a colour of its own (uWaxCol): whole where the wax is no further from its flame than the stick's
+    // own top rim is (WAX_RIMS, one for each stick: a thin stick's rim stands nearer its flame than a thick
+    // one's, and by one distance for all four its top took twice the light and stood as a white band), and
+    // from there it falls by the same share over each reach (the third of uWaxLit). Under that a floor (the
+    // first of uWaxLit) carries the stick in the same colour wherever the candles burn: it is the flame's,
+    // and goes out with it. By no facing.
     if (uKind == 21) {
       float glow = 0.0;
       for (int i = 0; i < 4; i++) {
-        vec3 d = uCandleAt[i] - p;
-        glow += 1.0 / (1.0 + dot(d, d) / (uWaxLit.z * uWaxLit.z));
+        glow += exp(-max(length(uCandleAt[i] - p) - WAX_RIMS[i], 0.0) / uWaxLit.z);
       }
       lit += uWaxCol * (uWaxLit.x + uWaxLit.y * glow) * uCandleLit;
     }
@@ -2017,19 +2090,20 @@ void main() {
 `;
 
 // The glass: clear where it is seen square on, and it shows where its wall is seen edge on, at its rim and at its
-// thick foot. With the candles out it keeps a share of that.
+// thick foot. The rim is a thin line and shows by a share of its own (the third of uEnds); the foot shows whole.
+// With the candles out it keeps a share of that.
 const CANDLE_GLASS = /* glsl */ `
 precision highp float;
 uniform vec3 uGlass;
 uniform vec4 uLook;
-uniform vec2 uEnds;
+uniform vec3 uEnds;
 uniform float uBurn;
 varying vec3 vN;
 varying vec3 vV;
 varying vec2 vHalo;
 void main() {
   float edge = pow(1.0 - min(abs(dot(normalize(vN), normalize(vV))), 1.0), uLook.y);
-  float ends = max(smoothstep(1.0 - uEnds.x, 1.0 - 0.5 * uEnds.x, vHalo.x), 1.0 - smoothstep(0.5 * uEnds.y, uEnds.y, vHalo.x));
+  float ends = max(uEnds.z * smoothstep(1.0 - uEnds.x, 1.0 - 0.5 * uEnds.x, vHalo.x), 1.0 - smoothstep(0.5 * uEnds.y, uEnds.y, vHalo.x));
   float shown = clamp(uLook.x + uLook.z * max(edge, ends), 0.0, 1.0);
   gl_FragColor = vec4(uGlass * mix(uLook.w, 1.0, uBurn), shown);
 }
@@ -2887,8 +2961,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uCandleReach: { value: set.candles.strength > 0 ? set.candles.reach : 0 },
     uCandleLit: candleLit,
     uWaxLit: { value: v3(set.candles.waxGlow) },
-    // The candles' colour by itself: the wax's glow does not hang on the strength fitted for the stone.
-    uWaxCol: { value: v3(set.candles.colour) },
+    // The glow's own colour, deeper than the candles': light that has gone through wax. It does not hang on the
+    // strength fitted for the stone.
+    uWaxCol: { value: v3(set.candles.waxGlowColour) },
     uSheen: { value: set.surfaces.floorSheen },
     uBaked: baked,
     uSheetFire: sheets.fire, uSheetTree: sheets.tree, uSheetLamps: sheets.lamps, uSheetWindow: sheets.window,
@@ -3005,6 +3080,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // a metre across a board and along it, and their strength (0 when off or not drawn).
   const bf = set.surfaces.boardsMap.finer;
   const finerWord = (drawn: boolean): string => `vec3(${bf.across.toFixed(4)}, ${bf.along.toFixed(4)}, ${(drawn && bf.on ? bf.strength : 0).toFixed(4)})`;
+  // The steps finer than the first view holds (Decision (624)): the wool's fuzz and a stitch's furrow, constants of
+  // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
+  const kf = set.armchair.knit.finer;
+  const finerWords = {
+    KNIT_FINER: `vec3(${kf.cells.toFixed(4)}, ${(kf.on ? kf.tone : 0).toFixed(4)}, ${(kf.on ? kf.furrow : 0).toFixed(4)})`,
+  };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const programs = roomPrograms();
   // The shade inside the right case's shelves (bookcase.insideRight), as the text reads it: where the fall ends
@@ -3022,14 +3103,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
         // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
         // the boards' finer streaks (BOARDS_FINER).
+        // And the wool's fuzz and furrow (KNIT_FINER).
         // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
         // And the hewn beam's checks, knots and facets (BEAM_CHECKS, BEAM_KNOT_A, BEAM_KNOT_B, BEAM_KNOT_LOOK, BEAM_FACETS, BEAM_LINES).
         // And how far the beam reads the far lights as from its own middle, and where that middle stands (BEAM_EVEN).
         // And the share of the coals' light a log's face takes as lit bark (LOG_BARK).
+        // And the slow noise in a coal's level: its share, spread, turns to the metre and rise (COAL_DRIFT).
         // And the wall stone's own numbers under the candles: what a turned face keeps, the mortar's share, the
         // stone's share of the strength and the stone's reach (CANDLE_STONE).
+        // And the wax's own numbers: its skin's share of the candles' light and its share of the lamps'
+        // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -5220,7 +5305,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const glass = new THREE.ShaderMaterial({
           vertexShader: CANDLE_VERTEX,
           fragmentShader: CANDLE_GLASS,
-          uniforms: { uHalo: { value: new THREE.Vector2(0, 0) }, uGlass: { value: v3(set.candles.glassColour) }, uLook: { value: new THREE.Vector4(look.face, look.edge, look.strong, look.dark) }, uEnds: { value: new THREE.Vector2(look.lip, look.foot) }, uBurn: candleGlow },
+          uniforms: { uHalo: { value: new THREE.Vector2(0, 0) }, uGlass: { value: v3(set.candles.glassColour) }, uLook: { value: new THREE.Vector4(look.face, look.edge, look.strong, look.dark) }, uEnds: { value: new THREE.Vector3(look.lip, look.foot, look.lipShows) }, uBurn: candleGlow },
           transparent: true,
           depthWrite: false,
           side: THREE.DoubleSide,

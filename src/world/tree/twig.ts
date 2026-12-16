@@ -499,6 +499,12 @@ interface KeptPictures {
   side: SideFacings;
 }
 
+/**
+ * How many larger sizes the far shoot's combed picture has above its own (the look word `finecard`,
+ * lookSettings.fraser.fineCard): none with the word off, and none without the word `comb`.
+ */
+export const cardFinerSizes = (): number => (lookOn('finecard') && lookOn('comb') ? lookSettings.fraser.fineCard.sizes : 0);
+
 // The last pictures traced: the kept picture first, the look word comb's second. With comb on a page may hold both
 // (the fir's and a room's greens'), and one tracing of the needles fills both.
 const keptOf: [KeptPictures | null, KeptPictures | null] = [null, null];
@@ -512,7 +518,9 @@ function shootPictures(seed: number, asked = true): KeptPictures {
   // words blade and bowroll where they are on.
   const made = lookOn('needle');
   const combed = asked && lookOn('comb');
-  const make = `${made ? `needle${lookOn('blade') ? ' blade' : ''}${lookOn('blade') && lookOn('bowroll') ? ' bowroll' : ''}` : ''}`;
+  // The look word `finecard`, a trial: the comb's picture with larger sizes above its own (cardFinerSizes).
+  const finer = combed ? cardFinerSizes() : 0;
+  const make = `${made ? `needle${lookOn('blade') ? ' blade' : ''}${lookOn('blade') && lookOn('bowroll') ? ' bowroll' : ''}` : ''}${finer > 0 ? ` finecard ${finer}` : ''}`;
   const kept = keptOf[combed ? 1 : 0];
   if (kept && kept.seed === seed && kept.parted === parted && kept.make === make) return kept;
   const F = lookSettings.fraser;
@@ -787,6 +795,13 @@ function shootPictures(seed: number, asked = true): KeptPictures {
       return { tone, lean, cover: cover / (along * across * 2), cut: cut / (along * across * 2) };
     };
     const real = F.needleWidth * F.levels[0]!.widen * (made ? F.needleMake.wide : 1);
+    // The look word `finecard`: the larger sizes first, the largest of all at the head. Each is every needle at
+    // its true width, as the comb's own largest is; the sizes under them are traced as they are without the word.
+    for (let up = finer; up >= 1; up -= 1) {
+      const got = size(P.along << up, C.across << up, 1, 0);
+      tones.push(bytes(got.tone, P.along << up, (C.across << up) * 2));
+      leans.push(bytes(got.lean, P.along << up, (C.across << up) * 2));
+    }
     let aim = 0;
     for (let k = 0; C.across >> k >= 1; k += 1) {
       const along = Math.max(1, P.along >> k);

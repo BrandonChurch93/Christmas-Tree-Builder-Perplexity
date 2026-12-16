@@ -40,6 +40,8 @@ const note = document.getElementById('note') as HTMLDivElement;
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 
 function say(text: string): void {
+  // The page's own line that it did not load (index.html marks the note for it) is neither wiped nor written over.
+  if (note.hasAttribute('data-told')) return;
   note.textContent = text;
 }
 
