@@ -314,21 +314,35 @@ Ruled 2:28 AM MT. The ground is now a picture of our own room: the first view of
 page at 1920 by 1080 with the real room and the real fir (`look=all`), lamps on, drawn at
 480 by 270 with no interface and brought down to 48 by 27 px (1,308 bytes). It is carried
 in the style sheet itself (`src/ui/loader-ground.css`), so no request goes out for it, and
-scaled up soft by the mock's own rule (cover at 60% 50%, blur 2.4rem, brightness .78,
-saturate 1.15, under the veil). `node tools/ui-ground.mjs` draws it anew.
+scaled up soft by the mock's own rule but for one number (cover at 60% 50%, blur 2.4rem,
+saturate 1.15, under the veil; the brightness is .64 since Dec 15, the mock's .78 before:
+see under the table). `node tools/ui-ground.mjs` draws it anew.
 It is a stand-in until the room stands on the first view of main: today the room is drawn
 only with the switch in the address. Draw it again when the room is finished.
 
 | Pair | Mean light, ours | Approved | Apart | Parts that differ |
 | --- | --- | --- | --- | --- |
-| PL-A1 | 27.2 | 27.0 | 0.2 | 0 of 22 |
-| PL-A2 | 27.4 | 27.2 | 0.2 | 0 of 21 |
-| PL-A3 | 29.9 | 29.4 | 0.5 | 0 of 22 |
-| PL-A4 | 31.0 | 29.5 | 1.5 | 0 of 22 |
-| PL-A5 | 31.5 | 32.4 | 0.9 under | 0 of 22 |
-| PL-laptop | 28.8 | no approved picture | | 0 of 22 |
+| PL-A1 | 26.0 | 27.0 | 1.0 under | 0 of 22 |
+| PL-A2 | 26.2 | 27.2 | 1.0 under | 0 of 21 |
+| PL-A3 | 28.4 | 29.4 | 1.0 under | 0 of 22 |
+| PL-A4 | 29.5 | 29.5 | 0.0 | 0 of 22 |
+| PL-A5 | 33.4 | 32.4 | 1.0 over | 0 of 22 |
+| PL-laptop | NOT MEASURED at .64 (28.8 on Dec 12) | no approved picture | | 0 of 22 on Dec 12 |
 
-All five within 3. The weight is the mock's own (brightness .78); nothing was fitted.
+All five within 3, the worst 1.0. The weight is no longer the mock's: brightness .64 for
+the mock's .78, FITTED Dec 15, 11:29 to 11:33 PM MT, on a review build of main 1a165d27.
+Why: the ground's picture was drawn anew on Dec 15 from the finished room (row 140: 1,367
+bytes, mean light 71.3 against 62.4 for the picture of Dec 12, COMPUTED from the two
+files). Under the mock's .78 the new picture read 30.3, 30.5, 32.9, 34.1 and 38.3 at the
+five pairs, 3.3 to 5.9 over the approved: none within 3. How: the tool's own word
+(`CTB_GROUND_TRY=0.62,0.64,0.66`) set the weight on the page and read the mean at each.
+.62 gave 25.4, 25.6, 27.7, 28.8 and 32.7 (worst 1.7 under); .64 gave the table; .66 gave
+26.6, 26.8, 29.0, 30.2 and 34.1 (worst 1.7 over). So the table's means were read with the
+weight set on the page, before .64 was written in the style sheet; the parts that differ
+were read in the same sitting with .78 on the page (the tool does not read the filter).
+On Dec 12, with the picture of that day and .78, nothing fitted: 27.2, 27.4, 29.9, 31.0
+and 31.5 at the five pairs (0.2, 0.2, 0.5, 1.5 over and 0.9 under), 28.8 on the laptop.
+What follows was read on Dec 12 and not since.
 Mean colour of the left, middle and right third at A1, ours then approved: 28, 18, 11 and
 28, 20, 12; 41, 30, 19 and 41, 30, 17; 34, 28, 24 and 30, 28, 26. The fire is at the left,
 the tree in the middle and the window at the right.
