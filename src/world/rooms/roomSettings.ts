@@ -1962,8 +1962,15 @@ export const roomSettings = {
      * S1e's (its light part 5.29, 2.36 against 7.56, 2.73). The field is redder than S1e's. The far long edge is
      * a row of pale points. The fringe reads as an edge, not as white tassels; it stands in our chair's shade.
      * Not measured: the tree dark, Medium, Low, any lens but the hero.
+     *
+     * THE FILE (Decision (645)). file: the size, in pixels along the rug's length, of the colour file read at each
+     * level (public/assets/rooms/living-rug-colour-<size>.webp, drawn by pipeline/rooms/rug_chart.py from a chart
+     * of 635 by 400 knots of 4 mm); untold is the size read until the scene tells a level; 0 there reads no
+     * file. With the file in hand the rug's body is the file and none of the numbers above but its size, its
+     * turn and its fringe is read; they draw the rug by rule where the file did not come.
      */
     rug: {
+      file: { high: 2048, medium: 1024, low: 512, untold: 1024 as 0 | 1024 },
       turn: 5, fringe: 0.07, fringeLies: 0.004, tassel: [0.016, 0.25] as [number, number], white: 0.5, knot: 0.008,
       bands: [0.012, 0.038, 0.17, 0.07] as [number, number, number, number], span: 0.28, cell: 9, wear: 0.3, blotch: 0.55,
       breaks: 0.1, accents: 0.3, corner: [0.6, 0.45] as [number, number], kin: [0.39, 0.26, 0.15] as Rgb,
