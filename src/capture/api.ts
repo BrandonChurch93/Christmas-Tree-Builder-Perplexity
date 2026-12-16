@@ -205,6 +205,27 @@ export interface ApiParts {
   scene: AppScene;
   mode: string;
   level: string;
+  /** The search of the page's address, for the film's rate (filmRateFromAddress). Left out: the page's own, or none where there is no page. */
+  search?: string;
+}
+
+/**
+ * The rate the film's frames are drawn at, from the page's address (decision (772), point 3, of Dec 16). The film
+ * is a function of time on a grid of `film.fps` frames a second, and that grid does not move. `fps=60`, on a grid
+ * of 30, asks two frames to each frame of the grid: `step` 2. Frame n is then drawn at n / 60 seconds, with the
+ * film's shutter angle at that rate, and every rule that goes by a frame of the grid reads frame floor(n / 2).
+ * `shutter=<degrees>` beside it, for a proof: the shutter angle at the drawn rate in place of the film's own, over
+ * 0 and to 360 (twice the film's angle at twice its rate is the film's own shutter time). No `fps`, the grid's own
+ * rate, or any rate that is no whole multiple of the grid's from 2 up: step 1 and no shutter of its own, which is
+ * the film as it always was; `shutter` alone is not read.
+ */
+export function filmRateFromAddress(search: string, gridFps: number): { step: number; shutterDegrees: number | null } {
+  const words = new URLSearchParams(search);
+  const fps = Number(words.get('fps') ?? '');
+  const step = Number.isFinite(fps) && fps > gridFps ? fps / gridFps : 1;
+  if (!Number.isInteger(step) || step < 2) return { step: 1, shutterDegrees: null };
+  const degrees = Number(words.get('shutter') ?? '');
+  return { step, shutterDegrees: words.get('shutter') !== null && Number.isFinite(degrees) && degrees > 0 && degrees <= 360 ? degrees : null };
 }
 
 function pixelHash(gl: THREE.WebGLRenderer): string {
@@ -226,6 +247,8 @@ function pixelHash(gl: THREE.WebGLRenderer): string {
 export function installApi(parts: ApiParts): CtbApi {
   const { config, canvas, renderer, scene, mode, level } = parts;
   const film = config.film;
+  // The rate the film's frames are drawn at: the grid's own, or under the address's word a whole multiple of it.
+  const rate = filmRateFromAddress(parts.search ?? (typeof location === 'undefined' ? '' : location.search), film.fps);
   // The cut, on the grid. A cut that does not fit the film fails here, at startup, not in a render.
   const timeline = buildTimeline(shotsFile as unknown as ShotsFile, config);
   // The film on the scene, for a scene that can draw it (the blockout). The test scene keeps its own move.
@@ -373,8 +396,9 @@ export function installApi(parts: ApiParts): CtbApi {
         // Whether a function that shows the interface over the film's interface frames is set (`setFilmInterface`).
         filmInterface: showInterface !== null,
         size: renderer.size,
-        fps: film.fps,
-        frames: film.frames,
+        // The rate the film's frames are drawn at and how many `frame` takes; under fps=60 twice the grid's (filmRateFromAddress).
+        fps: film.fps * rate.step,
+        frames: film.frames * rate.step,
         tiers: config.tiers,
         seed: config.seed,
         three: THREE.REVISION,
@@ -573,13 +597,20 @@ export function installApi(parts: ApiParts): CtbApi {
     },
     async frame(index, tier = 'preview', samples) {
       if (samples !== undefined && !(Number.isInteger(samples) && samples >= 1)) throw new Error(`capture: a frame's samples are a whole number from 1 up, not ${samples}`);
-      if (!Number.isInteger(index) || index < 0 || index >= film.frames) throw new Error(`frame ${index} is outside 0 to ${film.frames - 1}`);
+      if (!Number.isInteger(index) || index < 0 || index >= film.frames * rate.step) throw new Error(`frame ${index} is outside 0 to ${film.frames * rate.step - 1}`);
       endHeld();
       scene.fixedCamera = null;
       // A frame of the film: the scene draws what the film says of this time, with the camera of its shot.
       if (driver) scene.film = driver;
-      const shutter = film.shutterDegrees / 360 / film.fps;
-      const seconds = index / film.fps;
+      // The rate of the address (filmRateFromAddress): at step 1 every line below is the grid's own, as it always
+      // was. At step 2 the frame is drawn at its own time with the shutter of its own rate; the frame of the grid
+      // it falls in gives the least samples and the interface's state; and its grain is the grid frame's where it
+      // opens with that frame, and a seed no frame of the grid has where it lies between two.
+      const drawnFps = film.fps * rate.step;
+      const grid = Math.floor(index / rate.step);
+      const shutter = (rate.shutterDegrees ?? film.shutterDegrees) / 360 / drawnFps;
+      const seconds = index / drawnFps;
+      const grain = index % rate.step === 0 ? grid : film.frames * (index % rate.step) + grid;
       // Row 39: a frame in a room whose light is still on its way is not drawn before it is there. The scene is set to
       // the frame's time first, which builds the frame's room; a run or a still asked for meanwhile is ended again.
       if (scene.ready) {
@@ -592,21 +623,23 @@ export function installApi(parts: ApiParts): CtbApi {
         }
       }
       // A frame the film asks more samples for than this tier's own takes them (LEAST_SAMPLES, src/film/looks.ts).
-      const out = draw(seconds, shutter, Math.max(filmSamples(config.tiers[tier].samples, index), samples ?? 0), index);
+      const out = draw(seconds, shutter, Math.max(filmSamples(config.tiers[tier].samples, grid), samples ?? 0), grain);
       // In an interface shot the scene is told the size of the picture in CSS pixels before the interface is drawn, so
       // the interface can ask where an ornament stands in it (`place`). The window of before comes back with the next
       // clean frame, still, loop frame or photo.
       endFilmWindow();
-      if (showInterface && driver?.(seconds).ui && scene.setWindow) {
+      const gridSeconds = grid / film.fps;
+      if (showInterface && driver?.(gridSeconds).ui && scene.setWindow) {
         filmWindow = { before: scene.window ?? null };
         scene.setWindow(pictureSize());
       }
       // The interface of an interface shot is set from the film's own state of this frame, after the picture is drawn
       // and before the frame is handed back, so nothing of it waits on a timer. A clean frame is told so too, with a
       // null, and the function hides the interface then.
-      const at = driver ? driver(seconds) : null;
+      // At a rate over the grid's the interface is the grid frame's own: its state does not move between two frames of the grid.
+      const at = driver ? driver(gridSeconds) : null;
       const ui = at?.ui ?? null;
-      if (showInterface) await showInterface({ ui, design: at ? shownDesign(at) : scene.design ?? null, seconds });
+      if (showInterface) await showInterface({ ui, design: at ? shownDesign(at) : scene.design ?? null, seconds: gridSeconds });
       return { ...out, interface: showInterface !== null && ui !== null };
     },
     setFilmInterface(show) {
@@ -654,7 +687,12 @@ export function installApi(parts: ApiParts): CtbApi {
     },
     film() {
       // Shots, sections and cue frames are the real cut. The camera each shot will use arrives with the blockout.
-      return { ...filmOutline(timeline), loop: loopOf(config), cameras: driver ? 'the 21 film cameras, on the stand-in scene' : 'stand-in: the test move, not the 21 film cameras' };
+      // Under the address's rate (fps=60) `fps` and `frames` are what `frame` draws and takes; the shots, the
+      // sections and the cue frames stay on the grid, and `grid` says which: frame n of `frame` falls in the grid's
+      // frame floor(n / step). With no such word `grid` is left out and every line is the grid's own.
+      const outline = filmOutline(timeline);
+      const drawn = rate.step > 1 ? { fps: film.fps * rate.step, frames: film.frames * rate.step, grid: { fps: film.fps, frames: film.frames, step: rate.step, shutterDegrees: rate.shutterDegrees ?? film.shutterDegrees } } : {};
+      return { ...outline, ...drawn, loop: loopOf(config), cameras: driver ? 'the 21 film cameras, on the stand-in scene' : 'stand-in: the test move, not the 21 film cameras' };
     },
     places() {
       return placeMarks(config.catalogue, config.defaults, config.seed);
