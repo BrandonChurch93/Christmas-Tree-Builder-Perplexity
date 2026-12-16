@@ -29,7 +29,9 @@ describe('the tool that counts the fir at a window', () => {
     // The mantel's greens are the room's: 700 shoots as the room lays them on main at a9572107 (roomSettings.living.greens:
     // body 250 -> 300, tails [130, 50] -> [130, 100], among its numbers); 630 before. The fir's own count did not move.
     expect(first!.greens.shoots).toBe(700);
-    expect(first!.perShoot).toEqual({ full: 10476, mid: 664, thin: 122, card: 12 });
+    // A shoot's triangles are the means of the fir's own models, the single ones (decision (649), point 2: the tool
+    // had read the forked variants' means, 10476, 664, 122 and 12). `body` is the study's and 0 without its words.
+    expect(first!.perShoot).toEqual({ full: 5015.9, mid: 310, thin: 57.5, card: 4, body: 0 });
   }, 60000);
 
   it('reads the 4K window at High as the count of Dec 15 has it', () => {
@@ -50,7 +52,7 @@ describe('the tool that counts the fir at a window', () => {
     expect(nearest!.fir.drawn).toEqual({ full: 5, mid: 145, thin: 570, card: 13681 });
     expect(nearest!.fir.underTheirAsk).toBe(8786);
     expect(nearest!.fir.cardDotAcross![2]).toBeGreaterThan(2);
-    expect(nearest!.fir.triangles).toBe(5 * 10476 + 145 * 664 + 570 * 122 + 13681 * 12);
+    expect(nearest!.fir.triangles).toBe(Math.round(5 * 5015.9 + 145 * 310 + 570 * 57.5 + 13681 * 4));
     // The kept list as it stands (decision (635)): the first view is far cards whole, and at the nearest view no
     // shoot changes its make and a card's dot stays under 2 screen dots.
     expect(first!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });

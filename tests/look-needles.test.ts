@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { LEVEL_CARD, LEVEL_THIN, sortTwigs, thinFromPx, thinStudyOf, type ThinStudy } from '../src/world/tree/fraser';
 import { TWIG_FLOATS } from '../src/world/tree/grow';
+import { KIND_FLAT_NEEDLE, makeTwig } from '../src/world/tree/twig';
 
 const F = lookSettings.fraser;
 const S = F.thinStudy;
@@ -36,7 +37,10 @@ describe('real needles on a large picture stand behind the words thinall and thi
       expect(LOOK_WITH_ALL).not.toContain(word);
       expect(lookOn(word)).toBe(false);
     }
-    expect(S).toEqual({ most: 24000, gate: 1.4, crown: 0.26, step: 0.02, reach: 1.6 });
+    expect({ most: S.most, gate: S.gate, crown: S.crown, step: S.step, reach: S.reach }).toEqual({ most: 24000, gate: 1.4, crown: 0.26, step: 0.02, reach: 1.6 });
+    // The body and the tone of decision (649): drawing 3 of three.
+    expect(S.body).toEqual({ density: 600, widen: 2, long: 1.1, lie: 30, foot: true });
+    expect(S.tone).toEqual({ pale: 0 });
   });
 
   it('say nothing with the words off, for a room\'s greens, and under High (bar (ii))', () => {
@@ -89,6 +93,28 @@ describe('real needles on a large picture stand behind the words thinall and thi
     expect(make(0.34, null)).toBe(LEVEL_THIN);
   });
 
+  it('the body: a thin twig made with it is the twig as it rides, corner for corner, and the body stands last (decision (649), bar (e))', () => {
+    for (const variant of [0, 1, 2]) {
+      const rides = makeTwig(3, variant, 7);
+      const full = makeTwig(3, variant, 7, S.body);
+      expect(rides.bodyFrom).toBeUndefined();
+      expect(full.bodyFrom).toBe(rides.index.length);
+      expect(Array.from(full.index.subarray(0, full.bodyFrom))).toEqual(Array.from(rides.index));
+      for (const part of ['position', 'normal', 'axis', 'needle', 'kind', 'foot'] as const) {
+        expect(Array.from(full[part].subarray(0, rides[part].length)), part).toEqual(Array.from(rides[part]));
+      }
+      // Each needle of the body is one triangle, and every one of them is a flat needle.
+      const added = (full.index.length - rides.index.length) / 3;
+      expect(added).toBeGreaterThan(40);
+      expect(full.triangles).toBe(rides.triangles + added);
+      for (let k = full.bodyFrom!; k < full.index.length; k += 1) expect(full.kind[full.index[k]!]).toBe(KIND_FLAT_NEEDLE);
+    }
+    // No other make takes a body.
+    for (const level of [0, 1, 2] as const) expect(makeTwig(level, 0, 7, S.body).bodyFrom).toBeUndefined();
+  });
+
+  // The count at 1,800 rows is the tool's. A sitting of Dec 15 (3200x1800, 0.07 and 0.08 of the way in) drew the thin
+  // make where this tool said the gate was shut: the tool's gate is not proven against the page under the opening.
   it('by the count, the first view: thinfront gives 2160 rows the whole front and leaves 1,800 and 900 rows as they ride (bar (i))', () => {
     const all = count('thinfront');
     expect(all.rows).toBe(2160);

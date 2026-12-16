@@ -7,8 +7,10 @@
 // node tools/look-needles.mjs --frames b          the first view with thinall (every shoot that asks by cardBelowPx)
 // node tools/look-needles.mjs --frames c          the first view with thinfront (the crown's front alone)
 // node tools/look-needles.mjs --frames da,dc      the nearer view (--closer, 0.5) as it rides, and with thinfront
+// node tools/look-needles.mjs --frames cn,dcn     the same two views with thinfront and the word nearlamp (decision (649), point 4)
 //                                                 (db: the nearer view with thinall)
 //   [--closer 0.5]        how far in the nearer view is, from 0 to 1
+//   [--steps 0.07,0.08]   more stills with thinfront, each at its own way in: the frame kinds s0.07, s0.08
 //   [--again 2]           how many times more the same still is drawn on the same page and timed (the frame's seconds)
 //   [--window 3840x2160] [--ratio 1]
 //   [--dir DIR]           where the pictures and their records go (out/work/look/needles)
@@ -50,7 +52,14 @@ const KINDS = {
   da: { look: 'all', closer, says: `the view ${closer} of the way in, as it rides` },
   db: { look: 'all,thinall', closer, says: `the view ${closer} of the way in, thinall` },
   dc: { look: 'all,thinfront', closer, says: `the view ${closer} of the way in, thinfront` },
+  cn: { look: 'all,thinfront,nearlamp', closer: 0, says: 'the first view, thinfront and nearlamp' },
+  dcn: { look: 'all,thinfront,nearlamp', closer, says: `the view ${closer} of the way in, thinfront and nearlamp` },
 };
+// --steps 0.07,0.08: stills with thinfront at these ways in, to show the make's step across the opening (decision
+// (649), point 3 (c)); each is the frame kind `s<way>`, asked for in --frames by that name.
+for (const way of String(arg('steps', '')).split(',').filter(Boolean).map(Number)) {
+  if (way >= 0 && way <= 1) KINDS[`s${way}`] = { look: 'all,thinfront', closer: way, says: `the view ${way} of the way in, thinfront` };
+}
 const names = String(arg('frames', 'a')).split(',');
 if (!names.every((n) => n in KINDS) || !(width > 0 && height > 0 && ratio > 0 && closer >= 0 && closer <= 1 && again >= 0)) {
   console.error(`look-needles: --frames is a list of ${Object.keys(KINDS).join(', ')}; --window WIDTHxHEIGHT; --ratio R; --closer 0 to 1; --again N`);

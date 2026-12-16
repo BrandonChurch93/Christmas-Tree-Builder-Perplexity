@@ -8,7 +8,8 @@
 //   [--ratio R]                 the window's pixel ratio (the level's pixelRatioMax of config/showcase.json)
 //   [--views 0,1]               the views by how far in they are, from 0 (the first view) to 1 (the nearest)
 //   [--frames 16]               the frames of one sample read at rest at each view
-//   [--look all]                the look word of the address
+//   [--look all]                the look word of the address; two or more parted by | are read one after the
+//                               other in the one sitting, each a page of its own with its share of the clock
 //   [--design '#d=...']         a design's link put after the address (none: the design the page opens on)
 //   [--dir DIR]                 where the record goes (out/work/look/draws): look-draws.json
 //   [--plan]                    prints what would be read and stops: no browser
@@ -58,7 +59,8 @@ const level = String(arg('level', 'high'));
 const [width, height] = String(arg('window', '1920x1080')).split('x').map(Number);
 const views = String(arg('views', '0,1')).split(',').map(Number);
 const frames = Number(arg('frames', 16));
-const look = String(arg('look', 'all'));
+const looks = String(arg('look', 'all')).split('|');
+const look = looks[0];
 const design = String(arg('design', ''));
 const dir = resolve(arg('dir', join(root, 'out', 'work', 'look', 'draws')));
 const file = join(dir, 'look-draws.json');
@@ -68,7 +70,8 @@ if (!config.levels[level] || !(width > 0 && height > 0) || !views.length || view
 }
 const limits = config.levels[level];
 const ratio = Number(arg('ratio', limits.pixelRatioMax));
-const query = `level=${level}&budget=card&look=${encodeURIComponent(look)}${design}`;
+const queryOf = (words) => `level=${level}&budget=card&look=${encodeURIComponent(words)}${design}`;
+const query = queryOf(look);
 const nameOf = (c) => (c === 0 ? 'the first view' : c === 1 ? 'the nearest view' : `the view ${c} of the way in`);
 
 /** The budget's own rule (src/app/budget.ts), so the two readers judge a frame alike. */
@@ -96,7 +99,7 @@ function judge(judgedOf, view) {
 }
 
 function lineOf(view, j) {
-  const head = `look-draws: ${nameOf(view.closer)} (closeness ${view.closer}${view.shown === view.closer ? '' : `, the page says ${view.shown}`}), ${view.level}`;
+  const head = `look-draws: ${view.look ? `look=${view.look}: ` : ''}${nameOf(view.closer)} (closeness ${view.closer}${view.shown === view.closer ? '' : `, the page says ${view.shown}`}), ${view.level}`;
   if (!j.judged) return `${head}: NO FRAME of one sample was read in ${view.seconds} s`;
   const d = j.judged;
   const how = d.main === null ? 'the page tells no faces: the frames stand alone' : `the most of one frame ${d.mostDraws}; the heaviest main picture ${d.main} + the heaviest face ${d.face}`;
@@ -155,23 +158,31 @@ async function sitting() {
     keep();
     process.exit(3);
   }, END * 1000);
-  const cap = await openLive({ query, viewport: { width, height }, mode: 'live', ratio });
+  for (let p = 0; p < looks.length; p += 1) {
+  // This page's share of what is left of the clock.
+  const pageUntil = at() + (LIMIT - at()) / (looks.length - p);
+  if (at() >= LIMIT) {
+    record.left.push(...views);
+    continue;
+  }
+  const cap = await openLive({ query: queryOf(looks[p]), viewport: { width, height }, mode: 'live', ratio });
   try {
-    record.errors = cap.errors;
+    record.errors.push(...cap.errors);
     if (!(await cap.page.evaluate(() => !!window.__CTB_BUDGET))) throw new Error('the built page does not answer the word budget in its address; build it from this tree first');
     // The still is held at one sample from the opening on: every frame read is what the page draws when anything moves.
     if (!(await cap.page.evaluate(() => typeof window.__CTB_BUDGET.still === 'function' && window.__CTB_BUDGET.still(1) === 1))) throw new Error("the built page has no entry that sets the still's count (window.__CTB_BUDGET.still); build it from this tree first");
-    await cap.page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: Math.max(1000, (LIMIT - at()) * 1000) });
+    await cap.page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: Math.max(1000, (pageUntil - at()) * 1000) });
     const opened = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { graphics: i.graphics ?? null, software: i.software ?? null, counts: i.counts ?? null, level: i.level, lookSwitch: i.lookSwitch ?? null, standins: i.standins ?? null }; });
     Object.assign(record, opened, { openedSeconds: +at().toFixed(1) });
+    const pageBegan = at();
     for (let k = 0; k < views.length; k += 1) {
       const closer = views[k];
-      if (at() >= LIMIT) {
+      if (at() >= pageUntil) {
         record.left.push(closer);
         continue;
       }
       // This view's share of what is left of the clock.
-      const until = at() + (LIMIT - at()) / (views.length - k);
+      const until = at() + (pageUntil - at()) / (views.length - k);
       const t0 = at();
       const from = await cap.page.evaluate((c) => {
         const v = window.__CTB.info().view;
@@ -190,16 +201,17 @@ async function sitting() {
         const i = window.__CTB.info();
         return { shown: i.view?.closer ?? null, level: i.level, faces: i.ornaments ? { shared: i.ornaments.shared?.mostFace ?? null, own: i.ornaments.ownPicture?.mostFace ?? null } : null, pictures: i.ornaments ? { shared: i.ornaments.shared ?? null, own: i.ornaments.ownPicture ?? null, taken: i.ornaments.taken ?? null } : null };
       });
-      record.views.push({ closer, ...info, framesWanted: frames, limits: { maxDrawCalls: limits.maxDrawCalls, maxTriangles: limits.maxTriangles }, seconds: +(at() - t0).toFixed(1), frames: read });
+      record.views.push({ look: looks[p], opened: { counts: opened.counts, lookSwitch: opened.lookSwitch, seconds: +pageBegan.toFixed(1) }, closer, ...info, framesWanted: frames, limits: { maxDrawCalls: limits.maxDrawCalls, maxTriangles: limits.maxTriangles }, seconds: +(at() - t0).toFixed(1), frames: read });
       keep();
     }
   } finally {
     keep();
     await cap.close();
   }
+  }
   clearTimeout(stop);
   console.log(`look-draws: the sitting held ${at().toFixed(0)} s; the record is ${file}`);
-  const whole = record.views.length === views.length && record.views.every((v) => v.frames.filter((f) => (f.samples ?? 1) <= 1).length >= frames && v.level === level);
+  const whole = record.views.length === views.length * looks.length && record.views.every((v) => v.frames.filter((f) => (f.samples ?? 1) <= 1).length >= frames && v.level === level);
   process.exit(whole ? 0 : 4);
 }
 

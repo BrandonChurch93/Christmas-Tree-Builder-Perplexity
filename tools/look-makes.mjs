@@ -102,12 +102,18 @@ const report = await withModules(async (load) => {
   const added = more.length > 0 ? [own.length / N, (own.length + more.length) / N] : [1e9, 1e9];
   const addedDrawn = !(L.lookOn('slim') && !Z.slimAt(detail) && !L.lookOn('twiglet'));
   const depthOf = (x, y, z) => Math.hypot(x, z) / Math.max(0.08, G.reachAt(tree, y));
-  // A shoot's triangles at each make, as the fir's own models count them.
-  // FAULT TOLD (644): `thin` here is the mean of the spray models; where the fir draws its plain models a thin
-  // shoot has fewer, so this count of thin needles reads high. The page's own count of a still is the true one.
-  const built = Z.buildFraserTwigs(tree, seed);
-  const per = { full: built.perTwig[0], mid: built.perTwig[1], thin: built.perTwigThin, card: built.perTwig[2] };
-  built.dispose();
+  // A shoot's triangles at each make: the means over the fir's own shoots, each by the model it takes (the fault
+  // told with decision (644) is mended: the spray models' means stood here, and a fir of single shoots has fewer).
+  // `body` is what the study's body adds to a thin shoot where the study stands (thinStudy.body), with its words on.
+  const perOf = () => {
+    const built = Z.buildFraserTwigs(tree, seed);
+    const per = { full: +built.perShoot[0].toFixed(1), mid: +built.perShoot[1].toFixed(1), thin: +built.perShootThin.toFixed(1), card: +built.perShoot[2].toFixed(1), body: +built.perShootBody.toFixed(1) };
+    built.dispose();
+    return per;
+  };
+  setWords(true);
+  const per = perOf();
+  setWords(false);
   // The mantel's greens, in the tree's own frame, as the living room lays them. At Low every one is a far card.
   const plan = P.roomPlan('living');
   const beam = plan.boxes.find((b) => b.name === 'mantel');
@@ -195,8 +201,10 @@ const report = await withModules(async (load) => {
       if (level === 'low') for (let i = 0; i < greenCount; i += 1) if (greenGot[i] !== Z.LEVEL_NONE) greenGot[i] = Z.LEVEL_CARD;
       // The look word finecard: the fir's combed picture has so many larger sizes above its own.
       const up = W.cardFinerSizes();
+      // Whether the study of real needles stands at this view, so a thin shoot carries the study's body.
+      const study = Z.thinStudyOf(true, detail, Math.sqrt(c.position[0] * c.position[0] + c.position[2] * c.position[2]), px) !== null;
       setWords(false);
-      return { up, firGot, greenGot, fir: read(twigs, count, firGot, firAsk), green: read(greens, greenCount, greenGot, greenAsk) };
+      return { up, study, firGot, greenGot, fir: read(twigs, count, firGot, firAsk), green: read(greens, greenCount, greenGot, greenAsk) };
     };
     const off = sitting(false);
     const now = extra.length > 0 ? sitting(true) : off;
@@ -233,7 +241,8 @@ const report = await withModules(async (load) => {
       cardPictureBytes: pictureBytes(F.card.picture.along << now.up, firAcross * 2) * 2,
       budget: config.levels[level].maxTriangles,
       // The fir's far shoot is combed where the word comb is on; the greens keep the kept picture (decision (293)).
-      fir: { shoots: count, ...makes(now.fir, firAcross, per, F.card.picture.along << now.up) },
+      fir: { shoots: count, ...makes(now.fir, firAcross, now.study ? { ...per, thin: per.thin + per.body } : per, F.card.picture.along << now.up) },
+      study: now.study,
       greens: { shoots: greenCount, ...makes(now.green, F.card.picture.across, null) },
       without: extra.length > 0 ? { fir: makes(off.fir, firBase << off.up, per, F.card.picture.along << off.up), greens: makes(off.green, F.card.picture.across, null), firMoved: moved(off.firGot, now.firGot, count), greensMoved: moved(off.greenGot, now.greenGot, greenCount) } : undefined,
       steps: {

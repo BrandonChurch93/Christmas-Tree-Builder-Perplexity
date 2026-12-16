@@ -1649,7 +1649,31 @@ export const lookSettings = {
      * fir is drawn as it rides. The crown before a shoot is marched from the shoot toward the lens, `step` metres
      * a pace and no further than `reach`, by the hidden rule's own measure (hiddenInside).
      */
-    thinStudy: { most: 24000, gate: 1.4, crown: 0.26, step: 0.02, reach: 1.6 },
+    thinStudy: {
+      most: 24000,
+      gate: 1.4,
+      crown: 0.26,
+      step: 0.02,
+      reach: 1.6,
+      /**
+       * The thin make's body (decision (649), point 3 (a)). A thin needle is one triangle with a point at its
+       * foot: half a needle's face, 460 a metre at 1.5 times the breadth, which is 43 of 100 of the needle face
+       * the far card's picture is traced from (800 a metre, whole). So a crown of thin needles is thinner than
+       * the cards it stands among: wood and wall show. Where the study stands a thin shoot carries needles more,
+       * by what a fir shoot has: `density` a metre, `widen` times a needle's breadth, `long` times its length,
+       * `lie` degrees nearer its shoot, and `foot` true where they carry their breadth at the foot (twig.ts,
+       * ThinBody). They stand last in the model: where the study does not stand (a window under the opening, a
+       * mirror's picture, Medium, Low) the twig is drawn as it rides, corner for corner, and they cost nothing.
+       */
+      body: { density: 600, widen: 2, long: 1.1, lie: 30, foot: true },
+      /**
+       * The thin make's tone where the study stands (decision (649), point 3 (b)). Near needles of an outer shoot
+       * are drawn paler than their own colours (card.pale, the second number); a far card takes none of it, its
+       * picture brings its tone. `pale`: the share of that pale a thin needle keeps where the study stands, among
+       * far cards: 1 as it rides.
+       */
+      tone: { pale: 0 },
+    },
     /**
      * The wood from near (the look word `finewood`, a trial and off: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each

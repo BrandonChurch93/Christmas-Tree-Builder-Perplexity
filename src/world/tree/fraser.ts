@@ -1432,6 +1432,13 @@ export interface FraserTwigs {
   perTwig: [number, number, number];
   /** Triangles of one twig drawn as thin needles, averaged over the variants. */
   perTwigThin: number;
+  /** Triangles the study's body adds to one twig drawn as thin needles (lookSettings.fraser.thinStudy.body), averaged over the variants; 0 without the study's words. */
+  perTwigBody: number;
+  /** Triangles of one of this crown's own shoots at each level (full, lighter, far card), the means over the shoots, each by the model it takes: a crown of single shoots has fewer than the spray models' means say. */
+  perShoot: [number, number, number];
+  /** The same means for a shoot drawn as thin needles as it rides, and for what the study's body adds to it. */
+  perShootThin: number;
+  perShootBody: number;
   /** The crown's own shade, for whatever else stands in it (the limbs): how much of each light and of the sky arrives. */
   shade: ShadeTextures;
   setLevel(level: number): void;
@@ -2000,29 +2007,41 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, farRule().needle, farRule().through) },
   };
 
-  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number }
+  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number; bodyFrom: number | null; body: number; pale: THREE.Vector2 | null }
   const batches: Batch[] = [];
   const perTwig: [number, number, number] = [0, 0, 0];
   let perTwigThin = 0;
+  let perTwigBody = 0;
+  // The study of real needles on a large picture: the fir's thin twigs carry the study's body, drawn only where the
+  // study stands (thinStudyOf). Without one of its words no model has it.
+  const thinBody = crown && (lookOn('thinfront') || lookOn('thinall')) ? F.thinStudy.body : undefined;
   // Needles are drawn before cards, nearest make first, so a card behind needles costs little.
   const order: readonly (0 | 1 | 2 | 3)[] = [LEVEL_FULL, LEVEL_MID, LEVEL_THIN, LEVEL_CARD];
   const placeOf = [0, 1, 3, 2];
   for (const level of order) {
     for (let variant = 0; variant < models; variant += 1) {
-      const model = makeTwig(level, variant, seed);
+      const model = makeTwig(level, variant, seed, level === LEVEL_THIN ? thinBody : undefined);
+      // A thin twig with the study's body is drawn as it rides until the study stands: its first corners alone.
+      const bodyFrom = model.bodyFrom ?? null;
+      const asRides = bodyFrom === null ? model.triangles : bodyFrom / 3;
       // The counts a reader keeps are of the spray models.
       if (variant < F.variants) {
-        if (level === LEVEL_THIN) perTwigThin += model.triangles / F.variants;
-        else perTwig[level] += model.triangles / F.variants;
+        if (level === LEVEL_THIN) {
+          perTwigThin += asRides / F.variants;
+          perTwigBody += (model.triangles - asRides) / F.variants;
+        } else perTwig[level] += model.triangles / F.variants;
       }
       const geometry = twigGeometryOf(model);
+      if (bodyFrom !== null) geometry.setDrawRange(0, bodyFrom);
+      // The thin make's own share of the outer shoots' pale, so the study can set it where it stands (thinStudy.tone).
+      const pale = bodyFrom !== null ? new THREE.Vector2(F.card.pale[0], F.card.pale[1]) : null;
       const list = new Float32Array(ROW * rows);
       const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
       tex.needsUpdate = true;
       const material = new THREE.ShaderMaterial({
         vertexShader: VERT,
         fragmentShader: FRAG,
-        uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
+        uniforms: { ...shared, ...(pale ? { uPale: { value: pale } } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
         defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
@@ -2032,10 +2051,23 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       mesh.name = `fraser twigs level ${level} model ${variant}`;
       mesh.frustumCulled = false;
       mesh.userData = { level, variant };
-      batches.push({ mesh, geometry, material, list, tex, triangles: model.triangles, n: 0 });
+      batches.push({ mesh, geometry, material, list, tex, triangles: asRides, n: 0, bodyFrom, body: model.triangles - asRides, pale });
     }
   }
 
+  // The triangles of one of this crown's shoots as thin needles, the mean over the shoots by the model each takes.
+  const perShoot: [number, number, number] = [0, 0, 0];
+  let perShootThin = 0;
+  let perShootBody = 0;
+  for (let i = 0; i < count; i += 1) {
+    for (const level of order) {
+      const b = batches[placeOf[level]! * models + variantOf[i]!]!;
+      if (level === LEVEL_THIN) {
+        perShootThin += b.triangles / count;
+        perShootBody += b.body / count;
+      } else perShoot[level] += b.triangles / count;
+    }
+  }
   // The lists are made again whenever the camera, the picture's height or the tree's own place has changed.
   let allFar = false;
   let allNear = false;
@@ -2074,7 +2106,14 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), thinStudyOf(crown, detail, Math.sqrt(eye.x * eye.x + eye.z * eye.z), px));
+    const study = thinStudyOf(crown, detail, Math.sqrt(eye.x * eye.x + eye.z * eye.z), px);
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), study);
+    // The study's body: a thin twig draws its needles more where the study stands, and is the twig as it rides elsewhere.
+    for (const b of batches) {
+      if (b.bodyFrom === null) continue;
+      b.geometry.setDrawRange(0, study ? Infinity : b.bodyFrom);
+      if (b.pale) b.pale.y = F.card.pale[1] * (study ? F.thinStudy.tone.pale : 1);
+    }
     // The look word `twiglet`: a level that asks little detail draws a share of the added shoots, the same ones always.
     if (added[0] < added[1] && detail < F.twiglet.lowBelow) {
       for (let i = added[0]; i < added[1] && i < shown; i += 1) if (hash01(i, 0, 1229) >= F.twiglet.lowShare) levels[i] = LEVEL_NONE;
@@ -2224,6 +2263,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     trianglesPicture: everyFarCount.reduce((sum, n, variant) => sum + n * cardBatch(variant).triangles, 0),
     perTwig,
     perTwigThin,
+    perTwigBody,
+    perShoot,
+    perShootThin,
+    perShootBody,
     shade,
     setLevel(level) {
       shared.uLevel.value = level;
