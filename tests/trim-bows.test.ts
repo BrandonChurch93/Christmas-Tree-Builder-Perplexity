@@ -1,11 +1,11 @@
-// The broad bow of the gifts (decision (733), point 4 (a); src/world/trim/giftBow.ts): behind a word that is off.
-// With the word off the bow is today's to the byte; with it, two broad cupped loops, two tails and a knot inside
-// the same measures.
-import { afterEach, describe, expect, it } from 'vitest';
+// The broad bow of the gifts (decisions (733), point 4 (a), and (751), point 3; src/world/trim/giftBow.ts): the bow
+// of every page, turned by no address. A hand alone shows the bow as it was, and that bow is the old one to the
+// byte; the broad bow is two broad cupped loops, two tails and a knot inside the same measures.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BOW_RISE, bowShape } from '../src/world/trim/giftBow';
 import { ribbonWidth } from '../src/world/trim/giftRibbon';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
-import { bowsBroad, bowsBroadFromAddress, setBowsBroad, trimSettings } from '../src/world/trim/trimSettings';
+import { bowsBroad, setBowsBroad, trimSettings } from '../src/world/trim/trimSettings';
 
 const G = trimSettings.gifts;
 const B = G.bow;
@@ -32,22 +32,33 @@ function sumOfAll(level: 0 | 1 | 2): number {
 afterEach(() => setBowsBroad(null));
 
 describe("the broad bow's word", () => {
-  it('is off unless the address says bows=broad or a hand says so', () => {
-    expect(bowsBroad()).toBe(false);
-    expect(bowsBroadFromAddress('')).toBe(false);
-    expect(bowsBroadFromAddress('?bows=1')).toBe(false);
-    expect(bowsBroadFromAddress('?level=high&bows=broad')).toBe(true);
-    setBowsBroad(true);
+  it('is on where nothing says otherwise, is turned by no address, and by a hand alone', () => {
     expect(bowsBroad()).toBe(true);
-    setBowsBroad(null);
-    expect(bowsBroad()).toBe(false);
+    try {
+      for (const search of ['', '?mode=capture&look=all', '?bows=', '?bows=broad', '?bows=flat', '?level=low&bows=0']) {
+        vi.stubGlobal('location', { search });
+        expect([search, bowsBroad()]).toEqual([search, true]);
+      }
+      setBowsBroad(false);
+      expect(bowsBroad()).toBe(false);
+      setBowsBroad(null);
+      expect(bowsBroad()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
-  it('leaves the bow of today as it was, to the byte, while it is off', () => {
+  it('leaves the bow as it was, to the byte, where a hand turns the broad bow off, and is not that bow otherwise', () => {
     // The sums of the eight gifts' bows at each shape, read at 81140c7c before the broad bow was written.
-    expect([sumOfAll(0), sumOfAll(1), sumOfAll(2)]).toEqual([2556770624, 1440388387, 3411260181]);
+    const was = [2556770624, 1440388387, 3411260181];
     setBowsBroad(false);
-    expect([sumOfAll(0), sumOfAll(1), sumOfAll(2)]).toEqual([2556770624, 1440388387, 3411260181]);
+    expect([sumOfAll(0), sumOfAll(1), sumOfAll(2)]).toEqual(was);
+    setBowsBroad(null);
+    const now = [sumOfAll(0), sumOfAll(1), sumOfAll(2)];
+    for (const level of [0, 1, 2] as const) expect(now[level]).not.toBe(was[level]);
+    // With no hand it is the broad bow, the same as a hand's.
+    setBowsBroad(true);
+    expect([sumOfAll(0), sumOfAll(1), sumOfAll(2)]).toEqual(now);
   });
 });
 

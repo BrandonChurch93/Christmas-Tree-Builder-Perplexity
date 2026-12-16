@@ -104,25 +104,21 @@ export function wrapLit(): boolean {
   return wrapAsked ?? true;
 }
 
-// The bows of the gifts in two broad, cupped loops (decision (733), point 4 (a)): behind a word that is OFF, so no
-// visitor's page changes by it until the lead's word: bows=broad in the address (`gifts.bow.broad` below, the rule
-// in ./giftBow.ts). A test or a tool sets it by hand; null hands the choice back to the page address. It is read
-// when the gifts are built.
+// The bows of the gifts in two broad, cupped loops (`gifts.bow.broad` below, the rule in ./giftBow.ts). THE BROAD
+// BOW IS THE BOW, by the lead's decision (751), point 3: on for every visitor at every level, and no address says
+// otherwise (it sat behind the word bows=broad for one sitting, decision (733), point 4 (a)). A test or a tool sets
+// it by hand, and so shows the bow as it was; null hands the choice back, and it is on. It is read when the gifts
+// are built.
 let bowsAsked: boolean | null = null;
 
-/** Turns the broad bows on (true) or off (false) by hand; null hands the choice back to the page address. */
+/** Turns the broad bows on (true) or off (false) by hand; null hands the choice back, and they are on. */
 export function setBowsBroad(on: boolean | null): void {
   bowsAsked = on;
 }
 
-/** Whether an address says bows=broad. */
-export function bowsBroadFromAddress(search: string): boolean {
-  return new URLSearchParams(search).get('bows') === 'broad';
-}
-
-/** True while the gifts' bows are built broad: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+/** True while the gifts' bows are built broad: always, but where a hand has said otherwise (a test, a tool that shows the bow as it was). */
 export function bowsBroad(): boolean {
-  return bowsAsked ?? bowsBroadFromAddress(lookSearch());
+  return bowsAsked ?? true;
 }
 
 export const trimSettings = {
@@ -231,13 +227,16 @@ export const trimSettings = {
    * streak's strength 0.3; and, since the tree's bulbs do not go out with the lamps and only the room's light
    * falls (at that place 84 in 100 of the cloth's light is the bulbs', 13 the room's, 3 the fire's: REASONED
    * from the two takes), share 2.0 and bulbs 0.85, for a fall of about 15.6 (REASONED).
+   * THE STRENGTH IS 0, by the lead's decision (751), point 4, from the sitting of 8:45 AM MT, Dec 16: at 0.3 the
+   * cloth read banded like wood grain, at 0 a smooth cloth with soft folds (level 138.5 and spread 16.4 at 0,
+   * 137.6 and 18.8 at 0.3, MEASURED). The streaks' other numbers stay for the day the weave is judged.
    */
   clothDeep: {
     colour: [0.218, 0.154, 0.1] as Rgb,
     share: 2.0,
     bulbs: 0.85,
     fire: 0.3,
-    streak: { strength: 0.3, warp: 0.6, wide: 0.018, long: 0.16, told: [0.9, 1.8] as readonly [number, number], sharp: 0.25 },
+    streak: { strength: 0, warp: 0.6, wide: 0.018, long: 0.16, told: [0.9, 1.8] as readonly [number, number], sharp: 0.25 },
   },
   /**
    * The shade a gift lays on the cloth it stands on: dark close under its sides (`close` deep, gone `closeReach`
@@ -298,7 +297,7 @@ export const trimSettings = {
    * share range of the bow's, off how far they are turned off the long ones (radians), rise how far their far ends
    * stand up, as a share range of their length, and lift how far over the long loops' roots they leave the knot,
    * as a share of the ribbon's width.
-   * broad: the broad bow, drawn only while its word is on (bowsBroad above): the two long loops alone. full: how
+   * broad: the broad bow, the bow of every page (bowsBroad above): the two long loops alone. full: how
    * much wider than the ribbon a loop lies open, where the box's top leaves it the room; long: the most a loop is
    * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; roll: the
    * share of a loop's roll it keeps; cup: how far a loop's two edges are tucked in toward its inside, as a share

@@ -5,8 +5,9 @@
 // already there. It is drawn as the ribbon is (./giftRibbon.ts): the same numbers a corner, the same material.
 // In plan it stays over the box's top. It stands over the gift's declared height by no more than BOW_RISE.
 //
-// THE BROAD BOW (decision (733), point 4 (a)), behind a word that is off (bowsBroad in ./trimSettings.ts): S1e's bows
-// are two broad, full loops, not four narrow bands. With the word the two long loops alone are drawn, shorter, as
+// THE BROAD BOW (decisions (733), point 4 (a), and (751), point 3) is the bow of every page (bowsBroad in
+// ./trimSettings.ts; a hand alone shows the bow as it was): S1e's bows are two broad, full loops, not four narrow
+// bands. The two long loops alone are drawn, shorter, as
 // broad as the flat of the box's top leaves them, taller, and cupped: a loop's face is drawn with several corners
 // across and its two edges are tucked in toward the loop's inside. Its lower run lies on the paper. The same rule
 // (bowOf) gives it, so a gift keeps its bow; it stands inside the same measures (the box's top, BOW_RISE).

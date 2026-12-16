@@ -116,9 +116,10 @@ describe('what the real trimmings reach for', () => {
       part.setQuality!('high');
       expect(part.drawn).toBe(1);
     }
-    // Said by level, the cloth with its floor shade, the eight gifts on it and the Medium star: 47,432 triangles at
-    // the finest shape (High and Medium, near), 19,992 at Low, and five draw calls at every level.
-    expect([skirt.shapes[0] + skirt.floorTriangles, gifts.shapes[0], star.shapes[0]]).toEqual([42832, 4464, 136]);
+    // Said by level, the cloth with its floor shade, the eight gifts on it and the Medium star: 51,464 triangles at
+    // the finest shape (High and Medium, near), 19,992 at Low, and five draw calls at every level. (47,432 until the
+    // broad bow became the bow, decision (751), point 3: 504 triangles more a bow at the finest shape, eight bows.)
+    expect([skirt.shapes[0] + skirt.floorTriangles, gifts.shapes[0], star.shapes[0]]).toEqual([42832, 8496, 136]);
     expect([skirt.shapes[1] + skirt.floorTriangles, gifts.shapes[1], star.shapes[1]]).toEqual([17872, 2032, 88]);
     expect(skirt.meshes + gifts.meshes + star.meshes).toBe(5);
     gifts.dispose();
@@ -303,7 +304,8 @@ describe('what the real trimmings reach for', () => {
     // No real cloth lies under this tree here, so every gift lays its shade on the floor: one sheet, two triangles each.
     expect(real.meshes).toBe(3);
     expect(real.group.children.length).toBe(3);
-    expect(real.shapes).toEqual([8 * 558 + 16, 8 * 254 + 16, 8 * 190 + 16]);
+    // 1,062 a gift at the finest shape: 558 until the broad bow became the bow (784 triangles a bow where it had 280).
+    expect(real.shapes).toEqual([8 * 1062 + 16, 8 * 254 + 16, 8 * 190 + 16]);
     expect(real.triangles).toBe(real.shapes[0]);
     expect(real.group.children[2]!.name).toBe('gift shade on the floor');
     for (const mesh of real.group.children.slice(0, 2) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) {
