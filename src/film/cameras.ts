@@ -201,14 +201,14 @@ export const SHOW_ORBIT = { half: 12.5, away: 2.5, up: 1.2, aim: 0.5 } as const;
 export const SHOW_ORNAMENT_AWAY = 0.6;
 /** How far the lens of S01 stands from the twig where the cut names no distance, in metres. */
 export const S01_AWAY = 0.45;
-/** How far under the twig's own place the frame of S01 stands, in metres: half of its height at 0.45 m. */
-export const S01_DOWN = 0.045;
+/** How far under the twig's own place the frame of S01 stands, in metres: a third of its height at 0.45 m, the most that keeps the twig inside the frame's line (MACRO_EDGE). */
+export const S01_DOWN = 0.031;
 /**
  * How far to the right of the twig's own place the frame of S01 stands, in metres: the two bulbs stand left and
  * right of its middle with the needles dense round them, and the bare stem above them stands off the middle (the
  * lead's decision (825) of Dec 16, point 4).
  */
-export const S01_RIGHT = 0.03;
+export const S01_RIGHT = 0.045;
 export const SHOW_LOW = { from: -30, to: -10 } as const;
 export const SHOW_HOME_IN = 0.05;
 

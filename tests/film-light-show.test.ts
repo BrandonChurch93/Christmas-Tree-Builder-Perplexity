@@ -6,7 +6,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import { LIGHT_SHOW_SHOTS, type ShotsFile } from '../src/film/cut';
-import { MACRO_SUBJECTS, SHOW_HOME_IN, WHIP_BEATS, WHIP_SHOTS, placeInFilmFrame, whipFrames } from '../src/film/cameras';
+import { MACRO_SUBJECTS, S01_DOWN, S01_RIGHT, SHOW_HOME_IN, WHIP_BEATS, WHIP_SHOTS, placeInFilmFrame, whipFrames } from '../src/film/cameras';
 import { SHOT_STEPS } from '../src/film/interfaceCues';
 import { SHOW, filmLookAt, showCue } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
@@ -186,18 +186,25 @@ describe('the strand in four states (S04)', () => {
 
 describe('the bulbs\' light in the light show', () => {
   it('takes no lift under a custom colour, and none and a share of its light in Cool White, whole from the climb on', () => {
-    const cues = LIGHT_SHOW_SHOTS.flatMap((code) => shot(code).cues.map((c) => ({ c, end: shot(code).cues[c.index + 1]?.frame ?? shot(code).endFrame })));
+    const cues = LIGHT_SHOW_SHOTS.flatMap((code) => shot(code).cues.map((c) => ({ c, end: shot(code).cues[c.index + 1]?.frame ?? shot(code).endFrame, near: (SHOW.near as Record<string, number>)[code] ?? 1 })));
     let held = 0;
-    for (const { c, end } of cues) {
+    for (const { c, end, near } of cues) {
       const own = SHOW.hold[showCue(c.do, cat).colour ?? ''];
       for (let f = c.frame + Math.ceil(SHOW.climb * fps); f < end; f += 1) {
         const look = lookAt(f);
-        if (own) { expect(look.lift, `frame ${f}`).toBeCloseTo(own.lift, 9); expect(look.master, `frame ${f}`).toBeCloseTo(own.share, 9); held += 1; }
-        else { expect(look.lift, `frame ${f}`).toBeGreaterThanOrEqual(0.15 - 1e-9); expect(look.master, `frame ${f}`).toBe(1); }
+        if (own) { expect(look.lift, `frame ${f}`).toBeCloseTo(own.lift, 9); expect(look.master, `frame ${f}`).toBeCloseTo(own.share * near, 9); held += 1; }
+        else { expect(look.lift, `frame ${f}`).toBeGreaterThanOrEqual(0.15 - 1e-9); expect(look.master, `frame ${f}`).toBe(near); }
       }
     }
     expect(held).toBeGreaterThan(0);
     expect(SHOW.hold).toEqual({ custom: { lift: 0, share: 1 }, cool: { lift: 0, share: 0.65 } });
+  });
+
+  it('gives the ball of L3 twice the strand\'s own light, and no other shot more than its own', () => {
+    expect(SHOW.near).toEqual({ S15: 2 });
+    const s15 = shot('S15');
+    expect(lookAt(s15.startFrame + 22).master).toBe(2);
+    expect(lookAt(shot('S16').startFrame + 7).master).toBeLessThanOrEqual(1);
   });
 });
 
@@ -234,6 +241,14 @@ describe('the room in the light show', () => {
 describe('the cameras of the light show', () => {
   const driver = createFilmDriver(config, tl);
   const at = (f: number) => driver(f / fps);
+
+  it('aims the prologue to the right of its twig and under it, off the bare stem', () => {
+    expect([S01_RIGHT, S01_DOWN]).toEqual([0.045, 0.031]);
+    const fr = createFilmDriver(config, tl)(shot('S01').startFrame / fps + 2);
+    const d = fr.camera.target.map((v, i) => v - fr.subject![i]!);
+    expect(d[1]).toBeCloseTo(-S01_DOWN, 6);
+    expect(Math.hypot(d[0]!, d[2]!)).toBeCloseTo(S01_RIGHT, 2);
+  });
 
   it('locks L1 on the hero wide and L6 a step nearer on the same aim', () => {
     const [s13, s18] = [shot('S13'), shot('S18')];

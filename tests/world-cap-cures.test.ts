@@ -20,7 +20,10 @@ const HEAD = {
   shapes: [
     ['f9900ead03a23c2c', 'f39599b5362ed75d', '729976f7a41daddd', '08b6993ac4b97fdd'],
     ['579039b2d5281094', 'cc1d5b62124b58f6', '28d2438c5fdded5e', '6779fab2581eb030'],
-    ['cb33631672daf7d4', '1cbc144391f3fda5', '0d2b346d67bef4d9', 'a2d5c9f0c65f4c83']
+    // The far level is the far ball of decision (771), point 2 (20 round and 10 down), read on the join of the
+    // fifty-third cut; on 86d3ce86, with the ball of 12 round, its four were cb33631672daf7d4, 1cbc144391f3fda5,
+    // 0d2b346d67bef4d9 and a2d5c9f0c65f4c83.
+    ['97d636f6a9958509', '9d39abb6cd7141c8', '391b2584f9627729', '530b70589009ae21']
   ]
 };
 
@@ -30,7 +33,9 @@ const STANDING = {
   shapes: [
     ['21ecea0621c5a55a', 'f39599b5362ed75d', '88b11c00efcb6a93', '08b6993ac4b97fdd'],
     ['03b5cd0a14295572', 'cc1d5b62124b58f6', '1f2e0356a82ebf94', '6779fab2581eb030'],
-    ['31879398de9e7c2b', '1cbc144391f3fda5', '66453dc9f65ead77', 'a2d5c9f0c65f4c83']
+    // The far level on the far ball of decision (771), point 2; before it 31879398de9e7c2b, 1cbc144391f3fda5,
+    // 66453dc9f65ead77 and a2d5c9f0c65f4c83.
+    ['4385e596ee0d6d79', '9d39abb6cd7141c8', '0d48d4fcf685451e', '530b70589009ae21']
   ]
 };
 
