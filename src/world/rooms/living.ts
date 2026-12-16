@@ -285,6 +285,12 @@ uniform float uHideOn;
 // SPINE_SHEET and SPINE_GILT are constants of the text (bookcase.spine.sheet).
 uniform sampler2D uSpinesForm;
 uniform float uSpinesOn;
+// The heap's logs as measured wood: a bark (its colour, and its form: the normal with the roughness) and a sawn
+// end (its colour alone). uBarkOn and uEndOn are 1 once the files have come; until then, and if one fails, the
+// bark or the ends are drawn by rule. BARK_MAP, BARK_MEAN, END_MAP, END_MEAN, END_EDGE and LOG_SKIN are constants
+// of the text (woodStack.barkMap, woodStack.endMap), LOG_GREY and LOG_PALE two more (grate.char.grey, grate.char.pale).
+uniform sampler2D uBarkColour, uBarkForm, uEndColour;
+uniform float uBarkOn, uEndOn;
 uniform vec3 uCordBark;
 uniform vec3 uCordEnd;
 uniform vec4 uCord;
@@ -664,13 +670,22 @@ void main() {
       float wob = 0.3 * reach * (fbm(uv * 11.0) - 0.5);
       // Past the edge toward the mouth, metres: the edge's own line runs on behind the corner over its head, so
       // the clean brick under it ends softly there.
-      float past = q.x - (uStain.x + run.x * t) + wob;
+      // The edge is not straight to the corner: from a share of its way up it bends and runs nearly level to the
+      // corner, as the approved's does (STAIN_BEND: that share, and how many times faster it goes along from
+      // there; a constant of the text, fireboxSoot.stain.bend). The stain's reach is told from the bent edge.
+      float lies = t + STAIN_BEND.y * max(t - STAIN_BEND.x, 0.0);
+      float past = q.x - (uStain.x + run.x * lies) + wob;
       float soft = mix(uStainEdge.z, uStainEdge.w, smoothstep(0.4, 1.0, t));
-      float dark = smoothstep(-0.5 * soft, 0.5 * soft, past) * (1.0 - smoothstep(0.65 * reach, 1.35 * reach, q.x - (uStain.x + run.x * up) + wob));
+      float dark = smoothstep(-0.5 * soft, 0.5 * soft, past) * (1.0 - smoothstep(0.65 * reach, 1.35 * reach, q.x - (uStain.x + run.x * clamp(lies, 0.0, 1.0)) + wob));
       share = mix(share, 1.0, dark);
       stained = mix(1.0, mix(uStainEdge.x, uStainLook.x, up), dark);
     }
     float keeps = mix(1.0, 0.1, sooted * share) * stained;
+    // A cheek is sooted toward the back as well: from a share of its way in, the brick loses tone evenly to the
+    // corner, so the box darkens to the back and its low corner does not stand as bright as its mouth
+    // (CHEEK_DEEP: the cheek's front and its run in the room, metres, the share of the way in where the dark
+    // begins, the tone kept at the corner; a constant of the text, fireboxSoot.deep).
+    if (cheek > 0.5) keeps *= mix(1.0, CHEEK_DEEP.w, smoothstep(CHEEK_DEEP.z, 1.0, (CHEEK_DEEP.x - p.z) / CHEEK_DEEP.y));
     // The back is sooted from the flame's foot up: from the foot of the tall sheet at its middle, higher the farther
     // to a side, so the low corners of the back still glow (uBackSoot: the tone kept, from, the rise to a side, over
     // what height it comes on). Behind the flame the brick is hidden by the flame itself.
@@ -1126,6 +1141,20 @@ void main() {
       float sap = 1.0 - smoothstep(0.1 * R, 0.4 * R, vTint.g);
       float streak = fbm(vUv / max(r, 0.004) * 5.0 + own * 9.0);
       albedo = mix(uCordEnd * (1.0 - uCordLook.x * mix(0.5, ring, ringSeen)) * (1.0 - uCordLook.y * heart) * (1.0 + 0.15 * sap) * (0.75 + 0.5 * streak) * (1.0 + CORD_END.w * saw) * (1.0 - 0.7 * crack), uCordBark, rind) * tone;
+      if (uEndOn > 0.5) {
+        // The end as a measured one: a sawn end of a real trunk with its rings and its drying checks, read
+        // about its own pith, each log turned its own way. END_MAP: where the pith lies in the picture (shares
+        // from the left and from the foot), the shares of the picture to a metre, and how much of its light
+        // and dark the end takes. END_MEAN: its own mean colour, and how much of its hue the end takes. The
+        // rule's rings, saw marks, streaks and checks give way to the trunk's own. An end is darker toward its
+        // outline, where the saw tore it and the dust lies (END_EDGE: by how much, within what share of the
+        // radius; then the sawn bark's breadth as a share of the rule's rind and its tone as one of the end's).
+        vec2 lay = vec2(vUv.x * cos(way) - vUv.y * sin(way), vUv.x * sin(way) + vUv.y * cos(way));
+        vec3 wood = texture2D(uEndColour, END_MAP.xy + lay * END_MAP.z).rgb / END_MEAN.rgb;
+        float light = dot(wood * END_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(END_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float rim = 1.0 - smoothstep(0.0, END_EDGE.y * R, vTint.g);
+        albedo = mix(uCordEnd * mix(vec3(1.0), mix(vec3(light), wood, END_MEAN.w), END_MAP.w) * (1.0 - uCordLook.y * heart) * (1.0 - END_EDGE.x * rim), uCordEnd * END_EDGE.w, 1.0 - smoothstep(uCord.w * END_EDGE.z, uCord.w * END_EDGE.z + 0.002, vTint.g)) * tone;
+      }
     } else if (face > 0.5) {
       float grain = fbm(vec2(vUv.y * 160.0 + own * 9.0, vUv.x * 5.0));
       float fibre = fbm(vec2(vUv.y * 600.0, vUv.x * 14.0 + own * 3.0));
@@ -1150,6 +1179,27 @@ void main() {
       float pale = smoothstep(uCordPale.x, uCordPale.x + 0.15, fbm(q * vec2(0.3, 0.5) + own * 5.0));
       albedo = uCordBark * tone * (0.7 + 0.6 * plate) * (1.0 - CORD_BARK_LOOK.x * furrow) * (1.0 + CORD_BARK_LOOK.y * (2.0 * plates.y - 1.0)) * (1.0 + uCordPale.y * pale);
       height = CORD_BARK_LOOK.w * plate + smoothstep(0.0, 2.5 * CORD_BARK.z, plates.x); bump = CORD_BARK.w;
+      if (uBarkOn > 0.5) {
+        // The bark as a measured one, laid along the log and round it at its own measure, each log from its
+        // own place in it. Its light and dark and its hue about its own mean (BARK_MEAN.rgb) tone the heap's
+        // bark colour, and its normal tips the face. BARK_MAP: the metres one repeat covers, how much of its
+        // light and dark, of its hue and of its normal the bark takes. The rule's plates and furrows give way
+        // to it; the pale patches stay the rule's.
+        vec2 lies = (vUv + own * vec2(3.7, 6.1)) / BARK_MAP.x;
+        vec3 skin = texture2D(uBarkColour, lies).rgb / BARK_MEAN.rgb;
+        vec2 tip = texture2D(uBarkForm, lies).rg * 2.0 - 1.0;
+        float light = dot(skin * BARK_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(BARK_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722));
+        albedo = uCordBark * tone * mix(vec3(1.0), mix(vec3(light), skin, BARK_MAP.z), BARK_MAP.y) * (1.0 + uCordPale.y * pale);
+        // The normal's two ways are slopes along the log and round it; they tip the face as a relief would.
+        vec2 slope = -tip / max(sqrt(max(1.0 - dot(tip, tip), 0.0)), 0.3);
+        vec3 dx = dFdx(vP), dy = dFdy(vP);
+        vec2 ux = dFdx(vUv), uy = dFdy(vUv);
+        float hx = slope.x * ux.x + slope.y * ux.y, hy = slope.x * uy.x + slope.y * uy.y;
+        vec3 r1 = cross(dy, n), r2 = cross(n, dx);
+        float det = dot(dx, r1);
+        n = normalize(abs(det) * n - BARK_MAP.w * sign(det) * (hx * r1 + hy * r2));
+        bump = 0.0;
+      }
     }
     gloss = 0.03;
   } else if (uKind == 10) {
@@ -1179,6 +1229,17 @@ void main() {
     // the char reads as lumps and not as lines drawn on a smooth round (LOG_RELIEF: the relief's depth, metres,
     // and the share of it that is a block's own fine roughness).
     height = smoothstep(0.0, 0.35, edge) + LOG_RELIEF.y * fbm(uv * 150.0 + 4.0); bump = LOG_RELIEF.x;
+    // The fire's logs take the heap's measured bark, toward char: its light and dark about its own mean, as
+    // the scan has them and no stronger, with no hue of its own, in the place of the rule's long streaks
+    // (LOG_SKIN: how much of it; 0 leaves the rule). The scan's mean is 1 here, so the log's tone as a whole
+    // stays where it was. The blocks, their cracks and their relief stay the rule's.
+    if (uBarkOn > 0.5 && LOG_SKIN > 0.0) {
+      vec3 skin = texture2D(uBarkColour, uv / BARK_MAP.x).rgb;
+      bark = mix(bark, dot(skin, vec3(0.2126, 0.7152, 0.0722)) / dot(BARK_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722)) - 0.5, LOG_SKIN);
+    }
+    // Char is black, not brown: the log's own colour gives up this share of its hue and keeps its light
+    // (LOG_GREY). What warmth the log shows then is the fire's and the coals' on it, not its own.
+    albedo = mix(albedo, vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), LOG_GREY);
     crack *= 2.0 * vnoise(uv * LOG_BLOCKS.z + 17.0);
     float under = 1.0 - smoothstep(uLogLook.z, uLogLook.w, n.y);
     float beside = 0.0;
@@ -1190,7 +1251,7 @@ void main() {
     // with its cracks, by how squarely it looks out and down at the bed (LOG_BARK: the share of the coals' level
     // a face square to the bed takes; a constant of the text). The wood does not glow there: it is the bed's
     // light on the bark, so it stands at the coals' own level and falls to nothing where a face turns up or back.
-    glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;
+    glow += mix(uEmber, vec3(dot(uEmber, vec3(0.2126, 0.7152, 0.0722))), LOG_PALE) * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;
     // A sawn end: its two caps say so by their own measure (vUv: across and up from the log's middle line in
     // radii, with 10 added across; a place on the bark holds 0). The end is pale wood with its rings about the
     // middle, charred black from the bark inward by an uneven edge, and it does not glow (LOG_END: the wood's
@@ -1902,6 +1963,23 @@ void main() {
   }
   // The mortar lies down in the hollow between the stones and sees a share only of the room (uBedLight).
   if (uKind == 19) { lit *= uBedLight; spec *= uBedLight; }
+  // A wall stone's side stands in that hollow too where it meets the mortar: there it keeps a share only of
+  // every light, and all of it a little higher (JOINT_SHADE, a constant set where the material is made: how
+  // high the mortar stands over the wall's face, over how many metres above it the shade ends, and the share
+  // kept at the mortar's level). By the place's own height over the breast's face, so on every side of a stone
+  // alike, the side turned to a light too.
+  if (uKind == 13) {
+    int stands = pieceOf(p, n);
+    if (stands >= 5 && stands <= 7) {
+      float proud = length(max(vec2(max(uBreast.x - p.x, p.x - uBreast.y), p.z - uBreast.z), 0.0));
+      // With the lamps out a side turned from the fire has no light of its own to lose, so the share eases
+      // there (JOINT_EASE: the share kept with the lamps out, and the lamps' level at the evening setting):
+      // on the straight line between by the lamps' level, as the room's other lamp shares run, with no step.
+      float atFoot = mix(JOINT_EASE.x, JOINT_SHADE.z, clamp(uLamps / JOINT_EASE.y, 0.0, 1.0));
+      float hollow = mix(atFoot, 1.0, smoothstep(JOINT_SHADE.x, JOINT_SHADE.x + JOINT_SHADE.y, proud));
+      lit *= hollow; spec *= hollow;
+    }
+  }
   // The light that reaches into a shelf of either case falls with the way in from the case's front: whole at
   // the books' fronts, a share of it at the back panel (SHELF_SHADE, a constant set where the material is made:
   // where the fall ends and where it begins, metres from the back wall, and the share). The paint and the books
@@ -2816,6 +2894,18 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     CORD_BARK: `vec4(${fixed4(plates.round)}, ${fixed4(plates.along)}, ${fixed4(plates.furrow)}, ${fixed4(plates.relief)})`,
     CORD_BARK_LOOK: `vec4(${fixed4(plates.dark)}, ${fixed4(plates.tones)}, ${fixed4(plates.ragged)}, ${fixed4(plates.rough)})`,
     CORD_RINGS: `vec3(${fixed4(sawn.rings[0])}, ${fixed4(sawn.rings[1])}, ${fixed4(sawn.rings[2])})`,
+    BARK_MAP: `vec4(${fixed4(set.woodStack.barkMap.across)}, ${fixed4(set.woodStack.barkMap.light)}, ${fixed4(set.woodStack.barkMap.hue)}, ${fixed4(set.woodStack.barkMap.relief)})`,
+    BARK_MEAN: `vec3(${set.woodStack.barkMap.mean[0].toFixed(5)}, ${set.woodStack.barkMap.mean[1].toFixed(5)}, ${set.woodStack.barkMap.mean[2].toFixed(5)})`,
+    END_MAP: `vec4(${fixed4(set.woodStack.endMap.mid[0])}, ${fixed4(set.woodStack.endMap.mid[1])}, ${fixed4(set.woodStack.endMap.round / set.woodStack.endMap.reach)}, ${fixed4(set.woodStack.endMap.light)})`,
+    END_MEAN: `vec4(${set.woodStack.endMap.mean[0].toFixed(5)}, ${set.woodStack.endMap.mean[1].toFixed(5)}, ${set.woodStack.endMap.mean[2].toFixed(5)}, ${fixed4(set.woodStack.endMap.hue)})`,
+    END_EDGE: `vec4(${fixed4(set.woodStack.endMap.edge[0])}, ${fixed4(set.woodStack.endMap.edge[1])}, ${fixed4(set.woodStack.endMap.rind[0])}, ${fixed4(set.woodStack.endMap.rind[1])})`,
+    LOG_SKIN: fixed4(set.woodStack.barkMap.fire),
+    LOG_GREY: fixed4(set.grate.char.grey),
+    LOG_PALE: fixed4(set.grate.char.pale),
+    JOINT_SHADE: `vec3(${fixed4(set.stone.rounded.on ? set.stone.rounded.bed : set.stone.bed)}, ${fixed4(set.stone.rounded.shade.over)}, ${fixed4(set.stone.rounded.on ? set.stone.rounded.shade.deep : 1)})`,
+    JOINT_EASE: `vec2(${fixed4(set.stone.rounded.on ? set.stone.rounded.shade.out : 1)}, ${fixed4(lampsAtEvening())})`,
+    STAIN_BEND: `vec2(${fixed4(set.fireboxSoot.stain.bend[0])}, ${fixed4(set.fireboxSoot.stain.bend[1])})`,
+    CHEEK_DEEP: `vec4(${fixed4(cheekFront)}, ${fixed4(cheekRun)}, ${fixed4(set.fireboxSoot.deep.from)}, ${fixed4(set.fireboxSoot.deep.tone)})`,
     LOG_RELIEF: `vec2(${fixed4(set.grate.char.relief[0])}, ${fixed4(set.grate.char.relief[1])})`,
     LOG_CHAR: `vec3(${fixed4(set.grate.char.long)}, ${fixed4(set.grate.char.rough)}, ${fixed4(set.grate.char.grit)})`,
     BRICK_SPECK_DARK: fixed4(grains.dark),
@@ -2911,7 +3001,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // asked for again; the set in hand, if any, stays drawn.
   interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void>; waits: (() => void)[] }
   interface Maps {
-    name: 'stone' | 'boards' | 'rug' | 'leather' | 'spines';
+    name: 'stone' | 'boards' | 'rug' | 'leather' | 'spines' | 'bark' | 'logend';
     files: number;
     maps: readonly ('colour' | 'form')[];
     held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
@@ -3024,6 +3114,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const rugMaps = material('rug', set.rug.file.untold, ['colour']);
   // The armchair's hide: a measured leather. If it does not come the hide stays drawn by rule.
   const hideMaps = material('leather', set.armchair.hide.map.files);
+  // The heap's logs: a measured bark (the fire's logs take it too) and a measured sawn end, its colour alone.
+  // Where a file does not come the bark and the ends stay drawn by rule.
+  const barkMaps = material('bark', set.woodStack.barkMap.files);
+  const endMaps = material('logend', set.woodStack.endMap.files, ['colour']);
   // The books' spines: one drawn sheet. If it does not come the spines stay drawn by rule.
   const spineMaps = material('spines', set.bookcase.spine.sheet.files, ['form']);
   if (typeof document !== 'undefined') {
@@ -3070,6 +3164,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugColour: rugMaps.colour, uRugOn: rugMaps.on,
     uHideColour: hideMaps.colour, uHideForm: hideMaps.form, uHideOn: hideMaps.on,
     uSpinesForm: spineMaps.form, uSpinesOn: spineMaps.on,
+    uBarkColour: barkMaps.colour, uBarkForm: barkMaps.form, uBarkOn: barkMaps.on,
+    uEndColour: endMaps.colour, uEndOn: endMaps.on,
     uCordBark: { value: v3(set.woodStack.bark) },
     uCordEnd: { value: v3(set.woodStack.end) },
     uCord: { value: new THREE.Vector4(set.woodStack.ring, set.woodStack.wander, set.woodStack.crack, set.woodStack.rind) },
@@ -3570,9 +3666,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
     };
-    // The wall stones' tones as one family: each drawn so far toward the family's hue, keeping its own light.
+    // The wall stones' tones as one family: the family's own, each drawn so far toward the family's hue, keeping
+    // its own light.
     const light = (t: readonly number[]): number => 0.2126 * t[0]! + 0.7152 * t[1]! + 0.0722 * t[2]!;
-    const family = c.tones.map((t) => t.map((v, k) => v + c.family.draw * ((c.family.hue[k]! * light(t)) / light(c.family.hue) - v)));
+    const family = c.family.tones.map((t) => t.map((v, k) => v + c.family.draw * ((c.family.hue[k]! * light(t)) / light(c.family.hue) - v)));
     for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall, face)) {
       const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
       const N = stone.outline.length;
@@ -3583,7 +3680,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const shared = (i: number): number => hash01((face.courseSeed ?? seed) * 977 + (stone.course ?? 0), i + (stone.outline[0]![0] < w / 2 ? 0 : 50), 8);
       // A flag stands only a little over the joint's fill, each by its own small measure, so the top is one level floor.
       const tall = flat ? c.flag.rise[0] + (c.flag.rise[1] - c.flag.rise[0]) * r(1) : turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
-      const tone = (flat ? c.tones : family)[Math.floor((turns ? shared(2) : r(2)) * c.tones.length)]!;
+      const from = flat ? c.tones : family;
+      const tone = from[Math.floor((turns ? shared(2) : r(2)) * from.length)]!;
       // A flag takes its light from the flags' own narrow spread and keeps the hue of the tone it drew; a wall
       // stone keeps the wide spread of shades it had.
       const shade = flat
@@ -3744,9 +3842,25 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // mortar to the shoulder's knee and a shorter one that rounds over from the knee to the front. At the rim the
       // shoulder looks as the front does there, at the knee as the two faces do between them, and at the foot as
       // the side itself does.
-      const slope = (x: number, y: number): [number, number, number] => {
+      // A front is drawn flat and lit as a stone worn round (front.dome): a point's normal leans out from the
+      // stone's middle, more the further out it lies, by so much at half the stone's breadth and never more than
+      // half as much again. The points stay where they are: no new triangle, and the outline is as it was. A
+      // stone that turns the breast's corner and a flag of the hearth stone are lit flat as before, and so is
+      // every stone with the edge not rounded (stone.rounded off), which is the mesh as it stood.
+      // The roundness fades out over the stone's shoulder (Decision (753) 3): all of it at the ring where the flat
+      // front ends, none at the rim, so the rim and the whole fall under it are lit as they stood flat. A point
+      // on the breast's own corner has no shoulder and keeps the front's.
+      const worn = (x: number, y: number): [number, number] => {
+        if (flat || !round || f.dome <= 0) return [0, 0];
+        const dx = (x - cx) / (0.5 * reach), dy = (y - cy) / (0.5 * reach);
+        const far = Math.sqrt(dx * dx + dy * dy);
+        const k = f.dome * (far > 1.5 ? 1.5 / far : 1);
+        return [k * dx, k * dy];
+      };
+      const slope = (x: number, y: number, domed: boolean): [number, number, number] => {
         const e = 0.0004;
-        const gx = -(high(x + e, y) - high(x - e, y)) / (2 * e), gy = -(high(x, y + e) - high(x, y - e)) / (2 * e);
+        const out = domed ? worn(x, y) : [0, 0];
+        const gx = out[0]! - (high(x + e, y) - high(x - e, y)) / (2 * e), gy = out[1]! - (high(x, y + e) - high(x, y - e)) / (2 * e);
         const l = Math.sqrt(gx * gx + gy * gy + 1);
         return [gx / l, gy / l, 1 / l];
       };
@@ -3773,15 +3887,15 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         const k0 = knee(f0, t0), k1 = knee(f1, t1);
         const side = across(f0, f1, k0, k1), round = across(k0, k1, t0, t1);
         const low = (q: number[], isFixed: boolean, top: number[]): Laid => {
-          if (isFixed) { const a = slope(top[0]!, top[1]!); return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint }; }
+          if (isFixed) { const a = slope(top[0]!, top[1]!, true); return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint }; }
           return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(side[0], side[1], side[2]), cl: footTint };
         };
         const mid = (q: number[], isFixed: boolean, top: number[]): Laid => {
-          if (isFixed) { const a = slope(top[0]!, top[1]!); return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint }; }
+          if (isFixed) { const a = slope(top[0]!, top[1]!, true); return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint }; }
           return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(side[0] + round[0], side[1] + round[1], side[2] + round[2]), cl: kneeTint };
         };
         const up = (q: number[], at: number): Laid => {
-          const a = slope(q[0]!, q[1]!);
+          const a = slope(q[0]!, q[1]!, fixed[at]!);
           const o = rimOut[at]!;
           return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0] + o[0] * a[2], a[1] + o[1] * a[2], a[2]), cl: tint };
         };
@@ -3794,7 +3908,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // and never past lying flat in the wall: the foot stands on the mortar.
         const chord = across(f0, f1, t0, t1);
         const foot1 = (q: number[], isFixed: boolean, top: number[]): Laid => {
-          const a = slope(top[0]!, top[1]!);
+          const a = slope(top[0]!, top[1]!, isFixed);
           if (isFixed) return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(a[0], a[1], a[2]), cl: tint };
           const d = 2 * (a[0] * chord[0] + a[1] * chord[1] + a[2] * chord[2]);
           return { at: place(q[0]!, q[1]!, q[2]!), nm: lean(d * chord[0] - a[0], d * chord[1] - a[1], Math.max(d * chord[2] - a[2], 0)), cl: footTint };
@@ -3812,12 +3926,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           if (fixed[i] && fixed[j]) continue;
           const inner = (at: number): Laid => {
             const q = ring[at]!;
-            const a = slope(q[0], q[1]);
+            const a = slope(q[0], q[1], true);
             return { at: place(q[0], q[1], high(q[0], q[1])), nm: lean(a[0], a[1], a[2]), cl: tint };
           };
           const outer = (at: number): Laid => {
             const q = rim[at]!;
-            const a = slope(q[0], q[1]);
+            const a = slope(q[0], q[1], fixed[at]!);
             const o = rimOut[at]!;
             return { at: place(q[0], q[1], high(q[0], q[1]) - rimFall[at]!), nm: lean(a[0] + o[0] * a[2], a[1] + o[1] * a[2], a[2]), cl: tint };
           };
@@ -3836,8 +3950,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         mx /= piece.length;
         my /= piece.length;
         const e = 0.0004;
-        const nm = lean(-(high(mx + e, my) - high(mx - e, my)) / (2 * e), -(high(mx, my + e) - high(mx, my - e)) / (2 * e), 1);
-        const on = (q: readonly [number, number]): Laid => ({ at: place(q[0], q[1], high(q[0], q[1])), nm, cl: tint });
+        const gx = -(high(mx + e, my) - high(mx - e, my)) / (2 * e), gy = -(high(mx, my + e) - high(mx, my - e)) / (2 * e);
+        // Each point of a piece takes the piece's own lie and the stone's roundness at its place (worn).
+        const on = (q: readonly [number, number]): Laid => { const out = worn(q[0], q[1]); return { at: place(q[0], q[1], high(q[0], q[1])), nm: lean(gx + out[0], gy + out[1], 1), cl: tint }; };
         const mid = on([mx, my]);
         for (let i = 0; i < piece.length; i++) { push(on(piece[i]!)); push(on(piece[(i + 1) % piece.length]!)); push(mid); }
       }
@@ -5423,8 +5538,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // Each log is a share of a round trunk, a half or a narrower wedge (the settings say where its apex lies
         // in the box's front, how far its bark stands from it, from which turn and how far round). Its bark is the
         // outside, laid in a few uneven flats, its split faces run from the apex to the bark, its ends are sawn
-        // square to its length. A normal says where its face looks: on the bark the mean of the two flats that
-        // meet at the corner, on a split face and an end the face's own.
+        // across its length, each at its own lean. A normal says where its face looks: on the bark and on a
+        // split face square to the face's two ways at that corner, on an end the end's own.
         const w = set.woodStack;
         const rad = Math.PI / 180;
         type Log = (typeof w.logs)[number];
@@ -5470,13 +5585,23 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const [ct, st] = [cos(w.turn * rad), sin(w.turn * rad)];
           // The heap's front is turned on the floor by the heap's turn, and the sections stand along it as the
           // settings lay them, each set back by its own depth. A log's length runs back from there, turned by its
-          // own yaw as well about its apex at the front end; its section stands square to its length.
+          // own yaw as well about its apex at the front end; its section stands across its length.
           const axis = [sy, 0, cy], side = [cy, 0, -sy];
           const mid = [ct * log.apex[0] - st * log.front - 0.5 * log.length * sy, lo[1]! + log.apex[1], -st * log.apex[0] - ct * log.front - 0.5 * log.length * cy];
-          const thin = 1 - w.taper * h(2, 43);
-          /** A place of the log: so far along it from its middle, and so far across and up from its apex. */
-          const place = (along: number, x: number, y: number): number[] => [mid[0]! + axis[0]! * along + side[0]! * x, mid[1]! + y, mid[2]! + axis[2]! * along + side[2]! * x];
-          const turned = (x: number, y: number): number[] => [side[0]! * x, y, side[2]! * x];
+          // A split log is no prism (woodStack.form). It is told at a few stations along its length, the first
+          // its front end and the last its back end. It is thinner at one end than at the other by its own share (taper), half of it
+          // taken off the one end and half laid on the other, so the settings' radius is the log's middle, and it
+          // swells and narrows a little between (swell). Neither end is sawn square: each leans its own way
+          // across and up (lean, as a slope), and the stations between lie between the two. The line where the
+          // two split faces meet wanders from station to station (wander), the bark's corners stand in or out
+          // at each station by their own number (knots), and a split face's bend moves along the log (tear),
+          // so each face is laid in uneven steps where the wood let go.
+          const form = w.form;
+          const S = form.stations;
+          const leans = [0, 1].map((e) => [form.lean * 2 * (h(30 + e, 67) - 0.5), form.lean * 2 * (h(32 + e, 67) - 0.5)]);
+          const taper = form.taper[0] + (form.taper[1] - form.taper[0]) * h(2, 43);
+          const thinFront = h(8, 43) < 0.5;
+          const turned = (x: number, y: number, z = 0): number[] => [side[0]! * x + axis[0]! * z, y, side[2]! * x + axis[2]! * z];
           // No log is split through its pith: the pith lies a little off the apex where the two split faces meet,
           // and the bark stands round the pith, in and out by a slow wave and by each corner's own number.
           const pith = [log.radius * w.off * 2 * (h(3, 47) - 0.5), log.radius * w.off * 2 * (h(4, 47) - 0.5)];
@@ -5498,59 +5623,140 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
             const l = Math.sqrt(tx * tx + ty * ty) || 1;
             return [ty / l, -tx / l];
           });
-          const ends = [0.5 * log.length, -0.5 * log.length];
-          const scale = [1, thin];
           const seen = ring.map((q, k) => sees(id, log.apex[0] + q.x, log.apex[1] + q.y, look[k]![0]!, look[k]![1]!));
-          for (let k = 0; k < n; k++) {
-            const corner = (i: number, e: number): Corner => ({
-              p: place(ends[e]!, ring[i]!.x * scale[e]!, ring[i]!.y * scale[e]!), n: turned(look[i]![0]!, look[i]![1]!),
-              uv: [e * log.length, ring[i]!.round], tint: [own, ring[i]!.r, seen[i]!],
-            });
-            tri(corner(k, 0), corner(k + 1, 0), corner(k + 1, 1));
-            tri(corner(k, 0), corner(k + 1, 1), corner(k, 1));
-          }
-          // The section's outline for the ends: the bark's corners, and between the bark and the apex the bend of
-          // each split face.
-          const outline: { x: number; y: number; bark: boolean }[] = ring.map((q) => ({ x: q.x, y: q.y, bark: true }));
+          // The section's outline, in order round it: the apex, the first split face's bend, the bark's corners,
+          // the second split face's bend. A whole round has the bark's corners alone.
+          type Mark = { x: number; y: number; bark: boolean; out: number[]; sees: number; r: number; own: number };
+          const marks: Mark[] = [];
+          const bends: Mark[] = [];
           if (!whole) {
-            // The two split faces, each from the apex out to the bark's first and last corner. A split face is no
-            // plane: it bends once on its way, in or out by its own number, and each of its two flats looks its own way.
             for (const k of [0, n]) {
               const out = k === 0 ? -1 : 1;
               const bend = log.radius * w.bend * 2 * (h(k === 0 ? 6 : 7, 59) - 0.5);
               const l = Math.sqrt(ring[k]!.x * ring[k]!.x + ring[k]!.y * ring[k]!.y) || 1;
               const across = [(-ring[k]!.y / l) * out, (ring[k]!.x / l) * out];
-              const points = [[0, 0], [0.5 * ring[k]!.x + across[0]! * bend, Math.max(0.5 * ring[k]!.y + across[1]! * bend, -log.apex[1])], [ring[k]!.x, ring[k]!.y]];
-              const open = points.map((q) => sees(id, log.apex[0] + q[0]!, log.apex[1] + q[1]!, across[0]!, across[1]!));
-              for (const i of [0, 1]) {
-                const [dx, dy] = [points[i + 1]![0]! - points[i]![0]!, points[i + 1]![1]! - points[i]![1]!];
-                const dl = Math.sqrt(dx * dx + dy * dy) || 1;
-                const faceLook = [(-dy / dl) * out, (dx / dl) * out];
-                const corner = (j: number, e: number): Corner => ({
-                  p: place(ends[e]!, points[j]![0]! * scale[e]!, points[j]![1]! * scale[e]!), n: turned(faceLook[0]!, faceLook[1]!),
-                  uv: [e * log.length, j === 2 ? ring[k]!.r : far(points[j]![0]!, points[j]![1]!)], tint: [1 + own, ring[k]!.r, open[j]!],
-                });
-                tri(corner(i, 0), corner(i + 1, 0), corner(i + 1, 1));
-                tri(corner(i, 0), corner(i + 1, 1), corner(i, 1));
+              const at2 = [0.5 * ring[k]!.x + across[0]! * bend, 0.5 * ring[k]!.y + across[1]! * bend];
+              bends.push({ x: at2[0]!, y: at2[1]!, bark: false, out: across, sees: sees(id, log.apex[0] + at2[0]!, log.apex[1] + at2[1]!, across[0]!, across[1]!), r: ring[k]!.r, own: k === 0 ? 0 : 1 });
+            }
+            marks.push({ x: 0, y: 0, bark: false, out: [0, 0], sees: 1, r: log.radius, own: 2 }, bends[0]!);
+          }
+          ring.forEach((q, k) => marks.push({ x: q.x, y: q.y, bark: true, out: look[k]!, sees: seen[k]!, r: q.r, own: 10 + k }));
+          if (!whole) marks.push(bends[1]!);
+          // Each mark's place at each station: across and up from the apex as the settings lay it, and along
+          // the log. A bark corner moves in or out along its own line from the pith, a bend moves across its
+          // face, the apex moves both ways; all are made thinner or thicker about the apex by the station's
+          // own measure, and none goes under the floor.
+          const grid: number[][][] = [];
+          const flat: number[][][] = [];
+          for (let j = 0; j < S; j++) {
+            const t = j / (S - 1);
+            const size = (1 + taper * (0.5 - (thinFront ? 1 - t : t))) * (1 + (j > 0 && j < S - 1 ? form.swell * 2 * (h(40 + j, 61) - 0.5) : 0));
+            const rowFlat: number[][] = [];
+            for (const m of marks) {
+              const move = 2 * (h(50 + m.own * 7 + j, 71) - 0.5) * log.radius;
+              let [x, y] = [m.x, m.y];
+              if (m.bark) {
+                const l = far(m.x, m.y) || 1;
+                x += ((m.x - pith[0]!) / l) * form.knots * move; y += ((m.y - pith[1]!) / l) * form.knots * move;
+              } else if (m.own === 2) {
+                x += form.wander * move; y += form.wander * 2 * (h(90 + j, 73) - 0.5) * log.radius;
+              } else {
+                x += m.out[0]! * form.tear * move; y += m.out[1]! * form.tear * move;
               }
-              const at2 = { x: points[1]![0]!, y: points[1]![1]!, bark: false };
-              if (k === 0) outline.unshift(at2); else outline.push(at2);
+              x *= size; y = Math.max(y * size, -log.apex[1]);
+              rowFlat.push([x, y, 0]);
+            }
+            flat.push(rowFlat);
+          }
+          // An end sawn askew takes wood off the log and adds none: its foremost corner stands at the log's own
+          // length, the rest behind it, so no log is longer than the settings lay it.
+          const slope = (e: number, q: number[]): number => leans[e]![0]! * q[0]! + leans[e]![1]! * q[1]!;
+          const cut = [Math.max(...flat[0]!.map((q) => slope(0, q))), Math.min(...flat[S - 1]!.map((q) => slope(1, q)))];
+          for (let j = 0; j < S; j++) {
+            const t = j / (S - 1);
+            const row: number[][] = [];
+            for (const q of flat[j]!) {
+              const along = (0.5 * log.length + slope(0, q) - cut[0]!) * (1 - t) + (-0.5 * log.length + slope(1, q) - cut[1]!) * t;
+              q[2] = along;
+              row.push([mid[0]! + axis[0]! * along + side[0]! * q[0]!, mid[1]! + q[1]!, mid[2]! + axis[2]! * along + side[2]! * q[0]!]);
+            }
+            grid.push(row);
+          }
+          // A face's look at a mark and a station: square to the face's two ways there (to its neighbours along
+          // the log, and to its neighbours round the section within the same face), turned to look outward.
+          const M = marks.length;
+          const lookAt = (j: number, i: number, lowI: number, highI: number, outward: number[]): number[] => {
+            const a = flat[Math.max(j - 1, 0)]![i]!, b2 = flat[Math.min(j + 1, S - 1)]![i]!;
+            const c = flat[j]![Math.max(i - 1, lowI)]!, d = flat[j]![Math.min(i + 1, highI)]!;
+            const u = [b2[0]! - a[0]!, b2[1]! - a[1]!, b2[2]! - a[2]!], v = [d[0]! - c[0]!, d[1]! - c[1]!, d[2]! - c[2]!];
+            let f = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+            const l = Math.sqrt(f[0]! * f[0]! + f[1]! * f[1]! + f[2]! * f[2]!) || 1;
+            f = f.map((q) => q / l);
+            if (f[0]! * outward[0]! + f[1]! * outward[1]! < 0) f = f.map((q) => -q);
+            return turned(f[0]!, f[1]!, f[2]!);
+          };
+          const firstBark = whole ? 0 : 2, lastBark = firstBark + n;
+          for (let j = 0; j + 1 < S; j++) {
+            // The bark between two stations.
+            for (let i = firstBark; i < lastBark; i++) {
+              const corner = (ii: number, jj: number): Corner => ({
+                p: grid[jj]![ii]!, n: lookAt(jj, ii, firstBark, lastBark, marks[ii]!.out),
+                uv: [(jj / (S - 1)) * log.length, ring[ii - firstBark]!.round], tint: [own, marks[ii]!.r, marks[ii]!.sees],
+              });
+              tri(corner(i, j), corner(i + 1, j), corner(i + 1, j + 1));
+              tri(corner(i, j), corner(i + 1, j + 1), corner(i, j + 1));
+            }
+            if (whole) continue;
+            // The two split faces, each from the apex by its bend out to the bark's first or last corner.
+            for (const [face, order, lowI, highI] of [[bends[0]!, [0, 1, 2], 0, 2], [bends[1]!, [0, M - 1, M - 2], M - 2, M - 1]] as [Mark, number[], number, number][]) {
+              // What the apex sees along this face's own look.
+              const apexSees = sees(id, log.apex[0], log.apex[1], face.out[0]!, face.out[1]!);
+              const corner = (o: number, jj: number): Corner => {
+                const ii = order[o]!;
+                // The apex is the corner of both faces: its look is each face's own there.
+                const nn = o === 0
+                  ? (() => {
+                    const a = flat[Math.max(jj - 1, 0)]![0]!, b2 = flat[Math.min(jj + 1, S - 1)]![0]!, d = flat[jj]![order[1]!]!, c = flat[jj]![0]!;
+                    const u = [b2[0]! - a[0]!, b2[1]! - a[1]!, b2[2]! - a[2]!], v = [d[0]! - c[0]!, d[1]! - c[1]!, d[2]! - c[2]!];
+                    let f = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+                    const l = Math.sqrt(f[0]! * f[0]! + f[1]! * f[1]! + f[2]! * f[2]!) || 1;
+                    f = f.map((q) => q / l);
+                    if (f[0]! * face.out[0]! + f[1]! * face.out[1]! < 0) f = f.map((q) => -q);
+                    return turned(f[0]!, f[1]!, f[2]!);
+                  })()
+                  : lookAt(jj, ii, lowI, highI, face.out);
+                const q = flat[jj]![ii]!;
+                return { p: grid[jj]![ii]!, n: nn, uv: [(jj / (S - 1)) * log.length, o === 2 ? face.r : far(q[0]!, q[1]!)], tint: [1 + own, face.r, o === 0 ? apexSees : o === 1 ? face.sees : sees(id, log.apex[0] + marks[ii]!.x, log.apex[1] + marks[ii]!.y, face.out[0]!, face.out[1]!)] };
+              };
+              for (const o of [0, 1]) {
+                tri(corner(o, j), corner(o + 1, j), corner(o + 1, j + 1));
+                tri(corner(o, j), corner(o + 1, j + 1), corner(o, j + 1));
+              }
             }
           }
           // The two sawn ends, each a fan about the apex; an end's own measure is taken from the pith, and each
           // corner says how far it stands from the bark's edge: nothing on the bark, the apex's own way to the flat
           // of bark before it. An end set back behind the foremost sees less of the room past the logs beside it.
+          // An end looks square off its own leaning plane.
           const back = 1 - Math.min(1, (log.front - Math.min(...w.logs.map((o) => o.front))) / w.recess);
           for (const e of [0, 1]) {
-            const endLook = e === 0 ? axis : [-axis[0]!, 0, -axis[2]!];
-            const corner = (x: number, y: number, edge: number): Corner => ({ p: place(ends[e]!, x * scale[e]!, y * scale[e]!), n: endLook, uv: [x - pith[0]!, y - pith[1]!], tint: [2 + own, edge, e === 0 ? back : 1] });
-            for (let k = 0; k + 1 < outline.length; k++) {
-              const a = outline[k]!, b2 = outline[k + 1]!;
-              const l = Math.sqrt((b2.x - a.x) * (b2.x - a.x) + (b2.y - a.y) * (b2.y - a.y)) || 1;
+            const j = e === 0 ? 0 : S - 1;
+            const lean = leans[e]!;
+            const ll = Math.sqrt(1 + lean[0]! * lean[0]! + lean[1]! * lean[1]!);
+            const endLook = turned((-lean[0]! / ll) * (e === 0 ? 1 : -1), (-lean[1]! / ll) * (e === 0 ? 1 : -1), (e === 0 ? 1 : -1) / ll);
+            const corner = (i: number, edge: number): Corner => {
+              const q = flat[j]![i]!;
+              return { p: grid[j]![i]!, n: endLook, uv: [q[0]! - pith[0]!, q[1]! - pith[1]!], tint: [2 + own, edge, e === 0 ? back : 1] };
+            };
+            const edgeOf = (i: number): number => (marks[i]!.bark ? 0 : Math.max(0, log.radius - far(flat[j]![i]![0]!, flat[j]![i]![1]!)));
+            const hub = whole ? firstBark : 0;
+            for (let i = 1; i + 1 < M; i++) {
+              const a = flat[j]![i]!, b2 = flat[j]![i + 1]!, c = flat[j]![hub]!;
+              const l = Math.sqrt((b2[0]! - a[0]!) * (b2[0]! - a[0]!) + (b2[1]! - a[1]!) * (b2[1]! - a[1]!)) || 1;
               // Whether this flat of the outline is bark: both its corners stand on the bark.
-              const bark = a.bark && b2.bark;
-              const way = bark ? Math.abs(a.x * b2.y - a.y * b2.x) / l : log.radius;
-              tri(corner(0, 0, way), corner(a.x, a.y, a.bark ? 0 : Math.max(0, log.radius - far(a.x, a.y))), corner(b2.x, b2.y, b2.bark ? 0 : Math.max(0, log.radius - far(b2.x, b2.y))));
+              const bark = marks[i]!.bark && marks[i + 1]!.bark;
+              const way = bark ? Math.abs((a[0]! - c[0]!) * (b2[1]! - c[1]!) - (a[1]! - c[1]!) * (b2[0]! - c[0]!)) / l : log.radius;
+              tri(corner(hub, way), corner(i, edgeOf(i)), corner(i + 1, edgeOf(i + 1)));
             }
           }
         });

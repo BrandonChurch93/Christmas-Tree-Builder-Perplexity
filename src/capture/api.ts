@@ -317,6 +317,7 @@ export function installApi(parts: ApiParts): CtbApi {
     const t0 = performance.now();
     // A film frame or a still: a part that spreads work over the live app's frames does it whole here.
     scene.setWhole?.(true);
+    scene.scene.userData.frameKept = true; // The one line lent to the look (decision (747), point 2): this frame is a kept one; the fir's word needlesfar reads the mark and takes it off.
     try {
       const stats = renderer.render(scene, { time, shutter, samples, frameIndex });
       renderer.finish();

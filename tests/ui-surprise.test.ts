@@ -78,7 +78,8 @@ describe('Surprise me on the release list', () => {
       }
     }
     expect(presses).toBe(6 * FROM.length * TURNS);
-  });
+    // A cap of its own (decision (725), point 6): beside the whole suite on a loaded machine the many presses passed the suite's cap.
+  }, 90_000);
 
   it('changes it press after press on one page too, the design of each press handed to the next', () => {
     for (const step of STEPS) {

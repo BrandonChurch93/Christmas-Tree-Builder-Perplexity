@@ -11,7 +11,7 @@ import { ribbonMaterial, ribbonShape, ribbonWidth } from '../src/world/trim/gift
 import { BOW_RISE, bowOf, bowShape } from '../src/world/trim/giftBow';
 import { flatsOf, outsideFlat, rimAt, skirtRule } from '../src/world/trim/skirt';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
-import { trimSettings } from '../src/world/trim/trimSettings';
+import { setBowsBroad, trimSettings } from '../src/world/trim/trimSettings';
 
 const G = trimSettings.gifts;
 const tree = { lowest: 0.32 };
@@ -304,14 +304,23 @@ describe('the bow of the gifts', () => {
     }
   });
 
-  it('has the triangles its shapes say: four loops, two tails and a knot', () => {
-    for (const level of [0, 1, 2] as const) {
-      const S = G.shapes[level];
-      expect(bowShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (4 * S.loop + 2 * S.tail + S.knot));
+  it('has the triangles its shapes say: the bow as it was four loops, two tails and a knot; the broad bow more at the first shape alone', () => {
+    // The broad bow is the bow of every page since the lead's decision (751), point 3: 784 triangles at the first
+    // shape where the bow as it was has 280, and the same 144 and 80 at the second and third (its own rule is told
+    // in tests/trim-bows.test.ts). A hand shows the bow as it was, and its count is the old rule's.
+    expect([0, 1, 2].map((level) => bowShape(gifts[0]!, 0, level as 0 | 1 | 2, foot).triangles)).toEqual([784, 144, 80]);
+    setBowsBroad(false);
+    try {
+      for (const level of [0, 1, 2] as const) {
+        const S = G.shapes[level];
+        expect(bowShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (4 * S.loop + 2 * S.tail + S.knot));
+      }
+      expect(bowShape(gifts[0]!, 0, 0, foot).triangles).toBe(280);
+      expect(bowShape(gifts[0]!, 0, 1, foot).triangles).toBe(144);
+      expect(bowShape(gifts[0]!, 0, 2, foot).triangles).toBe(80);
+    } finally {
+      setBowsBroad(null);
     }
-    expect(bowShape(gifts[0]!, 0, 0, foot).triangles).toBe(280);
-    expect(bowShape(gifts[0]!, 0, 1, foot).triangles).toBe(144);
-    expect(bowShape(gifts[0]!, 0, 2, foot).triangles).toBe(80);
   });
 
   it('is no two gifts alike, inside its rule, and a gift keeps its bow when gifts are added', () => {

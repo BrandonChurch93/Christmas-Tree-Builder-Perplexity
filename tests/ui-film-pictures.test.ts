@@ -2,14 +2,19 @@
 // waits until each stands whole or has failed, under one cap. Told with a made-up loader: no page, no file, no clock.
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DECODE_GIVEN_UP, FILM_PICTURES_CAP_MS, pictureSettled, picturesStand, type FilmPicture, type Later, type PicturesTold } from '../src/ui/film-pictures';
+import { FILM_PICTURES_CAP_MS, pictureSettled, picturesStand, type FilmPicture, type Later, type PicturesTold } from '../src/ui/film-pictures';
 
 /** A made-up picture. `loads` and `fails` do the watcher's part first (src/ui/tiles.ts) and then let the answer be heard. */
 class Made implements FilmPicture {
   loading = 'lazy';
+  decoding = 'auto';
   isConnected = true;
-  /** None unless a test gives one (`withDecode`). */
-  decode?: () => Promise<void>;
+  /** How often the standard's `decode()` was called on it: the film calls it never. */
+  decodes = 0;
+  decode(): Promise<void> {
+    this.decodes += 1;
+    return Promise.resolve();
+  }
   private readonly classes = new Set<string>();
   private readonly ears = { load: new Set<() => void>(), error: new Set<() => void>() };
   readonly classList = { contains: (name: string): boolean => this.classes.has(name) };
@@ -41,19 +46,6 @@ class Made implements FilmPicture {
     return this.ears.load.size + this.ears.error.size;
   }
 }
-
-/** Gives a made-up picture a decoding that answers only when the test says so, and counts how often it is asked. */
-const withDecode = (p: Made): { asked: number; decoded: () => void; refused: () => void } => {
-  const box = { asked: 0, decoded: (): void => undefined, refused: (): void => undefined };
-  p.decode = () => {
-    box.asked += 1;
-    return new Promise<void>((resolve, reject) => {
-      box.decoded = () => resolve();
-      box.refused = () => reject(new Error('made up'));
-    });
-  };
-  return box;
-};
 
 /** A made-up clock: nothing runs unless the test runs it. */
 const madeClock = (): { later: Later; set: { ms: number; run: () => void; off: boolean }[] } => {
@@ -98,9 +90,9 @@ describe('the pictures of the interface in the film', () => {
     const kept = [new Made('/a.webp', true), new Made('/b.webp', true)];
     const all = watch(picturesStand(kept, new Set(), FILM_PICTURES_CAP_MS, clock.later));
     await settle();
-    expect(none.told).toEqual({ asked: 0, waited: 0, late: 0, undecoded: 0 });
+    expect(none.told).toEqual({ asked: 0, waited: 0, late: 0 });
     // The kept pictures are asked for all the same (a word to the page that costs nothing), and none is waited for.
-    expect(all.told).toEqual({ asked: 2, waited: 0, late: 0, undecoded: 0 });
+    expect(all.told).toEqual({ asked: 2, waited: 0, late: 0 });
     expect(clock.set.length).toBe(0);
     expect(kept.map((p) => p.listening)).toEqual([0, 0]);
   });
@@ -128,14 +120,14 @@ describe('the pictures of the interface in the film', () => {
     expect(got.told).toBeNull();
     c.loads();
     await settle();
-    expect(got.told).toEqual({ asked: 4, waited: 3, late: 0, undecoded: 0 });
+    expect(got.told).toEqual({ asked: 4, waited: 3, late: 0 });
     // The cap is called off and nothing goes on listening.
     expect(clock.set[0]!.off).toBe(true);
     expect([a, b, c].map((p) => p.listening)).toEqual([0, 0, 0]);
     // Asked again, as the same frame is: nothing is asked for, nothing waited for, no clock set.
     const again = watch(picturesStand([a, c, kept], new Set(), FILM_PICTURES_CAP_MS, clock.later));
     await settle();
-    expect(again.told).toEqual({ asked: 0, waited: 0, late: 0, undecoded: 0 });
+    expect(again.told).toEqual({ asked: 0, waited: 0, late: 0 });
     expect(clock.set.length).toBe(1);
   });
 
@@ -150,78 +142,55 @@ describe('the pictures of the interface in the film', () => {
     expect(got.told).toBeNull();
     clock.set[0]!.run();
     await settle();
-    expect(got.told).toEqual({ asked: 2, waited: 2, late: 1, undecoded: 0 });
+    expect(got.told).toEqual({ asked: 2, waited: 2, late: 1 });
     expect([...givenUp]).toEqual(['/hung.webp']);
     expect([a, hung].map((p) => p.listening)).toEqual([0, 0]);
     // The next frame of the page does not wait for it again: no second cap.
     const next = watch(picturesStand([a, hung, new Made('/hung.webp')], givenUp, FILM_PICTURES_CAP_MS, clock.later));
     await settle();
-    expect(next.told).toEqual({ asked: 1, waited: 0, late: 0, undecoded: 0 });
+    expect(next.told).toEqual({ asked: 1, waited: 0, late: 0 });
     expect(clock.set.length).toBe(1);
     // A cap that strikes after the wait has ended does nothing more.
     const b = new Made('/b.webp');
     const last = watch(picturesStand([b], givenUp, FILM_PICTURES_CAP_MS, clock.later));
     b.loads();
     await settle();
-    expect(last.told).toEqual({ asked: 1, waited: 1, late: 0, undecoded: 0 });
+    expect(last.told).toEqual({ asked: 1, waited: 1, late: 0 });
     clock.set[1]!.run();
     await settle();
-    expect(last.told).toEqual({ asked: 1, waited: 1, late: 0, undecoded: 0 });
+    expect(last.told).toEqual({ asked: 1, waited: 1, late: 0 });
     expect([...givenUp]).toEqual(['/hung.webp']);
   });
 
-  it('decodes a picture that has loaded before the frame is taken, under the same cap, and once a decoding has not answered asks none again', async () => {
+  it('tells every picture, a kept one too, to be decoded with the frame that draws it, and decodes none apart from the drawing', async () => {
+    // The cure of the fifty-first cut's red line: a picture decoded apart from the drawing (the standard's decode())
+    // left its full-size decoding with the browser, and the first frame was drawn from it, unlike every later one.
     const clock = madeClock();
-    const givenUp = new Set<string>();
-    const [a, b, f, kept] = [new Made('/a.webp'), new Made('/b.webp'), new Made('/f.webp'), new Made('/k.webp', true)];
-    const [da, db, df, dk] = [withDecode(a), withDecode(b), withDecode(f), withDecode(kept)];
-    const got = watch(picturesStand([a, b, f, kept], givenUp, FILM_PICTURES_CAP_MS, clock.later));
+    const [a, f, kept] = [new Made('/a.webp'), new Made('/f.webp'), new Made('/k.webp', true)];
+    expect([a.decoding, f.decoding, kept.decoding]).toEqual(['auto', 'auto', 'auto']);
+    const got = watch(picturesStand([a, f, kept], new Set(), FILM_PICTURES_CAP_MS, clock.later));
+    // Said at once, before any file has answered.
+    expect([a.decoding, f.decoding, kept.decoding]).toEqual(['sync', 'sync', 'sync']);
     a.loads();
     await settle();
-    // Loaded is not enough. a's decoding is asked; b's is not before its file has answered; a kept picture's never.
-    expect([da.asked, db.asked, df.asked, dk.asked]).toEqual([1, 0, 0, 0]);
+    // Loaded is not yet all: f has not answered.
     expect(got.told).toBeNull();
-    b.loads();
-    // A picture whose file failed is taken out and asked no decoding.
     f.fails();
     await settle();
-    expect([da.asked, db.asked, df.asked, dk.asked]).toEqual([1, 1, 0, 0]);
-    expect(got.told).toBeNull();
-    da.decoded();
-    await settle();
-    expect(got.told).toBeNull();
-    // A decoding refused is an answer: the picture is drawn as the page draws it.
-    db.refused();
-    await settle();
-    expect(got.told).toEqual({ asked: 4, waited: 3, late: 0, undecoded: 0 });
+    // The files' answers end the wait; no decoding is waited for, and none was asked.
+    expect(got.told).toEqual({ asked: 3, waited: 2, late: 0 });
+    expect([a.decodes, f.decodes, kept.decodes]).toEqual([0, 0, 0]);
     expect(clock.set[0]!.off).toBe(true);
-    expect(givenUp.size).toBe(0);
-    // The cap: a decoding that never answers ends the wait once, and the file is not given up.
-    const c = new Made('/c.webp');
-    const dc = withDecode(c);
-    const capped = watch(picturesStand([c], givenUp, FILM_PICTURES_CAP_MS, clock.later));
-    c.loads();
+    // Asked a second time, as at every frame, the pictures keep the word and nothing more is done.
+    const again = watch(picturesStand([a, kept], new Set(), FILM_PICTURES_CAP_MS, clock.later));
     await settle();
-    expect(dc.asked).toBe(1);
-    expect(capped.told).toBeNull();
-    clock.set[1]!.run();
-    await settle();
-    expect(capped.told).toEqual({ asked: 1, waited: 1, late: 0, undecoded: 1 });
-    expect([...givenUp]).toEqual([DECODE_GIVEN_UP]);
-    // After that the wait for the files goes on as before, and no decoding is asked in that page.
-    const d = new Made('/d.webp');
-    const dd = withDecode(d);
-    const after = watch(picturesStand([d], givenUp, FILM_PICTURES_CAP_MS, clock.later));
-    await settle();
-    expect(after.told).toBeNull();
-    d.loads();
-    await settle();
-    expect(dd.asked).toBe(0);
-    expect(after.told).toEqual({ asked: 1, waited: 1, late: 0, undecoded: 0 });
-    // The late answer of the struck decoding does nothing more.
-    dc.decoded();
-    await settle();
-    expect(capped.told).toEqual({ asked: 1, waited: 1, late: 0, undecoded: 1 });
+    expect(again.told).toEqual({ asked: 0, waited: 0, late: 0 });
+    expect([a.decoding, kept.decoding, a.decodes, kept.decodes]).toEqual(['sync', 'sync', 0, 0]);
+    // And the film's own files call the standard's decode() nowhere.
+    const read = (file: string): string => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    for (const file of ['src/ui/film-pictures.ts', 'src/ui/film.ts']) expect(read(file).includes('.decode('), file).toBe(false);
+    // A visitor's page says nothing of the decoding: its markup leaves it to the browser.
+    for (const file of ['src/ui/mount.ts', 'src/ui/steps.ts', 'src/ui/tiles.ts', 'src/main.ts']) expect(read(file).includes('decoding'), file).toBe(false);
   });
 
   it('is the film\'s alone: the show awaits it once, before the styles are worked out, and a visitor\'s page holds nothing of it', () => {

@@ -823,8 +823,12 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const char = roomSettings.living.grate.char;
     // (Since Decision (680) point 3 the blocks are pushed about and a log has sawn ends, and since Decision (698)
     // point 5 (d) they are 85 to the metre round the log, longer along it, rough and in relief: warp, patches,
-    // long, rough, grit, relief and end, held by tests/room-hearth-close.test.ts. The tones and the glow stand.)
-    expect(char).toEqual({ blocks: 85, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25, warp: [1.1, 30], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, relief: [0.004, 0.5], end: { colour: [0.32, 0.185, 0.095], rings: 13, deep: 0.16, char: [0.3, 0.95], checks: [0.5, 0.5, 0.05] } });
+    // long, rough, grit, relief and end, held by tests/room-hearth-close.test.ts. The tones and the glow stood
+    // until Decision (722) point 4, the logs charred: the top's colour has no hue of its own (tint, three equal
+    // numbers at the level the warm one had), the char gives up its hue whole (grey), less of the top's tone stands
+    // with the lamps out (low), and the bark the coals light gives up half of the coals' hue (pale). The glow in
+    // the cracks and on the under side stands as it was.)
+    expect(char).toEqual({ blocks: 85, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.12, 1.12, 1.12], far: 1, reach: [0, 0.12], low: 0.15, warp: [1.1, 30], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, grey: 1, pale: 0.5, relief: [0.004, 0.5], end: { colour: [0.32, 0.185, 0.095], rings: 13, deep: 0.16, char: [0.3, 0.95], checks: [0.5, 0.5, 0.05] } });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
@@ -835,8 +839,16 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const barkLit = roomSettings.living.grate.barkLit;
     expect(barkLit).toBeGreaterThan(0);
     expect(barkLit).toBeLessThan(1);
-    expect(livingText).toContain('glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;');
+    // Since Decision (722) point 4 that light on the bark is paler than the coals themselves: it gives up a share of
+    // their hue at their own lightness (LOG_PALE, grate.char.pale, a constant of the text and no uniform).
+    expect(char.pale).toBeGreaterThan(0);
+    expect(char.pale).toBeLessThanOrEqual(1);
+    expect(char.tint[0]).toBe(char.tint[1]);
+    expect(char.tint[1]).toBe(char.tint[2]);
+    expect(livingText).toContain('glow += mix(uEmber, vec3(dot(uEmber, vec3(0.2126, 0.7152, 0.0722))), LOG_PALE) * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;');
     expect(livingText).not.toContain('uniform float LOG_BARK');
+    expect(livingText).not.toContain('uniform float LOG_PALE');
+    expect([...livingText.matchAll(/LOG_PALE\)/g)].length).toBe(1);
     expect([...livingText.matchAll(/LOG_BARK \*/g)].length).toBe(1);
     const plan = roomPlan('living');
     const room = buildLivingRoom(plan);
@@ -881,7 +893,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.setLamps(0);
     expect(room.layers().fire).toBe(low);
     expect(u.uCoals.value).toBeCloseTo(0.9 * evening, 12);
-    expect(u.uLogTop.value).toBe(0.25);
+    // (0.25 until Decision (722) point 4, the logs charred: less of the top's tone stands with the lamps out.)
+    expect(u.uLogTop.value).toBe(0.15);
     room.setSwitches([false, true]);
     expect(u.uCoals.value).toBe(0);
     room.setSwitches([true, true]);
@@ -1403,6 +1416,14 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(soot.stain.foot).toBe(0.1);
     expect(soot.stain.foot).toBeGreaterThanOrEqual(0.08);
     expect(soot.stain.foot).toBeLessThanOrEqual(soot.stain.tone);
+    // Since Decision (722) point 4 a cheek darkens toward the back as well: from a share of its way in the brick
+    // loses tone evenly to the corner, and keeps more than half of it there.
+    expect(soot.deep.from).toBeGreaterThan(0);
+    expect(soot.deep.from).toBeLessThan(1);
+    expect(soot.deep.tone).toBeGreaterThan(0.5);
+    expect(soot.deep.tone).toBeLessThan(1);
+    expect(livingText).toContain('if (cheek > 0.5) keeps *= mix(1.0, CHEEK_DEEP.w, smoothstep(CHEEK_DEEP.z, 1.0, (CHEEK_DEEP.x - p.z) / CHEEK_DEEP.y));');
+    expect(livingText).not.toContain('uniform vec4 CHEEK_DEEP');
     // The room hands the surface these very numbers.
     const room = buildLivingRoom(plan);
     let cheeks: THREE.Mesh | null = null;
@@ -2276,6 +2297,11 @@ describe('the room turned about the trunk', () => {
       // The armchair's measured leather is two more, asked after the rug's one.
       const hideSize = roomSettings.living.armchair.hide.map.files;
       expect([1024, 512]).toContain(hideSize);
+      // The heap's measured bark is two more and its sawn end one, asked after the leather's.
+      const barkSize = roomSettings.living.woodStack.barkMap.files;
+      expect([1024, 512]).toContain(barkSize);
+      const endSize = roomSettings.living.woodStack.endMap.files;
+      expect([1024, 512]).toContain(endSize);
       // The spines' drawn sheet is one more, asked last.
       const spinesSize = roomSettings.living.bookcase.spine.sheet.files;
       expect([1024, 512]).toContain(spinesSize);
@@ -2293,9 +2319,11 @@ describe('the room turned about the trunk', () => {
         `./assets/rooms/living-boards-colour-${boardsSize}.webp`, `./assets/rooms/living-boards-form-${boardsSize}.webp`,
         `./assets/rooms/living-rug-colour-${roomSettings.living.rug.file.untold}.webp`,
         `./assets/rooms/living-leather-colour-${hideSize}.webp`, `./assets/rooms/living-leather-form-${hideSize}.webp`,
+        `./assets/rooms/living-bark-colour-${barkSize}.webp`, `./assets/rooms/living-bark-form-${barkSize}.webp`,
+        `./assets/rooms/living-logend-colour-${endSize}.webp`,
         `./assets/rooms/living-spines-form-${spinesSize}.webp`,
       ]);
-      expect(asked.length).toBe(12);
+      expect(asked.length).toBe(15);
       expect(bakedOf(whole)).toBe(1);
       expect(uniformOf(whole, 'uStoneOn')).toBe(1);
       expect(uniformOf(whole, 'uBoardsOn')).toBe(1);
@@ -2356,13 +2384,14 @@ describe('the room turned about the trunk', () => {
         return sheet;
       });
       // The loader is asked for the four sheets first, as the room is built, then for the two files of the stone's
-      // material, the two of the boards', the rug's one, the leather's two and the spines' one at the end of the task that built it (so a scene may tell the level first; see setQuality below).
+      // material, the two of the boards', the rug's one, the leather's two, the heap's bark's two, its sawn end's one and the spines' one at the end of the task that built it (so a scene may tell the level first; see setQuality below).
       const early = buildLivingRoom(roomPlan('living'));
       expect(late.length).toBe(4);
       await Promise.resolve();
-      expect(late.length).toBe(12);
+      expect(late.length).toBe(15);
       late[0]!.come();
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(11);
+      // Three sheets and the eleven files of the materials are still on their way.
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(14);
       let settled = false;
       void early.ready().then(() => { settled = true; });
       await Promise.resolve();
@@ -2377,12 +2406,15 @@ describe('the room turned about the trunk', () => {
       late[3]!.come();
       expect(letGo).toBe(1);
       expect(bakedOf(early)).toBe(0);
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(8);
-      // The materials' files, the rug's and the spines' come late too: each is let go, the stones, the boards, the
-      // rug, the leather and the spines stay drawn by rule, nothing is left waiting.
-      for (let i = 4; i < 12; i++) late[i]!.sheet.addEventListener('dispose', () => { letGo += 1; });
-      for (let i = 4; i < 12; i++) late[i]!.come();
-      expect(letGo).toBe(9);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(11);
+      // The materials' files, the rug's, the heap's and the spines' come late too: each is let go, the stones, the
+      // boards, the rug, the leather, the heap's bark, its sawn ends and the spines stay drawn by rule, nothing is
+      // left waiting.
+      for (let i = 4; i < 15; i++) late[i]!.sheet.addEventListener('dispose', () => { letGo += 1; });
+      for (let i = 4; i < 15; i++) late[i]!.come();
+      expect(letGo).toBe(12);
+      expect(uniformOf(early, 'uBarkOn')).toBe(0);
+      expect(uniformOf(early, 'uEndOn')).toBe(0);
       expect(uniformOf(early, 'uStoneOn')).toBe(0);
       expect(uniformOf(early, 'uBoardsOn')).toBe(0);
       expect(uniformOf(early, 'uRugOn')).toBe(0);
@@ -2395,7 +2427,7 @@ describe('the room turned about the trunk', () => {
       await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       load.mockImplementation((url) => { asked.push(url); return new THREE.Texture() as THREE.Texture<HTMLImageElement>; });
       // A plan the sheets were not baked from asks for none, on a page as in Node. The materials do not hang on
-      // the bake, so their six files, the rug's one and the spines' one are still asked for; a room taken down while they are
+      // the bake, so their six files, the rug's one, the heap's three and the spines' one are still asked for; a room taken down while they are
       // on their way has said its word already.
       const before = sheetsAsked().length;
       const stoneBefore = materialsAsked().length;
@@ -2405,13 +2437,13 @@ describe('the room turned about the trunk', () => {
       moved.dispose();
       await expect(moved.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
       expect(sheetsAsked().length).toBe(before);
-      expect(materialsAsked().length).toBe(stoneBefore + 8);
+      expect(materialsAsked().length).toBe(stoneBefore + 11);
       // A room taken down in the task that built it asks for no file of a material at all.
       const brief = buildLivingRoom({ ...plan, tree: [plan.tree[0] + 0.5, plan.tree[1]] });
       brief.dispose();
       await expect(brief.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
-      expect(materialsAsked().length).toBe(stoneBefore + 8);
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(8);
+      expect(materialsAsked().length).toBe(stoneBefore + 11);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(11);
     } finally {
       vi.useRealTimers();
       load.mockRestore();
@@ -2476,8 +2508,10 @@ describe('the room turned about the trunk', () => {
       // The rug's one file is its largest at High too (rug.file).
       expect(of(2048)).toEqual(['./assets/rooms/living-boards-colour-2048.webp', './assets/rooms/living-rug-colour-2048.webp']);
       expect(of(1024).sort()).toEqual([
+        './assets/rooms/living-bark-colour-1024.webp', './assets/rooms/living-bark-form-1024.webp',
         './assets/rooms/living-boards-form-1024.webp',
         './assets/rooms/living-leather-colour-1024.webp', './assets/rooms/living-leather-form-1024.webp',
+        './assets/rooms/living-logend-colour-1024.webp',
         './assets/rooms/living-spines-form-1024.webp',
         './assets/rooms/living-stone-colour-1024.webp', './assets/rooms/living-stone-form-1024.webp',
       ]);
@@ -2930,7 +2964,7 @@ describe('the split logs by rule', () => {
     expect(piece.children.map((c) => c.name)).toEqual(['split logs']);
     const mesh = piece.children[0] as THREE.Mesh;
     const at = mesh.geometry.getAttribute('position'), normal = mesh.geometry.getAttribute('normal'), tint = mesh.geometry.getAttribute('color');
-    expect(at.count / 3).toBe(160);
+    expect(at.count / 3).toBe(448);
     expect(at.count / 3).toBeLessThan(700);
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     const faces = [0, 0, 0];
@@ -2961,13 +2995,14 @@ describe('the split logs by rule', () => {
       const mean = new THREE.Vector3().fromBufferAttribute(normal, i).add(new THREE.Vector3().fromBufferAttribute(normal, i + 1)).add(new THREE.Vector3().fromBufferAttribute(normal, i + 2));
       expect(front.dot(mean)).toBeGreaterThanOrEqual(0);
     }
-    // The settings: eight logs, none a whole round, each bark edge two or three flats, every end at its own depth,
+    // The settings: eight logs, none a whole round, each bark edge three to five flats, every end at its own depth,
     // and no end more than a quarter of the heap's front.
     expect(w.turn).toBe(6);
     expect(w.logs.length).toBe(8);
     for (const log of w.logs) {
       expect(log.span).toBeLessThanOrEqual(180);
-      expect(Math.max(2, Math.round(log.span / w.step))).toBeLessThanOrEqual(3);
+      expect(Math.max(2, Math.round(log.span / w.step))).toBeGreaterThanOrEqual(3);
+      expect(Math.max(2, Math.round(log.span / w.step))).toBeLessThanOrEqual(5);
       expect((log.span / 360) * Math.PI * log.radius * log.radius).toBeLessThan(0.25 * (hi[0]! - lo[0]!) * (hi[1]! - lo[1]!));
       expect(log.front + log.length).toBeLessThanOrEqual(box.size[2]);
     }

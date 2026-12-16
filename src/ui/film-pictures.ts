@@ -11,9 +11,14 @@
 // or has failed. The wait hears the pictures' own answers and keeps no time, but for one cap: a file that neither
 // comes nor fails must not hold a sitting. A picture the cap has struck is not waited for again in that page.
 //
-// A picture that has loaded is then decoded (the standard's `decode`), so that it is drawn in the very frame that
-// follows and not one later. The decoding stands under the same cap; where it has once not answered under the cap
-// no decoding is asked again in that page, and the wait for the files goes on as before.
+// A picture must be drawn in the very frame that follows and not one later. So each picture is told to be decoded
+// with the frame that draws it (the standard's `decoding`, set to `sync`): the frame waits for it, and the picture
+// is decoded at the size at which it is drawn, as a visitor's page decodes it.
+// It is NOT decoded apart from the drawing (the standard's `decode()`), as it was until the fifty-first cut. That
+// left a decoding at the file's full size with the browser, and the frame that followed was drawn from it: sharper
+// than the page draws the picture, and only until the browser let that decoding go. (The check of the fifty-first
+// cut: S07 at 1920 by 1080 gave one page on its first asking and another a minute later, 24,447 dots apart, all of
+// them in the 9 pictures, the markup alike to the byte.)
 // Nothing here is called by a visitor's page (tests/ui-film-pictures.test.ts).
 
 /** A picture as the wait needs it: an img of the page, or a made-up one in a test. */
@@ -24,9 +29,9 @@ export interface FilmPicture {
   readonly isConnected: boolean;
   /** Holds `in` once the watcher has shown the picture: its file loaded whole. */
   readonly classList: { contains(name: string): boolean };
+  /** `auto` unless the markup says otherwise; set to `sync` here: the frame that draws the picture decodes it. */
+  decoding: string;
   getAttribute(name: string): string | null;
-  /** The standard's decode: answers when the picture can be drawn at once, or refuses. A made-up picture may have none. */
-  decode?(): Promise<void>;
   addEventListener(type: 'load' | 'error', heard: () => void): void;
   removeEventListener(type: 'load' | 'error', heard: () => void): void;
 }
@@ -34,18 +39,14 @@ export interface FilmPicture {
 /** The cap, in milliseconds: how long one frame waits at most for pictures that neither come nor fail. */
 export const FILM_PICTURES_CAP_MS = 4000;
 
-/** The word kept in `givenUp` once a decoding has not answered under the cap. No file bears this name. */
-export const DECODE_GIVEN_UP = '(decode)';
-
 /**
- * What a wait tells: how many pictures were asked for at once, how many were waited for, how many the cap struck
- * before their file had answered, and how many it struck loaded but not yet decoded.
+ * What a wait tells: how many pictures were asked for at once, how many were waited for, and how many the cap
+ * struck before their file had answered.
  */
 export interface PicturesTold {
   asked: number;
   waited: number;
   late: number;
-  undecoded: number;
 }
 
 /** Calls `run` after `ms` milliseconds and gives back what calls it off. */
@@ -62,27 +63,25 @@ export const pictureSettled = (p: FilmPicture): boolean => !p.isConnected || p.c
 /**
  * Asks for every one of `pictures` at once and resolves when each stands whole or has failed, or when the cap
  * strikes. The watcher hears a picture's answer on its way down to the picture, so by the time the answer is heard
- * here the picture is already shown or taken out, and a shown one is then decoded. `givenUp` holds the files the
- * cap has struck in this page: they are not waited for again, so a file that never answers costs one cap and not
- * one cap a frame; and it holds DECODE_GIVEN_UP once a decoding has not answered, for the same reason.
+ * here the picture is already shown or taken out. Every picture, a kept one too, is told to be decoded with the
+ * frame that draws it; none is decoded here. `givenUp` holds the files the cap has struck in this page: they are
+ * not waited for again, so a file that never answers costs one cap and not one cap a frame.
  */
 export function picturesStand(pictures: readonly FilmPicture[], givenUp: Set<string> = new Set(), capMs: number = FILM_PICTURES_CAP_MS, later: Later = clock): Promise<PicturesTold> {
   let asked = 0;
   for (const p of pictures) {
+    if (p.decoding !== 'sync') p.decoding = 'sync';
     if (p.loading === 'eager') continue;
     p.loading = 'eager';
     asked += 1;
   }
   const file = (p: FilmPicture): string => p.getAttribute('src') ?? '';
   const waits = pictures.filter((p) => !pictureSettled(p) && !givenUp.has(file(p)));
-  if (waits.length === 0) return Promise.resolve({ asked, waited: 0, late: 0, undecoded: 0 });
+  if (waits.length === 0) return Promise.resolve({ asked, waited: 0, late: 0 });
   return new Promise((resolve) => {
     let over = false;
     let callOff: () => void = () => undefined;
-    // The pictures whose decoding was asked, each once, and those of them that have not answered yet.
-    const decoding = new Set<FilmPicture>();
-    const undecoded = new Set<FilmPicture>();
-    const done = (): boolean => waits.every(pictureSettled) && undecoded.size === 0;
+    const done = (): boolean => waits.every(pictureSettled);
     const end = (): void => {
       if (over) return;
       over = true;
@@ -93,23 +92,9 @@ export function picturesStand(pictures: readonly FilmPicture[], givenUp: Set<str
       }
       const late = waits.filter((p) => !pictureSettled(p));
       for (const p of late) givenUp.add(file(p));
-      if (undecoded.size > 0) givenUp.add(DECODE_GIVEN_UP);
-      resolve({ asked, waited: waits.length, late: late.length, undecoded: undecoded.size });
+      resolve({ asked, waited: waits.length, late: late.length });
     };
     const heard = (): void => {
-      if (!givenUp.has(DECODE_GIVEN_UP)) {
-        for (const p of waits) {
-          if (decoding.has(p) || !p.decode || !p.isConnected || !p.classList.contains('in')) continue;
-          decoding.add(p);
-          undecoded.add(p);
-          // Decoded or refused, it is an answer: a picture that cannot be decoded is drawn as the page draws it.
-          const answered = (): void => {
-            undecoded.delete(p);
-            if (done()) end();
-          };
-          void p.decode().then(answered, answered);
-        }
-      }
       if (done()) end();
     };
     for (const p of waits) {

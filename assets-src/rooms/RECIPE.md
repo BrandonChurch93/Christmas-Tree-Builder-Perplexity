@@ -396,3 +396,111 @@ and lamps out (MEASURED on the third drawing; the mail of that night has the fou
 ### Date
 
 Drawn Dec 16, 2026.
+
+## The heap's wood
+
+### Files
+
+| File | Pixels | Bytes | What it holds |
+| --- | --- | --- | --- |
+| public/assets/rooms/living-bark-colour-1024.webp | 1024 by 1024 | 232,034 | the bark's colour, sRGB (sha256 a046b558ef333346af224b7489bc7e3149696ed2c4a421b85bf2ad7a53aba40f) |
+| public/assets/rooms/living-bark-form-1024.webp | 1024 by 1024 | 623,488 | red and green the normal's two ways across the face, blue the roughness; linear (sha256 32d6b0185762fbf0a71a320d66ef563bcea3b78fb4b9d6cfe7359dffd627b886) |
+| public/assets/rooms/living-bark-colour-512.webp | 512 by 512 | 54,046 | the bark's colour, sRGB (sha256 013776714145f32dd86961bb2428c6c1e585ababf17ad38ca1f5d24213999205) |
+| public/assets/rooms/living-bark-form-512.webp | 512 by 512 | 155,528 | as the form above (sha256 a647b515d2da5e5856040f981118f252e9c792e8b96f2dd1c667272d3e96b86c) |
+| public/assets/rooms/living-logend-colour-1024.webp | 1024 by 1024 | 192,006 | the sawn end's colour, sRGB (sha256 96f2346c17dbad522d65be9ecdf0fe826b9e7b76de4e8b34b21687c0d5993c2d) |
+| public/assets/rooms/living-logend-colour-512.webp | 512 by 512 | 58,524 | the sawn end's colour, sRGB (sha256 37319a5d441419ca998a41a038008caba203faadbbe2198449471f05c6d22953) |
+
+### Tool and version
+
+pipeline/rooms/pack_material.py, run by Python 3.14.8 with Pillow 13.0.0 and NumPy 2.5.5. The inputs were fetched
+by curl with the user agent ctb-rooms-builder/1.0. For this material the tool learned two things: without --normal
+and --arm it packs a colour alone, and with --mask it takes the colour's mean over the light part of the mask
+only and prints where that part lies.
+
+### Inputs
+
+Two measured materials, one bark and one end grain, as Decision (706) point 5 grants. Both are CC0, ask no
+payment and require no credit.
+
+- The bark. Collection: Poly Haven, https://polyhaven.com (licence page https://polyhaven.com/license, read
+  2026-12-16: "Our assets are all licensed as CC0"). Asset: Bark Willow, https://polyhaven.com/a/bark_willow, by
+  Dario Barresi (processing) and Dimitrios Savva (photography), published 2022-11-10. Dark furrowed bark, measured
+  as 1 m by 1 m, tileable. List of its files: https://api.polyhaven.com/files/bark_willow
+- The sawn end. Collection: ambientCG, https://ambientcg.com (licence page https://docs.ambientcg.com/license/,
+  read 2026-12-16: "All ambientCG assets are provided under the Creative Commons CC0 1.0 Universal License").
+  Asset: Tree End 005, https://ambientcg.com/a/TreeEnd005, released 2021-02-14. One sawn end of a trunk with its
+  rings and its drying checks, a scan of 45 cm by 45 cm, with a mask that says where the wood is.
+
+The lossless files the set is made from (fetched 2026-12-16):
+
+| Map | URL | Bytes | sha256 |
+| --- | --- | --- | --- |
+| bark colour, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/bark_willow/bark_willow_diff_2k.png | 22,304,928 | 7fbab66ad9fce2e81c6641f7b3433b956fbee1c562ba54908ee2edc08f8452aa |
+| bark normal (GL), 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/bark_willow/bark_willow_nor_gl_2k.png | 23,991,171 | ade373b9eb2ccb303c51b82cf438db2c236a6d55e0cfb9fefc9c43e549df4d75 |
+| bark shade, roughness, metal, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/bark_willow/bark_willow_arm_2k.png | 17,176,710 | 2fce6b8c9070b0aa0e8729ce814aeb9c6955265d2c2055a855f22e9f07fdb41f |
+| end, 1K PNG set (zip) | https://ambientcg.com/get?file=TreeEnd005_1K-PNG.zip | 13,490,343 | 29ebfe848cd161d0d0c80b557f2cddfd324575b41bc8d6defed0d7a9258e31a4 |
+
+Of the zip two files are used: TreeEnd005_1K-PNG_Color.png (sha256
+0f0c4a0df4e8551af28f3e74658d03c6afedb8f0198aac3de70339c07c806ff9) and, as the mask, TreeEnd005_1K-PNG_Opacity.png
+(sha256 ef73ac188eb7bbe969263b142bb0a34fa1a65513c32d21a542245ba2f952e651). The sources are not kept in the repo.
+
+### Command
+
+    python3 -B pipeline/rooms/pack_material.py --colour bark_willow_diff_2k.png \
+      --normal bark_willow_nor_gl_2k.png --arm bark_willow_arm_2k.png --name bark --sizes 1024,512 \
+      --out public/assets/rooms
+
+It printed: the lean taken out of the normal 0.0024 -0.0005; the colour's mean in linear light 0.0564 0.0378
+0.0247; the roughness's mean 0.7616. The last two are the settings' woodStack.barkMap.mean and rough.
+
+    python3 -B pipeline/rooms/pack_material.py --colour TreeEnd005_1K-PNG_Color.png \
+      --mask TreeEnd005_1K-PNG_Opacity.png --name logend --sizes 1024,512 --out public/assets/rooms
+
+It printed: the light part 0.6372 of the picture; its middle 0.5014 from the left and 0.5083 from the foot; the
+widest round in it 0.4150 of the picture's width; the colour's mean over the wood in linear light 0.6149 0.4305
+0.1898. These are the settings' woodStack.endMap.mid, round and mean. The colour is WebP at quality 88 and the
+form at quality 90, as the stone's. The bark's shade map is not used. Not done: a second run to see the same
+bytes; how far the packed files leave the sources was not measured. No file compressed for the graphics card is
+made yet.
+
+### How it is read
+
+The heap keeps its own colours (woodStack.bark and woodStack.end) and its arrangement. Each scan gives the
+pattern and not the level: the room reads it over its own mean and tones the heap's colour by it. The bark lies
+on a log's bark face by that face's own measure, one repeat to 1 m as measured, each log set off by its own
+number; its normal tips the face, so the furrows take the fire's light by their own relief. The end is read about
+its pith, each log turned its own way: the pith of the picture is laid on the log's pith and the widest round
+that is all wood (0.415 of the picture) is laid to 0.15 m, so no end reads past the wood. The scan is 45 cm
+across, so it is read at about 0.8 of its measure. Where the log has bark the end has a thin brown line of
+sawn bark at its outline. The split faces stay the rule's. The fire's two logs take the same bark's light in the
+place of their ruled blocks, at the scan's own measure, and their own colour goes toward grey
+(grate.char.grey); their level stays the grate's fitted one. Which size is read at which level follows the
+stone's (1024 at High and until the scene tells a level, 512 at Medium and Low). Where a file does not come the
+bark or the ends are drawn by rule as before.
+
+### Takes
+
+One take of each kept material, and four drawings of the heap in the room on Dec 16, 2026, with three sittings
+between them read in numbers only. The first drew both scans on logs told at five stations: real grain and real
+furrows, the logs rounder and uneven. The second set the ends that stand back less dark (woodStack.recess 0.09
+to 0.18), so the ends stand nearer one another as the approved's do; each end still stood in a black outline,
+the rule's 7 mm rind in the bark's own dark colour. The third draws that line as sawn bark, thin and brown;
+its logs of five stations and bark flats of 20 degrees were 628 triangles and put the room 125 over its bound of
+260,000 at High. The fourth, the one kept, is the third at four stations and 24 degrees to a flat, 448 triangles
+(Decision (718) point 1). Other materials of the two collections were looked at by the collections' own pictures and not
+fetched: among Poly Haven's barks Pine Bark and Chinese Hackberry Bark, and ambientCG's Tree End 001 to 004.
+
+### Why kept
+
+The approved lit picture's heap is split hardwood with dark furrowed bark and sawn ends that show rings and
+drying checks, pale to their edge. Bark Willow is a dark, deeply furrowed bark with no moss and no lichen, and it
+tiles. Tree End 005 is one whole sawn end with clear rings and checks from the pith, and its mask says where the
+wood is, so a split log can read its share of the round about the pith. MEASURED at the fourth drawing, hero lens
+3840 wide, lit and with the lamps out: the heap by its own outline 0.984 and 0.982 of its closed level; the
+lightest end's middle 0.0875 and 0.0404 beside the approved's lightest 0.1044 and 0.0497. Not reached by it: the
+heap within 3 in 100 by the box used before (1.052 and 1.045; the box holds lit floor beside the heap); torn
+fibre on the split faces; charred black on the fire's logs.
+
+### Date
+
+Fetched and packed Dec 16, 2026.
