@@ -9,6 +9,7 @@ import { farRule, layTop, lookOn, lookSettings, type Rgb } from '../../core/look
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
+import { shadeShoots, type BallSphere } from './ballShade';
 import { cardFinerSizes, mainBow, makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
 import { BULB_POOL_GLSL, emptyPool, pixelsAMetreAt, poolOf, type TreePool } from '../lights/pool';
@@ -1611,6 +1612,12 @@ export interface FraserTwigs {
   setDetail(detail: number): void;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the twigs that begin on the trunk's line end there. Nothing: they are whole. */
   setTopperFoot(height: number | null): void;
+  /**
+   * The hung balls, in the tree's own space (the look word `ballshade`, decision (755)): the shoots' shade numbers
+   * are worked again beside them (./ballShade). Without the word nothing is done; with no ball the numbers are the
+   * crown's own, to the byte. Tells the shoots a ball reached and the milliseconds the work took, or null.
+   */
+  setBalls(balls: readonly BallSphere[]): { reached: number; ms: number } | null;
   /** The height the twigs' drawing holds for that: NO_TOPPER while the leader is whole. */
   topperFoot(): number;
   /** Every twig as a far shoot, whatever its distance: for the study that sets a far shoot beside its spray. */
@@ -2105,6 +2112,13 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   }
   const twigTex = new THREE.DataTexture(data, ROW * 4, rows, THREE.RGBAFormat, THREE.FloatType);
   twigTex.needsUpdate = true;
+  // The crown's own shade numbers, kept apart for the look word `ballshade`: six a shoot, as the record holds them.
+  let bareShade: Float32Array | null = null;
+  let ballsReached = 0;
+  if (crown && shadow && lookOn('ballshade')) {
+    bareShade = new Float32Array(count * 6);
+    for (let i = 0; i < count; i += 1) for (let k = 0; k < 6; k += 1) bareShade[i * 6 + k] = data[i * 16 + 8 + k]!;
+  }
   const shade = shadeTextures(shadow);
 
   // The far shoot's picture, with its smaller sizes worked out here so they are the same on every machine.
@@ -2569,6 +2583,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     },
     setTopperFoot(height) {
       shared.uTopperFoot.value = height ?? NO_TOPPER;
+    },
+    setBalls(balls) {
+      if (!bareShade) return null;
+      // No ball now and none before: the record is the crown's own and is not sent again.
+      if (balls.length === 0 && ballsReached === 0) return { reached: 0, ms: 0 };
+      const from = typeof performance !== 'undefined' ? performance.now() : 0;
+      ballsReached = shadeShoots(twigs, TWIG_FLOATS, bareShade, data, places, balls);
+      twigTex.needsUpdate = true;
+      return { reached: ballsReached, ms: (typeof performance !== 'undefined' ? performance.now() : 0) - from };
     },
     topperFoot() {
       return shared.uTopperFoot.value;

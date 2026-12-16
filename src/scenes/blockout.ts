@@ -1095,6 +1095,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       );
       hung = list;
       hungOn = treeKey;
+      treeMesh?.setHung(list.map((o) => ({ at: o.at, family: familyOf(o.design, cat), design: o.design, size: o.size, finish: o.finish }))); // The one line lent to the look (decision (755), point 2): the fir is told the hung ornaments; it does nothing without the look word ballshade.
       waitForBalls(ornaments.part?.firstDrawn ?? null);
     }
     // A part that is one piece is one design's or nobody's: the tree stands without it until its turn comes.
