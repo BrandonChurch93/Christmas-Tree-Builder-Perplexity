@@ -13,6 +13,10 @@
 // `native` is the same measure on our crop at the screen's own dots, with nothing beside it: what the 4K screen shows.
 // KNOWN OF THE MEASURE: grain and a flicker of single dots raise it as an edge does; a crop with no span of light
 // (under 0.02) is told as `flat` and gets no number.
+// FEW EDGES READ AS SOFT (tried by --selftest): the tenth is a tenth of all the crop's dots, so where edges fill less
+// of it the mean takes in dots with no step: ONE hard edge alone reads 0.10 in a crop 100 dots across and 0.025 in one
+// 400 across, not 1. `ours over approved` is fair only where both crops hold a like share of edge. An edge on the slant
+// steps both ways at once and reads up to 1.41.
 //
 // THE TWO SIDES. rest: the page opened with still=4, the picture read once #app says 4 samples three frames running
 // (the most a resting High page asks, src/app/rest.ts). turn: the page opened with still=1, which holds every frame
@@ -31,6 +35,7 @@
 //   flock -w 3600 /tmp/ctb-browser.lock node tools/sharp-4k.mjs --side turn [--views first,near] [--look all] [--url address]
 //   flock -w 3600 /tmp/ctb-browser.lock node tools/sharp-4k.mjs --side rest
 //   node tools/sharp-4k.mjs --table      no browser: reads the takes kept and prints the table, writes the sheets
+//   node tools/sharp-4k.mjs --selftest   no browser: the measure on made-up crops, each answer reckoned beforehand
 // [--window 3840x2160] [--ratio 1] [--level high] [--turn 0] [--out out/work/sharp-4k] [--wait 600] seconds for a picture
 // The review line's reading (level, canvas, ratio) is printed over every table; where the page mounts no review line
 // (a build without the build word) the canvas's own size and the window's ratio are printed in its place, and said.
@@ -322,5 +327,33 @@ function table() {
   }
 }
 
-if (has('table')) table();
+// ---------------------------------------------------------------- the measure tried on made-up crops (no browser)
+
+/** A made-up crop of light, 40 rows: `at(x, y)` gives each dot's light. */
+const madeUp = (w, at, h = 40) => ({ w, h, light: Float64Array.from({ length: w * h }, (_, i) => at(i % w, Math.floor(i / w))) });
+/** Each answer was reckoned before the first run (out/work/film/NOTES.md, Dec 15); null is a crop told as `flat`. */
+function selftest() {
+  const soft = [0, 0, 0.25, 0.5, 0.75, 1, 1, 0.75, 0.5, 0.25];
+  const rows = [
+    ['hard stripes, 5 dots wide, 100 across', madeUp(100, (x) => (x % 10 < 5 ? 0 : 1)), 1],
+    ['the same stripes, each edge over four dots', madeUp(100, (x) => soft[x % 10]), 0.25],
+    ['a flat crop', madeUp(100, () => 0.5), null],
+    ['ONE hard edge, 100 across', madeUp(100, (x) => (x < 50 ? 0 : 1)), 39 / 387],
+    ['ONE hard edge, 400 across', madeUp(400, (x) => (x < 200 ? 0 : 1)), 39 / 1557],
+    ['hard stripes on the slant, 5 dots wide', madeUp(100, (x, y) => ((x + y) % 10 < 5 ? 0 : 1)), Math.SQRT2],
+  ];
+  let wrong = 0;
+  for (const [name, crop, reckoned] of rows) {
+    const got = edgeSharpness(crop);
+    const same = got === null || reckoned === null ? got === reckoned : Math.abs(got - reckoned) < 1e-9;
+    if (!same) wrong += 1;
+    const said = (v) => (v === null ? 'flat (no number)' : v.toFixed(4));
+    console.log(`  ${name.padEnd(46)} reads ${said(got).padEnd(18)} reckoned ${said(reckoned).padEnd(18)} ${same ? 'as reckoned' : 'NOT AS RECKONED'}`);
+  }
+  console.log(wrong ? `sharp-4k selftest: RED, ${wrong} of ${rows.length} not as reckoned` : `sharp-4k selftest: green, ${rows.length} of ${rows.length} as reckoned`);
+  process.exitCode = wrong ? 1 : 0;
+}
+
+if (has('selftest')) selftest();
+else if (has('table')) table();
 else await take();
