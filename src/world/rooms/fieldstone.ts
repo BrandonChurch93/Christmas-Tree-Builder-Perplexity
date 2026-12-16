@@ -73,6 +73,8 @@ export interface Stone {
   readonly course?: number;
   /** The outline's points that lie on a rim where the stone turns a corner. */
   readonly onRim?: boolean[];
+  /** True for a long stone of the course that lies over the face's opening. */
+  readonly head?: boolean;
 }
 
 /** What is left of a polygon on the side of a line where a * x + b * y is at most c. */
@@ -160,7 +162,7 @@ function bent(stone: Stone, w: number, h: number, seed: number, bend: readonly [
 }
 
 /** A block of a course before it is fitted: its box, its own number and its course. */
-interface Block { x0: number; x1: number; y0: number; y1: number; id: number; course: number }
+interface Block { x0: number; x1: number; y0: number; y1: number; id: number; course: number; head?: boolean }
 
 /** The blocks of coursed rubble on a face w wide and h high: courses of unequal height, blocks of unequal width. */
 function courseBlocks(w: number, h: number, seed: number, c: CourseRule, face: FaceRule): Block[] {
@@ -200,8 +202,8 @@ function courseBlocks(w: number, h: number, seed: number, c: CourseRule, face: F
     const beside = hole !== undefined && course.y0 < hole.head - 1e-6;
     const lintel = hole !== undefined && Math.abs(course.y0 - hole.head) < 1e-6;
     const taken: [number, number][] = [...kept];
-    const push = (x0: number, x1: number, tall: boolean, n: number): void => {
-      blocks.push({ x0, x1, y0: course.y0, y1: tall ? courses[j + 1]!.y1 : course.y1, id: course.number * 1000 + n, course: course.number });
+    const push = (x0: number, x1: number, tall: boolean, n: number, head = false): void => {
+      blocks.push({ x0, x1, y0: course.y0, y1: tall ? courses[j + 1]!.y1 : course.y1, id: course.number * 1000 + n, course: course.number, ...(head ? { head } : {}) });
     };
     let n = 0;
     if (beside && hole) taken.push([hole.from, hole.to]);
@@ -213,7 +215,7 @@ function courseBlocks(w: number, h: number, seed: number, c: CourseRule, face: F
       let at = from;
       for (let k = 1; k <= count; k++) {
         const end = k === count ? to : from + ((to - from) * (k + 0.3 * (hash01(seed, course.number * 1000 + k, 54) - 0.5))) / count;
-        push(at, end, false, n++);
+        push(at, end, false, n++, true);
         at = end;
       }
       taken.push([from, to]);
@@ -345,7 +347,7 @@ function layCoursed(w: number, h: number, seed: number, rule: StoneRule, c: Cour
     }
     let mx = 0, my = 0;
     for (const p of round) { mx += p[0]; my += p[1]; }
-    stones.push({ outline: round, middle: [mx / round.length, my / round.length], area: polygonArea(round), id: b.id, sides, course: b.course, onRim: onRim.some((r) => r) ? onRim : undefined });
+    stones.push({ outline: round, middle: [mx / round.length, my / round.length], area: polygonArea(round), id: b.id, sides, course: b.course, onRim: onRim.some((r) => r) ? onRim : undefined, ...(b.head ? { head: true } : {}) });
   }
   return stones;
 }

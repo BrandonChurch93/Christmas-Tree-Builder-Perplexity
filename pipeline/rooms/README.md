@@ -142,6 +142,83 @@ under 1% but in the window's layer (1.045 to 1.066). The four sheets pack to 899
 `beyond.level` was written anew from these sheets (the window's rose by 11%, the tree's by 1.4%). No surface was
 refitted to this bake.
 
+Bake b24 is a second set that lies beside the first (Decision (795) point 6): the room as the page draws it with
+the window's word on (`windowNearer` in the settings), the window 0.21 m nearer the tree (1.99 to 3.09 m along the
+right wall), the drape between the tree and the window from 1.627 to 2.101 m and the broader drape past it from
+2.865 to 3.430 m. `node tools/room-bake.mjs room-b24 near` writes its room file (the plan, the cloth and the broader
+drape as drawn; the key, the wall's hole, the drapes' slices and the six drape pieces of the sheet follow), the
+bake is b23's own two commands on that file (512 samples; the five adaptive on, the tree's four adaptive off), and
+`python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room-b24.json out/work/rooms/bake/b24 public/world/rooms src/world/rooms/livingLightNear.ts 1 near`
+packs it as `living-light-near-<layer>.png` and `livingLightNear.ts` (the sixth word names the set). The first set's
+four files and `livingLight.ts` are not touched: the pack run again on b23 with no sixth word writes them byte for
+byte. The page reads the second set only with the window's word on (`bakedLight` in `living.ts`); off, it reads the
+first as before. It took 3273 s of baking (fire 344, window 285, lamp0 207, lamp1 202, lampx 215; tree 833,
+tree-room 450, tree-direct 466, tree-room-direct 271) and 54 min 50 s by the clock. The four sheets pack to 933723
+bytes. One thing beside the window and the drapes moved: the chair in the bake is the chair as drawn on the day
+(leather 4052 triangles, throw 2200; b23 held 3812 and 1120), its outline in the key the same.
+Measured on the masters, b24 over b23, each piece's mean light. The window's layer falls through the room, since
+the glass left open between the drapes is 0.764 m wide where it was 1.02 m: floor 0.72, ceiling 0.74, left wall
+0.72, slab 0.79, breast 0.90, right wall 0.84, the chair's top 0.32 (the window stands farther from it and the
+broader drape hangs between), the back wall 1.18; the window's range in the packed sheet is 2.231 (4.934 before).
+The fire's and the lamps' layers hold within 0.96 to 1.09 on the room's walls, floor and ceiling. The tree's layer
+holds at 1.00 on the floor, the ceiling, the left wall, the breast and the slab, and falls to 0.92 on the right
+wall. The drapes: the first's face 1.43 (fire), 1.07 (window), 1.29 (the second lamp), 1.04 (tree); the second's
+face 0.97, 0.88, 0.55 (the second lamp), 1.91 (tree). The tree's light come round the room on the second drape's
+face is 0.587 of the first's (0.406 before), so the second drape's rest light rises by 1.45 with the word on.
+At that head `beyond.level` was not written anew: it stayed the first set's left wall, and with the word on the far
+half past the open front was then 1.39 times too bright in the window's layer against the second set's left wall (0.72). No surface
+was refitted to this bake.
+
+The words are on since Decision (813), taken on sheet 675: `windowNearer` and `curtain.broad` are the room's own
+state and the page reads the second set with no word asked of it. Each can be set off again, and off the room is the
+rule's over the first set. The far half past the open front takes its level from the set the room reads: for the
+second set `beyond.levelNear` in roomSettings.ts, the mean of each near sheet over the left wall, summed as the first
+set's is (tests/room-beyond.test.ts holds both to their sheets). The window's layer there is 0.716 of the first
+set's; fire, tree and lamps are within a part in 250.
+
+Each set has a smaller copy for the low level (Decision (826) point 2): the four sheets at 512 px a side in place of
+1024, packed from the same masters with twice the shrink and half the smooth, so the smoothing covers the same width
+of wall.
+`python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room-b23.json out/work/rooms/bake/b23 public/world/rooms src/world/rooms/livingLightSmall.ts 2 small 1`
+and
+`python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room-b24.json out/work/rooms/bake/b24 public/world/rooms src/world/rooms/livingLightNearSmall.ts 2 nearsmall 1`
+write `living-light-small-<layer>.png` (321697 bytes, the four) with `livingLightSmall.ts`, and
+`living-light-nearsmall-<layer>.png` (332458 bytes) with `livingLightNearSmall.ts`. Each smaller copy carries its own
+ranges, since a sheet smoothed over more of the master peaks a little lower (the near set: fire 10.605675 on
+10.647379, tree 1.390777 on 1.390811, lamps 56.260357 on 56.307568, window 2.223673 on 2.231410). The page reads the
+smaller copy at the low level only, where `baked.sheetAtLow` in roomSettings.ts is 512; at 0 every level reads the
+full sheets. The high and the medium level and the film read the full sheets as before. On a change of level the room
+asks the other copy's four files, keeps the copy in hand until all four have come, and then changes over with the
+ranges. In the page's memory the four sheets are 4 MB at the low level in place of 16 MB.
+
+The wall under the window's sill departs from the bake by rule (Decision (813) point 6; `underSill` and `skirting` in
+roomSettings.ts), with no new bake. The plaster under the sill's board, between the board's ends, keeps 0.71 of the
+tree's baked light down to the floor; the board throws a shade on it (0.45 of the light taken at the board's
+underside, whole again 0.1 m under it); and one plain skirting board in the window frame's paint, 0.15 m high and
+0.02 m proud, runs along the window's wall from the bookcase's front to the open front. The skirting is not in the
+bake. MEASURED at the hero lens, the box under the sill, linear: lit 0.223 on the approved 0.222 (0.259 before),
+lamps out 0.182 on 0.182 (0.276 before). The keep was solved once on the lamps out read (a first drawing at 0.66 read
+0.167, the straight line between gave 0.71); the lit read is told as it landed. Not reached: the wall there stays
+warmer in hue than the approved's, and the approved's deeper second board under the sill is not built.
+
+The drape past the window, the right one at the hero lens, departs from the bake by rule (Decision (813) point 7;
+`curtain.cloth.second` and the second `tone` in roomSettings.ts), with no new bake and no new mesh. Three things,
+each a constant of the surface text and on that drape alone. Its creases: the fold's shade is dark whole up to 0.15
+of the way out of the valley and light whole from 0.5, a dark band with a flat bottom between flat faces, where the
+first drape keeps the bend that slopes the whole face. The lamps' light on it: 0.5 of the bake's at the end over the
+glass and 1.1 at the far end. All its other light: whole at the end over the glass, 0.3 at the far end. The bake lays
+both evenly across that cloth; the approved room's drape is lit by its lamps from past its far end and goes dark
+there with the lamps out. So this is read off the approved room and not off the bake, and it is named here as a
+departure. MEASURED at the hero lens, 1600 wide, linear, the approved first: the drape's box lit 0.115 and 0.115
+(0.140 before), lamps out 0.041 and 0.039 (0.055 before); the fold at the glass lit 0.224 and 0.211 (0.295
+before), lamps out 0.191 and 0.184 (0.176 before); the third at the far end lit 0.153 and 0.139 (0.152 before),
+lamps out 0.019 and 0.013 (0.053 before); the third by the glass lit 0.083 and 0.106 (0.150 before), lamps out
+0.052 and 0.053 (0.061 before). Four drawings: the first bent the shade by a power under 1 and lost the creases at
+the hero lens, thrown back; the second set the band; the third moved the tone and the shares once by the straight
+line; the fourth is the third with the head's share read off the drape's own shade. Not reached: at its own pixels
+in a 4K window the cloth is plain, with no thread (the thread stays off), folds two to three times as broad as the
+approved's, no half sheer fold at the glass, and a redder hue (red over green 1.61 lit against 1.45).
+
 Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
 is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to
 0.1705, lamps out 0.0124 on 0.0162 to 0.0198): the place holds the fire's bright streak on the boards, which is drawn

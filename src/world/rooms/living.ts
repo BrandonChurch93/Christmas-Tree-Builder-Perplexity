@@ -7,7 +7,8 @@
 // The bookcases carry books made by rule and the armchair has its form by rule. The rug is a stand-in drawn by rule in its own measures.
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
-import { drapeDeep, drapesOf, onWallOf } from './drapes';
+import { drapeDeep, drapesDrawn, drapesOf, onWallOf } from './drapes';
+import { broadDrawn, clothDrawn, planDrawn } from './windowDrawn';
 import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { atan2, cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
@@ -15,8 +16,11 @@ import { lookSettings } from '../../core/lookSettings';
 import { buildFirShoots, type FraserTwigs, type NeedleLight } from '../tree/fraser';
 import { clip, layFieldstone, polygonArea, type FaceRule } from './fieldstone';
 import { layKerbStones } from './kerb';
-import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
+import { DRAPE_REGION, lightKey, lightSheet, type LightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_TREE_ROUND } from './livingLight';
+import { LIVING_LIGHT_NEAR, LIVING_LIGHT_NEAR_KEY, LIVING_TREE_ROUND_NEAR } from './livingLightNear';
+import { LIVING_LIGHT_SMALL, LIVING_LIGHT_SMALL_SIZE } from './livingLightSmall';
+import { LIVING_LIGHT_NEARSMALL, LIVING_LIGHT_NEARSMALL_SIZE } from './livingLightNearSmall';
 import { lampsRule, ownProgram, roomPrograms, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
@@ -108,6 +112,76 @@ export function askRoomFile<T>(
     timer.clear(wait.id);
     wait = null;
     end();
+  };
+}
+
+/**
+ * The event by which the room tells the page of its loads, on window (Decision (820)). Its detail is a
+ * RoomLoading. A page that shows a bar for the wait listens for it; nothing in the room waits on who listens.
+ */
+export const ROOM_LOADING_EVENT = 'ctb:room-loading';
+/**
+ * How far the room's loads are: of is the number of files the room waits for before its light is ready (its
+ * light sheets and the files of its measured materials, as first asked for), done how many of them have
+ * settled, come or failed after their last ask. Both whole numbers; of is the same in every event of one room.
+ */
+export interface RoomLoading {
+  readonly done: number;
+  readonly of: number;
+}
+/** Tells the page, where there is one: an event on window. Nothing is told where there is no window. */
+function tellPageOfLoads(word: RoomLoading): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+  window.dispatchEvent(new CustomEvent<RoomLoading>(ROOM_LOADING_EVENT, { detail: word }));
+}
+/**
+ * Counts one room's loads and tells them. add(files) counts files asked for, until begin(); begin() fixes of
+ * and tells done 0 once; settle() is called once for each counted file when it has come or failed, and tells
+ * done one higher each time. A failed file counts as done, so a bar that follows the count never hangs. A file
+ * that settles before begin() is told right after the first word, never before it. end() is the room gone:
+ * nothing is told after. A room that waits for no file tells nothing at all. What is told is the count alone:
+ * the room's ready() and what it draws do not read it.
+ */
+export function roomLoads(tell: (word: RoomLoading) => void = tellPageOfLoads): {
+  add(files: number): void;
+  begin(): void;
+  settle(): void;
+  end(): void;
+  readonly begun: boolean;
+} {
+  let of = 0;
+  let settled = 0;
+  let told = 0;
+  let begun = false;
+  let over = false;
+  const say = (): void => {
+    while (begun && !over && told < Math.min(settled, of)) {
+      told += 1;
+      tell(Object.freeze({ done: told, of }));
+    }
+  };
+  return {
+    add(files) {
+      if (!begun && !over && files > 0) of += Math.floor(files);
+    },
+    begin() {
+      if (begun || over) return;
+      begun = true;
+      if (of <= 0) return;
+      tell(Object.freeze({ done: 0, of }));
+      say();
+    },
+    settle() {
+      if (over) return;
+      settled += 1;
+      say();
+    },
+    end() {
+      over = true;
+    },
+    get begun() {
+      return begun;
+    },
   };
 }
 
@@ -1650,6 +1724,24 @@ void main() {
     float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float rakeT = mix(1.0, clamp((dot(n, lt) * 0.85 + 0.15) / max(dot(face, lt) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);
     float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);
+    // On the chimney's stone the fire burns behind the face. No line runs from such a face to the fire, and what
+    // the sheet holds of the fire there came round by the hearth stone and the room: it has no one way. The lean
+    // to the fire's place read it as light straight from the fire and took it away, from a flat front too, which
+    // should take what the sheet holds (the lean's floor, 0.25, stands over what a flat front has from 0.15 down).
+    // So where the fire's place lies in the face's plane or behind it a stone takes that light by how far it lies
+    // as the wall does, as the window's light, and a flat front takes it whole. From there the lean to the fire
+    // comes in, with its floor at what a flat front has in its own plane (0.15), so a flat front still takes the
+    // whole; from where the old floor no longer holds the lean rules alone, as it stood. STONE_FIRE_ROUND is a
+    // constant of the text (the settings' baked.fireRound): 0 leaves the lean as it stood.
+    float leanF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.15), 0.0, 2.5), uRake);
+    if (piece >= 5 && piece <= 7) rakeF = mix(rakeF, mix(soft, leanF, clamp(dot(face, lf) * 0.85 / 0.1, 0.0, 1.0)), STONE_FIRE_ROUND);
+    // The tree's baked light on the chimney's stone is of two kinds, and the bake tells them apart (it holds the
+    // tree's straight light by itself too). What came straight from the tree's lights has one way and keeps the
+    // lean to the tree's place. What came round the room has no one way, and a stone takes it by how far it lies
+    // as the wall does, as the window's light. STONE_TREE_ROUND is a constant of the text (the settings'
+    // baked.treeRoundOnStone): the share that came round on the breast's front, on the left cheek and on the
+    // right, as the bake has them; 0 leaves the lean as it stood.
+    if (piece >= 5 && piece <= 7) rakeT = mix(rakeT, soft, piece == 5 ? STONE_TREE_ROUND.x : (piece == 6 ? STONE_TREE_ROUND.y : STONE_TREE_ROUND.z));
     // The lamps' light on the chimney's stones by a face's own turn too, as the fire's and the tree's: each lamp
     // by its share of the light at the place. A front that lies as the wall does takes the sheet's light as it is.
     float lampsRake = soft;
@@ -1676,6 +1768,12 @@ void main() {
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
     vec3 tT = eT * eT, tW = eW * eW, tL = eL * eL;
+    // The plaster under the window's sill, between the window's sides (UNDER_SILL: from, to, the underside of the
+    // sill's board; constants of the text): it keeps a share only of the tree's baked light (UNDER_SHADE.z), and
+    // the board's shade is laid on its whole light below. Both fade out past the board's ends (UNDER_SHADE.w).
+    float underSill = uKind == 0 && an.x > 0.6 && p.x > uRoom.x * 0.5 && p.y < UNDER_SILL.z
+      ? smoothstep(UNDER_SILL.x - UNDER_SHADE.w, UNDER_SILL.x, p.z) * (1.0 - smoothstep(UNDER_SILL.y, UNDER_SILL.y + UNDER_SHADE.w, p.z)) : 0.0;
+    tT *= mix(1.0, UNDER_SHADE.z, underSill);
     if (piece == 1) {
       // The ceiling: the tree's light on it is spread, less at its strongest right above the tree's top and more
       // away from it, and of the night's blue through the window it keeps a share.
@@ -1705,6 +1803,27 @@ void main() {
       float uprightOver = uLampFill.y * term;
       fill = uLampFillTint * uLamps * (n.y < 0.0 ? mix(uprightOver, fillCeiling, -n.y) : mix(uprightOver, uLampFill.z, n.y));
     }
+    // Under the mantel's beam the fill is shaded on the breast's front. The beam stands out before the front and
+    // hides from a stone under it the part of the room above the line to the beam's front edge. The fill stands
+    // for the lamps' light come back off the ceiling and the walls: of it an upright face takes from above the
+    // share the settings' own two levels give (uUp against uDown, by green), and of that share a stone so far
+    // under the beam keeps the sine of the angle the edge stands at over it. A rule of the beam's own measure,
+    // with no level of its own. STONE_FILL_UNDER is a constant of the text (the settings' baked.fillUnderBeam):
+    // 0 leaves the fill as it stood. With the lamps out the fill is nothing, so that state is as it was.
+    float beamUnder = uBeam.x - 0.5 * uBeam.y - p.y;
+    if (piece == 5 && beamUnder > 0.0) {
+      float beamOut = max(uBeam.z + 0.5 * uBeam.w - p.z, 0.0);
+      float fromAbove = uUp.g / (uUp.g + uDown.g);
+      fill *= mix(1.0, 1.0 - fromAbove * (1.0 - beamUnder * inversesqrt(beamUnder * beamUnder + beamOut * beamOut)), STONE_FILL_UNDER);
+    }
+    // A NAMED DEPARTURE from the bake (Decision (763) 4): on the breast's front from the head of the fire's
+    // opening up to the mantel's beam the stone keeps a share of the tree's baked light (STONE_TREE_UNDER.x, the
+    // settings' baked.treeUnderBeam.keeps). The bake holds more of the tree there than higher on the breast,
+    // rightly by its own measure, and with the lamps out the approved picture holds less. The share comes in over
+    // the joint under the head's course (STONE_TREE_UNDER.y, metres, below the opening's head), so no line runs
+    // through a stone's front. A constant of the text. Beside the lamps the stone keeps none of the tree's baked
+    // light (besidePlaces.stone), so the lit state is as it was.
+    if (piece == 5 && beamUnder > 0.0) tT *= mix(1.0, STONE_TREE_UNDER.x, smoothstep(uMouthTop.y - max(STONE_TREE_UNDER.y, 0.001), uMouthTop.y, p.y));
     if (piece >= 5 && piece <= 7) { lampsTaken *= uStoneLamps; fill *= uStoneLamps; }
     // On the plaster the fill takes the shade of the shell's corners. Each baked layer holds that shade by itself,
     // which is why the rule's own is set aside below on every baked piece; the fill is made by rule and held none,
@@ -1731,6 +1850,9 @@ void main() {
     // The plaster of the walls is darker toward the ceiling than the bake and the fill leave it: its whole light
     // falls evenly from its own level, so far under the ceiling, to a share of it at the ceiling (wallFall).
     lit *= wallFall;
+    // The shade of the sill's board on the plaster right under it: UNDER_SHADE.x of the light taken at the board's
+    // underside, the wall whole again UNDER_SHADE.y under it.
+    lit *= mix(1.0, mix(1.0 - UNDER_SHADE.x, 1.0, smoothstep(0.0, UNDER_SHADE.y, UNDER_SILL.z - p.y)), underSill);
     // A steep side of one of the chimney's stones is turned from its wall's face, and the sheets hold the light of
     // that face alone: by the turn the side takes none of the fire or the tree it is turned from. It takes the
     // light that has bounced round the room, the fire's, the night's and the tree's as the settings hold them, by
@@ -1745,6 +1867,9 @@ void main() {
   if (uBaked > 0.5 && uKind == 12 && uDrapePiece >= 0.0) {
     float along = dot(p, uDrapeAlong);
     bool first = along < uDrapeFree.z;
+    // The drape past the window, by the way across it: 0 at its end over the glass, 1 at its far end (DRAPE_SECOND.xy,
+    // the drawn cloth's two ends along the wall; constants of the text), eased at both ends.
+    float across = first ? 0.0 : smoothstep(DRAPE_SECOND.x, DRAPE_SECOND.y, along);
     vec3 eF = vec3(0.0), eT = vec3(0.0), eL = vec3(0.0), eW = vec3(0.0), eG = vec3(0.0);
     float sum = 0.0;
     vec2 faceSheet = vec2(0.0), faceSize = vec2(1.0);
@@ -1786,6 +1911,11 @@ void main() {
     // deepest (vTint.b). The deepest fold's valley keeps uCloth.y of its light, a ridge takes uClothFold.x, and
     // uClothFold.y bends the way between, so the dark is broader than the valley's bottom alone.
     float cloth = uClothFold.x - (uClothFold.x - uCloth.y) * vTint.b * (1.0 - pow(clamp(vTint.r, 0.0, 1.0), uClothFold.y));
+    // The drape past the window goes that way by its own two numbers (DRAPE_SECOND.z, .w): its valley is dark
+    // whole up to the first share of the way out of it and its face is light whole from the second, so a crease
+    // is a dark band with a flat bottom and steep sides between flat faces, as the approved room's drape there
+    // has them, where the bend above gives a slope that runs the whole face.
+    if (!first) cloth = uClothFold.x - (uClothFold.x - uCloth.y) * vTint.b * (1.0 - smoothstep(DRAPE_SECOND.z, DRAPE_SECOND.w, clamp(vTint.r, 0.0, 1.0)));
     // The head by height. Where the folds close toward the band the cloth says less depth, so by the line above
     // a row there stands lighter than a row of the body, and the flat band took the ridge's light whole. The
     // approved's head is gathered cloth and ours a flat band that stands in for it, so each row above the body
@@ -1815,11 +1945,26 @@ void main() {
       }
       fall = here * 10.0 / max(rows, 0.000001);
     }
+    // The drape past the window, across the cloth. The bake lays the lamps' light and the rest evenly from its one
+    // end to the other. The approved room's drape there is lit by its lamps from past its far end and by little else
+    // at that end: with the lamps on its far part is the lightest and the part over the glass takes little of them,
+    // and with the lamps out the far part goes dark. So the lamps' light on it goes from one share at the glass to
+    // another at the far end (DRAPE_SECOND_LIGHT.x, .y), and all its other light keeps at the far end a share only
+    // (DRAPE_SECOND_LIGHT.z). Read off the approved room, not off the bake (pipeline/rooms/README.md).
+    // The share is laid on the fold's shade, which stands on every light of the cloth, and the lamps' light is
+    // told its own share over it, so the lamps come out at their share alone.
+    float lampsTake = 1.0;
+    if (!first) {
+      float farKeeps = mix(1.0, DRAPE_SECOND_LIGHT.z, across);
+      lampsTake = mix(DRAPE_SECOND_LIGHT.x, DRAPE_SECOND_LIGHT.y, across) / farKeeps;
+      cloth *= farKeeps;
+      eL *= lampsTake;
+    }
     lit = (eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * fireFar
       + eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z * uClothRest.x
       + eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
       + eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * share * cloth
-      + fill * cloth
+      + fill * lampsTake * cloth
       // The cloth's rest light: the tree's light come round the room, the same that things out of the bake take,
       // so many times over (uClothRest.y). It falls evenly on the whole drape, so no fold stands black with the
       // lamps out, and it is weighed beside the lamps as the tree's sheet is. Of the tree's light straight from
@@ -2441,13 +2586,41 @@ export function lampsAtEvening(): number {
 /** The second drape's share of the first's rest light: the tree's light come round the room on its face over the
  * same on the first drape's face, both as the pack measured them on the bake (livingLight.ts). A new bake moves it. */
 export function drapeRoundShare(): number {
-  return LIVING_TREE_ROUND['drape 2 face'] / LIVING_TREE_ROUND['drape 1 face'];
+  const round = roomSettings.living.windowNearer.on ? LIVING_TREE_ROUND_NEAR : LIVING_TREE_ROUND;
+  return round['drape 2 face'] / round['drape 1 face'];
+}
+/** The four files of one set of light sheets, and the light a full texel of each stands for. */
+export type SheetFiles = Record<'fire' | 'tree' | 'lamps' | 'window', { readonly file: string; readonly range: number }>;
+/** The baked light the room reads: where each piece lies on the sheet, whether the sheets were baked from this very
+ * room, and the four files. The first set is the plan of the rule's (livingLight.ts). With the window drawn nearer
+ * the tree (windowNearer) it is the second set's, baked of the room as drawn then, the window moved and both drapes
+ * as drawn (livingLightNear.ts, bake b24); the two lie side by side and the word alone chooses. */
+export function bakedLight(ruled: RoomPlan): { sheet: LightSheet; fits: boolean; files: Record<'fire' | 'tree' | 'lamps' | 'window', { readonly file: string; readonly range: number }> } {
+  const near = roomSettings.living.windowNearer;
+  if (!near.on) return { sheet: lightSheet(ruled), fits: lightKey(ruled) === LIVING_LIGHT_KEY, files: LIVING_LIGHT };
+  const drawn = planDrawn(ruled, near);
+  const c = clothDrawn(roomSettings.living.curtain, near);
+  const broad = broadDrawn(roomSettings.living.curtain.broad, near);
+  return { sheet: lightSheet(drawn, c, broad), fits: lightKey(drawn, c, broad) === LIVING_LIGHT_NEAR_KEY, files: LIVING_LIGHT_NEAR };
+}
+/** The smaller copy of the set the room reads (bakedLight), which it reads at low: the same bake packed at half the
+ * side (livingLightSmall.ts for the first set, livingLightNearSmall.ts for the second), its layout the full set's
+ * and its ranges its own. Null where the settings name no smaller side (baked.sheetAtLow 0), or another than the
+ * copy's: the full sheets are read at every level then. */
+export function bakedLightSmall(): SheetFiles | null {
+  const atLow = roomSettings.living.baked.sheetAtLow as number;
+  if (!roomSettings.living.windowNearer.on) return atLow === LIVING_LIGHT_SMALL_SIZE ? LIVING_LIGHT_SMALL : null;
+  return atLow === LIVING_LIGHT_NEARSMALL_SIZE ? LIVING_LIGHT_NEARSMALL : null;
 }
 /** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
  * the middle between the two drapes along it (the first drape's three places before it, the second's past it), and
  * its folds. No window, no drapes: the cloth keeps the rule. */
 function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
-  const c = roomSettings.living.curtain;
+  // The plan is the plan as drawn; the cloth's settings and the broader drape are taken as drawn too (windowDrawn.ts).
+  const near = roomSettings.living.windowNearer;
+  const c = clothDrawn(roomSettings.living.curtain, near);
+  const broad = broadDrawn(roomSettings.living.curtain.broad, near);
+  const over0 = roomSettings.living.curtain.over;
   const hung = drapesOf(plan, c);
   const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uClothRest: { value: new THREE.Vector2(1, 0) }, uClothRound: { value: 1 }, uClothTone: { value: new THREE.Vector2(1, 1) }, uClothFold: { value: new THREE.Vector2(1, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) }, uThread: { value: new THREE.Vector4(1, 1, 1, 0) } };
   if (hung.length === 0) return none;
@@ -2457,7 +2630,11 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const a = onWallOf(wall, 0, 0, 0);
   const b = onWallOf(wall, 1, 0, 0);
   // The window the drapes hang by, along the wall. With no window there the cloth takes none of the flank's light.
-  const win = plan.openings.find((o) => o.name === 'window' && o.wall === wall);
+  const glass = plan.openings.find((o) => o.name === 'window' && o.wall === wall);
+  // With the drape past the window hung broader (curtain.broad) the window's far edge for the cloth is where that
+  // cloth's own free edge now hangs, as far inside it as the plain drape's edge lies inside the opening's.
+  // With the window drawn nearer the tree (windowNearer) the same holds at the other drape's free edge.
+  const win = glass && broad.on ? { from: glass.from + c.over - over0, to: Math.max(glass.from + 2 * c.over, glass.to - broad.over + over0) } : glass;
   return {
     uClothNear: { value: win ? new THREE.Vector2(c.cloth.near[0], c.cloth.near[1]) : new THREE.Vector2(0, 1) },
     uDrapeGlass: { value: win ? new THREE.Vector2(win.from, win.to) : new THREE.Vector2(0, 1) },
@@ -2679,8 +2856,11 @@ export function greensTriangles(shoots: number, quality: RoomQuality | null, det
 }
 
 /** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
-export function buildLivingRoom(plan: RoomPlan): LivingRoom {
+export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const set = roomSettings.living;
+  // The plan as drawn: the plan of the rule, and behind a word that is off the window nearer the tree
+  // (windowDrawn.ts). The light sheet and its key keep the plan of the rule, as the bake has it.
+  const plan = planDrawn(ruled, set.windowNearer);
   const { width, depth, height } = ROOM_SIZE;
   const t = WALL_THICKNESS;
   const far = set.beyondFront;
@@ -2859,7 +3039,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The log that lies nearest the mouth, for the shade it casts on the hearth stone.
   const frontLog = set.grate.logs.reduce((front, log) => (log[2] > front[2] ? log : front));
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
-  const lightAt = lightSheet(plan);
+  const bakedSet = bakedLight(ruled);
+  const lightAt = bakedSet.sheet;
+  // The far half's level is the mean of the set the room reads, so it changes with the set.
+  const farLevel = set.windowNearer.on ? set.beyond.levelNear : set.beyond.level;
   // The mantel's candles: four along its top, each flame over its own wax.
   const mantelBox = plan.boxes.find((b) => b.name === 'mantel');
   // The hewn beam's marks, constants of the room's text (the settings' mantel.hewn): the checks, the two knots
@@ -2946,8 +3129,22 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   let gone = false;
   // The waits in hand before a sheet is asked for again: ended when the room goes, so that no ask goes out after.
   const fileWaits: (() => void)[] = [];
+  // The count of the room's loads, told to the page (ROOM_LOADING_EVENT): the sheets here and the materials'
+  // files as they are first asked for, below. A file asked for later, on a change of level, is not in it.
+  const loads = roomLoads();
+  // Which set of sheets the room reads: the smaller copy at low, where there is one (bakedLight), else the full
+  // set. The ranges go with the set in hand. Decision (826): at low the sheets are a quarter of the memory.
+  interface SheetsTurn { files: SheetFiles; dropped: boolean; done: () => void; wait: Promise<void>; waits: (() => void)[] }
+  const sheetRange = { value: new THREE.Vector4(bakedSet.files.fire.range, bakedSet.files.tree.range, bakedSet.files.lamps.range, bakedSet.files.window.range) };
+  const smallSet = bakedLightSmall();
+  const sheetsFor = (): SheetFiles => (quality === 'low' && smallSet ? smallSet : bakedSet.files);
+  let sheetsInHand: SheetFiles | null = null;
+  let sheetsFailed: SheetFiles | null = null;
+  let sheetsComing: SheetsTurn | null = null;
+  let askSheets: () => void = () => {};
+  let swapSheets: () => Promise<void> = () => Promise.resolve();
   let lightReady: Promise<RoomLight> = Promise.resolve(NO_ROOM_LIGHT);
-  if (typeof document !== 'undefined' && lightKey(plan) === LIVING_LIGHT_KEY) {
+  if (typeof document !== 'undefined' && bakedSet.fits) {
     lightReady = new Promise<RoomLight>((done) => { lightSettled = done; });
     const word = { asked: 4, came: 0, failed: 0 };
     const settle = (came: boolean): void => {
@@ -2955,37 +3152,136 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       else word.failed += 1;
       if (word.came + word.failed === word.asked) lightSettled(Object.freeze({ ...word }));
     };
-    lightGone = (): void => {
-      for (const endWait of fileWaits) endWait();
-      if (word.came + word.failed === word.asked) return;
-      word.failed = word.asked - word.came;
-      lightSettled(Object.freeze({ ...word }));
-    };
+    const NAMES = ['fire', 'tree', 'lamps', 'window'] as const;
     const loader = new THREE.TextureLoader();
     let left = 4;
     // A tool that takes pictures waits until nothing is still on its way (tools/room-views.mjs).
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 4;
-    for (const name of ['fire', 'tree', 'lamps', 'window'] as const) {
-      // A sheet that fails is asked for again (askRoomFile); it is counted as failed only when its last ask failed.
-      fileWaits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${LIVING_LIGHT[name].file}`, came, undefined, failed); }, (t) => {
-        if (gone) {
+    loads.add(4);
+    let asked = false;
+    lightGone = (): void => {
+      for (const endWait of fileWaits) endWait();
+      if (sheetsComing) {
+        sheetsComing.dropped = true;
+        for (const endWait of sheetsComing.waits) endWait();
+        sheetsComing.done();
+        sheetsComing = null;
+      }
+      // Taken down before the sheets were asked for: nothing is on its way.
+      if (!asked) {
+        asked = true;
+        state.pending -= 4;
+      }
+      if (word.came + word.failed === word.asked) return;
+      word.failed = word.asked - word.came;
+      lightSettled(Object.freeze({ ...word }));
+    };
+    const lay = (t: THREE.Texture): void => {
+      t.colorSpace = THREE.NoColorSpace;
+      t.minFilter = THREE.LinearFilter;
+      t.magFilter = THREE.LinearFilter;
+      t.generateMipmaps = false;
+    };
+    const rangesOf = (files: SheetFiles): void => {
+      sheetRange.value.set(files.fire.range, files.tree.range, files.lamps.range, files.window.range);
+    };
+    // The first asks, at the end of the task that built the room, when the scene has told its level: the smaller
+    // set at low, the full one else.
+    askSheets = (): void => {
+      if (asked) return;
+      asked = true;
+      const first = sheetsFor();
+      for (const name of NAMES) {
+        // A sheet that fails is asked for again (askRoomFile); it is counted as failed only when its last ask failed.
+        fileWaits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${first[name].file}`, came, undefined, failed); }, (t) => {
+          if (gone) {
+            state.pending -= 1;
+            loads.settle();
+            t.dispose();
+            return;
+          }
+          lay(t);
+          textures.push(t);
+          sheets[name].value = t;
+          left -= 1;
           state.pending -= 1;
-          t.dispose();
+          if (left === 0) {
+            rangesOf(first);
+            sheetsInHand = first;
+            baked.value = 1;
+          }
+          settle(true);
+          loads.settle();
+          // A level told while they came: the other set is asked for now, and ready() waits for it.
+          if (left === 0 && sheetsFor() !== first) mapsWait = Promise.all([mapsWait, swapSheets()]);
+        }, () => { state.pending -= 1; if (!gone) settle(false); loads.settle(); }, () => gone));
+      }
+    };
+    // A change of level that asks for the other set: its four are asked for and the set in hand stays drawn until
+    // all four are there, then the room swaps and lets the old ones go. A set of which a file failed its last ask
+    // is not asked for again; the set in hand stays. A change taken back before the four came drops them.
+    swapSheets = (): Promise<void> => {
+      if (gone || !sheetsInHand) return Promise.resolve();
+      const want = sheetsFor();
+      if (sheetsComing) {
+        if (sheetsComing.files === want) return sheetsComing.wait;
+        sheetsComing.dropped = true;
+        for (const endWait of sheetsComing.waits) endWait();
+        sheetsComing.done();
+        sheetsComing = null;
+      }
+      if (want === sheetsInHand || want === sheetsFailed) return Promise.resolve();
+      let done: () => void = () => {};
+      const wait = new Promise<void>((settled) => { done = settled; });
+      const turn: SheetsTurn = { files: want, dropped: false, done, wait, waits: [] };
+      sheetsComing = turn;
+      state.pending += 4;
+      const got: Partial<Record<(typeof NAMES)[number], THREE.Texture>> = {};
+      let leftNow = 4;
+      const settleTurn = (): void => {
+        leftNow -= 1;
+        state.pending -= 1;
+        if (leftNow > 0) return;
+        if (gone || turn.dropped) {
+          for (const name of NAMES) got[name]?.dispose();
           return;
         }
-        t.colorSpace = THREE.NoColorSpace;
-        t.minFilter = THREE.LinearFilter;
-        t.magFilter = THREE.LinearFilter;
-        t.generateMipmaps = false;
-        textures.push(t);
-        sheets[name].value = t;
-        left -= 1;
-        state.pending -= 1;
-        if (left === 0) baked.value = 1;
-        settle(true);
-      }, () => { state.pending -= 1; if (!gone) settle(false); }, () => gone));
-    }
+        sheetsComing = null;
+        if (NAMES.every((name) => got[name] !== undefined)) {
+          for (const name of NAMES) {
+            const old = sheets[name].value;
+            if (old) {
+              old.dispose();
+              const at = textures.indexOf(old);
+              if (at >= 0) textures.splice(at, 1);
+            }
+            const t = got[name] as THREE.Texture;
+            textures.push(t);
+            sheets[name].value = t;
+          }
+          rangesOf(want);
+          sheetsInHand = want;
+        } else {
+          for (const name of NAMES) got[name]?.dispose();
+          sheetsFailed = want;
+        }
+        done();
+      };
+      for (const name of NAMES) {
+        turn.waits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${want[name].file}`, came, undefined, failed); }, (t) => {
+          if (gone || turn.dropped) {
+            t.dispose();
+            settleTurn();
+            return;
+          }
+          lay(t);
+          got[name] = t;
+          settleTurn();
+        }, settleTurn, () => gone || turn.dropped));
+      }
+      return wait;
+    };
   }
   // A measured material: two files, its colour and its form (the normal with the roughness), read only in a
   // browser. Until both have come, and if either fails, the surface is drawn by rule as before. The room's ready()
@@ -3039,12 +3335,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     m.coming = turn;
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += m.maps.length;
+    // The files of the first asks are in the count told to the page; each settles there once, come or failed.
+    const counted = !loads.begun;
+    loads.add(m.maps.length);
     const loader = new THREE.TextureLoader();
     const got: { colour: THREE.Texture | null; form: THREE.Texture | null } = { colour: null, form: null };
     let left = m.maps.length;
     const settle = (): void => {
       left -= 1;
       state.pending -= 1;
+      if (counted) loads.settle();
       if (left > 0) return;
       if (gone || turn.dropped) {
         got.colour?.dispose();
@@ -3123,7 +3423,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   if (typeof document !== 'undefined') {
     mapsWait = Promise.resolve().then(() => {
       mapsBegun = true;
-      return gone ? undefined : askAll();
+      if (gone) return undefined;
+      askSheets();
+      const asked = askAll();
+      // Every file the room waits for is asked for by now: the page is told how many, and then each as it settles.
+      loads.begin();
+      return asked;
     });
   }
   const shared = {
@@ -3313,7 +3618,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
-    uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
+    uSheetRange: sheetRange,
     uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
     uTreeSeen: treeSeen,
     uPlaceKeeps: placeKeeps,
@@ -3323,7 +3628,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uWallFall: wallFall,
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
-    uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },
+    uFarLevel: { value: [v3(farLevel.fire), v3(farLevel.tree), v3(farLevel.lamps), v3(farLevel.window)] },
     uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
     uLampFillTint: { value: v3(set.baked.fillDark.tint) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },
@@ -3372,6 +3677,19 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const floorMirror = mirrorWords(fm.on).FLOOR_MIRROR;
   const floorLie = mirrorWords(fm.on).FLOOR_LIE;
   const floorPool = mirrorWords(fm.on).FLOOR_POOL;
+  // The wall under the window's sill (underSill in the settings): the board's two ends along the right wall and its
+  // underside. With no window on the right wall nothing is shaded and the tree's light is kept whole.
+  const sillOf = plan.openings.find((o) => o.wall === 'right');
+  const underSill = sillOf ? `vec3(${(sillOf.from - 0.03).toFixed(4)}, ${(sillOf.to + 0.03).toFixed(4)}, ${(sillOf.sill - 0.04).toFixed(4)})` : 'vec3(0.0, 0.0, -1.0)';
+  const underShade = `vec4(${set.underSill.dark.toFixed(4)}, ${set.underSill.reach.toFixed(4)}, ${set.underSill.treeKeeps.toFixed(4)}, ${set.underSill.feather.toFixed(4)})`;
+  // The drape past the window (curtain.cloth.second): the drawn cloth's two ends along its wall, the end over the
+  // glass first, and its own numbers. With no such drape the far end is set a metre past the room, so nothing is
+  // across it.
+  const clothAs = clothDrawn(set.curtain, set.windowNearer);
+  const past = drapesDrawn(plan, clothAs, broadDrawn(set.curtain.broad, set.windowNearer)).filter((d) => plan.openings.some((o) => o.name === 'window' && o.wall === d.wall && d.to > o.to));
+  const second = set.curtain.cloth.second;
+  const drapeSecond = `vec4(${(past[0] ? past[0].from : 99).toFixed(4)}, ${(past[0] ? past[0].to : 100).toFixed(4)}, ${second.crease[0].toFixed(4)}, ${second.crease[1].toFixed(4)})`;
+  const drapeSecondLight = `vec3(${second.lamps[0].toFixed(4)}, ${second.lamps[1].toFixed(4)}, ${second.far.toFixed(4)})`;
   const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
@@ -3422,7 +3740,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // And the wax's own numbers: its skin's share of the candles' light and its share of the lamps'
         // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -3527,7 +3846,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   /** A box with its edges rounded off by r, added to a list of places and normals to be drawn as one mesh. */
   /** round, where it is given, is the rounding along each of the three ways in place of r (an edge then turns
    * over as a part of an oval), and more is how many more rows each flat face is cut into each way. */
-  const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number, round?: readonly number[], more = 0): void => {
+  const pillow = (at: number[], normal: number[], lo: readonly number[], hi: readonly number[], r: number, round?: readonly number[], more = 0, edge = 3): void => {
     if (round) {
       const rs = [0, 1, 2].map((a) => Math.min(round[a]!, 0.49 * (hi[a]! - lo[a]!)));
       const knots = (a: number): number[] => {
@@ -3574,7 +3893,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       return;
     }
     const rr = Math.min(r, 0.49 * (hi[0]! - lo[0]!), 0.49 * (hi[1]! - lo[1]!), 0.49 * (hi[2]! - lo[2]!));
-    const knots = (a: number): number[] => [lo[a]!, lo[a]! + 0.35 * rr, lo[a]! + 0.7 * rr, lo[a]! + rr, hi[a]! - rr, hi[a]! - 0.7 * rr, hi[a]! - 0.35 * rr, hi[a]!];
+    // A plain pillow's edge is rounded in three steps; a small thing may ask two (edge), the middle one at the half.
+    const knots = (a: number): number[] => (edge === 2
+      ? [lo[a]!, lo[a]! + 0.5 * rr, lo[a]! + rr, hi[a]! - rr, hi[a]! - 0.5 * rr, hi[a]!]
+      : [lo[a]!, lo[a]! + 0.35 * rr, lo[a]! + 0.7 * rr, lo[a]! + rr, hi[a]! - rr, hi[a]! - 0.7 * rr, hi[a]! - 0.35 * rr, hi[a]!]);
     const point = (p: number[]): { at: number[]; nm: number[] } => {
       const c = p.map((v, a) => Math.min(hi[a]! - rr, Math.max(lo[a]! + rr, v)));
       const d = [p[0]! - c[0]!, p[1]! - c[1]!, p[2]! - c[2]!];
@@ -3670,6 +3992,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // its own light.
     const light = (t: readonly number[]): number => 0.2126 * t[0]! + 0.7152 * t[1]! + 0.0722 * t[2]!;
     const family = c.family.tones.map((t) => t.map((v, k) => v + c.family.draw * ((c.family.hue[k]! * light(t)) / light(c.family.hue) - v)));
+    const middle = [0, 1, 2].map((k) => family.reduce((sum, t) => sum + t[k]!, 0) / family.length);
     for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall, face)) {
       const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
       const N = stone.outline.length;
@@ -3681,7 +4004,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // A flag stands only a little over the joint's fill, each by its own small measure, so the top is one level floor.
       const tall = flat ? c.flag.rise[0] + (c.flag.rise[1] - c.flag.rise[0]) * r(1) : turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
       const from = flat ? c.tones : family;
-      const tone = from[Math.floor((turns ? shared(2) : r(2)) * from.length)]!;
+      const drawn = from[Math.floor((turns ? shared(2) : r(2)) * from.length)]!;
+      // A long stone over the fire's opening is drawn so far (family.head) from its own draw toward the hue of the
+      // family's middle, the mean of its tones, keeping its own light: it is three to four stones large, and one
+      // draw at an end of the family weighs there as that many.
+      const tone = stone.head && !flat && c.family.head > 0 ? drawn.map((v, k) => v + c.family.head * ((middle[k]! * light(drawn)) / light(middle) - v)) : drawn;
       // A flag takes its light from the flags' own narrow spread and keeps the hue of the tone it drew; a wall
       // stone keeps the wide spread of shades it had.
       const shade = flat
@@ -4341,6 +4668,12 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     on('darkPaint', [o.to - rim, o.sill, -t], [o.to, o.head, 0]);
     on('darkPaint', [o.from, o.head - rim, -t], [o.to, o.head, 0]);
     on('darkPaint', [o.from - 0.03, o.sill - 0.04, -t], [o.to + 0.03, o.sill + rim, 0.05]);
+    // The skirting board along this wall at the floor (skirting in the settings): one plain board in the frame's
+    // paint, from the bookcase's front (or the wall's end) to the room's open front.
+    if (o.wall === 'right') {
+      const caseAt = plan.boxes.find((b) => b.name === 'bookshelf right');
+      on('darkPaint', [caseAt ? caseAt.at[2] + caseAt.size[2] / 2 : 0, 0, 0], [long, set.skirting.high, set.skirting.proud]);
+    }
     // Two sashes, one over the other, each a frame of its own with so many rows of panes: the upper one hangs
     // behind the lower, their rails meet in the middle of the opening, and the catch sits on the lower one's rail.
     const { across, rows } = set.panes;
@@ -4393,9 +4726,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // the greatest depth and shades the wall as by a cloth that deep; the drawn cloth lies inside them, about
       // half as deep. Named, to be made one at the next bake.
       const top = o.head + 0.2;
-      const c = set.curtain;
+      const c = clothDrawn(set.curtain, set.windowNearer);
+      const broad = broadDrawn(set.curtain.broad, set.windowNearer);
       const F = c.folds;
-      const hung = drapesOf(plan, c).filter((d) => d.wall === o.wall && d.to > o.from - 1 && d.from < o.to + 1);
+      const hung = drapesDrawn(plan, c, broad).filter((d) => d.wall === o.wall && d.to > o.from - 1 && d.from < o.to + 1);
       const cloth: number[] = [];
       const clothNormal: number[] = [];
       const clothSays: number[] = [];
@@ -4415,7 +4749,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const rodOff = H.on ? H.rod : c.rod[1];
       for (const d of hung) {
         const which = d.from < o.from ? 0 : 1;
-        const count = Math.max(2, Math.round((d.to - d.from) / c.fold));
+        // The drape hung broader has folds of its own width: fewer and broader, as the approved room's.
+        const count = Math.max(2, Math.round((d.to - d.from) / (broad.on && which === 1 ? broad.fold : c.fold)));
         // Each fold has its width, depth and lean at the foot and others at the head, by its number, and goes
         // from the one to the other on the way down: no fold runs straight at one width and one dark.
         // How high each row of the cloth stands, as a share of its height: even rows, and with the head two more
@@ -4466,17 +4801,30 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           // the band the crease between two faces grows narrower (head.crease: the power on the way down into
           // it), the faces broader, and the fold keeps its own depth. In the band the cloth lies flat before the
           // rod with small pinches: it keeps a share (head.flat) of its fold's standing and of its fold's depth.
-          const n0 = H.on ? Math.min(1, Math.max(0, (heights[row]! - H.from) / (1 - 2 * band - H.from))) : 0;
+          const rise = H.on ? Math.min(1, Math.max(0, (heights[row]! - H.from) / (1 - 2 * band - H.from))) : 0;
+          // The drape hung broader keeps a narrow crease between broad faces all the way down: for the crease its
+          // rows count as far up the pleats as its own power stands to the head's (broad.crease, the head's own by
+          // test: the whole way, so its crease is the head's at every height).
+          const n0 = broad.on && which === 1 ? Math.max(rise, Math.min(1, (broad.crease - 1) / Math.max(1e-9, H.crease - 1))) : rise;
           const crease = 1 + (H.crease - 1) * n0 * n0 * (3 - 2 * n0);
           const inBand = H.on && heights[row]! > 1 - 1.5 * band;
           // In the panel: nothing where the fold lives, and where it dies so much as the pleats have come in at
           // this height. The crease that bounds the panel (the first dying fold's corner next to a living one) is
           // left as it is.
           const bound = t === (windowEnd > 0 ? 0 : 1) && f - windowEnd >= 0 && f - windowEnd < count && !dies[f - windowEnd];
-          const keep = dies[f] && !bound ? 1 - n0 * n0 * (3 - 2 * n0) : 1;
+          const keep = dies[f] && !bound ? 1 - rise * rise * (3 - 2 * rise) : 1;
           const out = H.on ? (1 - pow(1 - wave, crease)) * (inBand ? H.flat : 1) * keep : wave;
-          const flat = c.proud[0] + 0.012;
-          const most = flat + (deep - flat) * F.stand;
+          const flat0 = c.proud[0] + 0.012;
+          const most = flat0 + (deep - flat0) * F.stand;
+          // The drape hung broader over the glass (curtain.broad) lies before the sill's board; its ridges stay.
+          // With the window drawn nearer the tree (windowNearer) the other drape comes over the sill's end too,
+          // and lies before it there, coming out to it over a hand's breadth along the wall.
+          const k0 = Math.min(1, Math.max(0, (a - (o.from - 0.13)) / 0.1));
+          const clear = which === 1 ? (broad.on ? broad.clear : 0) : set.windowNearer.on ? broad.clear * k0 * k0 * (3 - 2 * k0) : 0;
+          // By the sill's end the tree is near and the folds may stand little: there the cloth comes out to clear the
+          // board all the same, inside the depth the bake knows (deep), and lies flat.
+          const reach = set.windowNearer.on && which === 0 ? Math.max(most, Math.min(deep, clear)) : most;
+          const flat = clear > 0 ? Math.min(reach, Math.max(flat0, clear)) : flat0;
           const base = inBand ? Math.min(most, Math.max(flat, rodOff + c.rod[0] + H.clear)) : flat;
           // What the shade is told is not the fold's own wave but one whose top stands toward the tree (toLight of
           // a fold's width off its middle): the flank that looks at the tree comes out of the next ridge's shade
@@ -4487,7 +4835,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           // same power, and in the band the share of its depth the cloth keeps there.
           const told = 0.5 - 0.5 * cos(v * 2 * Math.PI);
           const lit = H.on ? 1 - pow(1 - told, crease) : told;
-          return [a, base + (most - base) * depth * out, lit, depth * (inBand ? H.flat : 1) * keep];
+          return [a, base + (Math.max(most, base) - base) * depth * out, lit, depth * (inBand ? H.flat : 1) * keep];
         };
         const lean = (i: number, row: number): number[] => {
           const p0 = place(Math.max(0, i - 1), row);
@@ -4511,7 +4859,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
             for (let k = 0; k < 4; k++) {
               const t = (k + 0.5) / 4;
               const said = Math.min(1, Math.max(0, p0[2] + (p1[2] - p0[2]) * t));
-              sum += (w / 4) * (S.ridge - (S.ridge - S.valley) * (p0[3] + (p1[3] - p0[3]) * t) * (1 - pow(said, S.curve)));
+              // The drape past the window goes out of its valley by its own two numbers (cloth.second.crease), as
+              // the shader has it, so its head's share is of its own shade.
+              const e = Math.min(1, Math.max(0, (said - S.second.crease[0]) / (S.second.crease[1] - S.second.crease[0])));
+              const shade = which === 1 ? 1 - e * e * (3 - 2 * e) : 1 - pow(said, S.curve);
+              sum += (w / 4) * (S.ridge - (S.ridge - S.valley) * (p0[3] + (p1[3] - p0[3]) * t) * shade);
             }
             wide += w;
           }
@@ -4674,7 +5026,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       span(g, 'darkPaint', [x0 + c.rail, y0, z + 0.012], [x1 - c.rail, y0 + c.rail, z + 0.024]);
       span(g, 'darkPaint', [x0 + c.rail, y1 - c.rail, z + 0.012], [x1 - c.rail, y1, z + 0.024]);
       const kx = i % 2 === 0 ? x1 - c.rail / 2 : x0 + c.rail / 2;
-      pillow(knobAt, knobNormal, [kx - 0.014, y1 - c.rail / 2 - 0.014, z + 0.024], [kx + 0.014, y1 - c.rail / 2 + 0.014, z + 0.046], 0.012);
+      pillow(knobAt, knobNormal, [kx - 0.014, y1 - c.rail / 2 - 0.014, z + 0.024], [kx + 0.014, y1 - c.rail / 2 + 0.014, z + 0.046], 0.012, undefined, 0, c.knobRound);
     }
     const brass: number[] = [];
     for (let i = 0; i < knobAt.length; i += 3) brass.push(c.knob[0], c.knob[1], c.knob[2]);
@@ -6037,7 +6389,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         Object.assign(floor.defines, words);
         floor.needsUpdate = true;
       }
-      if (mapsBegun && !gone) mapsWait = askAll();
+      if (mapsBegun && !gone) mapsWait = Promise.all([askAll(), swapSheets()]);
     },
     setDetail(detail) {
       handedDetail = Math.min(1, Math.max(0, detail));
@@ -6059,9 +6411,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // does (a cool white, by its blue) is scaled down to warm white's luminance. It is a cap only: no strand
       // gains by it, so a dim strand still dims the room and a plain colour keeps what it had.
       const tree = set.layers.tree;
-      const r = tree.colour[0] * pow(Math.max(0, colour.r) / tree.strand[0], tree.follow);
-      const g = tree.colour[1] * pow(Math.max(0, colour.g) / tree.strand[1], tree.follow);
-      const b = tree.colour[2] * pow(Math.max(0, colour.b) / tree.strand[2], tree.follow);
+      // The power is the settings' own, or strandFollow's while that word is on (a strand's colour followed further).
+      const follow = set.strandFollow.on ? set.strandFollow.follow : tree.follow;
+      const r = tree.colour[0] * pow(Math.max(0, colour.r) / tree.strand[0], follow);
+      const g = tree.colour[1] * pow(Math.max(0, colour.g) / tree.strand[1], follow);
+      const b = tree.colour[2] * pow(Math.max(0, colour.b) / tree.strand[2], follow);
       const most = Math.max(r, g, b);
       const hold = most > 0 ? Math.min(1, Math.max(colour.r, colour.g, colour.b) / most) : 1;
       const shifted = luminance(r, g, b);
@@ -6074,6 +6428,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     },
     dispose() {
       gone = true;
+      loads.end();
       lightGone();
       mapsGone();
       takeFromPage(group);

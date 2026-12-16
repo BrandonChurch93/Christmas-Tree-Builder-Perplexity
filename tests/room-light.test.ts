@@ -15,6 +15,21 @@ import { roomSettings } from '../src/world/rooms/roomSettings';
 /** The lead's number for the living room's light sheets, all together, bytes (brief 3, ruled again at the first load's measure). */
 const LIGHT_BUDGET = 4_000_000;
 
+/** Two of these read the rule's room over the first set: the hang of the drapes and the second drape's share of the
+ * rest light. The window's word and the broader drape's are on since Decision (813), so those two run with both set
+ * off for their length and back after. The room as drawn with the words on, over the second set, is read in
+ * tests/room-light-near.test.ts. */
+const ruleRoom = (run: () => void) => (): void => {
+  const words = [roomSettings.living.windowNearer as { on: boolean }, roomSettings.living.curtain.broad as { on: boolean }];
+  const was = words.map((w) => w.on);
+  for (const w of words) w.on = false;
+  try {
+    run();
+  } finally {
+    for (const [i, w] of words.entries()) w.on = was[i]!;
+  }
+};
+
 describe('the living room light sheet', () => {
   const sheet = lightSheet(ROOM_PLANS.living!);
   const long = (a: readonly number[]): number => Math.sqrt(a.reduce((s, c) => s + c * c, 0));
@@ -133,7 +148,7 @@ describe('the living room light sheet', () => {
     expect(text2).toContain('uClothRest: { value: new THREE.Vector2(c.cloth.direct, c.cloth.rest) }');
   });
 
-  it('hangs the drapes in folds laid unlike by rule and no chance, inside the depth the bake knows, and shades them by what the cloth itself says', () => {
+  it('hangs the drapes in folds laid unlike by rule and no chance, inside the depth the bake knows, and shades them by what the cloth itself says', ruleRoom(() => {
     // Folds, three drawings, the third kept (pipeline/rooms/drape-light.md). The cloth at the hero lens read as
     // even ribs with a sheen: every fold one width, one depth and one dark from head to foot. Now each fold has
     // its own width, depth and lean by its number, others at the head than at the foot, and the shade is told by
@@ -396,7 +411,7 @@ describe('the living room light sheet', () => {
     expect(yarn).not.toMatch(/gl_FragCoord|uTime|uLampAt|uFireAt|uTreeAt/);
     expect(c.thread.strength).toBeGreaterThan(0);
     expect(c.thread.strength).toBeLessThanOrEqual(0.14);
-  });
+  }));
 
   it('sets the head\'s rows to the body\'s mean of the fold\'s shade, lets the first drape\'s rest light fall by height as the bake says, and puts one tone on each drape', () => {
     const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'living.ts'), 'utf8');
@@ -444,11 +459,11 @@ describe('the living room light sheet', () => {
     expect(block).toContain('lit *= first ? uClothTone.x : uClothTone.y;');
     expect([...drawn.matchAll(/uClothTone/g)].length).toBe(2);
     expect(text).toContain('uClothTone: { value: new THREE.Vector2(c.cloth.tone[0], c.cloth.tone[1]) }');
-    expect(c.cloth.tone).toEqual([1.07, 0.94]);
+    expect(c.cloth.tone).toEqual([1.07, 0.9]);
     room.dispose();
   });
 
-  it('gives the second drape the bake\'s own share of the rest light, and the pack stops on a bake without the measure layer', () => {
+  it('gives the second drape the bake\'s own share of the rest light, and the pack stops on a bake without the measure layer', ruleRoom(() => {
     // The rest light is the tree's light come round the room. The bake says how much of that reaches each drape's
     // face; the pack measures it on the bake's direct layer and writes the two means, and the drawing takes the
     // second drape's share as the second over the first. No number of it stands in the settings.
@@ -468,7 +483,12 @@ describe('the living room light sheet', () => {
     expect(shares.length).toBeGreaterThan(0);
     for (const share of shares) expect(share).toBe(second / first);
     // The fold's shade has three numbers of its own (valley, ridge, curve); none of them is the second drape's.
-    expect(Object.keys(roomSettings.living.curtain.cloth)).toEqual(['away', 'valley', 'ridge', 'curve', 'near', 'direct', 'rest', 'tone']);
+    // Since Decision (813) point 7 the second drape has numbers of its own beside them (second: its crease, the
+    // lamps' two shares, and what its far end keeps of all its other light, the rest light with it). The share
+    // above is still the bake's and no number of ours, and it is what that drape takes at its end over the glass;
+    // toward its far end the cloth keeps less of it, by the approved room and not by the bake. That departure is
+    // named in pipeline/rooms/README.md and held by tests/room-right-drape.test.ts.
+    expect(Object.keys(roomSettings.living.curtain.cloth)).toEqual(['away', 'valley', 'ridge', 'curve', 'near', 'direct', 'rest', 'tone', 'second']);
     // The module is the pack's and holds the two numbers as it wrote them, six places each.
     const module = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'livingLight.ts'), 'utf8');
     expect(module).toContain(`  'drape 1 face': ${first.toFixed(6)},\n  'drape 2 face': ${second.toFixed(6)},\n`);
@@ -482,7 +502,7 @@ describe('the living room light sheet', () => {
     expect(stop).toBeLessThan(pack.indexOf('.save(path, optimize=True)'));
     expect(stop).toBeLessThan(pack.indexOf('with open(module, "w")'));
     expect(pack).toContain('round_room = walls * np.maximum(master("tree") - master("tree-direct"), 0)');
-  });
+  }));
 
   it('ships sheets baked from the plan the page draws, inside their size', () => {
     expect(LIVING_LIGHT_KEY).toBe(lightKey(ROOM_PLANS.living!));
