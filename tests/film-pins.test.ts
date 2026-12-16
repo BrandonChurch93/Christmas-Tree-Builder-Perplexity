@@ -45,4 +45,29 @@ describe('the pins of the film', () => {
     expect(tool).toContain("'flock'");
     expect(tool).toContain('process.exit(differ === 0 && failed === 0 ? 0 : 1)');
   });
+
+  it('take the lock with its file closed before the command runs, as every tool that takes the lock by itself does', () => {
+    // flock -o (the orders of Dec 16, 7:53 and 8:19 AM MT): a browser left behind by a job that died does not hold
+    // the lock for the next job. Each of the ten tools that takes the lock by itself asks for it so: the film's
+    // four, the gate, the look's four and the live sizes.
+    const lines: Record<string, string> = {
+      'film-pins.mjs': "['flock', '-o', '-w', wait, lock, ...still]",
+      'film-loop.mjs': "['flock', '-o', '-w', wait, lock, ...own]",
+      'shot-part.mjs': "spawnSync('flock', ['-o', '-w', wait, lock, 'node', ...words]",
+      'whole-film.mjs': "spawnSync('flock', ['-o', '-w', '1500', LOCK, 'node',",
+      'gate.mjs': "held ? ['-o', '-w', '1500', BROWSER_LOCK, 'npm', ...npmArgs]",
+      'look-draws.mjs': "['flock', '-o', '-w', wait, lock, ...own]",
+      'look-states.mjs': "['flock', '-o', '-w', wait, lock, ...own]",
+      'look-needles.mjs': "['flock', '-o', '-w', wait, lock, ...own]",
+      'look-lit.mjs': "spawnSync('flock', ['-o', '-n', lock, ...own]",
+      'live-sizes.mjs': "spawnSync('flock', ['-o', '-w', '1500', BROWSER_LOCK, process.execPath, self, ...pass]",
+    };
+    for (const [name, line] of Object.entries(lines)) {
+      const text = readFileSync(new URL(`../tools/${name}`, import.meta.url), 'utf8');
+      expect(text, name).toContain(line);
+      // No lock line of the tool is left without it (the live sizes also ask flock for its version: no lock there).
+      expect(text.match(/'flock', (?!\['-o'|'-o'|\['--version'\])/g), name).toBeNull();
+      expect(text.match(/\['-[wn]', [^\]]*LOCK/g), name).toBeNull();
+    }
+  });
 });

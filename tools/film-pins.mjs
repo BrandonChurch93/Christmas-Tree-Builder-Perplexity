@@ -48,7 +48,7 @@ function take(p) {
   const name = `pin-f${p.frame}${p.look ? '-' + p.look.replace(/[^a-z0-9]+/gi, '-') : ''}-${p.tier}.png`;
   const out = join(outDir, name);
   const still = [process.execPath, join(root, 'tools', 'still.mjs'), '--scene', 'blockout', '--frame', String(p.frame), '--tier', p.tier, '--out', out, ...(p.look ? ['--look', p.look] : [])];
-  const command = lock ? ['flock', '-w', wait, lock, ...still] : still;
+  const command = lock ? ['flock', '-o', '-w', wait, lock, ...still] : still;
   const run = spawnSync(command[0], command.slice(1), { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (run.status !== 0) return { out, error: `the still ended with ${run.status ?? run.signal}${lock && run.status === 1 && !run.stdout ? ' (the lock was not had in time, or the still failed)' : ''}: ${(run.stderr || '').trim().split('\n').slice(-2).join(' ')}` };
   try {

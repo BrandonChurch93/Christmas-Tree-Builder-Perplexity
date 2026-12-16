@@ -6,7 +6,7 @@
 // One sitting of the browser, about two and a half minutes on the planning machine: frame 942 (S10), frame 990 (the
 // shot after it) and a still, at the preview tier, with the look "fraser,room,ornaments". dist/ must be built. The
 // tool takes no lock itself: run it under the machine's browser lock, for instance
-//   flock -w 3400 /tmp/ctb-browser.lock timeout 300 node tools/film-own.mjs
+//   flock -o -w 3400 /tmp/ctb-browser.lock timeout 300 node tools/film-own.mjs
 // It says one line and exits 1 when the line does not end in "ok".
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

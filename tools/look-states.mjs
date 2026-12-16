@@ -240,7 +240,7 @@ if (has('sitting')) {
   const lock = process.env.CTB_BROWSER_LOCK ?? '/tmp/ctb-browser.lock';
   const wait = process.env.CTB_BROWSER_LOCK_WAIT ?? '1500';
   const own = [process.execPath, here, ...process.argv.slice(2), '--sitting'];
-  const command = lock ? ['flock', '-w', wait, lock, ...own] : own;
+  const command = lock ? ['flock', '-o', '-w', wait, lock, ...own] : own;
   const run = spawnSync(command[0], command.slice(1), { cwd: root, stdio: 'inherit' });
   if (run.status !== 0) console.log(`look-states: the sitting ended with ${run.status ?? run.signal}${run.status === 4 ? ' (frames left for the clock)' : run.status === 1 ? ' (the lock was not had in time, or the tool failed)' : ''}`);
   if (!has('no-read')) spawnSync('python3', [join(root, 'tools', 'look-rules.py'), 'state', dir, stateName], { cwd: root, stdio: 'inherit' });

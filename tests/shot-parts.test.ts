@@ -163,7 +163,8 @@ describe('the tool that draws a part of a shot, by its own text', () => {
   const text = readFileSync(join(__dirname, '..', 'tools', 'shot-part.mjs'), 'utf8');
 
   it('takes the lock once a hold and never for the run: each hold is its own flock, the lock named as the pins name it', () => {
-    expect(text).toMatch(/spawnSync\('flock', \['-w', wait, lock, 'node', \.\.\.words\]/);
+    // With -o: the lock's file is closed before the hold's own command runs (tests/film-pins.test.ts).
+    expect(text).toMatch(/spawnSync\('flock', \['-o', '-w', wait, lock, 'node', \.\.\.words\]/);
     expect(text).toContain("process.env.CTB_BROWSER_LOCK ?? '/tmp/ctb-browser.lock'");
     expect(text).toContain("process.env.CTB_BROWSER_LOCK_WAIT ?? '1500'");
     // The page is opened in the hold alone: the run that waits between holds has no browser of its own.

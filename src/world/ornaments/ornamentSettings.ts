@@ -157,17 +157,19 @@ export const ornamentSettings = {
    * crease: the share of a lobe's half width, from its crest, that is a plain round; past it the lobe turns over
    * into the crease, so the crease is a soft line and not a cut.
    * fine: a lobe narrower than the first number of pixels is drawn smooth, one wider than the second in full.
-   * ends: left out, and the lobes run to the very top and foot, as they are drawn today. Given, as the quilting's:
-   * toward cap and foot the lobes run out into plain glass between these two heights (shares of the radius from
-   * the middle). Why it is here: a lobe's flank leans as steeply under the cap as at the waist (by these numbers
-   * 0.035 * 2 * 20 / pi = 0.446 at every height, 24 degrees), which is the REASONED cause of the dark green streak
-   * the ribbed gold ball shows under its cap. No number is set: none has been seen in a picture, and which two
-   * heights O2's ball has is NOT KNOWN.
+   * ends: toward the cap the lobes run out into plain glass between these two heights (shares of the radius from
+   * the middle), the quilting's own two; left out, the lobes run to the very top. Toward the foot they run whole
+   * in either case, and the creases meet there in a point, as on a moulded ball (the decisions of 6:49 and
+   * 7:53 AM MT, Dec 16). Why: a lobe's flank leans as steeply under the cap as at the waist (by these numbers
+   * 0.035 * 2 * 20 / pi = 0.446 at every height, 24 degrees), so each crease ran whole into the cap's teeth with
+   * hard bright slivers in the gaps. MEASURED at the door (Mirror Gold, 640 px): the run-out moves two bands of
+   * the picture and nothing between them; with the foot kept, the band under the cap alone. Which two heights
+   * O2's ball has is NOT KNOWN; these are the quilting's.
    * How it is made: the ball's own corners are drawn in by the lobe where the level has enough of them (the near
    * level: 60 round, three to a lobe), and every pixel reads the lobe's own slope for the way it faces. It costs
    * no triangle.
    */
-  ribs: { designs: ['Ribbed'] as readonly string[], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] as const, ends: undefined as readonly [number, number] | undefined },
+  ribs: { designs: ['Ribbed'] as readonly string[], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] as const, ends: [0.85, 0.96] as readonly [number, number] | undefined },
   /**
    * The quilting of the design Quilted, read off O2's quilted ball (REASONED): diamonds that stand on their
    * points, row over row round the ball, each a low pyramid of four flat faces with its point in its middle and
@@ -210,8 +212,27 @@ export const ornamentSettings = {
    * laid by. shown: in the finish Mercury a design whose show look is an approved picture of a ball that is not
    * worn (O2, O3) is laid by a number of its own, one whose worn lacquer is next to none, so that the door shows
    * its picture's wear and not that of O1's fourth tile; in every other finish it keeps the door's one number.
+   * glitter: the number the door's ball is laid by in the finish Glitter. The flakes lie in drifts laid by the
+   * ball's number (glitter.drift), and under the door's one number a drift turns the flakes of one place off the
+   * overhead lamp: a dark branching mark above the middle, the same in all ten colours (MEASURED on the tiles:
+   * the darkest block there 0.19 to 0.33 of the upper half's mean, where O1's own ball reads 0.63). This number is
+   * of the same quarter as the door's (the loop keeps its turn) and was picked at the desk, REASONED and not yet
+   * drawn: of the hundred numbers 3, 7 ... 399 the one whose drifts take the least from the light at their
+   * darkest place on the face, by a reckoning of the drifts against the door's three lamps.
+   * tilt: how far a drift tilts the Glitter's flakes at the door, in place of glitter.drift.tilt; left out, the
+   * door's ball keeps the room's. Half the room's: the door's studio is three lamps in a dim room, and a drift that
+   * turns a place off a lamp falls darker there than in any room of the film. REASONED by the same reckoning (the
+   * darkest place keeps about twice the light) and not yet drawn.
+   * lean, copy: how far a flake leans from the glass at the door and how many halvings down its copy of the
+   * studio is read, in place of glitter.lean and glitter.copy; left out, the door's ball keeps the room's. The
+   * numbers of the Glitter's first drawing, under which main's first tiles stood: with the room's narrower lean
+   * and sharper copy every flake shows the door's dim studio between its three lamps, and the ball's middle falls
+   * dark whatever the drifts do (MEASURED at the door with the number and the tilt above: the middle of the band
+   * 0.62 to 0.70 of the upper half's mean in Red, Gold and Champagne, where 0.80 is asked). The decision of
+   * 6:49 AM MT, Dec 16. They are handed to the door's ball alone and read in the Glitter's branch alone: no ball
+   * of a room or of the film is drawn by them.
    */
-  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
+  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, glitter: 203, tilt: 0.35, lean: 0.3, copy: 6, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
   /**
    * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
    * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dim

@@ -1,5 +1,5 @@
-// The ribs' run-out toward cap and foot (decision (697) of Dec 16): a setting that is left out, so the ribbed ball
-// is drawn as it is today, to the letter; and what the setting does where it is given.
+// The ribs' run-out toward the cap (decisions (697), (724) and (731) of Dec 16): the setting is given, the
+// quilting's two heights; left out, the ribbed ball is drawn as it was, to the letter; the foot keeps its point.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ballFragment, ballVertex, ribLobe, ribsOwn } from '../src/world/ornaments/balls';
@@ -15,8 +15,9 @@ const at = (y: number, lobes: number): [number, number, number] => {
 };
 const today = (y: number, lobes: number) => ribLobe(at(y, lobes), R.count, R.deep, R.crease);
 const faded = (y: number, lobes: number) => ribLobe(at(y, lobes), R.count, R.deep, R.crease, ENDS);
+const givenText = (): string => ribsOwn(ENDS).text;
 
-/** Today's text of the ribs, as it stood before the run-out was written (the cut's head of Dec 16). */
+/** The text of the ribs as it stood before the run-out was written (the cut's head of Dec 16): what is drawn where the setting is left out. */
 const TODAY = `
 vec3 ribLobe(vec3 unit, float count, vec2 is) {
   float waist = sqrt(max(1.0 - unit.y * unit.y, 0.0));
@@ -32,19 +33,38 @@ vec3 ribLobe(vec3 unit, float count, vec2 is) {
 }
 `;
 
-describe("the ribs' run-out toward cap and foot", () => {
-  it('is left out, and the drawing is then today\'s to the letter with nothing more handed to it', () => {
-    expect(R.ends).toBeUndefined();
+describe("the ribs' run-out toward the cap", () => {
+  it('is given, the quilting\'s two heights, and the ball\'s two programs carry it; left out, the drawing is the old one to the letter with nothing more handed to it', () => {
+    expect(R.ends).toEqual([0.85, 0.96]);
+    expect(R.ends).toEqual([...ornamentSettings.quilt.ends]);
     const own = ribsOwn(R.ends);
-    expect(own.text).toBe(TODAY);
-    expect(own.uniforms).toEqual({});
-    expect(ballFragment().includes(TODAY)).toBe(true);
-    expect(ballVertex().includes(TODAY)).toBe(true);
-    expect(ballFragment().includes('uRibsEnds')).toBe(false);
-    expect(ballVertex().includes('uRibsEnds')).toBe(false);
-    // The settings' own line names no height: the word stands there once, and it is `undefined`.
+    expect(own.text).not.toBe(TODAY);
+    expect(ballFragment().includes(own.text)).toBe(true);
+    expect(ballVertex().includes(own.text)).toBe(true);
+    expect(ballFragment().includes(TODAY)).toBe(false);
+    expect(ballVertex().includes(TODAY)).toBe(false);
+    const none = ribsOwn(undefined);
+    expect(none.text).toBe(TODAY);
+    expect(none.uniforms).toEqual({});
+    expect(none.text.includes('uRibsEnds')).toBe(false);
+    // The settings' own line names the two heights once.
     const text = readFileSync(new URL('../src/world/ornaments/ornamentSettings.ts', import.meta.url), 'utf8');
-    expect(text.match(/^  ribs: \{.*\bends: undefined as readonly \[number, number\] \| undefined \},$/m)).not.toBeNull();
+    expect(text.match(/^  ribs: \{.*\bends: \[0\.85, 0\.96\] as readonly \[number, number\] \| undefined \},$/m)).not.toBeNull();
+  });
+
+  it('keeps the foot\'s point: under the middle the lobes are the old ones at every height, to the last digit', () => {
+    for (const y of [0, -0.3, -0.5, -0.85, -0.87, -0.905, -0.94, -0.96, -0.98, -0.999]) {
+      for (const lobes of [0, 0.1, 0.25, 0.3, 0.5]) {
+        const [now, was] = [faded(y, lobes), today(y, lobes)];
+        expect([now.inside, now.round, now.up], `${y} ${lobes}`).toEqual([was.inside, was.round, was.up]);
+      }
+    }
+    // The creases there are as deep as they were where the cap's end has none left.
+    expect(faded(-0.98, 0).inside).toBeGreaterThan(0.005);
+    expect(faded(0.98, 0).inside).toBeCloseTo(0, 12);
+    // And the drawing reads the height with its sign: no word of it makes the two ends alike.
+    expect(givenText().includes('abs(unit.y)')).toBe(false);
+    expect(givenText().includes('sign(unit.y)')).toBe(false);
   });
 
   it('leaves the lobes as they are under its first height', () => {
@@ -91,9 +111,9 @@ describe("the ribs' run-out toward cap and foot", () => {
       'uniform vec2 uRibsEnds;',
       'vec3 ribLobe(vec3 unit, float count, vec2 is) {',
       'float fall = s < is.y ? s * s : is.y * is.y + is.y * (1.0 - is.y) - is.y * (1.0 - s) * (1.0 - s) / (1.0 - is.y);',
-      'float w = clamp((abs(unit.y) - uRibsEnds.x) / (uRibsEnds.y - uRibsEnds.x), 0.0, 1.0);',
+      'float w = clamp((unit.y - uRibsEnds.x) / (uRibsEnds.y - uRibsEnds.x), 0.0, 1.0);',
       'float keeps = 1.0 - w * w * (3.0 - 2.0 * w);',
-      'float fades = -6.0 * w * (1.0 - w) / (uRibsEnds.y - uRibsEnds.x) * sign(unit.y) * waist;',
+      'float fades = -6.0 * w * (1.0 - w) / (uRibsEnds.y - uRibsEnds.x) * waist;',
       'float deep = is.x * waist * keeps;',
       'return vec3(deep * fall / is.y, is.x * keeps * slope * sign(t) * count / (3.14159265 * is.y), is.x * (waist * fades - unit.y * keeps) * fall / is.y);',
     ]) expect(own.text.includes(line), line).toBe(true);

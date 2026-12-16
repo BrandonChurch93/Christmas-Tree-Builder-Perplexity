@@ -66,12 +66,32 @@ export function showLook(design: string | null): { finish: string; colour: strin
 }
 
 /**
- * The number the marks of the door's ball are laid by: the door's one number, or in the finish Mercury the own
- * number of a design whose approved picture is not worn (ornamentSettings.door.shown).
+ * The number the marks of the door's ball are laid by: the door's one number; in the finish Mercury the own
+ * number of a design whose approved picture is not worn (ornamentSettings.door.shown); in the finish Glitter the
+ * Glitter's own, whose drifts leave no dark mark above the ball's middle (ornamentSettings.door.glitter).
  */
 export function doorSeed(drew: { design: string | null; finish: string }): number {
   const D = ornamentSettings.door;
+  if (drew.finish === 'Glitter') return D.glitter;
   return (drew.finish === 'Mercury' && drew.design !== null ? D.shown[drew.design] : undefined) ?? D.seed;
+}
+
+/**
+ * How far a drift tilts the Glitter's flakes at the door (ornamentSettings.door.tilt), or nothing where the door
+ * names none: the ball then keeps the tilt it has in the room (ornamentSettings.glitter.drift.tilt).
+ */
+export function doorTilt(door: { tilt?: number } = ornamentSettings.door): number | undefined {
+  return typeof door.tilt === 'number' && Number.isFinite(door.tilt) ? door.tilt : undefined;
+}
+
+/**
+ * How far a flake of the Glitter leans at the door and how many halvings down its copy of the studio is read
+ * (ornamentSettings.door.lean and .copy), each alone, or nothing where the door names none: the ball then keeps
+ * what it has in the room (ornamentSettings.glitter.lean and .copy).
+ */
+export function doorLean(door: { lean?: number; copy?: number } = ornamentSettings.door): { glitterLean?: number; glitterCopy?: number } {
+  const is = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  return { ...(is(door.lean) ? { glitterLean: door.lean } : {}), ...(is(door.copy) ? { glitterCopy: door.copy } : {}) };
 }
 
 /** What the door answers to what is asked, by the catalogue and the list of what is built (the settings' own list when none is handed). */
