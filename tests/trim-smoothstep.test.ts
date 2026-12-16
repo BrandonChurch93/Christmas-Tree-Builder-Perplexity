@@ -1,6 +1,11 @@
 // Decision (408): a smoothstep whose first edge is not below its second is undefined, reversed or equal. The
 // trimmings' shaders hold 33 of them (out/work/trim/r336/READ-408.txt has the read). This holds the count, so a
 // new one is read before it is pushed, and holds each pair of the settings that is an edge in its order.
+// Four more stand with the two cures of the foot (decision (725), points 2 and 3), read as they were written: the
+// paper's cockle between 1.0 and 2.5, numbers in the text; a streak of the cloth told between the two numbers of
+// clothDeep.streak.told; and a streak parted from its neighbour, twice, between 0.5 less and 0.5 more than
+// clothDeep.streak.sharp, which is over nothing. The cloth's three are in its text with its word alone, and that
+// word is off; the paper's one is in the paper's text, on by decision (733), point 2.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { trimSettings } from '../src/world/trim/trimSettings';
@@ -8,11 +13,11 @@ import { trimSettings } from '../src/world/trim/trimSettings';
 const FILES: Record<string, number> = {
   'starMetal.ts': 18,
   'beadGlass.ts': 7,
-  'giftPaper.ts': 3,
+  'giftPaper.ts': 4,
   'light.ts': 2,
   'floorShade.ts': 1,
   'giftRibbon.ts': 1,
-  'realSkirt.ts': 1,
+  'realSkirt.ts': 4,
 };
 const read = (name: string): string => readFileSync(new URL(`../src/world/trim/${name}`, import.meta.url), 'utf8');
 // A call in the shader's own text; a word in a comment is not one.
@@ -20,7 +25,7 @@ const calls = (text: string): number =>
   text.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).reduce((n, l) => n + (l.match(/\bsmoothstep\(/g)?.length ?? 0), 0);
 
 describe('the trimmings\' smoothsteps (decision (408))', () => {
-  it('are the 33 that were read: a new one is read for its edges before it is pushed', () => {
+  it('are the 33 that were read and the 4 of the foot\'s two cures: a new one is read for its edges before it is pushed', () => {
     for (const [name, count] of Object.entries(FILES)) expect([name, calls(read(name))]).toEqual([name, count]);
   });
 
@@ -31,6 +36,8 @@ describe('the trimmings\' smoothsteps (decision (408))', () => {
       ['the punch is told', S.punch.told],
       ['a face is turned to the glow', S.glow.turned],
       ['the cloth\'s thread is told', trimSettings.cloth.told],
+      ['the cloth\'s streak is told', trimSettings.clothDeep.streak.told],
+      ['the cloth\'s streak parts from its neighbour', [0.5 - trimSettings.clothDeep.streak.sharp, 0.5 + trimSettings.clothDeep.streak.sharp]],
       ['a bead is small', G.small.from],
       ['a bead is far', G.string.from],
       ['the far bead\'s blot', G.string.blot.wide],
@@ -57,5 +64,7 @@ describe('the trimmings\' smoothsteps (decision (408))', () => {
     expect(read('giftPaper.ts')).toContain('float px = max(max(fwidth(at.x), fwidth(at.y)), 1e-6);');
     expect(read('giftPaper.ts')).toContain('float wideAs = max(uPaperFold.y, px);');
     expect(read('giftPaper.ts')).toContain('smoothstep(0.0, max(uPaperSoft.y, 1.5 * px), ');
+    expect(read('giftPaper.ts')).toContain('smoothstep(1.0, 2.5, uPaperCockle.y / px)');
+    expect(read('realSkirt.ts')).toContain('float told = smoothstep(uStreakTold.x, uStreakTold.y, 1.0 / max(max(w.x, w.y), 1e-5));');
   });
 });

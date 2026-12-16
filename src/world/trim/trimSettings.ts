@@ -75,6 +75,52 @@ export function clothWhole(): boolean {
   return clothAsked ?? clothWholeFromAddress(lookSearch());
 }
 
+// The foot of the fir at the first view (decision (725), points 2 and 3): two cures, and BOTH ARE ON at every level,
+// and no address says otherwise. THE CLOTH'S by the lead's decision (737), point 3: the cloth deeper and warmer,
+// with the yarn's streaks (`clothDeep` below). THE GIFTS' by his decision (733), point 2: the paper gives back more
+// of its light and its creases and end folds are shaded stronger (`gifts.paperLit` below). A test or a tool sets
+// each by hand, and so shows the cloth or the paper as it was; null hands the choice back, and it is on. Each is
+// read when the piece is built.
+let linenAsked: boolean | null = null;
+let wrapAsked: boolean | null = null;
+
+/** Turns the cloth's cure on (true) or off (false) by hand; null hands the choice back, and it is on. */
+export function setLinenDeep(on: boolean | null): void {
+  linenAsked = on;
+}
+
+/** True while the cloth is built with its cure: always, but where a hand has said otherwise (a test, a tool that shows the cloth as it was). */
+export function linenDeep(): boolean {
+  return linenAsked ?? true;
+}
+
+/** Turns the gifts' cure on (true) or off (false) by hand; null hands the choice back, and it is on. */
+export function setWrapLit(on: boolean | null): void {
+  wrapAsked = on;
+}
+
+/** True while the gifts are built with their cure: always, but where a hand has said otherwise (a test, a tool that shows the paper as it was). */
+export function wrapLit(): boolean {
+  return wrapAsked ?? true;
+}
+
+// The bows of the gifts in two broad, cupped loops (`gifts.bow.broad` below, the rule in ./giftBow.ts). THE BROAD
+// BOW IS THE BOW, by the lead's decision (751), point 3: on for every visitor at every level, and no address says
+// otherwise (it sat behind the word bows=broad for one sitting, decision (733), point 4 (a)). A test or a tool sets
+// it by hand, and so shows the bow as it was; null hands the choice back, and it is on. It is read when the gifts
+// are built.
+let bowsAsked: boolean | null = null;
+
+/** Turns the broad bows on (true) or off (false) by hand; null hands the choice back, and they are on. */
+export function setBowsBroad(on: boolean | null): void {
+  bowsAsked = on;
+}
+
+/** True while the gifts' bows are built broad: always, but where a hand has said otherwise (a test, a tool that shows the bow as it was). */
+export function bowsBroad(): boolean {
+  return bowsAsked ?? true;
+}
+
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -158,6 +204,41 @@ export const trimSettings = {
     bulbsPast: 0.72,
   },
   /**
+   * The cloth's cure for the first view (decision (725), point 2; ON at every level by decision (737), point 3;
+   * a hand alone gives the cloth as it was, `setLinenDeep(false)`). At the first view
+   * (1440 by 900 at 2 dots, High, Evening, 2880 by 1800, one sample, time 0) the open cloth left of the gifts read
+   * level 193.2 where S1e's reads 129.3, 8.5 dots in 100 at 245 or over where S1e has none, a spread of 11.6
+   * where S1e has 27.9, and with the lamps out it fell 5.6 where S1-out falls 18.1 (MEASURED 6:47 AM MT, Dec 16).
+   * colour: the cloth's colour with the word, lower and warmer: the picture's finish undone, S1e's cloth stands
+   * to ours as 0.51, 0.40 and 0.30 in red, green and blue; a little is given back for the streaks' own shade.
+   * share: how many times the floor's share of the room's light (light.share) the cloth then takes; bulbs: how
+   * many times its share of the bulbs' light. So more of its light is the room's, and it falls with the lamps.
+   * fire: the least level the fire's lamp is drawn at on the cloth while the fire's switch is on, in place of
+   * light.fire: lower, so with the lamps out the cloth falls as S1-out's does and is not held up by the fire.
+   * streak: the yarn's streaks (realSkirt.ts). strength: how far a streak's brightness parts from the cloth's;
+   * warp: the warp's streaks beside the weft's; wide and long: a streak's width and length in metres; told: a
+   * streak is told while it is wider in the picture than the first number (in pixels) and whole from the second;
+   * sharp: how sharply a streak parts from its neighbour (0.5 not at all, less is sharper).
+   * The numbers were set at the desk from the take of 6:47 (REASONED: the finish undone and done again, the
+   * streaks laid by the picture's dots). THE FIRST SITTING (7:50 AM MT, Dec 16; share 1.2, bulbs 0.9, strength
+   * 0.6): level 128.1 lit and 118.2 with the lamps out, a fall of 9.9 where the gate asks 12; a spread of 23.9,
+   * won by streaks that read as stripes of wood grain, the lead's eye and mine (decision (733), point 3: the gate
+   * on the spread is withdrawn, for S1e's spread comes of folds and shade). SO, for the second sitting: the
+   * streak's strength 0.3; and, since the tree's bulbs do not go out with the lamps and only the room's light
+   * falls (at that place 84 in 100 of the cloth's light is the bulbs', 13 the room's, 3 the fire's: REASONED
+   * from the two takes), share 2.0 and bulbs 0.85, for a fall of about 15.6 (REASONED).
+   * THE STRENGTH IS 0, by the lead's decision (751), point 4, from the sitting of 8:45 AM MT, Dec 16: at 0.3 the
+   * cloth read banded like wood grain, at 0 a smooth cloth with soft folds (level 138.5 and spread 16.4 at 0,
+   * 137.6 and 18.8 at 0.3, MEASURED). The streaks' other numbers stay for the day the weave is judged.
+   */
+  clothDeep: {
+    colour: [0.218, 0.154, 0.1] as Rgb,
+    share: 2.0,
+    bulbs: 0.85,
+    fire: 0.3,
+    streak: { strength: 0, warp: 0.6, wide: 0.018, long: 0.16, told: [0.9, 1.8] as readonly [number, number], sharp: 0.25 },
+  },
+  /**
    * The shade a gift lays on the cloth it stands on: dark close under its sides (`close` deep, gone `closeReach`
    * out) and soft further out (`far` deep, gone over `farReach` times the box's height).
    * between: the shade a gift lays on the faces of the gifts beside it and under it, as S1e's boxes darken where
@@ -216,6 +297,15 @@ export const trimSettings = {
    * share range of the bow's, off how far they are turned off the long ones (radians), rise how far their far ends
    * stand up, as a share range of their length, and lift how far over the long loops' roots they leave the knot,
    * as a share of the ribbon's width.
+   * broad: the broad bow, the bow of every page (bowsBroad above): the two long loops alone. full: how
+   * much wider than the ribbon a loop lies open, where the box's top leaves it the room; long: the most a loop is
+   * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; roll: the
+   * share of a loop's roll it keeps; cup: how far a loop's two edges are tucked in toward its inside, as a share
+   * of half its width, and gap: the most of it, as a share of the room between its upper and lower run. tailFull:
+   * in place of `tailFull`; tailCup: how far a tail's edges stand up, as a share of half its width; knotCup: how
+   * far the knot's edges are tucked in, the same way. across: at each of the three shapes, how many corners a
+   * loop, a tail and the knot have across their width: 784 triangles a bow at the first shape, and at the second
+   * and third the 144 and 80 of the bow of today.
    * shapes: the three shapes, near to far: steps round a box edge, along a loop, along a tail and over the knot.
    * shapeFrom: the first shape while a gift 0.2 m wide is this many pixels wide in the picture, the second down to the next.
    */
@@ -262,6 +352,21 @@ export const trimSettings = {
     },
     tone: 0.07,
     paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007, softOn: [0, 0, 0] as readonly [number, number, number] },
+    /**
+     * The gifts' cure for the first view (decision (725), point 3), ON at every level by decision (733), point 2.
+     * With it, on the same face: level 79.5 with a spread of 6.9, and with the lamps out 35.9 with 4.0 (MEASURED
+     * 7:50 AM MT, Dec 16, the lamps-out still at 1 dot a dot). Before it, at the first view (as
+     * the cloth's cure above), on one flat side of a gift clear of edge and ribbon, ours read level 55.2 with a
+     * spread of 3.3 where S1e's reads 80.3 with 7.2, and with the lamps out 22.7 with 1.8 where S1-out reads 33.1
+     * with 3.1 (MEASURED 6:47 AM MT, Dec 16; the boxes set anew at 7:05).
+     * take, crease, creaseWide: in place of the paper's own with the cure: the paper gives back more of its light,
+     * and a crease of the folded ends is darker and wider, so the flap that lies over stands out more too.
+     * cockle: a handled sheet does not lie dead flat: how far its brightness parts from its own from patch to
+     * patch, and a patch's size in metres. It fades to its mean before a patch is too small to be told.
+     * The numbers were set at the desk from the take of 6:47 (REASONED: the finish undone and done again) and
+     * stood at the sitting of 7:50. The paper's colour is as it was.
+     */
+    paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.36, cockleSize: 0.02 },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
@@ -281,6 +386,22 @@ export const trimSettings = {
       uneven: [0.72, 1] as readonly [number, number],
       bulge: 0.7,
       knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
+      broad: {
+        full: 1.9,
+        long: 2,
+        tall: 1.1,
+        roll: 0.5,
+        cup: 0.35,
+        gap: 0.4,
+        tailFull: 1.25,
+        tailCup: 0.25,
+        knotCup: 0.3,
+        across: [
+          [7, 3, 3],
+          [3, 2, 2],
+          [3, 2, 2],
+        ] as readonly (readonly [number, number, number])[],
+      },
     },
     shapes: [
       { edge: 2, loop: 28, tail: 10, knot: 8 },
