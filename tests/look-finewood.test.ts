@@ -11,11 +11,12 @@ import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } 
 import { buildFirShoots, buildFraserTwigs, fineWoodDefines, type FraserTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 import { barkFor } from '../src/world/tree/limbs';
+import { limbGeometry } from '../src/world/tree/standin';
 
 const F = lookSettings.fraser;
 const W = F.fineWood;
 const LIGHT = lookSettings.roomLight.living;
-const WORDS = ['FINE_WOOD', 'FINE_WOOD_LEAST', 'FINE_WOOD_SCAR', 'FINE_WOOD_GRAIN'];
+const WORDS = ['FINE_WOOD', 'FINE_WOOD_LEAST', 'FINE_WOOD_SCAR', 'FINE_WOOD_GRAIN', 'FINE_WOOD_LONG', 'FINE_WOOD_ROUND'];
 
 afterEach(() => {
   for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'finewood'] as const) setLook(word, false);
@@ -80,7 +81,7 @@ describe('the wood from near stands behind the word finewood', () => {
     expect(LOOK_KEPT).not.toContain('finewood');
     expect(LOOK_WITH_ALL).not.toContain('finewood');
     expect(lookOn('finewood')).toBe(false);
-    expect(W).toEqual({ times: 4, least: 2, scar: 0.5, grain: 0.35 });
+    expect(W).toEqual({ times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.15 });
   });
 
   it('with the word off nothing is defined, on the fir, on a room\'s greens or on the limbs', () => {
@@ -103,17 +104,26 @@ describe('the wood from near stands behind the word finewood', () => {
     }
     // The stem: the scars' own grid, times the word's number; the fainter scar never lightens a scar that stands.
     expect(behind(stem).join('\n')).toContain('vec2 fineSkin = vec2(along * 120.0, vNeedle.x * 9.0) * float(FINE_WOOD);');
-    expect(behind(stem).join('\n')).toContain('scar = max(scar, float(FINE_WOOD_SCAR) * fineSeen * ');
+    expect(behind(stem).join('\n')).toContain('scar = max(scar, float(FINE_WOOD_SCAR) * fineSeen * fineRound * step(0.84, ');
+    // The second drawing: a soft round in its cell, not the cell's square; rows half a cell off, closed round the stem.
+    expect(behind(stem).join('\n')).toContain('float fineRound = 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(fineSkin) - 0.5));');
+    expect(behind(stem).join('\n')).toContain('fineSkin.y += 0.5 * mod(floor(fineSkin.x), 2.0);');
+    expect(behind(stem).join('\n')).toContain('mod(floor(fineSkin.y), 9.0 * float(FINE_WOOD))');
+    // How wide a cell is in the picture is read before the rows are set off: the setting off is a step, not a slope.
+    expect(behind(stem).join('\n').indexOf('float fineSeen')).toBeLessThan(behind(stem).join('\n').indexOf('fineSkin.y += '));
     // The bark: the fine grain's 420 cells a metre, times the word's number, about the middle so the mean holds.
     expect(behind(limb).join('\n')).toContain('float finerCells = 420.0 * float(FINE_WOOD);');
-    expect(behind(limb).join('\n')).toContain('float(FINE_WOOD_GRAIN) * finerSeen * (noise(vOwn * finerCells) - 0.5)');
+    expect(behind(limb).join('\n')).toContain('float(FINE_WOOD_GRAIN) * finerSeen * (noise(alongGrain * finerCells) - 0.5)');
+    // The second drawing: the grain runs along the limb, by the tube's own normal and its change on the screen.
+    expect(behind(limb).join('\n')).toContain('vec3 run = cross(vOwnNormal, dot(turnX, turnX) > dot(turnY, turnY) ? turnX : turnY);');
+    expect(behind(limb).join('\n')).toContain('vec3 alongGrain = vOwn - run * dot(vOwn, run) * (1.0 - 1.0 / float(FINE_WOOD_LONG));');
   });
 
   it('with the word the fir\'s needle makes and the limbs are told the grid; the far card and a room\'s greens are not', () => {
     const plain = fir().map((m) => m.fragment);
     const plainBark = bark().fragment;
     setLook('finewood', true);
-    const all = { FINE_WOOD: '4.0', FINE_WOOD_LEAST: '2.0', FINE_WOOD_SCAR: '0.500', FINE_WOOD_GRAIN: '0.350' };
+    const all = { FINE_WOOD: '4.0', FINE_WOOD_LEAST: '2.0', FINE_WOOD_SCAR: '0.500', FINE_WOOD_GRAIN: '0.350', FINE_WOOD_LONG: '6.0', FINE_WOOD_ROUND: '0.150' };
     expect(fineWoodDefines()).toEqual(all);
     const on = fir();
     expect(on.length).toBeGreaterThan(1);
@@ -128,6 +138,47 @@ describe('the wood from near stands behind the word finewood', () => {
     // The code itself is one code, word on or off: the word is told by the defines alone.
     expect(on.map((m) => m.fragment)).toEqual(plain);
     expect(bark().fragment).toBe(plainBark);
+  });
+
+  it('a tube\'s normal turns round its axis and never along it, so the grain\'s way is the limb\'s own', () => {
+    // What the bark's code leans on: both ends of a side carry one normal, and that normal crossed with its change
+    // to the next side is the limb's axis, either way named.
+    const tree = growTree('fraser', 6, config.seed);
+    const g = limbGeometry(tree);
+    const pos = g.getAttribute('position').array as Float32Array;
+    const nor = g.getAttribute('normal').array as Float32Array;
+    const sides = pos.length / 3 / 2 / tree.limbCount;
+    expect(Number.isInteger(sides)).toBe(true);
+    expect(sides).toBeGreaterThan(2);
+    let read = 0;
+    for (let i = 0; i < tree.limbCount; i += Math.max(1, Math.floor(tree.limbCount / 60))) {
+      const first = i * sides * 2;
+      const at = (v: number, from: Float32Array): THREE.Vector3 => new THREE.Vector3(from[v * 3]!, from[v * 3 + 1]!, from[v * 3 + 2]!);
+      const here = at(first, nor);
+      expect(at(first + 1, nor).distanceTo(here)).toBeLessThan(1e-6);
+      const next = at(first + 2, nor);
+      // The middle of the limb's two ends: the mean of each ring.
+      const a = new THREE.Vector3();
+      const b = new THREE.Vector3();
+      for (let s = 0; s < sides; s += 1) {
+        a.add(at(first + s * 2, pos));
+        b.add(at(first + s * 2 + 1, pos));
+      }
+      const axis = b.sub(a);
+      if (axis.length() < 1e-6) continue;
+      axis.normalize();
+      // Anywhere on the side the drawn normal is a mean of the two; its change is toward the next side's.
+      const drawn = here.clone().lerp(next, 0.3);
+      const run = drawn.clone().cross(next.clone().sub(here)).normalize();
+      expect(Math.abs(run.dot(axis))).toBeGreaterThan(0.9999);
+      // The place drawn in along the axis is the same place whichever way the axis is named.
+      const place = at(first, pos);
+      const drawnIn = (way: THREE.Vector3): THREE.Vector3 => place.clone().sub(way.clone().multiplyScalar(place.dot(way) * (1 - 1 / W.long)));
+      expect(drawnIn(run).distanceTo(drawnIn(run.clone().negate()))).toBeLessThan(1e-9);
+      read += 1;
+    }
+    expect(read).toBeGreaterThan(30);
+    g.dispose();
   });
 
   it('by the numbers: the finer cells are 1.7 to 3.1 screen dots round the stem at the nearest view of 2160 rows, and gone at the first', () => {

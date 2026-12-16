@@ -563,10 +563,14 @@ void main() {
     float scar = step(0.84, fract(sin(dot(floor(vec2(along * 120.0, vNeedle.x * 9.0)), vec2(12.9898, 78.233))) * 43758.5453));
 #ifdef FINE_WOOD
     // The look word finewood: under the scars a finer grid of fainter ones, drawn where one of its cells is wide
-    // enough in the picture to be seen (FINE_WOOD_LEAST screen dots; whole from twice that).
+    // enough in the picture to be seen (FINE_WOOD_LEAST screen dots; whole from twice that). Each a soft round in
+    // its cell and not the cell's square, each row set half a cell off the next and closed round the stem.
     vec2 fineSkin = vec2(along * 120.0, vNeedle.x * 9.0) * float(FINE_WOOD);
     float fineSeen = smoothstep(float(FINE_WOOD_LEAST), 2.0 * float(FINE_WOOD_LEAST), 1.0 / max(max(length(dFdx(fineSkin)), length(dFdy(fineSkin))), 1e-6));
-    scar = max(scar, float(FINE_WOOD_SCAR) * fineSeen * step(0.84, fract(sin(dot(floor(fineSkin) + 17.0, vec2(12.9898, 78.233))) * 43758.5453)));
+    fineSkin.y += 0.5 * mod(floor(fineSkin.x), 2.0);
+    vec2 fineCell = vec2(floor(fineSkin.x), mod(floor(fineSkin.y), 9.0 * float(FINE_WOOD)));
+    float fineRound = 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(fineSkin) - 0.5));
+    scar = max(scar, float(FINE_WOOD_SCAR) * fineSeen * fineRound * step(0.84, fract(sin(dot(fineCell + 17.0, vec2(12.9898, 78.233))) * 43758.5453)));
 #endif
 #endif
     albedo = mix(uStemDark, uStem, smoothstep(0.08, 0.6, vOpen.y)) * (1.0 - 0.5 * scar);
@@ -1131,13 +1135,15 @@ export const cardShine = (): readonly [number, number] => {
  */
 /**
  * The wood from near with the look word `finewood` (lookSettings.fraser.fineWood): how many times finer the grid
- * under a stem's scars and under the bark's grain is, the least screen dots a cell of it is drawn at, and how
- * strong its scars and its grain are. With the word off nothing is defined: the stems and the bark are as they are.
+ * under a stem's scars and under the bark's grain is, the least screen dots a cell of it is drawn at, how
+ * strong its scars and its grain are, how many times longer than broad the bark's finer grain runs along a limb, and
+ * how far from a cell's middle a stem's fainter scar stays dark. With the word off nothing is defined: the stems and
+ * the bark are as they are.
  */
 export const fineWoodDefines = (): Record<string, string> => {
   if (!lookOn('finewood')) return {};
   const W = lookSettings.fraser.fineWood;
-  return { FINE_WOOD: W.times.toFixed(1), FINE_WOOD_LEAST: W.least.toFixed(1), FINE_WOOD_SCAR: W.scar.toFixed(3), FINE_WOOD_GRAIN: W.grain.toFixed(3) };
+  return { FINE_WOOD: W.times.toFixed(1), FINE_WOOD_LEAST: W.least.toFixed(1), FINE_WOOD_SCAR: W.scar.toFixed(3), FINE_WOOD_GRAIN: W.grain.toFixed(3), FINE_WOOD_LONG: W.long.toFixed(1), FINE_WOOD_ROUND: W.round.toFixed(3) };
 };
 
 /**
