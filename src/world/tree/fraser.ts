@@ -9,7 +9,7 @@ import { farRule, layTop, lookOn, lookSettings, type Rgb } from '../../core/look
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
-import { mainBow, makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
+import { cardFinerSizes, mainBow, makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
 import { BULB_POOL_GLSL, emptyPool, pixelsAMetreAt, poolOf, type TreePool } from '../lights/pool';
 import { fireLamp, type RoomLight } from './roomLight';
@@ -1105,7 +1105,10 @@ export const combDefines = (combed = true): Record<string, string> => {
   if (!combed || !lookOn('comb')) return {};
   const C = lookSettings.fraser.comb;
   const P = lookSettings.fraser.card.picture;
-  return { CARD_COMB: C.cut.toFixed(3), CARD_COMB_SIZE: `${P.along.toFixed(1)}, ${(C.across * 2).toFixed(1)}`, CARD_COMB_FAR: C.far.toFixed(1) };
+  // The look word `finecard`: the picture's largest size is so many doublings larger, and the size from which the
+  // pattern cuts again stands as many places lower. With the word off both are as they were.
+  const up = cardFinerSizes();
+  return { CARD_COMB: C.cut.toFixed(3), CARD_COMB_SIZE: `${(P.along << up).toFixed(1)}, ${((C.across << up) * 2).toFixed(1)}`, CARD_COMB_FAR: (C.far + up).toFixed(1) };
 };
 
 export const cardMakeDefines = (): Record<string, string> => {

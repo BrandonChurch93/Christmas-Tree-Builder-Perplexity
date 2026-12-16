@@ -7,7 +7,8 @@
 // node tools/look-makes.mjs                       3840x2160 at ratio 1, High: the first view, one between, the nearest
 // node tools/look-makes.mjs --window 1440x900 --ratio 2   another window (in the page's own measure) and pixel ratio
 // node tools/look-makes.mjs --level medium        the quality level (high | medium | low): its detail and its ratio's cap
-// node tools/look-makes.mjs --view first          one view alone (first | between | nearest; between is half way in)
+// node tools/look-makes.mjs --view first          one view alone (first | between | nearest; between is half way in),
+//                                                 or views by how far in they are, from 0 to 1: --view 0,0.33,0.67,1
 // node tools/look-makes.mjs --words bold          look words switched on beside the kept list (a minus before one: off)
 // node tools/look-makes.mjs --feet 7.5            the tree's height in feet (7.5)
 // node tools/look-makes.mjs --no-topper           the tree with no topper: the tuft's shoots are not drawn
@@ -34,15 +35,16 @@ const arg = (name, fallback) => {
 const [width, height] = String(arg('window', '3840x2160')).split('x').map(Number);
 const ratioAsked = Number(arg('ratio', 1));
 const level = String(arg('level', 'high'));
-const views = arg('view', null) ? [arg('view')] : ['first', 'between', 'nearest'];
+const views = arg('view', null) ? String(arg('view')).split(',') : ['first', 'between', 'nearest'];
 const CLOSER = { first: 0, between: 0.5, nearest: 1 };
+const closerOf = (v) => (v in CLOSER ? CLOSER[v] : Number(v));
 const feet = Number(arg('feet', 7.5));
 const extra = String(arg('words', '')).split(',').filter((w) => w.length > 0);
 const topper = !process.argv.includes('--no-topper');
 const asJson = process.argv.includes('--json');
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
-if (!(width > 0 && height > 0 && ratioAsked > 0) || views.some((v) => !(v in CLOSER)) || !['high', 'medium', 'low'].includes(level)) {
-  console.error('look-makes: --window WIDTHxHEIGHT, --ratio R, --level high|medium|low, --view first|between|nearest');
+if (!(width > 0 && height > 0 && ratioAsked > 0) || views.some((v) => !(closerOf(v) >= 0 && closerOf(v) <= 1)) || !['high', 'medium', 'low'].includes(level)) {
+  console.error('look-makes: --window WIDTHxHEIGHT, --ratio R, --level high|medium|low, --view first|between|nearest or shares from 0 to 1');
   process.exit(2);
 }
 const seed = config.seed;
@@ -58,6 +60,16 @@ const span = (list, of) => {
 const words = (s) => (s ? `${s[0]} to ${s[2]} (middle ${s[1]})` : 'none');
 
 const MAKES = ['full', 'mid', 'thin', 'card'];
+// The bytes of a picture of four bytes a place with every smaller size under it, down to one place.
+const pictureBytes = (w, h) => {
+  let sum = 0;
+  for (;;) {
+    sum += w * h * 4;
+    if (w === 1 && h === 1) return sum;
+    w = Math.max(1, w >> 1);
+    h = Math.max(1, h >> 1);
+  }
+};
 const report = await withModules(async (load) => {
   const B = await load('/src/scenes/blockout.ts');
   const T = await load('/src/scenes/trees.ts');
@@ -66,6 +78,7 @@ const report = await withModules(async (load) => {
   const L = await load('/src/core/lookSettings.ts');
   const P = await load('/src/world/rooms/plan.ts');
   const V = await load('/src/world/rooms/living.ts');
+  const W = await load('/src/world/tree/twig.ts');
   const kept = ['fraser', 'room', 'lights', ...L.LOOK_WITH_ALL];
   const setWords = (on) => {
     for (const w of kept) L.setLook(w, true);
@@ -105,7 +118,7 @@ const report = await withModules(async (load) => {
   const makeOf = (l) => (l === Z.LEVEL_FULL ? 'full' : l === Z.LEVEL_MID ? 'mid' : l === Z.LEVEL_THIN ? 'thin' : l === Z.LEVEL_CARD ? 'card' : null);
   const out = [];
   for (const name of views) {
-    const c = B.viewCamera(feet * 0.3048, { tilt: 0, closer: CLOSER[name] }, { width, height });
+    const c = B.viewCamera(feet * 0.3048, { tilt: 0, closer: closerOf(name) }, { width, height });
     const cam = new THREE.PerspectiveCamera(c.fov, width / height, 0.05, 100);
     cam.position.set(...c.position);
     cam.lookAt(...c.target);
@@ -141,7 +154,7 @@ const report = await withModules(async (load) => {
         const o = i * N;
         const half = list[o + 6] / 2;
         const d = Math.max(0.02, Math.hypot(list[o] + list[o + 3] * half - c.position[0], list[o + 1] + list[o + 4] * half - c.position[1], list[o + 2] + list[o + 5] * half - c.position[2]));
-        by[make].push({ d, long: half * 2 });
+        by[make].push({ d, long: half * 2, hidden: makeOf(ask[i]) === 'card' });
         const a = makeOf(ask[i]);
         if (a) asked[a] += 1;
         if (got[i] !== ask[i]) under += 1;
@@ -149,7 +162,7 @@ const report = await withModules(async (load) => {
       return { by, asked, under };
     };
     const dots = (metres) => (t) => (metres * px) / t.d;
-    const makes = (s, across, each) => {
+    const makes = (s, across, each, along = F.card.picture.along) => {
       const drawn = { full: s.by.full.length, mid: s.by.mid.length, thin: s.by.thin.length, card: s.by.card.length };
       return {
         asked: s.asked,
@@ -158,7 +171,16 @@ const report = await withModules(async (load) => {
         triangles: each ? Math.round(MAKES.reduce((sum, m) => sum + drawn[m] * each[m], 0)) : undefined,
         needleDots: { full: span(s.by.full, dots(F.needleWidth)), mid: span(s.by.mid, dots(F.needleWidth)), thin: span(s.by.thin, dots(F.needleWidth)), card: span(s.by.card, dots(F.needleWidth)) },
         cardDotAcross: span(s.by.card, dots((2 * F.card.half) / across)),
-        cardDotAlong: span(s.by.card, (t) => ((t.long / F.card.picture.along) * px) / t.d),
+        cardDotAlong: span(s.by.card, (t) => ((t.long / along) * px) / t.d),
+        // The far cards whose dot across covers more than one screen dot, and more than two.
+        cardsOverOneDot: s.by.card.filter((t) => ((2 * F.card.half) / across) * px / t.d > 1).length,
+        cardsOverTwoDots: s.by.card.filter((t) => ((2 * F.card.half) / across) * px / t.d > 2).length,
+        cardsOverFourDots: s.by.card.filter((t) => ((2 * F.card.half) / across) * px / t.d > 4).length,
+        cardsAlongOverTwoDots: s.by.card.filter((t) => ((t.long / along) * px) / t.d > 2).length,
+        cardsAlongOverFourDots: s.by.card.filter((t) => ((t.long / along) * px) / t.d > 4).length,
+        // Of those, the ones the rule itself makes cards: behind more crown than the settings' hiddenPast, or too small.
+        cardsOverTwoDotsByRule: s.by.card.filter((t) => t.hidden && ((2 * F.card.half) / across) * px / t.d > 2).length,
+        cardsOverOneDotByRule: s.by.card.filter((t) => t.hidden && ((2 * F.card.half) / across) * px / t.d > 1).length,
         metres: span([...s.by.full, ...s.by.mid, ...s.by.thin, ...s.by.card], (t) => t.d),
       };
     };
@@ -169,8 +191,10 @@ const report = await withModules(async (load) => {
       const greenGot = levelsOf(greens, greenCount, { clip }, [1e9, 1e9], true, true);
       const greenAsk = levelsOf(greens, greenCount, { clip }, [1e9, 1e9], true, false);
       if (level === 'low') for (let i = 0; i < greenCount; i += 1) if (greenGot[i] !== Z.LEVEL_NONE) greenGot[i] = Z.LEVEL_CARD;
+      // The look word finecard: the fir's combed picture has so many larger sizes above its own.
+      const up = W.cardFinerSizes();
       setWords(false);
-      return { firGot, greenGot, fir: read(twigs, count, firGot, firAsk), green: read(greens, greenCount, greenGot, greenAsk) };
+      return { up, firGot, greenGot, fir: read(twigs, count, firGot, firAsk), green: read(greens, greenCount, greenGot, greenAsk) };
     };
     const off = sitting(false);
     const now = extra.length > 0 ? sitting(true) : off;
@@ -186,7 +210,8 @@ const report = await withModules(async (load) => {
       }
       return { shoots: all, ...list };
     };
-    const firAcross = L.lookOn('comb') ? F.comb.across : F.card.picture.across;
+    const firBase = L.lookOn('comb') ? F.comb.across : F.card.picture.across;
+    const firAcross = firBase << now.up;
     const all = MAKES.flatMap((m) => now.fir.by[m]);
     const real = [...now.fir.by.full, ...now.fir.by.mid, ...now.fir.by.thin];
     out.push({
@@ -197,13 +222,18 @@ const report = await withModules(async (load) => {
       detail: +detail.toFixed(4),
       words: extra,
       view: name,
-      lens: { at: c.position.map((v) => +v.toFixed(3)), fov: +c.fov.toFixed(3), dotsAMetreAtOneMetre: +px.toFixed(1) },
+      lens: { at: c.position.map((v) => +v.toFixed(3)), metres: +Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]).toFixed(2), fov: +c.fov.toFixed(3), dotsAMetreAtOneMetre: +px.toFixed(1) },
+      // Inside these distances from the lens one dot of the fir's far shoot covers more than one screen dot, and more than two.
+      cardDotOver: { one: +(((2 * F.card.half) / firAcross) * px).toFixed(2), two: +((((2 * F.card.half) / firAcross) * px) / 2).toFixed(2) },
       perShoot: per,
+      // The places across one view of the fir's far shoot's largest picture, and the bytes its two pictures hold with all their sizes.
+      cardPlacesAcross: firAcross,
+      cardPictureBytes: pictureBytes(F.card.picture.along << now.up, firAcross * 2) * 2,
       budget: config.levels[level].maxTriangles,
       // The fir's far shoot is combed where the word comb is on; the greens keep the kept picture (decision (293)).
-      fir: { shoots: count, ...makes(now.fir, firAcross, per) },
+      fir: { shoots: count, ...makes(now.fir, firAcross, per, F.card.picture.along << now.up) },
       greens: { shoots: greenCount, ...makes(now.green, F.card.picture.across, null) },
-      without: extra.length > 0 ? { fir: makes(off.fir, firAcross, per), greens: makes(off.green, F.card.picture.across, null), firMoved: moved(off.firGot, now.firGot, count), greensMoved: moved(off.greenGot, now.greenGot, greenCount) } : undefined,
+      without: extra.length > 0 ? { fir: makes(off.fir, firBase << off.up, per, F.card.picture.along << off.up), greens: makes(off.green, F.card.picture.across, null), firMoved: moved(off.firGot, now.firGot, count), greensMoved: moved(off.greenGot, now.greenGot, greenCount) } : undefined,
       steps: {
         needle: span(all, dots(F.needleWidth)),
         thinNeedleAsDrawn: span(now.fir.by.thin, dots(F.needleWidth * F.thin.widen)),
@@ -229,9 +259,9 @@ else {
       console.log(`    drawn  ${counts(s.drawn)}; under their ask ${s.underTheirAsk}${s.triangles === undefined ? '' : `; triangles ${s.triangles} of the level's ${r.budget}`}`);
       if (was) console.log(`    without the words: drawn ${counts(was.drawn)}${was.triangles === undefined ? '' : `; triangles ${was.triangles}`}`);
       console.log(`    a needle, dots: full ${words(s.needleDots.full)}; lighter ${words(s.needleDots.mid)}; thin ${words(s.needleDots.thin)}; card ${words(s.needleDots.card)}`);
-      console.log(`    a dot of the far shoot's picture: across ${words(s.cardDotAcross)}; along ${words(s.cardDotAlong)}`);
+      console.log(`    a dot of the far shoot's picture: across ${words(s.cardDotAcross)}; along ${words(s.cardDotAlong)}; cards whose dot passes 1 screen dot ${s.cardsOverOneDot}, 2 dots ${s.cardsOverTwoDots}`);
     };
-    console.log(`${r.window[0]}x${r.window[1]} at ratio ${r.ratio} (${r.rows} rows), ${r.level}, the ${r.view} view${r.words.length ? `, with ${r.words.join(',')}` : ''}: the lens at ${r.lens.at.join(', ')}, ${r.lens.dotsAMetreAtOneMetre} dots a metre at one metre`);
+    console.log(`${r.window[0]}x${r.window[1]} at ratio ${r.ratio} (${r.rows} rows), ${r.level}, the ${r.view} view${r.words.length ? `, with ${r.words.join(',')}` : ''}: the lens ${r.lens.metres} m from the point it looks at, at ${r.lens.at.join(', ')}, ${r.lens.dotsAMetreAtOneMetre} dots a metre at one metre; a far shoot's dot passes 1 screen dot inside ${r.cardDotOver.one} m and 2 inside ${r.cardDotOver.two} m`);
     line('the fir', r.fir, r.without?.fir);
     line('the mantel greens', r.greens, r.without?.greens);
     if (r.without) {

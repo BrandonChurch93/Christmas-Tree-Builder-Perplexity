@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -1306,6 +1306,20 @@ export const lookSettings = {
      * of dots cuts the cover as without the word, and the two cuts pass into one another over one size.
      */
     comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
+    /**
+     * The far shoot's picture from near (the look word `finecard`, a trial and off: decision (630), point 3 (b)).
+     * It works only with the word `comb` on. The comb's largest picture has 64 places across a card 0.044 m wide:
+     * a place is 0.69 mm, and inside 1.2 m of a lens of 2160 rows it covers more than two screen dots (at the
+     * nearest view there, 10,312 of the 14,401 shoots in the picture, the widest 4.5 dots). With the word the
+     * picture has `sizes` larger sizes above its own, each twice the one under it along and across and traced
+     * from the same needles at their true width, all of them: a place of the largest is 0.17 mm, and no far shoot's
+     * place covers two screen dots at any view of a picture up to 2160 rows (the widest 1.23).
+     * The sizes that stood are the sizes that stand, to the byte, each `sizes` places lower in the row of sizes:
+     * a shoot whose place took half a screen dot or less reads the very places it read. No shoot changes its
+     * make, so no triangle and no draw call is added; the two pictures hold 5.0 megabytes more (2,621,440 bytes
+     * each), and the tracing of them is paid once where the fir is built.
+     */
+    fineCard: { sizes: 2 },
     /**
      * The far shoot's stroke as a share of the picture (the look word `bold`, a trial and off: decision (548),
      * points 5 and 6). It works only with the word `comb` on.
