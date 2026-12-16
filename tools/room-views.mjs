@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { openCapture, savePng, root } from './lib/browser.mjs';
 import { VIEWS as LOOK_VIEWS, staleDist } from './look-views.mjs';
 import { withModules } from './lib/load-ts.mjs';
+import { keptWords } from './ui-review-lib.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -182,6 +183,12 @@ if (process.argv[1] && process.argv[1].endsWith('room-views.mjs')) {
   const level = arg('level', null);
   if (level && !['high', 'medium', 'low'].includes(level)) throw new Error(`room:views: no level named ${level}`);
   const cap = await openCapture(level ? { mode: 'live', query: `level=${level}&scene=blockout&look=${look}${programsWord}` } : { query: `format=preview&scene=blockout&look=${look}${programsWord}` });
+  // The live page is opened by a look word, and by a programs word where one is asked. A release build closes both
+  // on every page but the capture page (src/app/doors.ts) and goes to a visitor's page, which draws the release's
+  // own of each: the views would then show another room than the one asked for, and say nothing. So the tool
+  // reads the address the page stands at and stops with one line where a word is gone (./ui-review-lib.mjs).
+  // The capture page keeps both, in every build.
+  if (level) await keptWords(cap, { look: null, ...(programs ? { roomPrograms: null } : {}) });
   try {
     for (const view of VIEWS) {
       if (only && !only.includes(view.id)) continue;
