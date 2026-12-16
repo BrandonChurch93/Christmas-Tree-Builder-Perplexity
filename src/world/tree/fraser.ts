@@ -2347,6 +2347,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   let key = '';
   // What the lists were sorted by, less the picture's edge, where the frame's own picture sorted them last: see `needlesSort`.
   let stood: string | null = null;
+  // The rows of the picture last sorted for, and whether the makes of the paint that only a rest draws are made.
+  let rowsSeen = 0;
+  let restMade = false;
   let detail = 1;
   const twigletAsked = lookOn('twiglet');
   const bold = lookOn('bold') && lookOn('comb');
@@ -2402,6 +2405,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const sort = (renderer: THREE.WebGLRenderer, camera: THREE.Camera): void => {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
+    rowsSeen = height;
     inverse.copy(drawer.matrixWorld).invert();
     eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse);
     const px = (height * camera.projectionMatrix.elements[5]!) / 2;
@@ -2644,6 +2648,23 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       b.mesh.matrixWorld.copy(drawer.matrixWorld);
       // The pair's paint where the word's needles stand in this picture; the shoot's own paint elsewhere.
       (renderer as THREE.WebGLRenderer).renderBufferDirect(camera, scene, b.geometry, b.paired && study ? (b.easing && nearEase.value < 1 ? b.easing : b.paired) : b.material, b.mesh, null as never);
+    }
+    // The makes of the paint that only a rest draws (the pair's and the eased stop's) are made with the others
+    // (decision (769), point 3a): in the first picture of the frame's own where the needles may stand, each is
+    // drawn once with no shoot. Its paint is made there, at the opening, and not at the first stop; no triangle
+    // is drawn and no draw is counted by it.
+    if (!restMade && farCounts && camera.userData.frameOwn === true && thinStudyOf(crown, detail, rowsSeen, undefined, 'kept') !== null) {
+      restMade = true;
+      for (const b of batches) {
+        for (const paint of [b.paired, b.easing]) {
+          if (!paint) continue;
+          const shoots = b.geometry.instanceCount;
+          b.geometry.instanceCount = 0;
+          b.mesh.matrixWorld.copy(drawer.matrixWorld);
+          (renderer as THREE.WebGLRenderer).renderBufferDirect(camera, scene, b.geometry, paint, b.mesh, null as never);
+          b.geometry.instanceCount = shoots;
+        }
+      }
     }
   };
 

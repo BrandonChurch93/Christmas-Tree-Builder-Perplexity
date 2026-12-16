@@ -44,6 +44,9 @@ import { makeTwig } from '../src/world/tree/twig';
 const F = lookSettings.fraser;
 const N = F.needlesFar;
 
+// The kept list as it stood before the pair and the eased stop joined it (decision (769), point 3). A fir is made
+// here with this list and the words a test names, so that each test says which of the needles' words it stands on.
+const BEFORE = LOOK_WITH_ALL.filter((word) => word !== 'needlespair' && word !== 'needlesease');
 const pageClock = needlesEaseClock.now;
 afterEach(() => {
   sampleShare.value = 0;
@@ -68,7 +71,7 @@ const count = (word: string, ...more: string[]): View => {
  * sample's; `move` a frame of one sample; `kept` a frame the capture marks, of one sample or two.
  */
 const harness = (words: readonly string[], rows = 2160) => {
-  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, ...words] as const) setLook(word as never, true);
+  for (const word of ['fraser', 'room', 'lights', ...BEFORE, ...words] as const) setLook(word as never, true);
   const tree = growTree('fraser', 7.5, config.seed);
   const built = buildFraserTwigs(tree, config.seed);
   built.mesh.updateMatrixWorld(true);
@@ -82,6 +85,9 @@ const harness = (words: readonly string[], rows = 2160) => {
   // The eased stop's own make of the paint: the shoots drawn in it and the share it was told.
   let easedShoots = 0;
   let easedShare: number | null = null;
+  // The makes of the paint drawn with no shoot (the makes a rest alone draws, made at the opening: decision (769),
+  // point 3a), since the fir was made. The renderer draws nothing and counts nothing for such a draw.
+  const premade: string[] = [];
   const renderer = {
     info,
     getRenderTarget: () => null,
@@ -90,6 +96,10 @@ const harness = (words: readonly string[], rows = 2160) => {
     getContextAttributes: () => ({ antialias: false }),
     render: () => undefined,
     renderBufferDirect: (_c: unknown, _s: unknown, geometry: THREE.InstancedBufferGeometry, material: THREE.ShaderMaterial) => {
+      if (geometry.instanceCount === 0) {
+        premade.push(Object.keys(material.defines ?? {}).join('+'));
+        return;
+      }
       if (material.defines?.CARD !== undefined) cards += geometry.instanceCount;
       else needled += geometry.instanceCount;
       if (material.defines?.NEARLAMP !== undefined) lamped += geometry.instanceCount;
@@ -184,6 +194,7 @@ const harness = (words: readonly string[], rows = 2160) => {
     rides,
     before: (): number => before,
     ended: (): number => ended,
+    premade: (): string[] => premade.slice(),
     dispose: (): void => built.dispose(),
   };
 };
@@ -461,7 +472,7 @@ describe('the body by the pixel of the word needlesfar (decision (730), point 3 
   it('the drawing takes the rule on the thin make with this word\'s body alone, and reckons as the page does', () => {
     interface Drawn { define: boolean; told: THREE.Vector4 | undefined; corners: boolean }
     const drawnOf = (words: readonly string[]): Drawn[] => {
-      for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, ...words] as const) setLook(word as never, true);
+      for (const word of ['fraser', 'room', 'lights', ...BEFORE, ...words] as const) setLook(word as never, true);
       const built = buildFraserTwigs(growTree('fraser', 7.5, config.seed), config.seed);
       built.mesh.updateMatrixWorld(true);
       const out: Drawn[] = [];
@@ -507,14 +518,19 @@ describe('the body by the pixel of the word needlesfar (decision (730), point 3 
 });
 
 describe('the cap by hand, the rest and the pair of the word needlesfar (decision (747), points 2 to 4)', () => {
-  it('the pair\'s word is a trial word that is off and stands outside the word all', () => {
+  it('the pair\'s word is a trial word that is off by itself and the thirty-first under the word all (decision (769), point 3)', () => {
     expect(LOOK_TRIALS).toContain('needlespair');
     expect(LOOK_KEPT).not.toContain('needlespair');
-    expect(LOOK_WITH_ALL).not.toContain('needlespair');
-    lookFromAddress('?look=all');
     expect(lookOn('needlespair')).toBe(false);
-    lookFromAddress('?look=all,needlespair');
+    expect(LOOK_WITH_ALL.indexOf('needlespair')).toBe(30);
+    // The words it is made of stay outside the word all: the pair alone is kept.
+    expect(LOOK_WITH_ALL).not.toContain('needlesfar');
+    expect(LOOK_WITH_ALL).not.toContain('nearlamp');
+    lookFromAddress('?look=all');
     expect([lookOn('needlespair'), lookOn('needlesfar'), lookOn('nearlamp')]).toEqual([true, false, false]);
+    setLook('needlespair', false);
+    lookFromAddress('?look=all,-needlespair');
+    expect(lookOn('needlespair')).toBe(false);
   });
 
   it('a kept frame after any frame draws what it draws on a fir made new, and neither reads the count nor leaves one', () => {
@@ -621,21 +637,21 @@ describe('the stop eased, behind the word needlesease', () => {
   const E = F.needlesEase;
   const WHOLE = FIRST + 2 * N.most * EXTRA;
 
-  it('is a trial word that is off and stands outside the word all, and stands only with the needles\' word (decision (758), point 4)', () => {
+  it('is a trial word that is off by itself and the thirty-second under the word all, and stands only with the needles\' word (decisions (758), point 4, and (769), point 3)', () => {
     expect(LOOK_TRIALS).toContain('needlesease');
     expect(LOOK_KEPT).not.toContain('needlesease');
-    expect(LOOK_WITH_ALL).not.toContain('needlesease');
+    expect(LOOK_WITH_ALL.indexOf('needlesease')).toBe(31);
     expect(lookOn('needlesease')).toBe(false);
     lookFromAddress('?look=all');
-    expect(lookOn('needlesease')).toBe(false);
-    lookFromAddress('?look=all,needlesease');
-    expect([lookOn('needlesease'), needlesEaseOn()]).toEqual([true, false]);
-    setLook('needlesease', false);
-    lookFromAddress('?look=all,needlespair');
-    expect([lookOn('needlesease'), needlesEaseOn()]).toEqual([false, false]);
-    lookFromAddress('?look=all,needlespair,needlesease');
     expect([lookOn('needlesease'), needlesEaseOn(), lookOn('needlespair')]).toEqual([true, true, true]);
-    setLook('needlespair', false);
+    for (const word of ['needlespair', 'needlesease'] as const) setLook(word, false);
+    // The stop's word without the needles' word acts on nothing.
+    lookFromAddress('?look=all,-needlespair');
+    expect([lookOn('needlesease'), needlesEaseOn()]).toEqual([true, false]);
+    for (const word of ['needlespair', 'needlesease'] as const) setLook(word, false);
+    lookFromAddress('?look=all,-needlesease');
+    expect([lookOn('needlesease'), needlesEaseOn(), lookOn('needlespair')]).toEqual([false, false, true]);
+    for (const word of ['needlespair', 'needlesease'] as const) setLook(word, false);
     lookFromAddress('?look=all,needlesfar,needlesease');
     expect(needlesEaseOn()).toBe(true);
     lookFromAddress('');
@@ -987,4 +1003,65 @@ describe('the sort once a resting frame (decision (769), point 2)', () => {
       h.dispose();
     }
   }, 240000);
+});
+
+describe('the makes a rest alone draws are made at the opening (decision (769), point 3a)', () => {
+  it('in the first own picture where the needles may stand each is drawn once with no shoot, and the frame is the fir as it rides', () => {
+    const h = harness(['needlespair', 'needlesease']);
+    try {
+      // A picture that is not the frame's own makes nothing.
+      h.camera.userData.frameOwn = false;
+      h.move(1);
+      expect(h.premade()).toEqual([]);
+      // The first own picture, a moving one: the pair's make and the eased stop's, with no shoot; the frame's
+      // shoots are the fir's as it rides.
+      h.camera.userData.frameOwn = true;
+      expect(h.move(FIRST)).toBe(h.rides());
+      const made = h.premade();
+      expect(made.length).toBeGreaterThan(0);
+      expect(made.length % 2).toBe(0);
+      for (const make of made) expect(make).toContain('NEARLAMP');
+      expect(made.filter((make) => make.includes('NEAR_EASE')).length).toBe(made.length / 2);
+      // Once: no frame after it makes them again, moving, at rest or kept.
+      h.move(FIRST);
+      h.rest(FIRST);
+      h.kept();
+      expect(h.premade()).toEqual(made);
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it('the pair alone makes its one make; under the rows and without the needles\' word nothing is made', () => {
+    const pair = harness(['needlespair']);
+    try {
+      pair.move(FIRST);
+      expect(pair.premade().length).toBeGreaterThan(0);
+      for (const make of pair.premade()) {
+        expect(make).toContain('NEARLAMP');
+        expect(make).not.toContain('NEAR_EASE');
+      }
+    } finally {
+      pair.dispose();
+    }
+    const low = harness(['needlespair', 'needlesease'], N.rows - 1);
+    try {
+      low.move(FIRST);
+      low.rest(FIRST);
+      expect(low.premade()).toEqual([]);
+    } finally {
+      low.dispose();
+    }
+    // (A harness sets words on and none off: the two are taken off by hand for the fir without them.)
+    setLook('needlespair', false);
+    setLook('needlesease', false);
+    const none = harness([]);
+    try {
+      none.move(FIRST);
+      none.rest(FIRST);
+      expect(none.premade()).toEqual([]);
+    } finally {
+      none.dispose();
+    }
+  }, 120000);
 });

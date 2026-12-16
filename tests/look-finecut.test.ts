@@ -102,7 +102,7 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
     expect(LOOK_TRIALS).toContain('finecut');
     expect(LOOK_KEPT).not.toContain('finecut');
     expect(LOOK_WITH_ALL).toContain('finecut');
-    expect(LOOK_WITH_ALL).toHaveLength(30);
+    expect(LOOK_WITH_ALL).toHaveLength(32);
     expect(LOOK_WITH_ALL[28]).toBe('finecut');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
     lookFromAddress('?look=fraser,room,lights');

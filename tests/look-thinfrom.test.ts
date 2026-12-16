@@ -19,10 +19,12 @@ interface Makes { full: number; mid: number; thin: number; card: number }
 interface View { view: string; rows: number; fir: { drawn: Makes }; greens: { drawn: Makes }; without: { fir: { drawn: Makes }; firMoved: Record<string, number>; greensMoved: Record<string, number> } }
 // The tool counts with the kept list, where the word now stands: it is asked with the word taken off (-thinfrom),
 // and what it tells is turned round here, so that `without` is the count with the word off as before.
+// The count is of a moving frame (--moving), the fir as it rides: at rest in 1,800 rows and more the kept list
+// draws the far cards as real needles (needlespair, decision (769), point 3) and this word's line is not seen.
 const turned = (moved: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(moved).map(([k, n]) => [k === 'shoots' ? k : k.split(' to ').reverse().join(' to '), n]));
 const count = (...more: string[]): View[] => {
   const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
-  const run = spawnSync(process.execPath, [tool, ...more, '--words', '-thinfrom', '--json'], { encoding: 'utf8' });
+  const run = spawnSync(process.execPath, [tool, ...more, '--words', '-thinfrom', '--moving', '--json'], { encoding: 'utf8' });
   expect(run.status, run.stderr).toBe(0);
   return (JSON.parse(run.stdout) as View[]).map((v) => ({ ...v, fir: v.without.fir, without: { fir: v.fir, firMoved: turned(v.without.firMoved), greensMoved: turned(v.without.greensMoved) } }));
 };

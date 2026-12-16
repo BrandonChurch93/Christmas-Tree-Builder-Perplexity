@@ -20,9 +20,12 @@ afterEach(() => {
 
 interface Makes { full: number; mid: number; thin: number; card: number }
 interface View { view: string; rows: number; study: boolean; fir: { drawn: Makes }; without: { fir: { drawn: Makes }; greensMoved: Record<string, number> } }
+// The counts are of a moving frame (--moving): `without` is the kept list's fir as it rides. At rest in 1,800 rows
+// and more the kept list draws its own needles (needlespair, decision (769), point 3); the study's words are not
+// told a frame and stand as they did.
 const count = (word: string, ...more: string[]): View => {
   const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
-  const run = spawnSync(process.execPath, [tool, ...more, '--view', 'first', '--words', word, '--json'], { encoding: 'utf8' });
+  const run = spawnSync(process.execPath, [tool, ...more, '--view', 'first', '--words', word, '--moving', '--json'], { encoding: 'utf8' });
   expect(run.status, run.stderr).toBe(0);
   return (JSON.parse(run.stdout) as View[])[0]!;
 };
@@ -31,7 +34,7 @@ const PX = 1000;
 const lensAt = (dots: number): number => (F.needleWidth * PX) / dots;
 const countAt = (word: string, views: string, ...more: string[]): View[] => {
   const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
-  const run = spawnSync(process.execPath, [tool, ...more, '--view', views, '--words', word, '--json'], { encoding: 'utf8' });
+  const run = spawnSync(process.execPath, [tool, ...more, '--view', views, '--words', word, '--moving', '--json'], { encoding: 'utf8' });
   expect(run.status, run.stderr).toBe(0);
   return JSON.parse(run.stdout) as View[];
 };
@@ -90,8 +93,8 @@ describe('real needles on a large picture stand behind the words thinall and thi
     // The gate: the page gives the height of the picture it draws, the tool the rows it reckons for the window.
     expect(page).toContain("study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told, farCounts ? farFrame : 'rest');");
     expect(page).toContain('const height = target ? target.height : renderer.getDrawingBufferSize(size).y;');
-    expect(tool).toContain('Z.thinStudyOf(fir, detail, rows, farCount)');
-    expect(tool).toContain('const told = Z.thinStudyOf(true, detail, rows, farCount);');
+    expect(tool).toContain('Z.thinStudyOf(fir, detail, rows, farCount, farFrame)');
+    expect(tool).toContain('const told = Z.thinStudyOf(true, detail, rows, farCount, farFrame);');
     expect(tool.match(/thinStudyOf\(/g)).toHaveLength(2);
     // The lens: the page's own (ownCamera), by the same functions in the same order, with the dressing's reach.
     // The fault this holds off: the tool framed a tree with no dressing, and its lens stood 22 mm farther off.

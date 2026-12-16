@@ -104,8 +104,10 @@ describe('the far shoot from near stands behind the word finecard', () => {
     interface View { rows: number; level: string; cardPlacesAcross: number; cardPictureBytes: number; fir: Side; without: { fir: Side; firMoved: { shoots: number }; greensMoved: { shoots: number } } }
     // The tool counts with the kept list, where the word now stands: asked plainly it tells the count with the word,
     // and asked with the word taken off (-finecard) the count without it and the shoots that change their make.
+    // The count is of a moving frame (--moving), where the far cards are the most: at rest in this picture the kept
+    // list draws thousands of them as real needles (needlespair, decision (769), point 3).
     const ask = (...words: string[]): View[] => {
-      const run = spawnSync(process.execPath, [tool, '--view', 'first,nearest', ...words, '--json'], { encoding: 'utf8' });
+      const run = spawnSync(process.execPath, [tool, '--view', 'first,nearest', ...words, '--moving', '--json'], { encoding: 'utf8' });
       expect(run.status, run.stderr).toBe(0);
       return JSON.parse(run.stdout) as View[];
     };

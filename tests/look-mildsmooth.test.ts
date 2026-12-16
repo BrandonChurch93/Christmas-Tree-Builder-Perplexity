@@ -47,7 +47,7 @@ describe('the look word mildsmooth: a milder smoothing of the one-sample frame (
   it('is a trial, off by itself, on under all, and left out by -mildsmooth', () => {
     expect(LOOK_TRIALS).toContain('mildsmooth');
     expect(LOOK_KEPT).not.toContain('mildsmooth');
-    expect(LOOK_WITH_ALL).toHaveLength(30);
+    expect(LOOK_WITH_ALL).toHaveLength(32);
     expect(LOOK_WITH_ALL[29]).toBe('mildsmooth');
     expect(lookOn('mildsmooth')).toBe(false);
     lookFromAddress('?look=fraser,room,lights');

@@ -99,8 +99,13 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * (lookSettings.smooth.mild), AT HIGH ALONE: under the word all it acts only where the level's detail is at least
  * lookSettings.smooth.mildOffBelow, so Medium and Low are smoothed as they were until they are measured. Asked by
  * its own name (?look=all,mildsmooth) it acts at every level. A page is asked without it by ?look=all,-mildsmooth.
+ * The thirty-first and the thirty-second, by decision (769), point 3: `needlespair` and `needlesease`, real needles
+ * with the near lamp's paint where far cards stand, and the stop eased (lookSettings.fraser.needlesFar and
+ * needlesEase), AT HIGH ALONE, IN A PICTURE OF 1,800 ROWS OR MORE, AT REST: a moving frame, Medium, Low and a
+ * phone draw the fir as it rides, to the byte. A kept frame (a film frame, a visitor's kept picture) of that size
+ * takes the needles whole at once, its cap by hand. A page is asked without them by ?look=all,-needlespair,-needlesease.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1855,7 +1860,8 @@ export const lookSettings = {
      * the fir as it rides: a turn has the bytes it has without the word. The fir is not told a frame's samples
      * before its second: it reads the frame before, so the first frame of a move still carries the needles, and
      * the first frame of a rest takes them at its second sample.
-     * THE PAIR (decision (747), point 4), the look word `needlespair` (a trial, off, outside all): this word and
+     * THE PAIR (decision (747), point 4), the look word `needlespair` (kept under the word all: decision (769),
+     * point 3): this word and
      * the word `nearlamp` as one, the near lamp's rule on the thin make only where and when this word's needles
      * stand. Under the gate, and in a frame of one sample, the pair draws the fir as it rides.
      */
@@ -1872,7 +1878,8 @@ export const lookSettings = {
       fresh: 0.05,
     },
     /**
-     * The stop eased (the look word `needlesease`, a trial, off, outside the word all: decision (758), point 4).
+     * The stop eased (the look word `needlesease`, kept under the word all: decisions (758), point 4, and (769),
+     * points 1 and 3).
      * With the word `needlesfar` at rest only, every shoot under the cap took its needles in the one frame where
      * the view came to rest. With this word they come in shoot by shoot over `ms` milliseconds by the clock from
      * the rest's first frame: each shoot has a fixed number from 0 to 1 by its place in the fir's list, scattered
