@@ -7,6 +7,12 @@
 // over the tenth of the crop's dots where that step is largest, divided by the crop's own span of light (its 5th to
 // its 95th hundredth), in linear light; 1 is an edge that crosses the whole span in one dot, 0.25 one that takes four.
 //
+// BESIDE IT, BY WEIGHT (decision (651), point 5): the same steps, each counted by the square of its own size (the sum
+// of the steps cubed over the sum of the steps squared, over the same span), so that dots with no step count for
+// nothing and one hard edge reads 1 in a crop of any width. Both readings print. With them prints the SHARE OF EDGE:
+// the share of the crop's dots that carry an edge, where A STEP COUNTS AS AN EDGE WHEN IT IS AT LEAST A TENTH OF THE
+// CROP'S SPAN (an edge spread over more than ten dots is no edge by this count).
+//
 // LIKE SCALE: a crop of ours and the approved crop beside it are both brought, by the mean of the dots that fall in
 // each new dot, to the same count of dots across (the smaller of the two; neither is ever enlarged, since an
 // enlarged picture is soft by its making). `ours`, `approved` and `ours over approved` are read at that scale.
@@ -17,6 +23,12 @@
 // of it the mean takes in dots with no step: ONE hard edge alone reads 0.10 in a crop 100 dots across and 0.025 in one
 // 400 across, not 1. `ours over approved` is fair only where both crops hold a like share of edge. An edge on the slant
 // steps both ways at once and reads up to 1.41.
+// SPECKS READ AS HARD BY WEIGHT (tried by --selftest): one hard speck in a soft ramp of 4,000 dots lifts the reading
+// by weight from 0.011 to 0.46 and the tenth from 0.011 to 0.016; its share of edge is 3 dots. The two readings fail
+// in opposite ways, which is why both print.
+// THE FLOOR IS IN LINEAR LIGHT: a grain of one or two steps of 255 never passes it (the widest, 253 to 255, spans
+// 0.018), one of three steps at the top does and reads 1.41 and 1.20; hard stripes in the dark (display 10 and 40,
+// span 0.018) do not pass it and are told as `flat` though the eye sees them.
 //
 // THE TWO SIDES. rest: the page opened with still=4, the picture read once #app says 4 samples three frames running
 // (the most a resting High page asks, src/app/rest.ts). turn: the page opened with still=1, which holds every frame
@@ -59,6 +71,7 @@ const approvedDir = join(root, 'references', 'approved');
 const VIEWS = { first: { closer: 0 }, near: { closer: 1 } };
 const SIDES = { rest: 4, turn: 1 };
 const FLAT = 0.02;
+const EDGE = 0.1;
 
 // ---------------------------------------------------------------- the picture's arithmetic (no browser)
 
@@ -108,8 +121,12 @@ export function broughtTo(crop, w) {
   }
   return { w, h, light: out };
 }
-/** The measure of the tool's head: null for a crop with no span of light, or one too small to hold an edge. */
-export function edgeSharpness(crop) {
+/**
+ * The three readings of a crop, or null for a crop with no span of light or one too small to hold an edge:
+ * tenth (the measure of the tool's head), weight (each step counted by its own square) and share (of the crop's dots
+ * that carry an edge, a step of at least EDGE of the span).
+ */
+export function readingsOf(crop) {
   if (crop.w < 8 || crop.h < 8) return null;
   const sorted = Float64Array.from(crop.light).sort();
   const span = sorted[Math.floor(0.95 * (sorted.length - 1))] - sorted[Math.floor(0.05 * (sorted.length - 1))];
@@ -125,7 +142,18 @@ export function edgeSharpness(crop) {
   const from = Math.floor(0.9 * steps.length);
   let sum = 0;
   for (let i = from; i < steps.length; i += 1) sum += steps[i];
-  return sum / (steps.length - from) / span;
+  let squares = 0, cubes = 0, edges = 0;
+  for (let i = 0; i < steps.length; i += 1) {
+    const v = steps[i];
+    squares += v * v;
+    cubes += v * v * v;
+    if (v >= EDGE * span) edges += 1;
+  }
+  return { tenth: sum / (steps.length - from) / span, weight: squares > 0 ? cubes / squares / span : 0, share: edges / steps.length };
+}
+/** The measure of the tool's head alone: null for a crop with no span of light, or one too small to hold an edge. */
+export function edgeSharpness(crop) {
+  return readingsOf(crop)?.tenth ?? null;
 }
 /** An RGBA picture as a PNG file's bytes (8 bits, colour with alpha, no filter). */
 export function encodePng({ width, height, data }) {
@@ -298,7 +326,8 @@ function table() {
       const ours = decodePng(readFileSync(png));
       console.log(`\n${view} view, ${side === 'rest' ? 'at rest' : 'while the tree turns (a one-sample frame)'}: ${ours.width} by ${ours.height}, drawn with ${said.samples} sample(s)`);
       console.log(`  drawn at: ${said.review ? `level ${said.review.level}, canvas ${said.review.canvas}, ratio ${said.review.ratio} (the review line)` : `no review line; canvas ${said.canvas?.join('x')}, window ${said.window.join('x')}, device ratio ${said.devicePixelRatio}, level asked ${said.level}`}`);
-      console.log(`  ${'unit'.padEnd(26)} ${'native'.padStart(7)} ${'ours'.padStart(7)} ${'approved'.padStart(9)} ${'ours/appr'.padStart(10)}  dots across (ours, approved, like)  the approved picture`);
+      console.log(`  each crop three readings: by the tenth, by weight, the share of its dots that carry an edge (a step of at least a tenth of its span); native is ours at the screen's own dots`);
+      console.log(`  ${'unit'.padEnd(18)} ${'native'.padEnd(17)} | ${'ours, like scale'.padEnd(17)} | ${'approved, like'.padEnd(17)} | ${'ours over approved'} | dots across (ours, approved, like)  the approved picture`);
       const strips = [];
       for (const [unit, u] of Object.entries(spec.units)) {
         const box = u.ours ?? boxByRule(unit, said);
@@ -309,9 +338,11 @@ function table() {
         const refAt = ref ? dotsOf(u.box, ref.width, ref.height) : null;
         const theirs = ref ? lightOf(ref, refAt) : null;
         const like = theirs ? Math.min(mine.w, theirs.w) : mine.w;
-        const a = edgeSharpness(broughtTo(mine, like)), b = theirs ? edgeSharpness(broughtTo(theirs, like)) : null;
-        const native = edgeSharpness(mine);
-        console.log(`  ${unit.padEnd(26)} ${(native === null ? ' flat' : num(native)).padStart(7)} ${num(a).padStart(7)} ${num(b).padStart(9)} ${(a !== null && b ? (a / b).toFixed(2) : '  -  ').padStart(10)}  ${mine.w}, ${theirs ? theirs.w : '-'}, ${like}`.padEnd(100) + ` ${u.approved ?? 'none'}${u.ours ? '' : ' (our box by rule)'}`);
+        const a = readingsOf(broughtTo(mine, like)), b = theirs ? readingsOf(broughtTo(theirs, like)) : null;
+        const native = readingsOf(mine);
+        const three = (r) => (r ? `${num(r.tenth)} ${num(r.weight)} ${num(r.share)}` : ' flat    -     -  ');
+        const over = (k) => (a && b && b[k] > 0 ? (a[k] / b[k]).toFixed(2) : ' -  ');
+        console.log(`  ${unit.padEnd(18)} ${three(native)} | ${three(a)} | ${theirs ? three(b) : '  -     -     -  '} | ${over('tenth').padStart(5)} ${over('weight').padStart(5)} | ${mine.w}, ${theirs ? theirs.w : '-'}, ${like}`.padEnd(112) + ` ${u.approved ?? 'none'}${u.ours ? '' : ' (our box by rule)'}`);
         strips.push({ unit, at, ref, refAt });
       }
       // The sheet: each crop of ours at the screen's own dots (its first 640 by 360 at the most), the approved crop under it.
@@ -331,24 +362,54 @@ function table() {
 
 /** A made-up crop of light, 40 rows: `at(x, y)` gives each dot's light. */
 const madeUp = (w, at, h = 40) => ({ w, h, light: Float64Array.from({ length: w * h }, (_, i) => at(i % w, Math.floor(i / w))) });
-/** Each answer was reckoned before the first run (out/work/film/NOTES.md, Dec 15); null is a crop told as `flat`. */
+/** A made-up grey picture in display values (0 to 255), read as the table reads a take: through lightOf. */
+const madeUpGrey = (w, at, h = 40) => {
+  const data = Buffer.alloc(w * h * 4, 255);
+  for (let i = 0; i < w * h; i += 1) data.fill(at(i % w, Math.floor(i / w)), i * 4, i * 4 + 3);
+  return lightOf({ width: w, height: h, data }, { x: 0, y: 0, w, h });
+};
+/** Chance that is the same at every run (mulberry32): a whole number from 0 to n - 1 for each call. */
+const chance = (seed) => {
+  let a = seed >>> 0;
+  return (n) => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
+  };
+};
+/**
+ * Each answer was reckoned before the first run (out/work/film/NOTES.md, Dec 15): [tenth, weight, share], or null for
+ * a crop told as `flat`; `within` is how near a reading must come where chance makes the crop (else a billionth).
+ */
 function selftest() {
   const soft = [0, 0, 0.25, 0.5, 0.75, 1, 1, 0.75, 0.5, 0.25];
+  const mid = chance(1), top = chance(2), three = chance(3);
+  const speck = (x, y) => (x === 50 && y === 20 ? 1 : x / 99);
   const rows = [
-    ['hard stripes, 5 dots wide, 100 across', madeUp(100, (x) => (x % 10 < 5 ? 0 : 1)), 1],
-    ['the same stripes, each edge over four dots', madeUp(100, (x) => soft[x % 10]), 0.25],
+    ['hard stripes, 5 dots wide, 100 across', madeUp(100, (x) => (x % 10 < 5 ? 0 : 1)), [1, 1, 19 / 99]],
+    ['the same stripes, each edge over four dots', madeUp(100, (x) => soft[x % 10]), [0.25, 0.25, 79 / 99]],
     ['a flat crop', madeUp(100, () => 0.5), null],
-    ['ONE hard edge, 100 across', madeUp(100, (x) => (x < 50 ? 0 : 1)), 39 / 387],
-    ['ONE hard edge, 400 across', madeUp(400, (x) => (x < 200 ? 0 : 1)), 39 / 1557],
-    ['hard stripes on the slant, 5 dots wide', madeUp(100, (x, y) => ((x + y) % 10 < 5 ? 0 : 1)), Math.SQRT2],
+    ['ONE hard edge, 100 across', madeUp(100, (x) => (x < 50 ? 0 : 1)), [39 / 387, 1, 1 / 99]],
+    ['ONE hard edge, 400 across', madeUp(400, (x) => (x < 200 ? 0 : 1)), [39 / 1557, 1, 1 / 399]],
+    ['hard stripes on the slant, 5 dots wide', madeUp(100, (x, y) => ((x + y) % 10 < 5 ? 0 : 1)), [Math.SQRT2, Math.SQRT2, 772 / 3861]],
+    ['flat, grain of 1 or 2 steps of 255, at 128', madeUpGrey(100, () => 128 + mid(3)), null],
+    ['flat, grain of 1 or 2 steps of 255, at 253', madeUpGrey(100, () => 253 + top(3)), null],
+    ['flat, grain of 3 steps at the top (252, 255)', madeUpGrey(100, () => (three(2) ? 255 : 252)), [Math.SQRT2, 1.207, 0.75], 0.03],
+    ['a soft ramp over 100 dots, alone', madeUp(100, (x) => x / 99), [1 / 90, 1 / 90, 0]],
+    ['the soft ramp with ONE hard speck', madeUp(100, speck), [0.015663, 0.464624, 3 / 3861], 1e-6],
+    ['hard stripes in the dark, display 10 and 40', madeUpGrey(100, (x) => (x % 10 < 5 ? 10 : 40)), null],
   ];
+  const said = (v) => (v === null ? 'flat (no number)'.padEnd(20) : v.map((n) => n.toFixed(4)).join(' ').padEnd(20));
   let wrong = 0;
-  for (const [name, crop, reckoned] of rows) {
-    const got = edgeSharpness(crop);
-    const same = got === null || reckoned === null ? got === reckoned : Math.abs(got - reckoned) < 1e-9;
+  console.log(`  ${'the made-up crop'.padEnd(46)} ${'reads: tenth weight share'.padEnd(26)} ${'reckoned'.padEnd(20)}`);
+  for (const [name, crop, reckoned, within = 1e-9] of rows) {
+    const r = readingsOf(crop);
+    const got = r ? [r.tenth, r.weight, r.share] : null;
+    const same = got === null || reckoned === null ? got === reckoned : got.every((v, i) => Math.abs(v - reckoned[i]) <= (i === 0 && within > 1e-6 ? 1e-9 : within));
     if (!same) wrong += 1;
-    const said = (v) => (v === null ? 'flat (no number)' : v.toFixed(4));
-    console.log(`  ${name.padEnd(46)} reads ${said(got).padEnd(18)} reckoned ${said(reckoned).padEnd(18)} ${same ? 'as reckoned' : 'NOT AS RECKONED'}`);
+    console.log(`  ${name.padEnd(46)} ${said(got).padEnd(26)} ${said(reckoned)} ${same ? 'as reckoned' : 'NOT AS RECKONED'}${within > 1e-6 ? ` (weight and share within ${within})` : ''}`);
   }
   console.log(wrong ? `sharp-4k selftest: RED, ${wrong} of ${rows.length} not as reckoned` : `sharp-4k selftest: green, ${rows.length} of ${rows.length} as reckoned`);
   process.exitCode = wrong ? 1 : 0;
