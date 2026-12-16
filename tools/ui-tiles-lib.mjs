@@ -166,3 +166,52 @@ export function tintFit(rows, overHex) {
   }
   return best ? { p: best.p, q: best.q, miss: Math.round(best.miss * 1000) / 1000, worst: Math.round(best.worst * 1000) / 1000 } : null;
 }
+
+// THE GARLAND'S SMALL PARTS (tools/ui-tiles.mjs --garland, the word --small-parts). Where the string's far turn
+// shows between the needles, the cut-out holds loose bits of bead beside the string. They differ from the bare tree
+// as much as the string does, so no threshold clears them; what tells them from the string is that they are small
+// and joined to nothing.
+
+/** A dot belongs to a part where its cover is over this. */
+export const PART_FLOOR = 0.1;
+
+/** A part of fewer dots than this is dropped, when the word is given (512 dots a side; the string's two parts hold thousands). */
+export const PART_UNDER = 1000;
+
+/**
+ * Clears, in place, every joined part of `cover` (side by side dots, a row after a row) that holds fewer than
+ * `under` dots. Dots are joined by a side, not by a corner; a dot at `floor` or under belongs to no part and is
+ * left as it is. With `under` at 0 or less nothing is touched. Tells how many parts stood, how many were dropped
+ * and how many dots went with them. The function names nothing outside itself, so that its own text can be sent
+ * to the tool's page.
+ */
+export function dropSmallParts(cover, side, under, floor = 0.1) {
+  const told = { parts: 0, dropped: 0, dots: 0 };
+  if (!(under > 0)) return told;
+  const n = side * side;
+  const seen = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  const part = new Int32Array(n);
+  for (let start = 0; start < n; start += 1) {
+    if (seen[start] || !(cover[start] > floor)) continue;
+    let top = 0;
+    let size = 0;
+    stack[top++] = start;
+    seen[start] = 1;
+    while (top > 0) {
+      const p = stack[--top];
+      part[size++] = p;
+      const x = p % side;
+      if (x > 0 && !seen[p - 1] && cover[p - 1] > floor) { seen[p - 1] = 1; stack[top++] = p - 1; }
+      if (x < side - 1 && !seen[p + 1] && cover[p + 1] > floor) { seen[p + 1] = 1; stack[top++] = p + 1; }
+      if (p >= side && !seen[p - side] && cover[p - side] > floor) { seen[p - side] = 1; stack[top++] = p - side; }
+      if (p < n - side && !seen[p + side] && cover[p + side] > floor) { seen[p + side] = 1; stack[top++] = p + side; }
+    }
+    told.parts += 1;
+    if (size >= under) continue;
+    told.dropped += 1;
+    told.dots += size;
+    for (let k = 0; k < size; k += 1) cover[part[k]] = 0;
+  }
+  return told;
+}

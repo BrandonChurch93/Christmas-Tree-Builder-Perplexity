@@ -93,7 +93,10 @@
 //                                       garlands.json; each still is written as it comes, and the same line
 //                                       called again takes only what is missing. --again takes no still: it makes the WebP anew from the two
 //                                       PNG of the taking on a bare page (--low, --high, --reach, --share, --keep:
-//                                       the cut).
+//                                       the cut). --small-parts, off unless given: every joined part of the cover
+//                                       under --under dots (1000) is dropped before the closing, so loose bits of
+//                                       the string's far turn seen between the needles leave the picture. The
+//                                       file's bytes change with it: both takings are then made anew.
 //   node tools/ui-tiles.mjs --garland-enter <name> <name>   no browser: the two takings set side by side; the same
 //                                       to the byte, the file goes into public/assets/tiles and its row into
 //                                       GARLAND_TILES. Then the list is read against the folder as --list reads it.
@@ -671,7 +674,11 @@ if (process.argv.includes('--garland') || process.argv.includes('--garland-enter
   const HIGH = Number(word('--high', '30'));
   const REACH = Number(word('--reach', '3'));
   const SHARE = Number(word('--share', '0.8'));
-  const cut = ([withUrl, withoutUrl, side, px, low, high, reach, share, box]) => (async () => {
+  // THE SMALL PARTS, off unless --small-parts is given: a joined part of the cover under UNDER dots is dropped
+  // before the closing (tools/ui-tiles-lib.mjs, dropSmallParts). The rule's own text goes to the page with the cut.
+  const { dropSmallParts, PART_FLOOR, PART_UNDER } = await import('./ui-tiles-lib.mjs');
+  const UNDER = process.argv.includes('--small-parts') ? Number(word('--under', String(PART_UNDER))) : 0;
+  const cut = ([withUrl, withoutUrl, side, px, low, high, reach, share, box, under, floor, partsText]) => (async () => {
     const dotsOf = async (url) => {
       const img = new Image();
       img.src = url;
@@ -694,6 +701,7 @@ if (process.argv.includes('--garland') || process.argv.includes('--garland-enter
       const y = (p - x) / side;
       cover[p] = x < box[0] || y < box[1] || x >= box[2] || y >= box[3] ? 0 : Math.min(1, Math.max(0, (d - low) / (high - low)));
     }
+    const parts = under > 0 ? new Function(`return (${partsText})`)()(cover, side, under, floor) : null;
     // The cover closed over `reach` dots: the greatest within reach, then the least of those within reach, by rows
     // and by columns. It fills a gap inside a bead and adds nothing outside the string's own outline.
     const pass = (from, pick, start) => {
@@ -726,7 +734,7 @@ if (process.argv.includes('--garland') || process.argv.includes('--garland-enter
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
     g.drawImage(big, 0, 0, px, px);
-    return { webp: small.toDataURL('image/webp', 0.9), dots, box: [x0, y0, x1, y1] };
+    return { webp: small.toDataURL('image/webp', 0.9), dots, box: [x0, y0, x1, y1], parts };
   })();
   const t0 = Date.now();
   const el = () => (Date.now() - t0) / 1000;
@@ -789,7 +797,7 @@ if (process.argv.includes('--garland') || process.argv.includes('--garland-enter
         check(`${garland}: two pictures of the one view, with the string and with none`, meta.with.hash !== meta.without.hash && meta.with.samples === meta.without.samples, `${S} px square, ${meta.with.samples} samples, ${meta.with.seconds} and ${meta.without.seconds} s`);
       }
       if (!existsSync(`${stem}.with.png`) || !existsSync(`${stem}.without.png`)) { check(`${garland}: its two pictures stand in ${name}`, false, 'take them first, without --again'); continue; }
-      const got = await page.evaluate(cut, [pngUrl(`${stem}.with.png`), pngUrl(`${stem}.without.png`), S, PX, LOW, HIGH, REACH, SHARE, keep]);
+      const got = await page.evaluate(cut, [pngUrl(`${stem}.with.png`), pngUrl(`${stem}.without.png`), S, PX, LOW, HIGH, REACH, SHARE, keep, UNDER, PART_FLOOR, dropSmallParts.toString()]);
       const webp = bytesOf(got.webp);
       const isWebp = String(got.webp).startsWith('data:image/webp;base64,');
       check(`${garland}: the browser gave a WebP`, isWebp);
@@ -797,7 +805,8 @@ if (process.argv.includes('--garland') || process.argv.includes('--garland-enter
       const file = garlandName(garland, webp);
       if (told?.file && told.file !== file && existsSync(join(folder, told.file))) rmSync(join(folder, told.file));
       writeFileSync(join(folder, file), webp);
-      const row = { ...(told ?? { garland }), file, px: PX, bytes: webp.length, cut: { low: LOW, high: HIGH, reach: REACH, share: SHARE, keep } };
+      const row = { ...(told ?? { garland }), file, px: PX, bytes: webp.length, cut: { low: LOW, high: HIGH, reach: REACH, share: SHARE, keep, ...(UNDER > 0 ? { under: UNDER } : {}) } };
+      if (got.parts) console.log(`       ${garland}: small parts dropped: ${got.parts.dropped} of ${got.parts.parts} parts, ${got.parts.dots} dots (each under ${UNDER})`);
       record.rows = [...record.rows.filter((r) => r.garland !== garland), row];
       writeFileSync(join(folder, 'garlands.json'), `${JSON.stringify(record, null, 1)}\n`);
       const [x0, y0, x1, y1] = got.box;
