@@ -80,11 +80,14 @@ export function stepNamed(word: string, steps: readonly string[]): string | null
  * nothing is drawn. A step the catalogue does not have is a fault of the cut, and is said out loud rather than drawn
  * as something else.
  */
-export function filmShown(ui: FilmUiState | null, steps: readonly string[]): FilmShown {
+export function filmShown(ui: FilmUiState | null, steps: readonly string[], wholeSteps?: readonly string[]): FilmShown {
   if (!ui) return NOTHING;
   if (ui.pressedFor !== null && ui.pressedFor > 0) return NOTHING;
   if (ui.step !== null) {
     const step = stepNamed(ui.step, steps);
+    // A step the panel's list has dropped and the whole catalogue has (the Themes step under the release list,
+    // decision (791)): no panel is drawn and the shot does not break. A step neither has is still a fault of the cut.
+    if (!step && wholeSteps && stepNamed(ui.step, wholeSteps)) return NOTHING;
     if (!step) throw new Error(`film interface: shot ${ui.shot} opens the step "${ui.step}", which the catalogue does not have`);
     const tagged = ui.picked !== null && step.toLowerCase().includes('ornament');
     const tag = tagged && ui.picked ? { words: ui.picked.words, at: typeof ui.picked.at === 'number' ? ui.picked.at : null, share: share(ui.picked.ageSeconds, TAG_IN) } : null;
@@ -194,6 +197,8 @@ export function filmFit(width: number, height: number): { scale: number; left: n
 
 export interface FilmHost {
   config: Config;
+  /** The steps of the whole catalogue, where `config` holds a list cut from it: a step it has and the list has not draws no panel. */
+  wholeSteps?: readonly string[];
   /** Where a hang point is in the page, in CSS pixels (the scene's place), or null. */
   place?(at: number): { x: number; y: number; r: number } | null;
   /** The hang point the scene has selected, when the film does not name one with the pick. */
@@ -252,7 +257,7 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     });
 
   return async (frame) => {
-    const shown = filmShown(frame.ui, cat.steps);
+    const shown = filmShown(frame.ui, cat.steps, host.wholeSteps);
     if (shown.shows === 'nothing') {
       // Hidden, and taking no pixel. Nothing is mounted for a film with no interface shot.
       if (ui) ui.root.style.display = 'none';
