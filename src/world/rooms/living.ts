@@ -2926,6 +2926,8 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
   const bakedSet = bakedLight(ruled);
   const lightAt = bakedSet.sheet;
+  // The far half's level is the mean of the set the room reads, so it changes with the set.
+  const farLevel = set.windowNearer.on ? set.beyond.levelNear : set.beyond.level;
   // The mantel's candles: four along its top, each flame over its own wax.
   const mantelBox = plan.boxes.find((b) => b.name === 'mantel');
   // The hewn beam's marks, constants of the room's text (the settings' mantel.hewn): the checks, the two knots
@@ -3389,7 +3391,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     uWallFall: wallFall,
     uLampFillFront: { value: new THREE.Vector2(set.baked.fillDark.front, set.baked.fillDark.frontAt) },
     uFar: { value: new THREE.Vector2(set.beyond.from, set.beyond.ease) },
-    uFarLevel: { value: [v3(set.beyond.level.fire), v3(set.beyond.level.tree), v3(set.beyond.level.lamps), v3(set.beyond.level.window)] },
+    uFarLevel: { value: [v3(farLevel.fire), v3(farLevel.tree), v3(farLevel.lamps), v3(farLevel.window)] },
     uCeilingTakes: { value: new THREE.Vector4(set.baked.ceiling.tree, set.baked.ceiling.pivot, set.baked.ceiling.power, set.baked.ceiling.window) },
     uLampFillTint: { value: v3(set.baked.fillDark.tint) },
     uBreast: { value: new THREE.Vector4(breastAt.x, breastAt.y, hearthFront, slabTop) },

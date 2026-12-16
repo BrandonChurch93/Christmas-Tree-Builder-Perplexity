@@ -6,17 +6,18 @@ import { ROOM_PLANS } from '../src/world/rooms/plan';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 import { broadDrawn, clothDrawn, planDrawn } from '../src/world/rooms/windowDrawn';
 
-// The drape past the window hung broader over the glass (curtain.broad), behind a word that is off: a private
-// drawing first. The opening and the panes are the plan's and stay; the bake and the light sheet keep the drapes
+// The drape past the window hung broader over the glass (curtain.broad), behind a word: a private drawing first,
+// on since Decision (813). The opening and the panes are the plan's and stay; the bake and the light sheet keep the drapes
 // of the rule, so the word moves no baked file.
 describe('the drape past the window, hung broader behind a word', () => {
   const plan = ROOM_PLANS.living!;
   const c = roomSettings.living.curtain;
   const win = plan.openings.find((o) => o.name === 'window')!;
 
-  it('is off, and off the drawn drapes are the drapes of the rule', () => {
-    expect(c.broad.on).toBe(false);
-    expect(drapesDrawn(plan, c, c.broad)).toEqual(drapesOf(plan, c));
+  it('is on since Decision (813), and set off the drawn drapes are the drapes of the rule', () => {
+    // The word was off while the drawing was private; sheet 675 was taken and it is the room's own state now.
+    expect(c.broad.on).toBe(true);
+    expect(drapesDrawn(plan, c, c.broad)).not.toEqual(drapesOf(plan, c));
     expect(drapesDrawn(plan, c, { ...c.broad, on: false })).toEqual(drapesOf(plan, c));
   });
 

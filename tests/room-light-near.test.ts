@@ -1,6 +1,8 @@
 // The living room's second bake (b24, Decision (795) point 6): the room as drawn with the window nearer the tree,
 // the window moved and both drapes as drawn. It lies beside the first bake. With the window's word off the room
-// reads the first as it always did and no file of the first is moved; with the word on it reads the second.
+// reads the first as it always did and no file of the first is moved; with the word on it reads the second. The word
+// is on since Decision (813).
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -10,7 +12,7 @@ import { drapesDrawn } from '../src/world/rooms/drapes';
 import { LIGHT_REGIONS, SHEET_GAP, lightKey, lightSheet } from '../src/world/rooms/lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_LIGHT_SIZE, LIVING_TREE_ROUND } from '../src/world/rooms/livingLight';
 import { LIVING_LIGHT_NEAR, LIVING_LIGHT_NEAR_KEY, LIVING_LIGHT_NEAR_SIZE, LIVING_TREE_ROUND_NEAR } from '../src/world/rooms/livingLightNear';
-import { bakedLight, drapeRoundShare } from '../src/world/rooms/living';
+import { bakedLight, buildLivingRoom, drapeRoundShare } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 import { broadDrawn, clothDrawn, planDrawn } from '../src/world/rooms/windowDrawn';
 
@@ -37,13 +39,25 @@ describe('the living room\'s second bake, beside the first', () => {
     expect(sha('src/world/rooms/livingLight.ts')).toBe('e80c1aa437ede0e230068ebd9a98720881cc601fb255dda2ce12ce90f67372c4');
   });
 
-  it('is not read with the word off: the room takes the sheet, the key and the files of the rule', () => {
-    expect(set.windowNearer.on).toBe(false);
-    const read = bakedLight(plan);
-    expect(read.fits).toBe(true);
-    expect(read.files).toBe(LIVING_LIGHT);
-    expect(read.sheet).toEqual(lightSheet(plan));
-    expect(drapeRoundShare()).toBe(LIVING_TREE_ROUND['drape 2 face'] / LIVING_TREE_ROUND['drape 1 face']);
+  it('is read with the word on, as it stands since Decision (813); set off, the room takes the sheet, the key and the files of the rule', () => {
+    // The word was off until sheet 675 was taken. It is the room's own state now and can be set off again.
+    expect(set.windowNearer.on).toBe(true);
+    const near = bakedLight(plan);
+    expect(near.fits).toBe(true);
+    expect(near.files).toBe(LIVING_LIGHT_NEAR);
+    expect(near.sheet).toEqual(lightSheet(drawn, cloth, broad));
+    expect(drapeRoundShare()).toBe(LIVING_TREE_ROUND_NEAR['drape 2 face'] / LIVING_TREE_ROUND_NEAR['drape 1 face']);
+    const word = set.windowNearer as { on: boolean };
+    word.on = false;
+    try {
+      const read = bakedLight(plan);
+      expect(read.fits).toBe(true);
+      expect(read.files).toBe(LIVING_LIGHT);
+      expect(read.sheet).toEqual(lightSheet(plan));
+      expect(drapeRoundShare()).toBe(LIVING_TREE_ROUND['drape 2 face'] / LIVING_TREE_ROUND['drape 1 face']);
+    } finally {
+      word.on = true;
+    }
     // The room's own text names the second set in one place only, behind the word.
     const text = readFileSync(join(root, 'src', 'world', 'rooms', 'living.ts'), 'utf8');
     expect(text.split('LIVING_LIGHT_NEAR_KEY').length - 1).toBe(2);
@@ -106,9 +120,36 @@ describe('the living room\'s second bake, beside the first', () => {
       expect(face.at[2], face.name).toBeCloseTo(d.from, 9);
       expect(face.u[2], face.name).toBeCloseTo(d.to - d.from, 9);
     }
-    // The third word off is the sheet of the rule, whatever the cloth's settings say.
-    expect(lightSheet(plan, set.curtain, set.curtain.broad)).toEqual(first);
-    expect(lightKey(plan, set.curtain, set.curtain.broad)).toBe(lightKey(plan));
+    // The third word off is the sheet of the rule, whatever the cloth's settings say. (Until Decision (813) the
+    // settings' own broad word was off and was handed in as it stood; it is on now, so it is handed in set off.)
+    const off = { ...set.curtain.broad, on: false };
+    expect(lightSheet(plan, set.curtain, off)).toEqual(first);
+    expect(lightKey(plan, set.curtain, off)).toBe(lightKey(plan));
+    expect(lightSheet(plan, set.curtain)).toEqual(first);
+  });
+
+  it('draws the cloth of the room as drawn over it: eleven folds, and the second drape\'s share of the rest light from the second set', () => {
+    // The rule's room hangs 10 folds (tests/room-light.test.ts, the words set off). As drawn the first drape is
+    // six folds of the plain width and the broader drape five of its own.
+    const hung = drapesDrawn(drawn, cloth, broad);
+    const folds = hung.map((d, i) => Math.max(2, Math.round((d.to - d.from) / (i === 1 ? broad.fold : cloth.fold))));
+    expect(folds).toEqual([6, 5]);
+    const F = cloth.folds;
+    const rows = F.rows + (F.head.on ? 2 : 0);
+    const room = buildLivingRoom(plan);
+    const drapes = room.group.getObjectByName('drapes (stand-in)') as THREE.Mesh;
+    expect(drapes.geometry.getAttribute('position').count / 3).toBe((folds[0]! + folds[1]!) * F.steps * rows * 2);
+    expect(drapes.geometry.getAttribute('position').count / 3).toBe(2200);
+    const share = LIVING_TREE_ROUND_NEAR['drape 2 face'] / LIVING_TREE_ROUND_NEAR['drape 1 face'];
+    const shares: number[] = [];
+    room.group.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.ShaderMaterial | undefined;
+      const u = m?.uniforms?.uClothRound;
+      if (u && m!.uniforms.uKind?.value === 12) shares.push(u.value as number);
+    });
+    expect(shares.length).toBeGreaterThan(0);
+    for (const v of shares) expect(v).toBe(share);
+    room.dispose();
   });
 
   it('ships four sheets of its own names and size, and the two sets together stay inside the room\'s number', () => {

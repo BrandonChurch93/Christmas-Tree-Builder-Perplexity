@@ -119,6 +119,15 @@ export const roomSettings = {
         lamps: [1.93231, 1.45658, 0.96685] as Rgb,
         window: [0.10334, 0.09992, 0.09656] as Rgb,
       },
+      /** The same for the second set of sheets (livingLightNear.ts, bake b24), read when the window is drawn nearer
+       * the tree: the same wall, the same sum. The window's layer is 0.72 of the first set's, since the broad drape
+       * covers more of the glass; the others are within a part in 200 of it. */
+      levelNear: {
+        fire: [0.02033, 0.0188, 0.01726] as Rgb,
+        tree: [0.07948, 0.07618, 0.07] as Rgb,
+        lamps: [1.93866, 1.46079, 0.96918] as Rgb,
+        window: [0.07389, 0.07154, 0.06915] as Rgb,
+      },
     },
     /** The wall that closes the room behind every lens, seen only in the tree's mirror balls: a cased doorway with
      * a closed door, a skirting board, two framed pictures and a window of the room's own window's make, all one
@@ -652,10 +661,10 @@ export const roomSettings = {
      * then comes so far over the glass (the broader drape, curtain.broad, with this in place of its own over).
      * Why: at the hero lens, 1600 wide, the approved room's glass runs x 1218 to 1427 with the left drape on 1098 to
      * 1213 and the right from 1427 to the frame's edge; ours had the glass from 1267, 49 dots to the right. The
-     * numbers are read off the panes' bars at that lens. The plan itself, the bake and the light sheet keep the
-     * window of the rule: a private drawing first (Decision (783)), to be made one with the plan and a new bake if
-     * the word goes on. */
-    windowNearer: { on: false as boolean, by: 0.21, wideLeft: 0.363, overLeft: 0.111, overRight: 0.225 },
+     * numbers are read off the panes' bars at that lens. The plan itself keeps the window of the rule. On since
+     * Decision (813), taken on sheet 675: the room reads the second set of baked light, made of the room as drawn
+     * with this word on (bake b24, livingLightNear.ts). Set off, the room is the rule's again over the first set. */
+    windowNearer: { on: true as boolean, by: 0.21, wideLeft: 0.363, overLeft: 0.111, overRight: 0.225 },
     /** strandFollow: how far the room's share of the tree's light takes the lit strand's colour, behind a word that
      * is off (Decision (788), point 3: the film's light show on the fir, lamps out). follow: the power in place of
      * layers.tree.follow (0.3) while the word is on. Why 0.5: the least round power at which the plain wall beside
@@ -763,13 +772,16 @@ export const roomSettings = {
      * the glass running to x 1553). 0.435 m sets the cloth's free edge on x 1427 by the panes' bars read at that
      * lens. A private drawing first (Decision (779)): the bake knows the narrow drape, so the broader cloth reads
      * the baked light of the narrow one's face and edge, and the window's light on the boards and the wall is
-     * still baked through the glass the cloth now covers. To be made one at a new bake if the word goes on.
+     * still baked through the glass the cloth now covers. On since Decision (813). With windowNearer on, the drape
+     * is drawn broad by that word and comes over the glass by its overRight, and the second bake (b24) is of that
+     * very room; this word then changes nothing. With windowNearer off this word alone draws the broader drape
+     * over the first bake, as the private drawing did.
      * fold, crease: that drape's own folds (Decision (783) 8). fold: how wide one is, metres, in place of the plain
      * fold: the approved room's drape there shows 4 broad masses parted by 3 deep creases in its 173 dots at the
      * hero lens (creases at x 1489, 1521, 1545), where ours showed 6 narrow ridges; 0.113 m gives 5 folds to the
      * drape and a little over 4 inside the frame. crease: the power that narrows the crease between two faces all
      * the way down, the same that the head's pleats have under the band (head.crease); 1 is the plain wave. */
-    curtain: { broad: { on: false as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.94] as [number, number] }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
+    curtain: { broad: { on: true as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.94] as [number, number] }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {

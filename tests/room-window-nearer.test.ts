@@ -5,8 +5,8 @@ import { ROOM_PLANS, TREE_CLEARANCE } from '../src/world/rooms/plan';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 import { broadDrawn, clothDrawn, planDrawn } from '../src/world/rooms/windowDrawn';
 
-// The whole window drawn nearer the tree (windowNearer), behind a word that is off: a private drawing first
-// (Decision (783)). The plan itself and the first bake keep the window of the rule; with the word on the room reads
+// The whole window drawn nearer the tree (windowNearer), behind a word: a private drawing first (Decision (783)),
+// on since Decision (813). The plan itself and the first bake keep the window of the rule; with the word on the room reads
 // the second bake, of the room as drawn (Decision (795) point 6; tests/room-light-near.test.ts).
 describe('the window drawn nearer the tree behind a word', () => {
   const plan = ROOM_PLANS.living!;
@@ -15,11 +15,13 @@ describe('the window drawn nearer the tree behind a word', () => {
   const on = { ...near, on: true };
   const win = plan.openings.find((o) => o.name === 'window')!;
 
-  it('is off, and off the drawn plan, cloth and broader drape are the very ones of the rule', () => {
-    expect(near.on).toBe(false);
-    expect(planDrawn(plan, near)).toBe(plan);
-    expect(clothDrawn(c, near)).toBe(c);
-    expect(broadDrawn(c.broad, near)).toBe(c.broad);
+  it('is on since Decision (813), and set off the drawn plan, cloth and broader drape are the very ones of the rule', () => {
+    // The word was off while the drawing was private; sheet 675 was taken and it is the room's own state now.
+    expect(near.on).toBe(true);
+    const off = { ...near, on: false };
+    expect(planDrawn(plan, off)).toBe(plan);
+    expect(clothDrawn(c, off)).toBe(c);
+    expect(broadDrawn(c.broad, off)).toBe(c.broad);
   });
 
   it('on, the window alone stands so far nearer the wall\'s beginning, as wide and as high as it was', () => {

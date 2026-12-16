@@ -165,9 +165,16 @@ holds at 1.00 on the floor, the ceiling, the left wall, the breast and the slab,
 wall. The drapes: the first's face 1.43 (fire), 1.07 (window), 1.29 (the second lamp), 1.04 (tree); the second's
 face 0.97, 0.88, 0.55 (the second lamp), 1.91 (tree). The tree's light come round the room on the second drape's
 face is 0.587 of the first's (0.406 before), so the second drape's rest light rises by 1.45 with the word on.
-`beyond.level` was not written anew: it stays the first set's left wall, and with the word on the far half past the
-open front is then 1.39 times too bright in the window's layer against the second set's left wall (0.72). No surface
+At that head `beyond.level` was not written anew: it stayed the first set's left wall, and with the word on the far
+half past the open front was then 1.39 times too bright in the window's layer against the second set's left wall (0.72). No surface
 was refitted to this bake.
+
+The words are on since Decision (813), taken on sheet 675: `windowNearer` and `curtain.broad` are the room's own
+state and the page reads the second set with no word asked of it. Each can be set off again, and off the room is the
+rule's over the first set. The far half past the open front takes its level from the set the room reads: for the
+second set `beyond.levelNear` in roomSettings.ts, the mean of each near sheet over the left wall, summed as the first
+set's is (tests/room-beyond.test.ts holds both to their sheets). The window's layer there is 0.716 of the first
+set's; fire, tree and lamps are within a part in 250.
 
 Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
 is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to
