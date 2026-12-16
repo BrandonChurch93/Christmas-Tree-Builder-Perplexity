@@ -101,11 +101,12 @@ describe('the crisper edges', () => {
     material.dispose();
   });
 
-  it('are darker where today\'s are paler, never black, and narrower', () => {
+  // Decision (781), point 2: stronger and wider than the first pair; the pairs at -0.78 read as paint and are not kept.
+  it('are darker where today\'s are paler, never as dark as the pairs that read as paint, and at most twice as wide', () => {
     expect(P.edgeLight).toBeGreaterThan(0);
     expect(C.edgeLight).toBeLessThan(0);
-    expect(C.edgeLight).toBeGreaterThanOrEqual(-0.5);
+    expect(C.edgeLight).toBeGreaterThan(-0.78);
     expect(C.edgeWide).toBeGreaterThan(0);
-    expect(C.edgeWide).toBeLessThanOrEqual(P.edgeWide / 2);
+    expect(C.edgeWide).toBeLessThanOrEqual(P.edgeWide * 2);
   });
 });

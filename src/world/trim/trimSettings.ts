@@ -433,10 +433,16 @@ export const trimSettings = {
     /**
      * The trial of decision (773), point 3 (a), made only while its word is on (edgesCrisp above) and with the
      * cure: in place of the paper's edgeLight and edgeWide. Where the paper is drawn over a box's edge it is
-     * DARKER and not paler, and over a narrower reach, so an edge reads as a crisp dark line as S1e's do. The same
-     * text; two numbers alone. No box and no triangle is moved by it.
+     * DARKER and not paler, so an edge reads as a dark line as S1e's do. The same text; two numbers alone. No box
+     * and no triangle is moved by it.
+     * The pair by decision (781), point 2. MEASURED lit at the first view on the upright edge between the middle
+     * box's two faces, the line's least level over the mean of the faces beside it, and its breadth in dots at 2
+     * dots a dot: the first pair (-0.35 over 0.002 m) 0.77 and 2 dots; -0.60 over 0.008 m 0.48 and 4 dots;
+     * -0.78 over 0.008 m 0.28 and 5 dots; -0.78 over 0.012 m 0.27 and 7 dots. S1e's has about 0.31 and 8 dots,
+     * on the one edge where its paper laps. The two pairs at -0.78 read as a painted stripe on every edge of every
+     * box (with the lamps out 7 of 255); the pair kept is the strongest that did not.
      */
-    paperCrisp: { edgeLight: -0.35, edgeWide: 0.002 },
+    paperCrisp: { edgeLight: -0.6, edgeWide: 0.008 },
     /**
      * The trial of decision (773), point 3 (b), made only while its word is on (boxWarm above) and with the cure:
      * S1e's three boxes are not of one paper, its middle box is a warmer orange kraft beside two browner ones. So
