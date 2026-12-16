@@ -80,7 +80,7 @@ describe('the film timeline', () => {
   });
 
   it('lists every cue frame once, in order, and hands tools plain data', () => {
-    expect(tl.cueFrames.length).toBe(59);
+    expect(tl.cueFrames.length).toBe(60);
     expect([...tl.cueFrames].sort((a, b) => a - b)).toEqual(tl.cueFrames);
     for (const frame of Object.values(config.film.landmarks)) expect(tl.cueFrames).toContain(frame);
     const outline = filmOutline(tl);

@@ -36,10 +36,12 @@ describe('the light show in the cut', () => {
     }
   });
 
-  it('has 17 cues, each naming a colour and a motion of the release in the catalogue\'s own names', () => {
+  it('has 18 cues, each naming a colour and a motion of the release in the catalogue\'s own names', () => {
     const cues = show.flatMap((s) => s.cues);
-    expect(cues.length).toBe(17);
-    expect(show.map((s) => s.cues.length)).toEqual([4, 4, 1, 2, 2, 4]);
+    expect(cues.length).toBe(18);
+    expect(show.map((s) => s.cues.length)).toEqual([4, 4, 2, 2, 2, 4]);
+    // L3 changes its state on its half bar (the lead's decision (837) of Dec 16, point 3): the rainbow from Chase to Twinkle.
+    expect(shot('S15').cues.map((c) => [c.frame, showCue(c.do, cat).colour, showCue(c.do, cat).motion])).toEqual([[1440, 'multi', 'chase'], [1470, 'multi', 'twinkle']]);
     for (const c of cues) {
       const said = showCue(c.do, cat);
       expect(cat.lightColours.some((x) => x.id === said.colour), c.do).toBe(true);

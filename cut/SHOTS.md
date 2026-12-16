@@ -261,9 +261,10 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Framing: The first ball with its cap and hook right of centre, five or six bulbs of the strand round it. The ball stays at least 8 percent of the frame width from every edge.
 - Focus: On the ball. The bulbs behind are soft round discs.
 - Shows: Close: the colours pass bulb by bulb round a mirror ball and slide over its glass.
-- Light: The rainbow on Chase. Behind, the far bulbs are soft round discs that change colour as the band passes.
+- Light: The rainbow on Chase, then on Twinkle from the half bar. Behind, the far bulbs are soft round discs that change colour as the band passes.
 - Cues:
   - 25.1 (kick): Whip pan lands on the ball. Multicolor on Chase: the colours pass bulb by bulb and slide over the glass
+  - 25.3 (kick): Multicolor on Twinkle: the bulbs sparkle and the glitter and the glass answer them
 
 ## S16 · Light show, one bulb
 

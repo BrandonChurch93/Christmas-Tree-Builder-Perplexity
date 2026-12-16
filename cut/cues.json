@@ -305,6 +305,11 @@
      "at": "25.1",
      "do": "Whip pan lands on the ball. Multicolor on Chase: the colours pass bulb by bulb and slide over the glass",
      "expect": "kick"
+    },
+    {
+     "at": "25.3",
+     "do": "Multicolor on Twinkle: the bulbs sparkle and the glitter and the glass answer them",
+     "expect": "kick"
     }
    ]
   },

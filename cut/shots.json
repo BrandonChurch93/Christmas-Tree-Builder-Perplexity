@@ -798,13 +798,19 @@
    ],
    "shows": "Close: the colours pass bulb by bulb round a mirror ball and slide over its glass.",
    "ui": "",
-   "light": "The rainbow on Chase. Behind, the far bulbs are soft round discs that change colour as the band passes.",
+   "light": "The rainbow on Chase, then on Twinkle from the half bar. Behind, the far bulbs are soft round discs that change colour as the band passes.",
    "cues": [
     {
      "at": "25.1",
      "do": "Whip pan lands on the ball. Multicolor on Chase: the colours pass bulb by bulb and slide over the glass",
      "expect": "kick",
      "t": 48.0
+    },
+    {
+     "at": "25.3",
+     "do": "Multicolor on Twinkle: the bulbs sparkle and the glitter and the glass answer them",
+     "expect": "kick",
+     "t": 49.0
     }
    ],
    "t0": 48.0,
