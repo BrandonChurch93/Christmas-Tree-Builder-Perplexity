@@ -236,6 +236,7 @@ uniform vec3 uCutSee; // the share of what stands behind that a facet hides, wha
 uniform vec3 uCutRim; // from how far out the edge stands, the share of the room's light it gives, the share of the mirrored sky
 uniform vec4 uCutGlint; // a lamp's glint: times its light, at the most; a near bulb's: times its light, at the most
 uniform float uCutTurn; // how far a bead's cut is turned about its own line, 0 to 1 of a whole turn
+uniform float uCutSeam; // what the small bead between two big ones keeps of its light: the seam that tells bead from bead
 out vec4 colour;
 // Eased to its most: a weak light is taken whole, a strong one never over the most.
 float eased(float light, vec2 rule) {
@@ -302,7 +303,7 @@ void main() {
   vec3 hue = clamp(abs(fract(turn + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
   vec3 tint = mix(vec3(1.0), hue, vSeed.z < uSpeck.x ? uSpeck.y : 0.0);
   vec3 body = (around * uBody.x + filled) * ((uCutBody.x + uCutBody.y * turnedToEye) * (1.0 - rim)) * uCutCore + around * (uCutRim.y * rim);
-  colour = vec4(uGlass * tint * body + sky + glints * tint, cover);
+  colour = vec4((uGlass * tint * body + sky + glints * tint) * mix(1.0, uCutSeam, vOwn.w), cover);
 }`;
 
 /** The beads' material and what the scene sets on it. */
@@ -333,7 +334,8 @@ export function beadGlass(light: TrimLight): BeadGlass {
   const drawn = new THREE.Vector2(-1, 2);
   // The cut glass (decision (664), point 5), behind its word: off, no name and no number below is another than before.
   const cut = beadsCutOn();
-  const window = new THREE.Vector4(G.window.from[0]![0], G.window.from[0]![1], G.window.gain, G.window.most);
+  const first = cut ? G.cut.window[0]! : G.window.from[0]!;
+  const window = new THREE.Vector4(first[0], first[1], G.window.gain, G.window.most);
   const uniforms: Record<string, THREE.IUniform> = {
     ...light.uniforms,
     // The beads hang on the crown, not under it: the shade of the crown on the floor is not theirs.
@@ -375,6 +377,7 @@ export function beadGlass(light: TrimLight): BeadGlass {
     uniforms.uCutRim = { value: new THREE.Vector3(C.rim[0], C.rim[1], C.sky) };
     uniforms.uCutGlint = { value: new THREE.Vector4(C.lamp[0], C.lamp[1], C.bulb[0], C.bulb[1]) };
     uniforms.uCutTurn = { value: C.turn };
+    uniforms.uCutSeam = { value: C.seam };
   }
   // Laid over what is drawn before it (the light it gives is whole, the picture behind keeps what the bead does not hide);
   // the beads still write how far they stand, so a nearer bead hides a farther one and the lens knows them.
@@ -405,7 +408,9 @@ export function beadGlass(light: TrimLight): BeadGlass {
     },
     drawn,
     setShape(shape) {
-      window.set(G.window.from[shape]![0], G.window.from[shape]![1], G.window.gain, G.window.most);
+      // The cut glass has its own two cosines for each shape: a glint is one facet, and few facets carry one.
+      const from = cut ? G.cut.window[shape]! : G.window.from[shape]!;
+      window.set(from[0], from[1], G.window.gain, G.window.most);
     },
     setOwn(own) {
       uniforms.uFarOwn!.value = own ? 1 : 0;

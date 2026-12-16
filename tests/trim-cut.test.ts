@@ -84,13 +84,18 @@ describe('(c) on: the cut glass costs no triangle and no draw more', () => {
     const { real, material } = built(true);
     const G = trimSettings.beads.glass;
     const C = G.cut;
-    expect(cutNames(material)).toEqual(['uCutBody', 'uCutCore', 'uCutGlint', 'uCutRim', 'uCutSee', 'uCutTurn']);
+    expect(cutNames(material)).toEqual(['uCutBody', 'uCutCore', 'uCutGlint', 'uCutRim', 'uCutSeam', 'uCutSee', 'uCutTurn']);
     expect((material.uniforms.uCutBody!.value as THREE.Vector3).toArray()).toEqual([...C.body]);
     expect((material.uniforms.uCutCore!.value as THREE.Vector3).toArray()).toEqual([...C.core]);
     expect((material.uniforms.uCutSee!.value as THREE.Vector3).toArray()).toEqual([...C.see]);
     expect((material.uniforms.uCutRim!.value as THREE.Vector3).toArray()).toEqual([C.rim[0], C.rim[1], C.sky]);
     expect((material.uniforms.uCutGlint!.value as THREE.Vector4).toArray()).toEqual([...C.lamp, ...C.bulb]);
     expect(material.uniforms.uCutTurn!.value).toBe(C.turn);
+    expect(material.uniforms.uCutSeam!.value).toBe(C.seam);
+    // The window is the cut's own for the shape drawn, not the kept glass's.
+    const window = material.uniforms.uWindow!.value as THREE.Vector4;
+    expect([window.x, window.y]).toEqual([...C.window[0]!]);
+    expect(C.window.length).toBe(G.window.from.length);
     expect((material.uniforms.uFarAt!.value as THREE.Vector3).z).toBe(0);
     // A glint never comes to more than its most, which stands under the light that burns to white (3 before the curve).
     expect(C.lamp[1]).toBeLessThan(3);

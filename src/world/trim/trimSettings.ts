@@ -669,18 +669,24 @@ export const trimSettings = {
        * light at the bead, and what it comes to at the most, eased (most x (1 - exp(-gain x light / most))), so no
        * glint burns beside a bulb and each still follows the strand. `white`: how far a glint stands from its
        * light's colour toward white. `turn`: how far each bead's cut is turned about a line of its own, 0 to 1 of
-       * a whole turn, so that no two beads flash at the same place.
+       * a whole turn, so that no two beads flash at the same place. `seam`: what the small bead between two big
+       * ones keeps of its light, the darker seam that tells bead from bead. `window`: for each of the three
+       * shapes, the two cosines a facet's turn to a light's mirrored line eases between (as window.from has them
+       * for the kept glass): narrow, so that a bead carries a glint or two and not a glint on every facet.
+       * The numbers are those of trial L (out/work/trim/beads, December 16), seen at the first view and near.
        */
       cut: {
-        body: [0.03, 0.22, 5] as readonly [number, number, number],
+        body: [0.2, 0.5, 2.5] as readonly [number, number, number],
         core: [0.72, 0.82, 1] as Rgb,
-        see: [0.3, 0.35, 0.7] as readonly [number, number, number],
-        rim: [0.5, 0.25] as readonly [number, number],
+        see: [0.4, 0.3, 0.8] as readonly [number, number, number],
+        rim: [0.5, 0.6] as readonly [number, number],
         sky: 0.5,
-        lamp: [2, 1.6] as readonly [number, number],
-        bulb: [2, 1.6] as readonly [number, number],
+        lamp: [30, 2.3] as readonly [number, number],
+        bulb: [30, 2.3] as readonly [number, number],
         white: 0.7,
         turn: 1,
+        seam: 0.4,
+        window: [[0.978, 0.989], [0.975, 0.99], [0.975, 0.99]] as readonly (readonly [number, number])[],
       },
     },
   },
