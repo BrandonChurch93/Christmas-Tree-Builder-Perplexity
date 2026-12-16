@@ -14,6 +14,7 @@
 //         hair    as open, the lens a hair nearer (0.004 of the way in): the next frame for what comes and goes
 //         breath  as open, the lens a quarter of a hair nearer (0.001): a next frame that moves under one dot;
 //                 low: as open at Low; lowbreath, mediumbreath, phonebreath: that level's or window's breath
+//                 phonebreath2, phonebreath3: the phone two and three breaths in
 //   LOOK  the look words with a plus between them: all, all+lit
 //   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
 //
@@ -50,6 +51,9 @@ const VIEWS = {
   lowbreath: { window: [1440, 900], ratio: 2, level: 'low', design: {}, closer: 0.001 },
   mediumbreath: { window: [1440, 900], ratio: 2, level: 'medium', design: {}, closer: 0.001 },
   phonebreath: { window: [390, 844], ratio: 1.25, level: 'low', design: {}, closer: 0.001 },
+  // Two breaths more on the phone: its greens are few dots, and one step is too few points to call.
+  phonebreath2: { window: [390, 844], ratio: 1.25, level: 'low', design: {}, closer: 0.002 },
+  phonebreath3: { window: [390, 844], ratio: 1.25, level: 'low', design: {}, closer: 0.003 },
 };
 const LIMIT = 225;
 const END = 236;
