@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { roomPlan } from '../src/world/rooms/plan';
-import { buildLivingRoom } from '../src/world/rooms/living';
+import { buildLivingRoom, lampsAtEvening } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
 // The chimney's stones with their edge rounded (stone.rounded, Decisions (362) and (364)): a wall stone's front
@@ -48,9 +48,10 @@ describe('the stones\' rounded edge', () => {
     // Decision (549) moved this pin: the mortar's share of the room's light went from 0.7 to 0.8, and the word
     // got a bed and a mortar's colour of its own. Decision (722) 5 moved it again: the shade at a stone's foot
     // went from 0.4 to 0.2 by the approved's own shade line. Decision (729) 5 moved it once more: a shade of
-    // its own at a stone's foot (shade) and with it the mortar a fifth paler. The edge's shape (in, drop,
+    // its own at a stone's foot (shade) and with it the mortar a fifth paler. Decision (738) eased that shade
+    // with the lamps out (shade.out). The edge's shape (in, drop,
     // relief) is not moved.
-    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.348, 0.3, 0.258], shade: { deep: 0.22, over: 0.016 } });
+    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.348, 0.3, 0.258], shade: { deep: 0.22, over: 0.016, out: 0.85 } });
     expect(roomSettings.living.stone.bed).toBe(0.012);
     expect(roomSettings.living.stone.mortar).toEqual([0.196, 0.177, 0.156]);
     // What the word off goes back to is not moved.
@@ -169,14 +170,14 @@ describe('the stones\' rounded edge', () => {
 
   it('shades a wall stone\'s side down by the mortar by a constant of the room\'s text, and not with the word off (Decision (729) 5)', () => {
     const set = roomSettings.living.stone;
-    const told = (on: boolean): { words: string; text: string } => {
+    const told = (on: boolean): { words: string; ease: string; text: string } => {
       const was = word.on;
       word.on = on;
       try {
         const room = buildLivingRoom(plan);
         let material: THREE.ShaderMaterial | undefined;
         room.group.traverse((o) => { if (o.name === 'fieldstones') material = (o as THREE.Mesh).material as THREE.ShaderMaterial; });
-        const out = { words: String(material!.defines!.JOINT_SHADE), text: material!.fragmentShader };
+        const out = { words: String(material!.defines!.JOINT_SHADE), ease: String(material!.defines!.JOINT_EASE), text: material!.fragmentShader };
         room.dispose();
         return out;
       } finally { word.on = was; }
@@ -185,7 +186,16 @@ describe('the stones\' rounded edge', () => {
     const on = told(true), off = told(false);
     expect(on.words).toBe(`vec3(${fixed(set.rounded.bed)}, ${fixed(set.rounded.shade.over)}, ${fixed(set.rounded.shade.deep)})`);
     expect(off.words).toBe(`vec3(${fixed(set.bed)}, ${fixed(set.rounded.shade.over)}, ${fixed(1)})`);
-    expect(on.text).toContain('float hollow = mix(JOINT_SHADE.z, 1.0, smoothstep(JOINT_SHADE.x, JOINT_SHADE.x + JOINT_SHADE.y, proud));');
+    expect(on.text).toContain('float hollow = mix(atFoot, 1.0, smoothstep(JOINT_SHADE.x, JOINT_SHADE.x + JOINT_SHADE.y, proud));');
+    // With the lamps out the share eases (Decision (738)): by the lamps' level the room holds already, on the
+    // straight line from the lamps out to the evening setting, with no step, and by no new uniform. At the
+    // evening setting and above the share is the lit one, whole.
+    expect(on.text).toContain('float atFoot = mix(JOINT_EASE.x, JOINT_SHADE.z, clamp(uLamps / JOINT_EASE.y, 0.0, 1.0));');
+    expect(on.ease).toBe(`vec2(${fixed(set.rounded.shade.out)}, ${fixed(lampsAtEvening())})`);
+    expect(off.ease).toBe(`vec2(${fixed(1)}, ${fixed(lampsAtEvening())})`);
+    expect(on.text).not.toMatch(/uniform [a-z0-9]+ JOINT_EASE/);
+    expect(set.rounded.shade.out).toBeGreaterThan(set.rounded.shade.deep);
+    expect(set.rounded.shade.out).toBeLessThan(1);
     expect(on.text).toContain('lit *= hollow; spec *= hollow;');
     expect(on.text).not.toMatch(/uniform [a-z0-9]+ JOINT_SHADE/);
     // Deep, and no black line: a share between a tenth and four tenths at the mortar's level.

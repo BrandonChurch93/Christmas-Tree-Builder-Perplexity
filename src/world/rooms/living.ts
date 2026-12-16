@@ -1972,7 +1972,11 @@ void main() {
     int stands = pieceOf(p, n);
     if (stands >= 5 && stands <= 7) {
       float proud = length(max(vec2(max(uBreast.x - p.x, p.x - uBreast.y), p.z - uBreast.z), 0.0));
-      float hollow = mix(JOINT_SHADE.z, 1.0, smoothstep(JOINT_SHADE.x, JOINT_SHADE.x + JOINT_SHADE.y, proud));
+      // With the lamps out a side turned from the fire has no light of its own to lose, so the share eases
+      // there (JOINT_EASE: the share kept with the lamps out, and the lamps' level at the evening setting):
+      // on the straight line between by the lamps' level, as the room's other lamp shares run, with no step.
+      float atFoot = mix(JOINT_EASE.x, JOINT_SHADE.z, clamp(uLamps / JOINT_EASE.y, 0.0, 1.0));
+      float hollow = mix(atFoot, 1.0, smoothstep(JOINT_SHADE.x, JOINT_SHADE.x + JOINT_SHADE.y, proud));
       lit *= hollow; spec *= hollow;
     }
   }
@@ -2899,6 +2903,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     LOG_GREY: fixed4(set.grate.char.grey),
     LOG_PALE: fixed4(set.grate.char.pale),
     JOINT_SHADE: `vec3(${fixed4(set.stone.rounded.on ? set.stone.rounded.bed : set.stone.bed)}, ${fixed4(set.stone.rounded.shade.over)}, ${fixed4(set.stone.rounded.on ? set.stone.rounded.shade.deep : 1)})`,
+    JOINT_EASE: `vec2(${fixed4(set.stone.rounded.on ? set.stone.rounded.shade.out : 1)}, ${fixed4(lampsAtEvening())})`,
     STAIN_BEND: `vec2(${fixed4(set.fireboxSoot.stain.bend[0])}, ${fixed4(set.fireboxSoot.stain.bend[1])})`,
     CHEEK_DEEP: `vec4(${fixed4(cheekFront)}, ${fixed4(cheekRun)}, ${fixed4(set.fireboxSoot.deep.from)}, ${fixed4(set.fireboxSoot.deep.tone)})`,
     LOG_RELIEF: `vec2(${fixed4(set.grate.char.relief[0])}, ${fixed4(set.grate.char.relief[1])})`,

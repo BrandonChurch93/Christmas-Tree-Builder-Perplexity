@@ -340,8 +340,14 @@ export const roomSettings = {
        * fell over 5 or 6 dots, a tall stone's over 1 or 2. The second, kept, is less deep, reaches higher up a
        * stone's side and has the mortar a fifth paler: the shade line 0.25 lit and 0.14 with the lamps out, the
        * mortar's face 0.91 lit. Not reached: with the lamps out the line is twice as deep as the approved's (a
-       * side turned from the fire has no light to lose), and a front's low end takes some of the shade. */
-      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.348, 0.3, 0.258] as Rgb, shade: { deep: 0.22, over: 0.016 } },
+       * side turned from the fire has no light to lose), and a front's low end takes some of the shade.
+       * Decision (738) granted a third drawing for that cost alone: with the lamps out a side keeps a larger
+       * share at the mortar's level (shade.out), deep at the evening setting and above, on the straight line
+       * between by the lamps' level. Chosen by a read in numbers on the two lamps out drawings in hand, which
+       * told the line at 0.24 for a share of 0.75 and 0.26 for the whole. MEASURED on the third drawing: with
+       * the lamps out the shade line 0.26 (the approved 0.27, the join 0.26); lit as the second, the shade
+       * line 0.25 and the mortar's face 0.91. */
+      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.348, 0.3, 0.258] as Rgb, shade: { deep: 0.22, over: 0.016, out: 0.85 } },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
       /** The wall stones are one warm family, as the approved room's: each takes one of the family's own tones
