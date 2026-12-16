@@ -1577,6 +1577,65 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.dispose();
   });
 
+  it('reads the spines from a drawn sheet, each book one spine of its row, and keeps the rule for where the sheet does not come (decision (680))', () => {
+    // The sheet is drawn by a script in this repo, by rule and from one seed: 32 spines, a row of leather ones and
+    // a row of cloth ones. Red is a spine's tone, green its gilt, blue its label; the room gives the colours.
+    const sheet = roomSettings.living.bookcase.spine.sheet;
+    expect(sheet).toEqual({ files: 1024, cells: [16, 2], inset: [0.0625, 0.015625], gold: [0.48, 0.36, 0.18], gilt: 0.85 });
+    // The room's cells and margins are the script's own.
+    const script = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'spines_sheet.py'), 'utf8');
+    const pair = (name: string): [number, number] => {
+      const found = new RegExp(`^${name} = (\\d+), (\\d+)$`, 'm').exec(script);
+      expect(found, name).not.toBeNull();
+      return [Number(found![1]), Number(found![2])];
+    };
+    const cells = pair('COLS, ROWS');
+    const cell = pair('CELL_W, CELL_H');
+    const pad = pair('PAD_X, PAD_Y');
+    expect(sheet.cells).toEqual(cells);
+    expect(sheet.inset).toEqual([pad[0] / cell[0], pad[1] / cell[1]]);
+    expect(cells[0] * cell[0]).toBe(1024);
+    expect(cells[1] * cell[1]).toBe(1024);
+    // No title, no name and no maker's mark: the script draws its marks from strokes by chance and holds no font
+    // and no word list.
+    expect(script).not.toMatch(/ImageFont|ImageDraw|\.text\(/);
+    expect(script).toContain("kinds = ['left', 'right', 'top', 'foot', 'mid', 'half-left', 'half-right', 'stem']");
+    // The two files it made: without loss, square, of the two sizes the levels read.
+    for (const size of [1024, 512]) {
+      const file = readFileSync(join(__dirname, '..', 'public', 'assets', 'rooms', `living-spines-form-${size}.webp`));
+      expect(file.subarray(0, 4).toString('latin1'), `${size}`).toBe('RIFF');
+      expect(file.subarray(8, 16).toString('latin1'), `${size}`).toBe('WEBPVP8L');
+      const bits = file.readUInt32LE(21);
+      expect((bits & 0x3fff) + 1, `${size}`).toBe(size);
+      expect(((bits >> 14) & 0x3fff) + 1, `${size}`).toBe(size);
+    }
+    expect(roomSettings.living.materialSets).toEqual({ high: 1024, medium: 512, low: 512 });
+    // In the text: the sheet is read before the branch, a book takes the leather row or the cloth one and one
+    // spine of it, the label lies over the binding by the rule's own cover, the tone over both, the gilt over all.
+    expect(livingText).toContain('uniform sampler2D uSpinesForm;');
+    expect(livingText).toContain('float cell = min(floor(fract(k1 * 7.31 + k2 * 3.17 + 0.37) * SPINE_SHEET.x), SPINE_SHEET.x - 1.0);');
+    expect(livingText).toContain('((1.0 - leather) + SPINE_SHEET.w + (1.0 - 2.0 * SPINE_SHEET.w) * clamp(up, 0.0, 1.0)) / SPINE_SHEET.y)).rgb;');
+    expect(livingText).toContain('albedo = mix(albedo, label, uSpinePanel.w * drawn.b) * (2.0 * drawn.r);');
+    expect(livingText).toContain('albedo = mix(albedo, SPINE_GILT.rgb, SPINE_GILT.w * drawn.g);');
+    // A spine from the sheet carries no band of the rule; a knob and a room without the sheet keep it.
+    expect(livingText).toContain('if (!(sheet && vUv.x > 0.5)) albedo = mix(albedo, uGiltCol, uGilt.z * gilded');
+    // The rule stands whole in the other branch.
+    expect(livingText).toContain('float band = leather * step(0.5, f) * step(f, parts - 0.5) * (1.0 - smoothstep(0.5 * uSpine.z * parts, uSpine.z * parts, abs(near)));');
+    expect(livingText).toContain('if (fract(k1 * 7.31 + k2 * 3.17) < uSpine.w && abs(across) < 1.0 - 2.0 * uSpinePanel.z && up > uSpinePanel.x && up < uSpinePanel.y) {');
+    // The rounded back and the gleam are the rule's with the sheet as without it: they stand after both branches.
+    const branch = livingText.indexOf('albedo = mix(albedo, SPINE_GILT.rgb, SPINE_GILT.w * drawn.g);');
+    expect(livingText.indexOf('albedo *= mix(mix(uSpine.x, 1.0, 1.0 - 0.5 * leather), 1.0, sqrt(max(1.0 - across * across, 0.0)));')).toBeGreaterThan(branch);
+    // A room built with no page asks for no file: its spines are the rule's.
+    const room = buildLivingRoom(roomPlan('living'));
+    const books = room.group.getObjectByName('bookshelf left (stand-in)')!.getObjectByName('books') as THREE.Mesh;
+    const u = (books.material as THREE.ShaderMaterial).uniforms;
+    expect(u.uSpinesOn!.value).toBe(0);
+    expect(u.uSpinesForm!.value).toBeNull();
+    expect((books.material as THREE.ShaderMaterial).defines!.SPINE_SHEET).toBe('vec4(16.0, 2.0, 0.062500, 0.015625)');
+    expect((books.material as THREE.ShaderMaterial).defines!.SPINE_GILT).toBe('vec4(0.4800, 0.3600, 0.1800, 0.8500)');
+    room.dispose();
+  });
+
   it('gives the right bookcase the tree beside it by a share, a paint of its own, and spines that do not gleam (row 149)', () => {
     // With the lamps out the right case's shelves fell to a half of their lit level, where the approved room's
     // do not fall: the case stands beside the tree, and the rule, which knows the tree as one point, gave it
@@ -2212,6 +2271,9 @@ describe('the room turned about the trunk', () => {
       // The armchair's measured leather is two more, asked after the rug's one.
       const hideSize = roomSettings.living.armchair.hide.map.files;
       expect([1024, 512]).toContain(hideSize);
+      // The spines' drawn sheet is one more, asked last.
+      const spinesSize = roomSettings.living.bookcase.spine.sheet.files;
+      expect([1024, 512]).toContain(spinesSize);
       const sheetsAsked = (): string[] => asked.filter((url) => url.startsWith('./world/rooms/'));
       const materialsAsked = (): string[] => asked.filter((url) => url.startsWith('./assets/rooms/'));
       // Every sheet comes: four asked for, four come, the room draws by its baked light.
@@ -2226,8 +2288,9 @@ describe('the room turned about the trunk', () => {
         `./assets/rooms/living-boards-colour-${boardsSize}.webp`, `./assets/rooms/living-boards-form-${boardsSize}.webp`,
         `./assets/rooms/living-rug-colour-${roomSettings.living.rug.file.untold}.webp`,
         `./assets/rooms/living-leather-colour-${hideSize}.webp`, `./assets/rooms/living-leather-form-${hideSize}.webp`,
+        `./assets/rooms/living-spines-form-${spinesSize}.webp`,
       ]);
-      expect(asked.length).toBe(11);
+      expect(asked.length).toBe(12);
       expect(bakedOf(whole)).toBe(1);
       expect(uniformOf(whole, 'uStoneOn')).toBe(1);
       expect(uniformOf(whole, 'uBoardsOn')).toBe(1);
@@ -2288,13 +2351,13 @@ describe('the room turned about the trunk', () => {
         return sheet;
       });
       // The loader is asked for the four sheets first, as the room is built, then for the two files of the stone's
-      // material, the two of the boards', the rug's one and the leather's two at the end of the task that built it (so a scene may tell the level first; see setQuality below).
+      // material, the two of the boards', the rug's one, the leather's two and the spines' one at the end of the task that built it (so a scene may tell the level first; see setQuality below).
       const early = buildLivingRoom(roomPlan('living'));
       expect(late.length).toBe(4);
       await Promise.resolve();
-      expect(late.length).toBe(11);
+      expect(late.length).toBe(12);
       late[0]!.come();
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(10);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(11);
       let settled = false;
       void early.ready().then(() => { settled = true; });
       await Promise.resolve();
@@ -2309,16 +2372,17 @@ describe('the room turned about the trunk', () => {
       late[3]!.come();
       expect(letGo).toBe(1);
       expect(bakedOf(early)).toBe(0);
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(7);
-      // The materials' files and the rug's come late too: each is let go, the stones, the boards, the rug and the
-      // leather stay drawn by rule, nothing is left waiting.
-      for (let i = 4; i < 11; i++) late[i]!.sheet.addEventListener('dispose', () => { letGo += 1; });
-      for (let i = 4; i < 11; i++) late[i]!.come();
-      expect(letGo).toBe(8);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(8);
+      // The materials' files, the rug's and the spines' come late too: each is let go, the stones, the boards, the
+      // rug, the leather and the spines stay drawn by rule, nothing is left waiting.
+      for (let i = 4; i < 12; i++) late[i]!.sheet.addEventListener('dispose', () => { letGo += 1; });
+      for (let i = 4; i < 12; i++) late[i]!.come();
+      expect(letGo).toBe(9);
       expect(uniformOf(early, 'uStoneOn')).toBe(0);
       expect(uniformOf(early, 'uBoardsOn')).toBe(0);
       expect(uniformOf(early, 'uRugOn')).toBe(0);
       expect(uniformOf(early, 'uHideOn')).toBe(0);
+      expect(uniformOf(early, 'uSpinesOn')).toBe(0);
       expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
       await expect(early.ready()).resolves.toEqual({ asked: 4, came: 1, failed: 3 });
       // A room taken down after every sheet came keeps its word.
@@ -2326,8 +2390,8 @@ describe('the room turned about the trunk', () => {
       await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       load.mockImplementation((url) => { asked.push(url); return new THREE.Texture() as THREE.Texture<HTMLImageElement>; });
       // A plan the sheets were not baked from asks for none, on a page as in Node. The materials do not hang on
-      // the bake, so their six files and the rug's one are still asked for; a room taken down while they are on their way
-      // has said its word already.
+      // the bake, so their six files, the rug's one and the spines' one are still asked for; a room taken down while they are
+      // on their way has said its word already.
       const before = sheetsAsked().length;
       const stoneBefore = materialsAsked().length;
       const plan = roomPlan('living');
@@ -2336,13 +2400,13 @@ describe('the room turned about the trunk', () => {
       moved.dispose();
       await expect(moved.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
       expect(sheetsAsked().length).toBe(before);
-      expect(materialsAsked().length).toBe(stoneBefore + 7);
+      expect(materialsAsked().length).toBe(stoneBefore + 8);
       // A room taken down in the task that built it asks for no file of a material at all.
       const brief = buildLivingRoom({ ...plan, tree: [plan.tree[0] + 0.5, plan.tree[1]] });
       brief.dispose();
       await expect(brief.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
-      expect(materialsAsked().length).toBe(stoneBefore + 7);
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(7);
+      expect(materialsAsked().length).toBe(stoneBefore + 8);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(8);
     } finally {
       vi.useRealTimers();
       load.mockRestore();
@@ -2409,6 +2473,7 @@ describe('the room turned about the trunk', () => {
       expect(of(1024).sort()).toEqual([
         './assets/rooms/living-boards-form-1024.webp',
         './assets/rooms/living-leather-colour-1024.webp', './assets/rooms/living-leather-form-1024.webp',
+        './assets/rooms/living-spines-form-1024.webp',
         './assets/rooms/living-stone-colour-1024.webp', './assets/rooms/living-stone-form-1024.webp',
       ]);
       expect(files().length).toBeGreaterThanOrEqual(2);

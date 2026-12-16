@@ -8,7 +8,8 @@ and Low). A 2048 set is not shipped; the same command with `--sizes 2048` makes 
 the boards' colour, read at High alone in the place of its 1024 file (the boards' section says why).
 
 The rug is no fetched material: its one file is drawn by rule in this repo, by a script of its own, in three sizes
-(the last section).
+(its own section). The books' spines are a sheet drawn by rule in this repo too, by a script of its own, in two
+sizes (the last section).
 
 ## The chimney breast's stone
 
@@ -303,3 +304,95 @@ of that night).
 The approved lit picture has a worn hand-knotted rug with a pale band and a red field, seen at a low slant. The
 rug drawn by rule in the room's own shader read speckled knot by knot there, with no soft edge between two yarns.
 The file holds the knots, the locks and the soft edges once, and the graphics card thins it with the distance.
+
+## The books' spines
+
+### Files
+
+| File | Pixels | Bytes | What it holds |
+| --- | --- | --- | --- |
+| public/assets/rooms/living-spines-form-1024.webp | 1024 by 1024 | 252,324 | 32 spines, 16 across and 2 up: red a spine's tone, green its gilt, blue its label; linear; read at High, and so in the film, and until the scene tells a level (sha256 449fe79ac47910d3e9368968c0547c8f78a71b0e1499cafb581bfb6119bae4b0) |
+| public/assets/rooms/living-spines-form-512.webp | 512 by 512 | 107,356 | as above, each two by two points of the large file taken as one; read at Medium and Low (sha256 26629dfe54c7a347001dd8084da298d3dc3cc5ad8fc62166ae1a59fb6ddb3c09) |
+
+Which size is read at which level is roomSettings.living.materialSets, as the stone's, the boards' and the
+leather's (src/world/rooms/roomSettings.ts). Where the file does not come the spines are drawn by rule, as they
+were before the sheet. In the graphics card's memory, with its smaller sizes: about 5.6 MB at High and about
+1.4 MB at Medium and Low (four bytes a point and a third more; REASONED from the sizes, not measured on a card).
+
+### Tool and version
+
+pipeline/rooms/spines_sheet.py, run by Python 3.14.8 with Pillow 13.0.0 and NumPy 2.5.5.
+
+### Inputs
+
+None. No picture, scan, font or outside file goes in. Every figure is a rule in the script and every chance number
+comes from one seed (1217). The approved view S1e was looked at for what its spines carry: raised bands, thin
+gilt rules, a few lines of small lettering, a label on some, pale rubbed joints and heads. None of its dots is in
+the files.
+
+### Command
+
+    python3 -B pipeline/rooms/spines_sheet.py --out public/assets/rooms
+
+It printed the two files with their sizes, bytes and sums as in the table; the sum of the drawn points before
+packing, 6eafdf18aaa567dab28b0bacac271a748611409f925c9000fdd3cb6f73513cf3; the tone's mean before it was set to
+1, 1.0333; for the leather row, gilt on 0.0184 of a spine, a label on 0.1033 and 6 spines of 16 with a label; for
+the cloth row, gilt on 0.0081, a label on 0.0247 and 3 of 16 with a label. Run again on 2026-12-16 on the same
+machine it made the same two files, byte for byte. Not tried: another machine, another version of Pillow or
+NumPy. `--flat some/folder` writes the two sizes as PNG beside, for looking at; those are not kept.
+
+The files are WebP without loss: the three channels are masks with thin lines, and a lossy file would carry one
+channel's edge into the next. No file compressed for the graphics card is made yet.
+
+### What is drawn
+
+A cell is 64 by 512 points of the large file; the spine is drawn on the inner 56 by 496 and its edge is carried on
+into the margin, so a smaller size of the sheet does not take the next spine's tone. The lower row is 16 leather
+bindings, the upper 16 cloth ones, a spine's head toward the picture's top.
+
+A leather spine has five or six compartments parted by raised bands, each band lit above and shaded below; on
+some a thin gilt fillet either side of every band; in the second compartment from the head two or three lines of
+lettering between two gilt rules, on six in ten on a label; on some a second small label, or a gilt tool (a
+lozenge, a flower of four petals, a cross of dots) in the other compartments; double rules at head and tail on
+some; the head rubbed pale and ragged, the tail a little darker, the joints scuffed in runs, the bands' crowns
+rubbed, a slow mottle, and on a few a thin crack or two down the back.
+
+A cloth spine is flat and sunned, paler to the head, with a slow blotch and thin lines along its threads, and one
+of five dresses: gilt lettering between two gilt rules with a short line below and one near the tail; the same in
+ink; a paper label with ink lines; lettering that runs up the spine; rules and a row of dots at head and tail
+with a small tool between. Its ends are frayed pale and its joints rubbed.
+
+THE LETTERING SPELLS NOTHING. Each mark is two to four strokes chosen by the seed in a small box: a stem, a half
+stem, a bar. Marks stand in groups with gaps as words do. No title, no name and no maker's mark is written or
+copied, and the script holds no font and no word.
+
+### How it is read
+
+Each book takes the leather row or the cloth row by the rule that chose its binding before, and one spine of the
+row by its own colour (src/world/rooms/living.ts, the book's kind). The label lies over the binding in the
+label's colour as far as the rule's panel covered it; the tone lies over both; the gilt lies over all, in a gold
+of the sheet's own (bookcase.spine.sheet.gold, cover gilt). The sheet stands in the place of the rule's bands,
+panel, lettering and gilt bands. Each book's own colour, the rounded back's shade and the gleam stay the rule's.
+A lying book reads the sheet turned, its head to one end. Triangles are as they stood: the books' mesh is not
+touched.
+
+### Takes
+
+Three drawings in the room on Dec 16, 2026, at the hero lens, lit and lamps out. The first: the sheet in the
+place of the rule, lettering of one point's stroke, gilt in the rule's own gold. The second: a large first line of
+lettering with a stroke of two points, and the joints and heads rubbed further. The third, the one kept: a gold of
+the sheet's own, paler and lighter, and the rules holding 0.55 of the lettering's gold. On S1e the lettering on a
+dark blue spine stands 13 to 18 times over its binding, read in linear light over the brightest fiftieth of two
+small boxes; ours stood 2.6 times over before the third.
+
+### Why kept
+
+The rule drew each spine as two or three broad dark bars with one pale stripe, which at the 4K window read as
+dotted rows on flat slabs. The approved's spines read as old bound books: lettering in lines, thin rules, a label
+here and there, rubbed edges. A drawn sheet gives that at the size the approved shows it, at no triangle more and
+one file. The cases' fitted light: the mean of four shelves at the hero lens moved by -1.6 to +6.3 in 100, lit
+and lamps out (MEASURED on the third drawing; the mail of that night has the four).
+
+### Date
+
+Drawn Dec 16, 2026.

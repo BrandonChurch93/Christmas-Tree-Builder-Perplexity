@@ -1179,8 +1179,20 @@ export const roomSettings = {
        * spine, its inset from each edge as a share of the spine's breadth, how far it covers the binding, a gilt
        * rule's breadth up the spine and the lettering's strength. labels: a dark leather label, a red one, and
        * the paper one of a cloth binding. gloss: a spine's own gleam, none on cloth, a little and tight on
-       * leather. */
+       * leather.
+       * sheet: the spines from a drawn sheet (Decision (680) point 1), made by pipeline/rooms/spines_sheet.py: 32
+       * spines, a row of leather ones and a row of cloth ones, each with its tone (bands, cracks, ink, rubbed joints
+       * and heads), its gilt (rules, tools, lettering that spells nothing) and its label. It stands in the place
+       * of the rule's bands, panel, lettering and gilt bands; the rounded back, the gleam and each book's own
+       * colour stay the rule's. files: the size read until the scene tells the room its level; from then on
+       * materialSets' for the level (0: no file, the rule). cells: how many spines across the sheet and up it.
+       * inset: the margin about a spine in its cell, as a share of the cell's breadth and height. gold: the
+       * colour of the sheet's gilt, paler and lighter than the rule's bands (S1e's lettering on its dark blue
+       * spines stands 13 to 18 times over the binding, read in linear light; the rule's gilt stood 2.6 times over
+       * ours). gilt: how far it covers the binding. If the file does not come the spines are drawn by rule as
+       * before. */
       spine: {
+        sheet: { files: 1024 as 0 | 1024 | 512, cells: [16, 2] as [number, number], inset: [0.0625, 0.015625] as [number, number], gold: [0.48, 0.36, 0.18] as Rgb, gilt: 0.85 },
         edge: 0.55,
         leather: 0.6,
         band: { wide: 0.014, light: 0.35, shade: 0.3 },

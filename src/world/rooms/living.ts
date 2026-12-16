@@ -269,6 +269,11 @@ uniform float uRugOn;
 // by rule. HIDE_MAP, HIDE_MEAN and HIDE_SHINE are constants of the text (armchair.hide.map).
 uniform sampler2D uHideColour, uHideForm;
 uniform float uHideOn;
+// The books' spines from a drawn sheet: red a spine's tone (0.5 keeps the binding's colour), green its gilt, blue
+// its label. uSpinesOn is 1 once the file has come; until then, and if it fails, the spines are drawn by rule.
+// SPINE_SHEET and SPINE_GILT are constants of the text (bookcase.spine.sheet).
+uniform sampler2D uSpinesForm;
+uniform float uSpinesOn;
 uniform vec3 uCordBark;
 uniform vec3 uCordEnd;
 uniform vec4 uCord;
@@ -1141,31 +1146,49 @@ void main() {
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
     // uGilt: a band every so many metres, so broad, laid over by so much, on so large a share of the books.
     float gilded = step(fract(vTint.r * 91.7 + vTint.g * 53.3), uGilt.w);
-    // A lying book and the shelf's frame carry none: their measure up stands under 0 (a lying book's less 2, the frame's at -3).
-    if (an.z > 0.6 && vUv.y > -0.5) albedo = mix(albedo, uGiltCol, uGilt.z * gilded * step(1.0 - uGilt.y / uGilt.x, fract(p.y / uGilt.x + vTint.r * 37.0)));
-    gloss = 0.06; power = 20.0;
     // The spine itself, read in the book's own two measures (vUv: 1 and how far across the spine, how far up
-    // it; a knob, which shares the material, carries none). A leather binding has raised bands, each lit on its
-    // upper side and shaded on its lower, and a rounded back that darkens to its two edges; a cloth one is flat
-    // and plain. Some carry a title panel: a dark or a red leather label between two gilt rules, or a paper one
-    // on cloth, with the lettering as one faint band (uSpine: the tone at a rounded back's edge, the share of
-    // leather bindings, a band's breadth as a share of the book's height, the share of books with a panel;
-    // uSpineBand: a band's light and its shade; uSpinePanel: the panel's foot and top up the spine, its inset
-    // from each edge, how far it covers the binding; uSpineMark: a rule's breadth, the lettering's strength).
+    // it; a knob, which shares the material, carries none). A lying book and the shelf's frame: their measure up
+    // stands under 0 (a lying book's less 2, the frame's at -3).
+    float across = 2.0 * (vUv.x - 1.0) - 1.0, up = vUv.y < -0.5 ? vUv.y + 2.0 : vUv.y;
+    float k1 = fract(vTint.g * 71.3 + vTint.b * 113.1), k2 = fract(vTint.b * 157.9 + vTint.r * 31.7);
+    float leather = step(k1, uSpine.y);
+    // The drawn sheet (SPINE_SHEET: spines across it, rows up it, the margin about a spine as a share of its
+    // cell's breadth and height): the lower row holds the leather bindings, the upper the cloth ones, and each
+    // book takes one spine of its row by its own colour. It is read before the branch, so every point has it.
+    float cell = min(floor(fract(k1 * 7.31 + k2 * 3.17 + 0.37) * SPINE_SHEET.x), SPINE_SHEET.x - 1.0);
+    vec3 drawn = texture2D(uSpinesForm, vec2((cell + SPINE_SHEET.z + (1.0 - 2.0 * SPINE_SHEET.z) * clamp(0.5 + 0.5 * across, 0.0, 1.0)) / SPINE_SHEET.x, ((1.0 - leather) + SPINE_SHEET.w + (1.0 - 2.0 * SPINE_SHEET.w) * clamp(up, 0.0, 1.0)) / SPINE_SHEET.y)).rgb;
+    bool sheet = uSpinesOn > 0.5;
+    // A lying book and the shelf's frame carry no gilt band; a spine from the sheet carries the sheet's own gilt.
+    if (an.z > 0.6 && vUv.y > -0.5) {
+      if (!(sheet && vUv.x > 0.5)) albedo = mix(albedo, uGiltCol, uGilt.z * gilded * step(1.0 - uGilt.y / uGilt.x, fract(p.y / uGilt.x + vTint.r * 37.0)));
+    }
+    gloss = 0.06; power = 20.0;
+    // By rule, where the sheet has not come: a leather binding has raised bands, each lit on its upper side and
+    // shaded on its lower, and a rounded back that darkens to its two edges; a cloth one is flat and plain. Some
+    // carry a title panel: a dark or a red leather label between two gilt rules, or a paper one on cloth, with
+    // the lettering as one faint band (uSpine: the tone at a rounded back's edge, the share of leather bindings,
+    // a band's breadth as a share of the book's height, the share of books with a panel; uSpineBand: a band's
+    // light and its shade; uSpinePanel: the panel's foot and top up the spine, its inset from each edge, how far
+    // it covers the binding; uSpineMark: a rule's breadth, the lettering's strength).
     if (an.z > 0.6 && vUv.x > 0.5 && vUv.y > -2.5) {
-      float across = 2.0 * (vUv.x - 1.0) - 1.0, up = vUv.y < -0.5 ? vUv.y + 2.0 : vUv.y;
-      float k1 = fract(vTint.g * 71.3 + vTint.b * 113.1), k2 = fract(vTint.b * 157.9 + vTint.r * 31.7);
-      float leather = step(k1, uSpine.y);
-      float parts = 5.0 + step(0.5, k2), f = up * parts, near = fract(f + 0.5) - 0.5;
-      float band = leather * step(0.5, f) * step(f, parts - 0.5) * (1.0 - smoothstep(0.5 * uSpine.z * parts, uSpine.z * parts, abs(near)));
-      albedo *= 1.0 + band * (near > 0.0 ? uSpineBand.x : -uSpineBand.y);
-      if (fract(k1 * 7.31 + k2 * 3.17) < uSpine.w && abs(across) < 1.0 - 2.0 * uSpinePanel.z && up > uSpinePanel.x && up < uSpinePanel.y) {
-        vec3 label = leather > 0.5 ? (k2 < 0.5 ? uSpineLabel[0] : uSpineLabel[1]) : uSpineLabel[2];
-        albedo = mix(albedo, label, uSpinePanel.w);
-        float edge = min(up - uSpinePanel.x, uSpinePanel.y - up), mid = abs(up - 0.5 * (uSpinePanel.x + uSpinePanel.y)) / (uSpinePanel.y - uSpinePanel.x);
-        float letters = uSpineMark.y * step(mid, 0.2);
-        if (leather > 0.5) albedo = mix(albedo, uGiltCol, max(uGilt.z * step(edge, uSpineMark.x), letters));
-        else albedo *= 1.0 - letters;
+      vec3 label = leather > 0.5 ? (k2 < 0.5 ? uSpineLabel[0] : uSpineLabel[1]) : uSpineLabel[2];
+      if (sheet) {
+        // From the sheet: the label over the binding as far as the rule's panel covered it, then the tone over
+        // both (a band's light and shade, a crack, ink, a rubbed joint or head), then the gilt over all (SPINE_GILT:
+        // its colour and how far it covers).
+        albedo = mix(albedo, label, uSpinePanel.w * drawn.b) * (2.0 * drawn.r);
+        albedo = mix(albedo, SPINE_GILT.rgb, SPINE_GILT.w * drawn.g);
+      } else {
+        float parts = 5.0 + step(0.5, k2), f = up * parts, near = fract(f + 0.5) - 0.5;
+        float band = leather * step(0.5, f) * step(f, parts - 0.5) * (1.0 - smoothstep(0.5 * uSpine.z * parts, uSpine.z * parts, abs(near)));
+        albedo *= 1.0 + band * (near > 0.0 ? uSpineBand.x : -uSpineBand.y);
+        if (fract(k1 * 7.31 + k2 * 3.17) < uSpine.w && abs(across) < 1.0 - 2.0 * uSpinePanel.z && up > uSpinePanel.x && up < uSpinePanel.y) {
+          albedo = mix(albedo, label, uSpinePanel.w);
+          float edge = min(up - uSpinePanel.x, uSpinePanel.y - up), mid = abs(up - 0.5 * (uSpinePanel.x + uSpinePanel.y)) / (uSpinePanel.y - uSpinePanel.x);
+          float letters = uSpineMark.y * step(mid, 0.2);
+          if (leather > 0.5) albedo = mix(albedo, uGiltCol, max(uGilt.z * step(edge, uSpineMark.x), letters));
+          else albedo *= 1.0 - letters;
+        }
       }
       albedo *= mix(mix(uSpine.x, 1.0, 1.0 - 0.5 * leather), 1.0, sqrt(max(1.0 - across * across, 0.0)));
       // A spine's gleam is its binding's: cloth gives none back, old leather a little and tightly. One wide gloss
@@ -2759,7 +2782,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // asked for again; the set in hand, if any, stays drawn.
   interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void>; waits: (() => void)[] }
   interface Maps {
-    name: 'stone' | 'boards' | 'rug' | 'leather';
+    name: 'stone' | 'boards' | 'rug' | 'leather' | 'spines';
     files: number;
     maps: readonly ('colour' | 'form')[];
     held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
@@ -2872,6 +2895,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   const rugMaps = material('rug', set.rug.file.untold, ['colour']);
   // The armchair's hide: a measured leather. If it does not come the hide stays drawn by rule.
   const hideMaps = material('leather', set.armchair.hide.map.files);
+  // The books' spines: one drawn sheet. If it does not come the spines stay drawn by rule.
+  const spineMaps = material('spines', set.bookcase.spine.sheet.files, ['form']);
   if (typeof document !== 'undefined') {
     mapsWait = Promise.resolve().then(() => {
       mapsBegun = true;
@@ -2915,6 +2940,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugTassel: { value: new THREE.Vector3(set.rug.tassel[0], set.rug.tassel[1], set.rug.white) },
     uRugColour: rugMaps.colour, uRugOn: rugMaps.on,
     uHideColour: hideMaps.colour, uHideForm: hideMaps.form, uHideOn: hideMaps.on,
+    uSpinesForm: spineMaps.form, uSpinesOn: spineMaps.on,
     uCordBark: { value: v3(set.woodStack.bark) },
     uCordEnd: { value: v3(set.woodStack.end) },
     uCord: { value: new THREE.Vector4(set.woodStack.ring, set.woodStack.wander, set.woodStack.crack, set.woodStack.rind) },
@@ -3132,12 +3158,16 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
   const kf = set.armchair.knit.finer;
   const hm = set.armchair.hide.map;
+  const ss = set.bookcase.spine.sheet;
   const finerWords = {
     KNIT_FINER: `vec3(${kf.cells.toFixed(4)}, ${(kf.on ? kf.tone : 0).toFixed(4)}, ${(kf.on ? kf.furrow : 0).toFixed(4)})`,
     // The measured leather's own numbers (armchair.hide.map): they never change while the page runs.
     HIDE_MAP: `vec4(${hm.across.toFixed(4)}, ${hm.light.toFixed(4)}, ${hm.hue.toFixed(4)}, ${hm.relief.toFixed(4)})`,
     HIDE_MEAN: `vec4(${hm.mean[0].toFixed(5)}, ${hm.mean[1].toFixed(5)}, ${hm.mean[2].toFixed(5)}, ${hm.rough.toFixed(4)})`,
     HIDE_SHINE: hm.shine.toFixed(4),
+    // The spines' sheet (bookcase.spine.sheet): its cells, a spine's margin in its cell, the gilt's colour and cover.
+    SPINE_SHEET: `vec4(${ss.cells[0].toFixed(1)}, ${ss.cells[1].toFixed(1)}, ${ss.inset[0].toFixed(6)}, ${ss.inset[1].toFixed(6)})`,
+    SPINE_GILT: `vec4(${ss.gold[0].toFixed(4)}, ${ss.gold[1].toFixed(4)}, ${ss.gold[2].toFixed(4)}, ${ss.gilt.toFixed(4)})`,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const programs = roomPrograms();
