@@ -75,28 +75,23 @@ export function clothWhole(): boolean {
   return clothAsked ?? clothWholeFromAddress(lookSearch());
 }
 
-// The foot of the fir at the first view (decision (725), points 2 and 3): two cures. THE CLOTH'S is behind a word
-// that is OFF, so no visitor's page changes by it until the lead's word: linen=deep in the address, the cloth
-// deeper and warmer, with the yarn's streaks (`clothDeep` below). THE GIFTS' IS ON at every level by the lead's
-// decision (733), point 2, and no address says otherwise: the paper gives back more of its light and its creases
-// and end folds are shaded stronger (`gifts.paperLit` below). A test or a tool sets each by hand; null hands the
-// choice back: to the page address for the cloth, to on for the gifts. Each is read when the piece is built.
+// The foot of the fir at the first view (decision (725), points 2 and 3): two cures, and BOTH ARE ON at every level,
+// and no address says otherwise. THE CLOTH'S by the lead's decision (737), point 3: the cloth deeper and warmer,
+// with the yarn's streaks (`clothDeep` below). THE GIFTS' by his decision (733), point 2: the paper gives back more
+// of its light and its creases and end folds are shaded stronger (`gifts.paperLit` below). A test or a tool sets
+// each by hand, and so shows the cloth or the paper as it was; null hands the choice back, and it is on. Each is
+// read when the piece is built.
 let linenAsked: boolean | null = null;
 let wrapAsked: boolean | null = null;
 
-/** Turns the cloth's cure on (true) or off (false) by hand; null hands the choice back to the page address. */
+/** Turns the cloth's cure on (true) or off (false) by hand; null hands the choice back, and it is on. */
 export function setLinenDeep(on: boolean | null): void {
   linenAsked = on;
 }
 
-/** Whether an address says linen=deep. */
-export function linenDeepFromAddress(search: string): boolean {
-  return new URLSearchParams(search).get('linen') === 'deep';
-}
-
-/** True while the cloth is built with its cure: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+/** True while the cloth is built with its cure: always, but where a hand has said otherwise (a test, a tool that shows the cloth as it was). */
 export function linenDeep(): boolean {
-  return linenAsked ?? linenDeepFromAddress(lookSearch());
+  return linenAsked ?? true;
 }
 
 /** Turns the gifts' cure on (true) or off (false) by hand; null hands the choice back, and it is on. */
@@ -192,7 +187,8 @@ export const trimSettings = {
     bulbsPast: 0.72,
   },
   /**
-   * The cloth's cure for the first view (decision (725), point 2; the word linen=deep, OFF). At the first view
+   * The cloth's cure for the first view (decision (725), point 2; ON at every level by decision (737), point 3;
+   * a hand alone gives the cloth as it was, `setLinenDeep(false)`). At the first view
    * (1440 by 900 at 2 dots, High, Evening, 2880 by 1800, one sample, time 0) the open cloth left of the gifts read
    * level 193.2 where S1e's reads 129.3, 8.5 dots in 100 at 245 or over where S1e has none, a spread of 11.6
    * where S1e has 27.9, and with the lamps out it fell 5.6 where S1-out falls 18.1 (MEASURED 6:47 AM MT, Dec 16).

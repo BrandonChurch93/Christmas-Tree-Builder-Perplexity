@@ -26,11 +26,11 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
-// The cloth's cure (decision (725), point 2; the word linen=deep, off): the yarn's streaks. Linen's yarn is thick in
+// The cloth's cure (decision (725), point 2; on at every level by decision (737), point 3): the yarn's streaks. Linen's yarn is thick in
 // one stretch and thin in the next, and the thick stretches of neighbouring threads lie together, so the cloth
 // has streaks along its weft and, fewer, along its warp, wide enough to be told where a thread is not. A streak
 // fades to its mean before it is too narrow to be told, as the threads do, so it never shimmers. The pieces below
-// are set into the cloth's text only with the word: without it the text is the same to the letter.
+// are set into the cloth's text only with the cure: without it (a hand's word) the text is the same to the letter.
 const STREAK_UNIFORMS = /* glsl */ `
 uniform vec4 uStreak; // how strong the yarn's streaks, the warp's share of them, a streak's width and its length
 uniform vec3 uStreakTold; // a streak is told between these two widths in pixels; how sharply it parts from its neighbour`;
@@ -189,7 +189,7 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   // The cloth's share of the bulbs' light, set before each picture from the far light as it is drawn then.
   const takes = { value: 1 };
   const farShape = light.uniforms.uFarShape as { value: THREE.Vector4 } | undefined;
-  // The cure (the word linen=deep), read once as the cloth is built: its own colour, its own shares of the room's
+  // The cure (on, but where a hand says otherwise), read once as the cloth is built: its own colour, its own shares of the room's
   // light and of the bulbs', its own least level of the fire's lamp, and the yarn's streaks.
   const D = linenDeep() ? trimSettings.clothDeep : null;
   const L = trimSettings.light;

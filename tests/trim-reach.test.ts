@@ -15,12 +15,15 @@ import { glowOf } from '../src/world/trim/starMetal';
 import { starOf } from '../src/world/trim/starShape';
 import type { RealGifts } from '../src/world/trim/realGifts';
 import { TOPPER_SHAPES, baseEdge, baseProfile, buildStandInBase, buildStandInTopper, packGifts, topperBox } from '../src/world/trim/standin';
-import { realTrimOn, setTrimLook, trimFromAddress, trimOnPage, trimSettings } from '../src/world/trim/trimSettings';
+import { realTrimOn, setLinenDeep, setTrimLook, trimFromAddress, trimOnPage, trimSettings } from '../src/world/trim/trimSettings';
 
 const scene = readFileSync(new URL('../src/scenes/blockout.ts', import.meta.url), 'utf8');
 const tree = { lowest: 0.32 };
 
-afterEach(() => setTrimLook(null));
+afterEach(() => {
+  setTrimLook(null);
+  setLinenDeep(null);
+});
 
 describe('what the real trimmings reach for', () => {
   it('finds the turning group by the name the scene gives it', () => {
@@ -147,8 +150,11 @@ describe('what the real trimmings reach for', () => {
     // The lamp raised is the one the room's rig names the fire; the shader multiplies each lamp by its own number.
     expect(lookSettings.roomLight.living.lights[0]!.name).toBe('fire');
     expect(TRIM_LIGHT_GLSL).toContain('mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i])');
-    // The cloth and the gifts carry the name; the star does not, and its light is as it was.
+    // The cloth and the gifts carry the name; the star does not, and its light is as it was. The cloth is asked as it
+    // was, by a hand: with its cure it holds the fire's lamp at a number of its own, set as it is drawn
+    // (tests/trim-linen-deep.test.ts).
     setTrimLook(true);
+    setLinenDeep(false);
     const skirt = buildBase(tree, 'Linen Skirt') as RealSkirt;
     const gifts = buildGifts(tree, packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 4, 20261210), ['#B58D62', '#B3121E']) as RealGifts;
     const star = buildTopper({ height: 2.286 }, 'Gold Star', 'Medium') as RealStar;

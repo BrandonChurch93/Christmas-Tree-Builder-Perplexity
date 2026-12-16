@@ -1,49 +1,44 @@
-// The cloth's cure for the first view (decision (725), point 2): behind the word linen=deep, which is OFF. Without
-// the word the cloth's text, its colour and its shares of the light are as they were, to the letter and the bit.
-// With it: a lower and warmer colour, more of the room's light and less of the bulbs', a lower hold of the fire's
-// lamp, and the yarn's streaks in a text of its own.
+// The cloth's cure for the first view (decision (725), point 2), ON at every level by decision (737), point 3: a
+// lower and warmer colour, more of the room's light and less of the bulbs', a lower hold of the fire's lamp, and the
+// yarn's streaks in a text of its own. No address turns it. A hand's word alone gives the cloth as it was: its
+// text, its colour and its shares of the light, to the letter and the bit.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import type { LevelName } from '../src/core/config';
 import { growTree } from '../src/world/tree/grow';
 import { buildBase } from '../src/world/trim/build';
 import { clothText } from '../src/world/trim/realSkirt';
-import { linenDeep, linenDeepFromAddress, setLinenDeep, setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
+import { poolOf } from '../src/world/lights/pool';
+import { linenDeep, setClothWhole, setLinenDeep, setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
 afterEach(() => {
   setTrimLook(null);
   setLinenDeep(null);
+  setClothWhole(null);
 });
 
 const C = trimSettings.cloth;
 const D = trimSettings.clothDeep;
 const L = trimSettings.light;
 
-describe('the word linen=deep', () => {
-  it('is off where nothing says it', () => {
-    expect(linenDeep()).toBe(false);
-    expect(linenDeepFromAddress('')).toBe(false);
-    expect(linenDeepFromAddress('?look=all')).toBe(false);
-    expect(linenDeepFromAddress('?linen=')).toBe(false);
-    expect(linenDeepFromAddress('?cloth=whole')).toBe(false);
-    expect(linenDeepFromAddress('?wrap=lit')).toBe(false);
+describe('the cloth\'s cure (decision (737), point 3)', () => {
+  it('is on where nothing says otherwise', () => {
+    expect(linenDeep()).toBe(true);
   });
 
-  it('is read from an address, and the hand goes before the address', () => {
-    expect(linenDeepFromAddress('?linen=deep')).toBe(true);
-    expect(linenDeepFromAddress('?look=all&linen=deep&level=high')).toBe(true);
+  it('is turned by no address, and by a hand alone', () => {
     try {
-      vi.stubGlobal('location', { search: '?mode=capture&look=all&linen=deep' });
-      expect(linenDeep()).toBe(true);
+      for (const search of ['', '?mode=capture&look=all', '?linen=', '?linen=plain', '?linen=deep', '?cloth=whole', '?wrap=lit', '?level=low', '?level=medium']) {
+        vi.stubGlobal('location', { search });
+        expect([search, linenDeep()]).toEqual([search, true]);
+      }
       setLinenDeep(false);
       expect(linenDeep()).toBe(false);
       setLinenDeep(null);
-      vi.stubGlobal('location', { search: '?mode=capture&look=all' });
-      expect(linenDeep()).toBe(false);
+      expect(linenDeep()).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }
-    setLinenDeep(true);
-    expect(linenDeep()).toBe(true);
   });
 });
 
@@ -51,7 +46,7 @@ describe('the cloth\'s two texts', () => {
   const plain = clothText(false);
   const deep = clothText(true);
 
-  it('has no streak without the word', () => {
+  it('has no streak without the cure', () => {
     expect(plain).not.toContain('uStreak');
     expect(plain).not.toContain('streaks(');
     expect(plain).toContain('vec3 cloth = uCloth * woven * yarn * uneven;');
@@ -133,7 +128,8 @@ describe('the cloth as it is built', () => {
   };
   const three = (v: unknown): number[] => (v as THREE.Vector3).toArray();
 
-  it('is as it was without the word: the plain text, the cloth\'s colour, the floor\'s share, the light\'s own lamps', () => {
+  it('is as it was by a hand\'s word: the plain text, the cloth\'s colour, the floor\'s share, the light\'s own lamps', () => {
+    setLinenDeep(false);
     const c = cloth();
     const u = c.material.uniforms;
     expect(c.material.fragmentShader).toBe(clothText(false));
@@ -146,8 +142,7 @@ describe('the cloth as it is built', () => {
     c.free();
   });
 
-  it('carries the cure\'s numbers with the word, in the text with the streaks', () => {
-    setLinenDeep(true);
+  it('carries the cure\'s numbers where nothing says otherwise, in the text with the streaks', () => {
     const c = cloth();
     const u = c.material.uniforms;
     expect(c.material.fragmentShader).toBe(clothText(true));
@@ -193,10 +188,11 @@ describe('the cloth as it is built', () => {
   });
 
   it('keeps one material for the plain cloth and another for the cure, so neither text is made anew at a change', () => {
+    setLinenDeep(false);
     const a = cloth();
     const plain = a.material;
     a.free();
-    setLinenDeep(true);
+    setLinenDeep(null);
     const b = cloth();
     const deep = b.material;
     expect(deep).not.toBe(plain);
@@ -207,5 +203,48 @@ describe('the cloth as it is built', () => {
     expect(three(again.material.uniforms.uCloth!.value)).toEqual(new THREE.Vector3(...C.colour).toArray());
     expect(again.material.uniforms.uStreak).toBeUndefined();
     again.free();
+  });
+
+  it('is the same at every level: the level picks the cloth\'s shape, never its text or its numbers', () => {
+    const c = cloth();
+    const part = c.part as Part & { setQuality?(level: LevelName): void };
+    const before = [c.material.fragmentShader, three(c.material.uniforms.uCloth!.value).join(), c.material.uniforms.uTrimShare!.value, (c.material.uniforms.uStreak!.value as THREE.Vector4).toArray().join()];
+    for (const level of ['low', 'medium', 'high'] as const) {
+      part.setQuality?.(level);
+      draw(c.mesh);
+      expect(c.mesh.material).toBe(c.material);
+      expect([c.material.fragmentShader, three(c.material.uniforms.uCloth!.value).join(), c.material.uniforms.uTrimShare!.value, (c.material.uniforms.uStreak!.value as THREE.Vector4).toArray().join()]).toEqual(before);
+      expect(c.material.uniforms.uClothBulbs!.value).toBeCloseTo(D.bulbs, 12);
+    }
+    expect(typeof part.setQuality).toBe('function');
+    c.free();
+  });
+
+  it('keeps the rule of row 155 with the cure: the cure\'s part at 600 bulbs and under, that part of the cloth\'s number at 800 and over, of the whole with cloth=whole', () => {
+    const c = cloth();
+    const pool = poolOf(tree);
+    const strand = (count: number): { remove(): void } => {
+      const bulbs = new Float32Array(count * 4);
+      for (let i = 0; i < count; i += 1) bulbs.set([0.3 * Math.cos(i), 0.4 + (1.5 * i) / count, 0.3 * Math.sin(i), i / count], i * 4);
+      return pool.add({ strand: { bulbs, count }, floats: 4, colours: () => null, range: () => [0, 1] });
+    };
+    const takes = (): number => {
+      draw(c.mesh);
+      return c.material.uniforms.uClothBulbs!.value as number;
+    };
+    for (const count of [100, 600]) {
+      const laid = strand(count);
+      expect(takes(), `${count} bulbs`).toBeCloseTo(D.bulbs, 12);
+      laid.remove();
+    }
+    for (const count of [800, 1000]) {
+      const laid = strand(count);
+      expect(takes(), `${count} bulbs`).toBeCloseTo(D.bulbs * C.bulbsPast, 12);
+      setClothWhole(true);
+      expect(takes(), `${count} bulbs, the word`).toBeCloseTo(D.bulbs, 12);
+      setClothWhole(null);
+      laid.remove();
+    }
+    c.free();
   });
 });

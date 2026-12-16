@@ -8,11 +8,12 @@ import { poolOf } from '../src/world/lights/pool';
 import { growTree } from '../src/world/tree/grow';
 import { buildBase } from '../src/world/trim/build';
 import { clothBulbs } from '../src/world/trim/realSkirt';
-import { clothWhole, clothWholeFromAddress, setClothWhole, setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
+import { clothWhole, clothWholeFromAddress, setClothWhole, setLinenDeep, setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
 afterEach(() => {
   setTrimLook(null);
   setClothWhole(null);
+  setLinenDeep(null);
 });
 
 const past = trimSettings.cloth.bulbsPast;
@@ -90,8 +91,11 @@ describe('the cloth as it is built', () => {
   camera.position.set(0, 1.2, 5);
   camera.updateMatrixWorld();
 
+  // The rule's own numbers are told on the cloth as it was, by a hand's word: the cloth's cure (decision (737),
+  // point 3) multiplies what the cloth takes by its own part, and tests/trim-linen-deep.test.ts holds the rule with it.
   function cloth(): { mesh: THREE.Mesh; material: THREE.ShaderMaterial; free(): void } {
     setTrimLook(true);
+    setLinenDeep(false);
     const part = buildBase(tree, 'Linen Skirt');
     let mesh: THREE.Mesh | null = null;
     part.group.traverse((o) => {
