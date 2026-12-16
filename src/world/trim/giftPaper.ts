@@ -66,8 +66,9 @@ export function paperSheet(gift: Gift, index: number, shape: BoxShape): Float32A
   return out;
 }
 
-// The gifts' cure (decision (725), point 3; the word wrap=lit, off): the cockle of a handled sheet, set into the
-// paper's text only with the word. Without it the text is the same to the letter.
+// The gifts' cure (decision (725), point 3; on at every level by decision (733), point 2): the cockle of a handled
+// sheet, set into the paper's text with the cure. Without it (a hand's setWrapLit(false)) the text is as it was, to
+// the letter.
 const COCKLE_UNIFORM = /* glsl */ `
 uniform vec2 uPaperCockle; // how far a handled sheet's brightness parts from its own from patch to patch, and a patch's size`;
 const COCKLE_GLSL = /* glsl */ `
@@ -168,7 +169,7 @@ void main() {
 const FRAGMENT = fragment(false);
 const FRAGMENT_LIT = fragment(true);
 
-/** The paper's numbers: its own, or with the word wrap=lit those of its cure in their place. */
+/** The paper's numbers: its own, or with the cure those of the cure in their place. */
 type Paper = { readonly [K in keyof typeof trimSettings.gifts.paper]: (typeof trimSettings.gifts.paper)[K] extends number ? number : (typeof trimSettings.gifts.paper)[K] };
 const paperNow = (lit: boolean): Paper => (lit ? { ...trimSettings.gifts.paper, ...trimSettings.gifts.paperLit } : trimSettings.gifts.paper);
 

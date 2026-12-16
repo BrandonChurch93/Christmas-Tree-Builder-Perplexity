@@ -75,11 +75,12 @@ export function clothWhole(): boolean {
   return clothAsked ?? clothWholeFromAddress(lookSearch());
 }
 
-// The foot of the fir at the first view (decision (725), points 2 and 3): two cures, each behind a word of its own
-// that is OFF, so no visitor's page changes until the lead's word. linen=deep in the address: the cloth deeper and
-// warmer, with the yarn's streaks (`clothDeep` below). wrap=lit: the gifts' paper gives back more of its light and
-// its creases and end folds are shaded stronger (`gifts.paperLit` below). A test or a tool sets each by hand; null
-// hands the choice back to the page address. Each is read when the piece is built.
+// The foot of the fir at the first view (decision (725), points 2 and 3): two cures. THE CLOTH'S is behind a word
+// that is OFF, so no visitor's page changes by it until the lead's word: linen=deep in the address, the cloth
+// deeper and warmer, with the yarn's streaks (`clothDeep` below). THE GIFTS' IS ON at every level by the lead's
+// decision (733), point 2, and no address says otherwise: the paper gives back more of its light and its creases
+// and end folds are shaded stronger (`gifts.paperLit` below). A test or a tool sets each by hand; null hands the
+// choice back: to the page address for the cloth, to on for the gifts. Each is read when the piece is built.
 let linenAsked: boolean | null = null;
 let wrapAsked: boolean | null = null;
 
@@ -98,19 +99,14 @@ export function linenDeep(): boolean {
   return linenAsked ?? linenDeepFromAddress(lookSearch());
 }
 
-/** Turns the gifts' cure on (true) or off (false) by hand; null hands the choice back to the page address. */
+/** Turns the gifts' cure on (true) or off (false) by hand; null hands the choice back, and it is on. */
 export function setWrapLit(on: boolean | null): void {
   wrapAsked = on;
 }
 
-/** Whether an address says wrap=lit. */
-export function wrapLitFromAddress(search: string): boolean {
-  return new URLSearchParams(search).get('wrap') === 'lit';
-}
-
-/** True while the gifts are built with their cure: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+/** True while the gifts are built with their cure: always, but where a hand has said otherwise (a test, a tool that shows the paper as it was). */
 export function wrapLit(): boolean {
-  return wrapAsked ?? wrapLitFromAddress(lookSearch());
+  return wrapAsked ?? true;
 }
 
 export const trimSettings = {
@@ -326,16 +322,18 @@ export const trimSettings = {
     tone: 0.07,
     paper: { grain: 0.16, fibre: [0.004, 0.0005] as readonly [number, number], patch: 0.03, sheen: 0.25, grey: 0.45, deep: 0.6, take: 0.5, crease: 0.3, creaseWide: 0.0007, low: 0.3, lowReach: 0.03, edgeLight: 0.22, edgeWide: 0.004, soft: 0.07, softWide: 0.007, softOn: [0, 0, 0] as readonly [number, number, number] },
     /**
-     * The gifts' cure for the first view (decision (725), point 3; the word wrap=lit, OFF). At the first view (as
+     * The gifts' cure for the first view (decision (725), point 3), ON at every level by decision (733), point 2.
+     * With it, on the same face: level 79.5 with a spread of 6.9, and with the lamps out 35.9 with 4.0 (MEASURED
+     * 7:50 AM MT, Dec 16, the lamps-out still at 1 dot a dot). Before it, at the first view (as
      * the cloth's cure above), on one flat side of a gift clear of edge and ribbon, ours read level 55.2 with a
      * spread of 3.3 where S1e's reads 80.3 with 7.2, and with the lamps out 22.7 with 1.8 where S1-out reads 33.1
      * with 3.1 (MEASURED 6:47 AM MT, Dec 16; the boxes set anew at 7:05).
-     * take, crease, creaseWide: in place of the paper's own with the word: the paper gives back more of its light,
+     * take, crease, creaseWide: in place of the paper's own with the cure: the paper gives back more of its light,
      * and a crease of the folded ends is darker and wider, so the flap that lies over stands out more too.
      * cockle: a handled sheet does not lie dead flat: how far its brightness parts from its own from patch to
      * patch, and a patch's size in metres. It fades to its mean before a patch is too small to be told.
-     * The numbers are set at the desk from the take of 6:47 (REASONED: the finish undone and done again), and are
-     * not the page's until a sitting has measured them. The paper's colour is as it was.
+     * The numbers were set at the desk from the take of 6:47 (REASONED: the finish undone and done again) and
+     * stood at the sitting of 7:50. The paper's colour is as it was.
      */
     paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.36, cockleSize: 0.02 },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },

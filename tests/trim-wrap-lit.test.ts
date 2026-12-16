@@ -1,12 +1,13 @@
-// The gifts' cure for the first view (decision (725), point 3): behind the word wrap=lit, which is OFF. Without the
-// word the paper's text and its numbers are as they were, to the letter and the bit. With it: the paper gives back
-// more of its light, the creases of its folded ends are darker and wider, and a handled sheet's cockle stands in a
-// text of its own. The paper's colour does not move.
+// The gifts' cure for the first view (decision (725), point 3), ON at every level by the lead's decision (733),
+// point 2; no address turns it. A hand (setWrapLit(false)) still gives the paper as it was, to the letter and the
+// bit, so that the two can be set side by side. With the cure: the paper gives back more of its light, the creases
+// of its folded ends are darker and wider, and a handled sheet's cockle stands in a text of its own. The paper's
+// colour does not move.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { PAPER_GLSL, paperLent, paperMaterial, paperText, paperUniforms } from '../src/world/trim/giftPaper';
 import { trimLight } from '../src/world/trim/light';
-import { setWrapLit, trimSettings, wrapLit, wrapLitFromAddress } from '../src/world/trim/trimSettings';
+import { setWrapLit, trimSettings, wrapLit } from '../src/world/trim/trimSettings';
 
 afterEach(() => {
   setWrapLit(null);
@@ -18,26 +19,21 @@ const tree = { lowest: 0.32 };
 const KRAFT = '#B58D62';
 const four = (v: unknown): number[] => (v as THREE.Vector4).toArray();
 
-describe('the word wrap=lit', () => {
-  it('is off where nothing says it', () => {
-    expect(wrapLit()).toBe(false);
-    expect(wrapLitFromAddress('')).toBe(false);
-    expect(wrapLitFromAddress('?look=all')).toBe(false);
-    expect(wrapLitFromAddress('?wrap=')).toBe(false);
-    expect(wrapLitFromAddress('?linen=deep')).toBe(false);
+describe('the gifts\' cure (decision (733), point 2)', () => {
+  it('is on where nothing says otherwise', () => {
+    expect(wrapLit()).toBe(true);
   });
 
-  it('is read from an address, and the hand goes before the address', () => {
-    expect(wrapLitFromAddress('?wrap=lit')).toBe(true);
-    expect(wrapLitFromAddress('?look=all&linen=deep&wrap=lit')).toBe(true);
+  it('is turned by no address, and by a hand alone', () => {
     try {
-      vi.stubGlobal('location', { search: '?mode=capture&look=all&wrap=lit' });
-      expect(wrapLit()).toBe(true);
+      for (const search of ['', '?mode=capture&look=all', '?wrap=', '?wrap=plain', '?wrap=lit', '?linen=deep']) {
+        vi.stubGlobal('location', { search });
+        expect([search, wrapLit()]).toEqual([search, true]);
+      }
       setWrapLit(false);
       expect(wrapLit()).toBe(false);
       setWrapLit(null);
-      vi.stubGlobal('location', { search: '?mode=capture&look=all' });
-      expect(wrapLit()).toBe(false);
+      expect(wrapLit()).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -48,7 +44,7 @@ describe('the paper\'s two texts', () => {
   const plain = paperText(false);
   const lit = paperText(true);
 
-  it('has no cockle without the word, and the piece the others read is the plain one', () => {
+  it('has no cockle without the cure, and the piece the others read is the plain one', () => {
     expect(plain).not.toContain('uPaperCockle');
     expect(PAPER_GLSL).toBe(plain);
   });
@@ -86,7 +82,8 @@ describe('the cure\'s numbers', () => {
 });
 
 describe('the paper as it is made', () => {
-  it('is as it was without the word: the plain text and the paper\'s own numbers', () => {
+  it('is as it was where a hand turns the cure off: the plain text and the paper\'s own numbers', () => {
+    setWrapLit(false);
     const material = paperMaterial(trimLight(tree), KRAFT);
     const u = material.uniforms;
     expect(material.fragmentShader).toContain(paperText(false));
@@ -97,9 +94,8 @@ describe('the paper as it is made', () => {
     material.dispose();
   });
 
-  it('carries the cure\'s numbers with the word, in the text with the cockle, and the same colour', () => {
+  it('carries the cure\'s numbers where nothing says otherwise, in the text with the cockle, and the same colour', () => {
     const plain = paperUniforms(KRAFT, false);
-    setWrapLit(true);
     const material = paperMaterial(trimLight(tree), KRAFT);
     const u = material.uniforms;
     expect(material.fragmentShader).toContain(paperText(true));
@@ -115,10 +111,11 @@ describe('the paper as it is made', () => {
 
   it('keeps one material for the plain paper and another for the cure', () => {
     const light = trimLight(tree);
+    setWrapLit(false);
     const a = paperLent(light, KRAFT);
     const plain = a.material;
     a.free();
-    setWrapLit(true);
+    setWrapLit(null);
     const b = paperLent(light, KRAFT);
     expect(b.material).not.toBe(plain);
     expect(b.material.uniforms.uPaperCockle).toBeDefined();

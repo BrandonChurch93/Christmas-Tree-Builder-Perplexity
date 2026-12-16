@@ -4,7 +4,8 @@
 // Four more stand with the two cures of the foot (decision (725), points 2 and 3), read as they were written: the
 // paper's cockle between 1.0 and 2.5, numbers in the text; a streak of the cloth told between the two numbers of
 // clothDeep.streak.told; and a streak parted from its neighbour, twice, between 0.5 less and 0.5 more than
-// clothDeep.streak.sharp, which is over nothing. They are in the texts with the words alone, and the words are off.
+// clothDeep.streak.sharp, which is over nothing. The cloth's three are in its text with its word alone, and that
+// word is off; the paper's one is in the paper's text, on by decision (733), point 2.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { trimSettings } from '../src/world/trim/trimSettings';
