@@ -108,8 +108,10 @@ const head = (title: string, right: string, act?: { label: string; a: string }):
  * Wrapping 1 to 4 where the design names all four; decision (493) 4.
  */
 export const paperName = (name: string | null | undefined, place: number): string => (name && name.trim() ? name : copy.base.wrapping(place + 1));
-const wrap = (body: string, fixed: string, actions: string): string =>
-  `<div class="scroll-wrap"><div class="scroll">${body}</div><div class="sb"><i></i></div></div><div class="fixed">${fixed}</div>${actions}`;
+// `stack` (decision (798), point 4; the Lights and the Ornaments steps): the fixed part stands straight under the
+// list and the free space falls at the foot, over the buttons, where it would else stand between the two.
+const wrap = (body: string, fixed: string, actions: string, stack = false): string =>
+  `<div class="scroll-wrap${stack ? ' stack' : ''}"><div class="scroll">${body}</div><div class="sb"><i></i></div></div><div class="fixed">${fixed}</div>${actions}`;
 
 const SURPRISE = { label: copy.panel.surprise, a: 'surprise' } as const;
 
@@ -236,6 +238,7 @@ export function stepHtml(
           `<div class="grp">${sub(copy.lights.amount, amountText(d), '', 'lights')}${slider('lights', copy.lights.amount, stopOf(lightStops(cat, d.bulb), d.lights), 0, lightStops(cat, d.bulb).length - 1, 1, copy.lights.amountLow, copy.lights.amountHigh, amountText(d))}</div>` +
             `<div class="grp">${sub(copy.lights.motion)}${seg('motion', copy.lights.motion, cat.lightMotions.map((m) => ({ v: m.id, name: m.name })), d.motion)}</div>`,
           acts(SURPRISE.label, SURPRISE.a, next),
+          true,
         )
       );
     }
@@ -281,6 +284,7 @@ export function stepHtml(
               .join('')}<label class="any${customOn ? ' on' : ''}" title="${esc(copy.ornaments.customColour)}"><input class="pick" type="color" data-a="brush-custom" value="${esc((HEX.test(k.colour) ? k.colour : hex).toLowerCase())}" aria-label="${esc(copy.ornaments.customColour)}"></label></div></div>` +
             `<div class="grp no-sheet tab-ok">${sub(copy.ornaments.size)}${seg('brush-size', copy.ornaments.size, cat.ornamentSizes.map((n) => ({ v: n, name: n })), k.size)}</div>`,
           acts(fill.label, fill.a, next),
+          true,
         )
       );
     }
