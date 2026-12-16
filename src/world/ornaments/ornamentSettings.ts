@@ -204,8 +204,15 @@ export const ornamentSettings = {
    * laid by. shown: in the finish Mercury a design whose show look is an approved picture of a ball that is not
    * worn (O2, O3) is laid by a number of its own, one whose worn lacquer is next to none, so that the door shows
    * its picture's wear and not that of O1's fourth tile; in every other finish it keeps the door's one number.
+   * glitter: the number the door's ball is laid by in the finish Glitter. The flakes lie in drifts laid by the
+   * ball's number (glitter.drift), and under the door's one number a drift turns the flakes of one place off the
+   * overhead lamp: a dark branching mark above the middle, the same in all ten colours (MEASURED on the tiles:
+   * the darkest block there 0.19 to 0.33 of the upper half's mean, where O1's own ball reads 0.63). This number is
+   * of the same quarter as the door's (the loop keeps its turn) and was picked at the desk, REASONED and not yet
+   * drawn: of the hundred numbers 3, 7 ... 399 the one whose drifts take the least from the light at their
+   * darkest place on the face, by a reckoning of the drifts against the door's three lamps.
    */
-  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
+  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, glitter: 203, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
   /**
    * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
    * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dim

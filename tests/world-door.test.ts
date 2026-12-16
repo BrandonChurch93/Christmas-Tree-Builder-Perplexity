@@ -220,6 +220,14 @@ describe('the door for one ornament alone', () => {
       expect(wornShareOf({ seed }), design).toBeLessThan(0.05 * most);
       expect(wornShareOf({ seed }), design).toBeGreaterThan(0.005 * most);
     }
+    // The Glitter: a number of its own in every design, since its drifts are laid by the ball's number and the
+    // door's one number leaves a dark mark above the middle. Of the same quarter as the door's, so that the hook
+    // and the loop keep their turn; and no other finish is moved by it.
+    expect(doorSeed({ design: null, finish: 'Glitter' })).toBe(D.glitter);
+    expect(doorSeed({ design: 'Teardrop', finish: 'Glitter' })).toBe(D.glitter);
+    expect(D.glitter).not.toBe(D.seed);
+    expect(D.glitter % 4).toBe(D.seed % 4);
+    for (const finish of ['Mirror', 'Satin', 'Matte', 'Mercury']) expect(doorSeed({ design: null, finish }), finish).toBe(D.seed);
     expect(new Set(Object.values(D.shown)).size).toBe(Object.keys(D.shown).length);
   });
 

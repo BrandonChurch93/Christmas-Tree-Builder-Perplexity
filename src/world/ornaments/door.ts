@@ -66,11 +66,13 @@ export function showLook(design: string | null): { finish: string; colour: strin
 }
 
 /**
- * The number the marks of the door's ball are laid by: the door's one number, or in the finish Mercury the own
- * number of a design whose approved picture is not worn (ornamentSettings.door.shown).
+ * The number the marks of the door's ball are laid by: the door's one number; in the finish Mercury the own
+ * number of a design whose approved picture is not worn (ornamentSettings.door.shown); in the finish Glitter the
+ * Glitter's own, whose drifts leave no dark mark above the ball's middle (ornamentSettings.door.glitter).
  */
 export function doorSeed(drew: { design: string | null; finish: string }): number {
   const D = ornamentSettings.door;
+  if (drew.finish === 'Glitter') return D.glitter;
   return (drew.finish === 'Mercury' && drew.design !== null ? D.shown[drew.design] : undefined) ?? D.seed;
 }
 
