@@ -17,8 +17,26 @@
 // each new dot, to the same count of dots across (the smaller of the two; neither is ever enlarged, since an
 // enlarged picture is soft by its making). `ours`, `approved` and `ours over approved` are read at that scale.
 // `native` is the same measure on our crop at the screen's own dots, with nothing beside it: what the 4K screen shows.
-// KNOWN OF THE MEASURE: grain and a flicker of single dots raise it as an edge does; a crop with no span of light
-// (under 0.02) is told as `flat` and gets no number.
+// KNOWN OF THE MEASURE: grain and a flicker of single dots raise it as an edge does.
+//
+// FLAT (decisions (652) and (653)): a crop whose 5th and 95th hundredth, read in display values, lie fewer than 12
+// steps of 255 apart is told as `flat` and gets no number. Only this test is in display values; the readings stay in
+// linear light over the crop's own span. Each crop's span prints beside its readings, in steps of 255.
+// THE 12 IS MEASURED ON PREVIEWS: two preview takes of ours (960 by 540, 4 samples) and the approved only as grids
+// brought down 2.5 times. Its ground: twice the widest grain alone read there (6.01, a bright ceiling; the dark door
+// 3.0 to 4.1), in whole steps; a plain wall that reads its grain (11.9) falls under it; the lowest unit of the table
+// read (the dark books, 19.0) stands 7 steps above it. One count for all three columns until the first take at the
+// screen's dots says otherwise: the grain is read again there by --read.
+// WHAT THE SPAN DOES NOT SEE: a line that fills under a twentieth of its crop never reaches the 5th and 95th
+// hundredth, so a dark door with its panel lines (span 6.00) is told flat; no row of the table is such a crop.
+// THIN: a crop that is let in and spans fewer than 60 steps is marked `thin`, its readings printed beside the mark.
+// THE 60 IS REASONED: by the tool's own rule an edge is a step of at least a tenth of the span, so a grain that
+// reaches 6 steps can count as an edge wherever the span is under 60; such a crop may read its grain, not its edges.
+// Where either crop of a pair is thin, `ours over approved` carries the mark too. No cure of this is built.
+// THE READING BY WEIGHT HAS NO TOP: the steps are set against the 5th-to-95th span, so a few dots that step beyond
+// it (a lamp, a knob) lift it far over 1.41: 18.8 was read on a dark door with its knobs (a preview take, Dec 15).
+// SPECKS: a reading carried by fewer edge dots than one edge crossing the crop would carry (the crop's shorter side
+// less one, the steps along it) is marked `specks`, the reading printed beside the mark.
 // FEW EDGES READ AS SOFT (tried by --selftest): the tenth is a tenth of all the crop's dots, so where edges fill less
 // of it the mean takes in dots with no step: ONE hard edge alone reads 0.10 in a crop 100 dots across and 0.025 in one
 // 400 across, not 1. `ours over approved` is fair only where both crops hold a like share of edge. An edge on the slant
@@ -26,9 +44,8 @@
 // SPECKS READ AS HARD BY WEIGHT (tried by --selftest): one hard speck in a soft ramp of 4,000 dots lifts the reading
 // by weight from 0.011 to 0.46 and the tenth from 0.011 to 0.016; its share of edge is 3 dots. The two readings fail
 // in opposite ways, which is why both print.
-// THE FLOOR IS IN LINEAR LIGHT: a grain of one or two steps of 255 never passes it (the widest, 253 to 255, spans
-// 0.018), one of three steps at the top does and reads 1.41 and 1.20; hard stripes in the dark (display 10 and 40,
-// span 0.018) do not pass it and are told as `flat` though the eye sees them.
+// BEFORE (652) THE FLOOR WAS IN LINEAR LIGHT (0.02): hard stripes in the dark (display 10 and 40) were told flat and
+// a grain of three steps at the top was let in. By steps of 255 the first are let in (and thin) and the second is flat.
 //
 // THE TWO SIDES. rest: the page opened with still=4, the picture read once #app says 4 samples three frames running
 // (the most a resting High page asks, src/app/rest.ts). turn: the page opened with still=1, which holds every frame
@@ -48,6 +65,7 @@
 //   flock -w 3600 /tmp/ctb-browser.lock node tools/sharp-4k.mjs --side rest
 //   node tools/sharp-4k.mjs --table      no browser: reads the takes kept and prints the table, writes the sheets
 //   node tools/sharp-4k.mjs --selftest   no browser: the measure on made-up crops, each answer reckoned beforehand
+//   node tools/sharp-4k.mjs --read file.png --boxes "name=l,t,r,b;name=l,t,r,b"   no browser: one kept PNG by boxes, each one's span and what it would read with no floor
 // [--window 3840x2160] [--ratio 1] [--level high] [--turn 0] [--out out/work/sharp-4k] [--wait 600] seconds for a picture
 // The review line's reading (level, canvas, ratio) is printed over every table; where the page mounts no review line
 // (a build without the build word) the canvas's own size and the window's ratio are printed in its place, and said.
@@ -70,13 +88,16 @@ const boxesFile = join(root, 'tools', 'sharp-4k-boxes.json');
 const approvedDir = join(root, 'references', 'approved');
 const VIEWS = { first: { closer: 0 }, near: { closer: 1 } };
 const SIDES = { rest: 4, turn: 1 };
-const FLAT = 0.02;
+const FLAT_STEPS = 12;
+const THIN_STEPS = 60;
 const EDGE = 0.1;
 
 // ---------------------------------------------------------------- the picture's arithmetic (no browser)
 
 /** Light of a dot, linear, from its three display values (the sRGB curve; Rec. 709 weights). */
 const LINEAR = Float64Array.from({ length: 256 }, (_, v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+/** A light back as a display value, 0 to 255 (the same curve the other way). */
+const displayOf = (l) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
 /** A box in shares of a picture as whole dots of it: { x, y, w, h }, never outside the picture, never empty. */
 export function dotsOf(box, width, height) {
   const x0 = Math.max(0, Math.min(width - 1, Math.round(box[0] * width)));
@@ -122,15 +143,20 @@ export function broughtTo(crop, w) {
   return { w, h, light: out };
 }
 /**
- * The three readings of a crop, or null for a crop with no span of light or one too small to hold an edge:
- * tenth (the measure of the tool's head), weight (each step counted by its own square) and share (of the crop's dots
- * that carry an edge, a step of at least EDGE of the span).
+ * The readings of a crop, or null for one too small to hold an edge. span: how many steps of 255 apart its 5th and
+ * its 95th hundredth lie, in display values. flat: that span is under `floor` steps, and no reading is given.
+ * Else tenth (the measure of the tool's head), weight (each step counted by its own square), share (of the crop's
+ * dots that carry an edge, a step of at least EDGE of the span of light), edges (their count) and specks (fewer edge
+ * dots than the grid of steps is long on its shorter side: fewer than one edge that crosses the crop would carry)
+ * and thin (let in, and its span under THIN_STEPS: it may read its grain).
  */
-export function readingsOf(crop) {
+export function readingsOf(crop, floor = FLAT_STEPS) {
   if (crop.w < 8 || crop.h < 8) return null;
   const sorted = Float64Array.from(crop.light).sort();
-  const span = sorted[Math.floor(0.95 * (sorted.length - 1))] - sorted[Math.floor(0.05 * (sorted.length - 1))];
-  if (!(span >= FLAT)) return null;
+  const low = sorted[Math.floor(0.05 * (sorted.length - 1))], high = sorted[Math.floor(0.95 * (sorted.length - 1))];
+  const span = high - low;
+  const span255 = Math.round((displayOf(high) - displayOf(low)) * 1e6) / 1e6;
+  if (!(span255 >= floor) || !(span > 0)) return { span: span255, flat: true, thin: false, tenth: null, weight: null, share: null, edges: 0, specks: false };
   const steps = new Float64Array((crop.w - 1) * (crop.h - 1));
   for (let y = 0; y < crop.h - 1; y += 1) {
     for (let x = 0; x < crop.w - 1; x += 1) {
@@ -149,7 +175,10 @@ export function readingsOf(crop) {
     cubes += v * v * v;
     if (v >= EDGE * span) edges += 1;
   }
-  return { tenth: sum / (steps.length - from) / span, weight: squares > 0 ? cubes / squares / span : 0, share: edges / steps.length };
+  return {
+    span: span255, flat: false, tenth: sum / (steps.length - from) / span, weight: squares > 0 ? cubes / squares / span : 0,
+    share: edges / steps.length, edges, specks: edges < Math.min(crop.w, crop.h) - 1, thin: span255 < THIN_STEPS,
+  };
 }
 /** The measure of the tool's head alone: null for a crop with no span of light, or one too small to hold an edge. */
 export function edgeSharpness(crop) {
@@ -326,8 +355,9 @@ function table() {
       const ours = decodePng(readFileSync(png));
       console.log(`\n${view} view, ${side === 'rest' ? 'at rest' : 'while the tree turns (a one-sample frame)'}: ${ours.width} by ${ours.height}, drawn with ${said.samples} sample(s)`);
       console.log(`  drawn at: ${said.review ? `level ${said.review.level}, canvas ${said.review.canvas}, ratio ${said.review.ratio} (the review line)` : `no review line; canvas ${said.canvas?.join('x')}, window ${said.window.join('x')}, device ratio ${said.devicePixelRatio}, level asked ${said.level}`}`);
-      console.log(`  each crop three readings: by the tenth, by weight, the share of its dots that carry an edge (a step of at least a tenth of its span); native is ours at the screen's own dots`);
-      console.log(`  ${'unit'.padEnd(18)} ${'native'.padEnd(17)} | ${'ours, like scale'.padEnd(17)} | ${'approved, like'.padEnd(17)} | ${'ours over approved'} | dots across (ours, approved, like)  the approved picture`);
+      console.log(`  each crop four numbers: by the tenth, by weight, the share of its dots that carry an edge (a step of at least a tenth of its span), and its span in steps of 255`);
+      console.log(`  flat: a span under ${FLAT_STEPS} steps, no reading. thin: let in, under ${THIN_STEPS} steps, may read its grain. specks: fewer edge dots than one crossing edge carries. native is ours at the screen's own dots.`);
+      console.log(`  ${'unit'.padEnd(18)} ${'native'.padEnd(21)} | ${'ours, like scale'.padEnd(21)} | ${'approved, like scale'.padEnd(21)} | ${'ours over approved'.padEnd(16)} | dots across (ours, approved, like)  the approved picture  marks`);
       const strips = [];
       for (const [unit, u] of Object.entries(spec.units)) {
         const box = u.ours ?? boxByRule(unit, said);
@@ -340,9 +370,12 @@ function table() {
         const like = theirs ? Math.min(mine.w, theirs.w) : mine.w;
         const a = readingsOf(broughtTo(mine, like)), b = theirs ? readingsOf(broughtTo(theirs, like)) : null;
         const native = readingsOf(mine);
-        const three = (r) => (r ? `${num(r.tenth)} ${num(r.weight)} ${num(r.share)}` : ' flat    -     -  ');
-        const over = (k) => (a && b && b[k] > 0 ? (a[k] / b[k]).toFixed(2) : ' -  ');
-        console.log(`  ${unit.padEnd(18)} ${three(native)} | ${three(a)} | ${theirs ? three(b) : '  -     -     -  '} | ${over('tenth').padStart(5)} ${over('weight').padStart(5)} | ${mine.w}, ${theirs ? theirs.w : '-'}, ${like}`.padEnd(112) + ` ${u.approved ?? 'none'}${u.ours ? '' : ' (our box by rule)'}`);
+        const four = (r) => (!r ? '  -     -     -     -' : `${r.flat ? ' flat    -     -  ' : `${num(r.tenth)} ${num(r.weight)} ${num(r.share)}`} ${r.span.toFixed(0).padStart(3)}`);
+        const over = (k) => (a && b && !a.flat && !b.flat && b[k] > 0 ? (a[k] / b[k]).toFixed(2) : ' -  ');
+        const thinPair = a && b && !a.flat && !b.flat && (a.thin || b.thin);
+        const marksOf = (name, r) => (r && !r.flat ? [r.thin ? `${name} thin` : '', r.specks ? `${name} specks` : ''] : []);
+        const marks = [...marksOf('native', native), ...marksOf('ours', a), ...marksOf('approved', b)].filter(Boolean).join(', ');
+        console.log(`  ${unit.padEnd(18)} ${four(native)} | ${four(a)} | ${four(theirs ? b : null)} | ${over('tenth').padStart(5)} ${over('weight').padStart(5)} ${thinPair ? 'thin' : '    '} | ${mine.w}, ${theirs ? theirs.w : '-'}, ${like}`.padEnd(124) + ` ${u.approved ?? 'none'}${u.ours ? '' : ' (our box by rule)'}${marks ? `  ${marks}` : ''}`);
         strips.push({ unit, at, ref, refAt });
       }
       // The sheet: each crop of ours at the screen's own dots (its first 640 by 360 at the most), the approved crop under it.
@@ -380,41 +413,67 @@ const chance = (seed) => {
   };
 };
 /**
- * Each answer was reckoned before the first run (out/work/film/NOTES.md, Dec 15): [tenth, weight, share], or null for
- * a crop told as `flat`; `within` is how near a reading must come where chance makes the crop (else a billionth).
+ * Each answer was reckoned before the first run (out/work/film/NOTES.md, Dec 15). A row: the crop, its readings
+ * [tenth, weight, share] or null for a crop told as `flat`, its span in steps of 255, its marks; `within` is how near
+ * weight and share must come where chance makes the crop, and the span where it was reckoned to two places.
  */
 function selftest() {
   const soft = [0, 0, 0.25, 0.5, 0.75, 1, 1, 0.75, 0.5, 0.25];
-  const mid = chance(1), top = chance(2), three = chance(3);
+  const draw = [1, 2, 3, 4, 5, 6].map((seed) => chance(seed));
   const speck = (x, y) => (x === 50 && y === 20 ? 1 : x / 99);
+  const grain = [Math.SQRT2, 1.207, 0.75];
   const rows = [
-    ['hard stripes, 5 dots wide, 100 across', madeUp(100, (x) => (x % 10 < 5 ? 0 : 1)), [1, 1, 19 / 99]],
-    ['the same stripes, each edge over four dots', madeUp(100, (x) => soft[x % 10]), [0.25, 0.25, 79 / 99]],
-    ['a flat crop', madeUp(100, () => 0.5), null],
-    ['ONE hard edge, 100 across', madeUp(100, (x) => (x < 50 ? 0 : 1)), [39 / 387, 1, 1 / 99]],
-    ['ONE hard edge, 400 across', madeUp(400, (x) => (x < 200 ? 0 : 1)), [39 / 1557, 1, 1 / 399]],
-    ['hard stripes on the slant, 5 dots wide', madeUp(100, (x, y) => ((x + y) % 10 < 5 ? 0 : 1)), [Math.SQRT2, Math.SQRT2, 772 / 3861]],
-    ['flat, grain of 1 or 2 steps of 255, at 128', madeUpGrey(100, () => 128 + mid(3)), null],
-    ['flat, grain of 1 or 2 steps of 255, at 253', madeUpGrey(100, () => 253 + top(3)), null],
-    ['flat, grain of 3 steps at the top (252, 255)', madeUpGrey(100, () => (three(2) ? 255 : 252)), [Math.SQRT2, 1.207, 0.75], 0.03],
-    ['a soft ramp over 100 dots, alone', madeUp(100, (x) => x / 99), [1 / 90, 1 / 90, 0]],
-    ['the soft ramp with ONE hard speck', madeUp(100, speck), [0.015663, 0.464624, 3 / 3861], 1e-6],
-    ['hard stripes in the dark, display 10 and 40', madeUpGrey(100, (x) => (x % 10 < 5 ? 10 : 40)), null],
+    ['hard stripes, 5 dots wide, 100 across', madeUp(100, (x) => (x % 10 < 5 ? 0 : 1)), [1, 1, 19 / 99], 255, ''],
+    ['the same stripes, each edge over four dots', madeUp(100, (x) => soft[x % 10]), [0.25, 0.25, 79 / 99], 255, ''],
+    ['a flat crop', madeUp(100, () => 0.5), null, 0, ''],
+    ['ONE hard edge, 100 across', madeUp(100, (x) => (x < 50 ? 0 : 1)), [39 / 387, 1, 1 / 99], 255, ''],
+    ['ONE hard edge, 400 across', madeUp(400, (x) => (x < 200 ? 0 : 1)), [39 / 1557, 1, 1 / 399], 255, ''],
+    ['hard stripes on the slant, 5 dots wide', madeUp(100, (x, y) => ((x + y) % 10 < 5 ? 0 : 1)), [Math.SQRT2, Math.SQRT2, 772 / 3861], 255, ''],
+    ['grain of 1 or 2 steps of 255, at 128', madeUpGrey(100, () => 128 + draw[0](3)), null, 2, ''],
+    ['grain of 1 or 2 steps of 255, at 253', madeUpGrey(100, () => 253 + draw[1](3)), null, 2, ''],
+    ['grain of 3 steps, at 128 (128, 131)', madeUpGrey(100, () => (draw[2](2) ? 131 : 128)), null, 3, ''],
+    ['grain of 3 steps, at the top (252, 255)', madeUpGrey(100, () => (draw[3](2) ? 255 : 252)), null, 3, ''],
+    ['grain of 16 steps, at 128 (128, 144)', madeUpGrey(100, () => (draw[4](2) ? 144 : 128)), grain, 16, 'thin', 0.03],
+    ['grain of 16 steps, at the top (239, 255)', madeUpGrey(100, () => (draw[5](2) ? 255 : 239)), grain, 16, 'thin', 0.03],
+    ['a soft ramp over 100 dots, alone', madeUp(100, (x) => x / 99), [1 / 90, 1 / 90, 0], 192.62, 'specks', 0.05],
+    ['the soft ramp with ONE hard speck', madeUp(100, speck), [0.015663, 0.464624, 3 / 3861], 193.79, 'specks', 0.05],
+    ['hard stripes in the dark, display 10 and 40', madeUpGrey(100, (x) => (x % 10 < 5 ? 10 : 40)), [1, 1, 19 / 99], 30, 'thin'],
   ];
-  const said = (v) => (v === null ? 'flat (no number)'.padEnd(20) : v.map((n) => n.toFixed(4)).join(' ').padEnd(20));
+  const said = (v, span, marks) => `${v === null ? 'flat'.padEnd(20) : v.map((n) => n.toFixed(4)).join(' ')} ${span.toFixed(2).padStart(6)} ${marks.padEnd(12)}`;
   let wrong = 0;
-  console.log(`  ${'the made-up crop'.padEnd(46)} ${'reads: tenth weight share'.padEnd(26)} ${'reckoned'.padEnd(20)}`);
-  for (const [name, crop, reckoned, within = 1e-9] of rows) {
+  console.log(`  ${'the made-up crop'.padEnd(44)} ${'reads: tenth weight share, span, marks'.padEnd(41)} reckoned`);
+  for (const [name, crop, reckoned, span, marks, within = 0] of rows) {
     const r = readingsOf(crop);
-    const got = r ? [r.tenth, r.weight, r.share] : null;
-    const same = got === null || reckoned === null ? got === reckoned : got.every((v, i) => Math.abs(v - reckoned[i]) <= (i === 0 && within > 1e-6 ? 1e-9 : within));
+    const got = r.flat ? null : [r.tenth, r.weight, r.share];
+    const gotMarks = [r.thin ? 'thin' : '', r.specks ? 'specks' : ''].filter(Boolean).join(', ');
+    // The tenth is always reckoned whole; weight and share, and the span, only as near as `within` where it is given.
+    const near = (v, i) => Math.abs(v - reckoned[i]) <= (i === 0 || !within || within === 0.05 ? 2e-6 : within);
+    const same = (got === null || reckoned === null ? got === reckoned : got.every(near)) && Math.abs(r.span - span) <= (within === 0.05 ? 0.05 : 1e-6) && gotMarks === marks;
     if (!same) wrong += 1;
-    console.log(`  ${name.padEnd(46)} ${said(got).padEnd(26)} ${said(reckoned)} ${same ? 'as reckoned' : 'NOT AS RECKONED'}${within > 1e-6 ? ` (weight and share within ${within})` : ''}`);
+    console.log(`  ${name.padEnd(44)} ${said(got, r.span, gotMarks)} ${said(reckoned, span, marks)} ${same ? 'as reckoned' : 'NOT AS RECKONED'}`);
   }
   console.log(wrong ? `sharp-4k selftest: RED, ${wrong} of ${rows.length} not as reckoned` : `sharp-4k selftest: green, ${rows.length} of ${rows.length} as reckoned`);
   process.exitCode = wrong ? 1 : 0;
 }
 
-if (has('selftest')) selftest();
+// ---------------------------------------------------------------- one kept PNG read by boxes (no browser)
+
+/** `--read file.png --boxes "name=l,t,r,b;name=l,t,r,b"`: each box's span in steps of 255, and what it reads with no floor at all. */
+function readBoxes() {
+  const file = arg('read');
+  const picture = decodePng(readFileSync(file));
+  console.log(`${file}: ${picture.width} by ${picture.height}`);
+  console.log(`  ${'box'.padEnd(28)} ${'dots'.padEnd(9)} ${'span'.padStart(6)}  with no floor: tenth weight share, edge dots`);
+  for (const part of String(arg('boxes', 'whole=0,0,1,1')).split(';')) {
+    const [name, at] = part.split('=');
+    const dots = dotsOf(at.split(',').map(Number), picture.width, picture.height);
+    const r = readingsOf(lightOf(picture, dots), 0);
+    const said = !r ? 'too small' : r.flat ? 'no span at all' : `${r.tenth.toFixed(3)} ${r.weight.toFixed(3)} ${r.share.toFixed(3)}, ${r.edges}${r.specks ? ' specks' : ''}${r.span < FLAT_STEPS ? `  (flat: under ${FLAT_STEPS})` : r.thin ? '  (thin)' : ''}`;
+    console.log(`  ${name.padEnd(28)} ${`${dots.w}x${dots.h}`.padEnd(9)} ${(r ? r.span.toFixed(2) : '-').padStart(6)}  ${said}`);
+  }
+}
+
+if (has('read')) readBoxes();
+else if (has('selftest')) selftest();
 else if (has('table')) table();
 else await take();
