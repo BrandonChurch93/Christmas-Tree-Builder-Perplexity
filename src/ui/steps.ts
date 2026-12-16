@@ -10,8 +10,8 @@ import { CANDLE, lightStops, stopOf } from './amount';
 import { bulbArt, strandArt, themeArt } from './art';
 import { baseArt, garlandArt, roomArt, snowArt, speciesArt, topperArt } from './choice-art';
 import { finishArt, ornamentArt } from './ornament-art';
-import { lookPicture, tilePicture } from './tiles';
-import { LOOK_TILES, TILES, type LookRow, type TileRow } from './tiles-list';
+import { garlandPicture, lookPicture, tileGains, tilePicture, tileRow, tintFilters, type Gains, type Tints } from './tiles';
+import { GARLAND_TILES, LOOK_TILES, TILES, TINTS, TINT_OVER, TINT_RULES, type GarlandRow, type LookRow, type TileRow } from './tiles-list';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -165,11 +165,22 @@ export function nextLabel(step: string, cat: Catalogue): string {
   return next ? copy.panel.next(next) : copy.room.takePhoto;
 }
 
+/** The numbers compiled into the page (src/ui/tiles-list.ts). */
+const TINT_TABLE: Tints = { rows: TINTS, rules: TINT_RULES, over: TINT_OVER };
+
 /**
  * The open step's markup. `pictures`: the pictures of the real ornaments that exist (src/ui/tiles-list.ts); with none
- * every tile and swatch of the Ornaments step is its drawn shape alone.
+ * every tile and swatch of the Ornaments step is its drawn shape alone. `looks`, `garlands`: the pictures of the looks
+ * and of the garlands on their tiles. `tints`: the numbers a design's picture is turned to the brush's colour by.
  */
-export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] = TILES, looks: readonly LookRow[] = LOOK_TILES): string {
+export function stepHtml(
+  s: PanelState,
+  ctx: Ctx,
+  pictures: readonly TileRow[] = TILES,
+  looks: readonly LookRow[] = LOOK_TILES,
+  garlands: readonly GarlandRow[] = GARLAND_TILES,
+  tints: Tints = TINT_TABLE,
+): string {
   const { cat } = ctx;
   const d = s.design;
   const next = nextLabel(s.step, cat);
@@ -227,6 +238,18 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
       const customOn = !cat.colours.some((c) => c[0] === k.colour);
       // With a design chosen the panel offers only its own finishes (decision (273), B.1): every finish under the whole catalogue.
       const stands = finishesFor(k.design, cat);
+      // A design's picture is turned to the brush's colour where its list has the numbers (src/ui/tiles.ts, THE TINT):
+      // each tint stands once in the step's markup, and a tile's picture names it.
+      const turned: Gains[] = [];
+      const picture = (n: string): string => {
+        const ask = { design: n, finish: fitKind({ ...k, design: n }, cat).finish, colour: k.colour };
+        const row = pictures.length ? tileRow(pictures, ask) : null;
+        const gains = row ? tileGains(tints, row, k.colour, (c) => colourHex(c, cat)) : null;
+        if (!gains) return tilePicture(pictures, ask);
+        let at = turned.findIndex((g) => g[0] === gains[0] && g[1] === gains[1] && g[2] === gains[2]);
+        if (at < 0) at = turned.push(gains) - 1;
+        return tilePicture(pictures, ask, `tint-${at}`);
+      };
       return (
         head(s.step, right, fill) +
         `<div class="chips" role="group" aria-label="${esc(copy.panel.railLabel)}">${cat.ornamentFamilies
@@ -238,10 +261,10 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
               const shown = f.id === s.family ? '' : 'no-sheet';
               return (
                 (i === 0 ? '' : sub(f.name, '', 'no-sheet')) +
-                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: tilePicture(pictures, { design: n, finish: fitKind({ ...k, design: n }, cat).finish, colour: k.colour }) })).join(''))}</div>`
+                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: picture(n) })).join(''))}</div>`
               );
             })
-            .join(''),
+            .join('') + tintFilters(turned),
           `<div class="grp">${sub(copy.ornaments.finish, k.finish)}<div class="fin" role="group" aria-label="${esc(copy.ornaments.finish)}">${cat.finishes
             .map((n, i) => !stands.includes(n) ? '' : `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}">${tilePicture(pictures, { design: '', finish: n, colour: k.colour })}${finishArt(n, hex) || `<span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span>`}</button>`)
             .join('')}</div></div>` +
@@ -260,7 +283,7 @@ export function stepHtml(s: PanelState, ctx: Ctx, pictures: readonly TileRow[] =
           // A chooser left with one entry is not drawn, unless the visitor may have none of that thing. A tree may wear
           // no garland (src/app/design.ts), so the one garland of a list keeps its tile: a press takes it off and a
           // second puts it on again, drape and rows kept (row 145 as the lead's decision (310), point 4, amends it).
-          (cat.garlands.length > 0 ? tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n, pic: garlandArt(n) })).join('')) : '') +
+          (cat.garlands.length > 0 ? tiles(cat.garlands.map((n) => tile(n, n === d.garland, { a: 'garland', v: n, pic: garlandArt(n), over: garlandPicture(garlands, n) })).join('')) : '') +
             `<div class="grp">${sub(copy.garland.drape)}${seg('drape', copy.garland.drape, cat.garlandDrapes.map((n) => ({ v: n, name: n })), d.drape)}</div>` +
             `<div class="grp">${sub(copy.garland.rows, copy.garland.rowsCount(d.rows), '', 'rows')}${slider('rows', copy.garland.rows, d.rows, cat.garlandRows.min, cat.garlandRows.max, 1, copy.garland.rowsLow, copy.garland.rowsHigh)}</div>`,
           '',

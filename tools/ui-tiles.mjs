@@ -70,6 +70,16 @@
 //                                       and every file of the first that it lacks is entered and named in the list's
 //                                       file as owed its second taking (a line `// owed: <file>` each), until an
 //                                       entry with both takings whole takes the lines away. --list tells the count.
+//   flock -w 900 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --tints
+//                                       THE TINT, some seconds with the browser and no build: the numbers a design's
+//                                       picture is turned to the brush's colour by (src/ui/tiles-list.ts, TINTS).
+//                                       Node reads no WebP, so a bare page gives the dots of every swatch of the
+//                                       list, twice, to the same bytes. For each finish that has a swatch in
+//                                       TINT_OVER and each other colour: the mean of the ball in that colour over
+//                                       the mean of the ball in TINT_OVER, a channel each, over the dots solid in
+//                                       both. Told beside: how far one multiply stands off the real swatch, in
+//                                       levels of 255, and each finish's rule for a colour of the visitor's own
+//                                       (TINT_RULES), fitted to the rows. Writes both lines into the list's file.
 // Exit 0: every line holds. 1: one or more do not. 2: no part named.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -90,8 +100,8 @@ const done = (part) => {
 };
 
 if (process.argv.includes('--list')) {
-  const { rows, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES }; });
-  const got = checkList(rows, FOLDER, looks);
+  const { rows, looks, garlands } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES, garlands: m.GARLAND_TILES }; });
+  const got = checkList(rows, FOLDER, looks, garlands);
   for (const f of got.faults) console.log(`fault: ${f}`);
   const owed = owedOf(await readFile(join(root, 'src/ui/tiles-list.ts'), 'utf8'));
   const strays = owed.filter((f) => !rows.some((r) => r.file === f));
@@ -425,7 +435,7 @@ if (process.argv.includes('--enter')) {
   }
   // Entered: the files into the folder, the rows into the list in the catalogue's order.
   const listFile = join(root, 'src/ui/tiles-list.ts');
-  const { rows: before, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES }; });
+  const { rows: before, looks, garlands } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES, garlands: m.GARLAND_TILES }; });
   const entered = a.map((r) => ({ design: r.design, finish: r.finish, colour: r.colour, drawn: r.drawn, file: r.file, px: r.px, bytes: r.bytes }));
   const kept = before.filter((r) => !entered.some((x) => key(x) === key(r)));
   const order = rowOrder(cat);
@@ -451,7 +461,7 @@ if (process.argv.includes('--enter')) {
   const end = source.indexOf('];\n', at) < 0 || (source.indexOf('[];\n', at) >= 0 && source.indexOf('[];\n', at) < source.indexOf('];\n', at)) ? source.indexOf('[];\n', at) + 4 : source.indexOf('];\n', at) + 3;
   if (at < 0 || end < at) { console.log('fault: src/ui/tiles-list.ts does not hold the line of TILES as this tool writes it'); process.exit(1); }
   writeFileSync(listFile, `${source.slice(0, at)}${note}export const TILES: readonly TileRow[] = ${text};\n${source.slice(end)}`);
-  const got = checkList(rows, FOLDER, looks);
+  const got = checkList(rows, FOLDER, looks, garlands);
   for (const f of got.faults) console.log(`fault: ${f}`);
   const by = (px) => { const of = entered.filter((r) => r.px === px); return `${of.length} of ${px} px, ${of.reduce((sum, r) => sum + r.bytes, 0)} bytes`; };
   const twice = entered.filter((r) => !owedNow.includes(r.file));
@@ -460,8 +470,104 @@ if (process.argv.includes('--enter')) {
   process.exit(got.faults.length ? 1 : 0);
 }
 
+if (process.argv.includes('--tints')) {
+  // THE TINT (src/ui/tiles-list.ts): the numbers are measured off the swatches entered in the list, the rules fitted
+  // to them, and both written into the list's file. Node reads no WebP: a bare page of the tool's browser gives each
+  // swatch's dots, twice, and the two readings must be the same.
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const { tintBy, tintFit, TINT_SOLID } = await import('./ui-tiles-lib.mjs');
+  const cat = JSON.parse(await readFile(join(root, 'config/showcase.json'), 'utf8')).catalogue;
+  const { rows, over } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, over: m.TINT_OVER }; });
+  const hexOf = (name) => cat.colours.find(([n]) => n === name)?.[1];
+  const swatch = (finish, colour) => rows.find((r) => r.design === '' && r.finish === finish && r.colour === colour);
+  const files = rows.filter((r) => r.design === '').map((r) => [r.file, readFileSync(join(FOLDER, r.file)).toString('base64')]);
+  const t0 = Date.now();
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--hide-scrollbars'] });
+  let first;
+  let second;
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
+    await page.setContent('<!doctype html><title>tints</title>');
+    const read = () => page.evaluate(async (list) => {
+      const out = {};
+      for (const [name, b64] of list) {
+        const img = new Image();
+        img.src = `data:image/webp;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        let s = '';
+        for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192));
+        out[name] = btoa(s);
+      }
+      return out;
+    }, files);
+    first = await read();
+    second = await read();
+  } finally {
+    await browser.close();
+  }
+  check('the swatches\' dots are read twice to the same bytes', files.length > 0 && files.every(([f]) => first[f] && first[f] === second[f]), `${files.length} swatches, ${((Date.now() - t0) / 1000).toFixed(1)} s with the browser`);
+  const dots = (file) => Buffer.from(first[file], 'base64');
+  const tints = [];
+  const rules = [];
+  for (const finish of cat.finishes) {
+    const base = swatch(finish, over);
+    // A finish with no swatch in TINT_OVER has nothing to be measured against: it has no tint, and that is no fault.
+    if (!base) { console.log(`       ${finish}: no swatch in ${over} is in the list, so no tint is measured for it`); continue; }
+    const b = dots(base.file);
+    const fitted = [];
+    let worst = { levels: 0, colour: '' };
+    for (const [colour, hex] of cat.colours) {
+      const row = colour === over ? null : swatch(finish, colour);
+      if (!row) continue;
+      const d = dots(row.file);
+      const by = tintBy(d, b);
+      if (!by) { check(`${finish}, ${colour}: the ball is told off its swatch`, false, 'the two pictures share no solid dot'); continue; }
+      tints.push({ finish, colour, by });
+      fitted.push({ hex, by });
+      // How far one multiply stands off the real picture: the mean, over the ball's dots and the three channels, of
+      // the levels of 255 between the swatch and the swatch of TINT_OVER multiplied.
+      let sum = 0;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < TINT_SOLID || b[i + 3] < TINT_SOLID) continue;
+        for (let c = 0; c < 3; c++) { sum += Math.abs(Math.min(255, b[i + c] * by[c]) - d[i + c]); n++; }
+      }
+      const levels = n ? sum / n : 0;
+      if (levels > worst.levels) worst = { levels, colour };
+    }
+    const rule = fitted.length ? tintFit(fitted, hexOf(over)) : null;
+    if (rule) rules.push({ finish, p: rule.p, q: rule.q, miss: rule.miss });
+    check(`${finish}: ${fitted.length} colours measured against ${over}`, fitted.length > 0 && !!rule, rule ? `one multiply stands off the real swatch by ${worst.levels.toFixed(1)} levels of 255 at the most (${worst.colour}); the rule p ${rule.p}, q ${rule.q} misses the rows by ${rule.miss} in the mean and ${rule.worst} at the most` : '');
+  }
+  const listFile = join(root, 'src/ui/tiles-list.ts');
+  let source = readFileSync(listFile, 'utf8');
+  const setLine = (head, lines) => {
+    const at = source.indexOf(head);
+    const empty = source.indexOf('[];\n', at);
+    const full = source.indexOf('];\n', at);
+    const end = at < 0 ? -1 : empty >= 0 && empty + 1 === full ? empty + 4 : full + 3;
+    if (at < 0 || end < at + head.length) return false;
+    source = `${source.slice(0, at)}${head}${lines.length ? `[\n${lines.map((l) => `  ${l},\n`).join('')}]` : '[]'};\n${source.slice(end)}`;
+    return true;
+  };
+  const q = (s) => `'${String(s).replace(/'/g, "\\'")}'`;
+  const wrote =
+    setLine('export const TINTS: readonly TintRow[] = ', tints.map((t) => `{ finish: ${q(t.finish)}, colour: ${q(t.colour)}, by: [${t.by.join(', ')}] }`)) &&
+    setLine('export const TINT_RULES: readonly TintRule[] = ', rules.map((r) => `{ finish: ${q(r.finish)}, p: ${r.p}, q: ${r.q}, miss: ${r.miss} }`));
+  check('src/ui/tiles-list.ts holds the lines of TINTS and TINT_RULES as this tool writes them', wrote, `${tints.length} rows and ${rules.length} rules`);
+  if (wrote && !results.some((r) => !r.ok)) writeFileSync(listFile, source);
+  done('tints');
+}
+
 if (!process.argv.includes('--slot')) {
-  console.error('ui-tiles: name a part: --list, --slot, --looks, --take or --enter');
+  console.error('ui-tiles: name a part: --list, --slot, --looks, --take, --enter, --tints or --garland');
   process.exit(2);
 }
 

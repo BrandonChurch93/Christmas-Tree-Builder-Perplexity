@@ -6,7 +6,7 @@
 // holds back those out of view (loading="lazy"). It is not seen until its file stands whole, and a file that fails
 // is taken away again, so a slow or a broken fetch shows the drawn shape and never an empty tile (src/ui/ui.css,
 // img.pic; `watchPictures` below).
-import type { LookRow, TileRow } from './tiles-list';
+import type { GarlandRow, LookRow, TileRow, TintRow, TintRule } from './tiles-list';
 
 /** Where the files stand, from the page's own address (public/assets/tiles/). */
 export const TILE_FOLDER = './assets/tiles/';
@@ -47,9 +47,95 @@ export function tileRow(rows: readonly TileRow[], ask: TileAsk): TileRow | null 
  * The markup of the picture for what a tile shows: '' when the list names none. It stands before the drawn shape
  * in the markup and over it on the page.
  */
-export function tilePicture(rows: readonly TileRow[], ask: TileAsk): string {
+export function tilePicture(rows: readonly TileRow[], ask: TileAsk, tint = ''): string {
   const r = rows.length ? tileRow(rows, ask) : null;
+  return r ? `<img class="pic" src="${TILE_FOLDER}${r.file}" alt="" width="${r.px}" height="${r.px}" loading="lazy" draggable="false"${TINT_ID.test(tint) ? ` style="filter:url(#${tint})"` : ''}>` : '';
+}
+
+/**
+ * The markup of the picture of a garland on its tile of the Garland step: '' when the list names none for it. It
+ * stands before the drawn string in the markup and over it on the page.
+ */
+export function garlandPicture(rows: readonly GarlandRow[], garland: string): string {
+  const r = rows.length ? rows.find((x) => x.garland === garland && TILE_FILE.test(x.file)) : undefined;
   return r ? `<img class="pic" src="${TILE_FOLDER}${r.file}" alt="" width="${r.px}" height="${r.px}" loading="lazy" draggable="false">` : '';
+}
+
+// THE TINT (src/ui/tiles-list.ts). A design's picture answers for every colour and was drawn in one. Where the
+// brush names another, the page multiplies the picture's red, green and blue by three numbers, so the tile shows
+// the design in the brush's colour. Nothing is drawn anew and no second file is asked for.
+
+/** The measured rows and the fitted rules, with the colour the rows are told against and that colour's own number. */
+export interface Tints {
+  readonly rows: readonly TintRow[];
+  readonly rules: readonly TintRule[];
+  readonly over: string;
+}
+
+export type Gains = readonly [number, number, number];
+
+/** A tint's name in the markup: `tint`, then a count. Nothing else goes into a style. */
+export const TINT_ID = /^tint-[0-9]+$/;
+/** A picture is turned only where it is light: the least of its own colour's three numbers is this or over. */
+export const TINT_LIGHT = 0.7;
+/** A gain is never over this: a channel that the picture hardly holds is not raised out of its grain. */
+export const TINT_MOST = 1.5;
+
+const HEX6 = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;
+const channels = (hex: string): Gains | null => {
+  const m = HEX6.exec(hex);
+  return m ? [parseInt(m[1]!, 16) / 255, parseInt(m[2]!, 16) / 255, parseInt(m[3]!, 16) / 255] : null;
+};
+
+/**
+ * The three numbers of a finish in a colour: 1, 1, 1 for the colour the rows are told against; the measured row for
+ * a colour the list names; else the finish's rule from the colour's own number (`hex` of the colour, `overHex` of
+ * the colour the rows are told against). Null where neither is known.
+ */
+export function tintOf(tints: Tints, finish: string, colour: string, hex: string, overHex: string): Gains | null {
+  if (colour === tints.over) return [1, 1, 1];
+  const row = tints.rows.find((r) => r.finish === finish && r.colour === colour);
+  if (row) return row.by;
+  const rule = tints.rules.find((r) => r.finish === finish);
+  const c = channels(hex);
+  const o = channels(overHex);
+  if (!rule || !c || !o) return null;
+  const most = Math.max(c[0], c[1], c[2]);
+  const depth = Math.pow(most / Math.max(o[0], o[1], o[2], 1e-6), rule.q);
+  const one = (v: number): number => Math.min(1, Math.pow(most > 0 ? v / most : 1, rule.p) * depth);
+  return [one(c[0]), one(c[1]), one(c[2])];
+}
+
+/**
+ * What a design's picture is multiplied by so that it shows the colour asked, or null where it is left as drawn:
+ * a row that names its colour is that colour's own picture; a picture drawn in the colour asked needs nothing; a
+ * dark picture (TINT_LIGHT) is not turned, for a multiply cannot give back the light it never held; and with no
+ * numbers for the picture's finish nothing is known. `hexOf` gives a colour's number by its name or as it stands.
+ */
+export function tileGains(tints: Tints, row: TileRow, colour: string, hexOf: (colour: string) => string): Gains | null {
+  if (row.colour !== '' || row.design === '') return null;
+  const at = row.drawn.indexOf(', ');
+  if (at < 0) return null;
+  const [finish, drawn] = [row.drawn.slice(0, at), row.drawn.slice(at + 2)];
+  if (drawn === colour) return null;
+  const overHex = hexOf(tints.over);
+  const base = tintOf(tints, finish, drawn, hexOf(drawn), overHex);
+  const want = tintOf(tints, finish, colour, hexOf(colour), overHex);
+  if (!base || !want || Math.min(base[0], base[1], base[2]) < TINT_LIGHT) return null;
+  const gain = (i: 0 | 1 | 2): number => Math.round(Math.min(TINT_MOST, want[i] / base[i]) * 1000) / 1000;
+  const gains: Gains = [gain(0), gain(1), gain(2)];
+  return gains.every((g) => Math.abs(g - 1) < 0.005) ? null : gains;
+}
+
+/**
+ * The markup that holds the tints of a step: one filter for each, named as TINT_ID has it, in a picture of no size.
+ * '' for none. The multiply is done in the picture's own numbers (sRGB), as the rows were measured.
+ */
+export function tintFilters(list: readonly Gains[]): string {
+  if (!list.length) return '';
+  const one = (g: Gains, i: number): string =>
+    `<filter id="tint-${i}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="matrix" values="${g[0]} 0 0 0 0 0 ${g[1]} 0 0 0 0 0 ${g[2]} 0 0 0 0 0 1 0"/></filter>`;
+  return `<svg class="tints" width="0" height="0" aria-hidden="true" focusable="false">${list.map(one).join('')}</svg>`;
 }
 
 /**
@@ -109,7 +195,13 @@ export function watchPictures(root: HTMLElement): WatchedPictures {
         const kept = stood.get(src);
         if (failed.has(src)) img.remove();
         // The kept picture goes where the markup names its file. One file named twice: the second waits for its own load.
-        else if (kept && kept !== img && !kept.isConnected) img.replaceWith(kept);
+        else if (kept && kept !== img && !kept.isConnected) {
+          // The kept picture takes the style the markup now gives its file (a tint, or none): the colour may have changed.
+          const style = img.getAttribute('style');
+          if (style === null) kept.removeAttribute('style');
+          else kept.setAttribute('style', style);
+          img.replaceWith(kept);
+        }
       }
     },
     stop(): void {

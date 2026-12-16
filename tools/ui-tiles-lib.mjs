@@ -22,6 +22,9 @@ export function tileName(row, bytes) {
 /** The name of a look's picture on its tile of the Themes step: `look`, the look's id, eight hex of its bytes' hash, .webp. */
 export const lookName = (look, bytes) => `look-${slug(look)}.${hash8(bytes)}.webp`;
 
+/** The name of a garland's picture on its tile of the Garland step: `garland`, the garland's name, eight hex of its bytes' hash, .webp. */
+export const garlandName = (garland, bytes) => `garland-${slug(garland)}.${hash8(bytes)}.webp`;
+
 /** The width and height a WebP file names in its own head, or null when the bytes are no WebP file. */
 export function webpSize(bytes) {
   if (bytes.length < 30 || bytes.toString('latin1', 0, 4) !== 'RIFF' || bytes.toString('latin1', 8, 12) !== 'WEBP') return null;
@@ -39,9 +42,10 @@ export function webpSize(bytes) {
  * Sets a list beside a folder. Every row's file is there, is named as the page accepts, carries the hash and the
  * size the row says, and is a square WebP of the row's side; no row stands twice; nothing else lies in the folder.
  * `looks`: the looks' pictures (LOOK_TILES), held to the same but for the shape: the width and the height the row says.
+ * `garlands`: the garlands' pictures (GARLAND_TILES), held as the rows are: square, of the row's side.
  * A folder that does not exist holds no file. Returns the faults in words, and what was counted.
  */
-export function checkList(rows, folder, looks = []) {
+export function checkList(rows, folder, looks = [], garlands = []) {
   const faults = [];
   const there = existsSync(folder) ? readdirSync(folder).sort() : [];
   const keys = new Set();
@@ -81,6 +85,84 @@ export function checkList(rows, folder, looks = []) {
     if (!size) faults.push(`${say}: ${r.file} is no WebP file`);
     else if (size.width !== r.width || size.height !== r.height) faults.push(`${say}: ${r.file} is ${size.width} by ${size.height}, the row says ${r.width} by ${r.height}`);
   }
+  const strung = new Set();
+  for (const r of garlands) {
+    const say = `the garland ${r.garland}`;
+    if (strung.has(r.garland)) faults.push(`${say}: the row stands twice`);
+    strung.add(r.garland);
+    if (named.has(r.file)) faults.push(`${say}: its file ${r.file} is named by another row too`);
+    named.add(r.file);
+    if (!TILE_FILE.test(r.file)) { faults.push(`${say}: its file's name "${r.file}" is not as the page accepts`); continue; }
+    if (!there.includes(r.file)) { faults.push(`${say}: its file ${r.file} is not in the folder`); continue; }
+    const bytes = readFileSync(join(folder, r.file));
+    bytesInAll += bytes.length;
+    if (bytes.length !== r.bytes) faults.push(`${say}: ${r.file} is ${bytes.length} bytes, the row says ${r.bytes}`);
+    if (r.file !== garlandName(r.garland, bytes)) faults.push(`${say}: ${r.file} is not the name of its garland and its bytes (${garlandName(r.garland, bytes)})`);
+    const size = webpSize(bytes);
+    if (!size) faults.push(`${say}: ${r.file} is no WebP file`);
+    else if (size.width !== r.px || size.height !== r.px) faults.push(`${say}: ${r.file} is ${size.width} by ${size.height}, the row says ${r.px} square`);
+  }
   for (const f of there) if (!named.has(f)) faults.push(`${f} lies in the folder and no row names it`);
-  return { faults, rows: rows.length + looks.length, files: there.length, bytes: bytesInAll };
+  return { faults, rows: rows.length + looks.length + garlands.length, files: there.length, bytes: bytesInAll };
+}
+
+// THE TINT (src/ui/tiles-list.ts). The numbers a design's picture is turned to the brush's colour by are measured
+// off the swatches: the tool's browser gives each swatch's dots (red, green, blue, alpha, a byte each), and the
+// lines below make the numbers of them. Nothing here opens a file.
+
+/** A dot counts as the ball where its alpha is this or over, in both pictures. */
+export const TINT_SOLID = 250;
+
+/**
+ * How a ball in a colour stands to the same ball in the colour the rows are told against: the mean of each channel
+ * of `dots` over the mean of the same channel of `over`, over the dots that are solid in both, to three places.
+ * Null where the two are not of one size or no dot is solid in both.
+ */
+export function tintBy(dots, over) {
+  if (dots.length !== over.length || dots.length % 4 !== 0) return null;
+  const a = [0, 0, 0];
+  const b = [0, 0, 0];
+  let n = 0;
+  for (let i = 0; i < dots.length; i += 4) {
+    if (dots[i + 3] < TINT_SOLID || over[i + 3] < TINT_SOLID) continue;
+    n++;
+    for (let c = 0; c < 3; c++) { a[c] += dots[i + c]; b[c] += over[i + c]; }
+  }
+  if (!n || b.some((v) => v <= 0)) return null;
+  return a.map((v, c) => Math.round((v / b[c]) * 1000) / 1000);
+}
+
+const hexChannels = (hex) => [1, 3, 5].map((i) => parseInt(String(hex).slice(i, i + 2), 16) / 255);
+
+/** What the rule gives for a colour (src/ui/tiles.ts, tintOf): (c / M)^p * (M / P)^q for each channel, never over 1. */
+export function tintRule(hex, overHex, p, q) {
+  const c = hexChannels(hex);
+  const most = Math.max(...c);
+  const depth = Math.pow(most / Math.max(...hexChannels(overHex), 1e-6), q);
+  return c.map((v) => Math.min(1, Math.pow(most > 0 ? v / most : 1, p) * depth));
+}
+
+/**
+ * The rule of one finish, fitted to its measured rows (`rows`: each a colour's number `hex` and its three `by`):
+ * p from 0.20 to 1.00 and q from 0.00 to 1.20 by steps of 0.02, the pair whose mean miss over all channels of all
+ * rows is the least (the first such). `miss`: that mean; `worst`: the greatest single miss. Both to three places.
+ */
+export function tintFit(rows, overHex) {
+  let best = null;
+  for (let i = 10; i <= 50; i++) {
+    for (let j = 0; j <= 60; j++) {
+      const p = i / 50;
+      const q = j / 50;
+      let sum = 0;
+      let worst = 0;
+      let n = 0;
+      for (const r of rows) {
+        const got = tintRule(r.hex, overHex, p, q);
+        for (let c = 0; c < 3; c++) { const e = Math.abs(got[c] - Math.min(1, r.by[c])); sum += e; n++; if (e > worst) worst = e; }
+      }
+      const miss = n ? sum / n : 0;
+      if (!best || miss < best.miss - 1e-12) best = { p, q, miss, worst };
+    }
+  }
+  return best ? { p: best.p, q: best.q, miss: Math.round(best.miss * 1000) / 1000, worst: Math.round(best.worst * 1000) / 1000 } : null;
 }
