@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -1635,6 +1635,21 @@ export const lookSettings = {
      * rows. From nearer the makes hand over as they do, the nearest first against the same caps.
      */
     thinFrom: { px: 1.9 },
+    /**
+     * Real needles on a large picture (the look words `thinall` and `thinfront`: a STUDY by decision (644), both
+     * trials and off, neither under the word all). They act on the fir alone and at High alone (a level's detail
+     * of 1): Medium, Low and a room's greens draw as they do.
+     * `thinall`: every shoot that asks thin needles by cardBelowPx has them: no cap but `most`. At the first view
+     * of a picture 2160 rows high that is 16,801 of the fir's 23,015 shoots. It is the count of the study and no
+     * rule to keep: at 1,800 rows it gives the nearest 192 their needles, the patch that `thinfrom` cured.
+     * `thinfront`: the whole crown changes make at once, never a part of it. Where a needle at the trunk line's
+     * distance from the lens is `gate` screen dots wide or more, every shoot with no more than `crown` metres of
+     * crown between it and the lens is real needles (thin, or lighter and full against their own caps as they
+     * stand), whatever its own size, and every other shoot is a far card; no cap but `most`. Under the gate the
+     * fir is drawn as it rides. The crown before a shoot is marched from the shoot toward the lens, `step` metres
+     * a pace and no further than `reach`, by the hidden rule's own measure (hiddenInside).
+     */
+    thinStudy: { most: 24000, gate: 1.4, crown: 0.26, step: 0.02, reach: 1.6 },
     /**
      * The wood from near (the look word `finewood`, a trial and off: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each

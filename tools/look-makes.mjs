@@ -103,6 +103,8 @@ const report = await withModules(async (load) => {
   const addedDrawn = !(L.lookOn('slim') && !Z.slimAt(detail) && !L.lookOn('twiglet'));
   const depthOf = (x, y, z) => Math.hypot(x, z) / Math.max(0.08, G.reachAt(tree, y));
   // A shoot's triangles at each make, as the fir's own models count them.
+  // FAULT TOLD (644): `thin` here is the mean of the spray models; where the fir draws its plain models a thin
+  // shoot has fewer, so this count of thin needles reads high. The page's own count of a still is the true one.
   const built = Z.buildFraserTwigs(tree, seed);
   const per = { full: built.perTwig[0], mid: built.perTwig[1], thin: built.perTwigThin, card: built.perTwig[2] };
   built.dispose();
@@ -138,7 +140,7 @@ const report = await withModules(async (load) => {
         F.twiglet.caps = [1e9, 1e9, 1e9];
       }
       try {
-        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn, Z.thinFromPx(fir));
+        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn, Z.thinFromPx(fir), Z.thinStudyOf(fir, detail, Math.sqrt(c.position[0] * c.position[0] + c.position[2] * c.position[2]), px));
       } finally {
         [F.fullMost, F.midMost, F.thinMost, F.twiglet.caps] = held;
       }

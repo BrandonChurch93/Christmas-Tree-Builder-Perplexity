@@ -1198,6 +1198,28 @@ export function twigLevel(needlePx: number, cardBelow: number = lookSettings.fra
  */
 export const thinFromPx = (fir: boolean): number => (fir && lookOn('thinfrom') ? lookSettings.fraser.thinFrom.px : lookSettings.fraser.cardBelowPx);
 
+/**
+ * The study of real needles on a large picture (lookSettings.fraser.thinStudy; the look words `thinall` and
+ * `thinfront`, trials and off): what the sort is told, or null where the fir is drawn as it rides. `from` is the
+ * needle's breadth in screen dots from which a shoot is thin needles, `most` the cap on thin needles, and `crown`
+ * the metres of crown before a shoot past which it is a far card (null: the hidden rule alone). The words are the
+ * fir's and High's alone (`detail` 1). `thinfront` wins where both are on. `lensToTrunk` is the lens's distance
+ * from the trunk line, in metres, and `pxPerMetreAtOne` the picture's dots a metre at one metre.
+ */
+export interface ThinStudy {
+  from: number;
+  most: number;
+  crown: number | null;
+}
+export function thinStudyOf(fir: boolean, detail: number, lensToTrunk: number, pxPerMetreAtOne: number): ThinStudy | null {
+  if (!fir || detail < 1) return null;
+  const F = lookSettings.fraser;
+  const S = F.thinStudy;
+  if (lookOn('thinfront')) return (F.needleWidth * pxPerMetreAtOne) / Math.max(0.02, lensToTrunk) >= S.gate ? { from: 0, most: S.most, crown: S.crown } : null;
+  if (lookOn('thinall')) return { from: F.cardBelowPx, most: S.most, crown: null };
+  return null;
+}
+
 /** What the sort may know of the picture: the view, and how deep in the crown a place is. */
 export interface TwigView {
   /** The camera's projection times its view, in the tree's own space (16 numbers, columns first). */
@@ -1285,15 +1307,18 @@ export function drawnTwigs(tree: GrownTree, forked = fraserForks()): Float32Arra
  * so each holds the very make it holds with no shoot added, at any eye (decision (542), point 4). The added ones
  * are ranked after them against caps of their own (the look settings' fraser.twiglet.caps), none at the full make.
  * With `addedDrawn` false none of them is drawn. `thinFrom` is the needle's breadth in screen dots from which a
- * shoot is thin needles (thinFromPx): the settings' cardBelowPx where nothing is said.
+ * shoot is thin needles (thinFromPx): the settings' cardBelowPx where nothing is said. `study` is the study of real
+ * needles on a large picture (thinStudyOf): where it is given its `from` and its cap stand for the thin make, of
+ * the tree's own shoots and of the added ones, and with a `view` a shoot behind more crown than it allows is a card.
  */
-export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true, thinFrom: number = lookSettings.fraser.cardBelowPx): Uint8Array {
+export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true, thinFrom: number = lookSettings.fraser.cardBelowPx, study: ThinStudy | null = null): Uint8Array {
   const F = lookSettings.fraser;
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
   const fullMost = Math.round(F.fullMost * keep);
   const midMost = Math.round(F.midMost * keep);
-  const thinMost = Math.round(F.thinMost * keep);
+  const thinMost = study ? study.most : Math.round(F.thinMost * keep);
+  const thinAt = study ? study.from : thinFrom;
   const m = view?.clip;
   const depthOf = view?.depthOf;
   // How much a metre across the picture is in the view's own measure, for the margin a twig's size asks.
@@ -1328,7 +1353,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
     const y = py - eye[1];
     const z = pz - eye[2];
     const d = Math.max(0.02, Math.sqrt(x * x + y * y + z * z));
-    let level: TwigLevel = twigLevel((F.needleWidth * pxPerMetreAtOne) / d, thinFrom);
+    let level: TwigLevel = twigLevel((F.needleWidth * pxPerMetreAtOne) / d, thinAt);
     if (level !== LEVEL_CARD && depthOf) {
       // Metres of crown between the camera and the twig, from five places on the way.
       let inside = 0;
@@ -1337,6 +1362,23 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
         if (depthOf(eye[0] + x * t, eye[1] + y * t, eye[2] + z * t) < F.hiddenInside) inside += 1;
       }
       if ((d * inside) / 5 > F.hiddenPast) level = LEVEL_CARD;
+      // The study's own measure (the look word thinfront): the crown before the shoot, marched toward the lens.
+      // Past the crown and going outward nothing more of it lies ahead.
+      if (level !== LEVEL_CARD && study && study.crown !== null) {
+        const S = F.thinStudy;
+        let before = 0;
+        let last = depthOf(px, py, pz);
+        for (let s = S.step; s <= S.reach && s < d; s += S.step) {
+          const t = s / d;
+          const q = depthOf(px - x * t, py - y * t, pz - z * t);
+          if (q < F.hiddenInside) {
+            before += S.step;
+            if (before > study.crown + 1e-9) break;
+          } else if (q > last) break;
+          last = q;
+        }
+        if (before > study.crown + 1e-9) level = LEVEL_CARD;
+      }
     }
     out[i] = level;
     if (level !== LEVEL_CARD) (isAdded ? nearAdded : near).push({ i, d });
@@ -1359,7 +1401,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   // The added shoots, nearest first, against their own caps: they take no place of the tree's own.
   if (nearAdded.length > 0) {
     const caps = F.twiglet.caps;
-    const most = [Math.round(caps[0] * keep), Math.round(caps[1] * keep), Math.round(caps[2] * keep)] as const;
+    const most = [Math.round(caps[0] * keep), Math.round(caps[1] * keep), study ? study.most : Math.round(caps[2] * keep)] as const;
     nearAdded.sort((a, b) => a.d - b.d || a.i - b.i);
     let fullAdded = 0;
     let midAdded = 0;
@@ -2032,7 +2074,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown));
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), thinStudyOf(crown, detail, Math.sqrt(eye.x * eye.x + eye.z * eye.z), px));
     // The look word `twiglet`: a level that asks little detail draws a share of the added shoots, the same ones always.
     if (added[0] < added[1] && detail < F.twiglet.lowBelow) {
       for (let i = added[0]; i < added[1] && i < shown; i += 1) if (hash01(i, 0, 1229) >= F.twiglet.lowShare) levels[i] = LEVEL_NONE;
