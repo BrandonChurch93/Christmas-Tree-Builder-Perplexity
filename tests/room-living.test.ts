@@ -1416,6 +1416,14 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(soot.stain.foot).toBe(0.1);
     expect(soot.stain.foot).toBeGreaterThanOrEqual(0.08);
     expect(soot.stain.foot).toBeLessThanOrEqual(soot.stain.tone);
+    // Since Decision (722) point 4 a cheek darkens toward the back as well: from a share of its way in the brick
+    // loses tone evenly to the corner, and keeps more than half of it there.
+    expect(soot.deep.from).toBeGreaterThan(0);
+    expect(soot.deep.from).toBeLessThan(1);
+    expect(soot.deep.tone).toBeGreaterThan(0.5);
+    expect(soot.deep.tone).toBeLessThan(1);
+    expect(livingText).toContain('if (cheek > 0.5) keeps *= mix(1.0, CHEEK_DEEP.w, smoothstep(CHEEK_DEEP.z, 1.0, (CHEEK_DEEP.x - p.z) / CHEEK_DEEP.y));');
+    expect(livingText).not.toContain('uniform vec4 CHEEK_DEEP');
     // The room hands the surface these very numbers.
     const room = buildLivingRoom(plan);
     let cheeks: THREE.Mesh | null = null;

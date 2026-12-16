@@ -181,11 +181,21 @@ export const roomSettings = {
      * the flame's white body ends (flame.sheets, layers.fire.cheekBody) and not low at the head's own line: beside
      * the body the cheek burns clean. With it the cheek's share came from 0.3 to 0.38, so the cheek's top keeps its
      * light (0.288 at the hero lens, the approved 0.305) while the brick beside the flame gains.
+     * Decision (722) point 4, the box by cells (the far cheek at the hero lens, three by three, ours over the
+     * approved; the near cheek is hidden there). MEASURED before, lit: 1.17 1.00 0.96 / 1.01 1.33 0.86 / 1.39 0.92
+     * 1.22, the stain's tongue lying nearer the mouth than the approved's. So the stain's edge was laid on the
+     * approved's (from, to), and it bends: stain.bend is the share of the edge's way up from which it runs nearly
+     * level to the corner, and how many times faster it goes along from there. deep: a cheek darkens toward the
+     * back as well, from this share of its way in (from) evenly to the tone kept at the corner (tone). MEASURED
+     * now, lit: 0.93 0.99 0.96 / 1.12 1.10 0.84 / 1.31 1.17 1.15, the farthest clear cell 17 in 100 where it was
+     * 33. NOT REACHED: 15 in 100 in every cell; and with the lamps out the cells are no nearer (the farthest 58
+     * where it was 56). The back was not changed: by its cells it is already the darker of the two.
      */
     fireboxSoot: {
       back: { tone: 0.12, rise: 0.5, band: 0.25, head: 0.76 },
       cheek: 0.38,
-      stain: { from: [0.13, 0.02] as [number, number], to: [0.99, 0.5] as [number, number], wide: 0.2, tone: 0.3, foot: 0.1, footWide: 0.2, edge: [0.015, 0.19] as [number, number] },
+      stain: { from: [0.02, 0.05] as [number, number], to: [0.99, 0.6] as [number, number], bend: [0.82, 6] as [number, number], wide: 0.2, tone: 0.3, foot: 0.1, footWide: 0.2, edge: [0.015, 0.1] as [number, number] },
+      deep: { from: 0.5, tone: 0.78 },
     },
     /**
      * The fieldstone of the hearth. On the walls the stones stand in mortar: a course's height and a stone's

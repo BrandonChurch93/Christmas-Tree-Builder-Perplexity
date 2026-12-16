@@ -174,6 +174,7 @@ describe('the hearth close to', () => {
       expect(words.LOG_SKIN).toBe(fixed(w.barkMap.fire));
       expect(words.LOG_GREY).toBe(fixed(set.grate.char.grey));
       expect(words.LOG_PALE).toBe(fixed(set.grate.char.pale));
+      expect(String(words.CHEEK_DEEP)).toMatch(new RegExp(`^vec4\\([0-9.]+, [0-9.]+, ${fixed(set.fireboxSoot.deep.from)}, ${fixed(set.fireboxSoot.deep.tone)}\\)$`));
     }
     // The files are read only where they have come: until then, and where one fails, the rule draws.
     expect(livingText).toContain('uniform sampler2D uBarkColour, uBarkForm, uEndColour;');

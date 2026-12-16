@@ -670,13 +670,22 @@ void main() {
       float wob = 0.3 * reach * (fbm(uv * 11.0) - 0.5);
       // Past the edge toward the mouth, metres: the edge's own line runs on behind the corner over its head, so
       // the clean brick under it ends softly there.
-      float past = q.x - (uStain.x + run.x * t) + wob;
+      // The edge is not straight to the corner: from a share of its way up it bends and runs nearly level to the
+      // corner, as the approved's does (STAIN_BEND: that share, and how many times faster it goes along from
+      // there; a constant of the text, fireboxSoot.stain.bend). The stain's reach is told from the bent edge.
+      float lies = t + STAIN_BEND.y * max(t - STAIN_BEND.x, 0.0);
+      float past = q.x - (uStain.x + run.x * lies) + wob;
       float soft = mix(uStainEdge.z, uStainEdge.w, smoothstep(0.4, 1.0, t));
-      float dark = smoothstep(-0.5 * soft, 0.5 * soft, past) * (1.0 - smoothstep(0.65 * reach, 1.35 * reach, q.x - (uStain.x + run.x * up) + wob));
+      float dark = smoothstep(-0.5 * soft, 0.5 * soft, past) * (1.0 - smoothstep(0.65 * reach, 1.35 * reach, q.x - (uStain.x + run.x * clamp(lies, 0.0, 1.0)) + wob));
       share = mix(share, 1.0, dark);
       stained = mix(1.0, mix(uStainEdge.x, uStainLook.x, up), dark);
     }
     float keeps = mix(1.0, 0.1, sooted * share) * stained;
+    // A cheek is sooted toward the back as well: from a share of its way in, the brick loses tone evenly to the
+    // corner, so the box darkens to the back and its low corner does not stand as bright as its mouth
+    // (CHEEK_DEEP: the cheek's front and its run in the room, metres, the share of the way in where the dark
+    // begins, the tone kept at the corner; a constant of the text, fireboxSoot.deep).
+    if (cheek > 0.5) keeps *= mix(1.0, CHEEK_DEEP.w, smoothstep(CHEEK_DEEP.z, 1.0, (CHEEK_DEEP.x - p.z) / CHEEK_DEEP.y));
     // The back is sooted from the flame's foot up: from the foot of the tall sheet at its middle, higher the farther
     // to a side, so the low corners of the back still glow (uBackSoot: the tone kept, from, the rise to a side, over
     // what height it comes on). Behind the flame the brick is hidden by the flame itself.
@@ -2876,6 +2885,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     LOG_SKIN: fixed4(set.woodStack.barkMap.fire),
     LOG_GREY: fixed4(set.grate.char.grey),
     LOG_PALE: fixed4(set.grate.char.pale),
+    STAIN_BEND: `vec2(${fixed4(set.fireboxSoot.stain.bend[0])}, ${fixed4(set.fireboxSoot.stain.bend[1])})`,
+    CHEEK_DEEP: `vec4(${fixed4(cheekFront)}, ${fixed4(cheekRun)}, ${fixed4(set.fireboxSoot.deep.from)}, ${fixed4(set.fireboxSoot.deep.tone)})`,
     LOG_RELIEF: `vec2(${fixed4(set.grate.char.relief[0])}, ${fixed4(set.grate.char.relief[1])})`,
     LOG_CHAR: `vec3(${fixed4(set.grate.char.long)}, ${fixed4(set.grate.char.rough)}, ${fixed4(set.grate.char.grit)})`,
     BRICK_SPECK_DARK: fixed4(grains.dark),
