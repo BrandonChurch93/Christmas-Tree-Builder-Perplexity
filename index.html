@@ -7,6 +7,19 @@
     <link rel="icon" href="data:," />
     <title>Christmas Tree Builder</title>
     <meta name="description" content="Decorate Your Tree. Choose a tree, string the lights, hang the ornaments, pick a room and take a photo." />
+    <!-- Heard from the start: a file of the page that fails to come before the first lines in the body listen. A style
+         sheet in the head holds those lines back until it has come or failed, so its failure, and a quick failure of
+         the script beside it, is told before they run. It cannot be told afterwards by looking at the link: in one
+         browser a failed link bears an empty sheet (SEEN Dec 15, 2:56 PM MT). Kept here, read there: a script and a
+         style sheet, nothing else; a face asked for ahead, a picture or an icon is not kept, and the faces' sheet
+         is passed by where it is read (DECISION (613) 3, Dec 15). -->
+    <script id="early">
+      window.__ctbFailed = [];
+      addEventListener('error', function (e) {
+        var t = e.target;
+        if (window.__ctbFailed && t && (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && t.rel === 'stylesheet'))) window.__ctbFailed.push(t);
+      }, true);
+    </script>
     <!-- The four faces the preloader's words are drawn in, asked for beside the script (src/ui/ui.css: .ld h1, .ld .pct, .ld .ov and .ld .st, #loader .tip). -->
     <link rel="preload" href="./fonts/Boska-300.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="./fonts/Satoshi-300.woff2" as="font" type="font/woff2" crossorigin />
@@ -19,6 +32,10 @@
       #view { display: block; max-width: 100%; max-height: 100%; }
       body[data-mode="capture"] #view { max-width: none; max-height: none; }
       #note { position: fixed; left: 12px; bottom: 10px; font: 500 12px/1.4 system-ui, sans-serif; color: rgba(244, 236, 221, 0.62); pointer-events: none; }
+      /* The one line a visitor must not miss, that the page did not load (the first lines below mark the note for it):
+         in the middle of the window, above all else, in full cream on a plate of the page's own ground, so it reads
+         whatever stands behind it. In the machine's own face: the page's faces may be what did not come. */
+      #note[data-told] { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); z-index: 1000; box-sizing: border-box; width: max-content; max-width: 88vw; padding: 14px 18px; border-radius: 8px; background: #0B0907; color: #F4ECDD; font: 500 20px/1.4 system-ui, sans-serif; text-align: center; }
       /* The standing preloader is drawn by the interface's style sheet alone; without it nothing of it shows. */
       #loader { display: none; }
     </style>
@@ -93,8 +110,12 @@
         };
         var tell = function () {
           var note = document.getElementById('note');
-          if (note) note.textContent = 'The page did not load. Please load it again.';
-          else addEventListener('DOMContentLoaded', tell);
+          if (!note) { addEventListener('DOMContentLoaded', tell); return; }
+          // Marked, and told as an alert: a marked note stands in the middle of the window (the style above), a screen
+          // reader speaks it at once, and the interface's own notes leave it alone (src/main.ts, say).
+          note.setAttribute('data-told', '');
+          note.setAttribute('role', 'alert');
+          note.textContent = 'The page did not load. Please load it again.';
         };
         var drop = function (e) {
           var t = e && e.target && e.target !== window ? e.target : null;
@@ -109,6 +130,12 @@
         };
         addEventListener('error', drop, true);
         addEventListener('unhandledrejection', drop);
+        // What failed before these lines listened was kept by the lines in the head (the script "early"): a style
+        // sheet named in the head holds these lines back until it has come or failed. It is heard now, in the order
+        // it failed, by the same rule; and the keeping ends.
+        var early = window.__ctbFailed || [];
+        window.__ctbFailed = null;
+        for (var i = 0; i < early.length; i += 1) drop({ target: early[i] });
       })();
     </script>
     <div id="note"></div>
