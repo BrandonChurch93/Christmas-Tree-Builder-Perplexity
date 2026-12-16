@@ -104,6 +104,27 @@ export function wrapLit(): boolean {
   return wrapAsked ?? true;
 }
 
+// The bows of the gifts in two broad, cupped loops (decision (733), point 4 (a)): behind a word that is OFF, so no
+// visitor's page changes by it until the lead's word: bows=broad in the address (`gifts.bow.broad` below, the rule
+// in ./giftBow.ts). A test or a tool sets it by hand; null hands the choice back to the page address. It is read
+// when the gifts are built.
+let bowsAsked: boolean | null = null;
+
+/** Turns the broad bows on (true) or off (false) by hand; null hands the choice back to the page address. */
+export function setBowsBroad(on: boolean | null): void {
+  bowsAsked = on;
+}
+
+/** Whether an address says bows=broad. */
+export function bowsBroadFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('bows') === 'broad';
+}
+
+/** True while the gifts' bows are built broad: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+export function bowsBroad(): boolean {
+  return bowsAsked ?? bowsBroadFromAddress(lookSearch());
+}
+
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -277,6 +298,15 @@ export const trimSettings = {
    * share range of the bow's, off how far they are turned off the long ones (radians), rise how far their far ends
    * stand up, as a share range of their length, and lift how far over the long loops' roots they leave the knot,
    * as a share of the ribbon's width.
+   * broad: the broad bow, drawn only while its word is on (bowsBroad above): the two long loops alone. full: how
+   * much wider than the ribbon a loop lies open, where the box's top leaves it the room; long: the most a loop is
+   * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; roll: the
+   * share of a loop's roll it keeps; cup: how far a loop's two edges are tucked in toward its inside, as a share
+   * of half its width, and gap: the most of it, as a share of the room between its upper and lower run. tailFull:
+   * in place of `tailFull`; tailCup: how far a tail's edges stand up, as a share of half its width; knotCup: how
+   * far the knot's edges are tucked in, the same way. across: at each of the three shapes, how many corners a
+   * loop, a tail and the knot have across their width: 784 triangles a bow at the first shape, and at the second
+   * and third the 144 and 80 of the bow of today.
    * shapes: the three shapes, near to far: steps round a box edge, along a loop, along a tail and over the knot.
    * shapeFrom: the first shape while a gift 0.2 m wide is this many pixels wide in the picture, the second down to the next.
    */
@@ -357,6 +387,22 @@ export const trimSettings = {
       uneven: [0.72, 1] as readonly [number, number],
       bulge: 0.7,
       knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
+      broad: {
+        full: 1.9,
+        long: 2,
+        tall: 1.1,
+        roll: 0.5,
+        cup: 0.35,
+        gap: 0.4,
+        tailFull: 1.25,
+        tailCup: 0.25,
+        knotCup: 0.3,
+        across: [
+          [7, 3, 3],
+          [3, 2, 2],
+          [3, 2, 2],
+        ] as readonly (readonly [number, number, number])[],
+      },
     },
     shapes: [
       { edge: 2, loop: 28, tail: 10, knot: 8 },
