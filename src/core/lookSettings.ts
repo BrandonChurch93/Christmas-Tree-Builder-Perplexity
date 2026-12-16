@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -2018,7 +2018,20 @@ export const lookSettings = {
    * of the three: 0.68, 0.75, 1.3%, 1.37%. 0.7 so: 0.84, 0.96, 5.4%, 1.68%. 0.8 with mark 2 and the three:
    * 0.83, 0.86, 2.6%, 1.21%. 0.8 with mark 1: 0.83, 0.86, 1.4%, 1.21%: kept. Bars: 0.80, 2%, 1.4%.
    */
-  keen: { strength: 0.4, white: 4, dense: { strength: 0.8, white: 1 } },
+  keen: {
+    strength: 0.4,
+    white: 4,
+    dense: { strength: 0.8, white: 1 },
+    /**
+     * KEEN ON THE SMOOTHED PLACES TOO (the look word `keenall`, a trial, off and outside all: decision (700),
+     * point 6). As it rides, a pixel the one-sample smoothing has changed is left to the smoothing and gets no
+     * keen; with the word, keen is laid on it as on any other, read against its four neighbours as they were
+     * drawn. It asks the word `keen` besides (all has it). Whether it is on: read by keenRuleAt at each draw.
+     */
+    get all(): boolean {
+      return lookOn('keenall');
+    },
+  },
   /**
    * Row 90, way A: a frame of one sample (the live page while it moves) is smoothed in the finish pass, with no
    * buffer and no pass of its own (src/core/smoothOne.ts). `one`: whether it is done (setSmooth, ?smooth=off).
@@ -2029,9 +2042,29 @@ export const lookSettings = {
     get one(): boolean {
       return smoothOne;
     },
-    from: 0.04,
-    share: 0.125,
-    span: 8,
+    get from(): number {
+      return lookOn('mildsmooth') ? lookSettings.smooth.mild.from : lookSettings.smooth.own.from;
+    },
+    get share(): number {
+      return lookOn('mildsmooth') ? lookSettings.smooth.mild.share : lookSettings.smooth.own.share;
+    },
+    get span(): number {
+      return lookOn('mildsmooth') ? lookSettings.smooth.mild.span : lookSettings.smooth.own.span;
+    },
+    /** The three as they ride: what `from`, `share` and `span` answer without the word `mildsmooth`. */
+    own: { from: 0.04, share: 0.125, span: 8 },
+    /**
+     * A MILDER SMOOTHING OF THE ONE-SAMPLE FRAME (the look word `mildsmooth`, a trial, off and outside all:
+     * decision (695), point 4). At the 4K first view the smoothing takes 41 to 47 in 100 of the edge of the fir's
+     * own needles (the mean step of brightness from a dot to its neighbour over the green places: 15.21, 10.10
+     * and 8.63 at crown, mid fir and foot as it rides; 28.63, 17.07 and 14.91 with the smoothing off; the still
+     * of 2 samples 26.79, 16.04 and 13.60: out-look/look-sharp-meas.py). With the word the three numbers are
+     * these: fewer places count as an edge, and the word keen sharpens the places the smoothing leaves alone
+     * (src/core/renderer.ts). Three values were drawn: the reach cut to 2 and to 1 moved the edge by under 0.7;
+     * these read 20.72, 12.88 and 11.29, with the greens' lone dots of one pixel 688 for 633. The reads the pass
+     * makes are the same or fewer: no frame is slower for it.
+     */
+    mild: { from: 0.1, share: 0.35, span: 8 },
     /**
      * The look word `dot` (row 139, decision (474); kept: off by itself, on under the word all by decision (486)): where the brightest of a pixel's five
      * (itself and its four corners) is a bright thing and the smoothing makes the pixel brighter than it was, what
