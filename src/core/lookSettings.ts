@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -92,8 +92,15 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The twenty-eighth, by decision (682), point 3: `greencomb`, a room's greens combed
  * (lookSettings.fraser.greenComb). Its lines stand with its numbers there. The fir is not touched by it: only
  * the mantel's greens move, and no triangle and no draw call is added.
+ * The twenty-ninth, by decision (723), point 2: `finecut`, a finer cut of a room's greens
+ * (lookSettings.fraser.fineCut), at every place and level. The fir is not touched by it, and no triangle and no
+ * draw call is added. A page is asked without it by ?look=all,-finecut.
+ * The thirtieth, by decision (723), point 2: `mildsmooth`, a milder smoothing of the one-sample frame
+ * (lookSettings.smooth.mild), AT HIGH ALONE: under the word all it acts only where the level's detail is at least
+ * lookSettings.smooth.mildOffBelow, so Medium and Low are smoothed as they were until they are measured. Asked by
+ * its own name (?look=all,mildsmooth) it acts at every level. A page is asked without it by ?look=all,-mildsmooth.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -105,11 +112,20 @@ export const LOOK_OPENS_REAL: boolean = true;
  */
 export const LOOK_PLAIN = 'plain';
 const switchedOn = new Set<LookPart>(LOOK_KEPT);
+/** Whether the word `mildsmooth` was asked by its own name (an address, setLook) and not by the word all alone. */
+let mildNamed = false;
+/** The detail the quality level that stands asks, 0 to 1 (levelAsk in src/scenes/levels.ts): 1, High, until told. */
+let lookDetail = 1;
+/** Tells the look the detail the quality level asks: the tree does it as it is told itself (src/world/tree/build.ts). */
+export function setLookDetail(detail: number): void {
+  lookDetail = detail;
+}
 
 /** Switches a real part on or off. The page does it from its address; a test or a tool does it by this call. */
 export function setLook(part: LookPart, on: boolean): void {
   if (on) switchedOn.add(part);
   else switchedOn.delete(part);
+  if (part === 'mildsmooth') mildNamed = on;
 }
 
 /** Whether a real part is switched on. */
@@ -154,6 +170,9 @@ export function lookFromAddress(search: string): void {
   const names = asked.split(',').map((n) => n.trim());
   for (const part of lookAsked(names)) switchedOn.add(part);
   for (const part of lookLeftOut(names)) switchedOn.delete(part);
+  // The word mildsmooth by its own name acts at every level; under the word all alone, at High alone.
+  if (names.includes('mildsmooth')) mildNamed = true;
+  if (names.includes('-mildsmooth')) mildNamed = false;
   // ?look=...,spark:2 asks the second drawing of `spark` for this page (lights.sparkTrial.variant), spark:3 the third; spark:1 the first.
   const drawing = names.find((name) => /^spark:[123]$/.test(name));
   if (drawing) setSparkDrawing(drawing === 'spark:3' ? 3 : drawing === 'spark:2' ? 2 : 1);
@@ -602,6 +621,13 @@ export const lookSettings = {
      * to 120 (143), with as many lit points and the same core. At 0.40 the green goes towards olive and the
      * bulbs' burnt cores widen. The light and dark inside a shoot is not in this number: 0.214 to 0.227 of the
      * approved's 0.355 at the page's own pixels, 0.264 to 0.260 of 0.383 at twice them.
+     * THE FAR LIGHT MADE AGAIN (the look word `farfresh`, a trial, off and outside all: decision (685), point 2).
+     * Between two makings the picture is only scaled, by one number: so in twinkle and in chase it holds the
+     * pattern of the frame it was made at, and a film frame drawn first in a page differs from the same frame in
+     * a run. With the word, on a film frame or a still (the pool is told which: setWhole) the far light is made
+     * again whenever the bulbs' light was written again (also where it is written the same: the same picture,
+     * to the bit), so it is the frame's own whatever came before. The live page is not touched. A bulb dark at the making is counted at the lit ones' mean, as ever. One making, timed in
+     * node on one machine: 20 ms at 7.5 ft and 800 bulbs (453,600 bytes), 29 ms at 9 ft.
      */
     far: { cell: 0.06, reach: 0.42, core: 0.05, fade: 0.3, needle: 0.5, through: 0.3, wood: 0.5, edge: 0.03, hue: 0.02 },
     /**
@@ -1394,8 +1420,8 @@ export const lookSettings = {
      */
     greenComb: { cut: 0.5, grain: false },
     /**
-     * A FINER CUT OF A ROOM'S GREENS (the look word `finecut`, a trial, off and outside all: decision (707),
-     * point 4). The far card's cut is all or nothing at each pixel. Where a card's cover is thin it leaves pixels
+     * A FINER CUT OF A ROOM'S GREENS (the look word `finecut`: decision (707), point 4; kept under the word all
+     * by decision (723), point 2). The far card's cut is all or nothing at each pixel. Where a card's cover is thin it leaves pixels
      * that stand alone: square dots against the pale wall, which a still of more samples keeps (at 3840x2160 the
      * mantel's greens carry 489 lone dots in a still of 2, 234 of them strong; combed, 383).
      * With the word the cut reads the eight pixels about its own by the same rule, and keeps a pixel only where
@@ -1783,6 +1809,69 @@ export const lookSettings = {
       near: { soft: 0.54, wide: 0.8 },
     },
     /**
+     * REAL NEEDLES WHERE FAR CARDS STAND ON A LARGE PICTURE (the look word `needlesfar`, a trial, off and outside
+     * all: decision (723), point 5). On the fir alone and at High alone, in a picture `rows` dots high or more,
+     * the nearest shoots are thin needles with a body of their own, whatever their size: up to `most` of the
+     * tree's own shoots and as many of the added ones; every other shoot is a far card as it rides, and the caps
+     * of the full and the lighter make stand. The gate is the picture's rows alone (as thinfront's, decision
+     * (654), point 4): a window is one make from the first view to the nearest. Under `rows` the fir is drawn as
+     * it rides, count for count. `rows` 1800 (decision (730), point 3 (d); it stood at 1900 before): a desk of
+     * 1440 by 900 at ratio 2 opens it. By a frame of Dec 16 with the gate opened in a scratch tree that desk's
+     * first view drew 1,896,725 triangles in 235 draws (as it rides: 679,824 in 233). The words `thinfront` and `thinall` win
+     * where they are on. Medium, Low and a room's greens draw as they do.
+     * `most` 4300: at 3840 by 2160 the first view draws 8,600 shoots as needles and 14,415 as cards, the shoots
+     * 1,300,360 triangles, half of High's bound; the page 1,910,353 (73 in 100) in 234 draws. Mid and foot are all
+     * needles from 2750 on; the crown takes them as the cap rises.
+     * `body` reads as thinStudy.body does and costs no triangle more than it: 1.9 times a needle's breadth and 1.3
+     * times its length, where the study's 1.5 and 1.1 left the front thinner than the cards (wood showing 14.9
+     * against the cards' 12.5 in 100 of the fir's middle; with this body 13.4).
+     * THE BOUND STANDS AT EVERY LENS (decision (730), point 3 (a)), by a rule of the count and no table of lenses.
+     * The other parts choose their near forms while a frame is drawn, so the fir learns the page's count from the
+     * frame before: `page`, the triangles of the frame's own draw (its first sample, the shadows in) with every
+     * needled shoot counted as a far card. The cap, for the tree's own shoots and for the added ones each, is
+     * (`bound` - `spare` - page) / the triangles a needled shoot costs more than a card / 2, in whole `step`s and
+     * `most` at most; it falls at once and rises only by two steps or more, so a count that wavers moves no shoot.
+     * `bound` is High's (config/showcase.json, levels.high.maxTriangles; a test holds the two alike); `spare`
+     * stands for the frame the count is late by and the spread of the twig's makes. Where no count stands for
+     * this lens (the first frame, or the lens has moved more than `fresh` of its distance from the tree's foot
+     * since the counted frame) the cap is `least`, which holds the bound at the nearest view. By the frames of
+     * Dec 16 at 3840 by 2160: first view page 693,454, the cap stands at 4300; nearest view page 2,087,263, the
+     * cap 1600 each and the page 2,536,863. In a picture that is not the frame's own (a mirror's) the fir is
+     * drawn as it rides.
+     * THE BODY BY THE PIXEL (decision (730), point 3 (b)), `byDots`: a body's needle is `widen` times its own
+     * breadth only while that makes it no broader than it is where its own breadth is `from` screen dots; past
+     * that it keeps that breadth on the screen until its own breadth is as much, and is its own from there on;
+     * its length falls from `long` to its own by the same share. With 1.9 and `from` 2: 3.8 dots broad from 2 to
+     * 3.8 dots of its own, so a needle never thins as the lens comes in. At 3840 by 2160 a needle's own breadth
+     * is 1.4 to 1.8 dots at the first view (the body whole, as it was measured), 2.1 to 3.4 half way in, and 4.7
+     * and more at the nearest (the needle's own). The drawing does it, shoot by shoot, by the shoot's distance
+     * from the lens: no corner more, no draw more. The twig before the body is drawn as it rides.
+     * THE CAP BY HAND OF A KEPT PICTURE (decision (747), point 2), `kept`: a film frame and a still (a frame
+     * the capture draws, src/capture/api.ts) is told no count and keeps none: its cap is `kept`, so a frame drawn
+     * after another frame has the bytes of that frame on a cold page. 1600 is the cap of the nearest view, under
+     * High's bound at every lens.
+     * AT REST ONLY (decision (747), point 3, way A): on the live page the word stands in a frame of more than one
+     * sample alone (the still of src/app/rest.ts). A frame of one sample, the page's while anything moves, draws
+     * the fir as it rides: a turn has the bytes it has without the word. The fir is not told a frame's samples
+     * before its second: it reads the frame before, so the first frame of a move still carries the needles, and
+     * the first frame of a rest takes them at its second sample.
+     * THE PAIR (decision (747), point 4), the look word `needlespair` (a trial, off, outside all): this word and
+     * the word `nearlamp` as one, the near lamp's rule on the thin make only where and when this word's needles
+     * stand. Under the gate, and in a frame of one sample, the pair draws the fir as it rides.
+     */
+    needlesFar: {
+      rows: 1800,
+      most: 4300,
+      body: { density: 800, widen: 1.9, long: 1.3, lie: 10, foot: true },
+      byDots: { from: 2 },
+      bound: 2600000,
+      spare: 40000,
+      step: 100,
+      least: 1600,
+      kept: 1600,
+      fresh: 0.05,
+    },
+    /**
      * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each
      * cell dark or not: at the nearest view of a picture 2160 rows high a cell is 6.9 to 12.4 screen dots round the
@@ -2053,19 +2142,28 @@ export const lookSettings = {
       return smoothOne;
     },
     get from(): number {
-      return lookOn('mildsmooth') ? lookSettings.smooth.mild.from : lookSettings.smooth.own.from;
+      return lookSettings.smooth.mildOn ? lookSettings.smooth.mild.from : lookSettings.smooth.own.from;
     },
     get share(): number {
-      return lookOn('mildsmooth') ? lookSettings.smooth.mild.share : lookSettings.smooth.own.share;
+      return lookSettings.smooth.mildOn ? lookSettings.smooth.mild.share : lookSettings.smooth.own.share;
     },
     get span(): number {
-      return lookOn('mildsmooth') ? lookSettings.smooth.mild.span : lookSettings.smooth.own.span;
+      return lookSettings.smooth.mildOn ? lookSettings.smooth.mild.span : lookSettings.smooth.own.span;
     },
+    /**
+     * Whether the milder smoothing acts now: the word `mildsmooth` is on, and it was asked by its own name or the
+     * level that stands asks a detail of `mildOffBelow` or more (decision (723), point 2: under all at High alone).
+     */
+    get mildOn(): boolean {
+      return lookOn('mildsmooth') && (mildNamed || lookDetail >= lookSettings.smooth.mildOffBelow);
+    },
+    /** A level that asks less detail than this (Low asks 0.173, Medium 0.46, High 1) does not take `mildsmooth` under all. */
+    mildOffBelow: 1,
     /** The three as they ride: what `from`, `share` and `span` answer without the word `mildsmooth`. */
     own: { from: 0.04, share: 0.125, span: 8 },
     /**
-     * A MILDER SMOOTHING OF THE ONE-SAMPLE FRAME (the look word `mildsmooth`, a trial, off and outside all:
-     * decision (695), point 4). At the 4K first view the smoothing takes 41 to 47 in 100 of the edge of the fir's
+     * A MILDER SMOOTHING OF THE ONE-SAMPLE FRAME (the look word `mildsmooth`: decision (695), point 4; kept under
+     * the word all at High alone by decision (723), point 2: `mildOn`). At the 4K first view the smoothing takes 41 to 47 in 100 of the edge of the fir's
      * own needles (the mean step of brightness from a dot to its neighbour over the green places: 15.21, 10.10
      * and 8.63 at crown, mid fir and foot as it rides; 28.63, 17.07 and 14.91 with the smoothing off; the still
      * of 2 samples 26.79, 16.04 and 13.60: out-look/look-sharp-meas.py). With the word the three numbers are
