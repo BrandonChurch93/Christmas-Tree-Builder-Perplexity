@@ -147,11 +147,11 @@ type Kind = keyof typeof KIND;
  * grain, two of three pale (1) and the third dark (-0.5); a grain's radius lies between small and large, most of
  * them near small, and its edge falls over soft to each side of the radius, all in cells. A soft disc's area is pi times (its radius
  * squared and a fifth of soft squared), the edge's curve being the text's own. */
-export const speckMean = (g: { share: number; small: number; large: number; soft: number }): number => {
+export const speckMean = (g: { share: number; small: number; large: number; soft: number; dark: number }): number => {
   const span = g.large - g.small;
   // The radius is small and span times the square of a number that lies evenly in 0 to 1.
   const radiusSquared = g.small * g.small + (2 * g.small * span) / 3 + (span * span) / 5;
-  return g.share * (0.6667 - 0.5 * (1 - 0.6667)) * Math.PI * (radiusSquared + (g.soft * g.soft) / 5);
+  return g.share * (0.6667 - g.dark * (1 - 0.6667)) * Math.PI * (radiusSquared + (g.soft * g.soft) / 5);
 };
 
 /** A grate bar's front end: the middle line of the curve it turns up in, at the share t of its way (0 where the
@@ -611,7 +611,8 @@ void main() {
     // The specks are grains in the clay, each a small round dot and not a patch of the noise, whose cells read
     // as a weave of squares close to. The face is a net of cells (uBrickLay.z to the metre); a share of the
     // cells hold one grain each, anywhere in the cell, of a breadth of its own, its edge soft; two grains of
-    // three are pale and the third is dark and half as strong (BRICK_SPECKS: the share of cells with a grain,
+    // three are pale and the third is dark and weaker (BRICK_SPECK_DARK: its strength beside a pale one's;
+    // at a half the dark grains read as single black dots) (BRICK_SPECKS: the share of cells with a grain,
     // the least and the most radius and the edge's half breadth, in cells; a constant of the text, the
     // settings' brickFace.specks). Most grains are small and few are large (the radius goes by the square of
     // the grain's own number), and they lie thick in some places and thin in others, by a slow noise read at
@@ -627,7 +628,7 @@ void main() {
       vec2 what = h22(cell + 23.11);
       float radius = mix(BRICK_SPECKS.y, BRICK_SPECKS.z, what.x * what.x);
       float from = length(speckAt - cell - where);
-      specks += step(h21(cell + 61.3), BRICK_SPECKS.x * 2.0 * vnoise(cell * BRICK_SPECK_DRIFT + 3.0)) * (what.y < 0.6667 ? 1.0 : -0.5) * (1.0 - smoothstep(radius - BRICK_SPECKS.w, radius + BRICK_SPECKS.w, from));
+      specks += step(h21(cell + 61.3), BRICK_SPECKS.x * 2.0 * vnoise(cell * BRICK_SPECK_DRIFT + 3.0)) * (what.y < 0.6667 ? 1.0 : -BRICK_SPECK_DARK) * (1.0 - smoothstep(radius - BRICK_SPECKS.w, radius + BRICK_SPECKS.w, from));
     }
     float speck = specks - BRICK_SPECK_MEAN;
     float fine = 1.0 - smoothstep(0.5, 1.5, uBrickLay.z * max(dotHalf.x * uBrickSize.x, dotHalf.y * uBrickSize.y));
@@ -1114,6 +1115,11 @@ void main() {
       float sawAt = dot(vUv, vec2(cos(way), sin(way))) * CORD_END.z;
       float saw = (vnoise(vec2(sawAt, own * 13.0)) - 0.5) * (1.0 - smoothstep(0.5, 1.5, fwidth(sawAt)));
       float ringSeen = 1.0 - smoothstep(0.25, 0.5, fwidth(r) / uCord.x);
+      // The rings are not all alike: some stand clear and others are all but gone, ring by ring and round each
+      // one, so they do not read as the even arcs of a fan about the corner where the pith sits (CORD_RINGS: the
+      // least share of a ring's tone that stands, and the turns of that noise to a ring and to a lane). A ring
+      // goes out about the wood's mean, so the end's light does not move with it.
+      ringSeen *= mix(CORD_RINGS.x, 1.0, vnoise(vec2(r / uCord.x * CORD_RINGS.y + own * 40.0, about * CORD_RINGS.z)));
       float rind = 1.0 - smoothstep(uCord.w, uCord.w + 0.002, vTint.g);
       // The heart is darker, the sap wood under the bark paler, and the saw's tear runs out from the pith in streaks.
       float heart = 1.0 - smoothstep(0.0, 0.45 * R, r);
@@ -1134,7 +1140,8 @@ void main() {
       // out along the log, each cell a plate of its own tone, and the net is pushed about a little so no edge
       // is straight (CORD_BARK: the plates to the metre round the log and along it, how broad a furrow is as a
       // share of a plate, and the relief's depth, metres; CORD_BARK_LOOK: how dark a furrow is, how far one
-      // plate's tone stands from the next, and by how much of a plate the net is pushed about). Before, the furrows were the level lines of a noise, which close
+      // plate's tone stands from the next, by how much of a plate the net is pushed about, and the share of
+      // the relief that is a plate's own fine roughness). Before, the furrows were the level lines of a noise, which close
       // to read as the figure of a planed board.
       vec2 q = vec2(vUv.y * 110.0 + own * 17.0, vUv.x * 18.0);
       float plate = fbm(q);
@@ -1142,7 +1149,7 @@ void main() {
       float furrow = 1.0 - smoothstep(0.0, CORD_BARK.z, plates.x);
       float pale = smoothstep(uCordPale.x, uCordPale.x + 0.15, fbm(q * vec2(0.3, 0.5) + own * 5.0));
       albedo = uCordBark * tone * (0.7 + 0.6 * plate) * (1.0 - CORD_BARK_LOOK.x * furrow) * (1.0 + CORD_BARK_LOOK.y * (2.0 * plates.y - 1.0)) * (1.0 + uCordPale.y * pale);
-      height = 0.3 * plate + smoothstep(0.0, 2.5 * CORD_BARK.z, plates.x); bump = CORD_BARK.w;
+      height = CORD_BARK_LOOK.w * plate + smoothstep(0.0, 2.5 * CORD_BARK.z, plates.x); bump = CORD_BARK.w;
     }
     gloss = 0.03;
   } else if (uKind == 10) {
@@ -1157,12 +1164,21 @@ void main() {
     // and its height as a share of the tallest. uLogTop: the share of the top's tone that stands now (1 with the
     // lamps on). The glow is the coals' own level, not the fire's light (uCoals).
     float bark = fbm(uv * vec2(8.0, 60.0));
+    // Char is rough: the bark's own tone stands farther from its mean, and a fine grain lies over its long
+    // streaks, both about that mean (LOG_CHAR.y: by how many times; LOG_CHAR.z: the grain's share).
+    bark = 0.5 + LOG_CHAR.y * (bark - 0.5) + LOG_CHAR.z * (fbm(uv * 150.0 + 4.0) - 0.5);
     // The blocks are not all of a size and their cracks are not straight: the net is pushed about by a slow
     // noise (LOG_BLOCKS: by how much of a block, and the noise's turns to the metre).
     // And the bark is not checked alike all over: the cracks stand deep in some places and are all but
     // gone in others, by a slow noise whose mean is a half, so the log's tone as a whole stays where it was
-    // (LOG_BLOCKS.z: that noise's turns to the metre).
-    float crack = 1.0 - smoothstep(0.0, 0.14, stones(uv * uChar.x + LOG_BLOCKS.x * (vec2(vnoise(uv * LOG_BLOCKS.y), vnoise(uv * LOG_BLOCKS.y + 5.0)) - 0.5)).x);
+    // (LOG_BLOCKS.z: that noise's turns to the metre). Char breaks along the grain: a block is longer along
+    // the log than round it (LOG_CHAR.x: the blocks along the log as a share of those round it).
+    float edge = stones(uv * uChar.x * vec2(LOG_CHAR.x, 1.0) + LOG_BLOCKS.x * (vec2(vnoise(uv * LOG_BLOCKS.y), vnoise(uv * LOG_BLOCKS.y + 5.0)) - 0.5)).x;
+    float crack = 1.0 - smoothstep(0.0, 0.14, edge);
+    // The blocks stand up between their cracks, and each is rough: the log takes its light by that relief, so
+    // the char reads as lumps and not as lines drawn on a smooth round (LOG_RELIEF: the relief's depth, metres,
+    // and the share of it that is a block's own fine roughness).
+    height = smoothstep(0.0, 0.35, edge) + LOG_RELIEF.y * fbm(uv * 150.0 + 4.0); bump = LOG_RELIEF.x;
     crack *= 2.0 * vnoise(uv * LOG_BLOCKS.z + 17.0);
     float under = 1.0 - smoothstep(uLogLook.z, uLogLook.w, n.y);
     float beside = 0.0;
@@ -1194,6 +1210,7 @@ void main() {
       float checkEnd = step(h21(vec2(laneEnd, 11.0)), LOG_END_CHECKS.y) * (1.0 - smoothstep(0.0, LOG_END_CHECKS.z * max(1.0 - r / reachEnd, 0.0) + 0.0001, abs(fract(aboutEnd) - 0.5) * LOG_END_CHECKS.x * r));
       albedo = mix(LOG_END * (1.0 - LOG_END_LOOK.y * mix(0.5, ringOf, ringFine)) * (0.8 + 0.4 * fbm(e * 9.0 + 2.0)) * (1.0 - 0.8 * checkEnd), albedo, charred);
       glow *= charred;
+      bump = 0.0;
     }
   } else if (uKind == 17) {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They pulse, each coal in its
@@ -2797,7 +2814,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     BRICK_SPECK_DRIFT: fixed4(grains.drift),
     CORD_END: `vec4(${fixed4(sawn.lane)}, ${fixed4(sawn.share)}, ${fixed4(sawn.marks)}, ${fixed4(sawn.deep)})`,
     CORD_BARK: `vec4(${fixed4(plates.round)}, ${fixed4(plates.along)}, ${fixed4(plates.furrow)}, ${fixed4(plates.relief)})`,
-    CORD_BARK_LOOK: `vec3(${fixed4(plates.dark)}, ${fixed4(plates.tones)}, ${fixed4(plates.ragged)})`,
+    CORD_BARK_LOOK: `vec4(${fixed4(plates.dark)}, ${fixed4(plates.tones)}, ${fixed4(plates.ragged)}, ${fixed4(plates.rough)})`,
+    CORD_RINGS: `vec3(${fixed4(sawn.rings[0])}, ${fixed4(sawn.rings[1])}, ${fixed4(sawn.rings[2])})`,
+    LOG_RELIEF: `vec2(${fixed4(set.grate.char.relief[0])}, ${fixed4(set.grate.char.relief[1])})`,
+    LOG_CHAR: `vec3(${fixed4(set.grate.char.long)}, ${fixed4(set.grate.char.rough)}, ${fixed4(set.grate.char.grit)})`,
+    BRICK_SPECK_DARK: fixed4(grains.dark),
     LOG_BLOCKS: `vec3(${fixed4(set.grate.char.warp[0])}, ${fixed4(set.grate.char.warp[1])}, ${fixed4(set.grate.char.patches)})`,
     LOG_END: `vec3(${fixed4(logEnd.colour[0])}, ${fixed4(logEnd.colour[1])}, ${fixed4(logEnd.colour[2])})`,
     LOG_END_LOOK: `vec4(${fixed4(logEnd.rings)}, ${fixed4(logEnd.deep)}, ${fixed4(logEnd.char[0])}, ${fixed4(logEnd.char[1])})`,

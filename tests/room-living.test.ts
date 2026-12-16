@@ -690,7 +690,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(fromCorner(0, 1)).toBe(0);
     expect(fromCorner(joint.round, joint.round)).toBe(-joint.round);
     expect(fromCorner(0, 0)).toBeCloseTo(joint.round * (Math.SQRT2 - 1), 12);
-    // The speckle: each brick reads its own place in the net of grains, pale grains and dark ones half as strong,
+    // The speckle: each brick reads its own place in the net of grains, pale grains and dark ones at the most half as strong,
     // told about their own mean so the face keeps its light, and faded where a dot is broader than a speck.
     // (Since Decision (680) point 3 a speck is a single round grain and not a noise's high place: the rule and
     // its mean are held by tests/room-hearth-close.test.ts.)
@@ -821,9 +821,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // along the log from it; it glows from below only, by the coals' own level. Its faces stayed char until
     // Decision (451) point 3: a face that looks out of the mouth now takes the coals' light as lit bark.
     const char = roomSettings.living.grate.char;
-    // (Since Decision (680) point 3 the blocks are 55 to the metre for 80 and pushed about, and a log has sawn
-    // ends: warp, patches and end, held by tests/room-hearth-close.test.ts. The tones and the glow stand.)
-    expect(char).toEqual({ blocks: 55, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25, warp: [0.9, 22], patches: 14, end: { colour: [0.32, 0.185, 0.095], rings: 13, deep: 0.16, char: [0.3, 0.95], checks: [0.5, 0.5, 0.05] } });
+    // (Since Decision (680) point 3 the blocks are pushed about and a log has sawn ends, and since Decision (698)
+    // point 5 (d) they are 85 to the metre round the log, longer along it, rough and in relief: warp, patches,
+    // long, rough, grit, relief and end, held by tests/room-hearth-close.test.ts. The tones and the glow stand.)
+    expect(char).toEqual({ blocks: 85, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25, warp: [1.1, 30], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, relief: [0.004, 0.5], end: { colour: [0.32, 0.185, 0.095], rings: 13, deep: 0.16, char: [0.3, 0.95], checks: [0.5, 0.5, 0.05] } });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
