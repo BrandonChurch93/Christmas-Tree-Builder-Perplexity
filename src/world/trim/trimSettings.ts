@@ -318,7 +318,8 @@ export const trimSettings = {
    * The gifts (S1e): boxes in paper with a satin ribbon both ways and a bow, none like another. packGifts
    * (./standin.ts) says where each stands and how large it is; everything else of a gift comes from this seed and
    * the gift's own number, so adding a gift never changes the ones already there.
-   * edge: how round the paper lies over a box's edges. tone: how far one gift's paper differs from the next.
+   * edge: how round the paper lies over a box's edges: 0.008 m, three strips at the nearest shape, so the edge is
+   * round enough to take light (decision (812), point 5 (a); 0.0035 m and two strips before). tone: how far one gift's paper differs from the next.
    * paper: grain is how uneven the paper's fibres make it, fibre a fibre's length and width, patch the size of
    * the paper's broad unevenness, sheen its brightening seen along its face, grey how far the
    * paper answers to how bright the light is and not to its colour (kraft under a warm fire stays a dull brown,
@@ -370,7 +371,7 @@ export const trimSettings = {
    */
   gifts: {
     seed: 20261210,
-    edge: 0.0035,
+    edge: 0.008,
     /**
      * The real packing (row 115, ./packing.ts): three unlike boxes close together before the tree as S1e's foot has
      * them, a wide one, a tall one at its right and a little behind it, a small one at its left; the gifts after
@@ -495,7 +496,7 @@ export const trimSettings = {
       },
     },
     shapes: [
-      { edge: 2, loop: 28, tail: 10, knot: 8 },
+      { edge: 3, loop: 28, tail: 10, knot: 8 },
       { edge: 1, loop: 14, tail: 6, knot: 4 },
       { edge: 1, loop: 8, tail: 3, knot: 2 },
     ] as const,
