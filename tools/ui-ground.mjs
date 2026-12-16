@@ -75,7 +75,7 @@ try {
   if (!lookOnly) {
     const css =
       `/* Written by tools/ui-ground.mjs; do not edit by hand. The first view of our own room at ${WINDOW.width} by ${WINDOW.height} with its\n` +
-      `   lamps on, ${SMALL.width} by ${SMALL.height} px, ${bytes} bytes. A stand-in until the room stands on the first view of main. */\n` +
+      `   lamps on, ${SMALL.width} by ${SMALL.height} px, ${bytes} bytes. Drawn anew when the room, the look, the fir or the lens changes. */\n` +
       `#loader .bg{background-image:url("${small.jpeg}")}\n`;
     writeFileSync(join(root, 'src', 'ui', 'loader-ground.css'), css);
     console.log('uiground: src/ui/loader-ground.css written');
