@@ -450,7 +450,11 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // and its bounce, on the tree's light by rule, and on the tree's gleam on the chimney's stone (ruling 2 of
     // brief 15: the gleam takes the one share, whatever the place's number). (Five in the file: with the uniform's
     // line and its entry.)
-    expect([...livingText.matchAll(/uTreeSeen/g)].length).toBe(5);
+    // Restated with the candles' third drawing (Decisions (609) 4 and (610) 3): a fourth time, on the light the
+    // wax takes of the tree's point round the stick. It is the tree's light by rule again and takes the one
+    // share as the line above does, so no thing takes the tree whole. (Six in the file.)
+    expect([...livingText.matchAll(/uTreeSeen/g)].length).toBe(6);
+    expect(livingText).toContain('if (uKind == 21) lit += waxRound(uTreeAt, uTreeCol, 0.5, p, n) * uTreeOnThings * uTreeSeen * uTree * inRoom;');
     expect(livingText).toContain('gain.y *= uTreeSeen;');
     expect(livingText).toContain('uniform float uTreeSeen;');
     expect(livingText).not.toMatch(/lampsSeen|uSheetGainDark|uAdapt/);

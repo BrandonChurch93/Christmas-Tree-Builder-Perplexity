@@ -9,7 +9,7 @@ import { farRule, layTop, lookOn, lookSettings, type Rgb } from '../../core/look
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
-import { mainBow, makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
+import { cardFinerSizes, mainBow, makeTwig, shootLean, shootPicture, shootSideFacings, type TwigModel } from './twig';
 import { sampleShare } from '../../core/samplePattern';
 import { BULB_POOL_GLSL, emptyPool, pixelsAMetreAt, poolOf, type TreePool } from '../lights/pool';
 import { fireLamp, type RoomLight } from './roomLight';
@@ -558,6 +558,13 @@ void main() {
     float scar = float(SCAR_DARK) * 2.0 * blot * (1.0 - smoothstep(0.1, 0.5, length(inCell)));
 #else
     float scar = step(0.84, fract(sin(dot(floor(vec2(along * 120.0, vNeedle.x * 9.0)), vec2(12.9898, 78.233))) * 43758.5453));
+#ifdef FINE_WOOD
+    // The look word finewood: under the scars a finer grid of fainter ones, drawn where one of its cells is wide
+    // enough in the picture to be seen (FINE_WOOD_LEAST screen dots; whole from twice that).
+    vec2 fineSkin = vec2(along * 120.0, vNeedle.x * 9.0) * float(FINE_WOOD);
+    float fineSeen = smoothstep(float(FINE_WOOD_LEAST), 2.0 * float(FINE_WOOD_LEAST), 1.0 / max(max(length(dFdx(fineSkin)), length(dFdy(fineSkin))), 1e-6));
+    scar = max(scar, float(FINE_WOOD_SCAR) * fineSeen * step(0.84, fract(sin(dot(floor(fineSkin) + 17.0, vec2(12.9898, 78.233))) * 43758.5453)));
+#endif
 #endif
     albedo = mix(uStemDark, uStem, smoothstep(0.08, 0.6, vOpen.y)) * (1.0 - 0.5 * scar);
 #ifdef YOUNG_STEM
@@ -795,6 +802,12 @@ void main() {
         // paler than the lamp by GLINT_PALE, as a point that bright burns toward white.
         vec3 mirrored = mix(bulbLight[i], vec3(dot(bulbLight[i], vec3(0.2126, 0.7152, 0.0722))), float(GLINT_PALE));
 #endif
+#if defined(GLINT) && defined(NEARLAMP)
+        // The look word nearlamp, on the near needles (the thin make alone carries the word): the mirror there is
+        // paled by NEARLAMP_PALE in place of GLINT_PALE and is NEARLAMP_MIRROR of itself: a warm point of the
+        // lamp's own colour, where a pale strong one burnt to a white dot.
+        if (needle) mirrored = mix(bulbLight[i], vec3(dot(bulbLight[i], vec3(0.2126, 0.7152, 0.0722))), float(NEARLAMP_PALE)) * float(NEARLAMP_MIRROR);
+#endif
 #ifdef WARM_TINT
         // The look word warm: a lamp's own light on the needles beside it is strong, short and warm: uBulbWarm.x
         // times what it was (the pool tells it, by the amount), in the lamp's colour times WARM_TINT. The tint goes
@@ -819,6 +832,17 @@ void main() {
         if (card) {
           float tipsFar = bulbTo[i].w * bulbTo[i].w;
           bulbLight[i] *= float(TIPS_GAIN) * float(TIPS_SOFT) * (tipsFar + uBulbPool.y) / (tipsFar + float(TIPS_SOFT) * uBulbPool.y) * pow(max(cardTone, 1e-4) / float(TIPS_MID), float(TIPS));
+        }
+#endif
+#ifdef NEARLAMP
+        // The look word nearlamp: a lamp's near light on the near needles stood as a pale lime wash round the
+        // lamp. There it falls to half at a share of the pool's soft distance (NEARLAMP_SOFT is that share
+        // squared) and stands NEARLAMP_GAIN times as strong at the glass; and a needle takes it by how far
+        // along itself the place lies over NEARLAMP_TIP, raised to NEARLAMP: the tips much, the feet little.
+        // The wood takes it whole. The lamp's mirror is not in it.
+        {
+          float nearFar = bulbTo[i].w * bulbTo[i].w;
+          bulbLight[i] *= float(NEARLAMP_GAIN) * float(NEARLAMP_SOFT) * (nearFar + uBulbPool.y) / (nearFar + float(NEARLAMP_SOFT) * uBulbPool.y) * (needle ? pow(max(along, 0.0) / float(NEARLAMP_TIP), float(NEARLAMP)) : 1.0);
         }
 #endif
 #ifdef TIGHT
@@ -854,11 +878,21 @@ void main() {
     // And the light of all the bulbs together, from no one way: read at every quality level. Half of it comes
     // from behind a needle and shows through it; the silver bands, which only a needle turned squarely to a lamp
     // shows pale, are not in it.
+#ifdef NEARLAMP
+    // The look word nearlamp: on the near needles the wide light is NEARLAMP_WIDE of itself, where a lamp's near
+    // light is drawn (not at Low, which draws none). The wide light's own lines below stand as they were: for
+    // them alone its name reads this share.
+    vec3 nearWide = bulbFarAt(inTree) * (uBulbPool.w > 0.5 ? float(NEARLAMP_WIDE) : 1.0);
+#define bulbFarAt(at) nearWide
+#endif
 #ifdef WARM_TINT
     // And the wide light of all the lamps together is uBulbWarm.y of itself (the pool tells it: 1 where a place reads no lamp of its own).
     pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w)) * uBulbWarm.y;
 #else
     pool += bulbFarAt(inTree) * ((green.x < 0.0 ? albedo : green) * uPoolNeedle.z + uThrough * (through * uPoolNeedle.w));
+#endif
+#ifdef NEARLAMP
+#undef bulbFarAt
 #endif
 #ifdef GRAIN
     // The look word grain: where that wide light is all but gone (a hollow of the crown far from every lamp) the
@@ -903,6 +937,20 @@ export function tightDefines(): Record<string, string> {
 export function tipsDefines(): Record<string, string> {
   const T = lookSettings.fraser.tipsTrial;
   return lookOn('tips') ? { TIPS: T.tone.toFixed(2), TIPS_MID: T.mid.toFixed(3), TIPS_SOFT: (T.soft * T.soft).toFixed(4), TIPS_GAIN: T.gain.toFixed(3) } : {};
+}
+
+/** The look word `nearlamp` in the near needles' shader, the thin make (lookSettings.fraser.nearTrial): none of it without the word. */
+export function nearlampDefines(): Record<string, string> {
+  const N = lookSettings.fraser.nearTrial;
+  return lookOn('nearlamp') ? { NEARLAMP: N.tipPower.toFixed(2), NEARLAMP_TIP: N.tip.toFixed(3), NEARLAMP_SOFT: (N.soft * N.soft).toFixed(4), NEARLAMP_GAIN: N.gain.toFixed(3), NEARLAMP_MIRROR: N.mirror.toFixed(3), NEARLAMP_PALE: N.pale.toFixed(3), NEARLAMP_WIDE: N.wide.toFixed(3) } : {};
+}
+
+/** The share of a lamp's near light a near needle takes with the word `nearlamp`, at a distance in metres and a place along the needle (0 its foot, 1 its tip). */
+export function nearlampAt(metres: number, along: number, soft: number = lookSettings.lights.pool.soft): number {
+  const N = lookSettings.fraser.nearTrial;
+  const far = metres * metres;
+  const s2 = N.soft * N.soft;
+  return ((N.gain * s2 * (far + soft * soft)) / (far + s2 * soft * soft)) * exact.pow(Math.max(along, 0) / N.tip, N.tipPower);
 }
 
 /** The share of a lamp's near light a far shoot takes with the word `tips`, at a distance in metres and a tone of its picture. */
@@ -1056,6 +1104,17 @@ export const cardShine = (): readonly [number, number] => {
  * for shows none of them (needleLight.fromPx).
  */
 /**
+ * The wood from near with the look word `finewood` (lookSettings.fraser.fineWood): how many times finer the grid
+ * under a stem's scars and under the bark's grain is, the least screen dots a cell of it is drawn at, and how
+ * strong its scars and its grain are. With the word off nothing is defined: the stems and the bark are as they are.
+ */
+export const fineWoodDefines = (): Record<string, string> => {
+  if (!lookOn('finewood')) return {};
+  const W = lookSettings.fraser.fineWood;
+  return { FINE_WOOD: W.times.toFixed(1), FINE_WOOD_LEAST: W.least.toFixed(1), FINE_WOOD_SCAR: W.scar.toFixed(3), FINE_WOOD_GRAIN: W.grain.toFixed(3) };
+};
+
+/**
  * The far card with the look word `comb` (lookSettings.fraser.comb): the share of the cover its strokes are cut at,
  * the size of its picture in places, and the size of the picture from which the pattern cuts again. `combed` false
  * is a caller that keeps the kept picture with the word on (buildFirShoots, decision (293)): nothing is defined.
@@ -1064,7 +1123,10 @@ export const combDefines = (combed = true): Record<string, string> => {
   if (!combed || !lookOn('comb')) return {};
   const C = lookSettings.fraser.comb;
   const P = lookSettings.fraser.card.picture;
-  return { CARD_COMB: C.cut.toFixed(3), CARD_COMB_SIZE: `${P.along.toFixed(1)}, ${(C.across * 2).toFixed(1)}`, CARD_COMB_FAR: C.far.toFixed(1) };
+  // The look word `finecard`: the picture's largest size is so many doublings larger, and the size from which the
+  // pattern cuts again stands as many places lower. With the word off both are as they were.
+  const up = cardFinerSizes();
+  return { CARD_COMB: C.cut.toFixed(3), CARD_COMB_SIZE: `${(P.along << up).toFixed(1)}, ${((C.across << up) * 2).toFixed(1)}`, CARD_COMB_FAR: (C.far + up).toFixed(1) };
 };
 
 export const cardMakeDefines = (): Record<string, string> => {
@@ -1124,10 +1186,17 @@ export type TwigLevel = 0 | 1 | 2 | 3 | 4;
  * The level of detail of a twig from the width of one of its needles on screen, in pixels. A card is drawn only
  * where a needle is finer than about a pixel; above that every twig is real needles.
  */
-export function twigLevel(needlePx: number): 0 | 1 | 2 | 3 {
+export function twigLevel(needlePx: number, cardBelow: number = lookSettings.fraser.cardBelowPx): 0 | 1 | 2 | 3 {
   const F = lookSettings.fraser;
-  return needlePx >= F.fullAbovePx ? LEVEL_FULL : needlePx >= F.midAbovePx ? LEVEL_MID : needlePx >= F.cardBelowPx ? LEVEL_THIN : LEVEL_CARD;
+  return needlePx >= F.fullAbovePx ? LEVEL_FULL : needlePx >= F.midAbovePx ? LEVEL_MID : needlePx >= cardBelow ? LEVEL_THIN : LEVEL_CARD;
 }
+
+/**
+ * From how many screen dots of a needle's breadth a shoot is thin needles and no far card. The look word `thinfrom`,
+ * a trial (lookSettings.fraser.thinFrom): on the fir thin needles begin at a wider needle. The word is the fir's: a
+ * room's greens (`fir` false) keep the rule as it stands, and with the word off every shoot does.
+ */
+export const thinFromPx = (fir: boolean): number => (fir && lookOn('thinfrom') ? lookSettings.fraser.thinFrom.px : lookSettings.fraser.cardBelowPx);
 
 /** What the sort may know of the picture: the view, and how deep in the crown a place is. */
 export interface TwigView {
@@ -1215,9 +1284,10 @@ export function drawnTwigs(tree: GrownTree, forked = fraserForks()): Float32Arra
  * which). They never stand among the tree's own: those are ranked first and alone, against the caps as they stand,
  * so each holds the very make it holds with no shoot added, at any eye (decision (542), point 4). The added ones
  * are ranked after them against caps of their own (the look settings' fraser.twiglet.caps), none at the full make.
- * With `addedDrawn` false none of them is drawn.
+ * With `addedDrawn` false none of them is drawn. `thinFrom` is the needle's breadth in screen dots from which a
+ * shoot is thin needles (thinFromPx): the settings' cardBelowPx where nothing is said.
  */
-export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true): Uint8Array {
+export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true, thinFrom: number = lookSettings.fraser.cardBelowPx): Uint8Array {
   const F = lookSettings.fraser;
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
@@ -1258,7 +1328,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
     const y = py - eye[1];
     const z = pz - eye[2];
     const d = Math.max(0.02, Math.sqrt(x * x + y * y + z * z));
-    let level: TwigLevel = twigLevel((F.needleWidth * pxPerMetreAtOne) / d);
+    let level: TwigLevel = twigLevel((F.needleWidth * pxPerMetreAtOne) / d, thinFrom);
     if (level !== LEVEL_CARD && depthOf) {
       // Metres of crown between the camera and the twig, from five places on the way.
       let inside = 0;
@@ -1912,7 +1982,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
@@ -1962,7 +2032,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked));
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown));
     // The look word `twiglet`: a level that asks little detail draws a share of the added shoots, the same ones always.
     if (added[0] < added[1] && detail < F.twiglet.lowBelow) {
       for (let i = added[0]; i < added[1] && i < shown; i += 1) if (hash01(i, 0, 1229) >= F.twiglet.lowShare) levels[i] = LEVEL_NONE;
