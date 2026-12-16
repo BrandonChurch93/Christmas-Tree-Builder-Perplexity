@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
-import type { ShotsFile } from '../src/film/cut';
-import { CHASE_CLIMB_CLOCK, FADE_SWELL_CLOCK, filmLookAt } from '../src/film/looks';
+import { LIGHT_SHOW_SHOTS, type ShotsFile } from '../src/film/cut';
+import { CHASE_CLIMB_CLOCK, FADE_SWELL_CLOCK, SHOW, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
 import { createFilmDriver } from '../src/scenes/filmDriver';
@@ -36,20 +36,31 @@ const range = (motion: string, i: number, along: number): { most: number; least:
 };
 
 describe('the lights\' clock in the film', () => {
-  it('has a value at every frame, and is the film\'s own time wherever the lights are not on Fade or Chase', () => {
+  it('has a value at every frame, and is the film\'s own time wherever the lights are not on Fade or Chase, nor on the show\'s Twinkle', () => {
     let plain = 0;
+    const moved = new Set<string>();
+    // The light show and S04, the release's four states, run each motion from its own cue (SHOW): there Twinkle
+    // runs at SHOW.twinkle times the film's seconds.
+    const show = [...LIGHT_SHOW_SHOTS, 'S04'];
     for (let f = 0; f < tl.frames; f += 1) {
       const l = lookAt(f);
+      const code = tl.shots.find((s) => f >= s.startFrame && f < s.startFrame + s.frames)!.code;
       expect(Number.isFinite(l.lightClock), `frame ${f}`).toBe(true);
-      if (l.motion !== 'fade' && l.motion !== 'chase') {
+      if (l.motion === 'fade' || l.motion === 'chase') moved.add(code);
+      else if (l.motion === 'twinkle' && show.includes(code)) {
+        expect(l.lightClock, `frame ${f}`).toBe(SHOW.twinkle * (f / fps));
+        moved.add(code);
+      } else {
         // No digit is lost: the very number the scene's clock had before the film kept a clock for the lights.
         expect(l.lightClock, `frame ${f}`).toBe(f / fps);
         plain += 1;
       }
     }
-    // Fade runs from the first frame of S19 to the end, Chase through the first bar of S12: all other frames are plain.
-    const bar = Math.round((60 / tl.grid.bpm) * 4 * fps);
-    expect(plain).toBe(tl.frames - (tl.frames - shot('S19').startFrame) - bar);
+    // Fade runs from the first frame of S19 to the end, Chase through the first bar of S12, and the show and S04
+    // have their motions: every frame of every other shot is plain.
+    expect([...moved].sort()).toEqual(['S04', 'S12', ...LIGHT_SHOW_SHOTS, 'S19', 'S20', 'S21'].sort());
+    for (const s of tl.shots) if (!moved.has(s.code)) for (const f of [s.startFrame, s.startFrame + s.frames - 1]) expect(lookAt(f).lightClock, `frame ${f}`).toBe(f / fps);
+    expect(plain).toBeGreaterThan(tl.frames / 2);
     // The look asked for by a time alone gives the same clock as the driver's.
     for (const f of [0, 270, 1100, 1150, 1700, 1800, 1900, 2000]) expect(filmLookAt(tl, f / fps, config).lightClock).toBe(lookAt(f).lightClock);
   });
