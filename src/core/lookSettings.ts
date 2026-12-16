@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -848,6 +848,29 @@ export const lookSettings = {
      * with 135 lamps that count: fraser.slim); the lamps' floor does not move.
      */
     fullerTrial: { swell: 3.5 },
+    /**
+     * The tree's light (the look word `lit`, a trial of decision (659), point 9: off, and not under the word all).
+     * Three numbers, read only with the word. `dim` stands in place of lampTrial.dim: how far a lamp deep in the
+     * crown is dimmed and between which two places over the crown's reach (the lamps of the crown's upper half
+     * sit deeper than the lower boughs', so fewer of them counted as lamps). `far` multiplies the share of the
+     * far light a needle takes (warmTrial.far), the fir's own light between the lamps. `gain` stands in place of
+     * tipsTrial.gain, the strength of a lamp's near light on the tips beside it. No lamp is drawn larger: the
+     * glass's size, its deep share of it and the light round it are as they were. At the level whose places read
+     * no lamp of their own (Low) nothing moves. No triangle, no draw call, no uniform and no texture read is added.
+     * READ at the page's own first view, 1440 by 900 at ratio 2, High, the classic design with 800 bulbs, a still
+     * of one sample, in the fir's box of the turn run, without and with the word, the approved S1e's last (its own
+     * box, its own pixels). The bead string off: lit points 673 to 768 (773), of them lamps (200 or more smoothed
+     * over 1.5 px) 169 to 188 (171), a lamp's width at half height 7.2 to 7.2 px and the broad end of them 8.8 to
+     * 8.8 (8.9 and 11.7), black 3.1 to 2.3 in 100 (4.2). As the page opens: 641 to 716 and 162 to 180, a lamp's
+     * width 7.4 to 7.3 and 11.4 to 10.4, the fir's mean light 74.2 to 77.5 (76.0), black 3.3 to 2.4. WHAT MAKES
+     * WHAT: the gain the points (3 to 4: 80 more, most of them lit tips beside a lamp and not lamps), the dim the
+     * lamps (17 to 19 more; with no dimming at all no more than with these numbers), the far share the mean (2.4)
+     * and the black. A gain of 5 read 817, past the approved's. Medium moves as High does (607 to 669, 160 to 176,
+     * the mean 73.5 to 76.8); the phone at Low is the same file with the word. At the 4K window (a box found, not
+     * kept): 730 to 794, 165 to 180, a lamp's width 8.2 to 8.2 and its broad end 10.8 to 11.1, the mean 73.8 to
+     * 77.1. The live page at 4K, the first view: 126 draw calls of 260 and 388,185 triangles, the same with the word.
+     */
+    litTrial: { dim: [0.85, 0.7, 1.0] as readonly [number, number, number], far: 1.15, gain: 4 },
     /**
      * The lamp on a small picture at the level whose places read no lamp of their own (Low; the look word `phone`,
      * decision (492); under the word all as its twentieth by decision (506), point 3). A far lamp is sized in pixels: grown to `bulb.leastPixels`

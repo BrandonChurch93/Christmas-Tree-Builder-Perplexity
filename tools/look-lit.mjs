@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+// The tree's light (the look word `lit`, decision (659), point 9): frames of the page's own first view, drawn in ONE
+// sitting of the browser under the lock, each a page of its own.
+//
+// node tools/look-lit.mjs --dir DIR --frames NAME=VIEW:LOOK[:ADDRESS],... [--plan]   (--plan: the frames are told, none is drawn)
+//   VIEW  nb      1440x900 at ratio 2, High, the classic design with the bead string off (the view the lit points
+//                 are counted on: the beads' own glints are not lamps)
+//         open    1440x900 at ratio 2, High, the classic design as the page opens (the bead string on)
+//         medium  the same as open at Medium
+//         phone   390x844 at ratio 1.25, Low, as the page opens
+//         4k      3840x2160 at ratio 1, High, as the page opens
+//   LOOK  the look words with a plus between them: all, all+lit
+//   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
+//
+// Each frame writes NAME.png and NAME.log (the look, the design, the counts of the frame) into DIR. No frame is begun
+// that would carry the sitting past 225 s, and the sitting ends itself at 236 s. A frame that stands is not drawn again.
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const VIEWS = {
+  nb: { window: [1440, 900], ratio: 2, level: 'high', design: { garland: null } },
+  open: { window: [1440, 900], ratio: 2, level: 'high', design: {} },
+  medium: { window: [1440, 900], ratio: 2, level: 'medium', design: {} },
+  phone: { window: [390, 844], ratio: 1.25, level: 'low', design: {} },
+  '4k': { window: [3840, 2160], ratio: 1, level: 'high', design: {} },
+};
+const LIMIT = 225;
+const END = 236;
+const FIRST_FRAME = 75;
+const here = fileURLToPath(import.meta.url);
+const root = resolve(here, '..', '..');
+const dir = resolve(arg('dir', join(root, 'out', 'work', 'look', 'lit')));
+const frames = String(arg('frames', '')).split(',').filter((f) => f.length > 0).map((f) => {
+  // The name ends at the first equals sign: an address has its own.
+  const cut = f.indexOf('=');
+  const name = cut < 0 ? f : f.slice(0, cut);
+  const [view, look, address] = (cut < 0 ? '' : f.slice(cut + 1)).split(':');
+  return { name, view, look: (look ?? 'all').split('+').join(','), address: address ? address.split('+').join('&') : '', png: join(dir, `${name}.png`), log: join(dir, `${name}.log`) };
+});
+if (!frames.length || frames.some((f) => !VIEWS[f.view])) {
+  console.error(`look-lit: --frames NAME=VIEW:LOOK[:ADDRESS],... with VIEW one of ${Object.keys(VIEWS).join(', ')}`);
+  process.exit(1);
+}
+
+async function draw(f, openCapture, savePng) {
+  const v = VIEWS[f.view];
+  const cap = await openCapture({ query: `format=preview&scene=blockout&look=${encodeURIComponent(f.look)}${f.address ? '&' + f.address : ''}` });
+  try {
+    const win = { width: v.window[0], height: v.window[1], ratio: v.ratio };
+    const result = await cap.page.evaluate(async ({ win, design, level }) => {
+      window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
+      window.__CTB.setWindow({ width: win.width, height: win.height });
+      window.__CTB.setDiagnostic('final');
+      window.__CTB.setTheme('classic');
+      window.__CTB.setDesign({ ...window.__CTB.info().design, ...design });
+      window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), lightsOut: false, turn: 0 });
+      window.__CTB.setLevel(level);
+      return window.__CTB.still({ tier: 'look', time: 0 });
+    }, { win, design: v.design, level: v.level });
+    await savePng(cap.page, f.png);
+    const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { design: i.design, standins: i.standins, counts: i.counts, shown: i.view, window: i.window, level: i.level }; });
+    writeFileSync(f.log, JSON.stringify({ out: f.png, look: f.look, address: f.address, view: f.view, ...result, ...counts, errors: cap.errors }, null, 1) + '\n');
+    return { level: counts.level, errors: cap.errors.length };
+  } finally {
+    await cap.close();
+  }
+}
+
+async function sitting() {
+  const { openCapture, savePng } = await import('./lib/browser.mjs');
+  const began = Date.now();
+  const at = () => (Date.now() - began) / 1000;
+  const stop = setTimeout(() => {
+    console.log(`look-lit: the sitting ended itself at ${END} s, a frame still drawing`);
+    process.exit(3);
+  }, END * 1000);
+  let longest = 0;
+  const left = [];
+  let bad = 0;
+  for (const f of frames) {
+    if (existsSync(f.png) && existsSync(f.log)) {
+      console.log(`${f.name}: stands already, not drawn again`);
+      continue;
+    }
+    // A frame of the phone or of Medium is far shorter than the first: its own allowance.
+    const allowance = f.view === 'phone' || f.view === 'medium' ? 40 : longest > 0 ? longest * 1.1 : FIRST_FRAME;
+    if (at() + allowance > LIMIT) {
+      left.push(f.name);
+      continue;
+    }
+    const t0 = at();
+    try {
+      const r = await draw(f, openCapture, savePng);
+      const took = at() - t0;
+      if (f.view !== 'phone' && f.view !== 'medium') longest = Math.max(longest, took);
+      if (r.level !== VIEWS[f.view].level) bad += 1;
+      console.log(`${f.name}: drawn in ${took.toFixed(0)} s, at ${at().toFixed(0)} s; level ${r.level}${r.errors ? '; the page told ' + r.errors + ' errors' : ''}`);
+    } catch (e) {
+      bad += 1;
+      console.log(`${f.name}: NOT drawn: ${String(e.message).split('\n')[0]}`);
+    }
+  }
+  clearTimeout(stop);
+  console.log(`look-lit: the sitting held ${at().toFixed(0)} s${left.length ? '; NOT BEGUN, for the clock: ' + left.join(', ') : ''}`);
+  process.exit(bad ? 2 : left.length ? 4 : 0);
+}
+
+if (process.argv.includes('--sitting')) {
+  await sitting();
+} else {
+  mkdirSync(dir, { recursive: true });
+  for (const f of frames) console.log(`  ${f.name}: ${f.view} | look=${f.look}${f.address ? ' | ' + f.address : ''}`);
+  if (process.argv.includes('--plan')) process.exit(0);
+  const lock = process.env.CTB_BROWSER_LOCK ?? '/tmp/ctb-browser.lock';
+  const own = [process.execPath, here, ...process.argv.slice(2), '--sitting'];
+  const run = spawnSync('flock', ['-n', lock, ...own], { cwd: root, stdio: 'inherit' });
+  if (run.status !== 0) console.log(`look-lit: the sitting ended with ${run.status ?? run.signal}${run.status === 4 ? ' (frames left for the clock)' : run.status === 1 ? ' (the lock was not free)' : ''}`);
+  process.exit(run.status ?? 1);
+}

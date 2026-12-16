@@ -949,7 +949,9 @@ export function tightDefines(): Record<string, string> {
 /** The look word `tips` in the far shoots' shader (lookSettings.fraser.tipsTrial): none of it without the word. */
 export function tipsDefines(): Record<string, string> {
   const T = lookSettings.fraser.tipsTrial;
-  return lookOn('tips') ? { TIPS: T.tone.toFixed(2), TIPS_MID: T.mid.toFixed(3), TIPS_SOFT: (T.soft * T.soft).toFixed(4), TIPS_GAIN: T.gain.toFixed(3) } : {};
+  // The tree's light (the look word `lit`, lookSettings.lights.litTrial.gain) stands in place of the word's own gain.
+  const gain = lookOn('lit') ? lookSettings.lights.litTrial.gain : T.gain;
+  return lookOn('tips') ? { TIPS: T.tone.toFixed(2), TIPS_MID: T.mid.toFixed(3), TIPS_SOFT: (T.soft * T.soft).toFixed(4), TIPS_GAIN: gain.toFixed(3) } : {};
 }
 
 /** The look word `nearlamp` in the near needles' shader, the thin make (lookSettings.fraser.nearTrial): none of it without the word. */
