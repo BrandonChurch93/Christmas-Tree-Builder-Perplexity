@@ -77,9 +77,35 @@
         // Laid out: now it is drawn. The style sheet shows the preloader only in this state.
         app.dataset.state = 'loading';
         // A page that fails before the interface is mounted is left as it was before the preloader stood: the note shows.
+        // If what failed is a file of the page itself that did not come, its script or its style sheet, the page is
+        // loaded again after 2 seconds, twice at most in a visit. The count is kept in the tab's own store; where it
+        // cannot be kept the page is not loaded again at all. With no loading again left, one plain line stands in
+        // the note. Not for the faces' sheet or a picture, and not for an error inside a script that came: that one
+        // is told to the window, not to the script's element.
+        var again = false;
+        var kept = function () {
+          try {
+            var store = window.sessionStorage, n = Number(store.getItem('ctb-again') || 0);
+            if (!(n >= 0 && n < 2)) return false;
+            store.setItem('ctb-again', String(n + 1));
+            return store.getItem('ctb-again') === String(n + 1);
+          } catch (err) { return false; }
+        };
+        var tell = function () {
+          var note = document.getElementById('note');
+          if (note) note.textContent = 'The page did not load. Please load it again.';
+          else addEventListener('DOMContentLoaded', tell);
+        };
         var drop = function (e) {
-          if (e && e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return;
-          if (!mounted()) app.remove();
+          var t = e && e.target && e.target !== window ? e.target : null;
+          var sheet = !!t && t.tagName === 'LINK' && t.rel === 'stylesheet' && String(t.href).indexOf('/fonts/') < 0;
+          if ((t && t.tagName !== 'SCRIPT' && !sheet) || again || mounted()) return;
+          if (t) {
+            if (kept()) { again = true; setTimeout(function () { location.reload(); }, 2000); return; }
+            tell();
+            if (sheet) return;
+          }
+          app.remove();
         };
         addEventListener('error', drop, true);
         addEventListener('unhandledrejection', drop);

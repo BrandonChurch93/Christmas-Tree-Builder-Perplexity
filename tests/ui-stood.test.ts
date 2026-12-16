@@ -42,8 +42,15 @@ const fake = (data: Record<string, string> = {}): Fake => ({
   content: { cloneNode: () => ({}) },
 });
 
-/** Runs the page's first lines on a made up page: the address after the question mark, the window, and the fonts. */
-function run(search: string, width: number, height: number, fonts?: { load(font: string): Promise<unknown> }) {
+/** The little of the tab's own store the first lines use. */
+interface Store {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** Runs the page's first lines on a made up page: the address after the question mark, the window, the fonts, and
+ *  the tab's own store, which a visit keeps from one loading of the page to the next. */
+function run(search: string, width: number, height: number, fonts?: { load(font: string): Promise<unknown> }, store?: Store, noteRead = true) {
   const full = strandHtml('full');
   const phone = strandHtml('phone');
   const els: Record<string, Fake> = {
@@ -52,14 +59,19 @@ function run(search: string, width: number, height: number, fonts?: { load(font:
     'strand-full': fake({ w: full.width, h: full.height }),
     'strand-phone': fake({ w: phone.width, h: phone.height }),
   };
+  const note: { textContent: string } = { textContent: '' };
+  const timers: { fn: () => void; ms: number }[] = [];
+  let loads = 0;
+  // The note stands under the first lines in the page; `noteRead` false: the page is not read that far yet.
+  const read = { note: noteRead };
   const root = { style: {} as Record<string, string> };
   const heard: Record<string, (e?: unknown) => void> = {};
   const dropped: string[] = [];
-  const win = {};
-  const doc = { getElementById: (id: string) => els[id], documentElement: root, fonts };
-  new Function('document', 'location', 'innerWidth', 'innerHeight', 'addEventListener', 'removeEventListener', 'window', first)(
+  const win = store ? { sessionStorage: store } : {};
+  const doc = { getElementById: (id: string) => (id === 'note' ? (read.note ? note : null) : els[id]), documentElement: root, fonts };
+  new Function('document', 'location', 'innerWidth', 'innerHeight', 'addEventListener', 'removeEventListener', 'window', 'setTimeout', first)(
     doc,
-    { search },
+    { search, reload: () => { loads += 1; } },
     width,
     height,
     (name: string, fn: (e?: unknown) => void) => {
@@ -69,9 +81,21 @@ function run(search: string, width: number, height: number, fonts?: { load(font:
       dropped.push(name);
     },
     win,
+    (fn: () => void, ms: number) => {
+      timers.push({ fn, ms });
+    },
   );
-  return { app: els.app!, strand: els.strand!, rem: root.style.fontSize, heard, dropped, win };
+  return { app: els.app!, strand: els.strand!, rem: root.style.fontSize, heard, dropped, win, note, timers, loads: () => loads, read };
 }
+
+/** A tab's store as a visit keeps it: what one loading of the page wrote the next one reads. */
+const tabStore = (): Store & { kept: Map<string, string> } => {
+  const kept = new Map<string, string>();
+  return { kept, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
+};
+const LINE = 'The page did not load. Please load it again.';
+const SCRIPT = { tagName: 'SCRIPT' };
+const SHEET = { tagName: 'LINK', rel: 'stylesheet', href: 'https://tree.example/assets/index-1a2b3c4d.css' };
 
 describe('the preloader that stands in index.html', () => {
   it('is what the script would make, word for word, at 0 with the first line', () => {
@@ -215,6 +239,82 @@ describe('the preloader that stands in index.html', () => {
     expect([after.app.dataset.layout, after.dropped]).toEqual(['kept', ['resize']]);
   });
 
+  // DECISION (595) 9, Dec 15: a file of the page itself that the host does not give (a 502 in the first moments after
+  // a deployment) is asked for again by loading the page again, twice at most in a visit.
+  it('loads the page again after 2 seconds when its own script or its own style sheet does not come, twice at most in a visit', () => {
+    for (const failed of [SCRIPT, SHEET]) {
+      const store = tabStore();
+      // The first loading and the second: each waits 2 seconds, loads again, and leaves the preloader standing.
+      for (const nth of [1, 2]) {
+        const page = run('', 1440, 900, undefined, store);
+        page.heard.error!({ target: failed });
+        expect([page.timers.map((t) => t.ms), page.loads(), page.app.isConnected, page.note.textContent]).toEqual([[2000], 0, true, '']);
+        expect(store.kept.get('ctb-again')).toBe(String(nth));
+        // A second file failing in the same 2 seconds, or an error thrown in them, asks for no second loading and
+        // takes nothing away: the page is going.
+        page.heard.error!({ target: failed === SCRIPT ? SHEET : SCRIPT });
+        page.heard.error!({ target: page.win });
+        page.heard.unhandledrejection!({});
+        expect([page.timers.length, page.app.isConnected, store.kept.get('ctb-again')]).toEqual([1, true, String(nth)]);
+        page.timers[0]!.fn();
+        expect(page.loads()).toBe(1);
+      }
+      // The third loading: the count is spent. No loading again; one plain line in the note.
+      const spent = run('', 1440, 900, undefined, store);
+      spent.heard.error!({ target: failed });
+      expect([spent.timers.length, spent.loads(), spent.note.textContent, store.kept.get('ctb-again')]).toEqual([0, 0, LINE, '2']);
+      // The script that did not come leaves the page as before the preloader stood; a style sheet that did not come
+      // leaves the page's nodes to the script, as it did before this rule.
+      expect(spent.app.isConnected).toBe(failed !== SCRIPT);
+    }
+  });
+  it('does not load again where the count cannot be kept, and says the line', () => {
+    const refusing: Store = { getItem: () => { throw new Error('refused'); }, setItem: () => { throw new Error('refused'); } };
+    const forgetting: Store = { getItem: () => null, setItem: () => undefined };
+    const full: Store = { getItem: () => null, setItem: () => { throw new Error('full'); } };
+    const odd: Store = { getItem: () => 'many', setItem: () => undefined };
+    for (const store of [undefined, refusing, forgetting, full, odd]) {
+      const page = run('', 390, 844, undefined, store);
+      page.heard.error!({ target: SCRIPT });
+      expect([page.timers.length, page.loads(), page.app.isConnected, page.note.textContent]).toEqual([0, 0, false, LINE]);
+    }
+  });
+  it('does not load again for a face, a picture, the study scene, an error inside a script that came, or once the interface is mounted', () => {
+    const store = tabStore();
+    const page = run('', 1440, 900, undefined, store);
+    // The faces' own sheet and a face; a tile's picture; the study scene's script, which is asked for by the script
+    // (a link that loads a module before it is needed), not by an element of the page.
+    page.heard.error!({ target: { tagName: 'LINK', rel: 'stylesheet', href: 'https://tree.example/fonts/fonts.css' } });
+    page.heard.error!({ target: { tagName: 'LINK', rel: 'preload', href: 'https://tree.example/fonts/Boska-300.woff2' } });
+    page.heard.error!({ target: { tagName: 'IMG', src: 'https://tree.example/assets/tiles/ball-glitter-red.78c62a1e.webp' } });
+    page.heard.error!({ target: { tagName: 'LINK', rel: 'modulepreload', href: 'https://tree.example/assets/study-1a2b3c4d.js' } });
+    expect([page.timers.length, page.app.isConnected, page.note.textContent, store.kept.size]).toEqual([0, true, '', 0]);
+    // An error thrown inside a script that came, and a promise refused: the preloader goes as before, no loading again,
+    // no line of this rule.
+    page.heard.error!({ target: page.win });
+    expect([page.timers.length, page.app.isConnected, page.note.textContent, store.kept.size]).toEqual([0, false, '', 0]);
+    const refused = run('', 1440, 900, undefined, store);
+    refused.heard.unhandledrejection!({});
+    expect([refused.timers.length, refused.app.isConnected, refused.note.textContent, store.kept.size]).toEqual([0, false, '', 0]);
+    // The interface is mounted: a file that fails after that is not this rule's.
+    const after = run('', 1440, 900, undefined, store);
+    after.app.panel = true;
+    after.heard.error!({ target: SCRIPT });
+    after.heard.error!({ target: SHEET });
+    expect([after.timers.length, after.app.isConnected, after.note.textContent, store.kept.size]).toEqual([0, true, '', 0]);
+    // The page itself names the faces' sheet in the folder this rule passes by, and no other style sheet of its own.
+    expect([...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1])).toEqual(['./fonts/fonts.css']);
+  });
+  it('writes the line when the note is not in the page yet, once the page is read whole', () => {
+    // The note stands under the first lines in the page: a failure told before the page is read that far waits for it.
+    expect(html.indexOf('<div id="note">')).toBeGreaterThan(html.indexOf("addEventListener('error', drop, true)"));
+    const page = run('', 1440, 900, undefined, undefined, false);
+    page.heard.error!({ target: SCRIPT });
+    expect([page.note.textContent, page.app.isConnected, typeof page.heard.DOMContentLoaded]).toEqual(['', false, 'function']);
+    page.read.note = true;
+    page.heard.DOMContentLoaded!();
+    expect(page.note.textContent).toBe(LINE);
+  });
   it('is taken over by the interface node for node', () => {
     const mount = text('src/ui/mount.ts');
     expect(mount).toContain("const kept = host.film ? null : (stood?.querySelector<HTMLElement>(':scope > #loader') ?? null);");
