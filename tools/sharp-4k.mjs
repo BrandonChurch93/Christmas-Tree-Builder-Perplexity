@@ -37,6 +37,9 @@
 // it (a lamp, a knob) lift it far over 1.41: 18.8 was read on a dark door with its knobs (a preview take, Dec 15).
 // SPECKS: a reading carried by fewer edge dots than one edge crossing the crop would carry (the crop's shorter side
 // less one, the steps along it) is marked `specks`, the reading printed beside the mark.
+// GLINTS (decision (660)): a crop that is let in and reads over 1.41 by the tenth or by weight is marked `glints`:
+// 1.41 (the square root of two) is the tool's own top for a true edge, one on the slant, so a reading over it comes
+// of a few bright dots that step beyond the crop's span. The pair carries the mark where either crop has it.
 // NO EDGE (decision (655)): a crop that is let in and has no edge dot at all is marked `no edge`, not specks: its
 // readings are of a slope. Where either crop of a pair carries it, `ours over approved` carries it too.
 // FEW EDGES READ AS SOFT (tried by --selftest): the tenth is a tenth of all the crop's dots, so where edges fill less
@@ -92,6 +95,8 @@ const VIEWS = { first: { closer: 0 }, near: { closer: 1 } };
 const SIDES = { rest: 4, turn: 1 };
 const FLAT_STEPS = 12;
 const THIN_STEPS = 60;
+/** The tool's own top for a true edge: one on the slant, the square root of two, with a hair for the sums. */
+const TOP = Math.SQRT2 * (1 + 1e-9);
 const EDGE = 0.1;
 
 // ---------------------------------------------------------------- the picture's arithmetic (no browser)
@@ -150,7 +155,7 @@ export function broughtTo(crop, w) {
  * Else tenth (the measure of the tool's head), weight (each step counted by its own square), share (of the crop's
  * dots that carry an edge, a step of at least EDGE of the span of light), edges (their count) and specks (fewer edge
  * dots than the grid of steps is long on its shorter side: fewer than one edge that crosses the crop would carry)
- * noEdge (let in, and no edge dot at all) and thin (let in, and its span under THIN_STEPS: it may read its grain).
+ * glints (a reading over the top for a true edge), noEdge (let in, and no edge dot at all) and thin (let in, and its span under THIN_STEPS: it may read its grain).
  */
 export function readingsOf(crop, floor = FLAT_STEPS) {
   if (crop.w < 8 || crop.h < 8) return null;
@@ -158,7 +163,7 @@ export function readingsOf(crop, floor = FLAT_STEPS) {
   const low = sorted[Math.floor(0.05 * (sorted.length - 1))], high = sorted[Math.floor(0.95 * (sorted.length - 1))];
   const span = high - low;
   const span255 = Math.round((displayOf(high) - displayOf(low)) * 1e6) / 1e6;
-  if (!(span255 >= floor) || !(span > 0)) return { span: span255, flat: true, thin: false, tenth: null, weight: null, share: null, edges: 0, specks: false, noEdge: false };
+  if (!(span255 >= floor) || !(span > 0)) return { span: span255, flat: true, thin: false, tenth: null, weight: null, share: null, edges: 0, specks: false, noEdge: false, glints: false };
   const steps = new Float64Array((crop.w - 1) * (crop.h - 1));
   for (let y = 0; y < crop.h - 1; y += 1) {
     for (let x = 0; x < crop.w - 1; x += 1) {
@@ -177,9 +182,10 @@ export function readingsOf(crop, floor = FLAT_STEPS) {
     cubes += v * v * v;
     if (v >= EDGE * span) edges += 1;
   }
+  const tenth = sum / (steps.length - from) / span, weight = squares > 0 ? cubes / squares / span : 0;
   return {
-    span: span255, flat: false, tenth: sum / (steps.length - from) / span, weight: squares > 0 ? cubes / squares / span : 0,
-    share: edges / steps.length, edges, specks: edges > 0 && edges < Math.min(crop.w, crop.h) - 1, noEdge: edges === 0, thin: span255 < THIN_STEPS,
+    span: span255, flat: false, tenth, weight, share: edges / steps.length, edges,
+    specks: edges > 0 && edges < Math.min(crop.w, crop.h) - 1, noEdge: edges === 0, thin: span255 < THIN_STEPS, glints: tenth > TOP || weight > TOP,
   };
 }
 /** The measure of the tool's head alone: null for a crop with no span of light, or one too small to hold an edge. */
@@ -358,8 +364,8 @@ function table() {
       console.log(`\n${view} view, ${side === 'rest' ? 'at rest' : 'while the tree turns (a one-sample frame)'}: ${ours.width} by ${ours.height}, drawn with ${said.samples} sample(s)`);
       console.log(`  drawn at: ${said.review ? `level ${said.review.level}, canvas ${said.review.canvas}, ratio ${said.review.ratio} (the review line)` : `no review line; canvas ${said.canvas?.join('x')}, window ${said.window.join('x')}, device ratio ${said.devicePixelRatio}, level asked ${said.level}`}`);
       console.log(`  each crop four numbers: by the tenth, by weight, the share of its dots that carry an edge (a step of at least a tenth of its span), and its span in steps of 255`);
-      console.log(`  flat: a span under ${FLAT_STEPS} steps, no reading. thin: let in, under ${THIN_STEPS} steps, may read its grain. specks: fewer edge dots than one crossing edge carries. no edge: let in, no edge dot at all. native is ours at the screen's own dots.`);
-      console.log(`  ${'unit'.padEnd(18)} ${'native'.padEnd(21)} | ${'ours, like scale'.padEnd(21)} | ${'approved, like scale'.padEnd(21)} | ${'ours over approved'.padEnd(25)} | dots across (ours, approved, like)  the approved picture  marks`);
+      console.log(`  flat: a span under ${FLAT_STEPS} steps, no reading. thin: let in, under ${THIN_STEPS} steps, may read its grain. specks: fewer edge dots than one crossing edge carries. no edge: let in, no edge dot at all. glints: a reading over 1.41, the top for a true edge. native is ours at the screen's own dots.`);
+      console.log(`  ${'unit'.padEnd(18)} ${'native'.padEnd(21)} | ${'ours, like scale'.padEnd(21)} | ${'approved, like scale'.padEnd(21)} | ${'ours over approved'.padEnd(33)} | dots across (ours, approved, like)  the approved picture  marks`);
       const strips = [];
       for (const [unit, u] of Object.entries(spec.units)) {
         const box = u.ours ?? boxByRule(unit, said);
@@ -374,10 +380,10 @@ function table() {
         const native = readingsOf(mine);
         const four = (r) => (!r ? '  -     -     -     -' : `${r.flat ? ' flat    -     -  ' : `${num(r.tenth)} ${num(r.weight)} ${num(r.share)}`} ${r.span.toFixed(0).padStart(3)}`);
         const over = (k) => (a && b && !a.flat && !b.flat && b[k] > 0 ? (a[k] / b[k]).toFixed(2) : ' -  ');
-        const pair = a && b && !a.flat && !b.flat ? [a.thin || b.thin ? 'thin' : '', a.noEdge || b.noEdge ? 'no edge' : ''].filter(Boolean).join(', ') : '';
-        const marksOf = (name, r) => (r && !r.flat ? [r.thin ? `${name} thin` : '', r.specks ? `${name} specks` : '', r.noEdge ? `${name} no edge` : ''] : []);
+        const pair = a && b && !a.flat && !b.flat ? [a.thin || b.thin ? 'thin' : '', a.noEdge || b.noEdge ? 'no edge' : '', a.glints || b.glints ? 'glints' : ''].filter(Boolean).join(', ') : '';
+        const marksOf = (name, r) => (r && !r.flat ? [r.thin ? `${name} thin` : '', r.specks ? `${name} specks` : '', r.noEdge ? `${name} no edge` : '', r.glints ? `${name} glints` : ''] : []);
         const marks = [...marksOf('native', native), ...marksOf('ours', a), ...marksOf('approved', b)].filter(Boolean).join(', ');
-        console.log(`  ${unit.padEnd(18)} ${four(native)} | ${four(a)} | ${four(theirs ? b : null)} | ${over('tenth').padStart(5)} ${over('weight').padStart(5)} ${pair.padEnd(13)} | ${mine.w}, ${theirs ? theirs.w : '-'}, ${like}`.padEnd(134) + ` ${u.approved ?? 'none'}${u.ours ? '' : ' (our box by rule)'}${marks ? `  ${marks}` : ''}`);
+        console.log(`  ${unit.padEnd(18)} ${four(native)} | ${four(a)} | ${four(theirs ? b : null)} | ${over('tenth').padStart(5)} ${over('weight').padStart(5)} ${pair.padEnd(21)} | ${mine.w}, ${theirs ? theirs.w : '-'}, ${like}`.padEnd(142) + ` ${u.approved ?? 'none'}${u.ours ? '' : ' (our box by rule)'}${marks ? `  ${marks}` : ''}`);
         strips.push({ unit, at, ref, refAt });
       }
       // The sheet: each crop of ours at the screen's own dots (its first 640 by 360 at the most), the approved crop under it.
@@ -440,6 +446,8 @@ function selftest() {
     ['a soft ramp over 100 dots, alone', madeUp(100, (x) => x / 99), [1 / 90, 1 / 90, 0], 192.62, 'no edge', 0.05],
     ['the soft ramp with ONE hard speck', madeUp(100, speck), [0.015663, 0.464624, 3 / 3861], 193.79, 'specks', 0.05],
     ['hard stripes in the dark, display 10 and 40', madeUpGrey(100, (x) => (x % 10 < 5 ? 10 : 40)), [1, 1, 19 / 99], 30, 'thin'],
+    ['stripes of light 0.05 and 0.3, 5 dots wide', madeUp(100, (x) => (x % 10 < 5 ? 0.05 : 0.3)), [1, 1, 19 / 99], 85.69, '', 0.05],
+    ['the same with ONE column of glints', madeUp(100, (x) => (x === 52 ? 1 : x % 10 < 5 ? 0.05 : 0.3)), [1.564341, 2.688888, 21 / 99], 85.69, 'glints', 0.05],
   ];
   const said = (v, span, marks) => `${v === null ? 'flat'.padEnd(20) : v.map((n) => n.toFixed(4)).join(' ')} ${span.toFixed(2).padStart(6)} ${marks.padEnd(12)}`;
   let wrong = 0;
@@ -447,7 +455,7 @@ function selftest() {
   for (const [name, crop, reckoned, span, marks, within = 0] of rows) {
     const r = readingsOf(crop);
     const got = r.flat ? null : [r.tenth, r.weight, r.share];
-    const gotMarks = [r.thin ? 'thin' : '', r.specks ? 'specks' : '', r.noEdge ? 'no edge' : ''].filter(Boolean).join(', ');
+    const gotMarks = [r.thin ? 'thin' : '', r.specks ? 'specks' : '', r.noEdge ? 'no edge' : '', r.glints ? 'glints' : ''].filter(Boolean).join(', ');
     // The tenth is always reckoned whole; weight and share, and the span, only as near as `within` where it is given.
     const near = (v, i) => Math.abs(v - reckoned[i]) <= (i === 0 || !within || within === 0.05 ? 2e-6 : within);
     const same = (got === null || reckoned === null ? got === reckoned : got.every(near)) && Math.abs(r.span - span) <= (within === 0.05 ? 0.05 : 1e-6) && gotMarks === marks;
@@ -470,7 +478,7 @@ function readBoxes() {
     const [name, at] = part.split('=');
     const dots = dotsOf(at.split(',').map(Number), picture.width, picture.height);
     const r = readingsOf(lightOf(picture, dots), 0);
-    const said = !r ? 'too small' : r.flat ? 'no span at all' : `${r.tenth.toFixed(3)} ${r.weight.toFixed(3)} ${r.share.toFixed(3)}, ${r.edges}${r.specks ? ' specks' : ''}${r.noEdge ? ' no edge' : ''}${r.span < FLAT_STEPS ? `  (flat: under ${FLAT_STEPS})` : r.thin ? '  (thin)' : ''}`;
+    const said = !r ? 'too small' : r.flat ? 'no span at all' : `${r.tenth.toFixed(3)} ${r.weight.toFixed(3)} ${r.share.toFixed(3)}, ${r.edges}${r.specks ? ' specks' : ''}${r.noEdge ? ' no edge' : ''}${r.glints ? ' glints' : ''}${r.span < FLAT_STEPS ? `  (flat: under ${FLAT_STEPS})` : r.thin ? '  (thin)' : ''}`;
     console.log(`  ${name.padEnd(28)} ${`${dots.w}x${dots.h}`.padEnd(9)} ${(r ? r.span.toFixed(2) : '-').padStart(6)}  ${said}`);
   }
 }
