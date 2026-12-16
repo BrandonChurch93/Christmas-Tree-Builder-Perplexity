@@ -294,7 +294,7 @@ describe('the picture of the real string on the Garland\'s tile', () => {
       seen.add(r.garland);
       expect(r.file).toMatch(TILE_FILE);
       expect(r.file.startsWith(`garland-${slug(r.garland)}.`)).toBe(true);
-      expect(r.px).toBe(256);
+      expect(r.px).toBe(512);
       expect(r.bytes).toBeGreaterThan(0);
     }
     expect(checkList(TILES, new URL('../public/assets/tiles', import.meta.url).pathname, LOOK_TILES, GARLAND_TILES).faults).toEqual([]);
