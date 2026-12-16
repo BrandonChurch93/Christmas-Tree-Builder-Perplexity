@@ -8,7 +8,7 @@ import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
 import { LAMP_LEVELS } from '../src/app/design';
 import { LAMPS_DOWN } from '../src/film/looks';
-import { buildLivingRoom, type RoomLight, CUPBOARD_DOOR, fireBurns, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace, wallFallAt } from '../src/world/rooms/living';
+import { buildLivingRoom, type RoomLight, speckMean, CUPBOARD_DOOR, fireBurns, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace, wallFallAt } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -655,7 +655,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // the share of the bricks darker toward one end, and how much darker.
     expect(u.uBrickWear.value.toArray()).toEqual([joint.round, joint.waver[0], joint.waver[1], joint.waver[2]]);
     expect(u.uBrickEnd.value.toArray()).toEqual([faceOf.end[0], faceOf.end[1]]);
-    expect(faceOf.speckle).toEqual([0.35, 200]);
+    expect(faceOf.speckle).toEqual([0.5, 250]);
     expect(faceOf.end).toEqual([0.5, 0.5]);
     expect(faceOf.tones).toEqual([0.86, 0.32]);
     // A joint wavers by one slow noise along its length, the same for its depth and its breadth, so a deep place
@@ -690,16 +690,18 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(fromCorner(0, 1)).toBe(0);
     expect(fromCorner(joint.round, joint.round)).toBe(-joint.round);
     expect(fromCorner(0, 0)).toBeCloseTo(joint.round * (Math.SQRT2 - 1), 12);
-    // The speckle: each brick reads its own place in the noise, pale specks and dark ones half as strong, told
-    // about their own mean so the face keeps its light, and faded where a dot is broader than a speck.
+    // The speckle: each brick reads its own place in the net of grains, pale grains and dark ones half as strong,
+    // told about their own mean so the face keeps its light, and faded where a dot is broader than a speck.
+    // (Since Decision (680) point 3 a speck is a single round grain and not a noise's high place: the rule and
+    // its mean are held by tests/room-hearth-close.test.ts.)
     expect(livingText).toContain('vec2 own = h22(floor(b));');
-    expect(livingText).toContain('float specks = vnoise(uv * uBrickLay.z + 50.0 * own);');
-    expect(livingText).toContain('float speck = smoothstep(0.55, 0.85, specks) - 0.5 * (1.0 - smoothstep(0.15, 0.45, specks)) - 0.104;');
+    expect(livingText).toContain('vec2 speckAt = uv * uBrickLay.z + 50.0 * own;');
+    expect(livingText).toContain('float speck = specks - BRICK_SPECK_MEAN;');
     expect(livingText).toContain('float fine = 1.0 - smoothstep(0.5, 1.5, uBrickLay.z * max(dotHalf.x * uBrickSize.x, dotHalf.y * uBrickSize.y));');
     // A speck is finer than a brick by far, and at its strongest it neither blacks a dot out nor doubles it.
     expect(1 / faceOf.speckle[1]).toBeLessThan(size[1] / 5);
-    expect(faceOf.speckle[0] * (1 - 0.104)).toBeLessThan(0.5);
-    expect(faceOf.speckle[0] * (0.5 + 0.104)).toBeLessThan(0.5);
+    expect(faceOf.speckle[0] * (1 - speckMean(faceOf.specks))).toBeLessThan(0.5);
+    expect(faceOf.speckle[0] * (0.5 + speckMean(faceOf.specks))).toBeLessThan(0.5);
     // A share of the bricks are darker toward one end, by a soft smudge that follows the face's clouds; which
     // end is the brick's own. Never all of them and never to black.
     expect(livingText).toContain('float toEnd = mix(along, 1.0 - along, step(0.5, own.y));');
@@ -819,7 +821,9 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // along the log from it; it glows from below only, by the coals' own level. Its faces stayed char until
     // Decision (451) point 3: a face that looks out of the mouth now takes the coals' light as lit bark.
     const char = roomSettings.living.grate.char;
-    expect(char).toEqual({ blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
+    // (Since Decision (680) point 3 the blocks are 55 to the metre for 80 and pushed about, and a log has sawn
+    // ends: warp, patches and end, held by tests/room-hearth-close.test.ts. The tones and the glow stand.)
+    expect(char).toEqual({ blocks: 55, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25, warp: [0.9, 22], patches: 14, end: { colour: [0.32, 0.185, 0.095], rings: 13, deep: 0.16, char: [0.3, 0.95], checks: [0.5, 0.5, 0.05] } });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');

@@ -143,6 +143,17 @@ const KERB_SHADE = 0.001;
 const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19, beam: 20, wax: 21, cordwood: 22 } as const;
 type Kind = keyof typeof KIND;
 
+/** The mean of the firebrick's grains over the face, as the text draws them: a share of the cells hold one round
+ * grain, two of three pale (1) and the third dark (-0.5); a grain's radius lies between small and large, most of
+ * them near small, and its edge falls over soft to each side of the radius, all in cells. A soft disc's area is pi times (its radius
+ * squared and a fifth of soft squared), the edge's curve being the text's own. */
+export const speckMean = (g: { share: number; small: number; large: number; soft: number }): number => {
+  const span = g.large - g.small;
+  // The radius is small and span times the square of a number that lies evenly in 0 to 1.
+  const radiusSquared = g.small * g.small + (2 * g.small * span) / 3 + (span * span) / 5;
+  return g.share * (0.6667 - 0.5 * (1 - 0.6667)) * Math.PI * (radiusSquared + (g.soft * g.soft) / 5);
+};
+
 /** A grate bar's front end: the middle line of the curve it turns up in, at the share t of its way (0 where the
  * level bar ends, 1 at its tip). Told as [height over the slab's top, distance before the firebox's back], metres.
  * The curve leaves the bar level, passes toward the bars' own end and rises to a tip that stands grate.tip over
@@ -597,9 +608,28 @@ void main() {
     // specks; it fades where a dot of the picture is broader than a speck, so it does not crawl.
     vec2 own = h22(floor(b));
     float cloud = fbm(uv * uBrickGrain.z);
-    float specks = vnoise(uv * uBrickLay.z + 50.0 * own);
-    // Pale specks and dark ones half as strong, told about their own mean (0.104), so the face keeps its light.
-    float speck = smoothstep(0.55, 0.85, specks) - 0.5 * (1.0 - smoothstep(0.15, 0.45, specks)) - 0.104;
+    // The specks are grains in the clay, each a small round dot and not a patch of the noise, whose cells read
+    // as a weave of squares close to. The face is a net of cells (uBrickLay.z to the metre); a share of the
+    // cells hold one grain each, anywhere in the cell, of a breadth of its own, its edge soft; two grains of
+    // three are pale and the third is dark and half as strong (BRICK_SPECKS: the share of cells with a grain,
+    // the least and the most radius and the edge's half breadth, in cells; a constant of the text, the
+    // settings' brickFace.specks). Most grains are small and few are large (the radius goes by the square of
+    // the grain's own number), and they lie thick in some places and thin in others, by a slow noise read at
+    // the grain's own cell, whose mean is a half, so the share stands over the face as a whole. The grains
+    // are told about their own mean (BRICK_SPECK_MEAN, reckoned from those four where the material is made),
+    // so the face keeps its light.
+    vec2 speckAt = uv * uBrickLay.z + 50.0 * own;
+    vec2 speckCell = floor(speckAt);
+    float specks = 0.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 cell = speckCell + vec2(float(i), float(j));
+      vec2 where = h22(cell + 0.37);
+      vec2 what = h22(cell + 23.11);
+      float radius = mix(BRICK_SPECKS.y, BRICK_SPECKS.z, what.x * what.x);
+      float from = length(speckAt - cell - where);
+      specks += step(h21(cell + 61.3), BRICK_SPECKS.x * 2.0 * vnoise(cell * BRICK_SPECK_DRIFT + 3.0)) * (what.y < 0.6667 ? 1.0 : -0.5) * (1.0 - smoothstep(radius - BRICK_SPECKS.w, radius + BRICK_SPECKS.w, from));
+    }
+    float speck = specks - BRICK_SPECK_MEAN;
     float fine = 1.0 - smoothstep(0.5, 1.5, uBrickLay.z * max(dotHalf.x * uBrickSize.x, dotHalf.y * uBrickSize.y));
     float grain = (uBrickGrain.x + uBrickGrain.y * cloud) * (1.0 + uBrickGrain.w * speck * fine);
     float tone = (uBrickFace.x + uBrickFace.y * h21(floor(b))) * mix(1.0, uBrickFace.w, step(1.0 - uBrickFace.z, h21(floor(b) + 31.7)));
@@ -818,8 +848,15 @@ void main() {
         vec3 knot = k == 0 ? BEAM_KNOT_A : BEAM_KNOT_B;
         vec2 q = vec2((p.x - knot.x) * 0.55, beamAcross - knot.y) / knot.z;
         float r2 = dot(q, q);
-        float r = sqrt(r2);
-        knots *= 1.0 - BEAM_KNOT_LOOK.x * (1.0 - smoothstep(0.55, 1.0, r)) - BEAM_KNOT_LOOK.y * smoothstep(1.0, 1.35, r) * (1.0 - smoothstep(1.35, 2.8, r));
+        // The heart's outline is not a drawn oval: its radius goes in and out round it (BEAM_KNOT_EDGE: from
+        // which share of the heart's breadth its dark falls off to its rim, and by how much the radius goes
+        // in and out).
+        float r = sqrt(r2) * (1.0 + BEAM_KNOT_EDGE.y * (2.0 * vnoise(q * 2.3 + knot.x * 7.0) - 1.0));
+        knots *= 1.0 - BEAM_KNOT_LOOK.x * (1.0 - smoothstep(BEAM_KNOT_EDGE.x, 1.0, r)) - BEAM_KNOT_LOOK.y * smoothstep(1.0, 1.35, r) * (1.0 - smoothstep(1.35, 2.8, r));
+        // A dry crack runs through a knot's heart and on along the grain to each side, thinning to nothing
+        // (BEAM_KNOT_SPLIT: its half breadth at the heart and how far it reaches to a side, in heart's breadths,
+        // and how dark it is).
+        knots *= 1.0 - BEAM_KNOT_SPLIT.z * (1.0 - smoothstep(0.0, BEAM_KNOT_SPLIT.x * max(1.0 - abs(q.x) / BEAM_KNOT_SPLIT.y, 0.0) + 0.0001, abs(q.y)));
         part += BEAM_KNOT_LOOK.z * knot.z * q.y / (0.5 + r2);
       }
     }
@@ -1063,13 +1100,26 @@ void main() {
       R = r + vTint.g;
       float ring = 0.5 + 0.5 * cos(6.2832 * (r / uCord.x + uCord.y * fbm(vUv * 18.0 + own * 31.0)));
       float way = own * 6.2832;
-      float crack = (1.0 - smoothstep(0.0, uCord.z, abs(vUv.x * sin(way) - vUv.y * cos(way)))) * (1.0 - smoothstep(0.6 * R, 0.8 * R, r));
+      // A sawn end dries in checks that run out from the pith: the end is parted round the pith into lanes
+      // (CORD_END.x: a lane's angle, radians), a share of the lanes (CORD_END.y) hold one check on their middle
+      // ray, each of its own reach toward the bark, widest at the pith and run out to nothing at its end
+      // (uCord.z: its half breadth at the pith, metres).
+      float about = atan(vUv.y, vUv.x) / CORD_END.x + own * 7.0;
+      float lane = floor(about);
+      float reach = (0.3 + 0.65 * h21(vec2(lane, 3.0 + floor(own * 57.0)))) * R;
+      float crack = step(h21(vec2(lane, 11.0 + floor(own * 91.0))), CORD_END.y) * (1.0 - smoothstep(0.0, uCord.z * max(1.0 - r / reach, 0.0) + 0.0001, abs(fract(about) - 0.5) * CORD_END.x * r));
+      // The saw left fine straight marks across the end, all one way (CORD_END.z: so many to the metre;
+      // CORD_END.w: how deep their tone goes). Rings and marks too fine for the lens to hold go out to the
+      // wood's mean, so they do not crawl.
+      float sawAt = dot(vUv, vec2(cos(way), sin(way))) * CORD_END.z;
+      float saw = (vnoise(vec2(sawAt, own * 13.0)) - 0.5) * (1.0 - smoothstep(0.5, 1.5, fwidth(sawAt)));
+      float ringSeen = 1.0 - smoothstep(0.25, 0.5, fwidth(r) / uCord.x);
       float rind = 1.0 - smoothstep(uCord.w, uCord.w + 0.002, vTint.g);
       // The heart is darker, the sap wood under the bark paler, and the saw's tear runs out from the pith in streaks.
       float heart = 1.0 - smoothstep(0.0, 0.45 * R, r);
       float sap = 1.0 - smoothstep(0.1 * R, 0.4 * R, vTint.g);
       float streak = fbm(vUv / max(r, 0.004) * 5.0 + own * 9.0);
-      albedo = mix(uCordEnd * (1.0 - uCordLook.x * ring) * (1.0 - uCordLook.y * heart) * (1.0 + 0.15 * sap) * (0.75 + 0.5 * streak) * (1.0 - 0.7 * crack), uCordBark, rind) * tone;
+      albedo = mix(uCordEnd * (1.0 - uCordLook.x * mix(0.5, ring, ringSeen)) * (1.0 - uCordLook.y * heart) * (1.0 + 0.15 * sap) * (0.75 + 0.5 * streak) * (1.0 + CORD_END.w * saw) * (1.0 - 0.7 * crack), uCordBark, rind) * tone;
     } else if (face > 0.5) {
       float grain = fbm(vec2(vUv.y * 160.0 + own * 9.0, vUv.x * 5.0));
       float fibre = fbm(vec2(vUv.y * 600.0, vUv.x * 14.0 + own * 3.0));
@@ -1080,12 +1130,19 @@ void main() {
       albedo = mix(uBase * (1.0 - uCordLook.y * heart) * (0.7 + 0.6 * grain) * (0.85 + 0.3 * fibre) * (1.0 - uCordTorn.x * (1.0 - torn)), uCordBark, rind) * tone;
       height = grain * 0.3 + torn; bump = uCordTorn.y;
     } else {
+      // Bark: long plates that stand between furrows. The furrows are the edges of a net of cells drawn
+      // out along the log, each cell a plate of its own tone, and the net is pushed about a little so no edge
+      // is straight (CORD_BARK: the plates to the metre round the log and along it, how broad a furrow is as a
+      // share of a plate, and the relief's depth, metres; CORD_BARK_LOOK: how dark a furrow is, how far one
+      // plate's tone stands from the next, and by how much of a plate the net is pushed about). Before, the furrows were the level lines of a noise, which close
+      // to read as the figure of a planed board.
       vec2 q = vec2(vUv.y * 110.0 + own * 17.0, vUv.x * 18.0);
       float plate = fbm(q);
-      float furrow = 1.0 - smoothstep(0.0, 0.25, abs(vnoise(q * vec2(1.0, 0.6) + 3.0) - 0.5) * 2.0);
+      vec3 plates = stones(vec2(vUv.y * CORD_BARK.x, vUv.x * CORD_BARK.y) + own * 17.0 + CORD_BARK_LOOK.z * (vec2(vnoise(q * 1.3), vnoise(q * 1.3 + 9.0)) - 0.5));
+      float furrow = 1.0 - smoothstep(0.0, CORD_BARK.z, plates.x);
       float pale = smoothstep(uCordPale.x, uCordPale.x + 0.15, fbm(q * vec2(0.3, 0.5) + own * 5.0));
-      albedo = uCordBark * tone * (0.7 + 0.6 * plate) * (1.0 - 0.4 * furrow) * (1.0 + uCordPale.y * pale);
-      height = plate - 0.5 * furrow; bump = 0.004;
+      albedo = uCordBark * tone * (0.7 + 0.6 * plate) * (1.0 - CORD_BARK_LOOK.x * furrow) * (1.0 + CORD_BARK_LOOK.y * (2.0 * plates.y - 1.0)) * (1.0 + uCordPale.y * pale);
+      height = 0.3 * plate + smoothstep(0.0, 2.5 * CORD_BARK.z, plates.x); bump = CORD_BARK.w;
     }
     gloss = 0.03;
   } else if (uKind == 10) {
@@ -1100,7 +1157,13 @@ void main() {
     // and its height as a share of the tallest. uLogTop: the share of the top's tone that stands now (1 with the
     // lamps on). The glow is the coals' own level, not the fire's light (uCoals).
     float bark = fbm(uv * vec2(8.0, 60.0));
-    float crack = 1.0 - smoothstep(0.0, 0.14, stones(uv * uChar.x).x);
+    // The blocks are not all of a size and their cracks are not straight: the net is pushed about by a slow
+    // noise (LOG_BLOCKS: by how much of a block, and the noise's turns to the metre).
+    // And the bark is not checked alike all over: the cracks stand deep in some places and are all but
+    // gone in others, by a slow noise whose mean is a half, so the log's tone as a whole stays where it was
+    // (LOG_BLOCKS.z: that noise's turns to the metre).
+    float crack = 1.0 - smoothstep(0.0, 0.14, stones(uv * uChar.x + LOG_BLOCKS.x * (vec2(vnoise(uv * LOG_BLOCKS.y), vnoise(uv * LOG_BLOCKS.y + 5.0)) - 0.5)).x);
+    crack *= 2.0 * vnoise(uv * LOG_BLOCKS.z + 17.0);
     float under = 1.0 - smoothstep(uLogLook.z, uLogLook.w, n.y);
     float beside = 0.0;
     for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));
@@ -1112,6 +1175,26 @@ void main() {
     // a face square to the bed takes; a constant of the text). The wood does not glow there: it is the bed's
     // light on the bark, so it stands at the coals' own level and falls to nothing where a face turns up or back.
     glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;
+    // A sawn end: its two caps say so by their own measure (vUv: across and up from the log's middle line in
+    // radii, with 10 added across; a place on the bark holds 0). The end is pale wood with its rings about the
+    // middle, charred black from the bark inward by an uneven edge, and it does not glow (LOG_END: the wood's
+    // colour; LOG_END_LOOK: the rings across a radius, how deep a ring's tone goes, and from which share of
+    // the radius the char begins and where it is whole).
+    if (vUv.x > 5.0) {
+      vec2 e = vec2(vUv.x - 10.0, vUv.y);
+      float r = length(e);
+      float ringOf = 0.5 + 0.5 * cos(6.2832 * (r * LOG_END_LOOK.x + 0.6 * fbm(e * 3.0 + 11.0)));
+      float ringFine = 1.0 - smoothstep(0.25, 0.5, fwidth(r) * LOG_END_LOOK.x);
+      float charred = smoothstep(LOG_END_LOOK.z, LOG_END_LOOK.w, r + 0.6 * (fbm(e * 3.0 + 7.0) - 0.5));
+      // It has dried in checks that run out from its middle, as the heap's ends have (LOG_END_CHECKS: a lane's
+      // angle, radians, the share of the lanes that hold a check, and a check's half breadth at the middle, radii).
+      float aboutEnd = atan(e.y, e.x) / LOG_END_CHECKS.x;
+      float laneEnd = floor(aboutEnd);
+      float reachEnd = 0.4 + 0.6 * h21(vec2(laneEnd, 3.0));
+      float checkEnd = step(h21(vec2(laneEnd, 11.0)), LOG_END_CHECKS.y) * (1.0 - smoothstep(0.0, LOG_END_CHECKS.z * max(1.0 - r / reachEnd, 0.0) + 0.0001, abs(fract(aboutEnd) - 0.5) * LOG_END_CHECKS.x * r));
+      albedo = mix(LOG_END * (1.0 - LOG_END_LOOK.y * mix(0.5, ringOf, ringFine)) * (0.8 + 0.4 * fbm(e * 9.0 + 2.0)) * (1.0 - 0.8 * checkEnd), albedo, charred);
+      glow *= charred;
+    }
   } else if (uKind == 17) {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They pulse, each coal in its
     // own time, by two beats (uPulse: how deep a coal sinks at its lowest, as a share of its glow, and the slow
@@ -2553,9 +2636,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     };
     const at: number[] = [];
     const normal: number[] = [];
-    const put = (q: number[], n: number[]): void => {
+    // A place's own measure: 0 on the bark and the split face; on a sawn end, across and up from the log's
+    // middle line in radii, with 10 added across, which is how the text knows an end.
+    const own: number[] = [];
+    const put = (q: number[], n: number[], end = false): void => {
       at.push(q[0]!, q[1]!, q[2]!);
       normal.push(n[0]!, n[1]!, n[2]!);
+      own.push(end ? 10 + q[0]! : 0, end ? q[2]! : 0);
     };
     const out = (i: number): number[] => {
       const a = ((i % sides) / sides) * 2 * Math.PI;
@@ -2577,13 +2664,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const mid = [sp.bend * (2 * h(60, j) - 1), side * 0.47, sp.bend * (2 * h(61, j) - 1)];
       for (let i = 0; i < sides; i++) {
         const [a, b] = [point(i, j), point(i + 1, j)];
-        if (side > 0) { put(mid, [0, 1, 0]); put(b, [0, 1, 0]); put(a, [0, 1, 0]); } else { put(mid, [0, -1, 0]); put(a, [0, -1, 0]); put(b, [0, -1, 0]); }
+        if (side > 0) { put(mid, [0, 1, 0], true); put(b, [0, 1, 0], true); put(a, [0, 1, 0], true); } else { put(mid, [0, -1, 0], true); put(a, [0, -1, 0], true); put(b, [0, -1, 0], true); }
       }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((at.length / 3) * 2).fill(0), 2));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(own, 2));
     geometries.push(geometry);
     return geometry;
   };
@@ -2692,8 +2779,29 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     BEAM_KNOT_A: knotWord(hewn.knots[0]!),
     BEAM_KNOT_B: knotWord(hewn.knots[1]!),
     BEAM_KNOT_LOOK: `vec3(${fixed4(hewn.knotLook.heart)}, ${fixed4(hewn.knotLook.ring)}, ${fixed4(hewn.knotLook.part)})`,
+    BEAM_KNOT_SPLIT: `vec3(${fixed4(hewn.knotSplit.wide)}, ${fixed4(hewn.knotSplit.reach)}, ${fixed4(hewn.knotSplit.tone)})`,
+    BEAM_KNOT_EDGE: `vec2(${fixed4(hewn.knotEdge.rim)}, ${fixed4(hewn.knotEdge.rough)})`,
     BEAM_FACETS: `vec2(${fixed4(hewn.facets.long)}, ${fixed4(hewn.facets.tone)})`,
     BEAM_LINES: `vec4(${fixed4(hewn.lines.per)}, ${fixed4(hewn.lines.along)}, ${fixed4(hewn.lines.dark)}, ${fixed4(hewn.lines.from)})`,
+  };
+  // The hearth close to, constants of the room's text: the firebrick's grains (the settings' brickFace.specks)
+  // with their own mean, the heap's sawn ends and bark (woodStack.sawn, woodStack.plates) and the fire's logs'
+  // blocks and sawn ends (grate.char.warp, grate.char.end).
+  const grains = set.surfaces.brickFace.specks;
+  const sawn = set.woodStack.sawn;
+  const plates = set.woodStack.plates;
+  const logEnd = set.grate.char.end;
+  const hearthWords = {
+    BRICK_SPECKS: `vec4(${fixed4(grains.share)}, ${fixed4(grains.small)}, ${fixed4(grains.large)}, ${fixed4(grains.soft)})`,
+    BRICK_SPECK_MEAN: speckMean(grains).toFixed(5),
+    BRICK_SPECK_DRIFT: fixed4(grains.drift),
+    CORD_END: `vec4(${fixed4(sawn.lane)}, ${fixed4(sawn.share)}, ${fixed4(sawn.marks)}, ${fixed4(sawn.deep)})`,
+    CORD_BARK: `vec4(${fixed4(plates.round)}, ${fixed4(plates.along)}, ${fixed4(plates.furrow)}, ${fixed4(plates.relief)})`,
+    CORD_BARK_LOOK: `vec3(${fixed4(plates.dark)}, ${fixed4(plates.tones)}, ${fixed4(plates.ragged)})`,
+    LOG_BLOCKS: `vec3(${fixed4(set.grate.char.warp[0])}, ${fixed4(set.grate.char.warp[1])}, ${fixed4(set.grate.char.patches)})`,
+    LOG_END: `vec3(${fixed4(logEnd.colour[0])}, ${fixed4(logEnd.colour[1])}, ${fixed4(logEnd.colour[2])})`,
+    LOG_END_LOOK: `vec4(${fixed4(logEnd.rings)}, ${fixed4(logEnd.deep)}, ${fixed4(logEnd.char[0])}, ${fixed4(logEnd.char[1])})`,
+    LOG_END_CHECKS: `vec3(${fixed4(logEnd.checks[0])}, ${fixed4(logEnd.checks[1])}, ${fixed4(logEnd.checks[2])})`,
   };
   const candleAt = set.candles.along.map((f, i) =>
     mantelBox
@@ -3197,7 +3305,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // And the wax's own numbers: its skin's share of the candles' light and its share of the lamps'
         // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

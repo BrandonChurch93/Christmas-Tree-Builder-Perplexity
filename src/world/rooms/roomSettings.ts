@@ -1092,7 +1092,24 @@ export const roomSettings = {
         tones: [0.86, 0.32] as [number, number],
         burnt: [0.1, 0.8] as [number, number],
         grain: [0.75, 0.55, 14] as [number, number, number],
-        speckle: [0.35, 200] as [number, number],
+        speckle: [0.5, 250] as [number, number],
+        /** The specks close to (Decision (680) point 3): grains in the clay, each a small round dot. The face is
+         * a net of cells, speckle[1] to the metre. share: the share of the cells that hold a grain, over the
+         * face as a whole (at most a half: they lie thick in some places and thin in others, by a slow noise of
+         * drift turns to the cell). small, large: a grain's least and most radius, most grains near the least.
+         * soft: the half breadth of its edge. All three in cells (a cell is 4 mm, so a grain is 1 to 2.6 mm
+         * broad). Two grains of three are pale, the third dark and half as strong, and speckle[0] is how much
+         * lighter a pale grain is than the face. Constants of the brick's
+         * text (BRICK_SPECKS), no uniform. Before, the speckle was a noise's high and low places (200 to the
+         * metre at 0.35), which at the 4K window read as a weave of small squares over every brick; the
+         * approved's cheek has single pale grains on a smooth face, a dot or two of its picture broad, which
+         * through our nearer lens is 1.5 to 2.5 mm. A first drawing at 2 to 5.4 mm, evenly spread, read as
+         * dotted cloth: not kept. MEASURED at the third drawing, hero lens 3840 wide, now over before: the far
+         * cheek 1.011 lit and 1.012 with the lamps out, the back's brick left of the flame 1.002 and 1.005.
+         * NOT REACHED: the approved's grains lie thickest in the cheek's sooted bands and take the soot's dark
+         * with them; ours lie thick and thin by a noise that knows nothing of the soot, and the dark grains
+         * read as single black dots. */
+        specks: { share: 0.5, small: 0.13, large: 0.33, soft: 0.1, drift: 0.045 },
         end: [0.5, 0.5] as [number, number],
         wander: [0.006, 7] as [number, number],
       },
@@ -1681,13 +1698,28 @@ export const roomSettings = {
        * changes from one to the next.
        * lines: the fine grain, dark lines along the beam's length. per: how many to a metre across the face;
        * along: how fast a line changes along the beam, to a metre; dark: by how much a dark line darkens the
-       * wood; from: from which value of the rule's noise (0 to 1) the wood is dark. */
+       * wood; from: from which value of the rule's noise (0 to 1) the wood is dark.
+       * Close to (Decision (680) point 3): the checks stood 6 mm broad, 0.55 m to a cell and at 0.8, and read as
+       * fat soft bars; they are hairlines now, 3.4 mm at their broadest, longer and darker. The lines stood 80
+       * to the metre at 0.45, 12 up the face; they are 150 at 0.55, 22 up the face, so the face reads as fine
+       * straight grain before the plank's broad waves. MEASURED at the third drawing, hero lens 3840 wide,
+       * now over before: the beam's front 0.965 lit and 0.963 with the lamps out (the darker lines), told.
+       * NOT REACHED: the approved's checks are long dark cracks that wander with the grain, and its knots are
+       * small and black with the grain turned about them; our checks are faint at the hero lens, the larger
+       * knot still reads as a dark oval, and the plank's own broad waves show through. */
       hewn: {
-        checks: { every: 0.55, wide: 0.003, tone: 0.8, share: 0.62 },
+        checks: { every: 0.78, wide: 0.0017, tone: 0.9, share: 0.62 },
         knots: [[0.35, 0.42, 0.014], [0.8, 0.26, 0.007]] as [number, number, number][],
-        knotLook: { heart: 0.85, ring: 0.12, part: 1 },
+        knotLook: { heart: 0.85, ring: 0.2, part: 1 },
+        /** A dry crack through a knot's heart and on along the grain (Decision (680) point 3): its half breadth
+         * at the heart and its reach to a side, in heart's breadths, and how dark it is. knotEdge: rim, from
+         * which share of the heart's breadth the heart's dark falls off to its rim (it stood at 0.55 in the
+         * rule, and the knot read as a soft smudge; at 0.78 with an even outline it read as a drawn oval);
+         * rough, by how much the heart's radius goes in and out round it. */
+        knotSplit: { wide: 0.16, reach: 4, tone: 0.8 },
+        knotEdge: { rim: 0.7, rough: 0.22 },
         facets: { long: 0.11, tone: 0.07 },
-        lines: { per: 80, along: 0.9, dark: 0.45, from: 0.5 },
+        lines: { per: 150, along: 0.9, dark: 0.55, from: 0.5 },
       },
     },
     /** The garland on the mantel (stand-in): how many sprigs, a sprig's thickness and length, how far it sags out
@@ -1882,7 +1914,22 @@ export const roomSettings = {
        * where it has fallen to far (metres). low: the share of the top's tone that stands with the lamps out.
        * Set beside the approved evening picture (S1e), whose logs take the fire on their tops and are dark on
        * their faces: its front log's top reads 0.34 with its brightest tenth near 0.85, ours 0.30 and 0.78. */
-      char: { blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55] as Rgb, far: 1, reach: [0, 0.12], low: 0.25 },
+      char: { blocks: 55, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55] as Rgb, far: 1, reach: [0, 0.12], low: 0.25,
+        /** The logs close to (Decision (680) point 3). warp: the blocks' net is pushed about by a slow noise,
+         * by this share of a block and at so many turns to the metre, so the blocks are not all of a size.
+         * end: a log's sawn end. colour: its wood; rings: the rings across a radius; deep: how deep a ring's
+         * tone goes; char: from which share of the radius the end is charred and where the char is whole;
+         * checks: its drying checks, a lane's angle (radians), the share of the lanes that hold one and a
+         * check's half breadth at the middle (radii). patches: the cracks stand deep in some places and are
+         * all but gone in others, by a slow noise of so many turns to the metre whose mean is a half. A first
+         * drawing with a pale end of 7 broad rings read as a target: not kept.
+         * Constants of the log's text (LOG_BLOCKS, LOG_END, LOG_END_LOOK, LOG_END_CHECKS), no uniform.
+         * MEASURED at the third drawing, hero lens 3840 wide, now over before: the front log 0.993 lit and
+         * 0.974 with the lamps out, the upper log 1.003 and 0.985, the flame 1.001 and 1.005, the coals 1.000
+         * and 1.000. NOT REACHED: the cracks are still a net of closed cells, where the approved's char is
+         * rough black bark with a few glowing checks; and the approved shows no log's end to the room at all. */
+        warp: [0.9, 22] as [number, number], patches: 14,
+        end: { colour: [0.32, 0.185, 0.095] as Rgb, rings: 13, deep: 0.16, char: [0.3, 0.95] as [number, number], checks: [0.5, 0.5, 0.05] as [number, number, number] } },
       /** The logs' bark by the coals (Decision (451) point 3): the share of the coals' level that a log's face
        * takes as lit bark where it looks squarely out of the mouth and down at the bed, less as it turns from
        * it and none on a face that looks up or back. A constant of the log's text (LOG_BARK), no uniform. The
@@ -1956,9 +2003,25 @@ export const roomSettings = {
         { apex: [0.36, 0.13], radius: 0.065, from: 270, span: 90, front: 0.03, length: 0.26, yaw: 1 },
       ],
       step: 60, rough: 0.16, off: 0.14, bend: 0.07, taper: 0.06, near: 0.01, reach: 0.14, recess: 0.09,
-      wood: [0.62, 0.37, 0.215] as Rgb, bark: [0.15, 0.09, 0.06] as Rgb, end: [0.55, 0.335, 0.185] as Rgb,
-      ring: 0.022, wander: 0.6, crack: 0.0015, rind: 0.007, ringDepth: 0.25, heart: 0.25, tones: 0.35, unseen: 0.03,
+      wood: [0.62, 0.37, 0.215] as Rgb, bark: [0.15, 0.09, 0.06] as Rgb, end: [0.66, 0.4, 0.22] as Rgb,
+      ring: 0.008, wander: 0.6, crack: 0.0015, rind: 0.007, ringDepth: 0.14, heart: 0.25, tones: 0.35, unseen: 0.03,
       torn: [0.45, 0.008], pale: [0.55, 0.8],
+      /** The heap close to (Decision (680) point 3). sawn: an end's checks and saw marks. lane: the end is
+       * parted round its pith into lanes of this angle, radians; share: the share of the lanes that hold a
+       * check; marks: the saw's marks to the metre; deep: how deep their tone goes.
+       * plates: the bark. round, along: its plates to the metre round the log and along it; furrow: a furrow's
+       * breadth as a share of a plate; relief: the relief's depth, metres; dark: how dark a furrow is; tones:
+       * how far one plate's tone stands from the next; ragged: by how much of a plate the net is pushed about,
+       * so no furrow is straight. A first drawing with plates 17 by 90 mm and a deeper relief read as cobbles:
+       * not kept. Constants of the heap's text (CORD_END, CORD_BARK, CORD_BARK_LOOK), no uniform.
+       * With it the end's wood went from [0.55, 0.335, 0.185] to the pale of a fresh cut, its rings from 22 mm
+       * to 8 mm and from 0.25 deep to 0.14. MEASURED at the third drawing, hero lens 3840 wide, now over
+       * before: the heap as a whole 1.085 lit and 1.142 with the lamps out (the pale ends; its lightest fifth
+       * 0.263 to 0.277 lit), so the heap's fitted level is moved by that much and is told. NOT REACHED: the
+       * bark is still a light brown where the approved's is a grey brown, rough and in shadow, and an end's
+       * rings about a pith at the log's corner read as a fan. */
+      sawn: { lane: 0.42, share: 0.4, marks: 380, deep: 0.16 },
+      plates: { round: 120, along: 7, furrow: 0.13, relief: 0.005, dark: 0.55, tones: 0.25, ragged: 1.1 },
       foot: { out: 0.15, share: 0.75 },
     },
     /**
