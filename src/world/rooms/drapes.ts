@@ -54,7 +54,8 @@ export interface DrapeBroad {
 }
 
 /** The drapes as the page draws them: the drapes of the rule, and with the word on the one past the window begins
- * so far over the glass. The bake and the light sheet keep the drapes of the rule. */
+ * so far over the glass. The first bake and its light sheet keep the drapes of the rule; the second bake, read
+ * with the window drawn nearer the tree, holds them as drawn (lightSheet's third word). */
 export function drapesDrawn(plan: RoomPlan, c: DrapeSettings, broad: DrapeBroad): Drape[] {
   const hung = drapesOf(plan, c);
   if (!broad.on) return hung;
@@ -80,10 +81,11 @@ export function onWallOf(wall: Drape['wall'], along: number, y: number, into: nu
   return [ROOM_SIZE.width - into, y, along];
 }
 
-/** The drapes as plain boxes for the bake: slices along the wall, each as deep as its folds stand. */
-export function drapeBoxes(plan: RoomPlan, c: DrapeSettings): { lo: V3; hi: V3 }[] {
+/** The drapes as plain boxes for the bake: slices along the wall, each as deep as its folds stand. With a third
+ * word, the broader drape as drawn, they are the drapes as drawn (the second bake). */
+export function drapeBoxes(plan: RoomPlan, c: DrapeSettings, broad?: DrapeBroad): { lo: V3; hi: V3 }[] {
   const boxes: { lo: V3; hi: V3 }[] = [];
-  for (const d of drapesOf(plan, c)) {
+  for (const d of broad ? drapesDrawn(plan, c, broad) : drapesOf(plan, c)) {
     const n = Math.max(1, Math.round((d.to - d.from) / 0.05));
     for (let i = 0; i < n; i++) {
       const a0 = d.from + ((d.to - d.from) * i) / n;

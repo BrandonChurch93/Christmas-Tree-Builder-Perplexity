@@ -1,7 +1,7 @@
 // The light sheet of a room: where each big surface lies on one square sheet, by rule from the plan. The bake
 // (pipeline/rooms/bake_room.py) and the page lay the surfaces out with this one function, so no layout is stored.
 // A place on the sheet is in metres; the sheet's side is the same for every layer.
-import { drapeDeep, drapesOf, onWallOf, type DrapeSettings } from './drapes';
+import { drapeDeep, drapesDrawn, drapesOf, onWallOf, type DrapeBroad, type DrapeSettings } from './drapes';
 import { ROOM_SIZE, type RoomPlan } from './plan';
 import { roomSettings } from './roomSettings';
 
@@ -36,7 +36,9 @@ export const LIGHT_REGIONS = ['floor', 'ceiling', 'back', 'left', 'right', 'brea
 /** The number of the first drape's first piece: each drape has three, its face and its two flanks. */
 export const DRAPE_REGION = 14;
 
-export function lightSheet(plan: RoomPlan, cloth: DrapeSettings = roomSettings.living.curtain): LightSheet {
+/** The sheet of the rule; with a third word, the broader drape as drawn, the sheet of the room as drawn (the second
+ * bake, livingLightNear.ts). Without it the drapes are the rule's, whatever the settings say. */
+export function lightSheet(plan: RoomPlan, cloth: DrapeSettings = roomSettings.living.curtain, broad?: DrapeBroad): LightSheet {
   const { width: W, depth: D, height: H } = ROOM_SIZE;
   const box = (name: string): { lo: V3; hi: V3 } | null => {
     const b = plan.boxes.find((x) => x.name === name);
@@ -72,7 +74,7 @@ export function lightSheet(plan: RoomPlan, cloth: DrapeSettings = roomSettings.l
   // The two drapes of the window take the room's light at their own place, as cloth that stands off the wall: the
   // face that looks into the room (it leans where the folds thin toward the tree) and the two flanks at the cloth's
   // ends, one looking back along the wall and one on. A room with fewer drapes keeps the pieces, a hand wide.
-  const hung = drapesOf(plan, cloth);
+  const hung = broad ? drapesDrawn(plan, cloth, broad) : drapesOf(plan, cloth);
   for (let i = 0; i < 2; i++) {
     const d = hung[i];
     const name = `drape ${i + 1}`;
@@ -117,7 +119,7 @@ export function lightSheet(plan: RoomPlan, cloth: DrapeSettings = roomSettings.l
 }
 
 /** A short key of everything the sheet depends on: the page reads baked light only when its plan has this key. */
-export function lightKey(plan: RoomPlan, cloth: DrapeSettings = roomSettings.living.curtain): string {
+export function lightKey(plan: RoomPlan, cloth: DrapeSettings = roomSettings.living.curtain, broad?: DrapeBroad): string {
   const n = (v: number): string => v.toFixed(3);
   // The armchair stands in the bake as it is drawn, not as the plan's box (bake b23), so its outline is in the key:
   // its own size, its turn, its place in the box and its feet's height.
@@ -126,7 +128,7 @@ export function lightKey(plan: RoomPlan, cloth: DrapeSettings = roomSettings.liv
     plan.tree.map(n).join(','),
     ...plan.boxes.filter((b) => !b.flat && b.name !== 'snowfall' && b.name !== 'fire').map((b) => `${b.name}:${b.size.map(n).join(',')}@${b.at.map(n).join(',')}`),
     ...plan.openings.map((o) => `${o.name}:${o.wall}:${[o.from, o.to, o.sill, o.head].map(n).join(',')}`),
-    ...drapesOf(plan, cloth).map((d) => `drape:${d.wall}:${[d.from, d.to, d.bottom, d.top, cloth.proud[0], drapeDeep(plan, cloth, d.wall, d.from), drapeDeep(plan, cloth, d.wall, d.to)].map(n).join(',')}`),
+    ...(broad ? drapesDrawn(plan, cloth, broad) : drapesOf(plan, cloth)).map((d) => `drape:${d.wall}:${[d.from, d.to, d.bottom, d.top, cloth.proud[0], drapeDeep(plan, cloth, d.wall, d.from), drapeDeep(plan, cloth, d.wall, d.to)].map(n).join(',')}`),
     ...(plan.boxes.some((x) => x.name === 'armchair') ? [`armchair as drawn:${[chair.own[0], chair.own[1], chair.turn, chair.place[0], chair.place[1], chair.foot].map(n).join(',')}`] : []),
   ].join('|');
 }

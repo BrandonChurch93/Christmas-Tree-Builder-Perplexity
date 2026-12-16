@@ -2,9 +2,12 @@
 # the master's size, by the fifth word), its grain
 # smoothed inside each piece of the sheet (never across two pieces), and stored as an 8 bit PNG of the square root of
 # the light over the layer's range. Prints the bytes and the error against the float master, in stops.
-# Run: python3 pipeline/rooms/pack_light.py <room.json> <masters dir> <sheets dir> <settings .ts to write> [shrink]
+# Run: python3 pipeline/rooms/pack_light.py <room.json> <masters dir> <sheets dir> <settings .ts to write> [shrink] [set]
 # shrink is the whole number a master's side is divided by: 2 where it is not given (every bake up to b20), 1 keeps
 # the master's own size.
+# set names a second set of sheets that lies beside the first (bake b24: near, the room as drawn with the window
+# nearer the tree): the files are then living-light-<set>-<layer>.png and the module's names end in _<SET>. With no
+# sixth word the files and the names are the first set's, as they always were.
 # Needs numpy, scipy and Pillow on the machine that bakes; none of them reaches the browser.
 import sys, json, os, hashlib
 import numpy as np
@@ -24,6 +27,11 @@ for name in ["tree-direct"] + (["tree-room-direct"] if (walls, toward) != (1, 1)
 os.makedirs(sheets, exist_ok=True)
 SIGMA = 2.0
 SHRINK = int(sys.argv[5]) if len(sys.argv) > 5 else 2
+SET = sys.argv[6] if len(sys.argv) > 6 else ""
+if SET and not SET.isalpha():
+    raise SystemExit(f"pack_light: a set's name is letters only, not {SET!r}")
+FILE = f"living-light-{SET}-" if SET else "living-light-"
+NAME = f"_{SET.upper()}" if SET else ""
 # The ceiling's piece lies low in the 8 bit files, where one step of the root is 2.3 to 5.4 per cent of a layer's
 # light and stands as flat terraces (sharpness.md, Decision (370) point 2). Where the pack rounds it, the root is
 # scattered by up to half a step either way, by a rule of the texel's own place (no chance, the same bytes every
@@ -96,7 +104,7 @@ for layer in LAYERS:
     filled = np.where(grown[:, :, None], smooth[near[0], near[1]], 0)
     top = float(smooth[inside].max())
     code = np.clip(np.rint(np.sqrt(np.clip(filled / top, 0, 1)) * 255 + off), 0, 255).astype(np.uint8)
-    path = os.path.join(sheets, f"living-light-{layer}.png")
+    path = os.path.join(sheets, f"{FILE}{layer}.png")
     Image.fromarray(code[::-1]).save(path, optimize=True)
     size = os.path.getsize(path)
     total += size
@@ -136,17 +144,19 @@ for g in room["sheet"]["regions"]:
     print(f"the tree's light come round the room on {g['name']}: {come_round[g['name']]:.6f} ({(x1 - x0) * (y1 - y0)} texels)")
 with open(module, "w") as f:
     f.write("// Written by pipeline/rooms/pack_light.py: what the baked light sheets in public/world/rooms/ hold. Not edited by hand.\n")
+    if SET:
+        f.write(f"// The second set ({SET}), which lies beside the first (livingLight.ts): the room as drawn with the window nearer the tree.\n")
     f.write("/** The plan the sheets were baked from (lightKey in ./lightSheet.ts); the page reads them only when its plan has this key. */\n")
-    f.write(f"export const LIVING_LIGHT_KEY = {json.dumps(room['key'])};\n")
-    f.write(f"export const LIVING_LIGHT_SIZE = {n};\n")
+    f.write(f"export const LIVING_LIGHT{NAME}_KEY = {json.dumps(room['key'])};\n")
+    f.write(f"export const LIVING_LIGHT{NAME}_SIZE = {n};\n")
     f.write("/** Each layer's file and the light a full texel stands for: light = (texel squared) times range. */\n")
-    f.write("export const LIVING_LIGHT = {\n")
+    f.write(f"export const LIVING_LIGHT{NAME} = {{\n")
     for layer in LAYERS:
         f.write(f"  {layer}: {{ file: '{facts[layer]['file']}', range: {facts[layer]['range']:.6f} }},\n")
     f.write("} as const;\n")
     f.write("/** The tree's light come round the room (its layer as the sheet weighs it, less the light straight from the tree),\n")
     f.write(" * the mean on each drape's face. Measured by the pack from the bake's direct layer; no sheet holds it. */\n")
-    f.write("export const LIVING_TREE_ROUND = {\n")
+    f.write(f"export const LIVING_TREE_ROUND{NAME} = {{\n")
     for name, value in come_round.items():
         f.write(f"  '{name}': {value:.6f},\n")
     f.write("} as const;\n")
