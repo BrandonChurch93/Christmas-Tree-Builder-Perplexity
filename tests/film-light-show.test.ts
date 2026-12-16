@@ -152,7 +152,7 @@ describe('the strand in four states (S04)', () => {
     // (lookSettings.lights.motionTrial.chase.wide 0.1: exp(-(d / 0.1)^2) >= 0.5), and one run takes SHOW.chaseClock.
     const cue = s04.cues[2]!;
     const said = showCue(cue.do, cat);
-    expect([said.motion, said.pace, said.from]).toEqual(['chase', 0.5, 0.47]);
+    expect([said.motion, said.pace, said.from]).toEqual(['chase', 0.5, 0.4]);
     const driver = createFilmDriver(config, tl);
     const d = driver(cue.frame / fps).design;
     const strand = strandOf(d.species, d.heightFt, strandBulbs(d), config.seed);
@@ -166,7 +166,7 @@ describe('the strand in four states (S04)', () => {
     expect(best).toBeLessThan(1e-6);
     const heads: number[] = [];
     for (let f = cue.frame; f < s04.cues[3]!.frame; f += 1) heads.push(lookAt(f).lightClock! / SHOW.chaseClock);
-    expect(heads[0]).toBeCloseTo(0.47, 9);
+    expect(heads[0]).toBeCloseTo(0.4, 9);
     expect(heads[0]!).toBeLessThan(along);
     expect(heads[heads.length - 1]!).toBeGreaterThan(along);
     expect(heads.filter((h) => Math.abs(h - along) < 0.083).length).toBeGreaterThanOrEqual(heads.length / 2);

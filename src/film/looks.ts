@@ -979,10 +979,12 @@ export function fadeClock(timeline: Timeline, seconds: number): number {
  *    so the room is told the app's own strength of 1 and its wall stays a wall in coloured light. Cool White takes
  *    no lift and shines at a share, that the needles keep their own green. Every other colour takes the standing
  *    lift whole.
+ *  - `near`: how many times the strand's own light a close shot of the show takes, where the few bulbs in its frame
+ *    leave it dark (the lead's decision (825) of Dec 16, point 5): S15, the ball, whose frame is the ball's dark glass.
  *  - `standsAs`: the shot whose standing light the show's shots take (the tables of the approved draft): S12, the
  *    same tree whole in the same room, with its pulse of the bulbs on every beat.
  */
-export const SHOW = { lamps: 0.25, downSeconds: 0.25, upSeconds: 0.5, climb: 0.3, chaseBeats: 2, fadeBeats: 2, chaseClock: 2, fadeClock: 2, twinkle: 2, standsAs: 'S12', hold: { custom: { lift: 0, share: 1 }, cool: { lift: 0, share: 0.65 } } as Readonly<Record<string, { lift: number; share: number }>> } as const;
+export const SHOW = { lamps: 0.25, downSeconds: 0.25, upSeconds: 0.5, climb: 0.3, chaseBeats: 2, fadeBeats: 2, chaseClock: 2, fadeClock: 2, twinkle: 2, standsAs: 'S12', near: { S15: 2 }, hold: { custom: { lift: 0, share: 1 }, cool: { lift: 0, share: 0.65 } } as Readonly<Record<string, { lift: number; share: number }>> } as const;
 
 /** What a cue of the light show asks of the strand. */
 export interface ShowCue {
@@ -1481,6 +1483,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
         const { before, now: own, line } = showHold;
         look.lift = (before ? before.lift : look.lift) * (1 - line) + (own ? own.lift : look.lift) * line;
         look.master = (before ? before.share : 1) * (1 - line) + (own ? own.share : 1) * line;
+        // A close shot that stands dark takes more of the strand's own light (SHOW.near).
+        look.master *= (SHOW.near as Record<string, number>)[shot.code] ?? 1;
       }
       // The glow the bulbs lay on the tree about them (GLOW).
       look.treeLight.glow = ofTree(GLOW) ?? 1;
