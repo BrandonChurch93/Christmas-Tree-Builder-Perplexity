@@ -1,13 +1,14 @@
 // The look word `finewood` (decisions (629), point 4 (c), and (630), point 3 (c)): a finer grid under the scars of
-// the fir's stems and under the grain of its limbs' bark, for the wood seen from near. A trial, off, and not under
-// the word all. Held here: with the word off nothing is defined and the drawing code a material is given is the
+// the fir's stems and under the grain of its limbs' bark, for the wood seen from near. A trial, off by itself, kept
+// under the word all (decision (670), point 3). Held here: with the word off nothing is defined and the drawing
+// code a material is given is the
 // code it had; with it the fir's needle makes and the limbs are told the grid, the far card and a room's greens
 // are not; and the finer grid is drawn only where a cell of it is wide enough in the picture to be seen.
 // The lines of the drawing code itself are read here and not run: no browser has drawn them.
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildFirShoots, buildFraserTwigs, fineWoodDefines, type FraserTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 import { barkFor } from '../src/world/tree/limbs';
@@ -76,10 +77,13 @@ const behind = (code: string): string[] => {
 };
 
 describe('the wood from near stands behind the word finewood', () => {
-  it('is a trial word that is off, and not under the word all', () => {
+  it('is a trial word that is off by itself, and the twenty-seventh under the word all (decision (670), point 3)', () => {
     expect(LOOK_TRIALS).toContain('finewood');
     expect(LOOK_KEPT).not.toContain('finewood');
-    expect(LOOK_WITH_ALL).not.toContain('finewood');
+    expect(LOOK_WITH_ALL).toHaveLength(27);
+    expect(LOOK_WITH_ALL[26]).toBe('finewood');
+    expect(lookAsked(['all'])).toContain('finewood');
+    expect(lookAsked(['fraser', 'room', 'lights'])).not.toContain('finewood');
     expect(lookOn('finewood')).toBe(false);
     expect(W).toEqual({ times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.4 });
   });

@@ -20,7 +20,7 @@ describe('the look word nearlamp', () => {
     expect(LOOK_TRIALS.slice(LOOK_TRIALS.indexOf('nearlamp')).slice(0, 2)).toEqual(['nearlamp', 'finecard']);
     expect(LOOK_KEPT).not.toContain('nearlamp');
     expect(LOOK_WITH_ALL).not.toContain('nearlamp');
-    expect(LOOK_WITH_ALL).toHaveLength(26);
+    expect(LOOK_WITH_ALL).toHaveLength(27);
     expect(lookOn('nearlamp')).toBe(false);
     expect(lookAsked(['all'])).not.toContain('nearlamp');
     expect(lookAsked(['all', 'nearlamp'])).toContain('nearlamp');

@@ -85,8 +85,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * the far light's share on a needle 1.15 and a lamp's near light on the tips beside it at gain 4, the lamp's own
  * dimming as it stands. Its lines stand with its numbers there. Low does not move by a pixel: no place reads a
  * lamp of its own there. At Medium and High no triangle, no draw call, no uniform and no texture read is added.
+ * The twenty-seventh, by decisions (667), point 4, and (670), point 3: `finewood`, the wood from near
+ * (lookSettings.fraser.fineWood), a standing scar rounded over 0.4 of its cell. Its lines stand with its numbers
+ * there. It draws only where a cell is 2 screen dots wide or more: the first view and the view half way in are
+ * the same files with it, at 1440x900 ratio 2 and at 3840x2160. No triangle and no draw call is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1733,7 +1737,7 @@ export const lookSettings = {
       near: { soft: 0.54, wide: 0.8 },
     },
     /**
-     * The wood from near (the look word `finewood`, a trial and off: decisions (629), point 4 (c), and (630),
+     * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each
      * cell dark or not: at the nearest view of a picture 2160 rows high a cell is 6.9 to 12.4 screen dots round the
      * stem. A limb's bark has its finest grain at 420 cells a metre: 5 to 25 screen dots a cell there. With the
@@ -1750,6 +1754,10 @@ export const lookSettings = {
      * the stems flatter than today's (private sitting, 16 December). By decision (667), point 4, one sitting at
      * 0.3 and 0.4: at 0.3 the shadowed stems are still a shade fainter than today's, at 0.4 they read as today's
      * with the scars rounded (the scars' share of a stem within a tenth of today's on the lit stems).
+     * KEPT UNDER THE WORD ALL at 0.4 (decision (670), point 3), after the proof at a 4K window (3840x2160, ratio
+     * 1): by count a stem's cell is 1.65 to 1.81 dots round it half way in (none at the first view) and the bark's
+     * finer cell 0.37 to 0.91, all under `least`; and by frame the view half way in is the same file without the
+     * word and with it (450 draw calls, 1,915,365 triangles). It is seen from nearer than half way alone.
      */
     fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.4 },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
