@@ -159,6 +159,27 @@ export function edgesCrisp(): boolean {
   return edgesAsked ?? edgesCrispFromAddress(lookSearch());
 }
 
+// The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): ONE TRIAL
+// by the lead's decision (773), point 3 (b), behind a word that is OFF, so no visitor's page changes by it until
+// the lead's word: box=warm in the address. A test or a tool sets it by hand; null hands the choice back to the
+// page address. It is read when the gifts are built.
+let boxAsked: boolean | null = null;
+
+/** Turns the warmer middle box on (true) or off (false) by hand; null hands the choice back to the page address. */
+export function setBoxWarm(on: boolean | null): void {
+  boxAsked = on;
+}
+
+/** Whether an address says box=warm. */
+export function boxWarmFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('box') === 'warm';
+}
+
+/** True while the gifts are built with their middle box in a warmer paper: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+export function boxWarm(): boolean {
+  return boxAsked ?? boxWarmFromAddress(lookSearch());
+}
+
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -416,6 +437,15 @@ export const trimSettings = {
      * text; two numbers alone. No box and no triangle is moved by it.
      */
     paperCrisp: { edgeLight: -0.35, edgeWide: 0.002 },
+    /**
+     * The trial of decision (773), point 3 (b), made only while its word is on (boxWarm above) and with the cure:
+     * S1e's three boxes are not of one paper, its middle box is a warmer orange kraft beside two browner ones. So
+     * ONE gift, the first that carries another (the wide box in the middle of the first view), wears the pair's
+     * paper warmer: `colour` is what its red, green and blue are multiplied by (the three weigh to 0.99 of the
+     * level, so the box is no brighter). The paper's text tells that gift by its own tone, to within `told`.
+     * Where no gift carries another, none is warmer. No box and no triangle is moved by it.
+     */
+    paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],

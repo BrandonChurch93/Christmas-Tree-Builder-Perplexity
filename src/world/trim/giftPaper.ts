@@ -74,13 +74,24 @@ uniform vec2 uPaperCockle; // how far a handled sheet's brightness parts from it
 const COCKLE_GLSL = /* glsl */ `
   tone *= 1.0 + uPaperCockle.x * smoothstep(1.0, 2.5, uPaperCockle.y / px) * (noise2(at / uPaperCockle.y + wrap.w * 131.0) + 0.5 * noise2(at * 2.3 / uPaperCockle.y + wrap.w * 57.0) - 0.75);`;
 
-/** The shader piece: `paperAt` is the paper's own colour at a place of a side's sheet. As it stands (false), or with the cockle of its cure (true). */
-export const paperText = (lit: boolean): string => /* glsl */ `
+// The trial of decision (773), point 3 (b): one gift's paper warmer, set into the paper's text only while its word
+// is on. Without it the text is as it was, to the letter.
+const WARM_UNIFORM = /* glsl */ `
+uniform vec4 uPaperWarm; // the tone of the one gift whose paper is warmer, and what its red, green and blue are multiplied by
+uniform float uPaperWarmTold; // how near a gift's tone must stand to that tone to be that gift`;
+const WARM_GLSL = /* glsl */ `
+  tone3 = mix(vec3(1.0), uPaperWarm.yzw, 1.0 - step(uPaperWarmTold, abs(wrap.w - uPaperWarm.x)));`;
+
+/**
+ * The shader piece: `paperAt` is the paper's own colour at a place of a side's sheet. As it stands (false), or with
+ * the cockle of its cure (true); `warm` adds the one warmer gift of the trial to the cure's text.
+ */
+export const paperText = (lit: boolean, warm: boolean = false): string => /* glsl */ `
 uniform vec3 uPaper;
 uniform vec4 uPaperGrain; // how uneven the fibres, a fibre's length and width, the size of a patch
 uniform vec4 uPaperFold; // how dark a crease and how wide, how much darker the foot and how far up
 uniform vec4 uPaperSoft; // how much paler over an edge and how far from it, how strong a soft crease and how wide
-uniform vec3 uPaperSoftOn; // the share of the soft creases a top, a side and an end carry${lit ? COCKLE_UNIFORM : ''}
+uniform vec3 uPaperSoftOn; // the share of the soft creases a top, a side and an end carry${lit ? COCKLE_UNIFORM : ''}${warm ? WARM_UNIFORM : ''}
 ${HASH_GLSL}
 vec3 paperAt(vec3 sheet, vec4 wrap) {
   vec2 at = sheet.xy;
@@ -122,8 +133,8 @@ vec3 paperAt(vec3 sheet, vec4 wrap) {
   // A side's foot stands on the cloth and is no such edge.
   vec2 fromEdge = wrap.xy - abs(at);
   float fromTop = kind > 0.5 ? wrap.y - at.y : fromEdge.y;
-  tone *= 1.0 + uPaperSoft.x * (1.0 - smoothstep(0.0, max(uPaperSoft.y, 1.5 * px), min(fromEdge.x, fromTop)));
-  return uPaper * tone;
+  tone *= 1.0 + uPaperSoft.x * (1.0 - smoothstep(0.0, max(uPaperSoft.y, 1.5 * px), min(fromEdge.x, fromTop)));${warm ? '\n  vec3 tone3 = vec3(1.0);' + WARM_GLSL : ''}
+  return uPaper * tone${warm ? ' * tone3' : ''};
 }`;
 export const PAPER_GLSL = paperText(false);
 
@@ -143,7 +154,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
-const fragment = (lit: boolean): string => /* glsl */ `
+const fragment = (lit: boolean, warm: boolean = false): string => /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
 ${CONTACT_GLSL}
@@ -155,7 +166,7 @@ in vec4 vWrap;
 uniform float uPaperSheen;
 uniform vec2 uPaperAnswer; // how far the paper answers to the light's brightness alone, and the share of the light it gives back
 out vec4 colour;
-${paperText(lit)}
+${paperText(lit, warm)}
 void main() {
   vec3 n = normalize(vNormal);
   vec3 view = normalize(cameraPosition - vWorld);
@@ -168,6 +179,7 @@ void main() {
 }`;
 const FRAGMENT = fragment(false);
 const FRAGMENT_LIT = fragment(true);
+const FRAGMENT_WARM = fragment(true, true);
 
 /** The paper's numbers: its own, or with the cure those of the cure in their place. */
 type Paper = { readonly [K in keyof typeof trimSettings.gifts.paper]: (typeof trimSettings.gifts.paper)[K] extends number ? number : (typeof trimSettings.gifts.paper)[K] };
@@ -195,26 +207,30 @@ export function paperUniforms(colour: THREE.ColorRepresentation, lit: boolean = 
  * The material of the gifts' paper under a tree's light. A box drawn with it carries `sheet` and `paper`. `shade`
  * is the gifts as told to contactUniforms (./light.ts), whose shade falls on the paper; none when left out.
  */
-export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): THREE.ShaderMaterial {
+export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms, warmTone?: number): THREE.ShaderMaterial {
   const lit = wrapLit();
-  return (lit ? makeLit : make)(numbers(light, colour, shade, lit));
+  return (lit && warmTone !== undefined ? makeWarm : lit ? makeLit : make)(numbers(light, colour, shade, lit, warmTone));
 }
 
 /**
  * The same material, kept from one set of gifts to the next (./kept.ts): its program is the same for every paper,
  * the numbers are this paper's. The gifts let it go by `free`.
  */
-export function paperLent(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): Lent {
+export function paperLent(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms, warmTone?: number): Lent {
   const lit = wrapLit();
-  return (lit ? lendLit : lend)(numbers(light, colour, shade, lit));
+  return (lit && warmTone !== undefined ? lendWarm : lit ? lendLit : lend)(numbers(light, colour, shade, lit, warmTone));
 }
 
-const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform>, lit: boolean): Record<string, THREE.IUniform> => ({
+const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform>, lit: boolean, warmTone?: number): Record<string, THREE.IUniform> => ({
   ...light.uniforms,
   ...shade,
   ...paperUniforms(colour, lit),
   uPaperSheen: { value: paperNow(lit).sheen },
   uPaperAnswer: { value: new THREE.Vector2(paperNow(lit).grey, paperNow(lit).take) },
+  // The one warmer gift of the trial (decision (773), point 3 (b)): its tone as its corners carry it, and its colour.
+  ...(lit && warmTone !== undefined
+    ? { uPaperWarm: { value: new THREE.Vector4(Math.fround(warmTone), ...trimSettings.gifts.paperWarm.colour) }, uPaperWarmTold: { value: trimSettings.gifts.paperWarm.told } }
+    : {}),
 });
 const make = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({ name: 'gift paper', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
@@ -223,3 +239,7 @@ const makeLit = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial
   new THREE.ShaderMaterial({ name: 'gift paper', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT_LIT, uniforms });
 const lend = keeper(make);
 const lendLit = keeper(makeLit);
+// The trial's one warmer gift has a text of its own too, made only while its word is on.
+const makeWarm = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({ name: 'gift paper', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT_WARM, uniforms });
+const lendWarm = keeper(makeWarm);
