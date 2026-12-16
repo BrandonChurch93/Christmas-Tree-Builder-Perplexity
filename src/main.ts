@@ -30,7 +30,7 @@ import { followScreen, sharpFromAddress } from './app/sharp';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
 import { fontsReady } from './ui/fonts';
-import { standingRun } from './ui/loader';
+import { ROOM_LOADING, roomCount, standingRun } from './ui/loader';
 import { mountUi, showCannotDraw, type Ui } from './ui/mount';
 import { mountDrawnAt, mountRealUnits } from './ui/units';
 
@@ -77,6 +77,17 @@ function start(): void {
   // The script is in: the preloader that stands in the page goes to its first mark (src/ui/loader.ts). One held for
   // review stays where it is held.
   if (params.get('loader') === null) standingRun(document)?.reach('script');
+  // Decision (819): the room tells of its loads by an event on window, heard from before the scene is built. From the
+  // mark before the room's light toward that light's mark the preloader goes by the files done of the whole: a
+  // count, never a clock. With no event it stands on its marks as it did. One held for review hears nothing. Heard
+  // after the light has come it changes nothing: the value is past it and never goes back.
+  const standing = params.get('loader') === null ? standingRun(document) : null;
+  if (standing) {
+    window.addEventListener(ROOM_LOADING, (told) => {
+      const count = roomCount((told as CustomEvent<unknown>).detail);
+      if (count) standing.share('light', count.done, count.of);
+    });
+  }
   let config: Config;
   try {
     config = loadConfig();
