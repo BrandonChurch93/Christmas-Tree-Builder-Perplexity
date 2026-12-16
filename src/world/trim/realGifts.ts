@@ -8,14 +8,14 @@ import * as THREE from 'three';
 import { floorShadeGeometry, floorShadeLent, floorShadeShape } from './floorShade';
 import { boxShape } from './giftBox';
 import { bowShape } from './giftBow';
-import { paperLent, paperSheet } from './giftPaper';
+import { paperLent, paperOf, paperSheet } from './giftPaper';
 import { ribbonLent, ribbonShape } from './giftRibbon';
 import type { LevelName } from '../../core/config';
 import { contactUniforms, nearestShape, pickShape, trimLight } from './light';
 import { skirtUnder } from './realSkirt';
 import type { PackedGift } from './packing';
 import type { Gift, StandInPart } from './standin';
-import { trimSettings } from './trimSettings';
+import { boxWarm, trimSettings } from './trimSettings';
 
 /** The real gifts: a part of the scene as their stand-in is. */
 export interface RealGifts extends StandInPart {
@@ -136,7 +136,10 @@ export function buildRealGifts(tree: object, gifts: readonly Gift[], paper: read
   const between = contactUniforms();
   between.set(gifts);
   // The paper and the ribbon are kept from one set of gifts to the next (./kept.ts).
-  const wrap = paperLent(light, paper[0], between.uniforms);
+  // The trial of decision (773), point 3 (b), while its word is on: the first gift that carries another wears a
+  // warmer paper. With the word off, or where none carries another, the paper is lent as it was.
+  const warmAt = boxWarm() ? gifts.findIndex((g: PackedGift) => g.carries === true) : -1;
+  const wrap = paperLent(light, paper[0], between.uniforms, warmAt >= 0 ? paperOf(gifts[warmAt]!, warmAt).tone : undefined);
   const satin = ribbonLent(light, paper[1], between.uniforms);
   const made: { mesh: THREE.Mesh; joined: Joined }[] = [
     { mesh: new THREE.Mesh(boxes.geometry, wrap.material), joined: boxes },

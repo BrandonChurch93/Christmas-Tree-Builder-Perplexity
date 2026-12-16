@@ -23,14 +23,14 @@ import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
-import { listHeld, releaseCatalogue, releaseFall } from './app/release';
+import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
 import { pageSteady, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
 import { fontsReady } from './ui/fonts';
-import { standingRun } from './ui/loader';
+import { ROOM_LOADING, roomCount, standingRun } from './ui/loader';
 import { mountUi, showCannotDraw, type Ui } from './ui/mount';
 import { mountDrawnAt, mountRealUnits } from './ui/units';
 
@@ -77,6 +77,17 @@ function start(): void {
   // The script is in: the preloader that stands in the page goes to its first mark (src/ui/loader.ts). One held for
   // review stays where it is held.
   if (params.get('loader') === null) standingRun(document)?.reach('script');
+  // Decision (819): the room tells of its loads by an event on window, heard from before the scene is built. From the
+  // mark before the room's light toward that light's mark the preloader goes by the files done of the whole: a
+  // count, never a clock. With no event it stands on its marks as it did. One held for review hears nothing. Heard
+  // after the light has come it changes nothing: the value is past it and never goes back.
+  const standing = params.get('loader') === null ? standingRun(document) : null;
+  if (standing) {
+    window.addEventListener(ROOM_LOADING, (told) => {
+      const count = roomCount((told as CustomEvent<unknown>).detail);
+      if (count) standing.share('light', count.done, count.of);
+    });
+  }
   let config: Config;
   try {
     config = loadConfig();
@@ -174,8 +185,11 @@ function start(): void {
     say('');
     // The film's interface shots draw the real interface over the picture (src/ui/film.ts). The film asks for it
     // frame by frame through its hook, where the frame interface has one; tools/ui-film.mjs calls it by hand.
+    // The film's panel holds the release list always (decision (791); src/app/release.ts, filmPanelWhole): the
+    // scene above keeps the whole catalogue. A step the whole catalogue has and the list has not draws no panel.
     const show = createFilmInterface({
-      config,
+      config: filmPanelWhole(location.search) ? config : { ...config, catalogue: releaseCatalogue(config.catalogue, config.defaults) },
+      wholeSteps: config.catalogue.steps,
       place: (at) => scene.place?.(at) ?? null,
       selected: () => scene.view?.selected ?? null,
       page: () => canvas.getBoundingClientRect(),

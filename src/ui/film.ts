@@ -80,11 +80,14 @@ export function stepNamed(word: string, steps: readonly string[]): string | null
  * nothing is drawn. A step the catalogue does not have is a fault of the cut, and is said out loud rather than drawn
  * as something else.
  */
-export function filmShown(ui: FilmUiState | null, steps: readonly string[]): FilmShown {
+export function filmShown(ui: FilmUiState | null, steps: readonly string[], wholeSteps?: readonly string[]): FilmShown {
   if (!ui) return NOTHING;
   if (ui.pressedFor !== null && ui.pressedFor > 0) return NOTHING;
   if (ui.step !== null) {
     const step = stepNamed(ui.step, steps);
+    // A step the panel's list has dropped and the whole catalogue has (the Themes step under the release list,
+    // decision (791)): no panel is drawn and the shot does not break. A step neither has is still a fault of the cut.
+    if (!step && wholeSteps && stepNamed(ui.step, wholeSteps)) return NOTHING;
     if (!step) throw new Error(`film interface: shot ${ui.shot} opens the step "${ui.step}", which the catalogue does not have`);
     const tagged = ui.picked !== null && step.toLowerCase().includes('ornament');
     const tag = tagged && ui.picked ? { words: ui.picked.words, at: typeof ui.picked.at === 'number' ? ui.picked.at : null, share: share(ui.picked.ageSeconds, TAG_IN) } : null;
@@ -100,7 +103,9 @@ export const RING_IN = 0.16;
 export const RING_FROM = { width: 1, colour: [255, 255, 255, 0.08] } as const;
 export const RING_TO = { width: 2, colour: [217, 174, 106, 1] } as const;
 /** The cards the film's cue can name by id (the lists read in src/film/interfaceCues.ts), by the action their tile holds. */
-export const RING_CARDS: readonly string[] = ['lightColour', 'theme', 'species'];
+export const RING_CARDS: readonly string[] = ['lightColour', 'theme', 'species', 'motion'];
+/** What can bear the ring in the panel: a card, or a name of the motion picker (decision (798), point 5). */
+export const RING_BEARERS = '#panel .tile, #panel .seg.motion button';
 
 /** The live page's `ease`, cubic-bezier(.25, .1, .25, 1): how far a change has come at a share of its time. */
 export function ease(part: number): number {
@@ -194,6 +199,8 @@ export function filmFit(width: number, height: number): { scale: number; left: n
 
 export interface FilmHost {
   config: Config;
+  /** The steps of the whole catalogue, where `config` holds a list cut from it: a step it has and the list has not draws no panel. */
+  wholeSteps?: readonly string[];
   /** Where a hang point is in the page, in CSS pixels (the scene's place), or null. */
   place?(at: number): { x: number; y: number; r: number } | null;
   /** The hang point the scene has selected, when the film does not name one with the pick. */
@@ -252,7 +259,7 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     });
 
   return async (frame) => {
-    const shown = filmShown(frame.ui, cat.steps);
+    const shown = filmShown(frame.ui, cat.steps, host.wholeSteps);
     if (shown.shows === 'nothing') {
       // Hidden, and taking no pixel. Nothing is mounted for a film with no interface shot.
       if (ui) ui.root.style.display = 'none';
@@ -279,7 +286,7 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     if (ring) {
       root.style.setProperty('--film-ring-w', `${ring.width}px`);
       root.style.setProperty('--film-ring-c', ring.colour);
-      for (const el of root.querySelectorAll<HTMLElement>('#panel .tile.on')) if (el.dataset.v === ring.id && RING_CARDS.includes(el.dataset.a ?? '')) el.setAttribute('data-land', '');
+      for (const el of root.querySelectorAll<HTMLElement>(RING_BEARERS)) if (el.classList.contains('on') && el.dataset.v === ring.id && RING_CARDS.includes(el.dataset.a ?? '')) el.setAttribute('data-land', '');
     } else {
       root.style.removeProperty('--film-ring-w');
       root.style.removeProperty('--film-ring-c');
@@ -291,7 +298,7 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     let leaves = false;
     if (left && frame.ui?.picked) {
       const picked = frame.ui.picked.id;
-      const tiles = [...root.querySelectorAll<HTMLElement>('#panel .tile')].filter((el) => RING_CARDS.includes(el.dataset.a ?? ''));
+      const tiles = [...root.querySelectorAll<HTMLElement>(RING_BEARERS)].filter((el) => RING_CARDS.includes(el.dataset.a ?? ''));
       const on = tiles.find((el) => el.classList.contains('on') && el.dataset.v === picked);
       for (const el of tiles) {
         if (!on || el.classList.contains('on') || el.dataset.v !== left.id || el.dataset.a !== on.dataset.a) continue;
