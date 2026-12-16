@@ -151,13 +151,13 @@ describe('the warmer box', () => {
     expect(W.told).toBeLessThan(trimSettings.gifts.tone / 1000);
   });
 
-  it('is warmer and no brighter: more red, less blue, the level within 2 in 100', () => {
+  // Decision (781), point 3: the blue stays where the pair's paper has it (S1e's middle box has the blue of today's).
+  it('is warmer and no brighter: more red, less green, the blue left within 2 in 100, the level within 2 in 100', () => {
     const [r, g, b] = W.colour;
-    expect(r).toBeGreaterThan(1);
-    expect(g).toBeLessThanOrEqual(1);
-    expect(b).toBeLessThan(g);
+    expect(r).toBeGreaterThan(1.05);
+    expect(g).toBeLessThan(1);
+    expect(Math.abs(b - 1)).toBeLessThanOrEqual(0.02);
     const level = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    expect(level).toBeGreaterThan(0.98);
-    expect(level).toBeLessThanOrEqual(1);
+    expect(Math.abs(level - 1)).toBeLessThanOrEqual(0.02);
   });
 });
