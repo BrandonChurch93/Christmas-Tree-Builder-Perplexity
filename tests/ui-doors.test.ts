@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLOSED_SAYINGS, CLOSED_WORDS, closedWord, visitorsAddress, visitorsSearch } from '../src/app/doors';
+import { CLOSED_BUT_CAPTURE, CLOSED_SAYINGS, CLOSED_WORDS, closedButCapture, closedWord, visitorsAddress, visitorsSearch } from '../src/app/doors';
 import { shareAddress } from '../src/app/link';
 
-// THE CLOSED WORDS (the lead's decision (661), point 4). In a release build:
+// THE CLOSED WORDS (the lead's decisions (661), point 4, and (662), point 4). In a release build:
 // (a) closed: mode=probe with back, mode=autopilot, scene=study with its words, loader, busy, cloth. A closed word is
 //     read as if the address did not hold it: the page opens as a visitor's;
 // (b), (c), (d) they stay: mode=capture, scene=test, level, start, format, list as it is, the tree's code, still, budget;
-// (e) look, smooth and roomPrograms are not closed here: they are closed where they are read;
-// (f) a share link carries no look word and none of the closed words.
+// (e) look, smooth and roomPrograms are closed by the same going on every address that does not say mode=capture; a
+//     capture page keeps all three as written, for the tools (decision (662), point 4 (b));
+// (f) a share link carries none of the closed words and none of the three.
 // A review build closes nothing.
 
 const at = (search: string, hash = ''): { pathname: string; search: string; hash: string } => ({ pathname: '/tree/', search, hash });
@@ -18,7 +19,9 @@ const release = (search: string, hash = ''): string | null => visitorsAddress(at
 describe('(a) the words closed in a release build, one by one', () => {
   it('mode=probe: the measuring page is a visitor\'s page, and its way back goes with it', () => {
     expect(release('?mode=probe')).toBe('/tree/');
-    expect(release('?mode=probe&look=all&back=level%3Dlow')).toBe('/tree/?look=all');
+    expect(release('?mode=probe&level=high&back=level%3Dlow')).toBe('/tree/?level=high');
+    // The measuring page took the look as written; the visitor's page that comes in its place takes the release's own.
+    expect(release('?mode=probe&look=all&back=level%3Dlow')).toBe('/tree/');
     expect(release('?level=low&mode=probe&back=')).toBe('/tree/?level=low');
     expect(release('?back=level%3Dlow')).toBe('/tree/');
   });
@@ -38,7 +41,7 @@ describe('(a) the words closed in a release build, one by one', () => {
 
   it('loader: the preloader is not held', () => {
     expect(release('?loader=78')).toBe('/tree/');
-    expect(release('?loader=0&look=plain')).toBe('/tree/?look=plain');
+    expect(release('?loader=0&still=2')).toBe('/tree/?still=2');
     expect(release('?loader')).toBe('/tree/');
   });
 
@@ -55,6 +58,7 @@ describe('(a) the words closed in a release build, one by one', () => {
   it('the list of them is the ruled one and no longer', () => {
     expect([...CLOSED_WORDS].sort()).toEqual(['back', 'busy', 'cloth', 'colour', 'design', 'finish', 'ground', 'loader', 'size', 'study']);
     expect(CLOSED_SAYINGS).toEqual({ mode: ['probe', 'autopilot'], scene: ['study'] });
+    expect([...CLOSED_BUT_CAPTURE]).toEqual(['look', 'smooth', 'roomPrograms']);
   });
 
   it('a word is read as the page reads it: its name written another way is the same word', () => {
@@ -78,7 +82,57 @@ describe('(a) the words closed in a release build, one by one', () => {
   });
 });
 
-describe('(b), (c), (d), (e) the words that stay: the release starts where it stands', () => {
+describe('(e) look, smooth and roomPrograms: closed on every page but the capture page', () => {
+  it('look: a visitor\'s page names no part real or stand-in, whatever the word says', () => {
+    expect(release('?look=plain')).toBe('/tree/');
+    expect(release('?look=all')).toBe('/tree/');
+    expect(release('?look=fraser,-lights&level=low')).toBe('/tree/?level=low');
+    expect(release('?look')).toBe('/tree/');
+    expect(release('?look=', '#d=AbC')).toBe('/tree/#d=AbC');
+    expect(release('?%6Cook=plain')).toBe('/tree/');
+  });
+
+  it('smooth: a visitor\'s frame is smoothed as the release has it', () => {
+    expect(release('?smooth=off')).toBe('/tree/');
+    expect(release('?level=high&smooth=off')).toBe('/tree/?level=high');
+  });
+
+  it('roomPrograms: a visitor\'s room is drawn by the release\'s own programs', () => {
+    expect(release('?roomPrograms=none')).toBe('/tree/');
+    expect(release('?roomPrograms=some&still=2')).toBe('/tree/?still=2');
+  });
+
+  it('every page that does not say mode=capture loses all three: the live page, the test scene, a mode that is none', () => {
+    expect(release('?mode=live&look=plain&smooth=off&roomPrograms=none')).toBe('/tree/?mode=live');
+    expect(release('?scene=test&look=fraser')).toBe('/tree/?scene=test');
+    expect(release('?mode=film&look=plain')).toBe('/tree/?mode=film');
+    expect(release('?mode=Capture&look=plain')).toBe('/tree/?mode=Capture');
+    // A closed mode leaves first; the page that comes is a visitor's and takes none of the three.
+    expect(release('?mode=probe&look=fraser&roomPrograms=none')).toBe('/tree/');
+    expect(release('?mode=autopilot&smooth=off')).toBe('/tree/');
+  });
+
+  it('the capture page keeps all three as written, for the tools', () => {
+    for (const search of ['?mode=capture&look=plain', '?mode=capture&scene=test&format=preview&look=fraser', '?look=all&smooth=off&roomPrograms=none&mode=capture', '?mode=capture&format=hd&look='])
+      expect([search, release(search)]).toEqual([search, null]);
+    // A closed word beside them leaves; the three stay where they stood.
+    expect(release('?mode=capture&look=fraser,lights&loader=78&smooth=off')).toBe('/tree/?mode=capture&look=fraser,lights&smooth=off');
+    expect(release('?mode=capture&scene=study&study=tree&look=fraser&roomPrograms=none')).toBe('/tree/?mode=capture&look=fraser&roomPrograms=none');
+    // The first mode is the page's: capture said after a closed mode is the page's once that has left.
+    expect(release('?mode=probe&mode=capture&look=plain')).toBe('/tree/?mode=capture&look=plain');
+    // Capture said second after a mode that stays is not the page's mode: the page is not a capture page.
+    expect(release('?mode=live&mode=capture&look=plain')).toBe('/tree/?mode=live&mode=capture');
+  });
+
+  it('a word is one of the three by its name as the page reads it', () => {
+    expect(closedButCapture('look=plain')).toBe(true);
+    expect(closedButCapture('room%50rograms=none')).toBe(true);
+    expect(closedButCapture('roomprograms=none')).toBe(false);
+    expect(closedButCapture('looks=plain')).toBe(false);
+  });
+});
+
+describe('(b), (c), (d) the words that stay: the release starts where it stands', () => {
   it('goes nowhere for an address with no closed word', () => {
     const stay = [
       '',
@@ -96,10 +150,8 @@ describe('(b), (c), (d), (e) the words that stay: the release starts where it st
       '?budget',
       '?budget=card',
       '?list=whole',
-      '?look=plain',
-      '?look=all',
-      '?smooth=off',
-      '?roomPrograms=none',
+      '?mode=capture&look=plain',
+      '?mode=capture&format=hd&look=fraser,room,ornaments&smooth=off&roomPrograms=none',
     ];
     for (const search of stay) expect([search, release(search, '#d=AbC')]).toEqual([search, null]);
   });
@@ -107,7 +159,7 @@ describe('(b), (c), (d), (e) the words that stay: the release starts where it st
 
 describe('a review build closes nothing', () => {
   it('starts where it stands, whatever the address holds', () => {
-    for (const search of ['?mode=probe&back=x', '?mode=autopilot', '?scene=study&study=one&design=Ribbed', '?loader=78', '?busy=room:cabin:40', '?cloth=whole'])
+    for (const search of ['?mode=probe&back=x', '?mode=autopilot', '?scene=study&study=one&design=Ribbed', '?loader=78', '?busy=room:cabin:40', '?cloth=whole', '?look=plain', '?smooth=off', '?roomPrograms=none'])
       expect([search, visitorsAddress(at(search), true)]).toEqual([search, null]);
   });
 });
@@ -133,13 +185,19 @@ describe('(f) the share link of a release build', () => {
     expect(link('?cloth=whole')).toBe('https://tree.example/#d=abc');
   });
 
+  it('carries no smooth and no roomPrograms, also where the address says mode=capture', () => {
+    expect(link('?smooth=off')).toBe('https://tree.example/#d=abc');
+    expect(link('?roomPrograms=none&level=low')).toBe('https://tree.example/?level=low#d=abc');
+    expect(link('?mode=capture&look=plain&smooth=off&roomPrograms=none')).toBe('https://tree.example/?mode=capture#d=abc');
+  });
+
   it('carries the words that stay, and never the list', () => {
     expect(link('?level=low&start=sharp&still=2&list=whole')).toBe('https://tree.example/?level=low&start=sharp&still=2#d=abc');
     expect(link('?scene=blockout')).toBe('https://tree.example/?scene=blockout#d=abc');
   });
 
   it('in a review build the page\'s words go with the link as before, but the list', () => {
-    expect(link('?look=plain&loader=78&cloth=whole&list=whole', true)).toBe('https://tree.example/?look=plain&loader=78&cloth=whole#d=abc');
+    expect(link('?look=plain&loader=78&cloth=whole&smooth=off&roomPrograms=none&list=whole', true)).toBe('https://tree.example/?look=plain&loader=78&cloth=whole&smooth=off&roomPrograms=none#d=abc');
   });
 });
 

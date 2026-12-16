@@ -3,17 +3,9 @@
 // address, by replacing the entry and not by adding one, so a reload gives the changed design that was saved.
 
 import { codeFromHash, hashFromCode } from './design';
-import { closedWord } from './doors';
+import { closedButCapture, closedWord } from './doors';
 import { LIST_WORD } from './release';
 import { REVIEW_BUILD } from './review';
-
-/** The look word (src/core/lookSettings.ts): which parts are real and which are stand-ins. */
-const LOOK_WORD = 'look';
-
-/** The name of one word of a search, written `name=value` or `name`, as the page reads it. */
-function wordName(word: string): string {
-  return [...new URLSearchParams(word).keys()][0] ?? '';
-}
 
 /** The fragment without its share code. Other parts of it stay; an empty one is the empty string. */
 export function hashWithoutCode(hash: string): string {
@@ -42,15 +34,16 @@ export interface LinkHistory {
  * The address a visitor copies: this page, with the code of the design on the screen. The page's own words go with
  * it as they stand, but the word list (src/app/release.ts): a share link never carries it, so what a linked tree
  * holds off the release list falls on the list wherever the link is opened (decision (284), point 4 (d)).
- * In a release build the link carries no look word either, and none of the closed words (src/app/doors.ts): a link
- * handed on opens no stand-in and no review page for whoever gets it (decision (661), point 4 (f)).
+ * In a release build the link carries none of the closed words either (src/app/doors.ts), nor the three a capture
+ * page alone keeps (look, smooth, roomPrograms): a link handed on opens no stand-in and no review page for whoever
+ * gets it (decisions (661), point 4 (f), and (662), point 4 (b)).
  */
 export function shareAddress(place: LinkPlace, code: string, review: boolean = REVIEW_BUILD): string {
   const words = place.search
     .replace(/^\?/, '')
     .split('&')
     .filter((w) => w !== '' && w !== LIST_WORD && !w.startsWith(`${LIST_WORD}=`))
-    .filter((w) => review || (wordName(w) !== LOOK_WORD && !closedWord(w)));
+    .filter((w) => review || (!closedWord(w) && !closedButCapture(w)));
   return `${place.origin}${place.pathname}${words.length ? `?${words.join('&')}` : ''}${hashFromCode(code)}`;
 }
 
