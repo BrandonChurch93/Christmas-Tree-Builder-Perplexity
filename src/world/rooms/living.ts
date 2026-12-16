@@ -3647,9 +3647,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const l = Math.sqrt(x * x + y * y + z * z) || 1;
       return [(u[0] * x + v[0] * y + n[0] * z) / l, (u[1] * x + v[1] * y + n[1] * z) / l, (u[2] * x + v[2] * y + n[2] * z) / l];
     };
-    // The wall stones' tones as one family: each drawn so far toward the family's hue, keeping its own light.
+    // The wall stones' tones as one family: the family's own, each drawn so far toward the family's hue, keeping
+    // its own light.
     const light = (t: readonly number[]): number => 0.2126 * t[0]! + 0.7152 * t[1]! + 0.0722 * t[2]!;
-    const family = c.tones.map((t) => t.map((v, k) => v + c.family.draw * ((c.family.hue[k]! * light(t)) / light(c.family.hue) - v)));
+    const family = c.family.tones.map((t) => t.map((v, k) => v + c.family.draw * ((c.family.hue[k]! * light(t)) / light(c.family.hue) - v)));
     for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall, face)) {
       const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
       const N = stone.outline.length;
@@ -3660,7 +3661,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const shared = (i: number): number => hash01((face.courseSeed ?? seed) * 977 + (stone.course ?? 0), i + (stone.outline[0]![0] < w / 2 ? 0 : 50), 8);
       // A flag stands only a little over the joint's fill, each by its own small measure, so the top is one level floor.
       const tall = flat ? c.flag.rise[0] + (c.flag.rise[1] - c.flag.rise[0]) * r(1) : turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
-      const tone = (flat ? c.tones : family)[Math.floor((turns ? shared(2) : r(2)) * c.tones.length)]!;
+      const from = flat ? c.tones : family;
+      const tone = from[Math.floor((turns ? shared(2) : r(2)) * from.length)]!;
       // A flag takes its light from the flags' own narrow spread and keeps the hue of the tone it drew; a wall
       // stone keeps the wide spread of shades it had.
       const shade = flat

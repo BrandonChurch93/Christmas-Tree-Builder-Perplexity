@@ -46,8 +46,9 @@ describe('the stones\' rounded edge', () => {
 
   it('stands on, with its measures as they were drawn and opened', () => {
     // Decision (549) moved this pin: the mortar's share of the room's light went from 0.7 to 0.8, and the word
-    // got a bed and a mortar's colour of its own. The edge's own measures (in, drop, foot, relief) are not moved.
-    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] });
+    // got a bed and a mortar's colour of its own. Decision (722) 5 moved it again: the shade at a stone's foot
+    // went from 0.4 to 0.2 by the approved's own shade line. The edge's shape (in, drop, relief) is not moved.
+    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] });
     expect(roomSettings.living.stone.bed).toBe(0.012);
     expect(roomSettings.living.stone.mortar).toEqual([0.196, 0.177, 0.156]);
     // What the word off goes back to is not moved.
@@ -140,6 +141,28 @@ describe('the stones\' rounded edge', () => {
     expect(set.rounded.bedLight).toBeGreaterThan(set.bedLight);
     expect(set.rounded.bedLight).toBeLessThan(1);
     expect(roomSettings.living.candles.onStone.bed).toBe(0.45);
+  });
+
+  it('gives the wall stones a family of tones of their own, each as light as the tone that stood in its place (Decision (722) 5)', () => {
+    const set = roomSettings.living.stone;
+    const light = (t: readonly number[]): number => 0.2126 * t[0]! + 0.7152 * t[1]! + 0.0722 * t[2]!;
+    const spread = (of: number[]): number => {
+      const logs = of.map((v) => Math.log(v)), mean = logs.reduce((a, b) => a + b, 0) / logs.length;
+      return Math.sqrt(logs.reduce((a, b) => a + (b - mean) * (b - mean), 0) / logs.length);
+    };
+    expect(set.family.tones.length).toBe(set.tones.length);
+    set.family.tones.forEach((t, i) => expect(Math.abs(light(t) / light(set.tones[i]!) - 1)).toBeLessThan(0.005));
+    // The family is not drawn together, and its hues spread as the approved's stones do, less the light's part:
+    // red over green by 0.075, green over blue by an eighth, every stone warm (red over green over blue).
+    expect(set.family.draw).toBe(0);
+    expect(spread(set.family.tones.map((t) => t[0] / t[1]))).toBeGreaterThan(0.07);
+    expect(spread(set.family.tones.map((t) => t[0] / t[1]))).toBeLessThan(0.08);
+    expect(spread(set.family.tones.map((t) => t[1] / t[2]))).toBeGreaterThan(0.12);
+    expect(spread(set.family.tones.map((t) => t[1] / t[2]))).toBeLessThan(0.14);
+    for (const t of set.family.tones) { expect(t[0]).toBeGreaterThan(t[1]); expect(t[1]).toBeGreaterThan(t[2]); }
+    // The flags' and the kerb's tones are not moved.
+    expect(set.tones[0]).toEqual([0.238, 0.184, 0.118]);
+    expect(set.tones[7]).toEqual([0.132, 0.102, 0.07]);
   });
 
   it('only lets the edge fall: no stone stands further out of the wall or wider than it did', () => {

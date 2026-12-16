@@ -319,14 +319,42 @@ export const roomSettings = {
        * and 19.1; broad, 11.2, 19.5 and 11.5; the level 0.0370, 0.0355 and 0.0398. Not reached: lit, ours now
        * has fewer deep shade lines than the approved (the 1st of the shares 0.256 on 0.148); with the lamps out
        * its darkest dots are darker (the 5th 0.222 on 0.279); the approved's band of mortar is broader than
-       * ours, 8 to 12 dots on 3 to 5, and its stones are larger and rounder. */
-      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] as Rgb },
+       * ours, 8 to 12 dots on 3 to 5, and its stones are larger and rounder.
+       * Decision (722) 5 moved foot from 0.4 to 0.2, for the shade line at a stone's foot. MEASURED at the hero
+       * lens on the line from one stone's middle to its neighbour's, the darkest dot of the line over the two
+       * stones' mean, the middle of some thirty joints: the approved 0.27 lit and 0.27 with the lamps out, ours
+       * 0.44 and 0.27 before. Across one joint dot by dot the approved falls to a tenth or a fifth of its stones
+       * over three to five dots; ours fell to 0.6 of the stone on the side turned from the light and not at all on
+       * the side turned to it. At 0.3, the first drawing, the line's number stood (0.43) and the one joint fell to
+       * 0.5. The mortar's colour is not moved: lighter it was a pale net by eye (the second read above). The
+       * joint's breadth and the stones' roundness are the mesh's and are not moved here. */
+      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] as Rgb },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
-      /** The wall stones are one warm family, as the approved room's, and differ in light more than in hue: each
-       * tone below is drawn so far (draw) toward the family's hue, keeping its own light. The flags keep the tones
-       * as they are. */
-      family: { draw: 0.6, hue: [0.234, 0.157, 0.093] as Rgb },
+      /** The wall stones are one warm family, as the approved room's: each takes one of the family's own tones
+       * (tones), drawn so far (draw) toward the family's hue, keeping its own light. The flags and the kerb keep
+       * the tones further below as they are.
+       * Decision (722) 5: the family got tones of its own and is drawn no further together (draw 0.6 to 0).
+       * MEASURED at the hero lens over 21 stones of the approved breast and 24 of ours, each stone's mean, the
+       * spread as the standard deviation of the logarithm: red over green 0.106 lit and 0.115 with the lamps out
+       * in the approved, 0.063 and 0.054 in ours; green over blue 0.182 and 0.228, ours 0.091 and 0.118. So the
+       * approved's stones differ in hue about twice as much as ours did. In light the two stood alike (a stone
+       * over the light about it, 0.505 and 0.500 lit), so each tone keeps the light of the tone that stood in its
+       * place and stone.shade is not moved.
+       * The eight are eight of the approved's 21 stones at even steps by red over green, the room's warm light
+       * taken out by the share ours puts on its own stones (1.61 in red over green, 1.25 in green over blue); one
+       * stone that lies in deep shade, its blue at the picture's floor, is passed over for its neighbour.
+       * Two drawings. The first took the eight as read: ours then spread by 0.137 lit and 0.161 with the lamps
+       * out in red over green, past the approved, and by 0.191 and 0.212 in green over blue, on it. The second,
+       * kept, holds each stone's red over green at 0.69 of its way from the eight's middle. */
+      family: {
+        draw: 0,
+        hue: [0.234, 0.157, 0.093] as Rgb,
+        tones: [
+          [0.238, 0.184, 0.116], [0.247, 0.206, 0.149], [0.187, 0.15, 0.104], [0.166, 0.131, 0.095],
+          [0.312, 0.235, 0.138], [0.19, 0.136, 0.08], [0.299, 0.202, 0.107], [0.12, 0.104, 0.083],
+        ] as Rgb[],
+      },
       /** The colour in the joints of the hearth stone's flags. */
       jointColour: [0.07, 0.058, 0.045] as Rgb,
       /** Soot and ash on the hearth stone before the mouth. darkest: the share of its own tone a stone keeps along
