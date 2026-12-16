@@ -430,6 +430,14 @@ export interface BallsAsk {
    * off a lamp there falls dark.
    */
   glitterTilt?: number;
+  /**
+   * How far a flake of the Glitter leans from the glass on these balls, and how many halvings down its copy of the
+   * room is read (ornamentSettings.glitter.lean and .copy where they are left out): the door names its own, the
+   * first drawing's, since its dim studio shows between the lamps in a flake that leans as little as the room's.
+   * Both are read in the Glitter's branch of the ball program alone.
+   */
+  glitterLean?: number;
+  glitterCopy?: number;
 }
 
 /** What the last frame drew and what the pictures cost, for the study tool. */
@@ -1903,8 +1911,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uQuilt: { value: new THREE.Vector3(S.quilt.deep, S.quilt.ends[0], S.quilt.ends[1]) },
     uDrop: { value: new THREE.Vector4(...dropIs()) },
     uQuiltFine: { value: new THREE.Vector2(S.quilt.fine[0], S.quilt.fine[1]) },
-    uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, S.glitter.lean, S.glitter.doublings) },
-    uGlitterIs: { value: new THREE.Vector4(S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
+    uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, ask.glitterLean ?? S.glitter.lean, S.glitter.doublings) },
+    uGlitterIs: { value: new THREE.Vector4(ask.glitterCopy ?? S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
     uGlitterRim: { value: new THREE.Vector4(S.glitter.rim[0], S.glitter.rim[1], S.glitter.edge[0], S.glitter.edge[1]) },
     uGlitterDrift: { value: new THREE.Vector4(S.glitter.drift.cells, ask.glitterTilt ?? S.glitter.drift.tilt, S.glitter.faces, S.glitter.glint) },
     uGlitterLoose: { value: new THREE.Vector2(S.glitter.loose.share, S.glitter.loose.times) },

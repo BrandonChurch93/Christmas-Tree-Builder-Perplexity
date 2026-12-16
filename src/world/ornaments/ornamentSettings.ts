@@ -215,8 +215,16 @@ export const ornamentSettings = {
    * door's ball keeps the room's. Half the room's: the door's studio is three lamps in a dim room, and a drift that
    * turns a place off a lamp falls darker there than in any room of the film. REASONED by the same reckoning (the
    * darkest place keeps about twice the light) and not yet drawn.
+   * lean, copy: how far a flake leans from the glass at the door and how many halvings down its copy of the
+   * studio is read, in place of glitter.lean and glitter.copy; left out, the door's ball keeps the room's. The
+   * numbers of the Glitter's first drawing, under which main's first tiles stood: with the room's narrower lean
+   * and sharper copy every flake shows the door's dim studio between its three lamps, and the ball's middle falls
+   * dark whatever the drifts do (MEASURED at the door with the number and the tilt above: the middle of the band
+   * 0.62 to 0.70 of the upper half's mean in Red, Gold and Champagne, where 0.80 is asked). The decision of
+   * 6:49 AM MT, Dec 16. They are handed to the door's ball alone and read in the Glitter's branch alone: no ball
+   * of a room or of the film is drawn by them.
    */
-  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, glitter: 203, tilt: 0.35, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
+  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, glitter: 203, tilt: 0.35, lean: 0.3, copy: 6, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
   /**
    * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
    * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dim

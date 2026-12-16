@@ -84,6 +84,16 @@ export function doorTilt(door: { tilt?: number } = ornamentSettings.door): numbe
   return typeof door.tilt === 'number' && Number.isFinite(door.tilt) ? door.tilt : undefined;
 }
 
+/**
+ * How far a flake of the Glitter leans at the door and how many halvings down its copy of the studio is read
+ * (ornamentSettings.door.lean and .copy), each alone, or nothing where the door names none: the ball then keeps
+ * what it has in the room (ornamentSettings.glitter.lean and .copy).
+ */
+export function doorLean(door: { lean?: number; copy?: number } = ornamentSettings.door): { glitterLean?: number; glitterCopy?: number } {
+  const is = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  return { ...(is(door.lean) ? { glitterLean: door.lean } : {}), ...(is(door.copy) ? { glitterCopy: door.copy } : {}) };
+}
+
 /** What the door answers to what is asked, by the catalogue and the list of what is built (the settings' own list when none is handed). */
 export function doorAnswer(ask: DoorAsk, cat: DoorCatalogue, built: typeof ornamentSettings.built = ornamentSettings.built): DoorAnswer {
   const D = ornamentSettings.door;
