@@ -11,6 +11,7 @@
 //         4k      3840x2160 at ratio 1, High, as the page opens
 //         cool    as open with Cool White lamps; out: as open with the room's lights out; six: as open on the 6 ft fir
 //         between as open, half way in; near: as open, at the nearest view (a frame of about 107 s: one a sitting)
+//         4kbetween  as 4k, half way in
 //   LOOK  the look words with a plus between them: all, all+lit
 //   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
 //
@@ -38,6 +39,8 @@ const VIEWS = {
   // The wood from near (decision (667), point 4): as open, half way in and at the nearest view.
   between: { window: [1440, 900], ratio: 2, level: 'high', design: {}, closer: 0.5 },
   near: { window: [1440, 900], ratio: 2, level: 'high', design: {}, closer: 1 },
+  // The wood at a 4K window (decision (670), point 3): as 4k, half way in.
+  '4kbetween': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.5 },
 };
 const LIMIT = 225;
 const END = 236;
