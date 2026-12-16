@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -1334,6 +1334,28 @@ export const lookSettings = {
      * of dots cuts the cover as without the word, and the two cuts pass into one another over one size.
      */
     comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
+    /**
+     * A room's greens combed (the look word `greencomb`, a trial, off and outside all: decision (667), point 5).
+     * The mantel's greens are the fir's own shoots, all far cards at the first view (5.8 to 6.2 m), and by decision
+     * (293) they keep the far shoot's kept picture with the word `comb` on: soft cards beside a fir of strokes.
+     * THE FIRST TRY (combed as the fir is, the fifth argument of buildFirShoots true) read "a black saw-edged
+     * shape". READ in src/world/tree/fraser.ts, not measured: the tone went black because `combed` also set the
+     * word grain's deepening on those shoots, which have no bulbs' pool to lift them; the shape went solid and
+     * saw-edged because the comb cuts each place to all or nothing, so the pale wall no longer showed through.
+     * WITH THIS WORD the greens take the combed picture and its plain cut, at a share of their own (`cut`), and
+     * the grain's deepening only if `grain` says so: their tone stays the room's.
+     * THE FOUR BARS, at the first view beside approved S1e, the word off against on:
+     * (1) the greens' mean tone within a tenth of today's;
+     * (2) the wall seen through the greens' box not under 0.8 of today's;
+     * (3) no more small points gone at the next frame than today (no crawl);
+     * (4) the same three at Low and on the phone, where every green is a far card.
+     * BY COUNT, not drawn: at the size a green is read from at the first view (the picture 64 places along) the
+     * cut at 0.5 leaves 0.349 of the picture standing, and the kept picture's mean cover there is 0.350: the wall
+     * through the greens should be the same in the mean, in strokes and not as a veil.
+     * NOT DRAWN YET: no sitting has been taken with the word. The fir is not touched by it, and of a green's
+     * material only the picture and the cut move (tests/look-greencomb.test.ts).
+     */
+    greenComb: { cut: 0.5, grain: false },
     /**
      * The far shoot's picture from near (the look word `finecard`: decision (630), point 3 (b); kept under the word all by
      * decision (635), point 6 (a)).
