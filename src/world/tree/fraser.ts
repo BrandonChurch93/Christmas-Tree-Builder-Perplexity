@@ -5,7 +5,7 @@
 // so the same frame always draws the same twigs at the same levels.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { farRule, layTop, lookOn, lookSettings, nearNeedleCaps, type Rgb } from '../../core/lookSettings';
+import { farRule, layTop, lookOn, lookSettings, nearNeedleCaps, twigTint as twigTintOf, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
@@ -2195,7 +2195,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
 
   // The forked tree's green is deeper and cooler than the even growth's, and its pale a soft grey green.
   const tint = forkedLook ? v3(F.limbForks.tint) : new THREE.Vector3(1, 1, 1);
-  const twigTint = lookOn('twigbrown') ? v3(F.twigBrown.tint) : new THREE.Vector3(1, 1, 1);
+  const twigTint = lookOn('twigbrown') ? v3(twigTintOf()) : new THREE.Vector3(1, 1, 1);
   const shared = {
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },

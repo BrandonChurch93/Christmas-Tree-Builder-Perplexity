@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook, setTwigTint } from '../src/core/lookSettings';
 import { buildFirShoots, buildFraserTwigs, type FraserTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
@@ -133,11 +133,16 @@ describe('the inside of the shoot stands behind the word grain', () => {
       expect(m.colours.uCardStem).toEqual([...F.limbForks.stem]);
       // Under the word all the stem is in the twig's brown (decision (831), point 4): its own colour times the
       // tint of the word twigbrown. The old pin was the stem's own colour, [0.115, 0.088, 0.066]; the new one is
-      // that colour times [1.29, 0.87, 1.24].
+      // that colour times the tint, [1.29, 0.87, 0.78] since decision (844).
       expect(m.colours.uStem).toEqual(F.colour.stem.map((c, k) => c * F.twigBrown.tint[k]!));
     }
     lookFromAddress('?look=all,-grain,-twigbrown');
     for (const m of drawn()) expect(m.colours.uStem).toEqual([...F.colour.stem]);
+    // A tint asked by the address (twigbrown:R:G:B, decision (844), point 4) is the one the stem is drawn with.
+    off();
+    lookFromAddress('?look=all,-grain,twigbrown:1.2:0.9:0.7');
+    for (const m of drawn()) expect(m.colours.uStem).toEqual(F.colour.stem.map((c, k) => c * [1.2, 0.9, 0.7][k]!));
+    setTwigTint(null);
   });
 
   it('with the word every material of the fir takes four marks and the green stems, and nothing else differs: no uniform is added', () => {

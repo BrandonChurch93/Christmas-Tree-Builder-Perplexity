@@ -176,6 +176,23 @@ export function setNearNeedleCaps(caps: readonly [number, number] | null): void 
   nearNeedleAsked = caps;
 }
 
+/** The tint of the word `twigbrown` a page asked by its address (twigbrown:R:G:B), or none: the settings' own. */
+let twigTintAsked: Rgb | null = null;
+
+/**
+ * The tint of the look word `twigbrown`: what the stem's two colours are multiplied by. The settings' own
+ * (lookSettings.fraser.twigBrown.tint), or the three a page asked by twigbrown:R:G:B (decision (844), point 4),
+ * so that a card can judge several tints by the lit frame in one job.
+ */
+export function twigTint(): Rgb {
+  return twigTintAsked ?? lookSettings.fraser.twigBrown.tint;
+}
+
+/** The tint of the word `twigbrown` from now on, or null for the settings' own: for a trial page and the tests. */
+export function setTwigTint(tint: Rgb | null): void {
+  twigTintAsked = tint;
+}
+
 /**
  * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
  * kept list (LOOK_WITH_ALL) by its name or by `all`, every other trial by its own name alone. `names` is the look
@@ -214,6 +231,15 @@ export function lookFromAddress(search: string): void {
   if (capped) {
     switchedOn.add('nearneedle');
     setNearNeedleCaps([Number(capped[1]), Number(capped[2])]);
+  }
+  // ?look=...,twigbrown:1.2:0.9:0.7 switches the word `twigbrown` on with its tint: red, green, blue, each from 0 to 4.
+  const tinted = names.map((name) => /^twigbrown:(\d+(?:\.\d+)?):(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(name)).find((found) => found !== null);
+  if (tinted) {
+    const tint: Rgb = [Number(tinted[1]), Number(tinted[2]), Number(tinted[3])];
+    if (tint.every((share) => share >= 0 && share <= 4)) {
+      switchedOn.add('twigbrown');
+      setTwigTint(tint);
+    }
   }
 }
 
@@ -2056,8 +2082,13 @@ export const lookSettings = {
      * view beside M1's twigs: ours red over green 1.40 and green over blue 1.93, M1's 1.68 and 1.64 (median
      * #814d2f): as warm, with less green. `tint` multiplies the stem's two colours and brings ours to M1's at the
      * same lightness. Colour alone: the skin's blotches and the green ticks stand as they were.
+     * Decision (844): on the card's film frames, lit by the warm lamp, that tint (blue 1.24) drew every stem a red
+     * line: under the word all the stem it tints is [0.072, 0.064, 0.042] (the grain has moved it), so the drawn
+     * stem stood [0.093, 0.056, 0.052], its blue nearly as high as its green: a maroon. The blue is now 0.78: the
+     * drawn stem is [0.093, 0.056, 0.033], red over green over blue, the green 0.60 of the red and the blue 0.35
+     * of it, and no lighter than it was. A page asks other numbers by twigbrown:R:G:B (twigTint).
      */
-    twigBrown: { tint: [1.29, 0.87, 1.24] as Rgb },
+    twigBrown: { tint: [1.29, 0.87, 0.78] as Rgb },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
