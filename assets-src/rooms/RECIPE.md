@@ -213,8 +213,8 @@ in linear light (Decision (662) 3 (a)). The band's figure was drawn once lifted 
 was thrown out; it stays 0.038 0.036 0.072.
 
 Not fitted: the field's grounds and the guards. On Dec 16, 2026 the field was read and left: its place at the
-hero lens stands where the bake's armchair shades the window's light (the bake holds the chair as a closed box
-1.2 m square), and two ways of reading it asked for opposite changes (the numbers are in the rooms builder's mail
+hero lens stands where the bake's armchair shades the window's light (the bake held the chair as a closed box
+1.2 m square until the bake b23), and two ways of reading it asked for opposite changes (the numbers are in the rooms builder's mail
 of that night).
 
 ### Why kept

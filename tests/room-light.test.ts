@@ -517,4 +517,41 @@ describe('the living room light sheet', () => {
     const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'lightSheet.ts'), 'utf8');
     expect(text).not.toContain('CHAIR_BAKED_HEIGHT');
   });
+
+  it('bakes the armchair as the page draws it, inside the plan\'s box: the floor under it and beside it takes light', () => {
+    // Up to the bake b22 the chair stood in the bake as the plan's whole box, 1.2 m square and closed to the floor,
+    // under a chair drawn 0.84 m square, turned, on feet: every layer of the floor read 0 inside the box, so the
+    // rug's end under the chair was black (Decision (665) point 4). The room file now holds the drawn chair.
+    const set = roomSettings.living.armchair;
+    const n = (v: number): string => v.toFixed(3);
+    const baked = LIVING_LIGHT_KEY.split('|');
+    expect(baked.filter((part) => part.startsWith('armchair as drawn:'))).toEqual([`armchair as drawn:${[set.own[0], set.own[1], set.turn, set.place[0], set.place[1], set.foot].map(n).join(',')}`]);
+    // The room file takes the three drawn meshes, and the bake leaves the plan's box out where it has them.
+    const tool = readFileSync(join(__dirname, '..', 'tools', 'room-bake.mjs'), 'utf8');
+    expect(tool).toContain("{ 'armchair feet': 'feet', 'armchair leather': 'leather', 'armchair throw (stand-in)': 'throw' }");
+    const bake = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'bake_room.py'), 'utf8');
+    expect(bake).toContain('if b["name"] == "armchair" and as_drawn:\n        continue');
+    // The chair's five pieces of the sheet stay on the box's planes and stand in no ray's way.
+    for (const word of ['visible_shadow', 'visible_diffuse', 'visible_glossy', 'visible_transmission']) expect(bake, word).toContain(`chair_sheet.${word} = False`);
+    // So the box's planes must hold all of the drawn chair: no corner of it comes through a piece of the sheet.
+    const plan = ROOM_PLANS.living!;
+    const box = plan.boxes.find((x) => x.name === 'armchair')!;
+    const room = buildLivingRoom(plan);
+    let corners = 0;
+    room.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.geometry || !o.name.startsWith('armchair')) return;
+      const at = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < at.count; i++) {
+        const p = [at.getX(i) + plan.tree[0], at.getY(i), at.getZ(i) + plan.tree[1]];
+        for (const k of [0, 1, 2]) {
+          expect(p[k]!, `${o.name} corner ${i} axis ${k}`).toBeGreaterThanOrEqual(box.at[k]! - box.size[k]! / 2);
+          expect(p[k]!, `${o.name} corner ${i} axis ${k}`).toBeLessThanOrEqual(box.at[k]! + box.size[k]! / 2);
+        }
+        corners += 1;
+      }
+    });
+    room.dispose();
+    expect(corners).toBeGreaterThan(10000);
+  });
 });

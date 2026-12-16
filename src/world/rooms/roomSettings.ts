@@ -114,10 +114,10 @@ export const roomSettings = {
       from: 8.1,
       ease: 0.6,
       level: {
-        fire: [0.02026, 0.01874, 0.01722] as Rgb,
-        tree: [0.07802, 0.07499, 0.06906] as Rgb,
-        lamps: [1.92606, 1.45198, 0.96447] as Rgb,
-        window: [0.09303, 0.08997, 0.08712] as Rgb,
+        fire: [0.02031, 0.01879, 0.01725] as Rgb,
+        tree: [0.07916, 0.07593, 0.06979] as Rgb,
+        lamps: [1.93231, 1.45658, 0.96685] as Rgb,
+        window: [0.10334, 0.09992, 0.09656] as Rgb,
       },
     },
     /** The wall that closes the room behind every lens, seen only in the tree's mirror balls: a cased doorway with

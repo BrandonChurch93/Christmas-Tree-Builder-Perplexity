@@ -119,10 +119,14 @@ export function lightSheet(plan: RoomPlan, cloth: DrapeSettings = roomSettings.l
 /** A short key of everything the sheet depends on: the page reads baked light only when its plan has this key. */
 export function lightKey(plan: RoomPlan, cloth: DrapeSettings = roomSettings.living.curtain): string {
   const n = (v: number): string => v.toFixed(3);
+  // The armchair stands in the bake as it is drawn, not as the plan's box (bake b23), so its outline is in the key:
+  // its own size, its turn, its place in the box and its feet's height.
+  const chair = roomSettings.living.armchair;
   return [
     plan.tree.map(n).join(','),
     ...plan.boxes.filter((b) => !b.flat && b.name !== 'snowfall' && b.name !== 'fire').map((b) => `${b.name}:${b.size.map(n).join(',')}@${b.at.map(n).join(',')}`),
     ...plan.openings.map((o) => `${o.name}:${o.wall}:${[o.from, o.to, o.sill, o.head].map(n).join(',')}`),
     ...drapesOf(plan, cloth).map((d) => `drape:${d.wall}:${[d.from, d.to, d.bottom, d.top, cloth.proud[0], drapeDeep(plan, cloth, d.wall, d.from), drapeDeep(plan, cloth, d.wall, d.to)].map(n).join(',')}`),
+    ...(plan.boxes.some((x) => x.name === 'armchair') ? [`armchair as drawn:${[chair.own[0], chair.own[1], chair.turn, chair.place[0], chair.place[1], chair.foot].map(n).join(',')}`] : []),
   ].join('|');
 }

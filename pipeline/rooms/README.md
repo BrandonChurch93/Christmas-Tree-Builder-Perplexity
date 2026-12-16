@@ -10,7 +10,9 @@ The recipe, from the repo's root:
    app's own source (`src/world/rooms/plan.ts`, `lightSheet.ts`, `roomSettings.ts`).
    The armchair's box bakes at the plan's own height since the trial bake b21 (the bakes up to b20 had it 0.80 m
    high under a chair drawn 0.91 m high, and a stopgap in `lightSheet.ts` held the sheet to that height; it is
-   struck).
+   struck). Since bake b23 the file also holds the armchair as the page draws it (`chair`: the feet, the leather
+   and the throw, the triangles of the page's own meshes in the plan's measure), and the bake stands that chair on
+   the floor where the plan's box stood. The plan keeps the box and the sheet keeps the box's five pieces.
    The ceiling's dark end (Decision (370) point 2): the ceiling's piece lies low in the 8 bit files (mean level 37
    to 86 of 255). The files hold the root of the light, so one step is 2.3 to 5.4% of a layer's light there and
    stands as flat terraces 5 to 12 texels wide in a layer by itself (pipeline/rooms/sharpness.md). Taken at the
@@ -114,6 +116,31 @@ no pixel moved by more than 2 of 255 between the two packs. With a fixed count t
 count: half of this again would take 2048 samples and about four times the seconds. The left wall's mean in the
 tree's sheet rose by 0.3 to 0.4%, inside its test's 0.5%; `beyond.level` for the tree was written anew from this
 sheet all the same (0.07802, 0.07499, 0.06906).
+
+Bake b23 is all nine layers baked again with the armchair as the page draws it (Decision (665) point 4). Until b22
+the bake held the chair as the plan's closed box, 1.2 m square and 0.91 m high, standing on the floor: no light
+reached the floor under it, and the rug's end and the wall under the sill beside it lay in its shade. In b23
+`tools/room-bake.mjs` builds the room as the page does and writes the chair's three drawn meshes into the room's
+file (0.84 m square, turned 25 degrees, on feet of 0.085 m; 32, 3812 and 1120 triangles), and `bake_room.py` leaves
+the plan's box out and stands those meshes in its place: the leather in the box's own tone (0.15, 0.07, 0.04), the
+feet near black, the throw in its settings' colour. Every drawn corner lies inside the plan's box (by test). The
+sheet's layout is unchanged: the chair's five pieces are still the box's faces, baked as a surface that takes light
+and casts no shade and gives none back, so the page's chair is lit by the light that reaches the box's faces. The
+face toward the right wall, 0.1 m from it and all but closed off before, now reads 4.2 (fire), 5.2 and 2.2 (the
+lamps) and 3.2 (tree) times its light; the other four faces 1.00 to 1.60. The values are the joined head's: the five others as b21 had them (512 samples as a cap, the
+baker's own adaptive sampling), the tree's four as b22 had them (512 samples, adaptive off), so that the chair is the
+one thing that moved. The reckoning written before the start was 3153 s of baking and 55 minutes by the clock, the
+stop at 110; it took 3260 s (fire 347, window 287, lamp0 202, lamp1 196, lampx 216; tree 839, tree-room 443,
+tree-direct 461, tree-room-direct 268) and 54 min 22 s by the clock at lowest priority on 4 threads. Measured on
+the masters, b23 over b22, mean light: the floor under the box, 0.0000 in every layer before, reads under the drawn
+chair 0.024 (fire), 0.050 (window), 0.286 and 0.158 (the two lamps), 0.054 (tree), and in the rest of the box's
+square 0.059, 0.124, 0.979 and 0.998, 0.122. The whole floor rose to 1.02 (fire), 1.44 (window), 1.05 and 1.35 (the
+lamps), 1.08 (tree); the right wall to 1.03, 1.06, 1.13 and 1.03, 1.02, and under the sill by the chair 5.8, 1.5,
+30 and 8.4, 3.6 times; the left wall to 1.11 in the window's layer and under 1.02 in the others; the second
+drape's face to 1.10, 1.13, 1.06 and 1.12, 1.22. The ceiling, the back wall, the breast and the slab moved by
+under 1% but in the window's layer (1.045 to 1.066). The four sheets pack to 899642 bytes (884136 before).
+`beyond.level` was written anew from these sheets (the window's rose by 11%, the tree's by 1.4%). No surface was
+refitted to this bake.
 
 Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
 is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to
