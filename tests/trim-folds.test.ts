@@ -1,11 +1,13 @@
-// The cloth in taller folds that rise to the trunk (decision (733), point 4 (b); src/world/trim/skirt.ts,
-// trimSettings.skirt.tall): behind a word that is off. With the word off the cloth is today's to the byte. With it
-// on the cloth is the same mesh, spoke for spoke and triangle for triangle, under the same cone and flat under the
-// same gifts, and its folds stand about twice as high from the trunk to the foot of the part that stands up.
-import { afterEach, describe, expect, it } from 'vitest';
+// The cloth in taller folds that rise to the trunk (decisions (733), point 4 (b), and (765), point 2;
+// src/world/trim/skirt.ts, trimSettings.skirt.tall): the cloth of every page, turned by no address. With no word
+// given it is to the byte the cloth that sat at 6c09829b behind the word folds=tall. A hand alone shows the cloth
+// as it was, and that cloth is the old one to the byte. The taller cloth is the same mesh, spoke for spoke and
+// triangle for triangle, under the same cone and flat under the same gifts, and its folds stand about twice as
+// high from the trunk to the foot of the part that stands up.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clothAt, coneAt, rimAt, skirtRule, skirtShape } from '../src/world/trim/skirt';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
-import { foldsTall, foldsTallFromAddress, setFoldsTall, trimSettings } from '../src/world/trim/trimSettings';
+import { foldsTall, setFoldsTall, trimSettings } from '../src/world/trim/trimSettings';
 
 const S = trimSettings.skirt;
 const tree = { lowest: 0.32 };
@@ -39,49 +41,67 @@ function spread(r: number): number {
   return most - least;
 }
 
-// Today's cloth under the eight gifts, at its three shapes. Kept on Dec 16 from the cloth of the join for the
+// The cloth as it was under the eight gifts, at its three shapes. Kept on Dec 16 from the cloth of the join for the
 // fifty-second cut (c5d1a335), whose skirt.ts gave the same four arrays to the byte, with no gift and with eight.
-const TODAY = [
+const WAS = [
   [1719724285, 963047988, 217931595, 3554903266],
   [1660626325, 845536948, 3048433950, 3403373556],
   [4000837127, 3961539364, 3023918911, 809479154],
 ];
 
+// The cloth that sat (decision (765), point 2): the same sums read at 6c09829b with the word folds=tall given, on
+// Dec 16, before the word was taken away. The last of each four, the triangles' own, is the old cloth's.
+const SAT = [
+  [3772604003, 3736458035, 3306916438, 3554903266],
+  [1432337261, 437763751, 2441660735, 3403373556],
+  [1462207271, 2236001070, 3137072990, 809479154],
+];
+
 afterEach(() => setFoldsTall(null));
 
-describe('the word of the taller folds', () => {
-  it('is off where no hand and no page says it, and folds=tall alone says it', () => {
-    expect(foldsTall()).toBe(false);
-    expect(foldsTallFromAddress('?folds=tall')).toBe(true);
-    expect(foldsTallFromAddress('?level=high&folds=tall')).toBe(true);
-    for (const search of ['', '?folds', '?folds=1', '?folds=Tall', '?fold=tall', '?cloth=whole']) expect(foldsTallFromAddress(search), search).toBe(false);
-    setFoldsTall(true);
+describe('the taller folds', () => {
+  it('are on where no hand says otherwise, and no address turns them', () => {
     expect(foldsTall()).toBe(true);
-    setFoldsTall(false);
-    expect(foldsTall()).toBe(false);
+    try {
+      for (const search of ['', '?mode=capture&look=all', '?folds=', '?folds=tall', '?folds=low', '?level=low&folds=0', '?cloth=whole']) {
+        vi.stubGlobal('location', { search });
+        expect([search, foldsTall()]).toEqual([search, true]);
+      }
+      setFoldsTall(false);
+      expect(foldsTall()).toBe(false);
+      setFoldsTall(null);
+      expect(foldsTall()).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
-  it('off, leaves today\'s cloth to the byte at each of its three shapes', () => {
-    expect([sums(0), sums(1), sums(2)]).toEqual(TODAY);
+  it('with no word given are to the byte the cloth that sat at 6c09829b with the word, at each of its three shapes', () => {
+    expect([sums(0), sums(1), sums(2)]).toEqual(SAT);
+    setFoldsTall(true);
+    expect([sums(0), sums(1), sums(2)]).toEqual(SAT);
+  });
+
+  it('leave the cloth as it was, to the byte, where a hand turns them off', () => {
     setFoldsTall(false);
-    expect([sums(0), sums(1), sums(2)]).toEqual(TODAY);
+    expect([sums(0), sums(1), sums(2)]).toEqual(WAS);
   });
 });
 
 describe('the cloth with its taller folds', () => {
   it('is the same mesh: as many places, the same spokes and rings, and no triangle more', () => {
     for (const level of [0, 1, 2] as const) {
+      setFoldsTall(false);
       const today = skirtShape(skirtRule(profile, gifts), level);
-      setFoldsTall(true);
-      const tall = skirtShape(skirtRule(profile, gifts), level);
       setFoldsTall(null);
+      const tall = skirtShape(skirtRule(profile, gifts), level);
       const { rings, spokes } = S.shapes[level];
       expect(tall.triangles).toBe(rings * spokes * 2 + spokes * 4);
       expect(tall.triangles).toBe(today.triangles);
       expect(tall.positions.length).toBe(today.positions.length);
-      // The triangles are today's own, corner for corner: only where the corners stand has changed.
-      expect(sum(tall.index)).toBe(TODAY[level]![3]);
-      expect(sum(tall.positions)).not.toBe(TODAY[level]![0]);
+      // The triangles are the old cloth's own, corner for corner: only where the corners stand has changed.
+      expect(sum(tall.index)).toBe(WAS[level]![3]);
+      expect(sum(tall.positions)).not.toBe(WAS[level]![0]);
     }
     expect(S.shapes[0].spokes).toBe(288);
   });
@@ -91,7 +111,7 @@ describe('the cloth with its taller folds', () => {
     for (const level of [0, 1, 2] as const) expect(sums(level)).toEqual(sums(level));
   });
 
-  it('stands under the cone of the profile as today\'s does, with gifts on it and with none', () => {
+  it('stands under the cone of the profile as the old cloth did, with gifts on it and with none', () => {
     setFoldsTall(true);
     const lap = S.seam.lift;
     for (const rule of [skirtRule(profile), skirtRule(profile, gifts)]) {
@@ -133,12 +153,13 @@ describe('the cloth with its taller folds', () => {
   });
 
   it('folds taller from the trunk to the foot of the part that stands up, and lies as it lay past the cone\'s foot', () => {
-    // Highest less lowest round a ring, MEASURED on Dec 16 (metres): today 0.021, 0.028, 0.030, 0.030, 0.034 at
+    // Highest less lowest round a ring, MEASURED on Dec 16 (metres): the cloth as it was 0.021, 0.028, 0.030, 0.030, 0.034 at
     // 0.10, 0.15, 0.20, 0.25 and 0.30 from the trunk; with the taller folds 0.031, 0.051, 0.059, 0.059, 0.056.
     const rings = [0.1, 0.15, 0.2, 0.25, 0.3];
+    setFoldsTall(false);
     const today = rings.map(spread);
     const flat = [0.6, 0.7].map(spread);
-    setFoldsTall(true);
+    setFoldsTall(null);
     const tall = rings.map(spread);
     const flatTall = [0.6, 0.7].map(spread);
     for (let i = 0; i < rings.length; i += 1) expect(tall[i]! / today[i]!, `at ${rings[i]} m`).toBeGreaterThan(1.4);

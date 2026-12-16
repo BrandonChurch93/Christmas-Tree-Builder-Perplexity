@@ -94,8 +94,9 @@ export interface SkirtRule {
   seamAt: number;
   flats: readonly Flat[];
   /**
-   * The taller folds (decision (733), point 4 (b)), while their word is on (foldsTall in ./trimSettings.ts): the
-   * numbers of trimSettings.skirt.tall the cloth's height is then made with. Null: the cloth of today.
+   * The taller folds (decisions (733), point 4 (b), and (765), point 2): the numbers of trimSettings.skirt.tall
+   * the cloth's height is made with on every page. Null, by a hand alone (setFoldsTall in ./trimSettings.ts): the
+   * cloth as it was.
    */
   tall: typeof trimSettings.skirt.tall | null;
 }

@@ -121,25 +121,21 @@ export function bowsBroad(): boolean {
   return bowsAsked ?? true;
 }
 
-// The cloth in taller folds that rise to the trunk (decision (733), point 4 (b)): behind a word that is OFF, so no
-// visitor's page changes by it until the lead's word: folds=tall in the address (`skirt.tall` below, the rule in
-// ./skirt.ts). A test or a tool sets it by hand; null hands the choice back to the page address. It is read when
+// The cloth in taller folds that rise to the trunk (`skirt.tall` below, the rule in ./skirt.ts). THE TALLER FOLDS
+// ARE THE CLOTH, by the lead's decision (765), point 2: on for every visitor at every level, and no address says
+// otherwise (they sat behind the word folds=tall for one sitting, decision (733), point 4 (b)). A test or a tool
+// sets it by hand, and so shows the cloth as it was; null hands the choice back, and they are on. It is read when
 // the cloth's rule is made.
 let foldsAsked: boolean | null = null;
 
-/** Turns the cloth's taller folds on (true) or off (false) by hand; null hands the choice back to the page address. */
+/** Turns the cloth's taller folds on (true) or off (false) by hand; null hands the choice back, and they are on. */
 export function setFoldsTall(on: boolean | null): void {
   foldsAsked = on;
 }
 
-/** Whether an address says folds=tall. */
-export function foldsTallFromAddress(search: string): boolean {
-  return new URLSearchParams(search).get('folds') === 'tall';
-}
-
-/** True while the cloth is made with its taller folds: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+/** True while the cloth is made with its taller folds: always, but where a hand has said otherwise (a test, a tool that shows the cloth as it was). */
 export function foldsTall(): boolean {
-  return foldsAsked ?? foldsTallFromAddress(lookSearch());
+  return foldsAsked ?? true;
 }
 
 export const trimSettings = {
@@ -482,7 +478,8 @@ export const trimSettings = {
      */
     folds: { count: 9, jitter: 0.4, width: [0.07, 0.14], depth: [0.02, 0.04], end: [0.45, 0.8], bend: 0.3, lean: 0.3, cap: 0.045 },
     /**
-     * The taller folds, made only while their word is on (foldsTall above): the same folds where they are, in the
+     * The taller folds, the cloth of every page (foldsTall above; a hand alone shows the cloth as it was, made with
+     * `sag` and the folds' own numbers): the same folds where they are, in the
      * same mesh, under the same cone and flat under the same gifts. sag: in place of `sag`: the cloth hangs lower
      * between the trunk and its foot, so the cone leaves its folds more room. width, depth, cap: in place of the
      * folds' own. calm: the rumple's ridges begin at the first distance from the trunk and are whole at the
