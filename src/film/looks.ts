@@ -561,9 +561,11 @@ export const OWN_PICTURE_FACES: Readonly<Record<string, number>> = { S10: 1024 }
  *    until frame 883 the focus stands on the room in the ball (0.33 m off at frame 878), where the room behind the
  *    ball lies metres off. MEASURED at frame 878 of the preview's size with the real units: an edge of a pale form
  *    of that room fell in four flat steps over some 30 pixels. REASONED: at the preview tier's four samples each
- *    shape of that room stood four times, one for each point on the lens, and the bands in the glass are the same
- *    four pictures, of the glass's face and of the rim of the mirrored room, which lie some 2 cm off the focus.
- *    That 16 samples make one soft picture of it is NOT MEASURED yet: it is proved at frame 878 at 4, 16 and 32.
+ *    shape of that room stood four times, one for each point on the lens. MEASURED Dec 15 at frame 878 at 4, 16
+ *    and 32 samples: the form's largest step between neighbour columns is 11.9, 8.1 and 4.4 display steps, and
+ *    14, 7 and 2 of its 319 columns step by over 4. So 16 samples soften it and do not yet make one soft picture
+ *    of it. The bands in the glass do NOT come of the samples (they differ by 0.49 between 4 and 16, by 0.33
+ *    between 16 and 32): REASONED Dec 16, they are the floor's boards mirrored in the ball.
  *  - From 886 the focus is pulled through the glass to the room in it: the room stands out of focus, and at the
  *    preview tier's four samples each shape in it stood four times, where the final tier's 32 draw one soft
  *    picture (MEASURED at frame 920 of the preview's size; the ruling of Dec 12).
