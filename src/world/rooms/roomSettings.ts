@@ -1966,7 +1966,7 @@ export const roomSettings = {
      *
      * THE FILE (Decision (645)). file: the size, in pixels along the rug's length, of the colour file read at each
      * level (public/assets/rooms/living-rug-colour-<size>.webp, drawn by pipeline/rooms/rug_chart.py from a chart
-     * of 951 by 599 knots of 2.67 mm); untold is the size read until the scene tells a level; 0 there reads no
+     * of 635 by 400 knots of 4 mm); untold is the size read until the scene tells a level; 0 there reads no
      * file. With the file in hand the rug's body is the file and none of the numbers above but its size, its
      * turn and its fringe is read; they draw the rug by rule where the file did not come.
      */

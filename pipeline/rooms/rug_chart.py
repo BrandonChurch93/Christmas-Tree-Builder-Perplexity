@@ -3,24 +3,26 @@
   python3 -B pipeline/rooms/rug_chart.py --out public/assets/rooms [--flat some/folder]
 
 No picture goes in: every figure is a rule in this file, and one seed makes the same files each time on one
-machine. The rug is 2.54 by 1.60 m (the plan's box). A knot is 2.67 mm a side, so the chart is 951 knots along
-the rug and 599 across. Out, sRGB WebP, the rug's length along the picture's width:
+machine. The rug is 2.54 by 1.60 m (the plan's box). A knot is 4 mm a side, a village rug's coarse knot and the
+size of the nodes S1e shows, so the chart is 635 knots along the rug and 400 across. Out, sRGB WebP, the rug's
+length along the picture's width:
 
-  living-rug-colour-2048.webp   2048 by 1290, about 2.15 pixels a knot (High)
+  living-rug-colour-2048.webp   2048 by 1290, about 3.2 pixels a knot (High)
   living-rug-colour-1024.webp   1024 by 645 (Medium)
   living-rug-colour-512.webp     512 by 323 (Low)
 
 THE CHART, from the edge inward, as the approved view S1e lets it be read (a far corner, one short end and a
 slant of the field; the rest is carried on by the chart's own rule): a thin edge line; a narrow pale guard with a
-chain of small lozenges; the broad band, blue black, with a pale vine that swings from side to side round a
-rosette and through a bud at each swing; an inner guard of two pale toothed stripes about a rust stripe; and the
-field, brick red, tone on tone, with a lozenge lattice of rosettes and four leaves, a gold corner piece with a
-stepped edge in each corner and a stepped medallion with two pendants in the middle. The hand's wobble moves every line
-by up to a knot and a half.
+chain of small lozenges; the broad band, a pale ground with a dark vine that swings from side to side round a
+rosette and through a bud at each swing, dark leaves and dashes; an inner guard of two pale toothed stripes about
+a rust stripe; and the field, brick red with darker red brown in broad stepped patches, tone on tone, with a
+lozenge lattice of rosettes, filled lozenges and leaves, a gold corner piece with a stepped edge in each corner
+and a stepped medallion with two pendants in the middle. The hand's wobble moves every line by up to a knot.
 
-THE PILE. Each knot has its own depth of dye; the wool changes by lot in bands across the rug; each picture
-point takes the yarn of a place up to half a knot away, so two yarns meet in a ragged soft edge and not in a
-straight one; the pile leans in slow patches; where it is worn thin the tone greys toward the foundation.
+THE PILE. Each knot has its own depth of dye; the wool changes by lot in bands across the rug; a knot's tuft
+stands highest at its middle and dips toward the next row; each picture point takes the yarn of a place up to
+0.4 of a knot away, so two yarns meet in a ragged soft edge and not in a straight one; the pile leans in slow
+patches; where it is worn thin the tone greys toward the foundation.
 """
 import argparse
 import os
@@ -28,19 +30,21 @@ import os
 import numpy as np
 from PIL import Image
 
-NX, NY = 951, 599
+NX, NY = 635, 400
 SIZES = ((2048, 1290), (1024, 645), (512, 323))
 SEED = 1216
 
 # Linear light. The first six are the room's fitted colours of the rug by rule (roomSettings.living).
-BRICK, NAVY, ROSE, CREAM, GOLD, PLUM, KIN, OLIVE, RUST, DUSTY, SLATE, PALE = range(12)
+BRICK, NAVY, ROSE, CREAM, GOLD, PLUM, KIN, OLIVE, RUST, DUSTY, SLATE, PALE, MAUVE, MAROON = range(14)
 PALETTE = np.array([
-    (0.27, 0.138, 0.091), (0.022, 0.024, 0.045), (0.2, 0.142, 0.146), (0.36, 0.305, 0.24), (0.21, 0.137, 0.07),
-    (0.075, 0.042, 0.055), (0.115, 0.045, 0.024), (0.095, 0.075, 0.032), (0.212, 0.118, 0.091),
-    (0.31, 0.251, 0.218), (0.105, 0.098, 0.135), (0.252, 0.216, 0.174),
+    (0.27, 0.138, 0.091), (0.024, 0.024, 0.042), (0.2, 0.142, 0.146), (0.36, 0.305, 0.24), (0.21, 0.137, 0.07),
+    (0.075, 0.042, 0.055), (0.105, 0.042, 0.024), (0.095, 0.075, 0.032), (0.212, 0.118, 0.091),
+    (0.31, 0.251, 0.218), (0.105, 0.098, 0.135), (0.252, 0.216, 0.174), (0.25, 0.19, 0.178), (0.165, 0.072, 0.047),
 ])
 FOUNDATION = np.array((0.24, 0.2, 0.165))
-E1, E2, E3, E4 = 4, 18, 82, 108
+E1, E2, E3, E4 = 3, 12, 55, 72
+# How deep the pile dips between two rows of knots and between two knots of a row, as a share of its light.
+TUFT = (0.3, 0.16)
 
 
 def srgb(lin):
@@ -88,70 +92,77 @@ def lattice(X, Y, period):
     kind = np.zeros(X.shape, np.int8)
     ca, cb = np.rint(X / period), np.rint(Y / period)
     u, v = X - period * ca, Y - period * cb
+    sort = hash2(ca, cb, 3)
     g = gem(u, v)
     lo = np.abs(u) + np.abs(v)
-    kind[(lo >= 12) & (lo <= 13)] = 1
     s, t = (u + v) * 0.7071, (u - v) * 0.7071
-    leaf = (np.abs(np.abs(s) - 15) / 3.2 + np.abs(t) / 9.5 <= 1) | (np.abs(np.abs(t) - 15) / 3.2 + np.abs(s) / 9.5 <= 1)
-    kind[leaf] = 3
-    kind[g <= 5] = 1
-    kind[(g <= 5) & ((np.abs(u) <= 0.5) | (np.abs(v) <= 0.5)) & (g > 2)] = 0
-    kind[g <= 2] = 2
+    leaf = (np.abs(np.abs(s) - 10) / 2.4 + np.abs(t) / 6.5 <= 1) | (np.abs(np.abs(t) - 10) / 2.4 + np.abs(s) / 6.5 <= 1)
+    whole = sort < 0.5
+    filled = (sort >= 0.5) & (sort < 0.72)
+    kind[leaf & ~filled] = 3
+    kind[whole & (lo >= 8) & (lo <= 9)] = 1
+    kind[whole & (g <= 3.6)] = 1
+    kind[whole & (g <= 1.4)] = 2
+    # About one cell in five holds a filled lozenge with a hook at each end in place of the rosette.
+    kind[filled & (lo <= 8)] = 1
+    kind[filled & (np.abs(np.abs(u) - 10) <= 1) & (np.abs(v) <= 3)] = 1
+    kind[filled & (lo <= 3)] = 2
     # The second lattice, between the first: a small rosette and four dots.
     u2 = X - period * (np.floor(X / period) + 0.5)
     v2 = Y - period * (np.floor(Y / period) + 0.5)
     g2 = gem(u2, v2)
-    kind[g2 <= 3.2] = 1
-    kind[g2 <= 1] = 2
-    dots = ((np.abs(np.abs(u2) - 7.5) <= 1) & (np.abs(v2) <= 1)) | ((np.abs(np.abs(v2) - 7.5) <= 1) & (np.abs(u2) <= 1))
+    kind[g2 <= 2.3] = 1
+    kind[g2 <= 0.8] = 2
+    dots = ((np.abs(np.abs(u2) - 5) <= 0.6) & (np.abs(v2) <= 0.6)) | ((np.abs(np.abs(v2) - 5) <= 0.6) & (np.abs(u2) <= 0.6))
     kind[dots] = 1
     return kind, ca, cb
 
 
 def band(u, v, length, seed):
-    """The broad band's figure in its own measures: u along it in knots, v across it (-32 outer edge, 32 inner)."""
-    out = np.full(u.shape, NAVY, np.int8)
+    """The broad band's figure in its own measures: u along it in knots, v across it (-21 outer edge, 21 inner).
+    The ground is pale and the figure dark, as S1e's band reads."""
+    out = np.full(u.shape, MAUVE, np.int8)
     phase = u / length
     k = np.rint(phase)
     du = u - k * length
     odd = np.mod(k, 2)
-    # The vine swings from one side of the band to the other, round each rosette, 2 knots thick.
-    swing = 21.0 * (1.0 - 2.0 * np.abs(np.mod(phase, 2.0) - 1.0))
+    # Small dark dashes lie in the ground, along the band.
+    cu, cv = np.floor(u / 7), np.floor(v / 5)
+    pick = hash2(cu, cv, seed)
+    dash = (np.abs(u - 7 * cu - 3.5) <= 2.6) & (np.abs(v - 5 * cv - 2.5) <= 1.1) & (pick < 0.42)
+    out[dash] = np.where(pick < 0.28, NAVY, PLUM)[dash]
+    # The vine swings from one side of the band to the other, round each rosette, three knots thick.
+    swing = 14.0 * (1.0 - 2.0 * np.abs(np.mod(phase, 2.0) - 1.0))
     vine = np.rint(swing)
-    cu, cv = np.floor(u / 7), np.floor(v / 7)
-    dot = (np.abs(u - 7 * cu - 3.5) <= 1) & (np.abs(v - 7 * cv - 3.5) <= 1) & (hash2(cu, cv, seed) < 0.2)
-    out[dot] = np.where(hash2(cu, cv, seed + 5) < 0.6, DUSTY, RUST)[dot]
-    out[np.abs(v - vine) <= 1.2] = DUSTY
-    # A leaf on the vine at each quarter of a swing, on the side away from the rosette.
+    out[np.abs(v - vine) <= 1.8] = NAVY
+    # A leaf on the vine at each quarter of a swing, on its outer side.
     q = np.rint(phase * 2.0 - 0.5)
     lu = u - (q + 0.5) * 0.5 * length
-    here = np.rint(21.0 * (1.0 - 2.0 * np.abs(np.mod((q + 0.5) * 0.5, 2.0) - 1.0)))
-    lv = v - here - 8.0 * np.sign(here)
-    leaf = np.abs(lu) / 4.5 + np.abs(lv) / 7.5 <= 1
+    here = np.rint(14.0 * (1.0 - 2.0 * np.abs(np.mod((q + 0.5) * 0.5, 2.0) - 1.0)))
+    lv = v - here - 5.5 * np.sign(here)
+    leaf = np.abs(lu) / 4.4 + np.abs(lv) / 6.2 <= 1
     tone = hash2(q, q * 0 + 3, seed)
-    out[leaf] = np.where(tone < 0.4, ROSE, np.where(tone < 0.7, SLATE, GOLD))[leaf]
-    out[leaf & (np.abs(lu) <= 0.6)] = DUSTY
+    out[leaf] = np.where(tone < 0.55, NAVY, np.where(tone < 0.8, PLUM, SLATE))[leaf]
+    out[leaf & (np.abs(lu) <= 0.5) & (np.abs(lv) <= 3)] = DUSTY
     # A small bud across the band from the vine at each rosette.
-    bv = v + np.where(odd > 0.5, 22.0, -22.0)
-    bud = np.abs(du) + np.abs(bv) <= 6
-    out[bud] = DUSTY
-    out[bud & (np.abs(du) + np.abs(bv) <= 3)] = RUST
+    bv = v + np.where(odd > 0.5, 15.0, -15.0)
+    bud = np.abs(du) + np.abs(bv) <= 5.5
+    out[bud] = NAVY
+    out[bud & (np.abs(du) + np.abs(bv) <= 2)] = RUST
     # The bud on the vine between two rosettes.
     pu = u - (np.floor(phase) + 0.5) * length
-    palm = np.abs(pu) / 10 + np.abs(v) / 22
-    out[palm <= 1] = DUSTY
-    out[np.abs(pu) / 6.5 + np.abs(v) / 16 <= 1] = RUST
-    out[(np.abs(pu) / 6.5 + np.abs(v) / 16 <= 1) & (np.abs(pu) <= 0.6)] = PLUM
-    out[np.abs(pu) / 2.6 + np.abs(v) / 7 <= 1] = CREAM
-    # The rosette: eight petals about a rust heart.
+    out[np.abs(pu) / 8.5 + np.abs(v) / 16.5 <= 1] = NAVY
+    out[np.abs(pu) / 4.6 + np.abs(v) / 10 <= 1] = RUST
+    out[np.abs(pu) / 2.2 + np.abs(v) / 5 <= 1] = DUSTY
+    # The rosette: eight petals about a dark heart.
     g = gem(du, v)
-    out[g <= 14] = DUSTY
-    out[g <= 12.5] = ROSE
-    cut = ((np.minimum(np.abs(du), np.abs(v)) <= 0.6) | (np.abs(np.abs(du) - np.abs(v)) <= 0.6)) & (g > 7.5) & (g <= 12.5)
+    out[g <= 11.5] = NAVY
+    out[g <= 9] = RUST
+    cut = ((np.minimum(np.abs(du), np.abs(v)) <= 0.6) | (np.abs(np.abs(du) - np.abs(v)) <= 0.6)) & (g > 5) & (g <= 9)
     out[cut] = NAVY
-    out[g <= 6.5] = NAVY
-    out[g <= 5] = RUST
-    out[g <= 2] = CREAM
+    out[g <= 4.5] = NAVY
+    out[g <= 3] = ROSE
+    out[g <= 1.2] = CREAM
     return out
 
 
@@ -159,8 +170,8 @@ def chart(rng):
     i = np.arange(NX, dtype=np.float64)[:, None] + np.zeros((1, NY))
     j = np.arange(NY, dtype=np.float64)[None, :] + np.zeros((NX, 1))
     x, y = i - (NX - 1) / 2, j - (NY - 1) / 2
-    X = np.rint(x + 3.0 * smooth(rng, (NX, NY), (26, 16)) - 1.5)
-    Y = np.rint(y + 3.0 * smooth(rng, (NX, NY), (26, 16)) - 1.5)
+    X = np.rint(x + 2.0 * smooth(rng, (NX, NY), (26, 16)) - 1.0)
+    Y = np.rint(y + 2.0 * smooth(rng, (NX, NY), (26, 16)) - 1.0)
     ax, ay = np.abs(X), np.abs(Y)
     hx, hy = (NX - 1) / 2, (NY - 1) / 2
     dx0, dy0 = hx - np.abs(x), hy - np.abs(y)
@@ -169,90 +180,96 @@ def chart(rng):
     d = np.where(edge < E2, edge, np.maximum(np.minimum(dx, dy), E2))
     longside = dy <= dx
 
-    # The field's grounds.
+    # The field's grounds: brick red, with darker red brown in broad stepped patches.
     ground = np.full((NX, NY), BRICK, np.int8)
+    bx, by = (4 * np.floor(X / 4)).astype(np.int64), (4 * np.floor(Y / 4)).astype(np.int64)
+    slow = smooth(rng, (NX, NY), (10, 6))
+    patch = slow[np.clip(bx + NX // 2 + 2, 0, NX - 1), np.clip(by + NY // 2 + 2, 0, NY - 1)]
+    ground[patch > 0.62] = MAROON
     line = np.full((NX, NY), -1, np.int8)
     fx, fy = hx - E4, hy - E4
-    qx, qy = 6 * np.floor(ax / 6) + 3, 6 * np.floor(ay / 6) + 3
-    zx, zy = (fx - qx) / 262.0, (fy - qy) / 178.0
-    corner = zx + zy < 1.0
+    qx, qy = 4 * np.floor(ax / 4) + 2, 4 * np.floor(ay / 4) + 2
+    corner = (fx - qx) / 175.0 + (fy - qy) / 119.0 < 1.0
     ground[corner] = GOLD
-    line[grow(corner, 2) & ~corner] = NAVY
-    line[corner & ~shrink(corner, 2)] = CREAM
-    mx, my = 5 * np.floor(ax / 5) + 2.5, 5 * np.floor(ay / 5) + 2.5
-    m = mx / 150.0 + my / 105.0
+    ground[corner & (patch > 0.7)] = OLIVE
+    line[grow(corner, 1) & ~corner] = NAVY
+    line[corner & ~shrink(corner, 1)] = CREAM
+    mx, my = 3 * np.floor(ax / 3) + 1.5, 3 * np.floor(ay / 3) + 1.5
+    m = mx / 100.0 + my / 70.0
     for reach, tone, rim in ((1.0, PLUM, CREAM), (0.7, RUST, NAVY), (0.4, GOLD, CREAM), (0.15, NAVY, CREAM)):
         inside = m < reach
         ground[inside] = tone
         line[inside] = -1
-        line[inside & ~shrink(inside, 2)] = rim
-    line[grow(m < 1.0, 2) & ~(m < 1.0)] = NAVY
-    px, py = 4 * np.floor(ax / 4) + 2, 4 * np.floor(ay / 4) + 2
-    pend = np.abs(px - 196) / 36.0 + py / 25.0
+        line[inside & ~shrink(inside, 1)] = rim
+    line[grow(m < 1.0, 1) & ~(m < 1.0)] = NAVY
+    px, py = 3 * np.floor(ax / 3) + 1.5, 3 * np.floor(ay / 3) + 1.5
+    pend = np.abs(px - 131) / 24.0 + py / 17.0
     for reach, tone, rim in ((1.0, PLUM, CREAM), (0.58, RUST, NAVY), (0.24, CREAM, RUST)):
         inside = pend < reach
         ground[inside] = tone
         line[inside] = -1
-        line[inside & ~shrink(inside, 2 if reach > 0.5 else 1)] = rim
-    line[grow(pend < 1.0, 2) & ~(pend < 1.0) & ~(m < 1.0)] = NAVY
-    line[(ay <= 1) & (ax > 232) & (ax < 250)] = NAVY
+        line[inside & ~shrink(inside, 1)] = rim
+    line[grow(pend < 1.0, 1) & ~(pend < 1.0) & ~(m < 1.0)] = NAVY
+    line[(ay <= 0.6) & (ax > 155) & (ax < 167)] = NAVY
 
     # The figures on each ground, a darker or paler kin of it.
-    kind, ca, cb = lattice(X, Y, 44.0)
+    kind, ca, cb = lattice(X, Y, 30.0)
     pick = hash2(ca, cb, 7)
-    figure = {BRICK: KIN, GOLD: OLIVE, PLUM: ROSE, RUST: PLUM, NAVY: CREAM, CREAM: RUST}
-    leafA = {BRICK: OLIVE, GOLD: RUST, PLUM: SLATE, RUST: NAVY, NAVY: DUSTY, CREAM: RUST}
-    heart = {BRICK: ROSE, GOLD: BRICK, PLUM: CREAM, RUST: CREAM, NAVY: RUST, CREAM: NAVY}
+    figure = {BRICK: KIN, MAROON: KIN, GOLD: OLIVE, OLIVE: KIN, PLUM: ROSE, RUST: PLUM, NAVY: CREAM, CREAM: RUST}
+    leafA = {BRICK: OLIVE, MAROON: OLIVE, GOLD: RUST, OLIVE: RUST, PLUM: SLATE, RUST: NAVY, NAVY: DUSTY, CREAM: RUST}
+    heart = {BRICK: ROSE, MAROON: ROSE, GOLD: BRICK, OLIVE: GOLD, PLUM: CREAM, RUST: CREAM, NAVY: RUST, CREAM: NAVY}
     col = ground.copy()
     for g0 in figure:
         on = ground == g0
         col[on & (kind == 1)] = figure[g0]
         col[on & (kind == 3)] = np.where(pick < 0.72, figure[g0], leafA[g0])[on & (kind == 3)]
-        col[on & (kind == 2)] = np.where(pick < 0.55, heart[g0], GOLD if g0 == BRICK else CREAM)[on & (kind == 2)]
+        col[on & (kind == 2)] = np.where(pick < 0.55, heart[g0], GOLD if g0 in (BRICK, MAROON) else CREAM)[on & (kind == 2)]
     # The medallion's heart: a pale star of eight points.
     star = gem(X, Y)
-    col[(star <= 13) & (ground == NAVY)] = CREAM
-    col[(star <= 13) & ((np.minimum(ax, ay) <= 0.6) | (np.abs(ax - ay) <= 0.6)) & (star > 6)] = NAVY
-    col[star <= 6] = RUST
-    col[star <= 2.5] = CREAM
+    col[(star <= 9) & (ground == NAVY)] = CREAM
+    col[(star <= 9) & ((np.minimum(ax, ay) <= 0.6) | (np.abs(ax - ay) <= 0.6)) & (star > 4)] = NAVY
+    col[star <= 4] = RUST
+    col[star <= 1.6] = CREAM
     col[line >= 0] = line[line >= 0]
 
     # The inner guard: two pale toothed stripes about a rust stripe with small lozenges.
     t = np.where(longside, X, Y)
     g = d - E3
-    tooth = np.abs(np.mod(t, 8.0) - 4.0)
+    tooth = np.abs(np.mod(t, 6.0) - 3.0)
     inner = np.full((NX, NY), DUSTY, np.int8)
-    inner[(g >= 2) & (g < 9) & (tooth < (g - 2) * 0.62)] = RUST
-    inner[(g >= 17) & (g < 24) & (tooth < (23 - g) * 0.62)] = RUST
-    mid = (g >= 9) & (g < 17)
+    inner[(g >= 2) & (g < 6) & (tooth < (g - 2) * 0.8)] = RUST
+    inner[(g >= 11) & (g < 15) & (tooth < (14 - g) * 0.8)] = RUST
+    mid = (g >= 6) & (g < 11)
     inner[mid] = RUST
-    lz = np.abs(np.mod(t, 12.0) - 6.0) + np.abs(g - 12.5)
-    inner[mid & (lz <= 3)] = np.where(hash2(np.floor(t / 12.0), g * 0, 9) < 0.5, CREAM, SLATE)[mid & (lz <= 3)]
-    inner[mid & (lz <= 1)] = NAVY
-    inner[(g < 2) | (g >= 24)] = NAVY
-    inner[(g == 2) | (g == 23)] = CREAM
-    inner[(g == 9) | (g == 16)] = PLUM
+    lz = np.abs(np.mod(t, 8.0) - 4.0) + np.abs(g - 8.0)
+    inner[mid & (lz <= 2)] = np.where(hash2(np.floor(t / 8.0), g * 0, 9) < 0.5, CREAM, SLATE)[mid & (lz <= 2)]
+    inner[mid & (lz <= 0.5)] = NAVY
+    inner[(g < 1) | (g >= 16)] = NAVY
+    inner[(g == 1) | (g == 15)] = CREAM
+    inner[(g == 6) | (g == 10)] = PLUM
     col[(d >= E3) & (d < E4)] = inner[(d >= E3) & (d < E4)]
 
     # The broad band, with a great rosette in each corner.
-    v = d - E2 - 32.0
+    v = d - E2 - 21.5
     seven = (2 * (hx - E3)) / 7.0
     four = (2 * (hy - E3)) / 4.0
     along = band(X, v, seven, 21)
     across = band(Y - 0.5 * four, v, four, 43)
     broad = np.where(longside, along, across)
     in_corner = (dx < E3) & (dy < E3)
-    cg = gem(dx - 50, dy - 50)
-    block = np.full((NX, NY), NAVY, np.int8)
-    block[cg <= 24] = DUSTY
-    block[cg <= 22.5] = RUST
-    block[(cg <= 22.5) & (cg > 12) & ((np.minimum(np.abs(dx - 50), np.abs(dy - 50)) <= 0.6) | (np.abs(np.abs(dx - 50) - np.abs(dy - 50)) <= 0.6))] = NAVY
-    block[cg <= 12] = NAVY
-    block[cg <= 10.5] = ROSE
-    block[cg <= 5] = CREAM
-    block[cg <= 2] = RUST
-    sp = (np.abs(np.abs(dx - 50) - 26) <= 2) & (np.abs(np.abs(dy - 50) - 26) <= 2)
-    block[sp] = DUSTY
+    mid_c = E2 + 21.5
+    cu, cv = dx - mid_c, dy - mid_c
+    cg = gem(cu, cv)
+    block = np.full((NX, NY), MAUVE, np.int8)
+    block[cg <= 17] = NAVY
+    block[cg <= 15.5] = RUST
+    block[(cg <= 15.5) & (cg > 8) & ((np.minimum(np.abs(cu), np.abs(cv)) <= 0.6) | (np.abs(np.abs(cu) - np.abs(cv)) <= 0.6))] = NAVY
+    block[cg <= 8] = NAVY
+    block[cg <= 6.5] = ROSE
+    block[cg <= 3.2] = CREAM
+    block[cg <= 1.2] = RUST
+    sp = (np.abs(np.abs(cu) - 18) <= 1.2) & (np.abs(np.abs(cv) - 18) <= 1.2)
+    block[sp] = NAVY
     broad = np.where(in_corner, block, broad)
     col[(d >= E2) & (d < E3)] = broad[(d >= E2) & (d < E3)]
 
@@ -260,12 +277,12 @@ def chart(rng):
     te = np.where(dy0 <= dx0, x, y)
     ge = edge - E1
     outer = np.full((NX, NY), DUSTY, np.int8)
-    lz = np.abs(np.mod(te, 12.0) - 6.0) + np.abs(ge - 6.5)
-    outer[lz <= 3.5] = RUST
-    outer[lz <= 1] = NAVY
-    outer[(np.abs(np.mod(te + 6.0, 12.0) - 6.0) <= 1) & (np.abs(ge - 6.5) <= 1)] = PLUM
-    outer[(ge < 1) | (ge >= 13)] = NAVY
-    outer[(ge == 1) | (ge == 12)] = CREAM
+    lz = np.abs(np.mod(te, 8.0) - 4.0) + np.abs(ge - 4.0)
+    outer[lz <= 2] = RUST
+    outer[lz <= 0.5] = NAVY
+    outer[(np.abs(np.mod(te + 4.0, 8.0) - 4.0) <= 0.6) & (np.abs(ge - 4.0) <= 0.6)] = PLUM
+    outer[(ge < 1) | (ge >= 8)] = NAVY
+    outer[(ge == 1) | (ge == 7)] = CREAM
     col[(edge >= E1) & (edge < E2)] = outer[(edge >= E1) & (edge < E2)]
     # The edge: a pale bound line along the long sides, a dark one at the short ends where the fringe begins.
     col[edge < E1] = np.where(dy0 <= dx0, PALE, PLUM)[edge < E1]
@@ -275,14 +292,14 @@ def chart(rng):
 def pile(col, rng):
     """The knots' colours in linear light: each knot's own depth, and the wool's lots in bands across the rug."""
     rgb = PALETTE[col]
-    rgb = rgb * np.exp(rng.normal(0.0, 0.065, col.shape))[..., None]
+    rgb = rgb * np.exp(rng.normal(0.0, 0.085, col.shape))[..., None]
     # A lot of wool lasts 20 to 90 rows of knots; each colour has its own lots.
     for tone in range(len(PALETTE)):
         lot = np.ones(NX)
         at = 0
         while at < NX:
-            run = int(rng.integers(20, 90))
-            lot[at:at + run] = np.exp(rng.normal(0.0, 0.075 if tone in (BRICK, NAVY, GOLD, RUST) else 0.045))
+            run = int(rng.integers(14, 60))
+            lot[at:at + run] = np.exp(rng.normal(0.0, 0.09 if tone in (BRICK, MAROON, MAUVE, GOLD, RUST) else 0.05))
             at += run
         lot = np.convolve(np.pad(lot, 3, mode='edge'), np.ones(7) / 7.0, mode='valid')
         warm = 1.0 + 0.5 * (lot - 1.0)
@@ -294,9 +311,16 @@ def pile(col, rng):
 def draw(rgb, rng, size):
     """The picture at twice the size asked, then halved: w along the rug, h across it."""
     w, h = 2 * size[0], 2 * size[1]
-    kx = (np.arange(w)[None, :] + 0.5) / w * NX + (rng.random((h, w)) - 0.5) * 0.95
-    ky = (np.arange(h)[:, None] + 0.5) / h * NY + (rng.random((h, w)) - 0.5) * 0.95
+    x0 = (np.arange(w)[None, :] + 0.5) / w * NX
+    y0 = (np.arange(h)[:, None] + 0.5) / h * NY
+    kx = x0 + (rng.random((h, w)) - 0.5) * 0.8
+    ky = y0 + (rng.random((h, w)) - 0.5) * 0.8
     out = rgb[np.clip(kx.astype(np.int32), 0, NX - 1), np.clip(ky.astype(np.int32), 0, NY - 1)].astype(np.float32)
+    # A knot's tuft stands highest at its middle. The rows of knots lie across the rug with the wefts between
+    # them, so the dip between two rows is deeper than the dip between two knots of one row.
+    rx, ry = 2.0 * (x0 - np.floor(x0)) - 1.0, 2.0 * (y0 - np.floor(y0)) - 1.0
+    tuft = ((1.0 - TUFT[0] * rx * rx - TUFT[1] * ry * ry) / (1.0 - (TUFT[0] + TUFT[1]) / 3.0)).astype(np.float32)
+    out *= tuft[..., None]
     # Where the pile is worn thin: in slow patches, more toward the middle of the rug than at its bands.
     slow = smooth(rng, (w, h), (9, 6)).T
     fine = smooth(rng, (w, h), (64, 40)).T
