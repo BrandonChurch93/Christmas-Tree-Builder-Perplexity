@@ -508,6 +508,28 @@ export const roomSettings = {
         gleam: [0.3, 10, 0.3] as [number, number, number],
         room: [0.72, 0.14, 0.24] as [number, number, number], tip: [0.1, 0.5] as [number, number],
         upright: [0.4, 7] as [number, number], lap: [0.15, 0.47, 0.58] as [number, number, number],
+        /** The hide as a measured leather (Decision (665) point 6): Poly Haven's Brown Leather, in the place of
+         * the rule's fine grain only. The soft patches (patch) and the long folds (crease) stay the rule's: they
+         * are the chair's wear and form, and the material is 0.4 m of even hide. files: the size of the two files read
+         * until the scene tells a level (1024 the full set, 512 the lighter one, 0 none: the rule as before);
+         * from then on materialSets' for the level. across: the metres one repeat covers, as the collection gives
+         * it. mean and rough: the material's own means, printed by the packing script. light: how much of its
+         * light and dark the hide takes, hue: how much of its hue, relief: how much of its normal, shine: how
+         * much a smoother place gleams more.
+         * The fit, Dec 16, 2026, at the hero lens in four hand boxes, as approved, by rule, with the material
+         * (measured): lit, seat top 0.0606, 0.0460, 0.0459; cushion front 0.0330, 0.0314, 0.0313; front under
+         * the seat 0.0105, 0.0141, 0.0139; the far arm's brightest hundredth 0.281, 0.222, 0.222. Lamps out:
+         * 0.0286, 0.0213, 0.0212; 0.0286, 0.0100, 0.0101; 0.0079, 0.0036, 0.0036; 0.237, 0.156, 0.159. The
+         * chair's colour (surfaces.leather) and gleam were fitted again by two rules named before the drawing
+         * (hue even over both states at the cushion front with its lit level held; the far arm's brightest
+         * hundredth over both states): colour 0.0713 0.0441 0.0309 and gleam 0.42 brought the arm to 0.282 but
+         * the lit cushion front to 0.0431 and the front under the seat to 0.0193, so the level was not held and
+         * the eye read the chair brighter and more orange than the approved. Thrown back: the old colour and
+         * gleam stand. About 0.85 of the chair's light is the broad gleam, so the colour has little hold, and
+         * the gleam and the level cannot both be met by these two numbers. Not reached: the approved's worn
+         * sheen on the seat (spread 69 beside 4.4), the cushion front with lamps out (a third of the approved:
+         * the state's light, not the hide's). */
+        map: { files: 1024 as 0 | 1024 | 512, across: 0.4, mean: [0.0839, 0.0276, 0.0058] as Rgb, rough: 0.6622, light: 1, hue: 1, relief: 1, shine: 1 },
       },
       low: [0.45, 0.1, 0.42] as [number, number, number],
       /** The chair's shade in the window's gleam on the boards: over how many metres of the way through the chair's

@@ -2209,6 +2209,9 @@ describe('the room turned about the trunk', () => {
       expect([1024, 512]).toContain(size);
       const boardsSize = roomSettings.living.surfaces.boardsMap.files;
       expect([1024, 512]).toContain(boardsSize);
+      // The armchair's measured leather is two more, asked after the rug's one.
+      const hideSize = roomSettings.living.armchair.hide.map.files;
+      expect([1024, 512]).toContain(hideSize);
       const sheetsAsked = (): string[] => asked.filter((url) => url.startsWith('./world/rooms/'));
       const materialsAsked = (): string[] => asked.filter((url) => url.startsWith('./assets/rooms/'));
       // Every sheet comes: four asked for, four come, the room draws by its baked light.
@@ -2222,8 +2225,9 @@ describe('the room turned about the trunk', () => {
         `./assets/rooms/living-stone-colour-${size}.webp`, `./assets/rooms/living-stone-form-${size}.webp`,
         `./assets/rooms/living-boards-colour-${boardsSize}.webp`, `./assets/rooms/living-boards-form-${boardsSize}.webp`,
         `./assets/rooms/living-rug-colour-${roomSettings.living.rug.file.untold}.webp`,
+        `./assets/rooms/living-leather-colour-${hideSize}.webp`, `./assets/rooms/living-leather-form-${hideSize}.webp`,
       ]);
-      expect(asked.length).toBe(9);
+      expect(asked.length).toBe(11);
       expect(bakedOf(whole)).toBe(1);
       expect(uniformOf(whole, 'uStoneOn')).toBe(1);
       expect(uniformOf(whole, 'uBoardsOn')).toBe(1);
@@ -2284,13 +2288,13 @@ describe('the room turned about the trunk', () => {
         return sheet;
       });
       // The loader is asked for the four sheets first, as the room is built, then for the two files of the stone's
-      // material, the two of the boards' and the rug's one at the end of the task that built it (so a scene may tell the level first; see setQuality below).
+      // material, the two of the boards', the rug's one and the leather's two at the end of the task that built it (so a scene may tell the level first; see setQuality below).
       const early = buildLivingRoom(roomPlan('living'));
       expect(late.length).toBe(4);
       await Promise.resolve();
-      expect(late.length).toBe(9);
+      expect(late.length).toBe(11);
       late[0]!.come();
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(8);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(10);
       let settled = false;
       void early.ready().then(() => { settled = true; });
       await Promise.resolve();
@@ -2305,15 +2309,16 @@ describe('the room turned about the trunk', () => {
       late[3]!.come();
       expect(letGo).toBe(1);
       expect(bakedOf(early)).toBe(0);
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(5);
-      // The materials' files and the rug's come late too: each is let go, the stones, the boards and the rug stay
-      // drawn by rule, nothing is left waiting.
-      for (let i = 4; i < 9; i++) late[i]!.sheet.addEventListener('dispose', () => { letGo += 1; });
-      for (let i = 4; i < 9; i++) late[i]!.come();
-      expect(letGo).toBe(6);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(7);
+      // The materials' files and the rug's come late too: each is let go, the stones, the boards, the rug and the
+      // leather stay drawn by rule, nothing is left waiting.
+      for (let i = 4; i < 11; i++) late[i]!.sheet.addEventListener('dispose', () => { letGo += 1; });
+      for (let i = 4; i < 11; i++) late[i]!.come();
+      expect(letGo).toBe(8);
       expect(uniformOf(early, 'uStoneOn')).toBe(0);
       expect(uniformOf(early, 'uBoardsOn')).toBe(0);
       expect(uniformOf(early, 'uRugOn')).toBe(0);
+      expect(uniformOf(early, 'uHideOn')).toBe(0);
       expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
       await expect(early.ready()).resolves.toEqual({ asked: 4, came: 1, failed: 3 });
       // A room taken down after every sheet came keeps its word.
@@ -2321,7 +2326,7 @@ describe('the room turned about the trunk', () => {
       await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       load.mockImplementation((url) => { asked.push(url); return new THREE.Texture() as THREE.Texture<HTMLImageElement>; });
       // A plan the sheets were not baked from asks for none, on a page as in Node. The materials do not hang on
-      // the bake, so their four files and the rug's one are still asked for; a room taken down while they are on their way
+      // the bake, so their six files and the rug's one are still asked for; a room taken down while they are on their way
       // has said its word already.
       const before = sheetsAsked().length;
       const stoneBefore = materialsAsked().length;
@@ -2331,13 +2336,13 @@ describe('the room turned about the trunk', () => {
       moved.dispose();
       await expect(moved.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
       expect(sheetsAsked().length).toBe(before);
-      expect(materialsAsked().length).toBe(stoneBefore + 5);
+      expect(materialsAsked().length).toBe(stoneBefore + 7);
       // A room taken down in the task that built it asks for no file of a material at all.
       const brief = buildLivingRoom({ ...plan, tree: [plan.tree[0] + 0.5, plan.tree[1]] });
       brief.dispose();
       await expect(brief.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
-      expect(materialsAsked().length).toBe(stoneBefore + 5);
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(5);
+      expect(materialsAsked().length).toBe(stoneBefore + 7);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(7);
     } finally {
       vi.useRealTimers();
       load.mockRestore();
@@ -2397,10 +2402,15 @@ describe('the room turned about the trunk', () => {
       expect(files()).toEqual([]);
       expect(await settledAfter(filmReady)).toBe(false);
       expect(fullSet().length).toBe(files().length);
-      // The boards' colour alone is the larger file at High; their form and both of the stone's are the set's.
+      // The boards' colour alone is the larger file at High; their form, both of the stone's and both of the
+      // leather's are the set's.
       // The rug's one file is its largest at High too (rug.file).
       expect(of(2048)).toEqual(['./assets/rooms/living-boards-colour-2048.webp', './assets/rooms/living-rug-colour-2048.webp']);
-      expect(of(1024).sort()).toEqual(['./assets/rooms/living-boards-form-1024.webp', './assets/rooms/living-stone-colour-1024.webp', './assets/rooms/living-stone-form-1024.webp']);
+      expect(of(1024).sort()).toEqual([
+        './assets/rooms/living-boards-form-1024.webp',
+        './assets/rooms/living-leather-colour-1024.webp', './assets/rooms/living-leather-form-1024.webp',
+        './assets/rooms/living-stone-colour-1024.webp', './assets/rooms/living-stone-form-1024.webp',
+      ]);
       expect(files().length).toBeGreaterThanOrEqual(2);
       expect(of(512)).toEqual([]);
       answer(() => true);

@@ -156,6 +156,87 @@ each board is cut from the middle 0.688 of one of the material's own planks at t
 grain is not stretched and no seam of the material shows. Its own board ends are kept. Beside the approved picture
 at the corner lens the boards read as sawn wood in a laid floor, where the rule's read as drawn stripes.
 
+## The armchair's leather
+
+### Files
+
+| File | Pixels | Bytes | What it holds |
+| --- | --- | --- | --- |
+| public/assets/rooms/living-leather-colour-1024.webp | 1024 by 1024 | 220,266 | the colour, sRGB (sha256 d73d8b547538c96495f818bcefa249623a77dd0a490f005539559b0e4ec55e38) |
+| public/assets/rooms/living-leather-form-1024.webp | 1024 by 1024 | 416,714 | red and green the normal's two ways across the face, blue the roughness; linear (sha256 9103f4caa526c124dc7b91f80e495dd3a2f23885378041f30f7b246b6c5024f4) |
+| public/assets/rooms/living-leather-colour-512.webp | 512 by 512 | 47,108 | the colour, sRGB (sha256 d5f775fa643c4197029cc2bfc6c7a35d687c14cb5dbe7f08e2bd3c81c2654aec) |
+| public/assets/rooms/living-leather-form-512.webp | 512 by 512 | 97,314 | as the form above (sha256 3257b05eff4e7c473f41588eaa4da96a5d471e1f9cf59ced3271b878fb87358d) |
+
+### Tool and version
+
+pipeline/rooms/pack_material.py, run by Python 3.14.8 with Pillow 13.0.0 and NumPy 2.5.5. The inputs were fetched
+by curl with the user agent ctb-rooms-builder/1.0.
+
+### Inputs
+
+- Collection: Poly Haven, https://polyhaven.com (licence page https://polyhaven.com/license, read 2026-12-16:
+  "Our assets are all licensed as CC0").
+- Asset: Brown Leather, https://polyhaven.com/a/brown_leather, by Rob Tuytel, published 2020-05-25. One face of
+  brown hide with its pores and fine creases and no seam of its own, measured as 0.4 m by 0.4 m, tileable. List
+  of its files: https://api.polyhaven.com/files/brown_leather
+
+The lossless files the set is made from (fetched 2026-12-16):
+
+| Map | URL | Bytes | sha256 |
+| --- | --- | --- | --- |
+| colour, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_leather/brown_leather_albedo_2k.png | 7,372,676 | e3d2b4be0c73560e7ca061743a803531bff565a50ba6eee3ad77c6001d775feb |
+| normal (GL), 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_leather/brown_leather_nor_gl_2k.png | 7,284,076 | a9a3f2bf3d04c0ffefc97fbe6aa7b9ed56992359a9a97e37571faa6a15aeefd3 |
+| shade, roughness, metal, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/brown_leather/brown_leather_arm_2k.png | 7,486,171 | b7db6dc4fa33fc4869ca626fa65a266e79330da5620743852fa7cc3a16630fc4 |
+
+The sources are not kept in the repo.
+
+### Command
+
+    python3 -B pipeline/rooms/pack_material.py --colour brown_leather_albedo_2k.png \
+      --normal brown_leather_nor_gl_2k.png --arm brown_leather_arm_2k.png --name leather --sizes 1024,512 \
+      --out public/assets/rooms
+
+It printed: the lean taken out of the normal -0.0117 -0.0189; the colour's mean in linear light 0.0839 0.0276
+0.0058; the roughness's mean 0.6622. The last two are the settings' armchair.hide.map.mean and rough
+(src/world/rooms/roomSettings.ts). The colour is WebP at quality 88 and the form at quality 90, as the stone's.
+The shade map is not used. Not done: a second run to see the same bytes; how far the packed files leave the
+sources was not measured. No file compressed for the graphics card is made yet.
+
+### How it is read
+
+The chair keeps its own fitted colour (armchair.leather) and its folds by rule. The material gives the surface
+alone: its light and dark and its hue about its own mean tone the fitted colour, its normal tips the face, and a
+smoother place gleams more. It is read on three planes of the chair's own frame (top, side, front), one repeat to
+0.4 m as measured. It takes the place of the rule's fine grain only: the soft patches and the long folds stay the
+rule's, for they are the chair's wear and form and the material is 0.4 m of even hide. Where a file does not come
+the hide is drawn by rule as before.
+
+### Takes
+
+One take of the kept material, and three drawings of it in the room on Dec 16, 2026. The first drew the material
+in the place of the rule's patches and its grain, with the chair's colour and gleam as they stood: the levels
+stayed within 3 in 100 of the rule's and the hide read flatter than the rule's. The second kept the patches and
+fitted the colour and the gleam again by two rules named before it; the far arm's gleam met the approved's but
+the lit cushion front rose 34 in 100 over it and the eye read the chair brighter and more orange. The third, the
+one kept, has the patches and the old colour and gleam. Two other leathers of the same collection were looked at
+by the collection's own pictures and tags and not fetched: Fabric Leather 01
+(https://polyhaven.com/a/fabric_leather_01) and Fabric Leather 02 (https://polyhaven.com/a/fabric_leather_02).
+Both are aged and wrinkled and the second is stitched: creases and seams of their own, which would repeat across
+the chair and cross its own folds.
+
+### Why kept
+
+The approved lit picture's chair is deep brown hide, smooth and worn, with a fine grain that shows only near. The
+chair's form, folds, patches and colour are the room's own; the material gives the surface alone, so it must be
+one even face with no seam and no crease of its own. Brown Leather is that. At the 4K window it gives a fine
+pebble where the rule's grain read smooth; at the visitor's first view it does not show, and the levels stay the
+rule's (seat top 0.0459 beside 0.0460, cushion front 0.0313 beside 0.0314, measured). Not reached by it: the
+approved's worn sheen on the seat and its broad creases, which are wear and form and not this material.
+
+### Date
+
+Fetched and packed Dec 16, 2026.
+
 ## The rug
 
 ### Files

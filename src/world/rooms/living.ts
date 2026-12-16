@@ -263,6 +263,12 @@ uniform vec3 uRugTassel;
 // The rug's own file: its colour, knot by knot, laid once over the rug's body. uRugOn: 1 when the file is in hand.
 uniform sampler2D uRugColour;
 uniform float uRugOn;
+// The armchair's hide as a measured leather: its colour and its form (the normal with the roughness), read on the
+// three planes of the chair's own frame, in the place of the rule's fine grain only (the soft patches and the long
+// folds stay the rule's). uHideOn is 1 once both have come; until then, and if either fails, the hide is drawn
+// by rule. HIDE_MAP, HIDE_MEAN and HIDE_SHINE are constants of the text (armchair.hide.map).
+uniform sampler2D uHideColour, uHideForm;
+uniform float uHideOn;
 uniform vec3 uCordBark;
 uniform vec3 uCordEnd;
 uniform vec4 uCord;
@@ -877,10 +883,31 @@ void main() {
       + w.z * (0.65 * vnoise(side * uHideSide.y) + 0.35 * vnoise(side * uHideSide.y * 2.03 + 7.1))
       + w.x * (0.65 * vnoise(front * uHideSide.y) + 0.35 * vnoise(front * uHideSide.y * 2.03 + 7.1));
     float much = mix(uHideSide.x, 1.0, w.y);
-    albedo *= (1.0 + uHide.y * (2.0 * pull - 1.0)) * (1.0 + uHide.w * (2.0 * grain - 1.0)) * (1.0 - uCrease.w * much * (1.0 - smoothstep(0.2, 0.55, fold)));
-    height = much * fold; bump = uCrease.z;
     // uHideLook: how much of a light the hide gives back as a gleam, how tight the gleam is, its share of the tree's.
     gloss = uHideLook.x; power = uHideLook.y;
+    if (uHideOn > 0.5) {
+      // The measured leather stands in the place of the rule's fine grain: its colour over its own mean
+      // (HIDE_MEAN.rgb) tones the chair's fitted colour, its normal tips the face and a smoother place gleams
+      // more. The soft patches stay the rule's: they are the chair's wear, 0.2 m across, and one repeat of the
+      // material is 0.4 m of even hide. HIDE_MAP: the metres one repeat covers, how much of its light and dark,
+      // of its hue and of its normal the hide takes. HIDE_SHINE: how much its roughness about its mean
+      // (HIDE_MEAN.w) moves the gleam. The long folds stay the rule's: they are the chair's and not the
+      // material's.
+      vec2 atTop = top / HIDE_MAP.x, atSide = side / HIDE_MAP.x, atFront = front / HIDE_MAP.x;
+      vec3 seen = (texture2D(uHideColour, atTop).rgb * w.y + texture2D(uHideColour, atSide).rgb * w.z + texture2D(uHideColour, atFront).rgb * w.x) / HIDE_MEAN.rgb;
+      vec3 formTop = texture2D(uHideForm, atTop).rgb, formSide = texture2D(uHideForm, atSide).rgb, formFront = texture2D(uHideForm, atFront).rgb;
+      float light = dot(seen * HIDE_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(HIDE_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722));
+      albedo *= mix(vec3(1.0), mix(vec3(light), seen, HIDE_MAP.z), HIDE_MAP.y);
+      vec2 turnTop = (formTop.xy * 2.0 - 1.0) * w.y, turnSide = (formSide.xy * 2.0 - 1.0) * w.z, turnFront = (formFront.xy * 2.0 - 1.0) * w.x;
+      vec2 level = uHideWay * (turnTop.x + turnSide.x) + vec2(-uHideWay.y, uHideWay.x) * (turnTop.y + turnFront.x);
+      n = normalize(n + HIDE_MAP.w * vec3(level.x, turnSide.y + turnFront.y, level.y));
+      gloss *= clamp(1.0 + HIDE_SHINE * (HIDE_MEAN.w - (formTop.b * w.y + formSide.b * w.z + formFront.b * w.x)), 0.0, 3.0);
+    } else {
+      albedo *= 1.0 + uHide.w * (2.0 * grain - 1.0);
+    }
+    albedo *= 1.0 + uHide.y * (2.0 * pull - 1.0);
+    albedo *= 1.0 - uCrease.w * much * (1.0 - smoothstep(0.2, 0.55, fold));
+    height = much * fold; bump = uCrease.z;
   } else if (uKind == 7) {
     // The rug, a stand-in for a worn Persian, read in its own two measures (vUv: metres from its middle along its
     // length and across it). uRugSize: half its length, half its width, the fringe's length, a knot's side (all
@@ -2732,7 +2759,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // asked for again; the set in hand, if any, stays drawn.
   interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void>; waits: (() => void)[] }
   interface Maps {
-    name: 'stone' | 'boards' | 'rug';
+    name: 'stone' | 'boards' | 'rug' | 'leather';
     files: number;
     maps: readonly ('colour' | 'form')[];
     held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
@@ -2843,6 +2870,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The rug's file. If it does not come after its asks the rug stays drawn by rule, as it was before the file:
   // one rug, never a hole. A level told later asks for that level's size and the rug in hand stays until it comes.
   const rugMaps = material('rug', set.rug.file.untold, ['colour']);
+  // The armchair's hide: a measured leather. If it does not come the hide stays drawn by rule.
+  const hideMaps = material('leather', set.armchair.hide.map.files);
   if (typeof document !== 'undefined') {
     mapsWait = Promise.resolve().then(() => {
       mapsBegun = true;
@@ -2885,6 +2914,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugKin: { value: v3(set.rug.kin) },
     uRugTassel: { value: new THREE.Vector3(set.rug.tassel[0], set.rug.tassel[1], set.rug.white) },
     uRugColour: rugMaps.colour, uRugOn: rugMaps.on,
+    uHideColour: hideMaps.colour, uHideForm: hideMaps.form, uHideOn: hideMaps.on,
     uCordBark: { value: v3(set.woodStack.bark) },
     uCordEnd: { value: v3(set.woodStack.end) },
     uCord: { value: new THREE.Vector4(set.woodStack.ring, set.woodStack.wander, set.woodStack.crack, set.woodStack.rind) },
@@ -3101,8 +3131,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The steps finer than the first view holds (Decision (624)): the wool's fuzz and a stitch's furrow, constants of
   // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
   const kf = set.armchair.knit.finer;
+  const hm = set.armchair.hide.map;
   const finerWords = {
     KNIT_FINER: `vec3(${kf.cells.toFixed(4)}, ${(kf.on ? kf.tone : 0).toFixed(4)}, ${(kf.on ? kf.furrow : 0).toFixed(4)})`,
+    // The measured leather's own numbers (armchair.hide.map): they never change while the page runs.
+    HIDE_MAP: `vec4(${hm.across.toFixed(4)}, ${hm.light.toFixed(4)}, ${hm.hue.toFixed(4)}, ${hm.relief.toFixed(4)})`,
+    HIDE_MEAN: `vec4(${hm.mean[0].toFixed(5)}, ${hm.mean[1].toFixed(5)}, ${hm.mean[2].toFixed(5)}, ${hm.rough.toFixed(4)})`,
+    HIDE_SHINE: hm.shine.toFixed(4),
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const programs = roomPrograms();
