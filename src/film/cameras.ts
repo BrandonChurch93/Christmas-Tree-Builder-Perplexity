@@ -3,7 +3,7 @@
 // for alone, in any order, and comes out the same on every run. The lens of each shot is read from the timeline
 // (cut/shots.json); the moves follow the shot sheet and Film Draft 02.
 import * as exact from '../core/exact';
-import { apertureDiameterMm, verticalFovDeg } from './lens';
+import { apertureDiameterMm, blurShare, boundedAperture, lensSamples, verticalFovDeg } from './lens';
 import { type TimedShot, type Timeline, shotAtFrame } from './timeline';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -238,6 +238,15 @@ function cueAt(shot: TimedShot, index: number, fps: number): number {
  * whole of the photo's camera, and its own lens from the frame the card is whole (CARD_LANDS_BEATS).
  */
 export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmSubjects): FilmCamera {
+  // The opening under the film's bound on its focus blur (src/film/lens.ts; decision (784), point 3): with no bound
+  // named the camera is the open one, the same object.
+  const cam = openCamera(timeline, shot, local, s);
+  const aperture = boundedAperture(cam.aperture, cam.focus, dist(cam.position, cam.target), cam.fov, ASPECT);
+  return aperture === cam.aperture ? cam : { ...cam, aperture };
+}
+
+/** The camera of one shot with the opening its lens and stop give, before the film's bound on its focus blur. */
+function openCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmSubjects): FilmCamera {
   const fps = timeline.grid.fps;
   const beat = 60 / timeline.grid.bpm;
   const length = shot.frames / fps;
@@ -428,7 +437,7 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       if (shot.code === 'S21') {
         // While the card lands the print is under it, so the camera is the photo's own, whole: the lens of S20 where
         // it stopped, its focus and its shift. S20 holds from its photo on, so its last moment is that camera.
-        if (cardLanded(local, beat) < 1 && s20 !== shot) return shotCamera(timeline, s20, s20.frames / fps, s);
+        if (cardLanded(local, beat) < 1 && s20 !== shot) return openCamera(timeline, s20, s20.frames / fps, s);
         // The card whole: the title stands in the plane of focus, in the middle of the frame, so its picture is not moved.
         return make(eye, aim, CARD_FOCUS, [0, 0]);
       }
@@ -440,6 +449,14 @@ export function shotCamera(timeline: Timeline, shot: TimedShot, local: number, s
       // A shot the sheet has no move for stands at the hero wide, so a longer cut still draws.
       return make(s.hero.position, s.hero.target, undefined, s.hero.shift);
   }
+}
+
+/**
+ * The lens points a frame of this camera needs for its focus blur to be a blur and not the scene many times over
+ * (lensSamples, src/film/lens.ts), no more than `taps`: by the wider of its blur of a far point and of its aim.
+ */
+export function cameraLensPoints(cam: FilmCamera, taps: number): number {
+  return lensSamples(blurShare(cam.aperture, cam.focus, dist(cam.position, cam.target), cam.fov, ASPECT), taps);
 }
 
 /** The frame a time falls in, kept inside the film. A time inside a frame's open shutter belongs to that frame. */
