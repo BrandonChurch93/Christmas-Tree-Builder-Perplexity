@@ -49,6 +49,21 @@ describe('the tool that tries a look word in one state', () => {
     expect(far.some((l) => l.includes('3840x2160'))).toBe(false);
   });
 
+  it('names the nearest view at the 4K window, one pair, and the first view as it stands (decision (630), point 5)', () => {
+    const near = plan('--state', '4knear', '--word', 'finecard').lines;
+    expect(near.length).toBe(2);
+    expect(near.every((l) => l.includes('3840x2160 at ratio 1, high') && l.includes('600 bulbs Warm White, 4K window, the nearest view') && l.includes('turn 0 deg'))).toBe(true);
+    expect(near[0]).toContain('4knear-off-0: look=all |');
+    expect(near[1]).toContain('4knear-on-0: look=all,finecard |');
+    const desk = plan('--state', 'desk', '--word', 'thinfrom').lines;
+    expect(desk.length).toBe(6);
+    expect(desk.every((l) => l.includes('1440x900 at ratio 2, high') && l.includes('600 bulbs Warm White |'))).toBe(true);
+    // The nearest view is told to the page by the state alone: no other state names a closeness.
+    const code = readFileSync(tool, 'utf8');
+    expect(code.match(/closer: 1/g)).toHaveLength(1);
+    expect(code).toContain('...(v.closer === undefined ? {} : { closer: v.closer })');
+  });
+
   it('takes another word, one word alone and other turns; and refuses a state it does not know', () => {
     const p = plan('--state', 'out', '--word', 'tight', '--words', 'on', '--turns', '0,1,2,3,4,5');
     expect(p.lines.length).toBe(6);

@@ -11,6 +11,9 @@
 // node tools/look-states.mjs --state 4k        the 4K window, 3840x2160 at ratio 1, High: a sitting of its own, since
 //                                              its picture is the largest of all (two turns: the pair at turn 0, and
 //                                              the pair a tenth of a degree on if the clock lets it be begun)
+// node tools/look-states.mjs --state 4knear    the 4K window at the NEAREST view (closeness 1), High at ratio 1: a
+//                                              sitting of its own, one pair at turn 0 (decision (630), point 5)
+// node tools/look-states.mjs --state desk      the first view as it stands, Warm White, High, 1440x900 at ratio 2
 //   [--word nearlamp]     the word tried (nearlamp when not given)
 //   [--words both|off|on] which of the two is drawn (both); with one alone the other's frames must stand in --dir
 //   [--turns 0,1,2]       the tree's turns in tenths of a degree (0,1,2: three frames a tenth of a degree apart); a
@@ -60,6 +63,9 @@ const STATES = {
   },
   // No box is kept for this window: the rules find the fir's box from the word off picture and say so.
   '4k': { says: 'the 4K window, 3840x2160', views: [{ id: '', window: [3840, 2160], ratio: 1, level: 'high', box: null, design: {}, lightsOut: false, bulbs: `${WARM}, 4K window`, turns: [0, 1] }] },
+  // The nearest view (the view's closeness 1) at the 4K window: never drawn before decision (630). One pair.
+  '4knear': { says: 'the 4K window at the nearest view', views: [{ id: '', window: [3840, 2160], ratio: 1, level: 'high', box: null, design: {}, lightsOut: false, closer: 1, bulbs: `${WARM}, 4K window, the nearest view`, turns: [0] }] },
+  desk: { says: 'the first view as it stands', views: [{ id: '', ...DESK, design: {}, lightsOut: false, bulbs: WARM }] },
   far: {
     says: 'the far views, ratio 1',
     views: [
@@ -150,7 +156,7 @@ async function draw(f, openCapture, savePng) {
       window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), ...show });
       window.__CTB.setLevel(level);
       return window.__CTB.still({ tier: 'look', time: 0 });
-    }, { win, design: v.design, show: { lightsOut: v.lightsOut, turn: f.k / 10 }, level: v.level });
+    }, { win, design: v.design, show: { lightsOut: v.lightsOut, turn: f.k / 10, ...(v.closer === undefined ? {} : { closer: v.closer }) }, level: v.level });
     await savePng(cap.page, f.png);
     const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { standins: i.standins, counts: i.counts, shown: i.view, window: i.window, level: i.level }; });
     writeFileSync(f.log, JSON.stringify({ out: f.png, look: f.look, ...result, ...counts, errors: cap.errors }, null, 1) + '\n');
