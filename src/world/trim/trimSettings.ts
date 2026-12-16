@@ -159,13 +159,13 @@ export function edgesCrisp(): boolean {
   return edgesAsked ?? edgesCrispFromAddress(lookSearch());
 }
 
-// The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): ONE TRIAL
-// by the lead's decision (773), point 3 (b), behind a word that is OFF, so no visitor's page changes by it until
-// the lead's word: box=warm in the address. A test or a tool sets it by hand; null hands the choice back to the
-// page address. It is read when the gifts are built.
+// The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
+// by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
+// PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
+// it off or on by hand; null hands the choice back to the rule. It is read when the gifts are built.
 let boxAsked: boolean | null = null;
 
-/** Turns the warmer middle box on (true) or off (false) by hand; null hands the choice back to the page address. */
+/** Turns the warmer middle box on (true) or off (false) by hand; null hands the choice back to the rule, which is on. */
 export function setBoxWarm(on: boolean | null): void {
   boxAsked = on;
 }
@@ -175,9 +175,9 @@ export function boxWarmFromAddress(search: string): boolean {
   return new URLSearchParams(search).get('box') === 'warm';
 }
 
-/** True while the gifts are built with their middle box in a warmer paper: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+/** True while the gifts are built with their middle box in a warmer paper: always, unless a hand has turned it off (decision (838), point 2). */
 export function boxWarm(): boolean {
-  return boxAsked ?? boxWarmFromAddress(lookSearch());
+  return boxAsked ?? true;
 }
 
 export const trimSettings = {

@@ -80,8 +80,8 @@ const TODAY = [
 ];
 
 describe('the word of the warmer box', () => {
-  it('is off where no hand and no page says it, and box=warm alone says it', () => {
-    expect(boxWarm()).toBe(false);
+  it('is on where no hand says it (decision (838), point 2); a hand turns it off; the word box=warm is still read and changes nothing', () => {
+    expect(boxWarm()).toBe(true);
     expect(boxWarmFromAddress('?box=warm')).toBe(true);
     expect(boxWarmFromAddress('?level=high&box=warm')).toBe(true);
     for (const search of ['', '?box', '?box=1', '?box=Warm', '?boxes=warm', '?edges=crisp']) expect(boxWarmFromAddress(search), search).toBe(false);
@@ -91,12 +91,14 @@ describe('the word of the warmer box', () => {
     expect(boxWarm()).toBe(false);
   });
 
-  it('off, leaves today\'s gifts to the byte: the paper\'s texts and numbers, and every corner of the gifts', () => {
+  it('off by a hand, leaves the gifts of before to the byte: the paper\'s texts and numbers, and every corner of the gifts', () => {
     expect(COLOURS.map(reading)).toEqual(TODAY);
     const none = built(eight(true));
+    setBoxWarm(true);
+    expect(built(eight(true))).toEqual(none);
     setBoxWarm(false);
     const off = built(eight(true));
-    expect(off).toEqual(none);
+    expect(off.shape).toEqual(none.shape);
     expect(sumText(off.paper)).toBe(TODAY[0]![1]);
     expect(off.numbers.uPaperWarm).toBeUndefined();
     expect(off.numbers.uPaperWarmTold).toBeUndefined();
@@ -105,8 +107,9 @@ describe('the word of the warmer box', () => {
 
 describe('the warmer box', () => {
   it('is one gift, the first that carries another, told by its own tone; every corner and every other number stands', () => {
+    setBoxWarm(false);
     const off = built(eight(true));
-    setBoxWarm(true);
+    setBoxWarm(null);
     const on = built(eight(true));
     expect(on.shape).toEqual(off.shape);
     expect(on.ribbon).toBe(off.ribbon);
