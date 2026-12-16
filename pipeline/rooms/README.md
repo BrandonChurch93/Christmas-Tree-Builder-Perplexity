@@ -201,6 +201,24 @@ lamps out 0.182 on 0.182 (0.276 before). The keep was solved once on the lamps o
 0.167, the straight line between gave 0.71); the lit read is told as it landed. Not reached: the wall there stays
 warmer in hue than the approved's, and the approved's deeper second board under the sill is not built.
 
+The drape past the window, the right one at the hero lens, departs from the bake by rule (Decision (813) point 7;
+`curtain.cloth.second` and the second `tone` in roomSettings.ts), with no new bake and no new mesh. Three things,
+each a constant of the surface text and on that drape alone. Its creases: the fold's shade is dark whole up to 0.15
+of the way out of the valley and light whole from 0.5, a dark band with a flat bottom between flat faces, where the
+first drape keeps the bend that slopes the whole face. The lamps' light on it: 0.5 of the bake's at the end over the
+glass and 1.1 at the far end. All its other light: whole at the end over the glass, 0.3 at the far end. The bake lays
+both evenly across that cloth; the approved room's drape is lit by its lamps from past its far end and goes dark
+there with the lamps out. So this is read off the approved room and not off the bake, and it is named here as a
+departure. MEASURED at the hero lens, 1600 wide, linear, the approved first: the drape's box lit 0.115 and 0.115
+(0.140 before), lamps out 0.041 and 0.039 (0.055 before); the fold at the glass lit 0.224 and 0.211 (0.295
+before), lamps out 0.191 and 0.184 (0.176 before); the third at the far end lit 0.153 and 0.139 (0.152 before),
+lamps out 0.019 and 0.013 (0.053 before); the third by the glass lit 0.083 and 0.106 (0.150 before), lamps out
+0.052 and 0.053 (0.061 before). Four drawings: the first bent the shade by a power under 1 and lost the creases at
+the hero lens, thrown back; the second set the band; the third moved the tone and the shares once by the straight
+line; the fourth is the third with the head's share read off the drape's own shade. Not reached: at its own pixels
+in a 4K window the cloth is plain, with no thread (the thread stays off), folds two to three times as broad as the
+approved's, no half sheer fold at the glass, and a redder hue (red over green 1.61 lit against 1.45).
+
 Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
 is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to
 0.1705, lamps out 0.0124 on 0.0162 to 0.0198): the place holds the fire's bright streak on the boards, which is drawn

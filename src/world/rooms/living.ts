@@ -1867,6 +1867,9 @@ void main() {
   if (uBaked > 0.5 && uKind == 12 && uDrapePiece >= 0.0) {
     float along = dot(p, uDrapeAlong);
     bool first = along < uDrapeFree.z;
+    // The drape past the window, by the way across it: 0 at its end over the glass, 1 at its far end (DRAPE_SECOND.xy,
+    // the drawn cloth's two ends along the wall; constants of the text), eased at both ends.
+    float across = first ? 0.0 : smoothstep(DRAPE_SECOND.x, DRAPE_SECOND.y, along);
     vec3 eF = vec3(0.0), eT = vec3(0.0), eL = vec3(0.0), eW = vec3(0.0), eG = vec3(0.0);
     float sum = 0.0;
     vec2 faceSheet = vec2(0.0), faceSize = vec2(1.0);
@@ -1908,6 +1911,11 @@ void main() {
     // deepest (vTint.b). The deepest fold's valley keeps uCloth.y of its light, a ridge takes uClothFold.x, and
     // uClothFold.y bends the way between, so the dark is broader than the valley's bottom alone.
     float cloth = uClothFold.x - (uClothFold.x - uCloth.y) * vTint.b * (1.0 - pow(clamp(vTint.r, 0.0, 1.0), uClothFold.y));
+    // The drape past the window goes that way by its own two numbers (DRAPE_SECOND.z, .w): its valley is dark
+    // whole up to the first share of the way out of it and its face is light whole from the second, so a crease
+    // is a dark band with a flat bottom and steep sides between flat faces, as the approved room's drape there
+    // has them, where the bend above gives a slope that runs the whole face.
+    if (!first) cloth = uClothFold.x - (uClothFold.x - uCloth.y) * vTint.b * (1.0 - smoothstep(DRAPE_SECOND.z, DRAPE_SECOND.w, clamp(vTint.r, 0.0, 1.0)));
     // The head by height. Where the folds close toward the band the cloth says less depth, so by the line above
     // a row there stands lighter than a row of the body, and the flat band took the ridge's light whole. The
     // approved's head is gathered cloth and ours a flat band that stands in for it, so each row above the body
@@ -1937,11 +1945,26 @@ void main() {
       }
       fall = here * 10.0 / max(rows, 0.000001);
     }
+    // The drape past the window, across the cloth. The bake lays the lamps' light and the rest evenly from its one
+    // end to the other. The approved room's drape there is lit by its lamps from past its far end and by little else
+    // at that end: with the lamps on its far part is the lightest and the part over the glass takes little of them,
+    // and with the lamps out the far part goes dark. So the lamps' light on it goes from one share at the glass to
+    // another at the far end (DRAPE_SECOND_LIGHT.x, .y), and all its other light keeps at the far end a share only
+    // (DRAPE_SECOND_LIGHT.z). Read off the approved room, not off the bake (pipeline/rooms/README.md).
+    // The share is laid on the fold's shade, which stands on every light of the cloth, and the lamps' light is
+    // told its own share over it, so the lamps come out at their share alone.
+    float lampsTake = 1.0;
+    if (!first) {
+      float farKeeps = mix(1.0, DRAPE_SECOND_LIGHT.z, across);
+      lampsTake = mix(DRAPE_SECOND_LIGHT.x, DRAPE_SECOND_LIGHT.y, across) / farKeeps;
+      cloth *= farKeeps;
+      eL *= lampsTake;
+    }
     lit = (eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * fireFar
       + eT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT * uPlaceKeeps.z * uClothRest.x
       + eL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
       + eW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow) * share * cloth
-      + fill * cloth
+      + fill * lampsTake * cloth
       // The cloth's rest light: the tree's light come round the room, the same that things out of the bake take,
       // so many times over (uClothRest.y). It falls evenly on the whole drape, so no fold stands black with the
       // lamps out, and it is weighed beside the lamps as the tree's sheet is. Of the tree's light straight from
@@ -3659,6 +3682,14 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const sillOf = plan.openings.find((o) => o.wall === 'right');
   const underSill = sillOf ? `vec3(${(sillOf.from - 0.03).toFixed(4)}, ${(sillOf.to + 0.03).toFixed(4)}, ${(sillOf.sill - 0.04).toFixed(4)})` : 'vec3(0.0, 0.0, -1.0)';
   const underShade = `vec4(${set.underSill.dark.toFixed(4)}, ${set.underSill.reach.toFixed(4)}, ${set.underSill.treeKeeps.toFixed(4)}, ${set.underSill.feather.toFixed(4)})`;
+  // The drape past the window (curtain.cloth.second): the drawn cloth's two ends along its wall, the end over the
+  // glass first, and its own numbers. With no such drape the far end is set a metre past the room, so nothing is
+  // across it.
+  const clothAs = clothDrawn(set.curtain, set.windowNearer);
+  const past = drapesDrawn(plan, clothAs, broadDrawn(set.curtain.broad, set.windowNearer)).filter((d) => plan.openings.some((o) => o.name === 'window' && o.wall === d.wall && d.to > o.to));
+  const second = set.curtain.cloth.second;
+  const drapeSecond = `vec4(${(past[0] ? past[0].from : 99).toFixed(4)}, ${(past[0] ? past[0].to : 100).toFixed(4)}, ${second.crease[0].toFixed(4)}, ${second.crease[1].toFixed(4)})`;
+  const drapeSecondLight = `vec3(${second.lamps[0].toFixed(4)}, ${second.lamps[1].toFixed(4)}, ${second.far.toFixed(4)})`;
   const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
@@ -3710,7 +3741,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -4828,7 +4859,11 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
             for (let k = 0; k < 4; k++) {
               const t = (k + 0.5) / 4;
               const said = Math.min(1, Math.max(0, p0[2] + (p1[2] - p0[2]) * t));
-              sum += (w / 4) * (S.ridge - (S.ridge - S.valley) * (p0[3] + (p1[3] - p0[3]) * t) * (1 - pow(said, S.curve)));
+              // The drape past the window goes out of its valley by its own two numbers (cloth.second.crease), as
+              // the shader has it, so its head's share is of its own shade.
+              const e = Math.min(1, Math.max(0, (said - S.second.crease[0]) / (S.second.crease[1] - S.second.crease[0])));
+              const shade = which === 1 ? 1 - e * e * (3 - 2 * e) : 1 - pow(said, S.curve);
+              sum += (w / 4) * (S.ridge - (S.ridge - S.valley) * (p0[3] + (p1[3] - p0[3]) * t) * shade);
             }
             wide += w;
           }

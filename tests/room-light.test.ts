@@ -459,7 +459,7 @@ describe('the living room light sheet', () => {
     expect(block).toContain('lit *= first ? uClothTone.x : uClothTone.y;');
     expect([...drawn.matchAll(/uClothTone/g)].length).toBe(2);
     expect(text).toContain('uClothTone: { value: new THREE.Vector2(c.cloth.tone[0], c.cloth.tone[1]) }');
-    expect(c.cloth.tone).toEqual([1.07, 0.94]);
+    expect(c.cloth.tone).toEqual([1.07, 0.9]);
     room.dispose();
   });
 
@@ -483,7 +483,12 @@ describe('the living room light sheet', () => {
     expect(shares.length).toBeGreaterThan(0);
     for (const share of shares) expect(share).toBe(second / first);
     // The fold's shade has three numbers of its own (valley, ridge, curve); none of them is the second drape's.
-    expect(Object.keys(roomSettings.living.curtain.cloth)).toEqual(['away', 'valley', 'ridge', 'curve', 'near', 'direct', 'rest', 'tone']);
+    // Since Decision (813) point 7 the second drape has numbers of its own beside them (second: its crease, the
+    // lamps' two shares, and what its far end keeps of all its other light, the rest light with it). The share
+    // above is still the bake's and no number of ours, and it is what that drape takes at its end over the glass;
+    // toward its far end the cloth keeps less of it, by the approved room and not by the bake. That departure is
+    // named in pipeline/rooms/README.md and held by tests/room-right-drape.test.ts.
+    expect(Object.keys(roomSettings.living.curtain.cloth)).toEqual(['away', 'valley', 'ridge', 'curve', 'near', 'direct', 'rest', 'tone', 'second']);
     // The module is the pack's and holds the two numbers as it wrote them, six places each.
     const module = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'livingLight.ts'), 'utf8');
     expect(module).toContain(`  'drape 1 face': ${first.toFixed(6)},\n  'drape 2 face': ${second.toFixed(6)},\n`);
