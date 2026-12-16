@@ -138,6 +138,27 @@ export function foldsTall(): boolean {
   return foldsAsked ?? true;
 }
 
+// The boxes' edges crisper and darker (`gifts.paperCrisp` below, read in ./giftPaper.ts): ONE TRIAL by the lead's
+// decision (773), point 3 (a), behind a word that is OFF, so no visitor's page changes by it until the lead's
+// word: edges=crisp in the address. A test or a tool sets it by hand; null hands the choice back to the page
+// address. It is read when the gifts' paper is made.
+let edgesAsked: boolean | null = null;
+
+/** Turns the boxes' crisper edges on (true) or off (false) by hand; null hands the choice back to the page address. */
+export function setEdgesCrisp(on: boolean | null): void {
+  edgesAsked = on;
+}
+
+/** Whether an address says edges=crisp. */
+export function edgesCrispFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('edges') === 'crisp';
+}
+
+/** True while the gifts' paper is made with its crisper edges: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+export function edgesCrisp(): boolean {
+  return edgesAsked ?? edgesCrispFromAddress(lookSearch());
+}
+
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -388,6 +409,13 @@ export const trimSettings = {
      * spread of 4.9, and with the lamps out 35.9 with 2.9 (MEASURED, both at 2 dots a dot).
      */
     paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.16, cockleSize: 0.008 },
+    /**
+     * The trial of decision (773), point 3 (a), made only while its word is on (edgesCrisp above) and with the
+     * cure: in place of the paper's edgeLight and edgeWide. Where the paper is drawn over a box's edge it is
+     * DARKER and not paler, and over a narrower reach, so an edge reads as a crisp dark line as S1e's do. The same
+     * text; two numbers alone. No box and no triangle is moved by it.
+     */
+    paperCrisp: { edgeLight: -0.35, edgeWide: 0.002 },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
