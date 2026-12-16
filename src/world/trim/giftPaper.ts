@@ -11,7 +11,7 @@ import type { BoxShape } from './giftBox';
 import { keeper, type Lent } from './kept';
 import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
-import { trimSettings, wrapLit } from './trimSettings';
+import { paperFine, trimSettings, wrapLit } from './trimSettings';
 
 /** What kind of side a corner of a box lies on. */
 export const PAPER_KINDS = ['top', 'side', 'end'] as const;
@@ -187,7 +187,7 @@ export function paperUniforms(colour: THREE.ColorRepresentation, lit: boolean = 
     uPaperFold: { value: new THREE.Vector4(P.crease, P.creaseWide, P.low, P.lowReach) },
     uPaperSoft: { value: new THREE.Vector4(P.edgeLight, P.edgeWide, P.soft, P.softWide) },
     uPaperSoftOn: { value: new THREE.Vector3(P.softOn[0], P.softOn[1], P.softOn[2]) },
-    ...(lit ? { uPaperCockle: { value: new THREE.Vector2(trimSettings.gifts.paperLit.cockle, trimSettings.gifts.paperLit.cockleSize) } } : {}),
+    ...(lit ? { uPaperCockle: { value: paperFine() ? new THREE.Vector2(trimSettings.gifts.paperFine.cockle, trimSettings.gifts.paperFine.cockleSize) : new THREE.Vector2(trimSettings.gifts.paperLit.cockle, trimSettings.gifts.paperLit.cockleSize) } } : {}),
   };
 }
 
