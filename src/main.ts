@@ -23,7 +23,7 @@ import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
-import { listHeld, releaseCatalogue, releaseFall } from './app/release';
+import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
 import { pageSteady, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
@@ -174,8 +174,11 @@ function start(): void {
     say('');
     // The film's interface shots draw the real interface over the picture (src/ui/film.ts). The film asks for it
     // frame by frame through its hook, where the frame interface has one; tools/ui-film.mjs calls it by hand.
+    // The film's panel holds the release list always (decision (791); src/app/release.ts, filmPanelWhole): the
+    // scene above keeps the whole catalogue. A step the whole catalogue has and the list has not draws no panel.
     const show = createFilmInterface({
-      config,
+      config: filmPanelWhole(location.search) ? config : { ...config, catalogue: releaseCatalogue(config.catalogue, config.defaults) },
+      wholeSteps: config.catalogue.steps,
       place: (at) => scene.place?.(at) ?? null,
       selected: () => scene.view?.selected ?? null,
       page: () => canvas.getBoundingClientRect(),

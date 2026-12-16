@@ -529,11 +529,13 @@ describe('the hand-over and the build word', () => {
     expect(main).toContain("const withUi = blockout && mode === 'live';");
     // The page says which list it holds in one attribute a tool can read: data-list on the body.
     expect(main).toContain('if (withUi) document.body.dataset.list = list;');
-    // The scene, the page's own entry and the film's interface are made from the whole config.
+    // The scene and the page's own entry are made from the whole config. The film's panel alone is handed the list
+    // cut for the release (decision (791)), by the page's entry and not by the film's own file; one word hands it the whole.
     expect(main).toContain('createBlockout(config, firstDesign)');
     expect(main).toContain('installApi({ config, canvas, renderer, scene, mode, level })');
     expect(main).toContain('runProbe({ config, canvas,');
-    expect(main).toMatch(/createFilmInterface\(\{\s*config,/);
+    expect(main).toContain('config: filmPanelWhole(location.search) ? config : { ...config, catalogue: releaseCatalogue(config.catalogue, config.defaults) },');
+    expect(main).toContain('wholeSteps: config.catalogue.steps,');
     for (const file of ['src/ui/film.ts', 'src/app/probe.ts', 'src/capture/api.ts']) expect(text(file), file).not.toContain('/release');
     // The link and the saved copy are read against the whole catalogue, and the store falls them on the list.
     expect(main).toContain('startingDesign({ hash: location.hash, storage }, whole, config.defaults, hang)');

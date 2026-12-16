@@ -16,6 +16,10 @@ import { openCapture, openFilm } from './lib/browser.mjs';
 import { picturesWaiting } from './ui-pictures-lib.mjs';
 
 const OUT = 'out/work/ui/film';
+// The film's panel holds the release list (decision (791)). This tool's six shots are written against the whole
+// catalogue (S13 opens the Themes step, which the release list has not), so its pages ask for the whole list by the
+// panel's one word (src/app/release.ts). Turning its shots to the release list is owed.
+const PANEL = 'panel=whole';
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
 const state = (more) => ({ shot: 'S05', step: null, picked: null, lightsOut: false, photo: false, pressedFor: null, ...more });
@@ -34,7 +38,7 @@ const SHOTS = [
 ];
 
 async function run(viewport, format, save) {
-  const cap = await openCapture({ query: `scene=blockout&format=${format}`, viewport, mode: 'capture' });
+  const cap = await openCapture({ query: `scene=blockout&format=${format}&${PANEL}`, viewport, mode: 'capture' });
   const page = cap.page;
   const hashes = {};
   // THE PICTURES AT EACH ASKING. The tiles and swatches of a step carry pictures (img.pic, src/ui/tiles.ts) that the
@@ -172,7 +176,7 @@ async function hook(format, runs, cycles, css) {
   const list = [shown];
   for (let n = 0; n < cycles; n += 1) list.push(clean, shown);
   const sitting = async () => {
-    const cap = await openFilm({ format, size: cfg.formats[format], query: 'scene=blockout' });
+    const cap = await openFilm({ format, size: cfg.formats[format], query: `scene=blockout&${PANEL}` });
     try {
       if (css) await cap.page.addStyleTag({ content: css });
       const out = [];
@@ -254,7 +258,7 @@ const readCards = () => {
 
 async function land() {
   const viewport = { width: 1920, height: 1080 };
-  const cap = await openCapture({ query: 'scene=blockout&format=hd', viewport, mode: 'capture' });
+  const cap = await openCapture({ query: `scene=blockout&format=hd&${PANEL}`, viewport, mode: 'capture' });
   const page = cap.page;
   const draw = async (id, ageSeconds) => {
     await page.evaluate(async ({ id, ageSeconds, viewport }) => {
@@ -333,7 +337,7 @@ async function land() {
 async function landHook() {
   const cfg = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
   const pick = Number(argOf('frames', '1230'));
-  const cap = await openFilm({ format: 'preview', size: cfg.formats.preview, query: 'scene=blockout' });
+  const cap = await openFilm({ format: 'preview', size: cfg.formats.preview, query: `scene=blockout&${PANEL}` });
   try {
     const rows = [];
     for (const f of [pick - 1, pick, pick + 2, pick + 4, pick + 5, pick + 12, pick]) {
