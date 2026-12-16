@@ -3670,6 +3670,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     // its own light.
     const light = (t: readonly number[]): number => 0.2126 * t[0]! + 0.7152 * t[1]! + 0.0722 * t[2]!;
     const family = c.family.tones.map((t) => t.map((v, k) => v + c.family.draw * ((c.family.hue[k]! * light(t)) / light(c.family.hue) - v)));
+    const middle = [0, 1, 2].map((k) => family.reduce((sum, t) => sum + t[k]!, 0) / family.length);
     for (const stone of layFieldstone(w, h, seed, flat ? c.flat : c.wall, face)) {
       const r = (i: number): number => hash01(seed * 977 + stone.id, i, 7);
       const N = stone.outline.length;
@@ -3681,7 +3682,11 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // A flag stands only a little over the joint's fill, each by its own small measure, so the top is one level floor.
       const tall = flat ? c.flag.rise[0] + (c.flag.rise[1] - c.flag.rise[0]) * r(1) : turns ? relief : relief * (c.proud[0] + c.proud[1] * r(1));
       const from = flat ? c.tones : family;
-      const tone = from[Math.floor((turns ? shared(2) : r(2)) * from.length)]!;
+      const drawn = from[Math.floor((turns ? shared(2) : r(2)) * from.length)]!;
+      // A long stone over the fire's opening is drawn so far (family.head) from its own draw toward the hue of the
+      // family's middle, the mean of its tones, keeping its own light: it is three to four stones large, and one
+      // draw at an end of the family weighs there as that many.
+      const tone = stone.head && !flat && c.family.head > 0 ? drawn.map((v, k) => v + c.family.head * ((middle[k]! * light(drawn)) / light(middle) - v)) : drawn;
       // A flag takes its light from the flags' own narrow spread and keeps the hue of the tone it drew; a wall
       // stone keeps the wide spread of shades it had.
       const shade = flat

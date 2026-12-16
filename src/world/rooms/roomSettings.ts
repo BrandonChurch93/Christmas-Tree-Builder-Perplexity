@@ -397,6 +397,16 @@ export const roomSettings = {
        * kept, holds each stone's red over green at 0.69 of its way from the eight's middle. */
       family: {
         draw: 0,
+        /** How far a long stone over the fire's opening is drawn from its own draw toward the hue of the family's
+         * middle (the mean of the eight tones), keeping its own light: 0 its own draw, 1 the middle's hue. The two
+         * long stones are 0.121 and 0.095 square metres where a stone of the breast is 0.029 at the mean, so one
+         * draw weighs there as three to four. The left one drew the family's greyest tone (the eighth: red over
+         * green 1.15, green over blue 1.25, where the middle has 1.31 and 1.55) and the head read as a slab of
+         * another stone. MEASURED at the hero lens, lit, the head's box, red over green and green over blue: 1.83
+         * and 1.62 before, 2.13 and 1.88 with this alone, beside our own breast over the mantel at 2.04 and 1.91
+         * (the approved's head 2.14 and 2.60). Its level did not move. The stones' length is the layout's and
+         * stays for the new bake. */
+        head: 1,
         hue: [0.234, 0.157, 0.093] as Rgb,
         tones: [
           [0.238, 0.184, 0.116], [0.247, 0.206, 0.149], [0.187, 0.15, 0.104], [0.166, 0.131, 0.095],
