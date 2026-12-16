@@ -78,6 +78,25 @@ describe('the tool that tries a look word in one state', () => {
     expect(plan('--state', 'cool', '--turns', '0.5').status).toBe(1);
   });
 
+  it('draws the word ON with the smoothing off or as a still of more samples, the word off as ever (decision (700), point 6)', () => {
+    // With no word the two sides have the same words and differ in the drawing alone.
+    const off = plan('--state', 'desk', '--drawn', 'smoothoff');
+    expect(off.lines.length).toBe(6);
+    expect(off.lines.filter((l) => l.includes('-off-')).every((l) => l.includes('look=all | 1440x900'))).toBe(true);
+    expect(off.lines.filter((l) => l.includes('-on-')).every((l) => l.includes('look=all | one sample, the smoothing off | 1440x900'))).toBe(true);
+    expect(off.said).toContain('the word none (one sample, the smoothing off)');
+    const still = plan('--state', 'desk', '--drawn', 'still2', '--words', 'on');
+    expect(still.lines.length).toBe(3);
+    expect(still.lines.every((l) => l.includes('look=all | a still of 2 samples |'))).toBe(true);
+    // With a word, the word is on and drawn so.
+    expect(plan('--state', 'desk', '--drawn', 'still4', '--word', 'tight', '--words', 'on').lines.every((l) => l.includes('look=all,tight | a still of 4 samples |'))).toBe(true);
+    expect(plan('--state', 'desk', '--drawn', 'soft').status).toBe(1);
+    // Not given, nothing moves: the word is nearlamp, one sample, the address as it was.
+    expect(plan('--state', 'desk').lines.filter((l) => l.includes('-on-')).every((l) => l.includes('look=all,nearlamp | 1440x900'))).toBe(true);
+    expect(text).toContain("smoothoff: { says: 'one sample, the smoothing off', query: '&smooth=off', samples: null }");
+    expect(text).toContain("query: `format=preview&scene=blockout&look=${encodeURIComponent(f.look)}${f.drawn?.query ?? ''}`");
+  });
+
   it('keeps a sitting under 4 minutes and under the browser lock, and opens no page for the plan', () => {
     expect(text).toContain('const LIMIT = 225;');
     expect(text).toContain('const END = 236;');
@@ -87,7 +106,7 @@ describe('the tool that tries a look word in one state', () => {
     expect(text).not.toMatch(/^import .*lib\/browser\.mjs/m);
     expect(text).toContain("await import('./lib/browser.mjs')");
     // A frame is drawn as tools/still.mjs draws a still for a window, the level set by name.
-    expect(text).toContain("window.__CTB.still({ tier: 'look', time: 0 })");
+    expect(text).toContain("window.__CTB.still({ tier: 'look', time: 0, ...(samples === null ? {} : { samples }) })");
     expect(text).toContain('window.__CTB.setLevel(level);');
   });
 });

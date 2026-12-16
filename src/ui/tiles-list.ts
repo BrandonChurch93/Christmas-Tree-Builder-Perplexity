@@ -116,3 +116,135 @@ export interface LookRow {
 
 /** A look with no row keeps its drawn tree (src/ui/art.ts). A row is written only for a look whose units are all real. */
 export const LOOK_TILES: readonly LookRow[] = [];
+
+/**
+ * The picture of a garland on its tile of the Garland step: the string as the page itself draws it on the tree, the
+ * tree taken out (tools/ui-tiles.mjs --garland). A garland with no row keeps its drawn string (src/ui/choice-art.ts).
+ */
+export interface GarlandRow {
+  /** The garland's name as the catalogue has it (catalogue.garlands). */
+  readonly garland: string;
+  /** The file's name inside public/assets/tiles/: `garland`, the name, eight hex of the file's own hash, .webp. */
+  readonly file: string;
+  /** The picture's side in pixels: it is square. */
+  readonly px: number;
+  /** The file's size in bytes. */
+  readonly bytes: number;
+}
+
+export const GARLAND_TILES: readonly GarlandRow[] = [
+  { garland: 'Crystal Beads', file: 'garland-crystal-beads.d4d31c76.webp', px: 256, bytes: 8622 },
+];
+
+/**
+ * THE TINT. A design's tile shows the design in the colour the brush names. No design is drawn once for each colour:
+ * its one picture is turned to the brush's colour by the page (src/ui/tiles.ts, `tileGains`), by three numbers
+ * that its red, green and blue are multiplied by. The numbers are MEASURED off the finish swatches, which are real
+ * pictures of the plain ball in every finish and colour of the catalogue (tools/ui-tiles.mjs --tints): a row says
+ * how the ball of a finish in a colour stands to the same ball in `TINT_OVER`, as the mean of each channel over the
+ * dots that are the ball in both. A tint is no drawing of the ornament in that colour; it is as true as one multiply can be.
+ */
+export interface TintRow {
+  readonly finish: string;
+  readonly colour: string;
+  /** Red, green, blue: the mean of the ball in this colour over the mean of the ball in TINT_OVER. */
+  readonly by: readonly [number, number, number];
+}
+
+/**
+ * THE TINT IS A SETTING, AND IT IS OFF (the lead's decision (691), point 3). Off: a design's picture is shown as it
+ * was drawn, whatever colour the brush names, and the Ornaments step holds nothing of a tint: its markup is that of
+ * the pictures alone. On: a light design's picture is turned to the brush's colour by the numbers below. It was set
+ * off because the row was mixed: of five designs two are too dark to be turned, Mercury goes wrong at Pearl and at
+ * Red, and the cap turns with the ball. It goes on when every design follows the brush and the cap keeps its own
+ * colour, and by the lead's word. The numbers and the rules stay here, measured, for that day.
+ */
+export const TINT_ON: boolean = false;
+
+/** The colour the numbers are told against: the catalogue's lightest. */
+export const TINT_OVER = 'Pearl';
+
+export const TINTS: readonly TintRow[] = [
+  { finish: 'Mirror', colour: 'Red', by: [0.967, 0.329, 0.387] },
+  { finish: 'Mirror', colour: 'Burgundy', by: [0.973, 0.453, 0.568] },
+  { finish: 'Mirror', colour: 'Gold', by: [0.993, 0.789, 0.431] },
+  { finish: 'Mirror', colour: 'Champagne', by: [1, 0.954, 0.846] },
+  { finish: 'Mirror', colour: 'Silver', by: [0.97, 0.992, 1.031] },
+  { finish: 'Mirror', colour: 'Forest', by: [0.588, 1.005, 0.802] },
+  { finish: 'Mirror', colour: 'Navy', by: [0.587, 0.712, 1.014] },
+  { finish: 'Mirror', colour: 'Ice Blue', by: [0.826, 0.952, 1.028] },
+  { finish: 'Mirror', colour: 'Blush', by: [0.996, 0.827, 0.873] },
+  { finish: 'Satin', colour: 'Red', by: [0.975, 0.307, 0.368] },
+  { finish: 'Satin', colour: 'Burgundy', by: [0.981, 0.442, 0.564] },
+  { finish: 'Satin', colour: 'Gold', by: [0.997, 0.794, 0.408] },
+  { finish: 'Satin', colour: 'Champagne', by: [0.999, 0.958, 0.851] },
+  { finish: 'Satin', colour: 'Silver', by: [0.969, 0.994, 1.034] },
+  { finish: 'Satin', colour: 'Forest', by: [0.581, 1.011, 0.81] },
+  { finish: 'Satin', colour: 'Navy', by: [0.586, 0.718, 1.033] },
+  { finish: 'Satin', colour: 'Ice Blue', by: [0.829, 0.956, 1.037] },
+  { finish: 'Satin', colour: 'Blush', by: [0.998, 0.832, 0.883] },
+  { finish: 'Glitter', colour: 'Red', by: [0.863, 0.317, 0.321] },
+  { finish: 'Glitter', colour: 'Burgundy', by: [0.716, 0.281, 0.323] },
+  { finish: 'Glitter', colour: 'Gold', by: [0.936, 0.672, 0.425] },
+  { finish: 'Glitter', colour: 'Champagne', by: [0.974, 0.897, 0.697] },
+  { finish: 'Glitter', colour: 'Silver', by: [0.885, 0.926, 0.994] },
+  { finish: 'Glitter', colour: 'Forest', by: [0.367, 0.641, 0.444] },
+  { finish: 'Glitter', colour: 'Navy', by: [0.342, 0.398, 0.57] },
+  { finish: 'Glitter', colour: 'Ice Blue', by: [0.644, 0.881, 1.02] },
+  { finish: 'Glitter', colour: 'Blush', by: [0.974, 0.672, 0.754] },
+  { finish: 'Mercury', colour: 'Red', by: [0.72, 0.312, 0.324] },
+  { finish: 'Mercury', colour: 'Burgundy', by: [0.723, 0.371, 0.421] },
+  { finish: 'Mercury', colour: 'Gold', by: [1.003, 0.91, 0.746] },
+  { finish: 'Mercury', colour: 'Champagne', by: [1.001, 0.982, 0.93] },
+  { finish: 'Mercury', colour: 'Silver', by: [0.986, 0.997, 1.015] },
+  { finish: 'Mercury', colour: 'Forest', by: [0.46, 0.725, 0.569] },
+  { finish: 'Mercury', colour: 'Navy', by: [0.461, 0.527, 0.713] },
+  { finish: 'Mercury', colour: 'Ice Blue', by: [0.926, 0.98, 1.02] },
+  { finish: 'Mercury', colour: 'Blush', by: [1.002, 0.926, 0.948] },
+];
+
+/**
+ * A colour the catalogue does not name (the visitor's own) has no swatch to be measured off. For it each finish has
+ * a rule fitted to its measured rows: a channel c of the colour, M the colour's greatest channel and P the greatest
+ * of TINT_OVER's, gives (c / M)^p * (M / P)^q, never over 1. `miss` is the mean it stands off the measured rows by.
+ */
+export interface TintRule {
+  readonly finish: string;
+  readonly p: number;
+  readonly q: number;
+  readonly miss: number;
+}
+
+export const TINT_RULES: readonly TintRule[] = [
+  { finish: 'Mirror', p: 0.5, q: 0, miss: 0.018 },
+  { finish: 'Satin', p: 0.52, q: 0, miss: 0.019 },
+  { finish: 'Glitter', p: 0.7, q: 0.44, miss: 0.044 },
+  { finish: 'Mercury', p: 0.44, q: 0.32, miss: 0.051 },
+];
+
+/**
+ * THE CAP STAYS OUT OF THE TINT (the lead's decisions (691), point 4 (a), and (696), point 3). A design's picture
+ * holds the ornament's cap and loop over its body, and the cap is metal of its own colour. One number a picture
+ * tells where the cap ends: the waist, a row of the picture counted from its top. It is found from the picture's
+ * own outline, by the breadth of each row: the loop is the rows narrower than 12 dots, the cap begins at the first
+ * row of 12 or more, the rim is the cap's broadest row in its first 14, and the waist is the narrowest row of the 8
+ * under the rim. Where a picture is turned and its row stands here, the page shows the same file once more over the
+ * turned one, as drawn, above the waist alone (src/ui/tiles.ts, `tilePicture`). A row answers for its file alone:
+ * a picture taken anew has a new name and no waist until its own is told. The six below were COMPUTED at the desk
+ * from the entered files; a browser's reading of them is not measured. They do nothing while TINT_ON is off.
+ */
+export interface WaistRow {
+  /** The picture's file, as its row of TILES names it. */
+  readonly file: string;
+  /** The row the cap ends at, counted from the picture's top in the picture's own pixels: more than 0, less than its side. */
+  readonly waist: number;
+}
+
+export const TILE_WAISTS: readonly WaistRow[] = [
+  { file: 'mercury.000901ce.webp', waist: 62 },
+  { file: 'matte.105292ca.webp', waist: 62 },
+  { file: 'ribbed-mirror.e11cee99.webp', waist: 63 },
+  { file: 'ribbed-satin.223bf78d.webp', waist: 63 },
+  { file: 'quilted.2f9faccb.webp', waist: 63 },
+  { file: 'teardrop.894d36cb.webp', waist: 57 },
+];
