@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -734,6 +734,51 @@ export const lookSettings = {
      * and `round` times its length, so that the core is the glass itself and round, not a short bar; and the halo
      * takes the numbers of `haloSpark`, whose finest level gives less. So read: 255 254 254 242 203 174 154 132.
      */
+    /**
+     * The motions that read (the look word `showmotion`, a trial, off, outside the word all: decision (785), point
+     * 5). Without the word a twinkling bulb dims to 15% for an eighth of its time, a chase is a head 7% of the
+     * strand long over bulbs at 25%, and a fade breathes from 30% to 100% in 4 seconds: on a strand that burns
+     * past white none of them is seen. With it: `twinkle` each bulb goes out (to `least`) and comes back, at a rate
+     * of its own between `rate` [from, to] turns a second, out where its wave is over `from` and whole `over`
+     * above that; `chase` a band `wide` of the strand's length runs up it in `seconds`, the rest at `least`;
+     * `fade` the whole strand breathes from `least` to 1 in `seconds`.
+     */
+    motionTrial: {
+      twinkle: { rate: [0.5, 1.4], from: 0.3, over: 0.3, least: 0 },
+      chase: { seconds: 2, wide: 0.1, least: 0.03 },
+      fade: { seconds: 2, least: 0.04 },
+    },
+    /**
+     * The real bulb of the larger kinds (the look word `realbulb`, a trial, off, outside the word all: decision
+     * (785), point 4). Without the word a C9, a globe, a bubble, an icicle and a candle bulb are the stand-in's
+     * flat ball of 6 sides. With it each is a round glass body on a socket: `sides` round the glass, `shapes` the
+     * body's line from its foot to its tip as [share of its length, share of its half width], `length` its length
+     * in widths. The light: `wall` the colour's strength in the glass at its edge, `core` what the middle adds and
+     * `coreTight` how tightly, `white` the white of the middle and `whiteTight` how tightly, `unlit` the glass with
+     * the strand off [its body, its paler rim], `glint` a window's glint on the unlit glass, `socket` the socket's
+     * colour, [its length, its width] in the glass's widths and what share of the glass's light it takes, and
+     * `far` the glass's width in pixels from which, down to which, the bulb is the stand-in's flat light again.
+     */
+    realBulbTrial: {
+      sides: 24,
+      length: { c9: 2.1, globe: 1.08, bubble: 3.4, icicle: 4.6, candle: 2.3 } as Readonly<Record<string, number>>,
+      shapes: {
+        c9: [[0, 0.5], [0.1, 0.78], [0.24, 0.96], [0.36, 1], [0.52, 0.93], [0.68, 0.78], [0.8, 0.58], [0.9, 0.39], [0.96, 0.23], [0.99, 0.11], [1, 0]],
+        globe: [[0, 0.34], [0.05, 0.5], [0.14, 0.74], [0.27, 0.91], [0.42, 0.99], [0.56, 1], [0.7, 0.93], [0.83, 0.77], [0.93, 0.52], [0.985, 0.25], [1, 0]],
+        bubble: [[0, 0.55], [0.05, 0.9], [0.12, 1], [0.19, 0.9], [0.25, 0.55], [0.29, 0.34], [0.9, 0.31], [0.97, 0.2], [1, 0]],
+        icicle: [[0, 0.7], [0.06, 0.95], [0.14, 1], [0.4, 0.74], [0.7, 0.42], [0.92, 0.16], [1, 0]],
+        candle: [[0, 0.5], [0.1, 0.8], [0.26, 1], [0.44, 0.9], [0.64, 0.62], [0.84, 0.3], [1, 0]],
+      } as Readonly<Record<string, readonly (readonly [number, number])[]>>,
+      wall: 0.5,
+      core: 1,
+      coreTight: 5,
+      white: 2,
+      whiteTight: 24,
+      unlit: [0.05, 0.16],
+      glint: 0.35,
+      socket: { colour: [0.02, 0.05, 0.024], size: [0.4, 0.56], lit: 0.5 },
+      far: [28, 8],
+    },
     sparkTrial: {
       swell: 2.3,
       round: 0.47,
