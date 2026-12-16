@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -76,8 +76,13 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * lamp's near light on the fir tighter (lookSettings.fraser.spreadTrial and tipsTrial). Their lines stand with
  * their numbers there. Low does not move by a pixel: the near light is not drawn there. At Medium and High no
  * triangle, no draw call, no uniform and no texture read is added. `tight` stays a trial by its own name.
+ * The twenty-fourth and the twenty-fifth, by decision (635), points 6 and 7: `finecard` and `thinfrom`, the far
+ * shoot's picture from near and the first view's patch (lookSettings.fraser.fineCard and thinFrom). Their lines
+ * stand with their numbers there. `finecard` changes no shoot's make: no triangle and no draw call is added, and
+ * the fir's two pictures hold 5.0 megabytes more at every level. `thinfrom` takes thin needles from the first
+ * view's nearest shoots and gives them far cards: triangles and draw calls go down there, none is added anywhere.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1307,6 +1312,21 @@ export const lookSettings = {
      */
     comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
     /**
+     * The far shoot's picture from near (the look word `finecard`: decision (630), point 3 (b); kept under the word all by
+     * decision (635), point 6 (a)).
+     * It works only with the word `comb` on. The comb's largest picture has 64 places across a card 0.044 m wide:
+     * a place is 0.69 mm, and inside 1.2 m of a lens of 2160 rows it covers more than two screen dots (at the
+     * nearest view there, 10,312 of the 14,401 shoots in the picture, the widest 4.5 dots). With the word the
+     * picture has `sizes` larger sizes above its own, each twice the one under it along and across and traced
+     * from the same needles at their true width, all of them: a place of the largest is 0.17 mm, and no far shoot's
+     * place covers two screen dots at any view of a picture up to 2160 rows (the widest 1.23).
+     * The sizes that stood are the sizes that stand, to the byte, each `sizes` places lower in the row of sizes:
+     * a shoot whose place took half a screen dot or less reads the very places it read. No shoot changes its
+     * make, so no triangle and no draw call is added; the two pictures hold 5.0 megabytes more (2,621,440 bytes
+     * each), and the tracing of them is paid once where the fir is built.
+     */
+    fineCard: { sizes: 2 },
+    /**
      * The far shoot's stroke as a share of the picture (the look word `bold`, a trial and off: decision (548),
      * points 5 and 6). It works only with the word `comb` on.
      * MEASURED in the fir's green alone (lamps, balls and beads masked), light and dark by scale over the mean:
@@ -1527,6 +1547,19 @@ export const lookSettings = {
      * none. The picture's tone is read already: no texture read, uniform, triangle or draw call more.
      */
     tipsTrial: { soft: 0.35, gain: 3, tone: 5, mid: 1.4 },
+    /**
+     * The look word `nearlamp` (a trial and off, not under all: decision (614), point 5): a lamp's light on the
+     * near needles, the thin make, where a pale lime wash stood round each lamp at a nearer view (ratio 2 of
+     * the first view; none of the near needles is drawn at ratio 1). With the word, on the thin make alone:
+     * a lamp's near light falls to half at `soft` of the pool's soft distance and stands `gain` times as strong
+     * at the glass, and a needle takes it by how far along itself the place lies over `tip`, raised to
+     * `tipPower` (the tips much, the feet little; the wood takes it whole); the lamp's mirror on those needles
+     * is `mirror` of itself and paled by `pale` in place of the word glint's own share (0: the lamp's own
+     * colour, a warm point, not a white dot); and the wide light of all the lamps together is `wide` of itself
+     * there, where the near light is drawn (Medium and High). Numbers alone: no triangle, draw call, uniform
+     * or texture read more.
+     */
+    nearTrial: { soft: 0.25, gain: 1.2, tip: 0.6, tipPower: 2, mirror: 0.6, pale: 0, wide: 0.25 },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },
@@ -1593,6 +1626,26 @@ export const lookSettings = {
     fullAbovePx: 10.7,
     midAbovePx: 4.0,
     cardBelowPx: 1.48,
+    /**
+     * The first view's patch (the look word `thinfrom`: decisions (629), point 4 (a), and (630), point 3 (c); kept
+     * under the word all by decision (635), point 6 (b)). At the first view of a picture 2160 rows high a needle is 1.38 to 1.82 screen dots wide: 16,801
+     * of the fir's 23,015 shoots ask thin needles by cardBelowPx, the caps give them to the nearest 570, and those
+     * stand as a patch of another make among 22,445 far cards. With the word a shoot is thin needles only where a
+     * needle is `px` screen dots wide or more: at that first view every shoot is a far card, as at 900 and 1,800
+     * rows. From nearer the makes hand over as they do, the nearest first against the same caps.
+     */
+    thinFrom: { px: 1.9 },
+    /**
+     * The wood from near (the look word `finewood`, a trial and off: decisions (629), point 4 (c), and (630),
+     * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each
+     * cell dark or not: at the nearest view of a picture 2160 rows high a cell is 6.9 to 12.4 screen dots round the
+     * stem. A limb's bark has its finest grain at 420 cells a metre: 5 to 25 screen dots a cell there. With the
+     * word a grid `times` finer stands under each: fainter scars on the fir's stems (`scar` of a scar's darkness),
+     * and a finer grain in the bark (`grain`, where the fine grain has 0.35). The finer grid is drawn only where
+     * one of its cells is wide enough to be seen: nothing of it under `least` screen dots a cell, whole from twice
+     * that. So a far limb and a far stem are as they were, and nothing glitters as the picture moves.
+     */
+    fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35 },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
