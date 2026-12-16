@@ -175,7 +175,9 @@ largest piece stands at the bar (45), not under it.
 
 ## Drawing 3 of three, the last (Decision (595) 3), Tuesday Dec 15
 
-Not riding the cut of Dec 16. Drawing 2's softness failed by the lead's eye: soft blots where the approved has
+Written as not riding the cut of Dec 16. Drawing 3 itself rode no cut: the ruling below set its one number back.
+What was kept of it, a bar in the test, rode Wednesday's cut with drawing 2 (main at 2c9d10cf).
+Drawing 2's softness failed by the lead's eye: soft blots where the approved has
 small hard points and pale ash between. The order: the lump's own share of its level up from 0.1 toward 0.25, the
 step held under 0.50; the frame time of the new noise measured; Medium, Low and the first view opened.
 
