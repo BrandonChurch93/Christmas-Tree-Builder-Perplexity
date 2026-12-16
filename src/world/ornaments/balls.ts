@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { ballGleamOn, flakeHueOn, flakeValueOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { ballGleamOn, capCureOn, capCures, flakeHueOn, flakeValueOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -400,7 +400,24 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn());
+}
+
+/** Which of the cap's cures the glass's text carries: the crown's dark and the loop's grey, each under its word. */
+export function capCuresDrawn(): { crown: boolean; loop: boolean } {
+  return { crown: capCureOn('capcrown'), loop: capCureOn('caploop') };
+}
+
+/** What the cap's cures hand to the glass: nothing with no word on; the crown's share of the pool is uMatte's. */
+export function capCureUniforms(): Record<string, { value: THREE.Vector2 }> {
+  const on = capCuresDrawn();
+  if (!on.crown && !on.loop) return {};
+  return { uCapCure: { value: new THREE.Vector2(on.crown ? capCures.crownDark : 0, on.loop ? capCures.loop.grey : 0) } };
+}
+
+/** The crown's share of the bulbs' pool on a ball with its own picture: brass.ownPool, or the cure's under its word (capfir). */
+export function crownPool(): number {
+  return capCureOn('capfir') ? capCures.firPool : ornamentSettings.brass.ownPool;
 }
 
 /** Where the glass's corners are put, as text: what the tests hold the shapes' sums against. */
@@ -780,7 +797,7 @@ void main() {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }): string => /* glsl */ `
 uniform samplerCube tRoom;
 uniform float uOwn;
 uniform mat4 uToBox;
@@ -850,7 +867,8 @@ uniform vec4 uBrassIs;
 uniform vec4 uTabs;     // the crown's tabs: how many round, the height of their tips, the height their slits end at, the height over which a tab narrows to its point
 uniform vec4 uTabsIs;   // a slit's half width, a point's half width, how flat a tab lies, what a cut narrower than a pixel takes
 uniform vec4 uPress;    // the pressing of a tab: how far its bosses turn the sheet, what the field loses, how far the grain turns it, pebbles to the radius
-uniform float uLoopKeeps; // what the crown's loop keeps of the brass
+uniform float uLoopKeeps; // what the crown's loop keeps of the brass${cures.crown || cures.loop ? `
+uniform vec2 uCapCure; // the cap's cures, each under its word: the dark of the crown's field, the grey of its wire` : ''}
 uniform vec4 uDull;
 uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
 uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
@@ -1603,7 +1621,9 @@ void main() {
     vec4 dull = cup ? vec4(uCupIs.y, uCupIs.z, uDull.z, uCupIs.w) : uDull;
     float rough = sheet ? (cup ? uCupIs.x : uBrassIs.x) : (steel ? uSteel.a : uBrassIs.y);
     float up = n.y;
-    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal *= uLoopKeeps;
+    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal *= uLoopKeeps;${cures.loop ? `
+    // Under its word the crown's wire is turned toward its own grey (O1's wire is the greyer).
+    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal = mix(metal, vec3(dot(metal, vec3(0.2126, 0.7152, 0.0722))), uCapCure.y);` : ''}
     if (sheet) {
       float mark = sin(vField.y * uBrassIs.z + 3.0 * sin(atan(vField.z, vField.x) * 5.0 + vWhat.y));
       n = normalize(n + vec3(0.0, uBrassIs.w * mark, 0.0));
@@ -1649,7 +1669,10 @@ void main() {
       n = normalize(n - tab * fine * uPress.x * (slope.x * along + slope.y * upright));
       // The field holds the dark and the bosses' tops are rubbed bright; 0.94 of a tab is field, and the mean is
       // kept, so that a cap too far for its pressing to be drawn is of the sheet's own colour.
-      pressed *= mix(1.0, (1.0 - uPress.y * (1.0 - h0)) / (1.0 - uPress.y * 0.94), tab * fine);
+      pressed *= mix(1.0, (1.0 - uPress.y * (1.0 - h0)) / (1.0 - uPress.y * 0.94), tab * fine);${cures.crown ? `
+      // Under its word the field between the bosses holds a dark of its own (O1's patina in the pressed places);
+      // the bosses' tops keep their light, and it dies out with the pressing.
+      pressed *= 1.0 - uCapCure.x * (1.0 - h0) * tab * fine;` : ''}
     }
     if (sheet && !cup) {
       // The die's pebbling, all over the crown.
@@ -1971,7 +1994,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
     uCup: { value: new THREE.Vector3(...brass.cup.colour) },
     uCupIs: { value: new THREE.Vector4(brass.cup.rough, brass.cup.soft, brass.cup.patina, brass.cup.softKeeps) },
-    uMatte: { value: new THREE.Vector3(sin((brass.lean * Math.PI) / 180), cos((brass.lean * Math.PI) / 180), brass.ownPool) },
+    uMatte: { value: new THREE.Vector3(sin((brass.lean * Math.PI) / 180), cos((brass.lean * Math.PI) / 180), crownPool()) },
+    ...capCureUniforms(),
     uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
     uScratchIs: { value: new THREE.Vector4(S.cap.cup.foot - S.cap.cup.under, S.cap.cup.tall - S.cap.cup.turn, brass.cup.reach[0], brass.cup.reach[1]) },
     uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },
@@ -1993,7 +2017,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row);
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);

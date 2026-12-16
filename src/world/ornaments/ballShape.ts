@@ -7,7 +7,7 @@
 // cap * capRadius. The hook is told along its own line, so that one shape reaches a stem at any height (see
 // hookShape).
 import { cos, sin } from '../../core/exact';
-import { ornamentSettings } from './ornamentSettings';
+import { capCureOn, capCures, ornamentSettings } from './ornamentSettings';
 
 /** What a corner is made of: the glass, the pressed brass sheet, or wire. */
 export const MAT_GLASS = 0;
@@ -239,14 +239,14 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
   {
     const [steps, sides] = L.loop;
     const O = S.loop;
-    const rowsOf = (over: number, wire: number): (readonly [number, number, number])[][] => {
+    const rowsOf = (over: number, wire: number, ring: number = O.ring): (readonly [number, number, number])[][] => {
       const rows: (readonly [number, number, number])[][] = [];
       for (let i = 0; i < steps; i += 1) {
         const a = (TAU * i) / steps;
         const [ca, sa] = [cos(a), sin(a)];
         rows.push(Array.from({ length: sides }, (_, k) => {
           const b = (TAU * k) / sides;
-          const out = O.ring + wire * cos(b);
+          const out = ring + wire * cos(b);
           return [out * ca, C.tall + over + out * sa, wire * sin(b)] as const;
         }));
       }
@@ -254,7 +254,9 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
       return rows;
     };
     const base = mesh.count;
-    skin(mesh, rowsOf(O.over, O.wire), MAT_WIRE, inCap);
+    // Under its word (caploop) the crown's ring is a little wider and its middle as much lower: its top stays.
+    const cure = capCureOn('caploop') ? capCures.loop : null;
+    skin(mesh, cure ? rowsOf(cure.over, O.wire, cure.ring) : rowsOf(O.over, O.wire), MAT_WIRE, inCap);
     const other = new Mesh();
     skin(other, rowsOf(C.cup.loop.over, C.cup.loop.wire), MAT_WIRE, inCap);
     mesh.plainFrom(base, other);

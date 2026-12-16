@@ -127,6 +127,50 @@ export function flakeValueOn(): boolean {
   return flakeValueFromAddress(lookSearch());
 }
 
+// The cap's three cures have a word each (decision (745), point 5, of Dec 16), and each is OFF unless the search
+// the page reads its look from names it: capfir (the crown's share of the bulbs' pool on a ball with its own
+// picture, raised), capcrown (a dark in the crown's pressed places) and caploop (the crown's ring a little wider,
+// its top where it was, and its wire greyer). The numbers are `capCures` below. No word named: the glass's text,
+// what is handed to it and the shapes are the ones before the cures, to the byte (tests/world-cap-cures.test.ts).
+// A test or a tool sets one by setCapCure; null hands the choice back. The words are read when the glass's
+// drawing and its shapes are made.
+export const CAP_CURES = ['capfir', 'capcrown', 'caploop'] as const;
+export type CapCure = (typeof CAP_CURES)[number];
+const capCureAsked: Record<CapCure, boolean | null> = { capfir: null, capcrown: null, caploop: null };
+
+/** Switches one of the cap's cures on or off by hand; null hands the choice back to the search the page reads its look from. */
+export function setCapCure(cure: CapCure, on: boolean | null): void {
+  capCureAsked[cure] = on;
+}
+
+/** Whether an address asks for one of the cap's cures: only one whose look word names it; all does not. */
+export function capCureFromAddress(cure: CapCure, search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes(cure);
+}
+
+/** True while one of the cap's cures is drawn. */
+export function capCureOn(cure: CapCure): boolean {
+  const asked = capCureAsked[cure];
+  if (asked !== null) return asked;
+  return capCureFromAddress(cure, lookSearch());
+}
+
+/**
+ * The cap's three cures, each drawn only under its word (above). firPool: what stands for brass.ownPool, the
+ * crown's share of the bulbs' pool on a ball with its own picture. crownDark: how much of the light the field
+ * between the crown's bosses loses, the bosses' tops keeping theirs; it dies out with the pressing where a cap is
+ * too far for it to be drawn. loop: the crown's ring and its middle's height, which together are what they were
+ * (0.784 of the cap's radius), so the loop's top and the hook's foot stay; O1's ring is 0.49 of the cap's radius
+ * to its outer edge (MEASURED on the tiles, Dec 16), this one 0.49 where it was 0.468. grey: how far the crown's
+ * wire is turned from the brass toward its own grey.
+ */
+export const capCures = {
+  firPool: 0.6,
+  crownDark: 0.35,
+  loop: { ring: 0.462, over: 0.322, grey: 0.3 }
+} as const;
+
 export const ornamentSettings = {
   /**
    * What is built today, one list for the fir and the door (the lead's ruling of 10:30 AM MT, Dec 13): each row a
