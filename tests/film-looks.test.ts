@@ -44,9 +44,11 @@ describe('the light cues, read from the timeline', () => {
     const ids = (code: string, read: (frame: number) => string | null): (string | null)[] => shot(code).cues.map((c) => read(c.frame + 14));
     expect(ids('S04', (f) => lookAt(f).bulb)).toEqual(['micro', 'c9', 'globe', 'bubble']);
     expect(ids('S05', (f) => lookAt(f).strands[0]!.colour)).toEqual(['warm', 'cool', 'multi', 'candy']);
-    expect(ids('S13', (f) => lookAt(f).theme)).toEqual(['classic', 'white', 'rustic', 'retro']);
-    expect(ids('S14', (f) => lookAt(f).species).slice(0, 4)).toEqual(['fraser', 'noble', 'spruce', 'aluminum']);
-    expect(ids('S18', (f) => lookAt(f).snow)).toEqual(['none', 'light', 'heavy', 'heavy']);
+    // The light show (S13 to S18): the colour set and the motion each cue names, whole from 9 frames in.
+    expect(ids('S13', (f) => lookAt(f).strands[0]!.colour)).toEqual(['multi', 'candy', 'frost', 'cool']);
+    expect(ids('S13', (f) => lookAt(f).motion)).toEqual(['twinkle', 'chase', 'fade', 'twinkle']);
+    expect(ids('S18', (f) => lookAt(f).strands[0]!.colour)).toEqual(['multi', 'frost', 'custom', 'warm']);
+    expect(ids('S18', (f) => lookAt(f).motion)).toEqual(['twinkle', 'fade', 'chase', 'steady']);
   });
 
   it('race a new colour up the string from the bottom, the old one still lit above it', () => {
@@ -132,24 +134,24 @@ describe('the interface cues, read from the timeline', () => {
     const steps = (code: string) => filmInterfaceAt(tl, (shot(code).startFrame + 1) / fps, cat)!.step;
     expect(steps('S05')).toBe('Lights');
     expect(steps('S07')).toBe('Ornaments');
-    expect(steps('S13')).toBe('Themes');
-    expect(steps('S14')).toBe('Tree');
+    // The light show has no interface.
+    expect(filmInterfaceAt(tl, (shot('S13').startFrame + 1) / fps, cat)).toBeNull();
   });
 
   it('pick one choice a cue, flip Lights Out in S19 and press the camera button on the photo landmark', () => {
-    const s13 = shot('S13');
-    expect(s13.cues.map((c) => filmInterfaceAt(tl, (c.frame + 2) / fps, cat)!.picked!.id)).toEqual(['classic', 'white', 'rustic', 'retro']);
+    const s05 = shot('S05');
+    expect(s05.cues.map((c) => filmInterfaceAt(tl, (c.frame + 2) / fps, cat)!.picked!.id)).toEqual(['warm', 'cool', 'multi', 'candy']);
     expect(filmInterfaceAt(tl, marks.lightsOutFrame / fps, cat)!.lightsOut).toBe(true);
     expect(filmInterfaceAt(tl, (marks.photoSnapFrame - 1) / fps, cat)!.photo).toBe(false);
     expect(filmInterfaceAt(tl, marks.photoSnapFrame / fps, cat)!.photo).toBe(true);
   });
 
   it('carry the id of the pick before the newest, for the card that is left (row 79)', () => {
-    // S13 picks Classic, Winter White, Rustic, Retro in that order (the line above): each one leaves the one before it.
-    const s13 = shot('S13');
-    expect(s13.cues.map((c) => filmInterfaceAt(tl, (c.frame + 2) / fps, cat)!.pickedBefore)).toEqual([null, 'classic', 'white', 'rustic']);
+    // S05 picks Warm White, Cool White, Multicolor, Candy Cane in that order (the line above): each one leaves the one before it.
+    const s05 = shot('S05');
+    expect(s05.cues.map((c) => filmInterfaceAt(tl, (c.frame + 2) / fps, cat)!.pickedBefore)).toEqual([null, 'warm', 'cool', 'multi']);
     // Nothing is left before the shot's first pick, nor on it.
-    expect(filmInterfaceAt(tl, s13.startFrame / fps, cat)!.pickedBefore).toBeNull();
+    expect(filmInterfaceAt(tl, s05.startFrame / fps, cat)!.pickedBefore).toBeNull();
     // In every interface shot the id carried is the one the cue before picked, to the frame the newest cue falls on.
     for (const s of tl.shots.filter((x) => x.kind === 'interface')) {
       s.cues.forEach((cue, i) => {
@@ -158,10 +160,5 @@ describe('the interface cues, read from the timeline', () => {
         expect(filmInterfaceAt(tl, cue.frame / fps, cat)!.pickedBefore, `${s.code} cue ${i}`).toBe(before);
       });
     }
-    // S14's last cue names no card (the whoosh): the pick before it is the last tree named, Aluminum 1965, the catalogue's aluminum.
-    const s14 = shot('S14');
-    const last = s14.cues[s14.cues.length - 1]!;
-    expect(filmInterfaceAt(tl, last.frame / fps, cat)!.picked!.id).toBeNull();
-    expect(filmInterfaceAt(tl, last.frame / fps, cat)!.pickedBefore).toBe('aluminum');
   });
 });

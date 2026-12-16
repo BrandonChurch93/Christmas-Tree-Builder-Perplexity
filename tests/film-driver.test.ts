@@ -580,9 +580,10 @@ describe('the film on the scene', () => {
     const s17 = shot('S17');
     const fr = driver(s17.startFrame / fps);
     const end = inWorld(roomPlan('living'), [0, 0, ROOM_SIZE.depth]);
-    const at = placeInFilmFrame(fr.camera, 16 / 9, [end[0], fr.camera.position[1], end[2]])!;
-    // The front end of the left wall stands at the left edge of the frame, or outside it.
-    expect(at.x).toBeLessThanOrEqual(1e-6);
+    const at = placeInFilmFrame(fr.camera, 16 / 9, [end[0], fr.camera.position[1], end[2]]);
+    // The front end of the left wall stands at the left edge of the frame, or outside it, or behind the lens, as
+    // it does from the low orbit of the light show: then the wall itself is all the frame's left can meet.
+    if (at) expect(at.x).toBeLessThanOrEqual(1e-6);
 
     // The whip still lands on the framing of the shot inside its first beat.
     const landed = driver(s17.startFrame / fps + 60 / config.film.bpm);
