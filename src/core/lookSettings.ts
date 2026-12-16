@@ -81,8 +81,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * stand with their numbers there. `finecard` changes no shoot's make: no triangle and no draw call is added, and
  * the fir's two pictures hold 5.0 megabytes more at every level. `thinfrom` takes thin needles from the first
  * view's nearest shoots and gives them far cards: triangles and draw calls go down there, none is added anywhere.
+ * The twenty-sixth, by decisions (670), point 2, and (675): `lit`, the tree's light (lookSettings.lights.litTrial):
+ * the far light's share on a needle 1.15 and a lamp's near light on the tips beside it at gain 4, the lamp's own
+ * dimming as it stands. Its lines stand with its numbers there. Low does not move by a pixel: no place reads a
+ * lamp of its own there. At Medium and High no triangle, no draw call, no uniform and no texture read is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -850,9 +854,7 @@ export const lookSettings = {
     fullerTrial: { swell: 3.5 },
     /**
      * The tree's light (the look word `lit`, a trial of decision (659), point 9: off, and not under the word all).
-     * Three numbers, read only with the word. `dim` stands in place of lampTrial.dim: how far a lamp deep in the
-     * crown is dimmed and between which two places over the crown's reach (the lamps of the crown's upper half
-     * sit deeper than the lower boughs', so fewer of them counted as lamps). `far` multiplies the share of the
+     * Two numbers, read only with the word (a third, the lamp's dimming, is out of it: see the last lines). `far` multiplies the share of the
      * far light a needle takes (warmTrial.far), the fir's own light between the lamps. `gain` stands in place of
      * tipsTrial.gain, the strength of a lamp's near light on the tips beside it. No lamp is drawn larger: the
      * glass's size, its deep share of it and the light round it are as they were. At the level whose places read
@@ -869,8 +871,25 @@ export const lookSettings = {
      * the mean 73.5 to 76.8); the phone at Low is the same file with the word. At the 4K window (a box found, not
      * kept): 730 to 794, 165 to 180, a lamp's width 8.2 to 8.2 and its broad end 10.8 to 11.1, the mean 73.8 to
      * 77.1. The live page at 4K, the first view: 126 draw calls of 260 and 388,185 triangles, the same with the word.
+     * THE DIM IS OUT OF THE WORD (decisions (662), (663), (667), point 3, and (670), point 2). All the numbers
+     * above were read with a third number, `dim` (0.85, 0.7, 1.0, in place of lampTrial.dim): by the same lamps
+     * matched it made the lamps' burnt middles broader (the first view +0.21 px in the mean, the 6 ft fir +0.65
+     * with 41 lamps of 123 a dot or more broader), and so did a deep share of 0.72 and of 0.6 and the places half
+     * way (0.78, 1.06: +0.20 and +0.74): the dim's two places lift the lamps between deep and out. With the
+     * lamp's own dim whole and the far share and the gain alone (one sitting, 16 December): the first view lit
+     * points 641 to 719, lamps 162 to 168, the mean 74.2 to 77.2, black 3.3 to 2.4, the same lamps' burnt
+     * middles +0.02 px and none of 157 a dot broader; the 6 ft fir 493 to 552, 129 to 127, 74.6 to 77.3, 4.9 to
+     * 3.8, +0.00 px and none of 125. The four lamps the count lets go at the 6 ft fir have the same light as
+     * before: the needles round them are lighter, and the rule of a lit point (70 over its ground) lets them go.
+     * KEPT UNDER THE WORD ALL (decision (675)), after the three states at the same numbers (800 bulbs, today to
+     * lit): the turn of 0.2 degrees 654 to 714 and 170 to 169, the same lamps +0.02 px, the small points gone at
+     * the next frame 3.71 to 3.47 in 100; Cool White 739 to 791, 174 to 182, the mean 85.1 to 89.0, black 1.1 to
+     * 0.8, +0.05 px; the room's lights out 648 to 726, 170 to 173, 65.5 to 68.8, 5.3 to 4.1, +0.02 px; draw
+     * calls and triangles the same in every pair. The lead's reading of the lamps' count for this word: no
+     * matched lamp loses its own light, and the count is not under today's by more than today's own wander over
+     * the turn (162, 163, 170).
      */
-    litTrial: { dim: [0.85, 0.7, 1.0] as readonly [number, number, number], far: 1.15, gain: 4 },
+    litTrial: { far: 1.15, gain: 4 },
     /**
      * The lamp on a small picture at the level whose places read no lamp of their own (Low; the look word `phone`,
      * decision (492); under the word all as its twentieth by decision (506), point 3). A far lamp is sized in pixels: grown to `bulb.leastPixels`
