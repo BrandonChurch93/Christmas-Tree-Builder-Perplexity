@@ -17,7 +17,7 @@
 //                 phonebreath2, phonebreath3: the phone two and three breaths in
 //                 4kbreath: the 4K window's breath (0.00075, the desk's breath in dots)
 //         4kstill2, 4kstill4  as 4k, a still of 2 and of 4 samples (every other view: one sample)
-//         4kbetween  as 4k, half way in
+//         4kbetween  as 4k, half way in; 4knear: as 4k, at the nearest view
 //   LOOK  the look words with a plus between them: all, all+lit
 //   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
 //
@@ -66,6 +66,8 @@ const VIEWS = {
   '4kstill4': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, samples: 4 },
   // The wood at a 4K window (decision (670), point 3): as 4k, half way in.
   '4kbetween': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.5 },
+  // The fir from near at a 4K window (decision (727), point 5): as 4k, at the nearest view.
+  '4knear': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 1 },
 };
 const LIMIT = 225;
 const END = 236;

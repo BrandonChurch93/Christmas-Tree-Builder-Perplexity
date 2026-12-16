@@ -1303,6 +1303,7 @@ export function thinStudyOf(fir: boolean, detail: number, rows: number): ThinStu
   const S = F.thinStudy;
   if (lookOn('thinfront')) return rows >= S.rows ? { from: 0, most: S.most, crown: S.crown } : null;
   if (lookOn('thinall')) return { from: F.cardBelowPx, most: S.most, crown: null };
+  if (lookOn('needlesfar')) return rows >= F.needlesFar.rows ? { from: 0, most: F.needlesFar.most, crown: null } : null;
   return null;
 }
 
@@ -2128,7 +2129,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   let perTwigBody = 0;
   // The study of real needles on a large picture: the fir's thin twigs carry the study's body, drawn only where the
   // study stands (thinStudyOf). Without one of its words no model has it.
-  const thinBody = crown && (lookOn('thinfront') || lookOn('thinall')) ? F.thinStudy.body : undefined;
+  const thinBody = !crown ? undefined : lookOn('thinfront') || lookOn('thinall') ? F.thinStudy.body : lookOn('needlesfar') ? F.needlesFar.body : undefined;
   // Needles are drawn before cards, nearest make first, so a card behind needles costs little.
   const order: readonly (0 | 1 | 2 | 3)[] = [LEVEL_FULL, LEVEL_MID, LEVEL_THIN, LEVEL_CARD];
   const placeOf = [0, 1, 3, 2];
