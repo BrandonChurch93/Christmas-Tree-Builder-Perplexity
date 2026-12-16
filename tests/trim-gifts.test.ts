@@ -294,6 +294,10 @@ describe('the ribbon of the gifts', () => {
     expect([R.body, R.wide, R.camber]).toEqual([0.6, 1.5, 0.5]);
     expect(material.uniforms.uSatinCamber!.value).toBe(R.camber);
     expect(material.fragmentShader).toContain('uSatinCamber * clamp(vBand.x / vBand.z, -1.0, 1.0)) * aside');
+    // The streaks are told by the place across and along the band alone. Told by the band's width too, they broke
+    // into dots where a bow's loop widens from its knot.
+    expect(material.fragmentShader).toContain('noise2(vec2(vBand.x / uSatinLie.z, vBand.y / uSatinLie.w))');
+    expect(material.fragmentShader).not.toContain('9173');
     material.dispose();
     light.dispose();
   });

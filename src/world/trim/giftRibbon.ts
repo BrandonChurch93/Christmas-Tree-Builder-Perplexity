@@ -162,8 +162,9 @@ void main() {
   vec3 thread = normalize(vThread);
   vec3 view = normalize(cameraPosition - vWorld);
   // Satin does not lie dead flat: it lies in soft streaks along its threads, its face turned a little aside in
-  // each, so its sheen stands in bands along the ribbon (S1e, B1). Each ribbon has its own, by its width.
-  float streak = noise2(vec2(vBand.x / uSatinLie.z + vBand.z * 9173.0, vBand.y / uSatinLie.w)) - 0.5;
+  // each, so its sheen stands in bands along the ribbon (S1e, B1). The streaks are told by the place across and
+  // along the band alone: told by its width too, they broke into dots where a bow's loop widens from its knot.
+  float streak = noise2(vec2(vBand.x / uSatinLie.z, vBand.y / uSatinLie.w)) - 0.5;
   // Nor does a drawn band lie flat across: it stands a little round from edge to edge, so its light and its sheen
   // change across it and a soft light runs along its length (decision (838), point 4).
   vec3 aside = normalize(cross(n, thread));

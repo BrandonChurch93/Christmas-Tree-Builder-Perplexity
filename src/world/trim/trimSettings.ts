@@ -362,7 +362,9 @@ export const trimSettings = {
    * as a share of the ribbon's width.
    * broad: the broad bow, the bow of every page (bowsBroad above): the two long loops alone. full: how
    * much wider than the ribbon a loop lies open, where the box's top leaves it the room; long: the most a loop is
-   * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; roll: the
+   * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; rise: how
+   * far a loop's far end stands up over `rise`, as a share of its length (decision (838), point 4: the loops stand
+   * up from the knot, long 2.4, tall 1.3 and rise 0.16 where 2, 1.1 and none stood); roll: the
    * share of a loop's roll it keeps; cup: how far a loop's two edges are tucked in toward its inside, as a share
    * of half its width, and gap: the most of it, as a share of the room between its upper and lower run. tailFull:
    * in place of `tailFull`; tailCup: how far a tail's edges stand up, as a share of half its width; knotCup: how
@@ -483,8 +485,9 @@ export const trimSettings = {
       knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
       broad: {
         full: 1.9,
-        long: 2,
-        tall: 1.1,
+        long: 2.4,
+        tall: 1.3,
+        rise: 0.16,
         roll: 0.5,
         cup: 0.35,
         gap: 0.4,

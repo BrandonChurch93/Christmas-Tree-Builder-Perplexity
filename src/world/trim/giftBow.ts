@@ -176,7 +176,7 @@ export function bowShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0):
       const wideHere = full * (pinch + (1 - pinch) * Math.min(1, 2.2 * open));
       // The band is flat at the knot and rolls on its way out; it is lifted by what its lower edge would drop.
       const roll = rolled * open;
-      const y = from + rise * out + up + wideHere * Math.abs(exact.sin(roll));
+      const y = from + (rise + (broad ? broad.rise : 0)) * out + up + wideHere * Math.abs(exact.sin(roll));
       // A broad loop's lower run lies on the paper, not in it.
       return { out, y: broad ? Math.max(y, top) : y, wideHere, roll };
     };

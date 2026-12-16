@@ -112,6 +112,23 @@ describe('the broad bow', () => {
     }
   });
 
+  it('stands up from its knot: longer, taller loops whose far ends rise (decision (838), point 4)', () => {
+    expect([B.broad.long, B.broad.tall, B.broad.rise]).toEqual([2.4, 1.3, 0.16]);
+    setBowsBroad(true);
+    // How high each gift's bow stands over its box, in widths of its own ribbon, at the nearest shape.
+    const stands = gifts.map((g, i) => {
+      const s = bowShape(g, i, 0, foot);
+      let highest = 0;
+      for (let c = 0; c < s.positions.length / 3; c += 1) highest = Math.max(highest, s.positions[c * 3 + 1]! - g.height);
+      return Math.round((100 * highest) / ribbonWidth(g, i)) / 100;
+    });
+    // Read once: 1.82, 1.35, 1.84, 1.57, 1.85 and three more. The tallest stands over 1.8 widths of its ribbon
+    // and none lies lower than 1.1.
+    expect(stands.length).toBe(8);
+    expect(Math.max(...stands)).toBeGreaterThan(1.8);
+    expect(Math.min(...stands)).toBeGreaterThan(1.1);
+  });
+
   it('is broader than the bow of today, and as broad as its rule says on a box with the room', () => {
     const widest = (level: 0 | 1 | 2, g: (typeof gifts)[number], i: number): number => {
       const s = bowShape(g, i, level, foot);
