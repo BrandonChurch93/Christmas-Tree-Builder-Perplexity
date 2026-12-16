@@ -785,6 +785,10 @@ export const roomSettings = {
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
+      /** The side of the light sheets read at low, in pixels: 512 reads the smaller copy of the set in hand
+       * (pack_light.py with twice the shrink: the same bake, the same layout, a quarter of the memory), 0 reads the
+       * full sheets at every level. High and medium, and so the film, read the full sheets always. Decision (826). */
+      sheetAtLow: 512 as 0 | 512,
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },

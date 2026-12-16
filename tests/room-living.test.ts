@@ -2387,8 +2387,11 @@ describe('the room turned about the trunk', () => {
       });
       // The loader is asked for the four sheets first, as the room is built, then for the two files of the stone's
       // material, the two of the boards', the rug's one, the leather's two, the heap's bark's two, its sawn end's one and the spines' one at the end of the task that built it (so a scene may tell the level first; see setQuality below).
+      // Since Decision (826) the four sheets are asked for there too and no longer as the room is built: the level
+      // says which set of sheets is read. The count of what is on its way stands from the building on.
       const early = buildLivingRoom(roomPlan('living'));
-      expect(late.length).toBe(4);
+      expect(late.length).toBe(0);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(4);
       await Promise.resolve();
       expect(late.length).toBe(15);
       late[0]!.come();
@@ -2466,6 +2469,12 @@ describe('the room turned about the trunk', () => {
     quiet.dispose();
     expect(roomSettings.living.materialSets).toEqual({ high: 1024, medium: 512, low: 512 });
     const page = globalThis as { __CTB_ROOM_LIGHT?: { pending: number }; __CTB_ROOM_UNIFORMS?: unknown };
+    // The materials' sets alone: the smaller light sheets of low (Decision (826)) are set off for this test's
+    // length, so a change of level asks for the materials' files and no sheet. The sheets' own swaps are told in
+    // tests/room-light-small.test.ts.
+    const sheetsSet = roomSettings.living.baked as { sheetAtLow: number };
+    const sheetsWas = sheetsSet.sheetAtLow;
+    sheetsSet.sheetAtLow = 0;
     // A page whose loader answers only when the test says so, so the order of things can be told.
     const asked: string[] = [];
     const late = new Map<string, { sheet: THREE.Texture; come: () => void; fail: () => void; gone: boolean }[]>();
@@ -2638,6 +2647,7 @@ describe('the room turned about the trunk', () => {
       expect(onTheWay.every((e) => e.gone)).toBe(true);
       expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
     } finally {
+      sheetsSet.sheetAtLow = sheetsWas;
       vi.useRealTimers();
       load.mockRestore();
       vi.unstubAllGlobals();

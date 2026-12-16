@@ -19,6 +19,8 @@ import { layKerbStones } from './kerb';
 import { DRAPE_REGION, lightKey, lightSheet, type LightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_TREE_ROUND } from './livingLight';
 import { LIVING_LIGHT_NEAR, LIVING_LIGHT_NEAR_KEY, LIVING_TREE_ROUND_NEAR } from './livingLightNear';
+import { LIVING_LIGHT_SMALL, LIVING_LIGHT_SMALL_SIZE } from './livingLightSmall';
+import { LIVING_LIGHT_NEARSMALL, LIVING_LIGHT_NEARSMALL_SIZE } from './livingLightNearSmall';
 import { lampsRule, ownProgram, roomPrograms, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
@@ -2555,6 +2557,8 @@ export function drapeRoundShare(): number {
   const round = roomSettings.living.windowNearer.on ? LIVING_TREE_ROUND_NEAR : LIVING_TREE_ROUND;
   return round['drape 2 face'] / round['drape 1 face'];
 }
+/** The four files of one set of light sheets, and the light a full texel of each stands for. */
+export type SheetFiles = Record<'fire' | 'tree' | 'lamps' | 'window', { readonly file: string; readonly range: number }>;
 /** The baked light the room reads: where each piece lies on the sheet, whether the sheets were baked from this very
  * room, and the four files. The first set is the plan of the rule's (livingLight.ts). With the window drawn nearer
  * the tree (windowNearer) it is the second set's, baked of the room as drawn then, the window moved and both drapes
@@ -2566,6 +2570,15 @@ export function bakedLight(ruled: RoomPlan): { sheet: LightSheet; fits: boolean;
   const c = clothDrawn(roomSettings.living.curtain, near);
   const broad = broadDrawn(roomSettings.living.curtain.broad, near);
   return { sheet: lightSheet(drawn, c, broad), fits: lightKey(drawn, c, broad) === LIVING_LIGHT_NEAR_KEY, files: LIVING_LIGHT_NEAR };
+}
+/** The smaller copy of the set the room reads (bakedLight), which it reads at low: the same bake packed at half the
+ * side (livingLightSmall.ts for the first set, livingLightNearSmall.ts for the second), its layout the full set's
+ * and its ranges its own. Null where the settings name no smaller side (baked.sheetAtLow 0), or another than the
+ * copy's: the full sheets are read at every level then. */
+export function bakedLightSmall(): SheetFiles | null {
+  const atLow = roomSettings.living.baked.sheetAtLow as number;
+  if (!roomSettings.living.windowNearer.on) return atLow === LIVING_LIGHT_SMALL_SIZE ? LIVING_LIGHT_SMALL : null;
+  return atLow === LIVING_LIGHT_NEARSMALL_SIZE ? LIVING_LIGHT_NEARSMALL : null;
 }
 /** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
  * the middle between the two drapes along it (the first drape's three places before it, the second's past it), and
@@ -3087,6 +3100,17 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // The count of the room's loads, told to the page (ROOM_LOADING_EVENT): the sheets here and the materials'
   // files as they are first asked for, below. A file asked for later, on a change of level, is not in it.
   const loads = roomLoads();
+  // Which set of sheets the room reads: the smaller copy at low, where there is one (bakedLight), else the full
+  // set. The ranges go with the set in hand. Decision (826): at low the sheets are a quarter of the memory.
+  interface SheetsTurn { files: SheetFiles; dropped: boolean; done: () => void; wait: Promise<void>; waits: (() => void)[] }
+  const sheetRange = { value: new THREE.Vector4(bakedSet.files.fire.range, bakedSet.files.tree.range, bakedSet.files.lamps.range, bakedSet.files.window.range) };
+  const smallSet = bakedLightSmall();
+  const sheetsFor = (): SheetFiles => (quality === 'low' && smallSet ? smallSet : bakedSet.files);
+  let sheetsInHand: SheetFiles | null = null;
+  let sheetsFailed: SheetFiles | null = null;
+  let sheetsComing: SheetsTurn | null = null;
+  let askSheets: () => void = () => {};
+  let swapSheets: () => Promise<void> = () => Promise.resolve();
   let lightReady: Promise<RoomLight> = Promise.resolve(NO_ROOM_LIGHT);
   if (typeof document !== 'undefined' && bakedSet.fits) {
     lightReady = new Promise<RoomLight>((done) => { lightSettled = done; });
@@ -3096,40 +3120,136 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       else word.failed += 1;
       if (word.came + word.failed === word.asked) lightSettled(Object.freeze({ ...word }));
     };
-    lightGone = (): void => {
-      for (const endWait of fileWaits) endWait();
-      if (word.came + word.failed === word.asked) return;
-      word.failed = word.asked - word.came;
-      lightSettled(Object.freeze({ ...word }));
-    };
+    const NAMES = ['fire', 'tree', 'lamps', 'window'] as const;
     const loader = new THREE.TextureLoader();
     let left = 4;
     // A tool that takes pictures waits until nothing is still on its way (tools/room-views.mjs).
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 4;
     loads.add(4);
-    for (const name of ['fire', 'tree', 'lamps', 'window'] as const) {
-      // A sheet that fails is asked for again (askRoomFile); it is counted as failed only when its last ask failed.
-      fileWaits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${bakedSet.files[name].file}`, came, undefined, failed); }, (t) => {
-        if (gone) {
+    let asked = false;
+    lightGone = (): void => {
+      for (const endWait of fileWaits) endWait();
+      if (sheetsComing) {
+        sheetsComing.dropped = true;
+        for (const endWait of sheetsComing.waits) endWait();
+        sheetsComing.done();
+        sheetsComing = null;
+      }
+      // Taken down before the sheets were asked for: nothing is on its way.
+      if (!asked) {
+        asked = true;
+        state.pending -= 4;
+      }
+      if (word.came + word.failed === word.asked) return;
+      word.failed = word.asked - word.came;
+      lightSettled(Object.freeze({ ...word }));
+    };
+    const lay = (t: THREE.Texture): void => {
+      t.colorSpace = THREE.NoColorSpace;
+      t.minFilter = THREE.LinearFilter;
+      t.magFilter = THREE.LinearFilter;
+      t.generateMipmaps = false;
+    };
+    const rangesOf = (files: SheetFiles): void => {
+      sheetRange.value.set(files.fire.range, files.tree.range, files.lamps.range, files.window.range);
+    };
+    // The first asks, at the end of the task that built the room, when the scene has told its level: the smaller
+    // set at low, the full one else.
+    askSheets = (): void => {
+      if (asked) return;
+      asked = true;
+      const first = sheetsFor();
+      for (const name of NAMES) {
+        // A sheet that fails is asked for again (askRoomFile); it is counted as failed only when its last ask failed.
+        fileWaits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${first[name].file}`, came, undefined, failed); }, (t) => {
+          if (gone) {
+            state.pending -= 1;
+            loads.settle();
+            t.dispose();
+            return;
+          }
+          lay(t);
+          textures.push(t);
+          sheets[name].value = t;
+          left -= 1;
           state.pending -= 1;
+          if (left === 0) {
+            rangesOf(first);
+            sheetsInHand = first;
+            baked.value = 1;
+          }
+          settle(true);
           loads.settle();
-          t.dispose();
+          // A level told while they came: the other set is asked for now, and ready() waits for it.
+          if (left === 0 && sheetsFor() !== first) mapsWait = Promise.all([mapsWait, swapSheets()]);
+        }, () => { state.pending -= 1; if (!gone) settle(false); loads.settle(); }, () => gone));
+      }
+    };
+    // A change of level that asks for the other set: its four are asked for and the set in hand stays drawn until
+    // all four are there, then the room swaps and lets the old ones go. A set of which a file failed its last ask
+    // is not asked for again; the set in hand stays. A change taken back before the four came drops them.
+    swapSheets = (): Promise<void> => {
+      if (gone || !sheetsInHand) return Promise.resolve();
+      const want = sheetsFor();
+      if (sheetsComing) {
+        if (sheetsComing.files === want) return sheetsComing.wait;
+        sheetsComing.dropped = true;
+        for (const endWait of sheetsComing.waits) endWait();
+        sheetsComing.done();
+        sheetsComing = null;
+      }
+      if (want === sheetsInHand || want === sheetsFailed) return Promise.resolve();
+      let done: () => void = () => {};
+      const wait = new Promise<void>((settled) => { done = settled; });
+      const turn: SheetsTurn = { files: want, dropped: false, done, wait, waits: [] };
+      sheetsComing = turn;
+      state.pending += 4;
+      const got: Partial<Record<(typeof NAMES)[number], THREE.Texture>> = {};
+      let leftNow = 4;
+      const settleTurn = (): void => {
+        leftNow -= 1;
+        state.pending -= 1;
+        if (leftNow > 0) return;
+        if (gone || turn.dropped) {
+          for (const name of NAMES) got[name]?.dispose();
           return;
         }
-        t.colorSpace = THREE.NoColorSpace;
-        t.minFilter = THREE.LinearFilter;
-        t.magFilter = THREE.LinearFilter;
-        t.generateMipmaps = false;
-        textures.push(t);
-        sheets[name].value = t;
-        left -= 1;
-        state.pending -= 1;
-        if (left === 0) baked.value = 1;
-        settle(true);
-        loads.settle();
-      }, () => { state.pending -= 1; if (!gone) settle(false); loads.settle(); }, () => gone));
-    }
+        sheetsComing = null;
+        if (NAMES.every((name) => got[name] !== undefined)) {
+          for (const name of NAMES) {
+            const old = sheets[name].value;
+            if (old) {
+              old.dispose();
+              const at = textures.indexOf(old);
+              if (at >= 0) textures.splice(at, 1);
+            }
+            const t = got[name] as THREE.Texture;
+            textures.push(t);
+            sheets[name].value = t;
+          }
+          rangesOf(want);
+          sheetsInHand = want;
+        } else {
+          for (const name of NAMES) got[name]?.dispose();
+          sheetsFailed = want;
+        }
+        done();
+      };
+      for (const name of NAMES) {
+        turn.waits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${want[name].file}`, came, undefined, failed); }, (t) => {
+          if (gone || turn.dropped) {
+            t.dispose();
+            settleTurn();
+            return;
+          }
+          lay(t);
+          got[name] = t;
+          settleTurn();
+        }, settleTurn, () => gone || turn.dropped));
+      }
+      return wait;
+    };
   }
   // A measured material: two files, its colour and its form (the normal with the roughness), read only in a
   // browser. Until both have come, and if either fails, the surface is drawn by rule as before. The room's ready()
@@ -3272,6 +3392,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     mapsWait = Promise.resolve().then(() => {
       mapsBegun = true;
       if (gone) return undefined;
+      askSheets();
       const asked = askAll();
       // Every file the room waits for is asked for by now: the page is told how many, and then each as it settles.
       loads.begin();
@@ -3465,7 +3586,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
-    uSheetRange: { value: new THREE.Vector4(bakedSet.files.fire.range, bakedSet.files.tree.range, bakedSet.files.lamps.range, bakedSet.files.window.range) },
+    uSheetRange: sheetRange,
     uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
     uTreeSeen: treeSeen,
     uPlaceKeeps: placeKeeps,
@@ -6212,7 +6333,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         Object.assign(floor.defines, words);
         floor.needsUpdate = true;
       }
-      if (mapsBegun && !gone) mapsWait = askAll();
+      if (mapsBegun && !gone) mapsWait = Promise.all([askAll(), swapSheets()]);
     },
     setDetail(detail) {
       handedDetail = Math.min(1, Math.max(0, detail));

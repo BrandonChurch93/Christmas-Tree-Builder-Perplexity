@@ -176,6 +176,21 @@ second set `beyond.levelNear` in roomSettings.ts, the mean of each near sheet ov
 set's is (tests/room-beyond.test.ts holds both to their sheets). The window's layer there is 0.716 of the first
 set's; fire, tree and lamps are within a part in 250.
 
+Each set has a smaller copy for the low level (Decision (826) point 2): the four sheets at 512 px a side in place of
+1024, packed from the same masters with twice the shrink and half the smooth, so the smoothing covers the same width
+of wall.
+`python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room-b23.json out/work/rooms/bake/b23 public/world/rooms src/world/rooms/livingLightSmall.ts 2 small 1`
+and
+`python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room-b24.json out/work/rooms/bake/b24 public/world/rooms src/world/rooms/livingLightNearSmall.ts 2 nearsmall 1`
+write `living-light-small-<layer>.png` (321697 bytes, the four) with `livingLightSmall.ts`, and
+`living-light-nearsmall-<layer>.png` (332458 bytes) with `livingLightNearSmall.ts`. Each smaller copy carries its own
+ranges, since a sheet smoothed over more of the master peaks a little lower (the near set: fire 10.605675 on
+10.647379, tree 1.390777 on 1.390811, lamps 56.260357 on 56.307568, window 2.223673 on 2.231410). The page reads the
+smaller copy at the low level only, where `baked.sheetAtLow` in roomSettings.ts is 512; at 0 every level reads the
+full sheets. The high and the medium level and the film read the full sheets as before. On a change of level the room
+asks the other copy's four files, keeps the copy in hand until all four have come, and then changes over with the
+ranges. In the page's memory the four sheets are 4 MB at the low level in place of 16 MB.
+
 Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
 is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to
 0.1705, lamps out 0.0124 on 0.0162 to 0.0198): the place holds the fire's bright streak on the boards, which is drawn
