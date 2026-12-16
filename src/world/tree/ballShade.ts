@@ -2,6 +2,7 @@
 // how much of its light, and of a room's light, a hung ball hides from a place in the crown, by closed form. No ball is drawn or moved here:
 // the balls' places are the dressing's and are only read (src/world/tree/build.ts hands them on).
 // The balls stand on a grid, so a shoot asks only the balls near it (decision (758), point 2).
+import * as exact from '../../core/exact';
 import { lookSettings } from '../../core/lookSettings';
 
 /** A ball as the fir reads it: its middle in the tree's own space and its radius, in metres. A drop is two. */
@@ -43,7 +44,7 @@ export function skyPast(x: number, y: number, z: number, ball: BallSphere): numb
   // Whole to two thirds of the reach, then down to nothing at the reach, so no shoot steps as a ball comes near.
   const t = Math.min(1, Math.max(0, (reach - d) / (reach / 3)));
   const fade = t * t * (3 - 2 * t);
-  return 1 - B.most * Math.pow(r / d, B.fall) * facing * facing * fade;
+  return 1 - B.most * exact.pow(r / d, B.fall) * facing * facing * fade;
 }
 
 /** The share of a light a place keeps beside one ball: the light's line against the sphere, soft at the ball's rim. */
