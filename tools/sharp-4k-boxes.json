@@ -3,14 +3,14 @@
   "views": {
     "first": {
       "units": {
-        "needles": { "approved": "S1e.jpg", "box": [0.69, 0.5, 0.75, 0.64], "ours": null },
-        "lamps": { "approved": "S1e.jpg", "box": [0.56, 0.4, 0.66, 0.55], "ours": null },
+        "needles": { "approved": "S1e.jpg", "box": [0.69, 0.5, 0.75, 0.64], "ours": [0.7, 0.5, 0.76, 0.64] },
+        "lamps": { "approved": "S1e.jpg", "box": [0.56, 0.4, 0.66, 0.55], "ours": [0.57, 0.4, 0.67, 0.55] },
         "balls": { "approved": "S1e.jpg", "box": [0.655, 0.645, 0.695, 0.7], "ours": null },
         "beads": { "approved": null, "box": null, "ours": null },
         "star": { "approved": "S1e.jpg", "box": [0.575, 0.03, 0.625, 0.13], "ours": null },
-        "cloth and gifts": { "approved": "S1e.jpg", "box": [0.47, 0.76, 0.75, 0.9], "ours": null },
-        "stone": { "approved": "S1e.jpg", "box": [0.22, 0.02, 0.4, 0.26], "ours": null },
-        "books": { "approved": "S1e.jpg", "box": [0.0, 0.03, 0.14, 0.28], "ours": null }
+        "cloth and gifts": { "approved": "S1e.jpg", "box": [0.47, 0.76, 0.75, 0.9], "ours": [0.48, 0.78, 0.79, 0.96] },
+        "stone": { "approved": "S1e.jpg", "box": [0.22, 0.02, 0.4, 0.26], "ours": [0.21, 0.02, 0.42, 0.26] },
+        "books": { "approved": "S1e.jpg", "box": [0.0, 0.03, 0.14, 0.28], "ours": [0.0, 0.04, 0.15, 0.37] }
       }
     },
     "near": {

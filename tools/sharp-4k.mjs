@@ -267,6 +267,25 @@ async function take() {
     const page = cap.page;
     await page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: waitMs });
     const loaded = (Date.now() - began) / 1000;
+    // The approved pictures as PNG files, once and BEFORE the views (a sitting cut at its cap keeps them): a page reads a JPEG, node does not.
+    const boxes = JSON.parse(readFileSync(boxesFile, 'utf8'));
+    const names = new Set();
+    for (const v of Object.values(boxes.views)) for (const u of Object.values(v.units)) if (u.approved) names.add(u.approved);
+    for (const name of names) {
+      const to = join(outDir, `approved-${name.replace(/\.\w+$/, '')}.png`);
+      if (existsSync(to)) continue;
+      const data = `data:image/jpeg;base64,${readFileSync(join(approvedDir, name)).toString('base64')}`;
+      const png = await page.evaluate(async (data) => {
+        const img = new Image();
+        img.src = data;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        return c.toDataURL('image/png');
+      }, data);
+      writeFileSync(to, Buffer.from(png.slice(png.indexOf(',') + 1), 'base64'));
+    }
     for (const view of views) {
       const t0 = Date.now();
       const asked = await page.evaluate(({ closer, turn }) => {
@@ -316,25 +335,6 @@ async function take() {
       console.log(`${view} ${side}: ${pic.width} by ${pic.height}, samples ${said.samples} (wanted ${count}, ${settled ? 'settled' : 'NOT SETTLED in the wait'}), ${said.seconds.toFixed(0)} s after a load of ${loaded.toFixed(0)} s${said.empty ? ', THE PICTURE IS EMPTY' : ''}`);
       console.log(`  drawn at: ${said.review ? `level ${said.review.level}, canvas ${said.review.canvas}, ratio ${said.review.ratio} (the review line)` : `no review line on this page; canvas ${said.canvas?.join('x')}, window ${said.window.join('x')}, device ratio ${said.devicePixelRatio}, level asked ${level}`}`);
       if (said.empty || !settled || String(said.samples) !== String(count)) process.exitCode = 1;
-    }
-    // The approved pictures as PNG files, once: a page reads a JPEG, node does not.
-    const boxes = JSON.parse(readFileSync(boxesFile, 'utf8'));
-    const names = new Set();
-    for (const v of Object.values(boxes.views)) for (const u of Object.values(v.units)) if (u.approved) names.add(u.approved);
-    for (const name of names) {
-      const to = join(outDir, `approved-${name.replace(/\.\w+$/, '')}.png`);
-      if (existsSync(to)) continue;
-      const data = `data:image/jpeg;base64,${readFileSync(join(approvedDir, name)).toString('base64')}`;
-      const png = await page.evaluate(async (data) => {
-        const img = new Image();
-        img.src = data;
-        await img.decode();
-        const c = document.createElement('canvas');
-        c.width = img.naturalWidth; c.height = img.naturalHeight;
-        c.getContext('2d').drawImage(img, 0, 0);
-        return c.toDataURL('image/png');
-      }, data);
-      writeFileSync(to, Buffer.from(png.slice(png.indexOf(',') + 1), 'base64'));
     }
   } finally {
     await cap.close();
