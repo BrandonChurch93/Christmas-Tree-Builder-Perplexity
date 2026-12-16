@@ -1931,15 +1931,19 @@ export const roomSettings = {
          * stands from its mean; grit: a fine grain over it; both about that mean. relief: the blocks stand up
          * between their cracks by this depth, metres, and this share of it is a block's own fine roughness, so
          * a log takes its light by lumps and not by lines drawn on a smooth round. An end has no relief.
+         * grey (Decision (706) point 5, toward char): how far the bark's own colour is taken toward grey at
+         * the same lightness, 1 all the way. Charred bark has no brown of its own; what warmth the log shows
+         * then is the coals' light on it. With the heap's measured bark (woodStack.barkMap.fire) the log's
+         * blocks are the scan's and not ruled cells.
          * Constants of the log's text (LOG_BLOCKS, LOG_CHAR, LOG_RELIEF, LOG_END, LOG_END_LOOK,
-         * LOG_END_CHECKS), no uniform.
+         * LOG_END_CHECKS, LOG_GREY), no uniform.
          * MEASURED at the second round's third drawing, hero lens 3840 wide, now over the head before the
          * hearth was taken close to: the front log 1.023 lit and 0.975 with the lamps out, the upper log 1.003
          * and 0.980, the flame 1.001 and 1.005, the coals 1.000 and 1.000. NOT REACHED: the approved's char is
          * rough black bark with a few glowing checks; ours is rough now and lumped, but warm brown and not
          * black, since the logs' fitted levels hold, and the cracks still close into cells; at the 4K window
          * the fine grain sparkles dot by dot; and the approved shows no log's end to the room at all. */
-        warp: [1.1, 30] as [number, number], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, relief: [0.004, 0.5] as [number, number],
+        warp: [1.1, 30] as [number, number], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, grey: 0.8, relief: [0.004, 0.5] as [number, number],
         end: { colour: [0.32, 0.185, 0.095] as Rgb, rings: 13, deep: 0.16, char: [0.3, 0.95] as [number, number], checks: [0.5, 0.5, 0.05] as [number, number, number] } },
       /** The logs' bark by the coals (Decision (451) point 3): the share of the coals' level that a log's face
        * takes as lit bark where it looks squarely out of the mouth and down at the bed, less as it turns from
@@ -1979,11 +1983,16 @@ export const roomSettings = {
      * its section begins at and how far round it goes, degrees (0 looks to the right, 90 up; 180 is a half,
      * 90 a quarter). front: how far its sawn end stands behind the heap's front. length. yaw: its own turn on
      * the floor about its apex at the front end, degrees, over the heap's.
-     * step: degrees of bark to one flat. rough: how far the bark stands in or out round the log, as a share of
-     * the radius. off: how far the pith lies from the apex, the same. bend: how far a split face bends, the
-     * same. taper: by how much a log's far end may be thinner. near, reach: a place of the heap sees none of the
-     * room where a log or the floor stands this near before it, and all of it past this reach (metres).
-     * recess: an end set this far behind the foremost end sees none of the room (metres).
+     * step: degrees of bark to one flat (24 since the logs took their uneven form, 60 before: a quarter's
+     * bark is a round in four flats and no chamfer; 20 was drawn first and put the room over its bound, see
+     * form below). rough: how far the bark stands in or out round the log,
+     * as a share of the radius. off: how far the pith lies from the apex, the same. bend: how far a split face
+     * bends, the same. near, reach: a place of the heap sees none of the room where a log or the floor stands
+     * this near before it, and all of it past this reach (metres).
+     * recess: an end set this far behind the foremost end sees none of the room (metres). It stood at 0.09,
+     * and the ends set back went near black beside pale foremost ones (their middles 0.004 to 0.096 lit at the
+     * hero lens, 3840 wide, where the approved's seven run 0.044 to 0.104); at 0.18 an end set back keeps
+     * more of the room and the ends stand nearer one another, as the approved has them.
      * wood, bark, end: the colours of a split face, the bark and a sawn end. ring: the width of one band of an
      * end's rings, metres. wander: how far the rings wander. crack: half the width of an end's one crack. rind:
      * the bark's thickness as seen at a face's edge. ringDepth: how deep a ring's tone goes. heart: how much
@@ -2013,8 +2022,8 @@ export const roomSettings = {
         { apex: [0.31, 0.2], radius: 0.09, from: 230, span: 80, front: 0.06, length: 0.23, yaw: -2 },
         { apex: [0.36, 0.13], radius: 0.065, from: 270, span: 90, front: 0.03, length: 0.26, yaw: 1 },
       ],
-      step: 60, rough: 0.16, off: 0.14, bend: 0.07, taper: 0.06, near: 0.01, reach: 0.14, recess: 0.09,
-      wood: [0.62, 0.37, 0.215] as Rgb, bark: [0.08, 0.066, 0.055] as Rgb, end: [0.66, 0.4, 0.22] as Rgb,
+      step: 24, rough: 0.16, off: 0.14, bend: 0.07, near: 0.01, reach: 0.14, recess: 0.18,
+      wood: [0.433, 0.259, 0.152] as Rgb, bark: [0.08, 0.066, 0.055] as Rgb, end: [0.437, 0.266, 0.147] as Rgb,
       ring: 0.008, wander: 1.4, crack: 0.0015, rind: 0.007, ringDepth: 0.14, heart: 0.25, tones: 0.35, unseen: 0.03,
       torn: [0.45, 0.008], pale: [0.55, 0.8],
       /** The heap close to (Decision (680) point 3). sawn: an end's checks and saw marks. lane: the end is
@@ -2038,10 +2047,73 @@ export const roomSettings = {
        * NOT REACHED: the heap within 3 in 100 of its closed level. The bark faces that the hero lens sees
        * hold 0.031 of the heap's light lit and 0.053 with the lamps out, so bark as black as soot would still
        * leave the heap over 1.03; the rise lies in the pale ends, which stay (Decision (699) point 5), and
-       * this is the nearest the bark brings it. The logs are still straight prisms. */
+       * this is the nearest the bark brings it. The logs were still straight prisms then; form, barkMap and
+       * endMap below are what came after. */
       sawn: { lane: 0.42, share: 0.3, marks: 380, deep: 0.16, rings: [0.15, 0.4, 1.5] as [number, number, number] },
       plates: { round: 120, along: 7, furrow: 0.13, relief: 0.008, dark: 0.7, tones: 0.4, ragged: 1.1, rough: 0.6 },
       foot: { out: 0.15, share: 0.75 },
+      /** The heap from a measured wood (Decision (706) point 5): a form that is no straight prism, one measured
+       * bark and one measured end grain. Sources, commands and what they printed: assets-src/rooms/RECIPE.md,
+       * "The heap's wood".
+       * form: a log is told at so many stations along its length (stations). taper: it is thinner at one end
+       * than at the other by a share between these two, each log its own, half taken off the one end and half
+       * laid on the other, so a log's radius above is its middle's. swell: between its ends it swells or
+       * narrows by up to this share, each station its own. lean: neither end is sawn square, each leans across
+       * and up by up to this slope; an end sawn askew takes wood off and adds none, so no log is longer than
+       * its length above and the heap stays in the plan's box. wander: how far the line where the two split
+       * faces meet moves from station to station, as a share of the radius. knots: how far a corner of the
+       * bark stands in or out at a station, the same. tear: how far a split face's bend moves along the log,
+       * the same, so the face is laid in uneven steps where the wood let go. All by each log's own numbers,
+       * the same on every run. With it the heap is 448 triangles (160 as prisms). It was drawn first at five
+       * stations and 20 degrees to a flat, 628 triangles, and the room with the fir's greens then stood at
+       * 260,125 triangles at High, 125 over its bound of 260,000; at four stations and 24 degrees it stands
+       * 55 under (Decision (718) point 1).
+       * barkMap: the bark. files: the size of the files asked for (the stone's sizes; 0 asks for none and
+       * the bark is drawn by rule, as it also is until the files have come and if one fails). across: the
+       * metres one repeat covers, the scan's own measure. mean, rough: the scan's mean colour in linear light
+       * and its mean roughness, as the tool printed them. The scan gives the bark its pattern and not its
+       * level: the room reads the scan over its mean and tones the bark colour above by it, so the bark
+       * keeps its pinned colour as a whole. light, hue: how much of the scan's light and of its hue is taken
+       * (1 is the scan as it is; both stay at 1). relief: how much of the scan's normal tips the face (1 as
+       * measured). fire: how much of the scan's light the fire's logs take in place of their ruled bark (1
+       * all of it, 0 the rule alone); the logs' own level and warmth stay the grate's (char above).
+       * endMap: the sawn end. mid: where the pith lies in the picture, shares from the left and from the
+       * foot. round: the radius of the widest round about it that is all wood, a share of the picture's
+       * width. reach: the metres on a log's end that this radius is laid to; it is no less than the thickest
+       * log's widest reach, so no end reads past the wood. The scan is 45 cm across, so it is read at about
+       * 0.8 of its measure. mean: the wood's mean colour in linear light. light, hue: as the bark's; the end
+       * colour above is toned by the scan over its mean. edge: an end is darker toward its outline, where
+       * the saw tore it and the dust lies: by this share at the outline, over this share of the radius
+       * inward. rind: the bark as the saw cut through it, at the end's outline where the log has bark: its
+       * breadth as a share of the rule's rind above, and its tone as a share of the end's colour. A cut
+       * through bark shows brown inner bark and not the weathered face; with the rule's rind (7 mm of the
+       * bark's own dark colour) each end stood in a black outline that the approved's ends do not have.
+       * Constants of the text (BARK_MAP, BARK_MEAN, END_MAP, END_MEAN, END_EDGE, LOG_SKIN); two single
+       * numbers (uBarkOn, uEndOn) say that the files have come.
+       * MEASURED at the fourth drawing (four stations, 24 degrees to a flat), hero lens 3840 wide, lit and
+       * with the lamps out. The heap over its closed level by its own outline (its triangles laid through
+       * the lens: 0.0347 and 0.0170 then) 0.984 and 0.982; by the box used before (540, 1800, 1040, 2080:
+       * 0.0722 and 0.0194 then) 1.052 and 1.045. The outline is the heap's measure and the box is told
+       * beside it (Decision (718) point 3). The two part because the box holds ground as well as heap: 0.28
+       * of it is ground and that holds two thirds of the box's light when lit; the uneven logs lay bare
+       * about 1100 dots of lit floor at the box's right edge and cover as many dark ones (the ground in the
+       * box 0.181 for 0.166 lit), which alone lifts the box by 5 in 100 with the heap's own light unmoved.
+       * At five stations and 20 degrees, the third drawing, the outline gave 0.988 and 0.982. The ends'
+       * middles: the lightest 0.0875 and 0.0404 where the approved's lightest
+       * stands at 0.1044 and 0.0497; the mean of eight 0.0552 and 0.0263 (the approved's seven 0.0762 and
+       * 0.0386). The head before this stood at 1.171 and 1.168 by its own outline. The fire's front log
+       * 0.987 and 0.969 over its fitted level, the upper log 1.005 and 0.978; the brick, the beam, the flame
+       * and the coals within 1.1 in 100.
+       * NOT REACHED: the heap within 3 in 100 by the box; the fire's logs charred black (their warmth is the
+       * coals' light on the bark, a closed fit); the split faces are the rule's still, smooth beside the
+       * approved's torn fibre; the heap lies on the floor by the plan and the approved's on the slab. */
+      form: { stations: 4, taper: [0.08, 0.24] as [number, number], swell: 0.07, lean: 0.2, wander: 0.07, knots: 0.05, tear: 0.1 },
+      barkMap: { files: 1024 as 0 | 1024 | 512, across: 1, mean: [0.0564, 0.0378, 0.0247] as Rgb, rough: 0.7616, light: 1, hue: 1, relief: 1, fire: 1 },
+      endMap: {
+        files: 1024 as 0 | 1024 | 512,
+        mid: [0.5014, 0.5083] as [number, number], round: 0.415, reach: 0.15, mean: [0.6149, 0.4305, 0.1898] as Rgb, light: 1, hue: 1,
+        edge: [0.2, 0.25] as [number, number], rind: [0.35, 0.5] as [number, number],
+      },
     },
     /**
      * The rug (a stand-in for a worn Persian), drawn by rule in its own measures. Three drawings were made; the

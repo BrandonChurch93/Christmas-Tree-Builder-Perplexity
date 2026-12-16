@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import * as THREE from 'three';
 import { roomPlan } from '../src/world/rooms/plan';
 import { buildLivingRoom, speckMean } from '../src/world/rooms/living';
@@ -6,8 +8,10 @@ import { roomSettings } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
 
 // The hearth close to (Decision (680) point 3): the firebrick's grains, the heap's sawn ends and bark, the fire's
-// logs' blocks and sawn ends, and the beam's knot. All by rule, no file, and every number a constant of the
-// room's text set from the settings where the material is made, so no row of uniforms is added.
+// logs' blocks and sawn ends, and the beam's knot. All by rule, and every number a constant of the room's text
+// set from the settings where the material is made, so no row of uniforms is added. Since Decision (706) point 5
+// the heap's bark and its sawn ends are read from a measured wood where its files have come, and stay by rule
+// where they have not; the two switches that say so are single numbers and take no row of their own.
 describe('the hearth close to', () => {
   const set = roomSettings.living;
   const fixed = (v: number): string => v.toFixed(4);
@@ -135,6 +139,129 @@ describe('the hearth close to', () => {
     // Rough: a plate's own fine roughness is part of the relief.
     expect(livingText).toContain('height = CORD_BARK_LOOK.w * plate + smoothstep(0.0, 2.5 * CORD_BARK.z, plates.x); bump = CORD_BARK.w;');
     expect(w.plates.rough).toBeGreaterThan(0);
+  });
+
+  it("reads the heap's bark and its sawn ends from a measured wood, each about its own mean, and lends the bark's light to the fire's logs", () => {
+    const w = set.woodStack;
+    // What was measured stands as it was measured: the bark's metre and its mean colour and roughness, the
+    // end's pith, its round and its mean colour (assets-src/rooms/RECIPE.md, The heap's wood).
+    expect(w.barkMap.across).toBe(1);
+    expect(w.barkMap.mean).toEqual([0.0564, 0.0378, 0.0247]);
+    expect(w.barkMap.rough).toBe(0.7616);
+    expect(w.endMap.mid).toEqual([0.5014, 0.5083]);
+    expect(w.endMap.round).toBe(0.415);
+    expect(w.endMap.mean).toEqual([0.6149, 0.4305, 0.1898]);
+    // The scan's round is laid to a round no smaller than the heap's largest log, so no end reads past the wood.
+    expect(w.endMap.reach).toBeGreaterThanOrEqual(Math.max(...w.logs.map((l) => l.radius)) * (1 + w.form.taper[1] / 2));
+    // Neither scan is made lighter or darker than it is, and each keeps its own hue.
+    expect([w.barkMap.light, w.barkMap.hue, w.barkMap.relief]).toEqual([1, 1, 1]);
+    expect([w.endMap.light, w.endMap.hue]).toEqual([1, 1]);
+    expect(w.endMap.edge[0]!).toBeGreaterThanOrEqual(0);
+    expect(w.endMap.edge[0]!).toBeLessThan(0.5);
+    // The bark as the saw cut through it is thinner than the rule's rind, darker than the end's wood and lighter
+    // than the bark's weathered face.
+    expect(w.endMap.rind[0]!).toBeGreaterThan(0);
+    expect(w.endMap.rind[0]!).toBeLessThan(1);
+    expect(w.endMap.rind[1]!).toBeLessThan(1);
+    expect(w.endMap.rind[1]! * (0.2126 * w.end[0]! + 0.7152 * w.end[1]! + 0.0722 * w.end[2]!)).toBeGreaterThan(0.2126 * w.bark[0]! + 0.7152 * w.bark[1]! + 0.0722 * w.bark[2]!);
+    for (const kind of [22, 10]) {
+      const words = wordsOf(kind);
+      expect(words.BARK_MAP).toBe(`vec4(${fixed(w.barkMap.across)}, ${fixed(w.barkMap.light)}, ${fixed(w.barkMap.hue)}, ${fixed(w.barkMap.relief)})`);
+      expect(words.BARK_MEAN).toBe('vec3(0.05640, 0.03780, 0.02470)');
+      expect(words.END_MAP).toBe(`vec4(${fixed(w.endMap.mid[0]!)}, ${fixed(w.endMap.mid[1]!)}, ${fixed(w.endMap.round / w.endMap.reach)}, ${fixed(w.endMap.light)})`);
+      expect(words.END_MEAN).toBe(`vec4(0.61490, 0.43050, 0.18980, ${fixed(w.endMap.hue)})`);
+      expect(words.END_EDGE).toBe(`vec4(${fixed(w.endMap.edge[0]!)}, ${fixed(w.endMap.edge[1]!)}, ${fixed(w.endMap.rind[0]!)}, ${fixed(w.endMap.rind[1]!)})`);
+      expect(words.LOG_SKIN).toBe(fixed(w.barkMap.fire));
+      expect(words.LOG_GREY).toBe(fixed(set.grate.char.grey));
+    }
+    // The files are read only where they have come: until then, and where one fails, the rule draws.
+    expect(livingText).toContain('uniform sampler2D uBarkColour, uBarkForm, uEndColour;');
+    expect(livingText).toContain('uniform float uBarkOn, uEndOn;');
+    expect(livingText).toContain('if (uEndOn > 0.5) {');
+    expect(livingText).toContain('if (uBarkOn > 0.5) {');
+    const u = (ofKind(22)[0]!.material as THREE.ShaderMaterial).uniforms;
+    expect(u.uBarkOn!.value).toBe(0);
+    expect(u.uEndOn!.value).toBe(0);
+    // The end is read about its pith and toned on the heap's own end colour: the scan divided by its own mean.
+    expect(livingText).toContain('vec3 wood = texture2D(uEndColour, END_MAP.xy + lay * END_MAP.z).rgb / END_MEAN.rgb;');
+    // The bark is read by the log's own metres, each log from its own place, and divided by its own mean.
+    expect(livingText).toContain('vec2 lies = (vUv + own * vec2(3.7, 6.1)) / BARK_MAP.x;');
+    expect(livingText).toContain('vec3 skin = texture2D(uBarkColour, lies).rgb / BARK_MEAN.rgb;');
+    // The fire's logs take the bark's light as the scan has it, about a mean of one, so their tone as a whole
+    // stays; and the char gives up most of its own hue and keeps its light.
+    expect(livingText).toContain('bark = mix(bark, dot(skin, vec3(0.2126, 0.7152, 0.0722)) / dot(BARK_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722)) - 0.5, LOG_SKIN);');
+    expect(livingText).toContain('albedo = mix(albedo, vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), LOG_GREY);');
+    expect(w.barkMap.fire).toBeGreaterThan(0);
+    expect(w.barkMap.fire).toBeLessThanOrEqual(1);
+    expect(set.grate.char.grey).toBeGreaterThan(0.5);
+    expect(set.grate.char.grey).toBeLessThanOrEqual(1);
+    // Fifteen pictures are named in the one text; sixteen is the least a browser must give a program.
+    const samplers = [...livingText.matchAll(/^uniform sampler2D ([^;]+);/gm)].flatMap((m) => m[1]!.split(',').map((n) => n.trim()));
+    expect(new Set(samplers).size).toBe(samplers.length);
+    expect(samplers.length).toBeLessThanOrEqual(16);
+    expect(samplers).toContain('uBarkColour');
+    expect(samplers).toContain('uEndColour');
+    // The six files are there, the larger of each under 700 kB.
+    for (const name of ['bark-colour', 'bark-form', 'logend-colour']) {
+      for (const size of [1024, 512]) {
+        const file = join(process.cwd(), 'public', 'assets', 'rooms', `living-${name}-${size}.webp`);
+        expect(existsSync(file), file).toBe(true);
+        expect(statSync(file).size).toBeLessThan(700 * 1024);
+      }
+    }
+  });
+
+  it("splits the heap's logs unevenly: none a straight prism, each tapered, its ends sawn askew and no longer than its length", () => {
+    const w = set.woodStack;
+    expect(w.form.stations).toBeGreaterThanOrEqual(4);
+    expect(w.form.taper[0]).toBeGreaterThan(0.05);
+    expect(w.form.taper[1]).toBeGreaterThan(w.form.taper[0]);
+    expect(w.form.lean).toBeGreaterThan(0.1);
+    for (const share of [w.form.swell, w.form.wander, w.form.knots, w.form.tear]) {
+      expect(share).toBeGreaterThan(0);
+      expect(share).toBeLessThan(0.2);
+    }
+    const mesh = ofKind(22)[0]!;
+    const at = mesh.geometry.getAttribute('position'), normal = mesh.geometry.getAttribute('normal'), tint = mesh.geometry.getAttribute('color');
+    // Each log says its own number on every corner (the tint's first number less its face); gather its
+    // triangles by face.
+    type Tri = { n: THREE.Vector3; area: number; look: THREE.Vector3 };
+    const logs = new Map<number, { ends: Tri[]; faces: Tri[] }>();
+    for (let i = 0; i < at.count; i += 3) {
+      const a = new THREE.Vector3().fromBufferAttribute(at, i), b = new THREE.Vector3().fromBufferAttribute(at, i + 1), c = new THREE.Vector3().fromBufferAttribute(at, i + 2);
+      const cross = b.clone().sub(a).cross(c.clone().sub(a));
+      const area = cross.length() / 2;
+      if (area < 1e-9) continue;
+      const face = Math.floor(tint.getX(i) + 0.25);
+      const own = Math.round((tint.getX(i) - face) * 1e5);
+      const log = logs.get(own) ?? { ends: [], faces: [] };
+      logs.set(own, log);
+      (face === 2 ? log.ends : face === 1 ? log.faces : []).push({ n: cross.normalize(), area, look: new THREE.Vector3().fromBufferAttribute(normal, i) });
+    }
+    expect(logs.size).toBe(w.logs.length);
+    let tapered = 0;
+    for (const log of logs.values()) {
+      // The two ends: told apart by which way they look.
+      const first = log.ends[0]!.n;
+      const ends = [log.ends.filter((t) => t.n.dot(first) > 0), log.ends.filter((t) => t.n.dot(first) <= 0)];
+      expect(ends[0]!.length).toBeGreaterThan(0);
+      expect(ends[1]!.length).toBeGreaterThan(0);
+      const areas = ends.map((e) => e.reduce((sum, t) => sum + t.area, 0));
+      // A taper: one end is smaller than the other. (A log's own unevenness at its two ends can hide its
+      // taper in the ends' areas, so it is counted over the heap below.)
+      if (Math.min(...areas) / Math.max(...areas) < 0.9) tapered += 1;
+      // Each end is one flat cut, and the two cuts are not parallel: neither is square to the log.
+      for (const e of ends) for (const t of e) expect(Math.abs(t.n.dot(e[0]!.n))).toBeGreaterThan(0.9999);
+      expect(Math.abs(ends[0]![0]!.n.dot(ends[1]![0]!.n))).toBeLessThan(0.9995);
+      // A split face is not flat: the triangles of one face (those that look within half a radian of its
+      // first) do not all look one way.
+      const one = log.faces[0]!.n;
+      const same = log.faces.filter((t) => t.n.dot(one) > 0.88);
+      expect(same.length).toBeGreaterThan(2);
+      expect(Math.min(...same.map((t) => t.n.dot(one)))).toBeLessThan(0.9999);
+    }
+    // Three logs in four at the least show their taper in their ends: the smaller under nine tenths of the larger.
+    expect(tapered).toBeGreaterThanOrEqual(0.75 * w.logs.length);
   });
 
   it("checks the fire's logs into uneven blocks, deep here and all but gone there, and gives each a sawn end at both caps", () => {
