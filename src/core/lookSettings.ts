@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -81,8 +81,19 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * stand with their numbers there. `finecard` changes no shoot's make: no triangle and no draw call is added, and
  * the fir's two pictures hold 5.0 megabytes more at every level. `thinfrom` takes thin needles from the first
  * view's nearest shoots and gives them far cards: triangles and draw calls go down there, none is added anywhere.
+ * The twenty-sixth, by decisions (670), point 2, and (675): `lit`, the tree's light (lookSettings.lights.litTrial):
+ * the far light's share on a needle 1.15 and a lamp's near light on the tips beside it at gain 4, the lamp's own
+ * dimming as it stands. Its lines stand with its numbers there. Low does not move by a pixel: no place reads a
+ * lamp of its own there. At Medium and High no triangle, no draw call, no uniform and no texture read is added.
+ * The twenty-seventh, by decisions (667), point 4, and (670), point 3: `finewood`, the wood from near
+ * (lookSettings.fraser.fineWood), a standing scar rounded over 0.4 of its cell. Its lines stand with its numbers
+ * there. It draws only where a cell is 2 screen dots wide or more: the first view and the view half way in are
+ * the same files with it, at 1440x900 ratio 2 and at 3840x2160. No triangle and no draw call is added.
+ * The twenty-eighth, by decision (682), point 3: `greencomb`, a room's greens combed
+ * (lookSettings.fraser.greenComb). Its lines stand with its numbers there. The fir is not touched by it: only
+ * the mantel's greens move, and no triangle and no draw call is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -850,9 +861,7 @@ export const lookSettings = {
     fullerTrial: { swell: 3.5 },
     /**
      * The tree's light (the look word `lit`, a trial of decision (659), point 9: off, and not under the word all).
-     * Three numbers, read only with the word. `dim` stands in place of lampTrial.dim: how far a lamp deep in the
-     * crown is dimmed and between which two places over the crown's reach (the lamps of the crown's upper half
-     * sit deeper than the lower boughs', so fewer of them counted as lamps). `far` multiplies the share of the
+     * Two numbers, read only with the word (a third, the lamp's dimming, is out of it: see the last lines). `far` multiplies the share of the
      * far light a needle takes (warmTrial.far), the fir's own light between the lamps. `gain` stands in place of
      * tipsTrial.gain, the strength of a lamp's near light on the tips beside it. No lamp is drawn larger: the
      * glass's size, its deep share of it and the light round it are as they were. At the level whose places read
@@ -869,8 +878,25 @@ export const lookSettings = {
      * the mean 73.5 to 76.8); the phone at Low is the same file with the word. At the 4K window (a box found, not
      * kept): 730 to 794, 165 to 180, a lamp's width 8.2 to 8.2 and its broad end 10.8 to 11.1, the mean 73.8 to
      * 77.1. The live page at 4K, the first view: 126 draw calls of 260 and 388,185 triangles, the same with the word.
+     * THE DIM IS OUT OF THE WORD (decisions (662), (663), (667), point 3, and (670), point 2). All the numbers
+     * above were read with a third number, `dim` (0.85, 0.7, 1.0, in place of lampTrial.dim): by the same lamps
+     * matched it made the lamps' burnt middles broader (the first view +0.21 px in the mean, the 6 ft fir +0.65
+     * with 41 lamps of 123 a dot or more broader), and so did a deep share of 0.72 and of 0.6 and the places half
+     * way (0.78, 1.06: +0.20 and +0.74): the dim's two places lift the lamps between deep and out. With the
+     * lamp's own dim whole and the far share and the gain alone (one sitting, 16 December): the first view lit
+     * points 641 to 719, lamps 162 to 168, the mean 74.2 to 77.2, black 3.3 to 2.4, the same lamps' burnt
+     * middles +0.02 px and none of 157 a dot broader; the 6 ft fir 493 to 552, 129 to 127, 74.6 to 77.3, 4.9 to
+     * 3.8, +0.00 px and none of 125. The four lamps the count lets go at the 6 ft fir have the same light as
+     * before: the needles round them are lighter, and the rule of a lit point (70 over its ground) lets them go.
+     * KEPT UNDER THE WORD ALL (decision (675)), after the three states at the same numbers (800 bulbs, today to
+     * lit): the turn of 0.2 degrees 654 to 714 and 170 to 169, the same lamps +0.02 px, the small points gone at
+     * the next frame 3.71 to 3.47 in 100; Cool White 739 to 791, 174 to 182, the mean 85.1 to 89.0, black 1.1 to
+     * 0.8, +0.05 px; the room's lights out 648 to 726, 170 to 173, 65.5 to 68.8, 5.3 to 4.1, +0.02 px; draw
+     * calls and triangles the same in every pair. The lead's reading of the lamps' count for this word: no
+     * matched lamp loses its own light, and the count is not under today's by more than today's own wander over
+     * the turn (162, 163, 170).
      */
-    litTrial: { dim: [0.85, 0.7, 1.0] as readonly [number, number, number], far: 1.15, gain: 4 },
+    litTrial: { far: 1.15, gain: 4 },
     /**
      * The lamp on a small picture at the level whose places read no lamp of their own (Low; the look word `phone`,
      * decision (492); under the word all as its twentieth by decision (506), point 3). A far lamp is sized in pixels: grown to `bulb.leastPixels`
@@ -1335,6 +1361,39 @@ export const lookSettings = {
      */
     comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
     /**
+     * A room's greens combed (the look word `greencomb`: decision (667), point 5; kept under the word all by
+     * decision (682), point 3).
+     * The mantel's greens are the fir's own shoots, all far cards at the first view (5.8 to 6.2 m), and by decision
+     * (293) they keep the far shoot's kept picture with the word `comb` on: soft cards beside a fir of strokes.
+     * THE FIRST TRY (combed as the fir is, the fifth argument of buildFirShoots true) read "a black saw-edged
+     * shape". READ in src/world/tree/fraser.ts, not measured: the tone went black because `combed` also set the
+     * word grain's deepening on those shoots, which have no bulbs' pool to lift them; the shape went solid and
+     * saw-edged because the comb cuts each place to all or nothing, so the pale wall no longer showed through.
+     * WITH THIS WORD the greens take the combed picture and its plain cut, at a share of their own (`cut`), and
+     * the grain's deepening only if `grain` says so: their tone stays the room's.
+     * THE FOUR BARS, at the first view beside approved S1e, the word off against on:
+     * (1) the greens' mean tone within a tenth of today's;
+     * (2) the wall seen through the greens' box not under 0.8 of today's;
+     * (3) no more small points gone at the next frame than today (no crawl);
+     * (4) the same three at Low and on the phone, where every green is a far card.
+     * BY COUNT, not drawn: at the size a green is read from at the first view (the picture 64 places along) the
+     * cut at 0.5 leaves 0.349 of the picture standing, and the kept picture's mean cover there is 0.350: the wall
+     * through the greens should be the same in the mean, in strokes and not as a veil.
+     * MEASURED Dec 16, one machine, software drawing, 800 bulbs, today | with the word, in the greens' box:
+     * desk High (1440x900 ratio 2): tone 21.8 | 21.8; wall through 12.5 | 12.8 %; small points gone at a next
+     * frame under one dot on, 182 | 148; 233 draw calls and 679,824 triangles both. Medium's greens are High's,
+     * pixel for pixel. Desk Low: tone 22.1 | 22.2; through 13.2 | 13.4 %; gone 179 | 152.
+     * Phone (390x844 ratio 1.25, Low): tone 24.1 | 24.1; through 13.5 | 14.1 %; gone over three steps 18 of 143 |
+     * 22 of 123, and there every pixel's step 3.96 | 3.75 and the pixels moving by more than 40, 1.02 | 0.59 %:
+     * bar (3) by its count is not met there by four points; the lead read it as met (decision (682), point 1).
+     * 3840x2160 ratio 1: tone 21.6 | 21.5; through 15.3 | 15.5 %; gone 250 of 996 | 230 of 904; lone green dots of
+     * one pixel 633 | 551: the edge reads as strokes, and single dots are fewer, not gone.
+     * It cures the edge, not the fullness: beside approved S1e both are a low dark thin spray.
+     * The fir is not touched by it, and of a green's material only the picture and the cut move
+     * (tests/look-greencomb.test.ts).
+     */
+    greenComb: { cut: 0.5, grain: false },
+    /**
      * The far shoot's picture from near (the look word `finecard`: decision (630), point 3 (b); kept under the word all by
      * decision (635), point 6 (a)).
      * It works only with the word `comb` on. The comb's largest picture has 64 places across a card 0.044 m wide:
@@ -1714,7 +1773,7 @@ export const lookSettings = {
       near: { soft: 0.54, wide: 0.8 },
     },
     /**
-     * The wood from near (the look word `finewood`, a trial and off: decisions (629), point 4 (c), and (630),
+     * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each
      * cell dark or not: at the nearest view of a picture 2160 rows high a cell is 6.9 to 12.4 screen dots round the
      * stem. A limb's bark has its finest grain at 420 cells a metre: 5 to 25 screen dots a cell there. With the
@@ -1722,8 +1781,21 @@ export const lookSettings = {
      * and a finer grain in the bark (`grain`, where the fine grain has 0.35). The finer grid is drawn only where
      * one of its cells is wide enough to be seen: nothing of it under `least` screen dots a cell, whole from twice
      * that. So a far limb and a far stem are as they were, and nothing glitters as the picture moves.
+     * THE SECOND DRAWING (the first read as square dots on the trunk, sitting 13 of 15 December): the bark's finer
+     * grain runs along the limb, each cell `long` times as long as it is broad, and a stem's scars, those that
+     * stand and the fainter ones, are soft rounds in their cells (dark out to `round` of a cell from its middle,
+     * gone at the cell's edge), each row of the fainter ones set half a cell off the next. A standing scar is
+     * rounded only where its own cell is `least` screen dots wide or more (whole from twice that): far off the
+     * square cannot be seen and the scar keeps its whole darkness. At 0.15 the rounded scars read too faint and
+     * the stems flatter than today's (private sitting, 16 December). By decision (667), point 4, one sitting at
+     * 0.3 and 0.4: at 0.3 the shadowed stems are still a shade fainter than today's, at 0.4 they read as today's
+     * with the scars rounded (the scars' share of a stem within a tenth of today's on the lit stems).
+     * KEPT UNDER THE WORD ALL at 0.4 (decision (670), point 3), after the proof at a 4K window (3840x2160, ratio
+     * 1): by count a stem's cell is 1.65 to 1.81 dots round it half way in (none at the first view) and the bark's
+     * finer cell 0.37 to 0.91, all under `least`; and by frame the view half way in is the same file without the
+     * word and with it (450 draw calls, 1,915,365 triangles). It is seen from nearer than half way alone.
      */
-    fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35 },
+    fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.4 },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
