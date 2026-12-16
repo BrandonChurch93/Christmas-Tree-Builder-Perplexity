@@ -123,8 +123,11 @@ describe('the loading state of a card', () => {
     expect(css.includes('@media (prefers-reduced-motion:reduce){.tile.busy[data-load="unmeasured"] .ph::before,.chip.busy[data-load="unmeasured"]{animation:none !important}}')).toBe(true);
     expect(/#app\.film \*::before[^{]*\{[^}]*animation:none !important/.test(css)).toBe(true);
     // No other loop stands in the interface's sheet, but one: the lit bulbs of the preloader breathe (decision
-    // (812), 3 (a)), stopped by name under reduced motion as this one is.
-    expect((css.match(/infinite/g) ?? []).length).toBe(3);
+    // (812), 3 (a)), and the first bulb from the first paint (decision (818), 3), each stopped by name under
+    // reduced motion as this one is.
+    expect((css.match(/infinite/g) ?? []).length).toBe(4);
+    expect(css.includes('.bulb:first-of-type i{animation:bulb-breathe 3.6s ease-in-out infinite}')).toBe(true);
+    expect(css.includes('@media (prefers-reduced-motion:reduce){.bulb:first-of-type i{animation:none !important}}')).toBe(true);
     expect(css.includes('.bulb.on i{animation:bulb-breathe 3.6s ease-in-out infinite}')).toBe(true);
     expect(css.includes('@media (prefers-reduced-motion:reduce){.bulb.on i{animation:none !important}}')).toBe(true);
   });

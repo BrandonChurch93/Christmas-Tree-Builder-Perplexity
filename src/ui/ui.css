@@ -320,14 +320,14 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 #loader .bg{position:absolute;inset:-8%;background-position:60% 50%;background-size:cover;background-repeat:no-repeat;filter:blur(2.4rem) brightness(.64) saturate(1.15)}
 #loader .veil{position:absolute;inset:0;background:radial-gradient(ellipse 85% 80% at 50% 46%,rgba(10,8,6,.34),rgba(10,8,6,.82) 80%)}
 .ld{position:relative;text-align:center;width:min(46rem,88vw);margin-top:-2vh}
-.ld .ov{font-size:.75rem;font-weight:500;letter-spacing:.44em;text-transform:uppercase;color:var(--gold);margin-right:-.44em}
+.ld .ov{font-size:max(10px,.75rem);font-weight:500;letter-spacing:.44em;text-transform:uppercase;color:var(--gold);margin-right:-.44em}
 .ld h1{font-family:var(--font-display);font-weight:300;font-size:5.75rem;line-height:1.04;letter-spacing:-.012em;margin:1rem 0 2.6rem;color:var(--ink);text-wrap:balance}
 .strand{position:relative;height:4.5rem;margin:0 auto 1.5rem}
 .strand svg{position:absolute;left:0;top:0;overflow:visible}
 .bulb{position:absolute;width:.625rem;height:1.5rem;transform:translate(-50%,0) rotate(var(--rot,0deg));transform-origin:50% 0}
 .bulb::before{content:"";position:absolute;left:50%;top:0;width:.3125rem;height:.4rem;margin-left:-.15625rem;border-radius:1px;background:#1E3B2A}
 .bulb i{position:absolute;left:50%;top:.34rem;width:.5625rem;height:.95rem;margin-left:-.28125rem;border-radius:50% 50% 50% 50% / 36% 36% 64% 64%;background:rgba(255,236,200,.07);box-shadow:inset 0 0 0 1px rgba(255,236,200,.17);transition:background .35s ease,box-shadow .35s ease}
-.bulb.on i{background:radial-gradient(circle at 50% 42%,#FFFBF0 0,#FFE9B4 36%,#FFC463 74%,#F59E2F 100%);
+.bulb.on i,.bulb:first-of-type i{background:radial-gradient(circle at 50% 42%,#FFFBF0 0,#FFE9B4 36%,#FFC463 74%,#F59E2F 100%);
   box-shadow:0 0 .45rem .1rem rgba(255,205,120,.95),0 0 1.4rem .45rem rgba(255,172,74,.5),0 0 3.4rem 1.2rem rgba(255,150,50,.2)}
 .bulb.head i{box-shadow:0 0 .6rem .2rem rgba(255,226,160,1),0 0 2rem .8rem rgba(255,180,84,.7),0 0 5rem 2rem rgba(255,150,50,.3)}
 /* Decision (812), 3 (a): the lit bulbs breathe slowly, by the style sheet alone, on four beats spread over the string,
@@ -338,9 +338,13 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .bulb.on:nth-child(4n+2) i{animation-delay:-1.8s}
 .bulb.on:nth-child(4n+3) i{animation-delay:-2.7s}
 @media (prefers-reduced-motion:reduce){.bulb.on i{animation:none !important}}
+/* Decision (818), 3: life at 0. From the first paint the first bulb of the string is lit and breathes, by the style
+   sheet alone, so the page is never dead while the script comes. Nothing else moves at 0. */
+.bulb:first-of-type i{animation:bulb-breathe 3.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.bulb:first-of-type i{animation:none !important}}
 .ld .pct{font-size:2rem;font-weight:300;letter-spacing:.04em;color:var(--ink);line-height:1}
 .ld .pct small{font-size:1rem;margin-left:.15rem;color:var(--ink-2)}
-.ld .st{margin-top:.75rem;font-size:.8125rem;font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:var(--ink-2);margin-right:-.26em}
+.ld .st{margin-top:.75rem;font-size:max(10px,.8125rem);font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:var(--ink-2);margin-right:-.26em}
 .ld .why{margin:1.6rem auto 0;max-width:33em;font-size:max(12px,.9375rem);line-height:1.6;letter-spacing:.01em;color:var(--ink-2);text-wrap:balance}
 .ld .why span{display:block;margin-top:.3rem;color:var(--ink)}
 #loader .tip{position:absolute;left:0;right:0;bottom:2.5rem;text-align:center;font-size:.875rem;letter-spacing:.02em;color:var(--ink-2);padding:0 1.5rem}
@@ -353,7 +357,7 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 #loader[data-v="tree"] .ld h1{font-size:4.5rem;margin:.85rem 0 1.5rem}
 #loader[data-v="tree"] .bulb{width:.5625rem;height:1.3rem}
 #loader[data-v="tree"] .bulb i{width:.5rem;height:.82rem;margin-left:-.25rem;top:.3rem}
-#loader[data-v="tree"] .bulb.on i{box-shadow:0 0 .32rem .06rem rgba(255,205,120,.9),0 0 .9rem .22rem rgba(255,172,74,.42),0 0 2.2rem .7rem rgba(255,150,50,.13)}
+#loader[data-v="tree"] .bulb.on i,#loader[data-v="tree"] .bulb:first-of-type i{box-shadow:0 0 .32rem .06rem rgba(255,205,120,.9),0 0 .9rem .22rem rgba(255,172,74,.42),0 0 2.2rem .7rem rgba(255,150,50,.13)}
 #loader[data-v="tree"] .bulb.head i{box-shadow:0 0 .5rem .16rem rgba(255,226,160,1),0 0 1.4rem .5rem rgba(255,180,84,.6),0 0 3.2rem 1.2rem rgba(255,150,50,.22)}
 
 /* ---------- visibility helpers ---------- */
@@ -493,7 +497,7 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"] .ld h1,[data-layout="sheet"] #loader[data-v="tree"] .ld h1{font-size:3.25rem;margin:.9rem 0 2rem}
 [data-layout="sheet"] #loader[data-v="tree"] .ld h1{margin:.8rem 0 1.4rem}
 [data-layout="compact"] #loader[data-v="tree"] .ld h1{font-size:3.75rem}
-[data-layout="sheet"] .ld .ov{font-size:.75rem;letter-spacing:.34em;margin-right:-.34em}
+[data-layout="sheet"] .ld .ov{font-size:max(10px,.75rem);letter-spacing:.34em;margin-right:-.34em}
 [data-layout="sheet"] #loader .tip{bottom:2rem;font-size:.8125rem}
 [data-layout="sheet"] .ld .why{margin-top:1.3rem;font-size:max(12px,.875rem);line-height:1.55}
 /* Decision (812), 4: in a short window the tip gives way first; the three sentences keep a floor of 12 px (above);

@@ -154,13 +154,20 @@ describe('the preloader that stands in index.html', () => {
     // read as a page that hangs. Nothing else in the standing form is animated: no unlit bulb, not the string, not
     // the star, not the preloader itself. Four beats are spread over the string; under reduced motion all is still.
     expect(css).not.toMatch(/#loader[^{]*\{[^}]*animation:/);
-    const moved = [...css.matchAll(/([^{}]*\.(?:bulb|strand|star)[^{}]*)\{[^}]*animation[^}]*\}/g)].map((m) => m[1]!.trim());
-    expect(moved).toEqual(['.bulb.on i', '.bulb.on:nth-child(4n+1) i', '.bulb.on:nth-child(4n+2) i', '.bulb.on:nth-child(4n+3) i', '.bulb.on i']);
+    const moved = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]*\.(?:bulb|strand|star)[^{}]*)\{[^}]*animation[^}]*\}/g)].map((m) => m[1]!.trim());
+    expect(moved).toEqual(['.bulb.on i', '.bulb.on:nth-child(4n+1) i', '.bulb.on:nth-child(4n+2) i', '.bulb.on:nth-child(4n+3) i', '.bulb.on i', '.bulb:first-of-type i', '.bulb:first-of-type i']);
     expect(css).toContain('@keyframes bulb-breathe{0%,100%{opacity:1}50%{opacity:.5}}');
     expect(css).toContain('.bulb.on i{animation:bulb-breathe 3.6s ease-in-out infinite}');
     expect(css).toContain('@media (prefers-reduced-motion:reduce){.bulb.on i{animation:none !important}}');
-    // The standing form holds no lit bulb, so at 0 nothing breathes: the first paint is still.
+    // Decision (818), 3: life at 0. The standing form marks no bulb lit; the style sheet alone lights the first bulb
+    // of the string from the first paint and lets it breathe, and it is still under reduced motion. It wears the
+    // lit bulb's own look, in both forms of the string. No other unlit bulb is lit or moved by the sheet.
     expect(stoodHtml()).not.toMatch(/class="bulb (on|head)/);
+    expect(css).toContain('\n.bulb.on i,.bulb:first-of-type i{background:radial-gradient(');
+    expect(css).toContain('#loader[data-v="tree"] .bulb.on i,#loader[data-v="tree"] .bulb:first-of-type i{box-shadow:');
+    expect(css).toContain('\n.bulb:first-of-type i{animation:bulb-breathe 3.6s ease-in-out infinite}');
+    expect(css).toContain('@media (prefers-reduced-motion:reduce){.bulb:first-of-type i{animation:none !important}}');
+    for (const kind of ['full', 'phone'] as const) expect(strandHtml(kind).html).toMatch(/<\/svg><span class="bulb" /);
   });
 
   it('is laid out by the rule of pickLayout at every window size', () => {
@@ -205,7 +212,10 @@ describe('the preloader that stands in index.html', () => {
     // The four faces those words are set in (src/ui/ui.css).
     expect(css).toMatch(/\.ld h1\{font-family:var\(--font-display\);font-weight:300;/);
     expect(css).toMatch(/\.ld \.pct\{font-size:2rem;font-weight:300;/);
-    expect(css).toMatch(/\.ld \.ov\{font-size:\.75rem;font-weight:500;/);
+    // Decision (818), 4: the stage line and the small heading over the title never go under 10 px, in every window.
+    expect(css).toMatch(/\.ld \.ov\{font-size:max\(10px,\.75rem\);font-weight:500;/);
+    expect(css).toMatch(/\.ld \.st\{margin-top:\.75rem;font-size:max\(10px,\.8125rem\);font-weight:500;/);
+    expect(css).toContain('[data-layout="sheet"] .ld .ov{font-size:max(10px,.75rem);');
     expect(css).toMatch(/\.ld \.st\{[^}]*font-weight:500;/);
     expect(css).not.toMatch(/#loader \.tip\{[^}]*font-weight/);
     const four = [`300 1em '${DISPLAY_FAMILY}'`, `300 1em '${UI_FAMILY}'`, `500 1em '${UI_FAMILY}'`, `400 1em '${UI_FAMILY}'`];
