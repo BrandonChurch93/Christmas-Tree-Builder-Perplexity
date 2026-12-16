@@ -1,13 +1,16 @@
 // Decision (408): a smoothstep whose first edge is not below its second is undefined, reversed or equal. The
-// trimmings' shaders hold 33 of them (out/work/trim/r336/READ-408.txt has the read). This holds the count, so a
-// new one is read before it is pushed, and holds each pair of the settings that is an edge in its order.
+// trimmings' shaders hold 37 of them: the 33 of out/work/trim/r336/READ-408.txt, and the four of the beads' cut
+// glass (decision (664), point 5), read on December 16: the rim from uCutRim.x to 1 (held below); the sky from -0.4
+// to 0.4, two constants; and two of a facet turned to a light, from uWindow.x to uWindow.y, the kept glass's own
+// pair (held below for each shape). This holds the count, so a new one is read before it is pushed, and holds each
+// pair of the settings that is an edge in its order.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { trimSettings } from '../src/world/trim/trimSettings';
 
 const FILES: Record<string, number> = {
   'starMetal.ts': 18,
-  'beadGlass.ts': 7,
+  'beadGlass.ts': 11,
   'giftPaper.ts': 3,
   'light.ts': 2,
   'floorShade.ts': 1,
@@ -20,7 +23,7 @@ const calls = (text: string): number =>
   text.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).reduce((n, l) => n + (l.match(/\bsmoothstep\(/g)?.length ?? 0), 0);
 
 describe('the trimmings\' smoothsteps (decision (408))', () => {
-  it('are the 33 that were read: a new one is read for its edges before it is pushed', () => {
+  it('are the 37 that were read: a new one is read for its edges before it is pushed', () => {
     for (const [name, count] of Object.entries(FILES)) expect([name, calls(read(name))]).toEqual([name, count]);
   });
 
@@ -36,6 +39,7 @@ describe('the trimmings\' smoothsteps (decision (408))', () => {
       ['the far bead\'s blot', G.string.blot.wide],
       ['the far bead\'s glint', G.string.glint.wide],
       ['the rim of a bead', [G.rimFrom, 1]],
+      ['the rim of a cut bead', [G.cut.rim[0], 1]],
       ['the bulbs\' lean', [trimSettings.light.bulbs.lean.from, trimSettings.light.bulbs.lean.to]],
       ...G.window.from.map((w, k): [string, readonly [number, number]] => [`the window of shape ${k}`, w]),
     ];

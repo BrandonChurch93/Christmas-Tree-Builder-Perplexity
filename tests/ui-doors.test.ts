@@ -59,7 +59,7 @@ describe('(a) the words closed in a release build, one by one', () => {
   it('the list of them is the ruled one and no longer', () => {
     expect([...CLOSED_WORDS].sort()).toEqual(['back', 'busy', 'cloth', 'colour', 'design', 'finish', 'ground', 'loader', 'size', 'study']);
     expect(CLOSED_SAYINGS).toEqual({ mode: ['probe', 'autopilot'], scene: ['study'] });
-    expect([...CLOSED_BUT_CAPTURE]).toEqual(['look', 'smooth', 'roomPrograms']);
+    expect([...CLOSED_BUT_CAPTURE]).toEqual(['look', 'smooth', 'roomPrograms', 'beads']);
   });
 
   it('a word is read as the page reads it: its name written another way is the same word', () => {
@@ -101,6 +101,17 @@ describe('(e) look, smooth and roomPrograms: closed on every page but the captur
   it('roomPrograms: a visitor\'s room is drawn by the release\'s own programs', () => {
     expect(release('?roomPrograms=none')).toBe('/tree/');
     expect(release('?roomPrograms=some&still=2')).toBe('/tree/?still=2');
+  });
+
+  it('beads (decision (664), point 5 (b)): a visitor\'s beads are the kept ones, whatever the word says; the capture page keeps it; a link carries it not', () => {
+    expect(release('?beads=cut')).toBe('/tree/');
+    expect(release('?beads')).toBe('/tree/');
+    expect(release('?level=high&beads=cut', '#d=AbC')).toBe('/tree/?level=high#d=AbC');
+    expect(release('?mode=live&beads=cut')).toBe('/tree/?mode=live');
+    expect(release('?mode=capture&look=all&beads=cut')).toBeNull();
+    expect(release('?mode=capture&beads=cut&loader=78')).toBe('/tree/?mode=capture&beads=cut');
+    // A review build closes nothing.
+    expect(visitorsAddress({ pathname: '/tree/', search: '?beads=cut', hash: '' }, true)).toBeNull();
   });
 
   it('every page that does not say mode=capture loses all three: the live page, the test scene, a mode that is none', () => {
@@ -190,6 +201,11 @@ describe('(f) the share link of a release build', () => {
     expect(link('?smooth=off')).toBe('https://tree.example/#d=abc');
     expect(link('?roomPrograms=none&level=low')).toBe('https://tree.example/?level=low#d=abc');
     expect(link('?mode=capture&look=plain&smooth=off&roomPrograms=none')).toBe('https://tree.example/?mode=capture#d=abc');
+  });
+
+  it('carries no beads, the trial of the cut glass, also where the address says mode=capture', () => {
+    expect(link('?beads=cut')).toBe('https://tree.example/#d=abc');
+    expect(link('?mode=capture&beads=cut&level=low')).toBe('https://tree.example/?mode=capture&level=low#d=abc');
   });
 
   it('carries the words that stay, and never the list', () => {

@@ -13,6 +13,8 @@
 // CLOSED ON EVERY PAGE BUT THE CAPTURE PAGE: look, smooth and roomPrograms. They say which parts are real, whether a
 // frame is smoothed and which programs the room draws by: a visitor's page takes the release's own of each. A page
 // that says mode=capture keeps all three as written, for the film's recorder and the checks.
+// And beads (decision (664), point 5 (b)): the trial of the beads' cut glass, ?beads=cut, which is off. Closed and
+// kept the same way, so main's look does not move until the lead takes it.
 // THEY STAY: mode=capture, scene=test, level, start, format, still, budget, the tree's code after the #, and list,
 // which a release build does not read (src/app/release.ts).
 
@@ -34,9 +36,9 @@ export function closedWord(word: string): boolean {
 }
 
 /** The words closed on every page but the capture page, whatever they say. */
-export const CLOSED_BUT_CAPTURE: readonly string[] = ['look', 'smooth', 'roomPrograms'];
+export const CLOSED_BUT_CAPTURE: readonly string[] = ['look', 'smooth', 'roomPrograms', 'beads'];
 
-/** Whether one word of a search is one of the three a capture page alone keeps. It is read as the page reads it. */
+/** Whether one word of a search is one of those a capture page alone keeps. It is read as the page reads it. */
 export function closedButCapture(word: string): boolean {
   for (const [name] of new URLSearchParams(word)) if (CLOSED_BUT_CAPTURE.includes(name)) return true;
   return false;

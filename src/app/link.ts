@@ -34,8 +34,8 @@ export interface LinkHistory {
  * The address a visitor copies: this page, with the code of the design on the screen. The page's own words go with
  * it as they stand, but the word list (src/app/release.ts): a share link never carries it, so what a linked tree
  * holds off the release list falls on the list wherever the link is opened (decision (284), point 4 (d)).
- * In a release build the link carries none of the closed words either (src/app/doors.ts), nor the three a capture
- * page alone keeps (look, smooth, roomPrograms): a link handed on opens no stand-in and no review page for whoever
+ * In a release build the link carries none of the closed words either (src/app/doors.ts), nor those a capture
+ * page alone keeps (look, smooth, roomPrograms, beads): a link handed on opens no stand-in and no review page for whoever
  * gets it (decisions (661), point 4 (f), and (662), point 4 (b)).
  */
 export function shareAddress(place: LinkPlace, code: string, review: boolean = REVIEW_BUILD): string {

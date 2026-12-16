@@ -30,6 +30,29 @@ export function setTrimLook(on: boolean | null): void {
   asked = on;
 }
 
+// The beads' cut glass (decision (664), point 5): a trial behind one address word that is off, ?beads=cut. A
+// release build closes the word on every page but the capture page (src/app/doors.ts), so main's look does not
+// move. A test or a tool sets it by setBeadsCut; null hands the choice back to the page address.
+let cutAsked: boolean | null = null;
+
+/** Switches the beads' cut glass on or off by hand; null hands the choice back to the page address. */
+export function setBeadsCut(on: boolean | null): void {
+  cutAsked = on;
+}
+
+/** Whether an address asks for the beads' cut glass: ?beads=cut and nothing else. */
+export function beadsCutFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('beads') === 'cut';
+}
+
+/**
+ * Whether the beads are drawn as cut glass now: the hand, or the page's word, read through lookSearch as the look
+ * is and not from the address itself. Where there is no page (Node) and no hand, off.
+ */
+export function beadsCutOn(): boolean {
+  return cutAsked ?? beadsCutFromAddress(lookSearch());
+}
+
 /** Whether an address asks for the real trimmings: ?look=trim, a comma list that holds trim, or ?look=all. */
 export function trimFromAddress(search: string): boolean {
   const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
@@ -629,6 +652,35 @@ export const trimSettings = {
         blot: { at: 0.45, vary: 0.7, wide: [0.18, 0.42] as readonly [number, number], tone: [0.24, 0.22, 0.6] as Rgb },
         glint: { at: 0.8, wide: [0.22, 0.48] as readonly [number, number], gain: 2.2 },
         seam: { broad: 0, light: 0.36 },
+      },
+      /**
+       * THE CUT GLASS (decision (664), point 5): the beads drawn as cut crystal, behind the address word
+       * ?beads=cut (beadsCutOn above), which is off. One rule at every distance, in place of the three above
+       * (`string` from far, `small` between, the clear glass near): a bead is a clear thing that shows lights, not
+       * a thing that is lit. Nothing is drawn broader than it is, no facet is evened, no bead hides what stands
+       * behind it as a whole.
+       * `body`: of the light at the bead (the room's from both sides and the bulbs' that fills it) a facet gives
+       * the first share, and the few facets that stand turned to the eye's line the second more; the third is how
+       * few those are (the power their own number is raised to). `core`: the tone of that light, the cool dark of
+       * the glass's middle. `see`: the share of what stands behind that a facet hides, what a facet turned to the
+       * eye adds, and the share the rim hides. `rim`: from how far out the edge stands (as rimFrom), and the share
+       * of the room's light it gives: a thin silver ring, not a white one. `sky`: the share of the mirrored sky.
+       * `lamp` and `bulb`: the glint, a lamp or a near bulb mirrored whole on the facet turned to it: times its
+       * light at the bead, and what it comes to at the most, eased (most x (1 - exp(-gain x light / most))), so no
+       * glint burns beside a bulb and each still follows the strand. `white`: how far a glint stands from its
+       * light's colour toward white. `turn`: how far each bead's cut is turned about a line of its own, 0 to 1 of
+       * a whole turn, so that no two beads flash at the same place.
+       */
+      cut: {
+        body: [0.03, 0.22, 5] as readonly [number, number, number],
+        core: [0.72, 0.82, 1] as Rgb,
+        see: [0.3, 0.35, 0.7] as readonly [number, number, number],
+        rim: [0.5, 0.25] as readonly [number, number],
+        sky: 0.5,
+        lamp: [2, 1.6] as readonly [number, number],
+        bulb: [2, 1.6] as readonly [number, number],
+        white: 0.7,
+        turn: 1,
       },
     },
   },

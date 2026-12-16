@@ -8,7 +8,7 @@
 // garland is one plain draw; no number here comes from a clock, so a still eye sees a still bead. The share of the garland that is drawn (uDrawn) is one number for every draw of a frame.
 import * as THREE from 'three';
 import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
-import { trimSettings } from './trimSettings';
+import { beadsCutOn, trimSettings } from './trimSettings';
 
 const VERTEX = /* glsl */ `
 ${HASH_GLSL}
@@ -201,6 +201,110 @@ void main() {
   colour = vec4(given * mix(vec3(1.0), uFarTone, vFar) * marked, max(whole, min(dot(point, vec3(0.3333)) * uWhole.z * vSmall * mix(1.0, uFarLook.w, vFar), 1.0)));
 }`;
 
+// THE CUT GLASS (decision (664), point 5; trimSettings.beads.glass.cut), drawn in place of the program above where
+// the address says ?beads=cut. The cause it answers: above, from far and from between, a bead is a disc that hides
+// what stands behind it and is filled with the room's light, a lit thing; cut crystal is a clear thing that shows
+// lights. Here, at every distance by the one rule: the body is seen through, cool and dark, a few facets lighter
+// by where the eye is; the edge is a thin silver ring; and the light is in the glints, a lamp or a near bulb
+// mirrored whole on the one facet turned to it, eased so that none burns. Each bead's cut is turned about a line
+// of its own, so no two beads flash at the same place. The same mesh, the same corners, one draw: the vertex
+// program is the one above, with nothing drawn broader. No number here comes from a clock.
+const FRAGMENT_CUT = /* glsl */ `
+precision highp float;
+${TRIM_LIGHT_GLSL}
+in vec3 vWorld;
+in vec3 vBall;
+in float vPart;
+flat in vec3 vFacet;
+flat in vec3 vSeed;
+flat in float vSmall;
+flat in float vFar;
+flat in vec4 vOwn;
+flat in vec3 vOwnB;
+flat in vec2 vOwnTwo;
+uniform vec3 uGlass;
+uniform vec4 uBody; // the share of the room's light at the bead; the rest is not read here
+uniform vec4 uFlash; // read here: the last, the sky's share along the mirrored line
+uniform vec4 uBulbs; // read here: the third, the share of the bulbs' light that fills the bead
+uniform vec2 uSpeck; // the share of facets that split their light to a colour, and how far from white
+uniform vec4 uWindow; // read here: the two cosines a facet's turn to a light's mirrored line eases between
+uniform float uWindowWhite; // how far a glint stands from its light's colour toward white
+uniform vec3 uThread;
+uniform vec3 uCutBody; // a facet's share of the light at the bead, what a facet turned to the eye's line adds, how few those are
+uniform vec3 uCutCore; // the tone of the body's light
+uniform vec3 uCutSee; // the share of what stands behind that a facet hides, what a turned facet adds, the rim's share
+uniform vec3 uCutRim; // from how far out the edge stands, the share of the room's light it gives, the share of the mirrored sky
+uniform vec4 uCutGlint; // a lamp's glint: times its light, at the most; a near bulb's: times its light, at the most
+uniform float uCutTurn; // how far a bead's cut is turned about its own line, 0 to 1 of a whole turn
+out vec4 colour;
+// Eased to its most: a weak light is taken whole, a strong one never over the most.
+float eased(float light, vec2 rule) {
+  return rule.y * (1.0 - exp(-rule.x * light / max(rule.y, 1e-4)));
+}
+void main() {
+  vec3 view = normalize(cameraPosition - vWorld);
+  vec3 n = normalize(vFacet);
+  if (vPart > 1.5) {
+    colour = vec4(uThread * (trimRoom(vWorld, n) + trimBulbs(vWorld, n)), 1.0);
+    return;
+  }
+  vec3 ball = normalize(vBall);
+  float facing = max(dot(ball, view), 0.0);
+  // The bead's cut, turned about the bead's own line by the bead's own number: the facet's line for the glints.
+  float by = vOwnTwo.x * 6.2832 * uCutTurn;
+  vec3 cut = n * cos(by) + cross(vOwn.xyz, n) * sin(by) + vOwn.xyz * (dot(vOwn.xyz, n) * (1.0 - cos(by)));
+  // The light at the bead: the room's from both sides of the facet, and the bulbs' that fills it.
+  vec3 around = (trimRoom(vWorld, n) + trimRoom(vWorld, -n)) * 0.5;
+  vec3 filled = trimBulbs(vWorld, ball) * uBulbs.z;
+  // A facet turned to the eye's line stands lighter: a number of the facet and of the eye's line alone.
+  vec3 deep = normalize(vSeed * 2.0 - 1.0);
+  float turnedToEye = pow(0.5 + 0.5 * sin(dot(deep, view) * 9.0 + vSeed.x * 6.2832), uCutBody.z);
+  float rim = smoothstep(uCutRim.x, 1.0, 1.0 - facing);
+  float cover = mix(uCutSee.x + uCutSee.y * turnedToEye, uCutSee.z, rim);
+  // The room mirrored on the facet, most along the glass.
+  float along = 1.0 - max(dot(n, view), 0.0);
+  float gives = 0.04 + 0.96 * along * along * along * along * along;
+  vec3 back = reflect(-view, n);
+  vec3 sky = mix(uSkyDown, uSkyUp, smoothstep(-0.4, 0.4, back.y)) * (uFlash.w * uCutRim.z * gives * uLevel * uTrimShare);
+  // The glints. A lamp: mirrored whole on the facet turned to it.
+  vec3 own = (uToTree * vec4(vWorld, 1.0)).xyz;
+  vec4 lit = texture(tLit, clamp((own - uShadeMin) / uShadeSize, 0.0, 1.0));
+  vec3 glints = vec3(0.0);
+  float shut = 0.0;
+  for (int i = 0; i < 4; i += 1) {
+    vec3 toLight = uLightAt[i] - vWorld;
+    float dd = dot(toLight, toLight);
+    vec3 h = normalize(toLight * inversesqrt(max(dd, 1e-8)) + view);
+    vec3 lamp = uLightColour[i] / max(dd, 0.09) * (mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i] * uLevel * uTrimShare);
+    float bright = dot(lamp, vec3(0.2126, 0.7152, 0.0722));
+    float carried = eased(bright, uCutGlint.xy) * smoothstep(uWindow.x, uWindow.y, dot(h, cut));
+    glints += mix(lamp / max(bright, 1e-6), vec3(1.0), uWindowWhite) * carried;
+    shut = max(shut, min(carried, 1.0));
+  }
+  // A near bulb of the tree, the same way, in the tree's own frame: it goes as the strand goes.
+  mat3 toTree = mat3(uToTree);
+  vec3 cutOwn = toTree * cut;
+  vec3 viewOwn = toTree * view;
+  vec4 to[4];
+  vec3 light[4];
+  int count = bulbsAt(own, to, light);
+  for (int i = 0; i < 4; i += 1) {
+    if (i >= count) break;
+    vec3 h = normalize(to[i].xyz + viewOwn);
+    float bright = dot(light[i], vec3(0.2126, 0.7152, 0.0722));
+    float carried = eased(bright, uCutGlint.zw) * smoothstep(uWindow.x, uWindow.y, dot(h, cutOwn));
+    glints += mix(light[i] / max(bright, 1e-6), vec3(1.0), uWindowWhite) * carried;
+    shut = max(shut, min(carried, 1.0));
+  }
+  cover = max(cover, shut);
+  // Here and there a facet splits its light: most to a blue, a few to a red, as S1-G has them.
+  float turn = vSeed.y < 0.75 ? 0.58 + vSeed.y * 0.16 : 0.97;
+  vec3 hue = clamp(abs(fract(turn + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+  vec3 tint = mix(vec3(1.0), hue, vSeed.z < uSpeck.x ? uSpeck.y : 0.0);
+  vec3 body = (around * uBody.x + filled) * ((uCutBody.x + uCutBody.y * turnedToEye) * (1.0 - rim)) * uCutCore + around * (uCutRim.y * rim);
+  colour = vec4(uGlass * tint * body + sky + glints * tint, cover);
+}`;
+
 /** The beads' material and what the scene sets on it. */
 export interface BeadGlass {
   material: THREE.ShaderMaterial;
@@ -220,12 +324,15 @@ export interface BeadGlass {
 // garland to garland and lent to one garland at a time, its numbers set anew at each lending. A second garland
 // that stands while the first still holds it gets a material of its own, let go with it, as before.
 let kept: THREE.ShaderMaterial | null = null;
+let keptCut = false; // whether the kept material draws the cut glass (?beads=cut): a garland of the other kind gets its own
 let lent = false;
 
 /** The glass of a garland of beads under a tree's light. */
 export function beadGlass(light: TrimLight): BeadGlass {
   const G = trimSettings.beads.glass;
   const drawn = new THREE.Vector2(-1, 2);
+  // The cut glass (decision (664), point 5), behind its word: off, no name and no number below is another than before.
+  const cut = beadsCutOn();
   const window = new THREE.Vector4(G.window.from[0]![0], G.window.from[0]![1], G.window.gain, G.window.most);
   const uniforms: Record<string, THREE.IUniform> = {
     ...light.uniforms,
@@ -257,19 +364,34 @@ export function beadGlass(light: TrimLight): BeadGlass {
     uFarGlint: { value: new THREE.Vector4(G.string.glint.at, G.string.glint.wide[0], G.string.glint.wide[1], G.string.glint.gain) },
     uFarSeam: { value: new THREE.Vector2(G.string.seam.broad, G.string.seam.light) },
   };
+  if (cut) {
+    const C = G.cut;
+    // Nothing is drawn broader than it is: the vertex program's far rule broadens by nothing.
+    uniforms.uFarAt = { value: new THREE.Vector3(G.string.from[0], G.string.from[1], 0) };
+    uniforms.uWindowWhite = { value: C.white };
+    uniforms.uCutBody = { value: new THREE.Vector3(C.body[0], C.body[1], C.body[2]) };
+    uniforms.uCutCore = { value: new THREE.Vector3(C.core[0], C.core[1], C.core[2]) };
+    uniforms.uCutSee = { value: new THREE.Vector3(C.see[0], C.see[1], C.see[2]) };
+    uniforms.uCutRim = { value: new THREE.Vector3(C.rim[0], C.rim[1], C.sky) };
+    uniforms.uCutGlint = { value: new THREE.Vector4(C.lamp[0], C.lamp[1], C.bulb[0], C.bulb[1]) };
+    uniforms.uCutTurn = { value: C.turn };
+  }
   // Laid over what is drawn before it (the light it gives is whole, the picture behind keeps what the bead does not hide);
   // the beads still write how far they stand, so a nearer bead hides a farther one and the lens knows them.
   const make = (): THREE.ShaderMaterial =>
-    new THREE.ShaderMaterial({ name: 'crystal beads', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true, premultipliedAlpha: true });
+    new THREE.ShaderMaterial({ name: 'crystal beads', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: cut ? FRAGMENT_CUT : FRAGMENT, uniforms, transparent: true, premultipliedAlpha: true });
   let material: THREE.ShaderMaterial;
-  if (lent) material = make();
+  if (lent || (kept !== null && keptCut !== cut)) material = make();
   else {
     lent = true;
     if (kept) {
       // The same list the renderer holds, with this garland's numbers in it: every name is set anew.
       for (const name of Object.keys(kept.uniforms)) delete kept.uniforms[name];
       Object.assign(kept.uniforms, uniforms);
-    } else kept = make();
+    } else {
+      kept = make();
+      keptCut = cut;
+    }
     material = kept;
   }
   let gone = false;
