@@ -77,8 +77,10 @@ describe('the sharpening of the finish pass stands behind the word keen', () => 
     const src = readFileSync(new URL('../src/core/renderer.ts', import.meta.url), 'utf8');
     expect(src).toContain('${KEEN_GLSL}');
     expect(src).toContain("(u.uKeen!.value as THREE.Vector3).set(lookOn('keen') && !straight ? keen.strength : 0, keen.white, keen.hold);");
-    // After the smoothing of a frame of one sample, where that left the pixel alone, and before the halo is added.
-    const where = src.indexOf('if (uKeen.x > 0.0 && scene == read) scene = keen(scene, uKeen);');
+    // After the smoothing of a frame of one sample, where that left the pixel alone (or on every pixel with the
+    // trial word keenall, tests/look-keenall.test.ts), and before the halo is added.
+    const where = src.indexOf('if (uKeen.x > 0.0 && (scene == read || keenAll(uKeen))) scene = keen(scene, uKeen);');
+    expect(where).toBeGreaterThan(0);
     expect(where).toBeGreaterThan(src.indexOf('if (uSmooth > 0.5) scene = smoothOne(scene);'));
     expect(where).toBeLessThan(src.indexOf('if (uHalo > 0.0) col = scene + glow;'));
   });
@@ -102,8 +104,9 @@ describe('the sharpening of the finish pass stands behind the word keen', () => 
     const src = readFileSync(new URL('../src/core/renderer.ts', import.meta.url), 'utf8');
     expect(src).toContain('const keen = keenRuleAt(lookSettings.keen, canvasRatio(this.gl.domElement, this.width));');
     expect(src).toContain('uniform vec3 uKeen;');
-    expect(KEEN_GLSL).toContain('if (rule.z > 0.0) top = mix(most, vec3(max(most.r, max(most.g, most.b))), rule.z);');
-    expect(KEEN_GLSL).toContain('if (rule.z > 0.0) seen = mix(seen, max(seen, least), rule.z);');
+    // The hold: the rule's third number (and the same with the trial word keenall, tests/look-keenall.test.ts).
+    expect(KEEN_GLSL).toContain('if (hold > 0.0) top = mix(most, vec3(max(most.r, max(most.g, most.b))), hold);');
+    expect(KEEN_GLSL).toContain('if (hold > 0.0) seen = mix(seen, max(seen, least), hold);');
   });
 
   it('reads the ratio from the canvas itself: at 2 the strength for 2, at 1.5 the middle of the line, with no CSS width 0.4 (decision (299))', () => {
