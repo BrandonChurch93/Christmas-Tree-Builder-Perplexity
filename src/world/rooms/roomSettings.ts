@@ -321,10 +321,30 @@ export const roomSettings = {
       rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] as Rgb },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
-      /** The wall stones are one warm family, as the approved room's, and differ in light more than in hue: each
-       * tone below is drawn so far (draw) toward the family's hue, keeping its own light. The flags keep the tones
-       * as they are. */
-      family: { draw: 0.6, hue: [0.234, 0.157, 0.093] as Rgb },
+      /** The wall stones are one warm family, as the approved room's: each takes one of the family's own tones
+       * (tones), drawn so far (draw) toward the family's hue, keeping its own light. The flags and the kerb keep
+       * the tones further below as they are.
+       * Decision (722) 5: the family got tones of its own and is drawn no further together (draw 0.6 to 0).
+       * MEASURED at the hero lens over 21 stones of the approved breast and 24 of ours, each stone's mean, the
+       * spread as the standard deviation of the logarithm: red over green 0.106 lit and 0.115 with the lamps out
+       * in the approved, 0.063 and 0.054 in ours; green over blue 0.182 and 0.228, ours 0.091 and 0.118. So the
+       * approved's stones differ in hue about twice as much as ours did. In light the two stood alike (a stone
+       * over the light about it, 0.505 and 0.500 lit), so each tone keeps the light of the tone that stood in its
+       * place and stone.shade is not moved.
+       * The eight are eight of the approved's 21 stones at even steps by red over green, the room's warm light
+       * taken out by the share ours puts on its own stones (1.61 in red over green, 1.25 in green over blue); one
+       * stone that lies in deep shade, its blue at the picture's floor, is passed over for its neighbour.
+       * Two drawings. The first took the eight as read: ours then spread by 0.137 lit and 0.161 with the lamps
+       * out in red over green, past the approved, and by 0.191 and 0.212 in green over blue, on it. The second,
+       * kept, holds each stone's red over green at 0.69 of its way from the eight's middle. */
+      family: {
+        draw: 0,
+        hue: [0.234, 0.157, 0.093] as Rgb,
+        tones: [
+          [0.238, 0.184, 0.116], [0.247, 0.206, 0.149], [0.187, 0.15, 0.104], [0.166, 0.131, 0.095],
+          [0.312, 0.235, 0.138], [0.19, 0.136, 0.08], [0.299, 0.202, 0.107], [0.12, 0.104, 0.083],
+        ] as Rgb[],
+      },
       /** The colour in the joints of the hearth stone's flags. */
       jointColour: [0.07, 0.058, 0.045] as Rgb,
       /** Soot and ash on the hearth stone before the mouth. darkest: the share of its own tone a stone keeps along
