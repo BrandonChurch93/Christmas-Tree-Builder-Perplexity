@@ -76,8 +76,13 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * lamp's near light on the fir tighter (lookSettings.fraser.spreadTrial and tipsTrial). Their lines stand with
  * their numbers there. Low does not move by a pixel: the near light is not drawn there. At Medium and High no
  * triangle, no draw call, no uniform and no texture read is added. `tight` stays a trial by its own name.
+ * The twenty-fourth and the twenty-fifth, by decision (635), points 6 and 7: `finecard` and `thinfrom`, the far
+ * shoot's picture from near and the first view's patch (lookSettings.fraser.fineCard and thinFrom). Their lines
+ * stand with their numbers there. `finecard` changes no shoot's make: no triangle and no draw call is added, and
+ * the fir's two pictures hold 5.0 megabytes more at every level. `thinfrom` takes thin needles from the first
+ * view's nearest shoots and gives them far cards: triangles and draw calls go down there, none is added anywhere.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1307,7 +1312,8 @@ export const lookSettings = {
      */
     comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
     /**
-     * The far shoot's picture from near (the look word `finecard`, a trial and off: decision (630), point 3 (b)).
+     * The far shoot's picture from near (the look word `finecard`: decision (630), point 3 (b); kept under the word all by
+     * decision (635), point 6 (a)).
      * It works only with the word `comb` on. The comb's largest picture has 64 places across a card 0.044 m wide:
      * a place is 0.69 mm, and inside 1.2 m of a lens of 2160 rows it covers more than two screen dots (at the
      * nearest view there, 10,312 of the 14,401 shoots in the picture, the widest 4.5 dots). With the word the
@@ -1621,8 +1627,8 @@ export const lookSettings = {
     midAbovePx: 4.0,
     cardBelowPx: 1.48,
     /**
-     * The first view's patch (the look word `thinfrom`, a trial and off: decisions (629), point 4 (a), and (630),
-     * point 3 (c)). At the first view of a picture 2160 rows high a needle is 1.38 to 1.82 screen dots wide: 16,801
+     * The first view's patch (the look word `thinfrom`: decisions (629), point 4 (a), and (630), point 3 (c); kept
+     * under the word all by decision (635), point 6 (b)). At the first view of a picture 2160 rows high a needle is 1.38 to 1.82 screen dots wide: 16,801
      * of the fir's 23,015 shoots ask thin needles by cardBelowPx, the caps give them to the nearest 570, and those
      * stand as a patch of another make among 22,445 far cards. With the word a shoot is thin needles only where a
      * needle is `px` screen dots wide or more: at that first view every shoot is a far card, as at 900 and 1,800

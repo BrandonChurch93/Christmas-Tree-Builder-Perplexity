@@ -11,7 +11,10 @@ const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
 const text = readFileSync(tool, 'utf8');
 interface Makes { full: number; mid: number; thin: number; card: number }
 interface Side { shoots: number; asked: Makes; drawn: Makes; underTheirAsk: number; triangles?: number; cardDotAcross: number[] | null }
-interface View { view: string; rows: number; ratio: number; detail: number; budget: number; perShoot: Makes; fir: Side; greens: Side }
+interface View { view: string; rows: number; ratio: number; detail: number; budget: number; perShoot: Makes; fir: Side; greens: Side; without?: { fir: Side } }
+// The count of Dec 15 stands without the two words that joined the kept list after it (decision (635): finecard
+// and thinfrom): it is asked with both taken off, and the tool's `without` is then the kept list as it stands.
+const DEC15 = ['--words', '-finecard,-thinfrom'];
 const count = (...more: string[]): View[] => {
   const run = spawnSync(process.execPath, [tool, ...more, '--json'], { encoding: 'utf8' });
   expect(run.status, run.stderr).toBe(0);
@@ -31,7 +34,7 @@ describe('the tool that counts the fir at a window', () => {
     const F = lookSettings.fraser;
     expect([F.fullMost, F.midMost, F.thinMost, F.cardBelowPx]).toEqual([5, 100, 380, 1.48]);
     expect(F.twiglet.caps).toEqual([0, 50, 190]);
-    const [first, between, nearest] = count();
+    const [first, between, nearest] = count(...DEC15);
     expect([first!.view, between!.view, nearest!.view]).toEqual(['first', 'between', 'nearest']);
     expect(first!.rows).toBe(2160);
     expect(first!.budget).toBe(2600000);
@@ -46,12 +49,19 @@ describe('the tool that counts the fir at a window', () => {
     expect(nearest!.fir.underTheirAsk).toBe(8786);
     expect(nearest!.fir.cardDotAcross![2]).toBeGreaterThan(2);
     expect(nearest!.fir.triangles).toBe(5 * 10476 + 145 * 664 + 570 * 122 + 13681 * 12);
+    // The kept list as it stands (decision (635)): the first view is far cards whole, and at the nearest view no
+    // shoot changes its make and a card's dot stays under 2 screen dots.
+    expect(first!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
+    expect(nearest!.without!.fir.drawn).toEqual(nearest!.fir.drawn);
+    expect(nearest!.without!.fir.cardDotAcross![2]).toBeLessThan(1.2);
+    expect(count('--view', 'first')[0]!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
   }, 60000);
 
   it('takes the window in the page\'s measure and the rows by the ratio, no more than the level lets', () => {
-    const [laptop] = count('--window', '1440x900', '--ratio', '2', '--view', 'first');
+    const [laptop] = count('--window', '1440x900', '--ratio', '2', '--view', 'first', ...DEC15);
     expect(laptop!.rows).toBe(1800);
     expect(laptop!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 192, card: 22823 });
+    expect(laptop!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
     const [plain] = count('--window', '1440x900', '--view', 'first');
     expect(plain!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
     const [low] = count('--window', '390x844', '--ratio', '3', '--level', 'low', '--view', 'first');

@@ -53,6 +53,9 @@ const has = (name) => process.argv.includes(`--${name}`);
 const DESK = { window: [1440, 900], ratio: 2, level: 'high', box: [1480, 300, 2390, 1440], pale: true };
 const WARM = '600 bulbs Warm White';
 // A word off file known from 615b95de (sha256 of the picture at turn 0): the tool and the build are proven by it.
+// Since decision (635) the words finecard and thinfrom stand under the word all: at 1,800 rows thinfrom moves the
+// first view (192 shoots), so the known files of cool and out are of the list before it and are to be taken anew at
+// the next sitting of those states; far's (900 rows) moves by no shoot.
 const STATES = {
   cool: { says: 'Cool White', views: [{ id: '', ...DESK, design: { lightColour: 'cool' }, lightsOut: false, bulbs: '600 bulbs Cool White', known: 'dfa48b890fbcbb8c8646c88290bc2bc5bb1df1fd19796a69330166eba077f7d6' }] },
   out: { says: "the room's lights out", views: [{ id: '', ...DESK, design: {}, lightsOut: true, bulbs: `${WARM}, the room's lights out`, known: 'ca3eb90912041e11a505a61e14918a7fee8f93a021d451db46a7b0b307319c05' }] },

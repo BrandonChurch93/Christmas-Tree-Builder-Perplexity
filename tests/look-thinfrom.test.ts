@@ -1,8 +1,8 @@
-// The look word `thinfrom` (decisions (629), point 4 (a), and (630), point 3 (c)): the first view's patch. A trial,
-// off, and not under the word all. Held here: with the word off the rule is the settings' cardBelowPx for every
-// shoot; with it the fir's thin needles begin at a needle 1.9 screen dots wide and a room's greens keep the rule as
-// it stands; and by the count of tools/look-makes.mjs the fir moves at the first view of 2160 rows (570 shoots) and
-// of 1,800 rows (192), and nowhere else of the views counted.
+// The look word `thinfrom` (decisions (629), point 4 (a), and (630), point 3 (c)): the first view's patch. Kept under
+// the word all by decision (635), point 6 (b); off with no word. Held here: with the word off the rule is the
+// settings' cardBelowPx for every shoot; with it the fir's thin needles begin at a needle 1.9 screen dots wide and a
+// room's greens keep the rule as it stands; and by the count of tools/look-makes.mjs the fir moves at the first view
+// of 2160 rows (570 shoots) and of 1,800 rows (192), and nowhere else of the views counted.
 import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
@@ -17,18 +17,21 @@ afterEach(() => {
 
 interface Makes { full: number; mid: number; thin: number; card: number }
 interface View { view: string; rows: number; fir: { drawn: Makes }; greens: { drawn: Makes }; without: { fir: { drawn: Makes }; firMoved: Record<string, number>; greensMoved: Record<string, number> } }
+// The tool counts with the kept list, where the word now stands: it is asked with the word taken off (-thinfrom),
+// and what it tells is turned round here, so that `without` is the count with the word off as before.
+const turned = (moved: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(moved).map(([k, n]) => [k === 'shoots' ? k : k.split(' to ').reverse().join(' to '), n]));
 const count = (...more: string[]): View[] => {
   const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
-  const run = spawnSync(process.execPath, [tool, ...more, '--words', 'thinfrom', '--json'], { encoding: 'utf8' });
+  const run = spawnSync(process.execPath, [tool, ...more, '--words', '-thinfrom', '--json'], { encoding: 'utf8' });
   expect(run.status, run.stderr).toBe(0);
-  return JSON.parse(run.stdout) as View[];
+  return (JSON.parse(run.stdout) as View[]).map((v) => ({ ...v, fir: v.without.fir, without: { fir: v.fir, firMoved: turned(v.without.firMoved), greensMoved: turned(v.without.greensMoved) } }));
 };
 
 describe('the first view\'s patch stands behind the word thinfrom', () => {
-  it('is a trial word that is off, and not under the word all', () => {
+  it('is a trial word that is off with no word, and kept under the word all (decision (635))', () => {
     expect(LOOK_TRIALS).toContain('thinfrom');
     expect(LOOK_KEPT).not.toContain('thinfrom');
-    expect(LOOK_WITH_ALL).not.toContain('thinfrom');
+    expect(LOOK_WITH_ALL).toContain('thinfrom');
     expect(lookOn('thinfrom')).toBe(false);
     expect(F.thinFrom.px).toBe(1.9);
     expect(F.cardBelowPx).toBe(1.48);

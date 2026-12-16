@@ -1,5 +1,6 @@
 // The look word `finecard` (decision (630), point 3 (b)): the far shoot's combed picture with larger sizes above its
-// own, for a shoot seen from near. A trial, off, and not under the word all. Held here: with the word off nothing
+// own, for a shoot seen from near. Kept under the word all by decision (635), point 6 (a); off with no word. Held
+// here: with the word off nothing
 // is defined and no picture moves; with it the sizes that stood stand under the new ones byte for byte; and by the
 // count of tools/look-makes.mjs no far shoot's place covers two screen dots at the nearest view of 2160 rows on
 // High, with no shoot at another make and no triangle more.
@@ -30,10 +31,10 @@ const cut = (l: { data: Uint8Array; width: number; height: number }): number => 
 };
 
 describe('the far shoot from near stands behind the word finecard', () => {
-  it('is a trial word that is off, and not under the word all', () => {
+  it('is a trial word that is off with no word, and kept under the word all (decision (635))', () => {
     expect(LOOK_TRIALS).toContain('finecard');
     expect(LOOK_KEPT).not.toContain('finecard');
-    expect(LOOK_WITH_ALL).not.toContain('finecard');
+    expect(LOOK_WITH_ALL).toContain('finecard');
     expect(lookOn('finecard')).toBe(false);
     expect(UP).toBe(2);
   });
@@ -99,10 +100,17 @@ describe('the far shoot from near stands behind the word finecard', () => {
 
   it('by the count: at the nearest view of 2160 rows on High no far shoot\'s place covers two screen dots, and no shoot changes its make', () => {
     const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
-    const run = spawnSync(process.execPath, [tool, '--view', 'first,nearest', '--words', 'finecard', '--json'], { encoding: 'utf8' });
-    expect(run.status, run.stderr).toBe(0);
     interface Side { triangles: number; cardDotAcross: number[]; cardDotAlong: number[]; cardsOverTwoDots: number; cardsAlongOverTwoDots: number; drawn: Record<string, number> }
-    const [first, nearest] = JSON.parse(run.stdout) as { rows: number; level: string; cardPlacesAcross: number; cardPictureBytes: number; fir: Side; without: { fir: Side; firMoved: { shoots: number }; greensMoved: { shoots: number } } }[];
+    interface View { rows: number; level: string; cardPlacesAcross: number; cardPictureBytes: number; fir: Side; without: { fir: Side; firMoved: { shoots: number }; greensMoved: { shoots: number } } }
+    // The tool counts with the kept list, where the word now stands: asked plainly it tells the count with the word,
+    // and asked with the word taken off (-finecard) the count without it and the shoots that change their make.
+    const ask = (...words: string[]): View[] => {
+      const run = spawnSync(process.execPath, [tool, '--view', 'first,nearest', ...words, '--json'], { encoding: 'utf8' });
+      expect(run.status, run.stderr).toBe(0);
+      return JSON.parse(run.stdout) as View[];
+    };
+    const off = ask('--words', '-finecard');
+    const [first, nearest] = ask().map((v, i) => ({ ...v, without: { ...off[i]!.without, fir: off[i]!.fir } }));
     expect([nearest!.rows, nearest!.level]).toEqual([2160, 'high']);
     // Without the word: 10,312 of the 14,401 shoots in the picture, the widest place 4.51 screen dots.
     expect(nearest!.without.fir.cardsOverTwoDots).toBe(10312);
