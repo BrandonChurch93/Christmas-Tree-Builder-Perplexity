@@ -18,6 +18,7 @@ import { createEaser, type Easer } from './app/easing';
 import { installGestures } from './app/input';
 import { copy } from './ui/copy';
 import { startingDesign } from './app/design';
+import { visitorsAddress } from './app/doors';
 import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
@@ -402,9 +403,14 @@ function start(): void {
   requestAnimationFrame(loop);
 }
 
-// The study scene (?scene=study, src/world/study): one part alone on a dark ground. Loaded only when asked for.
+// The study scene (?scene=study, src/world/study): one part alone on a dark ground. Loaded only when asked for, and
+// in a review build alone: the release's script does not ask for it (decision (661), point 4 (a)).
 let createStudy: typeof import('./world/study/scene').createStudy | null = null;
-if (params.get('scene') === 'study') {
+// THE CLOSED WORDS (src/app/doors.ts): a release build whose address holds one goes once to the same address without
+// it and starts nothing here; the page that comes is a visitor's. A review build starts where it is.
+const visitors = visitorsAddress(location);
+if (visitors !== null) location.replace(visitors);
+else if (REVIEW_BUILD && params.get('scene') === 'study') {
   void import('./world/study/scene').then((m) => {
     createStudy = m.createStudy;
     start();

@@ -451,7 +451,10 @@ describe('doors (c) and (d), the share link and the saved copy', () => {
   it('never carries the word list in a share link', () => {
     const place = { origin: 'https://tree.example', pathname: '/', hash: '' };
     expect(shareAddress({ ...place, search: '?list=whole' }, 'abc')).toBe('https://tree.example/#d=abc');
-    expect(shareAddress({ ...place, search: '?look=all&list=whole&level=low' }, 'abc')).toBe('https://tree.example/?look=all&level=low#d=abc');
+    // Mended by decision (661), point 4 (f): the look word goes with the link in a review build alone (the third
+    // word of the call); a release build's link carries none (tests/ui-doors.test.ts). The list goes with neither.
+    expect(shareAddress({ ...place, search: '?look=all&list=whole&level=low' }, 'abc', true)).toBe('https://tree.example/?look=all&level=low#d=abc');
+    expect(shareAddress({ ...place, search: '?look=all&list=whole&level=low' }, 'abc', false)).toBe('https://tree.example/?level=low#d=abc');
     expect(shareAddress({ ...place, search: '?list' }, 'abc')).toBe('https://tree.example/#d=abc');
     expect(shareAddress({ ...place, search: '?scene=blockout' }, 'abc')).toBe('https://tree.example/?scene=blockout#d=abc');
   });
