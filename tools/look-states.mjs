@@ -13,6 +13,9 @@
 //                                              the pair a tenth of a degree on if the clock lets it be begun)
 // node tools/look-states.mjs --state 4knear    the 4K window at the NEAREST view (closeness 1), High at ratio 1: a
 //                                              sitting of its own, one pair at turn 0 (decision (630), point 5)
+// node tools/look-states.mjs --state desknear  the NEAREST view at 1440x900 and ratio 2, High: one pair at turn 0. Drawn
+//                                              before 4knear: its frame's seconds tell whether a 4K frame (1.6 times
+//                                              the pixels) can end inside a sitting
 // node tools/look-states.mjs --state desk      the first view as it stands, Warm White, High, 1440x900 at ratio 2
 //   [--word nearlamp]     the word tried (nearlamp when not given)
 //   [--words both|off|on] which of the two is drawn (both); with one alone the other's frames must stand in --dir
@@ -65,6 +68,8 @@ const STATES = {
   '4k': { says: 'the 4K window, 3840x2160', views: [{ id: '', window: [3840, 2160], ratio: 1, level: 'high', box: null, design: {}, lightsOut: false, bulbs: `${WARM}, 4K window`, turns: [0, 1] }] },
   // The nearest view (the view's closeness 1) at the 4K window: never drawn before decision (630). One pair.
   '4knear': { says: 'the 4K window at the nearest view', views: [{ id: '', window: [3840, 2160], ratio: 1, level: 'high', box: null, design: {}, lightsOut: false, closer: 1, bulbs: `${WARM}, 4K window, the nearest view`, turns: [0] }] },
+  // The nearest view at the desk's window: no box and no pale rule are kept for it (both are the first view's).
+  desknear: { says: 'the nearest view, 1440x900 at ratio 2', views: [{ id: '', ...DESK, box: null, pale: false, design: {}, lightsOut: false, closer: 1, bulbs: `${WARM}, the nearest view`, turns: [0] }] },
   desk: { says: 'the first view as it stands', views: [{ id: '', ...DESK, design: {}, lightsOut: false, bulbs: WARM }] },
   far: {
     says: 'the far views, ratio 1',

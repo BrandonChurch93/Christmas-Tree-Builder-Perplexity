@@ -49,7 +49,7 @@ describe('the tool that tries a look word in one state', () => {
     expect(far.some((l) => l.includes('3840x2160'))).toBe(false);
   });
 
-  it('names the nearest view at the 4K window, one pair, and the first view as it stands (decision (630), point 5)', () => {
+  it('names the nearest view at the 4K window and at the window of the desk, one pair each, and the first view as it stands (decision (630), point 5)', () => {
     const near = plan('--state', '4knear', '--word', 'finecard').lines;
     expect(near.length).toBe(2);
     expect(near.every((l) => l.includes('3840x2160 at ratio 1, high') && l.includes('600 bulbs Warm White, 4K window, the nearest view') && l.includes('turn 0 deg'))).toBe(true);
@@ -58,9 +58,14 @@ describe('the tool that tries a look word in one state', () => {
     const desk = plan('--state', 'desk', '--word', 'thinfrom').lines;
     expect(desk.length).toBe(6);
     expect(desk.every((l) => l.includes('1440x900 at ratio 2, high') && l.includes('600 bulbs Warm White |'))).toBe(true);
-    // The nearest view is told to the page by the state alone: no other state names a closeness.
+    // The nearest view is told to the page by the state alone: the two nearest states name a closeness and no other.
     const code = readFileSync(tool, 'utf8');
-    expect(code.match(/closer: 1/g)).toHaveLength(1);
+    expect(code.match(/closer: 1/g)).toHaveLength(2);
+    // The nearest view at the desk's window: one pair, and neither the first view's box nor its pale rule.
+    const deskNear = plan('--state', 'desknear', '--word', 'finecard').lines;
+    expect(deskNear.length).toBe(2);
+    expect(deskNear.every((l) => l.includes('1440x900 at ratio 2, high') && l.includes('600 bulbs Warm White, the nearest view') && l.includes('turn 0 deg'))).toBe(true);
+    expect(code).toContain("desknear: { says: 'the nearest view, 1440x900 at ratio 2', views: [{ id: '', ...DESK, box: null, pale: false,");
     expect(code).toContain('...(v.closer === undefined ? {} : { closer: v.closer })');
   });
 
