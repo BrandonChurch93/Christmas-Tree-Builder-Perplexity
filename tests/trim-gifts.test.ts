@@ -41,7 +41,8 @@ describe('the boxes of the gifts', () => {
       const lines = 2 * (G.shapes[level].edge + 1);
       expect(boxShape(gifts[0]!, level, foot).triangles).toBe(5 * (lines - 1) * (lines - 1) * 2);
     }
-    expect(boxShape(gifts[0]!, 0, foot).triangles).toBe(250);
+    // 490 since the edges were made rounder (decision (812), 5 (a)): three strips round each edge where two were, 250 before.
+    expect(boxShape(gifts[0]!, 0, foot).triangles).toBe(490);
     expect(boxShape(gifts[0]!, 2, foot).triangles).toBe(90);
   });
 
@@ -192,7 +193,8 @@ describe('the ribbon of the gifts', () => {
 
   it('has the triangles its shapes say: two bands, each over two soft edges', () => {
     for (const level of [0, 1, 2] as const) expect(ribbonShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (4 * G.shapes[level].edge + 6));
-    expect(ribbonShape(gifts[0]!, 0, 0, foot).triangles).toBe(28);
+    // 36 with three strips over each soft edge (decision (812), 5 (a)); 28 with two.
+    expect(ribbonShape(gifts[0]!, 0, 0, foot).triangles).toBe(36);
     expect(ribbonShape(gifts[0]!, 0, 2, foot).triangles).toBe(20);
   });
 
