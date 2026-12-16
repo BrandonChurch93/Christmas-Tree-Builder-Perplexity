@@ -51,7 +51,10 @@ describe('the stand-in bulbs', () => {
   });
 
   it('plays every motion as a brightness from 0 to 1 that depends on time alone', () => {
-    for (const motion of cat.lightMotions.map((m) => m.id)) {
+    // The stand-in knows the first four motions. The sparkle is the real strand's own (src/world/lights/motion.ts,
+    // tests/light-sparkle.test.ts): the stand-in holds a motion it does not know steady.
+    expect(motionLevel('sparkle', 3, 0.3, 1.7)).toBe(1);
+    for (const motion of cat.lightMotions.map((m) => m.id).filter((id) => id !== 'sparkle')) {
       let low = 1;
       let high = 0;
       for (let i = 0; i < 40; i += 1) {

@@ -19,6 +19,9 @@
 //                                                 far card (the frame before's count, read from a drawn frame): the
 //                                                 word needlesfar is told it, and its cap and the page it makes are
 //                                                 said. Without it the word's cap is its largest (no count is kept).
+// node tools/look-makes.mjs --moving              a frame of one sample, the fir as it rides in a move (the words
+//                                                 needlesfar and needlespair draw their needles at rest alone:
+//                                                 decision (769), point 3). Without it the count is a frame at rest.
 // node tools/look-makes.mjs --json                the numbers as one JSON list
 //
 // The count is the page's own rule: sortTwigs of src/world/tree/fraser.ts with the page's own lens for the window
@@ -61,6 +64,7 @@ const [topperName, topperSize] = String(arg('topper', 'Gold Star,Medium')).split
 const baseAsked = String(arg('base', 'Linen Skirt,4'));
 const [baseName, baseGifts] = baseAsked.split(',');
 const asJson = process.argv.includes('--json');
+const farFrame = process.argv.includes('--moving') ? 'move' : 'rest';
 const pageAsked = arg('page', null) === null ? null : Number(arg('page'));
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
 if (!(width > 0 && height > 0 && ratioAsked > 0) || views.some((v) => !(closerOf(v) >= 0 && closerOf(v) <= 1)) || !['high', 'medium', 'low'].includes(level)) {
@@ -179,7 +183,7 @@ const report = await withModules(async (load) => {
         F.twiglet.caps = [1e9, 1e9, 1e9];
       }
       try {
-        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn, Z.thinFromPx(fir), Z.thinStudyOf(fir, detail, rows, farCount));
+        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn, Z.thinFromPx(fir), Z.thinStudyOf(fir, detail, rows, farCount, farFrame));
       } finally {
         [F.fullMost, F.midMost, F.thinMost, F.twiglet.caps] = held;
       }
@@ -235,7 +239,7 @@ const report = await withModules(async (load) => {
       // The look word finecard: the fir's combed picture has so many larger sizes above its own.
       const up = W.cardFinerSizes();
       // Whether the study of real needles stands at this view, so a thin shoot carries the study's body.
-      const told = Z.thinStudyOf(true, detail, rows, farCount);
+      const told = Z.thinStudyOf(true, detail, rows, farCount, farFrame);
       const study = told !== null;
       const most = told ? told.most : null;
       setWords(false);

@@ -55,7 +55,7 @@ export const RELEASE: ReleaseList = {
   bulbs: ['micro'],
   lightAmount: { min: 50, max: 800 },
   lightColours: ['warm', 'cool', 'multi', 'candy', 'frost', 'custom'],
-  lightMotions: ['steady', 'twinkle', 'fade', 'chase'],
+  lightMotions: ['steady', 'twinkle', 'fade', 'chase', 'sparkle'],
   ornaments: [
     { family: 'glass', design: 'Mercury', finishes: FOUR },
     { family: 'glass', design: 'Matte', finishes: FOUR },

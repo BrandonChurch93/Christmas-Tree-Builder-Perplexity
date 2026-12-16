@@ -77,6 +77,24 @@ const withoutTheWord = (text: string): string => {
   return out.join('\n');
 };
 
+/**
+ * The text without the lines of the trial word needlesease (decision (758), point 4): what stands between
+ * `#ifdef NEAR_EASE` and its `#else` (or its `#endif`, where it has no other side) goes, the other side stays. No make
+ * here is given NEAR_EASE, so what is left is what every one of them is drawn by.
+ */
+const withoutTheEase = (text: string): string => {
+  const out: string[] = [];
+  let side: 'none' | 'ease' | 'other' = 'none';
+  for (const line of text.split('\n')) {
+    const word = line.trim();
+    if (side === 'none' && word === '#ifdef NEAR_EASE') side = 'ease';
+    else if (side === 'ease' && word === '#else') side = 'other';
+    else if (side !== 'none' && word === '#endif') side = 'none';
+    else if (side !== 'ease') out.push(line);
+  }
+  return out.join('\n');
+};
+
 const ofTheWord = (m: Told): string[] => Object.keys(m.defines).filter((k) => k.startsWith('CARD_LONE'));
 
 describe("a finer cut of a room's greens stands behind the word finecut (decision (707), point 4)", () => {
@@ -84,7 +102,7 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
     expect(LOOK_TRIALS).toContain('finecut');
     expect(LOOK_KEPT).not.toContain('finecut');
     expect(LOOK_WITH_ALL).toContain('finecut');
-    expect(LOOK_WITH_ALL).toHaveLength(30);
+    expect(LOOK_WITH_ALL).toHaveLength(33);
     expect(LOOK_WITH_ALL[28]).toBe('finecut');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
     lookFromAddress('?look=fraser,room,lights');
@@ -106,7 +124,8 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
       for (const m of all) {
         expect(ofTheWord(m)).toEqual([]);
         // What the word adds stands between #ifdef CARD_LONE and #endif, and nowhere else.
-        expect(createHash('sha256').update(withoutTheWord(m.text)).digest('hex')).toBe(TODAY);
+        expect('NEAR_EASE' in m.defines).toBe(false);
+        expect(createHash('sha256').update(withoutTheEase(withoutTheWord(m.text))).digest('hex')).toBe(TODAY);
         expect(m.text).not.toBe(withoutTheWord(m.text));
       }
       expect(fineCutDefines()).toEqual({});
