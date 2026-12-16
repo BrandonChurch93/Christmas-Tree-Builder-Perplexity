@@ -113,6 +113,8 @@ img.pic{position:absolute;inset:0;opacity:0}
 .fam .tile .ph img.pic{transform:translateY(-3.4%) scale(1.11)}
 img.pic.in{opacity:1}
 img.pic.in~svg,img.pic.in~.art{visibility:hidden}
+/* The tints of the design tiles (src/ui/tiles.ts): filters alone, a picture of no size that takes no place. */
+svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .tile .ph::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:box-shadow .16s ease}
 @media (hover:hover){.tile:hover .ph::after{box-shadow:inset 0 0 0 1px rgba(240,206,147,.55)}}
 .tile.on .ph::after{box-shadow:inset 0 0 0 2px var(--gold)}

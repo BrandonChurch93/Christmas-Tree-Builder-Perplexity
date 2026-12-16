@@ -461,8 +461,9 @@ describe('the real ornaments through the frame interface', () => {
     }
     // The final tier is over every row: no frame of the film is drawn with any other count at it.
     for (let f = 0; f < config.film.frames; f += 1) expect(filmSamples(tiers.final.samples, f), `frame ${f}`).toBe(tiers.final.samples);
-    // The one row today: S10 while its focus goes from the glass to the room in it.
-    expect(LEAST_SAMPLES).toEqual([{ shot: 'S10', from: 886, to: 930, samples: 16 }]);
+    // The one row today: S10 from its first frame, while the room behind the ball stands out of focus under the open
+    // lens, and on while its focus goes from the glass to the room in it (decision (647)).
+    expect(LEAST_SAMPLES).toEqual([{ shot: 'S10', from: 840, to: 930, samples: 16 }]);
 
     // And the frame interface draws by it: frame 920 at each tier, and the frames beside the row at the preview's own.
     const { api, drawn } = open();
@@ -474,7 +475,7 @@ describe('the real ornaments through the frame interface', () => {
     expect(await asked(920, 'look')).toBe(1);
     expect(await asked(920, 'preview')).toBe(16);
     expect(await asked(920, 'final')).toBe(32);
-    expect(await asked(885, 'preview')).toBe(4);
+    expect(await asked(839, 'preview')).toBe(4);
     expect(await asked(931, 'preview')).toBe(4);
     // A proof may ask for more than the frame is drawn with, never for less; and a count that is no count is refused.
     const proof = async (frame: number, samples: number): Promise<number> => (await api.frame(frame, 'preview', samples)).samples;

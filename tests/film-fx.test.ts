@@ -2194,14 +2194,16 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
 });
 
 describe('the light over the picture', () => {
-  it('is not drawn yet, but for the burst of the star\'s own light and the share of the garland S08 draws on: no scene reads any other value, so the rest of the picture is as it was', () => {
+  it('is not drawn yet, but for the burst of the star\'s own light, the share of the garland S08 draws on and the strength of the glints, whose setting is off: no scene reads any other value, so the rest of the picture is as it was', () => {
     for (const file of ['blockout.ts', 'filmDriver.ts', 'photoPrint.ts', 'endCard.ts']) {
       const source = readFileSync(new URL(`../src/scenes/${file}`, import.meta.url), 'utf8');
       // The blockout reads the star's burst, once (the lead's ruling of Dec 12, 7:27 AM MT), and, once each, which
       // thing the spark leads and how far: the share of the garland that is drawn, told to the garland by name
-      // (the lead's decision (241) point 2, Dec 14). The spark itself and the shimmer are not drawn.
+      // (the lead's decision (241) point 2, Dec 14). The spark itself and the shimmer are not drawn. It reads the
+      // strength of the glints, once, and hands it to the balls' glints, which are built only while their setting is
+      // on, which it is not (listed by the lead at the fifty-first cut, Dec 16).
       const reads = source.match(/\.fx\b[.\w]*/g) ?? [];
-      expect(reads, file).toEqual(file === 'blockout.ts' ? ['.fx.starBurst', '.fx.head', '.fx.headAt'] : []);
+      expect(reads, file).toEqual(file === 'blockout.ts' ? ['.fx.starBurst', '.fx.head', '.fx.headAt', '.fx.glints'] : []);
       expect(source, file).not.toMatch(/\.roomLight\b/);
       expect(source, file).not.toMatch(/\.treeLight\b/);
     }
