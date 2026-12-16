@@ -1,6 +1,7 @@
 // The look word `lit` (decision (659), point 9): the tree's light, a trial that is off and not under the word all.
-// Three numbers read only with the word: the lamp's dimming by its depth in the crown, the far light's share on a
-// needle, and the strength of a lamp's near light on the tips beside it. No lamp is drawn larger; where no place
+// Two numbers read only with the word: the far light's share on a needle, and the strength of a lamp's near light
+// on the tips beside it. The lamp's dimming by its depth is out of the word (decision (670), point 2): it made the
+// lamps' burnt middles broader. No lamp is drawn larger; where no place
 // reads a lamp of its own (Low) nothing moves; no triangle, draw call, uniform or texture read is added.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -29,10 +30,9 @@ describe('the look word lit, the tree\'s light', () => {
     expect(lookOn('lit')).toBe(false);
   });
 
-  it('holds three numbers and no size: no lamp is drawn larger', () => {
+  it('holds two numbers and no size: no lamp is drawn larger, and none is dimmed otherwise', () => {
     const T = lookSettings.lights.litTrial;
-    expect(Object.keys(T).sort()).toEqual(['dim', 'far', 'gain']);
-    expect(T.dim).toEqual([0.85, 0.7, 1.0]);
+    expect(Object.keys(T).sort()).toEqual(['far', 'gain']);
     expect(T.far).toBe(1.15);
     expect(T.gain).toBe(4);
     // The standing numbers do not move: the word reads its own in their place.
@@ -42,9 +42,6 @@ describe('the look word lit, the tree\'s light', () => {
     expect(lookSettings.lights.sparkTrial.third.deep).toEqual([0.7, 0.85, 1.1]);
     expect(lookSettings.lights.warmTrial.far).toEqual([1, 0.8]);
     expect(lookSettings.fraser.tipsTrial.gain).toBe(3);
-    // A deep lamp is dimmed less than it was, never made brighter than a lamp at the crown's line.
-    expect(T.dim[0]).toBeGreaterThan(lookSettings.lights.lampTrial.dim[0]);
-    expect(T.dim[0]).toBeLessThanOrEqual(1);
   });
 
   it('with the word off the far light, the near light and the tips are as they were, at 600 and at 800 bulbs', () => {
@@ -72,14 +69,14 @@ describe('the look word lit, the tree\'s light', () => {
     expect(tipsDefines()).toEqual({});
   });
 
-  it('the lamp\'s dimming reads the trial where a place reads a lamp, and the lamp\'s own at the level that reads none', () => {
+  it('the lamp\'s dimming is the lamp\'s own with the word and without it', () => {
     const build = text('../src/world/lights/build.ts');
-    expect(build).toContain("const lampDim = lookOn('lit') ? lookSettings.lights.litTrial.dim : LP.dim;");
+    expect(build).toContain('const lampDim = LP.dim;');
     expect(build).toContain('(u.uDim!.value as THREE.Vector3).fromArray(whole ? lampDim : phoned && PH.dim ? LP.dim : LAMP_UNDIMMED);');
     expect(build).toContain('if (lamped) glassMaterial.uniforms.uDim = { value: new THREE.Vector3(lampDim[0], lampDim[1], lampDim[2]) };');
-    // No uniform, attribute or shader line of the word's own: it is read in these four places alone.
+    // No uniform, attribute or shader line of the word's own: it is read in these two places alone.
     const reads = (source: string): number => source.split("lookOn('lit')").length - 1;
-    expect(reads(build)).toBe(1);
+    expect(reads(build)).toBe(0);
     expect(reads(text('../src/world/lights/pool.ts'))).toBe(1);
     expect(reads(text('../src/world/tree/fraser.ts'))).toBe(1);
     expect(build).not.toContain('uLit');
