@@ -4,9 +4,10 @@ import { roomPlan } from '../src/world/rooms/plan';
 import { buildLivingRoom } from '../src/world/rooms/living';
 import { layFieldstone } from '../src/world/rooms/fieldstone';
 import { roomSettings } from '../src/world/rooms/roomSettings';
+import livingText from '../src/world/rooms/living.ts?raw';
 
 // The head of the fire's opening (Decision (757) 4): the long stones over the mouth in the hue of the breast's own
-// family.
+// family, the fire's bounced light on the chimney's stone as the sheet holds it.
 describe('the head of the fire\'s opening', () => {
   const plan = roomPlan('living');
   const set = roomSettings.living;
@@ -91,5 +92,35 @@ describe('the head of the fire\'s opening', () => {
     expect(high.y[0]).toBeGreaterThan(mouth.at[1] + mouth.size[1] / 2 - 0.03);
     // The stones' other form takes the same tones, by the same rule.
     expect(read(on.low, off.low, null).changed).toBeGreaterThan(100);
+  });
+
+  it('lets a stone of the chimney take the fire\'s bounced light as the sheet holds it, by a constant and no uniform (baked.fireRound)', () => {
+    expect(set.baked.fireRound).toBe(1);
+    const lines = livingText.split('\n').filter((l) => l.includes('STONE_FIRE_ROUND') && !l.trim().startsWith('//'));
+    expect(lines.length).toBe(2);
+    expect(livingText).toContain('float leanF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.15), 0.0, 2.5), uRake);');
+    expect(livingText).toContain('if (piece >= 5 && piece <= 7) rakeF = mix(rakeF, mix(soft, leanF, clamp(dot(face, lf) * 0.85 / 0.1, 0.0, 1.0)), STONE_FIRE_ROUND);');
+    expect(livingText).toContain('STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4)');
+    expect(livingText).not.toMatch(/^uniform [a-z0-9]+ [^;\n]*STONE_FIRE_ROUND/m);
+    // The line stands after the lean is found and before the lamps' own lean, and the lean itself is as it stood.
+    const at = livingText.indexOf('if (piece >= 5 && piece <= 7) rakeF = mix(');
+    expect(at).toBeGreaterThan(livingText.indexOf('float rakeF = mix(1.0, clamp((dot(n, lf) * 0.85 + 0.15) / max(dot(face, lf) * 0.85 + 0.15, 0.25), 0.0, 2.5), uRake);'));
+    expect(at).toBeGreaterThan(livingText.indexOf('float soft = mix(1.0, 0.55 + 0.45 * max(dot(n, face), 0.0), uRake);'));
+    expect(at).toBeLessThan(livingText.indexOf('float lampsRake = soft;'));
+    // The rule in numbers: 0.1 is the way from the fire's place in the face's plane (0.15) to the lean's old floor (0.25).
+    const rake = (nToFire: number, faceToFire: number, nToFace: number): number => {
+      const lean = Math.min(2.5, Math.max(0, (nToFire * 0.85 + 0.15) / Math.max(faceToFire * 0.85 + 0.15, 0.15)));
+      const soft = 0.55 + 0.45 * Math.max(nToFace, 0);
+      const share = Math.min(1, Math.max(0, (faceToFire * 0.85) / 0.1));
+      return soft + (lean - soft) * share;
+    };
+    // A flat front takes the sheet's light whole wherever the fire stands; before, with the fire in its plane, 0.6 of it.
+    for (const d of [-0.5, -0.18, 0, 0.05, 0.1, 0.2, 0.6, 1]) expect(rake(d, d, 1)).toBeCloseTo(1, 10);
+    expect(0.15 / 0.25).toBeCloseTo(0.6, 10);
+    // From the lean's old floor on the lean rules alone, as it stood.
+    expect(rake(0.3, 0.2, 0.9)).toBeCloseTo((0.3 * 0.85 + 0.15) / Math.max(0.2 * 0.85 + 0.15, 0.25), 10);
+    expect(0.2 * 0.85 + 0.15).toBeGreaterThan(0.25);
+    // With the fire behind the face a stone takes it by how far it lies as the wall does.
+    expect(rake(-0.4, -0.18, 0.8)).toBeCloseTo(0.55 + 0.45 * 0.8, 10);
   });
 });

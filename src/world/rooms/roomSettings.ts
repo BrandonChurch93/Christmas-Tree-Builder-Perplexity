@@ -916,6 +916,23 @@ export const roomSettings = {
       ceilingLamps: { knee: 0.03, over: 0.08 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
+      /** The fire's baked light on the chimney's stone where the fire's place lies in the face's plane or behind
+       * it, which is the whole of the breast's front and of the cheeks. No line runs from such a face to the
+       * fire: what the sheet holds of the fire there came round by the hearth stone and the room. The lean to
+       * the fire (rake) read it as straight light and took it away, from a flat front too: by its floor a flat
+       * front under the mantel kept 0 to 0.2 of what the sheet holds, where its sense is that a flat front
+       * keeps the whole. At 1 a stone there takes that light by how far it lies as the wall does, as it takes
+       * the window's, and a flat front takes it whole; 0 leaves the lean as it stood. A constant of the stones'
+       * text (STONE_FIRE_ROUND), no uniform. The sheet holds under the mantel 0.017 to 0.020 of the fire (the
+       * texel squared) against 0.007 over it. MEASURED at the hero lens, lit, the level against the breast's
+       * over the mantel, then red over green and green over blue, the approved | before | with this: the head
+       * of the opening 0.96 2.14 2.60 | 0.79 2.13 1.88 | 1.03 2.47 2.18; the row under the mantel 0.65 1.85
+       * 2.17 | 0.78 2.27 1.90 | 1.00 2.71 2.24; the left pier 1.20 2.01 1.95 | 0.67 1.97 1.78 | 1.06 2.45
+       * 2.26; the right pier 0.78 2.51 3.41 | 0.62 2.01 1.82 | 0.86 2.43 2.12. NOT reached: ours is redder
+       * than the approved there (red over green), and with the lamps out little moves.
+       * The same floor stands on the other baked pieces (the boards far from the fire, the back wall beside
+       * the chimney) and is not touched here. */
+      fireRound: 1,
       /** How much a face of the chimney's stones takes the lamps' light by its own turn to each lamp (0: by how
        * far it lies as the wall does, as before). */
       lampRake: 1,
