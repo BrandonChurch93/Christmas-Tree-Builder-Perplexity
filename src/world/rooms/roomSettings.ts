@@ -450,12 +450,23 @@ export const roomSettings = {
      * of the room (231). Not reached, and not the form's to reach inside this box: the approved's chair stands
      * nearer the lens (its feet 12 and 20 px lower). Not opened here: the throw's knit (a cable knit there, a
      * zigzag here), the throw's edge, which reads in steps with the lamps out, and the boards under the chair,
-     * which read blue where the approved has a warm rug. The light is baked on the box at the plan's own height. */
+     * which read blue where the approved has a warm rug. The light is baked on the box at the plan's own height.
+     * The form inside the cooked outline, Dec 16, 2026 (Decision (665) point 6, the builder's 3; the leather's box
+     * and the feet stand to the millimetre where bake b23 has them). The cushion: its front was a half roll
+     * (0.065 fore and aft, 0.14 high) over a flat rail 0.235 high; beside the approved chair, whose cushion's
+     * front is about 0.9 of its rail, seat[0] went from 0.30 to 0.27 (0.17 over 0.185), plump.front is how far
+     * the front and the back turn over fore and aft (0.035: a boxed cushion's belly), railRound the rail's
+     * rounding (0.03, was 0.012), weltTurn how far a welt turns round a front corner of the cushion (radians)
+     * and in how many pieces: the welts ended in the open as dark discs. The throw: cloth.thick 0.016 (was
+     * 0.012), lie how far its under face stands off the chair (was its thickness: it floated), turn how far its
+     * end lies back over itself on the seat and the room left inside that fold, rim the steps of the round rim
+     * that closes its two faces. Its end lay flat on the seat and read as a sheet of paper at the hero lens.
+     * Not reached, and not inside this outline: the approved's fat rolled arms with their scroll fronts. */
     armchair: {
-      shine: 0.5, turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.085, seat: [0.3, 0.44] as [number, number],
-      arm: 0.136, roll: 0.068, rim: 0.022, panel: [0.02, 0.02, 0.016, 0.04] as [number, number, number, number], armTop: 0.62, back: 0.19, rake: 0.2, round: 0.06, cushion: 0.065, plump: { end: 0.022, crown: 0.02, rows: 2 }, welt: 0.005, rail: 0.02,
+      shine: 0.5, turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.085, seat: [0.27, 0.44] as [number, number],
+      arm: 0.136, roll: 0.068, rim: 0.022, panel: [0.02, 0.02, 0.016, 0.04] as [number, number, number, number], armTop: 0.62, back: 0.19, rake: 0.2, round: 0.06, cushion: 0.065, plump: { front: 0.035, end: 0.022, crown: 0.02, rows: 2 }, welt: 0.005, weltTurn: [1.4, 3] as [number, number], rail: 0.02, railRound: 0.03,
       leg: { top: 0.055, foot: 0.032, inset: 0.05, lean: 0.02 }, place: [0, -0.047] as [number, number],
-      throw: [-0.02, 0.44] as [number, number], cloth: { thick: 0.012, onSeat: [0.3, 0.16] as [number, number], along: 28, across: 10, fold: 0.012, folds: 2.5 },
+      throw: [-0.02, 0.44] as [number, number], cloth: { thick: 0.016, lie: 0.004, onSeat: [0.3, 0.16] as [number, number], along: 44, across: 10, fold: 0.01, folds: 2.5, turn: [0.1, 0.014] as [number, number], rim: 2 },
       /** The throw's knit, a stand-in for cable knit, read in the cloth's own measures (metres up from the hem along
        * its middle line; across in cables, the cloth taken at its mean width). cables: how many lie side by side
        * between the two borders; border and hem: their widths; twist: the length of one whole twist of a cable's

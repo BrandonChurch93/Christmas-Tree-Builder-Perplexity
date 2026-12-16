@@ -4788,6 +4788,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // box's top: the back's pad ends 0.03 m under it and the throw lies on that.
       const c = set.armchair;
       const y = lo[1]!;
+      const unit = (v: number[]): number[] => { const vl = Math.sqrt(v[0]! * v[0]! + v[1]! * v[1]! + v[2]! * v[2]!) || 1; return [v[0]! / vl, v[1]! / vl, v[2]! / vl]; };
       const at: number[] = [];
       const normal: number[] = [];
       const feet: number[] = [];
@@ -4821,9 +4822,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         }
       }
       // The frame under the seat, between the arms: its front is the rail seen under the cushion.
-      pillow(at, normal, [front + c.rail, y + c.foot, l[2]! + 0.08], [rear - 0.06, y + c.seat[0] + 0.02, h[2]! - 0.08], 0.012);
+      pillow(at, normal, [front + c.rail, y + c.foot, l[2]! + 0.08], [rear - 0.06, y + c.seat[0] + 0.02, h[2]! - 0.08], c.railRound);
       // One seat cushion with a welt along the top and the foot of its front. Its front and its back turn over
-      // by the cushion's own rounding, its two ends by less, and its top swells toward its middle.
+      // by the cushion's own rounding up and down and by less (plump.front) fore and aft, so the front is a boxed
+      // cushion's soft belly and not a roll; its two ends by less still, and its top swells toward its middle.
       const seatBack = rear - c.back - c.rake * (h[1]! - y - c.seat[0]) + 0.03;
       const seatLo = [front, y + c.seat[0], l[2]! + c.arm - 0.008];
       const seatHi = [seatBack, y + c.seat[1], h[2]! - c.arm + 0.008];
@@ -4835,7 +4837,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       };
       const seatAt: number[] = [];
       const seatNormal: number[] = [];
-      pillow(seatAt, seatNormal, seatLo, seatHi, c.cushion, [c.cushion, c.cushion, c.plump.end], c.plump.rows);
+      pillow(seatAt, seatNormal, seatLo, seatHi, c.cushion, [c.plump.front, c.cushion, c.plump.end], c.plump.rows);
       const seatFrom = fromTrunk(plan, [seatLo[0]!, 0, seatLo[2]!]);
       for (let i = 0; i < seatAt.length; i += 3) {
         // Only what looks up is lifted, by as much as it looks up; its normal leans with the swell's slope.
@@ -4852,8 +4854,22 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       for (const v of seatAt) at.push(v);
       for (const v of seatNormal) normal.push(v);
-      for (const wy of [y + c.seat[1] - 0.3 * c.cushion, y + c.seat[0] + 0.3 * c.cushion]) {
-        rod(at, normal, [front + 0.3 * c.cushion - c.welt, wy, l[2]! + c.arm + 0.01], [front + 0.3 * c.cushion - c.welt, wy, h[2]! - c.arm - 0.01], c.welt, 5);
+      // The two welts lie on the cushion's own rounding, sunk into it but for a third of their thickness, and
+      // turn the cushion's two front corners with it to end between the cushion and the arm: no end shows.
+      const rounds = [c.plump.front, Math.min(c.cushion, 0.49 * (seatHi[1]! - seatLo[1]!)), c.plump.end];
+      const lean = 0.7;
+      const flat = Math.sqrt(1 - lean * lean);
+      for (const up of [1, -1]) {
+        const weltAt = (end: number, turn: number): number[] => {
+          const on = [-flat * cos(turn), lean * up, flat * sin(turn) * end];
+          const from = [seatLo[0]! + rounds[0]!, up > 0 ? seatHi[1]! - rounds[1]! : seatLo[1]! + rounds[1]!, end > 0 ? seatHi[2]! - rounds[2]! : seatLo[2]! + rounds[2]!];
+          const out = unit([on[0]! / rounds[0]!, on[1]! / rounds[1]!, on[2]! / rounds[2]!]);
+          return [0, 1, 2].map((a) => from[a]! + on[a]! * rounds[a]! + 0.3 * c.welt * out[a]!);
+        };
+        const line: number[][] = [];
+        for (let k = c.weltTurn[1]; k >= 0; k--) line.push(weltAt(-1, (k / c.weltTurn[1]) * c.weltTurn[0]));
+        for (let k = 0; k <= c.weltTurn[1]; k++) line.push(weltAt(1, (k / c.weltTurn[1]) * c.weltTurn[0]));
+        for (let k = 0; k + 1 < line.length; k++) rod(at, normal, line[k]!, line[k + 1]!, c.welt, 5);
       }
       // Two arms: a flat panel from the legs up, and on it a roll that runs the arm's length and ends in a round
       // face at the front, a little wider than the panel and a little before it.
@@ -4906,26 +4922,41 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (const v of backAt) at.push(v);
       for (const v of backNormal) normal.push(v);
       // The throw: one cloth, hung over the back's top on the side nearer the room's front, laid down the back's
-      // face slantwise and out onto the seat beside the far arm. Its two edges are two lines of places; the cloth
-      // is laid between them with a little thickness, so both its faces are drawn.
+      // face slantwise and out onto the seat beside the far arm, where its end is folded back over itself: a
+      // thick knit lies in a soft heap and not as a flat sheet. Its two edges are two lines of places; the cloth
+      // is laid between them with its thickness, both its faces are drawn and a round rim closes them all the
+      // way round.
       const throwAt: number[] = [];
       const throwNormal: number[] = [];
-      const face = (hy: number): number => rear - c.back - c.rake * (backTop - hy) - c.cloth.thick;
+      const face = (hy: number): number => rear - c.back - c.rake * (backTop - hy) - c.cloth.lie;
       const zFar = l[2]! + c.arm + 0.02;
       const zNear = h[2]! - c.arm - 0.01;
       const zMid = (l[2]! + h[2]!) / 2;
       const top = backTop + 0.002;
-      const seatTop = y + c.seat[1] + c.cloth.thick;
-      // From behind the back, over its top, down its face, onto the seat and forward to the hem.
+      const seatTop = y + c.seat[1] + c.cloth.lie;
+      // The fold at the end: the cloth runs forward on the seat to its reach, turns up and over in a half ring
+      // (its radius the cloth's thickness and half the room left inside the fold) and lies back over itself. The
+      // room inside the fold is more than the cloth's own soft folds stand off, so the two layers never meet.
+      const ring = c.cloth.thick + 0.5 * c.cloth.turn[1];
+      const s45 = Math.SQRT1_2;
+      const turned = (reach: number, z: number, zEnd: number): number[][] => {
+        const nose = face(seatTop) - reach;
+        return [
+          [nose + ring + 0.04, seatTop, 0.5 * (z + zEnd)], [nose + ring, seatTop, zEnd], [nose + ring * (1 - s45), seatTop + ring * (1 - s45), zEnd],
+          [nose, seatTop + ring, zEnd], [nose + ring * (1 - s45), seatTop + ring * (1 + s45), zEnd], [nose + ring, seatTop + 2 * ring, zEnd],
+          [nose + ring + 0.5 * c.cloth.turn[0], seatTop + 2 * ring, zEnd], [nose + ring + c.cloth.turn[0], seatTop + 2 * ring, zEnd],
+        ];
+      };
+      // From behind the back, over its top, down its face, onto the seat, forward to the fold and back to the hem.
       const edgeA: number[][] = [
-        [rear + 0.004, top - 0.22, zMid + c.throw[0]], [rear + 0.002, top - 0.05, zMid + c.throw[0]], [rear - 0.5 * c.back, top + 0.004, zMid + c.throw[0]],
+        [rear + 0.004, top - 0.22, zMid + c.throw[0]], [rear + 0.002, top - 0.05, zMid + c.throw[0]], [rear - 0.5 * c.back, top + 0.001, zMid + c.throw[0]],
         [face(backTop) - 0.004, top - 0.03, zMid + c.throw[0] - 0.02], [face(y + 0.62), y + 0.62, zMid - 0.12], [face(seatTop + 0.03), seatTop + 0.03, zFar + 0.01],
-        [face(seatTop) - 0.05, seatTop, zFar], [face(seatTop) - c.cloth.onSeat[0], seatTop, zFar],
+        [face(seatTop) - 0.05, seatTop, zFar], ...turned(c.cloth.onSeat[0], zFar, zFar),
       ];
       const edgeB: number[][] = [
-        [rear + 0.004, top - 0.3, zNear - 0.02], [rear + 0.002, top - 0.05, zNear], [rear - 0.5 * c.back, top + 0.004, zNear],
+        [rear + 0.004, top - 0.3, zNear - 0.02], [rear + 0.002, top - 0.05, zNear], [rear - 0.5 * c.back, top + 0.001, zNear],
         [face(backTop) - 0.004, top - 0.03, zNear], [face(y + 0.62), y + 0.62, zNear + 0.01], [face(seatTop + 0.03), seatTop + 0.03, zNear - 0.06],
-        [face(seatTop) - 0.05, seatTop, zNear - 0.12], [face(seatTop) - c.cloth.onSeat[1], seatTop, zNear - 0.2],
+        [face(seatTop) - 0.05, seatTop, zNear - 0.12], ...turned(c.cloth.onSeat[1], zNear - 0.12, zNear - 0.2),
       ];
       const along = (edge: number[][], t: number): number[] => {
         // A smooth line through the edge's places (each place weighed with its neighbours).
@@ -4989,6 +5020,59 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
               throwAt.push(...fromTrunk(plan, [pt[0]! + nm[0]! * sign * lift, pt[1]! + nm[1]! * sign * lift, pt[2]! + nm[2]! * sign * lift]));
               throwNormal.push(nm[0]! * o, nm[1]! * o, nm[2]! * o);
               throwMap.push(((q[k]![1] / M) * wide - c.knit.border) / pitch, run[N]! - run[q[k]![0]]!);
+            }
+          }
+        }
+      }
+      // The rim: round the cloth's four edges a half ring of its own thickness joins the under face to the outer
+      // one, so no edge shows as a sheet's. Each piece is wound to look the way its own places stand out.
+      const rimAt = (i: number, j: number, inner: readonly [number, number], k: number): { at: number[]; nm: number[] } => {
+        const pt = place(i, j);
+        const nm = clothNormal(i, j).map((v) => v * sign);
+        // Its first and last places are the two faces' own, to the last bit, so the cloth is one closed skin.
+        if (k === 0) return { at: pt, nm: nm.map((v) => -v) };
+        if (k === c.cloth.rim) return { at: [0, 1, 2].map((x) => pt[x]! + nm[x]! * c.cloth.thick), nm };
+        // Outward along the cloth and square to its normal.
+        const out0 = sub(pt, place(inner[0], inner[1]));
+        const dot = out0[0]! * nm[0]! + out0[1]! * nm[1]! + out0[2]! * nm[2]!;
+        const out = unit([out0[0]! - dot * nm[0]!, out0[1]! - dot * nm[1]!, out0[2]! - dot * nm[2]!]);
+        const a = (k / c.cloth.rim) * Math.PI;
+        const d = [0, 1, 2].map((x) => -nm[x]! * cos(a) + out[x]! * sin(a));
+        const half = 0.5 * c.cloth.thick;
+        return { at: [0, 1, 2].map((x) => pt[x]! + nm[x]! * half + d[x]! * half), nm: d };
+      };
+      const rimPiece = (a: readonly [number, number], b: readonly [number, number], innerA: readonly [number, number], innerB: readonly [number, number]): void => {
+        for (let k = 0; k < c.cloth.rim; k++) {
+          const q = [rimAt(a[0], a[1], innerA, k), rimAt(b[0], b[1], innerB, k), rimAt(b[0], b[1], innerB, k + 1), rimAt(a[0], a[1], innerA, k + 1)];
+          const map = [a, b, b, a];
+          const e1 = sub(q[1]!.at, q[0]!.at), e2 = sub(q[2]!.at, q[0]!.at);
+          const looks = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
+          const mean = [0, 1, 2].map((x) => q[0]!.nm[x]! + q[2]!.nm[x]!);
+          const order = looks[0]! * mean[0]! + looks[1]! * mean[1]! + looks[2]! * mean[2]! >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+          for (const o of order) {
+            throwAt.push(...fromTrunk(plan, q[o]!.at as [number, number, number]));
+            throwNormal.push(q[o]!.nm[0]!, q[o]!.nm[1]!, q[o]!.nm[2]!);
+            throwMap.push(((map[o]![1] / M) * wide - c.knit.border) / pitch, run[N]! - run[map[o]![0]]!);
+          }
+        }
+      };
+      for (let i = 0; i < N; i++) { rimPiece([i, 0], [i + 1, 0], [i, 1], [i + 1, 1]); rimPiece([i, M], [i + 1, M], [i, M - 1], [i + 1, M - 1]); }
+      for (let j = 0; j < M; j++) { rimPiece([0, j], [0, j + 1], [1, j], [1, j + 1]); rimPiece([N, j], [N, j + 1], [N - 1, j], [N - 1, j + 1]); }
+      // At each of the four corners the side's rim and the end's meet in a small piece between them.
+      for (const [ci, cj] of [[0, 0], [0, M], [N, 0], [N, M]] as const) {
+        const side: readonly [number, number] = [ci, cj === 0 ? 1 : M - 1];
+        const end: readonly [number, number] = [ci === 0 ? 1 : N - 1, cj];
+        for (let k = 0; k < c.cloth.rim; k++) {
+          const s0 = rimAt(ci, cj, side, k), s1 = rimAt(ci, cj, side, k + 1), e0 = rimAt(ci, cj, end, k), e1 = rimAt(ci, cj, end, k + 1);
+          for (const tri of [[s0, s1, e1], [s0, e1, e0]]) {
+            if (gap(tri[0]!.at, tri[1]!.at) < 1e-9 || gap(tri[1]!.at, tri[2]!.at) < 1e-9 || gap(tri[2]!.at, tri[0]!.at) < 1e-9) continue;
+            const e1v = sub(tri[1]!.at, tri[0]!.at), e2v = sub(tri[2]!.at, tri[0]!.at);
+            const looks = [e1v[1]! * e2v[2]! - e1v[2]! * e2v[1]!, e1v[2]! * e2v[0]! - e1v[0]! * e2v[2]!, e1v[0]! * e2v[1]! - e1v[1]! * e2v[0]!];
+            const mean = [0, 1, 2].map((x) => tri[0]!.nm[x]! + tri[1]!.nm[x]! + tri[2]!.nm[x]!);
+            for (const o of looks[0]! * mean[0]! + looks[1]! * mean[1]! + looks[2]! * mean[2]! >= 0 ? [0, 1, 2] : [0, 2, 1]) {
+              throwAt.push(...fromTrunk(plan, tri[o]!.at as [number, number, number]));
+              throwNormal.push(tri[o]!.nm[0]!, tri[o]!.nm[1]!, tri[o]!.nm[2]!);
+              throwMap.push(((cj / M) * wide - c.knit.border) / pitch, run[N]! - run[ci]!);
             }
           }
         }

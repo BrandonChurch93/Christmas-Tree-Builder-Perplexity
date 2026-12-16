@@ -2653,6 +2653,67 @@ describe('the armchair by rule', () => {
     expect(left(2.75, 1.6)).toBe(1);
   });
 
+  it('lays the throw as one closed skin of its own thickness, its end folded back over itself on the seat', () => {
+    // The throw was two faces with open edges and its end lay flat on the seat: at the hero lens the end read as
+    // a sheet of paper (Decision (665) point 6, the builder's 3). Now a round rim closes the two faces all the way
+    // round, and the end runs forward on the seat, turns up and over and lies back on itself.
+    const chair = roomSettings.living.armchair;
+    const cloth = parts.find((m) => m.name === 'armchair throw (stand-in)')!;
+    const p = cloth.geometry.getAttribute('position');
+    const uv = cloth.geometry.getAttribute('uv');
+    // One closed skin: every edge of it lies between exactly two triangles.
+    const key = (i: number): string => `${Math.round(p.getX(i) * 1e6)},${Math.round(p.getY(i) * 1e6)},${Math.round(p.getZ(i) * 1e6)}`;
+    const edges = new Map<string, number>();
+    for (let t = 0; t < p.count; t += 3) {
+      const k = [key(t), key(t + 1), key(t + 2)];
+      expect(new Set(k).size, `triangle ${t / 3} has three places`).toBe(3);
+      for (let e = 0; e < 3; e++) {
+        const a = k[e]!, b = k[(e + 1) % 3]!;
+        const name = a < b ? `${a}|${b}` : `${b}|${a}`;
+        edges.set(name, (edges.get(name) ?? 0) + 1);
+      }
+    }
+    let open = 0;
+    for (const n of edges.values()) if (n !== 2) open += 1;
+    expect(open).toBe(0);
+    // The fold: within the turned length of the hem the cloth lies over a layer of itself, so its lowest place
+    // there stands at least two thicknesses over the seat; and the heap stands no higher than the arms' top.
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < p.count; i++) {
+      if (uv.getY(i) > 0.5 * chair.cloth.turn[0]) continue;
+      low = Math.min(low, p.getY(i)); high = Math.max(high, p.getY(i));
+    }
+    expect(low).toBeGreaterThanOrEqual(chair.seat[1] + chair.cloth.lie + 2 * chair.cloth.thick);
+    expect(high).toBeLessThan(chair.armTop);
+    // The room inside the fold is more than the cloth's soft folds stand off (0.7 of their height), so the layer
+    // lying back clears the one under it; and a knit this thick is still a cloth.
+    expect(chair.cloth.turn[1]).toBeGreaterThan(0.7 * chair.cloth.fold);
+    expect(chair.cloth.thick).toBeGreaterThanOrEqual(0.012);
+    expect(chair.cloth.thick).toBeLessThanOrEqual(0.03);
+    expect(chair.cloth.lie).toBeLessThan(chair.cloth.thick);
+    expect(chair.cloth.rim).toBeGreaterThanOrEqual(2);
+  });
+
+  it('has a boxed seat cushion over a rail of about its own height, its welts turned round its corners', () => {
+    // The cushion's front was a half roll over a tall flat rail. Beside the approved chair (the cushion's front
+    // about 0.9 of the rail's): the cushion's front turns over less fore and aft than up and down, and the rail
+    // is rounded. The welts follow the cushion's rounding round its two front corners, so no end of one shows.
+    const chair = roomSettings.living.armchair;
+    expect(chair.plump.front).toBeLessThan(chair.cushion);
+    expect(chair.plump.front).toBeGreaterThan(chair.plump.end);
+    const cushion = chair.seat[1] - chair.seat[0], rail = chair.seat[0] - chair.foot;
+    expect(cushion / rail).toBeGreaterThan(0.8);
+    expect(cushion / rail).toBeLessThan(1.1);
+    expect(chair.railRound).toBeGreaterThan(0.012);
+    expect(chair.railRound).toBeLessThan(0.5 * rail);
+    // A welt turns at least three quarters of the way round a corner, in at least three pieces.
+    expect(chair.weltTurn[0]).toBeGreaterThanOrEqual(0.75 * (Math.PI / 2));
+    expect(chair.weltTurn[0]).toBeLessThanOrEqual(Math.PI / 2);
+    expect(chair.weltTurn[1]).toBeGreaterThanOrEqual(3);
+    expect(livingText).toContain('for (let k = 0; k + 1 < line.length; k++) rod(at, normal, line[k]!, line[k + 1]!, c.welt, 5);');
+    expect(livingText).toContain('pillow(seatAt, seatNormal, seatLo, seatHi, c.cushion, [c.plump.front, c.cushion, c.plump.end], c.plump.rows);');
+  });
+
   it('wears a throw knitted in the cloth\'s own measures, its slant worked out from the knit\'s own rule', () => {
     const knit = roomSettings.living.armchair.knit;
     const cloth = parts.find((m) => m.name === 'armchair throw (stand-in)')!;
