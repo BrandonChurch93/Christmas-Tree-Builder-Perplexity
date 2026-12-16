@@ -31,7 +31,7 @@ export function wordsLost(search, sayings) {
 
 /** The line a tool stops with when the page did not keep a word it was opened by (decision (662), point 4 (c)). */
 export function wordNotKept(lost) {
-  return `STOPPED: the page did not keep its word: ${lost.join(', ')}. A release build closes it and opens a visitor's page in its place (src/app/doors.ts). The build this tool was given is not a review build: build with VITE_CTB_REVIEW=1 and name that copy by CTB_DIST. Nothing was read.`;
+  return `STOPPED: the page did not keep its word: ${lost.join(', ')}. A release build closes it and goes to its address without it (src/app/doors.ts). The build this tool was given is not a review build: build with VITE_CTB_REVIEW=1 and name that copy by CTB_DIST. Nothing was read.`;
 }
 
 /** Reads the address the opened page stands at, and stops the tool with one line where a saying asked is not in it. */
