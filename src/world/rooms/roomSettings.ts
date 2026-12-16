@@ -969,6 +969,33 @@ export const roomSettings = {
        * piers are not touched: left 1.04 | 0.81 | 0.81, right 1.20 | 1.35 | 1.35. Lit, both lenses are the same
        * bit for bit as without it. */
       treeUnderBeam: { keeps: 0.53, edge: 0.04 },
+      /** The share of the tree's baked light on the chimney's stone that came round the room and not straight
+       * from the tree's lights: on the breast's front, on the left cheek, on the right cheek. The straight share
+       * has one way and keeps the lean to the tree's place (rake); the share that came round has none, and a
+       * stone takes it by how far it lies as the wall does, as the window's light. 0 leaves the lean on the
+       * whole, as it stood. A constant of the stones' text (STONE_TREE_ROUND), no uniform, one set of numbers
+       * for every state: beside the lamps the stone keeps none of the tree's baked light (besidePlaces.stone
+       * 0), so the lit state does not move.
+       * THE NUMBERS ARE THE BAKE'S OWN, MEASURED and named before the run: bake b23 holds the tree's light whole
+       * and its straight light by itself (the masters tree, tree-direct and the two of the room's share, joined
+       * as the sheet joins them). Over each face outside the fire's opening and the mantel, the light that is
+       * not straight over the whole: the breast's front 0.26 (over the mantel 0.31, under the beam 0.15, the
+       * piers 0.22 and 0.17), the left cheek 1.00 (it faces away from the tree), the right cheek 0.43. One
+       * number a face, so over the mantel a little too much keeps the lean and under the beam a little too
+       * little. The masters are not in the repository; the sheet the room reads holds the sum alone.
+       * WHY HERE: with the lamps out the light on the breast over the mantel is the tree's and not the fire's
+       * (the tree's sheet alone gives 0.0257 of the breast's 0.0325 at the hero lens), so the stones' grain
+       * there stands under the lean to the tree.
+       * MEASURED at the hero lens, lamps out, inside a stone's box on the breast over the mantel, the spread of
+       * the log of the light in the order all, under 3 dots, 3 to 10 dots, broader, the slope across the box:
+       * the approved 0.287, 0.150, 0.115, 0.133, 0.175; before 0.337, 0.196, 0.156, 0.131, 0.176; with this
+       * 0.312, 0.185, 0.137, 0.117, 0.144. Nearer at the fine and the middle scale; FURTHER at the broad scale
+       * and in the slope, which stood at the approved's before. The joint's line, the approved 0.266: before
+       * 0.224, with this 0.301, over the top of the band it was drawn to (0.22 to 0.30) by 0.001. The left
+       * pier's level against the breast, the approved 1.04: before 0.81, with this 0.77. Lit, both lenses are
+       * the same bit for bit as without it. Not reached: ours is still rougher than the approved at the fine and
+       * the middle scale; what is left is the measured rock's own surface under a light from one side. */
+      treeRoundOnStone: { breast: 0.26, cheekLeft: 1, cheekRight: 0.43 },
       /** How much a face of the chimney's stones takes the lamps' light by its own turn to each lamp (0: by how
        * far it lies as the wall does, as before). */
       lampRake: 1,
