@@ -327,7 +327,7 @@ only with the switch in the address. Draw it again when the room is finished.
 | PL-A3 | 28.4 | 29.4 | 1.0 under | 0 of 22 |
 | PL-A4 | 29.5 | 29.5 | 0.0 | 0 of 22 |
 | PL-A5 | 33.4 | 32.4 | 1.0 over | 0 of 22 |
-| PL-laptop | NOT MEASURED at .64 (28.8 on Dec 12) | no approved picture | | 0 of 22 on Dec 12 |
+| PL-laptop | 27.6 (28.8 on Dec 12) | no approved picture | | 0 of 22 |
 
 All five within 3, the worst 1.0. The weight is no longer the mock's: brightness .64 for
 the mock's .78, FITTED Dec 15, 11:29 to 11:33 PM MT, on a review build of main 1a165d27.
@@ -342,6 +342,9 @@ weight set on the page, before .64 was written in the style sheet; the parts tha
 were read in the same sitting with .78 on the page (the tool does not read the filter).
 On Dec 12, with the picture of that day and .78, nothing fitted: 27.2, 27.4, 29.9, 31.0
 and 31.5 at the five pairs (0.2, 0.2, 0.5, 1.5 over and 0.9 under), 28.8 on the laptop.
+The laptop's row was read by itself on Dec 16, 12:47 AM MT, on a review build of b887e68e,
+with .64 written in the style sheet: 27.6, 0 of 22 parts differ, least contrast of the
+three faces of type 6.81 to 1 against the ground's brightest pixel.
 What follows was read on Dec 12 and not since.
 Mean colour of the left, middle and right third at A1, ours then approved: 28, 18, 11 and
 28, 20, 12; 41, 30, 19 and 41, 30, 17; 34, 28, 24 and 30, 28, 26. The fire is at the left,
