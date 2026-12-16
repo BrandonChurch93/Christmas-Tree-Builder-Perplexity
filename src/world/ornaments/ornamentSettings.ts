@@ -809,6 +809,33 @@ export const ornamentSettings = {
    * frame takes no face; lowSize: a face's width in pixels of the shared picture at those levels. A film frame and
    * a still are not of the live app: they keep `size` and their six faces a frame at every level.
    */
+  /**
+   * The film's glints (the look's `fx.glints`, src/film/looks.ts GLINTS): a small four-rayed flash that comes and
+   * goes on each real ball as the lens or the tree turns, as the approved draft draws it
+   * (references/drafts/film-draft-02/src/film.js 236 to 240, fx.js 9 to 34). WRITTEN, NOT DRAWN: every number
+   * below is the draft's, read off its text, and none has been seen in a picture of the built film.
+   * on: off. While it is off nothing of it is built and no picture moves (./glints.ts, ./build.ts).
+   * phase, turn, rate, spread: what the flash's wave is made of: the ball's own place in it, the lens's turn round
+   * the tree, the seconds, the ball's own offset. sharp: the wave's power; floor: under it no flash.
+   * at: where the flash stands on the ball, in radii right of and above its middle.
+   * reach: the rays' length as a share of the frame's height, at rest and what a full flash adds (5 and 11 of the
+   * draft's 540 px). scale: that length times the pixels a metre takes at the ball in a frame 540 high over
+   * `one`, held between `least` and `most`. ray: the rays' lean in radians and their width as a share of their length.
+   * colour, alpha: the flash's light. faces: a ball that faces the lens by less than `from` has none; `gain` times
+   * that facing, at most 1, is its share. dark: the share of a flash kept with the tree's bulbs out.
+   */
+  glints: {
+    on: false as boolean,
+    phase: 3, turn: 11, rate: 1.1, spread: 20, sharp: 16, floor: 0.04,
+    at: [-0.32, 0.36] as const,
+    reach: [5 / 540, 11 / 540] as const,
+    scale: { one: 190, least: 0.7, most: 2.2 },
+    ray: { lean: 0.2, wide: 0.075 },
+    colour: [1, 0.96, 0.88] as Rgb,
+    alpha: 0.85,
+    faces: { from: 0.12, gain: 2.5 },
+    dark: 0.35,
+  },
   picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25, ownAt: ['high', 'medium'] as readonly string[], onceAt: ['low'] as readonly string[], lowSize: 128 },
   /**
    * The balls' gleam (decision (367), point 4; the word -ballgleam takes it off), read off S1e's balls beside ours
