@@ -1010,11 +1010,16 @@ export const roomSettings = {
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
       mortar: [0.06, 0.052, 0.045] as Rgb,
-      /** The firebrick's own colour: a buff brick. It stood at 0.34, 0.25, 0.16, a red brown, and under the fire
-       * the near cheek read one deep orange: of its light 0.778 red, 0.212 green, 0.010 blue at the hero lens
-       * where the approved has 0.710, 0.256, 0.034. Now 0.722, 0.259, 0.019. The blue is not reached: the
-       * approved's brightest brick runs toward white as a photo does, and no rule of ours does that. */
-      brick: [0.4, 0.37, 0.27] as Rgb,
+      /** The firebrick's own colour: an orange brown brick. It stood first at 0.34, 0.25, 0.16, a red brown, and
+       * under the fire the near cheek read one deep orange: of its light 0.778 red, 0.212 green, 0.010 blue at
+       * the hero lens where the approved has 0.710, 0.256, 0.034. Then at 0.4, 0.37, 0.27, a buff, which gave
+       * 0.722, 0.259, 0.019 there but read a pale yellow over the whole opening where the approved is orange.
+       * MEASURED on the whole brick of the opening at the hero lens, 1600 wide, the flame's dots left out, the
+       * approved against the buff: red over green in light 2.90 against 2.55 lit and 4.48 against 3.86 with the
+       * lamps out, red over blue 20.5 against 20.3. So the green comes down and the blue keeps its share: now
+       * 2.85 and 4.55, red over blue 18.9. NOT reached: with the lamps out the far cheek alone reads redder than
+       * the approved (5.8 to 6.7 where it has 4.3 to 5.4), and the cheek's top stays darker than the approved's. */
+      brick: [0.44, 0.34, 0.29] as Rgb,
       /** A firebrick's length and the height of a course, joint and all, in metres. The course stood at 0.07,
        * written in the rule: 11 courses in the mouth's 0.77 m. MEASURED on the approved lit picture at the hero
        * lens, 2752 wide, up the near cheek: the joints lie 29 pixels apart where ours lay 31.2, and 11.65 courses
@@ -1707,7 +1712,18 @@ export const roomSettings = {
        * the firebox 0.4 m deep the front log's middle is on the mouth's line and the bars end 0.07 m before it. */
       from: 0.19,
       deep: 0.28,
-      tip: 0.045,
+      tip: 0.065,
+      /** How many bars lie across the grate (seven until Decision (577)). The approved lit picture shows about
+       * five ends. */
+      bars: 5,
+      /** A bar's front end turns up in a curve and leans forward, where an upright post stood on it until Tuesday
+       * Dec 15 (Decision (574)): against the coals the seven posts read as a fence, and the approved room's bars
+       * sweep forward and up. lean: how far before the bars' end the tip stands. from: how far behind the bars'
+       * end the turn begins. thick: the round end's radius. pieces: the straight pieces the curve is drawn in.
+       * All metres but the count. The tip's height is grate.tip. Decision (577) and (578): five bars for seven,
+       * a heavier end, a higher tip (0.065 for 0.045) and a longer reach, so the ends read as a few heavy hooks
+       * in a long sweep and not as a rake. The tips stay on the slab, 0.13 m before the mouth's plane. */
+      end: { lean: 0.06, from: 0.02, thick: 0.008, pieces: 4 },
       logs: [
         [0.028, 0.05, 0.4, 0.05, 0.508, 0.16],
         [0.075, 0.05, 0.27, 0.045, 0.4, -0.12],

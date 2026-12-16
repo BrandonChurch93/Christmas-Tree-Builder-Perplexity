@@ -169,26 +169,71 @@ git: the commit is an ancestor of that head.
 
 Drafted in the morning on agent/rooms-stone and read again at 4:30 PM MT. The line above stands as written
 at 7a74646; each point below says what no longer stands and how the new claim is known. Heads: agent/rooms-plan
-holds source to 896b23f (the beam); agent/rooms-stone holds the mortar at cdfe9ec, which rides the last cut only
-by the lead's word.
+holds source to 896b23f (the beam); agent/rooms-stone holds the mortar at cdfe9ec, which rides the 46th cut by
+the lead's word (Decision (554)); agent/rooms-brick holds the firebrick's colour at c657761, which rides the
+last cut by the lead's word (Decision (560)); agent/rooms-flame holds notes only; agent/rooms-grate stands on
+all of these (MEASURED by git) and holds the grate's front at 578660c, which rides the last cut at head
+c6996b9 or a later head of notes alone, by the lead's word (Decision (580)).
 
 What moved since 7a74646, in order: the lamps' pool on the ceiling (341d300), the flame's white body (7a93b7a),
 the fir on the mantel (151bcc2, 9037ce5), the greens' share of light (00f0242), the stone under the candles
-(8f78141), the beam (896b23f), the mortar (386b3a1, cdfe9ec on agent/rooms-stone).
+(8f78141), the beam (896b23f), the mortar (386b3a1, cdfe9ec on agent/rooms-stone), the firebrick's colour (c657761 on
+agent/rooms-brick), the grate's front (f186e8d, 578660c on agent/rooms-grate).
 
 - Point 1, the chimney's stone. "Darker and wider joints" was half wrong: the joints were dark, not wide. READ
   at the hero lens on Dec 15 (stone-edge.md): the approved room's band of mortar is broader than ours (8 to 12
   dots on 3 to 5) and lit near the level of its stones; ours stood at 0.24 of its stones, a dark ring. With the
-  mortar's mend (cdfe9ec, if it rides), MEASURED in the box of the breast over the mantel, the approved first:
+  mortar's mend (cdfe9ec), MEASURED in the box of the breast over the mantel, the approved first:
   dark dots in a patch 3 broad 8.8%, ours 14.3% before and 4.5% now; with the lamps out 11.2%, 19.5% and 11.5%.
   What stands: squarer blocks and flatter faces than the approved's rounded fieldstone, a narrower band of
   mortar, coursed jambs; lit, fewer deep shade lines than the approved (the 1st of the shares 0.256 on 0.148);
   the mortar one flat colour with no grain. The form waits for a bake.
+  By the lead's eye on pictures 599 and 601 (Decision (554)): the dark rings are gone; with the lamps out a
+  faint paler net stands on the upper breast; at Low the joints read as a broader pale tan net where the before
+  had dark lines. Three reads were used and there is no fourth. NOT REACHED: the approved's stones are larger
+  and rounder with deeper shade lines; the paler net with the lamps out and at Low stands as it is.
 - Point 2, the fire. "One white body" no longer stands (7a93b7a): tongues with yellow flanks about a paler
   heart, by the lead's eye on sheet 579. MEASURED at five moments: white 6.1 to 6.8% of the opening (approved
   6.8%), near colourless 41 to 50% of the flame (approved 43%). Three kept lines of the flame's breadth fail
   on it and were set aside by the lead for those lines alone (firebox-flame.md, Decision (496) 3). The grate,
   the coals and the logs' ends stand as told.
+  The firebox's brick (c657761, riding the last cut by Decision (560), closed at one read of three; what
+  follows as NOT REACHED is a debt). It stood a pale yellow buff where the approved is orange; its
+  colour went from 0.4 0.37 0.27 to 0.44 0.34 0.29, one read of three. MEASURED at the hero lens on the whole
+  brick of the opening, the approved, before, now: red over green in light 2.90, 2.55, 2.85 lit and 4.48, 3.86,
+  4.55 with the lamps out; orange share 44.5, 26.7, 35.5 in 100. NOT REACHED (firebox-brick.md): the approved's
+  cheek is a brighter, fuller orange to its top and ours is duller and darker there; a pale place stays at the
+  cheek's foot by the flame; with the lamps out ours is darker (0.058 for 0.077) and the cheek redder; a few
+  balls on the tree mirror the opening and move with it.
+  The flame's even points, a debt for after the release (firebox-flame.md, Decisions (560) to (570)). By the
+  lead's eye the flame is a smooth pale mass with even points where the approved's is ragged about a white
+  heart. MEASURED over ten moments at the hero lens, the approved first: a point's breadth over its free height
+  0.63, ours 0.40 in the middle and 0.29 at the lowest; rim over the root of the area 10.6, ours 6.6; the
+  flame fills 64% of its hull, ours 75%; share of the opening 14.8%, ours 13.4 to 15.1%. Fifteen trials of a
+  swell of the crown were read in numbers and none opened: a shorter point is a smaller flame, a taller one a
+  more upright outline, and none held the lead's two bars (the share never under 12%, upright never over
+  0.52) with a gain. The flame's text stands as at 7a93b7a. NOT REACHED: clefts and parted flames, a crown
+  that moves; they ask the tongues' pinned breadth and ground, not one factor.
+  The grate's front (578660c, riding the last cut by Decision (580); grate-front.md). "A row of square upright
+  tips" no longer stands. The seven upright posts on the bars' ends, which stood up to 17.4 mm inside the front
+  log, are gone: five bars for seven, each end turned up and forward in a curve of four round leaning pieces,
+  the tips 0.13 m before the mouth's plane, on the slab. MEASURED: no new draw; the grate's mesh 240 triangles
+  to 612; no bar's end stands through a log or a coal; the same iron at High, Medium and Low. By the lead's eye
+  on sheet 606: five heavier ends in a longer sweep read as a grate and no longer as a rake, lit and lamps out.
+  DEBTS, by name (Decision (580) 5): THE IRON'S WARMTH FROM THE COALS (the approved's iron is a warm dark brown,
+  0.0158 0.0041 0.0017 in its darkest third; ours a flat neutral black, 0.0055 0.0048 0.0054; it asks a row,
+  none before the release); THE END'S CURVE IN STRAIGHT PIECES (each end reads as a straight slant with a
+  slight bend where the approved's is a round hook); THE 0.44 MM TO THE NEAREST LOG (clear, by the test's
+  measure, and thin). Beside it and not moved: the coals read as bright orange grains where the approved has a
+  darker red bed with small points (the lead's eye on 606), and the front log's near end overhangs the grate's
+  end, since the grate stands to one side of the logs.
+  The coals' bed, a debt for after the release (coals-bed.md on agent/rooms-coals at 3b8721c, notes only; it
+  rides no cut). MEASURED at the hero lens in the bed before the grate's front rail, scene light, the approved
+  first: the middle 0.126 and ours 0.260 lit, 0.084 and 0.219 with the lamps out; dots over 0.25 26% and 51%
+  lit; the step from one dot to its neighbour over the bed's mean 0.41 and 0.66. So ours stands at twice the
+  approved's level and as a rougher field of single dots. Three drawings by settings alone were opened on Dec
+  15 and none is committed: the level and the step can each be met, but larger lumps leave the bed's front as a
+  row of flat teeth. NOT REACHED: a darker, softer bed with a fine front; it asks a line of the room's text.
 - Point 3, the mantel. The fir was drawn again (9037ce5: a fuller body, higher ends, a longer right tail) and
   takes its light by how open each shoot stands (00f0242). MEASURED at the hero lens, green dots under 0.2,
   ours on the approved: the middle 0.0075 on 0.0077; the upper tenth 0.0170 on 0.0192 (it was 0.0115). So
