@@ -121,6 +121,23 @@ export function bowsBroad(): boolean {
   return bowsAsked ?? true;
 }
 
+// The cloth in taller folds that rise to the trunk (`skirt.tall` below, the rule in ./skirt.ts). THE TALLER FOLDS
+// ARE THE CLOTH, by the lead's decision (765), point 2: on for every visitor at every level, and no address says
+// otherwise (they sat behind the word folds=tall for one sitting, decision (733), point 4 (b)). A test or a tool
+// sets it by hand, and so shows the cloth as it was; null hands the choice back, and they are on. It is read when
+// the cloth's rule is made.
+let foldsAsked: boolean | null = null;
+
+/** Turns the cloth's taller folds on (true) or off (false) by hand; null hands the choice back, and they are on. */
+export function setFoldsTall(on: boolean | null): void {
+  foldsAsked = on;
+}
+
+/** True while the cloth is made with its taller folds: always, but where a hand has said otherwise (a test, a tool that shows the cloth as it was). */
+export function foldsTall(): boolean {
+  return foldsAsked ?? true;
+}
+
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -365,8 +382,12 @@ export const trimSettings = {
      * patch, and a patch's size in metres. It fades to its mean before a patch is too small to be told.
      * The numbers were set at the desk from the take of 6:47 (REASONED: the finish undone and done again) and
      * stood at the sitting of 7:50. The paper's colour is as it was.
+     * THE COCKLE FAINTER AND FINER, by the lead's decision (773), point 1: 0.16 and 0.008 m, where it stood at 0.36
+     * and 0.02 m and by the lead's eye read as broad soft blotches beside S1e's smooth kraft. It sat once behind the
+     * word paper=fine (decision (765), point 4; 11:11 AM MT, Dec 16), and on the same face read level 79.7 with a
+     * spread of 4.9, and with the lamps out 35.9 with 2.9 (MEASURED, both at 2 dots a dot).
      */
-    paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.36, cockleSize: 0.02 },
+    paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.16, cockleSize: 0.008 },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
@@ -460,6 +481,15 @@ export const trimSettings = {
      * rule leaves them only the few millimetres the cloth may stand there.
      */
     folds: { count: 9, jitter: 0.4, width: [0.07, 0.14], depth: [0.02, 0.04], end: [0.45, 0.8], bend: 0.3, lean: 0.3, cap: 0.045 },
+    /**
+     * The taller folds, the cloth of every page (foldsTall above; a hand alone shows the cloth as it was, made with
+     * `sag` and the folds' own numbers): the same folds where they are, in the
+     * same mesh, under the same cone and flat under the same gifts. sag: in place of `sag`: the cloth hangs lower
+     * between the trunk and its foot, so the cone leaves its folds more room. width, depth, cap: in place of the
+     * folds' own. calm: the rumple's ridges begin at the first distance from the trunk and are whole at the
+     * second, so the part that hangs is folded and not rumpled.
+     */
+    tall: { sag: 3, width: [0.08, 0.15] as readonly [number, number], depth: [0.06, 0.09] as readonly [number, number], cap: 0.09, calm: [0.3, 0.5] as readonly [number, number] },
     /** The small wrinkles between the folds: how many, how wide, how high, and how long each runs. */
     wrinkles: { count: 10, width: [0.02, 0.045], depth: [0.0012, 0.003], run: [0.12, 0.3] },
     /**
