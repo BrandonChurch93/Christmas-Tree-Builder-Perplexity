@@ -292,7 +292,10 @@ export const roomSettings = {
        * stone's box at the hero lens (the spread of the log of the light; ours reduced to the approved's size
        * of dot). The slope across a stone, lit and lamps out: the approved 0.182 and 0.175; flat (ad5000c8)
        * 0.148 and 0.192; at 0.35 with the relief at 2, 0.211 and 0.253, too round; at 0.18 with the relief at
-       * 1.4, 0.176 and 0.176; at 0.18 with the relief at 1, 0.165 and 0.177. */
+       * 1.4, 0.176 and 0.176; at 0.18 with the relief at 1, 0.165 and 0.177.
+       * Decision (753) 3, a fourth drawing: the roundness fades out over the stone's shoulder, all of it at
+       * the ring where the flat front ends and none at the rim, so the rim and the fall under it are lit as
+       * they stood flat. The slope across a stone stands, 0.165 and 0.177. */
       front: {
         planes: 3, least: 0.012, step: [0.0005, 0.002] as [number, number], band: 0.012, lean: 0.04, facet: 0.08, dome: 0.18,
         rim: [0.008, 0.014] as [number, number], chip: 0.04, wander: 0.002, foot: 0.3, knee: [0.3, 0.72] as [number, number],
@@ -366,9 +369,13 @@ export const roomSettings = {
        * 0.359, 0.226, 0.153, 0.127; at 1 with the dome, kept, 0.325, 0.200, 0.139, 0.121. With the lamps
        * out the approved 0.287, 0.150, 0.115, 0.133; ours at 2, 0.466, 0.258, 0.208, 0.157; at 1.4, 0.393,
        * 0.220, 0.178, 0.150; at 1, 0.339, 0.198, 0.161, 0.136. Not reached: ours is still rougher at the fine
-       * and the middle scale, most with the lamps out. And a cost: the shade line stands at 0.23 lit and 0.215
-       * with the lamps out (0.25 and 0.26 before; the approved 0.27 and 0.27), so with the lamps out it is
-       * under the band of 0.22 to 0.30 it was drawn to; the mortar's face lit 0.92. */
+       * and the middle scale, most with the lamps out. And a cost: on the third drawing the shade line stood
+       * at 0.232 lit and 0.215 with the lamps out (0.246 and 0.261 before; the approved 0.265 and 0.266),
+       * with the lamps out under the band of 0.22 to 0.30 it was drawn to. Decision (753) 3 granted a fourth
+       * drawing, the roundness faded out over the shoulder (front.dome): the shade line 0.234 lit and 0.223
+       * with the lamps out, inside the band by 0.003; the mortar's face lit 0.920; inside a stone's box all
+       * 0.323 lit and 0.339 with the lamps out. The shoulder gave back 0.008 of the 0.046 lost; where the rest
+       * went is not known. */
       rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 1, bed: 0.026, mortar: [0.348, 0.3, 0.258] as Rgb, shade: { deep: 0.22, over: 0.016, out: 0.85 } },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,

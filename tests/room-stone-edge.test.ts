@@ -76,10 +76,10 @@ describe('the stones\' rounded edge', () => {
     const on = read(true), off = read(false);
     expect(on.high[0]).toBe(67419);
     expect(on.high[1]).toBeCloseTo(-194848.71095187264, 6);
-    expect(on.high[2]).toBeCloseTo(100041.76629889864, 6);
+    expect(on.high[2]).toBeCloseTo(102158.18654512119, 6);
     expect(on.low[0]).toBe(49809);
     expect(on.low[1]).toBeCloseTo(-155515.08503011707, 6);
-    expect(on.low[2]).toBeCloseTo(87885.32022978939, 6);
+    expect(on.low[2]).toBeCloseTo(90064.24318664125, 6);
     expect(on.draws).toBe(off.draws);
     // The room's count grows by what the mesh does, and by no more than an eighth of the room.
     expect(on.triangles - off.triangles).toBe((on.high[0]! - off.high[0]!) / 3);
@@ -268,10 +268,11 @@ describe('the stones\' rounded edge', () => {
     }
     expect(moved).toBe(0);
     expect(long).toBe(0);
-    // A third of the mesh's corners are a front's or a shoulder's and turn; a side, a corner stone and a flag
-    // do not.
+    // The corners of a front and of the ring where it ends turn. The roundness fades out over the shoulder
+    // (Decision (753) 3), so the rim and the whole fall under it are lit as they stood flat (with the fall
+    // turned too the count stood at 22566); a side, a corner stone and a flag do not turn either.
     expect(round.nm.length / 3).toBe(67419);
-    expect(turned).toBe(22566);
+    expect(turned).toBe(11994);
     // A gentle roundness: no normal turns further than the lean at one and a half times half the breadth,
     // 0.27 to the metre, about 15 degrees.
     expect(least).toBeGreaterThan(0.965);
