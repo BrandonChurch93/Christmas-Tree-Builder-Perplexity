@@ -3,14 +3,18 @@
 # dark. The room is the plan's own boxes; the sheet's layout is the app's own (tools/room-bake.mjs writes room.json).
 # Each emitter is white, so the page can colour and dim its layer; the lamps keep their own colours.
 # The layers: fire, tree, window, and each lamp by itself (lamp0, lamp1, and lampx for the unseen half's own).
-# Run: blender -b --factory-startup --python pipeline/rooms/bake_room.py -- <room.json> <out dir> <size px> <samples> <layers>
+# Run: blender -b --factory-startup --python pipeline/rooms/bake_room.py -- <room.json> <out dir> <size px> <samples> <layers> [adaptive]
 # The same command gives the same bytes (seed 0, CPU). The float sheets it writes are masters and are not committed.
+# The sixth word is the adaptive sampling: "off" bakes every texel with the whole count of samples; a number is the
+# noise threshold at which a texel may stop early. With no sixth word the baker's own setting stands, as in every
+# bake up to b21: adaptive sampling on at threshold 0.01, so that the samples are a cap and not a count.
 import bpy, bmesh, sys, time, json, os, hashlib
 import numpy as np
 
 args = sys.argv[sys.argv.index("--") + 1:]
 room = json.load(open(args[0]))
 out, size, samples, layers = args[1], int(args[2]), int(args[3]), args[4].split(",")
+adaptive = args[5] if len(args) > 5 else None
 os.makedirs(out, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -18,6 +22,11 @@ scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
 scene.cycles.samples = samples
+if adaptive == "off":
+    scene.cycles.use_adaptive_sampling = False
+elif adaptive is not None:
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = float(adaptive)
 scene.cycles.use_denoising = False
 scene.cycles.seed = 0
 scene.cycles.use_animated_seed = False
@@ -304,6 +313,7 @@ if room.get("fire"):
     ON["fire"] = fire_notes["strength_now"]
     print("FIRE", json.dumps(fire_notes), flush=True)
 res = {"blender": bpy.app.version_string, "size": size, "samples": samples, "seed": 0, "threads": scene.render.threads, "key": room["key"], "layers": {}}
+res["adaptive"] = {"on": bool(scene.cycles.use_adaptive_sampling), "threshold": float(scene.cycles.adaptive_threshold), "least": int(scene.cycles.adaptive_min_samples), "word": adaptive}
 if fire_notes:
     res["fire"] = fire_notes
 bpy.ops.object.select_all(action="DESELECT")
