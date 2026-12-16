@@ -80,7 +80,7 @@ describe('(c) on: the cut glass costs no triangle and no draw more', () => {
     on.real.dispose();
   });
 
-  it('holds the cut\'s numbers as trimSettings has them, and draws nothing broader than it is', () => {
+  it('holds the cut\'s numbers as trimSettings has them, and draws the far bead broader by the cut\'s own number', () => {
     const { real, material } = built(true);
     const G = trimSettings.beads.glass;
     const C = G.cut;
@@ -96,7 +96,11 @@ describe('(c) on: the cut glass costs no triangle and no draw more', () => {
     const window = material.uniforms.uWindow!.value as THREE.Vector4;
     expect([window.x, window.y]).toEqual([...C.window[0]!]);
     expect(C.window.length).toBe(G.window.from.length);
-    expect((material.uniforms.uFarAt!.value as THREE.Vector3).z).toBe(0);
+    // Decision (674), point 2: the far bead 1.25 times as broad, from the kept glass's distances; the kept glass's
+    // own number is not the cut's.
+    expect(C.broad).toBe(0.25);
+    expect((material.uniforms.uFarAt!.value as THREE.Vector3).toArray()).toEqual([G.string.from[0], G.string.from[1], C.broad]);
+    expect(C.broad).not.toBe(G.string.broad);
     // A glint never comes to more than its most, which stands under the light that burns to white (3 before the curve).
     expect(C.lamp[1]).toBeLessThan(3);
     expect(C.bulb[1]).toBeLessThan(3);

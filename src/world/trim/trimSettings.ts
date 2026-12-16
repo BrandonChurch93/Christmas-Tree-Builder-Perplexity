@@ -657,8 +657,12 @@ export const trimSettings = {
        * THE CUT GLASS (decision (664), point 5): the beads drawn as cut crystal, behind the address word
        * ?beads=cut (beadsCutOn above), which is off. One rule at every distance, in place of the three above
        * (`string` from far, `small` between, the clear glass near): a bead is a clear thing that shows lights, not
-       * a thing that is lit. Nothing is drawn broader than it is, no facet is evened, no bead hides what stands
-       * behind it as a whole.
+       * a thing that is lit. No facet is evened, no bead hides what stands behind it as a whole.
+       * `broad`: from far a big bead is drawn this much broader about its own middle, by the kept glass's far
+       * rule and from its distances (string.from, string.seam.broad): 0.25, a bead 1.25 times as broad where the
+       * rule is whole, so that the string reads as beads from the first view and not as a thread (decision (674),
+       * point 2; measured in the sitting of (668) 3: the string's bright part 0.38 for 0.34, out/work/trim/beads/
+       * NUMBERS-668.txt). With 0 nothing is drawn broader than it is, as the first drawing had it.
        * `body`: of the light at the bead (the room's from both sides and the bulbs' that fills it) a facet gives
        * the first share, and the few facets that stand turned to the eye's line the second more; the third is how
        * few those are (the power their own number is raised to). `core`: the tone of that light, the cool dark of
@@ -676,6 +680,7 @@ export const trimSettings = {
        * The numbers are those of trial L (out/work/trim/beads, December 16), seen at the first view and near.
        */
       cut: {
+        broad: 0.25,
         body: [0.2, 0.5, 2.5] as readonly [number, number, number],
         core: [0.72, 0.82, 1] as Rgb,
         see: [0.4, 0.3, 0.8] as readonly [number, number, number],

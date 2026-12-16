@@ -368,8 +368,8 @@ export function beadGlass(light: TrimLight): BeadGlass {
   };
   if (cut) {
     const C = G.cut;
-    // Nothing is drawn broader than it is: the vertex program's far rule broadens by nothing.
-    uniforms.uFarAt = { value: new THREE.Vector3(G.string.from[0], G.string.from[1], 0) };
+    // The far bead is broadened by the cut's own number, from the kept glass's distances (decision (674), point 2).
+    uniforms.uFarAt = { value: new THREE.Vector3(G.string.from[0], G.string.from[1], C.broad) };
     uniforms.uWindowWhite = { value: C.white };
     uniforms.uCutBody = { value: new THREE.Vector3(C.body[0], C.body[1], C.body[2]) };
     uniforms.uCutCore = { value: new THREE.Vector3(C.core[0], C.core[1], C.core[2]) };
