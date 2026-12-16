@@ -10,15 +10,17 @@ import { UNDER_GAP, mountRealUnits, stepUnder } from '../src/ui/units';
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 describe('the address of the Real units switch', () => {
-  it('reads the switch as on only when the look word names all', () => {
+  // The tests below that hand the lay as `false` speak of a page that opens on the stand-ins, whatever the
+  // constant says: the constant is the lead's to turn (decision (439), point 3) and no test here pins it.
+  it('reads the switch as on only when the look word names all, where a page opens on the stand-ins', () => {
     expect([UNITS_WORD, UNITS_ALL]).toEqual(['look', 'all']);
-    expect(unitsOn('')).toBe(false);
-    expect(unitsOn('?level=high')).toBe(false);
-    expect(unitsOn('?look=fraser')).toBe(false);
-    expect(unitsOn('?look=')).toBe(false);
-    expect(unitsOn('?look=all')).toBe(true);
-    expect(unitsOn('?level=high&look=all&scene=blockout')).toBe(true);
-    expect(unitsOn('?look=fraser,all')).toBe(true);
+    expect(unitsOn('', false)).toBe(false);
+    expect(unitsOn('?level=high', false)).toBe(false);
+    expect(unitsOn('?look=fraser', false)).toBe(false);
+    expect(unitsOn('?look=', false)).toBe(false);
+    expect(unitsOn('?look=all', false)).toBe(true);
+    expect(unitsOn('?level=high&look=all&scene=blockout', false)).toBe(true);
+    expect(unitsOn('?look=fraser,all', false)).toBe(true);
   });
 
   it('adds look=all and keeps every other word, in its order and spelling, and what follows the #', () => {
@@ -34,27 +36,28 @@ describe('the address of the Real units switch', () => {
     expect(unitsAddress('https://site.example/?look=all', true)).toBe('https://site.example/?look=all');
   });
 
-  it('takes the look word off and keeps every other word; with no word left the ? goes too', () => {
-    expect(unitsAddress('https://site.example/?look=all', false)).toBe('https://site.example/');
-    expect(unitsAddress('https://site.example/?level=high&look=all&still=2#d=AbC', false)).toBe('https://site.example/?level=high&still=2#d=AbC');
-    expect(unitsAddress('https://site.example/?look=fraser,room&look=all', false)).toBe('https://site.example/');
-    expect(unitsAddress('https://site.example/?looks=1&look', false)).toBe('https://site.example/?looks=1');
-    expect(unitsAddress('https://site.example/', false)).toBe('https://site.example/');
+  it('takes the look word off and keeps every other word; with no word left the ? goes too, where a page opens on the stand-ins', () => {
+    expect(unitsAddress('https://site.example/?look=all', false, false)).toBe('https://site.example/');
+    expect(unitsAddress('https://site.example/?level=high&look=all&still=2#d=AbC', false, false)).toBe('https://site.example/?level=high&still=2#d=AbC');
+    expect(unitsAddress('https://site.example/?look=fraser,room&look=all', false, false)).toBe('https://site.example/');
+    expect(unitsAddress('https://site.example/?looks=1&look', false, false)).toBe('https://site.example/?looks=1');
+    expect(unitsAddress('https://site.example/', false, false)).toBe('https://site.example/');
   });
 
-  it('goes there and back to the address it started from', () => {
+  it('goes there and back to the address it started from, where a page opens on the stand-ins', () => {
     for (const address of ['https://site.example/', 'https://site.example/?level=high', 'https://site.example/a/?scene=blockout&level=low#d=Zz']) {
-      const on = unitsAddress(address, true);
-      expect(unitsOn(new URL(on).search), address).toBe(true);
-      expect(unitsAddress(on, false), address).toBe(address);
-      expect(unitsOn(new URL(unitsAddress(on, false)).search), address).toBe(false);
+      const on = unitsAddress(address, true, false);
+      expect(unitsOn(new URL(on).search, false), address).toBe(true);
+      expect(unitsAddress(on, false, false), address).toBe(address);
+      expect(unitsOn(new URL(unitsAddress(on, false, false)).search, false), address).toBe(false);
     }
   });
 
   it('follows the flip: on a page that opens real the switch reads on with no look word, and off writes look=plain', () => {
     // Decision (336): on and off come from the one call every reader of the look word asks (lookSearch), and while
-    // the constant says a page with no look word opens real, off is written as look=plain.
-    expect(LOOK_OPENS_REAL).toBe(false);
+    // the constant says a page with no look word opens real, off is written as look=plain. The constant is the
+    // lead's to turn (decision (439), point 3): this test follows it and does not pin it.
+    expect(unitsOn('')).toBe(LOOK_OPENS_REAL);
     expect(LOOK_PLAIN).toBe('plain');
     expect(read('src/app/realUnits.ts')).toContain('new URLSearchParams(lookSearch(search, opensReal)).get(UNITS_WORD)');
     // The page opens real: no look word is on, plain is off, a word that names some units is off, all is on.
@@ -109,28 +112,28 @@ const mounted = (href: string): { root: El; button: El; went: string[] } => {
 };
 
 describe('the Real units switch', () => {
-  it('is off on an address with no look word, says Real units, and one press loads the page with look=all', () => {
+  it('follows the lay on an address with no look word, and says Real units: off, and one press loads the page with look=all, where a page opens on the stand-ins; on, and one press loads it with look=plain, where it opens real', () => {
     const { root, button, went } = mounted('https://site.example/?level=high#d=AbC');
     expect(root.kids).toHaveLength(1);
     expect(root.kids[0]).toMatchObject({ tag: 'div', className: 'hud', id: 'hud-review' });
     // Row 144: Measure this device stands in the same holder, before the switch; the switch is last, at the right.
     expect(root.kids[0]!.kids).toHaveLength(2);
     expect(root.kids[0]!.kids[1]).toBe(button);
-    expect(button).toMatchObject({ tag: 'button', type: 'button', className: 'pill review', attrs: { role: 'switch', 'aria-checked': 'false' }, dataset: { review: 'units' } });
+    expect(button).toMatchObject({ tag: 'button', type: 'button', className: 'pill review', attrs: { role: 'switch', 'aria-checked': LOOK_OPENS_REAL ? 'true' : 'false' }, dataset: { review: 'units' } });
     expect(button.kids.map((k) => k.textContent)).toEqual(['', 'Real units']);
     expect(copy.added.review.realUnits).toBe('Real units');
     button.heard.click!();
-    expect(went).toEqual(['https://site.example/?level=high&look=all#d=AbC']);
+    expect(went).toEqual([LOOK_OPENS_REAL ? 'https://site.example/?level=high&look=plain#d=AbC' : 'https://site.example/?level=high&look=all#d=AbC']);
     // A second press while the page is on its way out loads nothing more.
     button.heard.click!();
     expect(went).toHaveLength(1);
   });
 
-  it('is on where the address names all, and one press loads the page with the word taken off', () => {
+  it('is on where the address names all, and one press loads the page with the word taken off, or with look=plain in its place where a page opens real', () => {
     const { button, went } = mounted('https://site.example/?look=all&level=high');
     expect(button.attrs['aria-checked']).toBe('true');
     button.heard.click!();
-    expect(went).toEqual(['https://site.example/?level=high']);
+    expect(went).toEqual([LOOK_OPENS_REAL ? 'https://site.example/?level=high&look=plain' : 'https://site.example/?level=high']);
   });
 
   it('reads and writes no saved copy, and keeps no time', () => {
@@ -332,7 +335,7 @@ describe('Measure this device', () => {
     const { root, button, went } = mounted('https://site.example/');
     button.heard.click!();
     root.kids[0]!.kids[0]!.heard.click!();
-    expect(went).toEqual(['https://site.example/?look=all']);
+    expect(went).toEqual([LOOK_OPENS_REAL ? 'https://site.example/?look=plain' : 'https://site.example/?look=all']);
   });
 
   it('is named a review control in the code, lives in the switch\'s holder, and so is drawn by the live page alone', () => {

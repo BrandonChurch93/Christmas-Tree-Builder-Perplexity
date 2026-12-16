@@ -112,3 +112,19 @@ export function freeArea(width: number, height: number): FreeArea {
 export function layoutLabel(l: Pick<Layout, 'layout' | 'size'>): string {
   return l.size ? `${l.layout}-${l.size}` : l.layout;
 }
+
+/** How near its foot, in CSS pixels, a list counts as standing at its end (a share of a pixel is lost in a scaled window). */
+export const LIST_END_PX = 2;
+/** The list's own foot under its last row, in CSS pixels: ui.css, .scroll, padding-bottom .25rem at the page's 16 px. */
+export const LIST_FOOT_PX = 4;
+/**
+ * A list that scrolls stands at its end: nothing more lies under its foot. There the fade at the foot is lifted
+ * (ui.css, .scroll-wrap.fade.end), so that the last name in the list reads whole. The walk of (479) 6 found the
+ * one Shaped tile's name dim at 1440 by 900: the fade stayed on at the end of the list.
+ * A list left within its own foot of its end counts as at its end too, for nothing but the empty foot lies under it:
+ * the sitting of (551) 4 found the press on Shaped leaving the list at 93 of 97, and so may a wheel or a key ((561) 3).
+ */
+export function listAtEnd(scrollTop: number, clientHeight: number, scrollHeight: number): boolean {
+  if (![scrollTop, clientHeight, scrollHeight].every(Number.isFinite)) return false;
+  return scrollTop + clientHeight >= scrollHeight - LIST_FOOT_PX - LIST_END_PX;
+}

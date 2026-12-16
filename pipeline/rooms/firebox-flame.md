@@ -243,3 +243,220 @@ The last drawing is taken and the flame is closed. Not reached, told once, for t
 
 A rule for every gate from here ((246) point 4): a line that fails, by number or by eye, goes in a short mail
 first (the line, its picture, the mend); the mend goes on in private and stands only by the lead's word.
+
+## The flame's white body (Decision (472)): the kept bars set beside the head, before any trial
+
+Dec 15, 2:42 to 2:45 AM MT, head 341d300's build, the hero's own lens 1600 by 893, lit at the five moments and
+with the lamps out at 0, 1.4 and 2.8 s. Nothing is changed yet. All MEASURED.
+
+THE KEPT BARS' BOX NO LONGER FITS THE FRAME. The script that took read 15 gives read 15's numbers again on read
+15's own frames (0.63 0.62 0.40 0.57 0.54; upright 0.47 0.32 0.25 0.30 0.36; points 6 7 6 5 6), so the script
+is the same. But the hero's frame has moved since read 15: the flame's body stood at columns 421 to 503 and
+rows 569 to 687, and stands now at columns 377 to 465 and rows 561 to 688, so 44 dots further left and 7%
+larger. The script's box (columns 405 to 560) cuts today's body at its left. The box is laid again by the
+body's own move and growth: columns 360 to 526, rows 509 to 670.
+
+| the kept bar (lit, five moments, body over 0.7) | read 15, kept | head 341d300, old box (cut, no read) | head 341d300, the box laid again |
+| --- | --- | --- | --- |
+| breadth over free height: middle 0.45 to 0.70, none under 0.36 | 0.63 0.62 0.40 0.57 0.54, middle 0.57 | 0.43 0.55 0.45 0.36 0.50 | 0.50 0.50 0.31 0.43 0.56, middle 0.50, ONE UNDER 0.36 (1.4 s) |
+| the same over 0.5: middle over 0.42 | 0.65 0.62 0.33 0.50 0.50, middle 0.50 | | 0.71 0.75 0.24 0.50 0.50, middle 0.50 |
+| upright: middle 0.28 to 0.46, none over 0.52 | 0.47 0.32 0.25 0.30 0.36, middle 0.32 | 0.28 0.19 0.20 0.24 0.18 | 0.45 0.32 0.22 0.30 0.36, middle 0.32 |
+| the same over 0.5: middle under 0.55 | 0.39 0.22 0.33 0.31 0.33 | | 0.40 0.24 0.33 0.35 0.30, middle 0.33 |
+| points: middle 6 or more, none under 4 | 6 7 6 5 6 | 6 5 4 5 7 | 7 7 5 6 8, middle 7 |
+| the body's area, dots | 4704 4534 4400 4573 4931 | | 5561 5389 5214 5441 5881 |
+| lamps out, breadth over free height at 0 s: 0.12 or more | 0.21 (0.21 and 0.24 at 1.4 and 2.8 s) | | 0.31 (0.19 and 0.19) |
+
+So one kept line fails on the head as it stands, before the drawing: the breadth over free height at 1.4 s is
+0.31, under 0.36.
+
+The two measures of (459) point 6 (the opening's box of the present frame), lit at 0, 0.7, 1.4, 2.1, 2.8 s:
+white 11.0 10.8 10.4 11.0 11.7% of the opening (S1e 6.8%); near colourless 61 60 66 73 67% of the flame (S1e
+43%). Lamps out at 0, 1.4, 2.8 s: white 0.5 0.4 0.5% (S1-out 0.1%); near colourless 53 50 54% (S1-out 20%).
+The logs' box: lit near black 5.4 5.5 5.5 5.4 5.5%, middle 0.0566 0.0583 0.0546 0.0536 0.0540; lamps out near
+black 34.1%, middle 0.0137.
+
+THE RULE for this one drawing (Decision (491) point 1, named before the first trial read): the kept bars are read
+with the box laid again (columns 360 to 526, rows 509 to 670; read 15's box was columns 405 to 560, rows 520 to
+670, and no third is laid), at the same five moments. Every line that holds before holds after. The one line
+that fails before, the breadth over free height at 1.4 s (0.31), may not read lower after. The white bar (9%
+or under) and the near colourless bar (52% or under) are held at all five moments.
+
+- Read 1 (thin.white 0.06 and not 0.015, by the tool's set, no build), 2:49 to 2:52 AM MT. Lit: white 6.4 6.5
+  6.1 6.5 6.8%; near colourless 41 41 44 50 45%: both bars hold at the five moments. Lamps out: white 0.0%,
+  near colourless 0% at the three moments (before 0.5% and 53%; S1-out 0.1% and 20%), the flame's mean colour
+  255 222 127. The kept bars: breadth over free height 0.37 0.40 0.29 0.50 0.40, middle 0.40, UNDER 0.45, and
+  0.29 at 1.4 s, lower than before (second reading 0.49 0.60 0.32 0.41 0.40, middle 0.41, UNDER 0.42); upright
+  0.48 0.37 0.29 0.37 0.41, middle 0.37; points 10 9 8 8 9; area 5214 5069 4961 5140 5535; lamps out at 0 s
+  0.18. Why, REASONED: a tip narrower than the white's depth is yellow now, and the yellow rim does not stand
+  over 0.7 of the picture's green, so the body's points read slimmer by about half a dot a side. The logs' box:
+  near black 5.5%, lamps out 34.4% and 0.0134. By eye: tongues with yellow flanks and a white heart; with the
+  lamps out one slim yellow flame.
+- Read 2 (thin.white 0.06 and thin.deep 0.009 and not 0.012), 2:57 to 2:59 AM MT. Lit: white 7.6 7.7 7.3 7.7
+  8.0%; near colourless 44 45 47 53 48%: ONE OVER 52% (2.1 s). The kept bars: breadth over free height 0.50 0.42
+  0.29 0.40 0.40, middle 0.40, under 0.45 (second reading 0.67 0.46 0.35 0.42 0.33, middle 0.42, not over
+  0.42); upright 0.53 0.39 0.35 0.40 0.41, ONE OVER 0.52; points 9 9 8 9 8; area 5830 5474 5401 5531 5998;
+  lamps out at 0 s 0.28, white 0.0%, near colourless 0%. A shallower thin edge makes the body larger and its
+  points no broader: it is not the lever for the breadth. Worse than read 1 on every count.
+- What the breadth's number stands on, READ from the points one by one (read 1 against before): the same large
+  points stand as before (at 0 s the body 107 dots free, at 1.4 s 94 dots free and 77 broad); what is new are
+  points 4 to 6 dots free and 1 to 3 dots broad, where a tip that was white with its neighbour now stands
+  parted from it by a yellow cleft. The number is the middle of 5 to 10 such points, and a point enters at 4
+  dots free. So it falls when the body parts into more small points, which is what the lead's eye asks for.
+- The boxes on read 1 against before, 0 s: nine of the ten boxes of the left third read the same to four
+  places, lit and with the lamps out; the brick at the back, which holds the flame's licks, 0.2431 to 0.2382 lit
+  (0.75 to 0.73 of S1e's) and 0.0137 to 0.0137 with the lamps out. The logs' box lit: its 5th, 10th and 25th of
+  a hundred 0.0049 0.0068 0.0164 (before 0.0049 0.0069 0.0169), near black 5.5% (5.4%), the middle 0.0527
+  (0.0566: the flame's foot in the box is yellow now), its mean 0.2542 (0.2649); lamps out near black 34.4%,
+  middle 0.0134. The opening's mean light lit 0.3388 (0.3464), lamps out 0.0335 (0.0356). Outside the opening,
+  lit: 215 dots at the flame's own left edge (the largest 6 of 255) and about 950 on the tree's balls, which
+  mirror the fire (the largest 90).
+- A slip of mine: the trial numbers did not go through the room's own test file before read 1, as my rule has
+  it. Checked after read 2: thin.white 0.06 passes every line of it; thin.deep 0.009 would break the lick's
+  line there (thin.deep over the lick's slimness stands at 0.16 m), so read 2's number could not stand
+  without that test's number moved.
+
+### Taken: thin.white 0.06, that one number alone (Decision (496))
+
+The lead took read 1 by eye on sheet 579, which (472) point 5 sets over the numbers: tongues with yellow flanks
+about a paler heart, the fire no smaller. The two bars hold at all five moments (white 6.1 to 6.8% for 9% or
+under; near colourless 41 to 50% for 52% or under).
+
+THREE KEPT LINES FAIL on it. Their bars stand unchanged, no moment is chosen anew, no measure is changed:
+
+| the kept line (the box laid again, the five moments, lit) | its bar | before | read 1 | |
+| --- | --- | --- | --- | --- |
+| breadth over free height, the middle of the five | 0.45 to 0.70 | 0.50 | 0.40 | FAILS |
+| the same at 1.4 s (Decision (491) point 1: not lower than before) | 0.31 or over | 0.31 | 0.29 | FAILS |
+| the same, the second reading (body over 0.5), the middle | over 0.42 | 0.50 | 0.41 | FAILS |
+
+The cause, READ from the points one by one: the large points stand as before; new small tips of 4 to 6 dots
+free and 1 to 3 dots broad, parted from their neighbours by yellow clefts, pull the middle down. The lead set
+(491) point 1 aside for these three lines alone, by (496) point 3. Whether a point should enter the measure at
+more than 4 dots free is left for after release A.
+
+With the lamps out the flame is a slim yellow flame with no pale heart (white 0.0%, near colourless 0%), where
+S1-out has a small one (0.1%, 20%). Taken as it is for release A; not chased ((496) point 4).
+
+At Medium and Low, READ in living.ts, not drawn: the flame's text has no word for a level, its numbers are
+handed once when the room is made, and the room's branch for the level (setQuality) sets the stones' make, the
+fir's shoots, the sheets' size and the floor's own words and names no flame. So the flame draws by the same
+numbers at Low, Medium and High. What the look does to it at each level is not the room's and was not read.
+
+THE PROOF of the commit (7a93b7a; Decision (496) point 5), 3:13 to 3:15 AM MT: with the number standing in
+roomSettings.ts and a build made, the same box, the five moments lit and the lamps out at 0 s. All six pictures
+are the same files to the byte as read 1's, which was set by the tool. So every number of read 1 stands for
+the commit, with no noise to name. The gate on it: tsc 0, tests 0 (2164 of 2164), build 0, parts 0, sizes 0,
+determinism 0. Rows 250. Pin moved with the number: the flame's thin numbers in tests/room-living.test.ts.
+
+## The flame's even points (Decision (560) point 5), Tuesday Dec 15: the read before any drawing
+
+Opened anew by (560) for three reads; the low fire's rule stays. Branch agent/rooms-flame off e12a339. All
+MEASURED at the hero lens 1600 by 893, lit, ours at 0, 0.7, 1.4, 2.1 and 2.8 s on c657761's build.
+
+- By my eye on the flame enlarged three times beside the approved: ours is a comb of like leaf tongues under
+  one smooth dome, cream with broad yellow flanks; the approved's is one white mass with a spire, a lower
+  shoulder and a parted lobe, its rim torn.
+- A new measure (the body = red over 0.92 and green over 0.86 of the picture, the largest piece), the approved /
+  ours: 86 by 112 dots, 14.8% of the opening / 86 to 89 by 112 to 130, 13.4 to 14.9%; its rim over the root of
+  its area 10.6 / 6.4 to 7.3; it fills 64% of its hull / 69 to 77%; the spread of its points' heights 0.20 of
+  its height / 0.12 to 0.14; its lowest point 0.35 / 0.56 to 0.66; pieces parted from it 413 dots / 42 to 102.
+- The kept tool on the same frames (body over 0.7, the box laid again), the approved / ours: breadth over free
+  height 0.63 / 0.40 0.38 0.29 0.47 0.40; upright 0.39 / 0.48 0.39 0.30 0.38 0.40; points 8 / 10 9 8 8 9; a
+  point stands free 7.5 dots / 6.5 8.0 10.0 7.5 11.0; high 120 / 108 93 95 97 112; broad 101 / 86 to 90.
+- READ in the text: a tongue's height is its place's height under one curve times 0.9 to 1 by its own time
+  (tongues.sinks 0.9), so the crown is even by rule.
+- Probe in numbers, not opened (sinks 0.45, tall 0.7 and 0.3): the spread of heights 0.07 to 0.23, but by the
+  kept tool breadth over free height 0.27 0.29 0.44 0.29 0.49, upright 0.52 0.50 0.42 0.54 0.60, points 7 8 5
+  5 5, and a point stands free 13 to 43 dots where the approved's stands 7.5. Lower sinking makes long
+  fingers, which is away from the approved: its points are short on an uneven mass. Left; the settings are
+  thrown back. (Reads 5 to 10 of the last drawing walked sinks from 0.5 to 0.9 for the same bars.)
+- Probe in numbers, not opened (the breadth the tongues stand inside 0.9 for 1.25, by the tool's set): the body
+  only narrows (broad 71 to 75 dots where the approved's is 101), the rim 6.1 to 7.7. Left.
+- Found on the way: the tool's set cannot hold the tallest tongue's share, which the room writes again with the
+  lamps; a trial of it needs a build.
+
+## The crown by place, in numbers only (Tuesday Dec 15, after Decision (563))
+
+The lead's word (563) allows one factor in the one line of a tongue's height, one setting `flame.crown` of three
+numbers, one uniform of the flame's own program. Tried in the working tree, nothing committed, no picture opened.
+All MEASURED at the hero lens, lamps lit, five moments 0.7 s apart; S1e stands first on each line.
+
+| trial | the factor | flame's share of the opening | spread of points' heights | lowest point | fills its hull | breadth over free height |
+|---|---|---|---|---|---|---|
+| S1e | | 14.8% | 0.20 | 0.35 | 64% | 0.63 |
+| before (c657761) | none | 13.4 to 14.9% | 0.12 to 0.14 | 0.56 to 0.66 | 69 to 77% | 0.40 0.38 0.29 0.47 0.40 |
+| c1 | 1 less half the noise, 1.5 swells | 10.7 to 11.7% | 0.14 to 0.17 | 0.45 to 0.58 | 64 to 73% | 0.50 0.36 0.38 0.41 0.34 |
+| c2 | half to one and a half, 2 swells | 5.3 to 8.7% | 0.07 to 0.15 | 0.53 to 0.75 | 49 to 67% | 0.35 0.38 0.50 0.33 0.49 |
+| c3 | sinks to 0.3 where the noise is over its half, 2.5 swells | 12.9 to 14.8% | 0.13 to 0.14 | 0.53 to 0.62 | 69 to 77% | 0.40 0.43 0.33 0.42 0.40 |
+| c4 | sinks to 0.35 from 0.4 of the noise on | 12.1 to 14.7% | 0.07 to 0.14 | 0.56 to 0.79 | 69 to 77% | 0.40 0.43 0.29 0.39 0.40 |
+| c5 | 0.4 to 1 by the noise, 2.5 swells | 2.0 to 3.1% | 0.05 to 0.34 | 0.31 to 0.89 | 40 to 54% | 0.27 0.25 0.20 0.07 0.91 |
+| c6 | 0.7 to 1 by the noise, 2.5 swells | 7.2 to 8.5% | 0.02 to 0.13 | 0.59 to 0.92 | 62 to 71% | 0.48 0.55 0.43 0.35 0.46 |
+
+What the numbers say so far: the white body answers a tongue's height far more than by its share (a tongue is as
+broad as a share of its height, and the body is what lies deep inside one), so a stretch sunk by three tenths
+loses most of its body and the flame goes small before its crown goes uneven. None of the six is good enough to
+open. Not read: why c5 and c6 fall so far below c1; the noise is read next in numbers.
+
+## The swell on where a tongue closes (Decision (568)), in numbers only
+
+Why the six above could not be compared, MEASURED by the text's own noise worked out in numbers: over 0 to 60 s
+the swell's level over the middle of the two tall sheets runs from 0.25 (at 1.25 s) to 0.82 (at 35 s), mean 0.50;
+the five moments 0, 0.7, 1.4, 2.1, 2.8 s stood at 0.41 0.31 0.26 0.43 0.51, all in its low part.
+
+Why a factor on the height fails, REASONED from the text and held by c1, c5, c6: a tongue is as broad as a share
+of its height and the white body is what lies deep inside tongues that overlap, so a sunk stretch grows slim, its
+tongues part and the body is lost. The mend the lead allowed in (568): the swell goes on where a tongue closes to
+its point (the line of `under`), so a sunk stretch keeps its breadth and ends lower.
+
+From here ten moments are read (0, 0.7, 1.4, 2.1, 2.8, 10, 17, 24, 35, 42 s), since five near moments do not tell
+a slow swell. MEASURED, hero lens, lamps lit, no picture opened:
+
+| trial | swell | breadth over free height | upright | points | share of the opening |
+|---|---|---|---|---|---|
+| S1e | | 0.63 | 0.39 | 8 | 14.8% |
+| before, eleven moments | 1 | middle 0.40, lowest 0.29 | middle 0.39, highest 0.48 | 8 to 11 | 13.4 to 15.1% |
+| c8, five low moments | 0.5 to 1.5, 2.5 swells | 0.61 0.56 0.56 0.40 0.50 | 0.46 0.42 0.41 0.29 0.36 | 8 8 8 8 6 | 8.5 to 11.0% |
+| c9, five low moments | 0.5 to 1.5, 4 swells | 0.39 0.41 0.35 0.40 0.45 | 0.55 0.63 0.60 0.52 0.51 | 8 7 6 7 6 | 10.5 to 13.0% |
+| c10, five low moments, then 1.25 s and 35 s | 0.6 to 1, 4 swells | 0.58 0.71 0.54 0.67 0.65, then 0.22 and 0.50 | 0.42 0.38 0.39 0.32 0.30, then 0.59 and 0.53 | 7 7 7 8 7, then 8 and 10 | 8.1 to 9.4%, then 9.7 and 11.7% |
+| d1, ten moments | 0.5 to 1, 7 swells | middle 0.54, lowest 0.42 | 0.21 to 0.54 | middle 5.5 | 6.1 to 11.5% |
+
+So far: sinking a stretch brings the breadth over free height to the approved's, and costs the flame's share of
+the opening faster than it gains; the spread of the points' heights is not surely raised. None opened.
+
+## Under the lead's two bars of Decision (570): the share never under 12%, upright never over 0.52
+
+MEASURED over the ten moments, hero lens, lamps lit, no picture opened. "mid" is the middle of the ten.
+
+| trial | swell | breadth over free height mid, lowest | upright mid, highest | points mid, fewest | share lowest, mid, highest | spread mid | fills mid | rim mid |
+|---|---|---|---|---|---|---|---|---|
+| S1e | | 0.63 | 0.39 | 8 | 14.8% | 0.20 | 64% | 10.6 |
+| before | 1 | 0.40, 0.29 | 0.40, 0.48 | 8.5, 8 | 13.4, 14.4, 15.1% | 0.13 | 75% | 6.6 |
+| e1 | on the close, 0.75 to 1 by the noise, 2.5 swells | 0.54, 0.36 | 0.32, 0.55 | 8, 5 | 9.6, 11.0, 13.0% | 0.14 | 69% | 6.9 |
+| g1 | on the close, 0.7 to 1.3 by the noise, 4 swells | 0.41, 0.35 | 0.51, 0.62 | 8, 7 | 11.7, 13.8, 16.4% | 0.11 | 70% | 7.5 |
+| h1 | over 1 on the height, under 1 on the close, 0.7 to 1.3, 4 swells | 0.43, 0.33 | 0.47, 0.57 | 8, 6 | 12.2, 14.5, 17.3% | 0.14 | 70% | 7.1 |
+| w1 | on the close, a standing swell of 0.45 that breathes through nothing, 3 across the sheet | 0.39, 0.31 | 0.54, 0.59 | 7, 5 | 13.8, 14.8, 15.6% | 0.14 | 69% | 7.2 |
+| w2 | as w1, over 1 on the height | 0.40, 0.28 | 0.49, 0.54 | 6, 4 | 13.8, 15.5, 16.4% | 0.14 | 71% | 6.8 |
+
+What they say: upright is the upright share of the outline, so any stretch that stands taller than before runs
+it over its bar (before already stands at 0.40 with 0.48 the highest); any stretch that stands shorter gains
+breadth over free height and costs the share. The two bars leave a narrow room: a mild swell that only sinks,
+whose mean over the sheet is the same at every moment (w1 shows a standing swell holds the share steady).
+| v1 | on the close, a sink of 0.22 at the most whose place wanders, 3 across the sheet | 0.39, 0.29 | 0.39, 0.56 | 7, 6 | 11.3, 12.1, 13.0% | 0.14 | 68% | 6.9 |
+
+## The stop (Tuesday Dec 15, by Decision (570) point 4)
+
+No trial holds both of the lead's bars with a gain in the points' form. v1, the mild sink with a steady mean,
+falls under the share's bar at four of ten moments and wins nothing in breadth over free height. The best for
+the points' form was e1 (breadth over free height middle 0.54 and lowest 0.36, where before stands at 0.40 and
+0.29 and S1e at 0.63), and it fails the share's bar (9.6 to 13.0%). The best for the share was w1 (13.8 to
+15.6%), and it fails upright (middle 0.54, highest 0.59).
+
+REASONED from all fifteen trials: with the tongues' numbers as they are pinned, a tongue's breadth, its height
+and the body's share are bound to each other. A shorter point is a broader one by the measure and a smaller
+flame; a taller one is a larger flame and a more upright outline. The approved flame has both a full share
+(14.8%) and short broad points (0.63) because its mass is broader below its points and its outline is far longer
+for its area (rim 10.6 for our 6.6): clefts and parted flames, which no swell of the crown makes. That asks the
+tongues' breadth and ground (the pinned record) and the body's form, not one factor on a tongue's close.
+
+The flame's text stays as at e12a339. Nothing of the trial is committed; the working tree is thrown back; no
+picture was opened, so no read was spent. A debt for after the release: the flame's even points and stiff crown.

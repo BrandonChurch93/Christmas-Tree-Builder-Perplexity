@@ -22,8 +22,8 @@ export interface TileRow {
 }
 
 // THE SECOND TAKING. Each file is taken from the door twice and entered when the two are the same to the byte
-// (tools/ui-tiles.mjs --enter). The 39 files named below are entered on one taking and their second is owed
-// (the lead's DECISION (258), Dec 14); the other 7 of the 46 were taken twice to the same bytes.
+// (tools/ui-tiles.mjs --enter). The 28 files named below are entered on one taking and their second is owed
+// (the lead's DECISION (258), Dec 14); the other 18 of the 46 were taken twice to the same bytes.
 // owed: ball-mirror-burgundy.be5b29a1.webp
 // owed: ball-mirror-gold.7f743bb2.webp
 // owed: ball-mirror-champagne.2a820f40.webp
@@ -42,22 +42,11 @@ export interface TileRow {
 // owed: ball-satin-navy.87e5200a.webp
 // owed: ball-satin-ice-blue.7768bd54.webp
 // owed: ball-satin-blush.727eac29.webp
-// owed: ball-glitter-burgundy.7d2eb8e6.webp
-// owed: ball-glitter-gold.beca52df.webp
-// owed: ball-glitter-champagne.1f052f4d.webp
-// owed: ball-glitter-silver.da799620.webp
-// owed: ball-glitter-pearl.a1c0f707.webp
-// owed: ball-glitter-forest.eeedd147.webp
-// owed: ball-glitter-navy.004ef508.webp
-// owed: ball-glitter-ice-blue.a31facb7.webp
-// owed: ball-glitter-blush.18606222.webp
 // owed: ball-mercury-burgundy.f6a17f85.webp
 // owed: ball-mercury-gold.77741872.webp
 // owed: ball-mercury-champagne.de947dc4.webp
 // owed: ball-mercury-silver.07d04984.webp
 // owed: ball-mercury-pearl.40dfa130.webp
-// owed: ball-mercury-forest.23731468.webp
-// owed: ball-mercury-navy.5c1407ba.webp
 // owed: ball-mercury-ice-blue.b7ed9954.webp
 // owed: ball-mercury-blush.2962bd5b.webp
 // owed: matte.105292ca.webp
@@ -84,24 +73,24 @@ export const TILES: readonly TileRow[] = [
   { design: '', finish: 'Satin', colour: 'Navy', drawn: 'Satin, Navy', file: 'ball-satin-navy.87e5200a.webp', px: 96, bytes: 2782 },
   { design: '', finish: 'Satin', colour: 'Ice Blue', drawn: 'Satin, Ice Blue', file: 'ball-satin-ice-blue.7768bd54.webp', px: 96, bytes: 2890 },
   { design: '', finish: 'Satin', colour: 'Blush', drawn: 'Satin, Blush', file: 'ball-satin-blush.727eac29.webp', px: 96, bytes: 2930 },
-  { design: '', finish: 'Glitter', colour: 'Red', drawn: 'Glitter, Red', file: 'ball-glitter-red.250287fd.webp', px: 96, bytes: 3572 },
-  { design: '', finish: 'Glitter', colour: 'Burgundy', drawn: 'Glitter, Burgundy', file: 'ball-glitter-burgundy.7d2eb8e6.webp', px: 96, bytes: 3610 },
-  { design: '', finish: 'Glitter', colour: 'Gold', drawn: 'Glitter, Gold', file: 'ball-glitter-gold.beca52df.webp', px: 96, bytes: 3772 },
-  { design: '', finish: 'Glitter', colour: 'Champagne', drawn: 'Glitter, Champagne', file: 'ball-glitter-champagne.1f052f4d.webp', px: 96, bytes: 3730 },
-  { design: '', finish: 'Glitter', colour: 'Silver', drawn: 'Glitter, Silver', file: 'ball-glitter-silver.da799620.webp', px: 96, bytes: 3662 },
-  { design: '', finish: 'Glitter', colour: 'Pearl', drawn: 'Glitter, Pearl', file: 'ball-glitter-pearl.a1c0f707.webp', px: 96, bytes: 3666 },
-  { design: '', finish: 'Glitter', colour: 'Forest', drawn: 'Glitter, Forest', file: 'ball-glitter-forest.eeedd147.webp', px: 96, bytes: 3714 },
-  { design: '', finish: 'Glitter', colour: 'Navy', drawn: 'Glitter, Navy', file: 'ball-glitter-navy.004ef508.webp', px: 96, bytes: 3614 },
-  { design: '', finish: 'Glitter', colour: 'Ice Blue', drawn: 'Glitter, Ice Blue', file: 'ball-glitter-ice-blue.a31facb7.webp', px: 96, bytes: 3558 },
-  { design: '', finish: 'Glitter', colour: 'Blush', drawn: 'Glitter, Blush', file: 'ball-glitter-blush.18606222.webp', px: 96, bytes: 3722 },
+  { design: '', finish: 'Glitter', colour: 'Red', drawn: 'Glitter, Red', file: 'ball-glitter-red.78c62a1e.webp', px: 96, bytes: 3820 },
+  { design: '', finish: 'Glitter', colour: 'Burgundy', drawn: 'Glitter, Burgundy', file: 'ball-glitter-burgundy.08981a0e.webp', px: 96, bytes: 3710 },
+  { design: '', finish: 'Glitter', colour: 'Gold', drawn: 'Glitter, Gold', file: 'ball-glitter-gold.1685f503.webp', px: 96, bytes: 4018 },
+  { design: '', finish: 'Glitter', colour: 'Champagne', drawn: 'Glitter, Champagne', file: 'ball-glitter-champagne.802ea65e.webp', px: 96, bytes: 3898 },
+  { design: '', finish: 'Glitter', colour: 'Silver', drawn: 'Glitter, Silver', file: 'ball-glitter-silver.3a01a0c3.webp', px: 96, bytes: 3612 },
+  { design: '', finish: 'Glitter', colour: 'Pearl', drawn: 'Glitter, Pearl', file: 'ball-glitter-pearl.2472d270.webp', px: 96, bytes: 3740 },
+  { design: '', finish: 'Glitter', colour: 'Forest', drawn: 'Glitter, Forest', file: 'ball-glitter-forest.3c404e9a.webp', px: 96, bytes: 3760 },
+  { design: '', finish: 'Glitter', colour: 'Navy', drawn: 'Glitter, Navy', file: 'ball-glitter-navy.3e3471df.webp', px: 96, bytes: 3552 },
+  { design: '', finish: 'Glitter', colour: 'Ice Blue', drawn: 'Glitter, Ice Blue', file: 'ball-glitter-ice-blue.00ff40f1.webp', px: 96, bytes: 3856 },
+  { design: '', finish: 'Glitter', colour: 'Blush', drawn: 'Glitter, Blush', file: 'ball-glitter-blush.89b9a8d0.webp', px: 96, bytes: 3864 },
   { design: '', finish: 'Mercury', colour: 'Red', drawn: 'Mercury, Red', file: 'ball-mercury-red.3577741b.webp', px: 96, bytes: 3382 },
   { design: '', finish: 'Mercury', colour: 'Burgundy', drawn: 'Mercury, Burgundy', file: 'ball-mercury-burgundy.f6a17f85.webp', px: 96, bytes: 3438 },
   { design: '', finish: 'Mercury', colour: 'Gold', drawn: 'Mercury, Gold', file: 'ball-mercury-gold.77741872.webp', px: 96, bytes: 3626 },
   { design: '', finish: 'Mercury', colour: 'Champagne', drawn: 'Mercury, Champagne', file: 'ball-mercury-champagne.de947dc4.webp', px: 96, bytes: 3512 },
   { design: '', finish: 'Mercury', colour: 'Silver', drawn: 'Mercury, Silver', file: 'ball-mercury-silver.07d04984.webp', px: 96, bytes: 3402 },
   { design: '', finish: 'Mercury', colour: 'Pearl', drawn: 'Mercury, Pearl', file: 'ball-mercury-pearl.40dfa130.webp', px: 96, bytes: 3470 },
-  { design: '', finish: 'Mercury', colour: 'Forest', drawn: 'Mercury, Forest', file: 'ball-mercury-forest.23731468.webp', px: 96, bytes: 3628 },
-  { design: '', finish: 'Mercury', colour: 'Navy', drawn: 'Mercury, Navy', file: 'ball-mercury-navy.5c1407ba.webp', px: 96, bytes: 3488 },
+  { design: '', finish: 'Mercury', colour: 'Forest', drawn: 'Mercury, Forest', file: 'ball-mercury-forest.aae5911b.webp', px: 96, bytes: 3522 },
+  { design: '', finish: 'Mercury', colour: 'Navy', drawn: 'Mercury, Navy', file: 'ball-mercury-navy.41739148.webp', px: 96, bytes: 3488 },
   { design: '', finish: 'Mercury', colour: 'Ice Blue', drawn: 'Mercury, Ice Blue', file: 'ball-mercury-ice-blue.b7ed9954.webp', px: 96, bytes: 3400 },
   { design: '', finish: 'Mercury', colour: 'Blush', drawn: 'Mercury, Blush', file: 'ball-mercury-blush.2962bd5b.webp', px: 96, bytes: 3536 },
   { design: 'Mercury', finish: '', colour: '', drawn: 'Mercury, Gold', file: 'mercury.000901ce.webp', px: 256, bytes: 9858 },

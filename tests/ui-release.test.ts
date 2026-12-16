@@ -145,7 +145,9 @@ describe('the release list', () => {
     expect(cut.colours).toEqual(whole.colours);
     expect(cut.ornamentSizes).toEqual(['Small', 'Medium', 'Large']);
     expect(cut.garlands).toEqual(['Crystal Beads']);
-    expect(cut.garlandDrapes).toEqual(['Spiral', 'Swag', 'Cascade']);
+    // Cascade came off by decision (447): the catalogue keeps it, the list does not.
+    expect(whole.garlandDrapes).toEqual(['Spiral', 'Swag', 'Cascade']);
+    expect(cut.garlandDrapes).toEqual(['Spiral', 'Swag']);
     expect([cut.garlandRows.min, cut.garlandRows.max]).toEqual([2, 9]);
     expect(cut.toppers).toEqual(['Gold Star']);
     expect(cut.topperSizes).toEqual(['Small', 'Medium', 'Large']);
@@ -272,7 +274,7 @@ describe('door (a), the panels', () => {
     expect(controls(lights, 'customLight').length).toBe(1);
     expect(controls(lights, 'lights').length).toBe(1);
     expect(controls(lights, 'motion')).toEqual(['steady', 'twinkle', 'fade', 'chase']);
-    expect(controls(stepHtml(at('Garland'), ctx), 'drape')).toEqual(['Spiral', 'Swag', 'Cascade']);
+    expect(controls(stepHtml(at('Garland'), ctx), 'drape')).toEqual(['Spiral', 'Swag']);
     expect(controls(stepHtml(at('Garland'), ctx), 'rows').length).toBe(1);
     expect(controls(stepHtml(at('Topper'), ctx), 'topperSize')).toEqual(['Small', 'Medium', 'Large']);
     expect(controls(stepHtml(at('Topper'), ctx), 'topperGlow').length).toBe(1);
@@ -327,21 +329,21 @@ describe('door (a), the panels', () => {
     // A chooser of one entry is not drawn unless the visitor may have none of that thing ((310), point 4). The garland
     // alone may be none: its one tile stays, a press takes the beads off and a second brings them back, the drape and
     // the rows kept. The topper and the base are always one, so their tiles stay out.
-    const worn: Design = { ...first, garland: 'Crystal Beads', drape: 'Cascade', rows: 7 };
+    const worn: Design = { ...first, garland: 'Crystal Beads', drape: 'Spiral', rows: 7 };
     const pressed = (html: string): string[] => [...html.matchAll(/aria-pressed="(true|false)" data-a="garland" data-v="([^"]*)"/g)].map((m) => `${m[2]} ${m[1]}`);
     expect(pressed(stepHtml(at('Garland', brushes[0]!, worn), ctx))).toEqual(['Crystal Beads true']);
     // The press, as src/ui/mount.ts makes it: the tile of the garland worn takes it off, any other puts that one on.
     expect(text('src/ui/mount.ts')).toContain('commit(applyEdit(d, { garland: v === d.garland ? null : v }, ctx));');
     const press = (d: Design, v: string): Design => applyEdit(d, { garland: v === d.garland ? null : v }, ctx).design;
     const bare = press(worn, 'Crystal Beads');
-    expect([bare.garland, bare.drape, bare.rows]).toEqual([null, 'Cascade', 7]);
+    expect([bare.garland, bare.drape, bare.rows]).toEqual([null, 'Spiral', 7]);
     expect(off(bare)).toEqual([]);
     const html = stepHtml(at('Garland', brushes[0]!, bare), ctx);
     expect(pressed(html)).toEqual(['Crystal Beads false']);
-    expect(controls(html, 'drape')).toEqual(['Spiral', 'Swag', 'Cascade']);
+    expect(controls(html, 'drape')).toEqual(['Spiral', 'Swag']);
     expect(controls(html, 'rows').length).toBe(1);
     const back = press(bare, 'Crystal Beads');
-    expect([back.garland, back.drape, back.rows]).toEqual(['Crystal Beads', 'Cascade', 7]);
+    expect([back.garland, back.drape, back.rows]).toEqual(['Crystal Beads', 'Spiral', 7]);
     expect({ ...back, ornaments: [] }).toEqual({ ...worn, ornaments: [] });
     for (const step of ['Topper', 'Base']) for (const a of ['topper', 'base']) expect(controls(stepHtml(at(step), ctx), a), `${step} ${a}`).toEqual([]);
   });
@@ -374,6 +376,7 @@ describe('door (b), the themes', () => {
       lightAmount: { min: 0, max: 100000 },
       ornaments: whole.ornamentFamilies.flatMap((f) => f.designs.map((design) => ({ family: f.id, design, finishes: whole.finishes }))),
       garlands: whole.garlands,
+      garlandDrapes: whole.garlandDrapes,
       toppers: whole.toppers,
       bases: whole.bases,
       themes: whole.themes.map((t) => t.id),
@@ -427,6 +430,22 @@ describe('doors (c) and (d), the share link and the saved copy', () => {
     store.change({ ...store.get(), gifts: 2 });
     expect(decodeDesign(storage.data.get(SAVE_KEY)!, whole, defaults)).toEqual(store.get());
     expect(off(page('', storage).store.get())).toEqual([]);
+  });
+
+  it('opens a link that names the drape Cascade, off the list since decision (447), with Swag: the first view\'s drape, the string and its rows kept', () => {
+    const asked: Design = { ...first, garland: 'Crystal Beads', drape: 'Cascade', rows: 7 };
+    const link = encodeDesign(asked, whole);
+    expect(decodeDesign(link, whole, defaults)!.drape).toBe('Cascade');
+    const { store, source } = page(hashFromCode(link));
+    expect(source).toBe('link');
+    expect([store.get().garland, store.get().drape, store.get().rows]).toEqual(['Crystal Beads', 'Swag', 7]);
+    expect(off(store.get())).toEqual([]);
+    // The copy saved in the browser falls the same way.
+    const storage = memory();
+    storage.data.set(SAVE_KEY, link);
+    const saved = page('', storage);
+    expect(saved.source).toBe('saved');
+    expect([saved.store.get().garland, saved.store.get().drape, saved.store.get().rows]).toEqual(['Crystal Beads', 'Swag', 7]);
   });
 
   it('never carries the word list in a share link', () => {
@@ -586,7 +605,7 @@ describe('the tools of the interface and the two lists', () => {
     const stop = (line: string): void => void stops.push(line);
     // A review build's page holds the whole: the tool goes on.
     await openWhole(page('whole'), { stop })({ query: 'scene=blockout', mode: 'live' });
-    expect(asked.at(-1)).toBe('live:scene=blockout&list=whole');
+    expect(asked.at(-1)).toBe('live:scene=blockout&look=plain&list=whole');
     expect(stops).toEqual([]);
     // A build without the word holds the release list whatever is asked: the tool stops, with the line that says why.
     await expect(openWhole(page('release'), { stop })({ query: 'scene=blockout', mode: 'live' })).rejects.toThrow();
@@ -637,3 +656,31 @@ describe('the tools of the interface and the two lists', () => {
     expect(text('tools/ui-pass.mjs')).toContain('&${WHOLE_WORD}');
   });
 });
+
+describe('the visitor\'s sitting and the first view (decision (415))', () => {
+  it('tells the seconds to the first view, judges nothing by them, and waits long enough for the real units', () => {
+    const tool = text('tools/ui-check.mjs');
+    const from = tool.indexOf('async function releaseSeen() {');
+    const walk = tool.slice(from, tool.indexOf('\nasync function ', from + 1));
+    expect(walk).toContain('await loaderGone(page, 300000);');
+    expect(walk).toContain('tell(`release, ${size}: the first view`, ');
+    expect(walk).toContain("cap = await openCapture({ query: 'scene=blockout', viewport: { width, height }, mode: 'live' });");
+    // Every other sitting keeps its own wait.
+    expect(tool).toContain("const loaderGone = (page, timeout = 120000) => page.waitForFunction(() => !document.getElementById('loader'), null, { timeout });");
+    expect(tool.match(/loaderGone\(page, \d+\)/g)).toEqual(['loaderGone(page, 300000)']);
+  });
+
+  it('gives a picture and a press three minutes on that page, and tells how long the first picture took', () => {
+    // The trial's first run: at the laptop size the first picture did not come within the browser's own 30 s.
+    const tool = text('tools/ui-check.mjs');
+    const from = tool.indexOf('async function releaseSeen() {');
+    const walk = tool.slice(from, tool.indexOf('\nasync function ', from + 1));
+    const set = walk.indexOf('page.setDefaultTimeout(180000);');
+    expect(set).toBeGreaterThan(-1);
+    expect(set).toBeLessThan(walk.indexOf('await loaderGone(page, 300000);'));
+    expect(walk).toContain('tell(`release, ${size}: the first picture`, ');
+    // No other sitting's limit moves by it.
+    expect(tool.match(/setDefaultTimeout\(/g)).toHaveLength(1);
+  });
+});
+

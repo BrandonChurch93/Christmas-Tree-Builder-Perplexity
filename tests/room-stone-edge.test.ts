@@ -45,7 +45,11 @@ describe('the stones\' rounded edge', () => {
   };
 
   it('stands on, with its measures as they were drawn and opened', () => {
-    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.4, bedLight: 0.7, relief: 2 });
+    // Decision (549) moved this pin: the mortar's share of the room's light went from 0.7 to 0.8, and the word
+    // got a bed and a mortar's colour of its own. The edge's own measures (in, drop, foot, relief) are not moved.
+    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] });
+    expect(roomSettings.living.stone.bed).toBe(0.012);
+    expect(roomSettings.living.stone.mortar).toEqual([0.196, 0.177, 0.156]);
     // What the word off goes back to is not moved.
     expect(roomSettings.living.stone.bedLight).toBe(0.45);
     expect(roomSettings.living.stone.map.relief).toBe(1);
@@ -76,10 +80,66 @@ describe('the stones\' rounded edge', () => {
     // The room's count grows by what the mesh does, and by no more than an eighth of the room.
     expect(on.triangles - off.triangles).toBe((on.high[0]! - off.high[0]!) / 3);
     expect(on.triangles - off.triangles).toBe(3525);
-    expect(on.bed).toBe(0.7);
+    // Moved by Decision (549) with the pin above: it stood at 0.7.
+    expect(on.bed).toBe(0.8);
     expect(on.look).toEqual([0.65, 1, 2, 4]);
     expect(on.unit).toBe(0);
     expect(off.unit).toBe(0);
+  });
+
+  it('with the word on fills the joints further up and makes the mortar lighter, and off leaves both as they stood (Decision (549))', () => {
+    const hearth = plan.boxes.find((b) => b.name === 'hearth')!;
+    const mortar = (on: boolean): { size: THREE.Vector3; colour: number[]; meshes: number } => {
+      const was = word.on;
+      word.on = on;
+      try {
+        const room = buildLivingRoom(plan);
+        let meshes = 0;
+        let colour: number[] = [];
+        const all = new THREE.Box3();
+        room.group.traverse((o) => {
+          const m = o as THREE.Mesh;
+          const u = (m.material as THREE.ShaderMaterial | undefined)?.uniforms;
+          if (!m.isMesh || !u || u.uKind?.value !== 19) return;
+          meshes += 1;
+          m.geometry.computeBoundingBox();
+          all.union(m.geometry.boundingBox!);
+          const c = u.uBase!.value as THREE.Vector3;
+          colour = [c.x, c.y, c.z];
+        });
+        room.dispose();
+        return { size: all.getSize(new THREE.Vector3()), colour, meshes };
+      } finally {
+        word.on = was;
+      }
+    };
+    const set = roomSettings.living.stone;
+    const on = mortar(true), off = mortar(false);
+    expect(on.meshes).toBeGreaterThan(0);
+    expect(on.meshes).toBe(off.meshes);
+    // The mortar's body is the breast's own box and the bed over it: at its front once, on its two cheeks twice.
+    expect(on.size.z - hearth.size[2]).toBeCloseTo(set.rounded.bed, 5);
+    expect(off.size.z - hearth.size[2]).toBeCloseTo(set.bed, 5);
+    expect(on.size.x - hearth.size[0]).toBeCloseTo(2 * set.rounded.bed, 5);
+    expect(off.size.x - hearth.size[0]).toBeCloseTo(2 * set.bed, 5);
+    expect(on.size.y).toBeCloseTo(off.size.y, 5);
+    for (let k = 0; k < 3; k++) {
+      expect(on.colour[k]).toBeCloseTo(set.rounded.mortar[k]!, 6);
+      expect(off.colour[k]).toBeCloseTo(set.mortar[k]!, 6);
+    }
+    // The mortar comes forward and stays behind every stone's front: the lowest front stands relief times the
+    // least share off the wall, and its edge falls by drop at the most.
+    expect(set.rounded.bed).toBeGreaterThan(set.bed);
+    expect(set.rounded.bed + 0.004).toBeLessThan(set.relief * set.proud[0] - set.rounded.drop[1]);
+    // Lighter, and no lighter than a lime mortar: each part lighter than it stood and under a half.
+    for (let k = 0; k < 3; k++) {
+      expect(set.rounded.mortar[k]!).toBeGreaterThan(set.mortar[k]!);
+      expect(set.rounded.mortar[k]!).toBeLessThan(0.5);
+    }
+    // The mortar keeps less of any light than a stone's front does, the room's and a candle's.
+    expect(set.rounded.bedLight).toBeGreaterThan(set.bedLight);
+    expect(set.rounded.bedLight).toBeLessThan(1);
+    expect(roomSettings.living.candles.onStone.bed).toBe(0.45);
   });
 
   it('only lets the edge fall: no stone stands further out of the wall or wider than it did', () => {

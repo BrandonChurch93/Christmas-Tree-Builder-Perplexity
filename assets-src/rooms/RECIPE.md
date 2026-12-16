@@ -4,7 +4,8 @@ The recipe the kit asks for (kit/06-ASSETS.md, Recipes), one section a material.
 public/assets/rooms/. Each has its row in ASSETS.md. The script that makes them is pipeline/rooms/pack_material.py.
 
 Sizes for every material: the 1024 set is the full set (the film and High), the 512 set the lighter one (Medium
-and Low). A 2048 set is not shipped; the same command with `--sizes 2048` makes it.
+and Low). A 2048 set is not shipped; the same command with `--sizes 2048` makes it. One file of 2048 is shipped:
+the boards' colour, read at High alone in the place of its 1024 file (the boards' section says why).
 
 ## The chimney breast's stone
 
@@ -82,6 +83,7 @@ Fetched and packed Dec 12, 2026.
 | public/assets/rooms/living-boards-form-1024.webp | 1024 by 1024 | 48,812 | red and green the normal's two ways across the face, blue the roughness; linear |
 | public/assets/rooms/living-boards-colour-512.webp | 512 by 512 | 41,630 | as the colour above |
 | public/assets/rooms/living-boards-form-512.webp | 512 by 512 | 5,826 | as the form above |
+| public/assets/rooms/living-boards-colour-2048.webp | 2048 by 2048 | 952,850 | as the colour above; read at High alone, and so in the film (sha256 adb1a77eaa647f658a52a0f739a46eaf8692da7468228753b0522c06c78dcec4) |
 
 ### Tool and version
 
@@ -116,6 +118,22 @@ It printed: the shade map taken into the colour, 1.00 of it (its mean 0.9132); t
 middle 0.688 of each of 9 planks the colour's mean 0.2065 0.1105 0.0512 and the roughness's mean 0.4693. The last
 two are the settings' surfaces.boardsMap.mean and rough (src/world/rooms/roomSettings.ts); planks, first and the
 middle share are its planks, first and cut. Run again on 2026-12-12 it made the same four files, byte for byte.
+
+### The colour at 2048, added Dec 14, 2026
+
+The three inputs were fetched again on 2026-12-14, each with the sha256 the table above names, and the command
+was run with one size more:
+
+    python3 -B pipeline/rooms/pack_material.py --name boards --shade 1 --sizes 2048,1024,512 \
+      --colour wood_floor_diff_2k.png --normal wood_floor_nor_gl_2k.png --arm wood_floor_arm_2k.png \
+      --planks 9 --first 0.9993 --middle 0.688 --out public/assets/rooms
+
+It printed the same five lines as above and made the four shipped files again byte for byte. Of the 2048 pair
+only the colour is kept (952,850 bytes); the form's 2048 file (377,220 bytes) is not shipped, and High reads the
+1024 form with the 2048 colour. Why: at the closest view looking down a pixel of the 1024 colour lay over two of
+the picture's and the wood's ring lines were drawn as stepped rows; with the 2048 colour they are fine lines
+(pipeline/rooms/sharpness.md, the trial of Dec 14, has the numbers). On the card it holds 22.4 MB with its smaller
+levels where the 1024 file held 5.6 MB. Medium and Low read the 512 set as before.
 
 The colour is WebP at quality 88 and the form file WebP at quality 90, as for the stone. How far each leaves its
 source was not measured for this material. No file compressed for the graphics card is made yet.

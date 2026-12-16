@@ -32,9 +32,10 @@ const CLASSIC = 'Classic Red and Gold';
 // `counts` are the ornaments and lights on the tree the approved picture shows where they are not the look's own (the
 // bare tree on the Tree step, lights alone on the Lights step): our page is opened again on the look's design with
 // that many of each, as a visit opens on its saved design, so the count at the foot reads as the approved one does.
-// The classic look's own amount is 600 since decision (100); the approved pictures of the Lights step show 400, so the
-// five of them keep 400 here. The other pictures of the classic look are compared on the look's own design: there our
-// page says 600 where the approved picture says 400 (the counts at the foot and the words under a photo).
+// The classic look's own amount is 800 since row 161 (600 before, by decision (100)); the approved pictures of the
+// Lights step show 400, so the five of them keep 400 here. The other pictures of the classic look are compared on the
+// look's own design: there our page says 800 where the approved picture says 400 (the counts at the foot and the words
+// under a photo).
 const PICTURES = [
   { key: 'UI-N1', size: LAPTOP, mock: 's=ornaments', theme: CLASSIC, step: 'Ornaments', press: ['Ribbed', 'Medium'], marks: ['Mirror', 'Gold'], select: true, near: [924, 340] },
   { key: 'UI-N2', size: LAPTOP, mock: 's=lights', theme: CLASSIC, step: 'Lights', press: ['Micro', 'Warm White', 'Steady'], counts: [0, 400] },
@@ -329,7 +330,7 @@ try {
     await page.setViewportSize({ width, height });
     if (p.loader !== undefined) {
       // The preloader held at the approved picture's share, its changes of colour and light ended, beside the mock's.
-      await page.goto(`${base}&loader=${p.loader}`, { waitUntil: 'load', timeout: 120000 });
+      await page.goto(`${base}&loader=${p.loader}`, { waitUntil: 'load', timeout: 180000 });
       held = true;
       await page.waitForFunction((n) => document.getElementById('pct')?.textContent === String(n), p.loader, { timeout: 120000 });
       await page.addStyleTag({ content: '#loader *{transition:none !important}' });
@@ -375,7 +376,7 @@ try {
     }
     if (held) {
       // Back from a held preloader to the page as it opens.
-      await page.goto(base, { waitUntil: 'load', timeout: 120000 });
+      await page.goto(base, { waitUntil: 'load', timeout: 180000 });
       await page.waitForFunction(() => !!window.__CTB && !document.getElementById('loader'), null, { timeout: 120000 });
       held = false;
     }
@@ -404,7 +405,7 @@ try {
       const design = await page.evaluate(() => window.__CTB.info().design);
       const code = saved.code({ ...design, ornaments: design.ornaments.slice(0, ornaments), lights });
       await page.evaluate(([key, value]) => localStorage.setItem(key, value), [saved.key, code]);
-      await page.reload({ waitUntil: 'load' });
+      await page.reload({ waitUntil: 'load', timeout: 180000 });
       await page.waitForFunction(() => !!window.__CTB && !document.getElementById('loader'), null, { timeout: 120000 });
       await page.waitForTimeout(500);
       const now = await page.evaluate(() => {

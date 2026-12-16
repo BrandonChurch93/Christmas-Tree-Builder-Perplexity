@@ -148,7 +148,7 @@ export const copy = {
     shutter: 'Take the photo',
     save: 'Save image',
     copyLink: 'Copy link',
-    /** The caption under the theme name: "Fraser Fir, 72 ornaments, 600 lights". */
+    /** The caption under the theme name: "Fraser Fir, 72 ornaments, 800 lights". */
     caption: (species: string, ornaments: number, lights: number): string =>
       `${species}, ${plural(ornaments, 'ornament', 'ornaments')}, ${plural(lights, 'light', 'lights')}`,
   },
@@ -196,6 +196,8 @@ export const copy = {
     },
     linkCopied: 'Link copied',
     linkShown: 'Copy this link to share your tree',
+    /** Said at the shutter's press, before the photo is drawn: the draw holds the page until it is done (decision (507), point 4). */
+    photoMaking: 'Taking the photo',
     photoSaved: 'Photo saved',
     treeFull: 'The tree is full. Take one off to hang another.',
     /** The hint while Move or Copy waits for a click on the tree. */

@@ -10,11 +10,15 @@ The recipe, from the repo's root:
    app's own source (`src/world/rooms/plan.ts`, `lightSheet.ts`, `roomSettings.ts`).
    Before the next bake, for whatever reason it comes: strike `CHAIR_BAKED_HEIGHT` in `lightSheet.ts` (the shipped
    sheets have the armchair's box 0.80 m high, the plan draws it 0.91 m), so the box bakes at the plan's height.
-   Before the next bake too (Decision (370) point 2): the ceiling's cloud is the packed files' own steps. The
-   ceiling's piece lies low in the 8 bit files (mean level 37 to 86 of 255), so one step is 1.2 to 2.7% of a
-   layer's light and shows as flat terraces 5 to 12 texels wide (pipeline/rooms/sharpness.md). At the pack, write
-   the ceiling's piece brighter by a known share and read it back by that share, or lay a curve on the dark end,
-   and scatter finely where the pack rounds.
+   Before the next bake too (Decision (370) point 2): the ceiling's piece lies low in the 8 bit files (mean
+   level 37 to 86 of 255). The files hold the root of the light, so one step is 2.3 to 5.4% of a layer's light
+   there and stands as flat terraces 5 to 12 texels wide in a layer by itself (pipeline/rooms/sharpness.md). At
+   the pack, write the ceiling's piece brighter by a known share and read it back by that share, or lay a curve
+   on the dark end, and scatter finely where the pack rounds. Measured since (sharpness.md, the cloud's cause):
+   in the lit room's picture these steps are 0.09 to 0.14% of the light, and the cloud a visitor sees on the
+   ceiling is the plaster's own mottle drawn by rule, not the files. The fire's layer also keeps more of the
+   bake's own grain than of steps (about 1.75% on 1.41%): more samples or a wider smooth of the ceiling's piece
+   would take that.
 2. Two bakes, one after the other (Blender 4.5.17 LTS, Cycles, CPU, seed 0, 1024 px, 128 samples, no denoiser):
    `blender -b --factory-startup --python pipeline/rooms/bake_room.py -- out/work/rooms/bake/room.json out/work/rooms/bake/real 1024 128 tree,fire,window`
    and the same with `lamp0,lamp1,lampx`. They write float masters (`master-<layer>.npy`), which are not committed:
