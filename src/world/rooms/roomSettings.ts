@@ -309,8 +309,16 @@ export const roomSettings = {
        * and 19.1; broad, 11.2, 19.5 and 11.5; the level 0.0370, 0.0355 and 0.0398. Not reached: lit, ours now
        * has fewer deep shade lines than the approved (the 1st of the shares 0.256 on 0.148); with the lamps out
        * its darkest dots are darker (the 5th 0.222 on 0.279); the approved's band of mortar is broader than
-       * ours, 8 to 12 dots on 3 to 5, and its stones are larger and rounder. */
-      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] as Rgb },
+       * ours, 8 to 12 dots on 3 to 5, and its stones are larger and rounder.
+       * Decision (722) 5 moved foot from 0.4 to 0.2, for the shade line at a stone's foot. MEASURED at the hero
+       * lens on the line from one stone's middle to its neighbour's, the darkest dot of the line over the two
+       * stones' mean, the middle of some thirty joints: the approved 0.27 lit and 0.27 with the lamps out, ours
+       * 0.44 and 0.27 before. Across one joint dot by dot the approved falls to a tenth or a fifth of its stones
+       * over three to five dots; ours fell to 0.6 of the stone on the side turned from the light and not at all on
+       * the side turned to it. At 0.3, the first drawing, the line's number stood (0.43) and the one joint fell to
+       * 0.5. The mortar's colour is not moved: lighter it was a pale net by eye (the second read above). The
+       * joint's breadth and the stones' roundness are the mesh's and are not moved here. */
+      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] as Rgb },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
       /** The wall stones are one warm family, as the approved room's, and differ in light more than in hue: each

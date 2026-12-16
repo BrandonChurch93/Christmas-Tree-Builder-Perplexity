@@ -46,8 +46,9 @@ describe('the stones\' rounded edge', () => {
 
   it('stands on, with its measures as they were drawn and opened', () => {
     // Decision (549) moved this pin: the mortar's share of the room's light went from 0.7 to 0.8, and the word
-    // got a bed and a mortar's colour of its own. The edge's own measures (in, drop, foot, relief) are not moved.
-    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.4, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] });
+    // got a bed and a mortar's colour of its own. Decision (722) 5 moved it again: the shade at a stone's foot
+    // went from 0.4 to 0.2 by the approved's own shade line. The edge's shape (in, drop, relief) is not moved.
+    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] });
     expect(roomSettings.living.stone.bed).toBe(0.012);
     expect(roomSettings.living.stone.mortar).toEqual([0.196, 0.177, 0.156]);
     // What the word off goes back to is not moved.
