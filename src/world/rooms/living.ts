@@ -143,6 +143,17 @@ const KERB_SHADE = 0.001;
 const KIND = { plaster: 0, floor: 1, stone: 2, brick: 3, darkPaint: 4, timber: 5, leather: 6, rug: 7, ceiling: 8, log: 10, book: 11, linen: 12, fieldstone: 13, joint: 14, fir: 15, knit: 16, ember: 17, joinery: 18, mortar: 19, beam: 20, wax: 21, cordwood: 22 } as const;
 type Kind = keyof typeof KIND;
 
+/** The mean of the firebrick's grains over the face, as the text draws them: a share of the cells hold one round
+ * grain, two of three pale (1) and the third dark (-0.5); a grain's radius lies between small and large, most of
+ * them near small, and its edge falls over soft to each side of the radius, all in cells. A soft disc's area is pi times (its radius
+ * squared and a fifth of soft squared), the edge's curve being the text's own. */
+export const speckMean = (g: { share: number; small: number; large: number; soft: number; dark: number }): number => {
+  const span = g.large - g.small;
+  // The radius is small and span times the square of a number that lies evenly in 0 to 1.
+  const radiusSquared = g.small * g.small + (2 * g.small * span) / 3 + (span * span) / 5;
+  return g.share * (0.6667 - g.dark * (1 - 0.6667)) * Math.PI * (radiusSquared + (g.soft * g.soft) / 5);
+};
+
 /** A grate bar's front end: the middle line of the curve it turns up in, at the share t of its way (0 where the
  * level bar ends, 1 at its tip). Told as [height over the slab's top, distance before the firebox's back], metres.
  * The curve leaves the bar level, passes toward the bars' own end and rises to a tip that stands grate.tip over
@@ -263,6 +274,17 @@ uniform vec3 uRugTassel;
 // The rug's own file: its colour, knot by knot, laid once over the rug's body. uRugOn: 1 when the file is in hand.
 uniform sampler2D uRugColour;
 uniform float uRugOn;
+// The armchair's hide as a measured leather: its colour and its form (the normal with the roughness), read on the
+// three planes of the chair's own frame, in the place of the rule's fine grain only (the soft patches and the long
+// folds stay the rule's). uHideOn is 1 once both have come; until then, and if either fails, the hide is drawn
+// by rule. HIDE_MAP, HIDE_MEAN and HIDE_SHINE are constants of the text (armchair.hide.map).
+uniform sampler2D uHideColour, uHideForm;
+uniform float uHideOn;
+// The books' spines from a drawn sheet: red a spine's tone (0.5 keeps the binding's colour), green its gilt, blue
+// its label. uSpinesOn is 1 once the file has come; until then, and if it fails, the spines are drawn by rule.
+// SPINE_SHEET and SPINE_GILT are constants of the text (bookcase.spine.sheet).
+uniform sampler2D uSpinesForm;
+uniform float uSpinesOn;
 uniform vec3 uCordBark;
 uniform vec3 uCordEnd;
 uniform vec4 uCord;
@@ -586,9 +608,29 @@ void main() {
     // specks; it fades where a dot of the picture is broader than a speck, so it does not crawl.
     vec2 own = h22(floor(b));
     float cloud = fbm(uv * uBrickGrain.z);
-    float specks = vnoise(uv * uBrickLay.z + 50.0 * own);
-    // Pale specks and dark ones half as strong, told about their own mean (0.104), so the face keeps its light.
-    float speck = smoothstep(0.55, 0.85, specks) - 0.5 * (1.0 - smoothstep(0.15, 0.45, specks)) - 0.104;
+    // The specks are grains in the clay, each a small round dot and not a patch of the noise, whose cells read
+    // as a weave of squares close to. The face is a net of cells (uBrickLay.z to the metre); a share of the
+    // cells hold one grain each, anywhere in the cell, of a breadth of its own, its edge soft; two grains of
+    // three are pale and the third is dark and weaker (BRICK_SPECK_DARK: its strength beside a pale one's;
+    // at a half the dark grains read as single black dots) (BRICK_SPECKS: the share of cells with a grain,
+    // the least and the most radius and the edge's half breadth, in cells; a constant of the text, the
+    // settings' brickFace.specks). Most grains are small and few are large (the radius goes by the square of
+    // the grain's own number), and they lie thick in some places and thin in others, by a slow noise read at
+    // the grain's own cell, whose mean is a half, so the share stands over the face as a whole. The grains
+    // are told about their own mean (BRICK_SPECK_MEAN, reckoned from those four where the material is made),
+    // so the face keeps its light.
+    vec2 speckAt = uv * uBrickLay.z + 50.0 * own;
+    vec2 speckCell = floor(speckAt);
+    float specks = 0.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 cell = speckCell + vec2(float(i), float(j));
+      vec2 where = h22(cell + 0.37);
+      vec2 what = h22(cell + 23.11);
+      float radius = mix(BRICK_SPECKS.y, BRICK_SPECKS.z, what.x * what.x);
+      float from = length(speckAt - cell - where);
+      specks += step(h21(cell + 61.3), BRICK_SPECKS.x * 2.0 * vnoise(cell * BRICK_SPECK_DRIFT + 3.0)) * (what.y < 0.6667 ? 1.0 : -BRICK_SPECK_DARK) * (1.0 - smoothstep(radius - BRICK_SPECKS.w, radius + BRICK_SPECKS.w, from));
+    }
+    float speck = specks - BRICK_SPECK_MEAN;
     float fine = 1.0 - smoothstep(0.5, 1.5, uBrickLay.z * max(dotHalf.x * uBrickSize.x, dotHalf.y * uBrickSize.y));
     float grain = (uBrickGrain.x + uBrickGrain.y * cloud) * (1.0 + uBrickGrain.w * speck * fine);
     float tone = (uBrickFace.x + uBrickFace.y * h21(floor(b))) * mix(1.0, uBrickFace.w, step(1.0 - uBrickFace.z, h21(floor(b) + 31.7)));
@@ -807,8 +849,15 @@ void main() {
         vec3 knot = k == 0 ? BEAM_KNOT_A : BEAM_KNOT_B;
         vec2 q = vec2((p.x - knot.x) * 0.55, beamAcross - knot.y) / knot.z;
         float r2 = dot(q, q);
-        float r = sqrt(r2);
-        knots *= 1.0 - BEAM_KNOT_LOOK.x * (1.0 - smoothstep(0.55, 1.0, r)) - BEAM_KNOT_LOOK.y * smoothstep(1.0, 1.35, r) * (1.0 - smoothstep(1.35, 2.8, r));
+        // The heart's outline is not a drawn oval: its radius goes in and out round it (BEAM_KNOT_EDGE: from
+        // which share of the heart's breadth its dark falls off to its rim, and by how much the radius goes
+        // in and out).
+        float r = sqrt(r2) * (1.0 + BEAM_KNOT_EDGE.y * (2.0 * vnoise(q * 2.3 + knot.x * 7.0) - 1.0));
+        knots *= 1.0 - BEAM_KNOT_LOOK.x * (1.0 - smoothstep(BEAM_KNOT_EDGE.x, 1.0, r)) - BEAM_KNOT_LOOK.y * smoothstep(1.0, 1.35, r) * (1.0 - smoothstep(1.35, 2.8, r));
+        // A dry crack runs through a knot's heart and on along the grain to each side, thinning to nothing
+        // (BEAM_KNOT_SPLIT: its half breadth at the heart and how far it reaches to a side, in heart's breadths,
+        // and how dark it is).
+        knots *= 1.0 - BEAM_KNOT_SPLIT.z * (1.0 - smoothstep(0.0, BEAM_KNOT_SPLIT.x * max(1.0 - abs(q.x) / BEAM_KNOT_SPLIT.y, 0.0) + 0.0001, abs(q.y)));
         part += BEAM_KNOT_LOOK.z * knot.z * q.y / (0.5 + r2);
       }
     }
@@ -877,10 +926,31 @@ void main() {
       + w.z * (0.65 * vnoise(side * uHideSide.y) + 0.35 * vnoise(side * uHideSide.y * 2.03 + 7.1))
       + w.x * (0.65 * vnoise(front * uHideSide.y) + 0.35 * vnoise(front * uHideSide.y * 2.03 + 7.1));
     float much = mix(uHideSide.x, 1.0, w.y);
-    albedo *= (1.0 + uHide.y * (2.0 * pull - 1.0)) * (1.0 + uHide.w * (2.0 * grain - 1.0)) * (1.0 - uCrease.w * much * (1.0 - smoothstep(0.2, 0.55, fold)));
-    height = much * fold; bump = uCrease.z;
     // uHideLook: how much of a light the hide gives back as a gleam, how tight the gleam is, its share of the tree's.
     gloss = uHideLook.x; power = uHideLook.y;
+    if (uHideOn > 0.5) {
+      // The measured leather stands in the place of the rule's fine grain: its colour over its own mean
+      // (HIDE_MEAN.rgb) tones the chair's fitted colour, its normal tips the face and a smoother place gleams
+      // more. The soft patches stay the rule's: they are the chair's wear, 0.2 m across, and one repeat of the
+      // material is 0.4 m of even hide. HIDE_MAP: the metres one repeat covers, how much of its light and dark,
+      // of its hue and of its normal the hide takes. HIDE_SHINE: how much its roughness about its mean
+      // (HIDE_MEAN.w) moves the gleam. The long folds stay the rule's: they are the chair's and not the
+      // material's.
+      vec2 atTop = top / HIDE_MAP.x, atSide = side / HIDE_MAP.x, atFront = front / HIDE_MAP.x;
+      vec3 seen = (texture2D(uHideColour, atTop).rgb * w.y + texture2D(uHideColour, atSide).rgb * w.z + texture2D(uHideColour, atFront).rgb * w.x) / HIDE_MEAN.rgb;
+      vec3 formTop = texture2D(uHideForm, atTop).rgb, formSide = texture2D(uHideForm, atSide).rgb, formFront = texture2D(uHideForm, atFront).rgb;
+      float light = dot(seen * HIDE_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722)) / dot(HIDE_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722));
+      albedo *= mix(vec3(1.0), mix(vec3(light), seen, HIDE_MAP.z), HIDE_MAP.y);
+      vec2 turnTop = (formTop.xy * 2.0 - 1.0) * w.y, turnSide = (formSide.xy * 2.0 - 1.0) * w.z, turnFront = (formFront.xy * 2.0 - 1.0) * w.x;
+      vec2 level = uHideWay * (turnTop.x + turnSide.x) + vec2(-uHideWay.y, uHideWay.x) * (turnTop.y + turnFront.x);
+      n = normalize(n + HIDE_MAP.w * vec3(level.x, turnSide.y + turnFront.y, level.y));
+      gloss *= clamp(1.0 + HIDE_SHINE * (HIDE_MEAN.w - (formTop.b * w.y + formSide.b * w.z + formFront.b * w.x)), 0.0, 3.0);
+    } else {
+      albedo *= 1.0 + uHide.w * (2.0 * grain - 1.0);
+    }
+    albedo *= 1.0 + uHide.y * (2.0 * pull - 1.0);
+    albedo *= 1.0 - uCrease.w * much * (1.0 - smoothstep(0.2, 0.55, fold));
+    height = much * fold; bump = uCrease.z;
   } else if (uKind == 7) {
     // The rug, a stand-in for a worn Persian, read in its own two measures (vUv: metres from its middle along its
     // length and across it). uRugSize: half its length, half its width, the fringe's length, a knot's side (all
@@ -1031,13 +1101,31 @@ void main() {
       R = r + vTint.g;
       float ring = 0.5 + 0.5 * cos(6.2832 * (r / uCord.x + uCord.y * fbm(vUv * 18.0 + own * 31.0)));
       float way = own * 6.2832;
-      float crack = (1.0 - smoothstep(0.0, uCord.z, abs(vUv.x * sin(way) - vUv.y * cos(way)))) * (1.0 - smoothstep(0.6 * R, 0.8 * R, r));
+      // A sawn end dries in checks that run out from the pith: the end is parted round the pith into lanes
+      // (CORD_END.x: a lane's angle, radians), a share of the lanes (CORD_END.y) hold one check on their middle
+      // ray, each of its own reach toward the bark, widest at the pith and run out to nothing at its end
+      // (uCord.z: its half breadth at the pith, metres).
+      float about = atan(vUv.y, vUv.x) / CORD_END.x + own * 7.0;
+      float lane = floor(about);
+      float reach = (0.3 + 0.65 * h21(vec2(lane, 3.0 + floor(own * 57.0)))) * R;
+      float crack = step(h21(vec2(lane, 11.0 + floor(own * 91.0))), CORD_END.y) * (1.0 - smoothstep(0.0, uCord.z * max(1.0 - r / reach, 0.0) + 0.0001, abs(fract(about) - 0.5) * CORD_END.x * r));
+      // The saw left fine straight marks across the end, all one way (CORD_END.z: so many to the metre;
+      // CORD_END.w: how deep their tone goes). Rings and marks too fine for the lens to hold go out to the
+      // wood's mean, so they do not crawl.
+      float sawAt = dot(vUv, vec2(cos(way), sin(way))) * CORD_END.z;
+      float saw = (vnoise(vec2(sawAt, own * 13.0)) - 0.5) * (1.0 - smoothstep(0.5, 1.5, fwidth(sawAt)));
+      float ringSeen = 1.0 - smoothstep(0.25, 0.5, fwidth(r) / uCord.x);
+      // The rings are not all alike: some stand clear and others are all but gone, ring by ring and round each
+      // one, so they do not read as the even arcs of a fan about the corner where the pith sits (CORD_RINGS: the
+      // least share of a ring's tone that stands, and the turns of that noise to a ring and to a lane). A ring
+      // goes out about the wood's mean, so the end's light does not move with it.
+      ringSeen *= mix(CORD_RINGS.x, 1.0, vnoise(vec2(r / uCord.x * CORD_RINGS.y + own * 40.0, about * CORD_RINGS.z)));
       float rind = 1.0 - smoothstep(uCord.w, uCord.w + 0.002, vTint.g);
       // The heart is darker, the sap wood under the bark paler, and the saw's tear runs out from the pith in streaks.
       float heart = 1.0 - smoothstep(0.0, 0.45 * R, r);
       float sap = 1.0 - smoothstep(0.1 * R, 0.4 * R, vTint.g);
       float streak = fbm(vUv / max(r, 0.004) * 5.0 + own * 9.0);
-      albedo = mix(uCordEnd * (1.0 - uCordLook.x * ring) * (1.0 - uCordLook.y * heart) * (1.0 + 0.15 * sap) * (0.75 + 0.5 * streak) * (1.0 - 0.7 * crack), uCordBark, rind) * tone;
+      albedo = mix(uCordEnd * (1.0 - uCordLook.x * mix(0.5, ring, ringSeen)) * (1.0 - uCordLook.y * heart) * (1.0 + 0.15 * sap) * (0.75 + 0.5 * streak) * (1.0 + CORD_END.w * saw) * (1.0 - 0.7 * crack), uCordBark, rind) * tone;
     } else if (face > 0.5) {
       float grain = fbm(vec2(vUv.y * 160.0 + own * 9.0, vUv.x * 5.0));
       float fibre = fbm(vec2(vUv.y * 600.0, vUv.x * 14.0 + own * 3.0));
@@ -1048,12 +1136,20 @@ void main() {
       albedo = mix(uBase * (1.0 - uCordLook.y * heart) * (0.7 + 0.6 * grain) * (0.85 + 0.3 * fibre) * (1.0 - uCordTorn.x * (1.0 - torn)), uCordBark, rind) * tone;
       height = grain * 0.3 + torn; bump = uCordTorn.y;
     } else {
+      // Bark: long plates that stand between furrows. The furrows are the edges of a net of cells drawn
+      // out along the log, each cell a plate of its own tone, and the net is pushed about a little so no edge
+      // is straight (CORD_BARK: the plates to the metre round the log and along it, how broad a furrow is as a
+      // share of a plate, and the relief's depth, metres; CORD_BARK_LOOK: how dark a furrow is, how far one
+      // plate's tone stands from the next, by how much of a plate the net is pushed about, and the share of
+      // the relief that is a plate's own fine roughness). Before, the furrows were the level lines of a noise, which close
+      // to read as the figure of a planed board.
       vec2 q = vec2(vUv.y * 110.0 + own * 17.0, vUv.x * 18.0);
       float plate = fbm(q);
-      float furrow = 1.0 - smoothstep(0.0, 0.25, abs(vnoise(q * vec2(1.0, 0.6) + 3.0) - 0.5) * 2.0);
+      vec3 plates = stones(vec2(vUv.y * CORD_BARK.x, vUv.x * CORD_BARK.y) + own * 17.0 + CORD_BARK_LOOK.z * (vec2(vnoise(q * 1.3), vnoise(q * 1.3 + 9.0)) - 0.5));
+      float furrow = 1.0 - smoothstep(0.0, CORD_BARK.z, plates.x);
       float pale = smoothstep(uCordPale.x, uCordPale.x + 0.15, fbm(q * vec2(0.3, 0.5) + own * 5.0));
-      albedo = uCordBark * tone * (0.7 + 0.6 * plate) * (1.0 - 0.4 * furrow) * (1.0 + uCordPale.y * pale);
-      height = plate - 0.5 * furrow; bump = 0.004;
+      albedo = uCordBark * tone * (0.7 + 0.6 * plate) * (1.0 - CORD_BARK_LOOK.x * furrow) * (1.0 + CORD_BARK_LOOK.y * (2.0 * plates.y - 1.0)) * (1.0 + uCordPale.y * pale);
+      height = CORD_BARK_LOOK.w * plate + smoothstep(0.0, 2.5 * CORD_BARK.z, plates.x); bump = CORD_BARK.w;
     }
     gloss = 0.03;
   } else if (uKind == 10) {
@@ -1068,7 +1164,22 @@ void main() {
     // and its height as a share of the tallest. uLogTop: the share of the top's tone that stands now (1 with the
     // lamps on). The glow is the coals' own level, not the fire's light (uCoals).
     float bark = fbm(uv * vec2(8.0, 60.0));
-    float crack = 1.0 - smoothstep(0.0, 0.14, stones(uv * uChar.x).x);
+    // Char is rough: the bark's own tone stands farther from its mean, and a fine grain lies over its long
+    // streaks, both about that mean (LOG_CHAR.y: by how many times; LOG_CHAR.z: the grain's share).
+    bark = 0.5 + LOG_CHAR.y * (bark - 0.5) + LOG_CHAR.z * (fbm(uv * 150.0 + 4.0) - 0.5);
+    // The blocks are not all of a size and their cracks are not straight: the net is pushed about by a slow
+    // noise (LOG_BLOCKS: by how much of a block, and the noise's turns to the metre).
+    // And the bark is not checked alike all over: the cracks stand deep in some places and are all but
+    // gone in others, by a slow noise whose mean is a half, so the log's tone as a whole stays where it was
+    // (LOG_BLOCKS.z: that noise's turns to the metre). Char breaks along the grain: a block is longer along
+    // the log than round it (LOG_CHAR.x: the blocks along the log as a share of those round it).
+    float edge = stones(uv * uChar.x * vec2(LOG_CHAR.x, 1.0) + LOG_BLOCKS.x * (vec2(vnoise(uv * LOG_BLOCKS.y), vnoise(uv * LOG_BLOCKS.y + 5.0)) - 0.5)).x;
+    float crack = 1.0 - smoothstep(0.0, 0.14, edge);
+    // The blocks stand up between their cracks, and each is rough: the log takes its light by that relief, so
+    // the char reads as lumps and not as lines drawn on a smooth round (LOG_RELIEF: the relief's depth, metres,
+    // and the share of it that is a block's own fine roughness).
+    height = smoothstep(0.0, 0.35, edge) + LOG_RELIEF.y * fbm(uv * 150.0 + 4.0); bump = LOG_RELIEF.x;
+    crack *= 2.0 * vnoise(uv * LOG_BLOCKS.z + 17.0);
     float under = 1.0 - smoothstep(uLogLook.z, uLogLook.w, n.y);
     float beside = 0.0;
     for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));
@@ -1080,6 +1191,27 @@ void main() {
     // a face square to the bed takes; a constant of the text). The wood does not glow there: it is the bed's
     // light on the bark, so it stands at the coals' own level and falls to nothing where a face turns up or back.
     glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;
+    // A sawn end: its two caps say so by their own measure (vUv: across and up from the log's middle line in
+    // radii, with 10 added across; a place on the bark holds 0). The end is pale wood with its rings about the
+    // middle, charred black from the bark inward by an uneven edge, and it does not glow (LOG_END: the wood's
+    // colour; LOG_END_LOOK: the rings across a radius, how deep a ring's tone goes, and from which share of
+    // the radius the char begins and where it is whole).
+    if (vUv.x > 5.0) {
+      vec2 e = vec2(vUv.x - 10.0, vUv.y);
+      float r = length(e);
+      float ringOf = 0.5 + 0.5 * cos(6.2832 * (r * LOG_END_LOOK.x + 0.6 * fbm(e * 3.0 + 11.0)));
+      float ringFine = 1.0 - smoothstep(0.25, 0.5, fwidth(r) * LOG_END_LOOK.x);
+      float charred = smoothstep(LOG_END_LOOK.z, LOG_END_LOOK.w, r + 0.6 * (fbm(e * 3.0 + 7.0) - 0.5));
+      // It has dried in checks that run out from its middle, as the heap's ends have (LOG_END_CHECKS: a lane's
+      // angle, radians, the share of the lanes that hold a check, and a check's half breadth at the middle, radii).
+      float aboutEnd = atan(e.y, e.x) / LOG_END_CHECKS.x;
+      float laneEnd = floor(aboutEnd);
+      float reachEnd = 0.4 + 0.6 * h21(vec2(laneEnd, 3.0));
+      float checkEnd = step(h21(vec2(laneEnd, 11.0)), LOG_END_CHECKS.y) * (1.0 - smoothstep(0.0, LOG_END_CHECKS.z * max(1.0 - r / reachEnd, 0.0) + 0.0001, abs(fract(aboutEnd) - 0.5) * LOG_END_CHECKS.x * r));
+      albedo = mix(LOG_END * (1.0 - LOG_END_LOOK.y * mix(0.5, ringOf, ringFine)) * (0.8 + 0.4 * fbm(e * 9.0 + 2.0)) * (1.0 - 0.8 * checkEnd), albedo, charred);
+      glow *= charred;
+      bump = 0.0;
+    }
   } else if (uKind == 17) {
     // The ember bed: ash, and coals that glow through it where the noise runs high. They pulse, each coal in its
     // own time, by two beats (uPulse: how deep a coal sinks at its lowest, as a share of its glow, and the slow
@@ -1114,31 +1246,49 @@ void main() {
     albedo = vTint * (0.75 + 0.5 * fbm(uv * 30.0));
     // uGilt: a band every so many metres, so broad, laid over by so much, on so large a share of the books.
     float gilded = step(fract(vTint.r * 91.7 + vTint.g * 53.3), uGilt.w);
-    // A lying book and the shelf's frame carry none: their measure up stands under 0 (a lying book's less 2, the frame's at -3).
-    if (an.z > 0.6 && vUv.y > -0.5) albedo = mix(albedo, uGiltCol, uGilt.z * gilded * step(1.0 - uGilt.y / uGilt.x, fract(p.y / uGilt.x + vTint.r * 37.0)));
-    gloss = 0.06; power = 20.0;
     // The spine itself, read in the book's own two measures (vUv: 1 and how far across the spine, how far up
-    // it; a knob, which shares the material, carries none). A leather binding has raised bands, each lit on its
-    // upper side and shaded on its lower, and a rounded back that darkens to its two edges; a cloth one is flat
-    // and plain. Some carry a title panel: a dark or a red leather label between two gilt rules, or a paper one
-    // on cloth, with the lettering as one faint band (uSpine: the tone at a rounded back's edge, the share of
-    // leather bindings, a band's breadth as a share of the book's height, the share of books with a panel;
-    // uSpineBand: a band's light and its shade; uSpinePanel: the panel's foot and top up the spine, its inset
-    // from each edge, how far it covers the binding; uSpineMark: a rule's breadth, the lettering's strength).
+    // it; a knob, which shares the material, carries none). A lying book and the shelf's frame: their measure up
+    // stands under 0 (a lying book's less 2, the frame's at -3).
+    float across = 2.0 * (vUv.x - 1.0) - 1.0, up = vUv.y < -0.5 ? vUv.y + 2.0 : vUv.y;
+    float k1 = fract(vTint.g * 71.3 + vTint.b * 113.1), k2 = fract(vTint.b * 157.9 + vTint.r * 31.7);
+    float leather = step(k1, uSpine.y);
+    // The drawn sheet (SPINE_SHEET: spines across it, rows up it, the margin about a spine as a share of its
+    // cell's breadth and height): the lower row holds the leather bindings, the upper the cloth ones, and each
+    // book takes one spine of its row by its own colour. It is read before the branch, so every point has it.
+    float cell = min(floor(fract(k1 * 7.31 + k2 * 3.17 + 0.37) * SPINE_SHEET.x), SPINE_SHEET.x - 1.0);
+    vec3 drawn = texture2D(uSpinesForm, vec2((cell + SPINE_SHEET.z + (1.0 - 2.0 * SPINE_SHEET.z) * clamp(0.5 + 0.5 * across, 0.0, 1.0)) / SPINE_SHEET.x, ((1.0 - leather) + SPINE_SHEET.w + (1.0 - 2.0 * SPINE_SHEET.w) * clamp(up, 0.0, 1.0)) / SPINE_SHEET.y)).rgb;
+    bool sheet = uSpinesOn > 0.5;
+    // A lying book and the shelf's frame carry no gilt band; a spine from the sheet carries the sheet's own gilt.
+    if (an.z > 0.6 && vUv.y > -0.5) {
+      if (!(sheet && vUv.x > 0.5)) albedo = mix(albedo, uGiltCol, uGilt.z * gilded * step(1.0 - uGilt.y / uGilt.x, fract(p.y / uGilt.x + vTint.r * 37.0)));
+    }
+    gloss = 0.06; power = 20.0;
+    // By rule, where the sheet has not come: a leather binding has raised bands, each lit on its upper side and
+    // shaded on its lower, and a rounded back that darkens to its two edges; a cloth one is flat and plain. Some
+    // carry a title panel: a dark or a red leather label between two gilt rules, or a paper one on cloth, with
+    // the lettering as one faint band (uSpine: the tone at a rounded back's edge, the share of leather bindings,
+    // a band's breadth as a share of the book's height, the share of books with a panel; uSpineBand: a band's
+    // light and its shade; uSpinePanel: the panel's foot and top up the spine, its inset from each edge, how far
+    // it covers the binding; uSpineMark: a rule's breadth, the lettering's strength).
     if (an.z > 0.6 && vUv.x > 0.5 && vUv.y > -2.5) {
-      float across = 2.0 * (vUv.x - 1.0) - 1.0, up = vUv.y < -0.5 ? vUv.y + 2.0 : vUv.y;
-      float k1 = fract(vTint.g * 71.3 + vTint.b * 113.1), k2 = fract(vTint.b * 157.9 + vTint.r * 31.7);
-      float leather = step(k1, uSpine.y);
-      float parts = 5.0 + step(0.5, k2), f = up * parts, near = fract(f + 0.5) - 0.5;
-      float band = leather * step(0.5, f) * step(f, parts - 0.5) * (1.0 - smoothstep(0.5 * uSpine.z * parts, uSpine.z * parts, abs(near)));
-      albedo *= 1.0 + band * (near > 0.0 ? uSpineBand.x : -uSpineBand.y);
-      if (fract(k1 * 7.31 + k2 * 3.17) < uSpine.w && abs(across) < 1.0 - 2.0 * uSpinePanel.z && up > uSpinePanel.x && up < uSpinePanel.y) {
-        vec3 label = leather > 0.5 ? (k2 < 0.5 ? uSpineLabel[0] : uSpineLabel[1]) : uSpineLabel[2];
-        albedo = mix(albedo, label, uSpinePanel.w);
-        float edge = min(up - uSpinePanel.x, uSpinePanel.y - up), mid = abs(up - 0.5 * (uSpinePanel.x + uSpinePanel.y)) / (uSpinePanel.y - uSpinePanel.x);
-        float letters = uSpineMark.y * step(mid, 0.2);
-        if (leather > 0.5) albedo = mix(albedo, uGiltCol, max(uGilt.z * step(edge, uSpineMark.x), letters));
-        else albedo *= 1.0 - letters;
+      vec3 label = leather > 0.5 ? (k2 < 0.5 ? uSpineLabel[0] : uSpineLabel[1]) : uSpineLabel[2];
+      if (sheet) {
+        // From the sheet: the label over the binding as far as the rule's panel covered it, then the tone over
+        // both (a band's light and shade, a crack, ink, a rubbed joint or head), then the gilt over all (SPINE_GILT:
+        // its colour and how far it covers).
+        albedo = mix(albedo, label, uSpinePanel.w * drawn.b) * (2.0 * drawn.r);
+        albedo = mix(albedo, SPINE_GILT.rgb, SPINE_GILT.w * drawn.g);
+      } else {
+        float parts = 5.0 + step(0.5, k2), f = up * parts, near = fract(f + 0.5) - 0.5;
+        float band = leather * step(0.5, f) * step(f, parts - 0.5) * (1.0 - smoothstep(0.5 * uSpine.z * parts, uSpine.z * parts, abs(near)));
+        albedo *= 1.0 + band * (near > 0.0 ? uSpineBand.x : -uSpineBand.y);
+        if (fract(k1 * 7.31 + k2 * 3.17) < uSpine.w && abs(across) < 1.0 - 2.0 * uSpinePanel.z && up > uSpinePanel.x && up < uSpinePanel.y) {
+          albedo = mix(albedo, label, uSpinePanel.w);
+          float edge = min(up - uSpinePanel.x, uSpinePanel.y - up), mid = abs(up - 0.5 * (uSpinePanel.x + uSpinePanel.y)) / (uSpinePanel.y - uSpinePanel.x);
+          float letters = uSpineMark.y * step(mid, 0.2);
+          if (leather > 0.5) albedo = mix(albedo, uGiltCol, max(uGilt.z * step(edge, uSpineMark.x), letters));
+          else albedo *= 1.0 - letters;
+        }
       }
       albedo *= mix(mix(uSpine.x, 1.0, 1.0 - 0.5 * leather), 1.0, sqrt(max(1.0 - across * across, 0.0)));
       // A spine's gleam is its binding's: cloth gives none back, old leather a little and tightly. One wide gloss
@@ -2503,9 +2653,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     };
     const at: number[] = [];
     const normal: number[] = [];
-    const put = (q: number[], n: number[]): void => {
+    // A place's own measure: 0 on the bark and the split face; on a sawn end, across and up from the log's
+    // middle line in radii, with 10 added across, which is how the text knows an end.
+    const own: number[] = [];
+    const put = (q: number[], n: number[], end = false): void => {
       at.push(q[0]!, q[1]!, q[2]!);
       normal.push(n[0]!, n[1]!, n[2]!);
+      own.push(end ? 10 + q[0]! : 0, end ? q[2]! : 0);
     };
     const out = (i: number): number[] => {
       const a = ((i % sides) / sides) * 2 * Math.PI;
@@ -2527,13 +2681,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const mid = [sp.bend * (2 * h(60, j) - 1), side * 0.47, sp.bend * (2 * h(61, j) - 1)];
       for (let i = 0; i < sides; i++) {
         const [a, b] = [point(i, j), point(i + 1, j)];
-        if (side > 0) { put(mid, [0, 1, 0]); put(b, [0, 1, 0]); put(a, [0, 1, 0]); } else { put(mid, [0, -1, 0]); put(a, [0, -1, 0]); put(b, [0, -1, 0]); }
+        if (side > 0) { put(mid, [0, 1, 0], true); put(b, [0, 1, 0], true); put(a, [0, 1, 0], true); } else { put(mid, [0, -1, 0], true); put(a, [0, -1, 0], true); put(b, [0, -1, 0], true); }
       }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((at.length / 3) * 2).fill(0), 2));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(own, 2));
     geometries.push(geometry);
     return geometry;
   };
@@ -2642,8 +2796,33 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     BEAM_KNOT_A: knotWord(hewn.knots[0]!),
     BEAM_KNOT_B: knotWord(hewn.knots[1]!),
     BEAM_KNOT_LOOK: `vec3(${fixed4(hewn.knotLook.heart)}, ${fixed4(hewn.knotLook.ring)}, ${fixed4(hewn.knotLook.part)})`,
+    BEAM_KNOT_SPLIT: `vec3(${fixed4(hewn.knotSplit.wide)}, ${fixed4(hewn.knotSplit.reach)}, ${fixed4(hewn.knotSplit.tone)})`,
+    BEAM_KNOT_EDGE: `vec2(${fixed4(hewn.knotEdge.rim)}, ${fixed4(hewn.knotEdge.rough)})`,
     BEAM_FACETS: `vec2(${fixed4(hewn.facets.long)}, ${fixed4(hewn.facets.tone)})`,
     BEAM_LINES: `vec4(${fixed4(hewn.lines.per)}, ${fixed4(hewn.lines.along)}, ${fixed4(hewn.lines.dark)}, ${fixed4(hewn.lines.from)})`,
+  };
+  // The hearth close to, constants of the room's text: the firebrick's grains (the settings' brickFace.specks)
+  // with their own mean, the heap's sawn ends and bark (woodStack.sawn, woodStack.plates) and the fire's logs'
+  // blocks and sawn ends (grate.char.warp, grate.char.end).
+  const grains = set.surfaces.brickFace.specks;
+  const sawn = set.woodStack.sawn;
+  const plates = set.woodStack.plates;
+  const logEnd = set.grate.char.end;
+  const hearthWords = {
+    BRICK_SPECKS: `vec4(${fixed4(grains.share)}, ${fixed4(grains.small)}, ${fixed4(grains.large)}, ${fixed4(grains.soft)})`,
+    BRICK_SPECK_MEAN: speckMean(grains).toFixed(5),
+    BRICK_SPECK_DRIFT: fixed4(grains.drift),
+    CORD_END: `vec4(${fixed4(sawn.lane)}, ${fixed4(sawn.share)}, ${fixed4(sawn.marks)}, ${fixed4(sawn.deep)})`,
+    CORD_BARK: `vec4(${fixed4(plates.round)}, ${fixed4(plates.along)}, ${fixed4(plates.furrow)}, ${fixed4(plates.relief)})`,
+    CORD_BARK_LOOK: `vec4(${fixed4(plates.dark)}, ${fixed4(plates.tones)}, ${fixed4(plates.ragged)}, ${fixed4(plates.rough)})`,
+    CORD_RINGS: `vec3(${fixed4(sawn.rings[0])}, ${fixed4(sawn.rings[1])}, ${fixed4(sawn.rings[2])})`,
+    LOG_RELIEF: `vec2(${fixed4(set.grate.char.relief[0])}, ${fixed4(set.grate.char.relief[1])})`,
+    LOG_CHAR: `vec3(${fixed4(set.grate.char.long)}, ${fixed4(set.grate.char.rough)}, ${fixed4(set.grate.char.grit)})`,
+    BRICK_SPECK_DARK: fixed4(grains.dark),
+    LOG_BLOCKS: `vec3(${fixed4(set.grate.char.warp[0])}, ${fixed4(set.grate.char.warp[1])}, ${fixed4(set.grate.char.patches)})`,
+    LOG_END: `vec3(${fixed4(logEnd.colour[0])}, ${fixed4(logEnd.colour[1])}, ${fixed4(logEnd.colour[2])})`,
+    LOG_END_LOOK: `vec4(${fixed4(logEnd.rings)}, ${fixed4(logEnd.deep)}, ${fixed4(logEnd.char[0])}, ${fixed4(logEnd.char[1])})`,
+    LOG_END_CHECKS: `vec3(${fixed4(logEnd.checks[0])}, ${fixed4(logEnd.checks[1])}, ${fixed4(logEnd.checks[2])})`,
   };
   const candleAt = set.candles.along.map((f, i) =>
     mantelBox
@@ -2732,7 +2911,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // asked for again; the set in hand, if any, stays drawn.
   interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void>; waits: (() => void)[] }
   interface Maps {
-    name: 'stone' | 'boards' | 'rug';
+    name: 'stone' | 'boards' | 'rug' | 'leather' | 'spines';
     files: number;
     maps: readonly ('colour' | 'form')[];
     held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
@@ -2843,6 +3022,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The rug's file. If it does not come after its asks the rug stays drawn by rule, as it was before the file:
   // one rug, never a hole. A level told later asks for that level's size and the rug in hand stays until it comes.
   const rugMaps = material('rug', set.rug.file.untold, ['colour']);
+  // The armchair's hide: a measured leather. If it does not come the hide stays drawn by rule.
+  const hideMaps = material('leather', set.armchair.hide.map.files);
+  // The books' spines: one drawn sheet. If it does not come the spines stay drawn by rule.
+  const spineMaps = material('spines', set.bookcase.spine.sheet.files, ['form']);
   if (typeof document !== 'undefined') {
     mapsWait = Promise.resolve().then(() => {
       mapsBegun = true;
@@ -2885,6 +3068,8 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugKin: { value: v3(set.rug.kin) },
     uRugTassel: { value: new THREE.Vector3(set.rug.tassel[0], set.rug.tassel[1], set.rug.white) },
     uRugColour: rugMaps.colour, uRugOn: rugMaps.on,
+    uHideColour: hideMaps.colour, uHideForm: hideMaps.form, uHideOn: hideMaps.on,
+    uSpinesForm: spineMaps.form, uSpinesOn: spineMaps.on,
     uCordBark: { value: v3(set.woodStack.bark) },
     uCordEnd: { value: v3(set.woodStack.end) },
     uCord: { value: new THREE.Vector4(set.woodStack.ring, set.woodStack.wander, set.woodStack.crack, set.woodStack.rind) },
@@ -3101,8 +3286,17 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The steps finer than the first view holds (Decision (624)): the wool's fuzz and a stitch's furrow, constants of
   // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
   const kf = set.armchair.knit.finer;
+  const hm = set.armchair.hide.map;
+  const ss = set.bookcase.spine.sheet;
   const finerWords = {
     KNIT_FINER: `vec3(${kf.cells.toFixed(4)}, ${(kf.on ? kf.tone : 0).toFixed(4)}, ${(kf.on ? kf.furrow : 0).toFixed(4)})`,
+    // The measured leather's own numbers (armchair.hide.map): they never change while the page runs.
+    HIDE_MAP: `vec4(${hm.across.toFixed(4)}, ${hm.light.toFixed(4)}, ${hm.hue.toFixed(4)}, ${hm.relief.toFixed(4)})`,
+    HIDE_MEAN: `vec4(${hm.mean[0].toFixed(5)}, ${hm.mean[1].toFixed(5)}, ${hm.mean[2].toFixed(5)}, ${hm.rough.toFixed(4)})`,
+    HIDE_SHINE: hm.shine.toFixed(4),
+    // The spines' sheet (bookcase.spine.sheet): its cells, a spine's margin in its cell, the gilt's colour and cover.
+    SPINE_SHEET: `vec4(${ss.cells[0].toFixed(1)}, ${ss.cells[1].toFixed(1)}, ${ss.inset[0].toFixed(6)}, ${ss.inset[1].toFixed(6)})`,
+    SPINE_GILT: `vec4(${ss.gold[0].toFixed(4)}, ${ss.gold[1].toFixed(4)}, ${ss.gold[2].toFixed(4)}, ${ss.gilt.toFixed(4)})`,
   };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const programs = roomPrograms();
@@ -3132,7 +3326,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // And the wax's own numbers: its skin's share of the candles' light and its share of the lamps'
         // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -4753,6 +4947,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // box's top: the back's pad ends 0.03 m under it and the throw lies on that.
       const c = set.armchair;
       const y = lo[1]!;
+      const unit = (v: number[]): number[] => { const vl = Math.sqrt(v[0]! * v[0]! + v[1]! * v[1]! + v[2]! * v[2]!) || 1; return [v[0]! / vl, v[1]! / vl, v[2]! / vl]; };
       const at: number[] = [];
       const normal: number[] = [];
       const feet: number[] = [];
@@ -4786,9 +4981,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         }
       }
       // The frame under the seat, between the arms: its front is the rail seen under the cushion.
-      pillow(at, normal, [front + c.rail, y + c.foot, l[2]! + 0.08], [rear - 0.06, y + c.seat[0] + 0.02, h[2]! - 0.08], 0.012);
+      pillow(at, normal, [front + c.rail, y + c.foot, l[2]! + 0.08], [rear - 0.06, y + c.seat[0] + 0.02, h[2]! - 0.08], c.railRound);
       // One seat cushion with a welt along the top and the foot of its front. Its front and its back turn over
-      // by the cushion's own rounding, its two ends by less, and its top swells toward its middle.
+      // by the cushion's own rounding up and down and by less (plump.front) fore and aft, so the front is a boxed
+      // cushion's soft belly and not a roll; its two ends by less still, and its top swells toward its middle.
       const seatBack = rear - c.back - c.rake * (h[1]! - y - c.seat[0]) + 0.03;
       const seatLo = [front, y + c.seat[0], l[2]! + c.arm - 0.008];
       const seatHi = [seatBack, y + c.seat[1], h[2]! - c.arm + 0.008];
@@ -4800,7 +4996,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       };
       const seatAt: number[] = [];
       const seatNormal: number[] = [];
-      pillow(seatAt, seatNormal, seatLo, seatHi, c.cushion, [c.cushion, c.cushion, c.plump.end], c.plump.rows);
+      pillow(seatAt, seatNormal, seatLo, seatHi, c.cushion, [c.plump.front, c.cushion, c.plump.end], c.plump.rows);
       const seatFrom = fromTrunk(plan, [seatLo[0]!, 0, seatLo[2]!]);
       for (let i = 0; i < seatAt.length; i += 3) {
         // Only what looks up is lifted, by as much as it looks up; its normal leans with the swell's slope.
@@ -4817,8 +5013,22 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       for (const v of seatAt) at.push(v);
       for (const v of seatNormal) normal.push(v);
-      for (const wy of [y + c.seat[1] - 0.3 * c.cushion, y + c.seat[0] + 0.3 * c.cushion]) {
-        rod(at, normal, [front + 0.3 * c.cushion - c.welt, wy, l[2]! + c.arm + 0.01], [front + 0.3 * c.cushion - c.welt, wy, h[2]! - c.arm - 0.01], c.welt, 5);
+      // The two welts lie on the cushion's own rounding, sunk into it but for a third of their thickness, and
+      // turn the cushion's two front corners with it to end between the cushion and the arm: no end shows.
+      const rounds = [c.plump.front, Math.min(c.cushion, 0.49 * (seatHi[1]! - seatLo[1]!)), c.plump.end];
+      const lean = 0.7;
+      const flat = Math.sqrt(1 - lean * lean);
+      for (const up of [1, -1]) {
+        const weltAt = (end: number, turn: number): number[] => {
+          const on = [-flat * cos(turn), lean * up, flat * sin(turn) * end];
+          const from = [seatLo[0]! + rounds[0]!, up > 0 ? seatHi[1]! - rounds[1]! : seatLo[1]! + rounds[1]!, end > 0 ? seatHi[2]! - rounds[2]! : seatLo[2]! + rounds[2]!];
+          const out = unit([on[0]! / rounds[0]!, on[1]! / rounds[1]!, on[2]! / rounds[2]!]);
+          return [0, 1, 2].map((a) => from[a]! + on[a]! * rounds[a]! + 0.3 * c.welt * out[a]!);
+        };
+        const line: number[][] = [];
+        for (let k = c.weltTurn[1]; k >= 0; k--) line.push(weltAt(-1, (k / c.weltTurn[1]) * c.weltTurn[0]));
+        for (let k = 0; k <= c.weltTurn[1]; k++) line.push(weltAt(1, (k / c.weltTurn[1]) * c.weltTurn[0]));
+        for (let k = 0; k + 1 < line.length; k++) rod(at, normal, line[k]!, line[k + 1]!, c.welt, 5);
       }
       // Two arms: a flat panel from the legs up, and on it a roll that runs the arm's length and ends in a round
       // face at the front, a little wider than the panel and a little before it.
@@ -4871,26 +5081,41 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       for (const v of backAt) at.push(v);
       for (const v of backNormal) normal.push(v);
       // The throw: one cloth, hung over the back's top on the side nearer the room's front, laid down the back's
-      // face slantwise and out onto the seat beside the far arm. Its two edges are two lines of places; the cloth
-      // is laid between them with a little thickness, so both its faces are drawn.
+      // face slantwise and out onto the seat beside the far arm, where its end is folded back over itself: a
+      // thick knit lies in a soft heap and not as a flat sheet. Its two edges are two lines of places; the cloth
+      // is laid between them with its thickness, both its faces are drawn and a round rim closes them all the
+      // way round.
       const throwAt: number[] = [];
       const throwNormal: number[] = [];
-      const face = (hy: number): number => rear - c.back - c.rake * (backTop - hy) - c.cloth.thick;
+      const face = (hy: number): number => rear - c.back - c.rake * (backTop - hy) - c.cloth.lie;
       const zFar = l[2]! + c.arm + 0.02;
       const zNear = h[2]! - c.arm - 0.01;
       const zMid = (l[2]! + h[2]!) / 2;
       const top = backTop + 0.002;
-      const seatTop = y + c.seat[1] + c.cloth.thick;
-      // From behind the back, over its top, down its face, onto the seat and forward to the hem.
+      const seatTop = y + c.seat[1] + c.cloth.lie;
+      // The fold at the end: the cloth runs forward on the seat to its reach, turns up and over in a half ring
+      // (its radius the cloth's thickness and half the room left inside the fold) and lies back over itself. The
+      // room inside the fold is more than the cloth's own soft folds stand off, so the two layers never meet.
+      const ring = c.cloth.thick + 0.5 * c.cloth.turn[1];
+      const s45 = Math.SQRT1_2;
+      const turned = (reach: number, z: number, zEnd: number): number[][] => {
+        const nose = face(seatTop) - reach;
+        return [
+          [nose + ring + 0.04, seatTop, 0.5 * (z + zEnd)], [nose + ring, seatTop, zEnd], [nose + ring * (1 - s45), seatTop + ring * (1 - s45), zEnd],
+          [nose, seatTop + ring, zEnd], [nose + ring * (1 - s45), seatTop + ring * (1 + s45), zEnd], [nose + ring, seatTop + 2 * ring, zEnd],
+          [nose + ring + 0.5 * c.cloth.turn[0], seatTop + 2 * ring, zEnd], [nose + ring + c.cloth.turn[0], seatTop + 2 * ring, zEnd],
+        ];
+      };
+      // From behind the back, over its top, down its face, onto the seat, forward to the fold and back to the hem.
       const edgeA: number[][] = [
-        [rear + 0.004, top - 0.22, zMid + c.throw[0]], [rear + 0.002, top - 0.05, zMid + c.throw[0]], [rear - 0.5 * c.back, top + 0.004, zMid + c.throw[0]],
+        [rear + 0.004, top - 0.22, zMid + c.throw[0]], [rear + 0.002, top - 0.05, zMid + c.throw[0]], [rear - 0.5 * c.back, top + 0.001, zMid + c.throw[0]],
         [face(backTop) - 0.004, top - 0.03, zMid + c.throw[0] - 0.02], [face(y + 0.62), y + 0.62, zMid - 0.12], [face(seatTop + 0.03), seatTop + 0.03, zFar + 0.01],
-        [face(seatTop) - 0.05, seatTop, zFar], [face(seatTop) - c.cloth.onSeat[0], seatTop, zFar],
+        [face(seatTop) - 0.05, seatTop, zFar], ...turned(c.cloth.onSeat[0], zFar, zFar),
       ];
       const edgeB: number[][] = [
-        [rear + 0.004, top - 0.3, zNear - 0.02], [rear + 0.002, top - 0.05, zNear], [rear - 0.5 * c.back, top + 0.004, zNear],
+        [rear + 0.004, top - 0.3, zNear - 0.02], [rear + 0.002, top - 0.05, zNear], [rear - 0.5 * c.back, top + 0.001, zNear],
         [face(backTop) - 0.004, top - 0.03, zNear], [face(y + 0.62), y + 0.62, zNear + 0.01], [face(seatTop + 0.03), seatTop + 0.03, zNear - 0.06],
-        [face(seatTop) - 0.05, seatTop, zNear - 0.12], [face(seatTop) - c.cloth.onSeat[1], seatTop, zNear - 0.2],
+        [face(seatTop) - 0.05, seatTop, zNear - 0.12], ...turned(c.cloth.onSeat[1], zNear - 0.12, zNear - 0.2),
       ];
       const along = (edge: number[][], t: number): number[] => {
         // A smooth line through the edge's places (each place weighed with its neighbours).
@@ -4954,6 +5179,59 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
               throwAt.push(...fromTrunk(plan, [pt[0]! + nm[0]! * sign * lift, pt[1]! + nm[1]! * sign * lift, pt[2]! + nm[2]! * sign * lift]));
               throwNormal.push(nm[0]! * o, nm[1]! * o, nm[2]! * o);
               throwMap.push(((q[k]![1] / M) * wide - c.knit.border) / pitch, run[N]! - run[q[k]![0]]!);
+            }
+          }
+        }
+      }
+      // The rim: round the cloth's four edges a half ring of its own thickness joins the under face to the outer
+      // one, so no edge shows as a sheet's. Each piece is wound to look the way its own places stand out.
+      const rimAt = (i: number, j: number, inner: readonly [number, number], k: number): { at: number[]; nm: number[] } => {
+        const pt = place(i, j);
+        const nm = clothNormal(i, j).map((v) => v * sign);
+        // Its first and last places are the two faces' own, to the last bit, so the cloth is one closed skin.
+        if (k === 0) return { at: pt, nm: nm.map((v) => -v) };
+        if (k === c.cloth.rim) return { at: [0, 1, 2].map((x) => pt[x]! + nm[x]! * c.cloth.thick), nm };
+        // Outward along the cloth and square to its normal.
+        const out0 = sub(pt, place(inner[0], inner[1]));
+        const dot = out0[0]! * nm[0]! + out0[1]! * nm[1]! + out0[2]! * nm[2]!;
+        const out = unit([out0[0]! - dot * nm[0]!, out0[1]! - dot * nm[1]!, out0[2]! - dot * nm[2]!]);
+        const a = (k / c.cloth.rim) * Math.PI;
+        const d = [0, 1, 2].map((x) => -nm[x]! * cos(a) + out[x]! * sin(a));
+        const half = 0.5 * c.cloth.thick;
+        return { at: [0, 1, 2].map((x) => pt[x]! + nm[x]! * half + d[x]! * half), nm: d };
+      };
+      const rimPiece = (a: readonly [number, number], b: readonly [number, number], innerA: readonly [number, number], innerB: readonly [number, number]): void => {
+        for (let k = 0; k < c.cloth.rim; k++) {
+          const q = [rimAt(a[0], a[1], innerA, k), rimAt(b[0], b[1], innerB, k), rimAt(b[0], b[1], innerB, k + 1), rimAt(a[0], a[1], innerA, k + 1)];
+          const map = [a, b, b, a];
+          const e1 = sub(q[1]!.at, q[0]!.at), e2 = sub(q[2]!.at, q[0]!.at);
+          const looks = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
+          const mean = [0, 1, 2].map((x) => q[0]!.nm[x]! + q[2]!.nm[x]!);
+          const order = looks[0]! * mean[0]! + looks[1]! * mean[1]! + looks[2]! * mean[2]! >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+          for (const o of order) {
+            throwAt.push(...fromTrunk(plan, q[o]!.at as [number, number, number]));
+            throwNormal.push(q[o]!.nm[0]!, q[o]!.nm[1]!, q[o]!.nm[2]!);
+            throwMap.push(((map[o]![1] / M) * wide - c.knit.border) / pitch, run[N]! - run[map[o]![0]]!);
+          }
+        }
+      };
+      for (let i = 0; i < N; i++) { rimPiece([i, 0], [i + 1, 0], [i, 1], [i + 1, 1]); rimPiece([i, M], [i + 1, M], [i, M - 1], [i + 1, M - 1]); }
+      for (let j = 0; j < M; j++) { rimPiece([0, j], [0, j + 1], [1, j], [1, j + 1]); rimPiece([N, j], [N, j + 1], [N - 1, j], [N - 1, j + 1]); }
+      // At each of the four corners the side's rim and the end's meet in a small piece between them.
+      for (const [ci, cj] of [[0, 0], [0, M], [N, 0], [N, M]] as const) {
+        const side: readonly [number, number] = [ci, cj === 0 ? 1 : M - 1];
+        const end: readonly [number, number] = [ci === 0 ? 1 : N - 1, cj];
+        for (let k = 0; k < c.cloth.rim; k++) {
+          const s0 = rimAt(ci, cj, side, k), s1 = rimAt(ci, cj, side, k + 1), e0 = rimAt(ci, cj, end, k), e1 = rimAt(ci, cj, end, k + 1);
+          for (const tri of [[s0, s1, e1], [s0, e1, e0]]) {
+            if (gap(tri[0]!.at, tri[1]!.at) < 1e-9 || gap(tri[1]!.at, tri[2]!.at) < 1e-9 || gap(tri[2]!.at, tri[0]!.at) < 1e-9) continue;
+            const e1v = sub(tri[1]!.at, tri[0]!.at), e2v = sub(tri[2]!.at, tri[0]!.at);
+            const looks = [e1v[1]! * e2v[2]! - e1v[2]! * e2v[1]!, e1v[2]! * e2v[0]! - e1v[0]! * e2v[2]!, e1v[0]! * e2v[1]! - e1v[1]! * e2v[0]!];
+            const mean = [0, 1, 2].map((x) => tri[0]!.nm[x]! + tri[1]!.nm[x]! + tri[2]!.nm[x]!);
+            for (const o of looks[0]! * mean[0]! + looks[1]! * mean[1]! + looks[2]! * mean[2]! >= 0 ? [0, 1, 2] : [0, 2, 1]) {
+              throwAt.push(...fromTrunk(plan, tri[o]!.at as [number, number, number]));
+              throwNormal.push(tri[o]!.nm[0]!, tri[o]!.nm[1]!, tri[o]!.nm[2]!);
+              throwMap.push(((cj / M) * wide - c.knit.border) / pitch, run[N]! - run[ci]!);
             }
           }
         }
