@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "620a6a3cd59d6501d7d9a80d246c11a4cc4ce633a519594c7209e2b7eda3a5b9",
+   "standInHash": "f2f4e4a92d935f9d15e906fe58230384ee1289e6664cfbe201197d89d7c76e5a",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "620a6a3cd59d6501d7d9a80d246c11a4cc4ce633a519594c7209e2b7eda3a5b9",
+   "standInHash": "f2f4e4a92d935f9d15e906fe58230384ee1289e6664cfbe201197d89d7c76e5a",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -395,7 +395,7 @@
     "src/world/rooms/standin.ts"
    ],
    "standInHash": "9dd3dac6416044e0d2b09b997da5a0425ab2f6cec3a51dbe554f70b80714429c",
-   "note": "Plain boxes at the right size with the right openings. The blockout room's shell runs on past the room for the film's lenses (row 50): the floor, the ceiling and the side walls to 8.6 m deep, and the floor, the ceiling and the back wall 2.4 m under the left wall's line; the built room's shell follows sideways by the same reach and runs 4.5 m past the front by its own measure, closed by a front wall behind every lens; what is added takes the baked light of the nearest edge of the piece it lengthens, no bake. STOPGAP in the built room: the lamps' light come back off the ceiling and the walls is made by rule (baked.fillDark), not baked, in every state with the lamps on, the tree dark or lit; neither of those states is counted as done until a bake holds that light and the rule is struck. The room weighs its baked layers by one set of weights in all three states, and the tree's layer at 0.35 of its gain beside lamps at the evening setting (baked.beside). Known short with the lights out: the right drape and the rug, which nothing in the bake reaches then. The rug's body is a colour file drawn knot by knot from a chart (pipeline/rooms/rug_chart.py; public/assets/rooms/living-rug-colour-2048.webp at High, -1024 at Medium and until a level is told, -512 at Low; recipe assets-src/rooms/RECIPE.md); where a file does not come the rug is drawn by rule. Known of the rug: up to the bake b22 the bake held the armchair as a closed box 1.2 m square on the floor, so the rug's end under and beside the chair lay dark where the approved has the lit rug between the chair's legs; since the bake b23 the bake holds the chair as the page draws it, on its feet, and the floor under it takes light; with the lights out the rug's broad band reads lighter than the approved's at the hero lens (the approved over ours 0.32 at its far end and 0.80 at its near end, read Dec 16), so the line before no longer holds of the band."
+   "note": "Plain boxes at the right size with the right openings. The blockout room's shell runs on past the room for the film's lenses (row 50): the floor, the ceiling and the side walls to 8.6 m deep, and the floor, the ceiling and the back wall 2.4 m under the left wall's line; the built room's shell follows sideways by the same reach and runs 4.5 m past the front by its own measure, closed by a front wall behind every lens; what is added takes the baked light of the nearest edge of the piece it lengthens, no bake. STOPGAP in the built room: the lamps' light come back off the ceiling and the walls is made by rule (baked.fillDark), not baked, in every state with the lamps on, the tree dark or lit; neither of those states is counted as done until a bake holds that light and the rule is struck. The room weighs its baked layers by one set of weights in all three states, and the tree's layer at 0.35 of its gain beside lamps at the evening setting (baked.beside). Known short with the lights out: the right drape and the rug, which nothing in the bake reaches then. The rug's body is a colour file drawn knot by knot from a chart (pipeline/rooms/rug_chart.py; public/assets/rooms/living-rug-colour-2048.webp at High, -1024 at Medium and until a level is told, -512 at Low; recipe assets-src/rooms/RECIPE.md); where a file does not come the rug is drawn by rule. The armchair's hide reads a measured leather for its fine grain (Poly Haven, Brown Leather, CC0, 0.4 m to the repeat; public/assets/rooms/living-leather-colour-1024.webp and -form-1024.webp at High, the -512 pair at Medium and Low; its row in ASSETS.md, recipe assets-src/rooms/RECIPE.md); the chair keeps its own colour, its wear and its folds by rule, and where a file does not come the hide is drawn by rule as before. The books' spines read a drawn sheet (32 spines by rule from one seed, made by pipeline/rooms/spines_sheet.py: tone, gilt and label; public/assets/rooms/living-spines-form-1024.webp at High and until a level is told, -512 at Medium and Low; its row in ASSETS.md, recipe assets-src/rooms/RECIPE.md); the lettering spells nothing, each book keeps its own colour, and where the file does not come the spines are drawn by rule as before. Known of the rug: up to the bake b22 the bake held the armchair as a closed box 1.2 m square on the floor, so the rug's end under and beside the chair lay dark where the approved has the lit rug between the chair's legs; since the bake b23 the bake holds the chair as the page draws it, on its feet, and the floor under it takes light; with the lights out the rug's broad band reads lighter than the approved's at the hero lens (the approved over ours 0.32 at its far end and 0.80 at its near end, read Dec 16), so the line before no longer holds of the band. The hearth close to is by rule and no file: the firebrick's specks are single round grains, the heap's sawn ends are pale with fine rings, checks from the pith and the saw's marks and its bark is long ragged plates, the fire's logs are checked into uneven blocks with a sawn end at each cap, and the beam has hairline checks, finer lines and a crack through each knot; not reached there: the bark's grey brown, the logs' rough char for a net of cells, the beam's long dark checks."
   },
   {
    "id": "room-fire",
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "cf4071180761b0fbd85801dbd3bfece01e48f9a98ec5cc3b9e8f176fc025974d",
+   "standInHash": "a7e184bbf7d3dccb30a350a47de759a75f0448446764459d4ba195019ded4676",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1342,7 +1342,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "bb9e3afae73c2b6adf701c3ec5cbc8b203db74853efb326bac0bc66b17644fdb",
+   "standInHash": "04e58fea7e5c6c8923ad97585f562e4b0b8a483ce4d869df25cae78b1dc5c59c",
    "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1354,7 +1354,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "bb9e3afae73c2b6adf701c3ec5cbc8b203db74853efb326bac0bc66b17644fdb",
+   "standInHash": "04e58fea7e5c6c8923ad97585f562e4b0b8a483ce4d869df25cae78b1dc5c59c",
    "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {

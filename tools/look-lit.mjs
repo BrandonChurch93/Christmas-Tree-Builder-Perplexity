@@ -10,6 +10,13 @@
 //         phone   390x844 at ratio 1.25, Low, as the page opens
 //         4k      3840x2160 at ratio 1, High, as the page opens
 //         cool    as open with Cool White lamps; out: as open with the room's lights out; six: as open on the 6 ft fir
+//         between as open, half way in; near: as open, at the nearest view (a frame of about 107 s: one a sitting)
+//         hair    as open, the lens a hair nearer (0.004 of the way in): the next frame for what comes and goes
+//         breath  as open, the lens a quarter of a hair nearer (0.001): a next frame that moves under one dot;
+//                 low: as open at Low; lowbreath, mediumbreath, phonebreath: that level's or window's breath
+//                 phonebreath2, phonebreath3: the phone two and three breaths in
+//                 4kbreath: the 4K window's breath (0.00075, the desk's breath in dots)
+//         4kbetween  as 4k, half way in
 //   LOOK  the look words with a plus between them: all, all+lit
 //   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
 //
@@ -34,6 +41,26 @@ const VIEWS = {
   cool: { window: [1440, 900], ratio: 2, level: 'high', design: { lightColour: 'cool' } },
   out: { window: [1440, 900], ratio: 2, level: 'high', design: {}, lightsOut: true },
   six: { window: [1440, 900], ratio: 2, level: 'high', design: { heightFt: 6 } },
+  // The wood from near (decision (667), point 4): as open, half way in and at the nearest view.
+  between: { window: [1440, 900], ratio: 2, level: 'high', design: {}, closer: 0.5 },
+  near: { window: [1440, 900], ratio: 2, level: 'high', design: {}, closer: 1 },
+  // The room's greens one hair of the lens on (decision (667), point 5): the same picture but for what crawls.
+  hair: { window: [1440, 900], ratio: 2, level: 'high', design: {}, closer: 0.004 },
+  // A finer next frame (decision (670), point 4): the hair shifts the mantel's greens 2 to 3 dots, which the rule of
+  // the points gone reads as the move itself. A breath is a quarter of it, under one dot there. And the other levels.
+  breath: { window: [1440, 900], ratio: 2, level: 'high', design: {}, closer: 0.001 },
+  low: { window: [1440, 900], ratio: 2, level: 'low', design: {} },
+  lowbreath: { window: [1440, 900], ratio: 2, level: 'low', design: {}, closer: 0.001 },
+  mediumbreath: { window: [1440, 900], ratio: 2, level: 'medium', design: {}, closer: 0.001 },
+  phonebreath: { window: [390, 844], ratio: 1.25, level: 'low', design: {}, closer: 0.001 },
+  // Two breaths more on the phone: its greens are few dots, and one step is too few points to call.
+  phonebreath2: { window: [390, 844], ratio: 1.25, level: 'low', design: {}, closer: 0.002 },
+  phonebreath3: { window: [390, 844], ratio: 1.25, level: 'low', design: {}, closer: 0.003 },
+  // The 4K window's breath (decision (682), point 3): 0.00075, the same share of a dot there as the desk's breath
+  // is at 2880 dots across.
+  '4kbreath': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.00075 },
+  // The wood at a 4K window (decision (670), point 3): as 4k, half way in.
+  '4kbetween': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.5 },
 };
 const LIMIT = 225;
 const END = 236;
@@ -58,16 +85,16 @@ async function draw(f, openCapture, savePng) {
   const cap = await openCapture({ query: `format=preview&scene=blockout&look=${encodeURIComponent(f.look)}${f.address ? '&' + f.address : ''}` });
   try {
     const win = { width: v.window[0], height: v.window[1], ratio: v.ratio };
-    const result = await cap.page.evaluate(async ({ win, design, level, lightsOut }) => {
+    const result = await cap.page.evaluate(async ({ win, design, level, lightsOut, closer }) => {
       window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
       window.__CTB.setWindow({ width: win.width, height: win.height });
       window.__CTB.setDiagnostic('final');
       window.__CTB.setTheme('classic');
       window.__CTB.setDesign({ ...window.__CTB.info().design, ...design });
-      window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), lightsOut, turn: 0 });
+      window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), lightsOut, turn: 0, ...(closer === null ? {} : { closer }) });
       window.__CTB.setLevel(level);
       return window.__CTB.still({ tier: 'look', time: 0 });
-    }, { win, design: v.design, level: v.level, lightsOut: v.lightsOut === true });
+    }, { win, design: v.design, level: v.level, lightsOut: v.lightsOut === true, closer: v.closer ?? null });
     await savePng(cap.page, f.png);
     const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { design: i.design, standins: i.standins, counts: i.counts, shown: i.view, window: i.window, level: i.level }; });
     writeFileSync(f.log, JSON.stringify({ out: f.png, look: f.look, address: f.address, view: f.view, ...result, ...counts, errors: cap.errors }, null, 1) + '\n');

@@ -74,7 +74,17 @@ void main() {
   // picture to be seen (FINE_WOOD_LEAST screen dots; whole from twice that).
   float finerCells = 420.0 * float(FINE_WOOD);
   float finerSeen = smoothstep(float(FINE_WOOD_LEAST), 2.0 * float(FINE_WOOD_LEAST), 1.0 / max(finerCells * max(length(dFdx(vOwn)), length(dFdy(vOwn))), 1e-6));
-  bark = clamp(bark + float(FINE_WOOD_GRAIN) * finerSeen * (noise(vOwn * finerCells) - 0.5), 0.0, 1.0);
+  // The grain runs along the limb. A tube's own normal turns round its axis and never along it (limbGeometry gives
+  // both ends of a side one normal), so the axis lies across the normal and across the normal's change on the
+  // screen. The place is drawn in along that axis, so a cell of the grain is FINE_WOOD_LONG times as long as broad;
+  // which way the axis is named does not move the place.
+  vec3 turnX = dFdx(vOwnNormal);
+  vec3 turnY = dFdy(vOwnNormal);
+  vec3 run = cross(vOwnNormal, dot(turnX, turnX) > dot(turnY, turnY) ? turnX : turnY);
+  float runLength = length(run);
+  run = runLength > 1e-7 ? run / runLength : vec3(0.0, 1.0, 0.0);
+  vec3 alongGrain = vOwn - run * dot(vOwn, run) * (1.0 - 1.0 / float(FINE_WOOD_LONG));
+  bark = clamp(bark + float(FINE_WOOD_GRAIN) * finerSeen * (noise(alongGrain * finerCells) - 0.5), 0.0, 1.0);
 #endif
   vec3 albedo = mix(uBarkDark, uBark, smoothstep(0.25, 0.75, bark));
   // The rough surface turns the normal a little, by the slope of the pattern.
