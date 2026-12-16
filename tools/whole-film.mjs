@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run film:check -- [--tier look] [--format preview] [--only S03,S04] [--kept [--since 2026-12-11T21:00:00Z] [--kept-revision 7fa0fb3]] [--sheet]
+// npm run film:check -- [--tier look] [--format preview] [--look all] [--only S03,S04] [--kept [--since 2026-12-11T21:00:00Z] [--kept-revision 7fa0fb3]] [--sheet]
 // The whole film drawn once as a check, not as a preview: one shot for each hold of the browser lock, so another
 // browser job gets its turn between two shots. Each shot is drawn by tools/animatic.mjs to out/work/animatic/; the
 // shots are then joined, with no sound, and three pictures of each shot (a quarter, a half and three quarters of the
@@ -12,11 +12,16 @@
 // older than that time is a failure, so a shot of an older build cannot slip in. Each shot's record carries the
 // revision its build was made from (tools/animatic.mjs writes it); for a kept shot drawn before that was written,
 // --kept-revision states it, and the record says that it is stated.
+// --look all (or fraser, or a comma list, as tools/still.mjs takes it) opens every shot's page with the look switches:
+// the film with the real units. Its shots, the film cut of them and its sheet lie apart, in out/work/animatic-look-<look>/
+// and out/work/film/whole-film-sheet-look-<look>.jpg, so that a kept shot of one film is never cut into the other.
+// Without the option nothing changes (tools/lib/film-look.mjs).
 // Run `npm run build` first, or set CTB_DIST to a copy of dist/ so that a later build does not change the film half way.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withModules, root } from './lib/load-ts.mjs';
+import { animaticFolder, animaticWords, sheetFile } from './lib/film-look.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -24,6 +29,8 @@ const arg = (name, fallback) => {
 };
 const tier = arg('tier', 'look');
 const format = arg('format', 'preview');
+// The look switches every shot's page is opened with (tools/lib/film-look.mjs); without it nothing changes.
+const look = arg('look', null);
 const only = arg('only', null)?.split(',') ?? null;
 // --sheet makes the sheet and the measures again from the film that is already drawn, with no browser.
 const sheetOnly = process.argv.includes('--sheet');
@@ -54,7 +61,7 @@ const { shots, fps, frames, sheetAt } = await withModules(async (load) => {
 });
 
 const pad = (n) => String(n).padStart(4, '0');
-const dir = join(root, 'out', 'work', 'animatic');
+const dir = join(root, 'out', 'work', animaticFolder(look));
 const began = Date.now();
 const done = [];
 const failed = [];
@@ -73,7 +80,7 @@ for (const s of shots) {
   }
   if (sheetOnly) { const before = join(dir, `animatic-${pad(s.from)}-${pad(s.to)}.mp4`); (existsSync(before) ? done : failed).push({ ...s, file: before }); continue; }
   // One hold of the lock for one shot.
-  const r = spawnSync('flock', ['-w', '1500', LOCK, 'node', join(root, 'tools', 'animatic.mjs'), '--from', String(s.from), '--to', String(s.to), '--tier', tier, '--format', format], { cwd: root, encoding: 'utf8' });
+  const r = spawnSync('flock', ['-w', '1500', LOCK, 'node', join(root, 'tools', 'animatic.mjs'), ...animaticWords({ from: s.from, to: s.to, tier, format, look })], { cwd: root, encoding: 'utf8' });
   const file = join(dir, `animatic-${pad(s.from)}-${pad(s.to)}.mp4`);
   const ok = r.status === 0 && existsSync(file);
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${s.code} frames ${s.from} to ${s.to} in ${((Date.now() - t0) / 1000).toFixed(0)} s${ok ? '' : `: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-2).join(' | ')}`}`);
@@ -165,7 +172,7 @@ if (done.length) {
   } else if (!existsSync(out)) { console.error(`no film at ${out}: draw it first, without --sheet`); out = null; }
   if (out && (!only || kept) && !failed.length) {
     mkdirSync(join(root, 'out', 'work', 'film'), { recursive: true });
-    sheet = join(root, 'out', 'work', 'film', 'whole-film-sheet.jpg');
+    sheet = join(root, 'out', 'work', 'film', sheetFile(look));
     const made = makeSheet(out, sheet);
     if (made.error) { console.error(`the contact sheet failed: ${made.error}`); sheet = null; } else pictures = made;
     flashes = measureFlashes(out);
@@ -179,7 +186,7 @@ const drawnFrom = done.map((d) => {
   const revision = own?.revision?.hash ? own.revision : (d.keptFrom && keptRevision ? { hash: keptRevision, said: 'stated on the command line (--kept-revision): the shot was drawn before its record carried the revision' } : { hash: null, said: own?.revision?.said ?? 'unknown' });
   return { shot: d.code, drawn: d.keptFrom ? 'before' : 'now', at: own?.at ?? d.keptFrom ?? null, revision: revision.hash, ...(revision.builtAt ? { builtAt: revision.builtAt } : {}), revisionSaid: revision.said, ...(revision.changedSince ? { changedSince: true } : {}), interfaceFrames: own?.interfaceFrames ?? null, interface: own?.interface ?? null };
 });
-const record = { at: new Date().toISOString(), tier, format, fps, frames, shots: done.map((d) => d.code), ...(kept ? { drawnNow: done.filter((d) => !d.keptFrom).map((d) => d.code), kept: done.filter((d) => d.keptFrom).map((d) => ({ shot: d.code, drawnAt: d.keptFrom })), since } : {}), drawnFrom, failed: failed.map((d) => d.code), out, sheet, pictures, flashes, seconds: (Date.now() - began) / 1000, sound: 'none', ...(sheetOnly ? { sheetOnly: true } : {}) };
+const record = { at: new Date().toISOString(), tier, format, ...(look ? { look } : {}), fps, frames, shots: done.map((d) => d.code), ...(kept ? { drawnNow: done.filter((d) => !d.keptFrom).map((d) => d.code), kept: done.filter((d) => d.keptFrom).map((d) => ({ shot: d.code, drawnAt: d.keptFrom })), since } : {}), drawnFrom, failed: failed.map((d) => d.code), out, sheet, pictures, flashes, seconds: (Date.now() - began) / 1000, sound: 'none', ...(sheetOnly ? { sheetOnly: true } : {}) };
 writeFileSync(join(dir, 'whole-film.json'), JSON.stringify(record, null, 2) + '\n');
 console.log(`film:check: ${kept ? `${done.filter((d) => !d.keptFrom).length} shots drawn, ${done.filter((d) => d.keptFrom).length} kept` : `${done.length} shots drawn`}${failed.length ? `, ${failed.length} failed (${failed.map((d) => d.code).join(', ')})` : ''}, no sound, in ${record.seconds.toFixed(0)} s${out ? `: ${out}` : ''}${sheet ? `; sheet ${sheet}` : ''}`);
 process.exit(failed.length ? 1 : 0);

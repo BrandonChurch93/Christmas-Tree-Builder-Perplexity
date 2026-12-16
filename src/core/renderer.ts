@@ -305,7 +305,7 @@ void main() {
   vec3 read = scene;
   if (uSmooth > 0.5) scene = smoothOne(scene);
   // The look word keen: a pixel the smoothing has changed is left to the smoothing.
-  if (uKeen.x > 0.0 && scene == read) scene = keen(scene, uKeen);
+  if (uKeen.x > 0.0 && (scene == read || keenAll(uKeen))) scene = keen(scene, uKeen);
 
   vec3 col = mix(scene, glow, uGlow) + glow * uGlowAdd * smoothstep(0.6, 4.0, luma(glow));
   // The halo: no share of the picture is given up for a veil, and what is added falls to nothing off a point.

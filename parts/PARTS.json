@@ -90,7 +90,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "620a6a3cd59d6501d7d9a80d246c11a4cc4ce633a519594c7209e2b7eda3a5b9",
+   "standInHash": "f2f4e4a92d935f9d15e906fe58230384ee1289e6664cfbe201197d89d7c76e5a",
    "note": "The Phase 0 forward renderer. The planned materials, the depth pre-pass and the depth, normals, ids and standins views are not built."
   },
   {
@@ -102,7 +102,7 @@
    "files": [
     "src/core/renderer.ts"
    ],
-   "standInHash": "620a6a3cd59d6501d7d9a80d246c11a4cc4ce633a519594c7209e2b7eda3a5b9",
+   "standInHash": "f2f4e4a92d935f9d15e906fe58230384ee1289e6664cfbe201197d89d7c76e5a",
    "note": "Glow, tone curve, grade, grain and dither run. Depth of field, streaks and glints are not built."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "cf4071180761b0fbd85801dbd3bfece01e48f9a98ec5cc3b9e8f176fc025974d",
+   "standInHash": "a7e184bbf7d3dccb30a350a47de759a75f0448446764459d4ba195019ded4676",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1342,7 +1342,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "bb9e3afae73c2b6adf701c3ec5cbc8b203db74853efb326bac0bc66b17644fdb",
+   "standInHash": "04e58fea7e5c6c8923ad97585f562e4b0b8a483ce4d869df25cae78b1dc5c59c",
    "note": "The panel and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1354,7 +1354,7 @@
    "files": [
     "src/ui/steps.ts"
    ],
-   "standInHash": "bb9e3afae73c2b6adf701c3ec5cbc8b203db74853efb326bac0bc66b17644fdb",
+   "standInHash": "04e58fea7e5c6c8923ad97585f562e4b0b8a483ce4d869df25cae78b1dc5c59c",
    "note": "The sheet and its eight steps are written; the pictures on the tiles and the finish swatches are drawn from colours. STAND-IN: the six theme cards, the six bulb tiles, the 40 ornament design tiles, the 8 finish swatches, and the tiles of the 8 toppers, the 6 garlands, the 6 bases, the 4 species, the 3 snow levels and the 3 rooms show no picture of the real thing; each is drawn in plain shapes from its own catalogue row (src/ui/art.ts, src/ui/ornament-art.ts, src/ui/choice-art.ts), with no file and no call, until the tiles are drawn from the real models."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "2f695e5574821bf505ef6a90720f80c8e3874c51fb52d771391a5f983034067d",
+   "standInHash": "38131a54533c9f73524a13428ac534ab6580c894386ee7bac3cb1bbb5cafff8d",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here. The lights' clock in the film is the film's: the look's lightClock, a value at every frame, handed to the stand-in lights at the film's call (src/scenes/blockout.ts), so the Fade is at its brightest on frames 1770, 1830 and on the photo and the Chase's band climbs once a beat in S12; the app keeps its own clock (tests/film-lightclock.test.ts). Every cue with its value's name is listed in cut/LIGHT-CUES.md."
   },
   {

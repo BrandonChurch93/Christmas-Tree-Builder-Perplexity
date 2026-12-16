@@ -18,7 +18,7 @@ describe('the look word tips', () => {
     expect(LOOK_TRIALS).toContain('tips');
     expect(LOOK_KEPT).not.toContain('tips');
     expect(lookOn('tips')).toBe(false);
-    expect(LOOK_WITH_ALL).toHaveLength(25);
+    expect(LOOK_WITH_ALL).toHaveLength(28);
     expect(LOOK_WITH_ALL.slice(21, 23)).toEqual(['spread', 'tips']);
     expect(lookAsked(['all'])).toContain('tips');
     expect(lookLeftOut(['all', '-tips'])).toEqual(['tips']);
@@ -45,7 +45,11 @@ describe('the look word tips', () => {
     expect(lookOn('tips')).toBe(true);
     expect(lookOn('spread')).toBe(true);
     expect(lookOn('tight')).toBe(false);
-    expect(tipsDefines()).toEqual({ TIPS: '5.00', TIPS_MID: '1.400', TIPS_SOFT: '0.1225', TIPS_GAIN: '3.000' });
+    // The gain is the word lit's, kept under the word all since decision (675); tips' own is 3.
+    expect(tipsDefines()).toEqual({ TIPS: '5.00', TIPS_MID: '1.400', TIPS_SOFT: '0.1225', TIPS_GAIN: '4.000' });
+    setLook('lit', false);
+    expect(tipsDefines().TIPS_GAIN).toBe('3.000');
+    setLook('lit', true);
     expect(facetDefines().FACET_LOW).toBe('0.250');
     expect(tightDefines()).toEqual({});
     // The state before decision (593): the same page with the two words left out.
@@ -118,7 +122,8 @@ describe('the look word tips', () => {
     expect(text).toContain('...(level === LEVEL_CARD ? tipsDefines() : {})');
     expect(text.match(/#ifdef TIPS\n/g)).toHaveLength(1);
     expect(text).not.toMatch(/uTips\b/);
-    expect(text.match(/texture2D\(/g)).toHaveLength(2);
+    // Two reads are the program's own; the third is finecut's, behind its own word (tests/look-finecut.test.ts).
+    expect(text.match(/texture2D\(/g)).toHaveLength(3);
     const line = 'bulbLight[i] *= float(TIPS_GAIN) * float(TIPS_SOFT) * (tipsFar + uBulbPool.y) / (tipsFar + float(TIPS_SOFT) * uBulbPool.y) * pow(max(cardTone, 1e-4) / float(TIPS_MID), float(TIPS));';
     expect(text).toContain(line);
     // Within the far shoots' own branch, after the facet's share, before tight's and before the light joins the pool.
