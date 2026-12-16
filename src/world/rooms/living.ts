@@ -1963,6 +1963,19 @@ void main() {
   }
   // The mortar lies down in the hollow between the stones and sees a share only of the room (uBedLight).
   if (uKind == 19) { lit *= uBedLight; spec *= uBedLight; }
+  // A wall stone's side stands in that hollow too where it meets the mortar: there it keeps a share only of
+  // every light, and all of it a little higher (JOINT_SHADE, a constant set where the material is made: how
+  // high the mortar stands over the wall's face, over how many metres above it the shade ends, and the share
+  // kept at the mortar's level). By the place's own height over the breast's face, so on every side of a stone
+  // alike, the side turned to a light too.
+  if (uKind == 13) {
+    int stands = pieceOf(p, n);
+    if (stands >= 5 && stands <= 7) {
+      float proud = length(max(vec2(max(uBreast.x - p.x, p.x - uBreast.y), p.z - uBreast.z), 0.0));
+      float hollow = mix(JOINT_SHADE.z, 1.0, smoothstep(JOINT_SHADE.x, JOINT_SHADE.x + JOINT_SHADE.y, proud));
+      lit *= hollow; spec *= hollow;
+    }
+  }
   // The light that reaches into a shelf of either case falls with the way in from the case's front: whole at
   // the books' fronts, a share of it at the back panel (SHELF_SHADE, a constant set where the material is made:
   // where the fall ends and where it begins, metres from the back wall, and the share). The paint and the books
@@ -2885,6 +2898,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     LOG_SKIN: fixed4(set.woodStack.barkMap.fire),
     LOG_GREY: fixed4(set.grate.char.grey),
     LOG_PALE: fixed4(set.grate.char.pale),
+    JOINT_SHADE: `vec3(${fixed4(set.stone.rounded.on ? set.stone.rounded.bed : set.stone.bed)}, ${fixed4(set.stone.rounded.shade.over)}, ${fixed4(set.stone.rounded.on ? set.stone.rounded.shade.deep : 1)})`,
     STAIN_BEND: `vec2(${fixed4(set.fireboxSoot.stain.bend[0])}, ${fixed4(set.fireboxSoot.stain.bend[1])})`,
     CHEEK_DEEP: `vec4(${fixed4(cheekFront)}, ${fixed4(cheekRun)}, ${fixed4(set.fireboxSoot.deep.from)}, ${fixed4(set.fireboxSoot.deep.tone)})`,
     LOG_RELIEF: `vec2(${fixed4(set.grate.char.relief[0])}, ${fixed4(set.grate.char.relief[1])})`,

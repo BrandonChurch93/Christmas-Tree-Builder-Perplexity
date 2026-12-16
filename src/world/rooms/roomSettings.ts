@@ -327,8 +327,21 @@ export const roomSettings = {
        * over three to five dots; ours fell to 0.6 of the stone on the side turned from the light and not at all on
        * the side turned to it. At 0.3, the first drawing, the line's number stood (0.43) and the one joint fell to
        * 0.5. The mortar's colour is not moved: lighter it was a pale net by eye (the second read above). The
-       * joint's breadth and the stones' roundness are the mesh's and are not moved here. */
-      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] as Rgb },
+       * joint's breadth and the stones' roundness are the mesh's and are not moved here.
+       * Decision (729) 5, a trial: shade, the hollow at a stone's foot. A stone's side keeps the share deep of
+       * every light at the mortar's level and all of it over (metres) higher, by its own height over the wall's
+       * face, on every side alike; a constant of the room's text, and with the word off the share is 1. With it,
+       * and not without it, the mortar's colour went a fifth paler, from 0.29, 0.25, 0.215: the approved's
+       * joint is a pale mortar with a narrow deep shade under each stone (the mortar's face 0.91 of its two
+       * stones lit, ours 0.67; the shade line 0.27, ours 0.42). No new triangles: the room at Low stands at
+       * 43,771 on a bound of 45,000.
+       * Two drawings. The first (deep 0.15, over 0.012, the mortar a quarter paler): the shade line 0.29 lit and
+       * 0.17 with the lamps out (the approved 0.27 and 0.27), the mortar's face 0.95 lit; a low stone's foot
+       * fell over 5 or 6 dots, a tall stone's over 1 or 2. The second, kept, is less deep, reaches higher up a
+       * stone's side and has the mortar a fifth paler: the shade line 0.25 lit and 0.14 with the lamps out, the
+       * mortar's face 0.91 lit. Not reached: with the lamps out the line is twice as deep as the approved's (a
+       * side turned from the fire has no light to lose), and a front's low end takes some of the shade. */
+      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.348, 0.3, 0.258] as Rgb, shade: { deep: 0.22, over: 0.016 } },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
       /** The wall stones are one warm family, as the approved room's: each takes one of the family's own tones

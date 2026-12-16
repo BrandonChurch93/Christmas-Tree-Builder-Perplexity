@@ -47,8 +47,10 @@ describe('the stones\' rounded edge', () => {
   it('stands on, with its measures as they were drawn and opened', () => {
     // Decision (549) moved this pin: the mortar's share of the room's light went from 0.7 to 0.8, and the word
     // got a bed and a mortar's colour of its own. Decision (722) 5 moved it again: the shade at a stone's foot
-    // went from 0.4 to 0.2 by the approved's own shade line. The edge's shape (in, drop, relief) is not moved.
-    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.29, 0.25, 0.215] });
+    // went from 0.4 to 0.2 by the approved's own shade line. Decision (729) 5 moved it once more: a shade of
+    // its own at a stone's foot (shade) and with it the mortar a fifth paler. The edge's shape (in, drop,
+    // relief) is not moved.
+    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.348, 0.3, 0.258], shade: { deep: 0.22, over: 0.016 } });
     expect(roomSettings.living.stone.bed).toBe(0.012);
     expect(roomSettings.living.stone.mortar).toEqual([0.196, 0.177, 0.156]);
     // What the word off goes back to is not moved.
@@ -163,6 +165,45 @@ describe('the stones\' rounded edge', () => {
     // The flags' and the kerb's tones are not moved.
     expect(set.tones[0]).toEqual([0.238, 0.184, 0.118]);
     expect(set.tones[7]).toEqual([0.132, 0.102, 0.07]);
+  });
+
+  it('shades a wall stone\'s side down by the mortar by a constant of the room\'s text, and not with the word off (Decision (729) 5)', () => {
+    const set = roomSettings.living.stone;
+    const told = (on: boolean): { words: string; text: string } => {
+      const was = word.on;
+      word.on = on;
+      try {
+        const room = buildLivingRoom(plan);
+        let material: THREE.ShaderMaterial | undefined;
+        room.group.traverse((o) => { if (o.name === 'fieldstones') material = (o as THREE.Mesh).material as THREE.ShaderMaterial; });
+        const out = { words: String(material!.defines!.JOINT_SHADE), text: material!.fragmentShader };
+        room.dispose();
+        return out;
+      } finally { word.on = was; }
+    };
+    const fixed = (v: number): string => v.toFixed(4);
+    const on = told(true), off = told(false);
+    expect(on.words).toBe(`vec3(${fixed(set.rounded.bed)}, ${fixed(set.rounded.shade.over)}, ${fixed(set.rounded.shade.deep)})`);
+    expect(off.words).toBe(`vec3(${fixed(set.bed)}, ${fixed(set.rounded.shade.over)}, ${fixed(1)})`);
+    expect(on.text).toContain('float hollow = mix(JOINT_SHADE.z, 1.0, smoothstep(JOINT_SHADE.x, JOINT_SHADE.x + JOINT_SHADE.y, proud));');
+    expect(on.text).toContain('lit *= hollow; spec *= hollow;');
+    expect(on.text).not.toMatch(/uniform [a-z0-9]+ JOINT_SHADE/);
+    // Deep, and no black line: a share between a tenth and four tenths at the mortar's level.
+    expect(set.rounded.shade.deep).toBeGreaterThan(0.1);
+    expect(set.rounded.shade.deep).toBeLessThan(0.4);
+    // Narrow: the shade is a stone's side's. At the height the lowest stone's front is laid at it keeps 95 in
+    // 100 of its light, and at the middle stone's all of it. A front's own planes lean and step down from that
+    // height, so a front's low end does take some of it (read at the hero lens, one stone's front lost 7 to 22
+    // in 100).
+    const kept = (high: number): number => {
+      const t = Math.min(1, Math.max(0, (high - set.rounded.bed) / set.rounded.shade.over));
+      return set.rounded.shade.deep + (1 - set.rounded.shade.deep) * t * t * (3 - 2 * t);
+    };
+    expect(kept(set.relief * set.proud[0])).toBeGreaterThan(0.95);
+    expect(kept(set.relief * (set.proud[0] + set.proud[1] / 2))).toBe(1);
+    // The pale mortar stands only with the shade beside it.
+    expect(set.rounded.mortar[1] / 0.25).toBeGreaterThan(1.1);
+    expect(set.rounded.shade.deep).toBeLessThan(0.3);
   });
 
   it('only lets the edge fall: no stone stands further out of the wall or wider than it did', () => {
