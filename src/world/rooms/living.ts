@@ -113,6 +113,76 @@ export function askRoomFile<T>(
   };
 }
 
+/**
+ * The event by which the room tells the page of its loads, on window (Decision (820)). Its detail is a
+ * RoomLoading. A page that shows a bar for the wait listens for it; nothing in the room waits on who listens.
+ */
+export const ROOM_LOADING_EVENT = 'ctb:room-loading';
+/**
+ * How far the room's loads are: of is the number of files the room waits for before its light is ready (its
+ * light sheets and the files of its measured materials, as first asked for), done how many of them have
+ * settled, come or failed after their last ask. Both whole numbers; of is the same in every event of one room.
+ */
+export interface RoomLoading {
+  readonly done: number;
+  readonly of: number;
+}
+/** Tells the page, where there is one: an event on window. Nothing is told where there is no window. */
+function tellPageOfLoads(word: RoomLoading): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function' || typeof CustomEvent !== 'function') return;
+  window.dispatchEvent(new CustomEvent<RoomLoading>(ROOM_LOADING_EVENT, { detail: word }));
+}
+/**
+ * Counts one room's loads and tells them. add(files) counts files asked for, until begin(); begin() fixes of
+ * and tells done 0 once; settle() is called once for each counted file when it has come or failed, and tells
+ * done one higher each time. A failed file counts as done, so a bar that follows the count never hangs. A file
+ * that settles before begin() is told right after the first word, never before it. end() is the room gone:
+ * nothing is told after. A room that waits for no file tells nothing at all. What is told is the count alone:
+ * the room's ready() and what it draws do not read it.
+ */
+export function roomLoads(tell: (word: RoomLoading) => void = tellPageOfLoads): {
+  add(files: number): void;
+  begin(): void;
+  settle(): void;
+  end(): void;
+  readonly begun: boolean;
+} {
+  let of = 0;
+  let settled = 0;
+  let told = 0;
+  let begun = false;
+  let over = false;
+  const say = (): void => {
+    while (begun && !over && told < Math.min(settled, of)) {
+      told += 1;
+      tell(Object.freeze({ done: told, of }));
+    }
+  };
+  return {
+    add(files) {
+      if (!begun && !over && files > 0) of += Math.floor(files);
+    },
+    begin() {
+      if (begun || over) return;
+      begun = true;
+      if (of <= 0) return;
+      tell(Object.freeze({ done: 0, of }));
+      say();
+    },
+    settle() {
+      if (over) return;
+      settled += 1;
+      say();
+    },
+    end() {
+      over = true;
+    },
+    get begun() {
+      return begun;
+    },
+  };
+}
+
 /** The quality levels a scene may tell a room (setQuality). A room that knows no levels leaves the call out, as
  * the stand-in does. */
 export type RoomQuality = 'high' | 'medium' | 'low';
@@ -3014,6 +3084,9 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   let gone = false;
   // The waits in hand before a sheet is asked for again: ended when the room goes, so that no ask goes out after.
   const fileWaits: (() => void)[] = [];
+  // The count of the room's loads, told to the page (ROOM_LOADING_EVENT): the sheets here and the materials'
+  // files as they are first asked for, below. A file asked for later, on a change of level, is not in it.
+  const loads = roomLoads();
   let lightReady: Promise<RoomLight> = Promise.resolve(NO_ROOM_LIGHT);
   if (typeof document !== 'undefined' && bakedSet.fits) {
     lightReady = new Promise<RoomLight>((done) => { lightSettled = done; });
@@ -3034,11 +3107,13 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     // A tool that takes pictures waits until nothing is still on its way (tools/room-views.mjs).
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += 4;
+    loads.add(4);
     for (const name of ['fire', 'tree', 'lamps', 'window'] as const) {
       // A sheet that fails is asked for again (askRoomFile); it is counted as failed only when its last ask failed.
       fileWaits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${bakedSet.files[name].file}`, came, undefined, failed); }, (t) => {
         if (gone) {
           state.pending -= 1;
+          loads.settle();
           t.dispose();
           return;
         }
@@ -3052,7 +3127,8 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         state.pending -= 1;
         if (left === 0) baked.value = 1;
         settle(true);
-      }, () => { state.pending -= 1; if (!gone) settle(false); }, () => gone));
+        loads.settle();
+      }, () => { state.pending -= 1; if (!gone) settle(false); loads.settle(); }, () => gone));
     }
   }
   // A measured material: two files, its colour and its form (the normal with the roughness), read only in a
@@ -3107,12 +3183,16 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     m.coming = turn;
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
     state.pending += m.maps.length;
+    // The files of the first asks are in the count told to the page; each settles there once, come or failed.
+    const counted = !loads.begun;
+    loads.add(m.maps.length);
     const loader = new THREE.TextureLoader();
     const got: { colour: THREE.Texture | null; form: THREE.Texture | null } = { colour: null, form: null };
     let left = m.maps.length;
     const settle = (): void => {
       left -= 1;
       state.pending -= 1;
+      if (counted) loads.settle();
       if (left > 0) return;
       if (gone || turn.dropped) {
         got.colour?.dispose();
@@ -3191,7 +3271,11 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   if (typeof document !== 'undefined') {
     mapsWait = Promise.resolve().then(() => {
       mapsBegun = true;
-      return gone ? undefined : askAll();
+      if (gone) return undefined;
+      const asked = askAll();
+      // Every file the room waits for is asked for by now: the page is told how many, and then each as it settles.
+      loads.begin();
+      return asked;
     });
   }
   const shared = {
@@ -6167,6 +6251,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     },
     dispose() {
       gone = true;
+      loads.end();
       lightGone();
       mapsGone();
       takeFromPage(group);
