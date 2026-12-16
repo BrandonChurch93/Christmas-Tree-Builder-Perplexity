@@ -138,6 +138,48 @@ export function foldsTall(): boolean {
   return foldsAsked ?? true;
 }
 
+// The boxes' edges crisper and darker (`gifts.paperCrisp` below, read in ./giftPaper.ts): ONE TRIAL by the lead's
+// decision (773), point 3 (a), behind a word that is OFF, so no visitor's page changes by it until the lead's
+// word: edges=crisp in the address. A test or a tool sets it by hand; null hands the choice back to the page
+// address. It is read when the gifts' paper is made.
+let edgesAsked: boolean | null = null;
+
+/** Turns the boxes' crisper edges on (true) or off (false) by hand; null hands the choice back to the page address. */
+export function setEdgesCrisp(on: boolean | null): void {
+  edgesAsked = on;
+}
+
+/** Whether an address says edges=crisp. */
+export function edgesCrispFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('edges') === 'crisp';
+}
+
+/** True while the gifts' paper is made with its crisper edges: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+export function edgesCrisp(): boolean {
+  return edgesAsked ?? edgesCrispFromAddress(lookSearch());
+}
+
+// The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): ONE TRIAL
+// by the lead's decision (773), point 3 (b), behind a word that is OFF, so no visitor's page changes by it until
+// the lead's word: box=warm in the address. A test or a tool sets it by hand; null hands the choice back to the
+// page address. It is read when the gifts are built.
+let boxAsked: boolean | null = null;
+
+/** Turns the warmer middle box on (true) or off (false) by hand; null hands the choice back to the page address. */
+export function setBoxWarm(on: boolean | null): void {
+  boxAsked = on;
+}
+
+/** Whether an address says box=warm. */
+export function boxWarmFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('box') === 'warm';
+}
+
+/** True while the gifts are built with their middle box in a warmer paper: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+export function boxWarm(): boolean {
+  return boxAsked ?? boxWarmFromAddress(lookSearch());
+}
+
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -388,6 +430,34 @@ export const trimSettings = {
      * spread of 4.9, and with the lamps out 35.9 with 2.9 (MEASURED, both at 2 dots a dot).
      */
     paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.16, cockleSize: 0.008 },
+    /**
+     * The trial of decision (773), point 3 (a), made only while its word is on (edgesCrisp above) and with the
+     * cure: in place of the paper's edgeLight and edgeWide. Where the paper is drawn over a box's edge it is
+     * DARKER and not paler, so an edge reads as a dark line as S1e's do. The same text; two numbers alone. No box
+     * and no triangle is moved by it.
+     * The pair by decision (781), point 2. MEASURED lit at the first view on the upright edge between the middle
+     * box's two faces, the line's least level over the mean of the faces beside it, and its breadth in dots at 2
+     * dots a dot: the first pair (-0.35 over 0.002 m) 0.77 and 2 dots; -0.60 over 0.008 m 0.48 and 4 dots;
+     * -0.78 over 0.008 m 0.28 and 5 dots; -0.78 over 0.012 m 0.27 and 7 dots. S1e's has about 0.31 and 8 dots,
+     * on the one edge where its paper laps. The two pairs at -0.78 read as a painted stripe on every edge of every
+     * box (with the lamps out 7 of 255); the pair kept is the strongest that did not.
+     */
+    paperCrisp: { edgeLight: -0.6, edgeWide: 0.008 },
+    /**
+     * The trial of decision (773), point 3 (b), made only while its word is on (boxWarm above) and with the cure:
+     * S1e's three boxes are not of one paper, its middle box is a warmer orange kraft beside two browner ones. So
+     * ONE gift, the first that carries another (the wide box in the middle of the first view), wears the pair's
+     * paper warmer: `colour` is what its red, green and blue are multiplied by (the three weigh to 0.99 of the
+     * level, so the box is no brighter). The paper's text tells that gift by its own tone, to within `told`.
+     * The weights by decision (781), point 3: the first (1.14, 0.97, 0.8) left the box's front face at the first
+     * view at 113.2 74.1 38.0 where S1e's has 114.9 73.3 46.6: its blue too low. Three tries MEASURED on that
+     * face: 1.10, 0.97, 1.0 gave 110.7 74.1 46.3; 1.15, 0.96, 1.0 gave 113.8 73.6 46.3; 1.20, 0.95, 1.0 gave
+     * 116.9 73.1 46.3; and 1.17, 0.95, 1.01 gave 115.0 73.0 46.7, the number met. But by the lead's eye and the
+     * builder's on the sheet (decision (786), point 1) that box read rosy brown where S1e's is orange kraft, and
+     * the first weights read nearest it: the eye outranks the number here, and the first weights stand.
+     * Where no gift carries another, none is warmer. No box and no triangle is moved by it.
+     */
+    paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
