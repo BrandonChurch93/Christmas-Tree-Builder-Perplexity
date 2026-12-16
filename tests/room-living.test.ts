@@ -8,7 +8,7 @@ import { buildStandInRoom } from '../src/world/rooms/standin';
 import { pow } from '../src/core/exact';
 import { LAMP_LEVELS } from '../src/app/design';
 import { LAMPS_DOWN } from '../src/film/looks';
-import { buildLivingRoom, type RoomLight, CUPBOARD_DOOR, fireBurns, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace, wallFallAt } from '../src/world/rooms/living';
+import { buildLivingRoom, type RoomLight, speckMean, CUPBOARD_DOOR, fireBurns, handToPage, lampsAtEvening, lampsOn, LEVEL_LAMPS_OUT, takeFromPage, treeBesideLamps, treeBesideLampsAt, treeBesideLampsOnSlabFace, wallFallAt } from '../src/world/rooms/living';
 import { STANDIN_SET_COLOURS } from '../src/world/lights/standin';
 import { realRoomOn, roomFromAddress, roomSettings, setRoomLook } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
@@ -655,7 +655,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // the share of the bricks darker toward one end, and how much darker.
     expect(u.uBrickWear.value.toArray()).toEqual([joint.round, joint.waver[0], joint.waver[1], joint.waver[2]]);
     expect(u.uBrickEnd.value.toArray()).toEqual([faceOf.end[0], faceOf.end[1]]);
-    expect(faceOf.speckle).toEqual([0.35, 200]);
+    expect(faceOf.speckle).toEqual([0.5, 250]);
     expect(faceOf.end).toEqual([0.5, 0.5]);
     expect(faceOf.tones).toEqual([0.86, 0.32]);
     // A joint wavers by one slow noise along its length, the same for its depth and its breadth, so a deep place
@@ -690,16 +690,18 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(fromCorner(0, 1)).toBe(0);
     expect(fromCorner(joint.round, joint.round)).toBe(-joint.round);
     expect(fromCorner(0, 0)).toBeCloseTo(joint.round * (Math.SQRT2 - 1), 12);
-    // The speckle: each brick reads its own place in the noise, pale specks and dark ones half as strong, told
-    // about their own mean so the face keeps its light, and faded where a dot is broader than a speck.
+    // The speckle: each brick reads its own place in the net of grains, pale grains and dark ones at the most half as strong,
+    // told about their own mean so the face keeps its light, and faded where a dot is broader than a speck.
+    // (Since Decision (680) point 3 a speck is a single round grain and not a noise's high place: the rule and
+    // its mean are held by tests/room-hearth-close.test.ts.)
     expect(livingText).toContain('vec2 own = h22(floor(b));');
-    expect(livingText).toContain('float specks = vnoise(uv * uBrickLay.z + 50.0 * own);');
-    expect(livingText).toContain('float speck = smoothstep(0.55, 0.85, specks) - 0.5 * (1.0 - smoothstep(0.15, 0.45, specks)) - 0.104;');
+    expect(livingText).toContain('vec2 speckAt = uv * uBrickLay.z + 50.0 * own;');
+    expect(livingText).toContain('float speck = specks - BRICK_SPECK_MEAN;');
     expect(livingText).toContain('float fine = 1.0 - smoothstep(0.5, 1.5, uBrickLay.z * max(dotHalf.x * uBrickSize.x, dotHalf.y * uBrickSize.y));');
     // A speck is finer than a brick by far, and at its strongest it neither blacks a dot out nor doubles it.
     expect(1 / faceOf.speckle[1]).toBeLessThan(size[1] / 5);
-    expect(faceOf.speckle[0] * (1 - 0.104)).toBeLessThan(0.5);
-    expect(faceOf.speckle[0] * (0.5 + 0.104)).toBeLessThan(0.5);
+    expect(faceOf.speckle[0] * (1 - speckMean(faceOf.specks))).toBeLessThan(0.5);
+    expect(faceOf.speckle[0] * (0.5 + speckMean(faceOf.specks))).toBeLessThan(0.5);
     // A share of the bricks are darker toward one end, by a soft smudge that follows the face's clouds; which
     // end is the brick's own. Never all of them and never to black.
     expect(livingText).toContain('float toEnd = mix(along, 1.0 - along, step(0.5, own.y));');
@@ -819,7 +821,10 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // along the log from it; it glows from below only, by the coals' own level. Its faces stayed char until
     // Decision (451) point 3: a face that looks out of the mouth now takes the coals' light as lit bark.
     const char = roomSettings.living.grate.char;
-    expect(char).toEqual({ blocks: 80, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25 });
+    // (Since Decision (680) point 3 the blocks are pushed about and a log has sawn ends, and since Decision (698)
+    // point 5 (d) they are 85 to the metre round the log, longer along it, rough and in relief: warp, patches,
+    // long, rough, grit, relief and end, held by tests/room-hearth-close.test.ts. The tones and the glow stand.)
+    expect(char).toEqual({ blocks: 85, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25, warp: [1.1, 30], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, relief: [0.004, 0.5], end: { colour: [0.32, 0.185, 0.095], rings: 13, deep: 0.16, char: [0.3, 0.95], checks: [0.5, 0.5, 0.05] } });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
@@ -1577,6 +1582,65 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.dispose();
   });
 
+  it('reads the spines from a drawn sheet, each book one spine of its row, and keeps the rule for where the sheet does not come (decision (680))', () => {
+    // The sheet is drawn by a script in this repo, by rule and from one seed: 32 spines, a row of leather ones and
+    // a row of cloth ones. Red is a spine's tone, green its gilt, blue its label; the room gives the colours.
+    const sheet = roomSettings.living.bookcase.spine.sheet;
+    expect(sheet).toEqual({ files: 1024, cells: [16, 2], inset: [0.0625, 0.015625], gold: [0.48, 0.36, 0.18], gilt: 0.85 });
+    // The room's cells and margins are the script's own.
+    const script = readFileSync(join(__dirname, '..', 'pipeline', 'rooms', 'spines_sheet.py'), 'utf8');
+    const pair = (name: string): [number, number] => {
+      const found = new RegExp(`^${name} = (\\d+), (\\d+)$`, 'm').exec(script);
+      expect(found, name).not.toBeNull();
+      return [Number(found![1]), Number(found![2])];
+    };
+    const cells = pair('COLS, ROWS');
+    const cell = pair('CELL_W, CELL_H');
+    const pad = pair('PAD_X, PAD_Y');
+    expect(sheet.cells).toEqual(cells);
+    expect(sheet.inset).toEqual([pad[0] / cell[0], pad[1] / cell[1]]);
+    expect(cells[0] * cell[0]).toBe(1024);
+    expect(cells[1] * cell[1]).toBe(1024);
+    // No title, no name and no maker's mark: the script draws its marks from strokes by chance and holds no font
+    // and no word list.
+    expect(script).not.toMatch(/ImageFont|ImageDraw|\.text\(/);
+    expect(script).toContain("kinds = ['left', 'right', 'top', 'foot', 'mid', 'half-left', 'half-right', 'stem']");
+    // The two files it made: without loss, square, of the two sizes the levels read.
+    for (const size of [1024, 512]) {
+      const file = readFileSync(join(__dirname, '..', 'public', 'assets', 'rooms', `living-spines-form-${size}.webp`));
+      expect(file.subarray(0, 4).toString('latin1'), `${size}`).toBe('RIFF');
+      expect(file.subarray(8, 16).toString('latin1'), `${size}`).toBe('WEBPVP8L');
+      const bits = file.readUInt32LE(21);
+      expect((bits & 0x3fff) + 1, `${size}`).toBe(size);
+      expect(((bits >> 14) & 0x3fff) + 1, `${size}`).toBe(size);
+    }
+    expect(roomSettings.living.materialSets).toEqual({ high: 1024, medium: 512, low: 512 });
+    // In the text: the sheet is read before the branch, a book takes the leather row or the cloth one and one
+    // spine of it, the label lies over the binding by the rule's own cover, the tone over both, the gilt over all.
+    expect(livingText).toContain('uniform sampler2D uSpinesForm;');
+    expect(livingText).toContain('float cell = min(floor(fract(k1 * 7.31 + k2 * 3.17 + 0.37) * SPINE_SHEET.x), SPINE_SHEET.x - 1.0);');
+    expect(livingText).toContain('((1.0 - leather) + SPINE_SHEET.w + (1.0 - 2.0 * SPINE_SHEET.w) * clamp(up, 0.0, 1.0)) / SPINE_SHEET.y)).rgb;');
+    expect(livingText).toContain('albedo = mix(albedo, label, uSpinePanel.w * drawn.b) * (2.0 * drawn.r);');
+    expect(livingText).toContain('albedo = mix(albedo, SPINE_GILT.rgb, SPINE_GILT.w * drawn.g);');
+    // A spine from the sheet carries no band of the rule; a knob and a room without the sheet keep it.
+    expect(livingText).toContain('if (!(sheet && vUv.x > 0.5)) albedo = mix(albedo, uGiltCol, uGilt.z * gilded');
+    // The rule stands whole in the other branch.
+    expect(livingText).toContain('float band = leather * step(0.5, f) * step(f, parts - 0.5) * (1.0 - smoothstep(0.5 * uSpine.z * parts, uSpine.z * parts, abs(near)));');
+    expect(livingText).toContain('if (fract(k1 * 7.31 + k2 * 3.17) < uSpine.w && abs(across) < 1.0 - 2.0 * uSpinePanel.z && up > uSpinePanel.x && up < uSpinePanel.y) {');
+    // The rounded back and the gleam are the rule's with the sheet as without it: they stand after both branches.
+    const branch = livingText.indexOf('albedo = mix(albedo, SPINE_GILT.rgb, SPINE_GILT.w * drawn.g);');
+    expect(livingText.indexOf('albedo *= mix(mix(uSpine.x, 1.0, 1.0 - 0.5 * leather), 1.0, sqrt(max(1.0 - across * across, 0.0)));')).toBeGreaterThan(branch);
+    // A room built with no page asks for no file: its spines are the rule's.
+    const room = buildLivingRoom(roomPlan('living'));
+    const books = room.group.getObjectByName('bookshelf left (stand-in)')!.getObjectByName('books') as THREE.Mesh;
+    const u = (books.material as THREE.ShaderMaterial).uniforms;
+    expect(u.uSpinesOn!.value).toBe(0);
+    expect(u.uSpinesForm!.value).toBeNull();
+    expect((books.material as THREE.ShaderMaterial).defines!.SPINE_SHEET).toBe('vec4(16.0, 2.0, 0.062500, 0.015625)');
+    expect((books.material as THREE.ShaderMaterial).defines!.SPINE_GILT).toBe('vec4(0.4800, 0.3600, 0.1800, 0.8500)');
+    room.dispose();
+  });
+
   it('gives the right bookcase the tree beside it by a share, a paint of its own, and spines that do not gleam (row 149)', () => {
     // With the lamps out the right case's shelves fell to a half of their lit level, where the approved room's
     // do not fall: the case stands beside the tree, and the rule, which knows the tree as one point, gave it
@@ -2209,6 +2273,12 @@ describe('the room turned about the trunk', () => {
       expect([1024, 512]).toContain(size);
       const boardsSize = roomSettings.living.surfaces.boardsMap.files;
       expect([1024, 512]).toContain(boardsSize);
+      // The armchair's measured leather is two more, asked after the rug's one.
+      const hideSize = roomSettings.living.armchair.hide.map.files;
+      expect([1024, 512]).toContain(hideSize);
+      // The spines' drawn sheet is one more, asked last.
+      const spinesSize = roomSettings.living.bookcase.spine.sheet.files;
+      expect([1024, 512]).toContain(spinesSize);
       const sheetsAsked = (): string[] => asked.filter((url) => url.startsWith('./world/rooms/'));
       const materialsAsked = (): string[] => asked.filter((url) => url.startsWith('./assets/rooms/'));
       // Every sheet comes: four asked for, four come, the room draws by its baked light.
@@ -2222,8 +2292,10 @@ describe('the room turned about the trunk', () => {
         `./assets/rooms/living-stone-colour-${size}.webp`, `./assets/rooms/living-stone-form-${size}.webp`,
         `./assets/rooms/living-boards-colour-${boardsSize}.webp`, `./assets/rooms/living-boards-form-${boardsSize}.webp`,
         `./assets/rooms/living-rug-colour-${roomSettings.living.rug.file.untold}.webp`,
+        `./assets/rooms/living-leather-colour-${hideSize}.webp`, `./assets/rooms/living-leather-form-${hideSize}.webp`,
+        `./assets/rooms/living-spines-form-${spinesSize}.webp`,
       ]);
-      expect(asked.length).toBe(9);
+      expect(asked.length).toBe(12);
       expect(bakedOf(whole)).toBe(1);
       expect(uniformOf(whole, 'uStoneOn')).toBe(1);
       expect(uniformOf(whole, 'uBoardsOn')).toBe(1);
@@ -2284,13 +2356,13 @@ describe('the room turned about the trunk', () => {
         return sheet;
       });
       // The loader is asked for the four sheets first, as the room is built, then for the two files of the stone's
-      // material, the two of the boards' and the rug's one at the end of the task that built it (so a scene may tell the level first; see setQuality below).
+      // material, the two of the boards', the rug's one, the leather's two and the spines' one at the end of the task that built it (so a scene may tell the level first; see setQuality below).
       const early = buildLivingRoom(roomPlan('living'));
       expect(late.length).toBe(4);
       await Promise.resolve();
-      expect(late.length).toBe(9);
+      expect(late.length).toBe(12);
       late[0]!.come();
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(8);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(11);
       let settled = false;
       void early.ready().then(() => { settled = true; });
       await Promise.resolve();
@@ -2305,15 +2377,17 @@ describe('the room turned about the trunk', () => {
       late[3]!.come();
       expect(letGo).toBe(1);
       expect(bakedOf(early)).toBe(0);
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(5);
-      // The materials' files and the rug's come late too: each is let go, the stones, the boards and the rug stay
-      // drawn by rule, nothing is left waiting.
-      for (let i = 4; i < 9; i++) late[i]!.sheet.addEventListener('dispose', () => { letGo += 1; });
-      for (let i = 4; i < 9; i++) late[i]!.come();
-      expect(letGo).toBe(6);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(8);
+      // The materials' files, the rug's and the spines' come late too: each is let go, the stones, the boards, the
+      // rug, the leather and the spines stay drawn by rule, nothing is left waiting.
+      for (let i = 4; i < 12; i++) late[i]!.sheet.addEventListener('dispose', () => { letGo += 1; });
+      for (let i = 4; i < 12; i++) late[i]!.come();
+      expect(letGo).toBe(9);
       expect(uniformOf(early, 'uStoneOn')).toBe(0);
       expect(uniformOf(early, 'uBoardsOn')).toBe(0);
       expect(uniformOf(early, 'uRugOn')).toBe(0);
+      expect(uniformOf(early, 'uHideOn')).toBe(0);
+      expect(uniformOf(early, 'uSpinesOn')).toBe(0);
       expect(page.__CTB_ROOM_LIGHT!.pending).toBe(0);
       await expect(early.ready()).resolves.toEqual({ asked: 4, came: 1, failed: 3 });
       // A room taken down after every sheet came keeps its word.
@@ -2321,8 +2395,8 @@ describe('the room turned about the trunk', () => {
       await expect(whole.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       load.mockImplementation((url) => { asked.push(url); return new THREE.Texture() as THREE.Texture<HTMLImageElement>; });
       // A plan the sheets were not baked from asks for none, on a page as in Node. The materials do not hang on
-      // the bake, so their four files and the rug's one are still asked for; a room taken down while they are on their way
-      // has said its word already.
+      // the bake, so their six files, the rug's one and the spines' one are still asked for; a room taken down while they are
+      // on their way has said its word already.
       const before = sheetsAsked().length;
       const stoneBefore = materialsAsked().length;
       const plan = roomPlan('living');
@@ -2331,13 +2405,13 @@ describe('the room turned about the trunk', () => {
       moved.dispose();
       await expect(moved.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
       expect(sheetsAsked().length).toBe(before);
-      expect(materialsAsked().length).toBe(stoneBefore + 5);
+      expect(materialsAsked().length).toBe(stoneBefore + 8);
       // A room taken down in the task that built it asks for no file of a material at all.
       const brief = buildLivingRoom({ ...plan, tree: [plan.tree[0] + 0.5, plan.tree[1]] });
       brief.dispose();
       await expect(brief.ready()).resolves.toEqual({ asked: 0, came: 0, failed: 0 });
-      expect(materialsAsked().length).toBe(stoneBefore + 5);
-      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(5);
+      expect(materialsAsked().length).toBe(stoneBefore + 8);
+      expect(page.__CTB_ROOM_LIGHT!.pending).toBe(8);
     } finally {
       vi.useRealTimers();
       load.mockRestore();
@@ -2397,10 +2471,16 @@ describe('the room turned about the trunk', () => {
       expect(files()).toEqual([]);
       expect(await settledAfter(filmReady)).toBe(false);
       expect(fullSet().length).toBe(files().length);
-      // The boards' colour alone is the larger file at High; their form and both of the stone's are the set's.
+      // The boards' colour alone is the larger file at High; their form, both of the stone's and both of the
+      // leather's are the set's.
       // The rug's one file is its largest at High too (rug.file).
       expect(of(2048)).toEqual(['./assets/rooms/living-boards-colour-2048.webp', './assets/rooms/living-rug-colour-2048.webp']);
-      expect(of(1024).sort()).toEqual(['./assets/rooms/living-boards-form-1024.webp', './assets/rooms/living-stone-colour-1024.webp', './assets/rooms/living-stone-form-1024.webp']);
+      expect(of(1024).sort()).toEqual([
+        './assets/rooms/living-boards-form-1024.webp',
+        './assets/rooms/living-leather-colour-1024.webp', './assets/rooms/living-leather-form-1024.webp',
+        './assets/rooms/living-spines-form-1024.webp',
+        './assets/rooms/living-stone-colour-1024.webp', './assets/rooms/living-stone-form-1024.webp',
+      ]);
       expect(files().length).toBeGreaterThanOrEqual(2);
       expect(of(512)).toEqual([]);
       answer(() => true);
@@ -2641,6 +2721,67 @@ describe('the armchair by rule', () => {
     expect(beside).toBeLessThan(0.5);
     // In the middle of the room before the hearth the line to the window clears the chair: the gleam whole.
     expect(left(2.75, 1.6)).toBe(1);
+  });
+
+  it('lays the throw as one closed skin of its own thickness, its end folded back over itself on the seat', () => {
+    // The throw was two faces with open edges and its end lay flat on the seat: at the hero lens the end read as
+    // a sheet of paper (Decision (665) point 6, the builder's 3). Now a round rim closes the two faces all the way
+    // round, and the end runs forward on the seat, turns up and over and lies back on itself.
+    const chair = roomSettings.living.armchair;
+    const cloth = parts.find((m) => m.name === 'armchair throw (stand-in)')!;
+    const p = cloth.geometry.getAttribute('position');
+    const uv = cloth.geometry.getAttribute('uv');
+    // One closed skin: every edge of it lies between exactly two triangles.
+    const key = (i: number): string => `${Math.round(p.getX(i) * 1e6)},${Math.round(p.getY(i) * 1e6)},${Math.round(p.getZ(i) * 1e6)}`;
+    const edges = new Map<string, number>();
+    for (let t = 0; t < p.count; t += 3) {
+      const k = [key(t), key(t + 1), key(t + 2)];
+      expect(new Set(k).size, `triangle ${t / 3} has three places`).toBe(3);
+      for (let e = 0; e < 3; e++) {
+        const a = k[e]!, b = k[(e + 1) % 3]!;
+        const name = a < b ? `${a}|${b}` : `${b}|${a}`;
+        edges.set(name, (edges.get(name) ?? 0) + 1);
+      }
+    }
+    let open = 0;
+    for (const n of edges.values()) if (n !== 2) open += 1;
+    expect(open).toBe(0);
+    // The fold: within the turned length of the hem the cloth lies over a layer of itself, so its lowest place
+    // there stands at least two thicknesses over the seat; and the heap stands no higher than the arms' top.
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < p.count; i++) {
+      if (uv.getY(i) > 0.5 * chair.cloth.turn[0]) continue;
+      low = Math.min(low, p.getY(i)); high = Math.max(high, p.getY(i));
+    }
+    expect(low).toBeGreaterThanOrEqual(chair.seat[1] + chair.cloth.lie + 2 * chair.cloth.thick);
+    expect(high).toBeLessThan(chair.armTop);
+    // The room inside the fold is more than the cloth's soft folds stand off (0.7 of their height), so the layer
+    // lying back clears the one under it; and a knit this thick is still a cloth.
+    expect(chair.cloth.turn[1]).toBeGreaterThan(0.7 * chair.cloth.fold);
+    expect(chair.cloth.thick).toBeGreaterThanOrEqual(0.012);
+    expect(chair.cloth.thick).toBeLessThanOrEqual(0.03);
+    expect(chair.cloth.lie).toBeLessThan(chair.cloth.thick);
+    expect(chair.cloth.rim).toBeGreaterThanOrEqual(2);
+  });
+
+  it('has a boxed seat cushion over a rail of about its own height, its welts turned round its corners', () => {
+    // The cushion's front was a half roll over a tall flat rail. Beside the approved chair (the cushion's front
+    // about 0.9 of the rail's): the cushion's front turns over less fore and aft than up and down, and the rail
+    // is rounded. The welts follow the cushion's rounding round its two front corners, so no end of one shows.
+    const chair = roomSettings.living.armchair;
+    expect(chair.plump.front).toBeLessThan(chair.cushion);
+    expect(chair.plump.front).toBeGreaterThan(chair.plump.end);
+    const cushion = chair.seat[1] - chair.seat[0], rail = chair.seat[0] - chair.foot;
+    expect(cushion / rail).toBeGreaterThan(0.8);
+    expect(cushion / rail).toBeLessThan(1.1);
+    expect(chair.railRound).toBeGreaterThan(0.012);
+    expect(chair.railRound).toBeLessThan(0.5 * rail);
+    // A welt turns at least three quarters of the way round a corner, in at least three pieces.
+    expect(chair.weltTurn[0]).toBeGreaterThanOrEqual(0.75 * (Math.PI / 2));
+    expect(chair.weltTurn[0]).toBeLessThanOrEqual(Math.PI / 2);
+    expect(chair.weltTurn[1]).toBeGreaterThanOrEqual(3);
+    expect(livingText).toContain('for (let k = 0; k + 1 < line.length; k++) rod(at, normal, line[k]!, line[k + 1]!, c.welt, 5);');
+    expect(livingText).toContain('pillow(seatAt, seatNormal, seatLo, seatHi, c.cushion, [c.plump.front, c.cushion, c.plump.end], c.plump.rows);');
   });
 
   it('wears a throw knitted in the cloth\'s own measures, its slant worked out from the knit\'s own rule', () => {
