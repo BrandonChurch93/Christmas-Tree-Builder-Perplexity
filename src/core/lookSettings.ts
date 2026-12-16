@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'stillsmooth';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'stillsmooth'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -2068,6 +2068,10 @@ export const lookSettings = {
     get span(): number {
       return lookOn('mildsmooth') ? lookSettings.smooth.mild.span : lookSettings.smooth.own.span;
     },
+    /** The most samples a frame may have and be smoothed: 1 without the word `stillsmooth` (see `still`). */
+    get upTo(): number {
+      return lookOn('stillsmooth') ? lookSettings.smooth.still.upTo : 1;
+    },
     /** The three as they ride: what `from`, `share` and `span` answer without the word `mildsmooth`. */
     own: { from: 0.04, share: 0.125, span: 8 },
     /**
@@ -2082,6 +2086,18 @@ export const lookSettings = {
      * makes are the same or fewer: no frame is slower for it.
      */
     mild: { from: 0.1, share: 0.35, span: 8 },
+    /**
+     * THE SMOOTHING ON A STILL OF MORE SAMPLES (the look word `stillsmooth`, a trial, off and outside all:
+     * decision (719), point 5). A resting page draws a still of 2 to 4 samples (src/app/rest.ts), which is not
+     * smoothed: at the 4K first view the mantel's sprays that are drawn as needles carry 52 specks in a still
+     * of 2 and 18 at one sample, and at the desk the fir shows 1094 white single dots at rest for 393 as it
+     * turns. With the word a frame of up to `upTo` samples takes the one-sample smoothing as it rides (its
+     * three numbers, with `mildsmooth` the milder three, and the hold of `dot`): one line of
+     * src/core/renderer.ts. Without the word that line never acts and no pixel moves. `upTo` is 4, the most a
+     * still is asked with; a film's preview frame of 4 samples would take it too with the word, a final frame
+     * of 32 never. No pass, no buffer and no read of a one-sample frame is added.
+     */
+    still: { upTo: 4 },
     /**
      * The look word `dot` (row 139, decision (474); kept: off by itself, on under the word all by decision (486)): where the brightest of a pixel's five
      * (itself and its four corners) is a bright thing and the smoothing makes the pixel brighter than it was, what

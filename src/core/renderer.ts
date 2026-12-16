@@ -731,6 +731,7 @@ export class Renderer {
     // Row 90, way A: a frame of one sample is smoothed here, in the pass that reads the picture for the grade.
     const smooth = lookSettings.smooth;
     u.uSmooth!.value = n === 1 && smooth.one ? 1 : 0;
+    if (n > 1 && n <= smooth.upTo && smooth.one) u.uSmooth!.value = 1; // the look word stillsmooth, a trial: a still of up to that many samples is smoothed too
     (u.uSmoothRule!.value as THREE.Vector3).set(smooth.from, smooth.share, smooth.span);
     // The look word keen: the scene's light sharpened before the halo is added; a straight finish has none.
     // Its rule follows the canvas's real pixels to a CSS pixel (decisions (294), (299)), read from the canvas itself
