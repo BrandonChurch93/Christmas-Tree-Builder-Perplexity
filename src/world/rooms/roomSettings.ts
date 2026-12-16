@@ -470,7 +470,16 @@ export const roomSettings = {
        * at 0.057. Not reached: the approved picture shows every stitch at the hero lens and ours leaves one out
        * under two picture points; with the lamps out ours is greyer (the light's hue, not the knit's); each cable
        * is one twist of two strands where the approved has wider plaits. */
-      knit: { cables: 5, border: 0.028, hem: 0.035, twist: 0.1, stitch: 0.008, strand: [0.2, 0.28, 0.45] as [number, number, number], stitches: 0.26, ribs: 6, tone: [0.42, 0.46] as [number, number], bump: 0.003 },
+      knit: { cables: 5, border: 0.028, hem: 0.035, twist: 0.1, stitch: 0.008, strand: [0.2, 0.28, 0.45] as [number, number, number], stitches: 0.26, ribs: 6, tone: [0.42, 0.46] as [number, number], bump: 0.003,
+        /** finer: the wool's fuzz and a stitch's furrow, for a screen that holds more than the first view's 1600
+         * across (Decision (624), cure 1). cells: how many of the fuzz lie in a metre; tone: how deep; furrow: how
+         * much darker the narrow line between two stitches lies (about its own mean). The fuzz is read in the
+         * room's own places, as the cloth lies still, and a cell is drawn by its own width on the screen, none at
+         * two picture points or less, whole at four; at 250 to the metre it stays under two on the whole throw at
+         * 1600 across. The furrow comes in as a stitch grows from four picture points long to six; at 1600 across
+         * a stitch is 3.8 at the most. */
+        finer: { on: true as boolean, cells: 250, tone: 0.4, furrow: 0.4 },
+      },
       ball: 200,
       /** The hide, by rule. patch is its soft patches to the metre and how deep their tone is, grain the fine grain
        * to the metre and how deep, crease the folds to the metre across and along the chair's depth, how far
@@ -1523,41 +1532,77 @@ export const roomSettings = {
        * stones as it does up the breast (0.60 of them in the box's lowest third, 0.66 in its top third). The
        * stone's own take of a candle (share, reach, turned) is not moved. */
       onStone: { share: 0.5, reach: 0.21, turned: 0.1, bed: 0.45 },
-      flame: [1.0, 0.78, 0.4] as Rgb,
+      flame: [1.0, 0.84, 0.55] as Rgb,
       /** The wax of a candle's stick: a cream, so that with the candles out it takes the room's light as a pale
        * thing does. Read mid stick at the hero lens, 2752 wide, on the left pair's tall candle and the right pair's:
        * with the lamps out the approved has 0.060 and 0.144, the old grey brown wax had 0.010 and 0.039, this 0.029
        * and 0.104. Not reached: the wax is not in the bake and takes the tree's light by rule only. */
       wax: [0.8, 0.74, 0.6] as Rgb,
-      /** waxGlow: the light a flame sends into its own wax, in the candles' colour: a floor down the whole stick, a
-       * peak on top of it where the wax is nearest the flame, and the reach the peak falls over, metres. The dark
-       * wax needed it; the cream wax takes enough from the candles' light and the room's: lit, mid stick, the
-       * approved has 0.304 and 0.370, ours 0.355 and 0.455 with none, 0.475 and 0.588 with a peak of 1.
-       * It stood at none on that read, taken at the hero lens. The page's own first view stands further left and
-       * sees the side of the leftmost stick that no other candle lights, and a stick's side looks away from its
-       * own flame: mid stick it read 64 52 44 of 255 at Dark and 163 140 107 at Evening beside its neighbour's
-       * 227 and 238 red, a burning candle with a dark stick. With a peak of 2 it reads 210 161 107 at Dark, 231
-       * 192 141 at Evening and 243 211 165 at Bright (the approved's left candle, lit: 223 171 114), and the
-       * other three stand at 238 to 254 red, none at 255. Read at 1440 by 900. */
-      waxGlow: [0, 2, 0.06] as [number, number, number],
+      /** waxGlow: the light a flame sends into its own wax. A floor down the whole stick, wherever the candles
+       * burn; the glow at the stick's own top rim; and the reach, metres, over which the glow falls by the same
+       * share each time (to 0.37 of itself), so it is whole at the top of the stick and down to the floor half
+       * the way down the tallest. waxGlowColour: its colour, deeper than the candles' own, light gone through wax.
+       * waxTakes: the share of the candles' light the wax takes on its skin. At nothing: any share lights a
+       * stick's foot more than its middle (the three other candles stand nearer the foot than the stick's own
+       * flame does), and the approved shows no stick so.
+       * waxOfLamps: the share of the lamps' light the wax takes (Decision (604) 1). The approved's stick is the
+       * colour of its own flame come through the wax and not the cream a lamp makes of it: its lower stick
+       * reads 189 132 82 at Evening, where ours under the lamps' whole light read 172 145 110. What the lamps do
+       * not give, the floor does, so the stick holds its light at Dark, where the lamps give next to none.
+       * Before all this the glow was a peak that fell slowly (to half at 0.06 m), and the skin took the candles
+       * whole: the stick stood one flat bright cream from top to foot and its flame was lost on it.
+       * MEASURED at the hero lens, 1600 by 893, in the picture's light made linear, the approved brought to the
+       * same width. The leftmost stick every 2 dots down from its top: the approved 0.92 0.87 0.78 0.68 0.57
+       * 0.48 0.41 0.36 0.31 0.28 0.26 0.25; before 0.65 0.64 0.62 0.61 0.59 0.58 0.57 0.55 0.54 0.57 0.60 0.62;
+       * now 0.95 0.89 0.80 0.70 0.61 0.51 0.43 0.36 0.31 0.29 0.27 0.26. Its lower stick now 189 135 84.
+       * The glow was first whole at one distance for all four, the wick's height (drawing 1): a thin stick's rim
+       * stands nearer its flame, took twice the glow and stood as a hard white band across its top.
+       * Not reached: the approved's sticks are brighter at their sides than down their middle. */
+      waxGlow: [0.4, 14, 0.01] as [number, number, number],
+      waxGlowColour: [1.0, 0.4, 0.1] as Rgb,
+      waxTakes: 0,
+      waxOfLamps: 0.4,
+      /** waxRound: how the wax takes the window's point and the tree's point (Decisions (609) 4 and (610) 3). A
+       * hard thing lit from one side has a half that takes nothing; light passes into wax and comes out round the
+       * stick. The first: how far past the stick's side the light still comes (0 no further than on a hard
+       * thing, 1 all the way round to the face turned away). The second: the share of that light the wax gives
+       * out again. It is a share of those two lights alone, it takes the wax's own colour once more on its way
+       * through, and it goes out with them: the wax has no light of its own in it.
+       * It stands only while the candles are out (Decision (615) 3). It falls as they come up, by their own step
+       * over the first little of the room lamps' light (wake, above), and makes no step of its own: with the
+       * lamps lit, at Bright, at Evening and at Dark alike, it is nothing and the lit room is drawn as it was.
+       * Read with the lamps out at the hero lens beside the approved, each stick's width in thirds: the bright
+       * third over the dim third was 16, 21, 18, 11 where the approved has 4.5, 2.4, 4.7, 3.3; now 4.4, 4.3,
+       * 3.9, 2.7. The dim third was 0.12 to 0.27 of the approved's; now 0.73 to 1.21. */
+      waxRound: [1.0, 1.0] as [number, number],
       /** sticks: each candle's own radius and height, metres, left to right. glasses: the same for the glass round
        * each. Measured by hand on the approved lit picture at the hero lens, 2752 wide, at 454 pixels a metre (the
        * firebox's mouth, 0.76 m, is 345 pixels there), to about 3 pixels: the wax 35, 34, 27 and 27 pixels wide and
        * 62, 45, 57 and 43 tall; the glass 44, 43, 35 and 37 wide and 97, 80, 82 and 74 tall. */
       sticks: [[0.038, 0.137], [0.037, 0.1], [0.03, 0.125], [0.03, 0.095]] as [number, number][],
       glasses: [[0.048, 0.214], [0.047, 0.176], [0.039, 0.18], [0.041, 0.163]] as [number, number][],
-      /** wick: how far the middle of a flame stands over its wax; the candle's light comes from there. */
+      /** wick: how far the middle of a flame stands over its wax; the candle's light comes from there, and the
+       * glow in the wax is counted from there to each stick's own top rim. */
       wick: 0.024,
       /** blaze: the flame itself, a small drop of light. wide: its radius, tall: its height, metres; bright: how
-       * bright its heart is drawn; edge: its colour at the rim, where the heart wears the flame's own colour. */
-      blaze: { wide: 0.011, tall: 0.038, bright: 2.2, edge: [1.0, 0.36, 0.08] as Rgb },
-      /** halo: the glow about a flame: its radius, metres, and how strong it is at the flame. */
-      halo: [0.06, 0.5] as [number, number],
+       * bright its heart is drawn; edge: its colour at the rim, where the heart wears the flame's own colour.
+       * It stood thinner, taller and dimmer (0.011, 0.038, 2.2, an edge of 1 0.36 0.08, the flame's colour 1 0.78
+       * 0.4): a yellow orange sliver. The approved's flame is a white drop: at 3 and 6 dots from its middle
+       * the approved reads 252 251 243 and 248 218 173, before 255 235 176 and 249 188 107, now 255 253 247 and
+       * 254 225 168. Not reached: the approved's four flames differ in size, ours are four alike. */
+      blaze: { wide: 0.013, tall: 0.032, bright: 5, edge: [1.0, 0.46, 0.15] as Rgb },
+      /** halo: the glow about a flame: its radius, metres, and how strong it is at the flame (it stood at 0.5,
+       * and with the brighter flame inside it the glass about the flame washed out). */
+      halo: [0.06, 0.25] as [number, number],
       /** The glass, a clear wall with no lid. face: how much of it shows where it is seen square on; edge: how fast
        * it grows toward the wall seen edge on (a power), strong: how much the edge shows; lip and foot: the shares of
-       * its height that are its rim and its thick base, which show whole; dark: what the glass keeps of its light
-       * with the candles out. And its colour. */
-      glassLook: { face: 0.01, edge: 4, strong: 0.7, lip: 0.025, foot: 0.07, dark: 0.2 },
+       * its height that are its rim and its thick base; lipShows: how much of the rim shows (the foot shows whole);
+       * dark: what the glass keeps of its light with the candles out. And its colour.
+       * The rim stood twice as deep and showed whole: a pale bar across the top of each glass, by the candles and
+       * with the lamps out. MEASURED at the hero lens, 1600 by 893, the rim's line over the rows just outside it
+       * on the left pair: the approved 1.18 and 2.03 times, before 2.63 and 2.23, now 1.37 and 1.27. With the
+       * lamps out: the approved 1.18 and 1.24 times, before 7.5 and 10.7, now 1.72 and 1.83. */
+      glassLook: { face: 0.01, edge: 4, strong: 0.7, lip: 0.012, lipShows: 0.15, foot: 0.07, dark: 0.2 },
       glassColour: [0.9, 0.8, 0.6] as Rgb,
     },
     /** The mantel, a rough beam (stand-in): how round its edges are, metres; its checks, each from and to along the
@@ -1733,7 +1778,7 @@ export const roomSettings = {
       /** The bed's to is over 1: the coals spill before the mouth's line onto the slab, thinning to single
        * coals at their far end, as the approved picture has them before the grate's feet. */
       bed: {
-        wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 200, glow: 1.3,
+        wide: 1.1, from: 0.425, to: 1.285, thick: 0.03, grain: 200, glow: 1.05,
         /** The bed is a low heap of lumps. cells: the squares across and from back to front. high: how far the
          * heap's crest stands over the bed's own thickness, metres (the bars stand 0.055 over the slab and the
          * logs lie on them). crest: where the crest lies from the bed's back to its front (a share). lumps: how
@@ -1745,8 +1790,35 @@ export const roomSettings = {
          * dark char. rim: the dark rim's breadth, a share of a lump. from, whole: the levels between which a lump
          * begins to glow and glows whole (a lump's level runs 0 to 1). deep: a lump's length from back to front as a
          * multiple of its breadth (the eye looks along the bed, low). red: the share of the ember's green and blue that
-         * a lump keeps at the foot of its glow (a cooler coal is redder). */
-        lump: { char: 0.3, rim: 0.28, from: 0.2, whole: 0.6, deep: 2, red: 0.35 },
+         * a lump keeps at the foot of its glow (a cooler coal is redder).
+         * Tuesday Dec 15 (Decisions (580) 6 and (586) 4): the bed read as bright orange grains where the approved
+         * room has a darker red bed with small points. MEASURED at the hero lens in the bed before the grate's
+         * front rail, scene light, the approved first: lit, the middle 0.126 and ours 0.260, dots over 0.25 26%
+         * and 51%; with the lamps out 0.084 and 0.219, 17% and 46%. So a coal now begins to glow at level 0 and
+         * none glows whole by this rise (whole stands over 1): most coals are a dull red and only the highest
+         * stand out as points. The approved's dull coals keep over half the hot ones' share of green, so red
+         * stands near 1. from, whole and red were 0.2, 0.6 and 0.35. The rim was 0.28: at the hero lens a lump
+         * is about a dot, a dot falls on a rim or on a middle by chance, and the rim alone held the step from a
+         * dot to its neighbour at 0.63 of the bed's mean with the level mended (MEASURED); so it is a hairline. */
+        lump: { char: 0.3, rim: 0.05, from: 0, whole: 1.3, deep: 2, red: 0.9 },
+        /** A coal's level for its glow. At 200 lumps to the metre a lump is about a dot at the hero lens, and by
+         * its own number each dot differed from the next: the step from a dot to its neighbour stood at 0.66 of
+         * the bed's mean where the approved has 0.41 (MEASURED). Larger lumps mend the step and leave the bed's
+         * front as flat teeth, the heap's own faces (three drawings, coals-bed.md). So the lumps stay, and the
+         * level is drawn for a share from a slow noise and for the rest from the lump's own number: neighbours
+         * agree, and no lump grows. The slow noise is read through the bed's space, not on the floor's plan: the
+         * hero lens sees the heap's upright faces far more than its top (a centimetre up is 3 dots, a centimetre
+         * of the top's depth half a dot), and a noise of the plan alone runs down those faces as stripes. Read
+         * through the space and pressed flat, the bright coals lie in layers, across the bed from any side, as
+         * the approved has them. share: the slow noise's share of the level. spread: how far it is spread about
+         * its middle, so that it runs the range a lump's own number does. grain: its turns to the metre along
+         * the floor. rise: how many times closer its turns lie upward. A constant of the text (COAL_DRIFT).
+         * At 0.9 the bed reads soft, blots where the approved has small hard points. Tried at 0.8, the lump's own
+         * number with twice the say (MEASURED at the hero lens): the step stood 0.006 under its bar at the worst
+         * of four moments (0.494 lit against 0.50), the bright pieces fell from 6.7 dots to 5.0 where the approved
+         * has 11.4, and by eye the bed read no harder. At 0.75 the step passes the bar (0.512). So 0.9 stands,
+         * and the lump's own share stays under a quarter (Decision (598) 1). */
+        drift: { share: 0.9, spread: 1.8, grain: 55, rise: 1.6 },
         /** With the lamps out the coals keep this share of their evening glow (the bed and the logs' undersides,
          * as drawn; the fire's light sinks further, layers.fire.lowWithLampsOut). */
         low: 0.9,
