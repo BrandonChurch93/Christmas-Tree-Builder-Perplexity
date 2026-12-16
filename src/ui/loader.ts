@@ -11,9 +11,13 @@ const STAR = 'M12 1.6l3.1 6.6 7.2 .9-5.3 5 1.4 7.1-6.4-3.5-6.4 3.5 1.4-7.1-5.3-5
 
 export function loaderHtml(): string {
   return (
-    `<div id="loader" data-v="tree" role="status" aria-live="polite"><div class="bg"></div><div class="veil"></div><div class="ld">` +
+    // The count and its stage line alone are the part that speaks as it changes. The why and the thanks stand under
+    // it outside that part, so a screen reader meets them once in reading the page and not again at every number.
+    `<div id="loader" data-v="tree"><div class="bg"></div><div class="veil"></div><div class="ld">` +
     `<p class="ov">${copy.loader.overline}</p><h1>${copy.loader.heading}</h1><div class="strand" id="strand" aria-hidden="true"></div>` +
-    `<p class="pct"><span id="pct">0</span><small>${copy.loader.percentSign}</small></p><p class="st" id="status">${copy.loader.stages[0].text}</p></div>` +
+    `<div class="now" role="status" aria-live="polite"><p class="pct"><span id="pct">0</span><small>${copy.loader.percentSign}</small></p>` +
+    `<p class="st" id="status">${copy.loader.stages[0].text}</p></div>` +
+    `<p class="why">${copy.loader.why} <span>${copy.loader.thanks}</span></p></div>` +
     `<p class="tip">${copy.loader.tip}</p></div>`
   );
 }

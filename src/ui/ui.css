@@ -316,7 +316,7 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 /* The standing preloader of index.html: none of its words is drawn until the four faces they are set in have settled,
    then all are shown in one frame. So a word is never seen in a stand-in face and never changes its width (the page's
    first lines set and lift data-words). The ground and the unlit strand are drawn from the first paint. */
-#app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.tip){visibility:hidden}
+#app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.why,.tip){visibility:hidden}
 #loader .bg{position:absolute;inset:-8%;background-position:60% 50%;background-size:cover;background-repeat:no-repeat;filter:blur(2.4rem) brightness(.64) saturate(1.15)}
 #loader .veil{position:absolute;inset:0;background:radial-gradient(ellipse 85% 80% at 50% 46%,rgba(10,8,6,.34),rgba(10,8,6,.82) 80%)}
 .ld{position:relative;text-align:center;width:min(46rem,88vw);margin-top:-2vh}
@@ -333,6 +333,8 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .ld .pct{font-size:2rem;font-weight:300;letter-spacing:.04em;color:var(--ink);line-height:1}
 .ld .pct small{font-size:1rem;margin-left:.15rem;color:var(--ink-2)}
 .ld .st{margin-top:.75rem;font-size:.8125rem;font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:var(--ink-2);margin-right:-.26em}
+.ld .why{margin:1.6rem auto 0;max-width:31rem;font-size:.9375rem;line-height:1.6;letter-spacing:.01em;color:var(--ink-2);text-wrap:balance}
+.ld .why span{display:block;margin-top:.3rem;color:var(--ink)}
 #loader .tip{position:absolute;left:0;right:0;bottom:2.5rem;text-align:center;font-size:.875rem;letter-spacing:.02em;color:var(--ink-2);padding:0 1.5rem}
 .star{position:absolute;width:2.75rem;height:2.75rem;margin:-1.375rem 0 0 -1.375rem;overflow:visible}
 .star path{fill:rgba(255,236,200,.07);stroke:rgba(255,236,200,.32);stroke-width:.8;stroke-linejoin:round;transition:fill .5s ease,stroke .5s ease}
@@ -485,6 +487,7 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="compact"] #loader[data-v="tree"] .ld h1{font-size:3.75rem}
 [data-layout="sheet"] .ld .ov{font-size:.75rem;letter-spacing:.34em;margin-right:-.34em}
 [data-layout="sheet"] #loader .tip{bottom:2rem;font-size:.8125rem}
+[data-layout="sheet"] .ld .why{margin-top:1.3rem;font-size:.875rem;line-height:1.55}
 [data-layout="sheet"][data-size="tablet"] .ld h1{font-size:5rem}
 [data-layout="sheet"][data-size="tablet"] #loader[data-v="tree"] .ld h1{font-size:4.25rem}
 [data-layout="sheet"][data-size="tablet"] #photo .bar{left:50%;right:auto;transform:translateX(-50%);gap:1.5rem;padding:0 1.25rem}

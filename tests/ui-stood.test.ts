@@ -120,6 +120,18 @@ describe('the preloader that stands in index.html', () => {
     expect(loaderHtml()).toContain(`<span id="pct">0</span>`);
     expect(loaderHtml()).toContain(`id="status">${copy.loader.stages[0].text}</p>`);
     expect(loaderHtml()).toContain(`<h1>${copy.loader.heading}</h1>`);
+    // The why and the thanks (decision (806)): three sentences under the stage line from the first paint, in the
+    // words as ruled, by the copy rule. The part that speaks as it changes holds the count and its line and no more,
+    // so the three are not said again at every number.
+    const made = loaderHtml();
+    expect(copy.loader.why).toBe('We are building a photorealistic Christmas tree right in your browser. That pushes it to its limits, so it takes a little time.');
+    expect(copy.loader.thanks).toBe('Thank you for your patience.');
+    expect(`${copy.loader.why} ${copy.loader.thanks}`).not.toMatch(/[!\u2014\u2013]/);
+    expect(made).toContain(`</div><p class="why">${copy.loader.why} <span>${copy.loader.thanks}</span></p></div><p class="tip">`);
+    const speaks = made.match(/<div class="now" role="status" aria-live="polite">(.*?)<\/div>/)?.[1] ?? '';
+    expect(speaks).toBe(`<p class="pct"><span id="pct">0</span><small>${copy.loader.percentSign}</small></p><p class="st" id="status">${copy.loader.stages[0].text}</p>`);
+    expect((made.match(/role="status"/g) ?? []).length).toBe(1);
+    expect(made.startsWith('<div id="loader" data-v="tree"><div class="bg">')).toBe(true);
   });
 
   it('holds both strands unlit and in rem, so one piece of markup is the strand at every window size', () => {
@@ -173,9 +185,9 @@ describe('the preloader that stands in index.html', () => {
 
   it('keeps every word out of sight until its four faces have settled, then shows all at once, a failed face among them', async () => {
     // Every piece of the standing form that holds a word, and no other, is hidden while the words wait.
-    expect(css).toContain('#app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.tip){visibility:hidden}');
+    expect(css).toContain('#app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.why,.tip){visibility:hidden}');
     const worded = [...stoodHtml().split('<template')[0]!.matchAll(/<(p|h1) class="([a-z]+)"|<(h1)>/g)].map((m) => m[2] ?? m[3]);
-    expect(worded).toEqual(['ov', 'h1', 'pct', 'st', 'tip']);
+    expect(worded).toEqual(['ov', 'h1', 'pct', 'st', 'why', 'tip']);
     // The four faces those words are set in (src/ui/ui.css).
     expect(css).toMatch(/\.ld h1\{font-family:var\(--font-display\);font-weight:300;/);
     expect(css).toMatch(/\.ld \.pct\{font-size:2rem;font-weight:300;/);
