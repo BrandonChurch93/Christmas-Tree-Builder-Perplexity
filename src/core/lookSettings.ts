@@ -106,8 +106,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * takes the needles whole at once, its cap by hand. A page is asked without them by ?look=all,-needlespair,-needlesease. * The thirty-third, by decision (792), point 2: `showmotion`, the motions that read (lookSettings.lights.motionTrial):
  * a twinkle, a chase and a fade go near to dark, so they are seen on a strand that burns past white. A steady strand
  * is the same with and without it. A page is asked without it by ?look=all,-showmotion.
+ * The thirty-fourth, by decision (811), point 6: `microglass`, the near Micro as a glass lamp
+ * (lookSettings.lights.microGlassTrial): the bulbs the pick finds near the lens are drawn round, a clear glass
+ * with a small hot core in a round socket. The first view picks none and keeps its bytes; Low picks none.
+ * A page is asked without it by ?look=all,-microglass.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -765,7 +769,8 @@ export const lookSettings = {
       fade: { seconds: 2, least: 0.04 },
     },
     /**
-     * The near Micro as a glass lamp (the look word `microglass`: decisions (799), point 5, and (811), point 2,
+     * The near Micro as a glass lamp (the look word `microglass`, kept under the word all by decision (811),
+     * point 6: decisions (799), point 5, and (811), point 2,
      * by approved L1). The bulbs the pick finds near the lens (micro.pick) are drawn round, of `sides` sides: a
      * glass capsule whose dome turns in from `shoulder` of its length and closes round (`point`: a sealed point's
      * half width and length; nought, none, as L1 has none), in the fine socket turned as round. Burning: the

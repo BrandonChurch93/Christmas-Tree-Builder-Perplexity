@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
 import { MICRO_GLASS_FRAGMENT, MICRO_GLASS_VERTEX, microGlassGeometry, microGlassUniforms, setTexture } from '../src/world/lights/microglass';
 import { setColours } from '../src/world/lights/standin';
@@ -30,11 +30,18 @@ function strung(amount: number) {
 const parts = (mesh: THREE.Object3D): string[] => [mesh.name, ...mesh.children.map((c) => c.name)];
 
 describe('the near Micro as a glass lamp', () => {
-  it('is a trial word that is off and outside the word all; with it off the strand is the strand it was', () => {
+  it('is a trial that the word all switches on (decision (811), point 6), off as the page opens; with it off the strand is the strand it was', () => {
     expect(LOOK_TRIALS).toContain('microglass');
     expect(LOOK_KEPT).not.toContain('microglass');
-    expect(LOOK_WITH_ALL).not.toContain('microglass');
+    expect(LOOK_WITH_ALL).toContain('microglass');
     expect(lookOn('microglass')).toBe(false);
+    lookFromAddress('?look=all');
+    expect(lookOn('microglass')).toBe(true);
+    for (const word of [...LOOK_TRIALS, ...LOOK_KEPT]) setLook(word, false);
+    lookFromAddress('?look=all,-microglass');
+    expect(lookOn('microglass')).toBe(false);
+    expect(lookOn('showmotion')).toBe(true);
+    for (const word of [...LOOK_TRIALS, ...LOOK_KEPT]) setLook(word, false);
     const { tree, strand } = strung(120);
     const off = buildBulbs(tree, strand, 'micro', setColours('multi', '#ffffff'));
     expect(parts(off.mesh).some((n) => n.includes('near'))).toBe(false);
