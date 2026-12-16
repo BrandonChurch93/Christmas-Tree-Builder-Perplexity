@@ -570,6 +570,8 @@ void main() {
     fineSkin.y += 0.5 * mod(floor(fineSkin.x), 2.0);
     vec2 fineCell = vec2(floor(fineSkin.x), mod(floor(fineSkin.y), 9.0 * float(FINE_WOOD)));
     float fineRound = 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(fineSkin) - 0.5));
+    // The scars that stand are soft rounds with the word too, each in its own cell of the scars' grid.
+    scar *= 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(vec2(along * 120.0, vNeedle.x * 9.0)) - 0.5));
     scar = max(scar, float(FINE_WOOD_SCAR) * fineSeen * fineRound * step(0.84, fract(sin(dot(fineCell + 17.0, vec2(12.9898, 78.233))) * 43758.5453)));
 #endif
 #endif

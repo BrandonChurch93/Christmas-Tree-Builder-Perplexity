@@ -108,6 +108,9 @@ describe('the wood from near stands behind the word finewood', () => {
     // The second drawing: a soft round in its cell, not the cell's square; rows half a cell off, closed round the stem.
     expect(behind(stem).join('\n')).toContain('float fineRound = 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(fineSkin) - 0.5));');
     expect(behind(stem).join('\n')).toContain('fineSkin.y += 0.5 * mod(floor(fineSkin.x), 2.0);');
+    // The scars that stand are rounded in their own cells before the fainter ones are laid under them.
+    expect(behind(stem).join('\n')).toContain('scar *= 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(vec2(along * 120.0, vNeedle.x * 9.0)) - 0.5));');
+    expect(behind(stem).join('\n').indexOf('scar *= ')).toBeLessThan(behind(stem).join('\n').indexOf('scar = max(scar, '));
     expect(behind(stem).join('\n')).toContain('mod(floor(fineSkin.y), 9.0 * float(FINE_WOOD))');
     // How wide a cell is in the picture is read before the rows are set off: the setting off is a step, not a slope.
     expect(behind(stem).join('\n').indexOf('float fineSeen')).toBeLessThan(behind(stem).join('\n').indexOf('fineSkin.y += '));
