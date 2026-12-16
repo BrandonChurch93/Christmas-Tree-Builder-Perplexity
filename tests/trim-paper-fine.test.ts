@@ -1,23 +1,21 @@
-// The gifts' paper with a fainter and finer mottle (decision (765), point 4; src/world/trim/giftPaper.ts,
-// trimSettings.gifts.paperFine): ONE TRIAL behind a word that is off. With the word off the paper is today's to the
-// byte: its two texts and every number of it. With it on the text is the same text, and two numbers alone differ:
-// how far the cockle parts the sheet's brightness, and the size of a patch of it. No box, no place and no triangle
-// is the word's to move.
-import { afterEach, describe, expect, it } from 'vitest';
+// The gifts' paper with its fainter and finer mottle (decisions (765), point 4, and (773), points 1 and 2;
+// src/world/trim/giftPaper.ts, trimSettings.gifts.paperLit): the paper of every page, turned by no address. It sat
+// once behind the word paper=fine, and with no word given it is to the byte the paper that sat. The text is the
+// text it was; two numbers alone moved: how far the cockle parts the sheet's brightness, and the size of a patch.
+// The paper as it was before its cure (a hand's setWrapLit(false)) is not touched.
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { paperMaterial, paperText, paperUniforms } from '../src/world/trim/giftPaper';
 import { trimLight } from '../src/world/trim/light';
-import { buildRealGifts } from '../src/world/trim/realGifts';
-import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
-import { paperFine, paperFineFromAddress, setPaperFine, setWrapLit, trimSettings } from '../src/world/trim/trimSettings';
+import * as settings from '../src/world/trim/trimSettings';
+import { setWrapLit, trimSettings } from '../src/world/trim/trimSettings';
 
 afterEach(() => {
-  setPaperFine(null);
   setWrapLit(null);
 });
 
+const P = trimSettings.gifts.paper;
 const Q = trimSettings.gifts.paperLit;
-const F = trimSettings.gifts.paperFine;
 const tree = { lowest: 0.32 };
 const COLOURS = ['#B58D62', '#8E1B1B', '#F4EFE6'];
 
@@ -43,94 +41,62 @@ function reading(colour: string): number[] {
   return out;
 }
 
-// Today's paper in kraft, a deep red and a pale paper. Kept on Dec 16 from giftPaper.ts as it stood at 041779d2,
-// read beside this file's with the word off in one run: the same, with the cure and with the cure off by a hand.
-const TODAY = [
-  [3709118533, 2050794450, 8, 23, 1730988751],
-  [3709118533, 2050794450, 8, 23, 1042229805],
-  [3709118533, 2050794450, 8, 23, 1798650647],
+// The paper that sat, in kraft, a deep red and a pale paper: read on Dec 16 at ff9bb0d5 with the word paper=fine
+// given by a hand, before the word was taken away.
+const SAT = [
+  [3709118533, 2050794450, 8, 23, 3949406784],
+  [3709118533, 2050794450, 8, 23, 2159140186],
+  [3709118533, 2050794450, 8, 23, 3135263848],
 ];
-const TODAY_PLAIN = [
+// A RECORD, held by no test now that no hand reaches it: the paper as it was with the cockle at 0.36 and 0.02 m
+// (giftPaper.ts and the numbers of 041779d2). Its texts' sums are SAT's own; its numbers summed to 1730988751,
+// 1042229805 and 1798650647.
+// The paper before its cure, kept from giftPaper.ts as it stood at 041779d2: not moved by any of this.
+const PLAIN = [
   [3709118533, 3109394896, 7, 21, 2010515217],
   [3709118533, 3109394896, 7, 21, 807515543],
   [3709118533, 3109394896, 7, 21, 627173385],
 ];
 
-describe('the word of the finer paper', () => {
-  it('is off where no hand and no page says it, and paper=fine alone says it', () => {
-    expect(paperFine()).toBe(false);
-    expect(paperFineFromAddress('?paper=fine')).toBe(true);
-    expect(paperFineFromAddress('?level=high&paper=fine')).toBe(true);
-    for (const search of ['', '?paper', '?paper=1', '?paper=Fine', '?papers=fine', '?wrap=fine']) expect(paperFineFromAddress(search), search).toBe(false);
-    setPaperFine(true);
-    expect(paperFine()).toBe(true);
-    setPaperFine(false);
-    expect(paperFine()).toBe(false);
-  });
-
-  it('off, leaves today\'s paper to the byte: its texts and its numbers, in three colours', () => {
-    expect(COLOURS.map(reading)).toEqual(TODAY);
-    setPaperFine(false);
-    expect(COLOURS.map(reading)).toEqual(TODAY);
-  });
-
-  it('touches nothing of the paper as it was before its cure, on or off', () => {
-    setWrapLit(false);
-    expect(COLOURS.map(reading)).toEqual(TODAY_PLAIN);
-    setPaperFine(true);
-    expect(COLOURS.map(reading)).toEqual(TODAY_PLAIN);
-  });
-});
-
-describe('the finer paper', () => {
-  it('is the same text with two numbers changed: the cockle fainter, its patch finer', () => {
-    const today = paperUniforms(COLOURS[0]!);
-    setPaperFine(true);
-    const fine = paperUniforms(COLOURS[0]!);
-    expect(Object.keys(fine).sort()).toEqual(Object.keys(today).sort());
-    for (const name of Object.keys(today)) {
-      if (name === 'uPaperCockle') continue;
-      expect([name, JSON.stringify(fine[name]!.value)]).toEqual([name, JSON.stringify(today[name]!.value)]);
+describe('the gifts\' paper with its finer mottle', () => {
+  it('has no word left: nothing of the trial is told by the settings, and no address turns the paper', () => {
+    for (const name of ['paperFine', 'setPaperFine', 'paperFineFromAddress']) expect(name in settings, name).toBe(false);
+    expect('paperFine' in trimSettings.gifts).toBe(false);
+    try {
+      for (const search of ['', '?mode=capture&look=all', '?paper=', '?paper=fine', '?paper=broad', '?level=low&paper=0']) {
+        vi.stubGlobal('location', { search });
+        expect([search, COLOURS.map(reading)]).toEqual([search, SAT]);
+      }
+    } finally {
+      vi.unstubAllGlobals();
     }
-    expect((today.uPaperCockle!.value as THREE.Vector2).toArray()).toEqual([Q.cockle, Q.cockleSize]);
-    expect((fine.uPaperCockle!.value as THREE.Vector2).toArray()).toEqual([F.cockle, F.cockleSize]);
-    const read = COLOURS.map(reading);
-    read.forEach((r, i) => {
-      expect(r.slice(0, 4)).toEqual(TODAY[i]!.slice(0, 4));
-      expect(r[4]).not.toBe(TODAY[i]![4]);
-    });
+  });
+
+  it('with no word given is to the byte the paper that sat at ff9bb0d5 with the word: its texts and its numbers, in three colours', () => {
+    expect(COLOURS.map(reading)).toEqual(SAT);
+  });
+
+  it('touches nothing of the paper as it was before its cure', () => {
+    setWrapLit(false);
+    expect(COLOURS.map(reading)).toEqual(PLAIN);
+  });
+
+  it('is the text it was, with the cockle at 0.16 and its patch at 0.008 m', () => {
+    expect([Q.cockle, Q.cockleSize]).toEqual([0.16, 0.008]);
+    const u = paperUniforms(COLOURS[0]!);
+    expect((u.uPaperCockle!.value as THREE.Vector2).toArray()).toEqual([0.16, 0.008]);
     const material = paperMaterial(trimLight(tree), COLOURS[0]!);
     expect(material.fragmentShader).toContain(paperText(true));
     material.dispose();
   });
 
-  it('is fainter and finer than today\'s, and still a patch a first view can tell', () => {
-    expect(F.cockle).toBeGreaterThan(0);
-    expect(F.cockle).toBeLessThanOrEqual(Q.cockle / 2);
-    expect(F.cockleSize).toBeLessThanOrEqual(Q.cockleSize / 2);
+  it('is fainter and finer than it was, and still a patch a first view can tell', () => {
+    expect(Q.cockle).toBeGreaterThan(0);
+    expect(Q.cockle).toBeLessThanOrEqual(0.36 / 2);
+    expect(Q.cockleSize).toBeLessThanOrEqual(0.02 / 2);
+    expect(Q.cockleSize).toBeGreaterThan(P.fibre[0]);
     // The text fades the cockle to its mean under 2.5 pixels a patch; a first view shows a gift's face at some
     // 2 mm a pixel (REASONED from the still of 8:07 AM, Dec 16: clouds of 0.04 m some 40 dots across at 2 dots).
-    expect(F.cockleSize / 0.002).toBeGreaterThanOrEqual(2.5);
-  });
-
-  it('moves no box and adds no triangle: the gifts are built the same, word on and word off', () => {
-    const profile = baseProfile('Linen Skirt', tree);
-    const gifts = packGifts(tree, baseEdge(profile), 8, 20261210);
-    const count = (): number[] => {
-      const built = buildRealGifts(tree, gifts, ['#B58D62', '#B3121E']);
-      const out: number[] = [built.count, built.meshes, ...built.shapes];
-      built.group.traverse((o) => {
-        const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-        if (!g) return;
-        out.push(g.index ? g.index.count : g.getAttribute('position').count, sumBytes(new Uint8Array((g.getAttribute('position').array as Float32Array).buffer)));
-      });
-      built.dispose();
-      return out;
-    };
-    const off = count();
-    setPaperFine(true);
-    const on = count();
-    expect(off.length).toBeGreaterThan(0);
-    expect(on).toEqual(off);
+    expect(Q.cockleSize / 0.002).toBeGreaterThanOrEqual(2.5);
   });
 });

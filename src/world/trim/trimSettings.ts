@@ -138,27 +138,6 @@ export function foldsTall(): boolean {
   return foldsAsked ?? true;
 }
 
-// The gifts' paper with a fainter and finer mottle (`gifts.paperFine` below, read in ./giftPaper.ts): ONE TRIAL by
-// the lead's decision (765), point 4, behind a word that is OFF, so no visitor's page changes by it until the
-// lead's word: paper=fine in the address. A test or a tool sets it by hand; null hands the choice back to the page
-// address. It is read when the gifts' paper is made.
-let paperAsked: boolean | null = null;
-
-/** Turns the paper's finer mottle on (true) or off (false) by hand; null hands the choice back to the page address. */
-export function setPaperFine(on: boolean | null): void {
-  paperAsked = on;
-}
-
-/** Whether an address says paper=fine. */
-export function paperFineFromAddress(search: string): boolean {
-  return new URLSearchParams(search).get('paper') === 'fine';
-}
-
-/** True while the gifts' paper is made with its finer mottle: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
-export function paperFine(): boolean {
-  return paperAsked ?? paperFineFromAddress(lookSearch());
-}
-
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -403,15 +382,12 @@ export const trimSettings = {
      * patch, and a patch's size in metres. It fades to its mean before a patch is too small to be told.
      * The numbers were set at the desk from the take of 6:47 (REASONED: the finish undone and done again) and
      * stood at the sitting of 7:50. The paper's colour is as it was.
+     * THE COCKLE FAINTER AND FINER, by the lead's decision (773), point 1: 0.16 and 0.008 m, where it stood at 0.36
+     * and 0.02 m and by the lead's eye read as broad soft blotches beside S1e's smooth kraft. It sat once behind the
+     * word paper=fine (decision (765), point 4; 11:11 AM MT, Dec 16), and on the same face read level 79.7 with a
+     * spread of 4.9, and with the lamps out 35.9 with 2.9 (MEASURED, both at 2 dots a dot).
      */
-    paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.36, cockleSize: 0.02 },
-    /**
-     * The trial of decision (765), point 4, made only while its word is on (paperFine above): the cockle of the
-     * cure fainter and finer, in place of paperLit's two numbers. By the lead's eye the paper read mottled in broad
-     * soft blotches where S1e's kraft is smooth and even. Nothing else of the paper is touched: the same text, the
-     * same boxes, no triangle more.
-     */
-    paperFine: { cockle: 0.16, cockleSize: 0.008 },
+    paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.16, cockleSize: 0.008 },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
