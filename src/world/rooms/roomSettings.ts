@@ -1165,6 +1165,18 @@ export const roomSettings = {
         band: { wide: 0.014, light: 0.35, shade: 0.3 },
         panel: { share: 0.6, from: 0.64, to: 0.79, inset: 0.1, over: 0.85, rule: 0.008, letters: 0.3 },
         gloss: { cloth: 0, leather: 0.02, power: 40 },
+        /** finer: what a bound book has on its spine and the first view at 1600 across is too small to hold
+         * (Decision (624), cure 3; (632) 3). lines: the lines of lettering on a panel, where the first view has
+         * one faint band. words: the words across half a spine. rule: the breadth of the gilt rule on each side
+         * of each raised band, a share of the book's height. tooled: the share of bindings that carry
+         * rules (a cloth binding one near its head and one near its foot, and its title stamped where it has
+         * no panel). tool: the small gilt tool powdered between the bands, three to the spine's breadth: its
+         * pitch up the spine (metres), its half size as a share of its cell, the share of tooled bindings that
+         * carry it. Each is drawn by its own stroke's width on the screen: none at two picture points or less,
+         * whole at four. The leather is lowered by what the gilt adds on the mean. A rule and a line of lettering
+         * are 0.014 of a book's height: the tallest book stands about 128 picture points high in the first view
+         * at 1600 across, so there both stay under two points and nothing of them is drawn. */
+        finer: { on: true as boolean, lines: 2, words: 2.5, rule: 0.014, tooled: 0.9, tool: [0.009, 0.25, 0.75] as [number, number, number] },
         labels: [[0.035, 0.022, 0.018], [0.11, 0.02, 0.016], [0.13, 0.09, 0.045]] as readonly Rgb[],
       },
       /** The cupboard doors' shade, by rule: the sunk panel's tone and the raised frame's, the contact shade the

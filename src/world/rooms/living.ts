@@ -337,6 +337,19 @@ vec3 waxRound(vec3 at, vec3 col, float soft, vec3 p, vec3 n) {
 // along it. A strand is round, rising from a level foot to a level top.
 // An angular figure's measure about its middle: a square with its corners cut, 1 at its rim.
 float rugGem(vec2 c) { c = abs(c); return max(max(c.x, c.y), 0.72 * (c.x + c.y)); }
+// A spine's title, finer than the first view holds (BOOK_FINER.x lines of lettering in the middle two fifths of
+// the panel's place, each line a run of its own length cut into words, BOOK_FINER.y words to half a spine): whether
+// this place is in a line's run, whether in a word, and how far a line and a word are drawn by their own stroke's
+// width on the screen (none at two picture points or less, whole at four). k1, k2: the book's own numbers.
+vec4 spineTitle(float up, float across, float k1, float k2, float perUp, float perAcross) {
+  float line = ((up - 0.5 * (uSpinePanel.x + uSpinePanel.y)) / (0.4 * (uSpinePanel.y - uSpinePanel.x)) + 0.5) * BOOK_FINER.x;
+  float heldLine = smoothstep(2.0, 4.0, 0.188 * (uSpinePanel.y - uSpinePanel.x) / BOOK_FINER.x * perUp);
+  float heldWord = heldLine * smoothstep(2.0, 4.0, 0.6 / BOOK_FINER.y * perAcross);
+  float runs = step(abs(across), (1.0 - 2.0 * uSpinePanel.z) * (0.55 + 0.4 * h21(vec2(floor(line) + 40.0 * k1, 7.0 + 40.0 * k2))));
+  float word = step(abs(fract(across * BOOK_FINER.y) - 0.5), 0.3) * step(h21(vec2(floor(across * BOOK_FINER.y) + 40.0 * k1, floor(line) + 40.0 * k2)), 0.75);
+  return vec4(step(abs(fract(line) - 0.5), 0.235) * runs, word, heldLine, heldWord);
+}
+
 // A fine cell by rule through the room's space, drawn by its own width on the screen: q is a place in metres,
 // cells how many lie in a metre. The width is a cell's over the most metres one picture point covers there, so
 // the narrower way of a face seen at a slant. None is drawn at two points or less and a whole one at four, so a
@@ -1062,11 +1075,56 @@ void main() {
       float parts = 5.0 + step(0.5, k2), f = up * parts, near = fract(f + 0.5) - 0.5;
       float band = leather * step(0.5, f) * step(f, parts - 0.5) * (1.0 - smoothstep(0.5 * uSpine.z * parts, uSpine.z * parts, abs(near)));
       albedo *= 1.0 + band * (near > 0.0 ? uSpineBand.x : -uSpineBand.y);
+      // Finer than the first view holds (bookcase.spine.finer; BOOK_FINER and BOOK_TOOL are constants of the text:
+      // the lines of lettering on a panel, the words across half a spine, a gilt rule's breadth as a share of the
+      // book's height, the share of bindings that are tooled or stamped; then the small tool's pitch up the spine
+      // (metres), its half size as a share of its cell, and the share of tooled bindings that carry it; the rule's
+      // breadth is 0 when off, and nothing is then drawn). What a bound book has on its spine: a gilt rule on each side of each raised band; between the
+      // bands a powdering of one small gilt tool, a lozenge, three to the spine's breadth and every other row set
+      // half a step aside; and on a panel the lettering in lines of words where the first view has one faint
+      // band. Each is drawn by its own stroke's width on the screen, the narrower way: none at two picture points
+      // or less, whole at four. The leather is lowered by what the gilt adds on the mean, so a spine keeps its
+      // light. perUp and perAcross: the picture points in a book's height and in half a spine's breadth.
+      float perUp = 1.0 / max(length(vec2(dFdx(vUv.y), dFdy(vUv.y))), 0.000001);
+      float perAcross = 0.5 / max(length(vec2(dFdx(vUv.x), dFdy(vUv.x))), 0.000001);
+      if (BOOK_FINER.z > 0.0 && leather > 0.5 && fract(k1 * 5.3 + k2 * 9.1) < BOOK_FINER.w) {
+        float past = abs(near) - uSpine.z * parts, wide = BOOK_FINER.z * parts;
+        float ruled = step(0.5, f) * step(f, parts - 0.5) * smoothstep(2.0, 4.0, BOOK_FINER.z * perUp);
+        float rule = ruled * step(0.5 * wide, past) * step(past, 1.5 * wide);
+        // The small tool: not on a lying book, whose spine does not run up the room.
+        vec2 c = vec2(1.5 * across, p.y / BOOK_TOOL.x + 40.0 * k1);
+        c.x += 0.5 * (floor(c.y) - 2.0 * floor(0.5 * floor(c.y)));
+        float room = step(2.5 * wide, past) * step(abs((floor(c.x) + 0.5 - 0.5 * (floor(c.y) - 2.0 * floor(0.5 * floor(c.y)))) / 1.5), 0.8);
+        float tooled = step(fract(k1 * 11.3 + k2 * 2.9), BOOK_TOOL.z) * step(-0.5, vUv.y) * room
+          * smoothstep(2.0, 4.0, 2.0 * BOOK_TOOL.y * min(perAcross / 1.5, BOOK_TOOL.x / max(length(vec2(dFdx(p.y), dFdy(p.y))), 0.0000001)));
+        float tool = tooled * step(abs(fract(c.x) - 0.5) + abs(fract(c.y) - 0.5), BOOK_TOOL.y);
+        float was = dot(albedo, vec3(0.2126, 0.7152, 0.0722)), gilt = dot(uGiltCol, vec3(0.2126, 0.7152, 0.0722));
+        float mean = uGilt.z * (ruled * 2.0 * BOOK_FINER.z * (parts - 1.0) + tooled * 2.0 * BOOK_TOOL.y * BOOK_TOOL.y);
+        albedo = mix(albedo, uGiltCol, uGilt.z * (1.0 - band) * max(rule, tool)) * was / max(was + mean * (gilt - was), 0.000001);
+      }
+      // A cloth binding has no bands and no tooling: it is stamped with one gilt rule near its head and one near
+      // its foot, and where it has no paper panel its title is stamped on the cloth itself in the panel's place.
+      if (BOOK_FINER.z > 0.0 && leather < 0.5 && fract(k1 * 5.3 + k2 * 9.1) < BOOK_FINER.w) {
+        float ruled = smoothstep(2.0, 4.0, BOOK_FINER.z * perUp);
+        float stamp = ruled * step(abs(abs(up - 0.5) - 0.43), 0.5 * BOOK_FINER.z);
+        if (fract(k1 * 7.31 + k2 * 3.17) >= uSpine.w && abs(across) < 1.0 - 2.0 * uSpinePanel.z && abs(up - 0.5 * (uSpinePanel.x + uSpinePanel.y)) < 0.2 * (uSpinePanel.y - uSpinePanel.x)) {
+          vec4 title = spineTitle(up, across, k1, k2, perUp, perAcross);
+          stamp = max(stamp, title.z * title.x * mix(1.0, title.y, title.w));
+        }
+        float was = dot(albedo, vec3(0.2126, 0.7152, 0.0722)), gilt = dot(uGiltCol, vec3(0.2126, 0.7152, 0.0722));
+        albedo = mix(albedo, uGiltCol, uGilt.z * stamp) * was / max(was + uGilt.z * ruled * 2.0 * BOOK_FINER.z * (gilt - was), 0.000001);
+      }
       if (fract(k1 * 7.31 + k2 * 3.17) < uSpine.w && abs(across) < 1.0 - 2.0 * uSpinePanel.z && up > uSpinePanel.x && up < uSpinePanel.y) {
         vec3 label = leather > 0.5 ? (k2 < 0.5 ? uSpineLabel[0] : uSpineLabel[1]) : uSpineLabel[2];
         albedo = mix(albedo, label, uSpinePanel.w);
         float edge = min(up - uSpinePanel.x, uSpinePanel.y - up), mid = abs(up - 0.5 * (uSpinePanel.x + uSpinePanel.y)) / (uSpinePanel.y - uSpinePanel.x);
         float letters = uSpineMark.y * step(mid, 0.2);
+        if (BOOK_FINER.z > 0.0) {
+          // The lettering's band is cut into lines, each line into words of its own length; the strength is raised
+          // by the share cut away, so the panel keeps its light.
+          vec4 title = spineTitle(up, across, k1, k2, perUp, perAcross);
+          letters = min(letters * mix(1.0, title.x / 0.3525, title.z) * mix(1.0, title.y / 0.45, title.w), 1.0);
+        }
         if (leather > 0.5) albedo = mix(albedo, uGiltCol, max(uGilt.z * step(edge, uSpineMark.x), letters));
         else albedo *= 1.0 - letters;
       }
@@ -3012,10 +3070,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // a metre across a board and along it, and their strength (0 when off or not drawn).
   const bf = set.surfaces.boardsMap.finer;
   const finerWord = (drawn: boolean): string => `vec3(${bf.across.toFixed(4)}, ${bf.along.toFixed(4)}, ${(drawn && bf.on ? bf.strength : 0).toFixed(4)})`;
-  // The steps finer than the first view holds (Decision (624)): the hide's pebble and lines of pull, the wool's fuzz and a stitch's furrow, constants of
+  // The steps finer than the first view holds (Decision (624)): the hide's pebble and lines of pull, the wool's fuzz and a stitch's furrow,
+  // the spines' gilt rules, small tools and lines of lettering, constants of
   // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
-  const hf = set.armchair.hide.finer, kf = set.armchair.knit.finer;
+  const hf = set.armchair.hide.finer, kf = set.armchair.knit.finer, bkf = set.bookcase.spine.finer;
   const finerWords = {
+    BOOK_FINER: bkf.on ? `vec4(${bkf.lines.toFixed(4)}, ${bkf.words.toFixed(4)}, ${bkf.rule.toFixed(4)}, ${bkf.tooled.toFixed(4)})` : 'vec4(1.0000, 1.0000, 0.0000, 0.0000)',
+    BOOK_TOOL: bkf.on ? `vec3(${bkf.tool[0].toFixed(4)}, ${bkf.tool[1].toFixed(4)}, ${bkf.tool[2].toFixed(4)})` : 'vec3(1.0000, 0.0000, 0.0000)',
     HIDE_FINER: `vec3(${hf.cells.toFixed(4)}, ${(hf.on ? hf.tone : 0).toFixed(4)}, ${(hf.on ? hf.gleam : 0).toFixed(4)})`,
     HIDE_PULL: `vec2(${hf.pull[0].toFixed(4)}, ${(hf.on ? hf.pull[1] : 0).toFixed(4)})`,
     KNIT_FINER: `vec3(${kf.cells.toFixed(4)}, ${(kf.on ? kf.tone : 0).toFixed(4)}, ${(kf.on ? kf.furrow : 0).toFixed(4)})`,

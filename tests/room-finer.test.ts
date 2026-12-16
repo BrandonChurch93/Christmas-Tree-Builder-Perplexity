@@ -27,6 +27,10 @@ describe('the steps finer than the first view holds', () => {
   const HIDE = { on: true, cells: 250, tone: 0.12, gleam: 0.8, pull: [8, 0.26] };
   const PULL_WORD = `vec2(${HIDE.pull[0]!.toFixed(4)}, ${HIDE.pull[1]!.toFixed(4)})`;
   const KNIT = { on: true, cells: 250, tone: 0.4, furrow: 0.4 };
+  const BOOK = { on: true, lines: 2, words: 2.5, rule: 0.014, tooled: 0.9, tool: [0.009, 0.25, 0.75] };
+  const TOOL_WORD = `vec3(${BOOK.tool[0]!.toFixed(4)}, ${BOOK.tool[1]!.toFixed(4)}, ${BOOK.tool[2]!.toFixed(4)})`;
+  const BOOK_WORD = `vec4(${BOOK.lines.toFixed(4)}, ${BOOK.words.toFixed(4)}, ${BOOK.rule.toFixed(4)}, ${BOOK.tooled.toFixed(4)})`;
+  const BOOK_TALLEST_AT_1600 = 130;
   const HIDE_WORD = `vec3(${HIDE.cells.toFixed(4)}, ${HIDE.tone.toFixed(4)}, ${HIDE.gleam.toFixed(4)})`;
   const KNIT_WORD = `vec3(${KNIT.cells.toFixed(4)}, ${KNIT.tone.toFixed(4)}, ${KNIT.furrow.toFixed(4)})`;
 
@@ -90,6 +94,56 @@ describe('the steps finer than the first view holds', () => {
     }
     expect(text).toContain('if (HIDE_FINER.y + HIDE_FINER.z + HIDE_PULL.y > 0.0) {');
     expect(text).toContain('if (KNIT_FINER.y + KNIT_FINER.z > 0.0) {');
+  });
+
+  it('the bookcases: the spines\' gilt rules, small tools and lines of lettering stand on, constants of the text, each drawn by its own stroke\'s width', () => {
+    const word = set.bookcase.spine.finer;
+    expect(word).toEqual(BOOK);
+    for (const m of materials(buildLivingRoom(plan))) {
+      expect(m.defines?.BOOK_FINER).toBe(BOOK_WORD);
+      expect(m.defines?.BOOK_TOOL).toBe(TOOL_WORD);
+    }
+    expect(text).not.toMatch(/uniform\s+\w+\s+(?:\w+,\s*)*(BOOK_FINER|BOOK_TOOL|uBookFiner|uBookTool)\b/);
+    // The picture points in a book's height and in half a spine's breadth.
+    expect(text).toContain('float perUp = 1.0 / max(length(vec2(dFdx(vUv.y), dFdy(vUv.y))), 0.000001);');
+    expect(text).toContain('float perAcross = 0.5 / max(length(vec2(dFdx(vUv.x), dFdy(vUv.x))), 0.000001);');
+    // A rule on each side of each raised band; between the bands one small tool, three to the spine's breadth.
+    expect(text).toContain('float ruled = step(0.5, f) * step(f, parts - 0.5) * smoothstep(2.0, 4.0, BOOK_FINER.z * perUp);');
+    expect(text).toContain('float rule = ruled * step(0.5 * wide, past) * step(past, 1.5 * wide);');
+    expect(text).toContain('* smoothstep(2.0, 4.0, 2.0 * BOOK_TOOL.y * min(perAcross / 1.5, BOOK_TOOL.x / max(length(vec2(dFdx(p.y), dFdy(p.y))), 0.0000001)));');
+    expect(text).toContain('float tool = tooled * step(abs(fract(c.x) - 0.5) + abs(fract(c.y) - 0.5), BOOK_TOOL.y);');
+    // The leather is lowered by what the gilt adds on the mean, so a spine keeps its light.
+    expect(text).toContain('float mean = uGilt.z * (ruled * 2.0 * BOOK_FINER.z * (parts - 1.0) + tooled * 2.0 * BOOK_TOOL.y * BOOK_TOOL.y);');
+    expect(text).toContain('albedo = mix(albedo, uGiltCol, uGilt.z * (1.0 - band) * max(rule, tool)) * was / max(was + mean * (gilt - was), 0.000001);');
+    // The lettering in lines of words, its strength raised by the share cut away.
+    expect(text).toContain('float heldLine = smoothstep(2.0, 4.0, 0.188 * (uSpinePanel.y - uSpinePanel.x) / BOOK_FINER.x * perUp);');
+    expect(text).toContain('return vec4(step(abs(fract(line) - 0.5), 0.235) * runs, word, heldLine, heldWord);');
+    // The fence: the tallest book stands about 128 picture points high in the first view at 1600 across (counted
+    // in the still); a rule and a line of lettering stay under two points there, so nothing of them is drawn.
+    expect(word.rule * BOOK_TALLEST_AT_1600).toBeLessThan(2);
+    expect(((0.188 * (set.bookcase.spine.panel.to - set.bookcase.spine.panel.from)) / word.lines) * BOOK_TALLEST_AT_1600).toBeLessThan(2);
+    expect(text).toContain('float heldWord = heldLine * smoothstep(2.0, 4.0, 0.6 / BOOK_FINER.y * perAcross);');
+    expect(text).toContain('letters = min(letters * mix(1.0, title.x / 0.3525, title.z) * mix(1.0, title.y / 0.45, title.w), 1.0);');
+    // A cloth binding: one rule near its head and one near its foot, and its title stamped where it has no panel.
+    expect(text).toContain('float stamp = ruled * step(abs(abs(up - 0.5) - 0.43), 0.5 * BOOK_FINER.z);');
+    expect(text).toContain('stamp = max(stamp, title.z * title.x * mix(1.0, title.y, title.w));');
+    expect(text).toContain('albedo = mix(albedo, uGiltCol, uGilt.z * stamp) * was / max(was + uGilt.z * ruled * 2.0 * BOOK_FINER.z * (gilt - was), 0.000001);');
+  });
+
+  it('the bookcases: it is off by its word, and the text then reads nothing of it', () => {
+    const word = set.bookcase.spine.finer as { on: boolean };
+    word.on = false;
+    try {
+      for (const m of materials(buildLivingRoom(plan))) {
+        expect(m.defines?.BOOK_FINER).toBe('vec4(1.0000, 1.0000, 0.0000, 0.0000)');
+        expect(m.defines?.BOOK_TOOL).toBe('vec3(1.0000, 0.0000, 0.0000)');
+      }
+    } finally {
+      word.on = true;
+    }
+    expect(text).toContain('if (BOOK_FINER.z > 0.0 && leather > 0.5 && fract(k1 * 5.3 + k2 * 9.1) < BOOK_FINER.w) {');
+    expect(text).toContain('if (BOOK_FINER.z > 0.0) {');
+    expect(text).toContain('if (BOOK_FINER.z > 0.0 && leather < 0.5 && fract(k1 * 5.3 + k2 * 9.1) < BOOK_FINER.w) {');
   });
 
   it('a change of level remakes no material for them: the same rule of picture points stands at High, Medium and Low', () => {
