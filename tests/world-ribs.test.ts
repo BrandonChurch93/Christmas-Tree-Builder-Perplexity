@@ -16,7 +16,8 @@ const turnAt = (share: number, of = 3): number => ((of + share) * 2 * Math.PI) /
 
 describe('the ribs of the ribbed ball', () => {
   it('holds the numbers read off O2: twenty lobes, a crease 3.5 per cent of the radius deep at the waist', () => {
-    expect(R).toEqual({ designs: ['Ribbed'], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] });
+    // The run-out under the cap, by the lead's ruling (731) 3: from 0.85 of the radius up to 0.96. The foot has none.
+    expect(R).toEqual({ designs: ['Ribbed'], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4], ends: [0.85, 0.96] });
     // The near level has a whole number of corners to a lobe, three or more; the lobes are drawn into them there
     // and into no other level, whose corners are too few.
     const rounds = ornamentSettings.levels.shapes.map((l) => l.round / R.count);
@@ -87,8 +88,9 @@ describe('the ribs of the ribbed ball', () => {
       'float s = 2.0 * abs(t);',
       'float fall = s < is.y ? s * s : is.y * is.y + is.y * (1.0 - is.y) - is.y * (1.0 - s) * (1.0 - s) / (1.0 - is.y);',
       'float slope = s < is.y ? 2.0 * s : 2.0 * is.y * (1.0 - s) / (1.0 - is.y);',
-      'float deep = is.x * waist;',
-      'return vec3(deep * fall / is.y, is.x * slope * sign(t) * count / (3.14159265 * is.y), -is.x * unit.y * fall / is.y);',
+      // With the run-out given the crease and its two slopes carry the share kept (tests/world-ribs-ends.test.ts).
+      'float deep = is.x * waist * keeps;',
+      'return vec3(deep * fall / is.y, is.x * keeps * slope * sign(t) * count / (3.14159265 * is.y), is.x * (waist * fades - unit.y * keeps) * fall / is.y);',
       // The face leans by the two slopes, and a lobe narrower than a few pixels is drawn smooth.
       'vec3 leant = normalize(n + fine * (round * lobe.y + rise * lobe.z) / (1.0 - lobe.x));',
       'float fine = ribbed ? smoothstep(uRibs.z, uRibs.w, wide) : smoothstep(uQuiltFine.x, uQuiltFine.y, wide);',
