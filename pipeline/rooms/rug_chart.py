@@ -20,9 +20,10 @@ lozenge lattice of rosettes, filled lozenges and leaves, a gold corner piece wit
 and a stepped medallion with two pendants in the middle. The hand's wobble moves every line by up to a knot.
 
 THE PILE. Each knot has its own depth of dye; the wool changes by lot in bands across the rug; a knot's tuft
-stands highest at its middle and dips toward the next row; each picture point takes the yarn of a place up to
-0.4 of a knot away, so two yarns meet in a ragged soft edge and not in a straight one; the pile leans in slow
-patches; where it is worn thin the tone greys toward the foundation.
+stands highest at its middle and dips toward the next row; the tufts gather in locks of two or three knots, each
+with a lit crown and a dark gap about it, as worn wool pile stands and as S1e shows it; each picture point takes
+the yarn of a place up to 0.4 of a knot away, so two yarns meet in a ragged soft edge and not in a straight one;
+the pile leans in slow patches; where it is worn thin the tone greys toward the foundation.
 """
 import argparse
 import os
@@ -34,17 +35,23 @@ NX, NY = 635, 400
 SIZES = ((2048, 1290), (1024, 645), (512, 323))
 SEED = 1216
 
-# Linear light. The first six are the room's fitted colours of the rug by rule (roomSettings.living).
+# Linear light. NAVY to PLUM are the room's fitted colours of the rug by rule (roomSettings.living); the field's
+# brick is a little less red than the rule's and the band's ground a dusty violet, both as S1e reads under the
+# room's warm light.
 BRICK, NAVY, ROSE, CREAM, GOLD, PLUM, KIN, OLIVE, RUST, DUSTY, SLATE, PALE, MAUVE, MAROON = range(14)
 PALETTE = np.array([
-    (0.27, 0.138, 0.091), (0.024, 0.024, 0.042), (0.2, 0.142, 0.146), (0.36, 0.305, 0.24), (0.21, 0.137, 0.07),
+    (0.24, 0.132, 0.091), (0.024, 0.024, 0.042), (0.2, 0.142, 0.146), (0.36, 0.305, 0.24), (0.21, 0.137, 0.07),
     (0.075, 0.042, 0.055), (0.105, 0.042, 0.024), (0.095, 0.075, 0.032), (0.212, 0.118, 0.091),
-    (0.31, 0.251, 0.218), (0.105, 0.098, 0.135), (0.252, 0.216, 0.174), (0.25, 0.19, 0.178), (0.165, 0.072, 0.047),
+    (0.31, 0.251, 0.218), (0.105, 0.098, 0.135), (0.252, 0.216, 0.174), (0.185, 0.18, 0.31), (0.165, 0.072, 0.047),
 ])
 FOUNDATION = np.array((0.24, 0.2, 0.165))
 E1, E2, E3, E4 = 3, 12, 55, 72
 # How deep the pile dips between two rows of knots and between two knots of a row, as a share of its light.
 TUFT = (0.3, 0.16)
+# The locks: worn wool pile gathers into locks of two or three knots, each with a crown that takes the light and
+# a gap about it that takes none. LOCK: a lock's pitch in knots, the light left in a gap as a share, how much
+# more a crown takes, how sharply the crowns stand out of the gaps.
+LOCK = (2.6, 0.34, 1.25, 1.8)
 
 
 def srgb(lin):
@@ -185,7 +192,7 @@ def chart(rng):
     bx, by = (4 * np.floor(X / 4)).astype(np.int64), (4 * np.floor(Y / 4)).astype(np.int64)
     slow = smooth(rng, (NX, NY), (10, 6))
     patch = slow[np.clip(bx + NX // 2 + 2, 0, NX - 1), np.clip(by + NY // 2 + 2, 0, NY - 1)]
-    ground[patch > 0.62] = MAROON
+    ground[patch > 0.57] = MAROON
     line = np.full((NX, NY), -1, np.int8)
     fx, fy = hx - E4, hy - E4
     qx, qy = 4 * np.floor(ax / 4) + 2, 4 * np.floor(ay / 4) + 2
@@ -321,6 +328,7 @@ def draw(rgb, rng, size):
     rx, ry = 2.0 * (x0 - np.floor(x0)) - 1.0, 2.0 * (y0 - np.floor(y0)) - 1.0
     tuft = ((1.0 - TUFT[0] * rx * rx - TUFT[1] * ry * ry) / (1.0 - (TUFT[0] + TUFT[1]) / 3.0)).astype(np.float32)
     out *= tuft[..., None]
+    out *= locks(rng, w, h)[..., None]
     # Where the pile is worn thin: in slow patches, more toward the middle of the rug than at its bands.
     slow = smooth(rng, (w, h), (9, 6)).T
     fine = smooth(rng, (w, h), (64, 40)).T
@@ -337,6 +345,14 @@ def draw(rgb, rng, size):
     out *= (lean * fibre)[..., None]
     out = out.reshape(h // 2, 2, w // 2, 2, 3).mean(axis=(1, 3))
     return out
+
+
+def locks(rng, w, h):
+    """The share of light each picture point keeps for the lock of pile it lies in: most on a lock's crown, little
+    in the soft gap between two locks. The locks are the heights of a slow chance sheet, a number each half pitch."""
+    pitch, gap, span, sharp = LOCK
+    sheet = smooth(rng, (w, h), (int(2 * NX / pitch), int(2 * NY / pitch))).T
+    return (gap + span * sheet ** sharp).astype(np.float32)
 
 
 def halve(lin, size):
