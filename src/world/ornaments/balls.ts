@@ -433,6 +433,20 @@ export interface BallsAsk {
   pool?: TreePool;
   /** A layer the balls' own pictures see besides the frame's: what stands on it the balls show and the lens does not (the door's studio). */
   studio?: number;
+  /**
+   * How far a drift tilts the Glitter's flakes on these balls (ornamentSettings.glitter.drift.tilt where it is left
+   * out): the door names a lower one, since its studio is three lamps in a dim room and a drift that turns a place
+   * off a lamp there falls dark.
+   */
+  glitterTilt?: number;
+  /**
+   * How far a flake of the Glitter leans from the glass on these balls, and how many halvings down its copy of the
+   * room is read (ornamentSettings.glitter.lean and .copy where they are left out): the door names its own, the
+   * first drawing's, since its dim studio shows between the lamps in a flake that leans as little as the room's.
+   * Both are read in the Glitter's branch of the ball program alone.
+   */
+  glitterLean?: number;
+  glitterCopy?: number;
 }
 
 /** What the last frame drew and what the pictures cost, for the study tool. */
@@ -1941,10 +1955,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uQuilt: { value: new THREE.Vector3(S.quilt.deep, S.quilt.ends[0], S.quilt.ends[1]) },
     uDrop: { value: new THREE.Vector4(...dropIs()) },
     uQuiltFine: { value: new THREE.Vector2(S.quilt.fine[0], S.quilt.fine[1]) },
-    uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, S.glitter.lean, S.glitter.doublings) },
-    uGlitterIs: { value: new THREE.Vector4(S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
+    uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, ask.glitterLean ?? S.glitter.lean, S.glitter.doublings) },
+    uGlitterIs: { value: new THREE.Vector4(ask.glitterCopy ?? S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
     uGlitterRim: { value: new THREE.Vector4(S.glitter.rim[0], S.glitter.rim[1], S.glitter.edge[0], S.glitter.edge[1]) },
-    uGlitterDrift: { value: new THREE.Vector4(S.glitter.drift.cells, S.glitter.drift.tilt, S.glitter.faces, S.glitter.glint) },
+    uGlitterDrift: { value: new THREE.Vector4(S.glitter.drift.cells, ask.glitterTilt ?? S.glitter.drift.tilt, S.glitter.faces, S.glitter.glint) },
     uGlitterLoose: { value: new THREE.Vector2(S.glitter.loose.share, S.glitter.loose.times) },
     uGlitterHue: { value: new THREE.Vector4(S.glitter.hue[0], S.glitter.hue[1], S.glitter.hue[2], S.glitter.grain) },
     uGlitterOf: { value: new THREE.Vector4(S.glitter.gives, S.glitter.white, S.glitter.soft, S.glitter.spark) },
