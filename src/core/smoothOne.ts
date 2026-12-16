@@ -169,9 +169,26 @@ export interface KeenRule {
  * The rule for a canvas of `ratio` real pixels to one CSS pixel (decision (294)): `keen` as it stands at ratio 1 and
  * under, `keen.dense` at ratio 2 and over, a straight line between.
  */
-export function keenRuleAt(keen: { strength: number; white: number; dense: { strength: number; white: number } }, ratio: number): Required<KeenRule> {
+export function keenRuleAt(keen: { strength: number; white: number; dense: { strength: number; white: number }; all?: boolean }, ratio: number): Required<KeenRule> {
   const hold = Number.isFinite(ratio) ? Math.min(1, Math.max(0, ratio - 1)) : 0;
-  return { strength: keen.strength + (keen.dense.strength - keen.strength) * hold, white: keen.white + (keen.dense.white - keen.white) * hold, hold };
+  // The look word keenall (a trial): told to the pass in the same number, as the hold and KEEN_ALL more.
+  return { strength: keen.strength + (keen.dense.strength - keen.strength) * hold, white: keen.white + (keen.dense.white - keen.white) * hold, hold: keen.all ? hold + KEEN_ALL : hold };
+}
+
+/**
+ * What is added to a rule's hold (0 to 1) where keen is laid on the smoothed places too (the look word `keenall`).
+ * The pass has one number for both: over 1.5 it is the word, and the hold is that number less this.
+ */
+export const KEEN_ALL = 2;
+
+/** Whether a rule's hold tells the word keenall. */
+export function keenAllOf(hold: number | undefined): boolean {
+  return (hold ?? 0) > 1.5;
+}
+
+/** A rule's hold as the rule reads it, 0 to 1, with or without the word keenall. */
+export function keenHoldOf(hold: number | undefined): number {
+  return keenAllOf(hold) ? (hold ?? 0) - KEEN_ALL : (hold ?? 0);
 }
 
 /**
@@ -191,7 +208,12 @@ export const KEEN_GLSL = /* glsl */ `
 vec3 keenSeen(vec3 c, float white) {
   return sqrt(max(c, 0.0) * exp2(uExposure) / white);
 }
+/** Whether the rule tells the look word keenall: keen on the places the smoothing has changed too. */
+bool keenAll(vec3 rule) {
+  return rule.z > 1.5;
+}
 vec3 keen(vec3 m, vec3 rule) {
+  float hold = keenAll(rule) ? rule.z - 2.0 : rule.z;
   vec2 t = 1.0 / uSize;
   vec3 s = keenSeen(texture2D(tScene, vUv + vec2(0.0, -t.y)).rgb, rule.y);
   vec3 w = keenSeen(texture2D(tScene, vUv + vec2(-t.x, 0.0)).rgb, rule.y);
@@ -202,11 +224,11 @@ vec3 keen(vec3 m, vec3 rule) {
   vec3 most = max(mid, max(max(s, w), max(e, n)));
   // On a dense canvas the bright test reads the brightest of the three colours.
   vec3 top = most;
-  if (rule.z > 0.0) top = mix(most, vec3(max(most.r, max(most.g, most.b))), rule.z);
+  if (hold > 0.0) top = mix(most, vec3(max(most.r, max(most.g, most.b))), hold);
   vec3 pull = -sqrt(clamp(min(least, 1.0 - top) / max(most, 1e-4), 0.0, 1.0)) * rule.x * 0.2;
   vec3 seen = max((mid + (s + w + e + n) * pull) / (1.0 + 4.0 * pull), 0.0);
   // And no pixel is pushed darker than the darkest of its five.
-  if (rule.z > 0.0) seen = mix(seen, max(seen, least), rule.z);
+  if (hold > 0.0) seen = mix(seen, max(seen, least), hold);
   vec3 lit = seen * seen * rule.y * exp2(-uExposure);
   // Where nothing pulls, the light is the picture's own to the last bit.
   return mix(lit, m, step(0.0, pull));
@@ -220,7 +242,7 @@ export function keenAt(read: (x: number, y: number) => Rgb3, x: number, y: numbe
   const seen = (c: Rgb3): Rgb3 => c.map((v) => Math.sqrt((Math.max(v, 0) * gain) / rule.white)) as Rgb3;
   const m = read(x, y);
   const five = [seen(m), seen(read(x, y - 1)), seen(read(x - 1, y)), seen(read(x + 1, y)), seen(read(x, y + 1))];
-  const dense = rule.hold ?? 0;
+  const dense = keenHoldOf(rule.hold);
   const brightest = Math.max(...five.map((f) => Math.max(f[0], f[1], f[2])));
   const out: Rgb3 = [0, 0, 0];
   for (let c = 0; c < 3; c += 1) {

@@ -36,10 +36,16 @@
 // no view is begun past 225 seconds, a view stops reading at its share of what is left and keeps the frames it
 // has, and at 236 seconds the sitting ends itself: a sitting stays under 4 minutes. The record is written after
 // every view, so a sitting cut short keeps what it read. CTB_DIST names a copy of the built site.
+//
+// THE STOP LINE (decision (667), point 6): the look word of the address is one a release build closes on a live page.
+// Each page is asked, as soon as it is open, whether it still stands at the look it was opened by; where it does not
+// the tool stops with the line of tools/ui-review-lib.mjs (STOPPED: the page did not keep its word: look=...), exit
+// 1, and no frame is read. A review build (VITE_CTB_REVIEW=1) keeps the word.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { keptWords } from './ui-review-lib.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -167,6 +173,11 @@ async function sitting() {
   }
   const cap = await openLive({ query: queryOf(looks[p]), viewport: { width, height }, mode: 'live', ratio });
   try {
+    // The page is opened by a look word, and a release build closes that word on a live page: it goes to its address
+    // without it (src/app/doors.ts) and the tool would read a visitor's page and say nothing of it. Where the page
+    // did not keep its word the tool stops with one line and reads nothing (./ui-review-lib.mjs; decision (667),
+    // point 6). The level's word and the budget's stay open in every build.
+    await keptWords(cap, { look: looks[p] });
     record.errors.push(...cap.errors);
     if (!(await cap.page.evaluate(() => !!window.__CTB_BUDGET))) throw new Error('the built page does not answer the word budget in its address; build it from this tree first');
     // The still is held at one sample from the opening on: every frame read is what the page draws when anything moves.

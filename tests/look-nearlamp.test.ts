@@ -20,7 +20,7 @@ describe('the look word nearlamp', () => {
     expect(LOOK_TRIALS.slice(LOOK_TRIALS.indexOf('nearlamp')).slice(0, 2)).toEqual(['nearlamp', 'finecard']);
     expect(LOOK_KEPT).not.toContain('nearlamp');
     expect(LOOK_WITH_ALL).not.toContain('nearlamp');
-    expect(LOOK_WITH_ALL).toHaveLength(25);
+    expect(LOOK_WITH_ALL).toHaveLength(28);
     expect(lookOn('nearlamp')).toBe(false);
     expect(lookAsked(['all'])).not.toContain('nearlamp');
     expect(lookAsked(['all', 'nearlamp'])).toContain('nearlamp');
@@ -115,7 +115,8 @@ describe('the look word nearlamp', () => {
       }
     }
     expect(reads).toBe(3);
-    expect(text.match(/texture2D\(/g)).toHaveLength(2);
+    // Two reads are the program's own; the third is finecut's, behind its own word (tests/look-finecut.test.ts).
+    expect(text.match(/texture2D\(/g)).toHaveLength(3);
     // The near light: after the facet's share and the far shoots' tips, before tight's and before the light joins the pool.
     const line = 'bulbLight[i] *= float(NEARLAMP_GAIN) * float(NEARLAMP_SOFT) * (nearFar + uBulbPool.y) / (nearFar + float(NEARLAMP_SOFT) * uBulbPool.y) * (needle ? pow(max(along, 0.0) / float(NEARLAMP_TIP), float(NEARLAMP)) : 1.0);';
     expect(text).toContain(line);

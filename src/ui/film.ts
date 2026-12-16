@@ -8,11 +8,17 @@
 // frame asked twice, or after any other frame, gives the same pixels. The tag comes up on a picked ornament and the
 // ring lands on a picked card this way.
 //
+// The pictures on the tiles and swatches are the one thing a fresh page has not got yet when its first frame is
+// asked: a visitor's page loads them lazily. The film asks for all of them at once and waits until each stands whole
+// or has failed, so that the first asking of a frame shows what every later asking shows (src/ui/film-pictures.ts,
+// which holds the one cap on that wait).
+//
 // filmShown is the rule from the film's state to what is shown, with no page in it (tests/ui-film.test.ts).
 import type { Design } from '../app/design';
 import { openingView, type View } from '../app/view';
 import type { DesignStore } from '../app/history';
 import type { Config } from '../core/config';
+import { picturesStand } from './film-pictures';
 import { fontsReady } from './fonts';
 import { mountUi, type Ui } from './mount';
 
@@ -204,6 +210,8 @@ export function createFilmInterface(host: FilmHost): FilmShow {
   let design: Design | null = null;
   let view: View = openingView(cat);
   let ui: Ui | null = null;
+  // The files the cap on the pictures' wait has struck in this page: not waited for a second time.
+  const givenUp = new Set<string>();
   const page = (): { left: number; top: number; width: number; height: number } => host.page?.() ?? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
 
   // The design of the frame, behind the store's face. The film changes nothing: there is nothing to undo or to keep.
@@ -298,6 +306,8 @@ export function createFilmInterface(host: FilmHost): FilmShow {
       root.style.removeProperty('--film-left-w');
       root.style.removeProperty('--film-left-c');
     }
+    // Every picture in the markup is asked for at once, and the frame waits until each stands whole or has failed.
+    await picturesStand(Array.from(root.querySelectorAll<HTMLImageElement>('img.pic')), givenUp);
     // The frame is taken only once the styles are worked out and every face is in.
     void root.offsetHeight;
     await fontsReady();

@@ -859,6 +859,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // The share of the garland the film has drawn on, from its top (S08: the look's `fx.headAt` while `fx.head` is
   // 'garland'); 1, the whole garland, in every other shot and in the app.
   let garlandDrawn = 1;
+  // The film's glints on the ornaments (the look's `fx.glints`): 0 off the film. Drawn only while
+  // ornamentSettings.glints.on is true, which it is not (src/world/ornaments/glints.ts).
+  let ballGlints = 0;
   // What of the room the balls' picture shows, as the balls were last told it: the room, its two switches, the
   // lamps, the tree lights as the user set them (the room in the picture stands in their glow) and the base with
   // its gifts (they stand in the picture). A change is
@@ -940,6 +943,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     }
     ornaments.part?.setLevel(dressed);
     ornaments.part?.setTime(time);
+    (ornaments.part as { setGlints?: (strength: number, time: number, lit: number) => void } | null)?.setGlints?.(ballGlints, time, bulbMaster);
     ornaments.part?.setWhole(whole);
     ornaments.part?.setQuality(levelNow);
     // The film's ask for a wider own picture in this shot (OWN_PICTURE_FACES), where the ornaments have the call.
@@ -1444,6 +1448,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         starTurn = f.look.topperTurn;
         lightsClock = f.look.lightClock;
         garlandDrawn = f.look.fx.head === 'garland' ? Math.min(1, Math.max(0, f.look.fx.headAt)) : 1;
+        ballGlints = f.look.fx.glints;
         view = f.view;
         lampsFrom = null;
         draw(f.moment);
@@ -1463,6 +1468,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         bulbLift = 0;
         bulbMaster = 1;
         starBurst = 0;
+        ballGlints = 0;
         starAbove = 0;
         starTurn = 0;
         lightsClock = null;

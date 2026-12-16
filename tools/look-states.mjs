@@ -24,6 +24,11 @@
 //                         at the next frame are then a rough read (the runs of eleven frames that read 85.4 and 84.8 px
 //                         a frame read 97.5 and 102.5 over their first two steps). For a longer run of one word, where
 //                         the other's frames stand already: --words on --turns 0,1,2,3,4,5
+//   [--drawn smoothoff|still2|still4]  how the frames of the word ON are drawn (decision (700), point 6): with the
+//                         one-sample smoothing off (the address's smooth=off), or as a still of 2 or of 4 samples.
+//                         The frames of the word off stay as ever: one sample, smoothed. Given with no --word, the
+//                         two sides have the same words (look=all) and differ in the drawing alone: a resting
+//                         page against a turning one, read by the same rules
 //   [--dir DIR]           where the frames, their records and the list go (out/work/look/states)
 //   [--plan]              prints the frames and stops: no browser
 //   [--no-read]           draws and does not read
@@ -95,7 +100,14 @@ if (!state) {
   console.error(`look-states: --state is one of ${Object.keys(STATES).join(', ')}`);
   process.exit(1);
 }
-const word = arg('word', 'nearlamp');
+const DRAWN = { smoothoff: { says: 'one sample, the smoothing off', query: '&smooth=off', samples: null }, still2: { says: 'a still of 2 samples', query: '', samples: 2 }, still4: { says: 'a still of 4 samples', query: '', samples: 4 } };
+const drawnName = arg('drawn', null);
+const drawn = drawnName === null ? null : DRAWN[drawnName];
+if (drawn === undefined) {
+  console.error(`look-states: --drawn is one of ${Object.keys(DRAWN).join(', ')}`);
+  process.exit(1);
+}
+const word = arg('word', drawn ? null : 'nearlamp');
 const which = arg('words', 'both');
 if (!['both', 'off', 'on'].includes(which)) {
   console.error('look-states: --words is both, off or on');
@@ -109,7 +121,9 @@ if (!turns.length || !turns.every((k) => Number.isInteger(k))) {
 const here = fileURLToPath(import.meta.url);
 const root = resolve(here, '..', '..');
 const dir = resolve(arg('dir', join(root, 'out', 'work', 'look', 'states')));
-const looks = { off: 'all', on: `all,${word}` };
+const looks = { off: 'all', on: word === null ? 'all' : `all,${word}` };
+/** What the list and the lines say of the two sides: the words, and how the word ON is drawn where that is told. */
+const told = { word: word ?? `none (${drawn.says})`, looks: { off: looks.off, on: drawn ? `${looks.on}; ${drawn.says}` : looks.on } };
 
 /** The frames of the state, in the order they are drawn: view by view, turn by turn, off then on. */
 function frames() {
@@ -119,7 +133,7 @@ function frames() {
     for (const k of v.turns ?? turns) {
       for (const w of ['off', 'on']) {
         if (which !== 'both' && which !== w) continue;
-        list.push({ stem, k, w, look: looks[w], view: v, png: join(dir, `${stem}-${w}-${k}.png`), log: join(dir, `${stem}-${w}-${k}.log`) });
+        list.push({ stem, k, w, look: looks[w], drawn: w === 'on' ? drawn : null, view: v, png: join(dir, `${stem}-${w}-${k}.png`), log: join(dir, `${stem}-${w}-${k}.log`) });
       }
     }
   }
@@ -132,8 +146,8 @@ function writeList() {
   const list = {
     state: stateName,
     says: state.says,
-    word,
-    looks,
+    word: told.word,
+    looks: told.looks,
     views: state.views.map((v) => ({
       stem: `${stateName}${v.id ? '-' + v.id : ''}`,
       window: v.window,
@@ -152,10 +166,10 @@ function writeList() {
 /** One frame: a page of its own, drawn as tools/still.mjs draws a still for a window, with the level set by name. */
 async function draw(f, openCapture, savePng) {
   const v = f.view;
-  const cap = await openCapture({ query: `format=preview&scene=blockout&look=${encodeURIComponent(f.look)}` });
+  const cap = await openCapture({ query: `format=preview&scene=blockout&look=${encodeURIComponent(f.look)}${f.drawn?.query ?? ''}` });
   try {
     const win = { width: v.window[0], height: v.window[1], ratio: v.ratio };
-    const result = await cap.page.evaluate(async ({ win, design, show, level }) => {
+    const result = await cap.page.evaluate(async ({ win, design, show, level, samples }) => {
       window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
       window.__CTB.setWindow({ width: win.width, height: win.height });
       window.__CTB.setDiagnostic('final');
@@ -163,8 +177,8 @@ async function draw(f, openCapture, savePng) {
       window.__CTB.setDesign({ ...window.__CTB.info().design, ...design });
       window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), ...show });
       window.__CTB.setLevel(level);
-      return window.__CTB.still({ tier: 'look', time: 0 });
-    }, { win, design: v.design, show: { lightsOut: v.lightsOut, turn: f.k / 10, ...(v.closer === undefined ? {} : { closer: v.closer }) }, level: v.level });
+      return window.__CTB.still({ tier: 'look', time: 0, ...(samples === null ? {} : { samples }) });
+    }, { samples: f.drawn?.samples ?? null, win, design: v.design, show: { lightsOut: v.lightsOut, turn: f.k / 10, ...(v.closer === undefined ? {} : { closer: v.closer }) }, level: v.level });
     await savePng(cap.page, f.png);
     const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { standins: i.standins, counts: i.counts, shown: i.view, window: i.window, level: i.level }; });
     writeFileSync(f.log, JSON.stringify({ out: f.png, look: f.look, ...result, ...counts, errors: cap.errors }, null, 1) + '\n');
@@ -219,8 +233,8 @@ if (has('sitting')) {
   await sitting();
 } else {
   const plan = frames();
-  console.log(`look-states: ${stateName} (${state.says}), the word ${word}: ${plan.length} frames to ${dir}`);
-  for (const f of plan) console.log(`  ${f.stem}-${f.w}-${f.k}: look=${f.look} | ${f.view.window.join('x')} at ratio ${f.view.ratio}, ${f.view.level} | ${f.view.bulbs} | turn ${f.k / 10} deg${existsSync(f.png) && existsSync(f.log) ? ' | stands already' : ''}`);
+  console.log(`look-states: ${stateName} (${state.says}), the word ${told.word}: ${plan.length} frames to ${dir}`);
+  for (const f of plan) console.log(`  ${f.stem}-${f.w}-${f.k}: look=${f.look}${f.drawn ? ' | ' + f.drawn.says : ''} | ${f.view.window.join('x')} at ratio ${f.view.ratio}, ${f.view.level} | ${f.view.bulbs} | turn ${f.k / 10} deg${existsSync(f.png) && existsSync(f.log) ? ' | stands already' : ''}`);
   if (has('plan')) process.exit(0);
   writeList();
   const lock = process.env.CTB_BROWSER_LOCK ?? '/tmp/ctb-browser.lock';

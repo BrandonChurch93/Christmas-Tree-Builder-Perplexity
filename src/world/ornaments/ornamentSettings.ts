@@ -157,11 +157,17 @@ export const ornamentSettings = {
    * crease: the share of a lobe's half width, from its crest, that is a plain round; past it the lobe turns over
    * into the crease, so the crease is a soft line and not a cut.
    * fine: a lobe narrower than the first number of pixels is drawn smooth, one wider than the second in full.
+   * ends: left out, and the lobes run to the very top and foot, as they are drawn today. Given, as the quilting's:
+   * toward cap and foot the lobes run out into plain glass between these two heights (shares of the radius from
+   * the middle). Why it is here: a lobe's flank leans as steeply under the cap as at the waist (by these numbers
+   * 0.035 * 2 * 20 / pi = 0.446 at every height, 24 degrees), which is the REASONED cause of the dark green streak
+   * the ribbed gold ball shows under its cap. No number is set: none has been seen in a picture, and which two
+   * heights O2's ball has is NOT KNOWN.
    * How it is made: the ball's own corners are drawn in by the lobe where the level has enough of them (the near
    * level: 60 round, three to a lobe), and every pixel reads the lobe's own slope for the way it faces. It costs
    * no triangle.
    */
-  ribs: { designs: ['Ribbed'] as readonly string[], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] as const },
+  ribs: { designs: ['Ribbed'] as readonly string[], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] as const, ends: undefined as readonly [number, number] | undefined },
   /**
    * The quilting of the design Quilted, read off O2's quilted ball (REASONED): diamonds that stand on their
    * points, row over row round the ball, each a low pyramid of four flat faces with its point in its middle and
@@ -809,6 +815,33 @@ export const ornamentSettings = {
    * frame takes no face; lowSize: a face's width in pixels of the shared picture at those levels. A film frame and
    * a still are not of the live app: they keep `size` and their six faces a frame at every level.
    */
+  /**
+   * The film's glints (the look's `fx.glints`, src/film/looks.ts GLINTS): a small four-rayed flash that comes and
+   * goes on each real ball as the lens or the tree turns, as the approved draft draws it
+   * (references/drafts/film-draft-02/src/film.js 236 to 240, fx.js 9 to 34). WRITTEN, NOT DRAWN: every number
+   * below is the draft's, read off its text, and none has been seen in a picture of the built film.
+   * on: off. While it is off nothing of it is built and no picture moves (./glints.ts, ./build.ts).
+   * phase, turn, rate, spread: what the flash's wave is made of: the ball's own place in it, the lens's turn round
+   * the tree, the seconds, the ball's own offset. sharp: the wave's power; floor: under it no flash.
+   * at: where the flash stands on the ball, in radii right of and above its middle.
+   * reach: the rays' length as a share of the frame's height, at rest and what a full flash adds (5 and 11 of the
+   * draft's 540 px). scale: that length times the pixels a metre takes at the ball in a frame 540 high over
+   * `one`, held between `least` and `most`. ray: the rays' lean in radians and their width as a share of their length.
+   * colour, alpha: the flash's light. faces: a ball that faces the lens by less than `from` has none; `gain` times
+   * that facing, at most 1, is its share. dark: the share of a flash kept with the tree's bulbs out.
+   */
+  glints: {
+    on: false as boolean,
+    phase: 3, turn: 11, rate: 1.1, spread: 20, sharp: 16, floor: 0.04,
+    at: [-0.32, 0.36] as const,
+    reach: [5 / 540, 11 / 540] as const,
+    scale: { one: 190, least: 0.7, most: 2.2 },
+    ray: { lean: 0.2, wide: 0.075 },
+    colour: [1, 0.96, 0.88] as Rgb,
+    alpha: 0.85,
+    faces: { from: 0.12, gain: 2.5 },
+    dark: 0.35,
+  },
   picture: { size: 256, ownSize: 512, ownFrom: 150, at: 0.45, near: 0.012, far: 30, every: 0.25, ownAt: ['high', 'medium'] as readonly string[], onceAt: ['low'] as readonly string[], lowSize: 128 },
   /**
    * The balls' gleam (decision (367), point 4; the word -ballgleam takes it off), read off S1e's balls beside ours

@@ -11,6 +11,7 @@ import { hangPoint, reachAt, TWIG_FLOATS, type GrownTree } from '../tree/grow';
 import { buildRealBalls, capWidth, glassHalf, hookRise, isDrop, isQuilted, isRibbed, type BallStats, type Crown, type PlacedBall } from './balls';
 import type { DoorCatalogue } from './door';
 import { keeper } from './kept';
+import { buildGlints } from './glints';
 import { ornamentSettings, realOrnamentsOn } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { buildStandInOrnaments, ORNAMENT_HOOK, ornamentCentre, ornamentWidth, type OrnamentSpec, type StandInOrnaments } from './standin';
@@ -25,6 +26,8 @@ export interface OrnamentAsk extends OrnamentSpec {
 export interface BuiltOrnaments extends StandInOrnaments {
   /** The scene's clock. */
   setTime(seconds: number): void;
+  /** The film's glints for this frame: their strength, the film's seconds, the share of the tree's bulbs that burn. Does nothing while ornamentSettings.glints.on is off (./glints.ts). */
+  setGlints(strength: number, time: number, lit: number): void;
   /** True for a film frame or a still, false for a frame of the live app (./balls.ts). */
   setWhole(on: boolean): void;
   /** The quality level the live app draws at. */
@@ -236,14 +239,18 @@ function warmPlain(tree: GrownTree, like: OrnamentSpec | undefined): WarmPlain |
  * balls in a real finish are drawn real, each where its stand-in hung, and the rest keep their stand-ins.
  */
 export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[], space: RoomSpace): BuiltOrnaments {
-  if (!realOrnamentsOn()) return Object.assign(standInKept(tree, ornaments), { setTime() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setPictureRoom() {}, setSpace() {}, stale() {}, stats: null, firstDrawn: null });
+  if (!realOrnamentsOn()) return Object.assign(standInKept(tree, ornaments), { setTime() {}, setGlints() {}, setWhole() {}, setQuality() {}, setOwnFaces() {}, setBulbs() {}, setPictureRoom() {}, setSpace() {}, stale() {}, stats: null, firstDrawn: null });
   const hung = ornaments.filter((o) => Number.isInteger(o.at) && o.at >= 0 && o.at < tree.hangCount);
   const standIn = standInKept(tree, hung.filter((o) => !isReal(o)));
-  const real = buildRealBalls(hung.filter(isReal).map((o) => placeBall(tree, o)), { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space, pool: poolOf(tree) });
+  const placed = hung.filter(isReal).map((o) => placeBall(tree, o));
+  const real = buildRealBalls(placed, { crown: crownOf(tree), pictureAt: [0, tree.height * ornamentSettings.picture.at, 0], space, pool: poolOf(tree) });
   const group = new THREE.Group();
   group.name = 'ornaments';
   group.userData = { part: 'ornaments' };
   group.add(standIn.group, real.group);
+  // The film's glints: built only while their setting is on (./glints.ts). Off, nothing is added here.
+  const glints = ornamentSettings.glints.on && placed.length > 0 ? buildGlints(placed) : null;
+  if (glints) group.add(glints.group);
   const warm = standIn.count === 0 ? warmPlain(tree, hung[0]) : null;
   if (warm) group.add(warm.group);
   return {
@@ -259,6 +266,9 @@ export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[
       warm?.frame();
       real.setTime(seconds);
     },
+    setGlints(strength, time, lit) {
+      glints?.set(strength, time, lit);
+    },
     setWhole: real.setWhole,
     setQuality: real.setQuality,
     setOwnFaces: real.setOwnFaces,
@@ -270,6 +280,7 @@ export function buildOrnaments(tree: GrownTree, ornaments: readonly OrnamentAsk[
     firstDrawn: real.firstDrawn,
     dispose() {
       warm?.dispose();
+      glints?.dispose();
       standIn.dispose();
       real.dispose();
     },
