@@ -205,7 +205,7 @@ async function run() {
   while (left.length) {
     const words = [self, ...holdWords({ shot: code, frames: left, every, cap, tier, format, look, factOf }), ...leadWords(rule)];
     const t0 = Date.now();
-    const r = lock ? spawnSync('flock', ['-w', wait, lock, 'node', ...words], { cwd: root, stdio: 'inherit' }) : spawnSync('node', words, { cwd: root, stdio: 'inherit' });
+    const r = lock ? spawnSync('flock', ['-o', '-w', wait, lock, 'node', ...words], { cwd: root, stdio: 'inherit' }) : spawnSync('node', words, { cwd: root, stdio: 'inherit' });
     holds += 1;
     const next = leftOf();
     const got = left.length - next.length;

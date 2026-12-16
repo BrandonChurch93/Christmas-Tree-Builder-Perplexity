@@ -79,7 +79,7 @@ if (sitting) {
 /** One sitting run as a process of its own under the lock; its record, or the reason there is none. */
 function sit(a, b, name) {
   const own = [process.execPath, join(root, 'tools', 'film-loop.mjs'), '--sitting', `${a},${b},${name}`, '--tier', tier, '--format', format, ...(theme ? ['--theme', theme] : [])];
-  const command = lock ? ['flock', '-w', wait, lock, ...own] : own;
+  const command = lock ? ['flock', '-o', '-w', wait, lock, ...own] : own;
   const began = Date.now();
   const done = spawnSync(command[0], command.slice(1), { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (done.status !== 0) fail(`the sitting of frames ${a} to ${b} ended with ${done.status ?? done.signal}: ${(done.stderr || '').trim().split('\n').slice(-2).join(' ') || 'the lock was not had in time'}`);

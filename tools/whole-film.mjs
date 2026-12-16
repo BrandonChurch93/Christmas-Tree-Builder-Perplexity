@@ -80,7 +80,7 @@ for (const s of shots) {
   }
   if (sheetOnly) { const before = join(dir, `animatic-${pad(s.from)}-${pad(s.to)}.mp4`); (existsSync(before) ? done : failed).push({ ...s, file: before }); continue; }
   // One hold of the lock for one shot.
-  const r = spawnSync('flock', ['-w', '1500', LOCK, 'node', join(root, 'tools', 'animatic.mjs'), ...animaticWords({ from: s.from, to: s.to, tier, format, look })], { cwd: root, encoding: 'utf8' });
+  const r = spawnSync('flock', ['-o', '-w', '1500', LOCK, 'node', join(root, 'tools', 'animatic.mjs'), ...animaticWords({ from: s.from, to: s.to, tier, format, look })], { cwd: root, encoding: 'utf8' });
   const file = join(dir, `animatic-${pad(s.from)}-${pad(s.to)}.mp4`);
   const ok = r.status === 0 && existsSync(file);
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${s.code} frames ${s.from} to ${s.to} in ${((Date.now() - t0) / 1000).toFixed(0)} s${ok ? '' : `: ${(r.stderr || r.stdout || '').trim().split('\n').slice(-2).join(' | ')}`}`);

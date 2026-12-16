@@ -45,4 +45,21 @@ describe('the pins of the film', () => {
     expect(tool).toContain("'flock'");
     expect(tool).toContain('process.exit(differ === 0 && failed === 0 ? 0 : 1)');
   });
+
+  it("take the lock with its file closed before the command runs, as every lock line of the film's tools does", () => {
+    // flock -o (the order of Dec 16, 7:53 AM MT): a browser left behind by a job that died does not hold the lock
+    // for the next job. Each of the film's tools that takes the lock by itself asks for it so.
+    const lines: Record<string, string> = {
+      'film-pins.mjs': "['flock', '-o', '-w', wait, lock, ...still]",
+      'film-loop.mjs': "['flock', '-o', '-w', wait, lock, ...own]",
+      'shot-part.mjs': "spawnSync('flock', ['-o', '-w', wait, lock, 'node', ...words]",
+      'whole-film.mjs': "spawnSync('flock', ['-o', '-w', '1500', LOCK, 'node',",
+    };
+    for (const [name, line] of Object.entries(lines)) {
+      const text = readFileSync(new URL(`../tools/${name}`, import.meta.url), 'utf8');
+      expect(text, name).toContain(line);
+      // No lock line of the tool is left without it.
+      expect(text.match(/'flock', (?!\['-o'|'-o')/g), name).toBeNull();
+    }
+  });
 });
