@@ -7,7 +7,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { ALUMINUM_SWAP, AURA, FADES, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, FOIL_MACRO, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STOVE, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, WHEEL, WIPE, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, WHEEL_AMB, SILVER, BULB_POP, SWAP, filmLookAt } from '../src/film/looks';
+import { ALUMINUM_SWAP, AURA, FADES, BOOST, BREATH, BURST, DUST, FIRE_FLARE, FLASHES, BALL_GLINT, BULB_STAR, GLINTS, HAZE, HEADS, LEAKS, GLOW, RISER, SHAFTS, SNOW_SPARKLE, SPILL, STREAK, LAMPS_DOWN, POPS, STAR_LATER, STAR_PULSE, STAR_RAYS, STUDIO_WIDE, SWEEP, FIRE, S12_TWINKLE, TWINKLE, SPARK, WAVE, HALO, ORN_DIM, BULB_POP, SWAP, filmLookAt } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
 const config = raw as unknown as Config;
@@ -1188,7 +1188,6 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       const at = (f: number): number => lookAt(f).lift;
       const s03 = shot('S03');
       const s11 = shot('S11');
-      const s18 = shot('S18');
       // S03: nothing while the chase climbs, 0.9 on the frame every bulb is on (the second cue).
       for (let f = s03.startFrame; f < s03.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0);
       expect(at(s03.cues[1]!.frame)).toBeCloseTo(0.9, 12);
@@ -1569,7 +1568,6 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       const s03 = shot('S03');
       const s10 = shot('S10');
       const s12 = shot('S12');
-      const s18 = shot('S18');
       // S03: none until the sparkle pass on the third cue, 1.4 at the most.
       for (let f = s03.startFrame; f <= s03.cues[2]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0);
       expect(Math.max(...Array.from({ length: s03.frames }, (_, n) => at(s03.startFrame + n)))).toBeCloseTo(1.4, 12);
@@ -1899,14 +1897,6 @@ describe('every name of the draft\'s state has its line in the cue list', () => 
 });
 
 describe('a new colour climbing over the old one', () => {
-  const s13 = shot('S13');
-  const themeColour = (id: string | null): string => config.catalogue.themes.find((t) => t.id === id)!.colour;
-  /** How far up the string the new colour stands: the top of the first strand of two, the whole of one in the new colour, nothing of one in the old. */
-  const lineOf = (f: number, old: string): number => {
-    const strands = lookAt(f).strands;
-    if (strands.length === 2) return strands[0]!.to;
-    return strands[0]!.colour === old ? 0 : 1;
-  };
 
   it('has the approved draft\'s own numbers for the themes of S13, read from its source', () => {
     expect(draftCase('S13')).toContain(`st.swap = i === 0 ? ${SWAP.over} : ${SWAP.over} * clamp(k / ${SWAP.s13})`);
@@ -1974,7 +1964,6 @@ describe('the strand as it is lit', () => {
   const s03 = shot('S03');
   const s05 = shot('S05');
   const s10 = shot('S10');
-  const s14 = shot('S14');
   /** How far up the string the lit part runs, whatever its colours. */
   const top = (f: number): number => lookAt(f).strands.reduce((most, x) => Math.max(most, x.to), 0);
   /** The line between the new colour and the old one on a frame of a swap: 0 on a string all old, 1 on one all new. */

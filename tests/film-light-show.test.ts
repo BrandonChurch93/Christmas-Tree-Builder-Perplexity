@@ -8,7 +8,7 @@ import type { Config } from '../src/core/config';
 import { LIGHT_SHOW_SHOTS, type ShotsFile } from '../src/film/cut';
 import { MACRO_SUBJECTS, SHOW_HOME_IN, WHIP_BEATS, WHIP_SHOTS, placeInFilmFrame, whipFrames } from '../src/film/cameras';
 import { SHOT_STEPS } from '../src/film/interfaceCues';
-import { CHASE_CLIMB_CLOCK, FADE_SWELL_CLOCK, SHOW, filmLookAt, showCue } from '../src/film/looks';
+import { SHOW, filmLookAt, showCue } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 import { createFilmDriver, strandDesign } from '../src/scenes/filmDriver';
 
@@ -110,7 +110,7 @@ describe('the strand in the light show', () => {
       s.cues.forEach((c, i) => {
         const said = showCue(c.do, cat);
         const end = i + 1 < s.cues.length ? s.cues[i + 1]!.frame : s.endFrame;
-        const whole = said.motion === 'chase' ? CHASE_CLIMB_CLOCK : said.motion === 'fade' ? FADE_SWELL_CLOCK : null;
+        const whole = said.motion === 'chase' ? SHOW.chaseClock : said.motion === 'fade' ? SHOW.fadeClock : null;
         for (let f = c.frame; f < end; f += 1) {
           const age = (f - c.frame) / fps;
           const clock = lookAt(f).lightClock;

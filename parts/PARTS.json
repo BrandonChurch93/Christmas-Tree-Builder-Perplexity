@@ -126,7 +126,7 @@
    "files": [
     "src/capture/api.ts"
    ],
-   "standInHash": "c73b89d4ffe25340677bc81ceb048af52d72c423bf1683eb40a68dd4f45141f8",
+   "standInHash": "d4c536f1503b7c4126040b436c8f195ab5a932be756a5241d7fc6c624852fac6",
    "note": "The blockout scene draws the film from its own cameras and answers place and pick; the test scene still uses the test move, and the interface is not drawn in the film."
   },
   {
@@ -1427,7 +1427,7 @@
     "src/film/cameras.ts",
     "src/scenes/walls.ts"
    ],
-   "standInHash": "da43feedba27c082271b396c1d78a70ca7632b0127d69e129b12f3572d4d6089",
+   "standInHash": "fbacb87a55d8adf35dc5771f396c87e0c14bee2c725ee0d1d4aa52b67b0dcc8c",
    "note": "The 21 cameras of the cut move on the stand-in scene around points of the tree, not around modelled twigs; a wall the lens stands behind is not drawn in that frame (src/scenes/walls.ts)."
   },
   {
@@ -1439,7 +1439,7 @@
    "files": [
     "src/film/looks.ts"
    ],
-   "standInHash": "38131a54533c9f73524a13428ac534ab6580c894386ee7bac3cb1bbb5cafff8d",
+   "standInHash": "94f6a0007bbbc18287a0a5fae70f0c01d2cbdb5da8ba64428d471a13672fb8d4",
    "note": "Each cue of the cut is read from the timeline and shown with the catalogue themes as they are; the garland appears whole. The flash is one sheet of light added to the picture in the scene, before the film's finish: the share the timeline gives of white for the photo and of the draft's warm white (255, 236, 200) for a cue, as much light as shows the draft's value on a black ground, so on a lit part of the picture it adds less than the draft does (src/scenes/blockout.ts, flashLight; tests/film-print.test.ts). Whether its last drawing stands in the scene or after the grade is settled with row 53's work in Phase 3; until then it stands in the scene, as here. The lights' clock in the film is the film's: the look's lightClock, a value at every frame, handed to the stand-in lights at the film's call (src/scenes/blockout.ts), so the Fade is at its brightest on frames 1770, 1830 and on the photo and the Chase's band climbs once a beat in S12; the app keeps its own clock (tests/film-lightclock.test.ts). Every cue with its value's name is listed in cut/LIGHT-CUES.md."
   },
   {
@@ -1451,7 +1451,7 @@
    "files": [
     "src/film/interfaceCues.ts"
    ],
-   "standInHash": "2a641b420597d199f5d5746f4b4e736cf2becb33eec5176b5ebe2d3f94fade44",
+   "standInHash": "008cff00f7052ad866b1e2dba90d96b8852473018a20183cf5c0b4b4d932c68a",
    "note": "The cues are read into what the interface shows at each frame; the interface is drawn over the film from that reading by src/ui/film.ts."
   },
   {

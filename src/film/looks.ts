@@ -960,10 +960,13 @@ export function fadeClock(timeline: Timeline, seconds: number): number {
  *  - `climb`: a new colour climbs the strand over the one before in this many seconds, 9 frames of the grid, S05's.
  *  - `chaseBeats`, `fadeBeats`: Chase runs the strand once and Fade breathes once in this many beats; `twinkle`:
  *    Twinkle runs at this many times the film's seconds, so that its sparkle reads in a wide.
+ *  - `chaseClock`, `fadeClock`: how many seconds of the lights' clock one run of the chase and one breath of the
+ *    fade take on the strand of the release, whose motions read (the look word `showmotion`: lookSettings.lights
+ *    .motionTrial, chase.seconds and fade.seconds, both 2). The two pairs must stay equal.
  *  - `standsAs`: the shot whose standing light the show's shots take (the tables of the approved draft): S12, the
  *    same tree whole in the same room, with its pulse of the bulbs on every beat.
  */
-export const SHOW = { lamps: 0.25, downSeconds: 0.25, upSeconds: 0.5, climb: 0.3, chaseBeats: 2, fadeBeats: 2, twinkle: 2, standsAs: 'S12' } as const;
+export const SHOW = { lamps: 0.25, downSeconds: 0.25, upSeconds: 0.5, climb: 0.3, chaseBeats: 2, fadeBeats: 2, chaseClock: 2, fadeClock: 2, twinkle: 2, standsAs: 'S12' } as const;
 
 /** What a cue of the light show asks of the strand. */
 export interface ShowCue {
@@ -1528,8 +1531,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
   if (LIGHT_SHOW_SHOTS.includes(shot.code) && cue) {
     const pace = showCue(cue.do, cat).pace;
     look.lightClock =
-      look.motion === 'chase' ? (CHASE_CLIMB_CLOCK * pace * age) / (SHOW.chaseBeats * beat)
-      : look.motion === 'fade' ? (FADE_SWELL_CLOCK * pace * age) / (SHOW.fadeBeats * beat)
+      look.motion === 'chase' ? (SHOW.chaseClock * pace * age) / (SHOW.chaseBeats * beat)
+      : look.motion === 'fade' ? (SHOW.fadeClock * pace * age) / (SHOW.fadeBeats * beat)
       : look.motion === 'twinkle' ? SHOW.twinkle * pace * filmNow
       : filmNow;
   }
