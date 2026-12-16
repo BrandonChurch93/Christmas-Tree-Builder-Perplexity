@@ -447,15 +447,17 @@ export const trimSettings = {
      * The trial of decision (773), point 3 (b), made only while its word is on (boxWarm above) and with the cure:
      * S1e's three boxes are not of one paper, its middle box is a warmer orange kraft beside two browner ones. So
      * ONE gift, the first that carries another (the wide box in the middle of the first view), wears the pair's
-     * paper warmer: `colour` is what its red, green and blue are multiplied by (the three weigh to 1.00 of the
+     * paper warmer: `colour` is what its red, green and blue are multiplied by (the three weigh to 0.99 of the
      * level, so the box is no brighter). The paper's text tells that gift by its own tone, to within `told`.
      * The weights by decision (781), point 3: the first (1.14, 0.97, 0.8) left the box's front face at the first
      * view at 113.2 74.1 38.0 where S1e's has 114.9 73.3 46.6: its blue too low. Three tries MEASURED on that
      * face: 1.10, 0.97, 1.0 gave 110.7 74.1 46.3; 1.15, 0.96, 1.0 gave 113.8 73.6 46.3; 1.20, 0.95, 1.0 gave
-     * 116.9 73.1 46.3. The three kept stand between them by a straight line, each channel alone.
+     * 116.9 73.1 46.3; and 1.17, 0.95, 1.01 gave 115.0 73.0 46.7, the number met. But by the lead's eye and the
+     * builder's on the sheet (decision (786), point 1) that box read rosy brown where S1e's is orange kraft, and
+     * the first weights read nearest it: the eye outranks the number here, and the first weights stand.
      * Where no gift carries another, none is warmer. No box and no triangle is moved by it.
      */
-    paperWarm: { colour: [1.17, 0.95, 1.01] as readonly [number, number, number], told: 0.00001 },
+    paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
