@@ -22,6 +22,13 @@
 // what it draws on a fir made new; on the live page the word stands in a frame of more than one sample alone, a
 // frame of one sample draws the fir as it rides; and the pair's word is this word with the near lamp's paint on
 // the thin make, only where and when the needles stand.
+//
+// The stop eased (decision (758), point 4), the look word `needlesease`. Held here: the word is a trial, off,
+// outside all; the share by the clock and a shoot's own number; that the rest's first frame draws the fir as it
+// rides, that the needles come in shoot by shoot and never go back, never more than the rest whole, and stand
+// whole after `ms`; that the pair's paint rises by the same share in a make of its own and the pair's own make is
+// drawn from there; that without the word the pair is drawn as it was, to the number; and that a kept frame takes
+// the needles whole at once, in the pair's own make, as without the word.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -29,16 +36,23 @@ import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { sampleShare } from '../src/core/samplePattern';
-import { buildFraserTwigs, needlesFarBody, needlesFarMost, needlesFarOn, thinStudyOf } from '../src/world/tree/fraser';
+import { pixelJitter } from '../src/core/sampler';
+import { buildFraserTwigs, easeLevels, LEVEL_CARD, LEVEL_THIN, needlesSort, needlesEaseClock, needlesEaseOn, needlesEaseRank, needlesEaseShare, needlesFarBody, needlesFarMost, needlesFarOn, thinStudyOf } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 import { makeTwig } from '../src/world/tree/twig';
 
 const F = lookSettings.fraser;
 const N = F.needlesFar;
 
+// The kept list as it stood before the pair and the eased stop joined it (decision (769), point 3). A fir is made
+// here with this list and the words a test names, so that each test says which of the needles' words it stands on.
+const BEFORE = LOOK_WITH_ALL.filter((word) => word !== 'needlespair' && word !== 'needlesease');
+const pageClock = needlesEaseClock.now;
 afterEach(() => {
   sampleShare.value = 0;
-  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'thinall', 'thinfront', 'needlesfar', 'needlespair', 'nearlamp'] as const) setLook(word, false);
+  needlesEaseClock.now = pageClock;
+  needlesSort.every = false;
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'thinall', 'thinfront', 'needlesfar', 'needlespair', 'needlesease', 'nearlamp'] as const) setLook(word, false);
 });
 
 interface Makes { full: number; mid: number; thin: number; card: number }
@@ -57,7 +71,7 @@ const count = (word: string, ...more: string[]): View => {
  * sample's; `move` a frame of one sample; `kept` a frame the capture marks, of one sample or two.
  */
 const harness = (words: readonly string[], rows = 2160) => {
-  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, ...words] as const) setLook(word as never, true);
+  for (const word of ['fraser', 'room', 'lights', ...BEFORE, ...words] as const) setLook(word as never, true);
   const tree = growTree('fraser', 7.5, config.seed);
   const built = buildFraserTwigs(tree, config.seed);
   built.mesh.updateMatrixWorld(true);
@@ -65,7 +79,15 @@ const harness = (words: readonly string[], rows = 2160) => {
   let needled = 0;
   let cards = 0;
   let drawn: string[] = [];
+  // Each shoot drawn with its make: the make's own words, a colon, the shoot's number in the list.
+  let listed: string[] = [];
   let lamped = 0;
+  // The eased stop's own make of the paint: the shoots drawn in it and the share it was told.
+  let easedShoots = 0;
+  let easedShare: number | null = null;
+  // The makes of the paint drawn with no shoot (the makes a rest alone draws, made at the opening: decision (769),
+  // point 3a), since the fir was made. The renderer draws nothing and counts nothing for such a draw.
+  const premade: string[] = [];
   const renderer = {
     info,
     getRenderTarget: () => null,
@@ -74,14 +96,26 @@ const harness = (words: readonly string[], rows = 2160) => {
     getContextAttributes: () => ({ antialias: false }),
     render: () => undefined,
     renderBufferDirect: (_c: unknown, _s: unknown, geometry: THREE.InstancedBufferGeometry, material: THREE.ShaderMaterial) => {
+      if (geometry.instanceCount === 0) {
+        premade.push(Object.keys(material.defines ?? {}).join('+'));
+        return;
+      }
       if (material.defines?.CARD !== undefined) cards += geometry.instanceCount;
       else needled += geometry.instanceCount;
       if (material.defines?.NEARLAMP !== undefined) lamped += geometry.instanceCount;
+      if (material.defines?.NEAR_EASE !== undefined) {
+        easedShoots += geometry.instanceCount;
+        easedShare = (material.uniforms.uNearEase as { value: number }).value;
+      }
       // What is drawn, to the number: the shoots of the list, each row's numbers, and how far the corners go.
       // (One number a shoot; what lies in the list past the count is an older frame's and is not drawn.)
       const list = (material.uniforms.tList!.value as THREE.DataTexture).image.data as Float32Array;
       let sum = 0;
-      for (let i = 0; i < geometry.instanceCount; i += 1) sum = (sum * 31 + Math.round(list[i]! * 4096)) % 2147483647;
+      const make = `${geometry.drawRange.count}/${Object.keys(material.defines ?? {}).join('+')}`;
+      for (let i = 0; i < geometry.instanceCount; i += 1) {
+        sum = (sum * 31 + Math.round(list[i]! * 4096)) % 2147483647;
+        listed.push(`${make}:${list[i]}`);
+      }
       drawn.push(`${geometry.instanceCount}:${geometry.drawRange.count}:${sum}:${Object.keys(material.defines ?? {}).join('+')}`);
     },
   } as unknown as THREE.WebGLRenderer;
@@ -105,7 +139,10 @@ const harness = (words: readonly string[], rows = 2160) => {
     needled = 0;
     cards = 0;
     lamped = 0;
+    easedShoots = 0;
+    easedShare = null;
     drawn = [];
+    listed = [];
     built.mesh.onBeforeRender(renderer, scene, camera, built.mesh.geometry, built.mesh.material as THREE.Material, null as never);
     if (counted !== null) {
       info.render.triangles = counted;
@@ -151,10 +188,13 @@ const harness = (words: readonly string[], rows = 2160) => {
     },
     all: (): number => firstAll,
     drawn: (): string => drawn.join(' '),
+    listed: (): string[] => listed,
     lamped: (): number => lamped,
+    eased: (): { shoots: number; share: number | null } => ({ shoots: easedShoots, share: easedShare }),
     rides,
     before: (): number => before,
     ended: (): number => ended,
+    premade: (): string[] => premade.slice(),
     dispose: (): void => built.dispose(),
   };
 };
@@ -432,7 +472,7 @@ describe('the body by the pixel of the word needlesfar (decision (730), point 3 
   it('the drawing takes the rule on the thin make with this word\'s body alone, and reckons as the page does', () => {
     interface Drawn { define: boolean; told: THREE.Vector4 | undefined; corners: boolean }
     const drawnOf = (words: readonly string[]): Drawn[] => {
-      for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, ...words] as const) setLook(word as never, true);
+      for (const word of ['fraser', 'room', 'lights', ...BEFORE, ...words] as const) setLook(word as never, true);
       const built = buildFraserTwigs(growTree('fraser', 7.5, config.seed), config.seed);
       built.mesh.updateMatrixWorld(true);
       const out: Drawn[] = [];
@@ -478,14 +518,19 @@ describe('the body by the pixel of the word needlesfar (decision (730), point 3 
 });
 
 describe('the cap by hand, the rest and the pair of the word needlesfar (decision (747), points 2 to 4)', () => {
-  it('the pair\'s word is a trial word that is off and stands outside the word all', () => {
+  it('the pair\'s word is a trial word that is off by itself and the thirty-first under the word all (decision (769), point 3)', () => {
     expect(LOOK_TRIALS).toContain('needlespair');
     expect(LOOK_KEPT).not.toContain('needlespair');
-    expect(LOOK_WITH_ALL).not.toContain('needlespair');
-    lookFromAddress('?look=all');
     expect(lookOn('needlespair')).toBe(false);
-    lookFromAddress('?look=all,needlespair');
+    expect(LOOK_WITH_ALL.indexOf('needlespair')).toBe(30);
+    // The words it is made of stay outside the word all: the pair alone is kept.
+    expect(LOOK_WITH_ALL).not.toContain('needlesfar');
+    expect(LOOK_WITH_ALL).not.toContain('nearlamp');
+    lookFromAddress('?look=all');
     expect([lookOn('needlespair'), lookOn('needlesfar'), lookOn('nearlamp')]).toEqual([true, false, false]);
+    setLook('needlespair', false);
+    lookFromAddress('?look=all,-needlespair');
+    expect(lookOn('needlespair')).toBe(false);
   });
 
   it('a kept frame after any frame draws what it draws on a fir made new, and neither reads the count nor leaves one', () => {
@@ -586,4 +631,437 @@ describe('the cap by hand, the rest and the pair of the word needlesfar (decisio
     const fir = readFileSync(new URL('../src/world/tree/fraser.ts', import.meta.url), 'utf8');
     expect(fir).toContain("farFrame = scene.userData.frameKept === true ? 'kept' : farMany ? 'rest' : 'move';\n        scene.userData.frameKept = false;");
   });
+});
+
+describe('the stop eased, behind the word needlesease', () => {
+  const E = F.needlesEase;
+  const WHOLE = FIRST + 2 * N.most * EXTRA;
+
+  it('is a trial word that is off by itself and the thirty-second under the word all, and stands only with the needles\' word (decisions (758), point 4, and (769), point 3)', () => {
+    expect(LOOK_TRIALS).toContain('needlesease');
+    expect(LOOK_KEPT).not.toContain('needlesease');
+    expect(LOOK_WITH_ALL.indexOf('needlesease')).toBe(31);
+    expect(lookOn('needlesease')).toBe(false);
+    lookFromAddress('?look=all');
+    expect([lookOn('needlesease'), needlesEaseOn(), lookOn('needlespair')]).toEqual([true, true, true]);
+    for (const word of ['needlespair', 'needlesease'] as const) setLook(word, false);
+    // The stop's word without the needles' word acts on nothing.
+    lookFromAddress('?look=all,-needlespair');
+    expect([lookOn('needlesease'), needlesEaseOn()]).toEqual([true, false]);
+    for (const word of ['needlespair', 'needlesease'] as const) setLook(word, false);
+    lookFromAddress('?look=all,-needlesease');
+    expect([lookOn('needlesease'), needlesEaseOn(), lookOn('needlespair')]).toEqual([false, false, true]);
+    for (const word of ['needlespair', 'needlesease'] as const) setLook(word, false);
+    lookFromAddress('?look=all,needlesfar,needlesease');
+    expect(needlesEaseOn()).toBe(true);
+    lookFromAddress('');
+    expect(E).toEqual({ ms: 250 });
+  });
+
+  it('the share goes by the clock from 0 to 1 over `ms`; a shoot\'s own number is fixed and scattered; only a far card waits', () => {
+    expect(needlesEaseShare(0)).toBe(0);
+    expect(needlesEaseShare(-5)).toBe(0);
+    expect(needlesEaseShare(E.ms / 2)).toBe(0.5);
+    expect(needlesEaseShare(E.ms)).toBe(1);
+    expect(needlesEaseShare(E.ms * 40)).toBe(1);
+    expect(needlesEaseShare(10, 0)).toBe(1);
+    let sum = 0;
+    const tenths = new Array<number>(10).fill(0);
+    for (let i = 0; i < 20000; i += 1) {
+      const r = needlesEaseRank(i);
+      expect(r).toBeGreaterThanOrEqual(0);
+      expect(r).toBeLessThan(1);
+      expect(needlesEaseRank(i)).toBe(r);
+      sum += r;
+      tenths[Math.floor(r * 10)]! += 1;
+    }
+    expect(sum / 20000).toBeGreaterThan(0.49);
+    expect(sum / 20000).toBeLessThan(0.51);
+    for (const n of tenths) expect(Math.abs(n - 2000)).toBeLessThan(200);
+    // Neighbours in the list do not come in together: of the first thousand, about half are under a half.
+    let under = 0;
+    for (let i = 0; i < 1000; i += 1) if (needlesEaseRank(i) < 0.5) under += 1;
+    expect(Math.abs(under - 500)).toBeLessThan(60);
+    // The lists, in the fir's own numbers: 0 full, 1 lighter, 2 a far card, 3 thin, 4 none.
+    expect([LEVEL_CARD, LEVEL_THIN]).toEqual([2, 3]);
+    const whole = Uint8Array.from([3, 3, 3, 3, 0, 1, 2, 3, 4, 3]);
+    const rides = Uint8Array.from([2, 2, 3, 2, 0, 1, 2, 2, 4, 3]);
+    const none = whole.slice();
+    expect(easeLevels(none, rides, 10, 1)).toBe(0);
+    expect(Array.from(none)).toEqual(Array.from(whole));
+    const all = whole.slice();
+    expect(easeLevels(all, rides, 10, 0)).toBe(4);
+    expect(Array.from(all)).toEqual(Array.from(rides));
+    const half = whole.slice();
+    const waits = [0, 1, 3, 7].filter((i) => needlesEaseRank(i) >= 0.5);
+    expect(easeLevels(half, rides, 10, 0.5)).toBe(waits.length);
+    for (const i of [0, 1, 3, 7]) expect(half[i]).toBe(waits.includes(i) ? LEVEL_CARD : LEVEL_THIN);
+    // Past the count nothing is read.
+    const short = whole.slice();
+    expect(easeLevels(short, rides, 2, 0)).toBe(2);
+    expect(Array.from(short.subarray(2))).toEqual(Array.from(whole.subarray(2)));
+  });
+
+  it('the needles come in shoot by shoot over `ms`, never go back, are never more than the rest whole, and the pair\'s paint rises by the same share', () => {
+    // The pair without the word: what a move, the rest's frames and a kept frame draw, to the number.
+    const plain = harness(['needlespair']);
+    let moving = '';
+    let whole = '';
+    let kept = '';
+    let rides = 0;
+    try {
+      rides = plain.rides();
+      plain.move(FIRST);
+      moving = plain.drawn();
+      expect(plain.rest(FIRST)).toEqual([rides, 2 * N.most]);
+      expect(plain.rest(WHOLE)).toEqual([2 * N.most, 2 * N.most]);
+      whole = plain.drawn();
+      expect(plain.eased()).toEqual({ shoots: 0, share: null });
+      expect(whole).not.toContain('NEAR_EASE');
+      plain.move(WHOLE);
+      plain.move(FIRST);
+      expect(plain.kept()).toBe(2 * N.kept);
+      kept = plain.drawn();
+    } finally {
+      plain.dispose();
+    }
+    let clock = 1000;
+    needlesEaseClock.now = () => clock;
+    const h = harness(['needlespair', 'needlesease']);
+    try {
+      // A moving frame: the fir as it rides, to the number, as without the word.
+      expect(h.move(FIRST)).toBe(rides);
+      expect(h.drawn()).toBe(moving);
+      // The rest's first frame: both samples the fir as it rides; the ease begins at its second, no shoot come in.
+      expect(h.rest(FIRST)).toEqual([rides, rides]);
+      expect(h.eased().share).toBe(0);
+      // The frames after it, by the clock: more shoots each, never fewer, never more than the rest whole.
+      let before = rides;
+      for (const ms of [25, 50, 100, 125, 200, 240]) {
+        clock = 1000 + ms;
+        const [a, b] = h.rest(FIRST + (before - rides) * EXTRA);
+        // A frame of several samples is one share.
+        expect(b).toBe(a);
+        expect(a).toBeGreaterThan(before);
+        expect(a).toBeLessThan(2 * N.most);
+        // About the share of the shoots that waited, by their own numbers.
+        expect(Math.abs((a - rides) / (2 * N.most - rides) - ms / E.ms)).toBeLessThan(0.04);
+        // The pair's paint by the same share, in the ease's own make, on every needled thin shoot.
+        expect(h.eased().share).toBe(ms / E.ms);
+        expect(h.eased().shoots).toBe(h.lamped());
+        expect(h.eased().shoots).toBeGreaterThan(0);
+        before = a;
+      }
+      // After `ms`: whole, in the pair's own make, to the number as without the word.
+      clock = 1000 + E.ms;
+      expect(h.rest(WHOLE)).toEqual([2 * N.most, 2 * N.most]);
+      expect(h.drawn()).toBe(whole);
+      expect(h.eased()).toEqual({ shoots: 0, share: null });
+      clock = 1000 + 90000;
+      expect(h.rest(WHOLE)).toEqual([2 * N.most, 2 * N.most]);
+      expect(h.drawn()).toBe(whole);
+      // A move ends it: the first moving frame carries the needles still (it reads the frame before), the next is
+      // the fir as it rides, and the rest after it begins again with no shoot come in.
+      expect(h.move(WHOLE)).toBe(2 * N.most);
+      expect(h.move(FIRST)).toBe(rides);
+      expect(h.drawn()).toBe(moving);
+      clock += 5;
+      expect(h.rest(FIRST)).toEqual([rides, rides]);
+      clock += E.ms / 2;
+      const [mid] = h.rest(FIRST);
+      expect(mid).toBeGreaterThan(rides);
+      expect(mid).toBeLessThan(2 * N.most);
+      // A kept frame in the middle of the ease: whole at once by its own cap, in the pair's own make, to the number
+      // as without the word; and it is told no share.
+      expect(h.kept()).toBe(2 * N.kept);
+      expect(h.drawn()).toBe(kept);
+      expect(h.eased()).toEqual({ shoots: 0, share: null });
+      expect(h.kept(2)).toBe(2 * N.kept);
+      expect(h.drawn()).toBe(kept);
+    } finally {
+      h.dispose();
+    }
+    // A kept frame on a fir made new with the word: the same, to the number.
+    const cold = harness(['needlespair', 'needlesease']);
+    try {
+      cold.move(FIRST);
+      expect(cold.kept()).toBe(2 * N.kept);
+      expect(cold.drawn()).toBe(kept);
+      expect(cold.eased()).toEqual({ shoots: 0, share: null });
+    } finally {
+      cold.dispose();
+    }
+  }, 240000);
+
+  it('with the needles\' word alone the shoots come in the same way and no paint is made for it; under the gate nothing is eased', () => {
+    let clock = 0;
+    needlesEaseClock.now = () => clock;
+    const h = harness(['needlesfar', 'needlesease']);
+    try {
+      const rides = h.rides();
+      expect(h.move(FIRST)).toBe(rides);
+      expect(h.rest(FIRST)).toEqual([rides, rides]);
+      clock = E.ms / 2;
+      const [a] = h.rest(FIRST);
+      expect(a).toBeGreaterThan(rides);
+      expect(a).toBeLessThan(2 * N.most);
+      expect(h.eased()).toEqual({ shoots: 0, share: null });
+      clock = E.ms;
+      expect(h.rest(WHOLE)).toEqual([2 * N.most, 2 * N.most]);
+    } finally {
+      h.dispose();
+    }
+    const low = harness(['needlespair', 'needlesease'], N.rows - 1);
+    try {
+      expect(low.move(FIRST)).toBe(low.rides());
+      const moving = low.drawn();
+      expect(low.rest(FIRST)).toEqual([low.rides(), low.rides()]);
+      expect(low.drawn()).toBe(moving);
+      expect(low.eased()).toEqual({ shoots: 0, share: null });
+    } finally {
+      low.dispose();
+    }
+  }, 240000);
+
+  it('the word alone, without the needles\' word, makes and draws nothing of its own', () => {
+    const plain = harness([]);
+    let moving = '';
+    let resting = '';
+    try {
+      plain.move(FIRST);
+      moving = plain.drawn();
+      plain.rest(FIRST);
+      resting = plain.drawn();
+    } finally {
+      plain.dispose();
+    }
+    const h = harness(['needlesease']);
+    try {
+      h.move(FIRST);
+      expect(h.drawn()).toBe(moving);
+      h.rest(FIRST);
+      expect(h.drawn()).toBe(resting);
+      expect(h.eased()).toEqual({ shoots: 0, share: null });
+    } finally {
+      h.dispose();
+    }
+  }, 240000);
+});
+
+describe('the sort once a resting frame (decision (769), point 2)', () => {
+  const SAMPLES = 4;
+  /** A resting frame of four samples, each a window moved by part of a dot as the renderer moves it: what each sample draws, to the number, and the sorts made. */
+  type Still = { drawn: string[]; listed: string[][]; sorts: number };
+  const still = (h: ReturnType<typeof harness>, counted: number, between?: (i: number) => void): Still => {
+    const from = needlesSort.made;
+    const drawn: string[] = [];
+    const listed: string[][] = [];
+    for (let i = 0; i < SAMPLES; i += 1) {
+      const [ox, oy] = pixelJitter(i, SAMPLES);
+      h.camera.setViewOffset(3840, 2160, ox, oy, 3840, 2160);
+      between?.(i);
+      h.sample(i / SAMPLES, counted);
+      drawn.push(h.drawn());
+      listed.push(h.listed());
+    }
+    h.camera.clearViewOffset();
+    return { drawn, listed, sorts: needlesSort.made - from };
+  };
+  /** The same still by both ways at the lens `z` metres off: sorted once, and at every sample. */
+  const both = (words: readonly string[], z: number): { once: Still; every: Still } => {
+    const run = (every: boolean) => {
+      needlesSort.every = every;
+      const h = harness(words);
+      try {
+        h.stand(z);
+        h.move(FIRST);
+        h.rest(FIRST);
+        return still(h, FIRST);
+      } finally {
+        h.dispose();
+        needlesSort.every = false;
+      }
+    };
+    return { once: run(false), every: run(true) };
+  };
+
+  /** The shoots two lists draw otherwise: in one alone, or in another make (such a shoot counts once). */
+  const otherwise = (a: readonly string[], b: readonly string[]): number => {
+    const shootOf = (e: string): string => e.slice(e.lastIndexOf(':') + 1);
+    const A = new Set(a);
+    const B = new Set(b);
+    const shoots = new Set<string>();
+    for (const e of A) if (!B.has(e)) shoots.add(shootOf(e));
+    for (const e of B) if (!A.has(e)) shoots.add(shootOf(e));
+    return shoots.size;
+  };
+
+  it('at the first view a still of the pair sorted once is the still sorted at every sample, to the number', () => {
+    const { once, every } = both(['needlespair'], 4.7);
+    // Sorted at every sample: each sample's shift moves the picture's edge, so each is sorted. Once: the first alone.
+    expect(every.sorts).toBe(SAMPLES);
+    expect(once.sorts).toBe(1);
+    for (let i = 0; i < SAMPLES; i += 1) expect(once.drawn[i], `sample ${i}`).toBe(every.drawn[i]);
+    // And what is drawn is not empty: the needles stand.
+    expect(once.listed[0]!.length).toBeGreaterThan(20000);
+  }, 240000);
+
+  it('where the fir crosses the picture\'s edge a few shoots of the thousands differ, and the first sample never', () => {
+    // The reason: the lists are cut by the picture's edge with a margin. A shoot on the margin's line, outside the
+    // picture, comes into the lists or leaves them by a sample's shift; under the cap it moves the cap's last shoot
+    // between needles and a far card. Sorted once, every sample draws what the first drew.
+    for (const z of [2.4, 1.5]) {
+      const { once, every } = both(['needlespair'], z);
+      expect(every.sorts, `z ${z}`).toBe(SAMPLES);
+      expect(once.sorts, `z ${z}`).toBe(1);
+      expect(once.drawn[0], `z ${z}`).toBe(every.drawn[0]);
+      const told: number[] = [];
+      for (let i = 0; i < SAMPLES; i += 1) {
+        expect(once.drawn[i], `z ${z} sample ${i}`).toBe(once.drawn[0]);
+        told.push(otherwise(once.listed[i]!, every.listed[i]!));
+      }
+      // Read on Dec 16: 0, 2, 2, 2 of 21,268 shoots at 2.4 m and 0, 3, 3, 0 of 17,263 at 1.5 m.
+      expect(told[0], `z ${z}`).toBe(0);
+      for (const n of told) expect(n, `z ${z}`).toBeLessThanOrEqual(4);
+      expect(once.listed[0]!.length, `z ${z}`).toBeGreaterThan(15000);
+    }
+  }, 240000);
+
+  it('with the ease the same: one share a frame, one sort a frame', () => {
+    let clock = 1000;
+    needlesEaseClock.now = () => clock;
+    const run = (every: boolean) => {
+      needlesSort.every = every;
+      clock = 1000;
+      const h = harness(['needlespair', 'needlesease']);
+      try {
+        h.move(FIRST);
+        h.rest(FIRST);
+        clock = 1100;
+        return still(h, FIRST);
+      } finally {
+        h.dispose();
+        needlesSort.every = false;
+      }
+    };
+    const once = run(false);
+    const every = run(true);
+    expect(every.sorts).toBe(SAMPLES);
+    expect(once.sorts).toBe(1);
+    for (let i = 0; i < SAMPLES; i += 1) expect(once.drawn[i]).toBe(every.drawn[i]);
+  }, 240000);
+
+  it('a lens that moves within the frame, and another picture drawn between two samples, are sorted as before', () => {
+    const h = harness(['needlespair']);
+    try {
+      h.move(FIRST);
+      h.rest(FIRST);
+      // A lens with an opening: the eye moves a hair at each sample.
+      const moved = still(h, FIRST, (i) => {
+        h.camera.position.set(0.0005 * i, 1.2, 4.7);
+        h.camera.updateMatrixWorld(true);
+      });
+      expect(moved.sorts).toBe(SAMPLES);
+      h.stand(4.7);
+      // A picture that is not the frame's own (a mirror's) between the second and the third sample: the third is sorted anew.
+      const mirrored = still(h, FIRST, (i) => {
+        if (i !== 2) return;
+        h.camera.userData.frameOwn = false;
+        h.sample(i / SAMPLES, null);
+        h.camera.userData.frameOwn = true;
+      });
+      // The first, the mirror's own (it draws the fir as it rides), and the third after it.
+      expect(mirrored.sorts).toBe(3);
+    } finally {
+      h.dispose();
+    }
+  }, 240000);
+
+  it('without the needles\' word, under the rows and in a kept frame every sample is sorted as before', () => {
+    const plain = harness([]);
+    try {
+      plain.move(FIRST);
+      plain.rest(FIRST);
+      expect(still(plain, FIRST).sorts).toBe(SAMPLES);
+    } finally {
+      plain.dispose();
+    }
+    const low = harness(['needlespair'], 1440);
+    try {
+      low.move(FIRST);
+      low.rest(FIRST);
+      expect(still(low, FIRST).sorts).toBe(SAMPLES);
+    } finally {
+      low.dispose();
+    }
+    const h = harness(['needlespair']);
+    try {
+      h.move(FIRST);
+      h.scene.userData.frameKept = true;
+      expect(still(h, FIRST).sorts).toBe(SAMPLES);
+    } finally {
+      h.dispose();
+    }
+  }, 240000);
+});
+
+describe('the makes a rest alone draws are made at the opening (decision (769), point 3a)', () => {
+  it('in the first own picture where the needles may stand each is drawn once with no shoot, and the frame is the fir as it rides', () => {
+    const h = harness(['needlespair', 'needlesease']);
+    try {
+      // A picture that is not the frame's own makes nothing.
+      h.camera.userData.frameOwn = false;
+      h.move(1);
+      expect(h.premade()).toEqual([]);
+      // The first own picture, a moving one: the pair's make and the eased stop's, with no shoot; the frame's
+      // shoots are the fir's as it rides.
+      h.camera.userData.frameOwn = true;
+      expect(h.move(FIRST)).toBe(h.rides());
+      const made = h.premade();
+      expect(made.length).toBeGreaterThan(0);
+      expect(made.length % 2).toBe(0);
+      for (const make of made) expect(make).toContain('NEARLAMP');
+      expect(made.filter((make) => make.includes('NEAR_EASE')).length).toBe(made.length / 2);
+      // Once: no frame after it makes them again, moving, at rest or kept.
+      h.move(FIRST);
+      h.rest(FIRST);
+      h.kept();
+      expect(h.premade()).toEqual(made);
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it('the pair alone makes its one make; under the rows and without the needles\' word nothing is made', () => {
+    const pair = harness(['needlespair']);
+    try {
+      pair.move(FIRST);
+      expect(pair.premade().length).toBeGreaterThan(0);
+      for (const make of pair.premade()) {
+        expect(make).toContain('NEARLAMP');
+        expect(make).not.toContain('NEAR_EASE');
+      }
+    } finally {
+      pair.dispose();
+    }
+    const low = harness(['needlespair', 'needlesease'], N.rows - 1);
+    try {
+      low.move(FIRST);
+      low.rest(FIRST);
+      expect(low.premade()).toEqual([]);
+    } finally {
+      low.dispose();
+    }
+    // (A harness sets words on and none off: the two are taken off by hand for the fir without them.)
+    setLook('needlespair', false);
+    setLook('needlesease', false);
+    const none = harness([]);
+    try {
+      none.move(FIRST);
+      none.rest(FIRST);
+      expect(none.premade()).toEqual([]);
+    } finally {
+      none.dispose();
+    }
+  }, 120000);
 });

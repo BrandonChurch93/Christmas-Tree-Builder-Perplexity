@@ -65,7 +65,7 @@ describe("a room's greens combed stand behind the word greencomb", () => {
   it('is a trial word that is off by itself, and the twenty-eighth under the word all (decision (682), point 3)', () => {
     expect(LOOK_TRIALS).toContain('greencomb');
     expect(LOOK_KEPT).not.toContain('greencomb');
-    expect(LOOK_WITH_ALL).toHaveLength(30);
+    expect(LOOK_WITH_ALL).toHaveLength(34);
     expect(LOOK_WITH_ALL[27]).toBe('greencomb');
     expect(lookOn('greencomb')).toBe(false);
     expect(greensCombed()).toBe(false);

@@ -364,6 +364,10 @@
       {
         "id": "chase",
         "name": "Chase"
+      },
+      {
+        "id": "sparkle",
+        "name": "Sparkle"
       }
     ],
     "ornamentFamilies": [

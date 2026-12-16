@@ -139,7 +139,7 @@ describe('the release list', () => {
     expect(cut.bulbs.map((b) => b.id)).toEqual(['micro']);
     expect(cut.lightColours.map((c) => c.id)).toEqual(['warm', 'cool', 'multi', 'candy', 'frost', 'custom']);
     expect([cut.lightAmount.min, cut.lightAmount.max]).toEqual([50, 800]);
-    expect(cut.lightMotions.map((m) => m.id)).toEqual(['steady', 'twinkle', 'fade', 'chase']);
+    expect(cut.lightMotions.map((m) => m.id)).toEqual(['steady', 'twinkle', 'fade', 'chase', 'sparkle']);
     expect(cut.ornamentFamilies.map((f) => [f.id, f.designs])).toEqual([['glass', ['Mercury', 'Matte', 'Ribbed', 'Quilted']], ['shaped', ['Teardrop']]]);
     expect(cut.finishes).toEqual(['Mirror', 'Satin', 'Glitter', 'Mercury']);
     expect(cut.colours).toEqual(whole.colours);
@@ -273,7 +273,7 @@ describe('door (a), the panels', () => {
     expect(controls(lights, 'lightColour')).toEqual(['warm', 'cool', 'multi', 'candy', 'frost']);
     expect(controls(lights, 'customLight').length).toBe(1);
     expect(controls(lights, 'lights').length).toBe(1);
-    expect(controls(lights, 'motion')).toEqual(['steady', 'twinkle', 'fade', 'chase']);
+    expect(controls(lights, 'motion')).toEqual(['steady', 'twinkle', 'fade', 'chase', 'sparkle']);
     expect(controls(stepHtml(at('Garland'), ctx), 'drape')).toEqual(['Spiral', 'Swag']);
     expect(controls(stepHtml(at('Garland'), ctx), 'rows').length).toBe(1);
     expect(controls(stepHtml(at('Topper'), ctx), 'topperSize')).toEqual(['Small', 'Medium', 'Large']);

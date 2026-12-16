@@ -38,7 +38,7 @@ const built = (count: number, words: readonly ('spark' | 'lamp' | 'fuller')[]) =
   const read = {
     swell: (glass.uniforms.uSwell!.value as THREE.Vector3).x,
     uniforms: Object.keys(glass.uniforms).sort(),
-    told: Object.fromEntries(Object.entries(glass.uniforms).filter(([name]) => name !== 'uSwell').map(([name, u]) => [name, JSON.stringify((u as { value: unknown }).value)])),
+    told: Object.fromEntries(Object.entries(glass.uniforms).filter(([name]) => name !== 'uSwell' && name !== 'tLit').map(([name, u]) => [name, JSON.stringify((u as { value: unknown }).value)])),
     programs: [glass.vertexShader, glass.fragmentShader, (skirt?.material as THREE.ShaderMaterial | undefined)?.vertexShader, (skirt?.material as THREE.ShaderMaterial | undefined)?.fragmentShader],
     defines: JSON.stringify(glass.defines),
     triangles: ((bulbs.mesh.geometry.index?.count ?? 0) / 3) * bulbs.mesh.count,

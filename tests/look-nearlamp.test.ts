@@ -20,7 +20,7 @@ describe('the look word nearlamp', () => {
     expect(LOOK_TRIALS.slice(LOOK_TRIALS.indexOf('nearlamp')).slice(0, 2)).toEqual(['nearlamp', 'finecard']);
     expect(LOOK_KEPT).not.toContain('nearlamp');
     expect(LOOK_WITH_ALL).not.toContain('nearlamp');
-    expect(LOOK_WITH_ALL).toHaveLength(30);
+    expect(LOOK_WITH_ALL).toHaveLength(34);
     expect(lookOn('nearlamp')).toBe(false);
     expect(lookAsked(['all'])).not.toContain('nearlamp');
     expect(lookAsked(['all', 'nearlamp'])).toContain('nearlamp');
@@ -101,23 +101,33 @@ describe('the look word nearlamp', () => {
     // The one uniform of its name is not the word's: it stands behind NEARLAMP_STUDY, which a thin shoot is given
     // only where it can carry the body of the study of real needles (the words thinfront and thinall; decision
     // (654), point 3). With the word nearlamp alone the program has none of it.
-    expect(text.match(/uNear[A-Z]\w*/g)!.every((name) => name === 'uNearStudy')).toBe(true);
+    // (A second name, uNearEase, is the trial word needlesease's and stands behind NEAR_EASE, which only the eased make
+    // of the pair is given: decision (758), point 4.)
+    expect([...new Set(text.match(/uNear[A-Z]\w*/g)!)].sort()).toEqual(['uNearEase', 'uNearStudy']);
+    expect(text).toContain('#ifdef NEAR_EASE\nuniform float uNearEase;');
     expect(text).toContain('#ifdef NEARLAMP_STUDY\nuniform vec2 uNearStudy;');
     expect(text).toContain("const near = bodyFrom !== null && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;");
     expect(text).toContain("...(near && nearOn ? { NEARLAMP_STUDY: '' } : {})");
     expect(text).toContain('...(near && nearOn ? { uNearStudy: { value: near } } : {})');
     // Every line of the program that reads it lies behind that word.
-    let behind = false;
+    // (The words are followed as they nest: within NEARLAMP_STUDY the word needlesease has two sides of its own.)
+    const sides: { study: boolean; behind: boolean }[] = [];
     let reads = 0;
     for (const row of text.split('\n')) {
-      if (row === '#ifdef NEARLAMP_STUDY') behind = true;
-      else if (row.startsWith('#else') || row.startsWith('#endif')) behind = false;
+      const outer = sides.length > 0 ? sides[sides.length - 1].behind : false;
+      if (row.startsWith('#if')) sides.push({ study: row === '#ifdef NEARLAMP_STUDY', behind: outer || row === '#ifdef NEARLAMP_STUDY' });
+      else if (row.startsWith('#else') && sides.length > 0) {
+        const own = sides[sides.length - 1];
+        if (own.study) own.behind = false;
+      } else if (row.startsWith('#endif')) sides.pop();
+      const behind = sides.length > 0 && sides[sides.length - 1].behind;
       if (/uNearStudy[.;]/.test(row)) {
         expect(behind, row).toBe(true);
         reads += 1;
       }
     }
-    expect(reads).toBe(3);
+    // Its own line, and each of its two reads on both sides of the word needlesease.
+    expect(reads).toBe(5);
     // Two reads are the program's own; the third is finecut's, behind its own word (tests/look-finecut.test.ts).
     expect(text.match(/texture2D\(/g)).toHaveLength(3);
     // The near light: after the facet's share and the far shoots' tips, before tight's and before the light joins the pool.

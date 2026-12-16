@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -99,8 +99,19 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * (lookSettings.smooth.mild), AT HIGH ALONE: under the word all it acts only where the level's detail is at least
  * lookSettings.smooth.mildOffBelow, so Medium and Low are smoothed as they were until they are measured. Asked by
  * its own name (?look=all,mildsmooth) it acts at every level. A page is asked without it by ?look=all,-mildsmooth.
+ * The thirty-first and the thirty-second, by decision (769), point 3: `needlespair` and `needlesease`, real needles
+ * with the near lamp's paint where far cards stand, and the stop eased (lookSettings.fraser.needlesFar and
+ * needlesEase), AT HIGH ALONE, IN A PICTURE OF 1,800 ROWS OR MORE, AT REST: a moving frame, Medium, Low and a
+ * phone draw the fir as it rides, to the byte. A kept frame (a film frame, a visitor's kept picture) of that size
+ * takes the needles whole at once, its cap by hand. A page is asked without them by ?look=all,-needlespair,-needlesease. * The thirty-third, by decision (792), point 2: `showmotion`, the motions that read (lookSettings.lights.motionTrial):
+ * a twinkle, a chase and a fade go near to dark, so they are seen on a strand that burns past white. A steady strand
+ * is the same with and without it. A page is asked without it by ?look=all,-showmotion.
+ * The thirty-fourth, by decision (811), point 6: `microglass`, the near Micro as a glass lamp
+ * (lookSettings.lights.microGlassTrial): the bulbs the pick finds near the lens are drawn round, a clear glass
+ * with a small hot core in a round socket. The first view picks none and keeps its bytes; Low picks none.
+ * A page is asked without it by ?look=all,-microglass.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -143,6 +154,24 @@ let haloSparkedThird: HaloNumbers | null = null;
  */
 let sparkDrawing: 1 | 2 | 3 = 3;
 
+/** The caps of the word `nearneedle` a page asked by its address (nearneedle:FULL:MID), or none: the settings' own. */
+let nearNeedleAsked: readonly [number, number] | null = null;
+
+/**
+ * The caps of the look word `nearneedle`: full, lighter or full, and of the added shoots full, lighter or full
+ * and thin. The settings' own (lookSettings.fraser.nearNeedle), or the two a page asked by nearneedle:FULL:MID.
+ */
+export function nearNeedleCaps(): { full: number; mid: number; added: readonly [number, number, number] } {
+  const N = lookSettings.fraser.nearNeedle;
+  if (nearNeedleAsked === null) return N;
+  return { full: nearNeedleAsked[0], mid: nearNeedleAsked[1], added: [N.added[0], Math.min(N.added[1], nearNeedleAsked[1]), N.added[2]] };
+}
+
+/** The caps of the word `nearneedle` from now on (full, lighter or full), or null for the settings' own: for a trial page and the tests. */
+export function setNearNeedleCaps(caps: readonly [number, number] | null): void {
+  nearNeedleAsked = caps;
+}
+
 /**
  * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
  * kept list (LOOK_WITH_ALL) by its name or by `all`, every other trial by its own name alone. `names` is the look
@@ -176,6 +205,12 @@ export function lookFromAddress(search: string): void {
   // ?look=...,spark:2 asks the second drawing of `spark` for this page (lights.sparkTrial.variant), spark:3 the third; spark:1 the first.
   const drawing = names.find((name) => /^spark:[123]$/.test(name));
   if (drawing) setSparkDrawing(drawing === 'spark:3' ? 3 : drawing === 'spark:2' ? 2 : 1);
+  // ?look=...,nearneedle:60:1500 switches the word `nearneedle` on with its caps: 60 full, 1,500 lighter or full.
+  const capped = names.map((name) => /^nearneedle:(\d+):(\d+)$/.exec(name)).find((found) => found !== null);
+  if (capped) {
+    switchedOn.add('nearneedle');
+    setNearNeedleCaps([Number(capped[1]), Number(capped[2])]);
+  }
 }
 
 /** Which drawing of the word `spark` stands from now on (lights.sparkTrial.variant): for a trial page and the tests. */
@@ -520,6 +555,12 @@ export const lookSettings = {
        */
       near: { from: 7, whole: 12, wall: 0.06, middle: 0.2, rim: 0.45, pale: 0.25, filament: 14, filamentAt: -0.25, filamentSize: 0.26, filamentTight: 12 },
       /**
+       * A glass that is down or out (a motion's dark bulb, a strand switched off), by decision (809), point 2. Far it
+       * is not drawn: its cover falls with how far it burns. Seen as from near it is its own dark glass, this
+       * colour where the lens looks straight at it and a third of it at its rim.
+       */
+      down: [0.02, 0.024, 0.02] as [number, number, number],
+      /**
        * The lit glass. The whole glass glows by `body` times the bulb's brightness and its middle, where the
        * filament is seen through it, by `core` more. `brightness` is what a bulb's colour is multiplied by in the
        * mesh's instance colours: the figure the stand-in writes there for a micro bulb, since what reads those
@@ -729,6 +770,78 @@ export const lookSettings = {
      * and `round` times its length, so that the core is the glass itself and round, not a short bar; and the halo
      * takes the numbers of `haloSpark`, whose finest level gives less. So read: 255 254 254 242 203 174 154 132.
      */
+    /**
+     * The sparkle (the motion `sparkle`, no look word: decision (792), point 4). The strand glows steady at `low`
+     * and a few bulbs at a time flash to full: time is cut in steps of `seconds`, in each step a share `share` of
+     * the bulbs flash, a different few each step, by the bulb's number and the step's alone. A flash stands whole
+     * for `hold` of its step and falls to the low level over the rest, so it is seen at 30 and at 60 frames a
+     * second (three and six frames a step). `low` is under white on a strand that burns 9 times its colour.
+     */
+    sparkle: { seconds: 0.1, share: 0.05, hold: 0.6, low: 0.08 },
+    /**
+     * The motions that read (the look word `showmotion`, kept under the word all: decisions (785), point 5, and
+     * (792), point 2: a motion a visitor picks and cannot see is a fault). Without the word a twinkling bulb dims to 15% for an eighth of its time, a chase is a head 7% of the
+     * strand long over bulbs at 25%, and a fade breathes from 30% to 100% in 4 seconds: on a strand that burns
+     * past white none of them is seen. With it: `twinkle` each bulb goes out (to `least`) and comes back, at a rate
+     * of its own between `rate` [from, to] turns a second, out where its wave is over `from` and whole `over`
+     * above that; `chase` a band `wide` of the strand's length runs up it in `seconds`, the rest at `least`;
+     * `fade` the whole strand breathes from `least` to 1 in `seconds`.
+     */
+    motionTrial: {
+      twinkle: { rate: [0.5, 1.4], from: 0.3, over: 0.3, least: 0 },
+      chase: { seconds: 2, wide: 0.1, least: 0.03 },
+      fade: { seconds: 2, least: 0.04 },
+    },
+    /**
+     * The near Micro as a glass lamp (the look word `microglass`, kept under the word all by decision (811),
+     * point 6: decisions (799), point 5, and (811), point 2,
+     * by approved L1). The bulbs the pick finds near the lens (micro.pick) are drawn round, of `sides` sides: a
+     * glass capsule whose dome turns in from `shoulder` of its length and closes round (`point`: a sealed point's
+     * half width and length; nought, none, as L1 has none), in the fine socket turned as round. Burning: the
+     * glass is clear, its wall holding little of the colour (`wall`, `deep` deeper than the light's own colour)
+     * and told by its rim, brighter there by `rim` (a number under nought; over nought the rim is darker); the
+     * core is a small hot place `core[0]` along the glass from its middle (-1 its foot, 1 its tip), `core[1]` of
+     * half the glass long; round it the colour glows by `glow[0]` over `glow[1]` of the glass's half width, and
+     * only in its middle it is white, by `white[0]` over `white[1]`; `clear` is how far that glow pales toward the
+     * core, as light seen through clear glass, and how grey the dark glass is (0 the set's colour alone). Dark: the set's colour by `unlit[0]`, and by
+     * `unlit[1]` more at the rim, with a glint of `glint[0]`, of which a burning glass keeps the share `glint[1]`.
+     * About a burning glass its glow (decision (815), point 5): a round of the light's own colour laid over what
+     * stands about the lamp, `halo[0]` strong at the core, `halo[1]` of the glass's half width wide, falling
+     * off by `halo[2]`; by how far the bulb burns, so a bulb that is down has none. It stands `halo[3]` of the
+     * glass's half width behind the core, so the lamp's own glass and socket cover it. Two triangles a lamp picked.
+     */
+    microGlassTrial: { sides: 40, shoulder: 0.77, point: [0, 0] as [number, number], wall: 0.16, deep: 0.2, clear: 0.6, rim: -1.6, core: [-0.4, 0.05] as [number, number], glow: [1.3, 0.85] as [number, number], white: [6, 0.2] as [number, number], unlit: [0.03, 0.14] as [number, number], glint: [0.6, 0.25] as [number, number], halo: [0.4, 7, 5, 2.5] as [number, number, number, number] },
+    /**
+     * The real bulb of the larger kinds (the look word `realbulb`, a trial, off, outside the word all: decision
+     * (785), point 4). Without the word a C9, a globe, a bubble, an icicle and a candle bulb are the stand-in's
+     * flat ball of 6 sides. With it each is a round glass body on a socket: `sides` round the glass, `shapes` the
+     * body's line from its foot to its tip as [share of its length, share of its half width], `length` its length
+     * in widths. The light: `wall` the colour's strength in the glass at its edge, `core` what the middle adds and
+     * `coreTight` how tightly, `white` the white of the middle and `whiteTight` how tightly, `unlit` the glass with
+     * the strand off [its body, its paler rim], `glint` a window's glint on the unlit glass, `socket` the socket's
+     * colour, [its length, its width] in the glass's widths and what share of the glass's light it takes, and
+     * `far` the glass's width in pixels from which, down to which, the bulb is the stand-in's flat light again.
+     */
+    realBulbTrial: {
+      sides: 24,
+      length: { c9: 2.1, globe: 1.08, bubble: 3.4, icicle: 4.6, candle: 2.3 } as Readonly<Record<string, number>>,
+      shapes: {
+        c9: [[0, 0.5], [0.1, 0.78], [0.24, 0.96], [0.36, 1], [0.52, 0.93], [0.68, 0.78], [0.8, 0.58], [0.9, 0.39], [0.96, 0.23], [0.99, 0.11], [1, 0]],
+        globe: [[0, 0.34], [0.05, 0.5], [0.14, 0.74], [0.27, 0.91], [0.42, 0.99], [0.56, 1], [0.7, 0.93], [0.83, 0.77], [0.93, 0.52], [0.985, 0.25], [1, 0]],
+        bubble: [[0, 0.55], [0.05, 0.9], [0.12, 1], [0.19, 0.9], [0.25, 0.55], [0.29, 0.34], [0.9, 0.31], [0.97, 0.2], [1, 0]],
+        icicle: [[0, 0.7], [0.06, 0.95], [0.14, 1], [0.4, 0.74], [0.7, 0.42], [0.92, 0.16], [1, 0]],
+        candle: [[0, 0.5], [0.1, 0.8], [0.26, 1], [0.44, 0.9], [0.64, 0.62], [0.84, 0.3], [1, 0]],
+      } as Readonly<Record<string, readonly (readonly [number, number])[]>>,
+      wall: 0.5,
+      core: 1,
+      coreTight: 5,
+      white: 2,
+      whiteTight: 24,
+      unlit: [0.05, 0.16],
+      glint: 0.35,
+      socket: { colour: [0.02, 0.05, 0.024], size: [0.4, 0.56], lit: 0.5 },
+      far: [28, 8],
+    },
     sparkTrial: {
       swell: 2.3,
       round: 0.47,
@@ -1855,7 +1968,8 @@ export const lookSettings = {
      * the fir as it rides: a turn has the bytes it has without the word. The fir is not told a frame's samples
      * before its second: it reads the frame before, so the first frame of a move still carries the needles, and
      * the first frame of a rest takes them at its second sample.
-     * THE PAIR (decision (747), point 4), the look word `needlespair` (a trial, off, outside all): this word and
+     * THE PAIR (decision (747), point 4), the look word `needlespair` (kept under the word all: decision (769),
+     * point 3): this word and
      * the word `nearlamp` as one, the near lamp's rule on the thin make only where and when this word's needles
      * stand. Under the gate, and in a frame of one sample, the pair draws the fir as it rides.
      */
@@ -1870,6 +1984,22 @@ export const lookSettings = {
       least: 1600,
       kept: 1600,
       fresh: 0.05,
+    },
+    /**
+     * The stop eased (the look word `needlesease`, kept under the word all: decisions (758), point 4, and (769),
+     * points 1 and 3).
+     * With the word `needlesfar` at rest only, every shoot under the cap took its needles in the one frame where
+     * the view came to rest. With this word they come in shoot by shoot over `ms` milliseconds by the clock from
+     * the rest's first frame: each shoot has a fixed number from 0 to 1 by its place in the fir's list, scattered
+     * over the crown, and takes its needles when the share of `ms` gone is over it; until then it is drawn as the
+     * fir rides. Only a shoot that rides as a far card waits: no frame draws more needled shoots than the rest
+     * does whole. With the pair (`needlespair`) the near lamp's paint rises by the same share, in a third make
+     * of the thin shoot's paint drawn only while the share is under 1; from there the pair's own make is drawn.
+     * A kept frame (a film frame, a still: its cap by hand) takes the needles whole at once and is not eased;
+     * nor is a moving frame, which draws none. Without the word nothing of this is made or read.
+     */
+    needlesEase: {
+      ms: 250,
     },
     /**
      * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
@@ -1895,6 +2025,35 @@ export const lookSettings = {
      * word and with it (450 draw calls, 1,915,365 triangles). It is seen from nearer than half way alone.
      */
     fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.4 },
+    /**
+     * The near needle (the look word `nearneedle`, a trial, off, outside the word all: decisions (808), point 3,
+     * and (816), points 4 and 5). At High the fir's shoots take the make they ask by their size in the picture,
+     * moving and still: no more than `full` of the tree's own in full and no more than `mid` lighter or full; of
+     * the added shoots `added` (full, lighter or full, thin). The numbers stand so wide that the ask alone rules:
+     * by count at the app's nearest view of 1440 by 900 at ratio 2, 511 of the tree's own shoots full and 7,911
+     * shoots lighter (1,305 and 7,451 at a 4K window), where the caps without the word (fullMost, midMost,
+     * twiglet.caps) give 5 and 145 and leave the rest thin at rest and far cards in a move. A drawn frame there:
+     * 6,973,499 triangles, at rest and without the pair alike (2,486,522 without the word): OVER THE BOUND of
+     * 2,600,000, which a real card must judge. The added shoots take no full make (562 ask it there).
+     * A page caps it by its address: ?look=all,nearneedle:60:1500 draws no more than 60 full and 1,500 lighter or
+     * full of the tree's own, and as many of the added shoots lighter (nearNeedleCaps).
+     */
+    nearNeedle: { full: 100000, mid: 100000, added: [0, 100000, 190] as readonly [number, number, number] },
+    /**
+     * The quiet bud (the look word `quietbud`, a trial, off, outside the word all: decision (824), point 4). A bud
+     * must not catch the eye: `colour` is a darker, greyer brown than the word needle's (which a warm lamp turned
+     * orange), `size` the share of its width and length that is left, `shine` the share of its gloss (none: matt).
+     * `edge` is how much paler a scale's edge is (the word needle's is 0.3). No triangle more or less.
+     */
+    quietBud: { colour: [0.07, 0.06, 0.052] as Rgb, size: 0.67, shine: 0, edge: 0.12 },
+    /**
+     * The twig's brown (the look word `twigbrown`, a trial, off, outside the word all: decisions (808), point 6, and
+     * (824), point 5). The stem of a shoot stood an orange copper beside the approved M1. MEASURED at the nearest
+     * view beside M1's twigs: ours red over green 1.40 and green over blue 1.93, M1's 1.68 and 1.64 (median
+     * #814d2f): as warm, with less green. `tint` multiplies the stem's two colours and brings ours to M1's at the
+     * same lightness. Colour alone: the skin's blotches and the green ticks stand as they were.
+     */
+    twigBrown: { tint: [1.29, 0.87, 1.24] as Rgb },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */

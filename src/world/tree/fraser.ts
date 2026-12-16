@@ -5,7 +5,7 @@
 // so the same frame always draws the same twigs at the same levels.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { farRule, layTop, lookOn, lookSettings, type Rgb } from '../../core/lookSettings';
+import { farRule, layTop, lookOn, lookSettings, nearNeedleCaps, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
@@ -259,6 +259,9 @@ uniform float uAcross; // the share of a brush's needles that lie across a light
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
 #ifdef NEARLAMP_STUDY
 uniform vec2 uNearStudy; // the word nearlamp on a thin shoot that can carry the study's body: its soft share squared, and the wide light's share
+#endif
+#ifdef NEAR_EASE
+uniform float uNearEase; // the word needlesease: the share of the near lamp's paint a resting frame has come to, from 0 (the paint without it) to 1
 #endif
 uniform vec2 uCardFoot; // a far shoot in a crown: the light left at its foot, and how far along it the light is whole again
 uniform vec3 uCardShade; // a far shoot among its neighbours: the darkest, the brightest, and how much stronger than near
@@ -885,7 +888,11 @@ void main() {
         // The look word nearlamp, on the near needles (the thin make alone carries the word): the mirror there is
         // paled by NEARLAMP_PALE in place of GLINT_PALE and is NEARLAMP_MIRROR of itself: a warm point of the
         // lamp's own colour, where a pale strong one burnt to a white dot.
+#ifdef NEAR_EASE
+        if (needle) mirrored = mix(mirrored, mix(bulbLight[i], vec3(dot(bulbLight[i], vec3(0.2126, 0.7152, 0.0722))), float(NEARLAMP_PALE)) * float(NEARLAMP_MIRROR), uNearEase);
+#else
         if (needle) mirrored = mix(bulbLight[i], vec3(dot(bulbLight[i], vec3(0.2126, 0.7152, 0.0722))), float(NEARLAMP_PALE)) * float(NEARLAMP_MIRROR);
+#endif
 #endif
 #ifdef WARM_TINT
         // The look word warm: a lamp's own light on the needles beside it is strong, short and warm: uBulbWarm.x
@@ -923,7 +930,11 @@ void main() {
           float nearFar = bulbTo[i].w * bulbTo[i].w;
 #ifdef NEARLAMP_STUDY
           // A thin shoot that can carry the study's body is told the soft share each frame: the study's own where it stands (thinStudy.near).
+#ifdef NEAR_EASE
+          bulbLight[i] *= mix(1.0, float(NEARLAMP_GAIN) * uNearStudy.x * (nearFar + uBulbPool.y) / (nearFar + uNearStudy.x * uBulbPool.y) * (needle ? pow(max(along, 0.0) / float(NEARLAMP_TIP), float(NEARLAMP)) : 1.0), uNearEase);
+#else
           bulbLight[i] *= float(NEARLAMP_GAIN) * uNearStudy.x * (nearFar + uBulbPool.y) / (nearFar + uNearStudy.x * uBulbPool.y) * (needle ? pow(max(along, 0.0) / float(NEARLAMP_TIP), float(NEARLAMP)) : 1.0);
+#endif
 #else
           bulbLight[i] *= float(NEARLAMP_GAIN) * float(NEARLAMP_SOFT) * (nearFar + uBulbPool.y) / (nearFar + float(NEARLAMP_SOFT) * uBulbPool.y) * (needle ? pow(max(along, 0.0) / float(NEARLAMP_TIP), float(NEARLAMP)) : 1.0);
 #endif
@@ -967,7 +978,11 @@ void main() {
     // light is drawn (not at Low, which draws none). The wide light's own lines below stand as they were: for
     // them alone its name reads this share.
 #ifdef NEARLAMP_STUDY
+#ifdef NEAR_EASE
+    vec3 nearWide = bulbFarAt(inTree) * (uBulbPool.w > 0.5 ? mix(1.0, uNearStudy.y, uNearEase) : 1.0);
+#else
     vec3 nearWide = bulbFarAt(inTree) * (uBulbPool.w > 0.5 ? uNearStudy.y : 1.0);
+#endif
 #define bulbFarAt(at) nearWide
 #else
     vec3 nearWide = bulbFarAt(inTree) * (uBulbPool.w > 0.5 ? float(NEARLAMP_WIDE) : 1.0);
@@ -1119,11 +1134,12 @@ const needleDefines = (): Record<string, string> => {
   const N = lookSettings.fraser.needleMake;
   return {
     NEEDLE_MAKE: '',
-    BUD_SHINE: lookSettings.fraser.shootMake.budShine.toFixed(3),
+    // The look word `quietbud`, a trial: a bud is matt and its scales' edges stand out less.
+    BUD_SHINE: (lookOn('quietbud') ? lookSettings.fraser.quietBud.shine : lookSettings.fraser.shootMake.budShine).toFixed(3),
     BUD_ROUND: N.bud.round.toFixed(1),
     BUD_ALONG: N.bud.along.toFixed(1),
     BUD_LINE: N.bud.line.toFixed(3),
-    BUD_EDGE: N.bud.edge.toFixed(3),
+    BUD_EDGE: (lookOn('quietbud') ? lookSettings.fraser.quietBud.edge : N.bud.edge).toFixed(3),
     SCAR_ALONG: N.scar.along.toFixed(1),
     SCAR_ROUND: N.scar.round.toFixed(1),
     SCAR_DARK: N.scar.dark.toFixed(3),
@@ -1360,6 +1376,44 @@ export function needlesFarBody(dots: number): { widen: number; long: number } {
 export function needlesFarOn(): boolean {
   return lookOn('needlesfar') || lookOn('needlespair');
 }
+/** Whether the stop is eased (the look word `needlesease`, lookSettings.fraser.needlesEase): only where the word `needlesfar` stands. */
+export function needlesEaseOn(): boolean {
+  return lookOn('needlesease') && needlesFarOn();
+}
+/** The clock the eased stop goes by, in milliseconds: the page's own. A test sets another. */
+export const needlesEaseClock = { now: (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now()) };
+/**
+ * The sort once a resting frame (decision (769), point 2). Where the needles' word draws a resting frame, the lists
+ * its first sorted sample made serve the samples after it: the lens stands still within a still, and a sample's
+ * shift (part of a dot) moves only the picture's edge, which the lists are cut by with a margin far wider than a
+ * dot. A sample whose lens has moved or turned against the fir (a lens with an opening, a fir turned within the
+ * shutter) is sorted as before.
+ * `every`: sort at every sample, as before (a test's and a measure's switch). `made`: the sorts made, counted.
+ */
+export const needlesSort = { every: false, made: 0 };
+/** The share of the eased stop that is gone, `since` milliseconds after the rest's first frame: 0 to 1. */
+export function needlesEaseShare(since: number, ms: number = lookSettings.fraser.needlesEase.ms): number {
+  return ms > 0 ? Math.min(1, Math.max(0, since / ms)) : 1;
+}
+/** A shoot's own number in the eased stop, by its place in the fir's list: from 0 to under 1, scattered over the crown. */
+export function needlesEaseRank(shoot: number): number {
+  return hash01(shoot, 0, 7577);
+}
+/**
+ * The eased stop's lists (lookSettings.fraser.needlesEase): `levels` holds the makes with the needles whole and
+ * `rides` the makes as the fir rides, for `count` shoots. A shoot that is thin needles in the first and a far card
+ * in the second stays a far card while its own number is not under `share`. Tells how many wait.
+ */
+export function easeLevels(levels: Uint8Array, rides: Uint8Array, count: number, share: number): number {
+  let wait = 0;
+  for (let i = 0; i < count; i += 1) {
+    if (levels[i] === LEVEL_THIN && rides[i] === LEVEL_CARD && needlesEaseRank(i) >= share) {
+      levels[i] = LEVEL_CARD;
+      wait += 1;
+    }
+  }
+  return wait;
+}
 /**
  * A frame as the word `needlesfar` reads it (lookSettings.fraser.needlesFar): `kept` a film frame or a still, its
  * cap by hand; `rest` the live page's frame of more than one sample, its cap by the page's count; `move` the live
@@ -1478,8 +1532,10 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   const F = lookSettings.fraser;
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
-  const fullMost = Math.round(F.fullMost * keep);
-  const midMost = Math.round(F.midMost * keep);
+  // The near needle (the look word `nearneedle`): at High the nearest shoots take their better makes, by its own caps.
+  const nearer = lookOn('nearneedle') && detail >= 1 ? nearNeedleCaps() : null;
+  const fullMost = nearer ? nearer.full : Math.round(F.fullMost * keep);
+  const midMost = nearer ? nearer.mid : Math.round(F.midMost * keep);
   const thinMost = study ? study.most : Math.round(F.thinMost * keep);
   const thinAt = study ? study.from : thinFrom;
   const m = view?.clip;
@@ -1564,7 +1620,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   // The added shoots, nearest first, against their own caps: they take no place of the tree's own.
   if (nearAdded.length > 0) {
     const caps = F.twiglet.caps;
-    const most = [Math.round(caps[0] * keep), Math.round(caps[1] * keep), study ? study.most : Math.round(caps[2] * keep)] as const;
+    const most = [nearer ? nearer.added[0] : Math.round(caps[0] * keep), nearer ? nearer.added[1] : Math.round(caps[1] * keep), study ? study.most : Math.round(caps[2] * keep)] as const;
     nearAdded.sort((a, b) => a.d - b.d || a.i - b.i);
     let fullAdded = 0;
     let midAdded = 0;
@@ -2131,6 +2187,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
 
   // The forked tree's green is deeper and cooler than the even growth's, and its pale a soft grey green.
   const tint = forkedLook ? v3(F.limbForks.tint) : new THREE.Vector3(1, 1, 1);
+  const twigTint = lookOn('twigbrown') ? v3(F.twigBrown.tint) : new THREE.Vector3(1, 1, 1);
   const shared = {
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },
@@ -2155,9 +2212,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uUnder: { value: v3(F.colour.under).multiply(tint) },
     uBand: { value: forkedLook ? v3(F.limbForks.pale) : v3(F.colour.band) },
     uThrough: { value: v3(F.colour.through).multiply(tint) },
-    uStem: { value: grained ? between(F.colour.stem, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stem) },
-    uStemDark: { value: grained ? between(F.colour.stemDark, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stemDark) },
-    uBud: { value: v3(lookOn('needle') ? F.needleMake.bud.colour : lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
+    // The look word `twigbrown`, a trial: the stem's two colours take M1's hue (lookSettings.fraser.twigBrown).
+    uStem: { value: (grained ? between(F.colour.stem, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stem)).multiply(twigTint) },
+    uStemDark: { value: (grained ? between(F.colour.stemDark, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stemDark)).multiply(twigTint) },
+    uBud: { value: v3(lookOn('quietbud') ? F.quietBud.colour : lookOn('needle') ? F.needleMake.bud.colour : lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
     uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
     uThroughShare: { value: F.throughShare },
     uInner: { value: new THREE.Vector2(F.innerShade, F.innerLit) },
@@ -2198,7 +2256,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, farRule().needle, farRule().through) },
   };
 
-  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; paired: THREE.ShaderMaterial | null; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number; bodyFrom: number | null; body: number; pale: THREE.Vector2 | null; near: THREE.Vector2 | null }
+  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; paired: THREE.ShaderMaterial | null; easing: THREE.ShaderMaterial | null; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number; bodyFrom: number | null; body: number; pale: THREE.Vector2 | null; near: THREE.Vector2 | null }
   const batches: Batch[] = [];
   const perTwig: [number, number, number] = [0, 0, 0];
   let perTwigThin = 0;
@@ -2209,6 +2267,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The body by the pixel is the word needlesfar's own body's alone (lookSettings.fraser.needlesFar.byDots). The
   // first number, a needle's own breadth in screen dots at one metre, is set at each sort by the picture's rows.
   const byDots = thinBody !== undefined && thinBody === F.needlesFar.body;
+  // The eased stop with the pair (the look word needlesease): the share of the near lamp's paint this draw has; 1 is the pair's own make.
+  const nearEase = { value: 1 };
   const bodyDots = new THREE.Vector4(0, F.needlesFar.byDots.from, F.needlesFar.body.widen, F.needlesFar.body.long);
   // Needles are drawn before cards, nearest make first, so a card behind needles costs little.
   const order: readonly (0 | 1 | 2 | 3)[] = [LEVEL_FULL, LEVEL_MID, LEVEL_THIN, LEVEL_CARD];
@@ -2241,22 +2301,25 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       const list = new Float32Array(ROW * rows);
       const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
       tex.needsUpdate = true;
-      const paintOf = (nearOn: boolean): THREE.ShaderMaterial => new THREE.ShaderMaterial({
+      const paintOf = (nearOn: boolean, eased = false): THREE.ShaderMaterial => new THREE.ShaderMaterial({
         vertexShader: VERT,
         fragmentShader: FRAG,
-        uniforms: { ...shared, ...(dots ? { uBodyDots: { value: bodyDots } } : {}), ...(pale ? { uPale: { value: pale } } : {}), ...(near && nearOn ? { uNearStudy: { value: near } } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
+        uniforms: { ...shared, ...(dots ? { uBodyDots: { value: bodyDots } } : {}), ...(pale ? { uPale: { value: pale } } : {}), ...(near && nearOn ? { uNearStudy: { value: near } } : {}), ...(eased ? { uNearEase: nearEase } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
       const material = paintOf(lookOn('nearlamp'));
       const paired = pairs ? paintOf(true) : null;
+      // The eased stop (the look word needlesease) with the pair: a third make, the pair's paint by a share, drawn
+      // only while the share is under 1.
+      const easing = pairs && lookOn('needlesease') ? paintOf(true, true) : null;
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = `fraser twigs level ${level} model ${variant}`;
       mesh.frustumCulled = false;
       mesh.userData = { level, variant };
-      batches.push({ mesh, geometry, material, paired, list, tex, triangles: asRides, n: 0, bodyFrom, body: model.triangles - asRides, pale, near });
+      batches.push({ mesh, geometry, material, paired, easing, list, tex, triangles: asRides, n: 0, bodyFrom, body: model.triangles - asRides, pale, near });
     }
   }
 
@@ -2283,9 +2346,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const eye = new THREE.Vector3();
   const inverse = new THREE.Matrix4();
   const clip = new THREE.Matrix4();
+  const seen = new THREE.Matrix4();
   const view: TwigView = { clip: clip.elements, depthOf: crown ? depthOf : undefined };
   const size = new THREE.Vector2();
   let key = '';
+  // What the lists were sorted by, less the picture's edge, where the frame's own picture sorted them last: see `needlesSort`.
+  let stood: string | null = null;
+  // The rows of the picture last sorted for, and whether the makes of the paint that only a rest draws are made.
+  let rowsSeen = 0;
+  let restMade = false;
   let detail = 1;
   const twigletAsked = lookOn('twiglet');
   const bold = lookOn('bold') && lookOn('comb');
@@ -2307,6 +2376,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // its first, moving where it had none. A frame's later sample makes a moving frame a resting one.
   let farFrame: FarFrame = 'rest';
   let farMany = false;
+  // The eased stop (the look word needlesease): the clock's reading at the rest's first frame (null: no rest
+  // stands), the share of the ease this frame has, said at its first sample, and the makes as the fir rides.
+  const eases = farCounts && lookOn('needlesease');
+  let easeFrom: number | null = null;
+  let easeShare = 1;
+  const rides = eases ? new Uint8Array(count) : null;
   let farMore = 0;
   let farDrew = false;
   let study: ThinStudy | null = null;
@@ -2335,6 +2410,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const sort = (renderer: THREE.WebGLRenderer, camera: THREE.Camera): void => {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
+    rowsSeen = height;
     inverse.copy(drawer.matrixWorld).invert();
     eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse);
     const px = (height * camera.projectionMatrix.elements[5]!) / 2;
@@ -2366,14 +2442,33 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told, farCounts ? farFrame : 'rest');
     if (told && study && !first && farStanding !== null) study.most = farStanding;
     else if (told) farStanding = study ? study.most : null;
-    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}`;
+    // The eased stop: a resting frame's share, where the needles stand in the frame's own picture.
+    const share = eases && study && own && farFrame === 'rest' ? easeShare : 1;
+    const by = `${px},${detail},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
+    // The sort once a resting frame: a later sample of the frame's own picture keeps the lists where the lens stands
+    // as it stood and nothing else the lists go by has moved.
+    // (Where the lens stands and faces against the fir, and how wide it sees: all of the picture but a sample's shift.)
+    const stands =
+      farCounts && own && farFrame === 'rest' && study
+        ? `${seen.multiplyMatrices(camera.matrixWorldInverse, drawer.matrixWorld).elements.join(',')},${camera.projectionMatrix.elements[0]},${by}`
+        : null;
+    if (stands !== null && !first && !needlesSort.every && stands === stood) return;
+    const now = `${clip.elements.join(',')},${by}`;
     if (now === key) return;
     key = now;
+    stood = stands;
+    needlesSort.made += 1;
     levels.fill(LEVEL_NONE, shown);
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
     sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), study);
+    // The eased stop: a shoot whose number is not yet under the share is drawn as the fir rides, where that is a far card.
+    if (rides && share < 1) {
+      rides.fill(LEVEL_NONE, shown);
+      sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, rides, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), null);
+      easeLevels(levels, rides, shown, share);
+    }
     // The study's body: a thin twig draws its needles more where the study stands, and is the twig as it rides elsewhere.
     for (const b of batches) {
       if (b.bodyFrom === null) continue;
@@ -2522,13 +2617,25 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         scene.userData.frameKept = false;
         farMany = false;
         // A moving frame ends the cap that stood: the rest after it is told the count anew.
-        if (farFrame === 'move') farStanding = null;
+        if (farFrame === 'move') {
+          farStanding = null;
+          easeFrom = null;
+        } else if (eases && farFrame === 'rest') easeShare = easeFrom === null ? 1 : needlesEaseShare(needlesEaseClock.now() - easeFrom);
       } else {
         farMany = true;
-        if (farFrame === 'move') farFrame = 'rest';
+        if (farFrame === 'move') {
+          farFrame = 'rest';
+          // The rest's first frame, at its second sample: the eased stop begins here, with no shoot come in yet.
+          if (eases) {
+            easeFrom = needlesEaseClock.now();
+            easeShare = 0;
+          }
+        }
       }
     }
     sort(renderer as THREE.WebGLRenderer, camera);
+    // The eased stop with the pair: the near lamp's paint by the frame's share, in the frame's own picture at rest.
+    nearEase.value = eases && camera.userData.frameOwn === true && farFrame === 'rest' ? easeShare : 1;
     // A kept frame neither reads the page's count nor leaves one.
     if (farCounts && camera.userData.frameOwn === true && farFrame !== 'kept') {
       // What this frame's needled shoots cost more than far cards of their own make would: taken off the count.
@@ -2545,7 +2652,24 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       if (b.n === 0) continue;
       b.mesh.matrixWorld.copy(drawer.matrixWorld);
       // The pair's paint where the word's needles stand in this picture; the shoot's own paint elsewhere.
-      (renderer as THREE.WebGLRenderer).renderBufferDirect(camera, scene, b.geometry, b.paired && study ? b.paired : b.material, b.mesh, null as never);
+      (renderer as THREE.WebGLRenderer).renderBufferDirect(camera, scene, b.geometry, b.paired && study ? (b.easing && nearEase.value < 1 ? b.easing : b.paired) : b.material, b.mesh, null as never);
+    }
+    // The makes of the paint that only a rest draws (the pair's and the eased stop's) are made with the others
+    // (decision (769), point 3a): in the first picture of the frame's own where the needles may stand, each is
+    // drawn once with no shoot. Its paint is made there, at the opening, and not at the first stop; no triangle
+    // is drawn and no draw is counted by it.
+    if (!restMade && farCounts && camera.userData.frameOwn === true && thinStudyOf(crown, detail, rowsSeen, undefined, 'kept') !== null) {
+      restMade = true;
+      for (const b of batches) {
+        for (const paint of [b.paired, b.easing]) {
+          if (!paint) continue;
+          const shoots = b.geometry.instanceCount;
+          b.geometry.instanceCount = 0;
+          b.mesh.matrixWorld.copy(drawer.matrixWorld);
+          (renderer as THREE.WebGLRenderer).renderBufferDirect(camera, scene, b.geometry, paint, b.mesh, null as never);
+          b.geometry.instanceCount = shoots;
+        }
+      }
     }
   };
 
@@ -2592,6 +2716,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         b.geometry.dispose();
         b.material.dispose();
         b.paired?.dispose();
+        b.easing?.dispose();
         b.tex.dispose();
       }
       for (const t of everyFarLists ?? []) t.dispose();
