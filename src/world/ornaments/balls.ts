@@ -403,19 +403,19 @@ export function ballFragment(): string {
   return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn());
 }
 
-/** Which of the cap's cures the glass's text carries: the crown's dark and the loop's grey, each under its word. */
+/** Which of the cap's cures the glass's text carries: the crown's dark and the loop's grey, both unless a hand switched one off (setCapCure). */
 export function capCuresDrawn(): { crown: boolean; loop: boolean } {
   return { crown: capCureOn('capcrown'), loop: capCureOn('caploop') };
 }
 
-/** What the cap's cures hand to the glass: nothing with no word on; the crown's share of the pool is uMatte's. */
+/** What the cap's cures hand to the glass: nothing with both switched off by hand; the crown's share of the pool is uMatte's. */
 export function capCureUniforms(): Record<string, { value: THREE.Vector2 }> {
   const on = capCuresDrawn();
   if (!on.crown && !on.loop) return {};
   return { uCapCure: { value: new THREE.Vector2(on.crown ? capCures.crownDark : 0, on.loop ? capCures.loop.grey : 0) } };
 }
 
-/** The crown's share of the bulbs' pool on a ball with its own picture: brass.ownPool, or the cure's under its word (capfir). */
+/** The crown's share of the bulbs' pool on a ball with its own picture: the standing cap's raised share, or brass.ownPool with the cure switched off by hand. */
 export function crownPool(): number {
   return capCureOn('capfir') ? capCures.firPool : ornamentSettings.brass.ownPool;
 }
@@ -868,7 +868,7 @@ uniform vec4 uTabs;     // the crown's tabs: how many round, the height of their
 uniform vec4 uTabsIs;   // a slit's half width, a point's half width, how flat a tab lies, what a cut narrower than a pixel takes
 uniform vec4 uPress;    // the pressing of a tab: how far its bosses turn the sheet, what the field loses, how far the grain turns it, pebbles to the radius
 uniform float uLoopKeeps; // what the crown's loop keeps of the brass${cures.crown || cures.loop ? `
-uniform vec2 uCapCure; // the cap's cures, each under its word: the dark of the crown's field, the grey of its wire` : ''}
+uniform vec2 uCapCure; // the standing cap's cures: the dark of the crown's field, the grey of its wire` : ''}
 uniform vec4 uDull;
 uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
 uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
@@ -1622,7 +1622,7 @@ void main() {
     float rough = sheet ? (cup ? uCupIs.x : uBrassIs.x) : (steel ? uSteel.a : uBrassIs.y);
     float up = n.y;
     if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal *= uLoopKeeps;${cures.loop ? `
-    // Under its word the crown's wire is turned toward its own grey (O1's wire is the greyer).
+    // The standing cap: the crown's wire is turned toward its own grey (O1's wire is the greyer).
     if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal = mix(metal, vec3(dot(metal, vec3(0.2126, 0.7152, 0.0722))), uCapCure.y);` : ''}
     if (sheet) {
       float mark = sin(vField.y * uBrassIs.z + 3.0 * sin(atan(vField.z, vField.x) * 5.0 + vWhat.y));

@@ -127,37 +127,30 @@ export function flakeValueOn(): boolean {
   return flakeValueFromAddress(lookSearch());
 }
 
-// The cap's three cures have a word each (decision (745), point 5, of Dec 16), and each is OFF unless the search
-// the page reads its look from names it: capfir (the crown's share of the bulbs' pool on a ball with its own
-// picture, raised), capcrown (a dark in the crown's pressed places) and caploop (the crown's ring a little wider,
-// its top where it was, and its wire greyer). The numbers are `capCures` below. No word named: the glass's text,
-// what is handed to it and the shapes are the ones before the cures, to the byte (tests/world-cap-cures.test.ts).
-// A test or a tool sets one by setCapCure; null hands the choice back. The words are read when the glass's
-// drawing and its shapes are made.
+// THE STANDING CAP (decision (759), point 2, of Dec 16): the cap's three cures are on for every visitor, with no
+// word given. They were tried behind a look word each ((745), point 5) and ruled in by the lead's eye on the fir and
+// at the door: capfir (the crown's share of the bulbs' pool on a ball with its own picture, raised), capcrown (a
+// dark in the crown's pressed places) and caploop (the crown's ring a little wider, its top where it was, and its
+// wire greyer). The numbers are `capCures` below. No address reads these names any more.
+// THE CAP AS IT WAS is kept by hand: setCapCure(cure, false) draws the glass's text, what is handed to it and the
+// shapes of before the cures, to the byte (tests/world-cap-cures.test.ts holds their sums); null hands the choice
+// back, which is on. The choice is read when the glass's drawing and its shapes are made.
 export const CAP_CURES = ['capfir', 'capcrown', 'caploop'] as const;
 export type CapCure = (typeof CAP_CURES)[number];
 const capCureAsked: Record<CapCure, boolean | null> = { capfir: null, capcrown: null, caploop: null };
 
-/** Switches one of the cap's cures on or off by hand; null hands the choice back to the search the page reads its look from. */
+/** Switches one of the cap's cures off or on by hand (a test, a tool: the cap as it was); null hands the choice back, which is on. */
 export function setCapCure(cure: CapCure, on: boolean | null): void {
   capCureAsked[cure] = on;
 }
 
-/** Whether an address asks for one of the cap's cures: only one whose look word names it; all does not. */
-export function capCureFromAddress(cure: CapCure, search: string): boolean {
-  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
-  return names.includes(cure);
-}
-
-/** True while one of the cap's cures is drawn. */
+/** True while one of the cap's cures is drawn: always, unless a hand has switched it off. */
 export function capCureOn(cure: CapCure): boolean {
-  const asked = capCureAsked[cure];
-  if (asked !== null) return asked;
-  return capCureFromAddress(cure, lookSearch());
+  return capCureAsked[cure] ?? true;
 }
 
 /**
- * The cap's three cures, each drawn only under its word (above). firPool: what stands for brass.ownPool, the
+ * The cap's three cures, standing (above). firPool: what stands for brass.ownPool, the
  * crown's share of the bulbs' pool on a ball with its own picture. crownDark: how much of the light the field
  * between the crown's bosses loses, the bosses' tops keeping theirs; it dies out with the pressing where a cap is
  * too far for it to be drawn. loop: the crown's ring and its middle's height, which together are what they were

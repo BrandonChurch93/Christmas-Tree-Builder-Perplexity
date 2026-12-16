@@ -1,18 +1,19 @@
-// The cap's three cures (decision (745), point 5, and (748), point 1, of Dec 16): each behind a word of its own
-// that is OFF; with the words off the glass's text, what is handed to it and the shapes are the head's to the
-// byte (86d3ce86, the join before the cures, read there by one rule: sha256, its first 16 letters).
+// THE STANDING CAP (decision (759), point 2, of Dec 16): the cap's three cures, tried behind a word each ((745),
+// point 5), are on for every visitor with no word given. THE CAP AS IT WAS is kept by hand: with each cure switched
+// off by setCapCure the glass's text, what is handed to it and the shapes are those of 86d3ce86, the join before
+// the cures, to the byte (read there by one rule: sha256, its first 16 letters).
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ballShape, hookFoot } from '../src/world/ornaments/ballShape';
 import { ballFragment, ballVertex, capCureUniforms, capCuresDrawn, crownPool } from '../src/world/ornaments/balls';
-import { CAP_CURES, capCureFromAddress, capCureOn, capCures, ornamentSettings, setCapCure } from '../src/world/ornaments/ornamentSettings';
+import { CAP_CURES, capCureOn, capCures, ornamentSettings, setCapCure } from '../src/world/ornaments/ornamentSettings';
 
 const sum = (v: string | Float32Array | Uint16Array | Uint32Array): string =>
   createHash('sha256').update(typeof v === 'string' ? v : Buffer.from(v.buffer, v.byteOffset, v.byteLength)).digest('hex').slice(0, 16);
 const shapes = (): string[][] => ([0, 1, 2] as const).map((l) => { const s = ballShape(l); return [sum(s.cap), sum(s.capPlain), sum(s.normal), sum(s.ball)]; });
 
-/** The head's own, read on 86d3ce86 before a line of the cures was written. */
+/** The cap as it was: read on 86d3ce86 before a line of the cures was written. */
 const HEAD = {
   fragment: ['f978be8f52ce460f', 65325] as const,
   vertex: ['b2caac0eb40cc26f', 6400] as const,
@@ -23,21 +24,63 @@ const HEAD = {
   ]
 };
 
+/** The standing cap's own, kept: the glass's text (the vertex text is the head's) and the three levels' shapes. */
+const STANDING = {
+  fragment: ['4778acbb1f3590f8', 65935] as const,
+  shapes: [
+    ['21ecea0621c5a55a', 'f39599b5362ed75d', '88b11c00efcb6a93', '08b6993ac4b97fdd'],
+    ['03b5cd0a14295572', 'cc1d5b62124b58f6', '1f2e0356a82ebf94', '6779fab2581eb030'],
+    ['31879398de9e7c2b', '1cbc144391f3fda5', '66453dc9f65ead77', 'a2d5c9f0c65f4c83']
+  ]
+};
+
+/** The hand that shows the cap as it was: every cure switched off. */
+const asItWas = (): void => { for (const c of CAP_CURES) setCapCure(c, false); };
+/** One cure alone, the other two switched off: what each adds to the cap as it was. */
+const alone = (cure: (typeof CAP_CURES)[number]): void => { asItWas(); setCapCure(cure, true); };
+
 afterEach(() => { for (const c of CAP_CURES) setCapCure(c, null); });
 
-describe("the cap's three cures, each behind its word", () => {
-  it('are off unless the look word names them, and all does not name them', () => {
+describe("the standing cap: its three cures on with no word, and the cap as it was kept by hand", () => {
+  it('are on for every visitor, read no address, and a hand switches each off and hands it back', () => {
     for (const c of CAP_CURES) {
+      expect(capCureOn(c)).toBe(true);
+      setCapCure(c, false);
       expect(capCureOn(c)).toBe(false);
-      expect(capCureFromAddress(c, '')).toBe(false);
-      expect(capCureFromAddress(c, '?look=all')).toBe(false);
-      expect(capCureFromAddress(c, '?look=ornaments,gleam')).toBe(false);
-      expect(capCureFromAddress(c, `?look=ornaments,${c}`)).toBe(true);
-      for (const other of CAP_CURES) if (other !== c) expect(capCureFromAddress(other, `?look=${c}`)).toBe(false);
+      for (const other of CAP_CURES) if (other !== c) expect(capCureOn(other)).toBe(true);
+      setCapCure(c, null);
+      expect(capCureOn(c)).toBe(true);
     }
+    // No look word names them any more: the settings ask no address for the cap.
+    const settings = readFileSync(new URL('../src/world/ornaments/ornamentSettings.ts', import.meta.url), 'utf8');
+    expect(settings).not.toContain('capCureFromAddress');
+    expect(settings).toContain('return capCureAsked[cure] ?? true;');
   });
 
-  it("with the words off the glass's text, what is handed to it and the shapes are the head's to the byte", () => {
+  it("draws the standing cap with no hand on it: the raised pool, the crown's dark, the wider ring and the greyer wire", () => {
+    expect(capCuresDrawn()).toEqual({ crown: true, loop: true });
+    expect(crownPool()).toBe(capCures.firPool);
+    expect(crownPool()).toBe(0.6);
+    expect(capCureUniforms().uCapCure!.value.toArray()).toEqual([capCures.crownDark, capCures.loop.grey]);
+    expect([capCures.crownDark, capCures.loop.grey, capCures.loop.ring, capCures.loop.over]).toEqual([0.35, 0.3, 0.462, 0.322]);
+    const text = ballFragment();
+    expect(text).toContain('pressed *= 1.0 - uCapCure.x * (1.0 - h0) * tab * fine;');
+    expect(text).toContain('metal = mix(metal, vec3(dot(metal, vec3(0.2126, 0.7152, 0.0722))), uCapCure.y);');
+    expect(text.split('\n').length - HEAD_LINES()).toBe(6);
+    // Kept: the glass's text and the shapes of the standing cap. The vertex text, the plain cup and the glass are
+    // the head's; the crown's hardware alone is another.
+    expect([sum(text), text.length]).toEqual([...STANDING.fragment]);
+    expect([sum(ballVertex()), ballVertex().length]).toEqual([...HEAD.vertex]);
+    expect(shapes()).toEqual(STANDING.shapes);
+    ([0, 1, 2] as const).forEach((l) => {
+      expect(STANDING.shapes[l]![0]).not.toBe(HEAD.shapes[l]![0]);
+      expect(STANDING.shapes[l]![1]).toBe(HEAD.shapes[l]![1]);
+      expect(STANDING.shapes[l]![3]).toBe(HEAD.shapes[l]![3]);
+    });
+  });
+
+  it("the cap as it was, by hand: the glass's text, what is handed to it and the shapes are the head's to the byte", () => {
+    asItWas();
     expect([sum(ballFragment()), ballFragment().length]).toEqual([...HEAD.fragment]);
     expect([sum(ballVertex()), ballVertex().length]).toEqual([...HEAD.vertex]);
     expect(shapes()).toEqual(HEAD.shapes);
@@ -55,8 +98,8 @@ describe("the cap's three cures, each behind its word", () => {
     expect(shape.split('capCureOn(').length - 1).toBe(1);
   });
 
-  it('capfir raises the share of the pool alone: no text, no shape', () => {
-    setCapCure('capfir', true);
+  it('capfir alone raises the share of the pool: no text, no shape', () => {
+    alone('capfir');
     expect(crownPool()).toBe(capCures.firPool);
     expect(capCures.firPool).toBeGreaterThan(ornamentSettings.brass.ownPool);
     expect(capCures.firPool).toBeLessThanOrEqual(1);
@@ -66,7 +109,7 @@ describe("the cap's three cures, each behind its word", () => {
   });
 
   it("capcrown adds one dark to the crown's field and no shape; the loop's grey is not in it", () => {
-    setCapCure('capcrown', true);
+    alone('capcrown');
     const text = ballFragment();
     expect(text).toContain('pressed *= 1.0 - uCapCure.x * (1.0 - h0) * tab * fine;');
     expect(text).toContain('uniform vec2 uCapCure;');
@@ -81,9 +124,10 @@ describe("the cap's three cures, each behind its word", () => {
   });
 
   it("caploop widens the crown's ring with its top held, greys its wire, and leaves the plain cup and the glass alone", () => {
+    asItWas();
     const before = ([0, 1, 2] as const).map((l) => ballShape(l));
     const feet = [hookFoot(0.0335, false), hookFoot(0.0335, true)];
-    setCapCure('caploop', true);
+    alone('caploop');
     const L = ornamentSettings.loop;
     expect(capCures.loop.ring).toBeGreaterThan(L.ring);
     expect(capCures.loop.ring + capCures.loop.over).toBeCloseTo(L.ring + L.over, 12);
@@ -109,11 +153,11 @@ describe("the cap's three cures, each behind its word", () => {
   });
 });
 
-/** The lines of the glass's text with the words off. */
+/** The lines of the glass's text of the cap as it was; the hands are put back as they stood. */
 function HEAD_LINES(): number {
   const kept = CAP_CURES.map((c) => capCureOn(c));
-  for (const c of CAP_CURES) setCapCure(c, false);
+  asItWas();
   const n = ballFragment().split('\n').length;
-  CAP_CURES.forEach((c, i) => setCapCure(c, kept[i]! ? true : null));
+  CAP_CURES.forEach((c, i) => setCapCure(c, kept[i]!));
   return n;
 }

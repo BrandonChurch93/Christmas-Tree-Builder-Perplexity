@@ -254,7 +254,7 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
       return rows;
     };
     const base = mesh.count;
-    // Under its word (caploop) the crown's ring is a little wider and its middle as much lower: its top stays.
+    // The standing cap (caploop): the crown's ring is a little wider and its middle as much lower: its top stays.
     const cure = capCureOn('caploop') ? capCures.loop : null;
     skin(mesh, cure ? rowsOf(cure.over, O.wire, cure.ring) : rowsOf(O.over, O.wire), MAT_WIRE, inCap);
     const other = new Mesh();
