@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { openCapture, openFilm } from './lib/browser.mjs';
+import { picturesWaiting } from './ui-pictures-lib.mjs';
 
 const OUT = 'out/work/ui/film';
 const results = [];
@@ -38,12 +39,12 @@ async function run(viewport, format, save) {
   const hashes = {};
   // THE PICTURES AT EACH ASKING. The tiles and swatches of a step carry pictures (img.pic, src/ui/tiles.ts) that the
   // page loads lazily; a picture is shown (class `in`) once its file has loaded whole and is taken out of the page
-  // when its file fails. Counted the moment the film's show has answered, before the page is pictured: how many
+  // when its file fails. Counted by the one helper (tools/ui-pictures-lib.mjs) straight after the film's show has answered, before the page is pictured: how many
   // pictures stand in the markup, how many of them neither stand whole nor have failed, and how many of those take
   // place on the page. A frame taken while one in sight still waits shows the drawn shape in the picture's place.
   const asked = [];
   const draw = async (shot) => {
-    const { ui, pictures } = await page.evaluate(async ({ shot, viewport }) => {
+    const { ui, showMs } = await page.evaluate(async ({ shot, viewport }) => {
       const api = window.__CTB;
       api.setWindow(viewport);
       api.setTheme(shot.theme);
@@ -62,11 +63,14 @@ async function run(viewport, format, save) {
         ui.picked.at = best ? best.at : null;
       }
       await api.still();
+      // How long the show took by the page's own clock is told beside the count, and held to nothing.
+      const from = performance.now();
       await window.__CTB_FILM_UI({ ui, design, seconds: 1 });
-      const pics = [...document.querySelectorAll('#app img.pic')];
-      const waiting = pics.filter((img) => !img.classList.contains('in'));
-      return { ui, pictures: { all: pics.length, waiting: waiting.length, inSight: waiting.filter((img) => img.getClientRects().length > 0).length } };
+      const showMs = Math.round(performance.now() - from);
+      return { ui, showMs };
     }, { shot, viewport });
+    // Counted in the page by the one helper, straight after the show has answered and before the page is pictured.
+    const pictures = { ...(await page.evaluate(picturesWaiting)), showMs };
     asked.push({ code: shot.code, ...pictures });
     const png = await page.screenshot({ type: 'png' });
     // The picture as the canvas holds it is read beside the page's, to tell a change of the scene from one of the
@@ -133,8 +137,9 @@ async function run(viewport, format, save) {
     if (save) await writeFile(`${OUT}/none.png`, await page.screenshot({ type: 'png' }));
     check(`no interface at ${viewport.width} by ${viewport.height}: the root is hidden and takes no pixel`, none.display === 'none' && none.rects === 0 && none.top === 'view', JSON.stringify(none));
     check(`the page raised no error at ${viewport.width} by ${viewport.height}`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
-    // Told, not held: this line cannot fail. It says, asking by asking in their order, what waited.
-    check(`the interface's pictures at ${viewport.width} by ${viewport.height}, at each asking in its order (told): those that neither stand whole nor have failed, of those in the markup, and how many of them in sight`, true, asked.map((a) => `${a.code} ${a.waiting} of ${a.all} (${a.inSight} in sight)`).join('; '));
+    // Held: the film's show waits for every picture in its markup (src/ui/film-pictures.ts), so none waits at any
+    // asking, the first in a fresh page too. The line says, asking by asking in their order, what waited.
+    check(`the interface's pictures at ${viewport.width} by ${viewport.height}, at each asking in its order: none waits when the frame is taken (those that neither stand whole nor have failed, of those in the markup, and how many of them in sight)`, asked.length > 0 && asked.every((a) => a.waiting === 0), asked.map((a) => `${a.code} ${a.waiting} of ${a.all} (${a.inSight} in sight), the show ${a.showMs} ms`).join('; '));
   } catch (err) {
     check(`the run at ${viewport.width} by ${viewport.height} reached its end`, false, String(err).split('\n')[0]);
   } finally {
