@@ -133,7 +133,7 @@ describe('the inside of the shoot stands behind the word grain', () => {
       expect(m.colours.uCardStem).toEqual([...F.limbForks.stem]);
       // Under the word all the stem is in the twig's brown (decision (831), point 4): its own colour times the
       // tint of the word twigbrown. The old pin was the stem's own colour, [0.115, 0.088, 0.066]; the new one is
-      // that colour times the tint, [1.29, 0.87, 0.78] since decision (844).
+      // that colour times the tint, [0.75, 0.87, 1.18] since decision (849).
       expect(m.colours.uStem).toEqual(F.colour.stem.map((c, k) => c * F.twigBrown.tint[k]!));
     }
     lookFromAddress('?look=all,-grain,-twigbrown');

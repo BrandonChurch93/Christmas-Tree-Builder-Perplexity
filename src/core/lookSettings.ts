@@ -2091,8 +2091,13 @@ export const lookSettings = {
      * stem stood [0.093, 0.056, 0.052], its blue nearly as high as its green: a maroon. The blue is now 0.78: the
      * drawn stem is [0.093, 0.056, 0.033], red over green over blue, the green 0.60 of the red and the blue 0.35
      * of it, and no lighter than it was. A page asks other numbers by twigbrown:R:G:B (twigTint).
+     * Decision (849), points 5 to 7: that aim was an aim on the paint, and the frame is lit by a warm lamp, which
+     * takes the red about twice and the blue about a third: [1.29, 0.87, 0.78] drew the stems orange beside a lit
+     * lamp (125, 67, 30 of 255 on the screen, MEASURED at the nearest view). The tint is now [0.75, 0.87, 1.18]: a
+     * near grey paint, [0.054, 0.056, 0.050], which the lamp draws a dry brown (91, 67, 43 on the screen; the aim
+     * was 95, 68, 45) and the lit room with the strand off a quiet grey brown (35, 30, 22), darker than it was.
      */
-    twigBrown: { tint: [1.29, 0.87, 0.78] as Rgb },
+    twigBrown: { tint: [0.75, 0.87, 1.18] as Rgb },
     /**
      * The near blade (the look word `nearblade`, kept under the word all by decision (849), point 3: decision (835), points 3 to 5).
      * MEASURED at the nearest view: the under faces of the needles filled 51.4% of the picture and the upper faces
