@@ -1,7 +1,7 @@
 # The coals' bed (Decision (580) 6, Tuesday Dec 15)
 
 One piece of the room builder's own pick at the hearth, on the branch agent/rooms-coals from c6996b9. It does not
-ride the cut of Tuesday night and does not reach main before the release.
+ride the cut of Tuesday night; it rode Wednesday's cut with the rooms at 9230569d (main at 2c9d10cf).
 
 ## The fault, in the lead's words
 
@@ -119,7 +119,7 @@ not read), the watch at the first view.
 
 ## The text mend (Decision (586) 4), Tuesday Dec 15: two drawings of three
 
-Not riding the cut of Dec 16; held on agent/rooms-coals for the first batch after the release.
+First held on agent/rooms-coals for the first batch after the release; it rode Wednesday's cut (main at 2c9d10cf).
 
 What stands on this head. The lumps stay at 200 to the metre. A coal's level for its glow is 0.9 of a slow noise
 and 0.1 of the lump's own number (it was the coal's own level: 0.6 of the lump's number, 0.4 of a noise of the
@@ -224,7 +224,7 @@ standing bed: hero lens 3,359, first view High 3,327, Medium 3,892, Low 3,880, f
 
 ## The ruling (Decision (598) 1 to 3), Tuesday Dec 15
 
-Drawing 2 is the coals' bed for the first batch after the release. The slow noise's share is set back to 0.9.
+Drawing 2 is the coals' bed; it rode Wednesday's cut (main at 2c9d10cf). The slow noise's share is set back to 0.9.
 By the lead's eye on sheet 617 drawings 2 and 3 read nearly alike, so the numbers decide: drawing 2 holds the
 bars with room (0.467 lit, 0.495 lamps out) where drawing 3 stood 0.006 under the bar lit, and its pieces are
 nearer the approved in size (6.7 dots to 5.0) and in the patches' share (0.20 to 0.17). Kept of drawing 3: the
