@@ -49,9 +49,9 @@ describe('the stones\' rounded edge', () => {
     // got a bed and a mortar's colour of its own. Decision (722) 5 moved it again: the shade at a stone's foot
     // went from 0.4 to 0.2 by the approved's own shade line. Decision (729) 5 moved it once more: a shade of
     // its own at a stone's foot (shade) and with it the mortar a fifth paler. Decision (738) eased that shade
-    // with the lamps out (shade.out). The edge's shape (in, drop,
-    // relief) is not moved.
-    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.348, 0.3, 0.258], shade: { deep: 0.22, over: 0.016, out: 0.85 } });
+    // with the lamps out (shade.out). Decision (744) 3 moved relief from 2 to 1, the material's own, with the
+    // fronts lit round (front.dome, below). The edge's shape (in, drop) is not moved.
+    expect(roomSettings.living.stone.rounded).toEqual({ on: true, in: [0.012, 0.018], drop: [0.003, 0.006], foot: 0.2, bedLight: 0.8, relief: 1, bed: 0.026, mortar: [0.348, 0.3, 0.258], shade: { deep: 0.22, over: 0.016, out: 0.85 } });
     expect(roomSettings.living.stone.bed).toBe(0.012);
     expect(roomSettings.living.stone.mortar).toEqual([0.196, 0.177, 0.156]);
     // What the word off goes back to is not moved.
@@ -72,7 +72,7 @@ describe('the stones\' rounded edge', () => {
     expect(off.look).toEqual([0.65, 1, 1, 4]);
   });
 
-  it('on, adds one arc to each piece of a wall stone\'s rim in the same draws, and gives the mortar and the relief their own', () => {
+  it('on, adds one arc to each piece of a wall stone\'s rim in the same draws, and gives the mortar its own', () => {
     const on = read(true), off = read(false);
     expect(on.high[0]).toBe(67419);
     expect(on.high[1]).toBeCloseTo(-194848.71095187264, 6);
@@ -86,9 +86,9 @@ describe('the stones\' rounded edge', () => {
     expect(on.triangles - off.triangles).toBe(3525);
     // Moved by Decision (549) with the pin above: it stood at 0.7.
     expect(on.bed).toBe(0.8);
-    // Moved by Decision (744) 3: the two sums of the normals stood at 102647.26752359595 and
-    // 90511.4411583152 with every front lit flat (front.dome, below).
-    expect(on.look).toEqual([0.65, 1, 2, 4]);
+    // Moved by Decision (744) 3 with the pin above: the relief stood at 2, and the two sums of the normals
+    // stood at 102647.26752359595 and 90511.4411583152 with every front lit flat.
+    expect(on.look).toEqual([0.65, 1, 1, 4]);
     expect(on.unit).toBe(0);
     expect(off.unit).toBe(0);
   });
