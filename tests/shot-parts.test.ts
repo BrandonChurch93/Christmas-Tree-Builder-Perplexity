@@ -272,8 +272,13 @@ describe('the tool that draws a part of a shot, by its own text', () => {
   it('joins a shot to the file the whole film is cut from, and only a shot that is whole', () => {
     expect(text).toContain('const name = `animatic-${pad(shot.from)}-${pad(shot.to)}`');
     expect(text).toMatch(/if \(!c\.whole\) fail\(/);
-    // The join is told how long a picture may be held (--hold, --every without it), and its record says what is held.
-    expect(text).toContain("const holdMost = Number(arg('hold', String(every)));");
+    // The join is told how long a picture may be held (--held, --every without it), and its record says what is held.
+    expect(text).toContain("const holdMost = Number(arg('held', String(every)));");
+    // Its word is not the one the run hands a hold it starts (--hold, no number after it): a join named so would be
+    // taken for a hold, and every hold would read the next word as its number and stop.
+    expect(text).toContain("if (has('hold')) await hold();");
+    expect(text).not.toContain("arg('hold'");
+    expect(holdWords({ shot: 'S10', frames: [{ frame: 840, stands: 1 }], every: 1, cap: 300, tier: 'look', format: 'preview' })).not.toContain('--held');
     expect(text).toContain('const c = coverage(shot, records, holdMost);');
     expect(text).toContain('held: held.length, hold: holdMost,');
   });

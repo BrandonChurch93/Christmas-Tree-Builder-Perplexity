@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node tools/shot-part.mjs --shot S10 [--first 840] [--last 959] [--every 2] [--cap 300] [--look all] [--tier look] [--format preview] [--join [--hold N]] [--keep] [--rest 5] [--dry [--reckon 16]] [--no-lead] [--lead-fade] [--lead-any-tree]
+// node tools/shot-part.mjs --shot S10 [--first 840] [--last 959] [--every 2] [--cap 300] [--look all] [--tier look] [--format preview] [--join [--held N]] [--keep] [--rest 5] [--dry [--reckon 16]] [--no-lead] [--lead-fade] [--lead-any-tree]
 // A PART OF A SHOT, drawn in holds of the browser lock (decision (678) 4 (a)).
 //   --shot          the shot's name; --first and --last are frames of the film inside it (the whole shot without them)
 //   --cap N         the seconds one hold of the lock may take, 300 without it. A hold opens the page, draws frames
@@ -18,9 +18,10 @@
 //   --join          when every frame of the WHOLE shot stands, joins them to out/work/<animatic folder>/
 //                   animatic-<from>-<to>.mp4 with its record, the file tools/whole-film.mjs --kept cuts the film
 //                   from, and removes the frames (unless --keep).
-//   --hold N        with --join: a picture is held until the next frame that stands and no longer than N frames of
+//   --held N        with --join: a picture is held until the next frame that stands and no longer than N frames of
 //                   the film, itself counted; a wider gap is missing and nothing is joined. Without it N is --every
 //                   (1: every frame its own picture). The join's record says how many frames are held and which.
+//                   (The word is not --hold: that one, with no number, is the run's own word to the hold it starts.)
 // A FRAME THAT STANDS WHOLE ON THE DISK IS NOT DRAWN AGAIN. The frames lie in out/work/<animatic folder>/parts/<shot>/,
 // each a picture named by its film frame and a record written AFTER the picture: the record is the mark that the
 // picture was finished. A frame counts only if its record is of this build, tier, format and look and its picture has
@@ -67,8 +68,8 @@ const every = Number(arg('every', '1'));
 const cap = Number(arg('cap', String(CAP_SECONDS)));
 if (!(cap > 0)) fail('--cap is a number of seconds over 0', 2);
 // The longest a picture is held at the join, itself counted; and the seconds between two holds (none in a desk try).
-const holdMost = Number(arg('hold', String(every)));
-if (!(Number.isInteger(holdMost) && holdMost >= 1)) fail('--hold is a whole number of frames, 1 or more', 2);
+const holdMost = Number(arg('held', String(every)));
+if (!(Number.isInteger(holdMost) && holdMost >= 1)) fail('--held is a whole number of frames, 1 or more', 2);
 const rest = Number(arg('rest', process.env.CTB_SHOT_PART_TRY ? '0' : '5'));
 if (!(rest >= 0)) fail('--rest is a number of seconds, 0 or more', 2);
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
@@ -243,7 +244,7 @@ function join_(shot, fps, want, revision) {
     if (r && standsWhole(r, bytesOf(f), { frame: f, stands: r.stands }, want).whole) records.push(r);
   }
   const c = coverage(shot, records, holdMost);
-  if (!c.whole) fail(`${shot.code} is not whole, nothing joined: no picture stands for ${asRuns(c.missing)}${holdMost > 1 ? ` (a picture held for ${holdMost} frames at most)` : ' (no frame held: --hold N holds a picture for N frames)'}`);
+  if (!c.whole) fail(`${shot.code} is not whole, nothing joined: no picture stands for ${asRuns(c.missing)}${holdMost > 1 ? ` (a picture held for ${holdMost} frames at most)` : ' (no frame held: --held N holds a picture for N frames)'}`);
   const pad = (n) => String(n).padStart(4, '0');
   const dir = join(work, animaticFolder(look));
   mkdirSync(dir, { recursive: true });
