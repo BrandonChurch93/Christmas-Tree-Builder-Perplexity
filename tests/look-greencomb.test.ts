@@ -6,11 +6,14 @@ import { buildFirShoots, buildFraserTwigs, greensCombed, type FraserTwigs } from
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 import { cardFinerSizes } from '../src/world/tree/twig';
 
-// A room's greens combed (decision (667), point 5): the look word `greencomb`, a trial, off and outside all.
+// A room's greens combed (decision (667), point 5): the look word `greencomb`, a trial word that is off by itself
+// and the twenty-eighth under the word all (decision (682), point 3).
 const F = lookSettings.fraser;
 const G = F.greenComb;
 const SEED = F.modelSeed;
 const WITH_ALL = ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const;
+/** All the page has under the word all but the greens' own word: today's page before decision (682). */
+const BEFORE = WITH_ALL.filter((w) => w !== 'greencomb');
 
 afterEach(() => {
   for (const word of [...WITH_ALL, 'greencomb'] as const) setLook(word, false);
@@ -59,16 +62,17 @@ const greens = (): Told[] => {
 };
 
 describe("a room's greens combed stand behind the word greencomb", () => {
-  it('is a trial word, off, not kept and not under all', () => {
+  it('is a trial word that is off by itself, and the twenty-eighth under the word all (decision (682), point 3)', () => {
     expect(LOOK_TRIALS).toContain('greencomb');
     expect(LOOK_KEPT).not.toContain('greencomb');
-    expect(LOOK_WITH_ALL).not.toContain('greencomb');
+    expect(LOOK_WITH_ALL).toHaveLength(28);
+    expect(LOOK_WITH_ALL[27]).toBe('greencomb');
     expect(lookOn('greencomb')).toBe(false);
     expect(greensCombed()).toBe(false);
+    lookFromAddress('?look=fraser,room,lights');
+    expect([lookOn('greencomb'), greensCombed()]).toEqual([false, false]);
     lookFromAddress('?look=all');
-    expect(lookOn('greencomb')).toBe(false);
-    lookFromAddress('?look=all,greencomb');
-    expect(greensCombed()).toBe(true);
+    expect([lookOn('greencomb'), greensCombed()]).toEqual([true, true]);
   });
 
   it('holds the record: the cut at the fir\'s share to begin with, and no deepening of the grain', () => {
@@ -76,7 +80,7 @@ describe("a room's greens combed stand behind the word greencomb", () => {
   });
 
   it('with the word off the greens are told nothing of the comb, as decision (293) left them', () => {
-    for (const word of WITH_ALL) setLook(word, true);
+    for (const word of BEFORE) setLook(word, true);
     const cards = greens().filter((m) => 'CARD' in m.defines);
     expect(cards.length).toBeGreaterThan(0);
     for (const m of cards) {
@@ -87,7 +91,7 @@ describe("a room's greens combed stand behind the word greencomb", () => {
   });
 
   it('with the word on the greens take the combed picture and its cut at their own share, and keep their tone', () => {
-    for (const word of WITH_ALL) setLook(word, true);
+    for (const word of BEFORE) setLook(word, true);
     const before = greens();
     const firBefore = fir();
     setLook('greencomb', true);

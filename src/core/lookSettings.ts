@@ -89,8 +89,11 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * (lookSettings.fraser.fineWood), a standing scar rounded over 0.4 of its cell. Its lines stand with its numbers
  * there. It draws only where a cell is 2 screen dots wide or more: the first view and the view half way in are
  * the same files with it, at 1440x900 ratio 2 and at 3840x2160. No triangle and no draw call is added.
+ * The twenty-eighth, by decision (682), point 3: `greencomb`, a room's greens combed
+ * (lookSettings.fraser.greenComb). Its lines stand with its numbers there. The fir is not touched by it: only
+ * the mantel's greens move, and no triangle and no draw call is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1358,7 +1361,8 @@ export const lookSettings = {
      */
     comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
     /**
-     * A room's greens combed (the look word `greencomb`, a trial, off and outside all: decision (667), point 5).
+     * A room's greens combed (the look word `greencomb`: decision (667), point 5; kept under the word all by
+     * decision (682), point 3).
      * The mantel's greens are the fir's own shoots, all far cards at the first view (5.8 to 6.2 m), and by decision
      * (293) they keep the far shoot's kept picture with the word `comb` on: soft cards beside a fir of strokes.
      * THE FIRST TRY (combed as the fir is, the fifth argument of buildFirShoots true) read "a black saw-edged
@@ -1375,8 +1379,18 @@ export const lookSettings = {
      * BY COUNT, not drawn: at the size a green is read from at the first view (the picture 64 places along) the
      * cut at 0.5 leaves 0.349 of the picture standing, and the kept picture's mean cover there is 0.350: the wall
      * through the greens should be the same in the mean, in strokes and not as a veil.
-     * NOT DRAWN YET: no sitting has been taken with the word. The fir is not touched by it, and of a green's
-     * material only the picture and the cut move (tests/look-greencomb.test.ts).
+     * MEASURED Dec 16, one machine, software drawing, 800 bulbs, today | with the word, in the greens' box:
+     * desk High (1440x900 ratio 2): tone 21.8 | 21.8; wall through 12.5 | 12.8 %; small points gone at a next
+     * frame under one dot on, 182 | 148; 233 draw calls and 679,824 triangles both. Medium's greens are High's,
+     * pixel for pixel. Desk Low: tone 22.1 | 22.2; through 13.2 | 13.4 %; gone 179 | 152.
+     * Phone (390x844 ratio 1.25, Low): tone 24.1 | 24.1; through 13.5 | 14.1 %; gone over three steps 18 of 143 |
+     * 22 of 123, and there every pixel's step 3.96 | 3.75 and the pixels moving by more than 40, 1.02 | 0.59 %:
+     * bar (3) by its count is not met there by four points; the lead read it as met (decision (682), point 1).
+     * 3840x2160 ratio 1: tone 21.6 | 21.5; through 15.3 | 15.5 %; gone 250 of 996 | 230 of 904; lone green dots of
+     * one pixel 633 | 551: the edge reads as strokes, and single dots are fewer, not gone.
+     * It cures the edge, not the fullness: beside approved S1e both are a low dark thin spray.
+     * The fir is not touched by it, and of a green's material only the picture and the cut move
+     * (tests/look-greencomb.test.ts).
      */
     greenComb: { cut: 0.5, grain: false },
     /**

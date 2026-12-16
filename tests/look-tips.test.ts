@@ -18,7 +18,7 @@ describe('the look word tips', () => {
     expect(LOOK_TRIALS).toContain('tips');
     expect(LOOK_KEPT).not.toContain('tips');
     expect(lookOn('tips')).toBe(false);
-    expect(LOOK_WITH_ALL).toHaveLength(27);
+    expect(LOOK_WITH_ALL).toHaveLength(28);
     expect(LOOK_WITH_ALL.slice(21, 23)).toEqual(['spread', 'tips']);
     expect(lookAsked(['all'])).toContain('tips');
     expect(lookLeftOut(['all', '-tips'])).toEqual(['tips']);
