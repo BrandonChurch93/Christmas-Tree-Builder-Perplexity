@@ -7,7 +7,7 @@
 import * as exact from '../../core/exact';
 import { stream } from '../../core/random';
 import type { BaseProfile, Gift } from './standin';
-import { trimSettings } from './trimSettings';
+import { foldsTall, trimSettings } from './trimSettings';
 
 const TAU = 2 * Math.PI;
 
@@ -93,6 +93,11 @@ export interface SkirtRule {
   /** Where the cloth is cut, as an angle. */
   seamAt: number;
   flats: readonly Flat[];
+  /**
+   * The taller folds (decision (733), point 4 (b)), while their word is on (foldsTall in ./trimSettings.ts): the
+   * numbers of trimSettings.skirt.tall the cloth's height is then made with. Null: the cloth of today.
+   */
+  tall: typeof trimSettings.skirt.tall | null;
 }
 
 function waves(rng: ReturnType<typeof stream>, turns: readonly number[]): Wave[] {
@@ -112,12 +117,17 @@ function waveAt(list: readonly Wave[], angle: number): number {
 export function skirtRule(profile: BaseProfile, gifts: readonly Gift[] = [], seed: number = trimSettings.skirt.seed): SkirtRule {
   const S = trimSettings.skirt;
   const rng = stream(seed, 'linen skirt');
+  // The taller folds are the same folds, where they were, wider and higher: as many numbers are drawn, so the
+  // wrinkles, the waves and the cut stay where they are.
+  const tall = foldsTall() ? S.tall : null;
+  const wide = tall ? tall.width : S.folds.width;
+  const deep = tall ? tall.depth : S.folds.depth;
   const folds: Fold[] = [];
   for (let k = 0; k < S.folds.count; k += 1) {
     folds.push({
       at: ((k + rng.range(-S.folds.jitter, S.folds.jitter)) / S.folds.count) * TAU,
-      width: rng.range(S.folds.width[0], S.folds.width[1]),
-      depth: rng.range(S.folds.depth[0], S.folds.depth[1]),
+      width: rng.range(wide[0], wide[1]),
+      depth: rng.range(deep[0], deep[1]),
       end: rng.range(S.folds.end[0], S.folds.end[1]),
       bend: rng.range(-S.folds.bend, S.folds.bend),
       lean: rng.range(-S.folds.lean, S.folds.lean),
@@ -172,7 +182,7 @@ export function skirtRule(profile: BaseProfile, gifts: readonly Gift[] = [], see
       depth: more.range(M.rippleDepth[0], M.rippleDepth[1]),
     });
   }
-  return { profile, folds, wrinkles, rim, lobes, lift, ridges, seamAt, flats: flatsOf(gifts) };
+  return { profile, folds, wrinkles, rim, lobes, lift, ridges, seamAt, flats: flatsOf(gifts), tall };
 }
 
 /** The rim's distance from the trunk by its two sets of waves. */
@@ -201,13 +211,16 @@ export function rimAt(rule: SkirtRule, angle: number): number {
   return rimWith(rule.rim, rule.lobes, angle);
 }
 
-/** The tent alone: how high the cloth's middle line stands at a distance from the trunk, with no fold on it. */
-export function tentAt(p: BaseProfile, r: number): number {
+/**
+ * The tent alone: how high the cloth's middle line stands at a distance from the trunk, with no fold on it. `sag`
+ * is how far it hangs under the straight line: the cloth's own where none is given.
+ */
+export function tentAt(p: BaseProfile, r: number, sag: number = trimSettings.skirt.sag): number {
   const S = trimSettings.skirt;
   if (r >= S.foot) return 0;
   const w = (S.foot - Math.max(r, S.hole)) / (S.foot - S.hole);
   // The cloth hangs under the straight line (trimSettings.skirt.sag), and its pleats stand up from there.
-  return (p.height - S.collar - S.thick) * exact.pow(w, S.sag);
+  return (p.height - S.collar - S.thick) * exact.pow(w, sag);
 }
 
 /** The most the rim's waves lift the cloth at a distance from the trunk. */
@@ -229,7 +242,9 @@ export function clothAt(rule: SkirtRule, r: number, angle: number, rimR: number 
 function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift: number, x: number, z: number): number {
   const S = trimSettings.skirt;
   const p = rule.profile;
-  const tent = tentAt(p, r);
+  const T = rule.tall;
+  // With the taller folds the cloth hangs lower between the trunk and its foot, and so leaves its folds more room.
+  const tent = tentAt(p, r, T ? T.sag : S.sag);
   const out = Math.sqrt(Math.max(r, 0) / p.bottom);
   let folds = 0;
   for (const f of rule.folds) {
@@ -263,7 +278,8 @@ function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift
     if (across <= -1 || across >= 1) continue;
     const a = 1 - along * along;
     const b = 1 - across * across;
-    folds += g.depth * a * a * b * b;
+    // Where the taller folds stand the cloth hangs and is not rumpled: the ridges begin where it comes to lie.
+    folds += T ? g.depth * a * a * b * b * smooth((r - T.calm[0]) / (T.calm[1] - T.calm[0])) : g.depth * a * a * b * b;
   }
   const most = waveMost(r);
   const hemAt = (r - (rimR - S.rim.hem / 2)) / (S.rim.hem / 2);
@@ -272,7 +288,7 @@ function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift
   const room = coneAt(p, r) + overAt(p, r) - S.thick - tent - most * lift * lift - S.rim.hemRise - S.seam.lift - 0.0005;
   // No place stands higher on its folds than the cap, and no higher than the cone leaves room for: a pleat keeps
   // its own height while there is room and is pressed soft and flat under the cone's line where there is not.
-  const roomy = Math.min(S.folds.cap, Math.max(0, room));
+  const roomy = Math.min(T ? T.cap : S.folds.cap, Math.max(0, room));
   const full = roomy > 0 ? folds / roomy : 0;
   const pleats = roomy > 0 ? (roomy * full) / Math.sqrt(Math.sqrt(1 + full * full * full * full)) : 0;
   // Under a gift the cloth lies flat, and it comes back to its folds a little way from the box.
@@ -308,11 +324,12 @@ export function skirtShape(rule: SkirtRule, level: 0 | 1 | 2): SkirtShape {
   const { rings, spokes } = S.shapes[level];
   // The length of the tent's line from the hole, so the cloth's own sheet is not stretched where it climbs.
   const STEPS = 256;
+  const sag = rule.tall ? rule.tall.sag : S.sag;
   const run = new Float64Array(STEPS + 1);
   for (let i = 1; i <= STEPS; i += 1) {
     const a = S.hole + ((S.reach - S.hole) * (i - 1)) / STEPS;
     const b = S.hole + ((S.reach - S.hole) * i) / STEPS;
-    run[i] = run[i - 1]! + exact.hypot(b - a, tentAt(rule.profile, b) - tentAt(rule.profile, a));
+    run[i] = run[i - 1]! + exact.hypot(b - a, tentAt(rule.profile, b, sag) - tentAt(rule.profile, a, sag));
   }
   const runAt = (r: number): number => {
     const t = Math.min(1, Math.max(0, (r - S.hole) / (S.reach - S.hole))) * STEPS;

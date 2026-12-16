@@ -121,6 +121,27 @@ export function bowsBroad(): boolean {
   return bowsAsked ?? true;
 }
 
+// The cloth in taller folds that rise to the trunk (decision (733), point 4 (b)): behind a word that is OFF, so no
+// visitor's page changes by it until the lead's word: folds=tall in the address (`skirt.tall` below, the rule in
+// ./skirt.ts). A test or a tool sets it by hand; null hands the choice back to the page address. It is read when
+// the cloth's rule is made.
+let foldsAsked: boolean | null = null;
+
+/** Turns the cloth's taller folds on (true) or off (false) by hand; null hands the choice back to the page address. */
+export function setFoldsTall(on: boolean | null): void {
+  foldsAsked = on;
+}
+
+/** Whether an address says folds=tall. */
+export function foldsTallFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('folds') === 'tall';
+}
+
+/** True while the cloth is made with its taller folds: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+export function foldsTall(): boolean {
+  return foldsAsked ?? foldsTallFromAddress(lookSearch());
+}
+
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -460,6 +481,14 @@ export const trimSettings = {
      * rule leaves them only the few millimetres the cloth may stand there.
      */
     folds: { count: 9, jitter: 0.4, width: [0.07, 0.14], depth: [0.02, 0.04], end: [0.45, 0.8], bend: 0.3, lean: 0.3, cap: 0.045 },
+    /**
+     * The taller folds, made only while their word is on (foldsTall above): the same folds where they are, in the
+     * same mesh, under the same cone and flat under the same gifts. sag: in place of `sag`: the cloth hangs lower
+     * between the trunk and its foot, so the cone leaves its folds more room. width, depth, cap: in place of the
+     * folds' own. calm: the rumple's ridges begin at the first distance from the trunk and are whole at the
+     * second, so the part that hangs is folded and not rumpled.
+     */
+    tall: { sag: 3, width: [0.08, 0.15] as readonly [number, number], depth: [0.06, 0.09] as readonly [number, number], cap: 0.09, calm: [0.3, 0.5] as readonly [number, number] },
     /** The small wrinkles between the folds: how many, how wide, how high, and how long each runs. */
     wrinkles: { count: 10, width: [0.02, 0.045], depth: [0.0012, 0.003], run: [0.12, 0.3] },
     /**
