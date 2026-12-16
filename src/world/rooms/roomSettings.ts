@@ -645,6 +645,17 @@ export const roomSettings = {
        * float. At 0.25 the edge read as one straight cut from the near foot toward the rug. */
       shade: 0.6,
     },
+    /** windowNearer: the whole window drawn nearer the tree along its wall, behind a word that is off: opening,
+     * frame, sashes, bars, panes with their snow, the sill, the rod and both drapes. by: how far, metres. wideLeft,
+     * overLeft: the drape between the tree and the window then hangs so far past the window's side and so far over
+     * the glass (it covers the frame's upright, as the approved room's does). overRight: the drape past the window
+     * then comes so far over the glass (the broader drape, curtain.broad, with this in place of its own over).
+     * Why: at the hero lens, 1600 wide, the approved room's glass runs x 1218 to 1427 with the left drape on 1098 to
+     * 1213 and the right from 1427 to the frame's edge; ours had the glass from 1267, 49 dots to the right. The
+     * numbers are read off the panes' bars at that lens. The plan itself, the bake and the light sheet keep the
+     * window of the rule: a private drawing first (Decision (783)), to be made one with the plan and a new bake if
+     * the word goes on. */
+    windowNearer: { on: false as boolean, by: 0.21, wideLeft: 0.363, overLeft: 0.111, overRight: 0.225 },
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */

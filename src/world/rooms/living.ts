@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { drapeDeep, drapesDrawn, drapesOf, onWallOf } from './drapes';
+import { broadDrawn, clothDrawn, planDrawn } from './windowDrawn';
 import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { atan2, cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
@@ -2486,7 +2487,11 @@ export function drapeRoundShare(): number {
  * the middle between the two drapes along it (the first drape's three places before it, the second's past it), and
  * its folds. No window, no drapes: the cloth keeps the rule. */
 function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
-  const c = roomSettings.living.curtain;
+  // The plan is the plan as drawn; the cloth's settings and the broader drape are taken as drawn too (windowDrawn.ts).
+  const near = roomSettings.living.windowNearer;
+  const c = clothDrawn(roomSettings.living.curtain, near);
+  const broad = broadDrawn(roomSettings.living.curtain.broad, near);
+  const over0 = roomSettings.living.curtain.over;
   const hung = drapesOf(plan, c);
   const none = { uDrapePiece: { value: -1 }, uDrapeAlong: { value: new THREE.Vector3(0, 0, 1) }, uDrapeFree: { value: new THREE.Vector3(0, 0, 0) }, uCloth: { value: new THREE.Vector2(1, 1) }, uClothRest: { value: new THREE.Vector2(1, 0) }, uClothRound: { value: 1 }, uClothTone: { value: new THREE.Vector2(1, 1) }, uClothFold: { value: new THREE.Vector2(1, 1) }, uClothNear: { value: new THREE.Vector2(0, 1) }, uDrapeGlass: { value: new THREE.Vector2(0, 1) }, uThread: { value: new THREE.Vector4(1, 1, 1, 0) } };
   if (hung.length === 0) return none;
@@ -2499,7 +2504,8 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const glass = plan.openings.find((o) => o.name === 'window' && o.wall === wall);
   // With the drape past the window hung broader (curtain.broad) the window's far edge for the cloth is where that
   // cloth's own free edge now hangs, as far inside it as the plain drape's edge lies inside the opening's.
-  const win = glass && c.broad.on ? { from: glass.from, to: Math.max(glass.from + 2 * c.over, glass.to - c.broad.over + c.over) } : glass;
+  // With the window drawn nearer the tree (windowNearer) the same holds at the other drape's free edge.
+  const win = glass && broad.on ? { from: glass.from + c.over - over0, to: Math.max(glass.from + 2 * c.over, glass.to - broad.over + over0) } : glass;
   return {
     uClothNear: { value: win ? new THREE.Vector2(c.cloth.near[0], c.cloth.near[1]) : new THREE.Vector2(0, 1) },
     uDrapeGlass: { value: win ? new THREE.Vector2(win.from, win.to) : new THREE.Vector2(0, 1) },
@@ -2721,8 +2727,11 @@ export function greensTriangles(shoots: number, quality: RoomQuality | null, det
 }
 
 /** The real Fireside Living Room on its plan. It answers to the same calls as the stand-in room, and to a few more. */
-export function buildLivingRoom(plan: RoomPlan): LivingRoom {
+export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const set = roomSettings.living;
+  // The plan as drawn: the plan of the rule, and behind a word that is off the window nearer the tree
+  // (windowDrawn.ts). The light sheet and its key keep the plan of the rule, as the bake has it.
+  const plan = planDrawn(ruled, set.windowNearer);
   const { width, depth, height } = ROOM_SIZE;
   const t = WALL_THICKNESS;
   const far = set.beyondFront;
@@ -2901,7 +2910,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The log that lies nearest the mouth, for the shade it casts on the hearth stone.
   const frontLog = set.grate.logs.reduce((front, log) => (log[2] > front[2] ? log : front));
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
-  const lightAt = lightSheet(plan);
+  const lightAt = lightSheet(ruled);
   // The mantel's candles: four along its top, each flame over its own wax.
   const mantelBox = plan.boxes.find((b) => b.name === 'mantel');
   // The hewn beam's marks, constants of the room's text (the settings' mantel.hewn): the checks, the two knots
@@ -2989,7 +2998,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // The waits in hand before a sheet is asked for again: ended when the room goes, so that no ask goes out after.
   const fileWaits: (() => void)[] = [];
   let lightReady: Promise<RoomLight> = Promise.resolve(NO_ROOM_LIGHT);
-  if (typeof document !== 'undefined' && lightKey(plan) === LIVING_LIGHT_KEY) {
+  if (typeof document !== 'undefined' && lightKey(ruled) === LIVING_LIGHT_KEY) {
     lightReady = new Promise<RoomLight>((done) => { lightSettled = done; });
     const word = { asked: 4, came: 0, failed: 0 };
     const settle = (came: boolean): void => {
@@ -4440,9 +4449,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // the greatest depth and shades the wall as by a cloth that deep; the drawn cloth lies inside them, about
       // half as deep. Named, to be made one at the next bake.
       const top = o.head + 0.2;
-      const c = set.curtain;
+      const c = clothDrawn(set.curtain, set.windowNearer);
+      const broad = broadDrawn(set.curtain.broad, set.windowNearer);
       const F = c.folds;
-      const hung = drapesDrawn(plan, c, c.broad).filter((d) => d.wall === o.wall && d.to > o.from - 1 && d.from < o.to + 1);
+      const hung = drapesDrawn(plan, c, broad).filter((d) => d.wall === o.wall && d.to > o.from - 1 && d.from < o.to + 1);
       const cloth: number[] = [];
       const clothNormal: number[] = [];
       const clothSays: number[] = [];
@@ -4525,7 +4535,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const flat0 = c.proud[0] + 0.012;
           const most = flat0 + (deep - flat0) * F.stand;
           // The drape hung broader over the glass (curtain.broad) lies before the sill's board; its ridges stay.
-          const flat = c.broad.on && which === 1 ? Math.min(most, Math.max(flat0, c.broad.clear)) : flat0;
+          // With the window drawn nearer the tree (windowNearer) the other drape comes over the sill's end too,
+          // and lies before it there, coming out to it over a hand's breadth along the wall.
+          const k0 = Math.min(1, Math.max(0, (a - (o.from - 0.13)) / 0.1));
+          const clear = which === 1 ? (broad.on ? broad.clear : 0) : set.windowNearer.on ? broad.clear * k0 * k0 * (3 - 2 * k0) : 0;
+          // By the sill's end the tree is near and the folds may stand little: there the cloth comes out to clear the
+          // board all the same, inside the depth the bake knows (deep), and lies flat.
+          const reach = set.windowNearer.on && which === 0 ? Math.max(most, Math.min(deep, clear)) : most;
+          const flat = clear > 0 ? Math.min(reach, Math.max(flat0, clear)) : flat0;
           const base = inBand ? Math.min(most, Math.max(flat, rodOff + c.rod[0] + H.clear)) : flat;
           // What the shade is told is not the fold's own wave but one whose top stands toward the tree (toLight of
           // a fold's width off its middle): the flank that looks at the tree comes out of the next ridge's shade
@@ -4536,7 +4553,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           // same power, and in the band the share of its depth the cloth keeps there.
           const told = 0.5 - 0.5 * cos(v * 2 * Math.PI);
           const lit = H.on ? 1 - pow(1 - told, crease) : told;
-          return [a, base + (most - base) * depth * out, lit, depth * (inBand ? H.flat : 1) * keep];
+          return [a, base + (Math.max(most, base) - base) * depth * out, lit, depth * (inBand ? H.flat : 1) * keep];
         };
         const lean = (i: number, row: number): number[] => {
           const p0 = place(Math.max(0, i - 1), row);
