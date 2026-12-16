@@ -47,7 +47,7 @@ describe('the tool that reads the live page\'s draw calls at a view', () => {
 
   it('is the judged read by its text: the live page, the card\'s word, one sample, the page\'s own count, the budget\'s own rule', () => {
     expect(text).toContain("mode: 'live'");
-    expect(text).toContain('const query = `level=${level}&budget=card&look=${encodeURIComponent(look)}${design}`;');
+    expect(text).toContain('const queryOf = (words) => `level=${level}&budget=card&look=${encodeURIComponent(words)}${design}`;');
     expect(text).toContain('window.__CTB_BUDGET.still(1) === 1');
     expect(text).toContain('window.__CTB_BUDGET.report()');
     expect(text).toContain("(await load('/src/app/budget.ts')).judgedOf");
