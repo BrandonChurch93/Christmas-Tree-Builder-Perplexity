@@ -946,6 +946,29 @@ export const roomSettings = {
        * 1.03 | 0.97. The lamps' baked light holds the beam's shade by itself (the sheet: 0.006 right under the
        * beam against 0.022 below). */
       fillUnderBeam: 1,
+      /** A NAMED DEPARTURE from the bake (Decision (763) 4), because with the lamps out the approved picture holds
+       * the stones under the mantel near the breast's own level and the bake holds them about twice as light.
+       * On the breast's front from the head of the fire's opening up to the mantel's beam (the head's long
+       * stones and the row under the beam; not the piers, not the cheeks, not the breast over the mantel) the
+       * stone keeps this share of the tree's baked light: keeps, 1 the bake whole. edge: how far below the
+       * opening's head the share comes in (metres), over the joint under the head's course, so no line runs
+       * through a stone's front. A constant of the stones' text (STONE_TREE_UNDER), no uniform, one number for
+       * every state: beside the lamps the stone keeps none of the tree's baked light (besidePlaces.stone 0), so
+       * the lit state does not move.
+       * WHY THE BAKE STANDS SO, MEASURED: the tree's sheet holds 0.22 to 0.44 under the mantel against 0.14 to
+       * 0.22 high on the breast (the tree stands 1.13 m before the breast and its lights reach to the floor),
+       * and with the lamps out nearly all the light on these stones is the tree's.
+       * THE SHARE BY A RULE NAMED BEFORE THE RUN: the one share at which the head and the row miss the approved's
+       * levels against the breast over the mantel (1.27 and 0.94) by the same part, the head under and the row
+       * over. A first number, 0.45, came from each light drawn alone and was wrong, because the picture's levels
+       * do not add light for light (it gave the head 0.99 and the row 0.86, read in numbers only). On the
+       * straight line between that picture and the bake whole the rule gives 0.53 (the lead's bound for the
+       * share is 0.4 to 0.8).
+       * MEASURED at the hero lens, lamps out, the level against the breast over the mantel, the approved | the
+       * bake whole | with this: the head 1.27 | 2.17 | 1.15; the row under the beam 0.94 | 1.91 | 1.01. The
+       * piers are not touched: left 1.04 | 0.81 | 0.81, right 1.20 | 1.35 | 1.35. Lit, both lenses are the same
+       * bit for bit as without it. */
+      treeUnderBeam: { keeps: 0.53, edge: 0.04 },
       /** How much a face of the chimney's stones takes the lamps' light by its own turn to each lamp (0: by how
        * far it lies as the wall does, as before). */
       lampRake: 1,
