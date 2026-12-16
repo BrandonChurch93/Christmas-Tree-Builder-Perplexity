@@ -20,7 +20,7 @@ import { ornamentWidth } from '../src/world/ornaments/standin';
 import { familyOf } from '../src/app/design';
 import { visitorsFirstView } from '../src/scenes/themes';
 import { BALL_DARK_STEPS, BALL_DARK_TIP, ballDark, ballGrid, dropSpheres, lightPast, shadeShoots, skyPast, type BallSphere } from '../src/world/tree/ballShade';
-import { buildTree, hungSpheres } from '../src/world/tree/build';
+import { buildTree, hungSpheres, hungTold } from '../src/world/tree/build';
 import { buildFraserTwigs, type FraserTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
@@ -357,6 +357,39 @@ describe('a shade from the balls on the needles, behind the word ballshade', () 
     expect(done!.reached).toBeGreaterThan(0);
     expect(worded.setHung([])!.reached).toBe(0);
     worded.dispose();
+  }, 120000);
+
+  it('a list of the same balls is not reckoned again; another ball, a ball more or fewer, and the word off between, are (decision (782), point 1)', () => {
+    for (const word of BASE) setLook(word, true);
+    setLook('ballshade', true);
+    setOrnamentLook(true);
+    const tree = growTree('fraser', 7.5, config.seed);
+    const built = buildTree(tree);
+    const ball = { at: 41, family: 'glass', design: 'Matte', size: 'Large', finish: 'Satin' } as const;
+    const other = { ...ball, at: 77 };
+    const from = hungTold.reckoned;
+    const first = built.setHung([ball, other])!;
+    expect(first.reached).toBeGreaterThan(0);
+    expect(hungTold.reckoned).toBe(from + 1);
+    // A new list of the same balls, as the scene tells one each frame while a change plays: the last answer, no work.
+    for (let frame = 0; frame < 5; frame += 1) expect(built.setHung([{ ...ball }, { ...other }])).toEqual({ reached: first.reached, ms: 0 });
+    expect(hungTold.reckoned).toBe(from + 1);
+    // A ball fewer, a ball on another hang point, another size: each is reckoned, once.
+    expect(built.setHung([ball])!.reached).toBeLessThan(first.reached);
+    expect(built.setHung([ball])!.ms).toBe(0);
+    built.setHung([{ ...ball, at: 42 }]);
+    built.setHung([{ ...ball, at: 42, size: 'Small' }]);
+    expect(hungTold.reckoned).toBe(from + 4);
+    // The first list again: reckoned again, and the same answer as at first.
+    expect(built.setHung([ball, other])!.reached).toBe(first.reached);
+    expect(hungTold.reckoned).toBe(from + 5);
+    // The word off and on again: the list is reckoned anew.
+    setLook('ballshade', false);
+    expect(built.setHung([ball, other])).toBeNull();
+    setLook('ballshade', true);
+    expect(built.setHung([ball, other])!.reached).toBe(first.reached);
+    expect(hungTold.reckoned).toBe(from + 6);
+    built.dispose();
   }, 120000);
 
   it('the one line lent in the scene, where the dressing changes (decision (755), point 2), by its text', () => {

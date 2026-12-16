@@ -21,6 +21,9 @@ export type HungAsk = Pick<OrnamentAsk, 'at' | 'family' | 'design' | 'size' | 'f
 // taken off asks the dressing's place of that ball alone. The places are the dressing's (placeBall), only read.
 const spheresOf = new WeakMap<GrownTree, Map<string, readonly BallSphere[]>>();
 
+/** How often the balls' shade was reckoned since the page began: once for each list of other balls (a test reads it). */
+export const hungTold = { reckoned: 0 };
+
 /**
  * The real balls of a list as spheres in the tree's own space, in the list's order: a ball one sphere, a drop two
  * (./ballShade). An ornament that is not a real ball, or whose hang point the tree has not, gives none.
@@ -71,7 +74,8 @@ export interface BuiltTree extends StandInTree {
    * The ornaments that hang on the tree now, in the dressing's own order, told at each change of the dressing (the
    * look word `ballshade`, decision (755)): the real fir's needles take a shade from the real balls among them
    * (./ballShade). Without the word nothing is done, and nothing is asked of the dressing. Tells the shoots a ball
-   * reached and the milliseconds the whole took, or null. The stand-in tree answers null and does nothing.
+   * reached and the milliseconds the whole took, or null. A list of the same balls as the last is not reckoned
+   * again: it answers the shoots reached then, and 0 milliseconds. The stand-in tree answers null and does nothing.
    */
   setHung(asks: readonly HungAsk[]): { reached: number; ms: number } | null;
 }
@@ -109,6 +113,9 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
     const pool = poolOf(tree);
     limbs.onBeforeRender = () => pool.sync();
   }
+  // The balls the shade was last reckoned for, by their own words, and the shoots they reached.
+  let hungKey: string | null = null;
+  let hungReached = 0;
   return {
     group: standIn.group,
     triangles: standIn.triangles - bladeTriangles + real.trianglesFar,
@@ -131,10 +138,22 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
       bark.setTopperFoot(foot);
     },
     setHung(asks) {
-      if (!lookOn('ballshade')) return null;
+      if (!lookOn('ballshade')) {
+        hungKey = null;
+        return null;
+      }
+      // A list that names the balls last reckoned for is not reckoned again (decision (782), point 1): while a change
+      // of design plays the scene tells a new list each frame, and the shade is reckoned only where a ball of it
+      // is another. A ball's colour casts no other shade and is no part of the key.
+      const key = `${realOrnamentsOn()}|${JSON.stringify(lookSettings.fraser.ballShade)}|${asks.map((o) => `${o.at}:${o.family}:${o.design ?? ''}:${o.size}:${o.finish}`).join(',')}`;
+      if (key === hungKey) return { reached: hungReached, ms: 0 };
       const from = typeof performance !== 'undefined' ? performance.now() : 0;
       const done = real.setBalls(hungSpheres(tree, asks));
-      return done ? { reached: done.reached, ms: (typeof performance !== 'undefined' ? performance.now() : 0) - from } : null;
+      if (!done) return null;
+      hungKey = key;
+      hungReached = done.reached;
+      hungTold.reckoned += 1;
+      return { reached: done.reached, ms: (typeof performance !== 'undefined' ? performance.now() : 0) - from };
     },
     dispose() {
       standIn.dispose();
