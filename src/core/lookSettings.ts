@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -1629,6 +1629,17 @@ export const lookSettings = {
      * rows. From nearer the makes hand over as they do, the nearest first against the same caps.
      */
     thinFrom: { px: 1.9 },
+    /**
+     * The wood from near (the look word `finewood`, a trial and off: decisions (629), point 4 (c), and (630),
+     * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each
+     * cell dark or not: at the nearest view of a picture 2160 rows high a cell is 6.9 to 12.4 screen dots round the
+     * stem. A limb's bark has its finest grain at 420 cells a metre: 5 to 25 screen dots a cell there. With the
+     * word a grid `times` finer stands under each: fainter scars on the fir's stems (`scar` of a scar's darkness),
+     * and a finer grain in the bark (`grain`, where the fine grain has 0.35). The finer grid is drawn only where
+     * one of its cells is wide enough to be seen: nothing of it under `least` screen dots a cell, whole from twice
+     * that. So a far limb and a far stem are as they were, and nothing glitters as the picture moves.
+     */
+    fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35 },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */
