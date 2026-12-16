@@ -450,7 +450,8 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, bo
       const tip = shootPoint(s, 1);
       // A bud at the tip of each shoot, about two needles across. Only a twig at a limb's tip shows its buds.
       // The look word `shoot`, a trial: the one bud of the lighter level is as wide as the knot of three it stands for.
-      const r = F.budRadius * s.size * (level === 1 && lookOn('shoot') ? F.shootMake.budKnot : 1);
+      // The look word `quietbud`, a trial: every bud is smaller by the same share.
+      const r = F.budRadius * s.size * (level === 1 && lookOn('shoot') ? F.shootMake.budKnot : 1) * (lookOn('quietbud') ? F.quietBud.size : 1);
       // The look word `needle`, a trial: the buds of the full level have more sides, so none reads flat sided.
       const round = level === 0 && lookOn('needle') ? F.needleMake.bud.sides : null;
       const around = round ? round[0] : level === 0 ? 7 : 4;

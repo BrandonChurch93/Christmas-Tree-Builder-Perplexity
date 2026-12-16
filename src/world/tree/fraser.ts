@@ -1134,11 +1134,12 @@ const needleDefines = (): Record<string, string> => {
   const N = lookSettings.fraser.needleMake;
   return {
     NEEDLE_MAKE: '',
-    BUD_SHINE: lookSettings.fraser.shootMake.budShine.toFixed(3),
+    // The look word `quietbud`, a trial: a bud is matt and its scales' edges stand out less.
+    BUD_SHINE: (lookOn('quietbud') ? lookSettings.fraser.quietBud.shine : lookSettings.fraser.shootMake.budShine).toFixed(3),
     BUD_ROUND: N.bud.round.toFixed(1),
     BUD_ALONG: N.bud.along.toFixed(1),
     BUD_LINE: N.bud.line.toFixed(3),
-    BUD_EDGE: N.bud.edge.toFixed(3),
+    BUD_EDGE: (lookOn('quietbud') ? lookSettings.fraser.quietBud.edge : N.bud.edge).toFixed(3),
     SCAR_ALONG: N.scar.along.toFixed(1),
     SCAR_ROUND: N.scar.round.toFixed(1),
     SCAR_DARK: N.scar.dark.toFixed(3),
@@ -2186,6 +2187,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
 
   // The forked tree's green is deeper and cooler than the even growth's, and its pale a soft grey green.
   const tint = forkedLook ? v3(F.limbForks.tint) : new THREE.Vector3(1, 1, 1);
+  const twigTint = lookOn('twigbrown') ? v3(F.twigBrown.tint) : new THREE.Vector3(1, 1, 1);
   const shared = {
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },
@@ -2210,9 +2212,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uUnder: { value: v3(F.colour.under).multiply(tint) },
     uBand: { value: forkedLook ? v3(F.limbForks.pale) : v3(F.colour.band) },
     uThrough: { value: v3(F.colour.through).multiply(tint) },
-    uStem: { value: grained ? between(F.colour.stem, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stem) },
-    uStemDark: { value: grained ? between(F.colour.stemDark, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stemDark) },
-    uBud: { value: v3(lookOn('needle') ? F.needleMake.bud.colour : lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
+    // The look word `twigbrown`, a trial: the stem's two colours take M1's hue (lookSettings.fraser.twigBrown).
+    uStem: { value: (grained ? between(F.colour.stem, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stem)).multiply(twigTint) },
+    uStemDark: { value: (grained ? between(F.colour.stemDark, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stemDark)).multiply(twigTint) },
+    uBud: { value: v3(lookOn('quietbud') ? F.quietBud.colour : lookOn('needle') ? F.needleMake.bud.colour : lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
     uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
     uThroughShare: { value: F.throughShare },
     uInner: { value: new THREE.Vector2(F.innerShade, F.innerLit) },
