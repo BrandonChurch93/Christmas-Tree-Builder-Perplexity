@@ -160,7 +160,8 @@ export function familyOf(design: string, cat: Catalogue): string {
   return (cat.ornamentFamilies.find((f) => f.designs.includes(design)) ?? cat.ornamentFamilies[0]!).id;
 }
 
-function defaultCustomLight(cat: Catalogue): string {
+/** The custom light colour a design holds before a visitor has chosen one. */
+export function defaultCustomLight(cat: Catalogue): string {
   const L = listsOf(cat);
   const gold = L.colours.indexOf('Gold');
   return L.colourHex[gold >= 0 ? gold : 0]!;

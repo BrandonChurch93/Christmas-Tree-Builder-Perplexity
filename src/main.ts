@@ -23,7 +23,7 @@ import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
-import { TICK_CORNER, customTickCorner, filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
+import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
 import { pageSteady, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
@@ -89,8 +89,6 @@ function start(): void {
   const asked = params.get('mode');
   const mode: Mode = asked === 'capture' || asked === 'autopilot' || asked === 'probe' ? asked : 'live';
   document.body.dataset.mode = mode;
-  // The Custom card's tick in its corner, a trial behind a word that is off (src/app/release.ts, customTickCorner).
-  if (customTickCorner(location.search)) document.documentElement.dataset.tick = TICK_CORNER;
   let level: LevelName = mode === 'capture' ? 'high' : pickLevel(config);
 
   // The designed scene opens unless the page names the test scene.

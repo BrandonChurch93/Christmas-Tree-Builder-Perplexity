@@ -142,10 +142,13 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .tiles.room .cp{padding:2.4rem .85rem .65rem}
 .tiles.room .cp b{font-size:.9375rem}
 .tile.custom .ph{display:grid;place-items:center;background:rgba(244,236,221,.05)}
-.tile.custom .ph svg{width:1.25rem;height:1.25rem;color:var(--ink-2);stroke-width:1.5}
-.tile.custom .ph span{position:absolute;left:.6rem;bottom:.4rem;font-size:.75rem;color:var(--ink)}
-/* A trial behind a word that is off (tick=corner; src/app/release.ts): the rule above takes the card's tick too and lays it over the name. Here the tick stands in the top corner, as on the other colour cards. */
-html[data-tick="corner"] .tile.custom .ph .ck{left:auto;right:.4rem;top:.4rem;bottom:auto;color:var(--on-gold)}
+/* The card's own picture and name, and no more: its tick is a span and holds a picture too, and these two rules once took it and laid it over the name (decision (798), point 3). The tick stands in the top corner, as on the other colour cards. */
+.tile.custom .ph > svg{width:1.25rem;height:1.25rem;color:var(--ink-2);stroke-width:1.5}
+.tile.custom .ph > span:not(.ck){position:absolute;left:.6rem;bottom:.4rem;font-size:.75rem;color:var(--ink)}
+.tile.custom .ck{top:.4rem;bottom:auto}
+/* Once a custom colour is chosen the card wears it (decision (798), point 3): one lit bulb of that colour in the picture's place. Blank only before. */
+.tile.custom.own .ph > svg{display:none}
+.tile.custom.own .ph::before{content:"";width:1.375rem;height:1.375rem;border-radius:50%;background:var(--own);box-shadow:0 0 0 1px rgba(244,236,221,.3),0 0 .875rem .125rem var(--own)}
 
 /* chips */
 .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin-bottom:1rem;flex:none}

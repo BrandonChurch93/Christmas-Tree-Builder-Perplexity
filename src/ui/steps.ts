@@ -2,7 +2,7 @@
 // (references/drafts/mock/mock.js, VIEW), so its style sheet lays them out as on the approved screens; the names come
 // from the catalogue and the words from ./copy. A control says what it does in `data-a` (the action) and `data-v` (the
 // value); ./mount hands those to ./actions. Pure: nothing here reads the page, and tests/ui-steps.test.ts reads the markup.
-import { colourHex, lampName, type Catalogue, type Design } from '../app/design';
+import { colourHex, defaultCustomLight, lampName, type Catalogue, type Design } from '../app/design';
 import { THEMES_STEP, finishesFor, fitKind } from '../app/release';
 import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
@@ -113,6 +113,11 @@ const wrap = (body: string, fixed: string, actions: string): string =>
 
 const SURPRISE = { label: copy.panel.surprise, a: 'surprise' } as const;
 
+/** Whether a visitor has chosen a custom light colour: the Custom card is on, or the colour it holds is no longer the one a design is born with. */
+export function customLightChosen(d: Pick<Design, 'lightColour' | 'customLight'>, cat: Catalogue): boolean {
+  return d.lightColour === 'custom' || d.customLight.toUpperCase() !== defaultCustomLight(cat).toUpperCase();
+}
+
 /** The name of an ornament colour as a visitor reads it: the catalogue's name, or Custom. */
 export function colourName(colour: string, cat: Catalogue): string {
   return cat.colours.some((c) => c[0] === colour) ? colour : copy.ornaments.custom;
@@ -213,6 +218,8 @@ export function stepHtml(
       const custom = cat.lightColours.find((c) => c.id === 'custom');
       const bulbName = cat.bulbs.find((b) => b.id === d.bulb)?.name ?? '';
       const colourNameNow = cat.lightColours.find((c) => c.id === d.lightColour)?.name ?? '';
+      // Once a custom colour is chosen the Custom card wears it, also after another card is taken; blank only before (decision (798), point 3).
+      const own = customLightChosen(d, cat) ? d.customLight.toUpperCase() : null;
       return (
         head(s.step, right, SURPRISE) +
         wrap(
@@ -221,7 +228,7 @@ export function stepHtml(
             `<div class="grp bleed">${sub(copy.lights.colour, colourNameNow)}${tiles(
               colours.map((c) => tile(c.name, c.id === d.lightColour, { a: 'lightColour', v: c.id, cap: true, pic: strandArt(c.id) })).join('') +
                 (custom
-                  ? `<label class="tile custom${d.lightColour === 'custom' ? ' on' : ''}"><span class="ph">${icon('palette')}<span>${esc(copy.lights.custom)}</span><span class="ck">${icon('check')}</span></span><input class="pick" type="color" data-a="customLight" value="${esc(d.customLight.toLowerCase())}" aria-label="${esc(`${copy.lights.custom} ${copy.lights.colour}`)}"></label>`
+                  ? `<label class="tile custom${d.lightColour === 'custom' ? ' on' : ''}${own ? ' own' : ''}"${own ? ` style="--own:${esc(own)}"` : ''}><span class="ph">${icon('palette')}<span>${esc(copy.lights.custom)}</span><span class="ck">${icon('check')}</span></span><input class="pick" type="color" data-a="customLight" value="${esc(d.customLight.toLowerCase())}" aria-label="${esc(`${copy.lights.custom} ${copy.lights.colour}`)}"></label>`
                   : ''),
               'strip',
               2,

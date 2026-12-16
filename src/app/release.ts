@@ -89,20 +89,6 @@ export const LIST_WHOLE = 'whole';
 export const PANEL_WORD = 'panel';
 export const PANEL_WHOLE = 'whole';
 
-/**
- * The Custom card's tick: ONE TRIAL by decision (786), point 3 (c), behind a word that is OFF. Chosen, the Custom
- * card of the Lights step draws its tick over its own name: the rule that places the name (.tile.custom .ph span)
- * takes the tick too, a span beside it. With tick=corner in the address the tick stands in the card's corner, as on
- * the other cards. The rule that places the name is not touched.
- */
-export const TICK_WORD = 'tick';
-export const TICK_CORNER = 'corner';
-
-/** Whether an address asks for the Custom card's tick in its corner. */
-export function customTickCorner(search: string): boolean {
-  return new URLSearchParams(search).get(TICK_WORD) === TICK_CORNER;
-}
-
 /** Whether an address asks for the film's panel on the whole catalogue. Any other word, or none: the release list. */
 export function filmPanelWhole(search: string): boolean {
   return new URLSearchParams(search).get(PANEL_WORD) === PANEL_WHOLE;
