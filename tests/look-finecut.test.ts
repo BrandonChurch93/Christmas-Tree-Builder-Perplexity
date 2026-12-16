@@ -13,12 +13,15 @@ const F = lookSettings.fraser;
 const SEED = F.modelSeed;
 const WITH_ALL = ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const;
 /** The text the far card is drawn by before the word, as it stood at d374a290 (sha256). */
+/** The share of its cut over which a pixel is weak, as the settings keep it. */
+const JOIN = lookSettings.fraser.fineCut.join;
 const TODAY = 'a2812379c3af076aca623052557482229d495ba149f6384b8db8bfc0d344e4f7';
 
 afterEach(() => {
   lookFromAddress('');
   for (const word of [...WITH_ALL, 'finecut'] as const) setLook(word, false);
   (lookSettings.fraser.fineCut as { least: number }).least = 1;
+  (lookSettings.fraser.fineCut as { join: number }).join = JOIN;
 });
 
 interface Told {
@@ -87,7 +90,7 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
     expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
     lookFromAddress('?look=all,finecut');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([true, true]);
-    expect(F.fineCut).toEqual({ least: 1 });
+    expect(F.fineCut).toEqual({ least: 1, join: 0.75 });
   });
 
   it('off, leaves today\'s frames: no card is told of it, and without its own lines the text is the one of today', () => {
@@ -115,6 +118,7 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
     expect(cards.length).toBeGreaterThan(0);
     for (const m of cards) {
       expect(m.defines).toHaveProperty('CARD_LONE', '1.0');
+      expect(m.defines).toHaveProperty('CARD_LONE_JOIN', JOIN.toFixed(3));
       expect(m.defines).toHaveProperty('CARD_LONE_UPRIGHT', `${(-F.card.under).toFixed(4)}, ${F.card.over.toFixed(4)}`);
     }
     for (const m of after.filter((m) => !('CARD' in m.defines))) expect(ofTheWord(m)).toEqual([]);
@@ -134,7 +138,19 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
     const text = greens()[0]!.text;
     expect(text.match(/cardKeptAt\(/g)!.length).toBe(9);
     for (const at of ['-1, -1', '0, -1', '1, -1', '-1, 0', '1, 0', '-1, 1', '0, 1', '1, 1']) expect(text).toContain(`q + ivec2(${at}), upright, turn, thin, base, far);`);
-    expect(text).toContain('if (keptAbout < float(CARD_LONE)) discard;');
+    // A kept pixel stays where CARD_LONE of the eight are kept or weak; a weak one stays beside a kept one; the
+    // plain cut below then lets the pixel by.
+    expect(text).toContain('if (cover > cutOwn ? keptAbout.y < float(CARD_LONE) : (cover <= float(CARD_LONE_JOIN) * cutOwn || keptAbout.x < 1.0)) discard;\n      cover = 1.0;\n#endif');
+    expect(text).toContain('return on ? vec2(cover > least ? 1.0 : 0.0, cover > float(CARD_LONE_JOIN) * least ? 1.0 : 0.0) : vec2(0.0);');
+    // The pixel's own cut is the one of today's line, with the comb and without.
+    expect(text).toContain('float cutOwn = fract(pattern + uSample);');
+    expect(text).toContain('cutOwn = mix(float(CARD_COMB), cutOwn, far);');
+    // A share of 1 leaves no pixel weak (drawing 1); the share is held between 0 and 1.
+    setLook('finecut', true);
+    (lookSettings.fraser.fineCut as { join: number }).join = 1;
+    expect(fineCutDefines().CARD_LONE_JOIN).toBe('1.000');
+    (lookSettings.fraser.fineCut as { join: number }).join = 1.7;
+    expect(fineCutDefines().CARD_LONE_JOIN).toBe('1.000');
     // Its one read of the card's picture more stands behind the word: without its lines the program reads twice, as today.
     expect(text.match(/texture2D\(/g)).toHaveLength(3);
     expect(withoutTheWord(text).match(/texture2D\(/g)).toHaveLength(2);

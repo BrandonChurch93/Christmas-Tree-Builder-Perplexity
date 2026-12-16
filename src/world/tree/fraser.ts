@@ -267,8 +267,9 @@ uniform vec4 uPoolNeedle; // of a bulb's light: the share a needle takes whateve
 ${BULB_POOL_GLSL}
 #ifdef CARD_LONE
 // The look word finecut (a room's greens, a trial): whether the far card keeps the pixel q, which shows the card's
-// place at (across, along), by the very cut of the pixel drawn. 1 kept, 0 cut or off the card.
-float cardKeptAt(vec2 at, ivec2 q, bool upright, float turn, vec2 thin, float base, float far) {
+// place at (across, along), by the very cut of the pixel drawn: x, 1 kept, 0 cut or off the card; y, 1 where the
+// cover stands over CARD_LONE_JOIN of that cut (a weak pixel, which is kept beside a kept one).
+vec2 cardKeptAt(vec2 at, ivec2 q, bool upright, float turn, vec2 thin, float base, float far) {
   vec2 uv = vec2(at.y, (upright ? 0.5 : 0.0) + 0.5 * clamp(0.5 + 0.5 * at.x * turn, 0.02, 0.98));
   float cover = clamp(texture2D(tShoot, uv, -uCard.z).a * thin.x, 0.0, 1.0) * thin.y;
   ivec2 lo = q & 1;
@@ -280,7 +281,7 @@ float cardKeptAt(vec2 at, ivec2 q, bool upright, float turn, vec2 thin, float ba
 #endif
   vec2 edge = upright ? vec2(CARD_LONE_UPRIGHT) : vec2(-1.0, 1.0);
   bool on = at.x >= edge.x && at.x <= edge.y && at.y >= 0.0 && at.y <= 1.0;
-  return on && cover > least ? 1.0 : 0.0;
+  return on ? vec2(cover > least ? 1.0 : 0.0, cover > float(CARD_LONE_JOIN) * least ? 1.0 : 0.0) : vec2(0.0);
 }
 #endif
 void main() {
@@ -349,7 +350,10 @@ void main() {
     // The look word finecut: the cut is all or nothing at each pixel, so where the cover is thin a card leaves
     // pixels that stand alone, square dots against a pale wall. Here the cut reads the eight pixels about its own
     // by the same rule, and a pixel is kept only where CARD_LONE of them at the least are kept on this card too.
-    float keptAbout = 0.0;
+    // A weak pixel, whose cover stands over CARD_LONE_JOIN of its cut, counts as kept for the pixel beside it and
+    // is kept itself beside a kept one: a stroke holds two pixels of breadth, at the share the pattern gives it.
+    vec2 keptAbout = vec2(0.0);
+    float cutOwn = fract(pattern + uSample);
     {
       vec2 stepX = dFdx(vNeedle.xy);
       vec2 stepY = dFdy(vNeedle.xy);
@@ -359,6 +363,7 @@ void main() {
 #ifdef CARD_COMB
       vec2 placesAbout = uv * vec2(CARD_COMB_SIZE);
       far = smoothstep(float(CARD_COMB_FAR) - 0.5, float(CARD_COMB_FAR) + 0.5, log2(max(max(length(dFdx(placesAbout)), length(dFdy(placesAbout))), 1e-6)) - uCard.z);
+      cutOwn = mix(float(CARD_COMB), cutOwn, far);
 #endif
       keptAbout += cardKeptAt(vNeedle.xy - stepX - stepY, q + ivec2(-1, -1), upright, turn, thin, base, far);
       keptAbout += cardKeptAt(vNeedle.xy - stepY, q + ivec2(0, -1), upright, turn, thin, base, far);
@@ -371,6 +376,10 @@ void main() {
     }
 #endif
     if (uCut > 0.25) {
+#ifdef CARD_LONE
+      if (cover > cutOwn ? keptAbout.y < float(CARD_LONE) : (cover <= float(CARD_LONE_JOIN) * cutOwn || keptAbout.x < 1.0)) discard;
+      cover = 1.0;
+#endif
 #ifdef CARD_COMB
       // The look word comb: the picture's strokes are cut plainly, at one share of the cover, and the samples of a
       // frame smooth their edges. Where a shoot is so small that a view of its picture is only a few places
@@ -380,9 +389,6 @@ void main() {
       if (cover <= mix(float(CARD_COMB), fract(pattern + uSample), smoothstep(float(CARD_COMB_FAR) - 0.5, float(CARD_COMB_FAR) + 0.5, size))) discard;
 #else
       if (cover <= fract(pattern + uSample)) discard;
-#endif
-#ifdef CARD_LONE
-      if (keptAbout < float(CARD_LONE)) discard;
 #endif
     } else {
       // Where the graphics card keeps several samples a pixel it takes the cover itself, in quarter steps; the
@@ -1828,14 +1834,14 @@ export const greensFineCut = (): boolean => lookOn('finecut');
 
 /**
  * The far card of a room's greens with the look word `finecut` (lookSettings.fraser.fineCut): how many of the eight
- * pixels about a pixel must be kept on the same card for it to stay, and the upright card's two edges across (the
- * flat card runs from -1 to 1). `lone` false, or the word's count at 0: nothing is defined.
+ * pixels about a pixel must be kept on the same card for it to stay, the share of its cut over which a pixel is weak
+ * (kept beside a kept one), and the upright card's two edges across (the flat card runs from -1 to 1). `lone` false, or the word's count at 0: nothing is defined.
  */
 export const fineCutDefines = (lone = greensFineCut()): Record<string, string> => {
   const C = lookSettings.fraser.card;
-  const least = lookSettings.fraser.fineCut.least;
+  const { least, join } = lookSettings.fraser.fineCut;
   if (!lone || least <= 0) return {};
-  return { CARD_LONE: least.toFixed(1), CARD_LONE_UPRIGHT: `${(-C.under).toFixed(4)}, ${C.over.toFixed(4)}` };
+  return { CARD_LONE: least.toFixed(1), CARD_LONE_JOIN: Math.min(1, Math.max(0, join)).toFixed(3), CARD_LONE_UPRIGHT: `${(-C.under).toFixed(4)}, ${C.over.toFixed(4)}` };
 };
 
 /** Whether a room's greens are combed where their caller does not say (the look word `greencomb`, a trial). */

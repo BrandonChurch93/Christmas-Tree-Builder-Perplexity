@@ -1400,9 +1400,13 @@ export const lookSettings = {
      * mantel's greens carry 489 lone dots in a still of 2, 234 of them strong; combed, 383).
      * With the word the cut reads the eight pixels about its own by the same rule, and keeps a pixel only where
      * `least` of them at the least are kept on the same card: 1 takes the dot that stands alone on its card.
+     * `join` (drawing 2, decision (709), point 3): a pixel whose cover stands over this share of its cut is weak: it
+     * is kept beside a kept pixel, and a kept pixel with a weak one beside it stays. So a thin stroke holds two
+     * pixels of breadth at the share the pattern gives it, in place of being cut away. 1: no pixel is weak
+     * (drawing 1, to the bit).
      * The fir is not touched: the word is read for a room's greens alone (buildFirShoots).
      */
-    fineCut: { least: 1 },
+    fineCut: { least: 1, join: 0.75 },
     /**
      * The far shoot's picture from near (the look word `finecard`: decision (630), point 3 (b); kept under the word all by
      * decision (635), point 6 (a)).
