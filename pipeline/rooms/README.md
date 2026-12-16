@@ -8,23 +8,29 @@ The recipe, from the repo's root:
 
 1. `npm run room:bake` writes `out/work/rooms/bake/room.json`: the plan, the lights, and the sheet's layout, from the
    app's own source (`src/world/rooms/plan.ts`, `lightSheet.ts`, `roomSettings.ts`).
-   Before the next bake, for whatever reason it comes: strike `CHAIR_BAKED_HEIGHT` in `lightSheet.ts` (the shipped
-   sheets have the armchair's box 0.80 m high, the plan draws it 0.91 m), so the box bakes at the plan's height.
-   Before the next bake too (Decision (370) point 2): the ceiling's piece lies low in the 8 bit files (mean
-   level 37 to 86 of 255). The files hold the root of the light, so one step is 2.3 to 5.4% of a layer's light
-   there and stands as flat terraces 5 to 12 texels wide in a layer by itself (pipeline/rooms/sharpness.md). At
-   the pack, write the ceiling's piece brighter by a known share and read it back by that share, or lay a curve
-   on the dark end, and scatter finely where the pack rounds. Measured since (sharpness.md, the cloud's cause):
-   in the lit room's picture these steps are 0.09 to 0.14% of the light, and the cloud a visitor sees on the
-   ceiling is the plaster's own mottle drawn by rule, not the files. The fire's layer also keeps more of the
-   bake's own grain than of steps (about 1.75% on 1.41%): more samples or a wider smooth of the ceiling's piece
-   would take that.
-2. Two bakes, one after the other (Blender 4.5.17 LTS, Cycles, CPU, seed 0, 1024 px, 128 samples, no denoiser):
+   The armchair's box bakes at the plan's own height since the trial bake b21 (the bakes up to b20 had it 0.80 m
+   high under a chair drawn 0.91 m high, and a stopgap in `lightSheet.ts` held the sheet to that height; it is
+   struck).
+   The ceiling's dark end (Decision (370) point 2): the ceiling's piece lies low in the 8 bit files (mean level 37
+   to 86 of 255). The files hold the root of the light, so one step is 2.3 to 5.4% of a layer's light there and
+   stands as flat terraces 5 to 12 texels wide in a layer by itself (pipeline/rooms/sharpness.md). Taken at the
+   pack since b21: where the pack rounds the ceiling's piece, the root is scattered by up to half a step either
+   way, by a rule of the texel's own place (no chance in it, the same bytes every time), so a terrace's edge is
+   spread over its neighbours; a quarter of the piece's values move by one step and its light's mean moves by
+   under 0.01%. No other piece is scattered. Not taken: writing the piece brighter by a known share and reading it
+   back by that share, or a curve on the dark end; either needs the page to read the ceiling another way.
+   Measured before (sharpness.md, the cloud's cause): in the lit room's picture these steps are 0.09 to 0.14% of
+   the light, and the cloud a visitor sees on the ceiling is the plaster's own mottle drawn by rule, not the files.
+   The fire's layer also keeps more of the bake's own grain than of steps (about 1.75% on 1.41%): more samples or
+   a wider smooth of the ceiling's piece would take that.
+2. Two bakes, one after the other (Blender 4.5.17 LTS, Cycles, CPU, seed 0, 1024 px, no denoiser; 128 samples up to
+   b20, 512 in the trial bake b21, where the last word but one of the command reads 512):
    `blender -b --factory-startup --python pipeline/rooms/bake_room.py -- out/work/rooms/bake/room.json out/work/rooms/bake/real 1024 128 tree,fire,window`
    and the same with `lamp0,lamp1,lampx`. They write float masters (`master-<layer>.npy`), which are not committed:
    the same command makes them again.
 3. `python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room.json out/work/rooms/bake/real public/world/rooms src/world/rooms/livingLight.ts`
-   halves each master to 512 px, smooths its grain inside each piece, and writes the 8 bit sheets and
+   halves each master to 512 px (or keeps it at 1024 px where a fifth word, 1, follows the four: the master's side
+   over that whole number), smooths its grain inside each piece, and writes the 8 bit sheets and
    `src/world/rooms/livingLight.ts` (the plan's key and each layer's range). It prints the bytes and the error in stops.
    Where `baked.bounce` of the settings is not 1 for the tree or the window, the pack needs that layer's direct
    light baked apart (`tree-direct`, `window-direct` in the bake's list of layers) and makes the layer as direct
@@ -76,6 +82,22 @@ baked again; the sheets are 236200 bytes. The firebox's brick takes none of the 
 flame's own line), so this bake moved the hearth stone and the room and not the brick: through the corner lens the
 hearth stone 0.04 m before the mouth went from 0.238 to 0.175 (approved 0.093) and the place right of the grate from
 0.142 to 0.103 (approved 0.065).
+
+Bake b21 is a trial (Decision (648) point 6), on a branch of its own: the plan as b20 had it but for the armchair's
+box, which bakes at the plan's 0.91 m (0.80 m before), with a cap of 512 samples in place of 128 on masters of the
+same 1024 px, and packed at the masters' own size (the pack's fifth word, 1), so the sheets are 1024 px a side:
+909032 bytes (the same masters halved to 512 px pack to 270974 bytes). All nine masters were baked again in 1711 s
+of baking, 28 min 35 s by the clock at lowest priority on 4 threads (b20: 755 s). Measured on it: the script's scene
+keeps Blender's adaptive sampling on (threshold 0.01, no least count; the script does not set it), so the samples
+are a cap and not a count. The grain on the left wall's bare plaster against b20's fell to 0.48 in the fire's layer,
+0.38 in the window's and 0.39 to 0.45 in the lamps', but only to 0.77 in the tree's and 0.95 in `tree-room`, whose
+bake took the same 71 s as before: those two stop at the threshold, not at the cap. A bake that should have less
+grain in the tree's layer needs the threshold lowered or adaptive sampling off, not more samples. The taller box
+shades what stands by the chair: on sheets packed alike at 512 px the window's layer fell to 0.95 on the floor and
+0.96 on the left wall, the second drape's face to 0.88 in the tree's layer, the chair's side toward the right wall
+to 0.69 and 0.65 in the fire's and the lamps', the right wall to 0.98 in the lamps'; the floor, the ceiling, the
+left wall, the breast and the slab moved by under 1% in the fire's, the tree's and the lamps' layers. The level past the open front (`beyond.level` of the settings) is the left wall's mean by
+its own test and was written anew from these sheets. No surface was refitted to this bake.
 
 Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
 is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to

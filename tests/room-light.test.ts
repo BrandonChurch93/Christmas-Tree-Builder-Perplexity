@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { ROOM_PLANS, ROOM_SIZE } from '../src/world/rooms/plan';
 import { drapeDeep, drapesOf } from '../src/world/rooms/drapes';
-import { CHAIR_BAKED_HEIGHT, DRAPE_REGION, LIGHT_REGIONS, SHEET_GAP, lightKey, lightSheet } from '../src/world/rooms/lightSheet';
+import { DRAPE_REGION, LIGHT_REGIONS, SHEET_GAP, lightKey, lightSheet } from '../src/world/rooms/lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_LIGHT_SIZE, LIVING_TREE_ROUND } from '../src/world/rooms/livingLight';
 import { buildLivingRoom, drapeRoundShare } from '../src/world/rooms/living';
 import * as THREE from 'three';
@@ -484,7 +484,7 @@ describe('the living room light sheet', () => {
     expect(pack).toContain('round_room = walls * np.maximum(master("tree") - master("tree-direct"), 0)');
   });
 
-  it('ships sheets baked from the plan the page draws, but for the armchair\'s box, which was baked 0.80 m high and is drawn higher (the next test), inside their size', () => {
+  it('ships sheets baked from the plan the page draws, inside their size', () => {
     expect(LIVING_LIGHT_KEY).toBe(lightKey(ROOM_PLANS.living!));
     expect(LIVING_LIGHT_SIZE).toBeGreaterThanOrEqual(256);
     let bytes = 0;
@@ -497,34 +497,24 @@ describe('the living room light sheet', () => {
     expect(bytes).toBeLessThanOrEqual(LIGHT_BUDGET);
   });
 
-  it('stands apart from the bake in the armchair\'s height alone, and only until the next bake', () => {
-    // The key of the plan as it is drawn, without the stopgap, against the key the sheets were baked from.
-    const drawn = lightKey(ROOM_PLANS.living!, undefined, false).split('|');
+  it('bakes the armchair\'s box at the height the plan draws it: no part of the plan stands apart from the bake', () => {
+    // Up to the bake b20 the sheets had the chair's box 0.80 m high under a chair drawn 0.91 m high, and a stopgap in
+    // lightSheet.ts held the sheet to the baked height. The stopgap went with the bake that has the plan's height.
+    const chair = ROOM_PLANS.living!.boxes.find((x) => x.name === 'armchair')!;
+    const n = (v: number): string => v.toFixed(3);
     const baked = LIVING_LIGHT_KEY.split('|');
-    expect(drawn.length).toBe(baked.length);
-    const off = drawn.map((_, i) => i).filter((i) => drawn[i] !== baked[i]);
-    expect(off.length).toBe(1);
-    const read = (part: string): { name: string; size: number[]; at: number[] } => {
-      const [name, rest] = part.split(':');
-      const [size, at] = rest!.split('@');
-      return { name: name!, size: size!.split(',').map(Number), at: at!.split(',').map(Number) };
-    };
-    const a = read(drawn[off[0]!]!);
-    const b = read(baked[off[0]!]!);
-    expect(a.name).toBe('armchair');
-    expect(b.name).toBe('armchair');
-    // The same length and width at the same place on the floor: only the height and, with it, the middle's height.
-    expect([a.size[0], a.size[2], a.at[0], a.at[2]]).toEqual([b.size[0], b.size[2], b.at[0], b.at[2]]);
-    expect(a.size[1]).not.toBe(b.size[1]);
-    expect(a.at[1]).not.toBe(b.at[1]);
-    expect(b.size[1]).toBe(CHAIR_BAKED_HEIGHT);
-    // Both stand on the floor.
-    expect(a.at[1]! - a.size[1]! / 2).toBeCloseTo(0, 9);
-    expect(b.at[1]! - b.size[1]! / 2).toBeCloseTo(0, 9);
-    // The stopgap may not outlive the bake that makes it needless: on the day the bake has the plan's height,
-    // this fails, and the constant and this test go.
-    const plan = ROOM_PLANS.living!.boxes.find((x) => x.name === 'armchair')!;
-    expect(CHAIR_BAKED_HEIGHT).not.toBe(plan.size[1]);
-    expect(CHAIR_BAKED_HEIGHT).toBeLessThan(plan.size[1]);
+    expect(baked.filter((part) => part.startsWith('armchair:'))).toEqual([`armchair:${chair.size.map(n).join(',')}@${chair.at.map(n).join(',')}`]);
+    // The chair's four sides on the sheet stand as high as the box, and its top lies at the box's top.
+    const sheet = lightSheet(ROOM_PLANS.living!);
+    const top = chair.at[1] + chair.size[1] / 2;
+    for (const name of ['chair west', 'chair east', 'chair north', 'chair south']) {
+      const g = sheet.regions.find((x) => x.name === name)!;
+      expect(g.v[1], name).toBeCloseTo(chair.size[1], 9);
+      expect(g.at[1], name).toBeCloseTo(top - chair.size[1], 9);
+    }
+    expect(sheet.regions.find((x) => x.name === 'chair top')!.at[1]).toBeCloseTo(top, 9);
+    // The word that held the sheet to the old height is gone from the source.
+    const text = readFileSync(join(__dirname, '..', 'src', 'world', 'rooms', 'lightSheet.ts'), 'utf8');
+    expect(text).not.toContain('CHAIR_BAKED_HEIGHT');
   });
 });
