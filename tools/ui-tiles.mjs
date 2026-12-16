@@ -591,6 +591,97 @@ if (process.argv.includes('--tints')) {
   done('tints');
 }
 
+if (process.argv.includes('--ramps')) {
+  // THE RAMP (src/ui/tiles-list.ts), a trial and off: the three colours of every swatch of the list, the three greys
+  // of every design's picture under its waist, and each finish's rule for a colour with no swatch, written into the
+  // list's file. The dots are read as --tints reads them: by a bare page of the tool's browser, twice, to the same.
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const { rampStops, rampFit } = await import('./ui-tiles-lib.mjs');
+  const cat = JSON.parse(await readFile(join(root, 'config/showcase.json'), 'utf8')).catalogue;
+  const { rows, waists } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, waists: m.TILE_WAISTS }; });
+  const hexOf = (name) => cat.colours.find(([n]) => n === name)?.[1];
+  const swatches = rows.filter((r) => r.design === '' && r.colour !== '');
+  const designs = rows.filter((r) => r.design !== '' && r.colour === '');
+  const files = [...swatches, ...designs].map((r) => [r.file, readFileSync(join(FOLDER, r.file)).toString('base64')]);
+  const t0 = Date.now();
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--hide-scrollbars'] });
+  let first;
+  let second;
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
+    await page.setContent('<!doctype html><title>ramps</title>');
+    const read = () => page.evaluate(async (list) => {
+      const out = {};
+      for (const [name, b64] of list) {
+        const img = new Image();
+        img.src = `data:image/webp;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        let s = '';
+        for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192));
+        out[name] = btoa(s);
+      }
+      return out;
+    }, files);
+    first = await read();
+    second = await read();
+  } finally {
+    await browser.close();
+  }
+  check('the pictures\' dots are read twice to the same bytes', files.length > 0 && files.every(([f]) => first[f] && first[f] === second[f]), `${swatches.length} swatches and ${designs.length} designs, ${((Date.now() - t0) / 1000).toFixed(1)} s with the browser`);
+  const dots = (file) => Buffer.from(first[file], 'base64');
+  const ramps = [];
+  const rules = [];
+  for (const finish of cat.finishes) {
+    const fitted = [];
+    for (const [colour, hex] of cat.colours) {
+      const row = swatches.find((r) => r.finish === finish && r.colour === colour);
+      if (!row) continue;
+      const got = rampStops(dots(row.file));
+      if (!got) { check(`${finish}, ${colour}: the ball's three colours are read off its swatch`, false, 'not square, or fewer than 100 solid dots'); continue; }
+      ramps.push({ finish, colour, stops: got.colours });
+      fitted.push({ hex, colours: got.colours });
+    }
+    if (!fitted.length) { console.log(`       ${finish}: no swatch is in the list, so no ramp is measured for it`); continue; }
+    const rule = rampFit(fitted);
+    if (rule) rules.push({ finish, a: rule.a, b: rule.b, miss: rule.miss });
+    check(`${finish}: ${fitted.length} colours measured`, !!rule, rule ? `the rule stands off the measured by ${rule.miss} levels of 255 in the mean, ${rule.worst} at the most` : 'the rows settle no rule');
+  }
+  const greys = [];
+  for (const r of designs) {
+    const got = rampStops(dots(r.file), waists.find((w) => w.file === r.file)?.waist ?? 0);
+    const rising = got && got.at[0] < got.at[1] && got.at[1] < got.at[2];
+    check(`${r.file}: its dark, middle and light are three greys that rise`, !!rising, got ? got.at.join(', ') : 'not square, or fewer than 100 solid dots');
+    if (rising) greys.push({ file: r.file, at: got.at });
+  }
+  const listFile = join(root, 'src/ui/tiles-list.ts');
+  let source = readFileSync(listFile, 'utf8');
+  const setLine = (head, lines) => {
+    const at = source.indexOf(head);
+    const empty = source.indexOf('[];\n', at);
+    const full = source.indexOf('];\n', at);
+    const end = at < 0 ? -1 : empty >= 0 && empty + 1 === full ? empty + 4 : full + 3;
+    if (at < 0 || end < at + head.length) return false;
+    source = `${source.slice(0, at)}${head}${lines.length ? `[\n${lines.map((l) => `  ${l},\n`).join('')}]` : '[]'};\n${source.slice(end)}`;
+    return true;
+  };
+  const q = (s) => `'${String(s).replace(/'/g, "\\'")}'`;
+  const three = (list) => `[${list.map((c) => `[${c.join(', ')}]`).join(', ')}]`;
+  const wrote =
+    setLine('export const RAMPS: readonly RampRow[] = ', ramps.map((t) => `{ finish: ${q(t.finish)}, colour: ${q(t.colour)}, stops: ${three(t.stops)} }`)) &&
+    setLine('export const RAMP_GREYS: readonly RampGrey[] = ', greys.map((g) => `{ file: ${q(g.file)}, at: [${g.at.join(', ')}] }`)) &&
+    setLine('export const RAMP_RULES: readonly RampRule[] = ', rules.map((r) => `{ finish: ${q(r.finish)}, a: [${r.a.join(', ')}], b: [${r.b.join(', ')}], miss: ${r.miss} }`));
+  check('src/ui/tiles-list.ts holds the lines of RAMPS, RAMP_GREYS and RAMP_RULES as this tool writes them', wrote, `${ramps.length} rows, ${greys.length} greys and ${rules.length} rules`);
+  if (wrote && !results.some((r) => !r.ok)) writeFileSync(listFile, source);
+  done('ramps');
+}
+
 if (process.argv.includes('--garland') || process.argv.includes('--garland-enter')) {
   // THE GARLAND'S TILE (src/ui/tiles-list.ts, GARLAND_TILES): a picture of the real string as the page draws it on
   // the tree, the tree taken out.
@@ -825,7 +916,7 @@ if (process.argv.includes('--garland') || process.argv.includes('--garland-enter
 }
 
 if (!process.argv.includes('--slot')) {
-  console.error('ui-tiles: name a part: --list, --slot, --looks, --take, --enter, --tints or --garland');
+  console.error('ui-tiles: name a part: --list, --slot, --looks, --take, --enter, --tints, --ramps or --garland');
   process.exit(2);
 }
 
