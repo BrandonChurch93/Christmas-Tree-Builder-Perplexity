@@ -132,7 +132,9 @@ export interface GarlandRow {
   readonly bytes: number;
 }
 
-export const GARLAND_TILES: readonly GarlandRow[] = [];
+export const GARLAND_TILES: readonly GarlandRow[] = [
+  { garland: 'Crystal Beads', file: 'garland-crystal-beads.daf4673d.webp', px: 256, bytes: 8722 },
+];
 
 /**
  * THE TINT. A design's tile shows the design in the colour the brush names. No design is drawn once for each colour:
