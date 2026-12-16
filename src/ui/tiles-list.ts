@@ -151,6 +151,16 @@ export interface TintRow {
   readonly by: readonly [number, number, number];
 }
 
+/**
+ * THE TINT IS A SETTING, AND IT IS OFF (the lead's decision (691), point 3). Off: a design's picture is shown as it
+ * was drawn, whatever colour the brush names, and the Ornaments step holds nothing of a tint: its markup is that of
+ * the pictures alone. On: a light design's picture is turned to the brush's colour by the numbers below. It was set
+ * off because the row was mixed: of five designs two are too dark to be turned, Mercury goes wrong at Pearl and at
+ * Red, and the cap turns with the ball. It goes on when every design follows the brush and the cap keeps its own
+ * colour, and by the lead's word. The numbers and the rules stay here, measured, for that day.
+ */
+export const TINT_ON: boolean = false;
+
 /** The colour the numbers are told against: the catalogue's lightest. */
 export const TINT_OVER = 'Pearl';
 

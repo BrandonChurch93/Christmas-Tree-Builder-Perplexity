@@ -11,7 +11,7 @@ import { bulbArt, strandArt, themeArt } from './art';
 import { baseArt, garlandArt, roomArt, snowArt, speciesArt, topperArt } from './choice-art';
 import { finishArt, ornamentArt } from './ornament-art';
 import { garlandPicture, lookPicture, tileGains, tilePicture, tileRow, tintFilters, type Gains, type Tints } from './tiles';
-import { GARLAND_TILES, LOOK_TILES, TILES, TINTS, TINT_OVER, TINT_RULES, type GarlandRow, type LookRow, type TileRow } from './tiles-list';
+import { GARLAND_TILES, LOOK_TILES, TILES, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type LookRow, type TileRow } from './tiles-list';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -165,13 +165,14 @@ export function nextLabel(step: string, cat: Catalogue): string {
   return next ? copy.panel.next(next) : copy.room.takePhoto;
 }
 
-/** The numbers compiled into the page (src/ui/tiles-list.ts). */
-const TINT_TABLE: Tints = { rows: TINTS, rules: TINT_RULES, over: TINT_OVER };
+/** The numbers compiled into the page (src/ui/tiles-list.ts), where the tint is on; null where it is off (TINT_ON). */
+const TINT_TABLE: Tints | null = TINT_ON ? { rows: TINTS, rules: TINT_RULES, over: TINT_OVER } : null;
 
 /**
  * The open step's markup. `pictures`: the pictures of the real ornaments that exist (src/ui/tiles-list.ts); with none
  * every tile and swatch of the Ornaments step is its drawn shape alone. `looks`, `garlands`: the pictures of the looks
- * and of the garlands on their tiles. `tints`: the numbers a design's picture is turned to the brush's colour by.
+ * and of the garlands on their tiles. `tints`: the numbers a design's picture is turned to the brush's colour by;
+ * null, no picture is turned and the step holds nothing of a tint (the setting TINT_ON, off, gives null).
  */
 export function stepHtml(
   s: PanelState,
@@ -179,7 +180,7 @@ export function stepHtml(
   pictures: readonly TileRow[] = TILES,
   looks: readonly LookRow[] = LOOK_TILES,
   garlands: readonly GarlandRow[] = GARLAND_TILES,
-  tints: Tints = TINT_TABLE,
+  tints: Tints | null = TINT_TABLE,
 ): string {
   const { cat } = ctx;
   const d = s.design;
@@ -244,7 +245,7 @@ export function stepHtml(
       const picture = (n: string): string => {
         const ask = { design: n, finish: fitKind({ ...k, design: n }, cat).finish, colour: k.colour };
         const row = pictures.length ? tileRow(pictures, ask) : null;
-        const gains = row ? tileGains(tints, row, k.colour, (c) => colourHex(c, cat)) : null;
+        const gains = row && tints ? tileGains(tints, row, k.colour, (c) => colourHex(c, cat)) : null;
         if (!gains) return tilePicture(pictures, ask);
         let at = turned.findIndex((g) => g[0] === gains[0] && g[1] === gains[1] && g[2] === gains[2]);
         if (at < 0) at = turned.push(gains) - 1;

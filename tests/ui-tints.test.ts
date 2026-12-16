@@ -11,7 +11,7 @@ import { firstView } from '../src/scenes/themes';
 import type { Ctx } from '../src/ui/actions';
 import { stepHtml, type PanelState } from '../src/ui/steps';
 import { TILE_FILE, TILE_FOLDER, TINT_ID, TINT_LIGHT, TINT_MOST, garlandPicture, tileGains, tilePicture, tintFilters, tintOf, type Tints } from '../src/ui/tiles';
-import { GARLAND_TILES, LOOK_TILES, TILES, TINTS, TINT_OVER, TINT_RULES, type GarlandRow, type TileRow } from '../src/ui/tiles-list';
+import { GARLAND_TILES, LOOK_TILES, TILES, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type TileRow } from '../src/ui/tiles-list';
 import { checkList, garlandName, hash8, slug, tintBy, tintFit, tintRule } from '../tools/ui-tiles-lib.mjs';
 
 const config = raw as unknown as Config;
@@ -122,8 +122,37 @@ describe('the tint of a design\'s picture', () => {
     expect(own).toContain('values="1.25 0 0 0 0 0 0.626 0 0 0 0 0 0 0 0 0 0 0 1 0"');
     // No other step holds a tint.
     for (const step of cat.steps.filter((s) => s !== 'Ornaments')) expect(stepHtml(at(step), ctx, rows, [], [], made)).not.toContain('tint');
-    // The list given by name is the list compiled in.
-    for (const step of cat.steps) expect(stepHtml(at(step), ctx)).toBe(stepHtml(at(step), ctx, TILES, [], GARLAND_TILES, { rows: TINTS, rules: TINT_RULES, over: TINT_OVER }));
+    // The list given by name is the list compiled in, and the compiled setting says whether its numbers are given.
+    const compiled: Tints = { rows: TINTS, rules: TINT_RULES, over: TINT_OVER };
+    for (const step of cat.steps) expect(stepHtml(at(step), ctx)).toBe(stepHtml(at(step), ctx, TILES, [], GARLAND_TILES, TINT_ON ? compiled : null));
+  });
+
+  it('is a setting, and it is off: every design\'s tile is its picture as drawn, in every colour of the brush, as before the tint', () => {
+    // The lead's decision (691), point 3. Off, the five design tiles are main's: the picture's markup as main writes it
+    // (src/ui/tiles.ts at main, `tilePicture`), no style on it, and no word of a tint in the step.
+    expect(TINT_ON).toBe(false);
+    const rows = TILES.filter((r) => r.design !== '');
+    const mains = (r: TileRow): string => `<img class="pic" src="${TILE_FOLDER}${r.file}" alt="" width="${r.px}" height="${r.px}" loading="lazy" draggable="false">`;
+    const seen = new Set<string>();
+    for (const name of new Set(rows.map((r) => r.design))) {
+      for (const colour of [...colours, '#FF4000']) {
+        const html = stepHtml(at('Ornaments', { design: name, colour }), ctx);
+        expect(html).not.toContain('tint');
+        expect(html).not.toContain('filter');
+        expect(html).toBe(stepHtml(at('Ornaments', { design: name, colour }), ctx, TILES, LOOK_TILES, GARLAND_TILES, null));
+        for (const img of [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0])) {
+          const row = rows.find((r) => img.includes(`/${r.file}"`) || img.includes(`${TILE_FOLDER}${r.file}"`));
+          if (!row) continue;
+          expect(img).toBe(mains(row));
+          seen.add(row.design);
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(['Matte', 'Mercury', 'Quilted', 'Ribbed', 'Teardrop']);
+    // On, the same call turns the light pictures: the numbers are still compiled in and still do their work.
+    const on = stepHtml(at('Ornaments', { design: 'Quilted', colour: 'Red' }), ctx, TILES, LOOK_TILES, GARLAND_TILES, { rows: TINTS, rules: TINT_RULES, over: TINT_OVER });
+    expect(on).toContain('<svg class="tints"');
+    expect([...on.matchAll(/<img [^>]*style="filter:url\(#tint-[0-9]+\)"[^>]*>/g)].length).toBeGreaterThanOrEqual(3);
   });
 
   it('keeps the tint with the picture when the markup is written again, by the page and the style sheet', () => {
