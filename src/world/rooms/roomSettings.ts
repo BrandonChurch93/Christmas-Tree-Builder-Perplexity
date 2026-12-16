@@ -283,9 +283,21 @@ export const roomSettings = {
        * and how far up from the mortar toward the front: a steep side under it, a rounded shoulder over it.
        * faces: how many faces the fall is drawn in at each level the scene tells the room. Two is the side and
        * the shoulder; one is one face from the foot to the rim, its foot turned twice as far from the front as
-       * the face's chord, as an arc is. A room told no level stands as at high. */
+       * the face's chord, as an arc is. A room told no level stands as at high.
+       * dome: a front is drawn flat and lit as a stone worn round: its normal leans out from the stone's middle
+       * by so much (metres to the metre) at half the stone's breadth, less nearer the middle, and never more
+       * than half as much again. 0 lights a front flat as before. No point moves and no triangle is added. It
+       * holds only with the edge rounded (stone.rounded on) and not for a stone that turns the breast's corner
+       * or a flag of the hearth stone. Decision (744) 3, three drawings beside the approved, read inside each
+       * stone's box at the hero lens (the spread of the log of the light; ours reduced to the approved's size
+       * of dot). The slope across a stone, lit and lamps out: the approved 0.182 and 0.175; flat (ad5000c8)
+       * 0.148 and 0.192; at 0.35 with the relief at 2, 0.211 and 0.253, too round; at 0.18 with the relief at
+       * 1.4, 0.176 and 0.176; at 0.18 with the relief at 1, 0.165 and 0.177.
+       * Decision (753) 3, a fourth drawing: the roundness fades out over the stone's shoulder, all of it at
+       * the ring where the flat front ends and none at the rim, so the rim and the fall under it are lit as
+       * they stood flat. The slope across a stone stands, 0.165 and 0.177. */
       front: {
-        planes: 3, least: 0.012, step: [0.0005, 0.002] as [number, number], band: 0.012, lean: 0.04, facet: 0.08,
+        planes: 3, least: 0.012, step: [0.0005, 0.002] as [number, number], band: 0.012, lean: 0.04, facet: 0.08, dome: 0.18,
         rim: [0.008, 0.014] as [number, number], chip: 0.04, wander: 0.002, foot: 0.3, knee: [0.3, 0.72] as [number, number],
         faces: { high: 2, medium: 2, low: 1 } as const,
       },
@@ -299,8 +311,9 @@ export const roomSettings = {
        * normal is worked out from in and drop and is no number of its own. foot: the share of its tone a stone
        * keeps where its side meets the mortar (front.foot is 0.3). bedLight: the share of the light at its place
        * the mortar keeps down in the joint (stone.bedLight is 0.45), so the joint shows the mortar's own tone.
-       * relief: how strongly the measured material's normal turns a stone's (stone.map.relief is 1), so a flat
-       * face is rough under a low light as a cleft rock face is.
+       * relief: how strongly the measured material's normal turns a stone's (stone.map.relief is 1). It stood
+       * at 2, so that a flat face was rough under a low light as a cleft rock face is; Decision (744) 3 below
+       * put it back to the material's own.
        * bed and mortar, Decision (549): the joints filled further up and the mortar lighter, as the approved room's.
        * bed: how far the mortar's face stands off the wall's face with the word on (stone.bed is 0.012): the
        * stones stand where they stood and only the mortar comes forward between them, so a stone's side shows
@@ -346,8 +359,24 @@ export const roomSettings = {
        * between by the lamps' level. Chosen by a read in numbers on the two lamps out drawings in hand, which
        * told the line at 0.24 for a share of 0.75 and 0.26 for the whole. MEASURED on the third drawing: with
        * the lamps out the shade line 0.26 (the approved 0.27, the join 0.26); lit as the second, the shade
-       * line 0.25 and the mortar's face 0.91. */
-      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 2, bed: 0.026, mortar: [0.348, 0.3, 0.258] as Rgb, shade: { deep: 0.22, over: 0.016, out: 0.85 } },
+       * line 0.25 and the mortar's face 0.91.
+       * Decision (744) 3, the stones' own faces: relief went from 2 to 1 and a front is lit round
+       * (front.dome). Why: inside one stone's box at the hero lens the approved's face is smoother than ours
+       * at the fine and the middle scale and has a broader fall of light across it. MEASURED there, the
+       * spread of the log of the light with ours reduced to the approved's size of dot, the middle of 21
+       * approved and 24 of our stones, in the order all, under 3 dots, 3 to 10 dots, broader: lit the
+       * approved 0.312, 0.184, 0.117, 0.121; ours at 2, 0.409, 0.262, 0.171, 0.122; at 1.4 with the dome,
+       * 0.359, 0.226, 0.153, 0.127; at 1 with the dome, kept, 0.325, 0.200, 0.139, 0.121. With the lamps
+       * out the approved 0.287, 0.150, 0.115, 0.133; ours at 2, 0.466, 0.258, 0.208, 0.157; at 1.4, 0.393,
+       * 0.220, 0.178, 0.150; at 1, 0.339, 0.198, 0.161, 0.136. Not reached: ours is still rougher at the fine
+       * and the middle scale, most with the lamps out. And a cost: on the third drawing the shade line stood
+       * at 0.232 lit and 0.215 with the lamps out (0.246 and 0.261 before; the approved 0.265 and 0.266),
+       * with the lamps out under the band of 0.22 to 0.30 it was drawn to. Decision (753) 3 granted a fourth
+       * drawing, the roundness faded out over the shoulder (front.dome): the shade line 0.234 lit and 0.223
+       * with the lamps out, inside the band by 0.003; the mortar's face lit 0.920; inside a stone's box all
+       * 0.323 lit and 0.339 with the lamps out. The shoulder gave back 0.008 of the 0.046 lost; where the rest
+       * went is not known. */
+      rounded: { on: true as boolean, in: [0.012, 0.018] as [number, number], drop: [0.003, 0.006] as [number, number], foot: 0.2, bedLight: 0.8, relief: 1, bed: 0.026, mortar: [0.348, 0.3, 0.258] as Rgb, shade: { deep: 0.22, over: 0.016, out: 0.85 } },
       /** How strongly the fine grain of a stone's surface turns its normal. */
       fine: 0.014,
       /** The wall stones are one warm family, as the approved room's: each takes one of the family's own tones
