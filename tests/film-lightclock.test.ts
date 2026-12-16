@@ -206,4 +206,44 @@ describe('the lights\' clock in the film', () => {
     expect(b.filmFrame!.time).toBe(1770 / fps);
     expect(b.filmFrame!.look.lightClock).not.toBe(1770 / fps);
   });
+
+  it('stands at the frame\'s middle through the samples of a frame with an open shutter (decision (845), point 4)', () => {
+    const b = createBlockout(config, firstView(config.catalogue, config.defaults, config.seed));
+    b.film = driver;
+    /** Every bulb's colour as a share of the strand's whole light, so that the bulbs' lift of the moment falls out. */
+    const shares = (): number[] => {
+      // The strand of the moment: the film's design may have laid a new one.
+      let mesh: THREE.InstancedMesh | null = null;
+      b.scene.traverse((o) => { if (!mesh && o.userData.part === 'bulbs') mesh = o as THREE.InstancedMesh; });
+      const c = new THREE.Color();
+      const out: number[] = [];
+      for (let i = 0; i < mesh!.count; i += 1) { mesh!.getColorAt(i, c); out.push(c.r, c.g, c.b); }
+      const sum = out.reduce((s, v) => s + v, 0);
+      return out.map((v) => v / sum);
+    };
+    const far = (a: number[], z: number[]): number => a.reduce((m, v, i) => Math.max(m, Math.abs(v - z[i]!)), 0);
+    // A frame of L3's Twinkle, L4's and L2's Chase, with the film's shutter of half a frame of 60 a second.
+    const shutter = 0.5 / 60;
+    for (const frame of [1485, 1507, 1340]) {
+      const t = frame / fps;
+      // Not held, as the live page draws and as every frame was drawn before: the strand moves with the time, a tenth of a second on.
+      b.holdLights!(null);
+      b.setTime(t + shutter / 2);
+      const middle = shares();
+      b.setTime(t + 0.1);
+      expect(far(shares(), middle), `frame ${frame} moves`).toBeGreaterThan(1e-6);
+      // Held: at every sample's time, and a tenth of a second on (12 shutters), the strand is the one of the frame's middle, bulb for bulb.
+      b.holdLights!(t + shutter / 2);
+      for (const share of [0.02, 0.31, 0.5, 0.77, 0.98, 12]) {
+        b.setTime(t + shutter * share);
+        expect(far(shares(), middle), `frame ${frame} at ${share}`).toBeLessThan(1e-9);
+        // The camera and all else are the sample's own.
+        expect(b.filmFrame!.time).toBe(t + shutter * share);
+      }
+      // Let go, the strand follows the time again.
+      b.holdLights!(null);
+      b.setTime(t + 0.1);
+      expect(far(shares(), middle), `frame ${frame} let go`).toBeGreaterThan(1e-6);
+    }
+  });
 });
