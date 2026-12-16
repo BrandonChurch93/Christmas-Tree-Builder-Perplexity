@@ -132,6 +132,12 @@ describe('the preloader that stands in index.html', () => {
     expect(speaks).toBe(`<p class="pct"><span id="pct">0</span><small>${copy.loader.percentSign}</small></p><p class="st" id="status">${copy.loader.stages[0].text}</p>`);
     expect((made.match(/role="status"/g) ?? []).length).toBe(1);
     expect(made.startsWith('<div id="loader" data-v="tree"><div class="bg">')).toBe(true);
+    // Decision (812), 4: in a short window the tip gives way first, the three sentences never go under 12 px, and no
+    // rule of a short window names the count or the stage line.
+    expect(css).toMatch(/\.ld \.why\{[^}]*max-width:33em;font-size:max\(12px,\.9375rem\);/);
+    expect(css).toContain('[data-layout="sheet"] .ld .why{margin-top:1.3rem;font-size:max(12px,.875rem);line-height:1.55}');
+    const short = [...css.matchAll(/@media \(max-height:(\d+)px\)\{([^{}]*)\{([^}]*)\}\}/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
+    expect(short).toEqual(['540 #loader .tip display:none', '770 [data-layout="sheet"] #loader .tip display:none']);
   });
 
   it('holds both strands unlit and in rem, so one piece of markup is the strand at every window size', () => {

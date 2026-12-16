@@ -341,7 +341,7 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .ld .pct{font-size:2rem;font-weight:300;letter-spacing:.04em;color:var(--ink);line-height:1}
 .ld .pct small{font-size:1rem;margin-left:.15rem;color:var(--ink-2)}
 .ld .st{margin-top:.75rem;font-size:.8125rem;font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:var(--ink-2);margin-right:-.26em}
-.ld .why{margin:1.6rem auto 0;max-width:31rem;font-size:.9375rem;line-height:1.6;letter-spacing:.01em;color:var(--ink-2);text-wrap:balance}
+.ld .why{margin:1.6rem auto 0;max-width:33em;font-size:max(12px,.9375rem);line-height:1.6;letter-spacing:.01em;color:var(--ink-2);text-wrap:balance}
 .ld .why span{display:block;margin-top:.3rem;color:var(--ink)}
 #loader .tip{position:absolute;left:0;right:0;bottom:2.5rem;text-align:center;font-size:.875rem;letter-spacing:.02em;color:var(--ink-2);padding:0 1.5rem}
 .star{position:absolute;width:2.75rem;height:2.75rem;margin:-1.375rem 0 0 -1.375rem;overflow:visible}
@@ -495,7 +495,11 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="compact"] #loader[data-v="tree"] .ld h1{font-size:3.75rem}
 [data-layout="sheet"] .ld .ov{font-size:.75rem;letter-spacing:.34em;margin-right:-.34em}
 [data-layout="sheet"] #loader .tip{bottom:2rem;font-size:.8125rem}
-[data-layout="sheet"] .ld .why{margin-top:1.3rem;font-size:.875rem;line-height:1.55}
+[data-layout="sheet"] .ld .why{margin-top:1.3rem;font-size:max(12px,.875rem);line-height:1.55}
+/* Decision (812), 4: in a short window the tip gives way first; the three sentences keep a floor of 12 px (above);
+   the count and the stage line never give way. */
+@media (max-height:540px){#loader .tip{display:none}}
+@media (max-height:770px){[data-layout="sheet"] #loader .tip{display:none}}
 [data-layout="sheet"][data-size="tablet"] .ld h1{font-size:5rem}
 [data-layout="sheet"][data-size="tablet"] #loader[data-v="tree"] .ld h1{font-size:4.25rem}
 [data-layout="sheet"][data-size="tablet"] #photo .bar{left:50%;right:auto;transform:translateX(-50%);gap:1.5rem;padding:0 1.25rem}
