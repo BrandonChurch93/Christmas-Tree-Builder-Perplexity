@@ -330,6 +330,14 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .bulb.on i{background:radial-gradient(circle at 50% 42%,#FFFBF0 0,#FFE9B4 36%,#FFC463 74%,#F59E2F 100%);
   box-shadow:0 0 .45rem .1rem rgba(255,205,120,.95),0 0 1.4rem .45rem rgba(255,172,74,.5),0 0 3.4rem 1.2rem rgba(255,150,50,.2)}
 .bulb.head i{box-shadow:0 0 .6rem .2rem rgba(255,226,160,1),0 0 2rem .8rem rgba(255,180,84,.7),0 0 5rem 2rem rgba(255,150,50,.3)}
+/* Decision (812), 3 (a): the lit bulbs breathe slowly, by the style sheet alone, on four beats spread over the string,
+   so a long wait at one number does not read as a page that hangs. An unlit bulb never moves. Still under reduced motion. */
+@keyframes bulb-breathe{0%,100%{opacity:1}50%{opacity:.5}}
+.bulb.on i{animation:bulb-breathe 3.6s ease-in-out infinite}
+.bulb.on:nth-child(4n+1) i{animation-delay:-.9s}
+.bulb.on:nth-child(4n+2) i{animation-delay:-1.8s}
+.bulb.on:nth-child(4n+3) i{animation-delay:-2.7s}
+@media (prefers-reduced-motion:reduce){.bulb.on i{animation:none !important}}
 .ld .pct{font-size:2rem;font-weight:300;letter-spacing:.04em;color:var(--ink);line-height:1}
 .ld .pct small{font-size:1rem;margin-left:.15rem;color:var(--ink-2)}
 .ld .st{margin-top:.75rem;font-size:.8125rem;font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:var(--ink-2);margin-right:-.26em}

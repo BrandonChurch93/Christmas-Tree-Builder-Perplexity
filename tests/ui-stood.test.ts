@@ -144,9 +144,17 @@ describe('the preloader that stands in index.html', () => {
       expect(s.html).not.toMatch(/class="[^"]*\b(on|head)\b/);
       expect(stoodHtml()).toContain(`<template id="strand-${kind}" data-w="${width}" data-h="${height}">${s.html}</template>`);
     }
-    // No motion that is not progress: nothing in the standing form is animated by the style sheet.
+    // Decision (812), 3 (a): the lit bulbs breathe by the style sheet alone, so a long wait at one number does not
+    // read as a page that hangs. Nothing else in the standing form is animated: no unlit bulb, not the string, not
+    // the star, not the preloader itself. Four beats are spread over the string; under reduced motion all is still.
     expect(css).not.toMatch(/#loader[^{]*\{[^}]*animation:/);
-    expect(css).not.toMatch(/\.(bulb|strand|star)[^{]*\{[^}]*animation:/);
+    const moved = [...css.matchAll(/([^{}]*\.(?:bulb|strand|star)[^{}]*)\{[^}]*animation[^}]*\}/g)].map((m) => m[1]!.trim());
+    expect(moved).toEqual(['.bulb.on i', '.bulb.on:nth-child(4n+1) i', '.bulb.on:nth-child(4n+2) i', '.bulb.on:nth-child(4n+3) i', '.bulb.on i']);
+    expect(css).toContain('@keyframes bulb-breathe{0%,100%{opacity:1}50%{opacity:.5}}');
+    expect(css).toContain('.bulb.on i{animation:bulb-breathe 3.6s ease-in-out infinite}');
+    expect(css).toContain('@media (prefers-reduced-motion:reduce){.bulb.on i{animation:none !important}}');
+    // The standing form holds no lit bulb, so at 0 nothing breathes: the first paint is still.
+    expect(stoodHtml()).not.toMatch(/class="bulb (on|head)/);
   });
 
   it('is laid out by the rule of pickLayout at every window size', () => {
