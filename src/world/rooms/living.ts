@@ -337,6 +337,23 @@ vec3 waxRound(vec3 at, vec3 col, float soft, vec3 p, vec3 n) {
 // along it. A strand is round, rising from a level foot to a level top.
 // An angular figure's measure about its middle: a square with its corners cut, 1 at its rim.
 float rugGem(vec2 c) { c = abs(c); return max(max(c.x, c.y), 0.72 * (c.x + c.y)); }
+// A fine cell by rule through the room's space, drawn by its own width on the screen: q is a place in metres,
+// cells how many lie in a metre. The width is a cell's over the most metres one picture point covers there, so
+// the narrower way of a face seen at a slant. None is drawn at two points or less and a whole one at four, so a
+// lens further off or a smaller picture draws none it cannot hold, and where none is drawn nothing is read. The
+// grid closes on itself every 128 cells, so its numbers stay small and the cells stay whole far from the room's
+// corner. It gives from -1 to 1 about a mean of 0.
+float finerCell(vec3 q, float cells) {
+  float wide = 1.0 / (cells * max(max(length(dFdx(q)), length(dFdy(q))), 0.0000001));
+  float drawn = smoothstep(2.0, 4.0, wide);
+  if (drawn <= 0.0) return 0.0;
+  vec3 c = q * cells, i = floor(c), f = c - i; f = f * f * (3.0 - 2.0 * f);
+  vec3 a = mod(i, 128.0), b = mod(i + 1.0, 128.0);
+  vec2 la = vec2(61.0 * h21(vec2(a.z, 7.0))), lb = vec2(61.0 * h21(vec2(b.z, 7.0)));
+  float na = mix(mix(h21(a.xy + la), h21(vec2(b.x, a.y) + la), f.x), mix(h21(vec2(a.x, b.y) + la), h21(b.xy + la), f.x), f.y);
+  float nb = mix(mix(h21(a.xy + lb), h21(vec2(b.x, a.y) + lb), f.x), mix(h21(vec2(a.x, b.y) + lb), h21(b.xy + lb), f.x), f.y);
+  return drawn * (2.0 * mix(na, nb, f.z) - 1.0);
+}
 vec2 knitForm(vec2 c) {
   float cell = fract(c.x) - 0.5;
   float turn = (c.y / uKnit.z + floor(c.x) * 0.37) * 6.2832;
@@ -790,6 +807,17 @@ void main() {
     height = much * fold; bump = uCrease.z;
     // uHideLook: how much of a light the hide gives back as a gleam, how tight the gleam is, its share of the tree's.
     gloss = uHideLook.x; power = uHideLook.y;
+    // A pebble finer than the grain, and fine lines of pull down an upright face (armchair.hide.finer; HIDE_FINER
+    // is a constant of the text: the pebble's cells to the metre, how deep in the tone, how deep in the gleam;
+    // HIDE_PULL: how many times longer than wide a line of pull is, and how deep in the tone and the gleam; all 0
+    // when off), read in the room's own places: the chair stands still. A face that looks up has no lines of
+    // pull. They move the tone and the gleam about their means.
+    if (HIDE_FINER.y + HIDE_FINER.z + HIDE_PULL.y > 0.0) {
+      float pebble = finerCell(p, HIDE_FINER.x);
+      float pull = HIDE_PULL.y * (1.0 - w.y) * finerCell(vec3(p.x, p.y / HIDE_PULL.x, p.z) + 13.7, HIDE_FINER.x);
+      albedo *= 1.0 + HIDE_FINER.y * pebble + pull;
+      gloss *= 1.0 + HIDE_FINER.z * pebble + pull;
+    }
   } else if (uKind == 7) {
     // The rug, a stand-in for a worn Persian, read in its own two measures (vUv: metres from its middle along its
     // length and across it). uRugSize: half its length, half its width, the fringe's length, a knot's side (all
@@ -1068,6 +1096,15 @@ void main() {
     float stitch = 0.5 - 0.5 * cos(6.2832 * (vUv.y / uKnit.w + 1.2 * abs(knit.y)));
     float inBody = step(0.0, vUv.x) * step(vUv.x, uKnit.x) * step(uKnit.y, vUv.y);
     albedo *= (uKnitLook.y + uKnitLook.z * knit.x) * (1.0 - uKnitStrand.w * fine * inBody * stitch);
+    // The wool's fuzz and a stitch's furrow (armchair.knit.finer; KNIT_FINER is a constant of the text: the fuzz's
+    // cells to the metre and how deep, and how deep the furrow, both 0 when off). The fuzz is read in the room's
+    // own places: the cloth lies still. The furrow is the dark between two stitches drawn narrow, less 0.27, its
+    // mean where the stitch's older dark lies under it, and comes in as a stitch grows from four picture points
+    // long to six. Both move the tone about its mean.
+    if (KNIT_FINER.y + KNIT_FINER.z > 0.0) {
+      float held = smoothstep(4.0, 6.0, uKnit.w / max(length(vec2(dFdx(vUv.y), dFdy(vUv.y))), 0.00001));
+      albedo *= (1.0 + KNIT_FINER.y * finerCell(p, KNIT_FINER.x)) * (1.0 - KNIT_FINER.z * held * inBody * (stitch * stitch * stitch - 0.27));
+    }
     // The knit's slant is worked out from its own rule: the form a small step to each side across and along the
     // cloth. The card's differences between neighbour picture points are one value for each square of four, and a
     // slant made of them stood in squares where a point of light fell on the cloth (with the lamps out). Only
@@ -2975,6 +3012,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // a metre across a board and along it, and their strength (0 when off or not drawn).
   const bf = set.surfaces.boardsMap.finer;
   const finerWord = (drawn: boolean): string => `vec3(${bf.across.toFixed(4)}, ${bf.along.toFixed(4)}, ${(drawn && bf.on ? bf.strength : 0).toFixed(4)})`;
+  // The steps finer than the first view holds (Decision (624)): the hide's pebble and lines of pull, the wool's fuzz and a stitch's furrow, constants of
+  // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
+  const hf = set.armchair.hide.finer, kf = set.armchair.knit.finer;
+  const finerWords = {
+    HIDE_FINER: `vec3(${hf.cells.toFixed(4)}, ${(hf.on ? hf.tone : 0).toFixed(4)}, ${(hf.on ? hf.gleam : 0).toFixed(4)})`,
+    HIDE_PULL: `vec2(${hf.pull[0].toFixed(4)}, ${(hf.on ? hf.pull[1] : 0).toFixed(4)})`,
+    KNIT_FINER: `vec3(${kf.cells.toFixed(4)}, ${(kf.on ? kf.tone : 0).toFixed(4)}, ${(kf.on ? kf.furrow : 0).toFixed(4)})`,
+  };
   const made = new Map<Kind, THREE.ShaderMaterial>();
   const programs = roomPrograms();
   // The shade inside the right case's shelves (bookcase.insideRight), as the text reads it: where the fall ends
@@ -2992,6 +3037,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
         // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
         // the boards' finer streaks (BOARDS_FINER).
+        // And the hide's pebble and lines of pull and the wool's fuzz and furrow (HIDE_FINER, HIDE_PULL, KNIT_FINER).
         // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
         // And the hewn beam's checks, knots and facets (BEAM_CHECKS, BEAM_KNOT_A, BEAM_KNOT_B, BEAM_KNOT_LOOK, BEAM_FACETS, BEAM_LINES).
         // And how far the beam reads the far lights as from its own middle, and where that middle stands (BEAM_EVEN).
@@ -3002,7 +3048,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         // And the wax's own numbers: its skin's share of the candles' light and its share of the lamps'
         // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

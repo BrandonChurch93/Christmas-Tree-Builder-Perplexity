@@ -470,7 +470,16 @@ export const roomSettings = {
        * at 0.057. Not reached: the approved picture shows every stitch at the hero lens and ours leaves one out
        * under two picture points; with the lamps out ours is greyer (the light's hue, not the knit's); each cable
        * is one twist of two strands where the approved has wider plaits. */
-      knit: { cables: 5, border: 0.028, hem: 0.035, twist: 0.1, stitch: 0.008, strand: [0.2, 0.28, 0.45] as [number, number, number], stitches: 0.26, ribs: 6, tone: [0.42, 0.46] as [number, number], bump: 0.003 },
+      knit: { cables: 5, border: 0.028, hem: 0.035, twist: 0.1, stitch: 0.008, strand: [0.2, 0.28, 0.45] as [number, number, number], stitches: 0.26, ribs: 6, tone: [0.42, 0.46] as [number, number], bump: 0.003,
+        /** finer: the wool's fuzz and a stitch's furrow, for a screen that holds more than the first view's 1600
+         * across (Decision (624), cure 1). cells: how many of the fuzz lie in a metre; tone: how deep; furrow: how
+         * much darker the narrow line between two stitches lies (about its own mean). The fuzz is read in the
+         * room's own places, as the cloth lies still, and a cell is drawn by its own width on the screen, none at
+         * two picture points or less, whole at four; at 250 to the metre it stays under two on the whole throw at
+         * 1600 across. The furrow comes in as a stitch grows from four picture points long to six; at 1600 across
+         * a stitch is 3.8 at the most. */
+        finer: { on: true as boolean, cells: 250, tone: 0.4, furrow: 0.4 },
+      },
       ball: 200,
       /** The hide, by rule. patch is its soft patches to the metre and how deep their tone is, grain the fine grain
        * to the metre and how deep, crease the folds to the metre across and along the chair's depth, how far
@@ -500,6 +509,17 @@ export const roomSettings = {
         gleam: [0.3, 10, 0.3] as [number, number, number],
         room: [0.72, 0.14, 0.24] as [number, number, number], tip: [0.1, 0.5] as [number, number],
         upright: [0.4, 7] as [number, number], lap: [0.15, 0.47, 0.58] as [number, number, number],
+        /** finer: the hide's pebble, finer than its grain, and fine lines of pull down its upright faces, for a
+         * screen that holds more than the first view's 1600 across (Decision (624), cure 1). cells: how many lie
+         * in a metre; tone: how deep the pebble in the hide's tone; gleam: how deep in the light it gives back;
+         * pull: how many times longer than wide a line of pull is, and how deep in both. Read in the room's own
+         * places, as the chair stands still. A cell is drawn by its own width on the screen, none at two picture
+         * points or less, whole at four; at 250 to the metre it stays under two on the whole chair at 1600
+         * across. Drawing 1 (the pebble alone, tone 0.42, gleam 0.7) met the step beside the approved and read
+         * as sand on the hide: the approved's is quieter in tone and runs in lines down the cushion's front.
+         * Not reached: the seat's top, which the lens sees at a slant (295 picture points a metre the narrow way
+         * at 3840 across), holds no cell of this size and stays as it was. */
+        finer: { on: true as boolean, cells: 250, tone: 0.12, gleam: 0.8, pull: [8, 0.26] as [number, number] },
       },
       low: [0.45, 0.1, 0.42] as [number, number, number],
       /** The chair's shade in the window's gleam on the boards: over how many metres of the way through the chair's
