@@ -24,7 +24,9 @@ const step = (cat: Catalogue, name: string): string => {
 const picker = (html: string): string => html.match(/<div class="seg[^"]*" role="group" aria-label="Motion">.*?<\/div>/)?.[0] ?? '';
 const names = (html: string): string[] => [...picker(html).matchAll(/data-a="motion" data-v="([^"]*)">([^<]*)</g)].map((m) => `${m[1]}:${m[2]}`);
 // Lists made up for this file alone: the names a visitor may come to see, in the order ruled. Nothing offers them.
-const more = (n: number): Catalogue => ({ ...release, lightMotions: [...release.lightMotions, { id: 'sparkle', name: 'Sparkle' }, { id: 'wave', name: 'Wave' }].slice(0, n) });
+// They stand on the four names of old, so the release list may grow (it holds Sparkle since f83f67e8) and these stay.
+const OLD = ['steady', 'twinkle', 'fade', 'chase'];
+const more = (n: number): Catalogue => ({ ...release, lightMotions: [...release.lightMotions.filter((m) => OLD.includes(m.id)), { id: 'sparkle', name: 'Sparkle' }, { id: 'wave', name: 'Wave' }].slice(0, n) });
 
 describe('the motion picker', () => {
   it('seats up to four names in one row and more in rows of three', () => {
