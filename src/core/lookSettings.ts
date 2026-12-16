@@ -805,8 +805,12 @@ export const lookSettings = {
      * only in its middle it is white, by `white[0]` over `white[1]`; `clear` is how far that glow pales toward the
      * core, as light seen through clear glass, and how grey the dark glass is (0 the set's colour alone). Dark: the set's colour by `unlit[0]`, and by
      * `unlit[1]` more at the rim, with a glint of `glint[0]`, of which a burning glass keeps the share `glint[1]`.
+     * About a burning glass its glow (decision (815), point 5): a round of the light's own colour laid over what
+     * stands about the lamp, `halo[0]` strong at the core, `halo[1]` of the glass's half width wide, falling
+     * off by `halo[2]`; by how far the bulb burns, so a bulb that is down has none. It stands `halo[3]` of the
+     * glass's half width behind the core, so the lamp's own glass and socket cover it. Two triangles a lamp picked.
      */
-    microGlassTrial: { sides: 40, shoulder: 0.77, point: [0, 0] as [number, number], wall: 0.16, deep: 0.2, clear: 0.6, rim: -1.6, core: [-0.4, 0.05] as [number, number], glow: [1.3, 0.85] as [number, number], white: [6, 0.2] as [number, number], unlit: [0.03, 0.14] as [number, number], glint: [0.6, 0.25] as [number, number] },
+    microGlassTrial: { sides: 40, shoulder: 0.77, point: [0, 0] as [number, number], wall: 0.16, deep: 0.2, clear: 0.6, rim: -1.6, core: [-0.4, 0.05] as [number, number], glow: [1.3, 0.85] as [number, number], white: [6, 0.2] as [number, number], unlit: [0.03, 0.14] as [number, number], glint: [0.6, 0.25] as [number, number], halo: [0.4, 7, 5, 2.5] as [number, number, number, number] },
     /**
      * The real bulb of the larger kinds (the look word `realbulb`, a trial, off, outside the word all: decision
      * (785), point 4). Without the word a C9, a globe, a bubble, an icicle and a candle bulb are the stand-in's

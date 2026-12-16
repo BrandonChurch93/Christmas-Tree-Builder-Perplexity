@@ -116,6 +116,54 @@ export function microGlassUniforms(set: THREE.DataTexture): Record<string, THREE
   };
 }
 
+/**
+ * The glow about a burning lamp: a flat round that faces the lens, at the core's own place, so the glass covers its
+ * middle and it is seen about the lamp, over what stands behind. As the lamp's own shader is written, for the pick.
+ */
+export const MICRO_HALO_VERTEX = /* glsl */ `
+uniform float uCoreAt;
+uniform float uWide; // the round's half width, in metres at a bulb of size 1
+uniform float uBack; // how far behind the core the round stands, the same measure
+varying vec2 vAt;
+varying vec3 vLit;
+void main() {
+  vec4 core = modelViewMatrix * instanceMatrix * vec4(0.0, uCoreAt, 0.0, 1.0);
+  float scale = length((modelViewMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  vAt = position.xy * 2.0;
+  vLit = instanceColor;
+  core.xy += vAt * uWide * scale;
+  core.z -= uBack * scale;
+  gl_Position = projectionMatrix * core;
+}
+`;
+
+export const MICRO_HALO_FRAGMENT = /* glsl */ `
+uniform float uBright; // what the strand multiplies a bulb's colour by
+uniform vec2 uHalo; // how strong at the core, how fast it falls off
+varying vec2 vAt;
+varying vec3 vLit;
+void main() {
+  float r2 = dot(vAt, vAt);
+  if (r2 >= 1.0) discard;
+  // Nothing at the round's edge, whatever the fall.
+  float fall = (exp(-r2 * uHalo.y) - exp(-uHalo.y)) / (1.0 - exp(-uHalo.y));
+  gl_FragColor = vec4(vLit / uBright * uHalo.x * fall, 1.0);
+}
+`;
+
+/** The uniforms of the glow about a near lamp. */
+export function microHaloUniforms(): Record<string, THREE.IUniform> {
+  const M = lookSettings.lights.micro;
+  const N = lookSettings.lights.microGlassTrial;
+  return {
+    uBright: { value: M.brightness },
+    uCoreAt: { value: N.core[0] * (M.glass.length / 2) },
+    uWide: { value: N.halo[1] * M.glass.radius },
+    uBack: { value: N.halo[3] * M.glass.radius },
+    uHalo: { value: new THREE.Vector2(N.halo[0], N.halo[2]) },
+  };
+}
+
 /** Each bulb's own colour of the set as a picture one place a bulb wide (the dark glass's tint). */
 export function setTexture(colours: readonly THREE.Color[], count: number): THREE.DataTexture {
   const n = Math.max(1, count);

@@ -51,9 +51,11 @@ describe('the near Micro as a glass lamp', () => {
     off.dispose();
     setLook('microglass', true);
     const on = buildBulbs(tree, strand, 'micro', setColours('multi', '#ffffff'));
-    // The shapes for the whole tree are the same shapes: the lamps are two draws more, and only where a bulb is picked.
+    // The shapes for the whole tree are the same shapes: the lamps are three draws more (the glass, the socket,
+    // the glow about a burning glass), and only where a bulb is picked.
     expect(on.triangles).toBe(triangles);
-    expect(on.draws).toBe(draws + 2);
+    expect(on.draws).toBe(draws + 3);
+    expect(parts(on.mesh)).toContain('bulbs near (glow)');
     expect(parts(on.mesh)).toContain('bulbs near (glass lamps)');
     expect(parts(on.mesh)).toContain('bulb sockets near');
     on.dispose();
@@ -65,8 +67,24 @@ describe('the near Micro as a glass lamp', () => {
     for (const fine of [false, true]) {
       const bulbs = buildBulbs(tree, strand, 'micro', setColours('warm', ''), fine ? { fine: true } : {});
       const near = bulbs.mesh.children.filter((c) => c.name.includes('near')) as THREE.InstancedMesh[];
-      expect(near).toHaveLength(2);
+      expect(near).toHaveLength(3);
       for (const part of near) expect(part.count).toBe(0);
+      // The glow about a burning lamp: light laid over what stands about it, writing no depth; by the bulb's own
+      // colour as it burns, so a bulb that is down (its colour nought) has none.
+      const glow = near.find((c) => c.name === 'bulbs near (glow)')!;
+      const glowing = glow.material as THREE.ShaderMaterial;
+      expect(glowing.blending).toBe(THREE.AdditiveBlending);
+      expect(glowing.depthWrite).toBe(false);
+      expect(glowing.transparent).toBe(true);
+      expect(glowing.vertexShader).toContain('pickPlace');
+      expect(glowing.fragmentShader).toContain('gl_FragColor = vec4(vLit / uBright * uHalo.x * fall, 1.0);');
+      expect(glowing.uniforms.uWide!.value).toBeCloseTo(N.halo[1] * G.radius, 12);
+      // It stands behind the core by more than the socket's half width, so the lamp's own shapes cover it.
+      expect(glowing.uniforms.uBack!.value).toBeCloseTo(N.halo[3] * G.radius, 12);
+      expect(N.halo[3] * G.radius).toBeGreaterThan(lookSettings.lights.micro.socket.radius);
+      expect(glowing.vertexShader).toContain('core.z -= uBack * scale;');
+      expect((glowing.uniforms.uHalo!.value as THREE.Vector2).toArray()).toEqual([N.halo[0], N.halo[2]]);
+      expect((glow.geometry.index?.count ?? 0) / 3).toBe(2);
       // The lamp reads a picked bulb's place, colour and number from the pick's picture; the others are hidden where it stands.
       expect((near[0]!.material as THREE.ShaderMaterial).vertexShader).toContain('pickPlace');
       expect((bulbs.mesh.material as THREE.ShaderMaterial).vertexShader).toContain('tPick');

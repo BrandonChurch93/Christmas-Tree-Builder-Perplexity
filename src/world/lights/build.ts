@@ -16,7 +16,7 @@ import { reachAt, type GrownTree } from '../tree/grow';
 import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
 import { BULB_POOL_GLSL, phoneSwell, pixelsAMetreAt, poolOf, type TreePool } from './pool';
 import { dressRealBulbs } from './realbulb';
-import { MICRO_GLASS_FRAGMENT, MICRO_GLASS_VERTEX, microGlassGeometry, microGlassUniforms, setTexture } from './microglass';
+import { MICRO_GLASS_FRAGMENT, MICRO_GLASS_VERTEX, MICRO_HALO_FRAGMENT, MICRO_HALO_VERTEX, microGlassGeometry, microGlassUniforms, microHaloUniforms, setTexture } from './microglass';
 import { shownLevel } from './motion';
 import { STANDIN_BULB_WIDTH, buildStandInBulbs, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
@@ -1453,8 +1453,13 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       const roundSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
       const roundSockets = new THREE.InstancedMesh(roundSocket, roundSocketMaterial, Math.max(1, count));
       roundSockets.name = 'bulb sockets near';
-      nearParts.push(lamps, roundSockets);
-      near.push(lampGeometry, lampMaterial, setOf, lamps, roundSocket, roundSocketMaterial, roundSockets);
+      // The glow about a burning lamp: a round that faces the lens, laid over what stands about the lamp.
+      const haloGeometry = new THREE.PlaneGeometry(1, 1);
+      const haloMaterial = new THREE.ShaderMaterial({ uniforms: { ...microHaloUniforms(), tPick: { value: pickTexture } }, vertexShader: pickedVertex(MICRO_HALO_VERTEX), fragmentShader: MICRO_HALO_FRAGMENT, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+      const halos = new THREE.InstancedMesh(haloGeometry, haloMaterial, Math.max(1, count));
+      halos.name = 'bulbs near (glow)';
+      nearParts.push(lamps, roundSockets, halos);
+      near.push(lampGeometry, lampMaterial, setOf, lamps, roundSocket, roundSocketMaterial, roundSockets, haloGeometry, haloMaterial, halos);
     } else {
       const fineGlass = glassGeometry(true);
       const fineSocket = socketGeometry(true);
@@ -1548,9 +1553,10 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     mesh,
     count,
     real: true,
-    // With the pick on, two draws more when a bulb is near enough to take the fine shapes.
+    // With the pick on, two draws more when a bulb is near enough to take the fine shapes; the glass lamp's glow
+    // about it (the look word `microglass`) is a third, of two triangles a lamp picked.
     // And one more for the light round the far bulbs under the second drawing of `spark`, of two triangles a bulb.
-    draws: (wire ? 3 : 2) + (picking ? 2 : 0) + (skirt ? 1 : 0),
+    draws: (wire ? 3 : 2) + (picking ? (glassy ? 3 : 2) : 0) + (skirt ? 1 : 0),
     triangles: (glassTriangles + socketTriangles + (skirt ? 2 : 0)) * count + (wire ? wire.triangles : 0),
     get shown() {
       return shown;
