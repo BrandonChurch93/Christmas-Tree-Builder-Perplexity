@@ -274,6 +274,8 @@ if (process.argv.includes('--take')) {
     let cap = null;
     try {
       cap = await openCapture({ query: `scene=study&study=one&finish=${encodeURIComponent(left[0].drew.finish)}&colour=${encodeURIComponent(left[0].drew.colour)}` });
+      // The door is a review page: a release build closes it, and the tool stops with one line (./ui-review-lib.mjs).
+      await (await import('./ui-review-lib.mjs')).keptWords(cap, { scene: 'study', study: 'one' });
       const page = cap.page;
       console.log(`the door's page opened in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       let longest = 0;

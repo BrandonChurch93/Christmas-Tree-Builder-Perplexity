@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CLOSED_BUT_CAPTURE, CLOSED_SAYINGS, CLOSED_WORDS, closedButCapture, closedWord, visitorsAddress, visitorsSearch } from '../src/app/doors';
 import { shareAddress } from '../src/app/link';
+import { keptWords, wordNotKept, wordsLost } from '../tools/ui-review-lib.mjs';
 
 // THE CLOSED WORDS (the lead's decisions (661), point 4, and (662), point 4). In a release build:
 // (a) closed: mode=probe with back, mode=autopilot, scene=study with its words, loader, busy, cloth. A closed word is
@@ -223,5 +224,46 @@ describe('the page is wired to it', () => {
     expect(doors).toContain('review: boolean = REVIEW_BUILD');
     const link = readFileSync(new URL('../src/app/link.ts', import.meta.url), 'utf8');
     expect(link).toContain('review: boolean = REVIEW_BUILD');
+  });
+});
+
+describe('the stop line of the tools that open a page by a closed word (decision (662), point 4 (c))', () => {
+  const text = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+  it('tells the sayings an address did not keep', () => {
+    expect(wordsLost('?mode=probe&look=all', { mode: 'probe' })).toEqual([]);
+    expect(wordsLost('?level=low', { mode: 'probe' })).toEqual(['mode=probe']);
+    expect(wordsLost('', { mode: 'probe' })).toEqual(['mode=probe']);
+    expect(wordsLost('?mode=capture', { scene: 'study', study: 'one' })).toEqual(['scene=study', 'study=one']);
+    expect(wordsLost('?mode=capture&scene=study&study=one&finish=Gold', { scene: 'study', study: 'one' })).toEqual([]);
+    expect(wordsLost('?mode=capture', { look: null })).toEqual(['look']);
+    expect(wordsLost('?look=', { look: null })).toEqual([]);
+  });
+
+  it('what the release goes to from a tool\'s address is what the line is stopped by', () => {
+    expect(wordsLost(visitorsSearch('?mode=probe&look=fraser'), { mode: 'probe' })).toEqual(['mode=probe']);
+    expect(wordsLost(visitorsSearch('?mode=capture&scene=study&study=one&finish=Gold&colour=Red'), { scene: 'study', study: 'one' })).toEqual(['scene=study', 'study=one']);
+  });
+
+  it('stops with one line, the page closed first; a page that kept its word goes on', async () => {
+    const said: string[] = [];
+    const cap = (search: string): { page: { evaluate: () => Promise<string> }; close: () => Promise<void> } => ({
+      page: { evaluate: async () => search },
+      close: async () => void said.push('closed'),
+    });
+    await expect(keptWords(cap('?mode=probe'), { mode: 'probe' }, (line: string) => void said.push(line))).resolves.toBeUndefined();
+    expect(said).toEqual([]);
+    await expect(keptWords(cap('?level=low'), { mode: 'probe' }, (line: string) => void said.push(line))).rejects.toThrow('did not keep its word');
+    expect(said).toEqual(['closed', wordNotKept(['mode=probe'])]);
+    expect(wordNotKept(['mode=probe'])).toMatch(/^STOPPED: the page did not keep its word: mode=probe\. .*VITE_CTB_REVIEW=1.*Nothing was read\.$/);
+  });
+
+  it('stands in the three tools: the tiles\' door, the probe line of the check, the probe', () => {
+    expect(text('tools/ui-tiles.mjs')).toContain("keptWords(cap, { scene: 'study', study: 'one' })");
+    expect(text('tools/ui-check.mjs')).toContain("await keptWords(cap, { mode: 'probe' });");
+    const probe = text('tools/ui-probe.mjs');
+    expect(probe).toContain("'--want', 'review'");
+    expect(probe).toContain("wordNotKept(['mode=probe'])");
+    expect(probe.indexOf('process.exit(1)')).toBeLessThan(probe.indexOf('await serveDist()'));
   });
 });
