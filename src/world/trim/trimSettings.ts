@@ -206,15 +206,21 @@ export const trimSettings = {
    * warp: the warp's streaks beside the weft's; wide and long: a streak's width and length in metres; told: a
    * streak is told while it is wider in the picture than the first number (in pixels) and whole from the second;
    * sharp: how sharply a streak parts from its neighbour (0.5 not at all, less is sharper).
-   * The numbers are set at the desk from the take of 6:47 (REASONED: the finish undone and done again, the
-   * streaks laid by the picture's dots), and are not the page's until a sitting has measured them.
+   * The numbers were set at the desk from the take of 6:47 (REASONED: the finish undone and done again, the
+   * streaks laid by the picture's dots). THE FIRST SITTING (7:50 AM MT, Dec 16; share 1.2, bulbs 0.9, strength
+   * 0.6): level 128.1 lit and 118.2 with the lamps out, a fall of 9.9 where the gate asks 12; a spread of 23.9,
+   * won by streaks that read as stripes of wood grain, the lead's eye and mine (decision (733), point 3: the gate
+   * on the spread is withdrawn, for S1e's spread comes of folds and shade). SO, for the second sitting: the
+   * streak's strength 0.3; and, since the tree's bulbs do not go out with the lamps and only the room's light
+   * falls (at that place 84 in 100 of the cloth's light is the bulbs', 13 the room's, 3 the fire's: REASONED
+   * from the two takes), share 2.0 and bulbs 0.85, for a fall of about 15.6 (REASONED).
    */
   clothDeep: {
     colour: [0.218, 0.154, 0.1] as Rgb,
-    share: 1.2,
-    bulbs: 0.9,
+    share: 2.0,
+    bulbs: 0.85,
     fire: 0.3,
-    streak: { strength: 0.6, warp: 0.6, wide: 0.018, long: 0.16, told: [0.9, 1.8] as readonly [number, number], sharp: 0.25 },
+    streak: { strength: 0.3, warp: 0.6, wide: 0.018, long: 0.16, told: [0.9, 1.8] as readonly [number, number], sharp: 0.25 },
   },
   /**
    * The shade a gift lays on the cloth it stands on: dark close under its sides (`close` deep, gone `closeReach`
