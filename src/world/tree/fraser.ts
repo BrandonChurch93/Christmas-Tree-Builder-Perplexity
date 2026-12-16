@@ -1381,6 +1381,15 @@ export function needlesEaseOn(): boolean {
 }
 /** The clock the eased stop goes by, in milliseconds: the page's own. A test sets another. */
 export const needlesEaseClock = { now: (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now()) };
+/**
+ * The sort once a resting frame (decision (769), point 2). Where the needles' word draws a resting frame, the lists
+ * its first sorted sample made serve the samples after it: the lens stands still within a still, and a sample's
+ * shift (part of a dot) moves only the picture's edge, which the lists are cut by with a margin far wider than a
+ * dot. A sample whose lens has moved or turned against the fir (a lens with an opening, a fir turned within the
+ * shutter) is sorted as before.
+ * `every`: sort at every sample, as before (a test's and a measure's switch). `made`: the sorts made, counted.
+ */
+export const needlesSort = { every: false, made: 0 };
 /** The share of the eased stop that is gone, `since` milliseconds after the rest's first frame: 0 to 1. */
 export function needlesEaseShare(since: number, ms: number = lookSettings.fraser.needlesEase.ms): number {
   return ms > 0 ? Math.min(1, Math.max(0, since / ms)) : 1;
@@ -2332,9 +2341,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const eye = new THREE.Vector3();
   const inverse = new THREE.Matrix4();
   const clip = new THREE.Matrix4();
+  const seen = new THREE.Matrix4();
   const view: TwigView = { clip: clip.elements, depthOf: crown ? depthOf : undefined };
   const size = new THREE.Vector2();
   let key = '';
+  // What the lists were sorted by, less the picture's edge, where the frame's own picture sorted them last: see `needlesSort`.
+  let stood: string | null = null;
   let detail = 1;
   const twigletAsked = lookOn('twiglet');
   const bold = lookOn('bold') && lookOn('comb');
@@ -2423,9 +2435,20 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     else if (told) farStanding = study ? study.most : null;
     // The eased stop: a resting frame's share, where the needles stand in the frame's own picture.
     const share = eases && study && own && farFrame === 'rest' ? easeShare : 1;
-    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
+    const by = `${px},${detail},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
+    // The sort once a resting frame: a later sample of the frame's own picture keeps the lists where the lens stands
+    // as it stood and nothing else the lists go by has moved.
+    // (Where the lens stands and faces against the fir, and how wide it sees: all of the picture but a sample's shift.)
+    const stands =
+      farCounts && own && farFrame === 'rest' && study
+        ? `${seen.multiplyMatrices(camera.matrixWorldInverse, drawer.matrixWorld).elements.join(',')},${camera.projectionMatrix.elements[0]},${by}`
+        : null;
+    if (stands !== null && !first && !needlesSort.every && stands === stood) return;
+    const now = `${clip.elements.join(',')},${by}`;
     if (now === key) return;
     key = now;
+    stood = stands;
+    needlesSort.made += 1;
     levels.fill(LEVEL_NONE, shown);
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to

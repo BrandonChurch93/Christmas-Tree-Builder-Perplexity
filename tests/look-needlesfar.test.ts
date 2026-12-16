@@ -36,7 +36,8 @@ import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { sampleShare } from '../src/core/samplePattern';
-import { buildFraserTwigs, easeLevels, LEVEL_CARD, LEVEL_THIN, needlesEaseClock, needlesEaseOn, needlesEaseRank, needlesEaseShare, needlesFarBody, needlesFarMost, needlesFarOn, thinStudyOf } from '../src/world/tree/fraser';
+import { pixelJitter } from '../src/core/sampler';
+import { buildFraserTwigs, easeLevels, LEVEL_CARD, LEVEL_THIN, needlesSort, needlesEaseClock, needlesEaseOn, needlesEaseRank, needlesEaseShare, needlesFarBody, needlesFarMost, needlesFarOn, thinStudyOf } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 import { makeTwig } from '../src/world/tree/twig';
 
@@ -47,6 +48,7 @@ const pageClock = needlesEaseClock.now;
 afterEach(() => {
   sampleShare.value = 0;
   needlesEaseClock.now = pageClock;
+  needlesSort.every = false;
   for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'thinall', 'thinfront', 'needlesfar', 'needlespair', 'needlesease', 'nearlamp'] as const) setLook(word, false);
 });
 
@@ -74,6 +76,8 @@ const harness = (words: readonly string[], rows = 2160) => {
   let needled = 0;
   let cards = 0;
   let drawn: string[] = [];
+  // Each shoot drawn with its make: the make's own words, a colon, the shoot's number in the list.
+  let listed: string[] = [];
   let lamped = 0;
   // The eased stop's own make of the paint: the shoots drawn in it and the share it was told.
   let easedShoots = 0;
@@ -97,7 +101,11 @@ const harness = (words: readonly string[], rows = 2160) => {
       // (One number a shoot; what lies in the list past the count is an older frame's and is not drawn.)
       const list = (material.uniforms.tList!.value as THREE.DataTexture).image.data as Float32Array;
       let sum = 0;
-      for (let i = 0; i < geometry.instanceCount; i += 1) sum = (sum * 31 + Math.round(list[i]! * 4096)) % 2147483647;
+      const make = `${geometry.drawRange.count}/${Object.keys(material.defines ?? {}).join('+')}`;
+      for (let i = 0; i < geometry.instanceCount; i += 1) {
+        sum = (sum * 31 + Math.round(list[i]! * 4096)) % 2147483647;
+        listed.push(`${make}:${list[i]}`);
+      }
       drawn.push(`${geometry.instanceCount}:${geometry.drawRange.count}:${sum}:${Object.keys(material.defines ?? {}).join('+')}`);
     },
   } as unknown as THREE.WebGLRenderer;
@@ -124,6 +132,7 @@ const harness = (words: readonly string[], rows = 2160) => {
     easedShoots = 0;
     easedShare = null;
     drawn = [];
+    listed = [];
     built.mesh.onBeforeRender(renderer, scene, camera, built.mesh.geometry, built.mesh.material as THREE.Material, null as never);
     if (counted !== null) {
       info.render.triangles = counted;
@@ -169,6 +178,7 @@ const harness = (words: readonly string[], rows = 2160) => {
     },
     all: (): number => firstAll,
     drawn: (): string => drawn.join(' '),
+    listed: (): string[] => listed,
     lamped: (): number => lamped,
     eased: (): { shoots: number; share: number | null } => ({ shoots: easedShoots, share: easedShare }),
     rides,
@@ -816,6 +826,163 @@ describe('the stop eased, behind the word needlesease', () => {
       h.rest(FIRST);
       expect(h.drawn()).toBe(resting);
       expect(h.eased()).toEqual({ shoots: 0, share: null });
+    } finally {
+      h.dispose();
+    }
+  }, 240000);
+});
+
+describe('the sort once a resting frame (decision (769), point 2)', () => {
+  const SAMPLES = 4;
+  /** A resting frame of four samples, each a window moved by part of a dot as the renderer moves it: what each sample draws, to the number, and the sorts made. */
+  type Still = { drawn: string[]; listed: string[][]; sorts: number };
+  const still = (h: ReturnType<typeof harness>, counted: number, between?: (i: number) => void): Still => {
+    const from = needlesSort.made;
+    const drawn: string[] = [];
+    const listed: string[][] = [];
+    for (let i = 0; i < SAMPLES; i += 1) {
+      const [ox, oy] = pixelJitter(i, SAMPLES);
+      h.camera.setViewOffset(3840, 2160, ox, oy, 3840, 2160);
+      between?.(i);
+      h.sample(i / SAMPLES, counted);
+      drawn.push(h.drawn());
+      listed.push(h.listed());
+    }
+    h.camera.clearViewOffset();
+    return { drawn, listed, sorts: needlesSort.made - from };
+  };
+  /** The same still by both ways at the lens `z` metres off: sorted once, and at every sample. */
+  const both = (words: readonly string[], z: number): { once: Still; every: Still } => {
+    const run = (every: boolean) => {
+      needlesSort.every = every;
+      const h = harness(words);
+      try {
+        h.stand(z);
+        h.move(FIRST);
+        h.rest(FIRST);
+        return still(h, FIRST);
+      } finally {
+        h.dispose();
+        needlesSort.every = false;
+      }
+    };
+    return { once: run(false), every: run(true) };
+  };
+
+  /** The shoots two lists draw otherwise: in one alone, or in another make (such a shoot counts once). */
+  const otherwise = (a: readonly string[], b: readonly string[]): number => {
+    const shootOf = (e: string): string => e.slice(e.lastIndexOf(':') + 1);
+    const A = new Set(a);
+    const B = new Set(b);
+    const shoots = new Set<string>();
+    for (const e of A) if (!B.has(e)) shoots.add(shootOf(e));
+    for (const e of B) if (!A.has(e)) shoots.add(shootOf(e));
+    return shoots.size;
+  };
+
+  it('at the first view a still of the pair sorted once is the still sorted at every sample, to the number', () => {
+    const { once, every } = both(['needlespair'], 4.7);
+    // Sorted at every sample: each sample's shift moves the picture's edge, so each is sorted. Once: the first alone.
+    expect(every.sorts).toBe(SAMPLES);
+    expect(once.sorts).toBe(1);
+    for (let i = 0; i < SAMPLES; i += 1) expect(once.drawn[i], `sample ${i}`).toBe(every.drawn[i]);
+    // And what is drawn is not empty: the needles stand.
+    expect(once.listed[0]!.length).toBeGreaterThan(20000);
+  }, 240000);
+
+  it('where the fir crosses the picture\'s edge a few shoots of the thousands differ, and the first sample never', () => {
+    // The reason: the lists are cut by the picture's edge with a margin. A shoot on the margin's line, outside the
+    // picture, comes into the lists or leaves them by a sample's shift; under the cap it moves the cap's last shoot
+    // between needles and a far card. Sorted once, every sample draws what the first drew.
+    for (const z of [2.4, 1.5]) {
+      const { once, every } = both(['needlespair'], z);
+      expect(every.sorts, `z ${z}`).toBe(SAMPLES);
+      expect(once.sorts, `z ${z}`).toBe(1);
+      expect(once.drawn[0], `z ${z}`).toBe(every.drawn[0]);
+      const told: number[] = [];
+      for (let i = 0; i < SAMPLES; i += 1) {
+        expect(once.drawn[i], `z ${z} sample ${i}`).toBe(once.drawn[0]);
+        told.push(otherwise(once.listed[i]!, every.listed[i]!));
+      }
+      // Read on Dec 16: 0, 2, 2, 2 of 21,268 shoots at 2.4 m and 0, 3, 3, 0 of 17,263 at 1.5 m.
+      expect(told[0], `z ${z}`).toBe(0);
+      for (const n of told) expect(n, `z ${z}`).toBeLessThanOrEqual(4);
+      expect(once.listed[0]!.length, `z ${z}`).toBeGreaterThan(15000);
+    }
+  }, 240000);
+
+  it('with the ease the same: one share a frame, one sort a frame', () => {
+    let clock = 1000;
+    needlesEaseClock.now = () => clock;
+    const run = (every: boolean) => {
+      needlesSort.every = every;
+      clock = 1000;
+      const h = harness(['needlespair', 'needlesease']);
+      try {
+        h.move(FIRST);
+        h.rest(FIRST);
+        clock = 1100;
+        return still(h, FIRST);
+      } finally {
+        h.dispose();
+        needlesSort.every = false;
+      }
+    };
+    const once = run(false);
+    const every = run(true);
+    expect(every.sorts).toBe(SAMPLES);
+    expect(once.sorts).toBe(1);
+    for (let i = 0; i < SAMPLES; i += 1) expect(once.drawn[i]).toBe(every.drawn[i]);
+  }, 240000);
+
+  it('a lens that moves within the frame, and another picture drawn between two samples, are sorted as before', () => {
+    const h = harness(['needlespair']);
+    try {
+      h.move(FIRST);
+      h.rest(FIRST);
+      // A lens with an opening: the eye moves a hair at each sample.
+      const moved = still(h, FIRST, (i) => {
+        h.camera.position.set(0.0005 * i, 1.2, 4.7);
+        h.camera.updateMatrixWorld(true);
+      });
+      expect(moved.sorts).toBe(SAMPLES);
+      h.stand(4.7);
+      // A picture that is not the frame's own (a mirror's) between the second and the third sample: the third is sorted anew.
+      const mirrored = still(h, FIRST, (i) => {
+        if (i !== 2) return;
+        h.camera.userData.frameOwn = false;
+        h.sample(i / SAMPLES, null);
+        h.camera.userData.frameOwn = true;
+      });
+      // The first, the mirror's own (it draws the fir as it rides), and the third after it.
+      expect(mirrored.sorts).toBe(3);
+    } finally {
+      h.dispose();
+    }
+  }, 240000);
+
+  it('without the needles\' word, under the rows and in a kept frame every sample is sorted as before', () => {
+    const plain = harness([]);
+    try {
+      plain.move(FIRST);
+      plain.rest(FIRST);
+      expect(still(plain, FIRST).sorts).toBe(SAMPLES);
+    } finally {
+      plain.dispose();
+    }
+    const low = harness(['needlespair'], 1440);
+    try {
+      low.move(FIRST);
+      low.rest(FIRST);
+      expect(still(low, FIRST).sorts).toBe(SAMPLES);
+    } finally {
+      low.dispose();
+    }
+    const h = harness(['needlespair']);
+    try {
+      h.move(FIRST);
+      h.scene.userData.frameKept = true;
+      expect(still(h, FIRST).sorts).toBe(SAMPLES);
     } finally {
       h.dispose();
     }
