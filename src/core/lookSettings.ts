@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -154,6 +154,24 @@ let haloSparkedThird: HaloNumbers | null = null;
  */
 let sparkDrawing: 1 | 2 | 3 = 3;
 
+/** The caps of the word `nearneedle` a page asked by its address (nearneedle:FULL:MID), or none: the settings' own. */
+let nearNeedleAsked: readonly [number, number] | null = null;
+
+/**
+ * The caps of the look word `nearneedle`: full, lighter or full, and of the added shoots full, lighter or full
+ * and thin. The settings' own (lookSettings.fraser.nearNeedle), or the two a page asked by nearneedle:FULL:MID.
+ */
+export function nearNeedleCaps(): { full: number; mid: number; added: readonly [number, number, number] } {
+  const N = lookSettings.fraser.nearNeedle;
+  if (nearNeedleAsked === null) return N;
+  return { full: nearNeedleAsked[0], mid: nearNeedleAsked[1], added: [N.added[0], Math.min(N.added[1], nearNeedleAsked[1]), N.added[2]] };
+}
+
+/** The caps of the word `nearneedle` from now on (full, lighter or full), or null for the settings' own: for a trial page and the tests. */
+export function setNearNeedleCaps(caps: readonly [number, number] | null): void {
+  nearNeedleAsked = caps;
+}
+
 /**
  * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
  * kept list (LOOK_WITH_ALL) by its name or by `all`, every other trial by its own name alone. `names` is the look
@@ -187,6 +205,12 @@ export function lookFromAddress(search: string): void {
   // ?look=...,spark:2 asks the second drawing of `spark` for this page (lights.sparkTrial.variant), spark:3 the third; spark:1 the first.
   const drawing = names.find((name) => /^spark:[123]$/.test(name));
   if (drawing) setSparkDrawing(drawing === 'spark:3' ? 3 : drawing === 'spark:2' ? 2 : 1);
+  // ?look=...,nearneedle:60:1500 switches the word `nearneedle` on with its caps: 60 full, 1,500 lighter or full.
+  const capped = names.map((name) => /^nearneedle:(\d+):(\d+)$/.exec(name)).find((found) => found !== null);
+  if (capped) {
+    switchedOn.add('nearneedle');
+    setNearNeedleCaps([Number(capped[1]), Number(capped[2])]);
+  }
 }
 
 /** Which drawing of the word `spark` stands from now on (lights.sparkTrial.variant): for a trial page and the tests. */
@@ -1997,6 +2021,20 @@ export const lookSettings = {
      * word and with it (450 draw calls, 1,915,365 triangles). It is seen from nearer than half way alone.
      */
     fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.4 },
+    /**
+     * The near needle (the look word `nearneedle`, a trial, off, outside the word all: decisions (808), point 3,
+     * and (816), points 4 and 5). At High the fir's shoots take the make they ask by their size in the picture,
+     * moving and still: no more than `full` of the tree's own in full and no more than `mid` lighter or full; of
+     * the added shoots `added` (full, lighter or full, thin). The numbers stand so wide that the ask alone rules:
+     * by count at the app's nearest view of 1440 by 900 at ratio 2, 511 of the tree's own shoots full and 7,911
+     * shoots lighter (1,305 and 7,451 at a 4K window), where the caps without the word (fullMost, midMost,
+     * twiglet.caps) give 5 and 145 and leave the rest thin at rest and far cards in a move. A drawn frame there:
+     * 6,973,499 triangles, at rest and without the pair alike (2,486,522 without the word): OVER THE BOUND of
+     * 2,600,000, which a real card must judge. The added shoots take no full make (562 ask it there).
+     * A page caps it by its address: ?look=all,nearneedle:60:1500 draws no more than 60 full and 1,500 lighter or
+     * full of the tree's own, and as many of the added shoots lighter (nearNeedleCaps).
+     */
+    nearNeedle: { full: 100000, mid: 100000, added: [0, 100000, 190] as readonly [number, number, number] },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */

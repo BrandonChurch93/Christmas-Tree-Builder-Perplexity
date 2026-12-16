@@ -5,7 +5,7 @@
 // so the same frame always draws the same twigs at the same levels.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { farRule, layTop, lookOn, lookSettings, type Rgb } from '../../core/lookSettings';
+import { farRule, layTop, lookOn, lookSettings, nearNeedleCaps, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
@@ -1531,8 +1531,10 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   const F = lookSettings.fraser;
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
-  const fullMost = Math.round(F.fullMost * keep);
-  const midMost = Math.round(F.midMost * keep);
+  // The near needle (the look word `nearneedle`): at High the nearest shoots take their better makes, by its own caps.
+  const nearer = lookOn('nearneedle') && detail >= 1 ? nearNeedleCaps() : null;
+  const fullMost = nearer ? nearer.full : Math.round(F.fullMost * keep);
+  const midMost = nearer ? nearer.mid : Math.round(F.midMost * keep);
   const thinMost = study ? study.most : Math.round(F.thinMost * keep);
   const thinAt = study ? study.from : thinFrom;
   const m = view?.clip;
@@ -1617,7 +1619,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   // The added shoots, nearest first, against their own caps: they take no place of the tree's own.
   if (nearAdded.length > 0) {
     const caps = F.twiglet.caps;
-    const most = [Math.round(caps[0] * keep), Math.round(caps[1] * keep), study ? study.most : Math.round(caps[2] * keep)] as const;
+    const most = [nearer ? nearer.added[0] : Math.round(caps[0] * keep), nearer ? nearer.added[1] : Math.round(caps[1] * keep), study ? study.most : Math.round(caps[2] * keep)] as const;
     nearAdded.sort((a, b) => a.d - b.d || a.i - b.i);
     let fullAdded = 0;
     let midAdded = 0;
