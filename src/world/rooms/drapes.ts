@@ -41,6 +41,26 @@ export function drapesOf(plan: RoomPlan, c: DrapeSettings): Drape[] {
   return list;
 }
 
+/** The drape past the window hung broader over the glass, behind a word of its own. */
+export interface DrapeBroad {
+  readonly on: boolean;
+  /** How far that drape then comes over the glass. */
+  readonly over: number;
+  /** How far off the wall its cloth then lies at the least. */
+  readonly clear: number;
+}
+
+/** The drapes as the page draws them: the drapes of the rule, and with the word on the one past the window begins
+ * so far over the glass. The bake and the light sheet keep the drapes of the rule. */
+export function drapesDrawn(plan: RoomPlan, c: DrapeSettings, broad: DrapeBroad): Drape[] {
+  const hung = drapesOf(plan, c);
+  if (!broad.on) return hung;
+  return hung.map((d) => {
+    const o = plan.openings.find((w) => w.name === 'window' && w.wall === d.wall && d.from === w.to - c.over);
+    return o ? { ...d, from: Math.max(o.from + c.over, o.to - broad.over) } : d;
+  });
+}
+
 /** How far off the wall the folds may stand at a place along it: the deepest fold, less where the trunk is near. */
 export function drapeDeep(plan: RoomPlan, c: DrapeSettings, wall: Drape['wall'], along: number): number {
   const [tx, tz] = plan.tree;

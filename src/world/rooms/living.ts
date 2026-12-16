@@ -7,7 +7,7 @@
 // The bookcases carry books made by rule and the armchair has its form by rule. The rug is a stand-in drawn by rule in its own measures.
 import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
-import { drapeDeep, drapesOf, onWallOf } from './drapes';
+import { drapeDeep, drapesDrawn, drapesOf, onWallOf } from './drapes';
 import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { atan2, cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
@@ -2496,7 +2496,10 @@ function drapeLight(plan: RoomPlan): Record<string, { value: unknown }> {
   const a = onWallOf(wall, 0, 0, 0);
   const b = onWallOf(wall, 1, 0, 0);
   // The window the drapes hang by, along the wall. With no window there the cloth takes none of the flank's light.
-  const win = plan.openings.find((o) => o.name === 'window' && o.wall === wall);
+  const glass = plan.openings.find((o) => o.name === 'window' && o.wall === wall);
+  // With the drape past the window hung broader (curtain.broad) the window's far edge for the cloth is where that
+  // cloth's own free edge now hangs, as far inside it as the plain drape's edge lies inside the opening's.
+  const win = glass && c.broad.on ? { from: glass.from, to: Math.max(glass.from + 2 * c.over, glass.to - c.broad.over + c.over) } : glass;
   return {
     uClothNear: { value: win ? new THREE.Vector2(c.cloth.near[0], c.cloth.near[1]) : new THREE.Vector2(0, 1) },
     uDrapeGlass: { value: win ? new THREE.Vector2(win.from, win.to) : new THREE.Vector2(0, 1) },
@@ -4439,7 +4442,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       const top = o.head + 0.2;
       const c = set.curtain;
       const F = c.folds;
-      const hung = drapesOf(plan, c).filter((d) => d.wall === o.wall && d.to > o.from - 1 && d.from < o.to + 1);
+      const hung = drapesDrawn(plan, c, c.broad).filter((d) => d.wall === o.wall && d.to > o.from - 1 && d.from < o.to + 1);
       const cloth: number[] = [];
       const clothNormal: number[] = [];
       const clothSays: number[] = [];
@@ -4519,8 +4522,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           const bound = t === (windowEnd > 0 ? 0 : 1) && f - windowEnd >= 0 && f - windowEnd < count && !dies[f - windowEnd];
           const keep = dies[f] && !bound ? 1 - n0 * n0 * (3 - 2 * n0) : 1;
           const out = H.on ? (1 - pow(1 - wave, crease)) * (inBand ? H.flat : 1) * keep : wave;
-          const flat = c.proud[0] + 0.012;
-          const most = flat + (deep - flat) * F.stand;
+          const flat0 = c.proud[0] + 0.012;
+          const most = flat0 + (deep - flat0) * F.stand;
+          // The drape hung broader over the glass (curtain.broad) lies before the sill's board; its ridges stay.
+          const flat = c.broad.on && which === 1 ? Math.min(most, Math.max(flat0, c.broad.clear)) : flat0;
           const base = inBand ? Math.min(most, Math.max(flat, rodOff + c.rod[0] + H.clear)) : flat;
           // What the shade is told is not the fold's own wave but one whose top stands toward the tree (toLight of
           // a fold's width off its middle): the flank that looks at the tree comes out of the next ridge's shade
