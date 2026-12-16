@@ -142,6 +142,33 @@ under 1% but in the window's layer (1.045 to 1.066). The four sheets pack to 899
 `beyond.level` was written anew from these sheets (the window's rose by 11%, the tree's by 1.4%). No surface was
 refitted to this bake.
 
+Bake b24 is a second set that lies beside the first (Decision (795) point 6): the room as the page draws it with
+the window's word on (`windowNearer` in the settings), the window 0.21 m nearer the tree (1.99 to 3.09 m along the
+right wall), the drape between the tree and the window from 1.627 to 2.101 m and the broader drape past it from
+2.865 to 3.430 m. `node tools/room-bake.mjs room-b24 near` writes its room file (the plan, the cloth and the broader
+drape as drawn; the key, the wall's hole, the drapes' slices and the six drape pieces of the sheet follow), the
+bake is b23's own two commands on that file (512 samples; the five adaptive on, the tree's four adaptive off), and
+`python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room-b24.json out/work/rooms/bake/b24 public/world/rooms src/world/rooms/livingLightNear.ts 1 near`
+packs it as `living-light-near-<layer>.png` and `livingLightNear.ts` (the sixth word names the set). The first set's
+four files and `livingLight.ts` are not touched: the pack run again on b23 with no sixth word writes them byte for
+byte. The page reads the second set only with the window's word on (`bakedLight` in `living.ts`); off, it reads the
+first as before. It took 3273 s of baking (fire 344, window 285, lamp0 207, lamp1 202, lampx 215; tree 833,
+tree-room 450, tree-direct 466, tree-room-direct 271) and 54 min 50 s by the clock. The four sheets pack to 933723
+bytes. One thing beside the window and the drapes moved: the chair in the bake is the chair as drawn on the day
+(leather 4052 triangles, throw 2200; b23 held 3812 and 1120), its outline in the key the same.
+Measured on the masters, b24 over b23, each piece's mean light. The window's layer falls through the room, since
+the glass left open between the drapes is 0.764 m wide where it was 1.02 m: floor 0.72, ceiling 0.74, left wall
+0.72, slab 0.79, breast 0.90, right wall 0.84, the chair's top 0.32 (the window stands farther from it and the
+broader drape hangs between), the back wall 1.18; the window's range in the packed sheet is 2.231 (4.934 before).
+The fire's and the lamps' layers hold within 0.96 to 1.09 on the room's walls, floor and ceiling. The tree's layer
+holds at 1.00 on the floor, the ceiling, the left wall, the breast and the slab, and falls to 0.92 on the right
+wall. The drapes: the first's face 1.43 (fire), 1.07 (window), 1.29 (the second lamp), 1.04 (tree); the second's
+face 0.97, 0.88, 0.55 (the second lamp), 1.91 (tree). The tree's light come round the room on the second drape's
+face is 0.587 of the first's (0.406 before), so the second drape's rest light rises by 1.45 with the word on.
+`beyond.level` was not written anew: it stays the first set's left wall, and with the word on the far half past the
+open front is then 1.39 times too bright in the window's layer against the second set's left wall (0.72). No surface
+was refitted to this bake.
+
 Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
 is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to
 0.1705, lamps out 0.0124 on 0.0162 to 0.0198): the place holds the fire's bright streak on the boards, which is drawn

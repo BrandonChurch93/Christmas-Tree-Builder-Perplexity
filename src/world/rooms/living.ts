@@ -16,8 +16,9 @@ import { lookSettings } from '../../core/lookSettings';
 import { buildFirShoots, type FraserTwigs, type NeedleLight } from '../tree/fraser';
 import { clip, layFieldstone, polygonArea, type FaceRule } from './fieldstone';
 import { layKerbStones } from './kerb';
-import { DRAPE_REGION, lightKey, lightSheet } from './lightSheet';
+import { DRAPE_REGION, lightKey, lightSheet, type LightSheet } from './lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_TREE_ROUND } from './livingLight';
+import { LIVING_LIGHT_NEAR, LIVING_LIGHT_NEAR_KEY, LIVING_TREE_ROUND_NEAR } from './livingLightNear';
 import { lampsRule, ownProgram, roomPrograms, roomSettings, type Rgb } from './roomSettings';
 import type { StandInRoom } from './standin';
 
@@ -2481,7 +2482,20 @@ export function lampsAtEvening(): number {
 /** The second drape's share of the first's rest light: the tree's light come round the room on its face over the
  * same on the first drape's face, both as the pack measured them on the bake (livingLight.ts). A new bake moves it. */
 export function drapeRoundShare(): number {
-  return LIVING_TREE_ROUND['drape 2 face'] / LIVING_TREE_ROUND['drape 1 face'];
+  const round = roomSettings.living.windowNearer.on ? LIVING_TREE_ROUND_NEAR : LIVING_TREE_ROUND;
+  return round['drape 2 face'] / round['drape 1 face'];
+}
+/** The baked light the room reads: where each piece lies on the sheet, whether the sheets were baked from this very
+ * room, and the four files. The first set is the plan of the rule's (livingLight.ts). With the window drawn nearer
+ * the tree (windowNearer) it is the second set's, baked of the room as drawn then, the window moved and both drapes
+ * as drawn (livingLightNear.ts, bake b24); the two lie side by side and the word alone chooses. */
+export function bakedLight(ruled: RoomPlan): { sheet: LightSheet; fits: boolean; files: Record<'fire' | 'tree' | 'lamps' | 'window', { readonly file: string; readonly range: number }> } {
+  const near = roomSettings.living.windowNearer;
+  if (!near.on) return { sheet: lightSheet(ruled), fits: lightKey(ruled) === LIVING_LIGHT_KEY, files: LIVING_LIGHT };
+  const drawn = planDrawn(ruled, near);
+  const c = clothDrawn(roomSettings.living.curtain, near);
+  const broad = broadDrawn(roomSettings.living.curtain.broad, near);
+  return { sheet: lightSheet(drawn, c, broad), fits: lightKey(drawn, c, broad) === LIVING_LIGHT_NEAR_KEY, files: LIVING_LIGHT_NEAR };
 }
 /** What a drape needs for its baked light: that it has places of its own on the sheet, which way its wall runs,
  * the middle between the two drapes along it (the first drape's three places before it, the second's past it), and
@@ -2910,7 +2924,8 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // The log that lies nearest the mouth, for the shade it casts on the hearth stone.
   const frontLog = set.grate.logs.reduce((front, log) => (log[2] > front[2] ? log : front));
   // The baked light: read only in a browser, and only when the sheets were baked from this very plan.
-  const lightAt = lightSheet(ruled);
+  const bakedSet = bakedLight(ruled);
+  const lightAt = bakedSet.sheet;
   // The mantel's candles: four along its top, each flame over its own wax.
   const mantelBox = plan.boxes.find((b) => b.name === 'mantel');
   // The hewn beam's marks, constants of the room's text (the settings' mantel.hewn): the checks, the two knots
@@ -2998,7 +3013,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // The waits in hand before a sheet is asked for again: ended when the room goes, so that no ask goes out after.
   const fileWaits: (() => void)[] = [];
   let lightReady: Promise<RoomLight> = Promise.resolve(NO_ROOM_LIGHT);
-  if (typeof document !== 'undefined' && lightKey(ruled) === LIVING_LIGHT_KEY) {
+  if (typeof document !== 'undefined' && bakedSet.fits) {
     lightReady = new Promise<RoomLight>((done) => { lightSettled = done; });
     const word = { asked: 4, came: 0, failed: 0 };
     const settle = (came: boolean): void => {
@@ -3019,7 +3034,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     state.pending += 4;
     for (const name of ['fire', 'tree', 'lamps', 'window'] as const) {
       // A sheet that fails is asked for again (askRoomFile); it is counted as failed only when its last ask failed.
-      fileWaits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${LIVING_LIGHT[name].file}`, came, undefined, failed); }, (t) => {
+      fileWaits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./world/rooms/${bakedSet.files[name].file}`, came, undefined, failed); }, (t) => {
         if (gone) {
           state.pending -= 1;
           t.dispose();
@@ -3364,7 +3379,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     ...drapeLight(plan),
     uFireReach: { value: new THREE.Vector3(set.baked.fireReach[0], set.baked.fireReach[1], set.baked.fireReach[2]) },
     uSheetFireCol: { value: set.baked.fireColour ? v3(set.baked.fireColour) : v3(set.layers.fire.colour).divideScalar(Math.max(set.layers.fire.colour[0], 0.001)) },
-    uSheetRange: { value: new THREE.Vector4(LIVING_LIGHT.fire.range, LIVING_LIGHT.tree.range, LIVING_LIGHT.lamps.range, LIVING_LIGHT.window.range) },
+    uSheetRange: { value: new THREE.Vector4(bakedSet.files.fire.range, bakedSet.files.tree.range, bakedSet.files.lamps.range, bakedSet.files.window.range) },
     uSheetGain: { value: new THREE.Vector4(set.baked.gain.fire, set.baked.gain.tree, set.baked.gain.lamps, set.baked.gain.window) },
     uTreeSeen: treeSeen,
     uPlaceKeeps: placeKeeps,

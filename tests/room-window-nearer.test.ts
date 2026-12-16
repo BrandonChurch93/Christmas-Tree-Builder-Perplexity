@@ -6,7 +6,8 @@ import { roomSettings } from '../src/world/rooms/roomSettings';
 import { broadDrawn, clothDrawn, planDrawn } from '../src/world/rooms/windowDrawn';
 
 // The whole window drawn nearer the tree (windowNearer), behind a word that is off: a private drawing first
-// (Decision (783)). The plan itself, the bake and the light sheet keep the window of the rule.
+// (Decision (783)). The plan itself and the first bake keep the window of the rule; with the word on the room reads
+// the second bake, of the room as drawn (Decision (795) point 6; tests/room-light-near.test.ts).
 describe('the window drawn nearer the tree behind a word', () => {
   const plan = ROOM_PLANS.living!;
   const c = roomSettings.living.curtain;
@@ -77,11 +78,15 @@ describe('the window drawn nearer the tree behind a word', () => {
     expect(nearest(drawn, cloth, now.from, now.to)).toBeGreaterThan(0.96);
   });
 
-  it('keeps the light sheet and its key on the plan of the rule in the room\'s own text', () => {
+  it('keeps the light sheet and its key on the plan of the rule with the word off, and reads the second bake with it on, in the room\'s own text', () => {
+    // Until Decision (795) point 6 the room read the first bake whatever the word said (a private drawing). Since
+    // the bake b24 the word chooses: off, the sheet, the key and the files of the rule; on, those of the room as drawn.
     const text = readFileSync('src/world/rooms/living.ts', 'utf8');
     expect(text).toContain('const plan = planDrawn(ruled, set.windowNearer);');
-    expect(text).toContain('const lightAt = lightSheet(ruled);');
-    expect(text).toContain('lightKey(ruled) === LIVING_LIGHT_KEY');
+    expect(text).toContain('const bakedSet = bakedLight(ruled);\n  const lightAt = bakedSet.sheet;');
+    expect(text).toContain('if (!near.on) return { sheet: lightSheet(ruled), fits: lightKey(ruled) === LIVING_LIGHT_KEY, files: LIVING_LIGHT };');
+    expect(text).toContain('return { sheet: lightSheet(drawn, c, broad), fits: lightKey(drawn, c, broad) === LIVING_LIGHT_NEAR_KEY, files: LIVING_LIGHT_NEAR };');
+    expect(text).toContain("if (typeof document !== 'undefined' && bakedSet.fits) {");
     expect(text).not.toContain('lightSheet(plan)');
     expect(text).not.toContain('lightKey(plan)');
   });

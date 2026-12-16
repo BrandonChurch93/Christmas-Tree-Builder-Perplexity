@@ -1,6 +1,8 @@
 // The window as the page draws it, behind a word that is off: the whole window nearer the tree along its wall,
-// with both drapes hung to the approved room's places. The plan itself, the bake and the light sheet keep the
-// window of the rule, so the word moves no baked file. A private drawing first (Decision (783)).
+// with both drapes hung to the approved room's places. The plan itself and the first bake keep the window of the
+// rule. With the word on the page reads a second bake, of the room as drawn then (livingLightNear.ts, bake b24),
+// which lies beside the first; the word moves no file of the first. A private drawing first (Decision (783)),
+// baked on the lead's word (Decision (795) point 6).
 import type { DrapeBroad, DrapeSettings } from './drapes';
 import type { RoomPlan } from './plan';
 
