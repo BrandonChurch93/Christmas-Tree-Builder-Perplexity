@@ -76,16 +76,18 @@ describe('the stones\' rounded edge', () => {
     const on = read(true), off = read(false);
     expect(on.high[0]).toBe(67419);
     expect(on.high[1]).toBeCloseTo(-194848.71095187264, 6);
-    expect(on.high[2]).toBeCloseTo(102647.26752359595, 6);
+    expect(on.high[2]).toBeCloseTo(100041.76629889864, 6);
     expect(on.low[0]).toBe(49809);
     expect(on.low[1]).toBeCloseTo(-155515.08503011707, 6);
-    expect(on.low[2]).toBeCloseTo(90511.4411583152, 6);
+    expect(on.low[2]).toBeCloseTo(87885.32022978939, 6);
     expect(on.draws).toBe(off.draws);
     // The room's count grows by what the mesh does, and by no more than an eighth of the room.
     expect(on.triangles - off.triangles).toBe((on.high[0]! - off.high[0]!) / 3);
     expect(on.triangles - off.triangles).toBe(3525);
     // Moved by Decision (549) with the pin above: it stood at 0.7.
     expect(on.bed).toBe(0.8);
+    // Moved by Decision (744) 3: the two sums of the normals stood at 102647.26752359595 and
+    // 90511.4411583152 with every front lit flat (front.dome, below).
     expect(on.look).toEqual([0.65, 1, 2, 4]);
     expect(on.unit).toBe(0);
     expect(off.unit).toBe(0);
@@ -225,5 +227,58 @@ describe('the stones\' rounded edge', () => {
       expect(Math.abs(on.box.min[k] - off.box.min[k])).toBeLessThan(0.001);
       expect(Math.abs(on.box.max[k] - off.box.max[k])).toBeLessThan(0.001);
     }
+  });
+
+  it('lights a wall stone\'s front round and moves no point of it (front.dome, Decision (744) 3)', () => {
+    const front = roomSettings.living.stone.front as { dome: number };
+    expect(front.dome).toBe(0.18);
+    const take = (dome: number, on: boolean): { at: Float32Array; nm: Float32Array; triangles: number; draws: number } => {
+      const was = front.dome, stood = word.on;
+      front.dome = dome;
+      word.on = on;
+      try {
+        const room = buildLivingRoom(plan);
+        let stones: THREE.Mesh | undefined;
+        room.group.traverse((o) => { if (o.name === 'fieldstones') stones = o as THREE.Mesh; });
+        const out = {
+          at: Float32Array.from(stones!.geometry.getAttribute('position').array as Float32Array),
+          nm: Float32Array.from(stones!.geometry.getAttribute('normal').array as Float32Array),
+          triangles: room.triangles, draws: room.drawCalls,
+        };
+        room.dispose();
+        return out;
+      } finally {
+        front.dome = was;
+        word.on = stood;
+      }
+    };
+    const round = take(front.dome, true), flat = take(0, true);
+    // The same points in the same places, the same triangles in the same draws: only the light's side moves.
+    expect(round.at.length).toBe(flat.at.length);
+    expect(round.triangles).toBe(flat.triangles);
+    expect(round.draws).toBe(flat.draws);
+    let moved = 0, turned = 0, long = 0, least = 1;
+    for (let i = 0; i < round.at.length; i++) if (round.at[i] !== flat.at[i]) moved += 1;
+    for (let i = 0; i < round.nm.length; i += 3) {
+      const a = [round.nm[i]!, round.nm[i + 1]!, round.nm[i + 2]!], b = [flat.nm[i]!, flat.nm[i + 1]!, flat.nm[i + 2]!];
+      if (!(Math.abs(Math.sqrt(a[0]! * a[0]! + a[1]! * a[1]! + a[2]! * a[2]!) - 1) < 1e-4)) long += 1;
+      const dot = a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+      if (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2]) turned += 1;
+      if (dot < least) least = dot;
+    }
+    expect(moved).toBe(0);
+    expect(long).toBe(0);
+    // A third of the mesh's corners are a front's or a shoulder's and turn; a side, a corner stone and a flag
+    // do not.
+    expect(round.nm.length / 3).toBe(67419);
+    expect(turned).toBe(22566);
+    // A gentle roundness: no normal turns further than the lean at one and a half times half the breadth,
+    // 0.27 to the metre, about 15 degrees.
+    expect(least).toBeGreaterThan(0.965);
+    expect(front.dome * 1.5).toBeLessThan(0.3);
+    // With the edge not rounded the fronts are lit flat as they stood, whatever this number is.
+    const offRound = take(front.dome, false), offFlat = take(0, false);
+    expect(Array.from(offRound.nm)).toEqual(Array.from(offFlat.nm));
+    expect(Array.from(offRound.at)).toEqual(Array.from(offFlat.at));
   });
 });

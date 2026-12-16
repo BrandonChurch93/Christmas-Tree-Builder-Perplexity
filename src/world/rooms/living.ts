@@ -3842,9 +3842,22 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       // mortar to the shoulder's knee and a shorter one that rounds over from the knee to the front. At the rim the
       // shoulder looks as the front does there, at the knee as the two faces do between them, and at the foot as
       // the side itself does.
+      // A front is drawn flat and lit as a stone worn round (front.dome): a point's normal leans out from the
+      // stone's middle, more the further out it lies, by so much at half the stone's breadth and never more than
+      // half as much again. The points stay where they are: no new triangle, and the outline is as it was. A
+      // stone that turns the breast's corner and a flag of the hearth stone are lit flat as before, and so is
+      // every stone with the edge not rounded (stone.rounded off), which is the mesh as it stood.
+      const worn = (x: number, y: number): [number, number] => {
+        if (flat || !round || f.dome <= 0) return [0, 0];
+        const dx = (x - cx) / (0.5 * reach), dy = (y - cy) / (0.5 * reach);
+        const far = Math.sqrt(dx * dx + dy * dy);
+        const k = f.dome * (far > 1.5 ? 1.5 / far : 1);
+        return [k * dx, k * dy];
+      };
       const slope = (x: number, y: number): [number, number, number] => {
         const e = 0.0004;
-        const gx = -(high(x + e, y) - high(x - e, y)) / (2 * e), gy = -(high(x, y + e) - high(x, y - e)) / (2 * e);
+        const out = worn(x, y);
+        const gx = out[0] - (high(x + e, y) - high(x - e, y)) / (2 * e), gy = out[1] - (high(x, y + e) - high(x, y - e)) / (2 * e);
         const l = Math.sqrt(gx * gx + gy * gy + 1);
         return [gx / l, gy / l, 1 / l];
       };
@@ -3934,8 +3947,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         mx /= piece.length;
         my /= piece.length;
         const e = 0.0004;
-        const nm = lean(-(high(mx + e, my) - high(mx - e, my)) / (2 * e), -(high(mx, my + e) - high(mx, my - e)) / (2 * e), 1);
-        const on = (q: readonly [number, number]): Laid => ({ at: place(q[0], q[1], high(q[0], q[1])), nm, cl: tint });
+        const gx = -(high(mx + e, my) - high(mx - e, my)) / (2 * e), gy = -(high(mx, my + e) - high(mx, my - e)) / (2 * e);
+        // Each point of a piece takes the piece's own lie and the stone's roundness at its place (worn).
+        const on = (q: readonly [number, number]): Laid => { const out = worn(q[0], q[1]); return { at: place(q[0], q[1], high(q[0], q[1])), nm: lean(gx + out[0], gy + out[1], 1), cl: tint }; };
         const mid = on([mx, my]);
         for (let i = 0; i < piece.length; i++) { push(on(piece[i]!)); push(on(piece[(i + 1) % piece.length]!)); push(mid); }
       }

@@ -283,9 +283,18 @@ export const roomSettings = {
        * and how far up from the mortar toward the front: a steep side under it, a rounded shoulder over it.
        * faces: how many faces the fall is drawn in at each level the scene tells the room. Two is the side and
        * the shoulder; one is one face from the foot to the rim, its foot turned twice as far from the front as
-       * the face's chord, as an arc is. A room told no level stands as at high. */
+       * the face's chord, as an arc is. A room told no level stands as at high.
+       * dome: a front is drawn flat and lit as a stone worn round: its normal leans out from the stone's middle
+       * by so much (metres to the metre) at half the stone's breadth, less nearer the middle, and never more
+       * than half as much again. 0 lights a front flat as before. No point moves and no triangle is added. It
+       * holds only with the edge rounded (stone.rounded on) and not for a stone that turns the breast's corner
+       * or a flag of the hearth stone. Decision (744) 3, three drawings beside the approved, read inside each
+       * stone's box at the hero lens (the spread of the log of the light; ours reduced to the approved's size
+       * of dot). The slope across a stone, lit and lamps out: the approved 0.182 and 0.175; flat (ad5000c8)
+       * 0.148 and 0.192; at 0.35 with the relief at 2, 0.211 and 0.253, too round; at 0.18 with the relief at
+       * 1.4, 0.176 and 0.176; at 0.18 with the relief at 1, 0.165 and 0.177. */
       front: {
-        planes: 3, least: 0.012, step: [0.0005, 0.002] as [number, number], band: 0.012, lean: 0.04, facet: 0.08,
+        planes: 3, least: 0.012, step: [0.0005, 0.002] as [number, number], band: 0.012, lean: 0.04, facet: 0.08, dome: 0.18,
         rim: [0.008, 0.014] as [number, number], chip: 0.04, wander: 0.002, foot: 0.3, knee: [0.3, 0.72] as [number, number],
         faces: { high: 2, medium: 2, low: 1 } as const,
       },
