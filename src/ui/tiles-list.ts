@@ -248,3 +248,43 @@ export const TILE_WAISTS: readonly WaistRow[] = [
   { file: 'quilted.2f9faccb.webp', waist: 63 },
   { file: 'teardrop.894d36cb.webp', waist: 57 },
 ];
+
+/**
+ * THE RAMP, A TRIAL, AND IT IS OFF (the lead's decision (721), point 6). A third way for a design's tile to answer
+ * the brush, beside the tint and the picture left as drawn. On: the page makes the design's picture grey and gives
+ * each grey a colour between three colours of the brush's own swatch, its dark, its middle and its light
+ * (src/ui/tiles.ts, `tileRamp`). None of the drawing's own colour is left, so a dark drawing follows as a light
+ * one does; the cap keeps its colour by the waist above. Off: nothing of it is in the page's markup, and the
+ * numbers below do nothing. It goes on by the lead's word alone. While it is on it stands before the tint.
+ */
+export const RAMP_ON: boolean = false;
+
+/** The three colours of a finish in a colour, MEASURED off its swatch (tools/ui-tiles.mjs --ramps): the dark, the middle, the light, each red, green, blue in levels of 255. */
+export interface RampRow {
+  readonly finish: string;
+  readonly colour: string;
+  readonly stops: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
+}
+
+/** Where a design's picture has its own dark, middle and light, under its waist: three greys, of 1. A row answers for its file alone. */
+export interface RampGrey {
+  readonly file: string;
+  readonly at: readonly [number, number, number];
+}
+
+/**
+ * The rule of a finish for a colour that has no swatch (a visitor's own): at each stop, `a` times the colour and
+ * `b` times white. Fitted to the finish's measured rows; `miss` is the mean it stands off them, in levels of 255.
+ */
+export interface RampRule {
+  readonly finish: string;
+  readonly a: readonly [number, number, number];
+  readonly b: readonly [number, number, number];
+  readonly miss: number;
+}
+
+export const RAMPS: readonly RampRow[] = [];
+
+export const RAMP_GREYS: readonly RampGrey[] = [];
+
+export const RAMP_RULES: readonly RampRule[] = [];

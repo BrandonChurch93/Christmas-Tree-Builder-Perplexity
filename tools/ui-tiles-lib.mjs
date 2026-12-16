@@ -167,6 +167,84 @@ export function tintFit(rows, overHex) {
   return best ? { p: best.p, q: best.q, miss: Math.round(best.miss * 1000) / 1000, worst: Math.round(best.worst * 1000) / 1000 } : null;
 }
 
+// THE RAMP (src/ui/tiles-list.ts). A trial beside the tint: the page makes a design's picture grey and gives each
+// grey a colour between three colours of the brush's own swatch. The lines below measure those three colours off a
+// swatch's dots, the three greys off a design's picture, and fit the rule a colour with no swatch is answered by.
+
+/** The three places a ball is read at: the hundredths of its solid dots, counted from its darkest. */
+export const RAMP_AT = [10, 50, 90];
+
+/** A stop's colour is the mean of the dots within this many hundredths of its place, either way. */
+export const RAMP_BAND = 4;
+
+/**
+ * The dark, the middle and the light of a ball. Its solid dots, from the row `top` down, are laid in the order of
+ * their level (0.2126 red + 0.7152 green + 0.0722 blue, on the picture's own numbers; a dot's place in the picture
+ * settles a tie). `at`: the level at each place of RAMP_AT, of 1, to three places. `colours`: at each place the
+ * mean red, green and blue of the dots within RAMP_BAND hundredths of it, in whole levels of 255. The picture is
+ * square. Null where it is not, or holds fewer than 100 solid dots.
+ */
+export function rampStops(dots, top = 0) {
+  const side = Math.round(Math.sqrt(dots.length / 4));
+  if (side * side * 4 !== dots.length) return null;
+  const list = [];
+  for (let i = Math.max(0, top) * side * 4; i < dots.length; i += 4) {
+    if (dots[i + 3] >= TINT_SOLID) list.push([0.2126 * dots[i] + 0.7152 * dots[i + 1] + 0.0722 * dots[i + 2], i]);
+  }
+  if (list.length < 100) return null;
+  list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const last = list.length - 1;
+  const at = [];
+  const colours = [];
+  for (const p of RAMP_AT) {
+    at.push(Math.round((list[Math.round((p / 100) * last)][0] / 255) * 1000) / 1000);
+    const from = Math.floor((Math.max(0, p - RAMP_BAND) / 100) * last);
+    const to = Math.ceil((Math.min(100, p + RAMP_BAND) / 100) * last);
+    const sum = [0, 0, 0];
+    for (let k = from; k <= to; k++) for (let c = 0; c < 3; c++) sum[c] += dots[list[k][1] + c];
+    colours.push(sum.map((v) => Math.round(v / (to - from + 1))));
+  }
+  return { at, colours };
+}
+
+/** What the rule gives for a colour's number: at each stop, a times the colour and b times white, in whole levels, never under 0 or over 255. */
+export function rampRule(hex, a, b) {
+  const c = hexChannels(hex);
+  return [0, 1, 2].map((s) => c.map((v) => Math.round(Math.min(255, Math.max(0, a[s] * v * 255 + b[s] * 255)))));
+}
+
+/**
+ * The rule of one finish, fitted to its measured rows (`rows`: each a colour's number `hex` and its three
+ * `colours`): at each stop the a and the b for which a times the colour's channel and b times white stand nearest
+ * the measured channel, by least squares over the three channels of every row, to three places. `miss`: the mean
+ * of what the rule then stands off the measured, in levels of 255, to one place; `worst`: the greatest. Null where
+ * the rows do not settle a rule (fewer than two, or every channel alike).
+ */
+export function rampFit(rows) {
+  const a = [];
+  const b = [];
+  for (let s = 0; s < 3; s++) {
+    let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (const r of rows) {
+      const c = hexChannels(r.hex);
+      for (let k = 0; k < 3; k++) { const x = c[k]; const y = r.colours[s][k] / 255; n++; sx += x; sy += y; sxx += x * x; sxy += x * y; }
+    }
+    const den = n * sxx - sx * sx;
+    if (n < 6 || Math.abs(den) < 1e-9) return null;
+    const slope = (n * sxy - sx * sy) / den;
+    a.push(Math.round(slope * 1000) / 1000);
+    b.push(Math.round(((sy - slope * sx) / n) * 1000) / 1000);
+  }
+  let sum = 0;
+  let worst = 0;
+  let n = 0;
+  for (const r of rows) {
+    const got = rampRule(r.hex, a, b);
+    for (let s = 0; s < 3; s++) for (let k = 0; k < 3; k++) { const e = Math.abs(got[s][k] - r.colours[s][k]); sum += e; n++; if (e > worst) worst = e; }
+  }
+  return { a, b, miss: Math.round((sum / n) * 10) / 10, worst };
+}
+
 // THE GARLAND'S SMALL PARTS (tools/ui-tiles.mjs --garland, the word --small-parts). Where the string's far turn
 // shows between the needles, the cut-out holds loose bits of bead beside the string. They differ from the bare tree
 // as much as the string does, so no threshold clears them; what tells them from the string is that they are small
