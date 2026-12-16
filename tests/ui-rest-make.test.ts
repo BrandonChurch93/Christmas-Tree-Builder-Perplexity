@@ -1,0 +1,267 @@
+// The rest's make (decision (850), points 3 to 6): the rule of src/app/rest.ts and the loop's lines in src/main.ts,
+// read on made-up machines. A machine here is the milliseconds a frame of a make takes. No browser is opened.
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadConfig } from '../src/core/config';
+import { createLevelMeter, type Rung } from '../src/scenes/levels';
+import { REST_AFTER_MS, REST_FLOOR_MS, REST_OVER_IN_A_ROW, createRestRule, restWay, type RestMake, type StillMoment } from '../src/app/rest';
+
+const levels = loadConfig().levels;
+const said = (way: readonly RestMake[]): string[] => way.map((m) => `${m.level} ${m.sharp ? 'sharp' : 'own'} ${m.mark}`);
+
+describe('the rest: the way of its makes (point 5)', () => {
+  it('a page that names no level rests from High at the screen\'s own density down to the rung it moves on', () => {
+    const at = { named: false, sharp: true, devicePixelRatio: 2 };
+    // High's own ratio is the sharp start's (2 and 2 in the config), so High has no sharp rung of its own.
+    expect(levels.high.pixelRatioMax).toBe(levels.sharpStartRatio);
+    expect(said(restWay(levels, { level: 'medium', sharp: false }, at))).toEqual(['high own rest', 'medium sharp rest', 'medium own rest', 'medium own move']);
+    expect(said(restWay(levels, { level: 'medium', sharp: true }, at))).toEqual(['high own rest', 'medium sharp rest', 'medium sharp move']);
+    expect(said(restWay(levels, { level: 'high', sharp: false }, at))).toEqual(['high own rest', 'high own move']);
+    expect(said(restWay(levels, { level: 'low', sharp: false }, at))[0]).toBe('high own rest');
+  });
+  it('at a screen of 1 real pixel to a CSS pixel there is no sharp rung: the levels alone', () => {
+    const at = { named: false, sharp: true, devicePixelRatio: 1 };
+    expect(said(restWay(levels, { level: 'low', sharp: false }, at))).toEqual(['high own rest', 'medium own rest', 'low own rest', 'low own move']);
+  });
+  it('a level named in the address is kept at rest: its own rung marked rest; Low named rests as it moves', () => {
+    const at = { named: true, sharp: false, devicePixelRatio: 2 };
+    expect(said(restWay(levels, { level: 'medium', sharp: false }, at))).toEqual(['medium own rest', 'medium own move']);
+    expect(said(restWay(levels, { level: 'low', sharp: false }, at))).toEqual(['low own move']);
+  });
+  it('the last make of every way is the moving frame itself, marked move', () => {
+    for (const level of ['high', 'medium', 'low'] as const)
+      for (const sharp of [true, false])
+        for (const named of [true, false])
+          for (const devicePixelRatio of [1, 1.5, 2, 3]) {
+            const way = restWay(levels, { level, sharp }, { named, sharp: true, devicePixelRatio });
+            expect(way[way.length - 1]).toEqual({ level, sharp, mark: 'move' });
+            expect(way.slice(0, -1).every((m) => m.mark === 'rest')).toBe(true);
+          }
+  });
+});
+
+describe('the rest: the floor of 5 pictures a second (point 6 (b))', () => {
+  const way = restWay(levels, { level: 'low', sharp: false }, { named: false, sharp: true, devicePixelRatio: 1 });
+  /** Rests for `frames` frames on a machine where a frame of a make takes `cost(make)` ms; hands back each frame's make. */
+  const rest = (rule: ReturnType<typeof createRestRule>, frames: number, cost: (m: RestMake) => number): RestMake[] => {
+    const out: RestMake[] = [];
+    let ms: number | null = null;
+    for (let i = 0; i < frames; i += 1) {
+      rule.time(ms, 'here');
+      const make = rule.pick(true, way);
+      out.push(make);
+      ms = cost(make);
+    }
+    return out;
+  };
+  it('the floor is 200 ms', () => {
+    expect(REST_FLOOR_MS).toBe(200);
+    expect(1000 / REST_FLOOR_MS).toBe(5);
+  });
+  it('a machine that draws the finest make inside the floor rests in it for good', () => {
+    const makes = rest(createRestRule(), 300, () => REST_FLOOR_MS);
+    expect(new Set(said(makes))).toEqual(new Set(['high own rest']));
+  });
+  it('a machine too slow for High and fast enough for Medium rests at Medium, and tries High once', () => {
+    const rule = createRestRule();
+    const makes = rest(rule, 300, (m) => (m.level === 'high' ? 420 : 150));
+    // High's first frame carries the change and is not judged; then REST_OVER_IN_A_ROW frames over the floor close it.
+    expect(makes.filter((m) => m.level === 'high').length).toBe(1 + REST_OVER_IN_A_ROW);
+    expect(said(makes.slice(-1))).toEqual(['medium own rest']);
+    expect(rule.report().closed).toEqual(['high:own:rest']);
+  });
+  it('a machine too slow for every resting make rests in its moving frame, which is never closed: no dead still', () => {
+    const rule = createRestRule();
+    const makes = rest(rule, 300, () => 900);
+    expect(said(makes.slice(-1))).toEqual(['low own move']);
+    expect(makes.length).toBe(300);
+    expect(rule.report().closed).toEqual(['high:own:rest', 'low:own:rest', 'medium:own:rest']);
+  });
+  it('one long frame alone (a page that was hidden) closes nothing', () => {
+    const rule = createRestRule();
+    let i = 0;
+    const makes = rest(rule, 300, () => ((i += 1) % 7 === 0 ? 4000 : 60));
+    expect(new Set(said(makes))).toEqual(new Set(['high own rest']));
+  });
+  it('a change of window or screen opens every make again', () => {
+    const rule = createRestRule();
+    rest(rule, 40, () => 900);
+    expect(rule.report().closed.length).toBe(3);
+    rule.time(900, 'there');
+    expect(rule.report().closed).toEqual([]);
+    expect(said([rule.pick(true, way)])).toEqual(['high own rest']);
+  });
+  it('with the floor lifted (a review build\'s tool) the finest make stays whatever its time', () => {
+    const rule = createRestRule();
+    rule.floor(null);
+    expect(new Set(said(rest(rule, 100, () => 5000)))).toEqual(new Set(['high own rest']));
+  });
+  it('a frame that does not rest is the moving frame', () => {
+    const rule = createRestRule();
+    expect(said([rule.pick(false, way)])).toEqual(['low own move']);
+  });
+});
+
+const whole: StillMoment = { tree: {}, room: {}, strands: [{ of: {}, from: 0, to: 1 }], ornaments: {}, garland: {}, topper: {}, base: {}, come: { tree: 1, garland: 1 }, turn: 0, dark: 0, fade: null };
+
+describe('the rest: the page, as the loop of src/main.ts drives it', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  /** A page that is enough for the one call: a body, a root, a window and a canvas that keep their listeners. */
+  const pageOf = (): { canvas: HTMLElement; fire: (on: 'canvas' | 'window', type: string) => void } => {
+    const heard: Record<string, ((e: { pointerId: number }) => void)[]> = {};
+    const listen = (on: string) => (type: string, call: (e: { pointerId: number }) => void) => void (heard[`${on} ${type}`] ??= []).push(call);
+    const root = { dataset: {} as Record<string, string> };
+    vi.stubGlobal('document', { body: { dataset: { mode: 'live' } }, getElementById: (id: string) => (id === 'app' ? root : null) });
+    vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900, addEventListener: listen('window') });
+    vi.stubGlobal('location', { search: '' });
+    return { canvas: { addEventListener: listen('canvas') } as unknown as HTMLElement, fire: (on, type) => (heard[`${on} ${type}`] ?? []).forEach((call) => call({ pointerId: 1 })) };
+  };
+  /**
+   * A desk page that names no level, driven as the loop drives it: the meter is fed the time of the frame before
+   * where the page was steady and that frame a moving one, then the frame's make is asked. `cost(make, samples)`:
+   * the milliseconds the frame takes on this machine.
+   */
+  const visit = async (cost: (m: RestMake, samples: number) => number, devicePixelRatio = 1) => {
+    const { restFrame, pageMoved, pageSteady } = await import('../src/app/rest');
+    const p = pageOf();
+    const meter = createLevelMeter(levels, 'high', { sharp: true, fine: true, devicePixelRatio: () => devicePixelRatio });
+    const moving: Rung = { level: 'high', sharp: false };
+    /** The level the scene was last told: at rest the rest's own. */
+    let told = moving.level;
+    const scene = { view: { step: 'ornaments', lightsOut: false, photo: false, photoFrame: 'hd', turn: 0, tilt: 0, closer: 0 }, moment: whole, lamps: 100, ready: () => null, get level() { return told; } };
+    let now = 0;
+    let last = -1;
+    const seen: { make: RestMake; samples: number; ms: number }[] = [];
+    const frame = (): RestMake => {
+      if (last >= 0) {
+        const next = meter.push(now - last, pageSteady() && pageMoved());
+        if (next !== null) {
+          moving.level = next;
+          moving.sharp = meter.sharp;
+        }
+      }
+      last = now;
+      const f = restFrame(now, scene, levels, p.canvas, { moving: { ...moving }, ratio: 1, at: { named: false, sharp: true, devicePixelRatio }, probing: meter.level === null, own: told !== moving.level });
+      told = f.make.level;
+      const ms = cost(f.make, f.samples);
+      seen.push({ make: f.make, samples: f.samples, ms });
+      now += ms;
+      return f.make;
+    };
+    return { p, meter, moving, frame, seen, clock: () => now };
+  };
+
+  it('point 4: thirty seconds of a slow rest never step the page down, and the meter counts none of its frames', async () => {
+    // A slow card: a moving frame at High takes 28 ms (over the bar of 30 a second it holds), a resting one 190 ms.
+    const v = await visit((m) => (m.mark === 'rest' ? 190 : 28));
+    while (v.meter.level === null) v.frame();
+    expect(v.meter.level).toBe('high');
+    const counted = v.meter.counted;
+    const from = v.clock();
+    while (v.clock() - from < 30_000) v.frame();
+    const rested = v.seen.filter((f) => f.make.mark === 'rest');
+    expect(rested.length).toBeGreaterThan(140);
+    expect(rested.every((f) => 1000 / f.ms < v.meter.bar)).toBe(true);
+    expect(v.meter.level).toBe('high');
+    expect(v.meter.stepped).toBeNull();
+    // Only the half second of quiet before the rest was counted: moving frames.
+    expect(v.meter.counted - counted).toBeLessThanOrEqual(Math.ceil(REST_AFTER_MS / 28) + 1);
+  });
+
+  it('point 4: the meter\'s first frames are moving frames, and no rest begins before it has them', async () => {
+    const v = await visit(() => 20);
+    let f = v.frame();
+    while (v.meter.level === null) {
+      expect(f.mark).toBe('move');
+      f = v.frame();
+    }
+    expect(v.meter.counted).toBe(levels.probeFrames);
+    expect(v.meter.level).toBe('high');
+    for (let i = 0; i < 40; i += 1) v.frame();
+    expect(v.seen[v.seen.length - 1]!.make.mark).toBe('rest');
+  });
+
+  it('point 5: a page stepped down to Medium rests in High\'s make, and moves at Medium again', async () => {
+    // Moving at High 50 ms (20 a second, under the bar), at Medium 25 ms; a rest at High 120 ms, inside the floor.
+    const v = await visit((m) => (m.mark === 'rest' ? 120 : m.level === 'high' ? 50 : 25));
+    while (v.meter.level !== 'medium') {
+      v.p.fire('canvas', 'wheel');
+      v.frame();
+    }
+    expect(v.moving.level).toBe('medium');
+    for (let i = 0; i < 60; i += 1) v.frame();
+    expect(v.seen[v.seen.length - 1]!.make).toEqual({ level: 'high', sharp: false, mark: 'rest' });
+    // A lent make is asked with 1 sample: its time is spent on the finer make.
+    expect(v.seen[v.seen.length - 1]!.samples).toBe(1);
+    const from = v.clock();
+    while (v.clock() - from < 30_000) v.frame();
+    expect(v.meter.level).toBe('medium');
+    expect(v.seen[v.seen.length - 1]!.make.level).toBe('high');
+  });
+
+  it('point 6 (c): the hand\'s first move is answered by the very next frame in the moving make', async () => {
+    const v = await visit((m) => (m.mark === 'rest' ? 120 : m.level === 'high' ? 50 : 25));
+    while (v.meter.level !== 'medium') {
+      v.p.fire('canvas', 'wheel');
+      v.frame();
+    }
+    for (let i = 0; i < 60; i += 1) v.frame();
+    expect(v.seen[v.seen.length - 1]!.make.mark).toBe('rest');
+    for (const hand of [['canvas', 'pointerdown'], ['canvas', 'wheel'], ['canvas', 'keydown']] as const) {
+      v.p.fire(hand[0], hand[1]);
+      expect(v.frame(), hand[1]).toEqual({ level: 'medium', sharp: false, mark: 'move' });
+      v.p.fire('window', 'pointerup');
+      for (let i = 0; i < 60; i += 1) v.frame();
+      expect(v.seen[v.seen.length - 1]!.make.mark, `${hand[1]}: at rest again`).toBe('rest');
+    }
+  });
+
+  it('point 6 (b): a card that cannot draw any resting make in 200 ms rests in its moving frame, and is still counted as moving', async () => {
+    const v = await visit((m) => (m.mark === 'rest' ? 900 : 28));
+    while (v.meter.level === null) v.frame();
+    for (let i = 0; i < 200; i += 1) v.frame();
+    // The rung the meter stands on, as the meter says it (it began at the sharp start).
+    expect(v.seen[v.seen.length - 1]!.make).toEqual({ level: 'high', sharp: v.meter.sharp, mark: 'move' });
+    expect(v.seen.filter((f) => f.make.mark === 'rest').length).toBe(1 + REST_OVER_IN_A_ROW);
+    expect(v.meter.level).toBe('high');
+  });
+});
+
+describe('the rest: the loop\'s lines in src/main.ts', () => {
+  const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const loop = main.slice(main.indexOf('const loop = (now: number)'));
+  it('point 3: the mark is one word a live frame, written before the render, and the word kept is never written here', () => {
+    const mark = "if (mode === 'live') scene.scene.userData.frameRest = rest ? rest.make.mark : samples > 1 ? 'rest' : 'move';";
+    expect(main.split('userData.frameRest').length - 1).toBe(1);
+    expect(loop.indexOf(mark)).toBeGreaterThan(0);
+    expect(loop.indexOf(mark)).toBeLessThan(loop.indexOf('renderer.render(scene,'));
+    expect(main).not.toMatch(/['"]kept['"]/);
+    expect(readFileSync(new URL('../src/app/rest.ts', import.meta.url), 'utf8')).not.toMatch(/['"]kept['"]/);
+  });
+  it('point 4: the meter is fed a frame only where the page was steady and that frame a moving one', () => {
+    expect(main.split('meter.push(').length - 1).toBe(1);
+    expect(loop).toContain('const next = meter.push(now - lastFrame, pageSteady() && pageMoved());');
+  });
+  it('point 6 (c): the make is picked and the scene and the canvas are set to it before the frame is drawn', () => {
+    const picked = loop.indexOf('restFrame(now, scene, config.levels, canvas,');
+    const set = loop.indexOf('if (to.level !== drawnAt.level || to.sharp !== drawnAt.sharp) drawAs(to);');
+    expect(picked).toBeGreaterThan(0);
+    expect(set).toBeGreaterThan(picked);
+    expect(loop.indexOf('renderer.render(scene,')).toBeGreaterThan(set);
+  });
+  it('point 6 (a): the scene is told the clock\'s time, and only the grain goes by the count of frames', () => {
+    expect(loop).toContain('const t = (now - first) / 1000;');
+    expect(loop).toContain('renderer.render(scene, { time: t, shutter: 0, samples, frameIndex: frames });');
+    expect(loop).toContain('easer?.frame(t,');
+    // Nothing else of the loop is handed the count of frames: not the scene, the easer, the budget or the interface.
+    const code = loop.split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
+    expect(code.match(/\bframes\b/g)?.length).toBe(4);
+    for (const use of ['frameIndex: frames', 'frames++', '(frames - counted)', 'counted = frames']) expect(code.split(use).length - 1, use).toBe(1);
+  });
+  it('a release build mounts no floor to lift: the entry is a review build\'s', () => {
+    expect(main).toContain("...(REVIEW_BUILD ? { floor: (ms: number | null) => restFloor(ms) } : {})");
+  });
+});
