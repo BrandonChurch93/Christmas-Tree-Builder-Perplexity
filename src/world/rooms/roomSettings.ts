@@ -665,6 +665,26 @@ export const roomSettings = {
      * Decision (813), taken on sheet 675: the room reads the second set of baked light, made of the room as drawn
      * with this word on (bake b24, livingLightNear.ts). Set off, the room is the rule's again over the first set. */
     windowNearer: { on: true as boolean, by: 0.21, wideLeft: 0.363, overLeft: 0.111, overRight: 0.225 },
+    /** The wall under the window (Decision (813) point 6), with no new bake. A NAMED DEPARTURE from the bake, on the
+     * plaster under the sill's board only, between the window's two sides.
+     * dark, reach: the shade the sill's board throws on the plaster right under it: so much of the wall's whole
+     * light is taken at the board's underside, and so far under it, metres, the wall stands whole again.
+     * treeKeeps: the share of the tree's baked light the plaster under the sill keeps, down to the floor. The
+     * sheet holds the tree's light there as on a bare wall beside the tree; the approved wall under its window is
+     * lower and paler, most of all with the lamps out, where the tree is nearly all the light the wall has. One
+     * number, solved once on the lamps out read of the box under the sill at the hero lens against S1-out
+     * (0.182), not set by eye; the lit read is told as it lands. feather: over so far past each side of the
+     * sill's board, metres, both fade out; the drapes hang over those ends.
+     * MEASURED at the hero lens, the box under the sill, linear: lamps out 0.182 on the approved 0.182 (0.276
+     * before), lit 0.223 on 0.222 (0.259 before). The first drawing at 0.66 read 0.167 with the lamps out; the
+     * straight line between the two gave 0.71. NOT reached: the wall there stays warmer in hue than the
+     * approved's, and the approved's second, deeper board under the sill is not built.
+     * Both are constants of the walls' text (UNDER_SILL, UNDER_SHADE), no uniform. */
+    underSill: { dark: 0.45, reach: 0.1, treeKeeps: 0.71, feather: 0.1 },
+    /** The skirting board along the window's wall at the floor, as the approved room has it: one plain board in the
+     * window frame's dark paint, so high and so far proud of the wall, metres. It runs from the bookcase's front
+     * to the room's open front and stands behind the drapes. It is not in the bake. */
+    skirting: { high: 0.15, proud: 0.02 },
     /** strandFollow: how far the room's share of the tree's light takes the lit strand's colour, behind a word that
      * is off (Decision (788), point 3: the film's light show on the fir, lamps out). follow: the power in place of
      * layers.tree.follow (0.3) while the word is on. Why 0.5: the least round power at which the plain wall beside

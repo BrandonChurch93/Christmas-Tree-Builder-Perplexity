@@ -1768,6 +1768,12 @@ void main() {
     // The fire's light is strong at the hearth and the near floor and fades with the way from the fire.
     float reach = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(p - uFireAt)));
     vec3 tT = eT * eT, tW = eW * eW, tL = eL * eL;
+    // The plaster under the window's sill, between the window's sides (UNDER_SILL: from, to, the underside of the
+    // sill's board; constants of the text): it keeps a share only of the tree's baked light (UNDER_SHADE.z), and
+    // the board's shade is laid on its whole light below. Both fade out past the board's ends (UNDER_SHADE.w).
+    float underSill = uKind == 0 && an.x > 0.6 && p.x > uRoom.x * 0.5 && p.y < UNDER_SILL.z
+      ? smoothstep(UNDER_SILL.x - UNDER_SHADE.w, UNDER_SILL.x, p.z) * (1.0 - smoothstep(UNDER_SILL.y, UNDER_SILL.y + UNDER_SHADE.w, p.z)) : 0.0;
+    tT *= mix(1.0, UNDER_SHADE.z, underSill);
     if (piece == 1) {
       // The ceiling: the tree's light on it is spread, less at its strongest right above the tree's top and more
       // away from it, and of the night's blue through the window it keeps a share.
@@ -1844,6 +1850,9 @@ void main() {
     // The plaster of the walls is darker toward the ceiling than the bake and the fill leave it: its whole light
     // falls evenly from its own level, so far under the ceiling, to a share of it at the ceiling (wallFall).
     lit *= wallFall;
+    // The shade of the sill's board on the plaster right under it: UNDER_SHADE.x of the light taken at the board's
+    // underside, the wall whole again UNDER_SHADE.y under it.
+    lit *= mix(1.0, mix(1.0 - UNDER_SHADE.x, 1.0, smoothstep(0.0, UNDER_SHADE.y, UNDER_SILL.z - p.y)), underSill);
     // A steep side of one of the chimney's stones is turned from its wall's face, and the sheets hold the light of
     // that face alone: by the turn the side takes none of the fire or the tree it is turned from. It takes the
     // light that has bounced round the room, the fire's, the night's and the tree's as the settings hold them, by
@@ -3645,6 +3654,11 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const floorMirror = mirrorWords(fm.on).FLOOR_MIRROR;
   const floorLie = mirrorWords(fm.on).FLOOR_LIE;
   const floorPool = mirrorWords(fm.on).FLOOR_POOL;
+  // The wall under the window's sill (underSill in the settings): the board's two ends along the right wall and its
+  // underside. With no window on the right wall nothing is shaded and the tree's light is kept whole.
+  const sillOf = plan.openings.find((o) => o.wall === 'right');
+  const underSill = sillOf ? `vec3(${(sillOf.from - 0.03).toFixed(4)}, ${(sillOf.to + 0.03).toFixed(4)}, ${(sillOf.sill - 0.04).toFixed(4)})` : 'vec3(0.0, 0.0, -1.0)';
+  const underShade = `vec4(${set.underSill.dark.toFixed(4)}, ${set.underSill.reach.toFixed(4)}, ${set.underSill.treeKeeps.toFixed(4)}, ${set.underSill.feather.toFixed(4)})`;
   const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
@@ -3695,7 +3709,8 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wax's own numbers: its skin's share of the candles' light and its share of the lamps'
         // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})` },
+        // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -4622,6 +4637,12 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     on('darkPaint', [o.to - rim, o.sill, -t], [o.to, o.head, 0]);
     on('darkPaint', [o.from, o.head - rim, -t], [o.to, o.head, 0]);
     on('darkPaint', [o.from - 0.03, o.sill - 0.04, -t], [o.to + 0.03, o.sill + rim, 0.05]);
+    // The skirting board along this wall at the floor (skirting in the settings): one plain board in the frame's
+    // paint, from the bookcase's front (or the wall's end) to the room's open front.
+    if (o.wall === 'right') {
+      const caseAt = plan.boxes.find((b) => b.name === 'bookshelf right');
+      on('darkPaint', [caseAt ? caseAt.at[2] + caseAt.size[2] / 2 : 0, 0, 0], [long, set.skirting.high, set.skirting.proud]);
+    }
     // Two sashes, one over the other, each a frame of its own with so many rows of panes: the upper one hangs
     // behind the lower, their rails meet in the middle of the opening, and the catch sits on the lower one's rail.
     const { across, rows } = set.panes;

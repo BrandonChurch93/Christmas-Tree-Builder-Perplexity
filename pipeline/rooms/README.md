@@ -191,6 +191,16 @@ full sheets. The high and the medium level and the film read the full sheets as 
 asks the other copy's four files, keeps the copy in hand until all four have come, and then changes over with the
 ranges. In the page's memory the four sheets are 4 MB at the low level in place of 16 MB.
 
+The wall under the window's sill departs from the bake by rule (Decision (813) point 6; `underSill` and `skirting` in
+roomSettings.ts), with no new bake. The plaster under the sill's board, between the board's ends, keeps 0.71 of the
+tree's baked light down to the floor; the board throws a shade on it (0.45 of the light taken at the board's
+underside, whole again 0.1 m under it); and one plain skirting board in the window frame's paint, 0.15 m high and
+0.02 m proud, runs along the window's wall from the bookcase's front to the open front. The skirting is not in the
+bake. MEASURED at the hero lens, the box under the sill, linear: lit 0.223 on the approved 0.222 (0.259 before),
+lamps out 0.182 on 0.182 (0.276 before). The keep was solved once on the lamps out read (a first drawing at 0.66 read
+0.167, the straight line between gave 0.71); the lit read is told as it landed. Not reached: the wall there stays
+warmer in hue than the approved's, and the approved's deeper second board under the sill is not built.
+
 Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
 is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to
 0.1705, lamps out 0.0124 on 0.0162 to 0.0198): the place holds the fire's bright streak on the boards, which is drawn
