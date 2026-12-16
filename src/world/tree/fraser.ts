@@ -811,6 +811,25 @@ void main() {
         // The place's share of the lamp's near light; the lamp's mirror (the word glint) is not in it.
         bulbLight[i] *= facetLit;
 #endif
+#ifdef TIPS
+        // The look word tips: the other form of a lamp's near light on a far shoot. It falls to half at a
+        // share of the pool's soft distance (TIPS_SOFT is that share squared) and stands TIPS_GAIN times as
+        // strong at the glass; and a place of the shoot's picture takes it by its own tone over TIPS_MID raised
+        // to TIPS: the light tips much, the dark feet and the gaps next to none. The lamp's mirror is not in it.
+        if (card) {
+          float tipsFar = bulbTo[i].w * bulbTo[i].w;
+          bulbLight[i] *= float(TIPS_GAIN) * float(TIPS_SOFT) * (tipsFar + uBulbPool.y) / (tipsFar + float(TIPS_SOFT) * uBulbPool.y) * pow(max(cardTone, 1e-4) / float(TIPS_MID), float(TIPS));
+        }
+#endif
+#ifdef TIGHT
+        // The look word tight: on a far shoot a lamp's near light spread as an even wash well past the lamp
+        // (half way down at 7.2 px of a 2880 px canvas; the approved 3.5). There the green takes TIGHT of it
+        // and nothing comes through the needles' backs. The lamp's mirror above is not in it.
+        if (card) {
+          bulbLight[i] *= float(TIGHT);
+          facing = max(facing, 0.0);
+        }
+#endif
 #ifdef POOL_GREEN
         // The look word poolgreen: a bulb near a needle lights its green, as the bulbs' light together does below.
         // The silver band shows pale only on a needle turned squarely to a lamp; under a bulb among the needles
@@ -875,10 +894,31 @@ function glintDefines(): Record<string, string> {
   return { GLINT: G.gain.toFixed(3), GLINT_POWER: G.power.toFixed(1), GLINT_TURN: G.turn.toFixed(3), GLINT_CELLS: (1 / G.cell).toFixed(2), GLINT_ROUND: G.round.toFixed(3), GLINT_PALE: G.pale.toFixed(3), GLINT_NEAR: `${G.near[0].toFixed(5)}, ${G.near[1].toFixed(5)}` };
 }
 
+/** The look word `tight` in the far shoots' shader (lookSettings.fraser.tightTrial): none of it without the word. */
+export function tightDefines(): Record<string, string> {
+  return lookOn('tight') ? { TIGHT: lookSettings.fraser.tightTrial.near.toFixed(3) } : {};
+}
+
+/** The look word `tips` in the far shoots' shader (lookSettings.fraser.tipsTrial): none of it without the word. */
+export function tipsDefines(): Record<string, string> {
+  const T = lookSettings.fraser.tipsTrial;
+  return lookOn('tips') ? { TIPS: T.tone.toFixed(2), TIPS_MID: T.mid.toFixed(3), TIPS_SOFT: (T.soft * T.soft).toFixed(4), TIPS_GAIN: T.gain.toFixed(3) } : {};
+}
+
+/** The share of a lamp's near light a far shoot takes with the word `tips`, at a distance in metres and a tone of its picture. */
+export function tipsAt(metres: number, tone: number, soft: number = lookSettings.lights.pool.soft): number {
+  const T = lookSettings.fraser.tipsTrial;
+  const far = metres * metres;
+  const s2 = T.soft * T.soft;
+  return ((T.gain * s2 * (far + soft * soft)) / (far + s2 * soft * soft)) * exact.pow(Math.max(tone, 1e-4) / T.mid, T.tone);
+}
+
 /** The look word `facet` in the needles' shader (lookSettings.fraser.facetTrial): the face a place of the fir turns to a lamp's near light. */
-function facetDefines(): Record<string, string> {
+export function facetDefines(): Record<string, string> {
   const C = lookSettings.fraser.facetTrial;
-  return { FACET: '', FACET_LOW: C.low.toFixed(3), FACET_RISE: ((C.power + 1) * (1 - C.low)).toFixed(3), FACET_POWER: C.power.toFixed(1), FACET_CELLS: (1 / C.cell).toFixed(2), FACET_NEAR: `${C.near[0].toFixed(5)}, ${C.near[1].toFixed(5)}` };
+  // The look word spread: the least share is spreadTrial.low; the rise follows it, so the mean stays.
+  const low = lookOn('spread') ? lookSettings.fraser.spreadTrial.low : C.low;
+  return { FACET: '', FACET_LOW: low.toFixed(3), FACET_RISE: ((C.power + 1) * (1 - low)).toFixed(3), FACET_POWER: C.power.toFixed(1), FACET_CELLS: (1 / C.cell).toFixed(2), FACET_NEAR: `${C.near[0].toFixed(5)}, ${C.near[1].toFixed(5)}` };
 }
 
 /** A colour between two, the share `t` of the second. */
@@ -1535,6 +1575,15 @@ export function slimAt(detail: number): boolean {
   return detail >= lookSettings.fraser.slim.offBelow;
 }
 
+/**
+ * The look word `bold`: by how many sizes a far shoot's pictures are read smaller on a canvas of this many rows
+ * (lookSettings.fraser.boldTrial). 0 at a laptop's 900 rows and at the phone's 1,055; 0.75 at 1,800; 1.01 at 2,160.
+ */
+export function boldAt(rows: number): number {
+  const B = lookSettings.fraser.boldTrial;
+  return Math.min(B.most, Math.max(0, exact.log(Math.max(rows, 1) / B.rows) / Math.LN2 - B.free));
+}
+
 /** Every twig of a grown Fraser fir, as real needles. */
 export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLight = lookSettings.roomLight.living, forked = fraserForks()): FraserTwigs {
   const grown = drawnTwigs(tree, forked);
@@ -1863,7 +1912,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
@@ -1890,6 +1939,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   let key = '';
   let detail = 1;
   const twigletAsked = lookOn('twiglet');
+  const bold = lookOn('bold') && lookOn('comb');
   const sort = (renderer: THREE.WebGLRenderer, camera: THREE.Camera): void => {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
@@ -1900,6 +1950,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // Several samples a pixel (the live look): a card's edge is coverage. One sample: a plain cut.
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     shared.uCut.value = many ? 0.06 : 0.5;
+    if (bold) shared.uCard.value.z = F.card.picture.sharper - boldAt(height);
     const everyFar = allFar || fraserShoots.value === 2;
     const everyNear = allNear || fraserShoots.value === 1;
     // The twigs of a tuft stand last and are a topper's: with none on the tree the lists are made without them.
@@ -2004,6 +2055,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     const cut = shared.uCut.value;
     shared.uCut.value = many ? 0.06 : 0.5;
+    const sharper = shared.uCard.value.z;
+    if (bold) shared.uCard.value.z = F.card.picture.sharper - boldAt(target ? target.height : renderer.getDrawingBufferSize(size).y);
     for (let variant = 0; variant < models; variant += 1) {
       const n = everyFarCount[variant]!;
       if (n === 0) continue;
@@ -2019,6 +2072,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       b.geometry.instanceCount = b.n;
     }
     shared.uCut.value = cut;
+    shared.uCard.value.z = sharper;
   };
   // The room's fire by name: the fire's lamp among the four the needles draw.
   const fire = fireLamp(room, shared.uLightColour.value);

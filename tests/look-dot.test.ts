@@ -47,7 +47,7 @@ describe('the smoothing of a one-sample frame holds what it adds beside a bright
   it('is kept: off with no word, on under the word all as its nineteenth, and off again by -dot (decision (486), point 3 (b))', () => {
     expect(LOOK_TRIALS).toContain('dot');
     expect(LOOK_KEPT).not.toContain('dot');
-    expect(LOOK_WITH_ALL).toHaveLength(21);
+    expect(LOOK_WITH_ALL).toHaveLength(23);
     expect(LOOK_WITH_ALL[18]).toBe('dot');
     expect(lookOn('dot')).toBe(false);
     lookFromAddress('?look=all');
@@ -140,6 +140,15 @@ describe('the word dot in the finish pass', () => {
     const reads = (s: string): number => s.split('texture2D(').length - 1;
     expect(reads(SMOOTH_ONE_GLSL)).toBe(8);
     expect(reads(SMOOTH_ONE_DOT_GLSL)).toBe(8);
+    // And it holds the hold (decision (551), point 5 (c)): after the plain rule's body, the bite between the two
+    // bright marks, the top it leaves, and the pixel brought down to that top; the plain text has none of it.
+    const after = SMOOTH_ONE_DOT_GLSL.slice(SMOOTH_ONE_DOT_GLSL.indexOf(SMOOTH_ONE_GLSL.slice(0, cut)) + cut);
+    expect(after).toContain('vec3 r = lb < least || lb > most ? a : b;');
+    expect(after).toContain('float bite = smoothstep(uSmoothHold.y, uSmoothHold.z, most);');
+    expect(after).toContain('float top = mid + mix(1.0, uSmoothHold.x, bite) * (most - mid);');
+    expect(after).toContain('if (bite > 0.0 && seenLight(r) > top) {');
+    expect(after).toMatch(/r \*= want \/ max\(luma\(r\) \* exp2\(uExposure\), 1e-6\);\s*\}\s*return r;\s*\}$/);
+    expect(SMOOTH_ONE_GLSL).not.toContain('bite');
   });
 
   it('is drawn only for a frame of one sample with the word on', () => {

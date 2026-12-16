@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -72,8 +72,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * fans of the lower boughs (lookSettings.fraser.slim): a long shoot's needles shorter, and small shoots of the
  * drawing's own between the shoots. Its lines stand with its numbers there. Low does not move by a pixel; at
  * Medium and High the fir carries 12,721 far cards more, and no draw call is added.
+ * The twenty-second and the twenty-third, by decision (593), point 3: `spread` and `tips`, the pair that makes a
+ * lamp's near light on the fir tighter (lookSettings.fraser.spreadTrial and tipsTrial). Their lines stand with
+ * their numbers there. Low does not move by a pixel: the near light is not drawn there. At Medium and High no
+ * triangle, no draw call, no uniform and no texture read is added. `tight` stays a trial by its own name.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1303,6 +1307,24 @@ export const lookSettings = {
      */
     comb: { least: 1.1, cut: 0.5, across: 64, far: 4 },
     /**
+     * The far shoot's stroke as a share of the picture (the look word `bold`, a trial and off: decision (548),
+     * points 5 and 6). It works only with the word `comb` on.
+     * MEASURED in the fir's green alone (lamps, balls and beads masked), light and dark by scale over the mean:
+     * at 2880 by 1800 and 4 samples ours stood 0.243 at the pixel where approved S1e at its own pixels stands
+     * 0.208, and 0.120 at 3 to 6 pixels where S1e stands 0.144; the same picture of ours halved stood 0.167,
+     * 0.121, 0.121 and 0.140 where S1e at a laptop's size stands 0.170, 0.125, 0.139 and 0.149. READ in
+     * src/world/tree/twig.ts: the comb's stroke is `least` pixels wide whatever the canvas's rows, so on a dense
+     * screen and in a 4K window the same fir is drawn in strokes half as wide a share of it: hair. S1e's needles
+     * are 2 to 3 pixels of its 1,536 rows.
+     * With the word a far shoot's pictures are read smaller, by as many sizes as the canvas has doublings of rows
+     * over `rows`, less `free`, and never by more than `most`: each size smaller holds half as many strokes,
+     * each twice as wide, and the cover the true needles have (comb, above). So the stroke is a share of the
+     * picture, as the halo is (haloOwn). A canvas of `rows` times 2 to the `free` rows or fewer is not touched:
+     * the laptop's 900, and the phone's 1,055 at Low (844 at a ratio of 1.25). No triangle, no draw call, no
+     * texture and no shader text is added; one number of a uniform the far shoot has moves.
+     */
+    boldTrial: { rows: 900, free: 0.25, most: 1.25 },
+    /**
      * The blade's end and lean, a trial (the look word `blade`, off; it works only with the word `needle` on:
      * decision (186), point 3, the first drawing). Read on T1c's close branch tip beside our spray with the
      * word needle on: T1c's needle narrows to 0.84 of its middle breadth over the last 8 in 100 of its length
@@ -1483,6 +1505,28 @@ export const lookSettings = {
      * from 4.8 and 4.7 (inside 5).
      */
     facetTrial: { low: 0.55, power: 3, cell: 0.007, near: [0.0009, 0.0014] as readonly [number, number] },
+    /**
+     * The look word `tight` (a trial and off, not under all: decision (583)): a lamp's own near light on a far
+     * shoot. `near` is the share of it the far shoot's green takes; the wash through the needles' backs goes out
+     * there. The lamp's mirror (the word glint) and the real needles stand as they were. Numbers alone: no
+     * triangle, draw call, texture read or uniform more at any level.
+     */
+    tightTrial: { near: 0.4 },
+    /**
+     * The look word `spread` (a trial of decision (583), on with the word all by decision (593)): the least share of a lamp's near
+     * light a place of the fir takes under the word facet, in place of facetTrial.low. The mean over many places
+     * stays; fewer places take more. It does nothing without the word facet.
+     */
+    spreadTrial: { low: 0.25 },
+    /**
+     * The look word `tips` (a trial of decision (590), on with the word all by decision (593)): the other form of a lamp's near
+     * light on a far shoot. The light stood as an even patch to 17 mm about a lamp (the pool's `soft`); the
+     * approved has small white points on fine tips. With the word the light falls to half at `soft` of that
+     * distance and stands `gain` times as strong at the glass, and a place of the shoot's picture takes it by
+     * its own tone over `mid`, raised to `tone`: the light needle tips much, the dark feet and gaps next to
+     * none. The picture's tone is read already: no texture read, uniform, triangle or draw call more.
+     */
+    tipsTrial: { soft: 0.35, gain: 3, tone: 5, mid: 1.4 },
     /** The three levels of detail: full needles, lighter needles, far needles. */
     levels: [
       { density: 800, widen: 1 },
