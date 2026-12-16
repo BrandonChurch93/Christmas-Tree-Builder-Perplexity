@@ -332,6 +332,9 @@ export const ornamentSettings = {
    * steps, sides and strands (two strands are the twisted pair, one is a single wire as thick as both).
    * reach: how far past the ball's own round its cap, loop and hook may stand (metres), for telling whether any
    * of it is in the picture.
+   * The far ball is 20 round and 10 down (decision (771), point 2, of Dec 16; it was 12 and 6): at the first view
+   * at laptop size a Medium ball is some 21 pixels wide and a Large 28, both under `midFrom`, and on a pale ball
+   * with a bright rim the twelve corners read at plain size. Its cap, loop and hook are as they were.
    */
   levels: {
     nearFrom: 150,
@@ -340,7 +343,7 @@ export const ornamentSettings = {
     shapes: [
       { round: 60, rings: 30, cap: 72, loop: [20, 5], hook: [44, 8, 2] },
       { round: 28, rings: 14, cap: 28, loop: [8, 3], hook: [12, 3, 1] },
-      { round: 12, rings: 6, cap: 8, loop: [4, 3], hook: [5, 3, 1] },
+      { round: 20, rings: 10, cap: 8, loop: [4, 3], hook: [5, 3, 1] },
     ] as const,
   },
   /**

@@ -933,7 +933,7 @@ describe('the real glass balls', () => {
     expect(rule).not.toMatch(/uTime|cameraPosition|gl_FragCoord|hash3|texture|vWorld/);
   });
 
-  it('keeps one ball with its hardware at 5,800, 1,062 and 198 triangles at the three levels', () => {
+  it('keeps one ball with its hardware at 5,800, 1,062 and 438 triangles at the three levels', () => {
     // Worked out from the levels' numbers (ornamentSettings.levels.shapes), not read from the shapes:
     //   the glass, turned from top to foot: round x (2 x rings - 2);
     //   the neck inside the cap (near and middle only): 2 x the greater of 8 and round(cap / 3);
@@ -941,7 +941,8 @@ describe('the real glass balls', () => {
     //   the loop: 2 x steps x sides; the hook: 2 x steps x sides x strands.
     // near:   60 x 58 = 3480, neck 2 x 24 = 48, cap 72 x (1 + 2 x 9) = 1368, loop 2 x 20 x 5 = 200: 5096; hook 2 x 44 x 4 x 2 = 704; 5800.
     // middle: 28 x 26 = 728, neck 2 x 9 = 18, cap 28 x (1 + 2 x 3) = 196, loop 2 x 8 x 3 = 48: 990; hook 2 x 12 x 3 x 1 = 72; 1062.
-    // far:    12 x 10 = 120, no neck, cap 8 x (1 + 2 x 1) = 24, loop 2 x 4 x 3 = 24: 168; hook 2 x 5 x 3 x 1 = 30; 198.
+    // far:    20 x 18 = 360, no neck, cap 8 x (1 + 2 x 1) = 24, loop 2 x 4 x 3 = 24: 408; hook 2 x 5 x 3 x 1 = 30; 438.
+    //         (12 x 10 = 120, 168 and 198 before decision (771), point 2, of Dec 16: the far ball had corners.)
     const rows = [11, 5, 3];
     const sums = ornamentSettings.levels.shapes.map((L, level) => {
       const glass = L.round * (2 * L.rings - 2);
@@ -951,12 +952,12 @@ describe('the real glass balls', () => {
       const hook = 2 * L.hook[0] * L.hook[1] * L.hook[2];
       return [glass + neck + cap + loop, hook];
     });
-    expect(sums).toEqual([[5096, 1408], [990, 72], [168, 30]]);
+    expect(sums).toEqual([[5096, 1408], [990, 72], [408, 30]]);
     ([0, 1, 2] as const).forEach((level) => {
       expect(ballShape(level).triangles).toBe(sums[level]![0]);
       expect(hookShape(level).triangles).toBe(sums[level]![1]);
     });
-    expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([6504, 1062, 198]);
+    expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([6504, 1062, 438]);
   });
 
   it('takes a wider own picture only for a frame drawn whole that asks one, and says what a picture weighs', () => {
