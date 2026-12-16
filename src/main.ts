@@ -36,6 +36,15 @@ import { mountDrawnAt, mountRealUnits } from './ui/units';
 
 type Mode = 'live' | 'capture' | 'autopilot' | 'probe';
 
+declare global {
+  interface Window {
+    /** Set by the page's first lines (index.html) where they will load the page again. */
+    __ctbAgain?: boolean;
+    /** Set by the page's first lines (index.html) where they tell the line that the page did not load. */
+    __ctbTold?: boolean;
+  }
+}
+
 const params = new URLSearchParams(location.search);
 const note = document.getElementById('note') as HTMLDivElement;
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -61,6 +70,10 @@ function pickLevel(config: Config): LevelName {
 }
 
 function start(): void {
+  if (window.__ctbAgain || window.__ctbTold) return;
+  // Above: the page's first lines (index.html) heard that a file of the page did not come. Either they will load the
+  // page again in 2 seconds, or they have told the line that it did not load. Nothing is built for a page that is
+  // going, and nothing is set undressed behind the line.
   // The script is in: the preloader that stands in the page goes to its first mark (src/ui/loader.ts). One held for
   // review stays where it is held.
   if (params.get('loader') === null) standingRun(document)?.reach('script');
