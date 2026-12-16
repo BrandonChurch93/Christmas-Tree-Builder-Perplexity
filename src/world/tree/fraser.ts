@@ -265,6 +265,24 @@ uniform vec2 uBulbWarm; // the look word warm: what a lamp's own near light on a
 #endif
 uniform vec4 uPoolNeedle; // of a bulb's light: the share a needle takes whatever way it faces and the share of its through light it passes; of the far light: the share it takes and the share of its through light it passes
 ${BULB_POOL_GLSL}
+#ifdef CARD_LONE
+// The look word finecut (a room's greens, a trial): whether the far card keeps the pixel q, which shows the card's
+// place at (across, along), by the very cut of the pixel drawn. 1 kept, 0 cut or off the card.
+float cardKeptAt(vec2 at, ivec2 q, bool upright, float turn, vec2 thin, float base, float far) {
+  vec2 uv = vec2(at.y, (upright ? 0.5 : 0.0) + 0.5 * clamp(0.5 + 0.5 * at.x * turn, 0.02, 0.98));
+  float cover = clamp(texture2D(tShoot, uv, -uCard.z).a * thin.x, 0.0, 1.0) * thin.y;
+  ivec2 lo = q & 1;
+  ivec2 hi = (q >> 1) & 1;
+  int stepOf = 4 * (((lo.x ^ lo.y) << 1) | lo.y) + (((hi.x ^ hi.y) << 1) | hi.y);
+  float least = fract(fract((float(stepOf) + 0.5) / 16.0 + base) + uSample);
+#ifdef CARD_COMB
+  least = mix(float(CARD_COMB), least, far);
+#endif
+  vec2 edge = upright ? vec2(CARD_LONE_UPRIGHT) : vec2(-1.0, 1.0);
+  bool on = at.x >= edge.x && at.x <= edge.y && at.y >= 0.0 && at.y <= 1.0;
+  return on && cover > least ? 1.0 : 0.0;
+}
+#endif
 void main() {
   if (vOverFoot > 0.0) discard;
   vec3 N = normalize(vNormal);
@@ -327,6 +345,31 @@ void main() {
     ivec2 hi = (q >> 1) & 1;
     int stepOf = 4 * (((lo.x ^ lo.y) << 1) | lo.y) + (((hi.x ^ hi.y) << 1) | hi.y);
     float pattern = fract((float(stepOf) + 0.5) / 16.0 + floor(vTwig.y * 16.0) / 16.0 + (upright ? 0.4375 : 0.0));
+#ifdef CARD_LONE
+    // The look word finecut: the cut is all or nothing at each pixel, so where the cover is thin a card leaves
+    // pixels that stand alone, square dots against a pale wall. Here the cut reads the eight pixels about its own
+    // by the same rule, and a pixel is kept only where CARD_LONE of them at the least are kept on this card too.
+    float keptAbout = 0.0;
+    {
+      vec2 stepX = dFdx(vNeedle.xy);
+      vec2 stepY = dFdy(vNeedle.xy);
+      vec2 thin = vec2(mix(1.0, abs(dot(Nc, off)) / max(seen, 1e-3), uSquarely.x) / max(seen, uSquarely.y), mix(1.0, uLeaderKeeps, step(0.5, vLeader)));
+      float base = floor(vTwig.y * 16.0) / 16.0 + (upright ? 0.4375 : 0.0);
+      float far = 1.0;
+#ifdef CARD_COMB
+      vec2 placesAbout = uv * vec2(CARD_COMB_SIZE);
+      far = smoothstep(float(CARD_COMB_FAR) - 0.5, float(CARD_COMB_FAR) + 0.5, log2(max(max(length(dFdx(placesAbout)), length(dFdy(placesAbout))), 1e-6)) - uCard.z);
+#endif
+      keptAbout += cardKeptAt(vNeedle.xy - stepX - stepY, q + ivec2(-1, -1), upright, turn, thin, base, far);
+      keptAbout += cardKeptAt(vNeedle.xy - stepY, q + ivec2(0, -1), upright, turn, thin, base, far);
+      keptAbout += cardKeptAt(vNeedle.xy + stepX - stepY, q + ivec2(1, -1), upright, turn, thin, base, far);
+      keptAbout += cardKeptAt(vNeedle.xy - stepX, q + ivec2(-1, 0), upright, turn, thin, base, far);
+      keptAbout += cardKeptAt(vNeedle.xy + stepX, q + ivec2(1, 0), upright, turn, thin, base, far);
+      keptAbout += cardKeptAt(vNeedle.xy - stepX + stepY, q + ivec2(-1, 1), upright, turn, thin, base, far);
+      keptAbout += cardKeptAt(vNeedle.xy + stepY, q + ivec2(0, 1), upright, turn, thin, base, far);
+      keptAbout += cardKeptAt(vNeedle.xy + stepX + stepY, q + ivec2(1, 1), upright, turn, thin, base, far);
+    }
+#endif
     if (uCut > 0.25) {
 #ifdef CARD_COMB
       // The look word comb: the picture's strokes are cut plainly, at one share of the cover, and the samples of a
@@ -337,6 +380,9 @@ void main() {
       if (cover <= mix(float(CARD_COMB), fract(pattern + uSample), smoothstep(float(CARD_COMB_FAR) - 0.5, float(CARD_COMB_FAR) + 0.5, size))) discard;
 #else
       if (cover <= fract(pattern + uSample)) discard;
+#endif
+#ifdef CARD_LONE
+      if (keptAbout < float(CARD_LONE)) discard;
 #endif
     } else {
       // Where the graphics card keeps several samples a pixel it takes the cover itself, in quarter steps; the
@@ -563,10 +609,19 @@ void main() {
     float scar = step(0.84, fract(sin(dot(floor(vec2(along * 120.0, vNeedle.x * 9.0)), vec2(12.9898, 78.233))) * 43758.5453));
 #ifdef FINE_WOOD
     // The look word finewood: under the scars a finer grid of fainter ones, drawn where one of its cells is wide
-    // enough in the picture to be seen (FINE_WOOD_LEAST screen dots; whole from twice that).
+    // enough in the picture to be seen (FINE_WOOD_LEAST screen dots; whole from twice that). Each a soft round in
+    // its cell and not the cell's square, each row set half a cell off the next and closed round the stem.
     vec2 fineSkin = vec2(along * 120.0, vNeedle.x * 9.0) * float(FINE_WOOD);
     float fineSeen = smoothstep(float(FINE_WOOD_LEAST), 2.0 * float(FINE_WOOD_LEAST), 1.0 / max(max(length(dFdx(fineSkin)), length(dFdy(fineSkin))), 1e-6));
-    scar = max(scar, float(FINE_WOOD_SCAR) * fineSeen * step(0.84, fract(sin(dot(floor(fineSkin) + 17.0, vec2(12.9898, 78.233))) * 43758.5453)));
+    fineSkin.y += 0.5 * mod(floor(fineSkin.x), 2.0);
+    vec2 fineCell = vec2(floor(fineSkin.x), mod(floor(fineSkin.y), 9.0 * float(FINE_WOOD)));
+    float fineRound = 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(fineSkin) - 0.5));
+    // The scars that stand are soft rounds with the word too, each in its own cell of the scars' grid, where a
+    // cell is wide enough in the picture for its square to be seen (the same least); a far stem is as it was.
+    vec2 scarSkin = vec2(along * 120.0, vNeedle.x * 9.0);
+    float scarSeen = smoothstep(float(FINE_WOOD_LEAST), 2.0 * float(FINE_WOOD_LEAST), 1.0 / max(max(length(dFdx(scarSkin)), length(dFdy(scarSkin))), 1e-6));
+    scar *= mix(1.0, 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(scarSkin) - 0.5)), scarSeen);
+    scar = max(scar, float(FINE_WOOD_SCAR) * fineSeen * fineRound * step(0.84, fract(sin(dot(fineCell + 17.0, vec2(12.9898, 78.233))) * 43758.5453)));
 #endif
 #endif
     albedo = mix(uStemDark, uStem, smoothstep(0.08, 0.6, vOpen.y)) * (1.0 - 0.5 * scar);
@@ -1131,28 +1186,31 @@ export const cardShine = (): readonly [number, number] => {
  */
 /**
  * The wood from near with the look word `finewood` (lookSettings.fraser.fineWood): how many times finer the grid
- * under a stem's scars and under the bark's grain is, the least screen dots a cell of it is drawn at, and how
- * strong its scars and its grain are. With the word off nothing is defined: the stems and the bark are as they are.
+ * under a stem's scars and under the bark's grain is, the least screen dots a cell of it is drawn at, how
+ * strong its scars and its grain are, how many times longer than broad the bark's finer grain runs along a limb, and
+ * how far from a cell's middle a stem's fainter scar stays dark. With the word off nothing is defined: the stems and
+ * the bark are as they are.
  */
 export const fineWoodDefines = (): Record<string, string> => {
   if (!lookOn('finewood')) return {};
   const W = lookSettings.fraser.fineWood;
-  return { FINE_WOOD: W.times.toFixed(1), FINE_WOOD_LEAST: W.least.toFixed(1), FINE_WOOD_SCAR: W.scar.toFixed(3), FINE_WOOD_GRAIN: W.grain.toFixed(3) };
+  return { FINE_WOOD: W.times.toFixed(1), FINE_WOOD_LEAST: W.least.toFixed(1), FINE_WOOD_SCAR: W.scar.toFixed(3), FINE_WOOD_GRAIN: W.grain.toFixed(3), FINE_WOOD_LONG: W.long.toFixed(1), FINE_WOOD_ROUND: W.round.toFixed(3) };
 };
 
 /**
  * The far card with the look word `comb` (lookSettings.fraser.comb): the share of the cover its strokes are cut at,
  * the size of its picture in places, and the size of the picture from which the pattern cuts again. `combed` false
  * is a caller that keeps the kept picture with the word on (buildFirShoots, decision (293)): nothing is defined.
+ * `cut` is the share for shoots that have one of their own (a room's greens: lookSettings.fraser.greenComb).
  */
-export const combDefines = (combed = true): Record<string, string> => {
+export const combDefines = (combed = true, cut: number = lookSettings.fraser.comb.cut): Record<string, string> => {
   if (!combed || !lookOn('comb')) return {};
   const C = lookSettings.fraser.comb;
   const P = lookSettings.fraser.card.picture;
   // The look word `finecard`: the picture's largest size is so many doublings larger, and the size from which the
   // pattern cuts again stands as many places lower. With the word off both are as they were.
   const up = cardFinerSizes();
-  return { CARD_COMB: C.cut.toFixed(3), CARD_COMB_SIZE: `${(P.along << up).toFixed(1)}, ${((C.across << up) * 2).toFixed(1)}`, CARD_COMB_FAR: (C.far + up).toFixed(1) };
+  return { CARD_COMB: cut.toFixed(3), CARD_COMB_SIZE: `${(P.along << up).toFixed(1)}, ${((C.across << up) * 2).toFixed(1)}`, CARD_COMB_FAR: (C.far + up).toFixed(1) };
 };
 
 export const cardMakeDefines = (): Record<string, string> => {
@@ -1765,6 +1823,24 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
   return built;
 }
 
+/** Whether a room's greens take the finer cut (the look word `finecut`, a trial, off and outside all). */
+export const greensFineCut = (): boolean => lookOn('finecut');
+
+/**
+ * The far card of a room's greens with the look word `finecut` (lookSettings.fraser.fineCut): how many of the eight
+ * pixels about a pixel must be kept on the same card for it to stay, and the upright card's two edges across (the
+ * flat card runs from -1 to 1). `lone` false, or the word's count at 0: nothing is defined.
+ */
+export const fineCutDefines = (lone = greensFineCut()): Record<string, string> => {
+  const C = lookSettings.fraser.card;
+  const least = lookSettings.fraser.fineCut.least;
+  if (!lone || least <= 0) return {};
+  return { CARD_LONE: least.toFixed(1), CARD_LONE_UPRIGHT: `${(-C.under).toFixed(4)}, ${C.over.toFixed(4)}` };
+};
+
+/** Whether a room's greens are combed where their caller does not say (the look word `greencomb`, a trial). */
+export const greensCombed = (): boolean => lookOn('greencomb');
+
 /**
  * Greens of a room from the fir's own shoot (a bough on a mantel, a garland of fir): every shoot of the list is one
  * shoot alone with the tree's own needles, stem, far card and rule of light, so that a room has one foliage.
@@ -1781,10 +1857,15 @@ export function buildFraserTwigs(tree: GrownTree, seed: number, light: NeedleLig
  * `combed` (decision (293)): the look word `comb` was drawn and judged for the fir, not for a room's greens, so
  * these shoots keep the far shoot's kept picture with the word on unless the caller asks for the combed one. With
  * comb on, the page then holds two pictures of the far shoot, the fir's and the greens'.
+ * The look word `greencomb` (a trial, off: decision (667), point 5) asks the combed one where the caller says
+ * nothing: the greens then take the combed picture and its plain cut at a share of their own, and keep their
+ * tone (lookSettings.fraser.greenComb). With the word off, a caller that says nothing has the kept picture.
+ * `lone`: the finer cut of the far card (the look word `finecut`, a trial, off: decision (707), point 4); a caller
+ * that says nothing has it with the word and not without.
  */
-export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool(), lightOf?: Float32Array, combed = false): FraserTwigs | null {
+export function buildFirShoots(shoots: Float32Array, light: NeedleLight = lookSettings.roomLight.living, pool: TreePool = emptyPool(), lightOf?: Float32Array, combed = greensCombed(), lone = greensFineCut()): FraserTwigs | null {
   if (!lookSettings.fraser.real) return null;
-  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool, undefined, undefined, undefined, lightOf, undefined, combed);
+  return buildTwigs(shoots, () => 1, lookSettings.fraser.modelSeed, light, false, undefined, fraserForks() ? -Infinity : -1e9, undefined, pool, undefined, undefined, undefined, lightOf, undefined, combed, undefined, undefined, combed, lone);
 }
 
 /**
@@ -1885,8 +1966,12 @@ export function limbTips(tree: GrownTree, twigs: Float32Array): Uint8Array {
  * `slim` true gives the long shoots shorter needles (the look word `slim`): the tree's own twigs alone ask it, for
  * the word was drawn and judged for the fir; a room's greens and the study's shoots stay to the pixel with the word
  * on (decision (535), point 3, as (293) did for comb).
+ * `greens` true tells a room's greens that are combed: the comb's cut at their own share and their own tone
+ * (lookSettings.fraser.greenComb), not the fir's; nor the words glint and facet, which are a lamp's near light on
+ * the fir. Of a green's material only the picture and the cut move.
+ * `lone` true gives a room's greens the finer cut of the far card (the look word `finecut`, fineCutDefines).
  */
-export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array, shadeFor?: GrownTree, combed = true, added: readonly [number, number] = [1e9, 1e9], slim = false): FraserTwigs {
+export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, z: number) => number, seed: number, light: NeedleLight, crown = true, tips?: Uint8Array, plainAbove = Infinity, thin: readonly [number, number, number, number, number?] = [1e9, 2e9, 1, 1, 1], pool: TreePool = emptyPool(), roundTop: readonly [number, number] = [1e9, 2e9], young: readonly [number, number] = [1e9, 2e9], tuft: readonly [number, number, number, number, number] = [1e9, 1e9, 1e9, 0, 0], lightOf?: Float32Array, shadeFor?: GrownTree, combed = true, added: readonly [number, number] = [1e9, 1e9], slim = false, greens = false, lone = false): FraserTwigs {
   const F = lookSettings.fraser;
   // The spray models first, then the models of one shoot alone.
   const models = F.variants + F.plainVariants;
@@ -1948,7 +2033,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The far shoot's picture, with its smaller sizes worked out here so they are the same on every machine.
   // The look word grain (decision (361)) was drawn and judged for the fir, not for a room's greens: like the word
   // comb (decision (293)), it is not read for the shoots of a caller that keeps the kept picture.
-  const grained = combed && lookOn('grain');
+  // A room's combed greens keep their tone: the grain's deepening was drawn and judged for the fir (greenComb).
+  const grained = combed && lookOn('grain') && (!greens || lookSettings.fraser.greenComb.grain);
   const picture = shootPicture(seed, combed);
   const shootTex = new THREE.DataTexture(picture[0]!.data, picture[0]!.width, picture[0]!.height, THREE.RGBAFormat, THREE.UnsignedByteType);
   shootTex.mipmaps = picture.map((l) => ({ data: l.data, width: l.width, height: l.height })) as unknown as typeof shootTex.mipmaps;
@@ -2073,7 +2159,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, ...(pale ? { uPale: { value: pale } } : {}), ...(near ? { uNearStudy: { value: near } } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && lookOn('glint') ? glintDefines() : {}), ...(combed && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines() : {}), ...(near ? { NEARLAMP_STUDY: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines() : {}), ...(near ? { NEARLAMP_STUDY: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

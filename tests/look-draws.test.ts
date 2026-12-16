@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import { judgedOf } from '../src/app/budget';
+import { visitorsSearch } from '../src/app/doors';
+import { keptWords, wordNotKept, wordsLost } from '../tools/ui-review-lib.mjs';
 
 const tool = new URL('../tools/look-draws.mjs', import.meta.url).pathname;
 const text = readFileSync(tool, 'utf8');
@@ -99,4 +101,37 @@ describe('the tool that reads the live page\'s draw calls at a view', () => {
     const none = record([{ closer: 0, shown: 0, level: 'high', faces: null, framesWanted: 16, limits, seconds: 110, frames: [] }]);
     expect(run('--read', none).lines[1]).toContain('NO FRAME of one sample was read in 110 s');
   }, 60000);
+
+  // THE STOP LINE (decision (667), point 6). The tool opens a live page by a look word, and a release build closes
+  // that word on a live page (src/app/doors.ts): it would read a visitor's page and say nothing of it.
+  it('stops with one line where the page did not keep its look word, before anything is read', async () => {
+    expect(text).toContain("import { keptWords } from './ui-review-lib.mjs';");
+    expect(text).toContain('await keptWords(cap, { look: looks[p] });');
+    // Asked as soon as the page is open, and before the page's budget, its still or a frame is read.
+    const asked = text.indexOf('await keptWords(cap, { look: looks[p] });');
+    expect(text.indexOf("const cap = await openLive({ query: queryOf(looks[p]), viewport: { width, height }, mode: 'live', ratio });")).toBeGreaterThan(-1);
+    expect(text.indexOf('const cap = await openLive(')).toBeLessThan(asked);
+    for (const read of ['!!window.__CTB_BUDGET', 'window.__CTB_BUDGET.still(1)', 'window.__CTB_BUDGET.report()', 'window.__CTB.info()', 'record.errors.push(']) {
+      expect(text.indexOf(read, text.indexOf('async function sitting()')), read).toBeGreaterThan(asked);
+    }
+    // The address the tool opens, as a review build keeps it and as a release build leaves it.
+    for (const look of ['all', 'all,lit', 'fraser,room,lights']) {
+      const opened = `?mode=live&level=high&budget=card&look=${encodeURIComponent(look)}`;
+      expect(wordsLost(opened, { look })).toEqual([]);
+      // The level's word and the budget's stay open in a release; the look alone is closed.
+      expect(visitorsSearch(opened)).toBe('?mode=live&level=high&budget=card');
+      expect(wordsLost(visitorsSearch(opened), { look })).toEqual([`look=${look}`]);
+    }
+    // A page that stands at another look than the one asked did not keep its word either.
+    expect(wordsLost('?mode=live&level=high&budget=card&look=all', { look: 'all,lit' })).toEqual(['look=all,lit']);
+    // The stop itself: the page is closed, one line is said, and nothing after it runs.
+    const said: string[] = [];
+    const cap = (search: string) => ({ page: { evaluate: async () => search }, close: async () => void said.push('closed') });
+    const stop = (line: string) => void said.push(line);
+    await expect(keptWords(cap('?mode=live&level=high&budget=card&look=all'), { look: 'all' }, stop)).resolves.toBeUndefined();
+    expect(said).toEqual([]);
+    await expect(keptWords(cap('?mode=live&level=high&budget=card'), { look: 'all' }, stop)).rejects.toThrow('did not keep its word');
+    expect(said).toEqual(['closed', wordNotKept(['look=all'])]);
+    expect(wordNotKept(['look=all'])).toMatch(/^STOPPED: the page did not keep its word: look=all\. .*VITE_CTB_REVIEW=1.*Nothing was read\.$/);
+  });
 });

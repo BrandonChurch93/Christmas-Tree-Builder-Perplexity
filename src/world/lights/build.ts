@@ -1208,8 +1208,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const lamped = third && lookOn('lamp');
   const LP = lookSettings.lights.lampTrial;
   const pointed = third && (lamped || byAmount.share > 0);
-  // The tree's light (the look word `lit`, lookSettings.lights.litTrial): the lamp's dimming by its depth has the trial's own numbers. Where no place reads a lamp (Low) the lamp's own stand.
-  const lampDim = lookOn('lit') ? lookSettings.lights.litTrial.dim : LP.dim;
+  // The lamp's dimming by its depth is the lamp's own at every look: the look word `lit` had numbers of its own here and they made the lamps' burnt middles broader (lookSettings.lights.litTrial).
+  const lampDim = LP.dim;
   // The far lamp's own size past 600 bulbs (the look word `fuller`, lookSettings.lights.fullerTrial): from the lamp's own at 600 bulbs to the trial's at 800 and over. Up to 600, and without the word, the lamp's own.
   const lampSwell = lamped && lookOn('fuller') ? LP.swell + (lookSettings.lights.fullerTrial.swell - LP.swell) * fullerShare(tree.heightFt, count) : LP.swell;
   const farDefines: Record<string, number> = { ...(pointed ? { POINTED: 1 } : {}), ...(lamped ? { LAMP: 1 } : {}) };
