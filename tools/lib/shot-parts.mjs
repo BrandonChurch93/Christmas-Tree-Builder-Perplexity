@@ -52,14 +52,15 @@ export function wanted({ revision, tier, format, look = null, lead = null }) {
 /**
  * Does a frame stand whole on the disk? Its record is written after its picture, so a record is the mark that the
  * picture was finished; the picture must be there with the bytes the record says, and the record must be of this
- * frame, held for as many frames, and of this build, tier, format and look. Says why where it does not.
+ * frame and of this build, tier, format and look. Says why where it does not. How long the picture was held for
+ * when it was drawn is no part of it (decision (748), point 4): a picture of frame f is frame f whatever it was
+ * held for, so a frame drawn at one in four is not drawn again at one in two.
  */
-export function standsWhole(record, bytes, { frame, stands }, want) {
+export function standsWhole(record, bytes, { frame }, want) {
   if (!record) return { whole: false, why: 'no record' };
   if (!(bytes > 0)) return { whole: false, why: 'no picture' };
   if (record.bytes !== bytes) return { whole: false, why: `the picture has ${bytes} bytes, its record says ${record.bytes}` };
   if (record.frame !== frame) return { whole: false, why: `the record is of frame ${record.frame}` };
-  if (record.stands !== stands) return { whole: false, why: `held for ${record.stands}, asked for ${stands}` };
   for (const k of ['revision', 'tier', 'format', 'look', 'lead']) {
     if ((record[k] ?? null) !== (want[k] ?? null)) return { whole: false, why: `another ${k}: ${record[k] ?? 'none'}, this run ${want[k] ?? 'none'}` };
   }
@@ -71,17 +72,35 @@ export function standsWhole(record, bytes, { frame, stands }, want) {
  * cap, one frame is one hold). After it, only if the hold's seconds so far and the dearest frame of this hold
  * together stay inside the cap.
  */
-export function fitsHold({ drawn, elapsed, dearest, cap }) {
+export function fitsHold({ drawn, elapsed, dearest, cap, known = 0 }) {
   if (drawn === 0) return true;
-  return elapsed + dearest <= cap;
+  return elapsed + Math.max(dearest, known) <= cap;
+}
+
+/**
+ * What a frame is known to cost before it is drawn: the seconds of the nearest frames that stand, one below and one
+ * above, no farther than `reach` frames, the dearer of the two; 0 where none stands so near. `secondsOf` gives a
+ * standing frame's seconds, or null. So a hold does not begin a dear frame at the end of a row of cheap ones, where
+ * the pass before this one drew its neighbours (decision (748), point 4: no taking over the cap).
+ */
+export function nearCost(frame, secondsOf, reach = 8) {
+  let cost = 0;
+  for (const way of [-1, 1]) {
+    for (let k = 1; k <= reach; k += 1) {
+      const sec = secondsOf(frame + way * k);
+      if (sec !== null && sec !== undefined) { cost = Math.max(cost, sec); break; }
+    }
+  }
+  return cost;
 }
 
 /**
  * One hold: draws the frames in order while each fits. `now` gives seconds; `draw` draws one frame and resolves
  * when it stands whole on the disk. The hold's clock runs from `began` (the moment the lock was taken), so the
- * opening of the page is inside the cap. Returns what was drawn, what is left, and the hold's seconds.
+ * opening of the page is inside the cap. `costOf` says what a frame is known to cost before it is drawn (nearCost;
+ * 0 where nothing is known). Returns what was drawn, what is left, and the hold's seconds.
  */
-export async function runHold({ frames, cap, now, began = now(), draw, factOf = null, lead = null, rule = {} }) {
+export async function runHold({ frames, cap, now, began = now(), draw, factOf = null, lead = null, rule = {}, costOf = null }) {
   const drawn = [];
   const leads = [];
   let dearest = 0;
@@ -92,7 +111,8 @@ export async function runHold({ frames, cap, now, began = now(), draw, factOf = 
     const step = factOf && lead ? leadFor(page, factOf(frames[i]), rule) : { lead: null, page: null };
     // A lead-in can only make the far light in a page where its strands do not stand yet: else the next hold's.
     if (step.lead !== null && step.again && drawn.length > 0) break;
-    if (!fitsHold({ drawn: drawn.length, elapsed: now() - began, dearest: step.lead !== null ? 2 * dearest : dearest, cap })) break;
+    const known = costOf ? costOf(frames[i]) : 0;
+    if (!fitsHold({ drawn: drawn.length, elapsed: now() - began, dearest: step.lead !== null ? 2 * dearest : dearest, cap, known: step.lead !== null ? 2 * known : known })) break;
     if (step.lead !== null) {
       const t = now();
       await lead(step.lead, frames[i]);
@@ -112,21 +132,43 @@ export async function runHold({ frames, cap, now, began = now(), draw, factOf = 
 
 /**
  * The shot as its drawn frames cover it: for each frame of the film in the shot, the drawn frame whose picture
- * stands there; and the frames no picture stands for. `records` are those of the frames that stand whole.
+ * stands there; and the frames no picture stands for. `records` are those of the frames that stand whole. A picture
+ * is held until the next frame that stands and no longer than `hold` frames of the film, itself counted (1: every
+ * frame is its own picture); a frame farther than that from the picture before it is missing. What a record says
+ * it was held for when drawn is not read. `held`: the frames that show the picture of a frame before them.
  */
-export function coverage(shot, records) {
-  const by = new Map(records.map((r) => [r.frame, r]));
+export function coverage(shot, records, hold = 1) {
+  const stand = new Set(records.map((r) => r.frame));
   const pictures = [];
   const missing = [];
-  let f = shot.from;
-  while (f <= shot.to) {
-    const r = by.get(f);
-    if (!r) { missing.push(f); f += 1; continue; }
-    const n = Math.max(1, Math.min(r.stands, shot.to - f + 1));
-    for (let k = 0; k < n; k += 1) pictures.push({ frame: f + k, picture: f });
-    f += n;
+  let last = null;
+  for (let f = shot.from; f <= shot.to; f += 1) {
+    if (stand.has(f)) last = f;
+    if (last !== null && f - last < hold) pictures.push({ frame: f, picture: last });
+    else missing.push(f);
   }
-  return { whole: missing.length === 0, pictures, missing };
+  const held = pictures.filter((p) => p.picture !== p.frame).map((p) => p.frame);
+  return { whole: missing.length === 0, pictures, missing, held };
+}
+
+/**
+ * The held frames of a shot as its record tells them (tools/shot-part.mjs --join and tools/animatic.mjs write it):
+ * the frames of the film in it less the pictures drawn for it. null where the record does not tell.
+ */
+export function heldOf(record) {
+  if (!record || !Number.isInteger(record.from) || !Number.isInteger(record.to)) return null;
+  if (Number.isInteger(record.held)) return record.held;
+  const drawn = Number.isInteger(record.drawn) ? record.drawn : Array.isArray(record.frames) ? record.frames.length : null;
+  return drawn === null ? null : Math.max(0, record.to - record.from + 1 - drawn);
+}
+
+/** The film's line on its held frames: which shots hold how many, or that every frame is its own picture. */
+export function heldLine(shots) {
+  const unknown = shots.filter((s) => s.held === null).map((s) => s.shot);
+  const some = shots.filter((s) => s.held > 0);
+  const total = some.reduce((n, s) => n + s.held, 0);
+  const said = some.length ? `${total} frames HELD (${some.map((s) => `${s.shot} ${s.held}`).join(', ')}): a stepped film, not the whole one` : 'every frame its own picture';
+  return unknown.length ? `${said}; not told for ${unknown.join(', ')}` : said;
 }
 
 /** The frames of a list as runs, for a line a person reads: "840-848, 852". */

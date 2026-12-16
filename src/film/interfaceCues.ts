@@ -33,7 +33,7 @@ export interface InterfaceState {
 }
 
 /** The step each interface shot of the cut opens, by a word of the catalogue's step names (the shot sheet's Interface lines). */
-export const SHOT_STEPS: Readonly<Record<string, string>> = { S05: 'light', S07: 'ornament', S13: 'theme', S14: 'tree' };
+export const SHOT_STEPS: Readonly<Record<string, string>> = { S05: 'light', S07: 'ornament' };
 
 function stepNamed(word: string, steps: readonly unknown[]): string | null {
   for (const s of steps) {

@@ -191,7 +191,7 @@ describe('the picked card\'s ring in the film', () => {
     const want = new Set<number>();
     const named = (word: string): boolean => [config.catalogue.lightColours, config.catalogue.themes, config.catalogue.species].some((list) => list.some((x) => word.toLowerCase().includes(x.name.toLowerCase())));
     for (const shot of timeline.shots) {
-      if (!['S05', 'S07', 'S13', 'S14'].includes(shot.code)) continue;
+      if (!['S05', 'S07'].includes(shot.code)) continue;
       for (const cue of shot.cues) {
         if (!named(cue.do)) continue;
         // A pick less than five frames before the next one is cut short by it; the last frames of a shot end with it.
@@ -275,8 +275,6 @@ describe('the card that is left in the film (row 79)', () => {
     const five = (frame: number, id: string): string[] => [0, 1, 2, 3, 4].map((i) => `${frame + i} ${id}`);
     expect(got).toEqual({
       S05: [...five(435, 'warm'), ...five(450, 'cool'), ...five(465, 'multi')],
-      S13: [...five(1230, 'classic'), ...five(1260, 'white'), ...five(1290, 'rustic')],
-      S14: [...five(1350, 'fraser'), ...five(1380, 'noble'), ...five(1410, 'spruce')],
     });
   });
 

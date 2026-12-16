@@ -53,6 +53,14 @@ export interface FrameSource {
   /** Put the whole world, camera included, at this time in seconds. Must be a pure function of time. */
   setTime(seconds: number): void;
   /**
+   * Through the samples of one frame whose shutter is open, the one time the strand's own motions (twinkle, chase,
+   * fade) stand at: the frame's middle; null lets them follow `setTime` again. The lead's decision (845) of Dec 16,
+   * point 4: a strand that moved within the shutter had its far light made again sample after sample, and a bulb's
+   * level moves by a hair in one shutter. The camera's move, the lens and all else follow every sample as before.
+   * The live page draws with the shutter shut and is not told. A scene that leaves it out moves all with the time.
+   */
+  holdLights?(seconds: number | null): void;
+  /**
    * Lens opening radius in metres (0 is a pinhole), the distance in sharp focus in metres, and, where the scene moves
    * the lens's picture in the frame, the shift (src/core/shift.ts). Left out, the picture is not moved.
    */
@@ -599,6 +607,8 @@ export class Renderer {
     const stats: FrameStats = { width, height, samples: n, drawCalls: 0, trianglesDrawn: 0 };
     const cam = this.cam;
 
+    const held = req.shutter > 0 && n > 1;
+    if (held) src.holdLights?.(req.time + req.shutter / 2);
     for (let i = 0; i < n; i++) {
       sampleShare.value = i / n;
       src.setTime(req.time + req.shutter * shutterSample(i, n));
@@ -655,6 +665,7 @@ export class Renderer {
         this.blit(this.accumMat, summed);
       }
     }
+    if (held) src.holdLights?.(null);
 
     // The glow: down six halvings, then back up. With the real strand on it is the halo of the bright things alone
     // (lookSettings.halo): the first halving keeps only what is truly bright, and each level on the way back up

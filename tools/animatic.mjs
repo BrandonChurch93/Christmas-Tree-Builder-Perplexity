@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run animatic -- [--from 0] [--to 59] [--tier look] [--format preview] [--look all] [--every 1] [--keep] [--loop [--theme scandi]]
+// npm run animatic -- [--from 0] [--to 59] [--tier look] [--format preview] [--look all] [--every 1] [--keep] [--fps 60] [--loop [--theme scandi]]
 // The film as a silent animatic: each frame asked from the frame interface of the blockout, one by one, saved as a
 // picture and joined into one file with no sound track (kit/05-ARCHITECTURE.md, Capture). Nothing here runs on a
 // clock: frame N is frame N whenever it is asked, so a range drawn today joins a range drawn tomorrow.
@@ -11,6 +11,11 @@
 //                  before a still camera, to out/work/animatic/loop-<from>-<to>.mp4; the range is in loop frames
 //   --look all     the look switches the page is opened with (fraser, a comma list, or all): the real units in place
 //                  of the stand-ins; the file then lies in out/work/animatic-look-<look>/ (tools/lib/film-look.mjs)
+//   --fps 60       the film at twice its grid of 30 (decision (772), point 3): the page is opened with fps=60, the
+//                  frames run from 0 to 4079 (frame n falls in the grid's frame floor(n / 2)), and the file is named
+//                  animatic-fps60-<from>-<to>.mp4 so that it never lies in the place of a file of the grid's rate.
+//                  --shutter 360 beside it, for a proof: the shutter angle at that rate (the page's word shutter).
+//                  Not with --loop. Without --fps nothing changes.
 // Writes out/work/animatic/animatic-<from>-<to>.mp4 and a record beside it.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,7 +28,22 @@ const arg = (name, fallback) => {
   return i > 0 ? process.argv[i + 1] : fallback;
 };
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
-const { fps, frames: total } = config.film;
+const { fps, frames: gridFrames } = config.film;
+// --fps: a whole multiple of the grid's rate from 2 up (60 on the grid of 30); the grid's own rate, or none, is the film as it was.
+const askedFps = arg('fps', null);
+const askedShutter = arg('shutter', null);
+const step = askedFps === null ? 1 : Number(askedFps) / fps;
+if (!(Number.isInteger(step) && step >= 1) || (step > 1 && process.argv.includes('--loop'))) {
+  console.error(`animatic: --fps is a whole multiple of the film's ${fps} (${fps * 2} for twice the grid), and not for --loop`);
+  process.exit(1);
+}
+if (askedShutter !== null && !(step > 1 && Number(askedShutter) > 0 && Number(askedShutter) <= 360)) {
+  console.error('animatic: --shutter is an angle over 0 and to 360, and only beside --fps');
+  process.exit(1);
+}
+const rateWords = step > 1 ? `&fps=${fps * step}${askedShutter !== null ? `&shutter=${Number(askedShutter)}` : ''}` : '';
+const rateTag = step > 1 ? `-fps${fps * step}${askedShutter !== null ? `-shutter${Number(askedShutter)}` : ''}` : '';
+const total = gridFrames * step;
 const from = Number(arg('from', '0'));
 // The loop's length is the page's to say (the most whole bars of the film inside the card's seconds); it is asked below.
 let last = total - 1;
@@ -53,10 +73,18 @@ const drawn = [];
 const size = config.formats[format];
 const filmShape = Math.abs(size.width / size.height - FILM_WINDOW.width / FILM_WINDOW.height) < 1e-6;
 // The look switches the page is opened with (--look); without it the address is as it was (tools/lib/film-look.mjs).
-const cap = filmShape ? await openFilm({ format, size, query: filmQuery(look) }) : await openCapture({ query: `format=${format}&${filmQuery(look)}` });
+// Without --fps the page is opened by the line it always was opened by; with it the rate's words follow the look's.
+const openPlain = async () => (filmShape ? await openFilm({ format, size, query: filmQuery(look) }) : await openCapture({ query: `format=${format}&${filmQuery(look)}` }));
+const openAtRate = async () => (filmShape ? await openFilm({ format, size, query: `${filmQuery(look)}${rateWords}` }) : await openCapture({ query: `format=${format}&${filmQuery(look)}${rateWords}` }));
+const cap = step > 1 ? await openAtRate() : await openPlain();
 let shownOn = 0;
-let dir, name, framesDir, rate = fps;
+let dir, name, framesDir, rate = fps * step;
 try {
+  // A page that does not know the word would draw the grid's frames under the names of the faster film's: it is asked first.
+  if (step > 1) {
+    const says = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { fps: i.fps, frames: i.frames }; });
+    if (says.fps !== fps * step || says.frames !== total) throw new Error(`the page says ${says.fps} frames a second and ${says.frames} frames, not ${fps * step} and ${total}: this build does not read fps=${fps * step}`);
+  }
   if (isLoop) {
     const loop = await cap.page.evaluate(() => window.__CTB.film().loop);
     if (!loop) throw new Error('the config gives the card no loop: no whole number of bars fits `card.seconds`');
@@ -69,7 +97,7 @@ try {
     throw new Error(`--from and --to are whole frames from 0 to ${last}, the first not after the last`);
   }
   dir = join(root, 'out', 'work', animaticFolder(look));
-  name = `${isLoop ? 'loop' : 'animatic'}-${String(from).padStart(4, '0')}-${String(to).padStart(4, '0')}${every > 1 ? `-every${every}` : ''}`;
+  name = `${isLoop ? 'loop' : 'animatic'}${rateTag}-${String(from).padStart(4, '0')}-${String(to).padStart(4, '0')}${every > 1 ? `-every${every}` : ''}`;
   framesDir = join(dir, `${name}-frames`);
   rmSync(framesDir, { recursive: true, force: true });
   mkdirSync(framesDir, { recursive: true });
