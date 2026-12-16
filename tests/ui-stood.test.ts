@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../src/ui/copy';
 import { DISPLAY_FAMILY, UI_FAMILY } from '../src/ui/fonts';
@@ -453,5 +453,108 @@ describe('the preloader that stands in index.html', () => {
     expect(text('src/ui/loader.ts')).toContain('if (el.dataset.strand === kind && el.firstChild) return;');
     // The page that cannot draw the tree takes the standing preloader away.
     expect(mount).toMatch(/export function showCannotDraw\(doc: Document = document\): void \{\n[^\n]*\n\s+doc\.getElementById\('app'\)\?\.remove\(\);/);
+  });
+});
+
+// THE WAIT BEFORE THE PAGE COMES AGAIN (DECISION (616) 6 and (617) 5, Dec 15). THE TEST ALONE: THE CURE IS NOT BUILT.
+// MEASURED Dec 15 in one browser on one machine: when the interface's style sheet does not come, the script still builds
+// the scene before the page comes again, about 14 s from one coming to the next, and the interface stands undressed
+// for about 2.5 s of them; at the third coming it stands undressed behind the line for good. The cure, in three lines
+// of the page (DECISION (619) 3, on this local branch alone): where the first lines keep a count and will load the page
+// again they set one mark on the window; where they tell the line they set another, at once, for the note that bears
+// the line may not be in the page yet when the script starts; and the script, at the first line of its start, builds
+// nothing where either stands. Not pushed, not riding: the lead rules on the cure.
+describe('the page that will come again builds nothing meanwhile', () => {
+  const mark = (page: { win: object }): unknown => (page.win as { __ctbAgain?: unknown }).__ctbAgain;
+  const told = (page: { win: object }): unknown => (page.win as { __ctbTold?: unknown }).__ctbTold;
+
+  it('sets one mark on the window where it will load again and another where it tells the line, and nowhere else', () => {
+    for (const failed of [SCRIPT, SHEET]) {
+      const store = tabStore();
+      // The first loading and the second: a count is kept, the page will come again, the mark stands at once.
+      for (const nth of [1, 2]) {
+        const page = run('', 1440, 900, undefined, store);
+        expect(mark(page)).toBeUndefined();
+        page.heard.error!({ target: failed });
+        expect([page.timers.map((t) => t.ms), store.kept.get('ctb-again'), mark(page), told(page)]).toEqual([[2000], String(nth), true, undefined]);
+      }
+      // The third loading: the count is spent, the line stands, the page will not come again. The line's mark alone.
+      const spent = run('', 1440, 900, undefined, store);
+      spent.heard.error!({ target: failed });
+      expect([spent.timers.length, spent.note.textContent, mark(spent), told(spent)]).toEqual([0, LINE, undefined, true]);
+      // The same with the note not in the page yet, as it is when the head kept the failure: the line waits for the
+      // page to be read whole, its mark does not.
+      const ahead = run('', 1440, 900, undefined, store, false, [failed]);
+      expect([ahead.timers.length, ahead.note.textContent, mark(ahead), told(ahead)]).toEqual([0, '', undefined, true]);
+    }
+    // The failure kept in the head: the mark stands when the first lines end, so before the script starts.
+    const early = run('', 1440, 900, undefined, tabStore(), true, [SHEET]);
+    expect([early.timers.map((t) => t.ms), mark(early), told(early)]).toEqual([[2000], true, undefined]);
+    // Where the count cannot be kept the page does not come again: the line and its mark.
+    const shut = run('', 1440, 900);
+    shut.heard.error!({ target: SHEET });
+    expect([shut.timers.length, shut.note.textContent, mark(shut), told(shut)]).toEqual([0, LINE, undefined, true]);
+    // A good page, and a page where only a face, a face's sheet or a picture fails: no mark.
+    const good = run('', 1440, 900, undefined, tabStore());
+    good.heard.error!({ target: { tagName: 'LINK', rel: 'stylesheet', href: 'https://tree.example/fonts/fonts.css' } });
+    good.heard.error!({ target: { tagName: 'LINK', rel: 'preload', href: 'https://tree.example/fonts/Boska-300.woff2' } });
+    good.heard.error!({ target: { tagName: 'IMG', src: 'https://tree.example/assets/tiles/ball-glitter-red.78c62a1e.webp' } });
+    expect([good.timers.length, good.note.textContent, mark(good), told(good)]).toEqual([0, '', undefined, undefined]);
+    // An error thrown inside a script that came: the preloader goes as before, no loading again, no mark.
+    good.heard.error!({ target: good.win });
+    expect([good.timers.length, mark(good), told(good)]).toEqual([0, undefined, undefined]);
+  });
+
+  it('is read by the script, both marks, at the first line of its start, before anything is reached or built', () => {
+    const main = text('src/main.ts');
+    const start = main.slice(main.indexOf('\nfunction start(): void {'));
+    expect(start.startsWith('\nfunction start(): void {')).toBe(true);
+    const at = start.indexOf('__ctbAgain');
+    expect(at).toBeGreaterThan(-1);
+    // Nothing of the page is reached and nothing is built above it.
+    for (const word of ['standingRun(', 'loadConfig(', 'document.', 'requestAnimationFrame(', 'new ', 'create']) {
+      expect(start.indexOf(word)).toBeGreaterThan(at);
+    }
+    // And the same statement leaves the start.
+    expect(/^[^\n;]*__ctbAgain[^\n;]*__ctbTold[^\n;]*\breturn;/m.test(start)).toBe(true);
+    // The script is started in two places, both through start: the study scene's and the page's own.
+    expect(main.match(/\bstart\(\);/g)?.length).toBe(2);
+  });
+});
+
+// A SHEET THAT FAILS AFTER THE INTERFACE IS MOUNTED is not heard: the first lines leave a mounted page alone (DECISION
+// (617) 4 (c) and (619) 5, Dec 15). Held not to arise for the page as built, REASONED: the build holds one style sheet
+// of the page's own, named in the head, and a sheet named in the head holds the first lines and the script back until
+// it has come or failed. This test holds the source's side of that; the built page's side was READ once (Dec 15, the
+// review build of join 2439469: one sheet in its assets, named in the head) and no test builds the page.
+describe('the page has one style sheet of its own, and the build names it in the head', () => {
+  const files = (readdirSync(new URL('../src', import.meta.url), { recursive: true }) as string[])
+    .map((f) => f.split('\\').join('/'))
+    .filter((f) => /\.(ts|tsx|js|mjs)$/.test(f));
+
+  it('is asked for in one place, by a file the script takes in from its first line', () => {
+    const asking = files.filter((f) => /^\s*import\s+(?:[^'"\n]*\sfrom\s+)?['"][^'"\n]*\.css['"]/m.test(text(`src/${f}`)));
+    expect(asking).toEqual(['ui/mount.ts']);
+    expect(text('src/main.ts')).toMatch(/^import \{[^}]*\} from '\.\/ui\/mount';$/m);
+    // No sheet is asked for by the script while it runs: it makes no link. A style written in place, as the probe's
+    // page has (src/app/probe.ts), asks for nothing and cannot fail to come.
+    for (const f of files) {
+      const src = text(`src/${f}`);
+      expect([f, /createElement\(\s*['"]link['"]/.test(src), /rel\s*=\s*['"]stylesheet['"]/.test(src)]).toEqual([f, false, false]);
+    }
+  });
+
+  it('comes with no part of the script that is asked for later', () => {
+    // What the script asks for after its start: the study scene alone. Nothing under it asks for a sheet (above: one
+    // place in the whole source), so the build makes no second sheet that could fail once the interface stands.
+    const later = files.flatMap((f) => [...text(`src/${f}`).matchAll(/(?<!typeof |as |: |<)\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)].map((m) => `${f}: ${m[1]}`));
+    expect(later).toEqual(['main.ts: ./world/study/scene']);
+  });
+
+  it('is the only sheet the page names beside the faces\' own, which is passed by', () => {
+    const sheets = [...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/g)].map((m) => /href="([^"]*)"/.exec(m[0])?.[1]);
+    expect(sheets).toEqual(['./fonts/fonts.css']);
+    // And that one stands in the head, above the first lines.
+    expect(html.indexOf('./fonts/fonts.css')).toBeLessThan(html.indexOf('</head>'));
   });
 });

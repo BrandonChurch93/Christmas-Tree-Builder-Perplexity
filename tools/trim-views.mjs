@@ -31,6 +31,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCapture, savePng, root } from './lib/browser.mjs';
 import { staleDist } from './look-views.mjs';
+import { keptWords } from './ui-review-lib.mjs';
 
 // Where a live reading begins. What the page draws behind its loader is not in it, so its heaviest frame is the
 // heaviest of the page at rest and not the heaviest the page ever draws.
@@ -160,6 +161,9 @@ if (process.argv.includes('--live')) {
   } finally {
     delete chromium.launch;
   }
+  // The live page is opened by a look word: a release build closes it, and the tool stops with one line
+  // (./ui-review-lib.mjs).
+  await keptWords(live, { look: null });
   let code = 0;
   try {
     await live.page.waitForFunction(() => !document.getElementById('loader'), null, { timeout: 120000 });

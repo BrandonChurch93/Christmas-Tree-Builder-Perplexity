@@ -1,5 +1,12 @@
 export const WHOLE_WORD: string;
 export const NEEDS_WHOLE: string;
+export function wordsLost(search: string, sayings: Record<string, string | null>): string[];
+export function wordNotKept(lost: string[]): string;
+export function keptWords(
+  cap: { page: { evaluate: (read: () => string) => Promise<string> }; close: () => Promise<void> },
+  sayings: Record<string, string | null>,
+  stop?: (line: string) => void,
+): Promise<void>;
 export function wholeQuery(query?: string): string;
 export const PLAIN_WORD: string;
 export function plainQuery(query?: string): string;

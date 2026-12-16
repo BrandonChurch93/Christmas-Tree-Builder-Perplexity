@@ -1208,6 +1208,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const lamped = third && lookOn('lamp');
   const LP = lookSettings.lights.lampTrial;
   const pointed = third && (lamped || byAmount.share > 0);
+  // The tree's light (the look word `lit`, lookSettings.lights.litTrial): the lamp's dimming by its depth has the trial's own numbers. Where no place reads a lamp (Low) the lamp's own stand.
+  const lampDim = lookOn('lit') ? lookSettings.lights.litTrial.dim : LP.dim;
   // The far lamp's own size past 600 bulbs (the look word `fuller`, lookSettings.lights.fullerTrial): from the lamp's own at 600 bulbs to the trial's at 800 and over. Up to 600, and without the word, the lamp's own.
   const lampSwell = lamped && lookOn('fuller') ? LP.swell + (lookSettings.lights.fullerTrial.swell - LP.swell) * fullerShare(tree.heightFt, count) : LP.swell;
   const farDefines: Record<string, number> = { ...(pointed ? { POINTED: 1 } : {}), ...(lamped ? { LAMP: 1 } : {}) };
@@ -1269,7 +1271,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     glassMaterial.uniforms.uFoot = { value: new THREE.Vector2(T.near.foot[0], T.near.foot[1]) };
     glassMaterial.uniforms.uSkirt = { value: new THREE.Vector3(T.skirt[0], T.skirt[1], T.skirt[2]) };
     if (pointed) glassMaterial.uniforms.uPoint = lamped ? { value: new THREE.Vector3(LP.point[0], LP.point[1], LP.point[2]) } : { value: new THREE.Vector3(byAmount.point[0], byAmount.point[1], byAmount.point[2]) };
-    if (lamped) glassMaterial.uniforms.uDim = { value: new THREE.Vector3(LP.dim[0], LP.dim[1], LP.dim[2]) };
+    if (lamped) glassMaterial.uniforms.uDim = { value: new THREE.Vector3(lampDim[0], lampDim[1], lampDim[2]) };
     glassMaterial.uniforms.uSkirtPale = { value: new THREE.Vector2(T.skirtPale[0], T.skirtPale[1]) };
   }
   const mesh = new THREE.InstancedMesh(glass, glassMaterial, Math.max(1, count));
@@ -1448,7 +1450,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       (u.uPeak!.value as THREE.Vector3).fromArray(whole ? LP.peak : T.peak);
       (u.uPoint!.value as THREE.Vector3).fromArray(whole ? LP.point : byAmount.share > 0 ? byAmount.point : none);
       // Past both ends of the crown's reach no lamp is dimmed: the share stays 1.
-      (u.uDim!.value as THREE.Vector3).fromArray(whole || (phoned && PH.dim) ? LP.dim : LAMP_UNDIMMED);
+      (u.uDim!.value as THREE.Vector3).fromArray(whole ? lampDim : phoned && PH.dim ? LP.dim : LAMP_UNDIMMED);
     };
     // The fir's middle and the lens, for the pixels a metre takes there; the picture's size as the strand's own teller reads it.
     const firAt = new THREE.Vector3();

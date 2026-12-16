@@ -7,6 +7,9 @@ Sizes for every material: the 1024 set is the full set (the film and High), the 
 and Low). A 2048 set is not shipped; the same command with `--sizes 2048` makes it. One file of 2048 is shipped:
 the boards' colour, read at High alone in the place of its 1024 file (the boards' section says why).
 
+The rug is no fetched material: its one file is drawn by rule in this repo, by a script of its own, in three sizes
+(the last section).
+
 ## The chimney breast's stone
 
 ### Files
@@ -152,3 +155,70 @@ board width (0.13 m, read off the approved picture), its own brown and its own s
 each board is cut from the middle 0.688 of one of the material's own planks at the material's own scale, so its
 grain is not stretched and no seam of the material shows. Its own board ends are kept. Beside the approved picture
 at the corner lens the boards read as sawn wood in a laid floor, where the rule's read as drawn stripes.
+
+## The rug
+
+### Files
+
+| File | Pixels | Bytes | What it holds |
+| --- | --- | --- | --- |
+| public/assets/rooms/living-rug-colour-2048.webp | 2048 by 1290 | 834,200 | the rug's colour, knot by knot, sRGB; the rug's length along the picture's width; read at High, and so in the film (sha256 779def2137ddc475d068fef82362ef8476e00c6f47f6656d79ea0482eea0c7c8) |
+| public/assets/rooms/living-rug-colour-1024.webp | 1024 by 645 | 245,498 | as above; read at Medium, and until the scene tells a level (sha256 e5bdc2d8d7fb23e3543de393e7033a4adf8996ef9bfb763d0c8c50f952c6e38e) |
+| public/assets/rooms/living-rug-colour-512.webp | 512 by 323 | 69,478 | as above; read at Low (sha256 16b79cdb6939082481dc2926a981b6b0bfac3d85b7950187ccd6975939654144) |
+
+The rug has no form file: its pile's light and dark, the locks and the tufts, are drawn into the colour. Which
+size is read at which level is roomSettings.living.rug.file (src/world/rooms/roomSettings.ts). Where a file does
+not come the room draws the rug by rule, as it did before the file.
+
+### Tool and version
+
+pipeline/rooms/rug_chart.py, run by Python 3.14.8 with Pillow 13.0.0 and NumPy 2.5.5.
+
+### Inputs
+
+None. No picture, scan or outside file goes in. Every figure is a rule in the script and every chance number
+comes from one seed (1216; the band's dark blue takes its wool lots from 1218). The approved view S1e was looked
+at for the rug's kind, colours and scale; none of its dots is in the files.
+
+### Command
+
+    python3 -B pipeline/rooms/rug_chart.py --out public/assets/rooms
+
+It printed the three files with their sizes and bytes as in the table; the mean in linear light, whole 0.1976
+0.1302 0.1052, the field 0.187 0.1077 0.0679, the bands 0.208 0.152 0.1413; and the share of each of the 15
+yarns. Run again on 2026-12-16 on the same machine it made the same three files, byte for byte. Not tried: another
+machine, another version of Pillow or NumPy. `--flat some/folder` writes the three sizes as PNG beside, for
+looking at; those are not kept.
+
+The files are WebP at quality 88, as the other colours. How far each leaves the drawn picture was not measured.
+No file compressed for the graphics card is made yet.
+
+### What is drawn
+
+The rug is 2.54 by 1.60 m (the plan's box). A knot is 4 mm a side, so the chart is 635 knots by 400; the 2048
+file holds about 3.2 pixels a knot. From the edge inward: an edge line, a narrow pale guard with a chain of small
+lozenges, the broad band (a pale plum ground with a dark blue vine, rosettes, buds, leaves and dashes), an inner
+guard of two pale toothed stripes about a rust stripe, and the field (brick red with darker red brown in stepped
+patches, a lattice of small figures, a gold corner piece in each corner, a stepped medallion with two pendants).
+The pile: each knot its own depth of dye, the wool's lots in bands across the rug, tufts and locks of two or
+three knots with a lit crown and a dark gap, yarns meeting in a ragged soft edge, wear toward the foundation. The
+head of the script says each rule.
+
+### Takes
+
+Four drawings of the form were made on Dec 15, 2026; the fourth is kept (Decision (651) 4 (d): the chart, the two
+yarns of the band and the eased locks). Then the levels: the band's ground was fitted under the room's baked
+light at the hero lens, with the approved's mottle smoothed by two dots, from 0.24 0.19 0.225 to 0.26 0.19 0.178
+in linear light (Decision (662) 3 (a)). The band's figure was drawn once lifted 1.8 times, read as blue lines and
+was thrown out; it stays 0.038 0.036 0.072.
+
+Not fitted: the field's grounds and the guards. On Dec 16, 2026 the field was read and left: its place at the
+hero lens stands where the bake's armchair shades the window's light (the bake held the chair as a closed box
+1.2 m square until the bake b23), and two ways of reading it asked for opposite changes (the numbers are in the rooms builder's mail
+of that night).
+
+### Why kept
+
+The approved lit picture has a worn hand-knotted rug with a pale band and a red field, seen at a low slant. The
+rug drawn by rule in the room's own shader read speckled knot by knot there, with no soft edge between two yarns.
+The file holds the knots, the locks and the soft edges once, and the graphics card thins it with the distance.

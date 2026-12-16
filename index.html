@@ -109,6 +109,9 @@
           } catch (err) { return false; }
         };
         var tell = function () {
+          // Told to the window at once: the script builds nothing where the line is owed (src/main.ts, start). The
+          // note itself may not be in the page yet when the script starts.
+          window.__ctbTold = true;
           var note = document.getElementById('note');
           if (!note) { addEventListener('DOMContentLoaded', tell); return; }
           // Marked, and told as an alert: a marked note stands in the middle of the window (the style above), a screen
@@ -122,7 +125,8 @@
           var sheet = !!t && t.tagName === 'LINK' && t.rel === 'stylesheet' && String(t.href).indexOf('/fonts/') < 0;
           if ((t && t.tagName !== 'SCRIPT' && !sheet) || again || mounted()) return;
           if (t) {
-            if (kept()) { again = true; setTimeout(function () { location.reload(); }, 2000); return; }
+            // The page will come again: marked on the window, so the script builds nothing meanwhile (src/main.ts, start).
+            if (kept()) { again = true; window.__ctbAgain = true; setTimeout(function () { location.reload(); }, 2000); return; }
             tell();
             if (sheet) return;
           }

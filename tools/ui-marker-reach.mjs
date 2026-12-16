@@ -21,6 +21,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { root } from './lib/load-ts.mjs';
 import { distRevision, serveDist } from './lib/browser.mjs';
+import { keptWords } from './ui-review-lib.mjs';
 import { sizesOf } from './ui-pass-route.mjs';
 
 const args = process.argv.slice(2);
@@ -120,6 +121,9 @@ async function readSize(size) {
   try {
     await page.goto(`${site.url}?mode=live&level=${size.level}&look=plain`, { waitUntil: 'commit', timeout: 170000 });
     await page.waitForFunction(() => !!window.__CTB && !document.querySelector('#app > #loader') && document.getElementById('app')?.dataset.state !== 'loading', null, { timeout: 170000, polling: 500 });
+    // The live page is opened by a look word: a release build closes it, and the tool stops with one line
+    // (./ui-review-lib.mjs).
+    await keptWords({ page, close: () => context.close() }, { look: null });
     const rail = page.locator('#rail').getByRole('button', { name: stepName, exact: true });
     await rail.first().evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
     const rb = await rail.first().boundingBox();

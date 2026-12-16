@@ -2,7 +2,7 @@
 // the word all by decision (635), point 6 (b); off with no word. Held here: with the word off the rule is the
 // settings' cardBelowPx for every shoot; with it the fir's thin needles begin at a needle 1.9 screen dots wide and a
 // room's greens keep the rule as it stands; and by the count of tools/look-makes.mjs the fir moves at the first view
-// of 2160 rows (570 shoots) and of 1,800 rows (192), and nowhere else of the views counted.
+// of 2160 rows (570 shoots) and of 1,800 rows (285), and nowhere else of the views counted.
 import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
@@ -73,7 +73,9 @@ describe('the first view\'s patch stands behind the word thinfrom', () => {
     for (const v of [between!, nearest!]) expect(v.without.firMoved).toEqual({ shoots: 0 });
     for (const v of [first!, between!, nearest!]) expect(v.without.greensMoved).toEqual({ shoots: 0 });
     const laptop = count('--window', '1440x900', '--ratio', '2');
-    expect(laptop[0]!.without.firMoved).toEqual({ shoots: 192, 'thin to card': 192 });
+    // The numbers are by the page's own lens for the classic design (decision (654), point 4). The tool had framed
+    // a tree with no dressing, its lens 22 mm farther off: it read 192 at 1,800 rows.
+    expect(laptop[0]!.without.firMoved).toEqual({ shoots: 285, 'thin to card': 285 });
     expect(laptop[0]!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
     for (const v of laptop.slice(1)) expect(v.without.firMoved).toEqual({ shoots: 0 });
     for (const v of laptop) expect(v.without.greensMoved).toEqual({ shoots: 0 });

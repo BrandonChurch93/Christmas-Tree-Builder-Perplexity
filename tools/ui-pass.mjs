@@ -40,7 +40,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from 'node:path';
 import { root, withModules } from './lib/load-ts.mjs';
 import { distRevision, serveDist } from './lib/browser.mjs';
-import { NEEDS_WHOLE, WHOLE_WORD } from './ui-review-lib.mjs';
+import { NEEDS_WHOLE, WHOLE_WORD, wordNotKept, wordsLost } from './ui-review-lib.mjs';
 import { HOLD, PARTS, clockAt, framesOf, judge, passVerdict, planOf, routeFor, sizesOf, stepsMd } from './ui-pass-route.mjs';
 
 const argv = process.argv.slice(2);
@@ -282,6 +282,13 @@ async function openPage(address) {
       listRead = true;
       if ((await page.evaluate(() => document.body.dataset.list ?? null)) !== 'whole') {
         console.error(NEEDS_WHOLE);
+        process.exit(1);
+      }
+      // The page is opened by a look word too: a release build closes it. Such a build holds the release list and
+      // is stopped by the line above; this line stands for a page that kept the list and not the look.
+      const lost = wordsLost(await page.evaluate(() => location.search), { look: null });
+      if (lost.length) {
+        console.error(wordNotKept(lost));
         process.exit(1);
       }
     }

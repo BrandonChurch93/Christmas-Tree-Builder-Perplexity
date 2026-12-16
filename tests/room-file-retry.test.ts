@@ -216,20 +216,23 @@ describe('the living room asks again for a sheet or a file of a material that fa
   };
   const count = (asked: string[], pick: string): number => asked.filter((url) => url.includes(pick)).length;
 
-  it('every file at the first ask: eight asks, no wait set, the word and the baked light as before', async () => {
+  // Nine files: the four sheets, the stone's two, the boards' two and the rug's one (its colour, since the rug is
+  // read from a file).
+  it('every file at the first ask: nine asks, no wait set, the word and the baked light as before', async () => {
     await onPage(async (p) => {
       const room = buildLivingRoom(roomPlan('living'));
       await Promise.resolve();
-      expect(p.asked.length).toBe(8);
-      expect(p.pending()).toBe(8);
-      expect(p.answer('.', 'come')).toBe(8);
+      expect(p.asked.length).toBe(9);
+      expect(p.pending()).toBe(9);
+      expect(p.answer('.', 'come')).toBe(9);
       expect(vi.getTimerCount()).toBe(0);
       await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(room, 'uBaked')).toBe(1);
       expect(uniformOf(room, 'uStoneOn')).toBe(1);
       expect(uniformOf(room, 'uBoardsOn')).toBe(1);
+      expect(uniformOf(room, 'uRugOn')).toBe(1);
       expect(p.pending()).toBe(0);
-      expect(p.asked.length).toBe(8);
+      expect(p.asked.length).toBe(9);
       room.dispose();
     });
   });
@@ -256,7 +259,7 @@ describe('the living room asks again for a sheet or a file of a material that fa
       await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(room, 'uBaked')).toBe(1);
       expect(p.pending()).toBe(0);
-      expect(p.asked.length).toBe(9);
+      expect(p.asked.length).toBe(10);
       expect(vi.getTimerCount()).toBe(0);
       room.dispose();
     });
@@ -305,7 +308,7 @@ describe('the living room asks again for a sheet or a file of a material that fa
       expect(p.pending()).toBe(0);
       await vi.advanceTimersByTimeAsync(10000);
       expect(count(p.asked, 'fire')).toBe(1);
-      expect(p.asked.length).toBe(8);
+      expect(p.asked.length).toBe(9);
       expect(uniformOf(room, 'uBaked')).toBe(0);
     });
   });
@@ -319,6 +322,7 @@ describe('the living room asks again for a sheet or a file of a material that fa
       p.answer('stone-form', 'fail');
       p.answer('boards-colour', 'fail');
       p.answer('boards-form', 'come');
+      p.answer('rug-colour', 'come');
       // The sheets all came, yet ready() waits for the materials too, and two files are still counted.
       expect(await saidAfter(room.ready())).toBe(false);
       expect(p.pending()).toBe(2);
@@ -346,7 +350,7 @@ describe('the living room asks again for a sheet or a file of a material that fa
       expect(vi.getTimerCount()).toBe(0);
       await vi.advanceTimersByTimeAsync(10000);
       expect(count(p.asked, 'boards-colour')).toBe(3);
-      expect(p.asked.length).toBe(8 + 3);
+      expect(p.asked.length).toBe(9 + 3);
       room.dispose();
     });
   });
@@ -358,10 +362,11 @@ describe('the living room asks again for a sheet or a file of a material that fa
       await Promise.resolve();
       p.answer('world/rooms', 'come');
       const high = p.asked.filter((url) => url.startsWith('./assets/rooms/'));
-      expect(high.length).toBe(4);
+      expect(high.length).toBe(5);
       p.answer('stone-form', 'fail');
       p.answer('stone-colour', 'come');
       p.answer('boards', 'come');
+      p.answer('rug', 'come');
       expect(p.pending()).toBe(1);
       expect(vi.getTimerCount()).toBe(1);
       // The level changes while the stone's form waits to be asked again: that turn is dropped, its wait ended,
@@ -371,11 +376,11 @@ describe('the living room asks again for a sheet or a file of a material that fa
       expect(vi.getTimerCount()).toBe(0);
       expect(p.let()).toBe(1);
       const low = p.asked.slice(before);
-      expect(low.length).toBe(4);
+      expect(low.length).toBe(5);
       expect(low.every((url) => url.startsWith('./assets/rooms/') && !high.includes(url))).toBe(true);
-      expect(p.pending()).toBe(4);
+      expect(p.pending()).toBe(5);
       await vi.advanceTimersByTimeAsync(10000);
-      expect(p.asked.length).toBe(before + 4);
+      expect(p.asked.length).toBe(before + 5);
       p.answer('assets/rooms', 'come');
       await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(room, 'uStoneOn')).toBe(1);

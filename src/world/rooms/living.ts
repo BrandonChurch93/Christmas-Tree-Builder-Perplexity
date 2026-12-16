@@ -260,6 +260,9 @@ uniform vec2 uBeamPlank[3];
 uniform vec4 uRugSize, uRugBands, uRugFigure, uRugReach;
 uniform vec3 uRugKin;
 uniform vec3 uRugTassel;
+// The rug's own file: its colour, knot by knot, laid once over the rug's body. uRugOn: 1 when the file is in hand.
+uniform sampler2D uRugColour;
+uniform float uRugOn;
 uniform vec3 uCordBark;
 uniform vec3 uCordEnd;
 uniform vec4 uCord;
@@ -891,6 +894,10 @@ void main() {
     // pink; uRugCream the pale; uRugGold the gold ground; uRugPlum the plum brown.
     vec2 inward = uRugSize.xy - abs(vUv);
     float weave = 0.7 + 0.6 * vnoise(p.xz * 180.0);
+    // Where the rug lies in its file: 0 to 1 along its length and across it, and how far that moves in one
+    // picture point each way, read here before any branch that only some points take.
+    vec2 lies = clamp(vUv / (2.0 * uRugSize.xy) + 0.5, 0.0, 1.0);
+    vec2 liesX = dFdx(vUv) / (2.0 * uRugSize.xy), liesY = dFdy(vUv) / (2.0 * uRugSize.xy);
     if (inward.x < -0.0005) {
       // The fringe past a short end: tassels of uneven length, each a little aslant, the floor seen between them.
       float past = -inward.x;
@@ -909,8 +916,11 @@ void main() {
       float band = step(past, uRugSize.z * (0.45 + 0.45 * vnoise(vec2(at * 0.3, 5.5 + end))));
       if (mix(band, cover, seen) < 0.5) discard;
       albedo = mix(uRugCream, vec3(dot(uRugCream, vec3(0.2126, 0.7152, 0.0722))), uRugTassel.z) * 1.7 * tone * weave;
+    } else if (uRugOn > 0.5) {
+      // The rug from its file (pipeline/rooms/rug_chart.py): the knots' colours with the pile's soft edges in them.
+      albedo = textureGrad(uRugColour, lies, liesX, liesY).rgb;
     } else {
-      // Knots: where a knot is seen the figures stand in its steps.
+      // No file in hand: the rug by rule. Knots: where a knot is seen the figures stand in its steps.
       vec2 knots = clamp(0.5 * uRugSize.w / max(fwidth(vUv), vec2(0.00001)) - 1.0, 0.0, 1.0);
       vec2 k = mix(vUv, (floor(vUv / uRugSize.w) + 0.5) * uRugSize.w, knots);
       vec2 in2 = uRugSize.xy - abs(k);
@@ -2722,8 +2732,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // asked for again; the set in hand, if any, stays drawn.
   interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void>; waits: (() => void)[] }
   interface Maps {
-    name: 'stone' | 'boards';
+    name: 'stone' | 'boards' | 'rug';
     files: number;
+    maps: readonly ('colour' | 'form')[];
     held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
     inHand: number;
     inHandColour: number;
@@ -2733,13 +2744,15 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   }
   const laid: Maps[] = [];
   let quality: RoomQuality | null = null;
-  const material = (name: 'stone' | 'boards', files: number): Maps['held'] => {
+  const material = (name: Maps['name'], files: number, maps: Maps['maps'] = ['colour', 'form']): Maps['held'] => {
     const held = { on: { value: 0 }, size: { value: 0 }, colour: { value: null as THREE.Texture | null }, form: { value: null as THREE.Texture | null } };
-    laid.push({ name, files, held, inHand: 0, inHandColour: 0, failed: 0, failedColour: 0, coming: null });
+    laid.push({ name, files, maps, held, inHand: 0, inHandColour: 0, failed: 0, failedColour: 0, coming: null });
     return held;
   };
   const ask = (m: Maps): Promise<void> => {
-    const size = m.files <= 0 ? 0 : quality === null ? m.files : set.materialSets[quality];
+    // The rug has one file, its colour, in a size of its own for each level (rug.file); until a level is told it
+    // reads the size named there for that.
+    const size = m.files <= 0 ? 0 : m.name === 'rug' ? (quality === null ? m.files : set.rug.file[quality]) : quality === null ? m.files : set.materialSets[quality];
     // The boards' colour alone has a larger file for High (surfaces.boardsMap.colourAtHigh); the form stays the
     // set's, and so does every file of a room that was told no level or another one.
     const colour = size > 0 && m.name === 'boards' && quality === 'high' && set.surfaces.boardsMap.colourAtHigh > 0 ? set.surfaces.boardsMap.colourAtHigh : size;
@@ -2756,10 +2769,10 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     const turn: MapsTurn = { size, colour, dropped: false, done, wait, waits: [] };
     m.coming = turn;
     const state = ((globalThis as { __CTB_ROOM_LIGHT?: { pending: number } }).__CTB_ROOM_LIGHT ??= { pending: 0 });
-    state.pending += 2;
+    state.pending += m.maps.length;
     const loader = new THREE.TextureLoader();
     const got: { colour: THREE.Texture | null; form: THREE.Texture | null } = { colour: null, form: null };
-    let left = 2;
+    let left = m.maps.length;
     const settle = (): void => {
       left -= 1;
       state.pending -= 1;
@@ -2770,14 +2783,14 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
         return;
       }
       m.coming = null;
-      if (got.colour && got.form) {
+      if (m.maps.every((map) => got[map] !== null)) {
         for (const old of [m.held.colour.value, m.held.form.value]) {
           if (!old) continue;
           old.dispose();
           const at = textures.indexOf(old);
           if (at >= 0) textures.splice(at, 1);
         }
-        textures.push(got.colour, got.form);
+        for (const map of m.maps) textures.push(got[map] as THREE.Texture);
         m.held.colour.value = got.colour;
         m.held.form.value = got.form;
         m.held.on.value = 1;
@@ -2792,7 +2805,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
       }
       done();
     };
-    for (const map of ['colour', 'form'] as const) {
+    for (const map of m.maps) {
       // A file that fails is asked for again (askRoomFile); the material is marked failed only when a last ask failed.
       turn.waits.push(askRoomFile<THREE.Texture>((came, failed) => { loader.load(`./assets/rooms/living-${m.name}-${map}-${map === 'colour' ? colour : size}.webp`, came, undefined, failed); }, (t) => {
         if (gone || turn.dropped) {
@@ -2801,8 +2814,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
           return;
         }
         t.colorSpace = map === 'colour' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        t.wrapS = THREE.RepeatWrapping;
-        t.wrapT = THREE.RepeatWrapping;
+        // A material repeats over its surface; the rug's file is laid once and ends at its edge.
+        t.wrapS = m.name === 'rug' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+        t.wrapT = m.name === 'rug' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
         t.minFilter = THREE.LinearMipmapLinearFilter;
         t.magFilter = THREE.LinearFilter;
         t.anisotropy = 8;
@@ -2826,6 +2840,9 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   };
   const stoneMaps = material('stone', set.stone.map.files);
   const boardsMaps = material('boards', set.surfaces.boardsMap.files);
+  // The rug's file. If it does not come after its asks the rug stays drawn by rule, as it was before the file:
+  // one rug, never a hole. A level told later asks for that level's size and the rug in hand stays until it comes.
+  const rugMaps = material('rug', set.rug.file.untold, ['colour']);
   if (typeof document !== 'undefined') {
     mapsWait = Promise.resolve().then(() => {
       mapsBegun = true;
@@ -2867,6 +2884,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     uRugReach: { value: new THREE.Vector4(set.rug.corner[0], set.rug.corner[1], set.rug.breaks, set.rug.accents) },
     uRugKin: { value: v3(set.rug.kin) },
     uRugTassel: { value: new THREE.Vector3(set.rug.tassel[0], set.rug.tassel[1], set.rug.white) },
+    uRugColour: rugMaps.colour, uRugOn: rugMaps.on,
     uCordBark: { value: v3(set.woodStack.bark) },
     uCordEnd: { value: v3(set.woodStack.end) },
     uCord: { value: new THREE.Vector4(set.woodStack.ring, set.woodStack.wander, set.woodStack.crack, set.woodStack.rind) },
