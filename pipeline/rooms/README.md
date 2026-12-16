@@ -26,7 +26,8 @@ The recipe, from the repo's root:
 2. Two bakes, one after the other (Blender 4.5.17 LTS, Cycles, CPU, seed 0, 1024 px, no denoiser; 128 samples up to
    b20, 512 in the trial bake b21, where the last word but one of the command reads 512):
    `blender -b --factory-startup --python pipeline/rooms/bake_room.py -- out/work/rooms/bake/room.json out/work/rooms/bake/real 1024 128 tree,fire,window`
-   and the same with `lamp0,lamp1,lampx`. They write float masters (`master-<layer>.npy`), which are not committed:
+   and the same with `lamp0,lamp1,lampx`. A sixth word, `off` or a number, sets the adaptive sampling (bake b22
+   below). They write float masters (`master-<layer>.npy`), which are not committed:
    the same command makes them again.
 3. `python3 pipeline/rooms/pack_light.py out/work/rooms/bake/room.json out/work/rooms/bake/real public/world/rooms src/world/rooms/livingLight.ts`
    halves each master to 512 px (or keeps it at 1024 px where a fifth word, 1, follows the four: the master's side
@@ -98,6 +99,21 @@ shades what stands by the chair: on sheets packed alike at 512 px the window's l
 to 0.69 and 0.65 in the fire's and the lamps', the right wall to 0.98 in the lamps'; the floor, the ceiling, the
 left wall, the breast and the slab moved by under 1% in the fire's, the tree's and the lamps' layers. The level past the open front (`beyond.level` of the settings) is the left wall's mean by
 its own test and was written anew from these sheets. No surface was refitted to this bake.
+
+Bake b22 is the tree's four layers of b21 baked again (Decision (658) point 5), on a branch of its own: `tree`,
+`tree-room`, `tree-direct` and `tree-room-direct` with adaptive sampling off (the bake's sixth word, `off`), so that
+every texel takes all 512 samples. The five other masters are b21's own, copied, and their three sheets came out of
+the pack byte for byte as before. The four layers took 1993 s of baking (819, 448, 462 and 264 s; in b21 300, 71, 138
+and 42 s), 33 min 14 s by the clock at lowest priority on 4 threads. Measured on the masters, on the left wall's bare
+plaster (a texel's light less the light about it smoothed by 3 texels, over that light, root mean square): the
+tree's layer 4.7 in 100 (b21 8.0, b20 10.3), `tree-room` 6.5 (13.1, 13.8), `tree-direct` 1.3 (5.5, 5.8) and
+`tree-room-direct` 0.35 (2.7, 2.7). The pack's smoothing had taken most of that grain already: in the packed tree
+sheet the same wall reads 0.67 in 100 where b21's read 1.00 (against the light smoothed by 8 texels). The tree's
+sheet is 238736 bytes (263632 before) and the four sheets 884136. At the hero lens with the lamps out, 1600 px wide,
+no pixel moved by more than 2 of 255 between the two packs. With a fixed count the grain falls as the root of the
+count: half of this again would take 2048 samples and about four times the seconds. The left wall's mean in the
+tree's sheet rose by 0.3 to 0.4%, inside its test's 0.5%; `beyond.level` for the tree was written anew from this
+sheet all the same (0.07802, 0.07499, 0.06906).
 
 Three misses stand with plan change E and are named, none of them tuned by itself. The floor in front of the hearth
 is out of its band in three states at the waver's mean (lit 0.1162 on 0.131 to 0.161, bare 0.1109 on 0.1395 to

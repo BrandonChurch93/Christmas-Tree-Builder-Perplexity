@@ -115,7 +115,7 @@ export const roomSettings = {
       ease: 0.6,
       level: {
         fire: [0.02026, 0.01874, 0.01722] as Rgb,
-        tree: [0.07775, 0.07466, 0.06887] as Rgb,
+        tree: [0.07802, 0.07499, 0.06906] as Rgb,
         lamps: [1.92606, 1.45198, 0.96447] as Rgb,
         window: [0.09303, 0.08997, 0.08712] as Rgb,
       },

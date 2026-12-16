@@ -5,13 +5,13 @@ export const LIVING_LIGHT_SIZE = 1024;
 /** Each layer's file and the light a full texel stands for: light = (texel squared) times range. */
 export const LIVING_LIGHT = {
   fire: { file: 'living-light-fire.png', range: 10.646993 },
-  tree: { file: 'living-light-tree.png', range: 1.401724 },
+  tree: { file: 'living-light-tree.png', range: 1.392100 },
   lamps: { file: 'living-light-lamps.png', range: 56.293732 },
   window: { file: 'living-light-window.png', range: 4.928052 },
 } as const;
 /** The tree's light come round the room (its layer as the sheet weighs it, less the light straight from the tree),
  * the mean on each drape's face. Measured by the pack from the bake's direct layer; no sheet holds it. */
 export const LIVING_TREE_ROUND = {
-  'drape 1 face': 0.078365,
-  'drape 2 face': 0.026376,
+  'drape 1 face': 0.078412,
+  'drape 2 face': 0.026543,
 } as const;
