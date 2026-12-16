@@ -10,8 +10,8 @@ import { CANDLE, lightStops, stopOf } from './amount';
 import { bulbArt, strandArt, themeArt } from './art';
 import { baseArt, garlandArt, roomArt, snowArt, speciesArt, topperArt } from './choice-art';
 import { finishArt, ornamentArt } from './ornament-art';
-import { garlandPicture, lookPicture, tileGains, tilePicture, tileRow, tintFilters, waistOf, type Gains, type Tints } from './tiles';
-import { GARLAND_TILES, LOOK_TILES, TILES, TILE_WAISTS, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type LookRow, type TileRow } from './tiles-list';
+import { garlandPicture, lookPicture, rampFilters, sameRamp, tileGains, tilePicture, tileRamp, tileRow, tintFilters, waistOf, RAMP_FIRST, type Gains, type Ramp, type Ramps, type Tints } from './tiles';
+import { GARLAND_TILES, LOOK_TILES, RAMPS, RAMP_GREYS, RAMP_ON, RAMP_RULES, TILES, TILE_WAISTS, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type LookRow, type TileRow } from './tiles-list';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
 
@@ -167,12 +167,16 @@ export function nextLabel(step: string, cat: Catalogue): string {
 
 /** The numbers compiled into the page (src/ui/tiles-list.ts), where the tint is on; null where it is off (TINT_ON). */
 const TINT_TABLE: Tints | null = TINT_ON ? { rows: TINTS, rules: TINT_RULES, over: TINT_OVER, waists: TILE_WAISTS } : null;
+/** The ramp's numbers compiled into the page, where the ramp is on; null where it is off (RAMP_ON), and the step holds nothing of a ramp. */
+const RAMP_TABLE: Ramps | null = RAMP_ON ? { rows: RAMPS, greys: RAMP_GREYS, rules: RAMP_RULES, waists: TILE_WAISTS } : null;
 
 /**
  * The open step's markup. `pictures`: the pictures of the real ornaments that exist (src/ui/tiles-list.ts); with none
  * every tile and swatch of the Ornaments step is its drawn shape alone. `looks`, `garlands`: the pictures of the looks
  * and of the garlands on their tiles. `tints`: the numbers a design's picture is turned to the brush's colour by;
- * null, no picture is turned and the step holds nothing of a tint (the setting TINT_ON, off, gives null).
+ * null, no picture is turned and the step holds nothing of a tint (the setting TINT_ON, off, gives null). `ramps`:
+ * the numbers of the ramp, a trial (src/ui/tiles.ts, THE RAMP); null, the setting RAMP_ON being off, and nothing of
+ * it is in the markup. Where a picture has a ramp it stands before the tint.
  */
 export function stepHtml(
   s: PanelState,
@@ -181,6 +185,7 @@ export function stepHtml(
   looks: readonly LookRow[] = LOOK_TILES,
   garlands: readonly GarlandRow[] = GARLAND_TILES,
   tints: Tints | null = TINT_TABLE,
+  ramps: Ramps | null = RAMP_TABLE,
 ): string {
   const { cat } = ctx;
   const d = s.design;
@@ -242,9 +247,16 @@ export function stepHtml(
       // A design's picture is turned to the brush's colour where its list has the numbers (src/ui/tiles.ts, THE TINT):
       // each tint stands once in the step's markup, and a tile's picture names it.
       const turned: Gains[] = [];
+      const ramped: Ramp[] = [];
       const picture = (n: string): string => {
         const ask = { design: n, finish: fitKind({ ...k, design: n }, cat).finish, colour: k.colour };
         const row = pictures.length ? tileRow(pictures, ask) : null;
+        const ramp = row && ramps ? tileRamp(ramps, row, ask.finish, k.colour, (c) => colourHex(c, cat)) : null;
+        if (row && ramp) {
+          let nth = ramped.findIndex((r) => sameRamp(r, ramp));
+          if (nth < 0) nth = ramped.push(ramp) - 1;
+          return tilePicture(pictures, ask, `tint-${RAMP_FIRST + nth}`, ramps?.waists?.find((w) => w.file === row.file)?.waist ?? 0);
+        }
         const gains = row && tints ? tileGains(tints, row, k.colour, (c) => colourHex(c, cat)) : null;
         if (!gains) return tilePicture(pictures, ask);
         let at = turned.findIndex((g) => g[0] === gains[0] && g[1] === gains[1] && g[2] === gains[2]);
@@ -265,7 +277,7 @@ export function stepHtml(
                 `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: picture(n) })).join(''))}</div>`
               );
             })
-            .join('') + tintFilters(turned),
+            .join('') + tintFilters(turned) + rampFilters(ramped),
           `<div class="grp">${sub(copy.ornaments.finish, k.finish)}<div class="fin" role="group" aria-label="${esc(copy.ornaments.finish)}">${cat.finishes
             .map((n, i) => !stands.includes(n) ? '' : `<button type="button" class="${n === k.finish ? 'on' : ''}" aria-pressed="${n === k.finish}" aria-label="${esc(n)}" title="${esc(n)}" data-a="brush-finish" data-v="${esc(n)}">${tilePicture(pictures, { design: '', finish: n, colour: k.colour })}${finishArt(n, hex) || `<span class="art" style="--c:${hex};--g:${(0.85 - i * 0.09).toFixed(2)}"></span>`}</button>`)
             .join('')}</div></div>` +

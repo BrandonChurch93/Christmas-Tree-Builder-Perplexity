@@ -6,7 +6,7 @@
 // holds back those out of view (loading="lazy"). It is not seen until its file stands whole, and a file that fails
 // is taken away again, so a slow or a broken fetch shows the drawn shape and never an empty tile (src/ui/ui.css,
 // img.pic; `watchPictures` below).
-import type { GarlandRow, LookRow, TileRow, TintRow, TintRule, WaistRow } from './tiles-list';
+import type { GarlandRow, LookRow, RampGrey, RampRow, RampRule, TileRow, TintRow, TintRule, WaistRow } from './tiles-list';
 
 /** Where the files stand, from the page's own address (public/assets/tiles/). */
 export const TILE_FOLDER = './assets/tiles/';
@@ -149,6 +149,97 @@ export function tintFilters(list: readonly Gains[]): string {
   if (!list.length) return '';
   const one = (g: Gains, i: number): string =>
     `<filter id="tint-${i}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="matrix" values="${g[0]} 0 0 0 0 0 ${g[1]} 0 0 0 0 0 ${g[2]} 0 0 0 0 0 1 0"/></filter>`;
+  return `<svg class="tints" width="0" height="0" aria-hidden="true" focusable="false">${list.map(one).join('')}</svg>`;
+}
+
+/**
+ * THE RAMP, a trial beside the tint (src/ui/tiles-list.ts, RAMP_ON, off). The numbers of it: the three colours of
+ * every swatch, the three greys of every design's picture, the rule of each finish for a colour with no swatch,
+ * and the waists the caps are kept by.
+ */
+export interface Ramps {
+  readonly rows: readonly RampRow[];
+  readonly greys: readonly RampGrey[];
+  readonly rules: readonly RampRule[];
+  readonly waists?: readonly WaistRow[];
+}
+
+/** One ramp: the three greys of a picture, of 1, and the colour each is given, in levels of 255. */
+export interface Ramp {
+  readonly at: RampGrey['at'];
+  readonly stops: RampRow['stops'];
+}
+
+/** A ramp's name in the markup is a tint's (TINT_ID); its count starts here, so that no tint of a step bears it. */
+export const RAMP_FIRST = 100;
+/** How many values a channel's table holds: the greys of 0 to 1 in equal steps. */
+export const RAMP_STEPS = 17;
+/** Under the dark stop a grey of 0 keeps this share of the dark's colour; over the light, a grey of 1 goes this share of the way to white. */
+export const RAMP_ENDS = [0.25, 0.75] as const;
+
+/**
+ * The three colours of a finish in a colour: the measured row where the list names the colour; else the finish's
+ * rule from the colour's own number (`hex`), a times the colour and b times white at each stop. Null where neither
+ * is known.
+ */
+export function rampStops(ramps: Ramps, finish: string, colour: string, hex: string): Ramp['stops'] | null {
+  const row = ramps.rows.find((r) => r.finish === finish && r.colour === colour);
+  if (row) return row.stops;
+  const rule = ramps.rules.find((r) => r.finish === finish);
+  const c = channels(hex);
+  if (!rule || !c) return null;
+  const stop = (s: 0 | 1 | 2): [number, number, number] => {
+    const one = (v: number): number => Math.round(Math.min(255, Math.max(0, rule.a[s] * v * 255 + rule.b[s] * 255)));
+    return [one(c[0]), one(c[1]), one(c[2])];
+  };
+  return [stop(0), stop(1), stop(2)];
+}
+
+/**
+ * The ramp a design's picture is given so that it shows the finish and the colour asked, or null where it is left
+ * as drawn: a row that names its colour is that colour's own picture; a picture drawn in the finish and the colour
+ * asked needs nothing; and with no greys for the picture's file, or no colours for what is asked, nothing is known.
+ * A dark picture is ramped as a light one is: none of its own colour is kept.
+ */
+export function tileRamp(ramps: Ramps, row: TileRow, finish: string, colour: string, hexOf: (colour: string) => string): Ramp | null {
+  if (row.colour !== '' || row.design === '' || row.drawn === `${finish}, ${colour}`) return null;
+  const grey = ramps.greys.find((g) => g.file === row.file);
+  const stops = rampStops(ramps, finish, colour, hexOf(colour));
+  if (!grey || !stops || !(grey.at[0] > 0 && grey.at[0] < grey.at[1] && grey.at[1] < grey.at[2] && grey.at[2] < 1)) return null;
+  return { at: grey.at, stops };
+}
+
+/** A ramp's table for one channel (0 red, 1 green, 2 blue): RAMP_STEPS values of 1, to three places, in straight lines between the stops. */
+export function rampTable(ramp: Ramp, channel: 0 | 1 | 2): number[] {
+  const [dark, mid, light] = [ramp.stops[0][channel], ramp.stops[1][channel], ramp.stops[2][channel]];
+  const xs = [0, ramp.at[0], ramp.at[1], ramp.at[2], 1];
+  const ys = [dark * RAMP_ENDS[0], dark, mid, light, light + (255 - light) * RAMP_ENDS[1]];
+  const out: number[] = [];
+  for (let i = 0; i < RAMP_STEPS; i++) {
+    const g = i / (RAMP_STEPS - 1);
+    let k = 0;
+    while (k < 3 && g > xs[k + 1]!) k++;
+    const t = (g - xs[k]!) / (xs[k + 1]! - xs[k]!);
+    out.push(Math.round(((ys[k]! + (ys[k + 1]! - ys[k]!) * t) / 255) * 1000) / 1000);
+  }
+  return out;
+}
+
+/** The same two ramps: the same greys and the same colours. */
+export const sameRamp = (a: Ramp, b: Ramp): boolean => a.at.join() === b.at.join() && a.stops.join() === b.stops.join();
+
+/**
+ * The markup that holds the ramps of a step: one filter for each, named as a tint is and counted from `first`, in a
+ * picture of no size. '' for none. A filter makes the picture grey (0.2126 red, 0.7152 green, 0.0722 blue, on the
+ * picture's own numbers), then gives each grey its colour by the three tables.
+ */
+export function rampFilters(list: readonly Ramp[], first = RAMP_FIRST): string {
+  if (!list.length) return '';
+  const grey = '0.2126 0.7152 0.0722 0 0';
+  const one = (r: Ramp, i: number): string =>
+    `<filter id="tint-${first + i}" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feColorMatrix type="matrix" values="${grey} ${grey} ${grey} 0 0 0 1 0"/><feComponentTransfer>` +
+    (['R', 'G', 'B'] as const).map((n, c) => `<feFunc${n} type="table" tableValues="${rampTable(r, c as 0 | 1 | 2).join(' ')}"/>`).join('') +
+    '</feComponentTransfer></filter>';
   return `<svg class="tints" width="0" height="0" aria-hidden="true" focusable="false">${list.map(one).join('')}</svg>`;
 }
 

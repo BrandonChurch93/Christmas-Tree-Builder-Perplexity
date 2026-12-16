@@ -10,9 +10,9 @@ import { colourHex, defaultOrnament, familyOf } from '../src/app/design';
 import { firstView } from '../src/scenes/themes';
 import type { Ctx } from '../src/ui/actions';
 import { stepHtml, type PanelState } from '../src/ui/steps';
-import { TILE_FILE, TILE_FOLDER, TINT_ID, TINT_LIGHT, TINT_MOST, capUnder, garlandPicture, tileGains, tilePicture, tintFilters, tintOf, waistOf, type Tints } from '../src/ui/tiles';
-import { GARLAND_TILES, LOOK_TILES, TILES, TILE_WAISTS, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type TileRow } from '../src/ui/tiles-list';
-import { checkList, garlandName, hash8, slug, tintBy, tintFit, tintRule } from '../tools/ui-tiles-lib.mjs';
+import { RAMP_ENDS, RAMP_FIRST, RAMP_STEPS, TILE_FILE, TILE_FOLDER, TINT_ID, TINT_LIGHT, TINT_MOST, capUnder, garlandPicture, rampFilters, rampStops, rampTable, sameRamp, tileGains, tilePicture, tileRamp, tintFilters, tintOf, waistOf, type Ramp, type Ramps, type Tints } from '../src/ui/tiles';
+import { GARLAND_TILES, LOOK_TILES, RAMPS, RAMP_GREYS, RAMP_ON, RAMP_RULES, TILES, TILE_WAISTS, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type TileRow } from '../src/ui/tiles-list';
+import { RAMP_AT, RAMP_BAND, checkList, garlandName, hash8, rampFit, rampRule, rampStops as ballStops, slug, tintBy, tintFit, tintRule } from '../tools/ui-tiles-lib.mjs';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -335,5 +335,206 @@ describe('the picture of the real string on the Garland\'s tile', () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+});
+
+// THE RAMP, a trial and off (the lead's decision (721), point 6): the picture made grey, each grey given a colour
+// between three colours of the brush's own swatch.
+describe('the ramp of a design\'s picture, a trial', () => {
+  // Numbers made for the tests: plain enough to be reckoned by hand.
+  const quarters = [0.25, 0.5, 0.75] as const;
+  const redStops = [[40, 8, 8], [120, 24, 24], [200, 104, 104]] as const;
+  const ramps: Ramps = {
+    rows: [{ finish: 'Mirror', colour: 'Red', stops: redStops }],
+    greys: [
+      { file: 'quilted.0a1b2c3d.webp', at: quarters },
+      { file: 'ribbed-mirror.0a1b2c3d.webp', at: quarters },
+      { file: 'matte.0a1b2c3d.webp', at: [0.05, 0.1, 0.5] },
+    ],
+    rules: cat.finishes.map((finish) => ({ finish, a: [0.2, 0.4, 0.6] as const, b: [0, 0.2, 0.4] as const, miss: 0 })),
+  };
+  const rows = [design('Quilted', 'Mirror, Silver'), design('Ribbed', 'Mirror, Silver', 'Mirror'), design('Matte', 'Mirror, Navy')];
+  const imgsOf = (html: string): string[] => [...html.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+
+  it('tells a finish in a colour by its measured row, a colour with no swatch by the finish\'s rule, as the tool does', () => {
+    expect(rampStops(ramps, 'Mirror', 'Red', hexOf('Red'))).toBe(redStops);
+    // #FF8000 by a 0.2, 0.4, 0.6 and b 0, 0.2, 0.4: 51, 25.6, 0; 102 + 51, 51.2 + 51, 51; 153 + 102, 76.8 + 102, 102.
+    expect(rampStops(ramps, 'Mirror', '#FF8000', '#FF8000')).toEqual([[51, 26, 0], [153, 102, 51], [255, 179, 102]]);
+    for (const hex of ['#FF8000', '#0E7C86', '#000000', '#FFFFFF', hexOf('Navy')]) {
+      for (const rule of RAMP_RULES.length ? RAMP_RULES : ramps.rules) {
+        const one: Ramps = { rows: [], greys: [], rules: [rule] };
+        expect(rampStops(one, rule.finish, hex, hex)).toEqual(rampRule(hex, rule.a, rule.b));
+      }
+    }
+    expect(rampStops({ rows: [], greys: [], rules: [] }, 'Mirror', 'Red', hexOf('Red'))).toBeNull();
+    expect(rampStops(ramps, 'Mirror', 'no colour', 'no number')).toBeNull();
+  });
+
+  it('gives a picture its ramp, a dark one as a light one, and leaves a swatch, a colour\'s own row and the drawn look alone', () => {
+    const [quilted, , matte] = rows;
+    expect(tileRamp(ramps, quilted!, 'Mirror', 'Red', hexOf)).toEqual({ at: quarters, stops: redStops });
+    // The dark picture (drawn in Navy) follows: the tint leaves it, the ramp does not.
+    expect(tileGains(made, matte!, 'Red', hexOf)).toBeNull();
+    expect(tileRamp(ramps, matte!, 'Mirror', 'Red', hexOf)).toEqual({ at: [0.05, 0.1, 0.5], stops: redStops });
+    // The drawn finish in the drawn colour needs nothing; the drawn colour in another finish is ramped.
+    expect(tileRamp(ramps, quilted!, 'Mirror', 'Silver', hexOf)).toBeNull();
+    expect(tileRamp(ramps, quilted!, 'Satin', 'Silver', hexOf)).not.toBeNull();
+    expect(tileRamp(ramps, { ...quilted!, design: '' }, 'Mirror', 'Red', hexOf)).toBeNull();
+    expect(tileRamp(ramps, { ...quilted!, colour: 'Red' }, 'Mirror', 'Red', hexOf)).toBeNull();
+    // No greys for the file, no colours for what is asked, or greys that do not rise inside 0 to 1: nothing is known.
+    expect(tileRamp(ramps, { ...quilted!, file: 'other.0a1b2c3d.webp' }, 'Mirror', 'Red', hexOf)).toBeNull();
+    expect(tileRamp({ ...ramps, rules: [] }, quilted!, 'Satin', 'Red', hexOf)).toBeNull();
+    for (const at of [[0, 0.5, 0.75], [0.5, 0.5, 0.75], [0.25, 0.5, 1], [0.6, 0.5, 0.75]] as const) {
+      expect(tileRamp({ ...ramps, greys: [{ file: quilted!.file, at }] }, quilted!, 'Mirror', 'Red', hexOf)).toBeNull();
+    }
+  });
+
+  it('lays a channel\'s table in straight lines through the three stops, a quarter of the dark at 0 and three quarters of the way to white at 1', () => {
+    const ramp: Ramp = { at: quarters, stops: redStops };
+    expect([RAMP_STEPS, RAMP_ENDS, RAMP_FIRST]).toEqual([17, [0.25, 0.75], 100]);
+    const red = rampTable(ramp, 0);
+    const green = rampTable(ramp, 1);
+    expect(red.length).toBe(17);
+    // Red: 10, 40, 120, 200 and 241.25 of 255 at the greys 0, a quarter, a half, three quarters and 1; 25 half way to the dark.
+    expect([red[0], red[2], red[4], red[8], red[12], red[16]]).toEqual([0.039, 0.098, 0.157, 0.471, 0.784, 0.946]);
+    // Green: 2, 8, 24, 104 and 217.25 of 255.
+    expect([green[0], green[4], green[8], green[12], green[16]]).toEqual([0.008, 0.031, 0.094, 0.408, 0.852]);
+    expect(rampTable(ramp, 2)).toEqual(green);
+    for (const t of [red, green]) for (let i = 1; i < t.length; i++) expect(t[i]!).toBeGreaterThanOrEqual(t[i - 1]!);
+    // Stops that do not lie on a step of the table are still passed between their neighbours.
+    const off = rampTable({ at: [0.03, 0.093, 0.549], stops: redStops }, 0);
+    expect(off[0]).toBe(0.039);
+    expect(off[16]).toBe(0.946);
+    for (const v of off) expect(v >= 0 && v <= 1 && Math.round(v * 1000) / 1000 === v).toBe(true);
+    expect(sameRamp(ramp, { at: [0.25, 0.5, 0.75], stops: [[40, 8, 8], [120, 24, 24], [200, 104, 104]] })).toBe(true);
+    expect(sameRamp(ramp, { at: [0.25, 0.5, 0.76], stops: redStops })).toBe(false);
+    expect(sameRamp(ramp, { at: quarters, stops: [[40, 8, 8], [120, 24, 24], [200, 104, 105]] })).toBe(false);
+  });
+
+  it('writes one filter for each ramp, named as a tint is and counted from 100: grey first, then a table for each channel', () => {
+    expect(rampFilters([])).toBe('');
+    const ramp: Ramp = { at: quarters, stops: redStops };
+    const html = rampFilters([ramp, { at: [0.05, 0.1, 0.5], stops: redStops }]);
+    const grey = '0.2126 0.7152 0.0722 0 0';
+    expect(html.startsWith('<svg class="tints" width="0" height="0" aria-hidden="true" focusable="false"><filter id="tint-100" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">')).toBe(true);
+    expect(html).toContain(`<feColorMatrix type="matrix" values="${grey} ${grey} ${grey} 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues="${rampTable(ramp, 0).join(' ')}"/><feFuncG type="table" tableValues="${rampTable(ramp, 1).join(' ')}"/><feFuncB type="table" tableValues="${rampTable(ramp, 2).join(' ')}"/></feComponentTransfer></filter>`);
+    expect([...html.matchAll(/<filter id="(tint-[0-9]+)"/g)].map((m) => m[1])).toEqual(['tint-100', 'tint-101']);
+    expect(html.endsWith('</feComponentTransfer></filter></svg>')).toBe(true);
+    expect(TINT_ID.test('tint-100')).toBe(true);
+    expect(rampFilters([ramp], 7)).toContain('<filter id="tint-7"');
+    // Nothing of a caller's words is in it: numbers, spaces and the markup's own words alone.
+    expect(html.replace(/(tableValues|values)="[0-9. ]+"/g, '').replace(/id="tint-[0-9]+"/g, '')).not.toMatch(/[0-9]{2}/);
+    for (const m of html.matchAll(/tableValues="([^"]*)"/g)) expect(m[1]!.split(' ').length).toBe(17);
+  });
+
+  it('ramps every design\'s tile in the Ornaments step, each ramp written once, the cap kept by the waist, before the tint, and nothing else moves', () => {
+    const red = at('Ornaments', { design: 'Quilted', finish: 'Mirror', colour: 'Red' });
+    const bare = stepHtml(red, ctx, rows, [], [], null, null);
+    const html = stepHtml(red, ctx, rows, [], [], null, ramps);
+    const named = (h: string, word: string): string => /style="filter:url\(#(tint-[0-9]+)\)"/.exec(imgsOf(h).find((i) => i.includes(`/${word}.`))!)?.[1] ?? '';
+    // Quilted and Ribbed hold the same greys and are asked the same look: one ramp. Matte, dark, has its own.
+    expect(named(html, 'quilted')).toMatch(/^tint-10[01]$/);
+    expect(named(html, 'ribbed-mirror')).toBe(named(html, 'quilted'));
+    expect(named(html, 'matte')).toMatch(/^tint-10[01]$/);
+    expect(named(html, 'matte')).not.toBe(named(html, 'quilted'));
+    expect([...html.matchAll(/<svg class="tints"/g)].length).toBe(1);
+    expect([...html.matchAll(/<filter /g)].length).toBe(2);
+    expect(html).toContain(`<feFuncR type="table" tableValues="${rampTable({ at: quarters, stops: redStops }, 0).join(' ')}"/>`);
+    // With the ramps taken out the markup is that of the same rows with no numbers, to the byte.
+    expect(html.replace(/ style="filter:url\(#tint-[0-9]+\)"/g, '').replace(/<svg class="tints".*?<\/svg>/, '')).toBe(bare);
+    expect(bare).not.toContain('tint');
+    expect(bare).toBe(stepHtml(red, ctx, rows, [], []));
+    // The cap: with a waist the same file stands once more after the ramped one, as drawn, above the waist alone.
+    const waisted = stepHtml(red, ctx, rows, [], [], null, { ...ramps, waists: [{ file: 'quilted.0a1b2c3d.webp', waist: 64 }] });
+    const pair = imgsOf(waisted).filter((i) => i.includes('/quilted.'));
+    expect(pair.length).toBe(2);
+    expect(pair[0]).toContain('style="filter:url(#tint-10');
+    expect(pair[1]).toContain(`style="clip-path:inset(0 0 ${capUnder(64, 256)}% 0)"`);
+    expect(imgsOf(waisted).filter((i) => i.includes('/matte.')).length).toBe(1);
+    // Before the tint: where a picture has a ramp, no tint is written for it.
+    const both = stepHtml(red, ctx, rows, [], [], made, ramps);
+    expect(both).toBe(html);
+    expect(stepHtml(red, ctx, rows, [], [], made, null)).toContain('<filter id="tint-0"');
+    // In the look the pictures were drawn in nothing is ramped; the dark one, drawn in another colour, still is.
+    const silver = stepHtml(at('Ornaments', { design: 'Quilted', finish: 'Mirror', colour: 'Silver' }), ctx, rows, [], [], null, ramps);
+    expect(imgsOf(silver).find((i) => i.includes('/quilted.'))).not.toContain('style');
+    expect(imgsOf(silver).find((i) => i.includes('/ribbed-mirror.'))).not.toContain('style');
+    expect(named(silver, 'matte')).toBe('tint-100');
+    // A colour of the visitor's own goes by the rule.
+    const own = stepHtml(at('Ornaments', { design: 'Quilted', finish: 'Mirror', colour: '#FF8000' }), ctx, rows, [], [], null, ramps);
+    expect(own).toContain(`<feFuncG type="table" tableValues="${rampTable({ at: quarters, stops: [[51, 26, 0], [153, 102, 51], [255, 179, 102]] }, 1).join(' ')}"/>`);
+    // No other step holds a ramp.
+    for (const step of cat.steps.filter((x) => x !== 'Ornaments')) expect(stepHtml(at(step), ctx, rows, [], [], null, ramps)).not.toContain('tint');
+  });
+
+  it('is a setting, and it is off: no visitor\'s page holds a word of it, in any step or colour of the brush', () => {
+    expect(RAMP_ON).toBe(false);
+    for (const step of cat.steps) expect(stepHtml(at(step), ctx)).toBe(stepHtml(at(step), ctx, TILES, LOOK_TILES, GARLAND_TILES, TINT_ON ? { rows: TINTS, rules: TINT_RULES, over: TINT_OVER, waists: TILE_WAISTS } : null, null));
+    for (const name of new Set(TILES.filter((r) => r.design !== '').map((r) => r.design))) {
+      for (const colour of [...colours, '#0E7C86']) {
+        const html = stepHtml(at('Ornaments', { design: name, colour }), ctx);
+        expect(html).not.toContain('feComponentTransfer');
+        expect(html).not.toContain('tint-1');
+      }
+    }
+    // On, the same call ramps the compiled pictures with the compiled numbers, each cap kept.
+    const compiled: Ramps = { rows: RAMPS, greys: RAMP_GREYS, rules: RAMP_RULES, waists: TILE_WAISTS };
+    for (const colour of ['Red', 'Champagne', '#0E7C86']) {
+      const on = stepHtml(at('Ornaments', { design: 'Quilted', colour }), ctx, TILES, LOOK_TILES, GARLAND_TILES, null, compiled);
+      const turned = imgsOf(on).filter((i) => /style="filter:url\(#tint-1[0-9]{2}\)"/.test(i));
+      expect(turned.length).toBeGreaterThanOrEqual(4);
+      expect(imgsOf(on).filter((i) => i.includes('clip-path:inset(')).length).toBe(turned.length);
+      expect([...on.matchAll(/<feComponentTransfer>/g)].length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('holds compiled numbers: every swatch\'s three colours once, every design\'s three greys, and rules that are the fit of the rows', () => {
+    const seen = new Set<string>();
+    const level = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+    for (const r of RAMPS) {
+      expect(cat.finishes).toContain(r.finish);
+      expect(colours).toContain(r.colour);
+      expect(seen.has(`${r.finish}|${r.colour}`)).toBe(false);
+      seen.add(`${r.finish}|${r.colour}`);
+      expect(TILES.some((t) => t.design === '' && t.finish === r.finish && t.colour === r.colour)).toBe(true);
+      for (const stop of r.stops) for (const v of stop) expect(Number.isInteger(v) && v >= 0 && v <= 255).toBe(true);
+      expect(level(r.stops[0])).toBeLessThan(level(r.stops[1]));
+      expect(level(r.stops[1])).toBeLessThan(level(r.stops[2]));
+    }
+    expect(RAMPS.length).toBe(TILES.filter((t) => t.design === '').length);
+    expect(RAMP_GREYS.map((g) => g.file).sort()).toEqual(TILES.filter((t) => t.design !== '').map((t) => t.file).sort());
+    for (const g of RAMP_GREYS) {
+      expect(g.at[0] > 0 && g.at[0] < g.at[1] && g.at[1] < g.at[2] && g.at[2] < 1).toBe(true);
+      for (const v of g.at) expect(Math.round(v * 1000) / 1000).toBe(v);
+    }
+    expect(RAMP_RULES.map((r) => r.finish)).toEqual(cat.finishes.filter((f) => RAMPS.some((r) => r.finish === f)));
+    for (const rule of RAMP_RULES) {
+      const fit = rampFit(RAMPS.filter((r) => r.finish === rule.finish).map((r) => ({ hex: hexOf(r.colour), colours: r.stops })))!;
+      expect({ a: fit.a, b: fit.b, miss: fit.miss }).toEqual({ a: rule.a, b: rule.b, miss: rule.miss });
+    }
+  });
+
+  it('reads a ball\'s dark, middle and light at the tenth, the half and the nine tenths of its solid dots, from a row down', () => {
+    expect([RAMP_AT, RAMP_BAND]).toEqual([[10, 50, 90], 4]);
+    // 11 by 11 dots, all solid; dot i is 2 i red, i green, no blue: its level is 1.1404 i, so the dots lie in their own order.
+    const dots = new Uint8Array(121 * 4);
+    for (let i = 0; i < 121; i++) dots.set([2 * i, i, 0, 255], i * 4);
+    // The places: dots 12, 60 and 108 of 0 to 120; each colour the mean of the dots 4 hundredths either way.
+    expect(ballStops(dots)).toEqual({ at: [0.054, 0.268, 0.483], colours: [[24, 12, 0], [120, 60, 0], [216, 108, 0]] });
+    // Under 100 solid dots, or not a square: nothing.
+    expect(ballStops(dots, 2)).toBeNull();
+    expect(ballStops(dots.slice(0, 120 * 4))).toBeNull();
+    const holed = dots.slice();
+    for (let i = 0; i < 30; i++) holed[i * 4 + 3] = 249;
+    expect(ballStops(holed)).toBeNull();
+    // The rule's fit: rows made by a rule give that rule back, with nothing missed.
+    const made3 = ['#FF8000', '#204060', '#C0C0C0'].map((hex) => ({ hex, colours: rampRule(hex, [0.2, 0.4, 0.6], [0, 0.2, 0.4]) }));
+    const fit = rampFit(made3)!;
+    for (let k = 0; k < 3; k++) {
+      expect(Math.abs(fit.a[k] - [0.2, 0.4, 0.6][k]!)).toBeLessThan(0.01);
+      expect(Math.abs(fit.b[k] - [0, 0.2, 0.4][k]!)).toBeLessThan(0.01);
+    }
+    expect(fit.worst).toBeLessThanOrEqual(2);
+    expect(rampFit([{ hex: '#808080', colours: [[1, 1, 1], [2, 2, 2], [3, 3, 3]] }])).toBeNull();
   });
 });
