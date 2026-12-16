@@ -2,12 +2,15 @@
 # the master's size, by the fifth word), its grain
 # smoothed inside each piece of the sheet (never across two pieces), and stored as an 8 bit PNG of the square root of
 # the light over the layer's range. Prints the bytes and the error against the float master, in stops.
-# Run: python3 pipeline/rooms/pack_light.py <room.json> <masters dir> <sheets dir> <settings .ts to write> [shrink] [set]
+# Run: python3 pipeline/rooms/pack_light.py <room.json> <masters dir> <sheets dir> <settings .ts to write> [shrink] [set] [smooth]
 # shrink is the whole number a master's side is divided by: 2 where it is not given (every bake up to b20), 1 keeps
 # the master's own size.
 # set names a second set of sheets that lies beside the first (bake b24: near, the room as drawn with the window
 # nearer the tree): the files are then living-light-<set>-<layer>.png and the module's names end in _<SET>. With no
 # sixth word the files and the names are the first set's, as they always were.
+# smooth is the width of the smoothing in texels of the packed sheet: 2 where it is not given, as it always was. A
+# smaller copy of a set (a sheet of half the side, for the low level) is packed with twice the shrink and half the
+# smooth, so the smoothing covers the same width of wall and the same share of the bake's grain.
 # Needs numpy, scipy and Pillow on the machine that bakes; none of them reaches the browser.
 import sys, json, os, hashlib
 import numpy as np
@@ -25,9 +28,9 @@ for name in ["tree-direct"] + (["tree-room-direct"] if (walls, toward) != (1, 1)
     if not os.path.exists(os.path.join(masters, f"master-{name}.npy")):
         raise SystemExit(f"pack_light: the bake lacks master-{name}.npy; bake the layer {name} on this plan (bake_room.py) before packing")
 os.makedirs(sheets, exist_ok=True)
-SIGMA = 2.0
 SHRINK = int(sys.argv[5]) if len(sys.argv) > 5 else 2
 SET = sys.argv[6] if len(sys.argv) > 6 else ""
+SIGMA = float(sys.argv[7]) if len(sys.argv) > 7 else 2.0
 if SET and not SET.isalpha():
     raise SystemExit(f"pack_light: a set's name is letters only, not {SET!r}")
 FILE = f"living-light-{SET}-" if SET else "living-light-"
@@ -144,8 +147,10 @@ for g in room["sheet"]["regions"]:
     print(f"the tree's light come round the room on {g['name']}: {come_round[g['name']]:.6f} ({(x1 - x0) * (y1 - y0)} texels)")
 with open(module, "w") as f:
     f.write("// Written by pipeline/rooms/pack_light.py: what the baked light sheets in public/world/rooms/ hold. Not edited by hand.\n")
-    if SET:
+    if SET == "near":
         f.write(f"// The second set ({SET}), which lies beside the first (livingLight.ts): the room as drawn with the window nearer the tree.\n")
+    elif SET:
+        f.write(f"// The set {SET}, which lies beside the first (livingLight.ts): {n} px a side, shrink {SHRINK}, smooth {SIGMA:g}.\n")
     f.write("/** The plan the sheets were baked from (lightKey in ./lightSheet.ts); the page reads them only when its plan has this key. */\n")
     f.write(f"export const LIVING_LIGHT{NAME}_KEY = {json.dumps(room['key'])};\n")
     f.write(f"export const LIVING_LIGHT{NAME}_SIZE = {n};\n")
