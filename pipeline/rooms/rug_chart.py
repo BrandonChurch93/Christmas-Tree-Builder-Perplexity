@@ -36,22 +36,27 @@ SIZES = ((2048, 1290), (1024, 645), (512, 323))
 SEED = 1216
 
 # Linear light. NAVY to PLUM are the room's fitted colours of the rug by rule (roomSettings.living); the field's
-# brick is a little less red than the rule's and the band's ground a dusty violet, both as S1e reads under the
-# room's warm light.
-BRICK, NAVY, ROSE, CREAM, GOLD, PLUM, KIN, OLIVE, RUST, DUSTY, SLATE, PALE, MAUVE, MAROON = range(14)
+# brick is a little less red than the rule's. The broad band's two yarns are each fitted from its own cut of
+# S1e, the ground alone and the figure alone, at two places along the band (S1e's light turns the ground violet
+# at the far place and pink at the near one, and the room's light does not): MAUVE, its ground, a dusty plum,
+# and INDIGO, its figure, a dark blue a fifth as light as the ground.
+BRICK, NAVY, ROSE, CREAM, GOLD, PLUM, KIN, OLIVE, RUST, DUSTY, SLATE, PALE, MAUVE, MAROON, INDIGO = range(15)
 PALETTE = np.array([
     (0.24, 0.132, 0.091), (0.024, 0.024, 0.042), (0.2, 0.142, 0.146), (0.36, 0.305, 0.24), (0.21, 0.137, 0.07),
     (0.075, 0.042, 0.055), (0.105, 0.042, 0.024), (0.095, 0.075, 0.032), (0.212, 0.118, 0.091),
-    (0.31, 0.251, 0.218), (0.105, 0.098, 0.135), (0.252, 0.216, 0.174), (0.185, 0.18, 0.31), (0.165, 0.072, 0.047),
+    (0.31, 0.251, 0.218), (0.105, 0.098, 0.135), (0.252, 0.216, 0.174), (0.24, 0.19, 0.225), (0.165, 0.072, 0.047),
+    (0.038, 0.036, 0.072),
 ])
 FOUNDATION = np.array((0.24, 0.2, 0.165))
 E1, E2, E3, E4 = 3, 12, 55, 72
 # How deep the pile dips between two rows of knots and between two knots of a row, as a share of its light.
 TUFT = (0.3, 0.16)
 # The locks: worn wool pile gathers into locks of two or three knots, each with a crown that takes the light and
-# a gap about it that takes none. LOCK: a lock's pitch in knots, the light left in a gap as a share, how much
-# more a crown takes, how sharply the crowns stand out of the gaps.
-LOCK = (2.6, 0.34, 1.25, 1.8)
+# a gap about it that takes none. They have no side: a gap is darker and a crown lighter alike from every way of
+# looking and under every light. LOCK: the pitch in knots of the larger locks and of the smaller ones that lie
+# among them, the smaller ones' share, the light left in a gap as a share, how much more a crown takes, how
+# sharply the crowns stand out of the gaps.
+LOCK = (2.6, 1.7, 0.45, 0.42, 0.87, 1.5)
 
 
 def srgb(lin):
@@ -137,11 +142,11 @@ def band(u, v, length, seed):
     cu, cv = np.floor(u / 7), np.floor(v / 5)
     pick = hash2(cu, cv, seed)
     dash = (np.abs(u - 7 * cu - 3.5) <= 2.6) & (np.abs(v - 5 * cv - 2.5) <= 1.1) & (pick < 0.42)
-    out[dash] = np.where(pick < 0.28, NAVY, PLUM)[dash]
+    out[dash] = np.where(pick < 0.28, INDIGO, PLUM)[dash]
     # The vine swings from one side of the band to the other, round each rosette, three knots thick.
     swing = 14.0 * (1.0 - 2.0 * np.abs(np.mod(phase, 2.0) - 1.0))
     vine = np.rint(swing)
-    out[np.abs(v - vine) <= 1.8] = NAVY
+    out[np.abs(v - vine) <= 1.8] = INDIGO
     # A leaf on the vine at each quarter of a swing, on its outer side.
     q = np.rint(phase * 2.0 - 0.5)
     lu = u - (q + 0.5) * 0.5 * length
@@ -149,25 +154,25 @@ def band(u, v, length, seed):
     lv = v - here - 5.5 * np.sign(here)
     leaf = np.abs(lu) / 4.4 + np.abs(lv) / 6.2 <= 1
     tone = hash2(q, q * 0 + 3, seed)
-    out[leaf] = np.where(tone < 0.55, NAVY, np.where(tone < 0.8, PLUM, SLATE))[leaf]
+    out[leaf] = np.where(tone < 0.55, INDIGO, np.where(tone < 0.8, PLUM, SLATE))[leaf]
     out[leaf & (np.abs(lu) <= 0.5) & (np.abs(lv) <= 3)] = DUSTY
     # A small bud across the band from the vine at each rosette.
     bv = v + np.where(odd > 0.5, 15.0, -15.0)
     bud = np.abs(du) + np.abs(bv) <= 5.5
-    out[bud] = NAVY
+    out[bud] = INDIGO
     out[bud & (np.abs(du) + np.abs(bv) <= 2)] = RUST
     # The bud on the vine between two rosettes.
     pu = u - (np.floor(phase) + 0.5) * length
-    out[np.abs(pu) / 8.5 + np.abs(v) / 16.5 <= 1] = NAVY
+    out[np.abs(pu) / 8.5 + np.abs(v) / 16.5 <= 1] = INDIGO
     out[np.abs(pu) / 4.6 + np.abs(v) / 10 <= 1] = RUST
     out[np.abs(pu) / 2.2 + np.abs(v) / 5 <= 1] = DUSTY
     # The rosette: eight petals about a dark heart.
     g = gem(du, v)
-    out[g <= 11.5] = NAVY
+    out[g <= 11.5] = INDIGO
     out[g <= 9] = RUST
     cut = ((np.minimum(np.abs(du), np.abs(v)) <= 0.6) | (np.abs(np.abs(du) - np.abs(v)) <= 0.6)) & (g > 5) & (g <= 9)
-    out[cut] = NAVY
-    out[g <= 4.5] = NAVY
+    out[cut] = INDIGO
+    out[g <= 4.5] = INDIGO
     out[g <= 3] = ROSE
     out[g <= 1.2] = CREAM
     return out
@@ -268,15 +273,15 @@ def chart(rng):
     cu, cv = dx - mid_c, dy - mid_c
     cg = gem(cu, cv)
     block = np.full((NX, NY), MAUVE, np.int8)
-    block[cg <= 17] = NAVY
+    block[cg <= 17] = INDIGO
     block[cg <= 15.5] = RUST
-    block[(cg <= 15.5) & (cg > 8) & ((np.minimum(np.abs(cu), np.abs(cv)) <= 0.6) | (np.abs(np.abs(cu) - np.abs(cv)) <= 0.6))] = NAVY
-    block[cg <= 8] = NAVY
+    block[(cg <= 15.5) & (cg > 8) & ((np.minimum(np.abs(cu), np.abs(cv)) <= 0.6) | (np.abs(np.abs(cu) - np.abs(cv)) <= 0.6))] = INDIGO
+    block[cg <= 8] = INDIGO
     block[cg <= 6.5] = ROSE
     block[cg <= 3.2] = CREAM
     block[cg <= 1.2] = RUST
     sp = (np.abs(np.abs(cu) - 18) <= 1.2) & (np.abs(np.abs(cv) - 18) <= 1.2)
-    block[sp] = NAVY
+    block[sp] = INDIGO
     broad = np.where(in_corner, block, broad)
     col[(d >= E2) & (d < E3)] = broad[(d >= E2) & (d < E3)]
 
@@ -302,11 +307,13 @@ def pile(col, rng):
     rgb = rgb * np.exp(rng.normal(0.0, 0.085, col.shape))[..., None]
     # A lot of wool lasts 20 to 90 rows of knots; each colour has its own lots.
     for tone in range(len(PALETTE)):
+        # The band's dark blue came to the chart last and takes its lots from a seed of its own.
+        lots = rng if tone < INDIGO else np.random.default_rng(SEED + 2)
         lot = np.ones(NX)
         at = 0
         while at < NX:
-            run = int(rng.integers(14, 60))
-            lot[at:at + run] = np.exp(rng.normal(0.0, 0.09 if tone in (BRICK, MAROON, MAUVE, GOLD, RUST) else 0.05))
+            run = int(lots.integers(14, 60))
+            lot[at:at + run] = np.exp(lots.normal(0.0, 0.09 if tone in (BRICK, MAROON, MAUVE, GOLD, RUST) else 0.05))
             at += run
         lot = np.convolve(np.pad(lot, 3, mode='edge'), np.ones(7) / 7.0, mode='valid')
         warm = 1.0 + 0.5 * (lot - 1.0)
@@ -348,10 +355,14 @@ def draw(rgb, rng, size):
 
 
 def locks(rng, w, h):
-    """The share of light each picture point keeps for the lock of pile it lies in: most on a lock's crown, little
-    in the soft gap between two locks. The locks are the heights of a slow chance sheet, a number each half pitch."""
-    pitch, gap, span, sharp = LOCK
-    sheet = smooth(rng, (w, h), (int(2 * NX / pitch), int(2 * NY / pitch))).T
+    """The share of light each picture point keeps for the lock of pile it lies in: most on a lock's crown, less
+    in the soft gap between two locks. The locks are the heights of two slow chance sheets laid together, a
+    number each half pitch, the smaller locks from a seed of their own; so no pitch repeats evenly."""
+    pitch, small, share, gap, span, sharp = LOCK
+    large = smooth(rng, (w, h), (int(2 * NX / pitch), int(2 * NY / pitch))).T
+    own = np.random.default_rng(SEED + 1)
+    fine = smooth(own, (w, h), (int(2 * NX / small), int(2 * NY / small))).T
+    sheet = np.clip(0.5 + 1.5 * ((1.0 - share) * large + share * fine - 0.5), 0.0, 1.0)
     return (gap + span * sheet ** sharp).astype(np.float32)
 
 
