@@ -131,11 +131,6 @@ img.pic.in~svg,img.pic.in~.art{visibility:hidden}
 .tiles.looks .cp{padding-right:.2rem}
 .tiles.portrait .ph{aspect-ratio:3 / 4}
 .tiles.strip .ph{aspect-ratio:2.35 / 1}
-/* The strand tiles of the Lights step are drawn and hold no real picture: they lie on the dark ground the tiles had
-   before row 144. The slate of .tile .ph is for the tiles that hold a real picture. The strand is drawn at 88 percent,
-   so its ground shows through; on slate the tile's edge dots lay 3 levels apart between two takes of one film frame
-   (decision (600) 3). Custom keeps its own ground: its rule stands below this one. */
-.tiles.strip .ph{background:#1A1612}
 .tiles.strip .cp{padding:1.2rem .6rem .4rem}
 .tiles.strip .cp b{font-size:.75rem;font-weight:400}
 .tiles.mini .ph{aspect-ratio:1.7 / 1}
