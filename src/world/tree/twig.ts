@@ -27,6 +27,12 @@ export interface TwigModel {
    * rides is drawn from those alone; the body's needles stand last. Left out where no body was asked.
    */
   bodyFrom?: number;
+  /**
+   * A thin twig made with a body: for each corner, the way from it to the foot of its needle of the body (the
+   * middle of the needle's foot), in metres; nothing for a corner of the twig before the body. The drawing draws a
+   * body's needle narrower or shorter about its own foot by it (lookSettings.fraser.needlesFar.byDots).
+   */
+  bodyFoot?: Float32Array;
 }
 
 /**
@@ -71,6 +77,8 @@ class Mesh {
   readonly k: number[] = [];
   readonly i: number[] = [];
   readonly f: number[] = [];
+  /** Of the corners of a body's needles: the corner's number, then the way from it to its needle's foot. */
+  readonly toFoot: number[] = [];
   /** Where the thing now being made stands on its shoot; nothing: each corner stands where it is. */
   foot: number | null = null;
   get count(): number { return this.p.length / 3; }
@@ -360,6 +368,7 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
         const b = m.corner(add(f0.c, f0.w, half), f0.n, f0.a, 1, 0, half, seed, KIND_FLAT_NEEDLE);
         const c = m.corner(f1.c, f1.n, f1.a, 0, 1, half * 0.3, seed, KIND_FLAT_NEEDLE);
         m.tri(a, b, c);
+        m.toFoot.push(a, f0.w[0] * half, f0.w[1] * half, f0.w[2] * half, b, -f0.w[0] * half, -f0.w[1] * half, -f0.w[2] * half, c, f0.c[0] - f1.c[0], f0.c[1] - f1.c[1], f0.c[2] - f1.c[2]);
         made += 1;
         continue;
       }
@@ -460,6 +469,8 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, bo
   });
   const bodyFrom = m.i.length;
   if (level === 3 && body && body.density > 0) list.forEach((s, k) => needles(m, s, 3, stream(seed, `fraser twig ${variant} body ${k}`), undefined, body));
+  const bodyFoot = new Float32Array(level === 3 && body ? m.count * 3 : 0);
+  for (let k = 0; k < m.toFoot.length; k += 4) bodyFoot.set(m.toFoot.slice(k + 1, k + 4), m.toFoot[k]! * 3);
   return {
     position: new Float32Array(m.p),
     normal: new Float32Array(m.n),
@@ -470,7 +481,7 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, bo
     index: new Uint32Array(m.i),
     triangles: m.i.length / 3,
     needles: made,
-    ...(level === 3 && body ? { bodyFrom } : {}),
+    ...(level === 3 && body ? { bodyFrom, bodyFoot } : {}),
   };
 }
 

@@ -47,6 +47,13 @@ attribute float aKind;
 #if defined(SHOOT_MAKE) || defined(ONE_STEM)
 attribute float aFoot; // where the thing this corner belongs to stands on its shoot, along the model
 #endif
+#ifdef BODY_BY_DOTS
+// The word needlesfar, the body by the pixel (lookSettings.fraser.needlesFar.byDots): a needle's own breadth in
+// screen dots at one metre from the lens; the dots of its own breadth up to which a body's needle is its whole
+// widening; that widening; and its lengthening.
+uniform vec4 uBodyDots;
+attribute vec3 aBody; // from a corner of a body's needle to the foot of that needle; nothing on the twig before the body
+#endif
 #ifdef YOUNG_STEM
 uniform vec2 uYoungStem; // between which two heights a twig's stem comes to be young wood, as the limbs' wood does there
 varying float vYoung;
@@ -109,6 +116,17 @@ void main() {
   // A young shoot of the top that stands up carries its needles all round its stem and not as a comb: each needle
   // is turned about the stem by its own number, the more the higher its shoot begins between the two heights.
   vec3 placed = position;
+#ifdef BODY_BY_DOTS
+  // A body's needle is widened only while that makes it no broader than it is at uBodyDots.y dots of its own
+  // breadth; past that it keeps that breadth on the screen until its own is as much, and is its own from there.
+  // Its length falls to its own by the same share. Each corner moves toward its needle's foot: the foot's corners
+  // by the breadth, the end by the length. One measure a shoot, by its foot's distance from the lens.
+  float bodyDots = uBodyDots.x / max(distance(cameraPosition, (modelMatrix * vec4(a.xyz, 1.0)).xyz), 1e-3);
+  float bodyWiden = clamp(uBodyDots.z * uBodyDots.y / max(bodyDots, 1e-3), 1.0, uBodyDots.z);
+  float bodyWide = bodyWiden / uBodyDots.z;
+  float bodyLong = mix(uBodyDots.w, 1.0, (uBodyDots.z - bodyWiden) / max(uBodyDots.z - 1.0, 1e-4)) / uBodyDots.w;
+  placed += aBody * (1.0 - mix(bodyWide, bodyLong, aNeedle.y));
+#endif
   vec3 faced = normal;
   vec3 lined = aAxis;
   float roundTop = leader > 0.5 ? 0.0 : smoothstep(uRoundTop.x, uRoundTop.y, a.y);
@@ -168,6 +186,9 @@ void main() {
     vec3 along = normalize(vAxis);
     vec3 wide = normalize(cross(along, normalize(vNormal)));
     float half_ = aNeedle.z * size * aNeedle.x;
+#ifdef BODY_BY_DOTS
+    if (dot(aBody, aBody) > 0.0) half_ *= bodyWide;
+#endif
     vec3 middle = world.xyz - wide * half_;
     vec3 flat_ = cross(along, normalize(cameraPosition - middle));
     float fl = length(flat_);
@@ -1323,6 +1344,18 @@ export function needlesFarMost(count: FarCount): number {
   if (stood !== null && cap > stood && cap < N.most && cap < stood + 2 * N.step) return stood;
   return cap;
 }
+/**
+ * The body by the pixel of the word `needlesfar` (lookSettings.fraser.needlesFar.byDots; decision (730), point 3
+ * (b)): what a body's needle is widened and lengthened by where its own breadth is `dots` screen dots. The whole
+ * widening up to `from` dots; then the needle keeps its breadth on the screen until its own is as much, and is its
+ * own from there; the lengthening falls to 1 by the same share. The drawing (BODY_BY_DOTS) reckons the same.
+ */
+export function needlesFarBody(dots: number): { widen: number; long: number } {
+  const N = lookSettings.fraser.needlesFar;
+  const widen = Math.min(N.body.widen, Math.max(1, (N.body.widen * N.byDots.from) / Math.max(dots, 1e-3)));
+  const share = (N.body.widen - widen) / Math.max(N.body.widen - 1, 1e-4);
+  return { widen, long: N.body.long + (1 - N.body.long) * share };
+}
 /** `count`: what the word `needlesfar` is told of the page's count; left out by one that keeps no count (the cap is `most` then). */
 export function thinStudyOf(fir: boolean, detail: number, rows: number, count?: FarCount): ThinStudy | null {
   if (!fir || detail < 1) return null;
@@ -2157,6 +2190,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The study of real needles on a large picture: the fir's thin twigs carry the study's body, drawn only where the
   // study stands (thinStudyOf). Without one of its words no model has it.
   const thinBody = !crown ? undefined : lookOn('thinfront') || lookOn('thinall') ? F.thinStudy.body : lookOn('needlesfar') ? F.needlesFar.body : undefined;
+  // The body by the pixel is the word needlesfar's own body's alone (lookSettings.fraser.needlesFar.byDots). The
+  // first number, a needle's own breadth in screen dots at one metre, is set at each sort by the picture's rows.
+  const byDots = thinBody !== undefined && thinBody === F.needlesFar.body;
+  const bodyDots = new THREE.Vector4(0, F.needlesFar.byDots.from, F.needlesFar.body.widen, F.needlesFar.body.long);
   // Needles are drawn before cards, nearest make first, so a card behind needles costs little.
   const order: readonly (0 | 1 | 2 | 3)[] = [LEVEL_FULL, LEVEL_MID, LEVEL_THIN, LEVEL_CARD];
   const placeOf = [0, 1, 3, 2];
@@ -2174,6 +2211,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         } else perTwig[level] += model.triangles / F.variants;
       }
       const geometry = twigGeometryOf(model);
+      // The word needlesfar: a body's corners know the way to their needle's foot, for the body by the pixel.
+      const dots = byDots && level === LEVEL_THIN && model.bodyFoot !== undefined;
+      if (dots) geometry.setAttribute('aBody', new THREE.BufferAttribute(model.bodyFoot!, 3));
       if (bodyFrom !== null) geometry.setDrawRange(0, bodyFrom);
       // The thin make's own share of the outer shoots' pale, so the study can set it where it stands (thinStudy.tone).
       const pale = bodyFrom !== null ? new THREE.Vector2(F.card.pale[0], F.card.pale[1]) : null;
@@ -2185,9 +2225,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       const material = new THREE.ShaderMaterial({
         vertexShader: VERT,
         fragmentShader: FRAG,
-        uniforms: { ...shared, ...(pale ? { uPale: { value: pale } } : {}), ...(near ? { uNearStudy: { value: near } } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
+        uniforms: { ...shared, ...(dots ? { uBodyDots: { value: bodyDots } } : {}), ...(pale ? { uPale: { value: pale } } : {}), ...(near ? { uNearStudy: { value: near } } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines() : {}), ...(near ? { NEARLAMP_STUDY: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines() : {}), ...(near ? { NEARLAMP_STUDY: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
@@ -2276,6 +2316,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // Several samples a pixel (the live look): a card's edge is coverage. One sample: a plain cut.
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     shared.uCut.value = many ? 0.06 : 0.5;
+    bodyDots.x = F.needleWidth * px;
     if (bold) shared.uCard.value.z = F.card.picture.sharper - boldAt(height);
     const everyFar = allFar || fraserShoots.value === 2;
     const everyNear = allNear || fraserShoots.value === 1;

@@ -1815,7 +1815,9 @@ export const lookSettings = {
      * tree's own shoots and as many of the added ones; every other shoot is a far card as it rides, and the caps
      * of the full and the lighter make stand. The gate is the picture's rows alone (as thinfront's, decision
      * (654), point 4): a window is one make from the first view to the nearest. Under `rows` the fir is drawn as
-     * it rides, count for count: a laptop's 1,800 rows do not open it. The words `thinfront` and `thinall` win
+     * it rides, count for count. `rows` 1800 (decision (730), point 3 (d); it stood at 1900 before): a desk of
+     * 1440 by 900 at ratio 2 opens it. By a frame of Dec 16 with the gate opened in a scratch tree that desk's
+     * first view drew 1,896,725 triangles in 235 draws (as it rides: 679,824 in 233). The words `thinfront` and `thinall` win
      * where they are on. Medium, Low and a room's greens draw as they do.
      * `most` 4300: at 3840 by 2160 the first view draws 8,600 shoots as needles and 14,415 as cards, the shoots
      * 1,300,360 triangles, half of High's bound; the page 1,910,353 (73 in 100) in 234 draws. Mid and foot are all
@@ -1836,11 +1838,20 @@ export const lookSettings = {
      * Dec 16 at 3840 by 2160: first view page 693,454, the cap stands at 4300; nearest view page 2,087,263, the
      * cap 1600 each and the page 2,536,863. In a picture that is not the frame's own (a mirror's) the fir is
      * drawn as it rides.
+     * THE BODY BY THE PIXEL (decision (730), point 3 (b)), `byDots`: a body's needle is `widen` times its own
+     * breadth only while that makes it no broader than it is where its own breadth is `from` screen dots; past
+     * that it keeps that breadth on the screen until its own breadth is as much, and is its own from there on;
+     * its length falls from `long` to its own by the same share. With 1.9 and `from` 2: 3.8 dots broad from 2 to
+     * 3.8 dots of its own, so a needle never thins as the lens comes in. At 3840 by 2160 a needle's own breadth
+     * is 1.4 to 1.8 dots at the first view (the body whole, as it was measured), 2.1 to 3.4 half way in, and 4.7
+     * and more at the nearest (the needle's own). The drawing does it, shoot by shoot, by the shoot's distance
+     * from the lens: no corner more, no draw more. The twig before the body is drawn as it rides.
      */
     needlesFar: {
-      rows: 1900,
+      rows: 1800,
       most: 4300,
       body: { density: 800, widen: 1.9, long: 1.3, lie: 10, foot: true },
+      byDots: { from: 2 },
       bound: 2600000,
       spare: 40000,
       step: 100,
