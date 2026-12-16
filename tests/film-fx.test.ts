@@ -38,7 +38,7 @@ describe('the rays out of the tree on the drop (S11)', () => {
   });
 
   it('have a value at every frame of the film: the draft\'s on every frame of S11, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const fx = lookAt(f).fx;
       expect(Number.isFinite(fx.burst) && Number.isFinite(fx.burstTurn), `frame ${f}`).toBe(true);
       if (f >= s11.startFrame && f < s11.endFrame) {
@@ -85,6 +85,11 @@ const snap = shot('S20').startFrame / fps + 3.0;
  * The shot and the film's second the draft asks its state at, for a frame: its own, and from the photo on S20 at
  * the photo's second, to the film's end (film.js, `tg = SNAP` in `frame`).
  */
+/**
+ * The frames these tests measure against the approved draft: every frame of the film but the light show's (shots S13
+ * to S18 of the cut), which the draft does not have. Those are measured in tests/film-light-show.test.ts.
+ */
+const oldFrames: number[] = Array.from({ length: tl.frames }, (_, f) => f).filter((f) => f < shot('S13').startFrame || f >= shot('S18').endFrame);
 const drawn = (f: number): { code: string; t: number } => (f / fps >= snap ? { code: 'S20', t: snap } : { code: lookAt(f).shot, t: f / fps });
 
 describe('the star\'s rays and its streak across the lens (S09)', () => {
@@ -158,7 +163,7 @@ describe('the star\'s rays and its streak across the lens (S09)', () => {
     const lit = s09.cues[1]!.frame;
     expect(lit).toBeGreaterThan(s09.startFrame);
     expect(lit).toBeLessThan(s09.endFrame);
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const fx = lookAt(f).fx;
       expect([fx.star, fx.starBurst, fx.starTurn].every(Number.isFinite), `frame ${f}`).toBe(true);
       if (f >= lit && f < s09.endFrame) {
@@ -242,7 +247,7 @@ describe('the sparkle an ornament lands with (S07)', () => {
   });
 
   it('has a value at every frame of the film: the draft\'s line from the last landing on every frame of S07, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const fx = lookAt(f).fx;
       expect(Number.isFinite(fx.pops) && Number.isFinite(fx.pop), `frame ${f}`).toBe(true);
       if (f >= s07.startFrame && f < s07.endFrame) {
@@ -273,217 +278,6 @@ describe('the sparkle an ornament lands with (S07)', () => {
     expect(last).toBe(s07.cues[2]!.frame);
     for (let f = last + 1; f < s07.endFrame; f += 1) expect(lookAt(f).fx.pop).toBeLessThan(lookAt(f - 1).fx.pop);
     expect((s07.endFrame - last) / fps).toBeLessThan(0.36);
-  });
-});
-
-describe('the band of light that wipes across the tree on a new theme (S13)', () => {
-  const s13 = shot('S13');
-
-  it('has the approved draft\'s own numbers, read from its source', () => {
-    const line = draftCase('S13');
-    expect(line).toContain('const i = Math.min(3, Math.floor(lt)), k = lt - i,');
-    expect(line).toContain(`wipe: i > 0 ? { u: k / ${WIPE.seconds}, a: ${WIPE.strength} } : null`);
-    // The drawing the values are for: the band stands u of the way from the tree's left to its right, as strong as a sin(pi u).
-    expect(draft).toContain('if (fx.wipe) { const u = clamp(fx.wipe.u); if (u < 1) {');
-    expect(draft).toContain('band(g, lerp(bl.x - 60, br.x + 60, u), (top.y + bl.y) / 2, 0.3, 80, col, fx.wipe.a * Math.sin(Math.PI * u));');
-    // The draft changes the theme every whole second of the shot: the cut's four cues, a second (30 frames) apart.
-    expect(s13.cues.map((c) => c.frame)).toEqual([0, 1, 2, 3].map((i) => s13.startFrame + i * fps));
-    expect(s13.frames).toBe(4 * fps);
-  });
-
-  it('has a value at every frame of the film: the draft\'s on the first 0.45 s of each theme after the first, nothing on every other frame', () => {
-    let frames = 0;
-    for (let f = 0; f < tl.frames; f += 1) {
-      const fx = lookAt(f).fx;
-      expect(Number.isFinite(fx.wipe) && Number.isFinite(fx.wipeAt), `frame ${f}`).toBe(true);
-      // The draft's own sum, word for word, at the seconds into the shot.
-      const lt = (f - s13.startFrame) / fps;
-      const i = Math.min(3, Math.floor(lt));
-      const u = (lt - i) / 0.45;
-      if (f >= s13.startFrame && f < s13.endFrame && i > 0 && u < 1) {
-        frames += 1;
-        expect(fx.wipeAt, `frame ${f}`).toBeCloseTo(u, 12);
-        expect(fx.wipe, `frame ${f}`).toBeCloseTo(0.26 * Math.sin(Math.PI * u), 12);
-      } else {
-        expect([fx.wipe, fx.wipeAt], `frame ${f}`).toEqual([0, 0]);
-      }
-    }
-    // 0.45 s is 13.5 frames: the frames 0 to 13 after each of the three later cues, 14 a theme.
-    expect(0.45 * fps).toBe(13.5);
-    expect(frames).toBe(3 * 14);
-  });
-
-  it('crosses the tree once on each theme after the first, from its left to its right, strongest in the middle', () => {
-    // The first theme is on the tree as the shot opens: no band.
-    for (let f = s13.startFrame; f < s13.cues[1]!.frame; f += 1) expect(lookAt(f).fx.wipe, `frame ${f}`).toBe(0);
-    for (const cue of s13.cues.slice(1)) {
-      // On the cue's own frame the band stands at the left with no strength; it then moves right, frame by frame.
-      expect([lookAt(cue.frame).fx.wipe, lookAt(cue.frame).fx.wipeAt]).toEqual([0, 0]);
-      for (let f = cue.frame + 1; f <= cue.frame + 13; f += 1) {
-        expect(lookAt(f).fx.wipeAt, `frame ${f}`).toBeGreaterThan(lookAt(f - 1).fx.wipeAt);
-        expect(lookAt(f).fx.wipeAt, `frame ${f}`).toBeLessThan(1);
-        expect(lookAt(f).fx.wipe, `frame ${f}`).toBeGreaterThan(0);
-      }
-      // Half way is 6.75 frames in: frame 7 is the nearest and the strongest, within a hundredth of 0.26.
-      const strongest = Math.max(...Array.from({ length: 14 }, (_, k) => lookAt(cue.frame + k).fx.wipe));
-      expect(lookAt(cue.frame + 7).fx.wipe).toBe(strongest);
-      expect(strongest).toBeLessThanOrEqual(0.26);
-      expect(strongest).toBeGreaterThan(0.25);
-      // And the theme on the tree changes on the same frame the band starts.
-      expect(lookAt(cue.frame).theme).not.toBe(lookAt(cue.frame - 1).theme);
-    }
-  });
-});
-
-describe('the colour wheel, its beam, the foil and the star in the studio (S15)', () => {
-  const s15 = shot('S15');
-  const s16 = shot('S16');
-  // The draft's own helpers, word for word (its util.js and film.js line 42, 51 and 58).
-  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-  const smooth = (x: number): number => { const u = clamp(x); return u * u * (3 - 2 * u); };
-  const WH = [[1, 0.22, 0.16], [1, 0.68, 0.16], [0.2, 1, 0.38], [0.25, 0.42, 1]] as const;
-  const wheelCol = (t: number): number[] => {
-    const p = t / 0.5 + 1e-4, i = Math.floor(p), k = smooth(clamp((p - i - 0.72) / 0.28));
-    return [0, 1, 2].map((c) => WH[i % 4]![c]! + (WH[(i + 1) % 4]![c]! - WH[i % 4]![c]!) * k);
-  };
-  const hit = (x: number, x0: number, k: number): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
-
-  it('have the approved draft\'s own numbers, read from its source', () => {
-    const line = draftCase('S15');
-    expect(line).toContain(`st.beam = 1 + ${STUDIO_WIDE.beamFlare} * hit(lt, ${STUDIO_WIDE.beamAfter}, ${STUDIO_WIDE.beamRate}); st.fx = { foil: ${STUDIO_WIDE.foil}, star: ${STUDIO_WIDE.star}, wheelFlare: ${STUDIO_WIDE.wheelFlare} };`);
-    expect(line).toContain('st.wheel = wheelCol(t);');
-    expect(draft).toContain(`const WH = ${JSON.stringify(WHEEL.colours).replace(/,/g, ', ')};`);
-    expect(draft).toContain(`function wheelCol(t) { const p = t / ${WHEEL.seconds} + 1e-4, i = Math.floor(p), k = smooth(clamp((p - i - ${WHEEL.hold}) / ${(1 - WHEEL.hold).toFixed(2)})); return mix3(WH[i % 4], WH[(i + 1) % 4], k); }`);
-    expect(draft).toContain('const hit = (x, x0, k = 8) => x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k);');
-    // The beam's standing strength is 1 in the draft, on every shot that does not say otherwise.
-    expect(draft).toMatch(/aura: 0\.5, haze: 0\.5, beam: 1, bulbPop: 1, fx: \{\} \};/);
-    // The draft's S15 is the cut's: 2 s from bar 25, and the cut's S15 starts 48 s in and runs 2 s.
-    expect(s15.startFrame / fps).toBe((25 - 1) * 4 * beat);
-    expect(s15.frames).toBe(2 * fps);
-  });
-
-  it('have a value at every frame of the film: the draft\'s on every frame of S15 and, for the wheel\'s colour and the foil, on the aluminum tree of S14; nothing on every other', () => {
-    const s14 = shot('S14');
-    // The draft's S14 gives the aluminum tree, its fourth, the wheel's colour and a foil of 1; the cut brings that
-    // tree in on its fourth cue, 3 s into the shot, as the draft does (`i = Math.min(3, Math.floor(lt))`).
-    expect(draftCase('S14')).toContain('if (i === 3) { st.master = 0; st.wheel = wheelCol(t);');
-    expect(draftCase('S14')).toContain(`foil: i === ${ALUMINUM_SWAP.swap} ? ${ALUMINUM_SWAP.foil} : 0,`);
-    expect(s14.cues[ALUMINUM_SWAP.swap]!.do).toBe('Aluminum 1965');
-    expect(s14.cues[ALUMINUM_SWAP.swap]!.frame).toBe(s14.startFrame + 3 * fps);
-    for (let f = 0; f < tl.frames; f += 1) {
-      const fx = lookAt(f).fx;
-      expect([...fx.wheel, fx.beamFlare, fx.wheelFlare, fx.foil].every(Number.isFinite), `frame ${f}`).toBe(true);
-      if (f >= s15.startFrame && f < s15.endFrame) {
-        // The draft's own sums, word for word: the wheel by the film's seconds, the beam by the shot's.
-        const t = f / fps;
-        const lt = (f - s15.startFrame) / fps;
-        const wheel = wheelCol(t);
-        for (const c of [0, 1, 2]) expect(fx.wheel[c], `frame ${f}, colour ${c}`).toBeCloseTo(wheel[c]!, 12);
-        expect(fx.beamFlare, `frame ${f}`).toBeCloseTo(1 + 0.9 * hit(lt, 0.2, 4) - 1, 12);
-        expect(fx.wheelFlare, `frame ${f}`).toBe(1);
-        expect(fx.foil, `frame ${f}`).toBe(1.4);
-      } else if (f >= s14.startFrame + 3 * fps && f < s14.endFrame) {
-        // The aluminum tree of S14, the draft's own sums: the wheel by the film's seconds, the foil at 1, and no
-        // beam and no glow at the wheel, which is not in the living room.
-        const wheel = wheelCol(f / fps);
-        for (const c of [0, 1, 2]) expect(fx.wheel[c], `frame ${f}, colour ${c}`).toBeCloseTo(wheel[c]!, 12);
-        expect(fx.foil, `frame ${f}`).toBe(1);
-        expect([fx.beamFlare, fx.wheelFlare], `frame ${f}`).toEqual([0, 0]);
-      } else {
-        // The wheel turns on through S16, the shot after (its own lines are below); it is black on every other frame.
-        if (f < s16.startFrame || f >= s16.endFrame) expect(fx.wheel, `frame ${f}`).toEqual([0, 0, 0]);
-        expect([fx.beamFlare, fx.wheelFlare, fx.foil], `frame ${f}`).toEqual([0, 0, 0]);
-      }
-    }
-  });
-
-  it('flares the beam as the whip pan lands, a fifth of a second in, and lets it die away', () => {
-    // A fifth of a second is 6 frames at 30 a second: nothing before it, 0.9 on it, less on every frame after.
-    expect(0.2 * fps).toBeCloseTo(6, 12);
-    for (let f = s15.startFrame; f < s15.startFrame + 6; f += 1) expect(lookAt(f).fx.beamFlare, `frame ${f}`).toBe(0);
-    expect(lookAt(s15.startFrame + 6).fx.beamFlare).toBeCloseTo(0.9, 9);
-    for (let f = s15.startFrame + 7; f < s15.endFrame; f += 1) expect(lookAt(f).fx.beamFlare, `frame ${f}`).toBeLessThan(lookAt(f - 1).fx.beamFlare);
-    // At the shot's last frame, 1.8 s less a frame after the flare: 0.9 exp(-4 (59 - 6) / 30), under a thousandth.
-    expect(lookAt(s15.endFrame - 1).fx.beamFlare).toBeCloseTo(0.9 * Math.exp((-4 * 53) / 30), 12);
-    expect(lookAt(s15.endFrame - 1).fx.beamFlare).toBeLessThan(0.001);
-  });
-
-  it('turns the wheel through its four colours, half a second each: red, amber, green, blue', () => {
-    // S15 starts 48 s in, a whole number of half seconds: 96 of them, and 96 is 0 round four, so the wheel is on red.
-    expect(s15.startFrame / fps / 0.5).toBe(96);
-    const half = 0.5 * fps;
-    expect(half).toBe(15);
-    for (let n = 0; n < 4; n += 1) {
-      // Held for 0.72 of the half second: 10.8 frames, so on frames 0 to 10 of each the colour is the wheel's own.
-      for (let k = 0; k <= 10; k += 1) {
-        const got = lookAt(s15.startFrame + n * half + k).fx.wheel;
-        for (const c of [0, 1, 2]) expect(got[c], `colour ${n}, frame ${k}`).toBeCloseTo(WH[n]![c]!, 12);
-      }
-      // Then it eases to the next: on frames 11 to 14 every part lies between the two colours, ends counted.
-      for (let k = 11; k <= 14; k += 1) {
-        const got = lookAt(s15.startFrame + n * half + k).fx.wheel;
-        for (const c of [0, 1, 2]) {
-          const [lo, hi] = [WH[n]![c]!, WH[(n + 1) % 4]![c]!].sort((x, y) => x - y) as [number, number];
-          expect(got[c], `colour ${n}, frame ${k}`).toBeGreaterThanOrEqual(lo - 1e-12);
-          expect(got[c], `colour ${n}, frame ${k}`).toBeLessThanOrEqual(hi + 1e-12);
-        }
-        expect(got).not.toEqual([...WH[n]!]);
-      }
-    }
-  });
-});
-
-describe('the glints along the foil needles (S16)', () => {
-  const s16 = shot('S16');
-  // The draft's own helpers, word for word (its util.js and film.js line 50 and 51).
-  const clamp = (x: number): number => Math.min(1, Math.max(0, x));
-  const smooth = (x: number): number => { const u = clamp(x); return u * u * (3 - 2 * u); };
-  const WH = [[1, 0.22, 0.16], [1, 0.68, 0.16], [0.2, 1, 0.38], [0.25, 0.42, 1]] as const;
-  const wheelCol = (t: number): number[] => {
-    const p = t / 0.5 + 1e-4, i = Math.floor(p), k = smooth(clamp((p - i - 0.72) / 0.28));
-    return [0, 1, 2].map((c) => WH[i % 4]![c]! + (WH[(i + 1) % 4]![c]! - WH[i % 4]![c]!) * k);
-  };
-
-  it('have the approved draft\'s own numbers, read from its source', () => {
-    const line = draftCase('S16');
-    expect(line).toContain(`st.fx = { foilMacro: ${FOIL_MACRO.foilMacro} };`);
-    expect(line).toContain('st.wheel = wheelCol(t);');
-    // The draft's S16 is the cut's: 2 s from bar 26, and the cut's S16 starts 50 s in and runs 2 s.
-    expect(s16.startFrame / fps).toBe((26 - 1) * 4 * beat);
-    expect(s16.frames).toBe(2 * fps);
-  });
-
-  it('have a value at every frame of the film: the draft\'s on every frame of S16, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
-      const fx = lookAt(f).fx;
-      expect(Number.isFinite(fx.foilMacro), `frame ${f}`).toBe(true);
-      if (f >= s16.startFrame && f < s16.endFrame) {
-        // The draft's own sum, word for word, at the film's seconds.
-        const wheel = wheelCol(f / fps);
-        for (const c of [0, 1, 2]) expect(fx.wheel[c], `frame ${f}, colour ${c}`).toBeCloseTo(wheel[c]!, 12);
-        expect(fx.foilMacro, `frame ${f}`).toBe(1);
-        // The close-up has none of the wide shot's light: no beam flare, no glow at the wheel, no sparkle over the tree.
-        expect([fx.beamFlare, fx.wheelFlare, fx.foil, fx.star], `frame ${f}`).toEqual([0, 0, 0, 0]);
-      } else {
-        expect(fx.foilMacro, `frame ${f}`).toBe(0);
-      }
-    }
-  });
-
-  it('are red as the shot opens and green a second on, as the cut list says', () => {
-    // S16 starts 50 s in: 100 half seconds, 0 round four, red. A second on is 102 half seconds, 2 round four, green.
-    expect(s16.startFrame / fps / 0.5).toBe(100);
-    for (const c of [0, 1, 2]) {
-      expect(lookAt(s16.startFrame).fx.wheel[c]).toBeCloseTo(WH[0]![c]!, 12);
-      expect(lookAt(s16.startFrame + fps).fx.wheel[c]).toBeCloseTo(WH[2]![c]!, 12);
-    }
-    // The frame before, the last of S15, is blue on its way to red: 14 frames of the 15 into its half second, so
-    // (14 / 15 + 0.0001 - 0.72) / 0.28 of the ease, 0.762, which the smooth step takes to 0.857 of the way.
-    const k = smooth((14 / 15 + 1e-4 - 0.72) / 0.28);
-    expect(k).toBeGreaterThan(0.85);
-    expect(k).toBeLessThan(0.86);
-    const before = lookAt(s16.startFrame - 1).fx.wheel;
-    for (const c of [0, 1, 2]) expect(before[c], `colour ${c}`).toBeCloseTo(WH[3]![c]! + (WH[0]![c]! - WH[3]![c]!) * k, 9);
   });
 });
 
@@ -531,7 +325,7 @@ describe('the flare of the fireplace through the lens (the living room)', () => 
   });
 
   it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft gives it, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const look = lookAt(f);
       // From the photo on the draft holds its state at the photo's second (`drawn`), and the flare with it.
       const { code, t } = drawn(f);
@@ -577,7 +371,7 @@ describe('the glints on the ornaments', () => {
   });
 
   it('have a value at every frame of the film: the draft\'s on every frame of the shots the draft gives them, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const look = lookAt(f);
       const sum = glints[look.shot];
       if (sum) expect(look.fx.glints, `frame ${f}`).toBe(sum((f - shot(look.shot).startFrame) / fps));
@@ -585,16 +379,6 @@ describe('the glints on the ornaments', () => {
     }
   });
 
-  it('stand on the three green trees of S14 and are gone on the frame the aluminum tree comes in', () => {
-    const s14 = shot('S14');
-    // The cut brings each tree in on the same frames as the draft: a second apart, the aluminum one 3 s in.
-    expect(s14.cues.slice(0, 4).map((c) => c.frame - s14.startFrame)).toEqual([0, 1 * fps, 2 * fps, 3 * fps]);
-    expect(s14.cues[3]!.do).toBe('Aluminum 1965');
-    expect(lookAt(s14.startFrame).fx.glints).toBe(0.4);
-    expect(lookAt(s14.startFrame + 3 * fps - 1).fx.glints).toBe(0.4);
-    expect(lookAt(s14.startFrame + 3 * fps).fx.glints).toBe(0);
-    expect(lookAt(s14.endFrame - 1).fx.glints).toBe(0);
-  });
 });
 
 /** The draft's plan of its shots, in seconds. */
@@ -621,7 +405,7 @@ describe('the dust in the air and the band of firelight across the needles (S01,
   });
 
   it('have a value at every frame of the film: the draft\'s on every frame of S01 and, for the dust, of S02; nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const fx = lookAt(f).fx;
       if (f >= s01.startFrame && f < s01.endFrame) {
         // The draft's own sums, word for word, at the seconds into the shot.
@@ -672,7 +456,7 @@ describe('the spark that leads the chase up the string (S03) and the garland dow
   });
 
   it('have a value at every frame of the film: the draft\'s in S03 until the chase is at the top and on every frame of S08, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const fx = lookAt(f).fx;
       const t = f / fps;
       if (f >= s03.startFrame && t < tb(6)) {
@@ -735,7 +519,7 @@ describe('the warm light that leaks into the lens (S01, S06, S10) and the streak
 
   it('have a value at every frame of the film: the draft\'s on every frame of S01, S06 and S10, nothing on every other', () => {
     const near = (got: readonly number[], want: number[], f: number) => want.forEach((w, i) => expect(got[i], `frame ${f}, number ${i}`).toBeCloseTo(w, 12));
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const fx = lookAt(f).fx;
       const t = f / fps;
       // The draft's own sums, word for word; its pixels are over a frame 960 wide and 540 high.
@@ -805,7 +589,7 @@ describe('the glint off the glass of the red ball (S06, S19)', () => {
   });
 
   it('has a value at every frame of the film: the draft\'s on every frame of S06 and S19, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const fx = lookAt(f).fx;
       // The draft's own sums, word for word, by the seconds into the shot.
       if (f >= s06.startFrame && f < s06.endFrame) {
@@ -855,7 +639,7 @@ describe('the star of light on each bulb as its cut lands (S04)', () => {
   });
 
   it('has a value at every frame of the film: the draft\'s on every frame of S04, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const fx = lookAt(f).fx;
       if (f >= s04.startFrame && f < s04.endFrame) {
         // The draft's own sums, word for word, by the seconds into the shot; its frame is 540 px high.
@@ -879,112 +663,6 @@ describe('the star of light on each bulb as its cut lands (S04)', () => {
         expect(lookAt(s04.startFrame + bulb * 15 + n).fx.bulbStar, `bulb ${bulb}, frame ${n}`).toBeLessThan(lookAt(s04.startFrame + bulb * 15 + n - 1).fx.bulbStar);
       }
     }
-  });
-});
-
-describe('the flare of the cabin\'s stove through the lens (S17)', () => {
-  const s17 = shot('S17');
-
-  it('has the approved draft\'s own number, read from its source', () => {
-    expect(draftCase('S17')).toContain(`st.fx = { star: 1 + 0.6 * kk, stove: ${STOVE.S17}, glints: 0.6 };`);
-    expect(draftCasesWith('stove')).toEqual(['S17']);
-    expect(Object.keys(STOVE)).toEqual(['S17']);
-    expect(onDraftSeconds('S17')).toBe(true);
-    // The draft draws it only in the cabin, which is where S17 of the cut is set.
-    expect(draft).toContain("if (fx.stove && st.room === 'cabin')");
-    expect(s17.room).toBe(config.catalogue.rooms.find((r) => r.name === 'Blue Hour Cabin')!.id);
-  });
-
-  it('has a value at every frame of the film: 0.8 on every frame of S17, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
-      expect(lookAt(f).fx.stove, `frame ${f}`).toBe(f >= s17.startFrame && f < s17.endFrame ? 0.8 : 0);
-    }
-  });
-});
-
-describe('the sparkle of the snow as each level lands (S18)', () => {
-  const s18 = shot('S18');
-  // The draft's own helpers, word for word (film.js line 58 and its util.js).
-  const hit = (x: number, x0: number, k = 8): number => (x < x0 - 1e-9 ? 0 : Math.exp(-(x - x0) * k));
-  const lerp = (a: number, b: number, u: number): number => a + (b - a) * u;
-
-  it('has the approved draft\'s own numbers, read from its source', () => {
-    const { every, dusting, heavy, ease, burstRate, rate, hushRate, hushAfter } = SNOW_SPARKLE;
-    const two = (2 * every).toFixed(1);
-    expect(draftCase('S18')).toContain(`const lv = lt < ${every} ? 0 : lt < ${two} ? ${dusting} * smooth((lt - ${every}) / ${ease}) : lerp(${dusting}, ${heavy}, smooth((lt - ${two}) / ${ease}));`);
-    expect(draftCase('S18')).toContain(`snow: { level: lv, burst: hit(lt, ${every}, ${burstRate}) + hit(lt, ${two}, ${burstRate}), rate: lt < ${hushAfter} ? ${rate} : ${hushRate} }`);
-    expect(draftCasesWith('snow')).toEqual(['S18']);
-    expect(onDraftSeconds('S18')).toBe(true);
-    // The dusting, the heavy snow and the hush are the cut's own second, third and fourth cues.
-    expect(s18.cues.map((c) => (c.frame - s18.startFrame) / fps)).toEqual([0, every, 2 * every, hushAfter]);
-  });
-
-  it('has a value at every frame of the film: the draft\'s on every frame of S18, nothing on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
-      const fx = lookAt(f).fx;
-      if (f >= s18.startFrame && f < s18.endFrame) {
-        // The draft's own sums, word for word, by the seconds into the shot.
-        const lt = (f - s18.startFrame) / fps;
-        const lv = lt < 0.5 ? 0 : lt < 1.0 ? 0.45 * smoothstep((lt - 0.5) / 0.1) : lerp(0.45, 1, smoothstep((lt - 1.0) / 0.1));
-        expect(fx.snowLevel, `frame ${f}`).toBeCloseTo(lv, 12);
-        expect(fx.snowBurst, `frame ${f}`).toBeCloseTo(hit(lt, 0.5, 5) + hit(lt, 1.0, 5), 12);
-        expect(fx.snowRate, `frame ${f}`).toBe(lt < 1.5 ? 1 : 0.3);
-      } else {
-        expect([fx.snowLevel, fx.snowBurst, fx.snowRate], `frame ${f}`).toEqual([0, 0, 0]);
-      }
-    }
-  });
-
-  it('lands the dusting and the heavy snow on their cuts, each with a burst, and slows for the hush', () => {
-    const at = (n: number) => lookAt(s18.startFrame + n).fx;
-    // Bare for the first half second (frames 0 to 14 of the shot), and still bare on the dusting's own cut, frame 15.
-    for (let n = 0; n <= 15; n += 1) expect(at(n).snowLevel, `frame ${n}`).toBe(0);
-    for (let n = 0; n < 15; n += 1) expect(at(n).snowBurst, `frame ${n}`).toBe(0);
-    // The dusting is down a tenth of a second on, 3 frames, and holds to the heavy snow's cut, frame 30.
-    for (let n = 18; n <= 30; n += 1) expect(at(n).snowLevel, `frame ${n}`).toBeCloseTo(0.45, 12);
-    // The heavy snow is down 3 frames on and holds to the shot's end.
-    for (let n = 33; n < s18.frames; n += 1) expect(at(n).snowLevel, `frame ${n}`).toBeCloseTo(1, 12);
-    // The bursts: 1 on frame 15; on frame 30 the first has died for half a second at rate 5, and the second is 1.
-    expect(at(15).snowBurst).toBeCloseTo(1, 12);
-    expect(at(30).snowBurst).toBeCloseTo(1 + Math.exp(-0.5 * 5), 12);
-    for (let n = 31; n < s18.frames; n += 1) expect(at(n).snowBurst, `frame ${n}`).toBeLessThan(at(n - 1).snowBurst);
-    // The hush: the shimmer slows on the last beat, 1.5 s in, frame 45.
-    expect(at(44).snowRate).toBe(1);
-    expect(at(45).snowRate).toBe(0.3);
-  });
-
-  // The falling flakes (the lead's ruling of Dec 12, 12:48 PM MT): the draft shows them while snow lies on the
-  // twig, and the timeline holds that as one value, for the snow's own unit to draw.
-  it('has the flakes falling on the frames snow lies on the twig and on no other, as the draft\'s source has it', () => {
-    // The draft's own word, in the close-up's subject and in no other shot, and the line that draws by it.
-    expect(draftCase('S18')).toContain("st.hero = { cluster: 'fir', anchor: 'A', snow: lv, flakes: lv > 0 }");
-    expect([...draft.matchAll(/case '(S\d\d)':/g)].map((m) => m[1]!).filter((code) => draftCase(code).includes('flakes:'))).toEqual(['S18']);
-    expect(draft).toContain('flakes.visible = !!h.flakes;');
-    let on = 0;
-    for (let f = 0; f < tl.frames; f += 1) {
-      const fx = lookAt(f).fx;
-      if (f >= s18.startFrame && f < s18.endFrame) {
-        // The draft's own sum for the level, word for word, by the seconds into the shot: the flakes are on where it is over nothing.
-        const lt = (f - s18.startFrame) / fps;
-        const lv = lt < 0.5 ? 0 : lt < 1.0 ? 0.45 * smoothstep((lt - 0.5) / 0.1) : lerp(0.45, 1, smoothstep((lt - 1.0) / 0.1));
-        expect(fx.snowFlakes, `frame ${f}`).toBe(lv > 0);
-        expect(fx.snowFlakes, `frame ${f}`).toBe(fx.snowLevel > 0);
-        if (fx.snowFlakes) on += 1;
-      } else {
-        expect(fx.snowFlakes, `frame ${f}`).toBe(false);
-      }
-    }
-    // Off through the bare half second and on the dusting's own cut, frame 15 of the shot, where the level is
-    // 0.45 * smooth(0) = 0; on from the frame after it to the shot's end: 60 - 16 = 44 frames.
-    const at = (n: number) => lookAt(s18.startFrame + n).fx;
-    for (let n = 0; n <= 15; n += 1) expect(at(n).snowFlakes, `frame ${n}`).toBe(false);
-    for (let n = 16; n < s18.frames; n += 1) expect(at(n).snowFlakes, `frame ${n}`).toBe(true);
-    expect(s18.frames).toBe(60);
-    expect(on).toBe(60 - 16);
-    expect([s18.startFrame + 16, s18.endFrame - 1]).toEqual([1636, 1679]);
-    // The cue list has its row, with those frames.
-    const cueList = readFileSync(new URL('../cut/LIGHT-CUES.md', import.meta.url), 'utf8');
-    expect(cueList.split('\n').filter((l) => l.startsWith('| S18 | 1636 to 1679 | Flakes fall') && l.includes('| `fx.snowFlakes` |')).length).toBe(1);
   });
 });
 
@@ -1059,7 +737,7 @@ describe('the shafts of light through the window, shot by shot', () => {
   });
 
   it('have a value at every frame of the film: the draft\'s on every frame of the shots the draft sets them in, held from the photo on, 1 on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       // From the photo on the draft holds its state at the photo's second (`drawn`), and the shafts with it.
       const { code, t } = drawn(f);
       const sum = shaft[code];
@@ -1165,7 +843,7 @@ describe('how hard the tree\'s light lands on the room, shot by shot', () => {
   });
 
   it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, held from the photo on, 1 on every other', () => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       // From the photo on the draft holds its state at the photo's second (`drawn`), and the spill with it.
       const { code, t } = drawn(f);
       const sum = spill[code];
@@ -1203,15 +881,14 @@ describe('the soft discs of the close-ups: no value of the draft\'s, and the rea
     S04: { dof: '{ div: 8, spread: 1.5 }', aperture: 'st.aperture = 0.03; st.focus = d;', row: ['div 8, spread 1.5', 'aperture 0.03'], focalMm: 100, fStop: 2.8, opening: '35.7 mm' },
     S06: { dof: '{ div: 8, spread: 1.4 }', aperture: 'st.aperture = 0.032; st.focus = d;', row: ['div 8, spread 1.4', 'aperture 0.032'], focalMm: 85, fStop: 2.8, opening: '30.4 mm' },
     S10: { dof: '{ div: 4, spread: 1.6 }', aperture: 'st.aperture = 0.03; st.focus = d;', row: ['div 4, spread 1.6', 'aperture 0.03'], focalMm: 60, fStop: 4, opening: '15 mm' },
-    S16: { dof: '{ div: 8, spread: 1.5 }', aperture: 'st.aperture = 0.03; st.focus = 0.17;', row: ['div 8, spread 1.5', 'aperture 0.03', 'focus 17 cm'], focalMm: 100, fStop: 2.8, opening: '35.7 mm' },
-    S18: { dof: '{ div: 8, spread: 1.5 }', aperture: 'st.aperture = 0.03; st.focus = 0.2;', row: ['div 8, spread 1.5', 'aperture 0.03', 'focus 20 cm'], focalMm: 100, fStop: 4, opening: '25 mm' },
   };
   const list = readFileSync(new URL('../cut/LIGHT-CUES.md', import.meta.url), 'utf8');
   const section = list.slice(list.indexOf('## Cues with no value of the draft\'s on the timeline, and the reason'));
   const rowOf = (code: string): string => section.split('\n').find((l) => l.startsWith(`| ${code} |`)) ?? '';
 
-  it('the draft blurs these six shots and no other, with the numbers the list gives', () => {
-    expect(draftCasesSetting('dof')).toEqual(Object.keys(blur));
+  it('the draft blurs these six shots and no other, with the numbers the list gives for the four the cut keeps', () => {
+    // The draft's S16 and S18 are gone with the light show (shots S13 to S18 of the cut).
+    expect(draftCasesSetting('dof')).toEqual([...Object.keys(blur), 'S16', 'S18']);
     for (const [code, b] of Object.entries(blur)) {
       expect(draftCase(code), code).toContain(`st.dof = ${b.dof};`);
       if (b.aperture) expect(draftCase(code), code).toContain(b.aperture);
@@ -1279,27 +956,24 @@ describe('the flash of the whole frame: where the approved draft sets it, with i
   });
 
   it('is the draft\'s sum at every frame of the film before the photo, and nothing where the draft sets none', () => {
-    for (let f = 0; f < photo; f += 1) expect(lookAt(f).flash, `frame ${f}`).toBeCloseTo(want(f), 12);
+    for (const f of oldFrames.filter((x) => x < photo)) expect(lookAt(f).flash, `frame ${f}`).toBeCloseTo(want(f), 12);
   });
 
   it('shows on these frames and no others before the photo', () => {
     const shown: number[] = [];
-    for (let f = 0; f < photo; f += 1) if (lookAt(f).flash > 0) shown.push(f);
+    for (const f of oldFrames.filter((x) => x < photo)) if (lookAt(f).flash > 0) shown.push(f);
     const span = (from: number, to: number): number[] => Array.from({ length: to - from + 1 }, (_, i) => from + i);
     // The flare: 0.14 s is 4.2 frames. Up: on 836 the sum is 0.85 * (0.2 / 4.2)^3, about 0.0001, under a step, so
     // 837 to 839. Down: 0.85 on S10's first frame, 840, and on 844 still 0.85 * (1 - smooth(4 / 4.2)), about 0.006.
     // The drop: 0.9 * exp(-8 lt) is under 1 / 255 from lt = ln(0.9 * 255) / 8 = 0.68 s, 20.4 frames: 960 to 980.
-    // A theme: 0.07 * exp(-12 k) is under 1 / 255 from k = ln(0.07 * 255) / 12 = 0.24 s, 7.2 frames: eight frames
-    // from each of the second, third and fourth theme, a second apart.
-    const s10 = shot('S10').startFrame, s11 = shot('S11').startFrame, s13 = shot('S13').startFrame;
-    expect(shown).toEqual([...span(s10 - 3, s10 - 1), ...span(s10, s10 + 4), ...span(s11, s11 + 20), ...span(s13 + fps, s13 + fps + 7), ...span(s13 + 2 * fps, s13 + 2 * fps + 7), ...span(s13 + 3 * fps, s13 + 3 * fps + 7)]);
+    const s10 = shot('S10').startFrame, s11 = shot('S11').startFrame;
+    expect(shown).toEqual([...span(s10 - 3, s10 - 1), ...span(s10, s10 + 4), ...span(s11, s11 + 20)]);
     // The flare rises to the cut and falls from it: its most is S10's first frame.
     expect(lookAt(s10 - 1).flash).toBeCloseTo(0.85 * Math.pow(3.2 / 4.2, 3), 9);
     expect(lookAt(s10).flash).toBe(0.85);
     expect(lookAt(s10 - 2).flash).toBeLessThan(lookAt(s10 - 1).flash);
     expect(lookAt(s10 + 1).flash).toBeLessThan(lookAt(s10).flash);
     expect(lookAt(s11).flash).toBe(0.9);
-    expect(lookAt(s13 + fps).flash).toBe(0.07);
   });
 
   it('leaves the star\'s lighting to its rays, its streak and the pulse through the tree, each with a value from that frame', () => {
@@ -1318,16 +992,11 @@ describe('the flash of the whole frame: where the approved draft sets it, with i
     for (let f = lit + 1; f < s09.endFrame; f += 1) expect(lookAt(f).lift, `frame ${f}`).toBeLessThanOrEqual(lookAt(f - 1).lift);
   });
 
-  it('leaves the glint on the ball and the wheel\'s beam to their own values, drawn at their place', () => {
+  it('leaves the glint on the ball to its own value, drawn at its place', () => {
     // S06: the ball seats on the second cue. The glint is at its most there (BALL_GLINT) and the frame has no flash.
     const seats = shot('S06').cues[1]!.frame;
     expect(lookAt(seats).flash).toBe(0);
     expect(lookAt(seats).fx.ballGlint).toBeGreaterThan(lookAt(seats - 1).fx.ballGlint);
-    // S15: the beam flares a fifth of a second in, as the pan lands (STUDIO_WIDE), and the frame has no flash.
-    const lands = shot('S15').startFrame + Math.round(0.2 * fps);
-    expect(lookAt(shot('S15').startFrame).flash).toBe(0);
-    expect(lookAt(lands).flash).toBe(0);
-    expect(lookAt(lands).fx.beamFlare).toBeGreaterThan(lookAt(lands - 1).fx.beamFlare);
   });
 });
 
@@ -1409,7 +1078,7 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
   };
   /** Every frame of the film against a table of the draft's sums: the sum where the draft sets the word, held from the photo on, the draft's birth value on every other frame. */
   const everyFrame = (read: (f: number) => number, sums: Record<string, (lt: number, t: number) => number>, born: number): void => {
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const { code, t } = drawn(f);
       const sum = sums[code];
       if (sum) expect(read(f), `frame ${f}`).toBeCloseTo(sum(t - shot(code).startFrame / fps, t), 12);
@@ -1498,7 +1167,7 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
     it('is the draft\'s boost at every frame of the film, each shot by its own line, held from the photo on, and nothing where the draft sets none', () => {
       const photo = Math.round(snap * fps);
       expect(photo).toBe(shot('S20').cues[shot('S20').cues.length - 1]!.frame);
-      for (let f = 0; f < tl.frames; f += 1) {
+      for (const f of oldFrames) {
         // Before the photo each frame is its own shot's line at its own second. From the photo on the draft holds its
         // state at the photo's second (`drawn`), and the boost with it.
         const { code, t } = drawn(f);
@@ -1531,13 +1200,9 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       // S11: 1.3 on the drop, the film's strongest.
       expect(at(s11.startFrame)).toBeCloseTo(1.3, 12);
       for (let f = 0; f < tl.frames; f += 1) if (f !== s11.startFrame) expect(at(f), `frame ${f}`).toBeLessThan(1.3);
-      // S12 stands at 0.15 and over the whole shot, S17 at 0.1 and over, S20 at 0.35 to the film's last frame.
+      // S12 stands at 0.15 and over the whole shot, S20 at 0.35 to the film's last frame.
       for (let f = shot('S12').startFrame; f < shot('S12').endFrame; f += 1) expect(at(f), `frame ${f}`).toBeGreaterThan(0.15);
-      for (let f = shot('S17').startFrame; f < shot('S17').endFrame; f += 1) expect(at(f), `frame ${f}`).toBeGreaterThanOrEqual(0.1);
       for (let f = shot('S20').startFrame; f < tl.frames; f += 1) expect(at(f), `frame ${f}`).toBe(0.35);
-      // S18: the draft sets no boost, and the cut's cue there is the snow's sparkle (the lead's ruling of Dec 12, 8:06 AM MT).
-      for (let f = s18.startFrame; f < s18.endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0);
-      expect(draftCase('S18')).not.toContain('st.boost');
     });
   });
 
@@ -1857,9 +1522,6 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       // S12: 0.28 through the bar of Chase, to the second cue; 0.68 from a fifth of a second after it, 6 frames.
       for (let f = s12.startFrame; f <= s12.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.28);
       for (let f = s12.cues[1]!.frame + 6; f < s12.endFrame; f += 1) expect(at(f), `frame ${f}`).toBeCloseTo(0.68, 12);
-      // The film's deepest is the foil close-up, S16: 0.85.
-      expect(Math.max(...Array.from({ length: tl.frames }, (_, f) => at(f)))).toBe(0.85);
-      expect(at(shot('S16').startFrame)).toBe(0.85);
     });
   });
 
@@ -1918,9 +1580,6 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       // S12: none through the bar of Chase; 1.6 from a fifth of a second after the second cue, 6 frames.
       for (let f = s12.startFrame; f <= s12.cues[1]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0);
       for (let f = s12.cues[1]!.frame + 6; f < s12.endFrame; f += 1) expect(at(f), `frame ${f}`).toBeCloseTo(1.6, 12);
-      // S18: 0.8 until the hush on the fourth cue, 0.2 from it.
-      for (let f = s18.startFrame; f < s18.cues[3]!.frame; f += 1) expect(at(f), `frame ${f}`).toBe(0.8);
-      for (let f = s18.cues[3]!.frame; f < s18.endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.2);
     });
   });
 
@@ -2049,93 +1708,6 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
     });
   });
 
-  describe('the colour wheel\'s light on the aluminum tree (the draft\'s wheelAmb)', () => {
-    // The draft's own sums, word for word (film.js line 124 and 125, 130 and 133): in S14 on the fourth tree alone.
-    const wheelAmb: Record<string, (lt: number, t: number) => number> = {
-      S14: (lt) => { const i = Math.min(3, Math.floor(lt)); return i === 3 ? 0.55 : 0; },
-      S15: () => 0.6,
-      S16: () => 0.6,
-    };
-
-    it('has the approved draft\'s own numbers, read from its source', () => {
-      const P = WHEEL_AMB.by;
-      expect(draftCase('S14')).toContain('const i = Math.min(3, Math.floor(lt));');
-      expect(ALUMINUM_SWAP.swap).toBe(3);
-      expect(draftCase('S14')).toContain(`if (i === 3) { st.master = 0; st.wheel = wheelCol(t); st.wheelAmb = ${P.S14};`);
-      expect(draftCase('S15')).toContain(`st.wheelAmb = ${P.S15};`);
-      expect(draftCase('S16')).toContain(`st.wheelAmb = ${P.S16};`);
-      // No other shot of the draft sets it and no other line changes it, and the program's table has these shots and
-      // no other. The draft's state is not born with the word: where no shot sets it the draft reads it as 0, on
-      // the one line that reads it, and so does the program.
-      expect(draftCasesSetting('wheelAmb')).toEqual(Object.keys(wheelAmb));
-      expect(Object.keys(P)).toEqual(Object.keys(wheelAmb));
-      expect((draft.match(/st\.wheelAmb\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(wheelAmb).length);
-      expect(born('wheelAmb')).toBeNaN();
-      expect(draft).toContain('wa = st.wheelAmb || 0,');
-      expect((draft.match(/st\.wheelAmb\b/g) ?? []).length).toBe(Object.keys(wheelAmb).length + 1);
-      expect(WHEEL_AMB.none).toBe(0);
-      for (const code of Object.keys(wheelAmb)) expect(onDraftSeconds(code), code).toBe(true);
-    });
-
-    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, and nothing on every other', () => {
-      everyFrame((f) => lookAt(f).treeLight.wheelAmb, wheelAmb, 0);
-    });
-
-    it('comes in with the aluminum tree, three seconds into S14, and is gone with it at the end of S16', () => {
-      const at = (f: number): number => lookAt(f).treeLight.wheelAmb;
-      const s14 = shot('S14');
-      // S14: nothing on the three green trees, a second each, 90 frames; 0.55 on the aluminum tree to the shot's end.
-      for (let n = 0; n < 90; n += 1) expect(at(s14.startFrame + n), `frame ${n}`).toBe(0);
-      for (let n = 90; n < s14.frames; n += 1) expect(at(s14.startFrame + n), `frame ${n}`).toBe(0.55);
-      for (let f = shot('S15').startFrame; f < shot('S16').endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.6);
-      expect(at(shot('S16').endFrame)).toBe(0);
-    });
-  });
-
-  describe('the silver light the aluminum tree stands in (the draft\'s silver)', () => {
-    // The draft's own sums, word for word (film.js line 124 and 125, 130 and 133): in S14 on the fourth tree alone.
-    const silver: Record<string, (lt: number, t: number) => number> = {
-      S14: (lt) => { const i = Math.min(3, Math.floor(lt)); return i === 3 ? 0.25 : 0; },
-      S15: () => 0.55,
-      S16: () => 0.7,
-    };
-
-    it('has the approved draft\'s own numbers, read from its source', () => {
-      const P = SILVER.by;
-      expect(draftCase('S14')).toContain('const i = Math.min(3, Math.floor(lt));');
-      expect(ALUMINUM_SWAP.swap).toBe(3);
-      expect(draftCase('S14')).toContain(`if (i === 3) { st.master = 0; st.wheel = wheelCol(t); st.wheelAmb = ${WHEEL_AMB.by.S14}; st.silver = ${P.S14}; }`);
-      expect(draftCase('S15')).toContain(`st.silver = ${P.S15};`);
-      expect(draftCase('S16')).toContain(`st.silver = ${P.S16};`);
-      // No other shot of the draft sets it and no other line changes it, and the program's table has these shots and
-      // no other. The draft's state is not born with the word: where no shot sets it the draft reads it as 0, on
-      // the one line that reads it, and so does the program.
-      expect(draftCasesSetting('silver')).toEqual(Object.keys(silver));
-      expect(Object.keys(P)).toEqual(Object.keys(silver));
-      expect((draft.match(/st\.silver\s*[-+*/]?=(?!=)/g) ?? []).length).toBe(Object.keys(silver).length);
-      expect(born('silver')).toBeNaN();
-      expect(draft).toContain('si = st.silver || 0;');
-      expect((draft.match(/st\.silver\b/g) ?? []).length).toBe(Object.keys(silver).length + 1);
-      expect(SILVER.none).toBe(0);
-      for (const code of Object.keys(silver)) expect(onDraftSeconds(code), code).toBe(true);
-    });
-
-    it('has a value at every frame of the film: the draft\'s on every frame of the shots the draft sets it in, and nothing on every other', () => {
-      everyFrame((f) => lookAt(f).treeLight.silver, silver, 0);
-    });
-
-    it('comes in with the aluminum tree, three seconds into S14, grows shot by shot, and is gone at the end of S16', () => {
-      const at = (f: number): number => lookAt(f).treeLight.silver;
-      const s14 = shot('S14');
-      // S14: nothing on the three green trees, a second each, 90 frames; 0.25 on the aluminum tree to the shot's end.
-      for (let n = 0; n < 90; n += 1) expect(at(s14.startFrame + n), `frame ${n}`).toBe(0);
-      for (let n = 90; n < s14.frames; n += 1) expect(at(s14.startFrame + n), `frame ${n}`).toBe(0.25);
-      for (let f = shot('S15').startFrame; f < shot('S15').endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.55);
-      for (let f = shot('S16').startFrame; f < shot('S16').endFrame; f += 1) expect(at(f), `frame ${f}`).toBe(0.7);
-      expect(at(shot('S16').endFrame)).toBe(0);
-    });
-  });
-
   describe('the swell of the one bulb of the close-up as its cut lands (the draft\'s bulbPop)', () => {
     // The draft's own sum, word for word (film.js line 83 and 85).
     const bulbPop: Record<string, (lt: number, t: number) => number> = {
@@ -2180,15 +1752,15 @@ describe('the light the tree\'s own bulbs throw, shot by shot', () => {
       expect(born('shaft')).toBe(1);
       const sets = { spill: draftCasesSetting('spill'), shaft: draftCasesSetting('shaft') };
       const frames = { spill: 0, shaft: 0 };
-      for (let f = 0; f < tl.frames; f += 1) {
+      for (const f of oldFrames) {
         const { code } = drawn(f);
         if (!sets.spill.includes(code)) { expect(lookAt(f).roomLight.spill, `frame ${f}`).toBe(born('spill')); frames.spill += 1; }
         if (!sets.shaft.includes(code)) { expect(lookAt(f).roomLight.shafts, `frame ${f}`).toBe(born('shaft')); frames.shaft += 1; }
       }
-      // The shots that set no spill: S01, S02 and S06 of 120 frames, S04, S15, S16 and S18 of 60: 3 x 120 + 4 x 60.
-      expect(frames.spill).toBe(3 * 120 + 4 * 60);
-      // The shots that set no shaft: S01, S03, S06, S07, S13 and S14 of 120 frames, S04, S05, S08, S09, S15 and S16 of 60.
-      expect(frames.shaft).toBe(6 * 120 + 6 * 60);
+      // The shots that set no spill, outside the light show: S01, S02 and S06 of 120 frames, S04 of 60.
+      expect(frames.spill).toBe(3 * 120 + 60);
+      // The shots that set no shaft, outside the light show: S01, S03, S06 and S07 of 120 frames, S04, S05, S08 and S09 of 60.
+      expect(frames.shaft).toBe(4 * 120 + 4 * 60);
     });
   });
 });
@@ -2342,45 +1914,6 @@ describe('a new colour climbing over the old one', () => {
     expect(draftCase('S13')).toContain('st.pal2 = THEMES[TH[Math.max(0, i - 1)]].lights');
   });
 
-  it('S13: the line is the draft\'s on every frame, the old theme\'s colour lit above it, the tree lit whole', () => {
-    let two = 0;
-    for (let f = s13.startFrame; f < s13.endFrame; f += 1) {
-      const lt = (f - s13.startFrame) / fps;
-      const i = Math.min(3, Math.floor(lt + 1e-9));
-      const k = lt - i;
-      // The draft's own sum, word for word; a line past the top is the top.
-      const swap = i === 0 ? 1.2 : 1.2 * Math.min(1, Math.max(0, k / 0.36));
-      const look = lookAt(f);
-      const old = themeColour(lookAt(s13.cues[Math.max(0, i - 1)]!.frame).theme);
-      expect(lineOf(f, old), `frame ${f}`).toBeCloseTo(Math.min(1, swap), 12);
-      // Lit whole: the strands of the frame cover the string from its foot to its top with no gap.
-      expect(look.strands[0]!.from, `frame ${f}`).toBe(0);
-      expect(look.strands[look.strands.length - 1]!.to, `frame ${f}`).toBe(1);
-      if (look.strands.length === 2) {
-        two += 1;
-        expect(look.strands[1]!.from, `frame ${f}`).toBe(look.strands[0]!.to);
-        // Below the line the theme's own colour (null), above it the colour of the theme before.
-        expect(look.strands[0]!.colour, `frame ${f}`).toBe(null);
-        expect(look.strands[1]!.colour, `frame ${f}`).toBe(old);
-        expect(old, `frame ${f}`).not.toBe(themeColour(look.theme));
-      }
-    }
-    // The line is between the foot and the top while 0 < 1.2 * k / 0.36 < 1: k of 1 to 8 frames, on each of the
-    // three themes after the first: 3 x 8 frames with two colours.
-    expect(two).toBe(3 * 8);
-  });
-
-  it('S13: the whole string is the old colour on the frame of each change and the new one from 9 frames in', () => {
-    for (const cue of s13.cues.slice(1)) {
-      const old = themeColour(lookAt(cue.frame - 1).theme);
-      expect(lookAt(cue.frame).strands, cue.do).toEqual([{ colour: old, from: 0, to: 1 }]);
-      // 1.2 * k / 0.36 reaches 1 at k = 0.3 s, which is 9 frames at 30 a second.
-      const top = cue.frame + Math.ceil((0.36 / 1.2) * fps - 1e-9);
-      expect(top - cue.frame).toBe(9);
-      expect(lookAt(top - 1).strands.length, cue.do).toBe(2);
-      expect(lookAt(top).strands, cue.do).toEqual([{ colour: null, from: 0, to: 1 }]);
-    }
-  });
 });
 
 describe('the room\'s lamps', () => {
@@ -2402,7 +1935,7 @@ describe('the room\'s lamps', () => {
 
   it('are the draft\'s on every frame of the film', () => {
     const smooth = (x: number): number => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const s = tl.shots.find((x) => f >= x.startFrame && f < x.endFrame)!;
       const lt = (f - s.startFrame) / fps;
       // The draft's own sums, word for word.
@@ -2512,33 +2045,6 @@ describe('the strand as it is lit', () => {
     expect(lookAt(s05.startFrame).strands).toEqual([{ colour: lookAt(s05.startFrame).lightColour, from: 0, to: 1 }]);
   });
 
-  it('S14: the lights race back up the second and the third tree at the draft\'s rate, and the aluminum tree has none', () => {
-    for (let f = s14.startFrame; f < s14.endFrame; f += 1) {
-      const lt = (f - s14.startFrame) / fps;
-      const i = Math.min(3, Math.floor(lt + 1e-9));
-      const k = lt - i;
-      if (i === 3) {
-        // The draft's master is 0: no strand, and the look's master with it.
-        expect(lookAt(f).species, `frame ${f}`).toBe('aluminum');
-        expect(lookAt(f).strands, `frame ${f}`).toEqual([]);
-        expect(lookAt(f).master, `frame ${f}`).toBe(0);
-        continue;
-      }
-      expect(lookAt(f).master, `frame ${f}`).toBe(1);
-      // The draft's own sum, word for word; the first bulb is lit on the swap's frame, where the sum is 0.
-      const theirs = i === 0 ? 1 : Math.min(1, Math.max(0.0025, 1.2 * Math.min(1, Math.max(0, k / 0.5))));
-      expect(top(f), `frame ${f}`).toBeCloseTo(theirs, 12);
-      expect(lookAt(f).strands.length, `frame ${f}`).toBe(1);
-    }
-    // 1.2 times the share of 0.5 s: the top after 0.4167 s, which is 12.5 frames, so on the 13th.
-    for (const cue of [s14.cues[1]!, s14.cues[2]!]) {
-      expect(top(cue.frame), cue.do).toBe(0.0025);
-      expect(top(cue.frame + 12), cue.do).toBeLessThan(1);
-      expect(top(cue.frame + 13), cue.do).toBe(1);
-    }
-    expect(s14.cues[ALUMINUM_SWAP.swap]!.frame).toBe(s14.startFrame + 3 * fps);
-  });
-
   it('S10: the string goes out with every light, through a half on the one frame between', () => {
     for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
       const lt = (f - s10.startFrame) / fps;
@@ -2554,12 +2060,12 @@ describe('the strand as it is lit', () => {
     expect(lookAt(out).master).toBe(0);
   });
 
-  it('the master is the draft\'s on every frame of the film: S15 has no lit bulb, and S16 no bulb to light', () => {
+  it('the master is the draft\'s on every frame of the film outside the light show', () => {
     // The draft's state is born with the master at 0, and five lines set it.
     expect(draft).toContain(' master: 0,');
     expect(draft.split('st.master =').length - 1).toBe(5);
     const offIn = new Set<string>();
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const s = tl.shots.find((x) => f >= x.startFrame && f < x.endFrame)!;
       const lt = (f - s.startFrame) / fps;
       const look = lookAt(f);
@@ -2568,23 +2074,10 @@ describe('the strand as it is lit', () => {
       // The draft's own lines: 0 as born, 1 from the first bulb (`t >= tb(5)`), then what a shot's case sets.
       const theirs = f < config.film.landmarks.firstBulbFrame ? 0
         : s.code === 'S10' ? 1 - Math.min(1, Math.max(0, (lt - 3.5 + 2 / 30 + 1e-6) / (2 / 30)))
-        : s.code === 'S14' ? (Math.min(3, Math.floor(lt + 1e-9)) === 3 ? 0 : 1)
-        : s.code === 'S15' ? 0
         : 1;
       expect(look.master, `frame ${f}`).toBeCloseTo(theirs, 12);
     }
-    expect([...offIn].sort()).toEqual(['S01', 'S02', 'S10', 'S14', 'S15']);
-    // S16: the draft's master is 1 and its small points are in the wheel's colour. The theme the shot shows, the
-    // catalogue's own for the studio, carries no strand of lights (kit/02-SUBJECT.md, Aluminum 1965: "No strand
-    // of lights; it is lit by a turning colour wheel"), so nothing is drawn; the twinkle for them stays.
-    const s16 = shot('S16');
-    for (let f = s16.startFrame; f < s16.endFrame; f += 1) {
-      const theme = config.catalogue.themes.find((t) => t.id === lookAt(f).theme)!;
-      expect(theme.species, `frame ${f}`).toBe('aluminum');
-      expect(theme.lights, `frame ${f}`).toBe(0);
-      expect(lookAt(f).treeLight.twinkle, `frame ${f}`).toBe(TWINKLE.by.S16.base);
-    }
-    expect(readFileSync(new URL('../kit/02-SUBJECT.md', import.meta.url), 'utf8')).toContain('No strand of lights; it is lit by a turning colour wheel');
+    expect([...offIn].sort()).toEqual(['S01', 'S02', 'S10']);
   });
 });
 
@@ -2610,7 +2103,7 @@ describe('the black over the picture', () => {
 
   it('is the draft\'s on every frame of the film but the beat where every light goes out, where it is whole', () => {
     const whole: number[] = [];
-    for (let f = 0; f < tl.frames; f += 1) {
+    for (const f of oldFrames) {
       const s = tl.shots.find((x) => f >= x.startFrame && f < x.endFrame)!;
       const lt = (f - s.startFrame) / fps;
       // The draft's own sums, word for word: its fade in a shot's case, its fade out in S21. `k` is the draft's

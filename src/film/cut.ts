@@ -107,6 +107,14 @@ export interface CutCheck {
   detail: string;
 }
 
+/**
+ * The light show (the lead's decisions (784), point 4, and (790) of Dec 16, on Brandon's word of 11:59 AM MT): the
+ * shots that stand where Film Draft 02's shots 13 to 18 stood, on the same bars and frames so that the music holds.
+ * They show the colours and the motions of the release on the real tree in the living room, the lamps low; each
+ * cue names a light colour and a motion in the catalogue's own words (src/film/looks.ts, showCue).
+ */
+export const LIGHT_SHOW_SHOTS: readonly string[] = ['S13', 'S14', 'S15', 'S16', 'S17', 'S18'];
+
 /** The words a cue may expect of the music (the cue sheet's own list). */
 export const EXPECT_WORDS = ['kick', 'snare', 'low', 'soft', 'hat', 'any', 'quiet', 'pickup', 'none'];
 
@@ -409,14 +417,18 @@ export function checkCut(shots: ShotsFile, sheet: CueSheet, film: FilmConfig, dr
     list.forEach((s, i) => {
       const d = theirs[i];
       if (!d) return;
-      if (s.code !== d.code || s.name !== d.name) p.push(`shot ${i + 1} is "${s.code} ${s.name}", the draft has "${d.code} ${d.name}"`);
+      // The light show stands where the draft's shots 13 to 18 stood, on their bars (LIGHT_SHOW_SHOTS): its names,
+      // its room and its cues are its own, and its code and its place are still the draft's.
+      const show = LIGHT_SHOW_SHOTS.includes(s.code);
+      if (s.code !== d.code || (!show && s.name !== d.name)) p.push(`shot ${i + 1} is "${s.code} ${s.name}", the draft has "${d.code} ${d.name}"`);
       if (s.start !== d.start || s.end !== d.end) p.push(`${s.code} runs ${s.start} to ${s.end}, the draft has ${d.start} to ${d.end}`);
+      if (show) return;
       if (s.room !== d.room) p.push(`${s.code} is in ${s.room}, the draft has ${d.room}`);
       const mine = s.cues.map((c) => `${c.at}|${c.expect}|${c.do}`).join('\n');
       const their = d.cues.map((c) => `${c.at}|${c.expect}|${c.do}`).join('\n');
       if (mine !== their) p.push(`${s.code} cues differ from the draft`);
     });
-    add('draft', p, `shot order, names, positions, rooms and cues equal ${draft.draft}`);
+    add('draft', p, `shot order, names, positions, rooms and cues equal ${draft.draft}, but for the light show on bars 21 to 28`);
   }
 
   return out;

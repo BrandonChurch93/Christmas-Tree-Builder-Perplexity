@@ -673,44 +673,41 @@
   },
   {
    "code": "S13",
-   "name": "Themes",
+   "name": "Light show, the whole tree",
    "section": "E",
    "start": "21.1",
    "end": "23.1",
    "room": "Fireside Living Room",
-   "camera": "Locked frame, tree right of centre.",
+   "camera": "Locked hero wide, the whole tree and the room.",
    "transition": "Cut on the downbeat",
    "look": [
-    "S1e",
-    "S1-W",
-    "S1-R",
-    "S1-M"
+    "S1e"
    ],
-   "shows": "One click restyles the whole tree: Classic Red and Gold, Winter White, Rustic Lodge, Retro Rainbow.",
-   "ui": "Themes panel, one theme card picked every two beats",
-   "light": "On each theme the new light colour races up the tree and a band of light wipes across it.",
+   "shows": "The room's lamps sink and the lights carry the frame: four looks of the strand, one every two beats, each with a motion of its own.",
+   "ui": "",
+   "light": "The lamps go low over the first half beat and stay low; the fire stays. Each new colour climbs the strand from the bottom over the one before, and the bulbs lift as it lands.",
    "cues": [
     {
      "at": "21.1",
-     "do": "Classic Red and Gold",
+     "do": "Multicolor on Twinkle: the lamps sink, the whole tree turns to many colours and sparkles",
      "expect": "kick",
      "t": 40.0
     },
     {
      "at": "21.3",
-     "do": "Winter White",
+     "do": "Candy Cane on Chase: red and white run up the tree in a band",
      "expect": "kick",
      "t": 41.0
     },
     {
      "at": "22.1",
-     "do": "Rustic Lodge",
+     "do": "Frost on Fade: the tree goes ice blue and breathes once",
      "expect": "kick",
      "t": 42.0
     },
     {
      "at": "22.3",
-     "do": "Retro Rainbow",
+     "do": "Cool White on Twinkle: a cold sparkle",
      "expect": "kick",
      "t": 43.0
     }
@@ -721,62 +718,53 @@
    "f1": 1320,
    "bars": 2.0,
    "lens": {
-    "focalMm": 35,
+    "focalMm": 32.6,
     "fStop": 4,
     "rig": "Locked",
-    "move": "Locked.",
-    "framing": "Interface shot at the wide layout: the panel at the left, the tree right of centre with its trunk line between 55 and 68 percent of the frame width, no part of the tree under the panel.",
+    "move": "Locked. The hero wide, where S11 begins its push.",
+    "framing": "Hero wide with the whole room in frame: the tree fills 62 to 78 percent of the frame height and its trunk line sits between 55 and 68 percent of the frame width.",
     "focus": "On the tree at half height. Deep."
    }
   },
   {
    "code": "S14",
-   "name": "Tree types",
+   "name": "Light show, round the branches",
    "section": "E",
    "start": "23.1",
    "end": "25.1",
    "room": "Fireside Living Room",
-   "camera": "Locked frame while the tree turns like a turntable, with a fast spin on each swap.",
+   "camera": "Slow orbit at the middle of the tree, the branches and the ornaments filling the frame.",
    "transition": "Cut on the downbeat",
    "look": [
-    "T1",
-    "T2",
-    "T3",
-    "T4"
+    "S1e"
    ],
-   "shows": "The tree itself changes: Fraser Fir, Noble Fir, Blue Spruce, Aluminum 1965.",
-   "ui": "Tree panel, one tree card picked every two beats",
-   "light": "After each swap the lights race back up the new tree. The aluminum tree sparkles in the wheel colours.",
+   "shows": "Nearer: the lights run round the branches and the ornaments take their colour. A colour no set has, the rainbow on the run, red and white in sparkle, an amber that swells.",
+   "ui": "",
+   "light": "The lamps stay low. Each new colour climbs the strand over the one before; the band of Chase passes through the frame once every two beats.",
    "cues": [
     {
      "at": "23.1",
-     "do": "Fraser Fir",
+     "do": "Custom #FF2D9A on Chase: a magenta no set has runs round the branches",
      "expect": "kick",
      "t": 44.0
     },
     {
      "at": "23.3",
-     "do": "Noble Fir",
+     "do": "Multicolor on Chase: the rainbow runs, each ball mirrors it",
      "expect": "kick",
      "t": 45.0
     },
     {
      "at": "24.1",
-     "do": "Blue Spruce",
+     "do": "Candy Cane on Twinkle: red and white sparkle",
      "expect": "kick",
      "t": 46.0
     },
     {
      "at": "24.3",
-     "do": "Aluminum 1965",
+     "do": "Custom #FFB000 on Fade: one amber swells and sinks",
      "expect": "kick",
      "t": 47.0
-    },
-    {
-     "at": "24.4+",
-     "do": "Whoosh starts into the room change",
-     "expect": "any",
-     "t": 47.75
     }
    ],
    "t0": 44.0,
@@ -785,33 +773,33 @@
    "f1": 1440,
    "bars": 2.0,
    "lens": {
-    "focalMm": 35,
+    "focalMm": 50,
     "fStop": 4,
-    "rig": "Locked",
-    "move": "Locked. The tree turns like a turntable, with a fast spin on each swap. The camera does not move.",
-    "framing": "The same frame as S13.",
-    "focus": "On the tree at half height. Deep."
+    "rig": "Orbit",
+    "move": "Orbit at 1.2 m, the camera travelling to its right through 25 degrees.",
+    "framing": "The middle of the tree fills the frame: a little under half its height, the trunk line near the centre.",
+    "focus": "On the trunk at the lens's height. Deep enough that the near branches and their ornaments are sharp."
    }
   },
   {
    "code": "S15",
-   "name": "Dark Studio",
+   "name": "Light show, a ball among the bulbs",
    "section": "E",
    "start": "25.1",
    "end": "26.1",
-   "room": "Dark Studio",
-   "camera": "Whip pan lands on the tree, then a slow orbit.",
-   "transition": "Whip pan to the right, room changes inside the blur",
+   "room": "Fireside Living Room",
+   "camera": "Whip pan lands on a mirror ball among the bulbs, then holds.",
+   "transition": "Whip pan to the right",
    "look": [
-    "S4"
+    "M1"
    ],
-   "shows": "The aluminum tree on a glossy black floor, lit by a turning colour wheel.",
+   "shows": "Close: the colours pass bulb by bulb round a mirror ball and slide over its glass.",
    "ui": "",
-   "light": "The colour wheel throws a beam onto the tree, two spots cross from above, and the foil sparkles.",
+   "light": "The rainbow on Chase. Behind, the far bulbs are soft round discs that change colour as the band passes.",
    "cues": [
     {
      "at": "25.1",
-     "do": "Whip pan lands in the Dark Studio, the colour wheel beam flares",
+     "do": "Whip pan lands on the ball. Multicolor on Chase: the colours pass bulb by bulb and slide over the glass",
      "expect": "kick",
      "t": 48.0
     }
@@ -822,47 +810,42 @@
    "f1": 1500,
    "bars": 1.0,
    "lens": {
-    "focalMm": 35,
+    "focalMm": 85,
     "fStop": 2.8,
-    "rig": "Whip pan, then orbit",
-    "move": "Whip pan to the right that lands on the tree inside the first beat, then a slow orbit of about 10 degrees.",
-    "framing": "The aluminum tree on the glossy black floor with its reflection in the lower third, the colour wheel's beam entering from one side.",
-    "focus": "On the tree. The pan itself is blur."
+    "blur": 0.03,
+    "rig": "Whip pan, then locked",
+    "move": "Whip pan to the right that lands on the ball inside the first beat, then locked.",
+    "framing": "The first ball with its cap and hook right of centre, five or six bulbs of the strand round it. The ball stays at least 8 percent of the frame width from every edge.",
+    "focus": "On the ball. The bulbs behind are soft round discs."
    }
   },
   {
    "code": "S16",
-   "name": "Foil and colour wheel",
+   "name": "Light show, one bulb",
    "section": "E",
    "start": "26.1",
    "end": "27.1",
-   "room": "Dark Studio",
-   "camera": "Macro. Slow slide across the foil branch tips.",
+   "room": "Fireside Living Room",
+   "camera": "Slider past one bulb on its wire.",
    "transition": "Cut on the downbeat",
    "look": [
-    "M4"
+    "L1"
    ],
-   "shows": "Foil needles up close, changing colour as the wheel turns: red, amber, green, blue.",
+   "shows": "Closest: one bulb on its wire among the needles, sparkling, and its colour changing.",
    "ui": "",
-   "light": "Glints run along the foil needles in the wheel colour as it turns.",
+   "light": "The near bulb lights the needles round it. The colour changes on the half bar and again on the last beat.",
    "cues": [
     {
      "at": "26.1",
-     "do": "Foil macro, wheel on red",
+     "do": "Frost on Twinkle: the near bulb sparkles ice blue and white",
      "expect": "kick",
      "t": 50.0
     },
     {
      "at": "26.3",
-     "do": "Wheel reaches green",
+     "do": "Custom #FF2D9A on Twinkle: the colour changes on the half bar, from the cool to magenta, in the bulb and on the needles",
      "expect": "kick",
      "t": 51.0
-    },
-    {
-     "at": "26.4+",
-     "do": "Whoosh starts into the room change",
-     "expect": "any",
-     "t": 51.75
     }
    ],
    "t0": 50.0,
@@ -873,34 +856,40 @@
    "lens": {
     "focalMm": 100,
     "fStop": 2.8,
-    "blur": 0.0167,
+    "blur": 0.03,
     "rig": "Slider",
-    "move": "Slider. A slow slide of about 5 cm across the foil branch tips.",
-    "framing": "Foil tips fill the frame on a diagonal. The sharp tips stay at least 8 percent of the frame width from every edge.",
-    "focus": "On the foil tips at the centre of the frame. The wheel's colours are soft discs behind."
+    "move": "Slider. A slow slide of about 5 cm past the bulb.",
+    "framing": "One bulb on its wire, needles round it. The bulb stays at least 8 percent of the frame width from every edge.",
+    "focus": "On the glass of the bulb. The rest of the strand falls to soft round discs."
    }
   },
   {
    "code": "S17",
-   "name": "Blue Hour Cabin",
+   "name": "Light show, from the floor",
    "section": "E",
    "start": "27.1",
    "end": "28.1",
-   "room": "Blue Hour Cabin",
-   "camera": "Whip pan lands, then a sideways dolly past the window.",
-   "transition": "Whip pan to the right, room changes inside the blur",
+   "room": "Fireside Living Room",
+   "camera": "Whip pan lands on the tree from the floor, then a low orbit.",
+   "transition": "Whip pan to the right",
    "look": [
-    "S3"
+    "S1e"
    ],
-   "shows": "A snow-dusted blue spruce in the cabin, snow falling outside the big window.",
+   "shows": "Wide and low: the bands run up the whole tree, the gifts in front take the colours. The run doubles into the last bar.",
    "ui": "",
-   "light": "Blue moonlight in shafts through the big window, the stove glows, cool white lights twinkle.",
+   "light": "Candy Cane on Chase, then the rainbow on Chase at twice the pace.",
    "cues": [
     {
      "at": "27.1",
-     "do": "Whip pan lands in the Blue Hour Cabin",
+     "do": "Whip pan lands under the tree. Candy Cane on Chase: bands run up the whole tree",
      "expect": "kick",
      "t": 52.0
+    },
+    {
+     "at": "27.3",
+     "do": "Multicolor on Chase, twice as fast: the run doubles",
+     "expect": "kick",
+     "t": 53.0
     }
    ],
    "t0": 52.0,
@@ -909,52 +898,51 @@
    "f1": 1620,
    "bars": 1.0,
    "lens": {
-    "focalMm": 35,
+    "focalMm": 24,
     "fStop": 2.8,
-    "rig": "Whip pan, then dolly",
-    "move": "Whip pan to the right that lands in the cabin inside the first beat, then a sideways dolly of about 0.4 m past the window.",
-    "framing": "The blue spruce right of centre, the window and the blue dusk at the left. A window post passes in the foreground.",
-    "focus": "On the tree. The pan itself is blur."
+    "rig": "Whip pan, then low orbit",
+    "move": "Whip pan to the right that lands on the tree inside the first beat, then a low orbit 0.3 m above the floor through 20 degrees, the camera travelling to its right.",
+    "framing": "The tree from below its lowest branches to its top, the gifts near the lens.",
+    "focus": "On the lower third of the tree. The gifts nearest the lens stay soft."
    }
   },
   {
    "code": "S18",
-   "name": "Snow on the branches",
+   "name": "Light show, three hits and home",
    "section": "E",
    "start": "28.1",
    "end": "29.1",
-   "room": "Blue Hour Cabin",
-   "camera": "Locked macro on one twig.",
+   "room": "Fireside Living Room",
+   "camera": "Locked hero wide.",
    "transition": "Cut on the downbeat",
    "look": [
-    "M5",
-    "TFc"
+    "S1e"
    ],
-   "shows": "Three snow levels on the same twig: none, a dusting, heavy. Then one beat of stillness.",
+   "shows": "Three looks, one a beat, then the strand comes home to warm white and the room's lamps come up.",
    "ui": "",
-   "light": "The snow sparkles as each level lands, then goes still for the hush.",
+   "light": "One look a beat. On the last beat the strand is warm and steady and the lamps rise, for the hush.",
    "cues": [
     {
      "at": "28.1",
-     "do": "Bare needles",
+     "do": "Multicolor on Twinkle: all colours sparkling",
      "expect": "kick",
      "t": 54.0
     },
     {
      "at": "28.2",
-     "do": "A dusting of snow, it sparkles",
+     "do": "Frost on Fade: the tree ice blue",
      "expect": "any",
      "t": 54.5
     },
     {
      "at": "28.3",
-     "do": "Heavy snow, it sparkles",
+     "do": "Custom #FF2D9A on Chase: one colour on the run",
      "expect": "kick",
      "t": 55.0
     },
     {
      "at": "28.4",
-     "do": "Hush. One beat of stillness",
+     "do": "Warm White on Steady: home. The lamps come up. One beat of stillness",
      "expect": "quiet",
      "t": 55.5
     }
@@ -965,13 +953,12 @@
    "f1": 1680,
    "bars": 1.0,
    "lens": {
-    "focalMm": 100,
+    "focalMm": 32.6,
     "fStop": 4,
-    "blur": 0.0167,
     "rig": "Locked",
-    "move": "Locked.",
-    "framing": "One twig across the frame, the same framing for all three snow levels. The twig stays at least 8 percent of the frame width from every edge.",
-    "focus": "On the nearest needles of the twig. Held."
+    "move": "Locked. The hero wide, where S11 ends its push.",
+    "framing": "Hero wide with the whole room in frame: the tree fills 62 to 78 percent of the frame height and its trunk line sits between 55 and 68 percent of the frame width.",
+    "focus": "On the tree at half height. Deep."
    }
   },
   {

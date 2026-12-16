@@ -78,7 +78,7 @@ describe('without the word', () => {
     expect(filmBlur()).toBeNull();
     expect((api.info() as unknown as { lens?: unknown }).lens).toBeUndefined();
     // Decision (787), point 4: a spray of needles 0.0167, one object 0.03; the end card's large discs are its own.
-    expect(Object.fromEntries(tl.shots.filter((s) => s.lens.blur !== undefined).map((s) => [s.code, s.lens.blur]))).toEqual({ S01: 0.0167, S04: 0.03, S06: 0.03, S10: 0.03, S16: 0.0167, S18: 0.0167 });
+    expect(Object.fromEntries(tl.shots.filter((s) => s.lens.blur !== undefined).map((s) => [s.code, s.lens.blur]))).toEqual({ S01: 0.0167, S04: 0.03, S06: 0.03, S10: 0.03, S15: 0.03, S16: 0.03 });
     expect(LENS_TAPS).toBe(256);
     for (const n of CLOSE) {
       const most = tl.shots.find((s) => n >= s.startFrame && n < s.endFrame)!.lens.blur!;

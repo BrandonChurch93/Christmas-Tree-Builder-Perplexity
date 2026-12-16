@@ -5,6 +5,7 @@
 import * as exact from '../core/exact';
 import type { Config } from '../core/config';
 import { cardLanded, frameOfTime } from './cameras';
+import { LIGHT_SHOW_SHOTS } from './cut';
 import { type TimedCue, type TimedShot, type Timeline, shotAtFrame } from './timeline';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -15,6 +16,8 @@ type Catalogue = Config['catalogue'];
 /** A share of the strand lit in one colour set: from share `from` of the way up to share `to`. */
 export interface LookStrand {
   colour: string | null;
+  /** The colour itself as #RRGGBB where `colour` is the catalogue's custom set and the film names its own (the light show). */
+  custom?: string;
   from: number;
   to: number;
 }
@@ -324,7 +327,6 @@ export interface LookFx {
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const smooth = (x: number): number => { const k = clamp01(x); return k * k * (3 - 2 * k); };
-const easeOut = (x: number): number => 1 - exact.pow(1 - clamp01(x), 3);
 /** Slow at both ends, as the draft's `easeInOut` (its util.js): 4 u cubed to the middle, then the same turned round. */
 const easeInOut = (x: number): number => { const u = clamp01(x); const v = -2 * u + 2; return u < 0.5 ? 4 * u * u * u : 1 - (v * v * v) / 2; };
 /** A flare dying away. Below a step of an 8 bit picture it is nothing, so a sheet is not drawn for it. */
@@ -949,6 +951,50 @@ export function fadeClock(timeline: Timeline, seconds: number): number {
   return (FADE_SWELL_CLOCK * (Math.min(snap, Math.max(first, seconds)) - snap)) / swell;
 }
 
+/**
+ * The light show (LIGHT_SHOW_SHOTS, src/film/cut.ts; the lead's decisions (784), point 4, and (790) of Dec 16): the
+ * finished tree of the living room with the room's lamps low, and on the strand the colours and the motions of the
+ * release, one look a cue.
+ *  - `lamps`: the room's lamps through the show, a share of their own setting; they go down over `downSeconds` as
+ *    the show begins and come up over `upSeconds` from its last cue. The fire stays.
+ *  - `climb`: a new colour climbs the strand over the one before in this many seconds, 9 frames of the grid, S05's.
+ *  - `chaseBeats`, `fadeBeats`: Chase runs the strand once and Fade breathes once in this many beats; `twinkle`:
+ *    Twinkle runs at this many times the film's seconds, so that its sparkle reads in a wide.
+ *  - `standsAs`: the shot whose standing light the show's shots take (the tables of the approved draft): S12, the
+ *    same tree whole in the same room, with its pulse of the bulbs on every beat.
+ */
+export const SHOW = { lamps: 0.25, downSeconds: 0.25, upSeconds: 0.5, climb: 0.3, chaseBeats: 2, fadeBeats: 2, twinkle: 2, standsAs: 'S12' } as const;
+
+/** What a cue of the light show asks of the strand. */
+export interface ShowCue {
+  /** The colour set, by catalogue id; null is the theme's own. */
+  colour: string | null;
+  /** The custom colour as #RRGGBB, where the cue names the custom set and its six digits. */
+  custom: string | null;
+  /** The motion, by catalogue id; null is the theme's own. */
+  motion: string | null;
+  /** How many times the motion's own pace it runs at: 2 where the cue says twice or double, 1 else. */
+  pace: number;
+}
+
+/** The strand as the show finds it and leaves it: the theme's own colour, steady. */
+const SHOW_HOME: ShowCue = { colour: null, custom: null, motion: null, pace: 1 };
+
+/**
+ * A cue of the light show, read: the light colour and the motion its words name in the catalogue's own names
+ * (namedIn), the six digits after a # for the custom set, and the pace.
+ */
+export function showCue(words: string, cat: Pick<Catalogue, 'lightColours' | 'lightMotions'>): ShowCue {
+  const colour = namedIn(words, cat.lightColours)?.id ?? null;
+  const digits = /#([0-9a-fA-F]{6})\b/.exec(words);
+  return {
+    colour,
+    custom: colour === 'custom' && digits ? `#${digits[1]!.toUpperCase()}` : null,
+    motion: namedIn(words, cat.lightMotions)?.id ?? null,
+    pace: /\b(twice|double)\b/i.test(words) ? 2 : 1,
+  };
+}
+
 /** The Light line of S17 in the cut (cut/SHOTS.md), as far as the strand goes. */
 export const CABIN_LIGHT = 'cool white lights twinkle';
 /** The theme that carries the tree S17 shows, "a snow-dusted blue spruce", by its name in the catalogue. */
@@ -1035,18 +1081,6 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     // A line within the rounding of the sums of the top is at the top.
     look.strands = k >= 1 - 1e-9 || before === now ? [{ colour: now, from: 0, to: 1 }] : k <= 0 ? [{ colour: before, from: 0, to: 1 }] : [{ colour: now, from: 0, to: k }, { colour: before, from: k, to: 1 }];
   };
-  /** A room's own theme: the first of the catalogue set in that room. */
-  // The cabin's look as the cut asks for it (S17: Shows and Light), which no theme of the catalogue holds whole: the
-  // theme that carries the tree the words name, laid over by the app's edit rule with the shot's room, a dusting of
-  // snow and the motion the Light line names.
-  const cabinTheme = (): string => cat.themes.find((t) => t.name === CABIN_THEME)?.id ?? themeOfRoom(shot.room ?? config.defaults.room);
-  const cabinEdit = (snow: string | null): Record<string, string | number> => {
-    const motion = namedIn(CABIN_LIGHT, cat.lightMotions);
-    const room = shot.room ?? config.defaults.room;
-    return { room, ...(snow ? { snow } : {}), ...(motion ? { motion: motion.id } : {}) };
-  };
-  const dusting = cat.snow[Math.min(1, cat.snow.length - 1)]!.id;
-  const themeOfRoom = (room: string): string => cat.themes.find((t) => t.room === room)?.id ?? config.defaults.theme;
 
   /** S11, the pulse of light on the beat (BURST), which the star's rays take whole (STAR_LATER). */
   let beatPulse = 0;
@@ -1172,79 +1206,38 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       // Chase through the first bar, Twinkle from the second cue.
       look.motion = ageOf(1) >= 0 ? 'twinkle' : 'chase';
       break;
-    case 'S13': {
-      // One theme a cue. Its light colour climbs the string over the colour of the theme before, which stays lit
-      // above the line (SWAP), so the tree is lit whole on every frame.
-      const themeOf = (i: number): string => (shot.cues[i] ? (namedIn(shot.cues[i]!.do, cat.themes)?.id ?? cat.themes[Math.min(i, cat.themes.length - 1)]!.id) : config.defaults.theme);
-      look.theme = themeOf(Math.max(0, index));
-      look.room = shot.room ?? config.defaults.room;
-      {
-        const colourOf = (id: string): string | null => cat.themes.find((t) => t.id === id)?.colour ?? null;
-        const before = colourOf(themeOf(Math.max(0, index - 1)));
-        const line = index > 0 ? clamp01(SWAP.over * clamp01(age / SWAP.s13)) : 1;
-        // A line within the rounding of the sums of the top is at the top.
-        look.strands = line >= 1 - 1e-9 || before === colourOf(look.theme) ? [{ colour: null, from: 0, to: 1 }] : line <= 0 ? [{ colour: before, from: 0, to: 1 }] : [{ colour: null, from: 0, to: line }, { colour: before, from: line, to: 1 }];
-      }
-      // A small flash on each theme after the first, one a second (FLASHES.theme).
-      {
-        const part = Math.min(3, Math.floor(local));
-        look.flash = part > 0 ? shownFlash(FLASHES.theme.strength * exact.exp(-(local - part) * FLASHES.theme.rate)) : 0;
-      }
-      // The band of light across the tree (WIPE): on each theme after the first, for its 0.45 s.
-      if (index > 0 && age < WIPE.seconds) {
-        look.fx.wipeAt = age / WIPE.seconds;
-        look.fx.wipe = WIPE.strength * exact.sin(Math.PI * look.fx.wipeAt);
-      }
-      break;
-    }
-    case 'S14': {
-      // One tree a cue. The tree turns like a turntable with a fast spin on each swap; the lights race back up the
-      // second and the third tree at the draft's rate (SWAP). The aluminum tree carries no lit bulb: the draft's
-      // master is 0 there, and its foil is lit by the wheel.
-      const named = shot.cues.map((c) => namedIn(c.do, cat.species)?.id ?? null);
-      let swaps = -1;
-      let since = local;
-      shot.cues.forEach((c, i) => { if (named[i] && at(c) <= local + 1e-9) { swaps += 1; since = local - at(c); look.species = named[i]!; } });
-      look.turn = 15 * local + 180 * Math.max(0, swaps) + (swaps > 0 ? 180 * (easeOut(since / 0.35) - 1) : 0);
-      look.strands = [{ colour: null, from: 0, to: swaps > 0 ? clamp01(Math.max(0.0025, SWAP.over * clamp01(since / SWAP.s14))) : 1 }];
-      if (swaps >= ALUMINUM_SWAP.swap) {
-        look.strands = [];
-        look.master = 0;
-        // The aluminum tree: its foil sparkles in the wheel's colour, which turns by the film's seconds (ALUMINUM_SWAP).
-        look.fx.wheel = wheelColour(shot.startFrame / fps + local);
-        look.fx.foil = ALUMINUM_SWAP.foil;
-      }
-      break;
-    }
+    case 'S13':
+    case 'S14':
     case 'S15':
     case 'S16':
-      look.theme = themeOfRoom(look.room);
-      if (shot.code === 'S15') {
-        // No bulb is lit: the draft's master is 0, and the aluminum tree is lit by its wheel.
-        look.strands = [];
-        look.master = 0;
-        // The wheel's colour, its beam's flare as the pan lands, its glow and the foil's sparkle (STUDIO_WIDE). The
-        // star's rays stand at STUDIO_WIDE.star, given with the other shots' after the switch (STAR_LATER).
-        look.fx.wheel = wheelColour(shot.startFrame / fps + local);
-        look.fx.beamFlare = local < STUDIO_WIDE.beamAfter - 1e-9 ? 0 : STUDIO_WIDE.beamFlare * exact.exp(-(local - STUDIO_WIDE.beamAfter) * STUDIO_WIDE.beamRate);
-        look.fx.wheelFlare = STUDIO_WIDE.wheelFlare;
-        look.fx.foil = STUDIO_WIDE.foil;
-      } else {
-        // The glints along the foil needles (FOIL_MACRO), in the wheel's colour, which turns on by the film's seconds.
-        look.fx.wheel = wheelColour(shot.startFrame / fps + local);
-        look.fx.foilMacro = FOIL_MACRO.foilMacro;
-      }
-      break;
     case 'S17':
-      look.theme = cabinTheme();
-      look.edit = cabinEdit(dusting);
+    case 'S18': {
+      // The light show (LIGHT_SHOW_SHOTS, SHOW): the finished tree in this room, every ornament on, and one look of
+      // the strand a cue, a colour and a motion by the cue's own words (showCue).
+      const said = shot.cues.map((c) => showCue(c.do, cat));
+      const i = Math.max(0, index);
+      const now = said[i] ?? SHOW_HOME;
+      // The look before: the cue's before it, and before a shot's first cue the one the shot before leaves on the
+      // strand; before the show's first, the theme's own light, which S12 leaves.
+      const first = shot.code === LIGHT_SHOW_SHOTS[0];
+      const last = shot.code === LIGHT_SHOW_SHOTS[LIGHT_SHOW_SHOTS.length - 1];
+      const shotBefore = first ? null : (timeline.shots.find((x) => x.code === LIGHT_SHOW_SHOTS[LIGHT_SHOW_SHOTS.indexOf(shot.code) - 1]) ?? null);
+      const left = shotBefore && shotBefore.cues.length ? showCue(shotBefore.cues[shotBefore.cues.length - 1]!.do, cat) : SHOW_HOME;
+      const before = i > 0 ? said[i - 1]! : left;
+      look.motion = now.motion;
+      look.lightColour = now.colour;
+      // A new colour climbs the strand from the bottom over the one before, which stays lit above the line (SWAP),
+      // in SHOW.climb seconds. Across a cut it stands whole on the cut's own frame; the show's first climbs in.
+      const line = i > 0 || first ? clamp01(SWAP.over * clamp01(age / SHOW.climb)) : 1;
+      const strand = (c: ShowCue, from: number, to: number): LookStrand => ({ colour: c.colour, ...(c.custom ? { custom: c.custom } : {}), from, to });
+      const same = before.colour === now.colour && before.custom === now.custom;
+      look.strands = line >= 1 - 1e-9 || same ? [strand(now, 0, 1)] : line <= 0 ? [strand(before, 0, 1)] : [strand(now, 0, line), strand(before, line, 1)];
+      // The room's lamps: down as the show begins, low through it, and up again from its last cue, for the hush.
+      look.lamps = SHOW.lamps;
+      if (first) look.lamps = 1 - (1 - SHOW.lamps) * smooth(local / SHOW.downSeconds);
+      if (last && shot.cues.length && index === shot.cues.length - 1) look.lamps = SHOW.lamps + (1 - SHOW.lamps) * smooth(age / SHOW.upSeconds);
       break;
-    case 'S18':
-      // Bare needles, a dusting, heavy snow, then the hush: one snow level a cue, the last one held.
-      look.theme = cabinTheme();
-      look.edit = cabinEdit(null);
-      look.snow = cat.snow[Math.min(Math.max(0, index), cat.snow.length - 1)]!.id;
-      break;
+    }
     case 'S19':
       // The room lamps go down from the switch, at the draft's depth and pace (LAMPS_DOWN): the one clock every
       // light of the shot follows. The lights breathe on Fade.
@@ -1283,6 +1276,10 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     default:
       break;
   }
+  // The standing light of the frame, by the tables of the approved draft, each under its shot's code. A shot of the
+  // light show reads them under the code of the shot whose tree it carries on, lit and dressed whole in this room
+  // (SHOW.standsAs): its star, its fire, its glints and the bulbs' pulse on every beat.
+  const lit0 = LIGHT_SHOW_SHOTS.includes(shot.code) ? SHOW.standsAs : shot.code;
   // The star's rays on the shots after the one it seats in (STAR_LATER), by the film's own seconds.
   {
     const now = shot.startFrame / fps + local;
@@ -1292,7 +1289,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     /** S19, how far down the room's lamps are, 0 to LAMPS_DOWN.depth (the draft's `D`). */
     const lampsDown = LAMPS_DOWN.depth * smooth(local / LAMPS_DOWN.seconds);
     let strength: number | null = null;
-    switch (shot.code) {
+    switch (lit0) {
       case 'S11': strength = STAR_LATER.s11 + STAR_LATER.s11Drop * exact.exp(-local * STAR_LATER.s11DropRate) + beatPulse; break;
       case 'S12': strength = STAR_LATER.s12 + STAR_LATER.s12Beat * exact.exp(-((local / beat + 1e-6) % 1) * beat * STAR_LATER.s12BeatRate); break;
       case 'S13': strength = STAR_LATER.s13 + STAR_LATER.s13Theme * exact.exp(-(local - Math.min(3, Math.floor(local))) * STAR_LATER.s13ThemeRate); break;
@@ -1306,8 +1303,8 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
     const seat = timeline.shots.find((x) => x.code === 'S09')?.cues[1];
     // The star's height over its seat and its turn (STAR_FALL): coming down in S09, and the bounce from the frame it
     // seats on, in every shot that has the star.
-    if (look.topper && seat && (shot.code === 'S09' || now >= seat.frame / fps)) {
-      const tau = shot.code === 'S09' ? ageOf(1) : now - seat.frame / fps;
+    if (look.topper && seat && (lit0 === 'S09' || now >= seat.frame / fps)) {
+      const tau = lit0 === 'S09' ? ageOf(1) : now - seat.frame / fps;
       // Falling, it starts no higher than the room it is in has over it (starFallFrom).
       const fall = starFall(tau, tau < 0 && overStar ? starFallFrom(overStar(look)) : STAR_FALL.from);
       look.topperAbove = fall.above;
@@ -1320,17 +1317,17 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.starTurn = STAR_RAYS.turn + STAR_RAYS.turnRate * now;
     }
     // The fireplace's flare through the lens (FIRE_FLARE).
-    const flare = (FIRE_FLARE.by as Record<string, number>)[shot.code];
-    if (flare !== undefined) look.fx.fire = shot.code === 'S19' ? flare + FIRE_FLARE.s19Lamps * lampsDown : flare;
+    const flare = (FIRE_FLARE.by as Record<string, number>)[lit0];
+    if (flare !== undefined) look.fx.fire = lit0 === 'S19' ? flare + FIRE_FLARE.s19Lamps * lampsDown : flare;
     // The pools of warm light that leak into the lens, and the streak of the riser (LEAKS, RISER, STREAK).
-    if (shot.code === 'S01' || shot.code === 'S06' || shot.code === 'S10') {
-      const pool = LEAKS[shot.code];
+    if (lit0 === 'S01' || lit0 === 'S06' || lit0 === 'S10') {
+      const pool = LEAKS[lit0];
       look.fx.leakAt = [pool.at[0] / LEAKS.frame[0], pool.at[1] / LEAKS.frame[1]];
       look.fx.leakRadius = pool.radius / LEAKS.frame[1];
       look.fx.leakColour = pool.colour;
       look.fx.leak = pool.strength;
-      if (shot.code === 'S06') look.fx.leak = LEAKS.S06.strength + LEAKS.S06.seat * hitAt(LEAKS.S06.seatAfter, LEAKS.S06.seatRate);
-      if (shot.code === 'S10') {
+      if (lit0 === 'S06') look.fx.leak = LEAKS.S06.strength + LEAKS.S06.seat * hitAt(LEAKS.S06.seatAfter, LEAKS.S06.seatRate);
+      if (lit0 === 'S10') {
         const rise = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds);
         const surge = rise * rise;
         const flicker = 1 - RISER.flicker + RISER.flicker * exact.sin(now * RISER.flickerRate);
@@ -1342,26 +1339,26 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       }
     }
     // The glint off the glass of the red ball (BALL_GLINT).
-    if (shot.code === 'S06') {
+    if (lit0 === 'S06') {
       const seat = hitAt(LEAKS.S06.seatAfter, LEAKS.S06.seatRate);
       look.fx.ballGlint = BALL_GLINT.S06.strength + BALL_GLINT.S06.seat * seat;
       look.fx.ballGlintRadius = (BALL_GLINT.S06.radius + BALL_GLINT.S06.radiusSeat * seat) / LEAKS.frame[1];
     }
-    if (shot.code === 'S19') {
+    if (lit0 === 'S19') {
       look.fx.ballGlint = BALL_GLINT.S19.strength * (1 - smooth(local / length / BALL_GLINT.S19.over));
       look.fx.ballGlintRadius = BALL_GLINT.S19.radius / LEAKS.frame[1];
     }
     // The star of light on each bulb of S04 as its cut lands (BULB_STAR).
-    if (shot.code === 'S04') {
+    if (lit0 === 'S04') {
       const bulb = Math.min(BULB_STAR.radii.length - 1, Math.floor(local / BULB_STAR.every));
       look.fx.bulbStar = exact.exp(-(local - bulb * BULB_STAR.every) * BULB_STAR.rate);
       look.fx.bulbStarRadius = BULB_STAR.radii[bulb]! / LEAKS.frame[1];
       look.fx.bulbStarColour = BULB_STAR.colours[bulb]!;
     }
     // The cabin's stove through the lens (STOVE).
-    if (shot.code === 'S17') look.fx.stove = STOVE.S17;
+    if (lit0 === 'S17') look.fx.stove = STOVE.S17;
     // The sparkle of the snow in S18 (SNOW_SPARKLE).
-    if (shot.code === 'S18') {
+    if (lit0 === 'S18') {
       const { every, dusting, heavy, ease, burstRate, rate, hushRate, hushAfter } = SNOW_SPARKLE;
       look.fx.snowLevel = local < every ? 0 : local < 2 * every ? dusting * smooth((local - every) / ease) : dusting + (heavy - dusting) * smooth((local - 2 * every) / ease);
       look.fx.snowBurst = hitAt(every, burstRate) + hitAt(2 * every, burstRate);
@@ -1370,10 +1367,10 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.fx.snowFlakes = look.fx.snowLevel > 0;
     }
     // The shafts of light through the window (SHAFTS).
-    const shafts = (SHAFTS.by as Record<string, number>)[shot.code];
+    const shafts = (SHAFTS.by as Record<string, number>)[lit0];
     if (shafts !== undefined) look.roomLight.shafts = shafts;
-    if (shot.code === 'S19') look.roomLight.shafts = SHAFTS.s19From + (SHAFTS.s19To - SHAFTS.s19From) * lampsDown;
-    if (shot.code === 'S10') look.roomLight.shafts = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+    if (lit0 === 'S19') look.roomLight.shafts = SHAFTS.s19From + (SHAFTS.s19To - SHAFTS.s19From) * lampsDown;
+    if (lit0 === 'S10') look.roomLight.shafts = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
     // How hard the tree's light lands on the room (SPILL), by the draft's own sum for each shot.
     {
       const P = SPILL;
@@ -1384,7 +1381,7 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       let spill: number | null = null;
       /** The shot's own pulse, what `more` multiplies (the draft's k61, kk, bk, s2, pk; in S11 its d0, the drop). */
       let pulse = 0;
-      switch (shot.code) {
+      switch (lit0) {
         case 'S03': pulse = since(barBeat(P.S03.bar, 1), P.S03.rate); spill = P.S03.base + P.S03.more * pulse; break;
         case 'S05': pulse = exact.exp(-(local - Math.min(3, Math.floor(local / P.S05.every)) * P.S05.every) * P.S05.rate); spill = P.S05.base + P.S05.more * pulse; break;
         case 'S07': {
@@ -1410,17 +1407,17 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       if (spill !== null) look.roomLight.spill = spill;
       /** A value of the tree's own light by its table: the draft's sum for the shot, or null where the draft leaves it be. */
       const ofTree = (table: Record<string, { base?: number; more?: number; drop?: number; pulse?: number; from?: number; to?: number }>): number | null => {
-        const row = table[shot.code];
+        const row = table[lit0];
         if (!row) return null;
-        if (shot.code === 'S19') return (row.from! + (row.to! - row.from!) * lampsDown) * breath;
-        if (shot.code === 'S20') return row.base! * breath;
-        if (shot.code === 'S11') return row.base! + row.drop! * pulse + row.pulse! * beatPulse;
+        if (lit0 === 'S19') return (row.from! + (row.to! - row.from!) * lampsDown) * breath;
+        if (lit0 === 'S20') return row.base! * breath;
+        if (lit0 === 'S11') return row.base! + row.drop! * pulse + row.pulse! * beatPulse;
         return row.more === undefined ? row.base! : row.base! + row.more * pulse;
       };
       // The lift of the bulbs (BOOST): the draft's boost less 1. S09's stands as its own case set it (STAR_PULSE).
       {
         const B = BOOST;
-        switch (shot.code) {
+        switch (lit0) {
           case 'S03': {
             const pass = now - barBeat(B.S03.passBar, B.S03.passBeat);
             look.lift = B.S03.more * pulse + B.S03.pass * (pass < 0 ? 0 : smooth(pass / B.S03.passIn) * (1 - smooth((pass - B.S03.passHold) / B.S03.passOut)));
@@ -1448,12 +1445,12 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       look.treeLight.haze = ofTree(HAZE.by) ?? HAZE.born;
       // The glow in the air round the tree (AURA). At the end of S10 it goes out with every light, as the shafts do.
       look.treeLight.aura = ofTree(AURA.by) ?? AURA.born;
-      if (shot.code === 'S10') look.treeLight.aura *= 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+      if (lit0 === 'S10') look.treeLight.aura *= 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
       // How strong the room's fire burns (FIRE). At the end of S10 it goes out with every light, as the shafts do.
       {
-        const row = (FIRE.by as Record<string, { base?: number; drop?: number; from?: number; to?: number }>)[shot.code];
-        if (row) look.roomLight.fire = shot.code === 'S19' ? row.from! + (row.to! - row.from!) * lampsDown : row.base! + (row.drop ?? 0) * pulse;
-        if (shot.code === 'S10' && local >= RISER.outAt - RISER.outSeconds - 1e-6) look.roomLight.fire = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
+        const row = (FIRE.by as Record<string, { base?: number; drop?: number; from?: number; to?: number }>)[lit0];
+        if (row) look.roomLight.fire = lit0 === 'S19' ? row.from! + (row.to! - row.from!) * lampsDown : row.base! + (row.drop ?? 0) * pulse;
+        if (lit0 === 'S10' && local >= RISER.outAt - RISER.outSeconds - 1e-6) look.roomLight.fire = 1 - clamp01((local - RISER.outAt + RISER.outSeconds + 1e-6) / RISER.outSeconds);
       }
       /**
        * What the bulbs' twinkle and their sparks ride: the sparkle pass of S03 (BOOST; the draft's `pass`), the
@@ -1461,23 +1458,23 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
        * its `e2`).
        */
       let rider = 0;
-      if (shot.code === 'S03') {
+      if (lit0 === 'S03') {
         const pass = now - barBeat(BOOST.S03.passBar, BOOST.S03.passBeat);
         rider = pass < 0 ? 0 : smooth(pass / BOOST.S03.passIn) * (1 - smooth((pass - BOOST.S03.passHold) / BOOST.S03.passOut));
-      } else if (shot.code === 'S10') rider = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds);
-      else if (shot.code === 'S12') rider = smooth((local - S12_TWINKLE.at) / S12_TWINKLE.over);
+      } else if (lit0 === 'S10') rider = clamp01((now - barBeat(RISER.fromBar, 1)) / RISER.seconds);
+      else if (lit0 === 'S12') rider = smooth((local - S12_TWINKLE.at) / S12_TWINKLE.over);
       /** A value by its table: the shot's `base` and `more` times what rides it, or null where the draft leaves it be. */
       const riding = (table: Record<string, { base: number; more?: number }>): number | null => {
-        const row = table[shot.code];
+        const row = table[lit0];
         return row ? row.base + (row.more ?? 0) * rider : null;
       };
       // How deep each bulb twinkles (TWINKLE).
       look.treeLight.twinkle = riding(TWINKLE.by) ?? TWINKLE.born;
       // The sparks on the bulbs (SPARK). In S18 they fall to the hush with the snow's sparkle (SNOW_SPARKLE).
       look.treeLight.spark = riding(SPARK.by) ?? SPARK.born;
-      if (shot.code === 'S18' && local >= SNOW_SPARKLE.hushAfter) look.treeLight.spark = SPARK.by.S18.hush;
+      if (lit0 === 'S18' && local >= SNOW_SPARKLE.hushAfter) look.treeLight.spark = SPARK.by.S18.hush;
       // The band of light that climbs the string in S12 (WAVE).
-      if (shot.code === 'S12') {
+      if (lit0 === 'S12') {
         const W = WAVE.S12;
         look.treeLight.wave = W.depth * smooth(local / W.in) * (1 - smooth((local - W.outAt) / W.out));
         look.treeLight.waveK = 2 * Math.PI * W.bands;
@@ -1485,30 +1482,32 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
       }
       /** A value that goes with the room's lamps in S19, from `up` to `down` as they go down, and stands at `base` in S20; null on every other shot. */
       const byLamps = (table: { S19: { down: number; up: number }; S20: { base: number } }): number | null =>
-        shot.code === 'S19' ? table.S19.down + (table.S19.up - table.S19.down) * (1 - lampsDown) : shot.code === 'S20' ? table.S20.base : null;
+        lit0 === 'S19' ? table.S19.down + (table.S19.up - table.S19.down) * (1 - lampsDown) : lit0 === 'S20' ? table.S20.base : null;
       // How wide each bulb's glow stands (HALO).
       look.treeLight.halo = byLamps(HALO.by) ?? HALO.born;
       // How bright the ornaments stand (ORN_DIM).
       look.treeLight.ornDim = byLamps(ORN_DIM.by) ?? ORN_DIM.born;
       /** A value of the aluminum tree's by its table: the shot's own, in S14 from the tree's coming in alone (ALUMINUM_SWAP); null on every other frame. */
       const onAluminum = (table: Record<string, number>): number | null => {
-        const value = table[shot.code];
-        return value === undefined || (shot.code === 'S14' && Math.floor(local) < ALUMINUM_SWAP.swap) ? null : value;
+        const value = table[lit0];
+        return value === undefined || (lit0 === 'S14' && Math.floor(local) < ALUMINUM_SWAP.swap) ? null : value;
       };
       // The colour wheel's light on the aluminum tree (WHEEL_AMB).
       look.treeLight.wheelAmb = onAluminum(WHEEL_AMB.by) ?? WHEEL_AMB.none;
       // The silver light the aluminum tree stands in (SILVER).
       look.treeLight.silver = onAluminum(SILVER.by) ?? SILVER.none;
       // The swell of the bulb in the close-up of S04 as its cut lands (BULB_POP), on the beats of its star (BULB_STAR).
-      if (shot.code === 'S04') {
+      if (lit0 === 'S04') {
         const bulb = Math.min(BULB_STAR.radii.length - 1, Math.floor(local / BULB_STAR.every));
         look.treeLight.pop = BULB_POP.born + BULB_POP.S04.more * exact.exp(-(local - bulb * BULB_STAR.every) * BULB_POP.S04.rate);
       }
     }
     // The glints on the ornaments (GLINTS).
-    const glints = (GLINTS.by as Record<string, number>)[shot.code];
-    if (glints !== undefined) look.fx.glints = shot.code === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;
+    const glints = (GLINTS.by as Record<string, number>)[lit0];
+    if (glints !== undefined) look.fx.glints = lit0 === 'S14' && Math.floor(local) >= GLINTS.s14Trees ? 0 : glints;
   }
+  // The band of S12's own chase is not the show's: there the strand's motion is the cue's.
+  if (lit0 !== shot.code) look.treeLight.wave = 0;
   // From the photo on the picture is held, and the light over it and the room's lights with it: the draft asks for its
   // whole state at the photo's own second from there to the film's end (film.js, `tg = SNAP` and `state(tg)`).
   if (look.heldAt !== null && shot.startFrame / fps + local > look.heldAt + 1e-9) {
@@ -1524,6 +1523,16 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
   // The lights' clock (see `lightClock`): the picture's own time, held from the photo on, but for Fade and Chase.
   const filmNow = look.heldAt ?? seconds ?? shot.startFrame / fps + local;
   look.lightClock = look.motion === 'fade' ? fadeClock(timeline, filmNow) : look.motion === 'chase' ? CHASE_CLIMB_CLOCK * (local / beat) : filmNow;
+  // In the light show each motion runs from its own cue at the pace the cue sheet gives it by the beats of the grid
+  // (SHOW): Chase one run of the strand, Fade one breath, from its brightest, and Twinkle the film's seconds quickened.
+  if (LIGHT_SHOW_SHOTS.includes(shot.code) && cue) {
+    const pace = showCue(cue.do, cat).pace;
+    look.lightClock =
+      look.motion === 'chase' ? (CHASE_CLIMB_CLOCK * pace * age) / (SHOW.chaseBeats * beat)
+      : look.motion === 'fade' ? (FADE_SWELL_CLOCK * pace * age) / (SHOW.fadeBeats * beat)
+      : look.motion === 'twinkle' ? SHOW.twinkle * pace * filmNow
+      : filmNow;
+  }
   return look;
 }
 

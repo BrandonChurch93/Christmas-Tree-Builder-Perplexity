@@ -247,126 +247,121 @@
   },
   {
    "id": 13,
-   "name": "S13 Themes",
+   "name": "S13 Light show, the whole tree",
    "cues": [
     {
      "at": "21.1",
-     "do": "Classic Red and Gold",
+     "do": "Multicolor on Twinkle: the lamps sink, the whole tree turns to many colours and sparkles",
      "expect": "kick"
     },
     {
      "at": "21.3",
-     "do": "Winter White",
+     "do": "Candy Cane on Chase: red and white run up the tree in a band",
      "expect": "kick"
     },
     {
      "at": "22.1",
-     "do": "Rustic Lodge",
+     "do": "Frost on Fade: the tree goes ice blue and breathes once",
      "expect": "kick"
     },
     {
      "at": "22.3",
-     "do": "Retro Rainbow",
+     "do": "Cool White on Twinkle: a cold sparkle",
      "expect": "kick"
     }
    ]
   },
   {
    "id": 14,
-   "name": "S14 Tree types",
+   "name": "S14 Light show, round the branches",
    "cues": [
     {
      "at": "23.1",
-     "do": "Fraser Fir",
+     "do": "Custom #FF2D9A on Chase: a magenta no set has runs round the branches",
      "expect": "kick"
     },
     {
      "at": "23.3",
-     "do": "Noble Fir",
+     "do": "Multicolor on Chase: the rainbow runs, each ball mirrors it",
      "expect": "kick"
     },
     {
      "at": "24.1",
-     "do": "Blue Spruce",
+     "do": "Candy Cane on Twinkle: red and white sparkle",
      "expect": "kick"
     },
     {
      "at": "24.3",
-     "do": "Aluminum 1965",
+     "do": "Custom #FFB000 on Fade: one amber swells and sinks",
      "expect": "kick"
-    },
-    {
-     "at": "24.4+",
-     "do": "Whoosh starts into the room change",
-     "expect": "any"
     }
    ]
   },
   {
    "id": 15,
-   "name": "S15 Dark Studio",
+   "name": "S15 Light show, a ball among the bulbs",
    "cues": [
     {
      "at": "25.1",
-     "do": "Whip pan lands in the Dark Studio, the colour wheel beam flares",
+     "do": "Whip pan lands on the ball. Multicolor on Chase: the colours pass bulb by bulb and slide over the glass",
      "expect": "kick"
     }
    ]
   },
   {
    "id": 16,
-   "name": "S16 Foil and colour wheel",
+   "name": "S16 Light show, one bulb",
    "cues": [
     {
      "at": "26.1",
-     "do": "Foil macro, wheel on red",
+     "do": "Frost on Twinkle: the near bulb sparkles ice blue and white",
      "expect": "kick"
     },
     {
      "at": "26.3",
-     "do": "Wheel reaches green",
+     "do": "Custom #FF2D9A on Twinkle: the colour changes on the half bar, from the cool to magenta, in the bulb and on the needles",
      "expect": "kick"
-    },
-    {
-     "at": "26.4+",
-     "do": "Whoosh starts into the room change",
-     "expect": "any"
     }
    ]
   },
   {
    "id": 17,
-   "name": "S17 Blue Hour Cabin",
+   "name": "S17 Light show, from the floor",
    "cues": [
     {
      "at": "27.1",
-     "do": "Whip pan lands in the Blue Hour Cabin",
+     "do": "Whip pan lands under the tree. Candy Cane on Chase: bands run up the whole tree",
+     "expect": "kick"
+    },
+    {
+     "at": "27.3",
+     "do": "Multicolor on Chase, twice as fast: the run doubles",
      "expect": "kick"
     }
    ]
   },
   {
    "id": 18,
-   "name": "S18 Snow on the branches",
+   "name": "S18 Light show, three hits and home",
    "cues": [
     {
      "at": "28.1",
-     "do": "Bare needles",
+     "do": "Multicolor on Twinkle: all colours sparkling",
      "expect": "kick"
     },
     {
      "at": "28.2",
-     "do": "A dusting of snow, it sparkles",
+     "do": "Frost on Fade: the tree ice blue",
      "expect": "any"
     },
     {
      "at": "28.3",
-     "do": "Heavy snow, it sparkles",
+     "do": "Custom #FF2D9A on Chase: one colour on the run",
      "expect": "kick"
     },
     {
      "at": "28.4",
-     "do": "Hush. One beat of stillness",
+     "do": "Warm White on Steady: home. The lamps come up. One beat of stillness",
      "expect": "quiet"
     }
    ]

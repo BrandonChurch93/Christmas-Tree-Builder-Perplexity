@@ -69,12 +69,12 @@ describe('the film cameras', () => {
     }
   });
 
-  it('end S02 on the hero wide and hold S13 and S14 locked', () => {
+  it('end S02 on the hero wide and hold S13 and S18 locked', () => {
     const s02 = shot('S02');
     const hero = cameraAt(shot('S11').startFrame);
     const end = cameraAt(s02.endFrame - 1);
     expect(d(end.target, hero.target)).toBeLessThan(1e-9);
-    for (const code of ['S13', 'S14']) {
+    for (const code of ['S13', 'S18']) {
       const s = shot(code);
       expect(cameraAt(s.startFrame)).toEqual(cameraAt(s.endFrame - 1));
     }

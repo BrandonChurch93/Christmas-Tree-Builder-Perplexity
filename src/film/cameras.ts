@@ -190,6 +190,19 @@ export const BULB_NEAREST = 0.06;
 export const S12_ARC = { from: -40, to: 5 } as const;
 
 /**
+ * The cameras of the light show (shots S13 to S18 of the cut; the lead's decisions (784) and (790) of Dec 16).
+ *  - SHOW_ORBIT: L2's orbit, `half` degrees to either side of the front, `away` metres from the trunk, the lens
+ *    `up` metres over the floor, aimed at `aim` of the tree's height.
+ *  - SHOW_ORNAMENT_AWAY: how far L3's lens stands from the ornament's middle, in metres.
+ *  - SHOW_LOW: the part of S12's low arc (S12_ARC) that L5 travels, in degrees.
+ *  - SHOW_HOME_IN: how far L6 stands in from the hero wide toward its aim, a share of the way.
+ */
+export const SHOW_ORBIT = { half: 12.5, away: 2.5, up: 1.2, aim: 0.5 } as const;
+export const SHOW_ORNAMENT_AWAY = 0.6;
+export const SHOW_LOW = { from: -30, to: -10 } as const;
+export const SHOW_HOME_IN = 0.05;
+
+/**
  * The lens of S09 stands on the floor in front of the tree, on the hero's line: this far outside the tree's widest
  * reach, in metres, and this high off the floor. It stood 0.5 m outside, beside the stand, and from there the sight
  * line to the star climbed at about 60 degrees, through the twigs that stand round the top of the leader: of the
@@ -390,32 +403,39 @@ function openCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmS
       return make(o.position, o.target, dist(o.position, [0, h / 3, 0]));
     }
     case 'S13':
-    case 'S14':
-      // Locked, at the interface framing. In S14 the tree turns, not the camera.
-      return make(s.panel.position, s.panel.target, undefined, s.panel.shift);
+      // The light show, L1. Locked on the hero wide: the whole tree and the room, where the motions read.
+      return make(s.hero.position, s.hero.target, undefined, s.hero.shift);
+    case 'S14': {
+      // L2. A slow orbit of 25 degrees at chest height, the middle of the tree filling the frame.
+      const o = orbit(lerp(-SHOW_ORBIT.half, SHOW_ORBIT.half, smooth(u)), SHOW_ORBIT.away, SHOW_ORBIT.up, h * SHOW_ORBIT.aim);
+      return make(o.position, o.target);
+    }
     case 'S15': {
-      // Whip pan to the right that lands on the tree inside the first beat, then a slow orbit of about 10 degrees.
-      const o = orbit(lerp(-5, 5, u), distanceFor(h, 0.66, fov), 1.3, h / 2);
-      const off = WHIP_FROM_DEG * (1 - easeOut(local / (WHIP_BEATS * beat)));
-      return make(o.position, panned(o.position, o.target, off), dist(o.position, o.target));
+      // L3. Whip pan to the right that lands on an ornament inside the first beat, then locked: the strand's
+      // colour on the ornament's face.
+      const { out } = outOf(s.ornament);
+      const eye = along(s.ornament, out, SHOW_ORNAMENT_AWAY);
+      const off = whipFrom(eye, s.ornament, s.leftEnd, fov) * (1 - easeOut(local / (WHIP_BEATS * beat)));
+      return make(eye, panned(eye, s.ornament, off), SHOW_ORNAMENT_AWAY - s.ornamentRadius);
     }
     case 'S16': {
-      // Slider: about 5 cm across the foil tips, the lens turning toward its subject as in S01.
+      // L4. Slider: about 5 cm past the bulb, the lens turning toward it as in S01, at S04's distance.
+      const away = Math.max(BULB_NEAREST, s.bulbWidth / BULB_SHARE / (2 * exact.tan((fov * RAD) / 2)));
       const slide = lerp(-0.025, 0.025, smooth(u));
-      return macro(s.twig, 0.16, slide, -slide * SLIDER_HOLD);
+      return macro(s.bulb, away, slide, -slide * SLIDER_HOLD);
     }
     case 'S17': {
-      // Whip pan to the right that lands in the cabin inside the first beat, then a sideways dolly of about 0.4 m.
-      const back = distanceFor(h, 0.66, fov);
-      const eye: V3 = [lerp(-0.6, -0.2, u), 1.3, back];
-      const aim: V3 = [0, h / 2, 0];
-      // The whip starts on the room: the left edge of its first frame is no farther left than the front end of the left wall.
-      const off = whipFrom(eye, aim, s.leftEnd, fov) * (1 - easeOut(local / (WHIP_BEATS * beat)));
-      return make(eye, panned(eye, aim, off), dist(eye, aim));
+      // L5. Whip pan to the right that lands on the tree inside the first beat, then S12's low orbit, 0.3 m above
+      // the floor, through SHOW_LOW's part of its arc.
+      const o = orbit(lerp(SHOW_LOW.from, SHOW_LOW.to, u), 3.0, 0.3, h * 0.55);
+      const off = whipFrom(o.position, o.target, s.leftEnd, fov) * (1 - easeOut(local / (WHIP_BEATS * beat)));
+      return make(o.position, panned(o.position, o.target, off), dist(o.position, [0, h / 3, 0]));
     }
-    case 'S18':
-      // Locked on the twig.
-      return macro(s.twig, 0.25, 0, 0);
+    case 'S18': {
+      // L6. Locked on the hero wide, a step nearer than L1 (SHOW_HOME_IN), for the hush before the lamps go down.
+      const eye = mix(s.hero.position, s.hero.target, SHOW_HOME_IN);
+      return make(eye, s.hero.target, undefined, s.hero.shift);
+    }
     case 'S19':
     case 'S20':
     case 'S21': {
@@ -480,9 +500,17 @@ export const SLIDER_HOLD = 0.75;
 /** The shots that look at one small thing from close by, and the thing each one keeps sharp. */
 // S06's subject is what holds the ball (the lead's ruling of 1:03 AM MT, Dec 13, by the approved M1): the stem with
 // the hook on it. The ball under it may leave by the bottom edge.
-export const MACRO_SUBJECTS: Readonly<Record<string, 'twig' | 'bulb' | 'stem' | 'ball'>> = {
-  S01: 'twig', S04: 'bulb', S06: 'stem', S10: 'ball', S16: 'twig', S18: 'twig',
+export const MACRO_SUBJECTS: Readonly<Record<string, 'twig' | 'bulb' | 'stem' | 'ball' | 'ornament'>> = {
+  S01: 'twig', S04: 'bulb', S06: 'stem', S10: 'ball', S15: 'ornament', S16: 'bulb',
 };
+
+/** The shots that open on a whip pan (config film.softTransitions): the aim swings onto the subject inside WHIP_BEATS. */
+export const WHIP_SHOTS: readonly string[] = ['S15', 'S17'];
+
+/** How many frames into a shot its whip pan has landed and the framing is the shot's own: 0 for a shot with none. */
+export function whipFrames(code: string, grid: { fps: number; bpm: number }): number {
+  return WHIP_SHOTS.includes(code) ? Math.ceil((WHIP_BEATS * 60 * grid.fps) / grid.bpm - 1e-9) : 0;
+}
 
 /** The focused subject of a macro shot, in metres; null for a shot that is not one. */
 export function macroSubject(code: string, subjects: FilmSubjects): V3 | null {
