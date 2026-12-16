@@ -266,4 +266,20 @@ describe('the stop line of the tools that open a page by a closed word (decision
     expect(probe).toContain("wordNotKept(['mode=probe'])");
     expect(probe.indexOf('process.exit(1)')).toBeLessThan(probe.indexOf('await serveDist()'));
   });
+
+  it('stands in three more that open a live page by a look word (decision (664), point 2)', () => {
+    // What a release build goes to from such an address holds no look word: the line is stopped by it.
+    expect(wordsLost(visitorsSearch('?mode=live&level=high&look=plain'), { look: null })).toEqual(['look']);
+    expect(wordsLost(visitorsSearch('?mode=live&scene=blockout&look=fraser,room,ornaments,lights,trim&level=low'), { look: null })).toEqual(['look']);
+    expect(wordsLost('?mode=live&level=high&look=plain', { look: null })).toEqual([]);
+    const reach = text('tools/ui-marker-reach.mjs');
+    expect(reach).toContain('await keptWords({ page, close: () => context.close() }, { look: null });');
+    expect(reach.indexOf('look=plain`')).toBeLessThan(reach.indexOf('await keptWords('));
+    const pass = text('tools/ui-pass.mjs');
+    expect(pass).toContain("const lost = wordsLost(await page.evaluate(() => location.search), { look: null });");
+    expect(pass).toContain('console.error(wordNotKept(lost));');
+    const views = text('tools/trim-views.mjs');
+    expect(views).toContain('await keptWords(live, { look: null });');
+    expect(views.indexOf("live = await openCapture({ mode: 'live'")).toBeLessThan(views.indexOf('await keptWords(live'));
+  });
 });
