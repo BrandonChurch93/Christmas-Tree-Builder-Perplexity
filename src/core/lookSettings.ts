@@ -737,6 +737,14 @@ export const lookSettings = {
      * takes the numbers of `haloSpark`, whose finest level gives less. So read: 255 254 254 242 203 174 154 132.
      */
     /**
+     * The sparkle (the motion `sparkle`, no look word: decision (792), point 4). The strand glows steady at `low`
+     * and a few bulbs at a time flash to full: time is cut in steps of `seconds`, in each step a share `share` of
+     * the bulbs flash, a different few each step, by the bulb's number and the step's alone. A flash stands whole
+     * for `hold` of its step and falls to the low level over the rest, so it is seen at 30 and at 60 frames a
+     * second (three and six frames a step). `low` is under white on a strand that burns 9 times its colour.
+     */
+    sparkle: { seconds: 0.1, share: 0.05, hold: 0.6, low: 0.08 },
+    /**
      * The motions that read (the look word `showmotion`, kept under the word all: decisions (785), point 5, and
      * (792), point 2: a motion a visitor picks and cannot see is a fault). Without the word a twinkling bulb dims to 15% for an eighth of its time, a chase is a head 7% of the
      * strand long over bulbs at 25%, and a fade breathes from 30% to 100% in 4 seconds: on a strand that burns

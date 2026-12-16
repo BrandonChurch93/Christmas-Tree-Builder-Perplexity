@@ -1172,17 +1172,15 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     // The look word `realbulb`, a trial: the stand-in's ball takes a round glass body on a socket and a light of its own.
     const dressed = lookOn('realbulb') ? dressRealBulbs(plain, strand, bulb, colours, directions, px) : null;
     if (dressed) plain.mesh.onBeforeRender = pixelsTeller(px);
-    // The look word `showmotion`, a trial: the ball's light by the trial's motions, set here as the stand-in sets it.
-    const shownTime = lookOn('showmotion')
-      ? (t: number, motion: string, level = 1): void => {
-          const width = STANDIN_BULB_WIDTH[bulb] ?? STANDIN_BULB_WIDTH.micro!;
-          const glow = Math.min(9, Math.max(2.5, 9 * (0.012 / width)));
-          const set = colours.length ? colours : [new THREE.Color(0xffb469)];
-          const c = new THREE.Color();
-          for (let i = 0; i < strand.count; i += 1) plain.mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(glow * level * shownLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t)));
-          if (plain.mesh.instanceColor) plain.mesh.instanceColor.needsUpdate = true;
-        }
-      : null;
+    // The ball's light by the strand's own motions (motion.ts: the sparkle, and under `showmotion` the motions that read), set here as the stand-in sets it.
+    const shownTime = (t: number, motion: string, level = 1): void => {
+      const width = STANDIN_BULB_WIDTH[bulb] ?? STANDIN_BULB_WIDTH.micro!;
+      const glow = Math.min(9, Math.max(2.5, 9 * (0.012 / width)));
+      const set = colours.length ? colours : [new THREE.Color(0xffb469)];
+      const c = new THREE.Color();
+      for (let i = 0; i < strand.count; i += 1) plain.mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(glow * level * shownLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t)));
+      if (plain.mesh.instanceColor) plain.mesh.instanceColor.needsUpdate = true;
+    };
     if (wire) plain.mesh.add(wire.mesh);
     const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => plain.mesh.instanceColor, range: () => range });
     return Object.defineProperties(plain, {
@@ -1191,7 +1189,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       range: { get: () => range, enumerable: true },
       triangles: { value: (dressed ? dressed.triangles : plain.triangles) + (wire ? wire.triangles : 0), enumerable: true },
       setShown: { value: (from: number, to: number) => { range = [from, to]; setShown(from, to); wire?.setShown(from, to); }, enumerable: true },
-      ...(shownTime ? { setTime: { value: shownTime, enumerable: true } } : {}),
+      setTime: { value: shownTime, enumerable: true },
       setWhole: { value: (on: boolean) => pool.setWhole(on), enumerable: true },
       dispose: { value: () => { held.remove(); wire?.dispose(); own?.lit.dispose(); own?.sky.dispose(); dressed?.dispose(); dispose(); }, enumerable: true },
     }) as Bulbs;
