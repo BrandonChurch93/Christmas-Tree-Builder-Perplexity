@@ -411,6 +411,10 @@ Older entries moved out of `kit/PROGRESS.md`, word for word, so that the file re
 - Dec 15, 2026: `506e79dc` by 9:45:22 PM MT (records for the ninety-seventh status; Screenshots 497 and 498; no code).
 - Dec 15, 2026: `2c9d10cf` by 9:51:42 PM MT (WEDNESDAY'S CUT IN MAIN: the merge of the 48th checked batch, the copy `17d75ba0`, with the film plan at `7916694a`, the rooms at `9230569d` and the look at `8b620bc2`; 32 commits).
 - Dec 15, 2026: `83ebe8c4` by 9:55:41 PM MT (records after Wednesday's cut reached main: Status, Clock, Running jobs, Push log, Session log; Screenshot 499; no code).
+- Dec 15, 2026: `1a165d27` by 10:32:59 PM MT (THE RELEASE HEAD IN MAIN: the merge of the 49th checked copy `b2ddee2a`, main `83ebe8c4` with the interface builder's release branch at `a0d85324`; ten commits; 5 files, 164 lines in, 8 out; the first release build was made on it).
+- Dec 16, 2026: `1d7086bb` by 12:48:58 AM MT (records for the status of the hundredth run: Status, Clock, Running jobs, Open items, Push log, Session log; Screenshots 500 and 501; no code).
+- Dec 16, 2026: `1e05ef23` by 2:29:20 AM MT (records for the status of the hundred-and-first run: Status, Latest pictures, Clock, Running jobs, Push log, Session log; Screenshots 502 to 504; 7 files, 29 lines in, 15 out; no code).
+- Dec 16, 2026: `1b1b01b0` by 3:02:07 AM MT (records for the status of the hundred-and-second run: Status, Latest pictures, Clock, Running jobs, Push log, Session log; Screenshots 505 to 507; 7 files, 23 lines in, 13 out; no code).
 
 ## Session log (older entries)
 
