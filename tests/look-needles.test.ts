@@ -76,8 +76,10 @@ describe('real needles on a large picture stand behind the words thinall and thi
     expect(thinStudyOf(true, 1, 900)).toEqual({ from: F.cardBelowPx, most: S.most, crown: null });
     setLook('thinfront', true);
     // A picture of 1,800 rows and more is open; a smaller one draws the fir as it rides. The lens is not asked:
-    // the function takes the fir, the level's detail and the rows, and nothing of the view.
-    expect(thinStudyOf.length).toBe(3);
+    // the function takes the fir, the level's detail and the rows, and nothing of the view. (A fourth thing, the
+    // page's count, is the word needlesfar's alone: decision (730), point 3 (a); tests/look-needlesfar.test.ts.)
+    expect(thinStudyOf.length).toBe(4);
+    expect(thinStudyOf(true, 1, 1800, { page: 0, extra: 140.5, standing: null })).toEqual({ from: 0, most: S.most, crown: S.crown });
     expect(thinStudyOf(true, 1, 1799)).toBeNull();
     for (const rows of [1800, 1911, 2160, 4320]) expect(thinStudyOf(true, 1, rows)).toEqual({ from: 0, most: S.most, crown: S.crown });
   });
@@ -86,10 +88,10 @@ describe('real needles on a large picture stand behind the words thinall and thi
     const page = read('../src/world/tree/fraser.ts');
     const tool = read('../tools/look-makes.mjs');
     // The gate: the page gives the height of the picture it draws, the tool the rows it reckons for the window.
-    expect(page).toContain('const study = thinStudyOf(crown, detail, height);');
+    expect(page).toContain("study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told, farCounts ? farFrame : 'rest');");
     expect(page).toContain('const height = target ? target.height : renderer.getDrawingBufferSize(size).y;');
-    expect(tool).toContain('Z.thinStudyOf(fir, detail, rows)');
-    expect(tool).toContain('const study = Z.thinStudyOf(true, detail, rows) !== null;');
+    expect(tool).toContain('Z.thinStudyOf(fir, detail, rows, farCount)');
+    expect(tool).toContain('const told = Z.thinStudyOf(true, detail, rows, farCount);');
     expect(tool.match(/thinStudyOf\(/g)).toHaveLength(2);
     // The lens: the page's own (ownCamera), by the same functions in the same order, with the dressing's reach.
     // The fault this holds off: the tool framed a tree with no dressing, and its lens stood 22 mm farther off.

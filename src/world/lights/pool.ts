@@ -563,7 +563,9 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
       farScale = 0;
       return;
     }
-    let again = farStale || farSum <= 0;
+    // The look word farfresh (decision (685), point 2): on a film frame or a still the far light is the frame's
+    // own, made again whenever the bulbs' light was written again, and not the picture of an earlier frame scaled.
+    let again = farStale || farSum <= 0 || (whole && lookOn('farfresh'));
     for (let i = 0; i < total && !again; i += 1) {
       const l = lumaOf(data[i * 8 + 4]!, data[i * 8 + 5]!, data[i * 8 + 6]!);
       if (l <= 1e-6) continue;

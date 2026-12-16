@@ -216,15 +216,15 @@ describe('the living room asks again for a sheet or a file of a material that fa
   };
   const count = (asked: string[], pick: string): number => asked.filter((url) => url.includes(pick)).length;
 
-  // Twelve files: the four sheets, the stone's two, the boards' two, the leather's two, the rug's one (its
-  // colour, since the rug is read from a file) and the spines' one sheet.
-  it('every file at the first ask: twelve asks, no wait set, the word and the baked light as before', async () => {
+  // Fifteen files: the four sheets, the stone's two, the boards' two, the leather's two, the rug's one (its
+  // colour, since the rug is read from a file), the heap's bark's two, its sawn end's one and the spines' one sheet.
+  it('every file at the first ask: fifteen asks, no wait set, the word and the baked light as before', async () => {
     await onPage(async (p) => {
       const room = buildLivingRoom(roomPlan('living'));
       await Promise.resolve();
-      expect(p.asked.length).toBe(12);
-      expect(p.pending()).toBe(12);
-      expect(p.answer('.', 'come')).toBe(12);
+      expect(p.asked.length).toBe(15);
+      expect(p.pending()).toBe(15);
+      expect(p.answer('.', 'come')).toBe(15);
       expect(vi.getTimerCount()).toBe(0);
       await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(room, 'uBaked')).toBe(1);
@@ -232,9 +232,11 @@ describe('the living room asks again for a sheet or a file of a material that fa
       expect(uniformOf(room, 'uBoardsOn')).toBe(1);
       expect(uniformOf(room, 'uRugOn')).toBe(1);
       expect(uniformOf(room, 'uHideOn')).toBe(1);
+      expect(uniformOf(room, 'uBarkOn')).toBe(1);
+      expect(uniformOf(room, 'uEndOn')).toBe(1);
       expect(uniformOf(room, 'uSpinesOn')).toBe(1);
       expect(p.pending()).toBe(0);
-      expect(p.asked.length).toBe(12);
+      expect(p.asked.length).toBe(15);
       room.dispose();
     });
   });
@@ -261,7 +263,7 @@ describe('the living room asks again for a sheet or a file of a material that fa
       await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(room, 'uBaked')).toBe(1);
       expect(p.pending()).toBe(0);
-      expect(p.asked.length).toBe(13);
+      expect(p.asked.length).toBe(16);
       expect(vi.getTimerCount()).toBe(0);
       room.dispose();
     });
@@ -310,7 +312,7 @@ describe('the living room asks again for a sheet or a file of a material that fa
       expect(p.pending()).toBe(0);
       await vi.advanceTimersByTimeAsync(10000);
       expect(count(p.asked, 'fire')).toBe(1);
-      expect(p.asked.length).toBe(12);
+      expect(p.asked.length).toBe(15);
       expect(uniformOf(room, 'uBaked')).toBe(0);
     });
   });
@@ -326,6 +328,8 @@ describe('the living room asks again for a sheet or a file of a material that fa
       p.answer('boards-form', 'come');
       p.answer('rug-colour', 'come');
       p.answer('leather', 'come');
+      p.answer('bark', 'come');
+      p.answer('logend', 'come');
       p.answer('spines', 'come');
       // The sheets all came, yet ready() waits for the materials too, and two files are still counted.
       expect(await saidAfter(room.ready())).toBe(false);
@@ -354,7 +358,46 @@ describe('the living room asks again for a sheet or a file of a material that fa
       expect(vi.getTimerCount()).toBe(0);
       await vi.advanceTimersByTimeAsync(10000);
       expect(count(p.asked, 'boards-colour')).toBe(3);
-      expect(p.asked.length).toBe(12 + 3);
+      expect(p.asked.length).toBe(15 + 3);
+      room.dispose();
+    });
+  });
+
+  it('the heap\'s measured wood: the bark is drawn with both its files and the sawn end with its one; a file that fails three asks leaves that face drawn by rule', async () => {
+    await onPage(async (p) => {
+      const room = buildLivingRoom(roomPlan('living'));
+      await Promise.resolve();
+      // The bark asks for its colour and its form, the sawn end for its colour alone, each once.
+      expect(count(p.asked, 'living-bark-colour')).toBe(1);
+      expect(count(p.asked, 'living-bark-form')).toBe(1);
+      expect(count(p.asked, 'living-logend-colour')).toBe(1);
+      expect(count(p.asked, 'living-logend-form')).toBe(0);
+      for (const pick of ['world/rooms', 'stone', 'boards', 'rug', 'leather', 'spines']) p.answer(pick, 'come');
+      p.answer('bark-colour', 'come');
+      // With one of its two files still on its way the bark is not drawn from the scan.
+      expect(uniformOf(room, 'uBarkOn')).toBe(0);
+      p.answer('bark-form', 'fail');
+      p.answer('logend', 'fail');
+      expect(p.pending()).toBe(2);
+      await vi.advanceTimersByTimeAsync(ROOM_FILE_WAITS[0]!);
+      expect(count(p.asked, 'bark-form')).toBe(2);
+      expect(count(p.asked, 'logend')).toBe(2);
+      // The bark's form comes at the second ask: the bark is drawn. The end's file fails all three.
+      p.answer('bark-form', 'come');
+      expect(uniformOf(room, 'uBarkOn')).toBe(1);
+      p.answer('logend', 'fail');
+      await vi.advanceTimersByTimeAsync(ROOM_FILE_WAITS[1]!);
+      expect(count(p.asked, 'logend')).toBe(3);
+      expect(await saidAfter(room.ready())).toBe(false);
+      p.answer('logend', 'fail');
+      await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
+      // The sawn ends stay drawn by rule, the bark by its scan, and nothing waits.
+      expect(uniformOf(room, 'uEndOn')).toBe(0);
+      expect(uniformOf(room, 'uBarkOn')).toBe(1);
+      expect(uniformOf(room, 'uHideOn')).toBe(1);
+      expect(p.pending()).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(p.asked.length).toBe(15 + 1 + 2);
       room.dispose();
     });
   });
@@ -366,12 +409,14 @@ describe('the living room asks again for a sheet or a file of a material that fa
       await Promise.resolve();
       p.answer('world/rooms', 'come');
       const high = p.asked.filter((url) => url.startsWith('./assets/rooms/'));
-      expect(high.length).toBe(8);
+      expect(high.length).toBe(11);
       p.answer('stone-form', 'fail');
       p.answer('stone-colour', 'come');
       p.answer('boards', 'come');
       p.answer('rug', 'come');
       p.answer('leather', 'come');
+      p.answer('bark', 'come');
+      p.answer('logend', 'come');
       p.answer('spines', 'come');
       expect(p.pending()).toBe(1);
       expect(vi.getTimerCount()).toBe(1);
@@ -382,11 +427,11 @@ describe('the living room asks again for a sheet or a file of a material that fa
       expect(vi.getTimerCount()).toBe(0);
       expect(p.let()).toBe(1);
       const low = p.asked.slice(before);
-      expect(low.length).toBe(8);
+      expect(low.length).toBe(11);
       expect(low.every((url) => url.startsWith('./assets/rooms/') && !high.includes(url))).toBe(true);
-      expect(p.pending()).toBe(8);
+      expect(p.pending()).toBe(11);
       await vi.advanceTimersByTimeAsync(10000);
-      expect(p.asked.length).toBe(before + 8);
+      expect(p.asked.length).toBe(before + 11);
       p.answer('assets/rooms', 'come');
       await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(uniformOf(room, 'uStoneOn')).toBe(1);

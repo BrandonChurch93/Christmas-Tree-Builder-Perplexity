@@ -62,7 +62,8 @@ export interface PlacedBall {
  * A ribbed ball's lobe at a place of the unit ball, in plain numbers: the sums of the drawing's own ribLobe
  * (RIBS_GLSL below), which tests/world-ribs.test.ts holds against that text. inside: how far the glass lies inside
  * the round; round, up: that depth's slope round the ball (by the waist's own length) and up it. ends: the two
- * heights of ornamentSettings.ribs.ends between which the lobes run out; left out, they run to the top and foot.
+ * heights of ornamentSettings.ribs.ends between which the lobes run out toward the cap; left out, they run to the
+ * top. Toward the foot they run whole in either case: there the creases meet in a point.
  */
 export function ribLobe(unit: V3, count: number, deep: number, crease: number, ends?: readonly [number, number]): { inside: number; round: number; up: number } {
   const waist = Math.sqrt(Math.max(1 - unit[1] * unit[1], 0));
@@ -72,11 +73,12 @@ export function ribLobe(unit: V3, count: number, deep: number, crease: number, e
   const fall = s < crease ? s * s : crease * crease + crease * (1 - crease) - (crease * (1 - s) * (1 - s)) / (1 - crease);
   const slope = s < crease ? 2 * s : (2 * crease * (1 - s)) / (1 - crease);
   if (!ends) return { inside: (deep * waist * fall) / crease, round: (deep * slope * Math.sign(t) * count) / (Math.PI * crease), up: (-deep * unit[1] * fall) / crease };
-  // The run-out toward cap and foot, as the quilting's: the share of the lobes that is kept at this height, and
-  // how fast that share falls going up the ball.
-  const w = Math.min(Math.max((Math.abs(unit[1]) - ends[0]) / (ends[1] - ends[0]), 0), 1);
+  // The run-out toward the cap, as the quilting's toward both ends: the share of the lobes that is kept at this
+  // height, and how fast that share falls going up the ball. Under the first height, and so in the whole lower
+  // half, the share is one and falls nowhere: the foot keeps its point.
+  const w = Math.min(Math.max((unit[1] - ends[0]) / (ends[1] - ends[0]), 0), 1);
   const keeps = 1 - w * w * (3 - 2 * w);
-  const fades = (-6 * w * (1 - w)) / (ends[1] - ends[0]) * Math.sign(unit[1]) * waist;
+  const fades = (-6 * w * (1 - w)) / (ends[1] - ends[0]) * waist;
   return { inside: (deep * waist * keeps * fall) / crease, round: (deep * keeps * slope * Math.sign(t) * count) / (Math.PI * crease), up: (deep * (waist * fades - unit[1] * keeps) * fall) / crease };
 }
 
@@ -431,6 +433,20 @@ export interface BallsAsk {
   pool?: TreePool;
   /** A layer the balls' own pictures see besides the frame's: what stands on it the balls show and the lens does not (the door's studio). */
   studio?: number;
+  /**
+   * How far a drift tilts the Glitter's flakes on these balls (ornamentSettings.glitter.drift.tilt where it is left
+   * out): the door names a lower one, since its studio is three lamps in a dim room and a drift that turns a place
+   * off a lamp there falls dark.
+   */
+  glitterTilt?: number;
+  /**
+   * How far a flake of the Glitter leans from the glass on these balls, and how many halvings down its copy of the
+   * room is read (ornamentSettings.glitter.lean and .copy where they are left out): the door names its own, the
+   * first drawing's, since its dim studio shows between the lamps in a flake that leans as little as the room's.
+   * Both are read in the Glitter's branch of the ball program alone.
+   */
+  glitterLean?: number;
+  glitterCopy?: number;
 }
 
 /** What the last frame drew and what the pictures cost, for the study tool. */
@@ -568,9 +584,12 @@ vec3 ribLobe(vec3 unit, float count, vec2 is) {
 }
 `;
 
-/** The ribs with a run-out toward cap and foot, as the quilting has one: the same sums, with the share kept. */
+/**
+ * The ribs with a run-out toward the cap, as the quilting has one toward both ends: the same sums, with the share
+ * kept. The height is read with its sign, so under the middle the share kept is one: the foot keeps its point.
+ */
 const RIBS_ENDS_GLSL = /* glsl */ `
-uniform vec2 uRibsEnds; // the two heights between which the lobes run out toward cap and foot
+uniform vec2 uRibsEnds; // the two heights between which the lobes run out toward the cap
 vec3 ribLobe(vec3 unit, float count, vec2 is) {
   float waist = sqrt(max(1.0 - unit.y * unit.y, 0.0));
   // At the very top and foot there is no turn to read: any stands for it, since the lobes are nothing there.
@@ -578,9 +597,9 @@ vec3 ribLobe(vec3 unit, float count, vec2 is) {
   float s = 2.0 * abs(t);
   float fall = s < is.y ? s * s : is.y * is.y + is.y * (1.0 - is.y) - is.y * (1.0 - s) * (1.0 - s) / (1.0 - is.y);
   float slope = s < is.y ? 2.0 * s : 2.0 * is.y * (1.0 - s) / (1.0 - is.y);
-  float w = clamp((abs(unit.y) - uRibsEnds.x) / (uRibsEnds.y - uRibsEnds.x), 0.0, 1.0);
+  float w = clamp((unit.y - uRibsEnds.x) / (uRibsEnds.y - uRibsEnds.x), 0.0, 1.0);
   float keeps = 1.0 - w * w * (3.0 - 2.0 * w);
-  float fades = -6.0 * w * (1.0 - w) / (uRibsEnds.y - uRibsEnds.x) * sign(unit.y) * waist;
+  float fades = -6.0 * w * (1.0 - w) / (uRibsEnds.y - uRibsEnds.x) * waist;
   float deep = is.x * waist * keeps;
   return vec3(deep * fall / is.y, is.x * keeps * slope * sign(t) * count / (3.14159265 * is.y), is.x * (waist * fades - unit.y * keeps) * fall / is.y);
 }
@@ -1936,10 +1955,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uQuilt: { value: new THREE.Vector3(S.quilt.deep, S.quilt.ends[0], S.quilt.ends[1]) },
     uDrop: { value: new THREE.Vector4(...dropIs()) },
     uQuiltFine: { value: new THREE.Vector2(S.quilt.fine[0], S.quilt.fine[1]) },
-    uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, S.glitter.lean, S.glitter.doublings) },
-    uGlitterIs: { value: new THREE.Vector4(S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
+    uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, ask.glitterLean ?? S.glitter.lean, S.glitter.doublings) },
+    uGlitterIs: { value: new THREE.Vector4(ask.glitterCopy ?? S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
     uGlitterRim: { value: new THREE.Vector4(S.glitter.rim[0], S.glitter.rim[1], S.glitter.edge[0], S.glitter.edge[1]) },
-    uGlitterDrift: { value: new THREE.Vector4(S.glitter.drift.cells, S.glitter.drift.tilt, S.glitter.faces, S.glitter.glint) },
+    uGlitterDrift: { value: new THREE.Vector4(S.glitter.drift.cells, ask.glitterTilt ?? S.glitter.drift.tilt, S.glitter.faces, S.glitter.glint) },
     uGlitterLoose: { value: new THREE.Vector2(S.glitter.loose.share, S.glitter.loose.times) },
     uGlitterHue: { value: new THREE.Vector4(S.glitter.hue[0], S.glitter.hue[1], S.glitter.hue[2], S.glitter.grain) },
     uGlitterOf: { value: new THREE.Vector4(S.glitter.gives, S.glitter.white, S.glitter.soft, S.glitter.spark) },

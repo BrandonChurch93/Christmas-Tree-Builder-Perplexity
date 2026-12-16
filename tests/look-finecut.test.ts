@@ -6,12 +6,14 @@ import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSet
 import { buildFirShoots, buildFraserTwigs, fineCutDefines, greensFineCut, type FraserTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
-// A finer cut of a room's greens (decision (707), point 4): the look word `finecut`, a trial, off and outside all.
+// A finer cut of a room's greens (decision (707), point 4): the look word `finecut`, a trial, off by itself and on
+// under the word all (decision (723), point 2); ?look=all,-finecut leaves it out.
 // The far card's cut is all or nothing at each pixel; with the word it reads the eight pixels about its own and
 // keeps a pixel only where one of them at the least is kept on the same card. The fir is not touched.
 const F = lookSettings.fraser;
 const SEED = F.modelSeed;
-const WITH_ALL = ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const;
+/** The words of all but the word itself: the page as it stood before decision (723). */
+const WITH_ALL = ['fraser', 'room', 'lights', ...LOOK_WITH_ALL.filter((word) => word !== 'finecut')] as const;
 /** The text the far card is drawn by before the word, as it stood at d374a290 (sha256). */
 const TODAY = 'a2812379c3af076aca623052557482229d495ba149f6384b8db8bfc0d344e4f7';
 
@@ -78,12 +80,18 @@ const withoutTheWord = (text: string): string => {
 const ofTheWord = (m: Told): string[] => Object.keys(m.defines).filter((k) => k.startsWith('CARD_LONE'));
 
 describe("a finer cut of a room's greens stands behind the word finecut (decision (707), point 4)", () => {
-  it('is a trial, off, and outside all', () => {
+  it('is a trial, off by itself, on under all, and left out by -finecut', () => {
     expect(LOOK_TRIALS).toContain('finecut');
     expect(LOOK_KEPT).not.toContain('finecut');
-    expect(LOOK_WITH_ALL).not.toContain('finecut');
+    expect(LOOK_WITH_ALL).toContain('finecut');
+    expect(LOOK_WITH_ALL).toHaveLength(30);
+    expect(LOOK_WITH_ALL[28]).toBe('finecut');
+    expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
+    lookFromAddress('?look=fraser,room,lights');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
     lookFromAddress('?look=all');
+    expect([lookOn('finecut'), greensFineCut()]).toEqual([true, true]);
+    lookFromAddress('?look=all,-finecut');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
     lookFromAddress('?look=all,finecut');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([true, true]);

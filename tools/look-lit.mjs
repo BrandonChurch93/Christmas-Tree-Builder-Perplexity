@@ -16,7 +16,13 @@
 //                 low: as open at Low; lowbreath, mediumbreath, phonebreath: that level's or window's breath
 //                 phonebreath2, phonebreath3: the phone two and three breaths in
 //                 4kbreath: the 4K window's breath (0.00075, the desk's breath in dots)
-//         4kbetween  as 4k, half way in
+//         4kstill2, 4kstill4  as 4k, a still of 2 and of 4 samples (every other view: one sample)
+//         4kbetween  as 4k, half way in; 4knear: as 4k, at the nearest view
+//         qhd     2560x1440 at ratio 1, High, as the page opens (a picture of 1,440 rows)
+//   VIEW*2        the still is drawn twice on the one page and the second kept: a settling frame, for a word whose
+//                 make reads the frame before (needlesfar's cap goes by the page's count)
+//   VIEW@T/S/N    N frames on ONE page, the tree turned T, T+S, T+2S ... degrees: NAME-0.png to NAME-(N-1).png and
+//                 one NAME.log. Each frame follows the one before as on the live page. With *2 the first is settled.
 //   LOOK  the look words with a plus between them: all, all+lit
 //   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
 //
@@ -59,8 +65,16 @@ const VIEWS = {
   // The 4K window's breath (decision (682), point 3): 0.00075, the same share of a dot there as the desk's breath
   // is at 2880 dots across.
   '4kbreath': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.00075 },
+  // The 4K window as a still of more samples (decision (685), point 4): 2 is the count the live page begins a rest
+  // with and 4 the most it asks (src/app/rest.ts). Every other view is a frame of one sample.
+  '4kstill2': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, samples: 2 },
+  '4kstill4': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, samples: 4 },
   // The wood at a 4K window (decision (670), point 3): as 4k, half way in.
   '4kbetween': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.5 },
+  // The fir from near at a 4K window (decision (727), point 5): as 4k, at the nearest view.
+  '4knear': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 1 },
+  // A picture of 1,440 rows (decision (730), point 3 (d)).
+  qhd: { window: [2560, 1440], ratio: 1, level: 'high', design: {} },
 };
 const LIMIT = 225;
 const END = 236;
@@ -72,10 +86,14 @@ const frames = String(arg('frames', '')).split(',').filter((f) => f.length > 0).
   // The name ends at the first equals sign: an address has its own.
   const cut = f.indexOf('=');
   const name = cut < 0 ? f : f.slice(0, cut);
-  const [view, look, address] = (cut < 0 ? '' : f.slice(cut + 1)).split(':');
-  return { name, view, look: (look ?? 'all').split('+').join(','), address: address ? address.split('+').join('&') : '', png: join(dir, `${name}.png`), log: join(dir, `${name}.log`) };
+  const [asked, look, address] = (cut < 0 ? '' : f.slice(cut + 1)).split(':');
+  // VIEW*2: a settling frame first. VIEW@T/S/N: N frames on one page, the tree turned from T by S degrees a frame.
+  const [, view, twice, turns] = /^([^*@]*)(\*2)?(?:@(.*))?$/.exec(asked ?? '') ?? [];
+  const [from, step, count] = (turns ?? '').split('/').map(Number);
+  const series = turns === undefined ? null : { from, step, count };
+  return { name, view, settle: twice !== undefined, series, look: (look ?? 'all').split('+').join(','), address: address ? address.split('+').join('&') : '', png: join(dir, `${name}.png`), log: join(dir, `${name}.log`) };
 });
-if (!frames.length || frames.some((f) => !VIEWS[f.view])) {
+if (!frames.length || frames.some((f) => !VIEWS[f.view] || (f.series && !(Number.isFinite(f.series.from) && Number.isFinite(f.series.step) && f.series.count >= 1)))) {
   console.error(`look-lit: --frames NAME=VIEW:LOOK[:ADDRESS],... with VIEW one of ${Object.keys(VIEWS).join(', ')}`);
   process.exit(1);
 }
@@ -85,19 +103,37 @@ async function draw(f, openCapture, savePng) {
   const cap = await openCapture({ query: `format=preview&scene=blockout&look=${encodeURIComponent(f.look)}${f.address ? '&' + f.address : ''}` });
   try {
     const win = { width: v.window[0], height: v.window[1], ratio: v.ratio };
-    const result = await cap.page.evaluate(async ({ win, design, level, lightsOut, closer }) => {
-      window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
-      window.__CTB.setWindow({ width: win.width, height: win.height });
-      window.__CTB.setDiagnostic('final');
-      window.__CTB.setTheme('classic');
-      window.__CTB.setDesign({ ...window.__CTB.info().design, ...design });
-      window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), lightsOut, turn: 0, ...(closer === null ? {} : { closer }) });
-      window.__CTB.setLevel(level);
-      return window.__CTB.still({ tier: 'look', time: 0 });
-    }, { win, design: v.design, level: v.level, lightsOut: v.lightsOut === true, closer: v.closer ?? null });
-    await savePng(cap.page, f.png);
+    const still = (turn, set) => cap.page.evaluate(async ({ win, design, level, lightsOut, closer, samples, turn, set }) => {
+      if (set) {
+        window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
+        window.__CTB.setWindow({ width: win.width, height: win.height });
+        window.__CTB.setDiagnostic('final');
+        window.__CTB.setTheme('classic');
+        window.__CTB.setDesign({ ...window.__CTB.info().design, ...design });
+        window.__CTB.setLevel(level);
+      }
+      window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), lightsOut, turn, ...(closer === null ? {} : { closer }) });
+      return window.__CTB.still({ tier: 'look', time: 0, ...(samples === null ? {} : { samples }) });
+    }, { win, design: v.design, level: v.level, lightsOut: v.lightsOut === true, closer: v.closer ?? null, samples: v.samples ?? null, turn, set });
+    const told = ({ drawCalls, trianglesDrawn, ms, hash }) => ({ drawCalls, trianglesDrawn, ms: Math.round(ms), hash });
+    const turns = f.series ? Array.from({ length: f.series.count }, (_, k) => f.series.from + k * f.series.step) : [0];
+    // The settling frame: the same still, not kept; what it counted is written beside the kept frame's.
+    const settled = f.settle ? told(await still(turns[0], true)) : null;
+    let result = null;
+    const series = [];
+    for (let k = 0; k < turns.length; k += 1) {
+      result = await still(turns[k], k === 0 && !f.settle);
+      const png = f.series ? join(dir, `${f.name}-${k}.png`) : f.png;
+      await savePng(cap.page, png);
+      if (f.series) {
+        series.push({ turn: turns[k], out: png, ...told(result) });
+        // Written as it goes: a sitting ended by the clock keeps what it drew.
+        writeFileSync(`${f.log}.part`, JSON.stringify(series, null, 1) + '\n');
+      }
+    }
+    if (f.series) writeFileSync(f.png, '');
     const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { design: i.design, standins: i.standins, counts: i.counts, shown: i.view, window: i.window, level: i.level }; });
-    writeFileSync(f.log, JSON.stringify({ out: f.png, look: f.look, address: f.address, view: f.view, ...result, ...counts, errors: cap.errors }, null, 1) + '\n');
+    writeFileSync(f.log, JSON.stringify({ out: f.png, look: f.look, address: f.address, view: f.view, ...result, ...(settled ? { settled } : {}), ...(f.series ? { series } : {}), ...counts, errors: cap.errors }, null, 1) + '\n');
     return { level: counts.level, errors: cap.errors.length };
   } finally {
     await cap.close();
@@ -147,11 +183,11 @@ if (process.argv.includes('--sitting')) {
   await sitting();
 } else {
   mkdirSync(dir, { recursive: true });
-  for (const f of frames) console.log(`  ${f.name}: ${f.view} | look=${f.look}${f.address ? ' | ' + f.address : ''}`);
+  for (const f of frames) console.log(`  ${f.name}: ${f.view}${f.settle ? ' | drawn twice, the second kept' : ''}${f.series ? ` | ${f.series.count} frames on one page, turned from ${f.series.from} by ${f.series.step} degrees` : ''} | look=${f.look}${f.address ? ' | ' + f.address : ''}`);
   if (process.argv.includes('--plan')) process.exit(0);
   const lock = process.env.CTB_BROWSER_LOCK ?? '/tmp/ctb-browser.lock';
   const own = [process.execPath, here, ...process.argv.slice(2), '--sitting'];
-  const run = spawnSync('flock', ['-n', lock, ...own], { cwd: root, stdio: 'inherit' });
+  const run = spawnSync('flock', ['-o', '-n', lock, ...own], { cwd: root, stdio: 'inherit' });
   if (run.status !== 0) console.log(`look-lit: the sitting ended with ${run.status ?? run.signal}${run.status === 4 ? ' (frames left for the clock)' : run.status === 1 ? ' (the lock was not free)' : ''}`);
   process.exit(run.status ?? 1);
 }

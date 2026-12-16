@@ -20,7 +20,7 @@ describe('the look word nearlamp', () => {
     expect(LOOK_TRIALS.slice(LOOK_TRIALS.indexOf('nearlamp')).slice(0, 2)).toEqual(['nearlamp', 'finecard']);
     expect(LOOK_KEPT).not.toContain('nearlamp');
     expect(LOOK_WITH_ALL).not.toContain('nearlamp');
-    expect(LOOK_WITH_ALL).toHaveLength(28);
+    expect(LOOK_WITH_ALL).toHaveLength(30);
     expect(lookOn('nearlamp')).toBe(false);
     expect(lookAsked(['all'])).not.toContain('nearlamp');
     expect(lookAsked(['all', 'nearlamp'])).toContain('nearlamp');
@@ -92,7 +92,10 @@ describe('the look word nearlamp', () => {
 
   it('adds its lines to the thin make\'s program with the word alone: no uniform, no texture read more', () => {
     const text = readFileSync(new URL('../src/world/tree/fraser.ts', import.meta.url), 'utf8');
-    expect(text).toContain('...(level === LEVEL_THIN ? nearlampDefines() : {})');
+    // (The paint is made by the word's own standing; the trial word needlespair makes a second paint with the lines
+    // on, drawn where its needles stand: decision (747), point 4.)
+    expect(text).toContain('...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {})');
+    expect(text).toContain("const material = paintOf(lookOn('nearlamp'));");
     expect(text.match(/#ifdef NEARLAMP\n/g)).toHaveLength(3);
     expect(text.match(/#if defined\(GLINT\) && defined\(NEARLAMP\)\n/g)).toHaveLength(1);
     // The one uniform of its name is not the word's: it stands behind NEARLAMP_STUDY, which a thin shoot is given
@@ -100,9 +103,9 @@ describe('the look word nearlamp', () => {
     // (654), point 3). With the word nearlamp alone the program has none of it.
     expect(text.match(/uNear[A-Z]\w*/g)!.every((name) => name === 'uNearStudy')).toBe(true);
     expect(text).toContain('#ifdef NEARLAMP_STUDY\nuniform vec2 uNearStudy;');
-    expect(text).toContain("const near = bodyFrom !== null && lookOn('nearlamp') ? new THREE.Vector2(...nearStudyOf(false)) : null;");
-    expect(text).toContain("...(near ? { NEARLAMP_STUDY: '' } : {})");
-    expect(text).toContain('...(near ? { uNearStudy: { value: near } } : {})');
+    expect(text).toContain("const near = bodyFrom !== null && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;");
+    expect(text).toContain("...(near && nearOn ? { NEARLAMP_STUDY: '' } : {})");
+    expect(text).toContain('...(near && nearOn ? { uNearStudy: { value: near } } : {})');
     // Every line of the program that reads it lies behind that word.
     let behind = false;
     let reads = 0;

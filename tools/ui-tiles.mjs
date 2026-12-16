@@ -87,7 +87,7 @@
 //                                       near view of the tree at time 0 (look=all, the classic look, no ornaments,
 //                                       512 px square): with the string and with none. Where the two differ is the
 //                                       string; the rest is made clear, so the tile shows the real string on the
-//                                       tile's own ground. Scaled to 256 px in the page, WebP at quality 90. The
+//                                       tile's own ground. Kept at its 512 px, WebP at quality 90. The
 //                                       garlands taken are the release list's unless --of names others. Written to
 //                                       out/work/ui/tiles/take-<name>/ with both stills as PNG and a record,
 //                                       garlands.json; each still is written as it comes, and the same line
@@ -599,10 +599,12 @@ if (process.argv.includes('--garland') || process.argv.includes('--garland-enter
   const word = (w, fallback) => { const i = process.argv.indexOf(w); return i > 0 ? process.argv[i + 1] : fallback; };
   const config = JSON.parse(await readFile(join(root, 'config/showcase.json'), 'utf8'));
   const cat = config.catalogue;
-  const PX = 256;
-  // The still is twice the file's side: four dots of it, 16 samples, to a dot of the file. (At three times the side
-  // one still took 90 s on the shared machine.)
-  const TIMES = 2;
+  // (716) 3: the file is 512 px, for the sheet on dense screens (a phone of 3 dots a dot shows this tile at 138 dots,
+  // 414 px). The still stays 512 px, so the file is the still itself, dot for dot, no longer halved.
+  const PX = 512;
+  // The still's side in file sides. (At 256 px the still was twice the file's side; at three times the side one
+  // still took 90 s on the shared machine.)
+  const TIMES = 1;
   const recordOf = (name) => { const f = join(takeFolder(name), 'garlands.json'); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : { rows: [] }; };
 
   if (process.argv.includes('--garland-enter')) {
