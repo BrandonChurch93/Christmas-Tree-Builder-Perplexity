@@ -128,7 +128,7 @@ const report = await withModules(async (load) => {
     cam.updateProjectionMatrix();
     const clip = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements;
     const px = (rows * cam.projectionMatrix.elements[5]) / 2;
-    const levelsOf = (list, n, view, addedOf, drawn, capped) => {
+    const levelsOf = (list, n, view, addedOf, drawn, capped, fir) => {
       const got = new Uint8Array(n);
       const held = [F.fullMost, F.midMost, F.thinMost, F.twiglet.caps];
       if (!capped) {
@@ -138,7 +138,7 @@ const report = await withModules(async (load) => {
         F.twiglet.caps = [1e9, 1e9, 1e9];
       }
       try {
-        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn);
+        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn, Z.thinFromPx(fir));
       } finally {
         [F.fullMost, F.midMost, F.thinMost, F.twiglet.caps] = held;
       }
@@ -186,10 +186,10 @@ const report = await withModules(async (load) => {
     };
     const sitting = (on) => {
       setWords(on);
-      const firGot = levelsOf(twigs, count, { clip, depthOf }, added, addedDrawn, true);
-      const firAsk = levelsOf(twigs, count, { clip, depthOf }, added, addedDrawn, false);
-      const greenGot = levelsOf(greens, greenCount, { clip }, [1e9, 1e9], true, true);
-      const greenAsk = levelsOf(greens, greenCount, { clip }, [1e9, 1e9], true, false);
+      const firGot = levelsOf(twigs, count, { clip, depthOf }, added, addedDrawn, true, true);
+      const firAsk = levelsOf(twigs, count, { clip, depthOf }, added, addedDrawn, false, true);
+      const greenGot = levelsOf(greens, greenCount, { clip }, [1e9, 1e9], true, true, false);
+      const greenAsk = levelsOf(greens, greenCount, { clip }, [1e9, 1e9], true, false, false);
       if (level === 'low') for (let i = 0; i < greenCount; i += 1) if (greenGot[i] !== Z.LEVEL_NONE) greenGot[i] = Z.LEVEL_CARD;
       // The look word finecard: the fir's combed picture has so many larger sizes above its own.
       const up = W.cardFinerSizes();

@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -1620,6 +1620,15 @@ export const lookSettings = {
     fullAbovePx: 10.7,
     midAbovePx: 4.0,
     cardBelowPx: 1.48,
+    /**
+     * The first view's patch (the look word `thinfrom`, a trial and off: decisions (629), point 4 (a), and (630),
+     * point 3 (c)). At the first view of a picture 2160 rows high a needle is 1.38 to 1.82 screen dots wide: 16,801
+     * of the fir's 23,015 shoots ask thin needles by cardBelowPx, the caps give them to the nearest 570, and those
+     * stand as a patch of another make among 22,445 far cards. With the word a shoot is thin needles only where a
+     * needle is `px` screen dots wide or more: at that first view every shoot is a far card, as at 900 and 1,800
+     * rows. From nearer the makes hand over as they do, the nearest first against the same caps.
+     */
+    thinFrom: { px: 1.9 },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */

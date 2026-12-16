@@ -1168,10 +1168,17 @@ export type TwigLevel = 0 | 1 | 2 | 3 | 4;
  * The level of detail of a twig from the width of one of its needles on screen, in pixels. A card is drawn only
  * where a needle is finer than about a pixel; above that every twig is real needles.
  */
-export function twigLevel(needlePx: number): 0 | 1 | 2 | 3 {
+export function twigLevel(needlePx: number, cardBelow: number = lookSettings.fraser.cardBelowPx): 0 | 1 | 2 | 3 {
   const F = lookSettings.fraser;
-  return needlePx >= F.fullAbovePx ? LEVEL_FULL : needlePx >= F.midAbovePx ? LEVEL_MID : needlePx >= F.cardBelowPx ? LEVEL_THIN : LEVEL_CARD;
+  return needlePx >= F.fullAbovePx ? LEVEL_FULL : needlePx >= F.midAbovePx ? LEVEL_MID : needlePx >= cardBelow ? LEVEL_THIN : LEVEL_CARD;
 }
+
+/**
+ * From how many screen dots of a needle's breadth a shoot is thin needles and no far card. The look word `thinfrom`,
+ * a trial (lookSettings.fraser.thinFrom): on the fir thin needles begin at a wider needle. The word is the fir's: a
+ * room's greens (`fir` false) keep the rule as it stands, and with the word off every shoot does.
+ */
+export const thinFromPx = (fir: boolean): number => (fir && lookOn('thinfrom') ? lookSettings.fraser.thinFrom.px : lookSettings.fraser.cardBelowPx);
 
 /** What the sort may know of the picture: the view, and how deep in the crown a place is. */
 export interface TwigView {
@@ -1259,9 +1266,10 @@ export function drawnTwigs(tree: GrownTree, forked = fraserForks()): Float32Arra
  * which). They never stand among the tree's own: those are ranked first and alone, against the caps as they stand,
  * so each holds the very make it holds with no shoot added, at any eye (decision (542), point 4). The added ones
  * are ranked after them against caps of their own (the look settings' fraser.twiglet.caps), none at the full make.
- * With `addedDrawn` false none of them is drawn.
+ * With `addedDrawn` false none of them is drawn. `thinFrom` is the needle's breadth in screen dots from which a
+ * shoot is thin needles (thinFromPx): the settings' cardBelowPx where nothing is said.
  */
-export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true): Uint8Array {
+export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true, thinFrom: number = lookSettings.fraser.cardBelowPx): Uint8Array {
   const F = lookSettings.fraser;
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
@@ -1302,7 +1310,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
     const y = py - eye[1];
     const z = pz - eye[2];
     const d = Math.max(0.02, Math.sqrt(x * x + y * y + z * z));
-    let level: TwigLevel = twigLevel((F.needleWidth * pxPerMetreAtOne) / d);
+    let level: TwigLevel = twigLevel((F.needleWidth * pxPerMetreAtOne) / d, thinFrom);
     if (level !== LEVEL_CARD && depthOf) {
       // Metres of crown between the camera and the twig, from five places on the way.
       let inside = 0;
@@ -2006,7 +2014,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked));
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown));
     // The look word `twiglet`: a level that asks little detail draws a share of the added shoots, the same ones always.
     if (added[0] < added[1] && detail < F.twiglet.lowBelow) {
       for (let i = added[0]; i < added[1] && i < shown; i += 1) if (hash01(i, 0, 1229) >= F.twiglet.lowShare) levels[i] = LEVEL_NONE;

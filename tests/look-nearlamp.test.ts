@@ -16,8 +16,8 @@ afterEach(() => {
 describe('the look word nearlamp', () => {
   it('is a trial, off by itself, not kept and not under the word all', () => {
     expect(LOOK_TRIALS).toContain('nearlamp');
-    // The trial after it is finecard (decision (630)): the two newest, in the order they came.
-    expect(LOOK_TRIALS.slice(-2)).toEqual(['nearlamp', 'finecard']);
+    // The trials after it are those of decision (630), in the order they came.
+    expect(LOOK_TRIALS.slice(LOOK_TRIALS.indexOf('nearlamp')).slice(0, 2)).toEqual(['nearlamp', 'finecard']);
     expect(LOOK_KEPT).not.toContain('nearlamp');
     expect(LOOK_WITH_ALL).not.toContain('nearlamp');
     expect(LOOK_WITH_ALL).toHaveLength(23);
