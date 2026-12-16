@@ -9,6 +9,7 @@
 //         medium  the same as open at Medium
 //         phone   390x844 at ratio 1.25, Low, as the page opens
 //         4k      3840x2160 at ratio 1, High, as the page opens
+//         cool    as open with Cool White lamps; out: as open with the room's lights out; six: as open on the 6 ft fir
 //   LOOK  the look words with a plus between them: all, all+lit
 //   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
 //
@@ -29,6 +30,10 @@ const VIEWS = {
   medium: { window: [1440, 900], ratio: 2, level: 'medium', design: {} },
   phone: { window: [390, 844], ratio: 1.25, level: 'low', design: {} },
   '4k': { window: [3840, 2160], ratio: 1, level: 'high', design: {} },
+  // The states read before the word comes on (decision (662), point 2 (b)), each as the page opens but for one thing.
+  cool: { window: [1440, 900], ratio: 2, level: 'high', design: { lightColour: 'cool' } },
+  out: { window: [1440, 900], ratio: 2, level: 'high', design: {}, lightsOut: true },
+  six: { window: [1440, 900], ratio: 2, level: 'high', design: { heightFt: 6 } },
 };
 const LIMIT = 225;
 const END = 236;
@@ -53,16 +58,16 @@ async function draw(f, openCapture, savePng) {
   const cap = await openCapture({ query: `format=preview&scene=blockout&look=${encodeURIComponent(f.look)}${f.address ? '&' + f.address : ''}` });
   try {
     const win = { width: v.window[0], height: v.window[1], ratio: v.ratio };
-    const result = await cap.page.evaluate(async ({ win, design, level }) => {
+    const result = await cap.page.evaluate(async ({ win, design, level, lightsOut }) => {
       window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
       window.__CTB.setWindow({ width: win.width, height: win.height });
       window.__CTB.setDiagnostic('final');
       window.__CTB.setTheme('classic');
       window.__CTB.setDesign({ ...window.__CTB.info().design, ...design });
-      window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), lightsOut: false, turn: 0 });
+      window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), lightsOut, turn: 0 });
       window.__CTB.setLevel(level);
       return window.__CTB.still({ tier: 'look', time: 0 });
-    }, { win, design: v.design, level: v.level });
+    }, { win, design: v.design, level: v.level, lightsOut: v.lightsOut === true });
     await savePng(cap.page, f.png);
     const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { design: i.design, standins: i.standins, counts: i.counts, shown: i.view, window: i.window, level: i.level }; });
     writeFileSync(f.log, JSON.stringify({ out: f.png, look: f.look, address: f.address, view: f.view, ...result, ...counts, errors: cap.errors }, null, 1) + '\n');
