@@ -133,7 +133,7 @@ export interface GarlandRow {
 }
 
 export const GARLAND_TILES: readonly GarlandRow[] = [
-  { garland: 'Crystal Beads', file: 'garland-crystal-beads.daf4673d.webp', px: 256, bytes: 8722 },
+  { garland: 'Crystal Beads', file: 'garland-crystal-beads.d4d31c76.webp', px: 256, bytes: 8622 },
 ];
 
 /**
