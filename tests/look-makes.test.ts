@@ -26,7 +26,9 @@ describe('the tool that counts the fir at a window', () => {
     expect(text).toContain("const kept = ['fraser', 'room', 'lights', ...L.LOOK_WITH_ALL];");
     const [first] = count('--view', 'first');
     expect(first!.fir.shoots).toBe(23015);
-    expect(first!.greens.shoots).toBe(630);
+    // The mantel's greens are the room's: 700 shoots as the room lays them on main at a9572107 (roomSettings.living.greens:
+    // body 250 -> 300, tails [130, 50] -> [130, 100], among its numbers); 630 before. The fir's own count did not move.
+    expect(first!.greens.shoots).toBe(700);
     expect(first!.perShoot).toEqual({ full: 10476, mid: 664, thin: 122, card: 12 });
   }, 60000);
 
@@ -41,7 +43,7 @@ describe('the tool that counts the fir at a window', () => {
     // The first view: most shoots ask real needles, the caps give them to 570; the mantel's greens are cards whole.
     expect(first!.fir.asked).toEqual({ full: 0, mid: 0, thin: 16801, card: 6214 });
     expect(first!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 570, card: 22445 });
-    expect(first!.greens.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 630 });
+    expect(first!.greens.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 700 });
     expect(first!.fir.cardDotAcross![2]).toBeLessThan(1);
     // The nearest view: the seen shoots that ask needles are far cards but for 720, and a card's dot passes 2 screen dots.
     expect(nearest!.fir.asked).toEqual({ full: 2567, mid: 6224, thin: 0, card: 5610 });
