@@ -277,7 +277,7 @@ const GLASS_VERTEX_SPARK = GLASS_VERTEX
  * same measure).
  */
 const GLASS_VERTEX_SPARK2 = GLASS_VERTEX
-  .replace('uniform float uLeast;', 'uniform float uLeast;\nuniform vec3 uSwell;\nuniform float uBall;\nuniform vec2 uTurn;\nuniform vec3 uDeep;\nattribute float aOut;\nvarying float vFar;\nvarying vec3 vOff;')
+  .replace('uniform float uLeast;', 'uniform float uLeast;\nuniform vec3 uSwell;\nuniform float uBall;\nuniform vec2 uTurn;\nuniform vec3 uDeep;\nuniform highp sampler2D tLit;\nattribute float aOut;\nvarying float vFar;\nvarying vec3 vOff;\nvarying float vLit;')
   .replace(
     'vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * grow, 1.0);',
     [
@@ -290,6 +290,8 @@ const GLASS_VERTEX_SPARK2 = GLASS_VERTEX
       '  vFar = 1.0 - back;',
       '  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * vec3(1.0, mix(uBall, 1.0, back), 1.0) * (grow * swell), 1.0);',
       '  vOff = vec3((mv.xy - centre.xy) / (0.5 * uWidth * grow * swell), 2.0 / max(across * grow * swell, 1e-4));',
+      // How far the bulb burns, from 0 (down or out) to 1: one place a bulb in the strand's own small picture.
+      '  vLit = min(1.0, texelFetch(tLit, ivec2(gl_InstanceID, 0), 0).r);',
     ].join('\n'),
   );
 
@@ -351,7 +353,7 @@ const SKIRT_KEEPS_MARK = {
  * material is drawn after the solid things, its colour times its share). A near glass is as it is.
  */
 const GLASS_FRAGMENT_SPARK2 = GLASS_FRAGMENT
-  .replace('varying float vAlong;', 'varying float vAlong;\nvarying float vFar;\nvarying vec3 vOff;\nuniform vec3 uTop;\nuniform float uPale;')
+  .replace('varying float vAlong;', 'varying float vAlong;\nvarying float vFar;\nvarying vec3 vOff;\nvarying float vLit;\nuniform vec3 uTop;\nuniform float uPale;\nuniform vec3 uDown;')
   .replace(
     'float glow = uBody + uCore * pow(facing, uCoreTight);',
     [
@@ -360,10 +362,12 @@ const GLASS_FRAGMENT_SPARK2 = GLASS_FRAGMENT
       '  float most = dot(lit, vec3(0.2126, 0.7152, 0.0722));',
       '  lit = mix(lit, vec3(most), uPale) * min(1.0, uTop.x / max(most, 1e-5));',
       '  float share = mix(1.0, 1.0 - smoothstep(max(0.0, uTop.y - uTop.z * vOff.z), uTop.y, length(vOff.xy)), vFar);',
+      // A far glass that is down or out is not drawn: its cover falls with how far it burns (decision (809), point 2).
+      '  share *= 1.0 - vFar * (1.0 - vLit);',
       '  if (share <= 0.0) discard;',
     ].join('\n'),
   )
-  .replace('gl_FragColor = vec4(mix(vColour * glow, pale * wall + vColour * core, vNear), 1.0);', 'gl_FragColor = vec4(mix(lit, pale * wall + vColour * core, vNear) * share, share);')
+  .replace('gl_FragColor = vec4(mix(vColour * glow, pale * wall + vColour * core, vNear), 1.0);', 'gl_FragColor = vec4((mix(lit, pale * wall + vColour * core, vNear) + uDown * ((1.0 - vLit) * vNear * (0.35 + 0.65 * facing))) * share, share);')
   .replace('gl_FragColor = vec4(vColour * glow, 1.0);', 'gl_FragColor = vec4(lit * share, share);');
 
 /**
@@ -448,7 +452,9 @@ uniform vec3 uForm;
 uniform vec3 uDim;
 varying float vDim;
 #endif
+uniform highp sampler2D tLit;
 attribute float aOut;
+varying float vLit;
 varying vec3 vColour;
 varying vec3 vNormal;
 varying vec3 vView;
@@ -477,6 +483,8 @@ void main() {
   float half_ = uHalf * scale;
   vFar = 1.0 - back;
   vColour = instanceColor / (grow * grow);
+  // How far the bulb burns, from 0 (down or out) to 1: one place a bulb in the strand's own small picture.
+  vLit = min(1.0, texelFetch(tLit, ivec2(gl_InstanceID, 0), 0).r);
 #ifdef LAMP
   // The lamp (the look word lamp): a far glass deep in the needles is dimmer, uDim.x of itself at the deepest.
   vDim = mix(uDim.x, 1.0, smoothstep(uDim.y, uDim.z, aOut));
@@ -558,6 +566,8 @@ varying vec3 vView;
 varying float vNear;
 varying float vAlong;
 varying float vFar;
+varying float vLit;
+uniform vec3 uDown;
 varying vec3 vMid;
 varying vec3 vAxis;
 varying vec4 vCap;
@@ -579,6 +589,8 @@ void main() {
 #ifndef HULL
   share = mix(1.0, share, vFar);
 #endif
+  // A far glass that is down or out is not drawn: its cover falls with how far it burns (decision (809), point 2).
+  share *= 1.0 - vFar * (1.0 - vLit);
   if (share <= 0.0) discard;
   // From far.
   float facingFar = sqrt(max(0.0, 1.0 - rho * rho));
@@ -645,7 +657,8 @@ void main() {
     float core = uFilament.z * exp(-(by * by) / (uFilament.y * uFilament.y));
     vec3 pale = mix(vColour, vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))), uNearCore.y);
     // The round top gives the filament's light back white, whatever the glass's colour.
-    gl_FragColor = vec4(mix(lit, pale * wall + vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))) * tip + vColour * core, vNear) * share, share);
+    // Seen as from near, a glass that is down or out is a dark glass of its own, not black.
+    gl_FragColor = vec4((mix(lit, pale * wall + vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))) * tip + vColour * core, vNear) + uDown * ((1.0 - vLit) * vNear * (0.35 + 0.65 * facing))) * share, share);
     return;
   }
   gl_FragColor = vec4(lit * share, share);
@@ -1268,6 +1281,14 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   });
   if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(lamped ? lampSwell : third ? T.swell : second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
   if (sparked) glassMaterial.uniforms.uBall = { value: K.round };
+  // How far each bulb burns, one place a bulb: a far glass that is down or out is not drawn (decision (809)).
+  const litData = new Float32Array(Math.max(1, count)).fill(1);
+  const litTexture = new THREE.DataTexture(litData, Math.max(1, count), 1, THREE.RedFormat, THREE.FloatType);
+  litTexture.needsUpdate = true;
+  if (based) {
+    glassMaterial.uniforms.tLit = { value: litTexture };
+    glassMaterial.uniforms.uDown = { value: new THREE.Vector3(...M.down) };
+  }
   if (second) {
     glassMaterial.uniforms.uTurn = { value: new THREE.Vector2(K.second.turn[0], K.second.turn[1]) };
     glassMaterial.uniforms.uDeep = { value: new THREE.Vector3(K.second.deep[0], K.second.deep[1], K.second.deep[2]) };
@@ -1392,8 +1413,13 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const c = new THREE.Color();
   const tell = (t: number, motion: string, level: number): void => {
     for (let i = 0; i < count; i += 1) {
-      const k = M.brightness * level * shownLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t);
+      const burns = level * shownLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t);
+      const k = M.brightness * burns;
       mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(k));
+      if (litData[i] !== burns) {
+        litData[i] = burns;
+        litTexture.needsUpdate = true;
+      }
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   };
@@ -1561,6 +1587,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       own?.sky.dispose();
       glass.dispose();
       glassMaterial.dispose();
+      litTexture.dispose();
       socket.dispose();
       socketMaterial.dispose();
       sockets.dispose();

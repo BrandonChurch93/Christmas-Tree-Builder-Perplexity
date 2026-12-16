@@ -527,6 +527,12 @@ export const lookSettings = {
        */
       near: { from: 7, whole: 12, wall: 0.06, middle: 0.2, rim: 0.45, pale: 0.25, filament: 14, filamentAt: -0.25, filamentSize: 0.26, filamentTight: 12 },
       /**
+       * A glass that is down or out (a motion's dark bulb, a strand switched off), by decision (809), point 2. Far it
+       * is not drawn: its cover falls with how far it burns. Seen as from near it is its own dark glass, this
+       * colour where the lens looks straight at it and a third of it at its rim.
+       */
+      down: [0.02, 0.024, 0.02] as [number, number, number],
+      /**
        * The lit glass. The whole glass glows by `body` times the bulb's brightness and its middle, where the
        * filament is seen through it, by `core` more. `brightness` is what a bulb's colour is multiplied by in the
        * mesh's instance colours: the figure the stand-in writes there for a micro bulb, since what reads those
