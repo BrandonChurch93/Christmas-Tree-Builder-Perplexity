@@ -1988,8 +1988,17 @@ export const roomSettings = {
      * Not measured: the tree dark, Medium, Low, any lens but the hero.
      */
     rug: {
-      turn: 5, fringe: 0.07, fringeLies: 0.004, tassel: [0.016, 0.25] as [number, number], white: 0.5, knot: 0.008,
-      bands: [0.012, 0.038, 0.17, 0.07] as [number, number, number, number], span: 0.28, cell: 9, wear: 0.3, blotch: 0.55,
+      turn: 5, fringe: 0.07, fringeLies: 0.004, tassel: [0.016, 0.25] as [number, number], white: 0.5, knot: 0.28 / 105,
+      bands: [0.012, 0.038, 0.17, 0.07] as [number, number, number, number], span: 0.28, cell: 27, wear: 0.3, blotch: 0.55,
+      /** yarn (Decision (633)): the knot is the size a hand knotted rug has (0.28 / 105 m, 105 to a span) and the
+       * colour is by yarn, not by knot. step: the knots in one step of the figures' layout, so the figures keep
+       * their size on the floor. knot: the share of a tone that differs from knot to knot; the rest drifts in
+       * slow bands along the rows. fill: the breadth of one area of a fill in the broad band, in steps. weave:
+       * the share of the fine weave's light the pile keeps. rows: the bands to the metre along the rug and
+       * across it. streak: the narrow streaks a few rows broad within a band, to the metre along the rug and
+       * across it, and their depth; drawn by a streak's own width on the screen. wear: the places to the metre where the dark is worn away, and where the pile is worn grey.
+       * lie: how deep the pile's light moves in broad soft areas, and the areas to the metre. */
+      yarn: { step: 3, knot: 0.2, fill: 2.5, weave: 0.3, rows: [60, 2.5] as [number, number], streak: [150, 10, 0.5] as [number, number, number], wear: [60, 45] as [number, number], lie: [0.25, 12] as [number, number] },
       breaks: 0.1, accents: 0.3, corner: [0.6, 0.45] as [number, number], kin: [0.39, 0.26, 0.15] as Rgb,
       rose: [0.2, 0.142, 0.146] as Rgb, cream: [0.42, 0.36, 0.29] as Rgb, gold: [0.21, 0.137, 0.07] as Rgb, plum: [0.075, 0.042, 0.055] as Rgb,
     },

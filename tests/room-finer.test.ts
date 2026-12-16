@@ -31,6 +31,7 @@ describe('the steps finer than the first view holds', () => {
   const TOOL_WORD = `vec3(${BOOK.tool[0]!.toFixed(4)}, ${BOOK.tool[1]!.toFixed(4)}, ${BOOK.tool[2]!.toFixed(4)})`;
   const BOOK_WORD = `vec4(${BOOK.lines.toFixed(4)}, ${BOOK.words.toFixed(4)}, ${BOOK.rule.toFixed(4)}, ${BOOK.tooled.toFixed(4)})`;
   const BOOK_TALLEST_AT_1600 = 130;
+  const YARN = { step: 3, knot: 0.2, fill: 2.5, weave: 0.3, rows: [60, 2.5], streak: [150, 10, 0.5], wear: [60, 45], lie: [0.25, 12] };
   const HIDE_WORD = `vec3(${HIDE.cells.toFixed(4)}, ${HIDE.tone.toFixed(4)}, ${HIDE.gleam.toFixed(4)})`;
   const KNIT_WORD = `vec3(${KNIT.cells.toFixed(4)}, ${KNIT.tone.toFixed(4)}, ${KNIT.furrow.toFixed(4)})`;
 
@@ -144,6 +145,40 @@ describe('the steps finer than the first view holds', () => {
     expect(text).toContain('if (BOOK_FINER.z > 0.0 && leather > 0.5 && fract(k1 * 5.3 + k2 * 9.1) < BOOK_FINER.w) {');
     expect(text).toContain('if (BOOK_FINER.z > 0.0) {');
     expect(text).toContain('if (BOOK_FINER.z > 0.0 && leather < 0.5 && fract(k1 * 5.3 + k2 * 9.1) < BOOK_FINER.w) {');
+  });
+
+  it('the rug: the knot is the size the thing has, the figures keep their size, and the colour is by yarn', () => {
+    const rug = set.rug;
+    // About 3 mm, a whole number of knots to a span, an odd number to a field cell, a whole number to a step.
+    expect(rug.knot).toBeGreaterThan(0.002);
+    expect(rug.knot).toBeLessThan(0.004);
+    expect(rug.yarn).toEqual(YARN);
+    expect(rug.span / rug.knot / rug.yarn.step).toBeCloseTo(35, 6);
+    expect(rug.cell / rug.yarn.step).toBe(9);
+    expect(rug.knot * rug.yarn.step).toBeCloseTo(0.008, 9);
+    for (const m of materials(buildLivingRoom(plan))) {
+      expect(m.defines?.RUG_YARN).toBe(`vec4(${YARN.step.toFixed(4)}, ${YARN.knot.toFixed(4)}, ${YARN.fill.toFixed(4)}, ${YARN.weave.toFixed(4)})`);
+      expect(m.defines?.RUG_ROWS).toBe(`vec2(${YARN.rows[0]!.toFixed(4)}, ${YARN.rows[1]!.toFixed(4)})`);
+      expect(m.defines?.RUG_STREAK).toBe(`vec3(${YARN.streak[0]!.toFixed(4)}, ${YARN.streak[1]!.toFixed(4)}, ${YARN.streak[2]!.toFixed(4)})`);
+      expect(m.defines?.RUG_WEAR).toBe(`vec2(${YARN.wear[0]!.toFixed(4)}, ${YARN.wear[1]!.toFixed(4)})`);
+      expect(m.defines?.RUG_LIE).toBe(`vec2(${YARN.lie[0]!.toFixed(4)}, ${YARN.lie[1]!.toFixed(4)})`);
+    }
+    expect(text).not.toMatch(/uniform\s+\w+\s+(?:\w+,\s*)*(RUG_YARN|RUG_ROWS|RUG_STREAK|RUG_WEAR|RUG_LIE)\b/);
+    // The figures are laid out in steps of so many knots; a knot differs from the next by a small share, and by none where it is not seen.
+    expect(YARN.knot).toBeLessThanOrEqual(0.25);
+    expect(text).toContain('float bk = RUG_YARN.x * uRugSize.w;');
+    expect(text).toContain('float cellK = uRugFigure.y / RUG_YARN.x;');
+    expect(text).toContain('float seenK = min(knots.x, knots.y);');
+    expect(text).toContain('float shake = clamp(mix(smoothstep(0.2, 0.8, vnoise(vec2(k.x * RUG_ROWS.x, k.y * RUG_ROWS.y) + 0.37)), mix(0.5, h21(kf + 0.37), seenK), RUG_YARN.y)');
+    // A streak is drawn by its own width on the screen: none at two picture points or less, whole at four.
+    expect(text).toContain('vec2 streaks = clamp(0.5 / (RUG_STREAK.xy * max(fwidth(vUv), vec2(0.00001))) - 1.0, 0.0, 1.0);');
+    // Where a knot is not seen, the pale knots' share is laid evenly.
+    expect(text).toContain('else field = mix(field, uRugCream * 0.6, mix(0.03, step(h21(kf + 31.7), 0.03), seenK));');
+    // No tone of the rug is one knot's own number alone.
+    expect(text).not.toMatch(/h21\(kn \+ (0\.37|5\.5|9\.9|31\.7)\)/);
+    expect(text).toContain('float hb = spot > 0.8 ? 0.8 + 0.2 * h21(floor(vec2(au, av) / RUG_YARN.z) + 17.0 * idB + 3.7) : 0.8 * fill;');
+    // The pile takes its light in broad soft areas.
+    expect(text).toContain('albedo = col * worn * (1.0 + RUG_YARN.w * (weave - 1.0)) * (1.0 + RUG_LIE.x * (vnoise(k * RUG_LIE.y + 21.0) + 0.5 * vnoise(k * 2.3 * RUG_LIE.y + 4.0) - 0.75));');
   });
 
   it('a change of level remakes no material for them: the same rule of picture points stands at High, Medium and Low', () => {

@@ -2705,7 +2705,7 @@ describe('the rug by rule', () => {
     expect(rug.bands[0] + rug.bands[1]).toBeCloseTo(0.05, 6);
     expect([rug.bands[2], rug.bands[3]]).toEqual([0.17, 0.07]);
     // The broad band's figure is a whole number of knots from middle to middle; a field cell is an odd number.
-    expect(rug.span / rug.knot).toBeCloseTo(35, 6);
+    expect(rug.span / rug.knot).toBeCloseTo(105, 6);
     expect(rug.cell % 2).toBe(1);
     // The rule. Where a knot is seen the figures stand in its steps; the fringe is cut out between its tassels.
     expect(livingText).toContain('vec2 k = mix(vUv, (floor(vUv / uRugSize.w) + 0.5) * uRugSize.w, knots);');

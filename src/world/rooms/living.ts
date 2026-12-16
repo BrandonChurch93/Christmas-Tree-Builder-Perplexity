@@ -872,16 +872,29 @@ void main() {
       float side = in2.x < in2.y ? 2.0 * sign(k.x) : sign(k.y);
       float aa = max(0.7 * length(fwidth(vUv)), 0.0015);
       float e1 = uRugBands.x, e2 = e1 + uRugBands.y, e3 = e2 + uRugBands.z, e4 = e3 + uRugBands.w;
-      // The knot's own number and its own shake.
-      float bk = uRugSize.w;
+      // The knot is the size a hand knotted rug has, and the figures keep their size on the floor: they are laid
+      // out in steps of RUG_YARN.x knots (bk, a step's side; kn, a step's own number; kf, a knot's own number).
+      // The colour is by yarn and not by knot (RUG_YARN, RUG_ROWS, RUG_STREAK, RUG_WEAR, RUG_LIE are constants of the text;
+      // the settings' rug.yarn). A yarn's tone drifts in slow bands along the rows (RUG_ROWS: the bands to the
+      // metre along the rug and across it); a knot differs from the next by a small share only (RUG_YARN.y), and
+      // by none where a knot is not seen, so nothing of one knot is drawn that the lens cannot hold.
+      float bk = RUG_YARN.x * uRugSize.w;
       vec2 kn = floor(k / bk);
-      float shake = h21(kn + 0.37);
+      vec2 kf = floor(k / uRugSize.w);
+      float seenK = min(knots.x, knots.y);
+      // Within a slow band a yarn's tone also runs in narrow streaks a few rows broad (RUG_STREAK: the streaks to
+      // the metre along the rug and across it, and their depth), drawn by a streak's own width on the screen as a
+      // knot is: none at two picture points or less, whole at four.
+      vec2 streaks = clamp(0.5 / (RUG_STREAK.xy * max(fwidth(vUv), vec2(0.00001))) - 1.0, 0.0, 1.0);
+      float shake = clamp(mix(smoothstep(0.2, 0.8, vnoise(vec2(k.x * RUG_ROWS.x, k.y * RUG_ROWS.y) + 0.37)), mix(0.5, h21(kf + 0.37), seenK), RUG_YARN.y)
+        + RUG_STREAK.z * min(streaks.x, streaks.y) * (vnoise(vec2(k.x * RUG_STREAK.x, k.y * RUG_STREAK.y) + 1.7) - 0.5), 0.0, 1.0);
       // Worn and mottled: the tone drifts in bands along the rug, in slow blotches a hand to a forearm broad, and
       // in small patches. thin: where the pile is worn thin, the dark is broken and every tone is greyed.
       float worn = max(0.4, 1.0 + uRugFigure.z * (vnoise(vec2(k.x * 7.0, 1.5)) + vnoise(k * 11.0) + 0.7 * vnoise(k * 37.0) - 1.35)
         + uRugFigure.w * (vnoise(k * 3.3 + 5.1) + 0.6 * vnoise(k * 7.9 + 2.3) - 0.8));
       float thin = smoothstep(0.35, 0.7, vnoise(k * 4.3 + 13.0));
-      float whole = step(uRugReach.z + 0.45 * thin, h21(kn + 5.5));
+      // The dark is worn away in places, not knot by knot (RUG_WEAR.x: the places to the metre).
+      float whole = step(uRugReach.z + 0.45 * thin, mix(smoothstep(0.2, 0.8, vnoise(k * RUG_WEAR.x + 5.5)), mix(0.5, h21(kf + 5.5), seenK), RUG_YARN.y));
       vec3 dusty = mix(uRugRose, uRugCream, 0.5);
       vec3 rust = 0.85 * mix(uBase, uRugRose, 0.3);
       // The edge is a thin pale line along the long sides and a dark one at the short ends, where the fringe
@@ -900,7 +913,11 @@ void main() {
       float idB = floor(u / span + 0.5) + 7.0 * side;
       float au = abs(fract(u / span + 0.5) - 0.5) * span, av = abs(v);
       float e = au / (0.5 * span) + av / rise;
-      float hb = h21(floor(vec2(au, av) / 2.0) + 17.0 * idB + 3.7);
+      // The fills stand in areas RUG_YARN.z steps broad, mirrored as the figure is, with a spot of a rarer yarn
+      // here and there, and not in blocks of one colour each.
+      float fill = smoothstep(0.2, 0.8, vnoise(vec2(au, av) / RUG_YARN.z + 17.0 * idB + 3.7));
+      float spot = smoothstep(0.2, 0.8, vnoise(vec2(au, av) / (0.5 * RUG_YARN.z) + 17.0 * idB + 9.1));
+      float hb = spot > 0.8 ? 0.8 + 0.2 * h21(floor(vec2(au, av) / RUG_YARN.z) + 17.0 * idB + 3.7) : 0.8 * fill;
       vec3 darkB = h21(vec2(idB, 3.3)) < 0.5 ? uRugBlue : uRugPlum;
       vec3 broad;
       vec3 slate = mix(2.5 * uRugBlue, uRugRose, 0.4);
@@ -921,7 +938,7 @@ void main() {
       // (uRugKin, by channel), each cell its own depth: slant lines two knots wide, one way or the other in each
       // cell or none, which join from cell to cell into scrolls, zigzags and lozenges, no two alike. Where four
       // cells meet some hold a small figure: pale, or the other ground's colour, or (few) blue black.
-      float cellK = uRugFigure.y;
+      float cellK = uRugFigure.y / RUG_YARN.x;
       vec2 cid = floor(kn / cellK);
       vec2 q = k / bk - cellK * cid;
       vec2 kz = (cid + 0.5) * cellK * bk;
@@ -939,7 +956,8 @@ void main() {
       vec2 cc = floor(kn / cellK + 0.5);
       float ga = rugGem(k / bk - cellK * cc), ha = h21(cc + 4.1);
       if (ha < uRugReach.w && ga < 2.2) field = ha < 0.06 * uRugReach.w ? (ga < 0.8 ? dusty * 0.7 : uRugBlue) : (ha < 0.5 * uRugReach.w ? uRugCream * 0.55 : mix(uRugGold, uBase, golden));
-      else if (h21(kn + 31.7) < 0.03) field = uRugCream * 0.6;
+      // A pale knot here and there: where a knot is not seen, its share of the pale is laid evenly.
+      else field = mix(field, uRugCream * 0.6, mix(0.03, step(h21(kf + 31.7), 0.03), seenK));
       vec3 col = mix(edge, guard, smoothstep(e1 - aa, e1 + aa, d));
       col = mix(col, broad, smoothstep(e2 - aa, e2 + aa, d));
       col = mix(col, inner, smoothstep(e3 - aa, e3 + aa, d));
@@ -947,8 +965,10 @@ void main() {
       // A dark line where two bands meet.
       float seam = min(min(abs(d - e2), abs(d - e3)), abs(d - e4));
       col *= 1.0 - 0.4 * (1.0 - smoothstep(0.004, 0.004 + aa, seam));
-      col = mix(col, 0.9 * mix(dusty, vec3(dot(dusty, vec3(0.2126, 0.7152, 0.0722))), 0.3), max(0.15 * thin, 0.8 * step(h21(kn + 9.9), 0.06 + 0.22 * thin)));
-      albedo = col * worn * weave;
+      col = mix(col, 0.9 * mix(dusty, vec3(dot(dusty, vec3(0.2126, 0.7152, 0.0722))), 0.3), max(0.15 * thin, 0.8 * (1.0 - smoothstep(0.0, 0.1, mix(smoothstep(0.2, 0.8, vnoise(k * RUG_WEAR.y + 9.9)), mix(0.5, h21(kf + 9.9), seenK), RUG_YARN.y) - 0.06 - 0.22 * thin))));
+      // The pile takes its light in broad soft areas, as it lies (RUG_LIE: how deep, and the areas to the metre),
+      // and keeps RUG_YARN.w of the fine weave's.
+      albedo = col * worn * (1.0 + RUG_YARN.w * (weave - 1.0)) * (1.0 + RUG_LIE.x * (vnoise(k * RUG_LIE.y + 21.0) + 0.5 * vnoise(k * 2.3 * RUG_LIE.y + 4.0) - 0.75));
     }
   } else if (uKind == 22) {
     // Split firewood. Each corner says which face it stands on (vTint.r: 0 the bark, 1 a split face, 2 a
@@ -3074,7 +3094,13 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
   // the spines' gilt rules, small tools and lines of lettering, constants of
   // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
   const hf = set.armchair.hide.finer, kf = set.armchair.knit.finer, bkf = set.bookcase.spine.finer;
+  const ry = set.rug.yarn;
   const finerWords = {
+    RUG_YARN: `vec4(${ry.step.toFixed(4)}, ${ry.knot.toFixed(4)}, ${ry.fill.toFixed(4)}, ${ry.weave.toFixed(4)})`,
+    RUG_ROWS: `vec2(${ry.rows[0].toFixed(4)}, ${ry.rows[1].toFixed(4)})`,
+    RUG_STREAK: `vec3(${ry.streak[0].toFixed(4)}, ${ry.streak[1].toFixed(4)}, ${ry.streak[2].toFixed(4)})`,
+    RUG_WEAR: `vec2(${ry.wear[0].toFixed(4)}, ${ry.wear[1].toFixed(4)})`,
+    RUG_LIE: `vec2(${ry.lie[0].toFixed(4)}, ${ry.lie[1].toFixed(4)})`,
     BOOK_FINER: bkf.on ? `vec4(${bkf.lines.toFixed(4)}, ${bkf.words.toFixed(4)}, ${bkf.rule.toFixed(4)}, ${bkf.tooled.toFixed(4)})` : 'vec4(1.0000, 1.0000, 0.0000, 0.0000)',
     BOOK_TOOL: bkf.on ? `vec3(${bkf.tool[0].toFixed(4)}, ${bkf.tool[1].toFixed(4)}, ${bkf.tool[2].toFixed(4)})` : 'vec3(1.0000, 0.0000, 0.0000)',
     HIDE_FINER: `vec3(${hf.cells.toFixed(4)}, ${(hf.on ? hf.tone : 0).toFixed(4)}, ${(hf.on ? hf.gleam : 0).toFixed(4)})`,
