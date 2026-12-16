@@ -122,7 +122,8 @@ describe('the look word tips', () => {
     expect(text).toContain('...(level === LEVEL_CARD ? tipsDefines() : {})');
     expect(text.match(/#ifdef TIPS\n/g)).toHaveLength(1);
     expect(text).not.toMatch(/uTips\b/);
-    expect(text.match(/texture2D\(/g)).toHaveLength(2);
+    // Two reads are the program's own; the third is finecut's, behind its own word (tests/look-finecut.test.ts).
+    expect(text.match(/texture2D\(/g)).toHaveLength(3);
     const line = 'bulbLight[i] *= float(TIPS_GAIN) * float(TIPS_SOFT) * (tipsFar + uBulbPool.y) / (tipsFar + float(TIPS_SOFT) * uBulbPool.y) * pow(max(cardTone, 1e-4) / float(TIPS_MID), float(TIPS));';
     expect(text).toContain(line);
     // Within the far shoots' own branch, after the facet's share, before tight's and before the light joins the pool.
