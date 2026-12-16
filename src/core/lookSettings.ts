@@ -81,8 +81,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * stand with their numbers there. `finecard` changes no shoot's make: no triangle and no draw call is added, and
  * the fir's two pictures hold 5.0 megabytes more at every level. `thinfrom` takes thin needles from the first
  * view's nearest shoots and gives them far cards: triangles and draw calls go down there, none is added anywhere.
+ * The twenty-sixth, by decisions (670), point 2, and (675): `lit`, the tree's light (lookSettings.lights.litTrial):
+ * the far light's share on a needle 1.15 and a lamp's near light on the tips beside it at gain 4, the lamp's own
+ * dimming as it stands. Its lines stand with its numbers there. Low does not move by a pixel: no place reads a
+ * lamp of its own there. At Medium and High no triangle, no draw call, no uniform and no texture read is added.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -877,6 +881,13 @@ export const lookSettings = {
      * middles +0.02 px and none of 157 a dot broader; the 6 ft fir 493 to 552, 129 to 127, 74.6 to 77.3, 4.9 to
      * 3.8, +0.00 px and none of 125. The four lamps the count lets go at the 6 ft fir have the same light as
      * before: the needles round them are lighter, and the rule of a lit point (70 over its ground) lets them go.
+     * KEPT UNDER THE WORD ALL (decision (675)), after the three states at the same numbers (800 bulbs, today to
+     * lit): the turn of 0.2 degrees 654 to 714 and 170 to 169, the same lamps +0.02 px, the small points gone at
+     * the next frame 3.71 to 3.47 in 100; Cool White 739 to 791, 174 to 182, the mean 85.1 to 89.0, black 1.1 to
+     * 0.8, +0.05 px; the room's lights out 648 to 726, 170 to 173, 65.5 to 68.8, 5.3 to 4.1, +0.02 px; draw
+     * calls and triangles the same in every pair. The lead's reading of the lamps' count for this word: no
+     * matched lamp loses its own light, and the count is not under today's by more than today's own wander over
+     * the turn (162, 163, 170).
      */
     litTrial: { far: 1.15, gain: 4 },
     /**

@@ -1,4 +1,4 @@
-// The look word `lit` (decision (659), point 9): the tree's light, a trial that is off and not under the word all.
+// The look word `lit` (decision (659), point 9): the tree's light, kept under the word all (decision (675)).
 // Two numbers read only with the word: the far light's share on a needle, and the strength of a lamp's near light
 // on the tips beside it. The lamp's dimming by its depth is out of the word (decision (670), point 2): it made the
 // lamps' burnt middles broader. No lamp is drawn larger; where no place
@@ -17,17 +17,17 @@ afterEach(() => {
 });
 
 describe('the look word lit, the tree\'s light', () => {
-  it('is a trial, off by itself, not kept and not under the word all', () => {
+  it('is a trial, off by itself, and the twenty-sixth under the word all (decision (675))', () => {
     expect(LOOK_TRIALS).toContain('lit');
     expect(LOOK_KEPT).not.toContain('lit');
-    expect(LOOK_WITH_ALL).not.toContain('lit');
-    expect(LOOK_WITH_ALL).toHaveLength(25);
+    expect(LOOK_WITH_ALL).toHaveLength(26);
+    expect(LOOK_WITH_ALL[25]).toBe('lit');
     expect(lookOn('lit')).toBe(false);
-    expect(lookAsked(['all'])).not.toContain('lit');
-    expect(lookAsked(['all', 'lit'])).toContain('lit');
-    // The page as it opens (look=all) does not switch it on.
+    expect(lookAsked(['all'])).toContain('lit');
+    expect(lookAsked(['fraser', 'room', 'lights'])).not.toContain('lit');
+    // The page as it opens (look=all) switches it on.
     lookFromAddress(lookSearch('', true));
-    expect(lookOn('lit')).toBe(false);
+    expect(lookOn('lit')).toBe(true);
   });
 
   it('holds two numbers and no size: no lamp is drawn larger, and none is dimmed otherwise', () => {
@@ -46,6 +46,7 @@ describe('the look word lit, the tree\'s light', () => {
 
   it('with the word off the far light, the near light and the tips are as they were, at 600 and at 800 bulbs', () => {
     for (const word of kept) setLook(word, true);
+    setLook('lit', false);
     const off = [600, 800].map((n) => warmByAmount(lightByAmount(n), true));
     expect(off[0]![1]).toBeCloseTo(1, 12);
     expect(off[1]![1]).toBeCloseTo(0.8, 12);

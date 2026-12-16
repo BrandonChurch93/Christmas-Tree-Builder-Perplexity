@@ -18,7 +18,7 @@ describe('the look word tips', () => {
     expect(LOOK_TRIALS).toContain('tips');
     expect(LOOK_KEPT).not.toContain('tips');
     expect(lookOn('tips')).toBe(false);
-    expect(LOOK_WITH_ALL).toHaveLength(25);
+    expect(LOOK_WITH_ALL).toHaveLength(26);
     expect(LOOK_WITH_ALL.slice(21, 23)).toEqual(['spread', 'tips']);
     expect(lookAsked(['all'])).toContain('tips');
     expect(lookLeftOut(['all', '-tips'])).toEqual(['tips']);
@@ -45,7 +45,11 @@ describe('the look word tips', () => {
     expect(lookOn('tips')).toBe(true);
     expect(lookOn('spread')).toBe(true);
     expect(lookOn('tight')).toBe(false);
-    expect(tipsDefines()).toEqual({ TIPS: '5.00', TIPS_MID: '1.400', TIPS_SOFT: '0.1225', TIPS_GAIN: '3.000' });
+    // The gain is the word lit's, kept under the word all since decision (675); tips' own is 3.
+    expect(tipsDefines()).toEqual({ TIPS: '5.00', TIPS_MID: '1.400', TIPS_SOFT: '0.1225', TIPS_GAIN: '4.000' });
+    setLook('lit', false);
+    expect(tipsDefines().TIPS_GAIN).toBe('3.000');
+    setLook('lit', true);
     expect(facetDefines().FACET_LOW).toBe('0.250');
     expect(tightDefines()).toEqual({});
     // The state before decision (593): the same page with the two words left out.
