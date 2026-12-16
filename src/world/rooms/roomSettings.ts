@@ -114,10 +114,10 @@ export const roomSettings = {
       from: 8.1,
       ease: 0.6,
       level: {
-        fire: [0.02031, 0.01878, 0.01727] as Rgb,
-        tree: [0.07835, 0.07525, 0.06933] as Rgb,
-        lamps: [1.92887, 1.45397, 0.96624] as Rgb,
-        window: [0.09671, 0.09368, 0.09055] as Rgb,
+        fire: [0.02031, 0.01879, 0.01725] as Rgb,
+        tree: [0.07916, 0.07593, 0.06979] as Rgb,
+        lamps: [1.93231, 1.45658, 0.96685] as Rgb,
+        window: [0.10334, 0.09992, 0.09656] as Rgb,
       },
     },
     /** The wall that closes the room behind every lens, seen only in the tree's mirror balls: a cased doorway with
@@ -450,8 +450,7 @@ export const roomSettings = {
      * of the room (231). Not reached, and not the form's to reach inside this box: the approved's chair stands
      * nearer the lens (its feet 12 and 20 px lower). Not opened here: the throw's knit (a cable knit there, a
      * zigzag here), the throw's edge, which reads in steps with the lamps out, and the boards under the chair,
-     * which read blue where the approved has a warm rug. The back stands over the height the light was baked
-     * for: CHAIR_BAKED_HEIGHT in lightSheet.ts, struck at the next bake. */
+     * which read blue where the approved has a warm rug. The light is baked on the box at the plan's own height. */
     armchair: {
       shine: 0.5, turn: 25 as number, own: [0.84, 0.84] as [number, number], foot: 0.085, seat: [0.3, 0.44] as [number, number],
       arm: 0.136, roll: 0.068, rim: 0.022, panel: [0.02, 0.02, 0.016, 0.04] as [number, number, number, number], armTop: 0.62, back: 0.19, rake: 0.2, round: 0.06, cushion: 0.065, plump: { end: 0.022, crown: 0.02, rows: 2 }, welt: 0.005, rail: 0.02,
@@ -1963,8 +1962,15 @@ export const roomSettings = {
      * S1e's (its light part 5.29, 2.36 against 7.56, 2.73). The field is redder than S1e's. The far long edge is
      * a row of pale points. The fringe reads as an edge, not as white tassels; it stands in our chair's shade.
      * Not measured: the tree dark, Medium, Low, any lens but the hero.
+     *
+     * THE FILE (Decision (645)). file: the size, in pixels along the rug's length, of the colour file read at each
+     * level (public/assets/rooms/living-rug-colour-<size>.webp, drawn by pipeline/rooms/rug_chart.py from a chart
+     * of 635 by 400 knots of 4 mm); untold is the size read until the scene tells a level; 0 there reads no
+     * file. With the file in hand the rug's body is the file and none of the numbers above but its size, its
+     * turn and its fringe is read; they draw the rug by rule where the file did not come.
      */
     rug: {
+      file: { high: 2048, medium: 1024, low: 512, untold: 1024 as 0 | 1024 },
       turn: 5, fringe: 0.07, fringeLies: 0.004, tassel: [0.016, 0.25] as [number, number], white: 0.5, knot: 0.008,
       bands: [0.012, 0.038, 0.17, 0.07] as [number, number, number, number], span: 0.28, cell: 9, wear: 0.3, blotch: 0.55,
       breaks: 0.1, accents: 0.3, corner: [0.6, 0.45] as [number, number], kin: [0.39, 0.26, 0.15] as Rgb,

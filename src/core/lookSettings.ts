@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -849,6 +849,29 @@ export const lookSettings = {
      */
     fullerTrial: { swell: 3.5 },
     /**
+     * The tree's light (the look word `lit`, a trial of decision (659), point 9: off, and not under the word all).
+     * Three numbers, read only with the word. `dim` stands in place of lampTrial.dim: how far a lamp deep in the
+     * crown is dimmed and between which two places over the crown's reach (the lamps of the crown's upper half
+     * sit deeper than the lower boughs', so fewer of them counted as lamps). `far` multiplies the share of the
+     * far light a needle takes (warmTrial.far), the fir's own light between the lamps. `gain` stands in place of
+     * tipsTrial.gain, the strength of a lamp's near light on the tips beside it. No lamp is drawn larger: the
+     * glass's size, its deep share of it and the light round it are as they were. At the level whose places read
+     * no lamp of their own (Low) nothing moves. No triangle, no draw call, no uniform and no texture read is added.
+     * READ at the page's own first view, 1440 by 900 at ratio 2, High, the classic design with 800 bulbs, a still
+     * of one sample, in the fir's box of the turn run, without and with the word, the approved S1e's last (its own
+     * box, its own pixels). The bead string off: lit points 673 to 768 (773), of them lamps (200 or more smoothed
+     * over 1.5 px) 169 to 188 (171), a lamp's width at half height 7.2 to 7.2 px and the broad end of them 8.8 to
+     * 8.8 (8.9 and 11.7), black 3.1 to 2.3 in 100 (4.2). As the page opens: 641 to 716 and 162 to 180, a lamp's
+     * width 7.4 to 7.3 and 11.4 to 10.4, the fir's mean light 74.2 to 77.5 (76.0), black 3.3 to 2.4. WHAT MAKES
+     * WHAT: the gain the points (3 to 4: 80 more, most of them lit tips beside a lamp and not lamps), the dim the
+     * lamps (17 to 19 more; with no dimming at all no more than with these numbers), the far share the mean (2.4)
+     * and the black. A gain of 5 read 817, past the approved's. Medium moves as High does (607 to 669, 160 to 176,
+     * the mean 73.5 to 76.8); the phone at Low is the same file with the word. At the 4K window (a box found, not
+     * kept): 730 to 794, 165 to 180, a lamp's width 8.2 to 8.2 and its broad end 10.8 to 11.1, the mean 73.8 to
+     * 77.1. The live page at 4K, the first view: 126 draw calls of 260 and 388,185 triangles, the same with the word.
+     */
+    litTrial: { dim: [0.85, 0.7, 1.0] as readonly [number, number, number], far: 1.15, gain: 4 },
+    /**
      * The lamp on a small picture at the level whose places read no lamp of their own (Low; the look word `phone`,
      * decision (492); under the word all as its twentieth by decision (506), point 3). A far lamp is sized in pixels: grown to `bulb.leastPixels`
      * and drawn `swell` times that, whatever the picture's size. On a phone the fir stands far fewer pixels high
@@ -1557,7 +1580,8 @@ export const lookSettings = {
      * is `mirror` of itself and paled by `pale` in place of the word glint's own share (0: the lamp's own
      * colour, a warm point, not a white dot); and the wide light of all the lamps together is `wide` of itself
      * there, where the near light is drawn (Medium and High). Numbers alone: no triangle, draw call, uniform
-     * or texture read more.
+     * or texture read more. Where the study of real needles stands (thinStudy), `soft` and `wide` are the
+     * study's own (thinStudy.near); these stand everywhere else.
      */
     nearTrial: { soft: 0.25, gain: 1.2, tip: 0.6, tipPower: 2, mirror: 0.6, pale: 0, wide: 0.25 },
     /** The three levels of detail: full needles, lighter needles, far needles. */
@@ -1635,6 +1659,60 @@ export const lookSettings = {
      * rows. From nearer the makes hand over as they do, the nearest first against the same caps.
      */
     thinFrom: { px: 1.9 },
+    /**
+     * Real needles on a large picture (the look words `thinall` and `thinfront`: a STUDY by decision (644), both
+     * trials and off, neither under the word all). They act on the fir alone and at High alone (a level's detail
+     * of 1): Medium, Low and a room's greens draw as they do.
+     * `thinall`: every shoot that asks thin needles by cardBelowPx has them: no cap but `most`. At the first view
+     * of a picture 2160 rows high that is 16,801 of the fir's 23,015 shoots. It is the count of the study and no
+     * rule to keep: at 1,800 rows it gives the nearest 192 their needles, the patch that `thinfrom` cured.
+     * `thinfront`: the whole crown changes make at once, never a part of it. In a picture `rows` dots high or
+     * more, every shoot with no more than `crown` metres of crown between it and the lens is real needles (thin,
+     * or lighter and full against their own caps as they stand), whatever its own size, and every other shoot is
+     * a far card; no cap but `most`. In a smaller picture the fir is drawn as it rides, count for count. The gate
+     * is the picture's rows ALONE and never the lens's distance (decision (654), point 4): a window is one make
+     * at every view, so the front cannot change make at a step as the lens comes in. (Before, the gate was a
+     * needle's breadth in dots at the trunk's distance, 1.4: at 1,800 rows it opened 0.06 to 0.07 of the way in.)
+     * 1,800 rows: a browser's window on a 4K screen draws fewer than 2,160 rows, its own bars taken off, and that
+     * window is what the study is for. The crown before a shoot is marched from the shoot toward the lens, `step`
+     * metres a pace and no further than `reach`, by the hidden rule's own measure (hiddenInside).
+     */
+    thinStudy: {
+      most: 24000,
+      rows: 1800,
+      crown: 0.26,
+      step: 0.02,
+      reach: 1.6,
+      /**
+       * The thin make's body (decision (649), point 3 (a)). A thin needle is one triangle with a point at its
+       * foot: half a needle's face, 460 a metre at 1.5 times the breadth, which is 43 of 100 of the needle face
+       * the far card's picture is traced from (800 a metre, whole). So a crown of thin needles is thinner than
+       * the cards it stands among: wood and wall show. Where the study stands a thin shoot carries needles more,
+       * by what a fir shoot has: `density` a metre, `widen` times a needle's breadth, `long` times its length,
+       * `lie` degrees nearer its shoot, and `foot` true where they carry their breadth at the foot (twig.ts,
+       * ThinBody). They stand last in the model: where the study does not stand (a window under the opening, a
+       * mirror's picture, Medium, Low) the twig is drawn as it rides, corner for corner, and they cost nothing.
+       */
+      body: { density: 800, widen: 1.5, long: 1.1, lie: 10, foot: true },
+      /**
+       * The thin make's tone where the study stands (decision (649), point 3 (b)). Near needles of an outer shoot
+       * are drawn paler than their own colours (card.pale, the second number); a far card takes none of it, its
+       * picture brings its tone. `pale`: the share of that pale a thin needle keeps where the study stands, among
+       * far cards: 1 as it rides.
+       */
+      tone: { pale: 0 },
+      /**
+       * The near lamp where the study stands (decision (654), point 3). The word `nearlamp` was set for the thin
+       * make as it rides (nearTrial: a few hundred shoots at a nearer view). Where the study stands the thin make
+       * is the crown's whole front and carries its body, and nearTrial's numbers leave it dark: its wide light at
+       * a quarter takes the body's light. There, with the word `nearlamp` on, a lamp's near light falls to half at
+       * `soft` of the pool's soft distance and the wide light of all the lamps is `wide` of itself; nearTrial's
+       * other numbers stand. Where the study does not stand nearTrial's own two stand, as with no study word.
+       * Read at 3840 by 2160 on a software card, the fir's box: first view pale 9.8, dark 5.6, mean 53.2; half
+       * way in pale 7.0, mean 40.9 (drawing C of three; out-look/W654).
+       */
+      near: { soft: 0.54, wide: 0.8 },
+    },
     /**
      * The wood from near (the look word `finewood`, a trial and off: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each

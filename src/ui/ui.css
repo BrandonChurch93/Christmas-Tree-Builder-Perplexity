@@ -303,7 +303,7 @@ img.pic.in~svg,img.pic.in~.art{visibility:hidden}
    then all are shown in one frame. So a word is never seen in a stand-in face and never changes its width (the page's
    first lines set and lift data-words). The ground and the unlit strand are drawn from the first paint. */
 #app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.tip){visibility:hidden}
-#loader .bg{position:absolute;inset:-8%;background-position:60% 50%;background-size:cover;background-repeat:no-repeat;filter:blur(2.4rem) brightness(.78) saturate(1.15)}
+#loader .bg{position:absolute;inset:-8%;background-position:60% 50%;background-size:cover;background-repeat:no-repeat;filter:blur(2.4rem) brightness(.64) saturate(1.15)}
 #loader .veil{position:absolute;inset:0;background:radial-gradient(ellipse 85% 80% at 50% 46%,rgba(10,8,6,.34),rgba(10,8,6,.82) 80%)}
 .ld{position:relative;text-align:center;width:min(46rem,88vw);margin-top:-2vh}
 .ld .ov{font-size:.75rem;font-weight:500;letter-spacing:.44em;text-transform:uppercase;color:var(--gold);margin-right:-.44em}

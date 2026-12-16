@@ -4,7 +4,7 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { openCapture as openPage } from './lib/browser.mjs';
-import { openWhole, pressSaid, steadyAt, steadyFailed, STEADY_DEG, STEADY_FRAMES } from './ui-review-lib.mjs';
+import { keptWords, openWhole, pressSaid, steadyAt, steadyFailed, STEADY_DEG, STEADY_FRAMES } from './ui-review-lib.mjs';
 import { withModules } from './lib/load-ts.mjs';
 
 // The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
@@ -3006,6 +3006,8 @@ async function probeSeen() {
   // Half a real pixel to a CSS pixel, as the level check draws small: the software renderer then counts real frames
   // inside the bound. Each level's own pixel ratio is held in Node (tests/ui-probe.test.ts, tests/scene-levels.test.ts).
   const cap = await openCapture({ query: [all ? 'look=all' : fraser ? 'look=fraser' : '', roomWord ?? ''].filter(Boolean).join('&'), viewport: { width, height }, mode: 'probe', ratio: all ? 0.25 : 0.5 });
+  // The measuring page is a review page: a release build closes it, and the line stops here (./ui-review-lib.mjs).
+  await keptWords(cap, { mode: 'probe' });
   try {
     const page = cap.page;
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);

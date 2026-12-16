@@ -149,7 +149,10 @@ describe('the look word phone', () => {
     // The word is asked once, and each of its two uses stands behind the level's own mark.
     expect(text.match(/lookOn\('phone'\)/g)?.length).toBe(1);
     expect(text).toContain('if (!now && phoned) {');
-    expect(text).toContain('whole || (phoned && PH.dim) ? LP.dim : LAMP_UNDIMMED');
+    // Since the trial word `lit` (decision (659), point 9) a level that reads lamps takes that word's dimming or the
+    // lamp's own (lampDim); the level that reads none has the lamp's own with the word phone, as it had.
+    expect(text).toContain('whole ? lampDim : phoned && PH.dim ? LP.dim : LAMP_UNDIMMED');
+    expect(text).toContain("const lampDim = lookOn('lit') ? lookSettings.lights.litTrial.dim : LP.dim;");
     expect(text.match(/\bphoned\b/g)?.length).toBe(3);
   });
 });

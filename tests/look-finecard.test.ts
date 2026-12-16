@@ -112,9 +112,11 @@ describe('the far shoot from near stands behind the word finecard', () => {
     const off = ask('--words', '-finecard');
     const [first, nearest] = ask().map((v, i) => ({ ...v, without: { ...off[i]!.without, fir: off[i]!.fir } }));
     expect([nearest!.rows, nearest!.level]).toEqual([2160, 'high']);
-    // Without the word: 10,312 of the 14,401 shoots in the picture, the widest place 4.51 screen dots.
-    expect(nearest!.without.fir.cardsOverTwoDots).toBe(10312);
-    expect(nearest!.without.fir.cardDotAcross[2]).toBeCloseTo(4.51, 2);
+    // Without the word: 10,268 of the 14,626 shoots in the picture, the widest place 4.55 screen dots.
+    // The numbers are by the page's own lens for the classic design (decision (654), point 4). The tool had framed
+    // a tree with no dressing, its lens 22 mm farther off: it read 10,312 of 14,401 and 4.51.
+    expect(nearest!.without.fir.cardsOverTwoDots).toBe(10268);
+    expect(nearest!.without.fir.cardDotAcross[2]).toBeCloseTo(4.55, 2);
     // With it: none, across or along.
     expect(nearest!.cardPlacesAcross).toBe(C.across << UP);
     expect(nearest!.fir.cardsOverTwoDots).toBe(0);
