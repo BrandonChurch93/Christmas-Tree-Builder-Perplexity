@@ -288,7 +288,7 @@ uniform float uSpinesOn;
 // The heap's logs as measured wood: a bark (its colour, and its form: the normal with the roughness) and a sawn
 // end (its colour alone). uBarkOn and uEndOn are 1 once the files have come; until then, and if one fails, the
 // bark or the ends are drawn by rule. BARK_MAP, BARK_MEAN, END_MAP, END_MEAN, END_EDGE and LOG_SKIN are constants
-// of the text (woodStack.barkMap, woodStack.endMap), LOG_GREY another (grate.char.grey).
+// of the text (woodStack.barkMap, woodStack.endMap), LOG_GREY and LOG_PALE two more (grate.char.grey, grate.char.pale).
 uniform sampler2D uBarkColour, uBarkForm, uEndColour;
 uniform float uBarkOn, uEndOn;
 uniform vec3 uCordBark;
@@ -1242,7 +1242,7 @@ void main() {
     // with its cracks, by how squarely it looks out and down at the bed (LOG_BARK: the share of the coals' level
     // a face square to the bed takes; a constant of the text). The wood does not glow there: it is the bed's
     // light on the bark, so it stands at the coals' own level and falls to nothing where a face turns up or back.
-    glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;
+    glow += mix(uEmber, vec3(dot(uEmber, vec3(0.2126, 0.7152, 0.0722))), LOG_PALE) * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;
     // A sawn end: its two caps say so by their own measure (vUv: across and up from the log's middle line in
     // radii, with 10 added across; a place on the bark holds 0). The end is pale wood with its rings about the
     // middle, charred black from the bark inward by an uneven edge, and it does not glow (LOG_END: the wood's
@@ -2875,6 +2875,7 @@ export function buildLivingRoom(plan: RoomPlan): LivingRoom {
     END_EDGE: `vec4(${fixed4(set.woodStack.endMap.edge[0])}, ${fixed4(set.woodStack.endMap.edge[1])}, ${fixed4(set.woodStack.endMap.rind[0])}, ${fixed4(set.woodStack.endMap.rind[1])})`,
     LOG_SKIN: fixed4(set.woodStack.barkMap.fire),
     LOG_GREY: fixed4(set.grate.char.grey),
+    LOG_PALE: fixed4(set.grate.char.pale),
     LOG_RELIEF: `vec2(${fixed4(set.grate.char.relief[0])}, ${fixed4(set.grate.char.relief[1])})`,
     LOG_CHAR: `vec3(${fixed4(set.grate.char.long)}, ${fixed4(set.grate.char.rough)}, ${fixed4(set.grate.char.grit)})`,
     BRICK_SPECK_DARK: fixed4(grains.dark),

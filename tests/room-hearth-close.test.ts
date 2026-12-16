@@ -173,6 +173,7 @@ describe('the hearth close to', () => {
       expect(words.END_EDGE).toBe(`vec4(${fixed(w.endMap.edge[0]!)}, ${fixed(w.endMap.edge[1]!)}, ${fixed(w.endMap.rind[0]!)}, ${fixed(w.endMap.rind[1]!)})`);
       expect(words.LOG_SKIN).toBe(fixed(w.barkMap.fire));
       expect(words.LOG_GREY).toBe(fixed(set.grate.char.grey));
+      expect(words.LOG_PALE).toBe(fixed(set.grate.char.pale));
     }
     // The files are read only where they have come: until then, and where one fails, the rule draws.
     expect(livingText).toContain('uniform sampler2D uBarkColour, uBarkForm, uEndColour;');
@@ -188,7 +189,7 @@ describe('the hearth close to', () => {
     expect(livingText).toContain('vec2 lies = (vUv + own * vec2(3.7, 6.1)) / BARK_MAP.x;');
     expect(livingText).toContain('vec3 skin = texture2D(uBarkColour, lies).rgb / BARK_MEAN.rgb;');
     // The fire's logs take the bark's light as the scan has it, about a mean of one, so their tone as a whole
-    // stays; and the char gives up most of its own hue and keeps its light.
+    // stays; and the char gives up its own hue (whole since Decision (722) point 4) and keeps its light.
     expect(livingText).toContain('bark = mix(bark, dot(skin, vec3(0.2126, 0.7152, 0.0722)) / dot(BARK_MEAN.rgb, vec3(0.2126, 0.7152, 0.0722)) - 0.5, LOG_SKIN);');
     expect(livingText).toContain('albedo = mix(albedo, vec3(dot(albedo, vec3(0.2126, 0.7152, 0.0722))), LOG_GREY);');
     expect(w.barkMap.fire).toBeGreaterThan(0);

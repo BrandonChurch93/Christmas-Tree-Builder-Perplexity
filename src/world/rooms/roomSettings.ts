@@ -1916,8 +1916,15 @@ export const roomSettings = {
        * far: the top's tone at the log's far ends; reach: how far from a flame's foot the top's tone is whole and
        * where it has fallen to far (metres). low: the share of the top's tone that stands with the lamps out.
        * Set beside the approved evening picture (S1e), whose logs take the fire on their tops and are dark on
-       * their faces: its front log's top reads 0.34 with its brightest tenth near 0.85, ours 0.30 and 0.78. */
-      char: { blocks: 85, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55] as Rgb, far: 1, reach: [0, 0.12], low: 0.25,
+       * their faces: its front log's top reads 0.34 with its brightest tenth near 0.85, ours 0.30 and 0.78.
+       * Decision (722) point 4, the logs charred. MEASURED before on the front log's top, red over green: 5.14
+       * lit and 6.54 with the lamps out, where the approved's logs stand at 1.80 to 3.12 and 2.02 to 3.01. So
+       * the top's colour has no hue of its own now (tint: three equal numbers, at the level the warm one gave),
+       * the char gives up its hue whole (grey 1), less of the top's tone stands with the lamps out (low), and
+       * the bark the coals light gives up this share of the coals' hue at their own lightness (pale). The glow
+       * in the cracks and on the under side is as it was. MEASURED now: 3.19 lit and 3.53 with the lamps out.
+       * NOT REACHED with the lamps out: what colour is left is the fire's own light on the log. */
+      char: { blocks: 85, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.12, 1.12, 1.12] as Rgb, far: 1, reach: [0, 0.12], low: 0.15,
         /** The logs close to (Decision (680) point 3). warp: the blocks' net is pushed about by a slow noise,
          * by this share of a block and at so many turns to the metre, so the blocks are not all of a size.
          * end: a log's sawn end. colour: its wood; rings: the rings across a radius; deep: how deep a ring's
@@ -1943,7 +1950,7 @@ export const roomSettings = {
          * rough black bark with a few glowing checks; ours is rough now and lumped, but warm brown and not
          * black, since the logs' fitted levels hold, and the cracks still close into cells; at the 4K window
          * the fine grain sparkles dot by dot; and the approved shows no log's end to the room at all. */
-        warp: [1.1, 30] as [number, number], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, grey: 0.8, relief: [0.004, 0.5] as [number, number],
+        warp: [1.1, 30] as [number, number], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, grey: 1, pale: 0.5, relief: [0.004, 0.5] as [number, number],
         end: { colour: [0.32, 0.185, 0.095] as Rgb, rings: 13, deep: 0.16, char: [0.3, 0.95] as [number, number], checks: [0.5, 0.5, 0.05] as [number, number, number] } },
       /** The logs' bark by the coals (Decision (451) point 3): the share of the coals' level that a log's face
        * takes as lit bark where it looks squarely out of the mouth and down at the bed, less as it turns from

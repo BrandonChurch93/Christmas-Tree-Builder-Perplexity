@@ -823,8 +823,12 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const char = roomSettings.living.grate.char;
     // (Since Decision (680) point 3 the blocks are pushed about and a log has sawn ends, and since Decision (698)
     // point 5 (d) they are 85 to the metre round the log, longer along it, rough and in relief: warp, patches,
-    // long, rough, grit, relief and end, held by tests/room-hearth-close.test.ts. The tones and the glow stand.)
-    expect(char).toEqual({ blocks: 85, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.3, 0.9, 0.55], far: 1, reach: [0, 0.12], low: 0.25, warp: [1.1, 30], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, grey: 0.8, relief: [0.004, 0.5], end: { colour: [0.32, 0.185, 0.095], rings: 13, deep: 0.16, char: [0.3, 0.95], checks: [0.5, 0.5, 0.05] } });
+    // long, rough, grit, relief and end, held by tests/room-hearth-close.test.ts. The tones and the glow stood
+    // until Decision (722) point 4, the logs charred: the top's colour has no hue of its own (tint, three equal
+    // numbers at the level the warm one had), the char gives up its hue whole (grey), less of the top's tone stands
+    // with the lamps out (low), and the bark the coals light gives up half of the coals' hue (pale). The glow in
+    // the cracks and on the under side stands as it was.)
+    expect(char).toEqual({ blocks: 85, top: 34, crack: 0.4, glow: 1.5, round: [0.3, 0.95], under: [-0.9, -0.3], tint: [1.12, 1.12, 1.12], far: 1, reach: [0, 0.12], low: 0.15, warp: [1.1, 30], patches: 14, long: 0.5, rough: 1.4, grit: 0.5, grey: 1, pale: 0.5, relief: [0.004, 0.5], end: { colour: [0.32, 0.185, 0.095], rings: 13, deep: 0.16, char: [0.3, 0.95], checks: [0.5, 0.5, 0.05] } });
     expect(livingText).toContain('for (int i = 0; i < 3; i++) beside = max(beside, uFlameFeet[i].z * (1.0 - smoothstep(uLogLit.y, uLogLit.z, length(p.xz - uFlameFeet[i].xy))));');
     expect(livingText).toContain('vec3 top = mix(uLogLit.x, uChar.y, beside) * uLogTint;');
     expect(livingText).toContain('albedo *= (0.5 + bark) * mix(vec3(1.0), top, smoothstep(uLogLook.x, uLogLook.y, n.y) * uLogTop) * (1.0 - uChar.z * crack);');
@@ -835,8 +839,16 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const barkLit = roomSettings.living.grate.barkLit;
     expect(barkLit).toBeGreaterThan(0);
     expect(barkLit).toBeLessThan(1);
-    expect(livingText).toContain('glow += uEmber * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;');
+    // Since Decision (722) point 4 that light on the bark is paler than the coals themselves: it gives up a share of
+    // their hue at their own lightness (LOG_PALE, grate.char.pale, a constant of the text and no uniform).
+    expect(char.pale).toBeGreaterThan(0);
+    expect(char.pale).toBeLessThanOrEqual(1);
+    expect(char.tint[0]).toBe(char.tint[1]);
+    expect(char.tint[1]).toBe(char.tint[2]);
+    expect(livingText).toContain('glow += mix(uEmber, vec3(dot(uEmber, vec3(0.2126, 0.7152, 0.0722))), LOG_PALE) * LOG_BARK * uCoals * (0.5 + bark) * (1.0 - uChar.z * crack) * max(n.z - n.y, 0.0) * 0.7071;');
     expect(livingText).not.toContain('uniform float LOG_BARK');
+    expect(livingText).not.toContain('uniform float LOG_PALE');
+    expect([...livingText.matchAll(/LOG_PALE\)/g)].length).toBe(1);
     expect([...livingText.matchAll(/LOG_BARK \*/g)].length).toBe(1);
     const plan = roomPlan('living');
     const room = buildLivingRoom(plan);
@@ -881,7 +893,8 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     room.setLamps(0);
     expect(room.layers().fire).toBe(low);
     expect(u.uCoals.value).toBeCloseTo(0.9 * evening, 12);
-    expect(u.uLogTop.value).toBe(0.25);
+    // (0.25 until Decision (722) point 4, the logs charred: less of the top's tone stands with the lamps out.)
+    expect(u.uLogTop.value).toBe(0.15);
     room.setSwitches([false, true]);
     expect(u.uCoals.value).toBe(0);
     room.setSwitches([true, true]);
