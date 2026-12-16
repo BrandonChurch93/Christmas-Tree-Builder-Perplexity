@@ -221,3 +221,30 @@ export const TINT_RULES: readonly TintRule[] = [
   { finish: 'Glitter', p: 0.7, q: 0.44, miss: 0.044 },
   { finish: 'Mercury', p: 0.44, q: 0.32, miss: 0.051 },
 ];
+
+/**
+ * THE CAP STAYS OUT OF THE TINT (the lead's decisions (691), point 4 (a), and (696), point 3). A design's picture
+ * holds the ornament's cap and loop over its body, and the cap is metal of its own colour. One number a picture
+ * tells where the cap ends: the waist, a row of the picture counted from its top. It is found from the picture's
+ * own outline, by the breadth of each row: the loop is the rows narrower than 12 dots, the cap begins at the first
+ * row of 12 or more, the rim is the cap's broadest row in its first 14, and the waist is the narrowest row of the 8
+ * under the rim. Where a picture is turned and its row stands here, the page shows the same file once more over the
+ * turned one, as drawn, above the waist alone (src/ui/tiles.ts, `tilePicture`). A row answers for its file alone:
+ * a picture taken anew has a new name and no waist until its own is told. The six below were COMPUTED at the desk
+ * from the entered files; a browser's reading of them is not measured. They do nothing while TINT_ON is off.
+ */
+export interface WaistRow {
+  /** The picture's file, as its row of TILES names it. */
+  readonly file: string;
+  /** The row the cap ends at, counted from the picture's top in the picture's own pixels: more than 0, less than its side. */
+  readonly waist: number;
+}
+
+export const TILE_WAISTS: readonly WaistRow[] = [
+  { file: 'mercury.000901ce.webp', waist: 62 },
+  { file: 'matte.105292ca.webp', waist: 62 },
+  { file: 'ribbed-mirror.e11cee99.webp', waist: 63 },
+  { file: 'ribbed-satin.223bf78d.webp', waist: 63 },
+  { file: 'quilted.2f9faccb.webp', waist: 63 },
+  { file: 'teardrop.894d36cb.webp', waist: 57 },
+];

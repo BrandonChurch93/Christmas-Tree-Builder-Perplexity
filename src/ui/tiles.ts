@@ -6,7 +6,7 @@
 // holds back those out of view (loading="lazy"). It is not seen until its file stands whole, and a file that fails
 // is taken away again, so a slow or a broken fetch shows the drawn shape and never an empty tile (src/ui/ui.css,
 // img.pic; `watchPictures` below).
-import type { GarlandRow, LookRow, TileRow, TintRow, TintRule } from './tiles-list';
+import type { GarlandRow, LookRow, TileRow, TintRow, TintRule, WaistRow } from './tiles-list';
 
 /** Where the files stand, from the page's own address (public/assets/tiles/). */
 export const TILE_FOLDER = './assets/tiles/';
@@ -43,13 +43,22 @@ export function tileRow(rows: readonly TileRow[], ask: TileAsk): TileRow | null 
   return best;
 }
 
+/** The share of a picture under its waist, in hundredths of a per cent: what the cap's showing is cut away by, from the foot. */
+export const capUnder = (waist: number, px: number): number => Math.round((1 - waist / px) * 10000) / 100;
+
 /**
  * The markup of the picture for what a tile shows: '' when the list names none. It stands before the drawn shape
- * in the markup and over it on the page.
+ * in the markup and over it on the page. With a tint the picture is turned; with a tint and a waist (a whole row of
+ * the picture, over 0 and under its side) the same file stands once more after it, as drawn and shown above the
+ * waist alone, so the cap keeps its own colour over the turned body. With no tint the waist does nothing.
  */
-export function tilePicture(rows: readonly TileRow[], ask: TileAsk, tint = ''): string {
+export function tilePicture(rows: readonly TileRow[], ask: TileAsk, tint = '', waist = 0): string {
   const r = rows.length ? tileRow(rows, ask) : null;
-  return r ? `<img class="pic" src="${TILE_FOLDER}${r.file}" alt="" width="${r.px}" height="${r.px}" loading="lazy" draggable="false"${TINT_ID.test(tint) ? ` style="filter:url(#${tint})"` : ''}>` : '';
+  if (!r) return '';
+  const img = (style: string): string => `<img class="pic" src="${TILE_FOLDER}${r.file}" alt="" width="${r.px}" height="${r.px}" loading="lazy" draggable="false"${style}>`;
+  if (!TINT_ID.test(tint)) return img('');
+  const cap = Number.isInteger(waist) && waist > 0 && waist < r.px ? img(` style="clip-path:inset(0 0 ${capUnder(waist, r.px)}% 0)"`) : '';
+  return img(` style="filter:url(#${tint})"`) + cap;
 }
 
 /**
@@ -70,11 +79,16 @@ export interface Tints {
   readonly rows: readonly TintRow[];
   readonly rules: readonly TintRule[];
   readonly over: string;
+  /** Where each picture's cap ends (src/ui/tiles-list.ts, TILE_WAISTS). Not given: every turned picture is turned whole. */
+  readonly waists?: readonly WaistRow[];
 }
+
+/** The waist of a picture's file by the rows given: 0 where none names it. */
+export const waistOf = (tints: Tints, row: TileRow): number => tints.waists?.find((w) => w.file === row.file)?.waist ?? 0;
 
 export type Gains = readonly [number, number, number];
 
-/** A tint's name in the markup: `tint`, then a count. Nothing else goes into a style. */
+/** A tint's name in the markup: `tint`, then a count. Nothing else of a caller's words goes into a style; the cap's cut is a number the page works out. */
 export const TINT_ID = /^tint-[0-9]+$/;
 /** A picture is turned only where it is light: the least of its own colour's three numbers is this or over. */
 export const TINT_LIGHT = 0.7;
