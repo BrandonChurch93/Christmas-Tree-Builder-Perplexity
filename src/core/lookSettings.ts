@@ -1883,8 +1883,17 @@ export const lookSettings = {
      * radii behind the ball and no farther. `up`: how much the upward way
      * counts beside the outward one in where a crown's light comes from. `drop`: a drop is two spheres: the lower
      * as wide as the glass, the upper `drop` of it. With no ball hung the numbers are the crown's own, to the byte.
+     * THE SECOND DRAWING (decision (758), points 1, 2 and 6; the first, `most` 0.6, was too weak where a visitor first
+     * looks). The first shaded a shoot's sky and its room lights alone; at the first view most of a needle's light
+     * is the bulbs', which it left whole, so `most` alone could not read there. Now the dark a ball lays (the sky's
+     * law above) is laid on ALL the shoot's light, the bulbs' too: it is kept in the last number of the shoot's
+     * record, at the foot and at the tip, and the shoot's sky numbers stay the crown's own. `fall`: the dark falls
+     * with the ball's radius over the distance to this power (1; the first drawing's was 2), so under and behind
+     * a ball, one radius off its rim, the dark is near a half of `most`, and it is gone at `reach` radii from the
+     * ball's middle: about a ball's width broad. `most` is 1. The room lights' thrown shade is as it was. The
+     * balls stand on a grid (src/world/tree/ballShade.ts), so a shoot asks only the balls near it.
      */
-    ballShade: { most: 0.6, reach: 3, edge: [0.7, 1.6] as readonly [number, number], throw: 6, up: 0.5, drop: 0.6 },
+    ballShade: { most: 1, fall: 1, reach: 3, edge: [0.7, 1.6] as readonly [number, number], throw: 6, up: 0.5, drop: 0.6 },
     /**
      * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each
