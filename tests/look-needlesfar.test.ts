@@ -16,6 +16,12 @@
 // screen, keeps that breadth until its own is as much, and is its own from there; its length by the same share.
 // Held here: the rule's numbers, that a needle never thins as the lens comes in, that each corner of a body's
 // needle knows the way to its needle's foot, and that the drawing takes the rule for this word's body alone.
+//
+// The cap by hand, the rest and the pair (decision (747), points 2 to 4). Held here: a kept frame (the capture's
+// mark on the scene) is told no count and leaves none, its cap is `kept`, and what it draws after any frame is
+// what it draws on a fir made new; on the live page the word stands in a frame of more than one sample alone, a
+// frame of one sample draws the fir as it rides; and the pair's word is this word with the near lamp's paint on
+// the thin make, only where and when the needles stand.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -23,7 +29,7 @@ import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { sampleShare } from '../src/core/samplePattern';
-import { buildFraserTwigs, needlesFarBody, needlesFarMost, thinStudyOf } from '../src/world/tree/fraser';
+import { buildFraserTwigs, needlesFarBody, needlesFarMost, needlesFarOn, thinStudyOf } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 import { makeTwig } from '../src/world/tree/twig';
 
@@ -32,7 +38,7 @@ const N = F.needlesFar;
 
 afterEach(() => {
   sampleShare.value = 0;
-  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'thinall', 'thinfront', 'needlesfar'] as const) setLook(word, false);
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'thinall', 'thinfront', 'needlesfar', 'needlespair', 'nearlamp'] as const) setLook(word, false);
 });
 
 interface Makes { full: number; mid: number; thin: number; card: number }
@@ -42,6 +48,115 @@ const count = (word: string, ...more: string[]): View => {
   const run = spawnSync(process.execPath, [tool, ...more, ...(more.includes('--view') ? [] : ['--view', 'first']), '--words', word, '--json'], { encoding: 'utf8' });
   expect(run.status, run.stderr).toBe(0);
   return (JSON.parse(run.stdout) as View[])[0]!;
+};
+
+/**
+ * A fir with the words given, drawn by hand as the renderer draws it at 3840 by `rows`. `sample` is one sample of a
+ * frame; `rest` a frame of two samples (the live page's still), told what the renderer counted at each (null: the
+ * scene's draw is not ended) and answering the needled shoots of each; `frame` the same, answering its first
+ * sample's; `move` a frame of one sample; `kept` a frame the capture marks, of one sample or two.
+ */
+const harness = (words: readonly string[], rows = 2160) => {
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, ...words] as const) setLook(word as never, true);
+  const tree = growTree('fraser', 7.5, config.seed);
+  const built = buildFraserTwigs(tree, config.seed);
+  built.mesh.updateMatrixWorld(true);
+  const info = { autoReset: false, render: { triangles: 0 } };
+  let needled = 0;
+  let cards = 0;
+  let drawn: string[] = [];
+  let lamped = 0;
+  const renderer = {
+    info,
+    getRenderTarget: () => null,
+    setRenderTarget: () => undefined,
+    getDrawingBufferSize: (v: THREE.Vector2) => v.set(3840, rows),
+    getContextAttributes: () => ({ antialias: false }),
+    render: () => undefined,
+    renderBufferDirect: (_c: unknown, _s: unknown, geometry: THREE.InstancedBufferGeometry, material: THREE.ShaderMaterial) => {
+      if (material.defines?.CARD !== undefined) cards += geometry.instanceCount;
+      else needled += geometry.instanceCount;
+      if (material.defines?.NEARLAMP !== undefined) lamped += geometry.instanceCount;
+      // What is drawn, to the number: the shoots of the list, each row's numbers, and how far the corners go.
+      // (One number a shoot; what lies in the list past the count is an older frame's and is not drawn.)
+      const list = (material.uniforms.tList!.value as THREE.DataTexture).image.data as Float32Array;
+      let sum = 0;
+      for (let i = 0; i < geometry.instanceCount; i += 1) sum = (sum * 31 + Math.round(list[i]! * 4096)) % 2147483647;
+      drawn.push(`${geometry.instanceCount}:${geometry.drawRange.count}:${sum}:${Object.keys(material.defines ?? {}).join('+')}`);
+    },
+  } as unknown as THREE.WebGLRenderer;
+  const scene = new THREE.Scene();
+  let before = 0;
+  let ended = 0;
+  scene.onAfterRender = () => {
+    before += 1;
+  };
+  const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
+  const stand = (z: number): void => {
+    camera.position.set(0, 1.2, z);
+    camera.lookAt(0, 1.15, 0);
+    camera.updateMatrixWorld(true);
+  };
+  stand(4.7);
+  camera.userData.frameOwn = true;
+  let firstAll = 0;
+  const sample = (share: number, counted: number | null): number => {
+    sampleShare.value = share;
+    needled = 0;
+    cards = 0;
+    lamped = 0;
+    drawn = [];
+    built.mesh.onBeforeRender(renderer, scene, camera, built.mesh.geometry, built.mesh.material as THREE.Material, null as never);
+    if (counted !== null) {
+      info.render.triangles = counted;
+      ended += 1;
+      (scene.onAfterRender as unknown as (r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.Camera) => void)(renderer, scene, camera);
+    }
+    sampleShare.value = 0;
+    if (share === 0) firstAll = needled + cards;
+    return needled;
+  };
+  const rest = (counted: number | null, second: number | null = counted === null ? null : 1): [number, number] => [sample(0, counted), sample(0.5, second)];
+  // How a fir made without a study word draws at this lens: the fir as it rides.
+  let rode: number | null = null;
+  const rides = (): number => {
+    if (rode !== null) return rode;
+    const on = words.filter((w) => lookOn(w as never));
+    for (const w of on) setLook(w as never, false);
+    const plain = buildFraserTwigs(tree, config.seed);
+    plain.mesh.updateMatrixWorld(true);
+    const keep = [needled, cards, lamped, drawn] as const;
+    needled = 0;
+    drawn = [];
+    plain.mesh.onBeforeRender(renderer, new THREE.Scene(), camera, plain.mesh.geometry, plain.mesh.material as THREE.Material, null as never);
+    rode = needled;
+    plain.dispose();
+    [needled, cards, lamped, drawn] = [keep[0], keep[1], keep[2], keep[3]];
+    for (const w of on) setLook(w as never, true);
+    return rode;
+  };
+  return {
+    scene,
+    camera,
+    stand,
+    sample,
+    rest,
+    frame: (counted: number | null): number => rest(counted)[0],
+    move: (counted: number | null): number => sample(0, counted),
+    kept: (samples: 1 | 2 = 1): number => {
+      scene.userData.frameKept = true;
+      const n = sample(0, 1);
+      if (samples === 2) expect(sample(0.5, 1)).toBe(n);
+      return n;
+    },
+    all: (): number => firstAll,
+    drawn: (): string => drawn.join(' '),
+    lamped: (): number => lamped,
+    rides,
+    before: (): number => before,
+    ended: (): number => ended,
+    dispose: (): void => built.dispose(),
+  };
 };
 
 describe('real needles where far cards stand, behind the word needlesfar', () => {
@@ -54,7 +169,7 @@ describe('real needles where far cards stand, behind the word needlesfar', () =>
     expect(lookOn('needlesfar')).toBe(false);
     lookFromAddress('?look=all,needlesfar');
     expect(lookOn('needlesfar')).toBe(true);
-    expect(N).toEqual({ rows: 1800, most: 4300, body: { density: 800, widen: 1.9, long: 1.3, lie: 10, foot: true }, byDots: { from: 2 }, bound: 2600000, spare: 40000, step: 100, least: 1600, fresh: 0.05 });
+    expect(N).toEqual({ rows: 1800, most: 4300, body: { density: 800, widen: 1.9, long: 1.3, lie: 10, foot: true }, byDots: { from: 2 }, bound: 2600000, spare: 40000, step: 100, least: 1600, kept: 1600, fresh: 0.05 });
     // The bound is High's own, of the page's settings.
     expect(N.bound).toBe(config.levels.high.maxTriangles);
   });
@@ -84,7 +199,7 @@ describe('real needles where far cards stand, behind the word needlesfar', () =>
     setLook('thinfront', true);
     expect(thinStudyOf(true, 1, 2160)).toEqual({ from: 0, most: F.thinStudy.most, crown: F.thinStudy.crown });
     const text = readFileSync(new URL('../src/world/tree/fraser.ts', import.meta.url), 'utf8');
-    expect(text).toContain("lookOn('thinfront') || lookOn('thinall') ? F.thinStudy.body : lookOn('needlesfar') ? F.needlesFar.body : undefined");
+    expect(text).toContain("lookOn('thinfront') || lookOn('thinall') ? F.thinStudy.body : needlesFarOn() ? F.needlesFar.body : undefined");
   });
 
   it('carries a body of its own that costs no triangle more than the study\'s, and leaves the twig before it as it rides', () => {
@@ -182,58 +297,36 @@ describe('the cap of the word needlesfar by the page\'s count (decision (730), p
     expect(thinStudyOf(true, 1, 2160, { page: NEAREST, extra: EXTRA, standing: null })).toEqual({ from: F.cardBelowPx, most: F.thinStudy.most, crown: null });
   });
 
+  it('thinStudyOf: a kept frame\'s cap is by hand whatever count is told, a moving frame has no needles, and the pair\'s word says the same', () => {
+    for (const word of ['needlesfar', 'needlespair'] as const) {
+      setLook(word, true);
+      expect(needlesFarOn()).toBe(true);
+      expect(thinStudyOf(true, 1, 2160, undefined, 'kept')).toEqual({ from: 0, most: N.kept, crown: null });
+      expect(thinStudyOf(true, 1, 2160, { page: FIRST, extra: EXTRA, standing: N.most }, 'kept')).toEqual({ from: 0, most: N.kept, crown: null });
+      expect(thinStudyOf(true, 1, 2160, { page: FIRST, extra: EXTRA, standing: null }, 'rest')).toEqual({ from: 0, most: N.most, crown: null });
+      expect(thinStudyOf(true, 1, 2160, { page: FIRST, extra: EXTRA, standing: null }, 'move')).toBeNull();
+      expect(thinStudyOf(true, 1, N.rows - 1, undefined, 'kept')).toBeNull();
+      expect(thinStudyOf(true, 0.5, 2160, undefined, 'kept')).toBeNull();
+      setLook(word, false);
+      expect(needlesFarOn()).toBe(false);
+    }
+    // The cap by hand is the nearest view's: under High's bound at every lens by the rule of the count.
+    expect(N.kept).toBe(needlesFarMost({ page: NEAREST, extra: EXTRA, standing: null }));
+    expect(N.kept).toBeLessThanOrEqual(N.least);
+  });
+
   it('the drawer reads the frame before\'s count at the frame\'s own draw and holds one cap a frame', () => {
-    for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'needlesfar'] as const) setLook(word, true);
-    const tree = growTree('fraser', 7.5, config.seed);
-    const built = buildFraserTwigs(tree, config.seed);
-    built.mesh.updateMatrixWorld(true);
-    const info = { autoReset: false, render: { triangles: 0 } };
-    let needled = 0;
-    let cards = 0;
-    const renderer = {
-      info,
-      getRenderTarget: () => null,
-      setRenderTarget: () => undefined,
-      getDrawingBufferSize: (v: THREE.Vector2) => v.set(3840, 2160),
-      getContextAttributes: () => ({ antialias: false }),
-      render: () => undefined,
-      renderBufferDirect: (_c: unknown, _s: unknown, geometry: THREE.InstancedBufferGeometry, material: THREE.ShaderMaterial) => {
-        if (material.defines?.CARD !== undefined) cards += geometry.instanceCount;
-        else needled += geometry.instanceCount;
-      },
-    } as unknown as THREE.WebGLRenderer;
-    const scene = new THREE.Scene();
-    let before = 0;
-    scene.onAfterRender = () => {
-      before += 1;
-    };
-    const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
-    const stand = (z: number): void => {
-      camera.position.set(0, 1.2, z);
-      camera.lookAt(0, 1.15, 0);
-      camera.updateMatrixWorld(true);
-    };
-    stand(4.7);
-    camera.userData.frameOwn = true;
-    // One draw of the fir, then the frame's end with what the renderer counted (null: the scene's draw is not ended).
-    const frame = (counted: number | null): number => {
-      needled = 0;
-      cards = 0;
-      built.mesh.onBeforeRender(renderer, scene, camera, built.mesh.geometry, built.mesh.material as THREE.Material, null as never);
-      if (counted !== null) {
-        info.render.triangles = counted;
-        (scene.onAfterRender as unknown as (r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.Camera) => void)(renderer, scene, camera);
-      }
-      return needled;
-    };
-    const all = (): number => needled + cards;
+    const h = harness(['needlesfar']);
+    const { frame, all } = h;
     try {
+      // A resting frame before any: its first sample is a moving frame's, its second finds no count: the least.
+      expect(h.rest(null)).toEqual([h.rides(), 2 * N.least]);
       // No count stands: the least. Every shoot in the picture is drawn, needled or a card.
       expect(frame(5000000)).toBe(2 * N.least);
       const shoots = all();
       expect(shoots).toBeGreaterThan(2 * N.most);
       // The scene's own teller is kept and called before the fir's.
-      expect(before).toBe(1);
+      expect(h.before()).toBe(h.ended());
       // The page was full: no needled shoot, so the next count is the page itself.
       expect(frame(NEAREST)).toBe(0);
       expect(all()).toBe(shoots);
@@ -248,36 +341,25 @@ describe('the cap of the word needlesfar by the page\'s count (decision (730), p
       // A frame of several samples is one cap. Its first sample is told the count that stands (the first view's)
       // and its own count, a full page, is taken; the samples after keep the first's cap though that count now
       // says none, and no count is taken from them, whatever the renderer says.
-      expect(frame(5000000)).toBe(2 * N.most);
-      sampleShare.value = 0.5;
-      expect(frame(1)).toBe(2 * N.most);
-      sampleShare.value = 0;
+      expect(h.rest(5000000, 1)).toEqual([2 * N.most, 2 * N.most]);
       // The next frame's first sample: the full page counted at the first sample before it.
       expect(frame(FIRST)).toBe(0);
       // A picture that is not the frame's own (a mirror's): the fir as it rides, as a fir made without the word
       // draws it at this lens, and no count is taken from it.
-      camera.userData.frameOwn = false;
+      h.camera.userData.frameOwn = false;
       const mirrored = frame(1);
       expect(all()).toBe(shoots);
-      camera.userData.frameOwn = true;
-      setLook('needlesfar', false);
-      const plain = buildFraserTwigs(tree, config.seed);
-      plain.mesh.updateMatrixWorld(true);
-      needled = 0;
-      plain.mesh.onBeforeRender(renderer, new THREE.Scene(), camera, plain.mesh.geometry, plain.mesh.material as THREE.Material, null as never);
-      const rides = needled;
-      plain.dispose();
-      setLook('needlesfar', true);
-      expect(mirrored).toBe(rides);
-      expect(rides).toBeLessThan(2 * N.least);
+      h.camera.userData.frameOwn = true;
+      expect(mirrored).toBe(h.rides());
+      expect(h.rides()).toBeLessThan(2 * N.least);
       // The mirror's picture left the count as it was: the first view's page, the largest cap.
       expect(frame(5000000)).toBe(2 * N.most);
       // The lens moved by more than its share of its distance: the count is not this lens's, so the least.
-      stand(4.7 * (1 - 2 * N.fresh));
+      h.stand(4.7 * (1 - 2 * N.fresh));
       expect(frame(null)).toBe(2 * N.least);
-      expect(before).toBe(11);
+      expect(h.before()).toBe(h.ended());
     } finally {
-      built.dispose();
+      h.dispose();
     }
   }, 120000);
 
@@ -393,4 +475,115 @@ describe('the body by the pixel of the word needlesfar (decision (730), point 3 
     expect(text.match(/#ifdef BODY_BY_DOTS/g)).toHaveLength(3);
     expect(text.match(/aBody|uBodyDots|bodyWide\b|bodyLong|bodyWiden/g)!.length).toBeGreaterThan(8);
   }, 180000);
+});
+
+describe('the cap by hand, the rest and the pair of the word needlesfar (decision (747), points 2 to 4)', () => {
+  it('the pair\'s word is a trial word that is off and stands outside the word all', () => {
+    expect(LOOK_TRIALS).toContain('needlespair');
+    expect(LOOK_KEPT).not.toContain('needlespair');
+    expect(LOOK_WITH_ALL).not.toContain('needlespair');
+    lookFromAddress('?look=all');
+    expect(lookOn('needlespair')).toBe(false);
+    lookFromAddress('?look=all,needlespair');
+    expect([lookOn('needlespair'), lookOn('needlesfar'), lookOn('nearlamp')]).toEqual([true, false, false]);
+  });
+
+  it('a kept frame after any frame draws what it draws on a fir made new, and neither reads the count nor leaves one', () => {
+    const cold = harness(['needlesfar']);
+    let fresh = '';
+    try {
+      // A cold page: the first frame the fir ever draws is a kept one.
+      expect(cold.kept()).toBe(2 * N.kept);
+      fresh = cold.drawn();
+      expect(cold.scene.userData.frameKept).toBe(false);
+    } finally {
+      cold.dispose();
+    }
+    const h = harness(['needlesfar']);
+    try {
+      // After resting frames whose cap stands at the largest by the count.
+      h.rest(null);
+      h.frame(FIRST);
+      expect(h.frame(FIRST + 2 * N.most * EXTRA)).toBe(2 * N.most);
+      expect(h.drawn()).not.toBe(fresh);
+      expect(h.kept()).toBe(2 * N.kept);
+      expect(h.drawn()).toBe(fresh);
+      // A kept frame after a kept frame, and one of two samples: the same again, sample by sample.
+      expect(h.kept(2)).toBe(2 * N.kept);
+      expect(h.drawn()).toBe(fresh);
+      // The count is as the resting frames left it, though the kept frames' draws were ended with a count of 1.
+      expect(h.frame(FIRST + 2 * N.most * EXTRA)).toBe(2 * N.most);
+      // After moving frames, and after a full page was counted.
+      h.move(5000000);
+      expect(h.move(5000000)).toBe(h.rides());
+      expect(h.kept()).toBe(2 * N.kept);
+      expect(h.drawn()).toBe(fresh);
+      // The mark is the frame's alone: the frame after it is the live page's again.
+      expect(h.move(FIRST)).toBe(h.rides());
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it('on the live page the word stands at rest only: a frame of one sample draws the fir as it rides', () => {
+    const h = harness(['needlesfar']);
+    try {
+      // Frames of one sample, whatever is counted: the fir as it rides, every shoot drawn.
+      expect(h.move(FIRST)).toBe(h.rides());
+      const moving = h.drawn();
+      expect(h.move(FIRST)).toBe(h.rides());
+      expect(h.drawn()).toBe(moving);
+      // The rest's first frame: its first sample is a moving frame's still, its second takes the needles by the
+      // count that first sample left (the first view's page: the largest cap).
+      expect(h.rest(FIRST)).toEqual([h.rides(), 2 * N.most]);
+      // The frames of the rest: needles in every sample, the cap standing.
+      expect(h.rest(FIRST + 2 * N.most * EXTRA)).toEqual([2 * N.most, 2 * N.most]);
+      // The first frame of a move is told by the frame before it: it carries the needles still. The next is the
+      // fir as it rides, to the number, and the cap that stood is ended.
+      expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(2 * N.most);
+      expect(h.move(NEAREST)).toBe(h.rides());
+      expect(h.drawn()).toBe(moving);
+      // A rest at another lens's page (the nearest view's) after the move: no needle more than that page's cap,
+      // though the largest stood before the move.
+      // (The moving sample draws today's thin shoots, so its count is the nearest view's whole count of today.)
+      expect(h.rest(2117758)).toEqual([h.rides(), 2 * 1600]);
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it('the pair: the near lamp\'s paint on the thin make where and when the needles stand, and nowhere else', () => {
+    const h = harness(['needlespair']);
+    try {
+      // A moving frame: the fir as it rides, no shoot in the near lamp's paint.
+      expect(h.move(FIRST)).toBe(h.rides());
+      expect(h.lamped()).toBe(0);
+      // A kept frame: the cap by hand, and every needled thin shoot in the near lamp's paint.
+      expect(h.kept()).toBe(2 * N.kept);
+      expect(h.lamped()).toBeGreaterThanOrEqual(2 * N.kept);
+      expect(h.lamped()).toBeLessThanOrEqual(h.kept());
+      // A picture that is not the frame's own: the fir as it rides, none in that paint.
+      h.camera.userData.frameOwn = false;
+      expect(h.move(1)).toBe(h.rides());
+      expect(h.lamped()).toBe(0);
+    } finally {
+      h.dispose();
+    }
+    // Under the gate the pair's word draws no shoot in that paint, kept frame or not.
+    const low = harness(['needlespair'], N.rows - 1);
+    try {
+      expect(low.kept()).toBe(low.rides());
+      expect(low.lamped()).toBe(0);
+    } finally {
+      low.dispose();
+    }
+  }, 120000);
+
+  it('the capture marks a kept frame in one line, and the fir takes the mark off as it reads it', () => {
+    const api = readFileSync(new URL('../src/capture/api.ts', import.meta.url), 'utf8');
+    expect(api.split('frameKept').length - 1).toBe(1);
+    expect(api).toMatch(/scene\.setWhole\?\.\(true\);\n\s+scene\.scene\.userData\.frameKept = true;/);
+    const fir = readFileSync(new URL('../src/world/tree/fraser.ts', import.meta.url), 'utf8');
+    expect(fir).toContain("farFrame = scene.userData.frameKept === true ? 'kept' : farMany ? 'rest' : 'move';\n        scene.userData.frameKept = false;");
+  });
 });

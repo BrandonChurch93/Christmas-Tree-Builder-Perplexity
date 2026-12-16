@@ -88,7 +88,7 @@ describe('real needles on a large picture stand behind the words thinall and thi
     const page = read('../src/world/tree/fraser.ts');
     const tool = read('../tools/look-makes.mjs');
     // The gate: the page gives the height of the picture it draws, the tool the rows it reckons for the window.
-    expect(page).toContain('study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told);');
+    expect(page).toContain("study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told, farCounts ? farFrame : 'rest');");
     expect(page).toContain('const height = target ? target.height : renderer.getDrawingBufferSize(size).y;');
     expect(tool).toContain('Z.thinStudyOf(fir, detail, rows, farCount)');
     expect(tool).toContain('const told = Z.thinStudyOf(true, detail, rows, farCount);');
