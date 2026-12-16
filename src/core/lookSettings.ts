@@ -103,9 +103,11 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * with the near lamp's paint where far cards stand, and the stop eased (lookSettings.fraser.needlesFar and
  * needlesEase), AT HIGH ALONE, IN A PICTURE OF 1,800 ROWS OR MORE, AT REST: a moving frame, Medium, Low and a
  * phone draw the fir as it rides, to the byte. A kept frame (a film frame, a visitor's kept picture) of that size
- * takes the needles whole at once, its cap by hand. A page is asked without them by ?look=all,-needlespair,-needlesease.
+ * takes the needles whole at once, its cap by hand. A page is asked without them by ?look=all,-needlespair,-needlesease. * The thirty-third, by decision (792), point 2: `showmotion`, the motions that read (lookSettings.lights.motionTrial):
+ * a twinkle, a chase and a fade go near to dark, so they are seen on a strand that burns past white. A steady strand
+ * is the same with and without it. A page is asked without it by ?look=all,-showmotion.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -735,8 +737,8 @@ export const lookSettings = {
      * takes the numbers of `haloSpark`, whose finest level gives less. So read: 255 254 254 242 203 174 154 132.
      */
     /**
-     * The motions that read (the look word `showmotion`, a trial, off, outside the word all: decision (785), point
-     * 5). Without the word a twinkling bulb dims to 15% for an eighth of its time, a chase is a head 7% of the
+     * The motions that read (the look word `showmotion`, kept under the word all: decisions (785), point 5, and
+     * (792), point 2: a motion a visitor picks and cannot see is a fault). Without the word a twinkling bulb dims to 15% for an eighth of its time, a chase is a head 7% of the
      * strand long over bulbs at 25%, and a fade breathes from 30% to 100% in 4 seconds: on a strand that burns
      * past white none of them is seen. With it: `twinkle` each bulb goes out (to `least`) and comes back, at a rate
      * of its own between `rate` [from, to] turns a second, out where its wave is over `from` and whole `over`
