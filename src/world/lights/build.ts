@@ -15,7 +15,10 @@ import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '..
 import { reachAt, type GrownTree } from '../tree/grow';
 import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
 import { BULB_POOL_GLSL, phoneSwell, pixelsAMetreAt, poolOf, type TreePool } from './pool';
-import { buildStandInBulbs, motionLevel, type StandInBulbs } from './standin';
+import { dressRealBulbs } from './realbulb';
+import { MICRO_GLASS_FRAGMENT, MICRO_GLASS_VERTEX, MICRO_HALO_FRAGMENT, MICRO_HALO_VERTEX, microGlassGeometry, microGlassUniforms, microHaloUniforms, setTexture } from './microglass';
+import { shownLevel } from './motion';
+import { STANDIN_BULB_WIDTH, buildStandInBulbs, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
 
 export interface Bulbs extends StandInBulbs {
@@ -181,7 +184,7 @@ function glassGeometry(fine: boolean): THREE.BufferGeometry {
 }
 
 /** The socket of a micro bulb under its glass: a green husk a little narrower at its foot, with a collar round its rim. */
-function socketGeometry(fine: boolean): THREE.BufferGeometry {
+function socketGeometry(fine: boolean, sides: number = lookSettings.lights.micro.socket.fineSides): THREE.BufferGeometry {
   const G = lookSettings.lights.micro.glass;
   const S = lookSettings.lights.micro.socket;
   const top = socketTop();
@@ -204,7 +207,7 @@ function socketGeometry(fine: boolean): THREE.BufferGeometry {
     [R * 0.97, under - 0.001, 1, 0.3],
     [R * (S.foot + 0.04), bottom + 0.0012, 1, 0],
     [R * S.foot * 0.9, bottom + 0.0003, 0.6, -0.8],
-  ], S.fineSides, bottom, shape);
+  ], sides, bottom, shape);
   // The foot is closed, and looks down.
   shape.normal[shape.normal.length - 2] = -1;
   return shapeGeometry(shape);
@@ -274,7 +277,7 @@ const GLASS_VERTEX_SPARK = GLASS_VERTEX
  * same measure).
  */
 const GLASS_VERTEX_SPARK2 = GLASS_VERTEX
-  .replace('uniform float uLeast;', 'uniform float uLeast;\nuniform vec3 uSwell;\nuniform float uBall;\nuniform vec2 uTurn;\nuniform vec3 uDeep;\nattribute float aOut;\nvarying float vFar;\nvarying vec3 vOff;')
+  .replace('uniform float uLeast;', 'uniform float uLeast;\nuniform vec3 uSwell;\nuniform float uBall;\nuniform vec2 uTurn;\nuniform vec3 uDeep;\nuniform highp sampler2D tLit;\nattribute float aOut;\nvarying float vFar;\nvarying vec3 vOff;\nvarying float vLit;')
   .replace(
     'vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * grow, 1.0);',
     [
@@ -287,6 +290,8 @@ const GLASS_VERTEX_SPARK2 = GLASS_VERTEX
       '  vFar = 1.0 - back;',
       '  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position * vec3(1.0, mix(uBall, 1.0, back), 1.0) * (grow * swell), 1.0);',
       '  vOff = vec3((mv.xy - centre.xy) / (0.5 * uWidth * grow * swell), 2.0 / max(across * grow * swell, 1e-4));',
+      // How far the bulb burns, from 0 (down or out) to 1: one place a bulb in the strand's own small picture.
+      '  vLit = min(1.0, texelFetch(tLit, ivec2(gl_InstanceID, 0), 0).r);',
     ].join('\n'),
   );
 
@@ -348,7 +353,7 @@ const SKIRT_KEEPS_MARK = {
  * material is drawn after the solid things, its colour times its share). A near glass is as it is.
  */
 const GLASS_FRAGMENT_SPARK2 = GLASS_FRAGMENT
-  .replace('varying float vAlong;', 'varying float vAlong;\nvarying float vFar;\nvarying vec3 vOff;\nuniform vec3 uTop;\nuniform float uPale;')
+  .replace('varying float vAlong;', 'varying float vAlong;\nvarying float vFar;\nvarying vec3 vOff;\nvarying float vLit;\nuniform vec3 uTop;\nuniform float uPale;\nuniform vec3 uDown;')
   .replace(
     'float glow = uBody + uCore * pow(facing, uCoreTight);',
     [
@@ -357,10 +362,12 @@ const GLASS_FRAGMENT_SPARK2 = GLASS_FRAGMENT
       '  float most = dot(lit, vec3(0.2126, 0.7152, 0.0722));',
       '  lit = mix(lit, vec3(most), uPale) * min(1.0, uTop.x / max(most, 1e-5));',
       '  float share = mix(1.0, 1.0 - smoothstep(max(0.0, uTop.y - uTop.z * vOff.z), uTop.y, length(vOff.xy)), vFar);',
+      // A far glass that is down or out is not drawn: its cover falls with how far it burns (decision (809), point 2).
+      '  share *= 1.0 - vFar * (1.0 - vLit);',
       '  if (share <= 0.0) discard;',
     ].join('\n'),
   )
-  .replace('gl_FragColor = vec4(mix(vColour * glow, pale * wall + vColour * core, vNear), 1.0);', 'gl_FragColor = vec4(mix(lit, pale * wall + vColour * core, vNear) * share, share);')
+  .replace('gl_FragColor = vec4(mix(vColour * glow, pale * wall + vColour * core, vNear), 1.0);', 'gl_FragColor = vec4((mix(lit, pale * wall + vColour * core, vNear) + uDown * ((1.0 - vLit) * vNear * (0.35 + 0.65 * facing))) * share, share);')
   .replace('gl_FragColor = vec4(vColour * glow, 1.0);', 'gl_FragColor = vec4(lit * share, share);');
 
 /**
@@ -445,7 +452,9 @@ uniform vec3 uForm;
 uniform vec3 uDim;
 varying float vDim;
 #endif
+uniform highp sampler2D tLit;
 attribute float aOut;
+varying float vLit;
 varying vec3 vColour;
 varying vec3 vNormal;
 varying vec3 vView;
@@ -474,6 +483,8 @@ void main() {
   float half_ = uHalf * scale;
   vFar = 1.0 - back;
   vColour = instanceColor / (grow * grow);
+  // How far the bulb burns, from 0 (down or out) to 1: one place a bulb in the strand's own small picture.
+  vLit = min(1.0, texelFetch(tLit, ivec2(gl_InstanceID, 0), 0).r);
 #ifdef LAMP
   // The lamp (the look word lamp): a far glass deep in the needles is dimmer, uDim.x of itself at the deepest.
   vDim = mix(uDim.x, 1.0, smoothstep(uDim.y, uDim.z, aOut));
@@ -555,6 +566,8 @@ varying vec3 vView;
 varying float vNear;
 varying float vAlong;
 varying float vFar;
+varying float vLit;
+uniform vec3 uDown;
 varying vec3 vMid;
 varying vec3 vAxis;
 varying vec4 vCap;
@@ -576,6 +589,8 @@ void main() {
 #ifndef HULL
   share = mix(1.0, share, vFar);
 #endif
+  // A far glass that is down or out is not drawn: its cover falls with how far it burns (decision (809), point 2).
+  share *= 1.0 - vFar * (1.0 - vLit);
   if (share <= 0.0) discard;
   // From far.
   float facingFar = sqrt(max(0.0, 1.0 - rho * rho));
@@ -642,7 +657,8 @@ void main() {
     float core = uFilament.z * exp(-(by * by) / (uFilament.y * uFilament.y));
     vec3 pale = mix(vColour, vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))), uNearCore.y);
     // The round top gives the filament's light back white, whatever the glass's colour.
-    gl_FragColor = vec4(mix(lit, pale * wall + vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))) * tip + vColour * core, vNear) * share, share);
+    // Seen as from near, a glass that is down or out is a dark glass of its own, not black.
+    gl_FragColor = vec4((mix(lit, pale * wall + vec3(dot(vColour, vec3(0.2126, 0.7152, 0.0722))) * tip + vColour * core, vNear) + uDown * ((1.0 - vLit) * vNear * (0.35 + 0.65 * facing))) * share, share);
     return;
   }
   gl_FragColor = vec4(lit * share, share);
@@ -1167,23 +1183,38 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     let range: readonly [number, number] = [0, 1];
     const setShown = plain.setShown;
     const dispose = plain.dispose;
+    // The look word `realbulb`, a trial: the stand-in's ball takes a round glass body on a socket and a light of its own.
+    const dressed = lookOn('realbulb') ? dressRealBulbs(plain, strand, bulb, colours, directions, px) : null;
+    if (dressed) plain.mesh.onBeforeRender = pixelsTeller(px);
+    // The ball's light by the strand's own motions (motion.ts: the sparkle, and under `showmotion` the motions that read), set here as the stand-in sets it.
+    const shownTime = (t: number, motion: string, level = 1): void => {
+      const width = STANDIN_BULB_WIDTH[bulb] ?? STANDIN_BULB_WIDTH.micro!;
+      const glow = Math.min(9, Math.max(2.5, 9 * (0.012 / width)));
+      const set = colours.length ? colours : [new THREE.Color(0xffb469)];
+      const c = new THREE.Color();
+      for (let i = 0; i < strand.count; i += 1) plain.mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(glow * level * shownLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t)));
+      if (plain.mesh.instanceColor) plain.mesh.instanceColor.needsUpdate = true;
+    };
     if (wire) plain.mesh.add(wire.mesh);
     const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => plain.mesh.instanceColor, range: () => range });
     return Object.defineProperties(plain, {
       real: { value: true, enumerable: true },
       draws: { value: wire ? 2 : 1, enumerable: true },
       range: { get: () => range, enumerable: true },
-      triangles: { value: plain.triangles + (wire ? wire.triangles : 0), enumerable: true },
+      triangles: { value: (dressed ? dressed.triangles : plain.triangles) + (wire ? wire.triangles : 0), enumerable: true },
       setShown: { value: (from: number, to: number) => { range = [from, to]; setShown(from, to); wire?.setShown(from, to); }, enumerable: true },
+      setTime: { value: shownTime, enumerable: true },
       setWhole: { value: (on: boolean) => pool.setWhole(on), enumerable: true },
-      dispose: { value: () => { held.remove(); wire?.dispose(); own?.lit.dispose(); own?.sky.dispose(); dispose(); }, enumerable: true },
+      dispose: { value: () => { held.remove(); wire?.dispose(); own?.lit.dispose(); own?.sky.dispose(); dressed?.dispose(); dispose(); }, enumerable: true },
     }) as Bulbs;
   }
 
   const fine = ask.fine === true;
   const count = strand.count;
   // The look word `finebulb`, a trial: the bulbs near the lens take the fine shapes and the others keep these.
-  const picking = lookOn('finebulb') && !fine;
+  // The look word `microglass`, a trial: the bulbs near the lens are drawn as glass lamps (microglass.ts), whether the others are plain or fine.
+  const glassy = lookOn('microglass');
+  const picking = glassy || (lookOn('finebulb') && !fine);
   const pickData = picking ? new Float32Array(PICK_PLACES * Math.max(1, count) * 4) : null;
   const pickTexture = pickData ? new THREE.DataTexture(pickData, PICK_PLACES, Math.max(1, count), THREE.RGBAFormat, THREE.FloatType) : null;
   if (pickTexture) pickTexture.needsUpdate = true;
@@ -1250,6 +1281,14 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   });
   if (lookOn('glow') || sparked) glassMaterial.uniforms.uSwell = { value: new THREE.Vector3(lamped ? lampSwell : third ? T.swell : second ? K.second.swell : sparked ? K.swell : lookSettings.lights.glowTrial.swell, lookSettings.lights.glowTrial.from, lookSettings.lights.glowTrial.whole) };
   if (sparked) glassMaterial.uniforms.uBall = { value: K.round };
+  // How far each bulb burns, one place a bulb: a far glass that is down or out is not drawn (decision (809)).
+  const litData = new Float32Array(Math.max(1, count)).fill(1);
+  const litTexture = new THREE.DataTexture(litData, Math.max(1, count), 1, THREE.RedFormat, THREE.FloatType);
+  litTexture.needsUpdate = true;
+  if (based) {
+    glassMaterial.uniforms.tLit = { value: litTexture };
+    glassMaterial.uniforms.uDown = { value: new THREE.Vector3(...M.down) };
+  }
   if (second) {
     glassMaterial.uniforms.uTurn = { value: new THREE.Vector2(K.second.turn[0], K.second.turn[1]) };
     glassMaterial.uniforms.uDeep = { value: new THREE.Vector3(K.second.deep[0], K.second.deep[1], K.second.deep[2]) };
@@ -1283,7 +1322,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
 
   const socket = socketGeometry(fine);
   // Under the word the flat top of a fine socket takes its glass's light by the glass's share of the picture.
-  const ringed = lookOn('finebulb');
+  const ringed = lookOn('finebulb') || lookOn('microglass');
   const ringDefines: Record<string, number> = ringed ? { RING_SHARE: 1 } : {};
   // Under the second drawing of `spark` the ring's strength is that drawing's own.
   const secondRing = lookOn('spark') && lookSettings.lights.sparkTrial.variant === 2;
@@ -1374,8 +1413,13 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const c = new THREE.Color();
   const tell = (t: number, motion: string, level: number): void => {
     for (let i = 0; i < count; i += 1) {
-      const k = M.brightness * level * motionLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t);
+      const burns = level * shownLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t);
+      const k = M.brightness * burns;
       mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(k));
+      if (litData[i] !== burns) {
+        litData[i] = burns;
+        litTexture.needsUpdate = true;
+      }
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   };
@@ -1397,18 +1441,41 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   if (picking && pickData && pickTexture) {
     const picked = new Uint32Array(Math.max(1, count));
     const scratch = new Float32Array(pickData.length);
-    const fineGlass = glassGeometry(true);
-    const fineSocket = socketGeometry(true);
-    // The fine glass reads the same place in the crown as the plain one (the second drawing of `spark`).
-    const outs = glass.getAttribute('aOut');
-    if (outs) fineGlass.setAttribute('aOut', outs);
-    const fineGlassMaterial = new THREE.ShaderMaterial({ ...(pointed ? { defines: farDefines } : {}), uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? SOFT_GLASS_MARKS : {}) });
-    const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
-    const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
-    const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));
-    nearGlass.name = 'bulbs near';
-    nearSockets.name = 'bulb sockets near';
-    for (const part of [nearGlass, nearSockets]) {
+    const nearParts: THREE.InstancedMesh[] = [];
+    if (glassy) {
+      // The glass as a lamp with a drawing of its own, in the fine socket turned as round as the glass.
+      const lampGeometry = microGlassGeometry();
+      const setOf = setTexture(set, count);
+      const lampMaterial = new THREE.ShaderMaterial({ uniforms: { ...microGlassUniforms(setOf), tPick: { value: pickTexture } }, vertexShader: pickedVertex(MICRO_GLASS_VERTEX), fragmentShader: MICRO_GLASS_FRAGMENT });
+      const lamps = new THREE.InstancedMesh(lampGeometry, lampMaterial, Math.max(1, count));
+      lamps.name = 'bulbs near (glass lamps)';
+      const roundSocket = socketGeometry(true, lookSettings.lights.microGlassTrial.sides);
+      const roundSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
+      const roundSockets = new THREE.InstancedMesh(roundSocket, roundSocketMaterial, Math.max(1, count));
+      roundSockets.name = 'bulb sockets near';
+      // The glow about a burning lamp: a round that faces the lens, laid over what stands about the lamp.
+      const haloGeometry = new THREE.PlaneGeometry(1, 1);
+      const haloMaterial = new THREE.ShaderMaterial({ uniforms: { ...microHaloUniforms(), tPick: { value: pickTexture } }, vertexShader: pickedVertex(MICRO_HALO_VERTEX), fragmentShader: MICRO_HALO_FRAGMENT, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+      const halos = new THREE.InstancedMesh(haloGeometry, haloMaterial, Math.max(1, count));
+      halos.name = 'bulbs near (glow)';
+      nearParts.push(lamps, roundSockets, halos);
+      near.push(lampGeometry, lampMaterial, setOf, lamps, roundSocket, roundSocketMaterial, roundSockets, haloGeometry, haloMaterial, halos);
+    } else {
+      const fineGlass = glassGeometry(true);
+      const fineSocket = socketGeometry(true);
+      // The fine glass reads the same place in the crown as the plain one (the second drawing of `spark`).
+      const outs = glass.getAttribute('aOut');
+      if (outs) fineGlass.setAttribute('aOut', outs);
+      const fineGlassMaterial = new THREE.ShaderMaterial({ ...(pointed ? { defines: farDefines } : {}), uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? SOFT_GLASS_MARKS : {}) });
+      const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
+      const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
+      const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));
+      nearGlass.name = 'bulbs near';
+      nearSockets.name = 'bulb sockets near';
+      nearParts.push(nearGlass, nearSockets);
+      near.push(fineGlass, fineSocket, fineGlassMaterial, fineSocketMaterial, nearGlass, nearSockets);
+    }
+    for (const part of nearParts) {
       part.count = 0;
       part.userData = { part: 'bulbs', bulb };
       part.frustumCulled = false;
@@ -1426,11 +1493,10 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       // At the level whose places read no bulb of their own (Low) no bulb is picked.
       const n = pool.reads > 0 ? pickBulbs(places, count, drawn, mesh.matrixWorld.elements, camera.matrixWorldInverse.elements, camera.projectionMatrix.elements, picked) : 0;
       if (writePick(pickData, picked, n, count, places, mesh.instanceColor ? (mesh.instanceColor.array as ArrayLike<number>) : null, scratch)) pickTexture.needsUpdate = true;
-      nearGlass.count = n;
-      nearSockets.count = n;
+      for (const part of nearParts) part.count = n;
     };
-    for (const part of [mesh, sockets, nearGlass, nearSockets]) part.onBeforeRender = before;
-    near.push(fineGlass, fineSocket, fineGlassMaterial, fineSocketMaterial, nearGlass, nearSockets, pickTexture);
+    for (const part of [mesh, sockets, ...nearParts]) part.onBeforeRender = before;
+    near.push(pickTexture);
   }
   if (lamped) {
     // The lamp at the level whose places read no lamp of their own (Low): the warm pool does not reach that
@@ -1487,9 +1553,10 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     mesh,
     count,
     real: true,
-    // With the pick on, two draws more when a bulb is near enough to take the fine shapes.
+    // With the pick on, two draws more when a bulb is near enough to take the fine shapes; the glass lamp's glow
+    // about it (the look word `microglass`) is a third, of two triangles a lamp picked.
     // And one more for the light round the far bulbs under the second drawing of `spark`, of two triangles a bulb.
-    draws: (wire ? 3 : 2) + (picking ? 2 : 0) + (skirt ? 1 : 0),
+    draws: (wire ? 3 : 2) + (picking ? (glassy ? 3 : 2) : 0) + (skirt ? 1 : 0),
     triangles: (glassTriangles + socketTriangles + (skirt ? 2 : 0)) * count + (wire ? wire.triangles : 0),
     get shown() {
       return shown;
@@ -1526,6 +1593,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       own?.sky.dispose();
       glass.dispose();
       glassMaterial.dispose();
+      litTexture.dispose();
       socket.dispose();
       socketMaterial.dispose();
       sockets.dispose();

@@ -1,0 +1,85 @@
+// The motions that read (the look word `showmotion`, a trial that is off: decision (785), point 5).
+// Without the word a bulb's light under a motion is the stand-in's own (standin.ts, motionLevel): a twinkling bulb
+// dims to 15% for an eighth of its time, a chase is a head over bulbs at 25%, a fade breathes from 30% to 100%.
+// A strand burns past white, so none of them is seen. With the word each goes near to dark and is seen.
+import * as THREE from 'three';
+import * as exact from '../../core/exact';
+import { lookOn, lookSettings } from '../../core/lookSettings';
+import { hash01 } from '../../core/random';
+import { motionLevel } from './standin';
+import { BULB_FLOATS, type Strand } from './strand';
+
+/**
+ * The sparkle (lookSettings.lights.sparkle): the strand low and steady, a few bulbs a step flashing to full. A
+ * function of the bulb's number and the time alone. The step is counted a millionth of a step late, so a frame that
+ * stands on a step's edge (every third frame at 30 a second) falls in the same step on every machine.
+ */
+export function sparkleLevel(i: number, t: number): number {
+  const S = lookSettings.lights.sparkle;
+  const at = t / S.seconds + 1e-6;
+  const step = Math.floor(at);
+  if (hash01(i, 977, step) >= S.share) return S.low;
+  const gone = at - step;
+  if (gone <= S.hold) return 1;
+  const fall = Math.min(1, (gone - S.hold) / (1 - S.hold));
+  return 1 - (1 - S.low) * fall * fall * (3 - 2 * fall);
+}
+
+/** How bright bulb `i` is at time `t` (seconds) under a motion, from 0 to 1. A function of time only. */
+export function shownLevel(motion: string, i: number, along: number, t: number): number {
+  if (motion === 'sparkle') return sparkleLevel(i, t);
+  if (!lookOn('showmotion')) return motionLevel(motion, i, along, t);
+  const T = lookSettings.lights.motionTrial;
+  if (motion === 'twinkle') {
+    const wave = exact.sin(Math.PI * 2 * (t * (T.twinkle.rate[0] + (T.twinkle.rate[1] - T.twinkle.rate[0]) * hash01(i, 12)) + hash01(i, 11)));
+    const off = Math.min(1, Math.max(0, (wave - T.twinkle.from) / T.twinkle.over));
+    return 1 - (1 - T.twinkle.least) * off * off * (3 - 2 * off);
+  }
+  if (motion === 'fade') return T.fade.least + (1 - T.fade.least) * (0.5 + 0.5 * exact.cos((Math.PI * 2 * t) / T.fade.seconds));
+  if (motion === 'chase') {
+    const head = t / T.chase.seconds - Math.floor(t / T.chase.seconds);
+    const gap = Math.abs(along - head);
+    const d = Math.min(gap, 1 - gap) / T.chase.wide;
+    return T.chase.least + (1 - T.chase.least) * exact.exp(-d * d);
+  }
+  return 1;
+}
+
+/**
+ * What a strand gives the room at a time (decision (792), point 5): `level`, the mean over its drawn bulbs of the
+ * motion's level, and `colour`, the mean of those bulbs' colours, each weighed by its level, linear. A function of
+ * the lights' clock of the frame alone: nothing is kept from the frame before, so the same frame gives the same
+ * numbers. `colours` is the set the strand repeats, `range` the part of the strand that is drawn (as setShown
+ * takes it). With no bulb drawn the level is 0 and the colour black; with every drawn bulb at 0 the colour is the
+ * plain mean of their colours.
+ */
+export function strandLightAt(strand: Strand, colours: readonly THREE.Color[], motion: string, t: number, range: readonly [number, number] = [0, 1], colour: THREE.Color = new THREE.Color()): { level: number; colour: THREE.Color } {
+  let drawn = 0;
+  let sum = 0;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let pr = 0;
+  let pg = 0;
+  let pb = 0;
+  const many = colours.length;
+  for (let i = 0; i < strand.count; i += 1) {
+    const along = strand.bulbs[i * BULB_FLOATS + 3]!;
+    if (along < range[0] || along >= range[1]) continue;
+    const k = shownLevel(motion, i, along, t);
+    drawn += 1;
+    sum += k;
+    if (many === 0) continue;
+    const c = colours[i % many]!;
+    r += c.r * k;
+    g += c.g * k;
+    b += c.b * k;
+    pr += c.r;
+    pg += c.g;
+    pb += c.b;
+  }
+  if (drawn === 0) return { level: 0, colour: colour.setRGB(0, 0, 0) };
+  if (sum > 0) colour.setRGB(r / sum, g / sum, b / sum);
+  else colour.setRGB(pr / drawn, pg / drawn, pb / drawn);
+  return { level: sum / drawn, colour };
+}

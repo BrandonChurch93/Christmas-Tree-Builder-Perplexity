@@ -136,7 +136,8 @@ describe('the second drawing of spark stands behind the word spark:2 (decision (
     const material = on.mesh.material as THREE.ShaderMaterial;
     // The light: held under `top` and paled, wherever the glass is not seen as from near.
     expect(on.fragment).toContain('lit = mix(lit, vec3(most), uPale) * min(1.0, uTop.x / max(most, 1e-5));');
-    expect(on.fragment).toContain('gl_FragColor = vec4(mix(lit, pale * wall + vColour * core, vNear) * share, share);');
+    // (To the near glass is added the unlit glass's own colour, by how far the bulb is down: nothing at a bulb that burns.)
+    expect(on.fragment).toContain('gl_FragColor = vec4((mix(lit, pale * wall + vColour * core, vNear) + uDown * ((1.0 - vLit) * vNear * (0.35 + 0.65 * facing))) * share, share);');
     expect((on.uniforms.uTop!.value as THREE.Vector3).toArray()).toEqual([S2.top, S2.rim[0], S2.rim[1]]);
     expect(on.uniforms.uPale!.value).toBe(S2.pale);
     // Under the curve's clip: a grey of `top` reads under 250 of 255, where the first drawing's glass (its
