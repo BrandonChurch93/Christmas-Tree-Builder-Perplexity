@@ -153,6 +153,7 @@ uniform vec4 uSatin; // how narrow the sheen and how strong, how much of it is w
 uniform vec4 uSatinLie; // how narrow the sheen across the threads; how far the face turns aside in a streak, a streak's width and its length
 uniform vec4 uRibbonLow; // how much darker the foot of a band and how far up; the share of a plain light the satin gives back dull; the share of its far side's light that comes through
 uniform float uSatinWide; // the share of the room's and the bulbs' one-sided light the satin gives back as sheen
+uniform float uSatinCamber; // how far the band's face turns aside from its middle to its woven edge
 out vec4 colour;
 void main() {
   vec3 n = normalize(vNormal);
@@ -163,7 +164,10 @@ void main() {
   // Satin does not lie dead flat: it lies in soft streaks along its threads, its face turned a little aside in
   // each, so its sheen stands in bands along the ribbon (S1e, B1). Each ribbon has its own, by its width.
   float streak = noise2(vec2(vBand.x / uSatinLie.z + vBand.z * 9173.0, vBand.y / uSatinLie.w)) - 0.5;
-  n = normalize(n + (2.0 * uSatinLie.y * streak) * normalize(cross(n, thread)));
+  // Nor does a drawn band lie flat across: it stands a little round from edge to edge, so its light and its sheen
+  // change across it and a soft light runs along its length (decision (838), point 4).
+  vec3 aside = normalize(cross(n, thread));
+  n = normalize(n + (2.0 * uSatinLie.y * streak + uSatinCamber * clamp(vBand.x / vBand.z, -1.0, 1.0)) * aside);
   // The woven edges: the outer tenth of the band each side, a little darker.
   float rim = smoothstep(0.8, 0.95, abs(vBand.x) / vBand.z);
   vec3 satin = uRibbon * (1.0 - uSatin.w * rim) * (1.0 - uRibbonLow.x * exp(-vBand.w / uRibbonLow.y));
@@ -208,6 +212,7 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uSatin: { value: new THREE.Vector4(G.ribbon.tight, G.ribbon.sheen, G.ribbon.pale, G.ribbon.edge) },
     uSatinLie: { value: new THREE.Vector4(G.ribbon.across, G.ribbon.streak, G.ribbon.streakWide, G.ribbon.streakLong) },
     uSatinWide: { value: G.ribbon.wide },
+    uSatinCamber: { value: G.ribbon.camber },
     uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
   };
 };

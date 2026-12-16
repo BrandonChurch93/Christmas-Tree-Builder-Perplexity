@@ -276,7 +276,7 @@ describe('the ribbon of the gifts', () => {
   it('is one material under the tree\'s light, with every number its rule reads', () => {
     const light = trimLight(tree);
     const material = ribbonMaterial(light, '#B3121E');
-    for (const name of ['uRibbon', 'uSatin', 'uSatinLie', 'uSatinWide', 'uRibbonLow', 'uLevel', 'uToTree']) {
+    for (const name of ['uRibbon', 'uSatin', 'uSatinLie', 'uSatinWide', 'uSatinCamber', 'uRibbonLow', 'uLevel', 'uToTree']) {
       expect(material.uniforms[name], `the ribbon's material has no ${name}`).toBeDefined();
       expect(material.fragmentShader).toContain(name);
     }
@@ -288,6 +288,12 @@ describe('the ribbon of the gifts', () => {
     expect(R.wide).toBeGreaterThan(0);
     expect(R.body).toBeLessThan(R.wide);
     expect(material.fragmentShader).toContain('- trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward)');
+    // Decision (838), point 4: a band on a box's side is no flat dark band. It gives back more of a plain light
+    // (0.6 where 0.3 stood, and 1.5 of the one-sided light where 1.1 stood), and it stands a little round from
+    // edge to edge, by half of its own facing at the woven edge, so a soft light runs along its length.
+    expect([R.body, R.wide, R.camber]).toEqual([0.6, 1.5, 0.5]);
+    expect(material.uniforms.uSatinCamber!.value).toBe(R.camber);
+    expect(material.fragmentShader).toContain('uSatinCamber * clamp(vBand.x / vBand.z, -1.0, 1.0)) * aside');
     material.dispose();
     light.dispose();
   });

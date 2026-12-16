@@ -341,6 +341,9 @@ export const trimSettings = {
    * streakLong: the satin lies in soft streaks along its threads; how far its face turns aside in one (as a share
    * of its own facing), and a streak's width and length in metres. wide: the share of the room's and the bulbs'
    * one-sided light the satin gives back as sheen (the lamps' own sheen is `sheen`).
+   * camber: a drawn band stands a little round from edge to edge; how far its face turns aside at the woven edge,
+   * as a share of its own facing, so a soft light runs along its length. Decision (838), point 4: body 0.6 where
+   * 0.3 stood and wide 1.5 where 1.1 stood, so a band on a box's side is red and no flat dark band.
    * bow: loop is a loop's length as a share of the box top's longer side, held between the two lengths of `span`;
    * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
    * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
@@ -459,7 +462,7 @@ export const trimSettings = {
      * Where no gift carries another, none is warmer. No box and no triangle is moved by it.
      */
     paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
-    ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
+    ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
       span: [0.05, 0.12] as readonly [number, number],
