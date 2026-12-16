@@ -1,5 +1,5 @@
-// The twig's brown (the look word `twigbrown`: decisions (808), point 6, and (824), point 5). A trial, off and
-// outside the word all. With it the stem of a shoot takes the hue of M1's twigs: as warm, with less green.
+// The twig's brown (the look word `twigbrown`: decisions (808), point 6, and (824), point 5). Kept under
+// the word all (decision (831), point 4). With it the stem of a shoot takes the hue of M1's twigs: as warm, with less green.
 import { afterEach, describe, expect, it } from 'vitest';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 
@@ -11,13 +11,18 @@ afterEach(() => {
 });
 
 describe('the twig\'s brown stands behind the word twigbrown', () => {
-  it('is a trial word that is off and outside the word all', () => {
+  it('is a trial that the word all switches on (decision (831), point 4), off as the page opens', () => {
     expect(LOOK_TRIALS).toContain('twigbrown');
     expect(LOOK_KEPT).not.toContain('twigbrown');
-    expect(LOOK_WITH_ALL).not.toContain('twigbrown');
+    expect(LOOK_WITH_ALL).toContain('twigbrown');
     expect(lookOn('twigbrown')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('twigbrown')).toBe(true);
+    for (const word of [...LOOK_TRIALS, ...LOOK_KEPT]) setLook(word, false);
+    lookFromAddress('?look=all,-twigbrown');
     expect(lookOn('twigbrown')).toBe(false);
+    expect(lookOn('microglass')).toBe(true);
+    for (const word of [...LOOK_TRIALS, ...LOOK_KEPT]) setLook(word, false);
     lookFromAddress('?look=all,twigbrown');
     expect(lookOn('twigbrown')).toBe(true);
   });

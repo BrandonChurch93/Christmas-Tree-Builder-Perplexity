@@ -110,8 +110,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * (lookSettings.lights.microGlassTrial): the bulbs the pick finds near the lens are drawn round, a clear glass
  * with a small hot core in a round socket. The first view picks none and keeps its bytes; Low picks none.
  * A page is asked without it by ?look=all,-microglass.
+ * The thirty-fifth and the thirty-sixth, by decision (831), point 4: `quietbud`, a bud that is a small dark matt
+ * knot where an orange bead stood (lookSettings.fraser.quietBud), and `twigbrown`, the stem of a shoot in the red
+ * brown of M1's twigs (lookSettings.fraser.twigBrown). Both change the first view's picture. A page is asked
+ * without them by ?look=all,-quietbud,-twigbrown; an address that names them beside all draws the same.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2040,14 +2044,14 @@ export const lookSettings = {
      */
     nearNeedle: { full: 100000, mid: 100000, added: [0, 100000, 190] as readonly [number, number, number] },
     /**
-     * The quiet bud (the look word `quietbud`, a trial, off, outside the word all: decision (824), point 4). A bud
+     * The quiet bud (the look word `quietbud`, kept under the word all by decision (831), point 4: decision (824), point 4). A bud
      * must not catch the eye: `colour` is a darker, greyer brown than the word needle's (which a warm lamp turned
      * orange), `size` the share of its width and length that is left, `shine` the share of its gloss (none: matt).
      * `edge` is how much paler a scale's edge is (the word needle's is 0.3). No triangle more or less.
      */
     quietBud: { colour: [0.07, 0.06, 0.052] as Rgb, size: 0.67, shine: 0, edge: 0.12 },
     /**
-     * The twig's brown (the look word `twigbrown`, a trial, off, outside the word all: decisions (808), point 6, and
+     * The twig's brown (the look word `twigbrown`, kept under the word all by decision (831), point 4: decisions (808), point 6, and
      * (824), point 5). The stem of a shoot stood an orange copper beside the approved M1. MEASURED at the nearest
      * view beside M1's twigs: ours red over green 1.40 and green over blue 1.93, M1's 1.68 and 1.64 (median
      * #814d2f): as warm, with less green. `tint` multiplies the stem's two colours and brings ours to M1's at the
