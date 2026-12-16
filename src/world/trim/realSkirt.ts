@@ -10,7 +10,7 @@ import { floorShadeGeometry, floorShadeLent, floorShadeShape, joinFloorShade, ri
 import { keeper } from './kept';
 import { skirtRule, skirtShape } from './skirt';
 import type { BaseProfile, Gift, StandInPart } from './standin';
-import { clothWhole, trimSettings } from './trimSettings';
+import { clothWhole, linenDeep, trimSettings } from './trimSettings';
 import { farRule, lookSettings } from '../../core/lookSettings';
 
 const VERTEX = /* glsl */ `
@@ -26,7 +26,27 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
-const FRAGMENT = /* glsl */ `
+// The cloth's cure (decision (725), point 2; on at every level by decision (737), point 3): the yarn's streaks. Linen's yarn is thick in
+// one stretch and thin in the next, and the thick stretches of neighbouring threads lie together, so the cloth
+// has streaks along its weft and, fewer, along its warp, wide enough to be told where a thread is not. A streak
+// fades to its mean before it is too narrow to be told, as the threads do, so it never shimmers. The pieces below
+// are set into the cloth's text only with the cure: without it (a hand's word) the text is the same to the letter.
+const STREAK_UNIFORMS = /* glsl */ `
+uniform vec4 uStreak; // how strong the yarn's streaks, the warp's share of them, a streak's width and its length
+uniform vec3 uStreakTold; // a streak is told between these two widths in pixels; how sharply it parts from its neighbour`;
+const STREAK_GLSL = /* glsl */ `
+float streaks(vec2 at) {
+  vec2 across = at / uStreak.z;
+  vec2 w = fwidth(across);
+  float told = smoothstep(uStreakTold.x, uStreakTold.y, 1.0 / max(max(w.x, w.y), 1e-5));
+  float weft = smoothstep(0.5 - uStreakTold.z, 0.5 + uStreakTold.z, noise2(vec2(at.x / uStreak.w, across.y)));
+  float warp = smoothstep(0.5 - uStreakTold.z, 0.5 + uStreakTold.z, noise2(vec2(across.x + 17.0, at.y / uStreak.w + 5.0)));
+  return 1.0 + uStreak.x * told * ((weft - 0.5) + uStreak.y * (warp - 0.5));
+}`;
+const STREAK_TIMES = ' * streaks(vCloth.xy)';
+
+/** The cloth's own text: as it stands (false), or with the yarn's streaks of its cure (true). */
+export const clothText = (deep: boolean): string => /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
 ${CONTACT_GLSL}
@@ -36,9 +56,9 @@ in vec3 vCloth;
 uniform vec3 uCloth;
 uniform vec4 uWeave; // one thread and its gap, how dark the gap, how uneven the yarn, the sheen
 uniform vec4 uTold; // a thread is told apart between these two widths in pixels; the mottle and its patch
-uniform float uClothBulbs; // what the cloth takes of the bulbs' light: 1 up to 600 bulbs, less past them (row 155)
+uniform float uClothBulbs; // what the cloth takes of the bulbs' light: 1 up to 600 bulbs, less past them (row 155)${deep ? STREAK_UNIFORMS : ''}
 out vec4 colour;
-${HASH_GLSL}
+${HASH_GLSL}${deep ? STREAK_GLSL : ''}
 void main() {
   vec3 n = normalize(vNormal);
   if (!gl_FrontFacing) n = -n;
@@ -61,7 +81,7 @@ void main() {
   float yarn = 1.0 + uWeave.z * (thread - 0.5) * told;
   float uneven = 1.0 + uTold.z * (noise2(vCloth.xy / uTold.w) + 0.5 * noise2(vCloth.xy * 2.7 / uTold.w + 31.0) - 0.75);
 
-  vec3 cloth = uCloth * woven * yarn * uneven;
+  vec3 cloth = uCloth * woven * yarn * uneven${deep ? STREAK_TIMES : ''};
   float hollow = 1.0 - vCloth.z;
   // A gift by a place hides the bulbs over it as it hides the room.
   float shaded = hollow * giftShade(vWorld.xz);
@@ -70,6 +90,8 @@ void main() {
   float along = 1.0 - max(dot(n, view), 0.0);
   colour = vec4(cloth * (room + bulbs) * (1.0 + uWeave.w * along * along * along), 1.0);
 }`;
+const FRAGMENT = clothText(false);
+const FRAGMENT_DEEP = clothText(true);
 
 /**
  * What the cloth takes of the bulbs' light (row 155, decision (464)), by the fade of the tree's far light as it is
@@ -155,6 +177,8 @@ function make(profile: BaseProfile, gifts: readonly Gift[]): Made {
 
 // One material kept from cloth to cloth (./kept.ts): its program is the same for every cloth, the numbers are the cloth's.
 const lend = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms }));
+// The cloth with its cure has a text of its own, so a material of its own is kept for it.
+const lendDeep = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT_DEEP, side: THREE.DoubleSide, uniforms }));
 
 /** Builds the real skirt for a tree. `tree` is the tree as the scene grew it, whose bulbs and shade light the cloth. */
 export function buildRealSkirt(tree: object, base: string, profile: BaseProfile): RealSkirt {
@@ -165,14 +189,28 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   // The cloth's share of the bulbs' light, set before each picture from the far light as it is drawn then.
   const takes = { value: 1 };
   const farShape = light.uniforms.uFarShape as { value: THREE.Vector4 } | undefined;
-  const lent = lend({
+  // The cure (on, but where a hand says otherwise), read once as the cloth is built: its own colour, its own shares of the room's
+  // light and of the bulbs', its own least level of the fire's lamp, and the yarn's streaks.
+  const D = linenDeep() ? trimSettings.clothDeep : null;
+  const L = trimSettings.light;
+  const lampUp = light.uniforms.uLampUp!.value as number[];
+  const ownUp = D ? lampUp.map(() => 1) : lampUp;
+  const numbers: Record<string, THREE.IUniform> = {
     ...light.uniforms,
     uClothBulbs: takes,
-    uCloth: { value: new THREE.Vector3(...C.colour) },
+    uCloth: { value: new THREE.Vector3(...(D ? D.colour : C.colour)) },
     uWeave: { value: new THREE.Vector4(C.pitch, C.shade, C.slub, C.sheen) },
     uTold: { value: new THREE.Vector4(C.told[0], C.told[1], C.mottle, C.mottleSize) },
     ...contact.uniforms,
-  });
+  };
+  if (D) {
+    // The lamps' part is told as a share of the whole (uTrimLamps), so it rises with the share.
+    numbers.uTrimShare = { value: L.share * D.share };
+    numbers.uLampUp = { value: ownUp };
+    numbers.uStreak = { value: new THREE.Vector4(D.streak.strength, D.streak.warp, D.streak.wide, D.streak.long) };
+    numbers.uStreakTold = { value: new THREE.Vector3(D.streak.told[0], D.streak.told[1], D.streak.sharp) };
+  }
+  const lent = (D ? lendDeep : lend)(numbers);
   const material = lent.material;
   let made = make(profile, []);
   const mesh = new THREE.Mesh(made.geometry, material);
@@ -201,6 +239,11 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     light.before(scene);
     // The far light's shape holds one over its fade second (uFarShape of ../lights/pool.ts), brought up to this frame just above.
     takes.value = farShape && farShape.value.y > 0 ? clothBulbs(1 / farShape.value.y) : 1;
+    if (D) {
+      takes.value *= D.bulbs;
+      // A lamp drawn over the level is the fire's, held at light.fire: the cloth holds it at its own number.
+      for (let i = 0; i < lampUp.length; i += 1) ownUp[i] = Math.max(1, (lampUp[i]! * D.fire) / L.fire);
+    }
     // The shape by the cloth's width in this picture: the draw's range is read after this call, so it holds at once.
     show(pickShape(r as THREE.WebGLRenderer, camera, centre.setFromMatrixPosition(mesh.matrixWorld), 2 * S.reach, S.shapeFrom, nearest));
   };

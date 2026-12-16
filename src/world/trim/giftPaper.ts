@@ -11,7 +11,7 @@ import type { BoxShape } from './giftBox';
 import { keeper, type Lent } from './kept';
 import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
-import { trimSettings } from './trimSettings';
+import { trimSettings, wrapLit } from './trimSettings';
 
 /** What kind of side a corner of a box lies on. */
 export const PAPER_KINDS = ['top', 'side', 'end'] as const;
@@ -66,13 +66,21 @@ export function paperSheet(gift: Gift, index: number, shape: BoxShape): Float32A
   return out;
 }
 
-/** The shader piece: `paperAt` is the paper's own colour at a place of a side's sheet. */
-export const PAPER_GLSL = /* glsl */ `
+// The gifts' cure (decision (725), point 3; on at every level by decision (733), point 2): the cockle of a handled
+// sheet, set into the paper's text with the cure. Without it (a hand's setWrapLit(false)) the text is as it was, to
+// the letter.
+const COCKLE_UNIFORM = /* glsl */ `
+uniform vec2 uPaperCockle; // how far a handled sheet's brightness parts from its own from patch to patch, and a patch's size`;
+const COCKLE_GLSL = /* glsl */ `
+  tone *= 1.0 + uPaperCockle.x * smoothstep(1.0, 2.5, uPaperCockle.y / px) * (noise2(at / uPaperCockle.y + wrap.w * 131.0) + 0.5 * noise2(at * 2.3 / uPaperCockle.y + wrap.w * 57.0) - 0.75);`;
+
+/** The shader piece: `paperAt` is the paper's own colour at a place of a side's sheet. As it stands (false), or with the cockle of its cure (true). */
+export const paperText = (lit: boolean): string => /* glsl */ `
 uniform vec3 uPaper;
 uniform vec4 uPaperGrain; // how uneven the fibres, a fibre's length and width, the size of a patch
 uniform vec4 uPaperFold; // how dark a crease and how wide, how much darker the foot and how far up
 uniform vec4 uPaperSoft; // how much paler over an edge and how far from it, how strong a soft crease and how wide
-uniform vec3 uPaperSoftOn; // the share of the soft creases a top, a side and an end carry
+uniform vec3 uPaperSoftOn; // the share of the soft creases a top, a side and an end carry${lit ? COCKLE_UNIFORM : ''}
 ${HASH_GLSL}
 vec3 paperAt(vec3 sheet, vec4 wrap) {
   vec2 at = sheet.xy;
@@ -84,7 +92,7 @@ vec3 paperAt(vec3 sheet, vec4 wrap) {
   float told = smoothstep(1.0, 2.5, uPaperGrain.z / px);
   float fibre = noise2(at / uPaperGrain.yz + wrap.w * 977.0) - 0.5;
   float patch_ = noise2(at / uPaperGrain.w + wrap.w * 311.0) - 0.5;
-  float tone = wrap.w * (1.0 + uPaperGrain.x * (fibre * told + 0.5 * patch_));
+  float tone = wrap.w * (1.0 + uPaperGrain.x * (fibre * told + 0.5 * patch_));${lit ? COCKLE_GLSL : ''}
   if (kind > 1.5) {
     // An end: the creases run in from the four corners at half a right angle and meet a middle line.
     vec2 inside = wrap.xy - abs(at);
@@ -117,6 +125,7 @@ vec3 paperAt(vec3 sheet, vec4 wrap) {
   tone *= 1.0 + uPaperSoft.x * (1.0 - smoothstep(0.0, max(uPaperSoft.y, 1.5 * px), min(fromEdge.x, fromTop)));
   return uPaper * tone;
 }`;
+export const PAPER_GLSL = paperText(false);
 
 const VERTEX = /* glsl */ `
 in vec3 sheet;
@@ -134,7 +143,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
-const FRAGMENT = /* glsl */ `
+const fragment = (lit: boolean): string => /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
 ${CONTACT_GLSL}
@@ -146,7 +155,7 @@ in vec4 vWrap;
 uniform float uPaperSheen;
 uniform vec2 uPaperAnswer; // how far the paper answers to the light's brightness alone, and the share of the light it gives back
 out vec4 colour;
-${PAPER_GLSL}
+${paperText(lit)}
 void main() {
   vec3 n = normalize(vNormal);
   vec3 view = normalize(cameraPosition - vWorld);
@@ -157,10 +166,16 @@ void main() {
   vec3 back = paperAt(vSheet, vWrap) * light * uPaperAnswer.y;
   colour = vec4(back * (1.0 + uPaperSheen * along * along * along), 1.0);
 }`;
+const FRAGMENT = fragment(false);
+const FRAGMENT_LIT = fragment(true);
 
-/** The uniforms of PAPER_GLSL for a paper of this colour. */
-export function paperUniforms(colour: THREE.ColorRepresentation): Record<string, THREE.IUniform> {
-  const P = trimSettings.gifts.paper;
+/** The paper's numbers: its own, or with the cure those of the cure in their place. */
+type Paper = { readonly [K in keyof typeof trimSettings.gifts.paper]: (typeof trimSettings.gifts.paper)[K] extends number ? number : (typeof trimSettings.gifts.paper)[K] };
+const paperNow = (lit: boolean): Paper => (lit ? { ...trimSettings.gifts.paper, ...trimSettings.gifts.paperLit } : trimSettings.gifts.paper);
+
+/** The uniforms of PAPER_GLSL for a paper of this colour; with the cure (`lit`), those of paperText(true). */
+export function paperUniforms(colour: THREE.ColorRepresentation, lit: boolean = wrapLit()): Record<string, THREE.IUniform> {
+  const P = paperNow(lit);
   const c = new THREE.Color(colour);
   // One answer for every paper of the catalogue: the picture's finish deepens a dark tone more than a middle one,
   // so each part of the paper's colour is taken at one power (trimSettings.gifts.paper.deep) that makes up for it.
@@ -172,6 +187,7 @@ export function paperUniforms(colour: THREE.ColorRepresentation): Record<string,
     uPaperFold: { value: new THREE.Vector4(P.crease, P.creaseWide, P.low, P.lowReach) },
     uPaperSoft: { value: new THREE.Vector4(P.edgeLight, P.edgeWide, P.soft, P.softWide) },
     uPaperSoftOn: { value: new THREE.Vector3(P.softOn[0], P.softOn[1], P.softOn[2]) },
+    ...(lit ? { uPaperCockle: { value: new THREE.Vector2(trimSettings.gifts.paperLit.cockle, trimSettings.gifts.paperLit.cockleSize) } } : {}),
   };
 }
 
@@ -180,7 +196,8 @@ export function paperUniforms(colour: THREE.ColorRepresentation): Record<string,
  * is the gifts as told to contactUniforms (./light.ts), whose shade falls on the paper; none when left out.
  */
 export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): THREE.ShaderMaterial {
-  return make(numbers(light, colour, shade));
+  const lit = wrapLit();
+  return (lit ? makeLit : make)(numbers(light, colour, shade, lit));
 }
 
 /**
@@ -188,16 +205,21 @@ export function paperMaterial(light: TrimLight, colour: THREE.ColorRepresentatio
  * the numbers are this paper's. The gifts let it go by `free`.
  */
 export function paperLent(light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform> = contactUniforms().uniforms): Lent {
-  return lend(numbers(light, colour, shade));
+  const lit = wrapLit();
+  return (lit ? lendLit : lend)(numbers(light, colour, shade, lit));
 }
 
-const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform>): Record<string, THREE.IUniform> => ({
+const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Record<string, THREE.IUniform>, lit: boolean): Record<string, THREE.IUniform> => ({
   ...light.uniforms,
   ...shade,
-  ...paperUniforms(colour),
-  uPaperSheen: { value: trimSettings.gifts.paper.sheen },
-  uPaperAnswer: { value: new THREE.Vector2(trimSettings.gifts.paper.grey, trimSettings.gifts.paper.take) },
+  ...paperUniforms(colour, lit),
+  uPaperSheen: { value: paperNow(lit).sheen },
+  uPaperAnswer: { value: new THREE.Vector2(paperNow(lit).grey, paperNow(lit).take) },
 });
 const make = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
   new THREE.ShaderMaterial({ name: 'gift paper', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
+// The paper with its cure has a text of its own, so a material of its own is kept for it.
+const makeLit = (uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
+  new THREE.ShaderMaterial({ name: 'gift paper', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT_LIT, uniforms });
 const lend = keeper(make);
+const lendLit = keeper(makeLit);
