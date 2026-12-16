@@ -755,8 +755,13 @@ export const roomSettings = {
      * the glass running to x 1553). 0.435 m sets the cloth's free edge on x 1427 by the panes' bars read at that
      * lens. A private drawing first (Decision (779)): the bake knows the narrow drape, so the broader cloth reads
      * the baked light of the narrow one's face and edge, and the window's light on the boards and the wall is
-     * still baked through the glass the cloth now covers. To be made one at a new bake if the word goes on. */
-    curtain: { broad: { on: false as boolean, over: 0.435, clear: 0.056 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.94] as [number, number] }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
+     * still baked through the glass the cloth now covers. To be made one at a new bake if the word goes on.
+     * fold, crease: that drape's own folds (Decision (783) 8). fold: how wide one is, metres, in place of the plain
+     * fold: the approved room's drape there shows 4 broad masses parted by 3 deep creases in its 173 dots at the
+     * hero lens (creases at x 1489, 1521, 1545), where ours showed 6 narrow ridges; 0.113 m gives 5 folds to the
+     * drape and a little over 4 inside the frame. crease: the power that narrows the crease between two faces all
+     * the way down, the same that the head's pleats have under the band (head.crease); 1 is the plain wave. */
+    curtain: { broad: { on: false as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.94] as [number, number] }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {

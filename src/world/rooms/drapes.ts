@@ -48,6 +48,9 @@ export interface DrapeBroad {
   readonly over: number;
   /** How far off the wall its cloth then lies at the least. */
   readonly clear: number;
+  /** How wide one of its folds then is, and the power that narrows its creases all the way down (1: none). */
+  readonly fold: number;
+  readonly crease: number;
 }
 
 /** The drapes as the page draws them: the drapes of the rule, and with the word on the one past the window begins

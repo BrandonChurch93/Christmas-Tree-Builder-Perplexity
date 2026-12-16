@@ -28,5 +28,5 @@ export function clothDrawn<T extends DrapeSettings>(c: T, near: WindowNearer): T
 
 /** The broader drape past the window as drawn: with the word on it is on, and comes over the glass by the word's own. */
 export function broadDrawn(broad: DrapeBroad, near: WindowNearer): DrapeBroad {
-  return near.on ? { on: true, over: near.overRight, clear: broad.clear } : broad;
+  return near.on ? { ...broad, on: true, over: near.overRight } : broad;
 }

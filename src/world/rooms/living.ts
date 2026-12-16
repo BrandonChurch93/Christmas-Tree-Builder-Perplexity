@@ -4472,7 +4472,8 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       const rodOff = H.on ? H.rod : c.rod[1];
       for (const d of hung) {
         const which = d.from < o.from ? 0 : 1;
-        const count = Math.max(2, Math.round((d.to - d.from) / c.fold));
+        // The drape hung broader has folds of its own width: fewer and broader, as the approved room's.
+        const count = Math.max(2, Math.round((d.to - d.from) / (broad.on && which === 1 ? broad.fold : c.fold)));
         // Each fold has its width, depth and lean at the foot and others at the head, by its number, and goes
         // from the one to the other on the way down: no fold runs straight at one width and one dark.
         // How high each row of the cloth stands, as a share of its height: even rows, and with the head two more
@@ -4523,14 +4524,18 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
           // the band the crease between two faces grows narrower (head.crease: the power on the way down into
           // it), the faces broader, and the fold keeps its own depth. In the band the cloth lies flat before the
           // rod with small pinches: it keeps a share (head.flat) of its fold's standing and of its fold's depth.
-          const n0 = H.on ? Math.min(1, Math.max(0, (heights[row]! - H.from) / (1 - 2 * band - H.from))) : 0;
+          const rise = H.on ? Math.min(1, Math.max(0, (heights[row]! - H.from) / (1 - 2 * band - H.from))) : 0;
+          // The drape hung broader keeps a narrow crease between broad faces all the way down: for the crease its
+          // rows count as far up the pleats as its own power stands to the head's (broad.crease, the head's own by
+          // test: the whole way, so its crease is the head's at every height).
+          const n0 = broad.on && which === 1 ? Math.max(rise, Math.min(1, (broad.crease - 1) / Math.max(1e-9, H.crease - 1))) : rise;
           const crease = 1 + (H.crease - 1) * n0 * n0 * (3 - 2 * n0);
           const inBand = H.on && heights[row]! > 1 - 1.5 * band;
           // In the panel: nothing where the fold lives, and where it dies so much as the pleats have come in at
           // this height. The crease that bounds the panel (the first dying fold's corner next to a living one) is
           // left as it is.
           const bound = t === (windowEnd > 0 ? 0 : 1) && f - windowEnd >= 0 && f - windowEnd < count && !dies[f - windowEnd];
-          const keep = dies[f] && !bound ? 1 - n0 * n0 * (3 - 2 * n0) : 1;
+          const keep = dies[f] && !bound ? 1 - rise * rise * (3 - 2 * rise) : 1;
           const out = H.on ? (1 - pow(1 - wave, crease)) * (inBand ? H.flat : 1) * keep : wave;
           const flat0 = c.proud[0] + 0.012;
           const most = flat0 + (deep - flat0) * F.stand;
