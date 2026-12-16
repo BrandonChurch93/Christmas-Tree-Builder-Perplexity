@@ -16,6 +16,7 @@ import { reachAt, type GrownTree } from '../tree/grow';
 import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
 import { BULB_POOL_GLSL, phoneSwell, pixelsAMetreAt, poolOf, type TreePool } from './pool';
 import { dressRealBulbs } from './realbulb';
+import { MICRO_GLASS_FRAGMENT, MICRO_GLASS_VERTEX, microGlassGeometry, microGlassUniforms, setTexture } from './microglass';
 import { shownLevel } from './motion';
 import { STANDIN_BULB_WIDTH, buildStandInBulbs, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
@@ -183,7 +184,7 @@ function glassGeometry(fine: boolean): THREE.BufferGeometry {
 }
 
 /** The socket of a micro bulb under its glass: a green husk a little narrower at its foot, with a collar round its rim. */
-function socketGeometry(fine: boolean): THREE.BufferGeometry {
+function socketGeometry(fine: boolean, sides: number = lookSettings.lights.micro.socket.fineSides): THREE.BufferGeometry {
   const G = lookSettings.lights.micro.glass;
   const S = lookSettings.lights.micro.socket;
   const top = socketTop();
@@ -206,7 +207,7 @@ function socketGeometry(fine: boolean): THREE.BufferGeometry {
     [R * 0.97, under - 0.001, 1, 0.3],
     [R * (S.foot + 0.04), bottom + 0.0012, 1, 0],
     [R * S.foot * 0.9, bottom + 0.0003, 0.6, -0.8],
-  ], S.fineSides, bottom, shape);
+  ], sides, bottom, shape);
   // The foot is closed, and looks down.
   shape.normal[shape.normal.length - 2] = -1;
   return shapeGeometry(shape);
@@ -1198,7 +1199,9 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const fine = ask.fine === true;
   const count = strand.count;
   // The look word `finebulb`, a trial: the bulbs near the lens take the fine shapes and the others keep these.
-  const picking = lookOn('finebulb') && !fine;
+  // The look word `microglass`, a trial: the bulbs near the lens are drawn as glass lamps (microglass.ts), whether the others are plain or fine.
+  const glassy = lookOn('microglass');
+  const picking = glassy || (lookOn('finebulb') && !fine);
   const pickData = picking ? new Float32Array(PICK_PLACES * Math.max(1, count) * 4) : null;
   const pickTexture = pickData ? new THREE.DataTexture(pickData, PICK_PLACES, Math.max(1, count), THREE.RGBAFormat, THREE.FloatType) : null;
   if (pickTexture) pickTexture.needsUpdate = true;
@@ -1298,7 +1301,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
 
   const socket = socketGeometry(fine);
   // Under the word the flat top of a fine socket takes its glass's light by the glass's share of the picture.
-  const ringed = lookOn('finebulb');
+  const ringed = lookOn('finebulb') || lookOn('microglass');
   const ringDefines: Record<string, number> = ringed ? { RING_SHARE: 1 } : {};
   // Under the second drawing of `spark` the ring's strength is that drawing's own.
   const secondRing = lookOn('spark') && lookSettings.lights.sparkTrial.variant === 2;
@@ -1412,18 +1415,36 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   if (picking && pickData && pickTexture) {
     const picked = new Uint32Array(Math.max(1, count));
     const scratch = new Float32Array(pickData.length);
-    const fineGlass = glassGeometry(true);
-    const fineSocket = socketGeometry(true);
-    // The fine glass reads the same place in the crown as the plain one (the second drawing of `spark`).
-    const outs = glass.getAttribute('aOut');
-    if (outs) fineGlass.setAttribute('aOut', outs);
-    const fineGlassMaterial = new THREE.ShaderMaterial({ ...(pointed ? { defines: farDefines } : {}), uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? SOFT_GLASS_MARKS : {}) });
-    const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
-    const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
-    const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));
-    nearGlass.name = 'bulbs near';
-    nearSockets.name = 'bulb sockets near';
-    for (const part of [nearGlass, nearSockets]) {
+    const nearParts: THREE.InstancedMesh[] = [];
+    if (glassy) {
+      // The glass as a lamp with a drawing of its own, in the fine socket turned as round as the glass.
+      const lampGeometry = microGlassGeometry();
+      const setOf = setTexture(set, count);
+      const lampMaterial = new THREE.ShaderMaterial({ uniforms: { ...microGlassUniforms(setOf), tPick: { value: pickTexture } }, vertexShader: pickedVertex(MICRO_GLASS_VERTEX), fragmentShader: MICRO_GLASS_FRAGMENT });
+      const lamps = new THREE.InstancedMesh(lampGeometry, lampMaterial, Math.max(1, count));
+      lamps.name = 'bulbs near (glass lamps)';
+      const roundSocket = socketGeometry(true, lookSettings.lights.microGlassTrial.sides);
+      const roundSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
+      const roundSockets = new THREE.InstancedMesh(roundSocket, roundSocketMaterial, Math.max(1, count));
+      roundSockets.name = 'bulb sockets near';
+      nearParts.push(lamps, roundSockets);
+      near.push(lampGeometry, lampMaterial, setOf, lamps, roundSocket, roundSocketMaterial, roundSockets);
+    } else {
+      const fineGlass = glassGeometry(true);
+      const fineSocket = socketGeometry(true);
+      // The fine glass reads the same place in the crown as the plain one (the second drawing of `spark`).
+      const outs = glass.getAttribute('aOut');
+      if (outs) fineGlass.setAttribute('aOut', outs);
+      const fineGlassMaterial = new THREE.ShaderMaterial({ ...(pointed ? { defines: farDefines } : {}), uniforms: glassMaterial.uniforms, vertexShader: pickedVertex(glassVertex), fragmentShader: glassFragment, ...(based ? SOFT_GLASS_MARKS : {}) });
+      const fineSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
+      const nearGlass = new THREE.InstancedMesh(fineGlass, fineGlassMaterial, Math.max(1, count));
+      const nearSockets = new THREE.InstancedMesh(fineSocket, fineSocketMaterial, Math.max(1, count));
+      nearGlass.name = 'bulbs near';
+      nearSockets.name = 'bulb sockets near';
+      nearParts.push(nearGlass, nearSockets);
+      near.push(fineGlass, fineSocket, fineGlassMaterial, fineSocketMaterial, nearGlass, nearSockets);
+    }
+    for (const part of nearParts) {
       part.count = 0;
       part.userData = { part: 'bulbs', bulb };
       part.frustumCulled = false;
@@ -1441,11 +1462,10 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       // At the level whose places read no bulb of their own (Low) no bulb is picked.
       const n = pool.reads > 0 ? pickBulbs(places, count, drawn, mesh.matrixWorld.elements, camera.matrixWorldInverse.elements, camera.projectionMatrix.elements, picked) : 0;
       if (writePick(pickData, picked, n, count, places, mesh.instanceColor ? (mesh.instanceColor.array as ArrayLike<number>) : null, scratch)) pickTexture.needsUpdate = true;
-      nearGlass.count = n;
-      nearSockets.count = n;
+      for (const part of nearParts) part.count = n;
     };
-    for (const part of [mesh, sockets, nearGlass, nearSockets]) part.onBeforeRender = before;
-    near.push(fineGlass, fineSocket, fineGlassMaterial, fineSocketMaterial, nearGlass, nearSockets, pickTexture);
+    for (const part of [mesh, sockets, ...nearParts]) part.onBeforeRender = before;
+    near.push(pickTexture);
   }
   if (lamped) {
     // The lamp at the level whose places read no lamp of their own (Low): the warm pool does not reach that
