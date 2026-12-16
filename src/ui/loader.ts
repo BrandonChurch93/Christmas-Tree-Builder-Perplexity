@@ -79,13 +79,15 @@ export function roomCount(detail: unknown): { done: number; of: number } | null 
 
 /**
  * Where the value may go with these steps done: the mark reached, and from it toward the next mark by the share the
- * next step has told of itself (0 where it told none). A count of things done, never a clock.
+ * next step has told of itself (0 where it told none). A count of things done, never a clock. A whole count stands
+ * one under the next mark (decision (827), 1): the mark itself, and the line that goes with it, are the step's own
+ * to give when it is done, so the line never runs ahead of its step.
  */
 export function goalOf(done: ReadonlySet<LoadStep>, shares: ReadonlyMap<LoadStep, number>): number {
   const mark = reachedMark(done);
   const next = LOAD_STEPS.find((step) => !done.has(step));
   if (next === undefined) return mark;
-  return mark + (LOAD_MARKS[next] - mark) * (shares.get(next) ?? 0);
+  return mark + (LOAD_MARKS[next] - 1 - mark) * (shares.get(next) ?? 0);
 }
 
 /**
@@ -118,7 +120,8 @@ export interface LoaderRun {
   fail(step: LoadStep): void;
   /**
    * A step tells how much of itself is done: `done` things of `of`. Once the step before it is done the value
-   * travels from the mark reached toward this step's mark by that share. It never goes back, and a step that told
+   * travels from the mark reached toward this step's mark by that share, and stands one under it at the whole
+   * count. It never goes back, and a step that told
    * nothing stands on the mark reached, as before.
    */
   share(step: LoadStep, done: number, of: number): void;

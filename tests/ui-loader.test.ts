@@ -321,7 +321,9 @@ describe("the room's count inside the longest step", () => {
     const upTo = (n: number): Set<LoadStep> => new Set(ORDER.slice(0, n));
     const told = new Map<LoadStep, number>([['light', 3 / 7]]);
     expect(goalOf(upTo(3), new Map())).toBe(74);
-    expect(goalOf(upTo(3), told)).toBeCloseTo(74 + (18 * 3) / 7, 9);
+    expect(goalOf(upTo(3), told)).toBeCloseTo(74 + (17 * 3) / 7, 9);
+    // A whole count stands one under the next mark: the mark is the step's own to give.
+    expect(goalOf(upTo(3), new Map<LoadStep, number>([['light', 1]]))).toBe(91);
     // The step before is not done: the light's share waits, the value stands on the mark reached.
     expect(goalOf(upTo(2), told)).toBe(48);
     expect(goalOf(upTo(4), told)).toBe(92);
@@ -351,7 +353,7 @@ describe('the preloader with a room that tells its count', () => {
     while (hand.tick());
     return { hand, page, run, send: roomSender(run) };
   };
-  it('turns one long stand at 74 into seven short ones, each a true count, and waits on no clock between', () => {
+  it('turns one long stand at 74 into seven short ones, each a true count, waits on no clock between, and stands one under the mark at the whole count', () => {
     const { hand, page, run, send } = upTo74();
     expect(page.drawn().number).toBe(74);
     send({ done: 0, of: 7 });
@@ -361,19 +363,24 @@ describe('the preloader with a room that tells its count', () => {
     for (let done = 1; done <= 7; done++) {
       send({ done, of: 7 });
       while (hand.tick());
-      expect(run.value()).toBeCloseTo(74 + (18 * done) / 7, 9);
+      expect(run.value()).toBeCloseTo(74 + (17 * done) / 7, 9);
       expect(run.goal()).toBe(run.value());
       // Nothing waits once the count is shown: the value moves again only at the next event.
       expect(hand.row.length).toBe(0);
-      if (done < 7) expect(page.drawn().line).toBe(loaderStage(74));
+      // The line stays with the step that runs, at the whole count too.
+      expect(page.drawn().line).toBe(loaderStage(74));
       seen.push(page.drawn().number);
     }
-    expect(seen).toEqual([76, 79, 81, 84, 86, 89, 92]);
-    // The files are in; the step itself is told done by the page, and the value is there already.
+    expect(seen).toEqual([76, 78, 81, 83, 86, 88, 91]);
+    // The files are in, yet the light has not come: the value waits one under the mark, on the line of its step.
     expect(run.mark()).toBe(74);
+    expect(run.value()).toBe(91);
     run.reach('light');
+    while (hand.tick());
     expect(run.mark()).toBe(92);
     expect(run.value()).toBe(92);
+    expect(page.drawn().line).toBe(loaderStage(92));
+    expect(page.drawn().line).not.toBe(loaderStage(74));
   });
   it('stands exactly on its marks where no event comes', () => {
     const { hand, run } = upTo74();
@@ -397,10 +404,10 @@ describe('the preloader with a room that tells its count', () => {
     expect(page.drawn().number).toBe(48);
     run.reach('faces');
     while (hand.tick());
-    expect(page.drawn().number).toBe(84);
+    expect(page.drawn().number).toBe(83);
     for (const less of [{ done: 3, of: 7 }, { done: 1.5, of: 7 }, { done: 9, of: 7 }, { done: 5, of: 0 }, null]) send(less);
     expect(hand.row.length).toBe(0);
-    expect(page.drawn().number).toBe(84);
+    expect(page.drawn().number).toBe(83);
   });
   it('stays where it stood when the light fails, and gives no 100 after', () => {
     const { hand, page, run, send } = upTo74();
@@ -411,7 +418,7 @@ describe('the preloader with a room that tells its count', () => {
     run.reach('frames');
     while (hand.tick());
     expect(run.goal()).toBe(74);
-    expect(page.drawn().number).toBe(84);
+    expect(page.drawn().number).toBe(83);
     expect(page.drawn().star).toBe(false);
     expect(run.failed()).toBe('light');
   });
@@ -419,7 +426,7 @@ describe('the preloader with a room that tells its count', () => {
     const calm = upTo74(true);
     calm.send({ done: 2, of: 4 });
     expect(calm.hand.row.length).toBe(0);
-    expect(calm.run.value()).toBe(83);
+    expect(calm.run.value()).toBe(82.5);
     const held = upTo74();
     held.run.hold(40);
     held.send({ done: 3, of: 4 });
