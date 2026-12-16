@@ -43,16 +43,16 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 ## S01 · Needles, first light
 
 - Bars 1.1 to 3.1, frames 0 to 120 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: T1c, M1.
-- Way in: Fade in from black, out of focus.
+- Way in: Fade in from black over 0.8 s, in focus.
 - Lens: 100 mm at f/2.8 (11.6 degrees tall, lens opening 35.7 mm).
 - Move: Slider. Travels about 6 cm along the twig from stem to tip, left to right, easing in and out, about 45 cm from the needles.
 - Framing: One whole spray of the twig crosses the lower two thirds on a slight rising diagonal; no sharp needle is broader than a 60th of the frame's width. The fire sits upper left as soft discs. The sharp needle cluster stays at least 8 percent of the frame width from every edge.
 - Focus: On the spray from the first frame to the last. The depth behind it falls off.
-- Shows: Bare Fraser fir needles, the fire as soft blobs behind.
-- Light: Firelight glows in from the left, dust drifts in the air, one band of warm light crosses the needles.
+- Shows: The prologue, a glimpse ahead: one spray of Fraser fir needles lit by the warm bulbs of its own strand, two or three of them in the frame. The story starts bare at S02, on a hard cut.
+- Light: The strand, Warm White and steady, lights the needles. Dust drifts in the air, one band of warm light crosses the needles.
 - Cues:
   - 1.1 (soft): Picture and music fade in together
-  - 2.1 (soft): Needles reach full focus as a band of firelight crosses them
+  - 2.1 (soft): A band of firelight crosses the lit needles
 
 ## S02 · The bare tree
 
@@ -96,7 +96,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Cues:
   - 7.1 (kick): Warm White on Steady: the strand as it was lit, flaring on
   - 7.2 (any): Multicolor on Twinkle: many colours, sparkling
-  - 7.3 (kick): Candy Cane on Chase: red and white, running, twice as fast
+  - 7.3 (kick): Candy Cane on Chase: red and white, the band crossing the bulbs half as fast, from 0.47 of the strand
   - 7.4 (any): Frost on Fade: ice blue and white, breathing
 
 ## S05 · Light colours

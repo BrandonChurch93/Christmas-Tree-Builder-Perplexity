@@ -201,6 +201,8 @@ export const SHOW_ORBIT = { half: 12.5, away: 2.5, up: 1.2, aim: 0.5 } as const;
 export const SHOW_ORNAMENT_AWAY = 0.6;
 /** How far the lens of S01 stands from the twig where the cut names no distance, in metres. */
 export const S01_AWAY = 0.45;
+/** How far under the twig's own place the frame of S01 stands, in metres: a third of its height at 0.45 m. */
+export const S01_DOWN = 0.03;
 export const SHOW_LOW = { from: -30, to: -10 } as const;
 export const SHOW_HOME_IN = 0.05;
 
@@ -289,7 +291,9 @@ function openCamera(timeline: Timeline, shot: TimedShot, local: number, s: FilmS
       // The frame is narrower than the travel, so the lens turns toward the cluster as it slides: the aim follows a
       // quarter of the way and the cluster drifts across the frame without leaving it.
       const slide = lerp(-0.03, 0.03, smooth(u));
-      const cam = macro(s.twig, away, slide, -slide * SLIDER_HOLD);
+      // The frame stands S01_DOWN under the twig's own place: off a bulb that hides behind the needles above and
+      // lights one fan of them flat (the lead's decision (814) of Dec 16, point 3), on the bulb below it.
+      const cam = macro([s.twig[0], s.twig[1] - S01_DOWN, s.twig[2]], away, slide, -slide * SLIDER_HOLD);
       return cam;
     }
     case 'S02': {

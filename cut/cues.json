@@ -14,7 +14,7 @@
     },
     {
      "at": "2.1",
-     "do": "Needles reach full focus as a band of firelight crosses them",
+     "do": "A band of firelight crosses the lit needles",
      "expect": "soft"
     }
    ]
@@ -72,7 +72,7 @@
     },
     {
      "at": "7.3",
-     "do": "Candy Cane on Chase: red and white, running, twice as fast",
+     "do": "Candy Cane on Chase: red and white, the band crossing the bulbs half as fast, from 0.47 of the strand",
      "expect": "kick"
     },
     {

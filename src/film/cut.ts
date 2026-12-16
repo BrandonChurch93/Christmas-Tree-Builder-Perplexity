@@ -124,8 +124,10 @@ export const LIGHT_SHOW_SHOTS: readonly string[] = ['S13', 'S14', 'S15', 'S16', 
 /**
  * The shots of the draft whose name and cues the release has changed, on the draft's own beats: S04, which showed
  * four bulb styles and shows the one bulb of the release, Micro, in four states (the lead's decision (790), point 6).
+ * S01, the prologue, whose spray is lit by its own strand and sharp from its first frame (decisions (800), point 4,
+ * and (814), point 2).
  */
-export const RELEASE_CUES: readonly string[] = ['S04'];
+export const RELEASE_CUES: readonly string[] = ['S01', 'S04'];
 
 /** The words a cue may expect of the music (the cue sheet's own list). */
 export const EXPECT_WORDS = ['kick', 'snare', 'low', 'soft', 'hat', 'any', 'quiet', 'pickup', 'none'];

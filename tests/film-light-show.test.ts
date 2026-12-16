@@ -11,6 +11,8 @@ import { SHOT_STEPS } from '../src/film/interfaceCues';
 import { SHOW, filmLookAt, showCue } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 import { createFilmDriver, strandDesign } from '../src/scenes/filmDriver';
+import { strandBulbs, strandOf } from '../src/scenes/trees';
+import { BULB_FLOATS } from '../src/world/lights/strand';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
@@ -55,9 +57,10 @@ describe('the light show in the cut', () => {
   });
 
   it('reads a cue\'s words: the colour, the six digits of a custom one, the motion and the pace', () => {
-    expect(showCue('Custom #ff2d9a on Chase: a band', cat)).toEqual({ colour: 'custom', custom: '#FF2D9A', motion: 'chase', pace: 1 });
-    expect(showCue('Multicolor on Chase, twice as fast: up', cat)).toEqual({ colour: 'multi', custom: null, motion: 'chase', pace: 2 });
-    expect(showCue('Nothing of the catalogue', cat)).toEqual({ colour: null, custom: null, motion: null, pace: 1 });
+    expect(showCue('Custom #ff2d9a on Chase: a band', cat)).toEqual({ colour: 'custom', custom: '#FF2D9A', motion: 'chase', pace: 1, from: 0 });
+    expect(showCue('Multicolor on Chase, twice as fast: up', cat)).toEqual({ colour: 'multi', custom: null, motion: 'chase', pace: 2, from: 0 });
+    expect(showCue('Candy Cane on Chase, half as fast, from 0.47 of the strand', cat)).toEqual({ colour: 'candy', custom: null, motion: 'chase', pace: 0.5, from: 0.47 });
+    expect(showCue('Nothing of the catalogue', cat)).toEqual({ colour: null, custom: null, motion: null, pace: 1, from: 0 });
   });
 });
 
@@ -142,6 +145,31 @@ describe('the strand in four states (S04)', () => {
     });
     // No frame of the film names another bulb than the design's own.
     for (let f = 0; f < tl.frames; f += 1) expect(lookAt(f).bulb, `frame ${f}`).toBeNull();
+  });
+
+  it('lets the band of the Chase cross its bulb inside the beat, the bulb lit in at least half of its frames', () => {
+    // The band of the release's Chase is at a half or more of its light within 0.083 of the strand of its middle
+    // (lookSettings.lights.motionTrial.chase.wide 0.1: exp(-(d / 0.1)^2) >= 0.5), and one run takes SHOW.chaseClock.
+    const cue = s04.cues[2]!;
+    const said = showCue(cue.do, cat);
+    expect([said.motion, said.pace, said.from]).toEqual(['chase', 0.5, 0.47]);
+    const driver = createFilmDriver(config, tl);
+    const d = driver(cue.frame / fps).design;
+    const strand = strandOf(d.species, d.heightFt, strandBulbs(d), config.seed);
+    const subject = driver(cue.frame / fps).subject!;
+    let along = -1;
+    let best = Infinity;
+    for (let i = 0; i < strand.count; i += 1) {
+      const gap = Math.hypot(strand.bulbs[i * BULB_FLOATS]! - subject[0], strand.bulbs[i * BULB_FLOATS + 1]! - subject[1], strand.bulbs[i * BULB_FLOATS + 2]! - subject[2]);
+      if (gap < best) { best = gap; along = strand.bulbs[i * BULB_FLOATS + 3]!; }
+    }
+    expect(best).toBeLessThan(1e-6);
+    const heads: number[] = [];
+    for (let f = cue.frame; f < s04.cues[3]!.frame; f += 1) heads.push(lookAt(f).lightClock! / SHOW.chaseClock);
+    expect(heads[0]).toBeCloseTo(0.47, 9);
+    expect(heads[0]!).toBeLessThan(along);
+    expect(heads[heads.length - 1]!).toBeGreaterThan(along);
+    expect(heads.filter((h) => Math.abs(h - along) < 0.083).length).toBeGreaterThanOrEqual(heads.length / 2);
   });
 
   it('stands as far off as the cut says, the nearest bulb no taller than a fifth of the frame', () => {

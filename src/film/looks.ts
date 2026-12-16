@@ -992,16 +992,18 @@ export interface ShowCue {
   custom: string | null;
   /** The motion, by catalogue id; null is the theme's own. */
   motion: string | null;
-  /** How many times the motion's own pace it runs at: 2 where the cue says twice or double, 1 else. */
+  /** How many times the motion's own pace it runs at: 2 where the cue says twice or double, a half where it says half as fast, 1 else. */
   pace: number;
+  /** Where on the strand the Chase's band stands on the cue's own frame, a share of the strand from its foot: the number before "of the strand", 0 else. */
+  from: number;
 }
 
 /** The strand as the show finds it and leaves it: the theme's own colour, steady. */
-const SHOW_HOME: ShowCue = { colour: null, custom: null, motion: null, pace: 1 };
+const SHOW_HOME: ShowCue = { colour: null, custom: null, motion: null, pace: 1, from: 0 };
 
 /**
  * A cue of the light show, read: the light colour and the motion its words name in the catalogue's own names
- * (namedIn), the six digits after a # for the custom set, and the pace.
+ * (namedIn), the six digits after a # for the custom set, the pace, and where the Chase's band starts.
  */
 export function showCue(words: string, cat: Pick<Catalogue, 'lightColours' | 'lightMotions'>): ShowCue {
   const colour = namedIn(words, cat.lightColours)?.id ?? null;
@@ -1010,7 +1012,8 @@ export function showCue(words: string, cat: Pick<Catalogue, 'lightColours' | 'li
     colour,
     custom: colour === 'custom' && digits ? `#${digits[1]!.toUpperCase()}` : null,
     motion: namedIn(words, cat.lightMotions)?.id ?? null,
-    pace: /\b(twice|double)\b/i.test(words) ? 2 : 1,
+    pace: /\b(twice|double)\b/i.test(words) ? 2 : /\bhalf as fast\b/i.test(words) ? 0.5 : 1,
+    from: Number(/\bfrom (0?\.\d+) of the strand\b/i.exec(words)?.[1] ?? 0),
   };
 }
 
@@ -1566,9 +1569,9 @@ export function shotLook(timeline: Timeline, shot: TimedShot, local: number, con
   // In the light show each motion runs from its own cue at the pace the cue sheet gives it by the beats of the grid
   // (SHOW): Chase one run of the strand, Fade one breath, from its brightest, and Twinkle the film's seconds quickened.
   if ((LIGHT_SHOW_SHOTS.includes(shot.code) || shot.code === 'S04') && cue) {
-    const pace = showCue(cue.do, cat).pace;
+    const { pace, from } = showCue(cue.do, cat);
     look.lightClock =
-      look.motion === 'chase' ? (SHOW.chaseClock * pace * age) / (SHOW.chaseBeats * beat)
+      look.motion === 'chase' ? SHOW.chaseClock * (from + (pace * age) / (SHOW.chaseBeats * beat))
       : look.motion === 'fade' ? (SHOW.fadeClock * pace * age) / (SHOW.fadeBeats * beat)
       : look.motion === 'twinkle' ? SHOW.twinkle * pace * filmNow
       : filmNow;

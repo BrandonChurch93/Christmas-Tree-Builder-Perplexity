@@ -93,15 +93,15 @@
    "start": "1.1",
    "end": "3.1",
    "room": "Fireside Living Room",
-   "camera": "Macro. Slides along one twig from stem to tip, drifting out of blur into sharp focus.",
-   "transition": "Fade in from black, out of focus",
+   "camera": "Macro. Slides along one twig from stem to tip, sharp on the spray from the first frame.",
+   "transition": "Fade in from black over 0.8 s, in focus",
    "look": [
     "T1c",
     "M1"
    ],
-   "shows": "Bare Fraser fir needles, the fire as soft blobs behind.",
+   "shows": "The prologue, a glimpse ahead: one spray of Fraser fir needles lit by the warm bulbs of its own strand, two or three of them in the frame. The story starts bare at S02, on a hard cut.",
    "ui": "",
-   "light": "Firelight glows in from the left, dust drifts in the air, one band of warm light crosses the needles.",
+   "light": "The strand, Warm White and steady, lights the needles. Dust drifts in the air, one band of warm light crosses the needles.",
    "cues": [
     {
      "at": "1.1",
@@ -111,7 +111,7 @@
     },
     {
      "at": "2.1",
-     "do": "Needles reach full focus as a band of firelight crosses them",
+     "do": "A band of firelight crosses the lit needles",
      "expect": "soft",
      "t": 2.0
     }
@@ -255,7 +255,7 @@
     },
     {
      "at": "7.3",
-     "do": "Candy Cane on Chase: red and white, running, twice as fast",
+     "do": "Candy Cane on Chase: red and white, the band crossing the bulbs half as fast, from 0.47 of the strand",
      "expect": "kick",
      "t": 13.0
     },
