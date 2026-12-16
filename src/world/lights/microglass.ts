@@ -18,14 +18,15 @@ export function microGlassGeometry(): THREE.BufferGeometry {
   const shoulder = -half + G.length * N.shoulder;
   const [pointRadius, pointLength] = N.point;
   const domeTop = half - pointLength;
-  const line: THREE.Vector2[] = [new THREE.Vector2(r * 0.9, -half), new THREE.Vector2(r, -half + 0.0008), new THREE.Vector2(r, (-half + shoulder) / 2), new THREE.Vector2(r, shoulder)];
+  const line: THREE.Vector2[] = [new THREE.Vector2(r * 0.9, -half), new THREE.Vector2(r, -half + 0.0008), new THREE.Vector2(r, shoulder)];
   // An oval from the shoulder in to the point's foot.
-  const steps = 10;
+  const steps = 8;
   for (let j = 1; j <= steps; j += 1) {
     const f = j / steps;
     line.push(new THREE.Vector2(pointRadius + (r - pointRadius) * Math.sqrt(Math.max(0, 1 - f * f)), shoulder + (domeTop - shoulder) * f));
   }
-  line.push(new THREE.Vector2(pointRadius * 0.8, domeTop + pointLength * 0.35), new THREE.Vector2(pointRadius * 0.45, domeTop + pointLength * 0.75), new THREE.Vector2(0, half));
+  // The sealed point, where one is asked: without it the dome closes round on the glass's own line.
+  if (pointLength > 0) line.push(new THREE.Vector2(pointRadius * 0.8, domeTop + pointLength * 0.35), new THREE.Vector2(pointRadius * 0.45, domeTop + pointLength * 0.75), new THREE.Vector2(0, half));
   return new THREE.LatheGeometry(line, N.sides);
 }
 
@@ -59,6 +60,7 @@ uniform float uBright; // what the strand multiplies a bulb's colour by
 uniform vec4 uForm; // the glass's half width, the core's half length, how wide the glow and the white are (of the half width)
 uniform vec4 uLit; // the wall, the glow, the white, how much darker the rim
 uniform float uDeep; // how much deeper the wall's colour is than the light's
+uniform float uClear; // how clear the glass is: how far the glow pales toward the core, and how grey the dark glass is
 uniform vec4 uOff; // the dark glass's body, its rim, its glint, how much of the glint a lit glass keeps
 varying vec3 vNormal;
 varying vec3 vView;
@@ -91,8 +93,9 @@ void main() {
   float edge = pow(1.0 - facing, 2.0);
   // The wall holds the colour deeper than the light itself is: glass that is coloured, not a white glass lit.
   vec3 deep = hue * mix(vec3(1.0), hue, uDeep);
-  vec3 burning = deep * level * uLit.x * (1.0 - uLit.w * edge) + hue * level * uLit.y * glow + mix(hue, vec3(1.0, 0.97, 0.9), 0.8) * level * uLit.z * white;
-  vec3 dark = hue * (uOff.x + uOff.y * edge) + vec3(uOff.z) * glint * mix(1.0, uOff.w, clamp(level, 0.0, 1.0));
+  // Through clear glass the light about the core is pale, and the colour comes back toward the wall.
+  vec3 burning = deep * level * uLit.x * (1.0 - uLit.w * edge) + mix(hue, vec3(1.0, 0.97, 0.9), uClear * glow) * level * uLit.y * glow + mix(hue, vec3(1.0, 0.97, 0.9), 0.8) * level * uLit.z * white;
+  vec3 dark = mix(hue, vec3(0.55), uClear) * (uOff.x + uOff.y * edge) + vec3(uOff.z) * glint * mix(1.0, uOff.w, clamp(level, 0.0, 1.0));
   gl_FragColor = vec4(dark * (1.0 - 0.7 * clamp(level, 0.0, 1.0)) + burning, 1.0);
 }
 `;
@@ -108,6 +111,7 @@ export function microGlassUniforms(set: THREE.DataTexture): Record<string, THREE
     uForm: { value: new THREE.Vector4(M.glass.radius, N.core[1] * (M.glass.length / 2), N.glow[1], N.white[1]) },
     uLit: { value: new THREE.Vector4(N.wall, N.glow[0], N.white[0], N.rim) },
     uDeep: { value: N.deep },
+    uClear: { value: N.clear },
     uOff: { value: new THREE.Vector4(N.unlit[0], N.unlit[1], N.glint[0], N.glint[1]) },
   };
 }

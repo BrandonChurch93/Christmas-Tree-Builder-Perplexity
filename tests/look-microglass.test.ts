@@ -1,4 +1,4 @@
-// The near Micro as a glass lamp (the look word `microglass`, a trial that is off: decision (799), point 5).
+// The near Micro as a glass lamp (the look word `microglass`: decisions (799), point 5, and (811), by approved L1).
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
@@ -67,7 +67,7 @@ describe('the near Micro as a glass lamp', () => {
     }
   });
 
-  it('the glass is round and slim with a pointed tip: many sides, no place wider than the glass, one point on its line at the tip', () => {
+  it('the glass is round and slim under a round dome with no point, as approved L1: many sides, no place wider than the glass, closed on its own line', () => {
     const geometry = microGlassGeometry();
     const at = geometry.getAttribute('position');
     expect(N.sides).toBeGreaterThanOrEqual(32);
@@ -85,6 +85,12 @@ describe('the near Micro as a glass lamp', () => {
     expect(widest).toBeCloseTo(G.radius, 6);
     expect(top).toBeCloseTo(G.length / 2, 6);
     expect(topWide).toBeLessThan(1e-7);
+    expect(N.point[1]).toBe(0);
+    // The dome is a half round: as high as the glass is wide at its shoulder, within a tenth.
+    expect((G.length * (1 - N.shoulder)) / G.radius).toBeGreaterThan(0.9);
+    expect((G.length * (1 - N.shoulder)) / G.radius).toBeLessThan(1.1);
+    // A lamp is light to draw: under 1,500 triangles with its socket's 680.
+    expect(geometry.index!.count / 3).toBeLessThanOrEqual(800);
     // Round to the eye a fifth of 1,080 rows high: the outline's sides stand less than a fifth of a pixel off a true round.
     const pixels = (0.2 * 1080 * G.radius) / (G.length + lookSettings.lights.micro.socket.length);
     expect(pixels * (1 - Math.cos(Math.PI / N.sides))).toBeLessThan(0.2);
@@ -92,7 +98,7 @@ describe('the near Micro as a glass lamp', () => {
     const ring = N.sides + 1;
     const rows = at.count / ring;
     let before = Infinity;
-    for (let r = 3; r < rows; r += 1) {
+    for (let r = 2; r < rows; r += 1) {
       const wide = Math.hypot(at.getX(r), at.getZ(r));
       expect(wide).toBeLessThanOrEqual(before + 1e-9);
       before = wide;
@@ -104,6 +110,12 @@ describe('the near Micro as a glass lamp', () => {
     // The core is measured from the line of sight to the core's own line inside the glass, not from the skin's facing.
     expect(MICRO_GLASS_FRAGMENT).toContain('length(cross(vCore + vAxis * along - at, ray))');
     expect(MICRO_GLASS_VERTEX).toContain('texelFetch(tSet, ivec2(gl_InstanceID, 0), 0)');
+    // The glass is clear: a small hot core, not a bar from foot to tip; its rim is brighter, not darker; the glow pales toward the core.
+    expect(N.core[1]).toBeLessThanOrEqual(0.1);
+    expect(N.rim).toBeLessThan(0);
+    expect(N.clear).toBeGreaterThan(0);
+    expect(N.clear).toBeLessThanOrEqual(1);
+    expect(MICRO_GLASS_FRAGMENT).toContain('uClear * glow');
     // The white is tighter than the glow and both stand inside the glass.
     expect(N.white[1]).toBeLessThan(N.glow[1]);
     expect(N.glow[1]).toBeLessThan(1);

@@ -759,29 +759,19 @@ export const lookSettings = {
       fade: { seconds: 2, least: 0.04 },
     },
     /**
-     * The near Micro as a glass lamp (the look word `microglass`, a trial, off, outside the word all: decision
-     * (799), point 5). The bulbs the pick finds near the lens (micro.pick) are drawn round, of `sides` sides: a
-     * glass capsule whose dome turns in from `shoulder` of its length to a sealed point (`point`: half its width,
-     * its length), in the fine socket turned as round. Burning: the glass holds the colour by `wall`, `deep`
-     * deeper than the light's own colour and darker toward its rim by `rim`; the core stands `core[0]` along the
-     * glass from its middle (-1 its foot, 1 its tip) and is `core[1]` of half the glass long; round it the colour
-     * glows by `glow[0]` over `glow[1]` of the glass's half width, and only in its middle it is white, by
-     * `white[0]` over `white[1]`. Dark: the set's colour by `unlit[0]`, and by `unlit[1]` more at the rim, with a
-     * glint of `glint[0]`, of which a burning glass keeps the share `glint[1]`.
+     * The near Micro as a glass lamp (the look word `microglass`: decisions (799), point 5, and (811), point 2,
+     * by approved L1). The bulbs the pick finds near the lens (micro.pick) are drawn round, of `sides` sides: a
+     * glass capsule whose dome turns in from `shoulder` of its length and closes round (`point`: a sealed point's
+     * half width and length; nought, none, as L1 has none), in the fine socket turned as round. Burning: the
+     * glass is clear, its wall holding little of the colour (`wall`, `deep` deeper than the light's own colour)
+     * and told by its rim, brighter there by `rim` (a number under nought; over nought the rim is darker); the
+     * core is a small hot place `core[0]` along the glass from its middle (-1 its foot, 1 its tip), `core[1]` of
+     * half the glass long; round it the colour glows by `glow[0]` over `glow[1]` of the glass's half width, and
+     * only in its middle it is white, by `white[0]` over `white[1]`; `clear` is how far that glow pales toward the
+     * core, as light seen through clear glass, and how grey the dark glass is (0 the set's colour alone). Dark: the set's colour by `unlit[0]`, and by
+     * `unlit[1]` more at the rim, with a glint of `glint[0]`, of which a burning glass keeps the share `glint[1]`.
      */
-    microGlassTrial: {
-      sides: 40,
-      shoulder: 0.62,
-      point: [0.0007, 0.0016] as [number, number],
-      wall: 0.3,
-      deep: 0.45,
-      rim: 0.5,
-      core: [-0.15, 0.24] as [number, number],
-      glow: [1.3, 0.62] as [number, number],
-      white: [4, 0.2] as [number, number],
-      unlit: [0.035, 0.12] as [number, number],
-      glint: [0.5, 0.15] as [number, number],
-    },
+    microGlassTrial: { sides: 40, shoulder: 0.77, point: [0, 0] as [number, number], wall: 0.16, deep: 0.2, clear: 0.6, rim: -1.6, core: [-0.4, 0.05] as [number, number], glow: [1.3, 0.85] as [number, number], white: [6, 0.2] as [number, number], unlit: [0.03, 0.14] as [number, number], glint: [0.6, 0.25] as [number, number] },
     /**
      * The real bulb of the larger kinds (the look word `realbulb`, a trial, off, outside the word all: decision
      * (785), point 4). Without the word a C9, a globe, a bubble, an icicle and a candle bulb are the stand-in's
