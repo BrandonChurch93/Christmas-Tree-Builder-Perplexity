@@ -12,6 +12,8 @@
 //         cool    as open with Cool White lamps; out: as open with the room's lights out; six: as open on the 6 ft fir
 //         between as open, half way in; near: as open, at the nearest view (a frame of about 107 s: one a sitting)
 //         hair    as open, the lens a hair nearer (0.004 of the way in): the next frame for what comes and goes
+//         breath  as open, the lens a quarter of a hair nearer (0.001): a next frame that moves under one dot;
+//                 low: as open at Low; lowbreath, mediumbreath, phonebreath: that level's or window's breath
 //   LOOK  the look words with a plus between them: all, all+lit
 //   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
 //
@@ -41,6 +43,13 @@ const VIEWS = {
   near: { window: [1440, 900], ratio: 2, level: 'high', design: {}, closer: 1 },
   // The room's greens one hair of the lens on (decision (667), point 5): the same picture but for what crawls.
   hair: { window: [1440, 900], ratio: 2, level: 'high', design: {}, closer: 0.004 },
+  // A finer next frame (decision (670), point 4): the hair shifts the mantel's greens 2 to 3 dots, which the rule of
+  // the points gone reads as the move itself. A breath is a quarter of it, under one dot there. And the other levels.
+  breath: { window: [1440, 900], ratio: 2, level: 'high', design: {}, closer: 0.001 },
+  low: { window: [1440, 900], ratio: 2, level: 'low', design: {} },
+  lowbreath: { window: [1440, 900], ratio: 2, level: 'low', design: {}, closer: 0.001 },
+  mediumbreath: { window: [1440, 900], ratio: 2, level: 'medium', design: {}, closer: 0.001 },
+  phonebreath: { window: [390, 844], ratio: 1.25, level: 'low', design: {}, closer: 0.001 },
 };
 const LIMIT = 225;
 const END = 236;
