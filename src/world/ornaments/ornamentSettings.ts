@@ -78,7 +78,9 @@ export function ballGleamOn(): boolean {
 // The glitter's pale colours have a word of their own (decision (367), point 6). A flake lays its warm hue on the
 // light it gives back only where the ball's colour is strong; as the colour pales the hue turns to the lacquer's
 // own, 1.2 times over white (`glitter.pale` and `glitter.own` below; ./balls.ts), so a silver ball is not a pewter
-// and an ice blue is not a grey green. No flake of a pale ball is drawn white (decision (465), point 3). The
+// and an ice blue is not a grey green. No flake of a pale ball is given a white hue (decision (465), point 3);
+// since decision (576) the bright light a flake gives back is itself drawn paler before that hue is laid on it
+// (`glitter.whiten` below), so a pale ball's sparkles stand white or in the lacquer's own pale colour. The
 // search the page reads its look from takes it off by -flakehue; the word is on without being named. A test or a
 // tool sets it by setFlakeHueLook; null hands the choice back. The word is read when the glass's drawing is made.
 let flakeHueAsked: boolean | null = null;
@@ -694,6 +696,41 @@ export const ornamentSettings = {
   glitter: {
     lacquer: { power: 0.6, gain: 0.9, hues: [{ of: '#C9A24B', hue: [1.32, 0.43, 0.105] as Rgb }] }, cells: 140, pixels: 1.6, doublings: 5, lean: 0.19, spark: 0.9, grain: 0.75,
     copy: 5, bulb: 0.04, glint: 1, loose: { share: 0.08, times: 3.5 }, gives: 0.7, white: 0.14, soft: 0.12, thin: { cells: 3, deep: 0.35 }, drift: { cells: 2.4, tilt: 0.7 }, rim: [0.93, 1], edge: [0.5, 0.8], faces: 0.7, hue: [1, 0.86, 0.74], pale: [0.4, 0.65] as readonly [number, number], own: 1.2, value: { of: '#B3121E', power: 0.5, dark: { power: 0.3, white: 0.25 } },
+    /**
+     * The glitter shows a bright light paler (fault 3 of the Release A line: the glitter's sparkles are orange where
+     * the approved's are white). A lit bulb in a flake comes back uncoloured so that the brightest stand as white
+     * points, but the bulb's own light is warm, and so were the points. With the word on, what a flake gives back
+     * is drawn to its own greatest part where it is bright, before the lacquer colours it: the law of mirror.pale
+     * and satin.pale, on the one finish that had none. sheen: the share drawn where the light is bright; from, to:
+     * the light (greatest part) between which the share comes in. on: the one word. It is on since decision
+     * (576), after four sittings: red, Silver, Ice Blue and Pearl, the room lit and its lamps out. With it false
+     * the glass's drawing text is the same to the letter as before the word was born.
+     */
+    whiten: { on: true as boolean, sheen: 0.9, from: 0.2, to: 0.6 },
+    /**
+     * The pale glitter's body (fault 6 of the Release A line: a visitor who asks for Silver is given a brown-grey
+     * ball, 33/.41/.50 for the 213/.05/.82 asked). A flake mirrors the room, and the room is warm; on a strong
+     * colour that is the ball's own warmth, on a pale one it is the whole of its colour. With the word on, the
+     * room's light in a pale ball's flakes, and the soft light on its lacquer, are drawn to their own greatest
+     * part at every brightness, by `share` times the ball's paleness (one less the `strong` of `pale` above): a
+     * Silver or a Pearl takes the whole share, an Ice Blue about half, a red none. It acts only while the pale
+     * glitter's own hue is on (-flakehue takes both off). on: the one word. It ships ON by the lead's decision
+     * (585), after four sittings: Silver, Pearl, Ice Blue and Blush with the room lit, the first view as it opens
+     * (where no pixel moves, for the balls dealt there are strong colours), and Silver and Ice Blue with the lamps
+     * out. With it false the glass's drawing text is the same to the letter as before the word was born.
+     */
+    body: { on: true as boolean, share: 0.7 },
+    /**
+     * The pale glitter's ground (a debt of the body's word: every pale glitter ball is dark for its name, value
+     * .50 to .53 where .82 to .95 is asked; a visitor who asks for Pearl is given a mid grey). Under its flakes a
+     * ball's lacquer gives back a share of the room's soft light (`soft` above); a pale lacquer gives back more
+     * of it than a strong one. With the word on that share is raised by `share` times the ball's paleness (one
+     * less the `strong` of `pale` above): a Silver or a Pearl takes the whole of it, an Ice Blue about half, a
+     * red none. The light is the lacquer's colour, so a Pearl, whose lacquer is the lighter, rises more than a
+     * Silver. It acts only while the pale glitter's own hue is on (-flakehue takes it off). on: the one word:
+     * false, the glass's drawing text is the same to the letter as before the word was born.
+     */
+    ground: { on: false as boolean, share: 0.5 },
   },
   /**
    * The lit bulbs in the glass (04-LOOK: every ball mirrors the bulbs near it). The picture every ball shares has
