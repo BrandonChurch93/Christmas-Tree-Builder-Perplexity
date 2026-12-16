@@ -1823,9 +1823,30 @@ export const lookSettings = {
      * `body` reads as thinStudy.body does and costs no triangle more than it: 1.9 times a needle's breadth and 1.3
      * times its length, where the study's 1.5 and 1.1 left the front thinner than the cards (wood showing 14.9
      * against the cards' 12.5 in 100 of the fir's middle; with this body 13.4).
-     * NOT HELD at the nearest view: there the page is 3,268,341 triangles, over High's bound (today 2,117,758).
+     * THE BOUND STANDS AT EVERY LENS (decision (730), point 3 (a)), by a rule of the count and no table of lenses.
+     * The other parts choose their near forms while a frame is drawn, so the fir learns the page's count from the
+     * frame before: `page`, the triangles of the frame's own draw (its first sample, the shadows in) with every
+     * needled shoot counted as a far card. The cap, for the tree's own shoots and for the added ones each, is
+     * (`bound` - `spare` - page) / the triangles a needled shoot costs more than a card / 2, in whole `step`s and
+     * `most` at most; it falls at once and rises only by two steps or more, so a count that wavers moves no shoot.
+     * `bound` is High's (config/showcase.json, levels.high.maxTriangles; a test holds the two alike); `spare`
+     * stands for the frame the count is late by and the spread of the twig's makes. Where no count stands for
+     * this lens (the first frame, or the lens has moved more than `fresh` of its distance from the tree's foot
+     * since the counted frame) the cap is `least`, which holds the bound at the nearest view. By the frames of
+     * Dec 16 at 3840 by 2160: first view page 693,454, the cap stands at 4300; nearest view page 2,087,263, the
+     * cap 1600 each and the page 2,536,863. In a picture that is not the frame's own (a mirror's) the fir is
+     * drawn as it rides.
      */
-    needlesFar: { rows: 1900, most: 4300, body: { density: 800, widen: 1.9, long: 1.3, lie: 10, foot: true } },
+    needlesFar: {
+      rows: 1900,
+      most: 4300,
+      body: { density: 800, widen: 1.9, long: 1.3, lie: 10, foot: true },
+      bound: 2600000,
+      spare: 40000,
+      step: 100,
+      least: 1600,
+      fresh: 0.05,
+    },
     /**
      * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each

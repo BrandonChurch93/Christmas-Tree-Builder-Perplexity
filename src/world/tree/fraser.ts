@@ -1297,13 +1297,40 @@ export interface ThinStudy {
   most: number;
   crown: number | null;
 }
-export function thinStudyOf(fir: boolean, detail: number, rows: number): ThinStudy | null {
+/**
+ * What the word `needlesfar` is told of the page's count (decision (730), point 3 (a)): `page`, the triangles of
+ * the frame before with every needled shoot counted as a far card, or null where no count stands for this lens;
+ * `extra`, the triangles a needled shoot costs more than a far card; `standing`, the cap of the frame before, or
+ * null where there was none.
+ */
+export interface FarCount {
+  page: number | null;
+  extra: number;
+  standing: number | null;
+}
+/**
+ * The cap of the word `needlesfar` by the page's count (lookSettings.fraser.needlesFar): how many of the tree's own
+ * shoots, and as many of the added ones, may be thin needles so that the page stays under High's bound. In whole
+ * steps, `most` at most, none under nothing. It falls at once; it rises only by two steps or more, or back to
+ * `most`. With no count it is `least`.
+ */
+export function needlesFarMost(count: FarCount): number {
+  const N = lookSettings.fraser.needlesFar;
+  if (count.page === null) return Math.min(N.most, N.least);
+  const room = (N.bound - N.spare - count.page) / Math.max(1, count.extra) / 2;
+  const cap = Math.max(0, Math.min(N.most, Math.floor(room / N.step) * N.step));
+  const stood = count.standing;
+  if (stood !== null && cap > stood && cap < N.most && cap < stood + 2 * N.step) return stood;
+  return cap;
+}
+/** `count`: what the word `needlesfar` is told of the page's count; left out by one that keeps no count (the cap is `most` then). */
+export function thinStudyOf(fir: boolean, detail: number, rows: number, count?: FarCount): ThinStudy | null {
   if (!fir || detail < 1) return null;
   const F = lookSettings.fraser;
   const S = F.thinStudy;
   if (lookOn('thinfront')) return rows >= S.rows ? { from: 0, most: S.most, crown: S.crown } : null;
   if (lookOn('thinall')) return { from: F.cardBelowPx, most: S.most, crown: null };
-  if (lookOn('needlesfar')) return rows >= F.needlesFar.rows ? { from: 0, most: F.needlesFar.most, crown: null } : null;
+  if (lookOn('needlesfar')) return rows >= F.needlesFar.rows ? { from: 0, most: count ? needlesFarMost(count) : F.needlesFar.most, crown: null } : null;
   return null;
 }
 
@@ -2201,6 +2228,44 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   let detail = 1;
   const twigletAsked = lookOn('twiglet');
   const bold = lookOn('bold') && lookOn('comb');
+  // The word `needlesfar` and the page's count (decision (730), point 3 (a); lookSettings.fraser.needlesFar). The
+  // other parts choose their near forms while a frame is drawn, so the count is the frame before's: when the
+  // frame's own draw of the scene has ended (the scene's onAfterRender, on the camera that carries the frame's
+  // mark, at the first sample, which carries the shadows) the renderer's triangles are read and what the needled
+  // shoots cost more than far cards is taken off. The next sort is told that page, or none where the lens has
+  // moved too far from where it was counted. The older study words keep no count.
+  const farCounts = crown && lookOn('needlesfar') && !lookOn('thinall') && !lookOn('thinfront');
+  const farExtra = perShootThin + perShootBody - perShoot[LEVEL_CARD];
+  let farPage: number | null = null;
+  const farPageAt = new THREE.Vector3();
+  // Where the lens stood at the frame's own draw, in the tree's own space: a mirror's draw after it moves `eye`.
+  const farEye = new THREE.Vector3();
+  let farStanding: number | null = null;
+  let farMore = 0;
+  let farDrew = false;
+  let study: ThinStudy | null = null;
+  const farCounted = (renderer: THREE.WebGLRenderer, camera: THREE.Camera): void => {
+    if (!farDrew || camera.userData.frameOwn !== true) return;
+    farDrew = false;
+    // A renderer that empties its count at each draw tells only that draw's: no count is kept from it.
+    if (sampleShare.value !== 0 || renderer.info.autoReset) return;
+    farPage = renderer.info.render.triangles - farMore;
+    farPageAt.copy(farEye);
+  };
+  let farHooked: THREE.Scene | null = null;
+  const farHook = (scene: THREE.Scene): void => {
+    farHooked = scene;
+    // One teller a scene, the newest tree's: a tree made again takes the place of the one before.
+    scene.userData.fraserFarCount = farCounted;
+    if (scene.userData.fraserFarHook === true) return;
+    scene.userData.fraserFarHook = true;
+    const after = scene.onAfterRender;
+    scene.onAfterRender = function (this: THREE.Object3D, ...told) {
+      after.apply(this, told);
+      const tell = this.userData.fraserFarCount as ((renderer: THREE.WebGLRenderer, camera: THREE.Camera) => void) | undefined;
+      if (tell) tell(told[0] as THREE.WebGLRenderer, told[2]);
+    };
+  };
   const sort = (renderer: THREE.WebGLRenderer, camera: THREE.Camera): void => {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
@@ -2216,14 +2281,27 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const everyNear = allNear || fraserShoots.value === 1;
     // The twigs of a tuft stand last and are a topper's: with none on the tree the lists are made without them.
     const shown = shared.uTopperFoot.value < NO_TOPPER ? count : grownCount;
-    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear},${allMake},${shown}`;
+    // The study is told before the lists are kept or made again: with the word `needlesfar` its cap goes by the
+    // page's count, so the cap is part of what the lists are kept by. In a picture that is not the frame's own (a
+    // mirror's) that word draws the fir as it rides. A frame of several samples is one cap: the first sample is
+    // told the count, and the samples after it keep the first's cap.
+    const own = camera.userData.frameOwn === true;
+    const first = sampleShare.value === 0;
+    let told: FarCount | undefined;
+    if (farCounts && own) {
+      const stale = !first || farPage === null || eye.distanceTo(farPageAt) > F.needlesFar.fresh * eye.length();
+      told = { page: stale ? null : farPage, extra: farExtra, standing: stale ? null : farStanding };
+    }
+    study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told);
+    if (told && study && !first && farStanding !== null) study.most = farStanding;
+    else if (told) farStanding = study ? study.most : null;
+    const now = `${clip.elements.join(',')},${px},${detail},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}`;
     if (now === key) return;
     key = now;
     levels.fill(LEVEL_NONE, shown);
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    const study = thinStudyOf(crown, detail, height);
     sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), study);
     // The study's body: a thin twig draws its needles more where the study stands, and is the twig as it rides elsewhere.
     for (const b of batches) {
@@ -2368,6 +2446,17 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       return;
     }
     sort(renderer as THREE.WebGLRenderer, camera);
+    if (farCounts && camera.userData.frameOwn === true) {
+      // What this frame's needled shoots cost more than far cards of their own make would: taken off the count.
+      farMore = 0;
+      for (let k = 0; k < batches.length; k += 1) {
+        const b = batches[k]!;
+        if (b.bodyFrom !== null) farMore += b.n * (b.triangles + (study ? b.body : 0) - cardBatch(k % models).triangles);
+      }
+      farEye.copy(eye);
+      farDrew = true;
+      if (farHooked !== scene) farHook(scene);
+    }
     for (const b of batches) {
       if (b.n === 0) continue;
       b.mesh.matrixWorld.copy(drawer.matrixWorld);

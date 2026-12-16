@@ -15,6 +15,10 @@
 // node tools/look-makes.mjs --topper 'Gold Star,Medium' --base 'Linen Skirt,4'
 //                                                 the tree's dressing, which the page frames the tree by (these two
 //                                                 are the classic design's and stand where none is named); --base none
+// node tools/look-makes.mjs --page 693454         the page's triangles at the view with every needled shoot counted a
+//                                                 far card (the frame before's count, read from a drawn frame): the
+//                                                 word needlesfar is told it, and its cap and the page it makes are
+//                                                 said. Without it the word's cap is its largest (no count is kept).
 // node tools/look-makes.mjs --json                the numbers as one JSON list
 //
 // The count is the page's own rule: sortTwigs of src/world/tree/fraser.ts with the page's own lens for the window
@@ -57,9 +61,14 @@ const [topperName, topperSize] = String(arg('topper', 'Gold Star,Medium')).split
 const baseAsked = String(arg('base', 'Linen Skirt,4'));
 const [baseName, baseGifts] = baseAsked.split(',');
 const asJson = process.argv.includes('--json');
+const pageAsked = arg('page', null) === null ? null : Number(arg('page'));
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
 if (!(width > 0 && height > 0 && ratioAsked > 0) || views.some((v) => !(closerOf(v) >= 0 && closerOf(v) <= 1)) || !['high', 'medium', 'low'].includes(level)) {
   console.error('look-makes: --window WIDTHxHEIGHT, --ratio R, --level high|medium|low, --view first|between|nearest or shares from 0 to 1');
+  process.exit(2);
+}
+if (pageAsked !== null && !(pageAsked >= 0)) {
+  console.error('look-makes: --page N, the triangles of the page with every needled shoot counted a far card');
   process.exit(2);
 }
 const seed = config.seed;
@@ -131,6 +140,9 @@ const report = await withModules(async (load) => {
   setWords(true);
   const per = perOf();
   setWords(false);
+  // What the word needlesfar is told of the page (--page): the drawer's own sum, a needled shoot's triangles more
+  // than a far card's, and no cap standing from a frame before.
+  const farCount = pageAsked === null ? undefined : { page: pageAsked, extra: per.thin + per.body - per.card, standing: null };
   // The mantel's greens, in the tree's own frame, as the living room lays them. At Low every one is a far card.
   const plan = P.roomPlan('living');
   const beam = plan.boxes.find((b) => b.name === 'mantel');
@@ -167,7 +179,7 @@ const report = await withModules(async (load) => {
         F.twiglet.caps = [1e9, 1e9, 1e9];
       }
       try {
-        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn, Z.thinFromPx(fir), Z.thinStudyOf(fir, detail, rows));
+        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn, Z.thinFromPx(fir), Z.thinStudyOf(fir, detail, rows, farCount));
       } finally {
         [F.fullMost, F.midMost, F.thinMost, F.twiglet.caps] = held;
       }
@@ -223,9 +235,11 @@ const report = await withModules(async (load) => {
       // The look word finecard: the fir's combed picture has so many larger sizes above its own.
       const up = W.cardFinerSizes();
       // Whether the study of real needles stands at this view, so a thin shoot carries the study's body.
-      const study = Z.thinStudyOf(true, detail, rows) !== null;
+      const told = Z.thinStudyOf(true, detail, rows, farCount);
+      const study = told !== null;
+      const most = told ? told.most : null;
       setWords(false);
-      return { up, study, firGot, greenGot, fir: read(twigs, count, firGot, firAsk), green: read(greens, greenCount, greenGot, greenAsk) };
+      return { up, study, most, firGot, greenGot, fir: read(twigs, count, firGot, firAsk), green: read(greens, greenCount, greenGot, greenAsk) };
     };
     const off = sitting(false);
     const now = extra.length > 0 ? sitting(true) : off;
@@ -264,6 +278,8 @@ const report = await withModules(async (load) => {
       // The fir's far shoot is combed where the word comb is on; the greens keep the kept picture (decision (293)).
       fir: { shoots: count, ...makes(now.fir, firAcross, now.study ? { ...per, thin: per.thin + per.body } : per, F.card.picture.along << now.up) },
       study: now.study,
+      // With --page: the cap the count gives the study, and the page with the needled shoots as they are drawn.
+      page: farCount && now.study ? { counted: farCount.page, extra: +farCount.extra.toFixed(1), most: now.most, triangles: Math.round(farCount.page + now.fir.by.thin.length * farCount.extra) } : undefined,
       greens: { shoots: greenCount, ...makes(now.green, F.card.picture.across, null) },
       without: extra.length > 0 ? { fir: makes(off.fir, firBase << off.up, per, F.card.picture.along << off.up), greens: makes(off.green, F.card.picture.across, null), firMoved: moved(off.firGot, now.firGot, count), greensMoved: moved(off.greenGot, now.greenGot, greenCount) } : undefined,
       steps: {
@@ -295,6 +311,7 @@ else {
     };
     console.log(`${r.window[0]}x${r.window[1]} at ratio ${r.ratio} (${r.rows} rows), ${r.level}, the ${r.view} view${r.words.length ? `, with ${r.words.join(',')}` : ''}: the lens ${r.lens.metres} m from the point it looks at, at ${r.lens.at.join(', ')}, ${r.lens.dotsAMetreAtOneMetre} dots a metre at one metre; a far shoot's dot passes 1 screen dot inside ${r.cardDotOver.one} m and 2 inside ${r.cardDotOver.two} m`);
     line('the fir', r.fir, r.without?.fir);
+    if (r.page) console.log(`    the page: counted ${r.page.counted} with needled shoots as cards; the cap ${r.page.most} of the tree's own and as many added; the page ${r.page.triangles} of the level's ${r.budget}`);
     line('the mantel greens', r.greens, r.without?.greens);
     if (r.without) {
       const told = (m) => (m.shoots === 0 ? 'none' : `${m.shoots} (${Object.entries(m).filter(([k]) => k !== 'shoots').map(([k, n]) => `${k} ${n}`).join('; ')})`);
