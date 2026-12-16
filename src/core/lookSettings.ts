@@ -1725,9 +1725,14 @@ export const lookSettings = {
      * THE SECOND DRAWING (the first read as square dots on the trunk, sitting 13 of 15 December): the bark's finer
      * grain runs along the limb, each cell `long` times as long as it is broad, and a stem's scars, those that
      * stand and the fainter ones, are soft rounds in their cells (dark out to `round` of a cell from its middle,
-     * gone at the cell's edge), each row of the fainter ones set half a cell off the next.
+     * gone at the cell's edge), each row of the fainter ones set half a cell off the next. A standing scar is
+     * rounded only where its own cell is `least` screen dots wide or more (whole from twice that): far off the
+     * square cannot be seen and the scar keeps its whole darkness. At 0.15 the rounded scars read too faint and
+     * the stems flatter than today's (private sitting, 16 December). By decision (667), point 4, one sitting at
+     * 0.3 and 0.4: at 0.3 the shadowed stems are still a shade fainter than today's, at 0.4 they read as today's
+     * with the scars rounded (the scars' share of a stem within a tenth of today's on the lit stems).
      */
-    fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.15 },
+    fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.4 },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */

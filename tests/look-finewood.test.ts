@@ -81,7 +81,7 @@ describe('the wood from near stands behind the word finewood', () => {
     expect(LOOK_KEPT).not.toContain('finewood');
     expect(LOOK_WITH_ALL).not.toContain('finewood');
     expect(lookOn('finewood')).toBe(false);
-    expect(W).toEqual({ times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.15 });
+    expect(W).toEqual({ times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.4 });
   });
 
   it('with the word off nothing is defined, on the fir, on a room\'s greens or on the limbs', () => {
@@ -109,7 +109,10 @@ describe('the wood from near stands behind the word finewood', () => {
     expect(behind(stem).join('\n')).toContain('float fineRound = 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(fineSkin) - 0.5));');
     expect(behind(stem).join('\n')).toContain('fineSkin.y += 0.5 * mod(floor(fineSkin.x), 2.0);');
     // The scars that stand are rounded in their own cells before the fainter ones are laid under them.
-    expect(behind(stem).join('\n')).toContain('scar *= 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(vec2(along * 120.0, vNeedle.x * 9.0)) - 0.5));');
+    expect(behind(stem).join('\n')).toContain('scar *= mix(1.0, 1.0 - smoothstep(float(FINE_WOOD_ROUND), 0.5, length(fract(scarSkin) - 0.5)), scarSeen);');
+    // Only where a standing scar's own cell is wide enough to be seen as a square: far off the scar is as it was.
+    expect(behind(stem).join('\n')).toContain('vec2 scarSkin = vec2(along * 120.0, vNeedle.x * 9.0);');
+    expect(behind(stem).join('\n')).toContain('float scarSeen = smoothstep(float(FINE_WOOD_LEAST), 2.0 * float(FINE_WOOD_LEAST), 1.0 / max(max(length(dFdx(scarSkin)), length(dFdy(scarSkin))), 1e-6));');
     expect(behind(stem).join('\n').indexOf('scar *= ')).toBeLessThan(behind(stem).join('\n').indexOf('scar = max(scar, '));
     expect(behind(stem).join('\n')).toContain('mod(floor(fineSkin.y), 9.0 * float(FINE_WOOD))');
     // How wide a cell is in the picture is read before the rows are set off: the setting off is a step, not a slope.
@@ -126,7 +129,7 @@ describe('the wood from near stands behind the word finewood', () => {
     const plain = fir().map((m) => m.fragment);
     const plainBark = bark().fragment;
     setLook('finewood', true);
-    const all = { FINE_WOOD: '4.0', FINE_WOOD_LEAST: '2.0', FINE_WOOD_SCAR: '0.500', FINE_WOOD_GRAIN: '0.350', FINE_WOOD_LONG: '6.0', FINE_WOOD_ROUND: '0.150' };
+    const all = { FINE_WOOD: '4.0', FINE_WOOD_LEAST: '2.0', FINE_WOOD_SCAR: '0.500', FINE_WOOD_GRAIN: '0.350', FINE_WOOD_LONG: '6.0', FINE_WOOD_ROUND: '0.400' };
     expect(fineWoodDefines()).toEqual(all);
     const on = fir();
     expect(on.length).toBeGreaterThan(1);
@@ -196,5 +199,7 @@ describe('the wood from near stands behind the word finewood', () => {
     // At the first view (the nearest shoot 4.29 m from the lens) no cell of either finer grid reaches `least`: nothing is drawn.
     expect(dots(4.29)).toBeLessThan(W.least / 2);
     expect((12.4 * 0.33) / 4.29 / W.times).toBeLessThan(W.least / 2);
+    // Nor is a standing scar rounded there: its own cell is under `least` at the first view, so the far stem is as it was.
+    expect((12.4 * 0.33) / 4.29).toBeLessThan(W.least);
   });
 });
