@@ -933,6 +933,19 @@ export const roomSettings = {
        * The same floor stands on the other baked pieces (the boards far from the fire, the back wall beside
        * the chimney) and is not touched here. */
       fireRound: 1,
+      /** The fill under the mantel's beam on the breast's front. The fill is made by rule and held no shade of
+       * the beam, which stands out before the front and hides from a stone under it the part of the room above
+       * the line to the beam's front edge. Of the fill an upright face takes from above the share the lamps'
+       * own two levels give (layers.lamps.up against layers.lamps.down, by green: 0.735), and of that share a
+       * stone so far under the beam keeps the sine of the angle the edge stands at over it: on the wall's own
+       * face 0.52 of the whole fill at 0.08 m under the beam and 0.80 at 0.23 m, and a stone's front, which
+       * stands nearer the edge, a little more. No level of its own: 1 is the rule whole, 0 leaves the
+       * fill as it stood. A constant of the stones' text (STONE_FILL_UNDER), no uniform. With the lamps out the
+       * fill is nothing. MEASURED at the hero lens, lit, the level against the breast's over the mantel, the
+       * approved | without | with: the row under the mantel 0.65 | 1.00 | 0.77; the head of the opening 0.96 |
+       * 1.03 | 0.97. The lamps' baked light holds the beam's shade by itself (the sheet: 0.006 right under the
+       * beam against 0.022 below). */
+      fillUnderBeam: 1,
       /** How much a face of the chimney's stones takes the lamps' light by its own turn to each lamp (0: by how
        * far it lies as the wall does, as before). */
       lampRake: 1,

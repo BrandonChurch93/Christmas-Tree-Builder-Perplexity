@@ -7,7 +7,7 @@ import { roomSettings } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
 
 // The head of the fire's opening (Decision (757) 4): the long stones over the mouth in the hue of the breast's own
-// family, the fire's bounced light on the chimney's stone as the sheet holds it.
+// family, the fire's bounced light on the chimney's stone as the sheet holds it, and the fill shaded under the beam.
 describe('the head of the fire\'s opening', () => {
   const plan = roomPlan('living');
   const set = roomSettings.living;
@@ -122,5 +122,37 @@ describe('the head of the fire\'s opening', () => {
     expect(0.2 * 0.85 + 0.15).toBeGreaterThan(0.25);
     // With the fire behind the face a stone takes it by how far it lies as the wall does.
     expect(rake(-0.4, -0.18, 0.8)).toBeCloseTo(0.55 + 0.45 * 0.8, 10);
+  });
+
+  it('shades the fill under the mantel\'s beam on the breast\'s front by the beam\'s own measure, by a constant and no uniform (baked.fillUnderBeam)', () => {
+    expect(set.baked.fillUnderBeam).toBe(1);
+    const lines = livingText.split('\n').filter((l) => l.includes('STONE_FILL_UNDER') && !l.trim().startsWith('//'));
+    expect(lines.length).toBe(2);
+    expect(livingText).toContain('float beamUnder = uBeam.x - 0.5 * uBeam.y - p.y;');
+    expect(livingText).toContain('if (piece == 5 && beamUnder > 0.0) {');
+    expect(livingText).toContain('float beamOut = max(uBeam.z + 0.5 * uBeam.w - p.z, 0.0);');
+    expect(livingText).toContain('float fromAbove = uUp.g / (uUp.g + uDown.g);');
+    expect(livingText).toContain('fill *= mix(1.0, 1.0 - fromAbove * (1.0 - beamUnder * inversesqrt(beamUnder * beamUnder + beamOut * beamOut)), STONE_FILL_UNDER);');
+    expect(livingText).toContain('STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4)');
+    expect(livingText).not.toMatch(/^uniform [a-z0-9]+ [^;\n]*STONE_FILL_UNDER/m);
+    // It is the fill alone that is shaded, once, before the stone's share of the lamps is taken.
+    expect([...livingText.matchAll(/fill \*= mix\(/g)].length).toBe(1);
+    expect(livingText.indexOf('fill *= mix(1.0, 1.0 - fromAbove')).toBeLessThan(livingText.indexOf('if (piece >= 5 && piece <= 7) { lampsTaken *= uStoneLamps; fill *= uStoneLamps; }'));
+    // The rule in numbers, on the wall's own face: the beam's overhang is the plan's, the share from above the lamps' two levels'.
+    const beam = plan.boxes.find((b) => b.name === 'mantel')!, breast = plan.boxes.find((b) => b.name === 'hearth')!;
+    const out = beam.at[2] + beam.size[2] / 2 - (breast.at[2] + breast.size[2] / 2);
+    expect(out).toBeCloseTo(0.22, 6);
+    const above = set.layers.lamps.up[1] / (set.layers.lamps.up[1] + set.layers.lamps.down[1]);
+    expect(above).toBeGreaterThan(0.7);
+    expect(above).toBeLessThan(0.77);
+    const keeps = (under: number): number => 1 - above * (1 - under / Math.sqrt(under * under + out * out));
+    expect(keeps(0.08)).toBeGreaterThan(0.5);
+    expect(keeps(0.08)).toBeLessThan(0.54);
+    expect(keeps(0.23)).toBeGreaterThan(0.78);
+    expect(keeps(0.23)).toBeLessThan(0.82);
+    // Right under the beam only what comes from below is left; far under it nearly the whole. It never lightens.
+    expect(keeps(1e-9)).toBeCloseTo(1 - above, 6);
+    expect(keeps(5)).toBeGreaterThan(0.999);
+    for (const u of [0.01, 0.05, 0.2, 0.6]) { expect(keeps(u)).toBeLessThan(1); expect(keeps(u * 1.5)).toBeGreaterThan(keeps(u)); }
   });
 });
