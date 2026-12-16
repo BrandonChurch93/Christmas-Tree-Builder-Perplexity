@@ -28,7 +28,7 @@
 //                                       look=all; every other is taken on stand-ins, only to prove the line, and is
 //                                       written apart and named so. Written to out/work/ui/tiles/ alone: this line
 //                                       puts no file into public/assets/tiles and no row into the list.
-//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --take <name> [--finish Glitter,Mercury] [--colour Forest,Navy] [--swatches | --designs] [--design Ribbed] [--witness] [--opaque Quilted,...] [--seconds 280]
+//   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --take <name> [--finish Glitter,Mercury] [--colour Forest,Navy] [--swatches | --designs] [--design Ribbed] [--in Pearl] [--witness] [--opaque Quilted,...] [--seconds 280]
 //                                       one sitting or more, after npm run build: takes the pictures of the real
 //                                       ornaments from the door for one ornament alone (kit/REQUESTS.md row 99;
 //                                       ?scene=study&study=one, src/world/ornaments/door.ts). The tool ASKS THE DOOR
@@ -39,6 +39,8 @@
 //                                       A design that is built but not in its show look's finish (Ribbed) is
 //                                       asked once for each finish it stands in (ornamentSettings.built): a row
 //                                       that names the finish. --design names the designs taken, the others left.
+//                                       --in names a colour of the catalogue the designs are drawn in, in place
+//                                       of their show look's (as --in Pearl, the colour the tints are told against).
 //                                       --finish takes by finish: the swatches of the finishes named and the designs
 //                                       whose show look is of one of them. --colour takes the swatches of the colours
 //                                       named alone (the designs are not held back by it: say --swatches). --witness takes the first swatch of each
@@ -70,6 +72,34 @@
 //                                       and every file of the first that it lacks is entered and named in the list's
 //                                       file as owed its second taking (a line `// owed: <file>` each), until an
 //                                       entry with both takings whole takes the lines away. --list tells the count.
+//   flock -w 900 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --tints
+//                                       THE TINT, some seconds with the browser and no build: the numbers a design's
+//                                       picture is turned to the brush's colour by (src/ui/tiles-list.ts, TINTS).
+//                                       Node reads no WebP, so a bare page gives the dots of every swatch of the
+//                                       list, twice, to the same bytes. For each finish that has a swatch in
+//                                       TINT_OVER and each other colour: the mean of the ball in that colour over
+//                                       the mean of the ball in TINT_OVER, a channel each, over the dots solid in
+//                                       both. Told beside: how far one multiply stands off the real swatch, in
+//                                       levels of 255, and each finish's rule for a colour of the visitor's own
+//                                       (TINT_RULES), fitted to the rows. Writes both lines into the list's file.
+//   flock -w 900 /tmp/ctb-browser.lock node tools/ui-tiles.mjs --garland <name> [--of "Crystal Beads"] [--samples 4] [--seconds 150] [--again]
+//                                       one sitting, after npm run build: THE GARLAND'S TILE. Two stills of one
+//                                       near view of the tree at time 0 (look=all, the classic look, no ornaments,
+//                                       512 px square): with the string and with none. Where the two differ is the
+//                                       string; the rest is made clear, so the tile shows the real string on the
+//                                       tile's own ground. Scaled to 256 px in the page, WebP at quality 90. The
+//                                       garlands taken are the release list's unless --of names others. Written to
+//                                       out/work/ui/tiles/take-<name>/ with both stills as PNG and a record,
+//                                       garlands.json; each still is written as it comes, and the same line
+//                                       called again takes only what is missing. --again takes no still: it makes the WebP anew from the two
+//                                       PNG of the taking on a bare page (--low, --high, --reach, --share, --keep:
+//                                       the cut). --small-parts, off unless given: every joined part of the cover
+//                                       under --under dots (1000) is dropped before the closing, so loose bits of
+//                                       the string's far turn seen between the needles leave the picture. The
+//                                       file's bytes change with it: both takings are then made anew.
+//   node tools/ui-tiles.mjs --garland-enter <name> <name>   no browser: the two takings set side by side; the same
+//                                       to the byte, the file goes into public/assets/tiles and its row into
+//                                       GARLAND_TILES. Then the list is read against the folder as --list reads it.
 // Exit 0: every line holds. 1: one or more do not. 2: no part named.
 import { createHash } from 'node:crypto';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -90,8 +120,8 @@ const done = (part) => {
 };
 
 if (process.argv.includes('--list')) {
-  const { rows, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES }; });
-  const got = checkList(rows, FOLDER, looks);
+  const { rows, looks, garlands } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES, garlands: m.GARLAND_TILES }; });
+  const got = checkList(rows, FOLDER, looks, garlands);
   for (const f of got.faults) console.log(`fault: ${f}`);
   const owed = owedOf(await readFile(join(root, 'src/ui/tiles-list.ts'), 'utf8'));
   const strays = owed.filter((f) => !rows.some((r) => r.file === f));
@@ -188,7 +218,7 @@ if (process.argv.includes('--looks')) {
 }
 
 // The words after a part's name that are no --word and no --word's value.
-const wordsAfter = (part) => process.argv.slice(process.argv.indexOf(part) + 1).filter((w, i, list) => !w.startsWith('--') && !(i > 0 && ['--finish', '--opaque', '--seconds', '--design', '--colour'].includes(list[i - 1])));
+const wordsAfter = (part) => process.argv.slice(process.argv.indexOf(part) + 1).filter((w, i, list) => !w.startsWith('--') && !(i > 0 && ['--finish', '--opaque', '--seconds', '--design', '--colour', '--in'].includes(list[i - 1])));
 const takeFolder = (name) => join(root, 'out/work/ui/tiles', `take-${name}`);
 /** A row's place in the catalogue's order: the swatches by finish and colour, then the designs. */
 const rowOrder = (cat) => {
@@ -226,7 +256,8 @@ if (process.argv.includes('--take')) {
   const only = word('--design', null)?.split(',') ?? null;
   // --colour names the colours whose swatches are taken, the others left: as --colour Forest,Navy (row 156).
   const colours = word('--colour', null)?.split(',') ?? null;
-  const strange = (colours ?? []).filter((c) => !cat.colours.some(([n]) => n === c));
+  const inColour = word('--in', null);
+  const strange = [...(colours ?? []), ...(inColour ? [inColour] : [])].filter((c) => !cat.colours.some(([n]) => n === c));
   if (strange.length) { console.error(`ui-tiles: the catalogue holds no colour named ${strange.join(', ')}; it holds ${cat.colours.map(([n]) => n).join(', ')}`); process.exit(2); }
   const asks = [];
   if (!process.argv.includes('--designs')) for (const finish of cat.finishes) for (const [colour] of cat.colours) if (!colours || colours.includes(colour)) asks.push({ row: { design: '', finish, colour }, words: { finish, colour }, px: 96 });
@@ -237,8 +268,12 @@ if (process.argv.includes('--take')) {
     // A design that is built, but not in the finish of its show look (Ribbed: its show look is Pearl and it stands in
     // Mirror and Satin), is asked once for each finish it stands in: a row that names the finish, the colour the
     // show look's. Every other design is asked with no other word, as before.
-    if (!own.built && stands.length) for (const finish of stands) asks.push({ row: { design, finish, colour: '' }, words: { design, finish }, px: 256 });
-    else asks.push({ row: { design, finish: '', colour: '' }, words: { design }, px: 256 });
+    // --in names the colour the designs are drawn in, in place of their show look's: as --in Pearl, the colour the
+    // tints are told against (src/ui/tiles-list.ts, TINT_OVER), so that the one picture can be turned to any colour.
+    // The row is the same row: it names no colour, and `drawn` says what the door drew.
+    const tone = inColour ? { colour: inColour } : {};
+    if (!own.built && stands.length) for (const finish of stands) asks.push({ row: { design, finish, colour: '' }, words: { design, finish, ...tone }, px: 256 });
+    else asks.push({ row: { design, finish: '', colour: '' }, words: { design, ...tone }, px: 256 });
   }
   const work = [];
   const refused = { swatches: 0, designs: 0, why: new Map() };
@@ -425,7 +460,7 @@ if (process.argv.includes('--enter')) {
   }
   // Entered: the files into the folder, the rows into the list in the catalogue's order.
   const listFile = join(root, 'src/ui/tiles-list.ts');
-  const { rows: before, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES }; });
+  const { rows: before, looks, garlands } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, looks: m.LOOK_TILES, garlands: m.GARLAND_TILES }; });
   const entered = a.map((r) => ({ design: r.design, finish: r.finish, colour: r.colour, drawn: r.drawn, file: r.file, px: r.px, bytes: r.bytes }));
   const kept = before.filter((r) => !entered.some((x) => key(x) === key(r)));
   const order = rowOrder(cat);
@@ -451,7 +486,7 @@ if (process.argv.includes('--enter')) {
   const end = source.indexOf('];\n', at) < 0 || (source.indexOf('[];\n', at) >= 0 && source.indexOf('[];\n', at) < source.indexOf('];\n', at)) ? source.indexOf('[];\n', at) + 4 : source.indexOf('];\n', at) + 3;
   if (at < 0 || end < at) { console.log('fault: src/ui/tiles-list.ts does not hold the line of TILES as this tool writes it'); process.exit(1); }
   writeFileSync(listFile, `${source.slice(0, at)}${note}export const TILES: readonly TileRow[] = ${text};\n${source.slice(end)}`);
-  const got = checkList(rows, FOLDER, looks);
+  const got = checkList(rows, FOLDER, looks, garlands);
   for (const f of got.faults) console.log(`fault: ${f}`);
   const by = (px) => { const of = entered.filter((r) => r.px === px); return `${of.length} of ${px} px, ${of.reduce((sum, r) => sum + r.bytes, 0)} bytes`; };
   const twice = entered.filter((r) => !owedNow.includes(r.file));
@@ -460,8 +495,335 @@ if (process.argv.includes('--enter')) {
   process.exit(got.faults.length ? 1 : 0);
 }
 
+if (process.argv.includes('--tints')) {
+  // THE TINT (src/ui/tiles-list.ts): the numbers are measured off the swatches entered in the list, the rules fitted
+  // to them, and both written into the list's file. Node reads no WebP: a bare page of the tool's browser gives each
+  // swatch's dots, twice, and the two readings must be the same.
+  const { readFileSync, writeFileSync } = await import('node:fs');
+  const { tintBy, tintFit, TINT_SOLID } = await import('./ui-tiles-lib.mjs');
+  const cat = JSON.parse(await readFile(join(root, 'config/showcase.json'), 'utf8')).catalogue;
+  const { rows, over } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { rows: m.TILES, over: m.TINT_OVER }; });
+  const hexOf = (name) => cat.colours.find(([n]) => n === name)?.[1];
+  const swatch = (finish, colour) => rows.find((r) => r.design === '' && r.finish === finish && r.colour === colour);
+  const files = rows.filter((r) => r.design === '').map((r) => [r.file, readFileSync(join(FOLDER, r.file)).toString('base64')]);
+  const t0 = Date.now();
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--hide-scrollbars'] });
+  let first;
+  let second;
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
+    await page.setContent('<!doctype html><title>tints</title>');
+    const read = () => page.evaluate(async (list) => {
+      const out = {};
+      for (const [name, b64] of list) {
+        const img = new Image();
+        img.src = `data:image/webp;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        let s = '';
+        for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192));
+        out[name] = btoa(s);
+      }
+      return out;
+    }, files);
+    first = await read();
+    second = await read();
+  } finally {
+    await browser.close();
+  }
+  check('the swatches\' dots are read twice to the same bytes', files.length > 0 && files.every(([f]) => first[f] && first[f] === second[f]), `${files.length} swatches, ${((Date.now() - t0) / 1000).toFixed(1)} s with the browser`);
+  const dots = (file) => Buffer.from(first[file], 'base64');
+  const tints = [];
+  const rules = [];
+  for (const finish of cat.finishes) {
+    const base = swatch(finish, over);
+    // A finish with no swatch in TINT_OVER has nothing to be measured against: it has no tint, and that is no fault.
+    if (!base) { console.log(`       ${finish}: no swatch in ${over} is in the list, so no tint is measured for it`); continue; }
+    const b = dots(base.file);
+    const fitted = [];
+    let worst = { levels: 0, colour: '' };
+    for (const [colour, hex] of cat.colours) {
+      const row = colour === over ? null : swatch(finish, colour);
+      if (!row) continue;
+      const d = dots(row.file);
+      const by = tintBy(d, b);
+      if (!by) { check(`${finish}, ${colour}: the ball is told off its swatch`, false, 'the two pictures share no solid dot'); continue; }
+      tints.push({ finish, colour, by });
+      fitted.push({ hex, by });
+      // How far one multiply stands off the real picture: the mean, over the ball's dots and the three channels, of
+      // the levels of 255 between the swatch and the swatch of TINT_OVER multiplied.
+      let sum = 0;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < TINT_SOLID || b[i + 3] < TINT_SOLID) continue;
+        for (let c = 0; c < 3; c++) { sum += Math.abs(Math.min(255, b[i + c] * by[c]) - d[i + c]); n++; }
+      }
+      const levels = n ? sum / n : 0;
+      if (levels > worst.levels) worst = { levels, colour };
+    }
+    const rule = fitted.length ? tintFit(fitted, hexOf(over)) : null;
+    if (rule) rules.push({ finish, p: rule.p, q: rule.q, miss: rule.miss });
+    check(`${finish}: ${fitted.length} colours measured against ${over}`, fitted.length > 0 && !!rule, rule ? `one multiply stands off the real swatch by ${worst.levels.toFixed(1)} levels of 255 at the most (${worst.colour}); the rule p ${rule.p}, q ${rule.q} misses the rows by ${rule.miss} in the mean and ${rule.worst} at the most` : '');
+  }
+  const listFile = join(root, 'src/ui/tiles-list.ts');
+  let source = readFileSync(listFile, 'utf8');
+  const setLine = (head, lines) => {
+    const at = source.indexOf(head);
+    const empty = source.indexOf('[];\n', at);
+    const full = source.indexOf('];\n', at);
+    const end = at < 0 ? -1 : empty >= 0 && empty + 1 === full ? empty + 4 : full + 3;
+    if (at < 0 || end < at + head.length) return false;
+    source = `${source.slice(0, at)}${head}${lines.length ? `[\n${lines.map((l) => `  ${l},\n`).join('')}]` : '[]'};\n${source.slice(end)}`;
+    return true;
+  };
+  const q = (s) => `'${String(s).replace(/'/g, "\\'")}'`;
+  const wrote =
+    setLine('export const TINTS: readonly TintRow[] = ', tints.map((t) => `{ finish: ${q(t.finish)}, colour: ${q(t.colour)}, by: [${t.by.join(', ')}] }`)) &&
+    setLine('export const TINT_RULES: readonly TintRule[] = ', rules.map((r) => `{ finish: ${q(r.finish)}, p: ${r.p}, q: ${r.q}, miss: ${r.miss} }`));
+  check('src/ui/tiles-list.ts holds the lines of TINTS and TINT_RULES as this tool writes them', wrote, `${tints.length} rows and ${rules.length} rules`);
+  if (wrote && !results.some((r) => !r.ok)) writeFileSync(listFile, source);
+  done('tints');
+}
+
+if (process.argv.includes('--garland') || process.argv.includes('--garland-enter')) {
+  // THE GARLAND'S TILE (src/ui/tiles-list.ts, GARLAND_TILES): a picture of the real string as the page draws it on
+  // the tree, the tree taken out.
+  const { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync } = await import('node:fs');
+  const { garlandName, hash8 } = await import('./ui-tiles-lib.mjs');
+  const word = (w, fallback) => { const i = process.argv.indexOf(w); return i > 0 ? process.argv[i + 1] : fallback; };
+  const config = JSON.parse(await readFile(join(root, 'config/showcase.json'), 'utf8'));
+  const cat = config.catalogue;
+  const PX = 256;
+  // The still is twice the file's side: four dots of it, 16 samples, to a dot of the file. (At three times the side
+  // one still took 90 s on the shared machine.)
+  const TIMES = 2;
+  const recordOf = (name) => { const f = join(takeFolder(name), 'garlands.json'); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : { rows: [] }; };
+
+  if (process.argv.includes('--garland-enter')) {
+    const names = process.argv.slice(process.argv.indexOf('--garland-enter') + 1).filter((w) => !w.startsWith('--'));
+    if (names.length !== 2 || names[0] === names[1]) { console.error('ui-tiles: --garland-enter wants the names of two takings, as --garland-enter a b'); process.exit(2); }
+    const [a, b] = names.map(recordOf);
+    const entered = [];
+    for (const r of a.rows) {
+      const other = b.rows.find((x) => x.garland === r.garland);
+      const mine = join(takeFolder(names[0]), r.file);
+      const same = !!other && other.file === r.file && existsSync(mine) && existsSync(join(takeFolder(names[1]), other.file)) && readFileSync(mine).equals(readFileSync(join(takeFolder(names[1]), other.file)));
+      check(`${r.garland}: the two takings are the same to the byte`, same, other ? `${r.file} and ${other.file}` : `the taking ${names[1]} holds no picture of it`);
+      if (same) entered.push({ garland: r.garland, file: r.file, px: r.px, bytes: r.bytes });
+    }
+    check('the first taking holds a picture', a.rows.length > 0, `${a.rows.length} in ${names[0]}, ${b.rows.length} in ${names[1]}`);
+    if (!results.some((r) => !r.ok)) {
+      const { before, tiles, looks } = await withModules(async (load) => { const m = await load('/src/ui/tiles-list.ts'); return { before: m.GARLAND_TILES, tiles: m.TILES, looks: m.LOOK_TILES }; });
+      const rows = cat.garlands.map((g) => entered.find((r) => r.garland === g) ?? before.find((r) => r.garland === g)).filter(Boolean);
+      mkdirSync(FOLDER, { recursive: true });
+      for (const r of entered) copyFileSync(join(takeFolder(names[0]), r.file), join(FOLDER, r.file));
+      for (const old of before) if (!rows.some((r) => r.file === old.file) && existsSync(join(FOLDER, old.file))) rmSync(join(FOLDER, old.file));
+      const listFile = join(root, 'src/ui/tiles-list.ts');
+      const source = readFileSync(listFile, 'utf8');
+      const head = 'export const GARLAND_TILES: readonly GarlandRow[] = ';
+      const at = source.indexOf(head);
+      const empty = source.indexOf('[];\n', at);
+      const full = source.indexOf('];\n', at);
+      const end = at < 0 ? -1 : empty >= 0 && empty + 1 === full ? empty + 4 : full + 3;
+      const q = (s) => `'${String(s).replace(/'/g, "\\'")}'`;
+      const text = rows.length ? `[\n${rows.map((r) => `  { garland: ${q(r.garland)}, file: ${q(r.file)}, px: ${r.px}, bytes: ${r.bytes} },\n`).join('')}]` : '[]';
+      check('src/ui/tiles-list.ts holds the line of GARLAND_TILES as this tool writes it', at >= 0 && end > at);
+      if (at >= 0 && end > at) writeFileSync(listFile, `${source.slice(0, at)}${head}${text};\n${source.slice(end)}`);
+      const got = checkList(tiles, FOLDER, looks, rows);
+      check('the list and the folder agree', got.faults.length === 0, got.faults.length ? got.faults.join('; ') : `${got.rows} rows, ${got.files} files, ${got.bytes} bytes`);
+    }
+    done('garland-enter');
+  }
+
+  const [name] = process.argv.slice(process.argv.indexOf('--garland') + 1).filter((w) => !w.startsWith('--'));
+  if (!name || !/^[a-z0-9]+$/.test(name)) { console.error('ui-tiles: --garland wants a name for the taking, of small letters and digits, as --garland a'); process.exit(2); }
+  // The garlands taken: those of the release list unless --of names others. A garland the catalogue does not hold stops the tool.
+  const release = await withModules(async (load) => (await load('/src/app/release.ts')).RELEASE.garlands);
+  const of = word('--of', release.join(',')).split(',').filter((w) => w !== '');
+  const unknown = of.filter((g) => !cat.garlands.includes(g));
+  if (unknown.length || !of.length) { console.error(`ui-tiles: the catalogue holds no garland named ${unknown.join(', ')}; it holds ${cat.garlands.join(', ')}`); process.exit(2); }
+  const seconds = Number(word('--seconds', '150'));
+  // Four samples a dot of the still, nine dots of the still to a dot of the file. (At 8 samples the two stills were
+  // not done in 170 s on the shared machine.)
+  const samples = Number(word('--samples', '4'));
+  const again = process.argv.includes('--again');
+  // The eye: under a metre from one dip of the string (tools/trim-views.mjs, the view `beads`), turned left and a
+  // little up so that the string's steep arm, its lowest bead and its rise to the right all stand in a square, and
+  // opened from 22 to 27 degrees. (The first aim, at the dip's middle with 25 degrees, showed a flat row of ten
+  // beads and the arm cut off at the picture's edge.)
+  const position = [0.12, 1.2, 1.25];
+  const target = [-0.075, 1.178, 0.42];
+  const camera = { position, target, fov: 27, aperture: 0, focus: Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]) };
+  // --keep x0,y0,x1,y1: only the dots inside this box of the still are kept (a second string at the picture's edge is left out).
+  const keep = word('--keep', `0,0,${PX * TIMES},${PX * TIMES}`).split(',').map(Number);
+  const S = PX * TIMES;
+  const folder = takeFolder(name);
+  await mkdir(folder, { recursive: true });
+  const record = recordOf(name);
+  // THE TREE TAKEN OUT. Two pictures of the one view, with the string and with none: a dot is the string by how far
+  // the two differ (the greatest of the three channels, levels of 255: clear at LOW and under, whole at HIGH and
+  // over), and a dot inside a bead that hardly differs takes SHARE of the cover closed over REACH dots, so clear
+  // glass over dark needles is not a hole. The colour is the first picture's.
+  const LOW = Number(word('--low', '6'));
+  const HIGH = Number(word('--high', '30'));
+  const REACH = Number(word('--reach', '3'));
+  const SHARE = Number(word('--share', '0.8'));
+  // THE SMALL PARTS, off unless --small-parts is given: a joined part of the cover under UNDER dots is dropped
+  // before the closing (tools/ui-tiles-lib.mjs, dropSmallParts). The rule's own text goes to the page with the cut.
+  const { dropSmallParts, PART_FLOOR, PART_UNDER } = await import('./ui-tiles-lib.mjs');
+  const UNDER = process.argv.includes('--small-parts') ? Number(word('--under', String(PART_UNDER))) : 0;
+  const cut = ([withUrl, withoutUrl, side, px, low, high, reach, share, box, under, floor, partsText]) => (async () => {
+    const dotsOf = async (url) => {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = side;
+      c.height = side;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      return g.getImageData(0, 0, side, side);
+    };
+    const A = await dotsOf(withUrl);
+    const B = (await dotsOf(withoutUrl)).data;
+    const C = A.data;
+    const cover = new Float32Array(side * side);
+    for (let p = 0; p < side * side; p += 1) {
+      const i = p * 4;
+      const d = Math.max(Math.abs(C[i] - B[i]), Math.abs(C[i + 1] - B[i + 1]), Math.abs(C[i + 2] - B[i + 2]));
+      const x = p % side;
+      const y = (p - x) / side;
+      cover[p] = x < box[0] || y < box[1] || x >= box[2] || y >= box[3] ? 0 : Math.min(1, Math.max(0, (d - low) / (high - low)));
+    }
+    const parts = under > 0 ? new Function(`return (${partsText})`)()(cover, side, under, floor) : null;
+    // The cover closed over `reach` dots: the greatest within reach, then the least of those within reach, by rows
+    // and by columns. It fills a gap inside a bead and adds nothing outside the string's own outline.
+    const pass = (from, pick, start) => {
+      const mid = new Float32Array(side * side);
+      const out = new Float32Array(side * side);
+      for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) { let m = start; for (let k = Math.max(0, x - reach); k <= Math.min(side - 1, x + reach); k += 1) m = pick(m, from[y * side + k]); mid[y * side + x] = m; }
+      for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) { let m = start; for (let k = Math.max(0, y - reach); k <= Math.min(side - 1, y + reach); k += 1) m = pick(m, mid[k * side + x]); out[y * side + x] = m; }
+      return out;
+    };
+    const closed = pass(pass(cover, Math.max, 0), Math.min, 1);
+    let dots = 0;
+    let x0 = side, x1 = -1, y0 = side, y1 = -1;
+    for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) {
+      const p = y * side + x;
+      const a = Math.max(cover[p], share * closed[p]);
+      const i = p * 4;
+      if (a <= 0.004) { C[i] = 0; C[i + 1] = 0; C[i + 2] = 0; C[i + 3] = 0; continue; }
+      C[i + 3] = Math.round(a * 255);
+      dots += 1;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const big = document.createElement('canvas');
+    big.width = side;
+    big.height = side;
+    big.getContext('2d').putImageData(A, 0, 0);
+    const small = document.createElement('canvas');
+    small.width = px;
+    small.height = px;
+    const g = small.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(big, 0, 0, px, px);
+    return { webp: small.toDataURL('image/webp', 0.9), dots, box: [x0, y0, x1, y1], parts };
+  })();
+  const t0 = Date.now();
+  const el = () => (Date.now() - t0) / 1000;
+  const pngUrl = (file) => `data:image/png;base64,${readFileSync(file).toString('base64')}`;
+  const bytesOf = (url) => Buffer.from(String(url).split(',')[1] ?? '', 'base64');
+  let page = null;
+  let close = async () => {};
+  let errors = [];
+  try {
+    if (again) {
+      const { chromium } = await import('playwright');
+      const browser = await chromium.launch({ channel: 'chromium', args: ['--hide-scrollbars'] });
+      close = () => browser.close();
+      page = await browser.newPage({ viewport: { width: 320, height: 240 } });
+      await page.setContent('<!doctype html><title>garland</title>');
+    } else {
+      const { openCapture } = await import('./lib/browser.mjs');
+      const cap = await openCapture({ query: 'scene=blockout&look=all', viewport: { width: 1280, height: 800 } });
+      close = () => cap.close();
+      page = cap.page;
+      errors = cap.errors;
+      console.log(`the page opened in ${el().toFixed(1)} s`);
+    }
+    for (const garland of of) {
+      const stem = join(folder, `garland-${garland.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+      let told = record.rows.find((r) => r.garland === garland) ?? null;
+      if (!again) {
+        if (told) { console.log(`       ${garland}: in the record of ${name} already, not taken anew`); continue; }
+        // Each still is written as it comes, so a sitting that ends before the second leaves the first for the next.
+        const meta = existsSync(`${stem}.stills.json`) ? JSON.parse(readFileSync(`${stem}.stills.json`, 'utf8')) : {};
+        let spent = false;
+        for (const [key, strung] of [['with', garland], ['without', null]]) {
+          if (meta[key] && existsSync(`${stem}.${key}.png`)) { console.log(`       ${garland}: the still ${key} the string stands from a sitting before`); continue; }
+          const left = seconds - el();
+          if (left < 20) { spent = true; break; }
+          const t1 = el();
+          const still = await Promise.race([
+            new Promise((yes) => setTimeout(() => yes(null), left * 1000)),
+            page.evaluate(async ([g, side, n, cam]) => {
+              const api = window.__CTB;
+              api.setFormat({ width: side, height: side });
+              api.setDiagnostic('final');
+              api.setTheme('classic');
+              api.setLevel('high');
+              api.setDesign({ ...api.info().design, ornaments: [], garland: g, motion: 'steady' });
+              api.setView({ ...(api.info().view ?? {}), lightsOut: false, turn: 0, tilt: 0, closer: 0 });
+              const r = await api.still({ time: 0, samples: n, camera: cam });
+              return { url: api.png(), hash: r.hash, samples: r.samples, garland: api.info().design.garland };
+            }, [strung, S, samples, camera]),
+          ]);
+          if (!still) { spent = true; break; }
+          if (still.garland !== strung || still.samples !== samples) { check(`${garland}: the still ${key} the string is as asked`, false, `the page drew the garland ${still.garland} at ${still.samples} samples`); spent = true; break; }
+          writeFileSync(`${stem}.${key}.png`, bytesOf(still.url));
+          meta[key] = { hash: still.hash, samples: still.samples, seconds: Math.round((el() - t1) * 10) / 10 };
+          writeFileSync(`${stem}.stills.json`, `${JSON.stringify(meta)}\n`);
+          console.log(`       ${garland}: the still ${key} the string in ${meta[key].seconds} s, done at ${el().toFixed(0)} s`);
+        }
+        if (spent || !meta.with || !meta.without) { check(`${garland}: both stills taken`, false, `NOT TAKEN whole: ${el().toFixed(0)} s of the sitting's ${seconds} are spent; the same line called again goes on`); continue; }
+        told = { garland, hashWith: meta.with.hash, hashWithout: meta.without.hash, samples: meta.with.samples, seconds: Math.round((meta.with.seconds + meta.without.seconds) * 10) / 10 };
+        check(`${garland}: two pictures of the one view, with the string and with none`, meta.with.hash !== meta.without.hash && meta.with.samples === meta.without.samples, `${S} px square, ${meta.with.samples} samples, ${meta.with.seconds} and ${meta.without.seconds} s`);
+      }
+      if (!existsSync(`${stem}.with.png`) || !existsSync(`${stem}.without.png`)) { check(`${garland}: its two pictures stand in ${name}`, false, 'take them first, without --again'); continue; }
+      const got = await page.evaluate(cut, [pngUrl(`${stem}.with.png`), pngUrl(`${stem}.without.png`), S, PX, LOW, HIGH, REACH, SHARE, keep, UNDER, PART_FLOOR, dropSmallParts.toString()]);
+      const webp = bytesOf(got.webp);
+      const isWebp = String(got.webp).startsWith('data:image/webp;base64,');
+      check(`${garland}: the browser gave a WebP`, isWebp);
+      if (!isWebp) continue;
+      const file = garlandName(garland, webp);
+      if (told?.file && told.file !== file && existsSync(join(folder, told.file))) rmSync(join(folder, told.file));
+      writeFileSync(join(folder, file), webp);
+      const row = { ...(told ?? { garland }), file, px: PX, bytes: webp.length, cut: { low: LOW, high: HIGH, reach: REACH, share: SHARE, keep, ...(UNDER > 0 ? { under: UNDER } : {}) } };
+      if (got.parts) console.log(`       ${garland}: small parts dropped: ${got.parts.dropped} of ${got.parts.parts} parts, ${got.parts.dots} dots (each under ${UNDER})`);
+      record.rows = [...record.rows.filter((r) => r.garland !== garland), row];
+      writeFileSync(join(folder, 'garlands.json'), `${JSON.stringify(record, null, 1)}\n`);
+      const [x0, y0, x1, y1] = got.box;
+      check(`${garland}: the string is in the picture and does not fill it`, got.dots > S * S * 0.01 && got.dots < S * S * 0.6, `${file}, ${webp.length} bytes (${hash8(webp)}); the string covers ${((got.dots / (S * S)) * 100).toFixed(1)} per cent, from ${x0}, ${y0} to ${x1}, ${y1} of ${S}`);
+    }
+    if (errors.length) check('the page told no error', false, String(errors[0]).replace(/\{[^}]*\}/g, '(state left out)').slice(0, 200));
+  } catch (err) {
+    check('the sitting ended whole', false, String(err.message).slice(0, 200));
+  } finally {
+    await close();
+  }
+  console.log(`       closed at ${el().toFixed(0)} s`);
+  done('garland');
+}
+
 if (!process.argv.includes('--slot')) {
-  console.error('ui-tiles: name a part: --list, --slot, --looks, --take or --enter');
+  console.error('ui-tiles: name a part: --list, --slot, --looks, --take, --enter, --tints or --garland');
   process.exit(2);
 }
 

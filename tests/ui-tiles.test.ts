@@ -13,7 +13,7 @@ import type { Ctx } from '../src/ui/actions';
 import { RELEASE } from '../src/app/release';
 import { stepHtml, type PanelState } from '../src/ui/steps';
 import { SWATCH_PX, TILE_FILE, TILE_FOLDER, TILE_PX, lookPicture, tilePicture, tileRow } from '../src/ui/tiles';
-import { LOOK_TILES, TILES, type LookRow, type TileRow } from '../src/ui/tiles-list';
+import { GARLAND_TILES, LOOK_TILES, TILES, type LookRow, type TileRow } from '../src/ui/tiles-list';
 import { TILE_FILE as TOOL_FILE, checkList, hash8, lookName, slug, tileName, webpSize } from '../tools/ui-tiles-lib.mjs';
 
 const config = raw as unknown as Config;
@@ -39,7 +39,8 @@ describe('the pictures on the tiles', () => {
       expect(Number.isInteger(r.bytes) && r.bytes > 0, r.file).toBe(true);
       // A swatch is the plain ball by finish and catalogue colour: its row names both, so it follows the brush and
       // a colour of the visitor's own finds no row. A design tile shows the design in a look of its own: its row
-      // names neither, so it does not follow the brush. One kind of design goes the other way (decision (273), B.3):
+      // names neither, so no row follows the brush's colour: the page turns the one picture to that colour where
+      // it is light (the tint, tests/ui-tints.test.ts). One kind of design goes the other way (decision (273), B.3):
       // a design built in other finishes than its show look's (Ribbed) has no picture of that look. It has a row
       // for each finish of the release list's it stands in and none alone, so its tile follows the brush's finish.
       if (r.design === '') expect([r.finish !== '', r.colour !== ''], r.file).toEqual([true, true]);
@@ -57,9 +58,10 @@ describe('the pictures on the tiles', () => {
     expect(files.size).toBe(TILES.length);
   });
 
-  it('with an empty list carries nothing of a picture in any step, and the list given by name is the list compiled in', () => {
+  it('with empty lists carries nothing of a picture in any step, and the list given by name is the list compiled in', () => {
+    // The lists are three now (the ornaments', the looks', the garlands'): all three are given empty here.
     for (const step of cat.steps) {
-      const html = stepHtml(at(step), ctx, []);
+      const html = stepHtml(at(step), ctx, [], [], []);
       expect(html).not.toContain('<img');
       expect(html).not.toContain('assets/tiles');
       expect(stepHtml(at(step), ctx)).toBe(stepHtml(at(step), ctx, TILES));
@@ -156,7 +158,7 @@ describe('the tool\'s line that sets the list beside the folder', () => {
 
   it('holds for an empty list beside no folder, and for the list compiled into the page beside public/assets/tiles', () => {
     expect(checkList([], join(tmpdir(), 'ctb-no-such-folder-of-tiles'))).toEqual({ faults: [], rows: 0, files: 0, bytes: 0 });
-    expect(checkList(TILES, new URL('../public/assets/tiles', import.meta.url).pathname, LOOK_TILES).faults).toEqual([]);
+    expect(checkList(TILES, new URL('../public/assets/tiles', import.meta.url).pathname, LOOK_TILES, GARLAND_TILES).faults).toEqual([]);
   });
 
   it('finds a file that is missing, changed, of another side or unlisted, and a row that stands twice', () => {
