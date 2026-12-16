@@ -12,14 +12,26 @@
 // node tools/look-makes.mjs --words bold          look words switched on beside the kept list (a minus before one: off)
 // node tools/look-makes.mjs --feet 7.5            the tree's height in feet (7.5)
 // node tools/look-makes.mjs --no-topper           the tree with no topper: the tuft's shoots are not drawn
+// node tools/look-makes.mjs --topper 'Gold Star,Medium' --base 'Linen Skirt,4'
+//                                                 the tree's dressing, which the page frames the tree by (these two
+//                                                 are the classic design's and stand where none is named); --base none
 // node tools/look-makes.mjs --json                the numbers as one JSON list
 //
-// The count is the page's own rule: sortTwigs of src/world/tree/fraser.ts with the lens of viewCamera
-// (src/scenes/blockout.ts) for the window, the picture's rows the window's height times the ratio (no more than the
+// The count is the page's own rule: sortTwigs of src/world/tree/fraser.ts with the page's own lens for the window
+// (ownCamera of src/scenes/blockout.ts, by the same functions in the same order: firstFrame with the reach of the
+// tree's dressing, photoWholeOf; viewFrom with the dressed top, lookTopOf; stepInsideLeftWall of the living room),
+// the picture's rows the window's height times the ratio (no more than the
 // level's cap), the three real parts and the kept list of look words on, the level's detail from config/showcase.json.
 // The shoots are the fir's own as buildFraserTwigs lists them: the grown ones, the added ones, a topper's tuft. The
 // ask is the same rule with the caps out of reach. The triangles are the fir's shoots alone, by the models' own
 // counts (a shoot at each make, averaged over the variants): not the limbs, the lamps or the room.
+//
+// A FAULT MENDED (decision (654), point 4): the lens was viewCamera's with the window alone, which frames a tree
+// with the tallest topper's room over it. The page frames the tree it holds: the classic design's Gold Star and
+// Linen Skirt with 4 gifts put its lens 22 mm nearer the trunk at 1,800 rows (4.654 m against 4.676 m, 0.07 of the
+// way in), and a needle there read 1.401 screen dots on the page where this tool read 1.394 against a gate of 1.4.
+// NOT READ HERE: the area a panel of the live page leaves free (the page's `free`), which moves the frame again; a
+// capture page has none. The study's gate (thinStudyOf) no longer asks the lens: it goes by the rows alone.
 //
 // The rule the steps are read by (decision (626), named before the sum): a step HOLDS at 2 screen dots or under, or
 // where a finer make or a curve worked out for each dot stands under it; over 2 dots with nothing under it RUNS OUT.
@@ -41,6 +53,9 @@ const closerOf = (v) => (v in CLOSER ? CLOSER[v] : Number(v));
 const feet = Number(arg('feet', 7.5));
 const extra = String(arg('words', '')).split(',').filter((w) => w.length > 0);
 const topper = !process.argv.includes('--no-topper');
+const [topperName, topperSize] = String(arg('topper', 'Gold Star,Medium')).split(',');
+const baseAsked = String(arg('base', 'Linen Skirt,4'));
+const [baseName, baseGifts] = baseAsked.split(',');
 const asJson = process.argv.includes('--json');
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
 if (!(width > 0 && height > 0 && ratioAsked > 0) || views.some((v) => !(closerOf(v) >= 0 && closerOf(v) <= 1)) || !['high', 'medium', 'low'].includes(level)) {
@@ -79,6 +94,8 @@ const report = await withModules(async (load) => {
   const P = await load('/src/world/rooms/plan.ts');
   const V = await load('/src/world/rooms/living.ts');
   const W = await load('/src/world/tree/twig.ts');
+  const Wh = await load('/src/scenes/whole.ts');
+  const Wa = await load('/src/scenes/walls.ts');
   const kept = ['fraser', 'room', 'lights', ...L.LOOK_WITH_ALL];
   const setWords = (on) => {
     for (const w of kept) L.setLook(w, true);
@@ -126,7 +143,11 @@ const report = await withModules(async (load) => {
   const makeOf = (l) => (l === Z.LEVEL_FULL ? 'full' : l === Z.LEVEL_MID ? 'mid' : l === Z.LEVEL_THIN ? 'thin' : l === Z.LEVEL_CARD ? 'card' : null);
   const out = [];
   for (const name of views) {
-    const c = B.viewCamera(feet * 0.3048, { tilt: 0, closer: closerOf(name) }, { width, height });
+    // The page's own lens (ownCamera of blockout.ts): the frame of the dressed tree, the view, the step inside the wall.
+    const dressTop = topper ? { topper: topperName, topperSize } : null;
+    const dressBase = baseAsked === 'none' ? null : { base: baseName, gifts: Number(baseGifts) };
+    const whole = Wh.photoWholeOf(tree, dressTop, dressBase, seed);
+    const c = Wa.stepInsideLeftWall(P.roomPlan('living'), B.viewFrom(B.firstFrame(tree.height, { width, height }, null, whole, null), tree.height, { tilt: 0, closer: closerOf(name) }, Wh.lookTopOf(tree, dressTop)), width / height);
     const cam = new THREE.PerspectiveCamera(c.fov, width / height, 0.05, 100);
     cam.position.set(...c.position);
     cam.lookAt(...c.target);
@@ -146,7 +167,7 @@ const report = await withModules(async (load) => {
         F.twiglet.caps = [1e9, 1e9, 1e9];
       }
       try {
-        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn, Z.thinFromPx(fir), Z.thinStudyOf(fir, detail, Math.sqrt(c.position[0] * c.position[0] + c.position[2] * c.position[2]), px));
+        Z.sortTwigs(list, n, c.position, px, got, capped ? detail : 1, view, addedOf, drawn, Z.thinFromPx(fir), Z.thinStudyOf(fir, detail, rows));
       } finally {
         [F.fullMost, F.midMost, F.thinMost, F.twiglet.caps] = held;
       }
@@ -202,7 +223,7 @@ const report = await withModules(async (load) => {
       // The look word finecard: the fir's combed picture has so many larger sizes above its own.
       const up = W.cardFinerSizes();
       // Whether the study of real needles stands at this view, so a thin shoot carries the study's body.
-      const study = Z.thinStudyOf(true, detail, Math.sqrt(c.position[0] * c.position[0] + c.position[2] * c.position[2]), px) !== null;
+      const study = Z.thinStudyOf(true, detail, rows) !== null;
       setWords(false);
       return { up, study, firGot, greenGot, fir: read(twigs, count, firGot, firAsk), green: read(greens, greenCount, greenGot, greenAsk) };
     };
@@ -232,7 +253,7 @@ const report = await withModules(async (load) => {
       detail: +detail.toFixed(4),
       words: extra,
       view: name,
-      lens: { at: c.position.map((v) => +v.toFixed(3)), metres: +Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]).toFixed(2), fov: +c.fov.toFixed(3), dotsAMetreAtOneMetre: +px.toFixed(1) },
+      lens: { at: c.position.map((v) => +v.toFixed(3)), metres: +Math.hypot(c.position[0] - c.target[0], c.position[1] - c.target[1], c.position[2] - c.target[2]).toFixed(2), fov: +c.fov.toFixed(3), dotsAMetreAtOneMetre: +px.toFixed(1), fromTrunk: +Math.sqrt(c.position[0] * c.position[0] + c.position[2] * c.position[2]).toFixed(3), dressing: { topper: dressTop, base: dressBase } },
       // Inside these distances from the lens one dot of the fir's far shoot covers more than one screen dot, and more than two.
       cardDotOver: { one: +(((2 * F.card.half) / firAcross) * px).toFixed(2), two: +((((2 * F.card.half) / firAcross) * px) / 2).toFixed(2) },
       perShoot: per,

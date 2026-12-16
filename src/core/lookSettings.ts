@@ -1557,7 +1557,8 @@ export const lookSettings = {
      * is `mirror` of itself and paled by `pale` in place of the word glint's own share (0: the lamp's own
      * colour, a warm point, not a white dot); and the wide light of all the lamps together is `wide` of itself
      * there, where the near light is drawn (Medium and High). Numbers alone: no triangle, draw call, uniform
-     * or texture read more.
+     * or texture read more. Where the study of real needles stands (thinStudy), `soft` and `wide` are the
+     * study's own (thinStudy.near); these stand everywhere else.
      */
     nearTrial: { soft: 0.25, gain: 1.2, tip: 0.6, tipPower: 2, mirror: 0.6, pale: 0, wide: 0.25 },
     /** The three levels of detail: full needles, lighter needles, far needles. */
@@ -1642,16 +1643,20 @@ export const lookSettings = {
      * `thinall`: every shoot that asks thin needles by cardBelowPx has them: no cap but `most`. At the first view
      * of a picture 2160 rows high that is 16,801 of the fir's 23,015 shoots. It is the count of the study and no
      * rule to keep: at 1,800 rows it gives the nearest 192 their needles, the patch that `thinfrom` cured.
-     * `thinfront`: the whole crown changes make at once, never a part of it. Where a needle at the trunk line's
-     * distance from the lens is `gate` screen dots wide or more, every shoot with no more than `crown` metres of
-     * crown between it and the lens is real needles (thin, or lighter and full against their own caps as they
-     * stand), whatever its own size, and every other shoot is a far card; no cap but `most`. Under the gate the
-     * fir is drawn as it rides. The crown before a shoot is marched from the shoot toward the lens, `step` metres
-     * a pace and no further than `reach`, by the hidden rule's own measure (hiddenInside).
+     * `thinfront`: the whole crown changes make at once, never a part of it. In a picture `rows` dots high or
+     * more, every shoot with no more than `crown` metres of crown between it and the lens is real needles (thin,
+     * or lighter and full against their own caps as they stand), whatever its own size, and every other shoot is
+     * a far card; no cap but `most`. In a smaller picture the fir is drawn as it rides, count for count. The gate
+     * is the picture's rows ALONE and never the lens's distance (decision (654), point 4): a window is one make
+     * at every view, so the front cannot change make at a step as the lens comes in. (Before, the gate was a
+     * needle's breadth in dots at the trunk's distance, 1.4: at 1,800 rows it opened 0.06 to 0.07 of the way in.)
+     * 1,800 rows: a browser's window on a 4K screen draws fewer than 2,160 rows, its own bars taken off, and that
+     * window is what the study is for. The crown before a shoot is marched from the shoot toward the lens, `step`
+     * metres a pace and no further than `reach`, by the hidden rule's own measure (hiddenInside).
      */
     thinStudy: {
       most: 24000,
-      gate: 1.4,
+      rows: 1800,
       crown: 0.26,
       step: 0.02,
       reach: 1.6,
@@ -1665,7 +1670,7 @@ export const lookSettings = {
        * ThinBody). They stand last in the model: where the study does not stand (a window under the opening, a
        * mirror's picture, Medium, Low) the twig is drawn as it rides, corner for corner, and they cost nothing.
        */
-      body: { density: 600, widen: 2, long: 1.1, lie: 30, foot: true },
+      body: { density: 800, widen: 1.5, long: 1.1, lie: 10, foot: true },
       /**
        * The thin make's tone where the study stands (decision (649), point 3 (b)). Near needles of an outer shoot
        * are drawn paler than their own colours (card.pale, the second number); a far card takes none of it, its
@@ -1673,6 +1678,17 @@ export const lookSettings = {
        * far cards: 1 as it rides.
        */
       tone: { pale: 0 },
+      /**
+       * The near lamp where the study stands (decision (654), point 3). The word `nearlamp` was set for the thin
+       * make as it rides (nearTrial: a few hundred shoots at a nearer view). Where the study stands the thin make
+       * is the crown's whole front and carries its body, and nearTrial's numbers leave it dark: its wide light at
+       * a quarter takes the body's light. There, with the word `nearlamp` on, a lamp's near light falls to half at
+       * `soft` of the pool's soft distance and the wide light of all the lamps is `wide` of itself; nearTrial's
+       * other numbers stand. Where the study does not stand nearTrial's own two stand, as with no study word.
+       * Read at 3840 by 2160 on a software card, the fir's box: first view pale 9.8, dark 5.6, mean 53.2; half
+       * way in pale 7.0, mean 40.9 (drawing C of three; out-look/W654).
+       */
+      near: { soft: 0.54, wide: 0.8 },
     },
     /**
      * The wood from near (the look word `finewood`, a trial and off: decisions (629), point 4 (c), and (630),

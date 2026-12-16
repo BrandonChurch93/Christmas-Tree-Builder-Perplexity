@@ -4,9 +4,10 @@
 // front at once behind a gate, and a shoot behind more crown than its number is a far card; and by the count of
 // tools/look-makes.mjs what the first view draws at 2160, 1,800 and 900 rows, and at Medium.
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
-import { LEVEL_CARD, LEVEL_THIN, sortTwigs, thinFromPx, thinStudyOf, type ThinStudy } from '../src/world/tree/fraser';
+import { LEVEL_CARD, LEVEL_THIN, nearStudyOf, sortTwigs, thinFromPx, thinStudyOf, type ThinStudy } from '../src/world/tree/fraser';
 import { TWIG_FLOATS } from '../src/world/tree/grow';
 import { KIND_FLAT_NEEDLE, makeTwig } from '../src/world/tree/twig';
 
@@ -18,7 +19,7 @@ afterEach(() => {
 });
 
 interface Makes { full: number; mid: number; thin: number; card: number }
-interface View { view: string; rows: number; fir: { drawn: Makes }; without: { fir: { drawn: Makes }; greensMoved: Record<string, number> } }
+interface View { view: string; rows: number; study: boolean; fir: { drawn: Makes }; without: { fir: { drawn: Makes }; greensMoved: Record<string, number> } }
 const count = (word: string, ...more: string[]): View => {
   const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
   const run = spawnSync(process.execPath, [tool, ...more, '--view', 'first', '--words', word, '--json'], { encoding: 'utf8' });
@@ -28,6 +29,13 @@ const count = (word: string, ...more: string[]): View => {
 // The lens's distance from the trunk line where a needle there is so many screen dots wide, at 1,000 dots a metre.
 const PX = 1000;
 const lensAt = (dots: number): number => (F.needleWidth * PX) / dots;
+const countAt = (word: string, views: string, ...more: string[]): View[] => {
+  const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
+  const run = spawnSync(process.execPath, [tool, ...more, '--view', views, '--words', word, '--json'], { encoding: 'utf8' });
+  expect(run.status, run.stderr).toBe(0);
+  return JSON.parse(run.stdout) as View[];
+};
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 describe('real needles on a large picture stand behind the words thinall and thinfront', () => {
   it('are trial words that are off, and neither stands under the word all (decision (644), bar (iv))', () => {
@@ -37,30 +45,62 @@ describe('real needles on a large picture stand behind the words thinall and thi
       expect(LOOK_WITH_ALL).not.toContain(word);
       expect(lookOn(word)).toBe(false);
     }
-    expect({ most: S.most, gate: S.gate, crown: S.crown, step: S.step, reach: S.reach }).toEqual({ most: 24000, gate: 1.4, crown: 0.26, step: 0.02, reach: 1.6 });
-    // The body and the tone of decision (649): drawing 3 of three.
-    expect(S.body).toEqual({ density: 600, widen: 2, long: 1.1, lie: 30, foot: true });
+    expect({ most: S.most, rows: S.rows, crown: S.crown, step: S.step, reach: S.reach }).toEqual({ most: 24000, rows: 1800, crown: 0.26, step: 0.02, reach: 1.6 });
+    // The body of decision (654), point 5 (drawing A of three: the needles stand off their shoot), the tone of
+    // (649), and the near lamp's two numbers where the study stands, of (654), point 3 (drawing C of three).
+    expect(S.body).toEqual({ density: 800, widen: 1.5, long: 1.1, lie: 10, foot: true });
     expect(S.tone).toEqual({ pale: 0 });
+    expect(S.near).toEqual({ soft: 0.54, wide: 0.8 });
+    // Where the study does not stand a thin shoot is told nearTrial's own two, as with no study word.
+    const N = F.nearTrial;
+    expect(nearStudyOf(false)).toEqual([N.soft * N.soft, N.wide]);
+    expect(nearStudyOf(true)).toEqual([S.near.soft * S.near.soft, S.near.wide]);
+    expect(N).toEqual({ soft: 0.25, gain: 1.2, tip: 0.6, tipPower: 2, mirror: 0.6, pale: 0, wide: 0.25 });
+    const text = readFileSync(new URL('../src/world/tree/fraser.ts', import.meta.url), 'utf8');
+    expect(text).toContain('if (b.near) b.near.set(...nearStudyOf(study !== null));');
   });
 
   it('say nothing with the words off, for a room\'s greens, and under High (bar (ii))', () => {
-    expect(thinStudyOf(true, 1, lensAt(1.6), PX)).toBeNull();
+    expect(thinStudyOf(true, 1, 2160)).toBeNull();
     for (const word of ['thinall', 'thinfront'] as const) {
       setLook(word, true);
-      expect(thinStudyOf(false, 1, lensAt(1.6), PX)).toBeNull();
-      expect(thinStudyOf(true, 0.46, lensAt(1.6), PX)).toBeNull();
-      expect(thinStudyOf(true, 1, lensAt(1.6), PX)).not.toBeNull();
+      expect(thinStudyOf(false, 1, 2160)).toBeNull();
+      expect(thinStudyOf(true, 0.46, 2160)).toBeNull();
+      expect(thinStudyOf(true, 1, 2160)).not.toBeNull();
       setLook(word, false);
     }
   });
 
-  it('thinall keeps the rule shoot by shoot and lifts the cap; thinfront is the whole front or nothing, by its gate', () => {
+  it('thinall keeps the rule shoot by shoot and lifts the cap; thinfront is the whole front or nothing, by the picture\'s rows alone (decision (654), point 4)', () => {
     setLook('thinall', true);
-    expect(thinStudyOf(true, 1, lensAt(1.2), PX)).toEqual({ from: F.cardBelowPx, most: S.most, crown: null });
+    expect(thinStudyOf(true, 1, 900)).toEqual({ from: F.cardBelowPx, most: S.most, crown: null });
     setLook('thinfront', true);
-    // Under the gate the fir is drawn as it rides; from the gate every shoot may be needles, whatever its own size.
-    expect(thinStudyOf(true, 1, lensAt(1.39), PX)).toBeNull();
-    expect(thinStudyOf(true, 1, lensAt(1.41), PX)).toEqual({ from: 0, most: S.most, crown: S.crown });
+    // A picture of 1,800 rows and more is open; a smaller one draws the fir as it rides. The lens is not asked:
+    // the function takes the fir, the level's detail and the rows, and nothing of the view.
+    expect(thinStudyOf.length).toBe(3);
+    expect(thinStudyOf(true, 1, 1799)).toBeNull();
+    for (const rows of [1800, 1911, 2160, 4320]) expect(thinStudyOf(true, 1, rows)).toEqual({ from: 0, most: S.most, crown: S.crown });
+  });
+
+  it('the page and the count read one function for the gate, and one lens (decision (654), point 4)', () => {
+    const page = read('../src/world/tree/fraser.ts');
+    const tool = read('../tools/look-makes.mjs');
+    // The gate: the page gives the height of the picture it draws, the tool the rows it reckons for the window.
+    expect(page).toContain('const study = thinStudyOf(crown, detail, height);');
+    expect(page).toContain('const height = target ? target.height : renderer.getDrawingBufferSize(size).y;');
+    expect(tool).toContain('Z.thinStudyOf(fir, detail, rows)');
+    expect(tool).toContain('const study = Z.thinStudyOf(true, detail, rows) !== null;');
+    expect(tool.match(/thinStudyOf\(/g)).toHaveLength(2);
+    // The lens: the page's own (ownCamera), by the same functions in the same order, with the dressing's reach.
+    // The fault this holds off: the tool framed a tree with no dressing, and its lens stood 22 mm farther off.
+    const scene = read('../src/scenes/blockout.ts');
+    expect(scene).toContain('const to = firstFrame(tree.height, frameFor, photoFor, whole, freeFor);');
+    expect(scene).toContain('return stepInsideLeftWall(roomPlan(moment.room.room), viewFrom(first, tree.height, view, topKept), frameFor ? frameFor.width / frameFor.height : HERO_ASPECT);');
+    expect(scene).toContain('wholeKept = photoWholeOf(tree, tp, bs, config.seed);');
+    expect(scene).toContain('topKept = lookTopOf(tree, tp);');
+    expect(tool).toContain('const whole = Wh.photoWholeOf(tree, dressTop, dressBase, seed);');
+    expect(tool).toContain("const c = Wa.stepInsideLeftWall(P.roomPlan('living'), B.viewFrom(B.firstFrame(tree.height, { width, height }, null, whole, null), tree.height, { tilt: 0, closer: closerOf(name) }, Wh.lookTopOf(tree, dressTop)), width / height);");
+    expect(tool).not.toContain('B.viewCamera(');
   });
 
   it('the sort: past the cap as it stands a shoot is a card, and with the study every shoot that asks has needles', () => {
@@ -113,27 +153,43 @@ describe('real needles on a large picture stand behind the words thinall and thi
     for (const level of [0, 1, 2] as const) expect(makeTwig(level, 0, 7, S.body).bodyFrom).toBeUndefined();
   });
 
-  // The count at 1,800 rows is the tool's. A sitting of Dec 15 (3200x1800, 0.07 and 0.08 of the way in) drew the thin
-  // make where this tool said the gate was shut: the tool's gate is not proven against the page under the opening.
-  it('by the count, the first view: thinfront gives 2160 rows the whole front and leaves 1,800 and 900 rows as they ride (bar (i))', () => {
+  it('by the count, the first view: thinfront gives 2160 rows the whole front and leaves 900 rows and Medium as they ride (bar (i))', () => {
     const all = count('thinfront');
     expect(all.rows).toBe(2160);
     expect(all.without.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
-    expect(all.fir.drawn).toEqual({ full: 0, mid: 0, thin: 11563, card: 11452 });
+    expect(all.fir.drawn).toEqual({ full: 0, mid: 0, thin: 11562, card: 11453 });
     expect(all.without.greensMoved).toEqual({ shoots: 0 });
-    for (const ratio of ['2', '1']) {
-      const v = count('thinfront', '--window', '1440x900', '--ratio', ratio);
-      expect(v.rows).toBe(ratio === '2' ? 1800 : 900);
-      expect(v.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
-    }
+    const small = count('thinfront', '--window', '1440x900', '--ratio', '1');
+    expect(small.rows).toBe(900);
+    expect(small.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
     // Medium at the same window: as it rides (bar (ii)).
     expect(count('thinfront', '--level', 'medium').fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
   }, 120000);
 
+  it('by the count: a picture of 1,800 rows is the thin front at every view, and one of 1,799 rows is the fir as it rides at every view, count for count (decision (654), point 4)', () => {
+    const open = countAt('thinfront', 'first,0.5,nearest', '--window', '3200x1800');
+    expect(open.map((v) => [v.rows, v.study])).toEqual([[1800, true], [1800, true], [1800, true]]);
+    expect(open.map((v) => v.fir.drawn)).toEqual([
+      { full: 0, mid: 0, thin: 11568, card: 11447 },
+      { full: 0, mid: 0, thin: 11027, card: 11962 },
+      { full: 5, mid: 145, thin: 4825, card: 9540 },
+    ]);
+    const shut = countAt('thinfront', 'first,0.5,nearest', '--window', '3198x1799');
+    expect(shut.map((v) => [v.rows, v.study])).toEqual([[1799, false], [1799, false], [1799, false]]);
+    for (const v of shut) expect(v.fir.drawn, v.view).toEqual(v.without.fir.drawn);
+    expect(shut.map((v) => v.fir.drawn)).toEqual([
+      { full: 0, mid: 0, thin: 0, card: 23015 },
+      { full: 0, mid: 0, thin: 570, card: 22419 },
+      { full: 5, mid: 145, thin: 570, card: 13794 },
+    ]);
+  }, 180000);
+
   it('by the count, the first view: thinall gives 2160 rows every shoot that asks, and 1,800 rows the patch that thinfrom cured', () => {
-    expect(count('thinall').fir.drawn).toEqual({ full: 0, mid: 0, thin: 16801, card: 6214 });
-    // The study's own finding, kept so that the word is not taken for a rule: 192 shoots among 22,823 cards.
-    expect(count('thinall', '--window', '1440x900', '--ratio', '2').fir.drawn).toEqual({ full: 0, mid: 0, thin: 192, card: 22823 });
+    // The numbers are by the page's own lens for the classic design (decision (654), point 4). The tool had framed
+    // a tree with no dressing, its lens 22 mm farther off: it read 16,801 at 2160 rows and 192 at 1,800.
+    expect(count('thinall').fir.drawn).toEqual({ full: 0, mid: 0, thin: 16755, card: 6260 });
+    // The study's own finding, kept so that the word is not taken for a rule: 312 shoots among 22,703 cards.
+    expect(count('thinall', '--window', '1440x900', '--ratio', '2').fir.drawn).toEqual({ full: 0, mid: 0, thin: 312, card: 22703 });
     expect(count('thinall', '--level', 'medium').fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
   }, 120000);
 });

@@ -95,7 +95,26 @@ describe('the look word nearlamp', () => {
     expect(text).toContain('...(level === LEVEL_THIN ? nearlampDefines() : {})');
     expect(text.match(/#ifdef NEARLAMP\n/g)).toHaveLength(3);
     expect(text.match(/#if defined\(GLINT\) && defined\(NEARLAMP\)\n/g)).toHaveLength(1);
-    expect(text).not.toMatch(/uNear[A-Z]/);
+    // The one uniform of its name is not the word's: it stands behind NEARLAMP_STUDY, which a thin shoot is given
+    // only where it can carry the body of the study of real needles (the words thinfront and thinall; decision
+    // (654), point 3). With the word nearlamp alone the program has none of it.
+    expect(text.match(/uNear[A-Z]\w*/g)!.every((name) => name === 'uNearStudy')).toBe(true);
+    expect(text).toContain('#ifdef NEARLAMP_STUDY\nuniform vec2 uNearStudy;');
+    expect(text).toContain("const near = bodyFrom !== null && lookOn('nearlamp') ? new THREE.Vector2(...nearStudyOf(false)) : null;");
+    expect(text).toContain("...(near ? { NEARLAMP_STUDY: '' } : {})");
+    expect(text).toContain('...(near ? { uNearStudy: { value: near } } : {})');
+    // Every line of the program that reads it lies behind that word.
+    let behind = false;
+    let reads = 0;
+    for (const row of text.split('\n')) {
+      if (row === '#ifdef NEARLAMP_STUDY') behind = true;
+      else if (row.startsWith('#else') || row.startsWith('#endif')) behind = false;
+      if (/uNearStudy[.;]/.test(row)) {
+        expect(behind, row).toBe(true);
+        reads += 1;
+      }
+    }
+    expect(reads).toBe(3);
     expect(text.match(/texture2D\(/g)).toHaveLength(2);
     // The near light: after the facet's share and the far shoots' tips, before tight's and before the light joins the pool.
     const line = 'bulbLight[i] *= float(NEARLAMP_GAIN) * float(NEARLAMP_SOFT) * (nearFar + uBulbPool.y) / (nearFar + float(NEARLAMP_SOFT) * uBulbPool.y) * (needle ? pow(max(along, 0.0) / float(NEARLAMP_TIP), float(NEARLAMP)) : 1.0);';
