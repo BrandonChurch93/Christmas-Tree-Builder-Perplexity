@@ -50,7 +50,7 @@ interface Store {
 
 /** Runs the page's first lines on a made up page: the address after the question mark, the window, the fonts, and
  *  the tab's own store, which a visit keeps from one loading of the page to the next. */
-function run(search: string, width: number, height: number, fonts?: { load(font: string): Promise<unknown> }, store?: Store, noteRead = true) {
+function run(search: string, width: number, height: number, fonts?: { load(font: string): Promise<unknown> }, store?: Store, noteRead = true, early?: readonly object[]) {
   const full = strandHtml('full');
   const phone = strandHtml('phone');
   const els: Record<string, Fake> = {
@@ -59,7 +59,13 @@ function run(search: string, width: number, height: number, fonts?: { load(font:
     'strand-full': fake({ w: full.width, h: full.height }),
     'strand-phone': fake({ w: phone.width, h: phone.height }),
   };
-  const note: { textContent: string } = { textContent: '' };
+  const note = {
+    textContent: '',
+    attrs: {} as Record<string, string>,
+    setAttribute(name: string, value: string) {
+      this.attrs[name] = value;
+    },
+  };
   const timers: { fn: () => void; ms: number }[] = [];
   let loads = 0;
   // The note stands under the first lines in the page; `noteRead` false: the page is not read that far yet.
@@ -67,7 +73,8 @@ function run(search: string, width: number, height: number, fonts?: { load(font:
   const root = { style: {} as Record<string, string> };
   const heard: Record<string, (e?: unknown) => void> = {};
   const dropped: string[] = [];
-  const win = store ? { sessionStorage: store } : {};
+  // `early`: what the lines in the head kept, the files that failed before these lines listened.
+  const win: { sessionStorage?: Store; __ctbFailed?: readonly object[] | null } = { ...(store ? { sessionStorage: store } : {}), ...(early ? { __ctbFailed: early } : {}) };
   const doc = { getElementById: (id: string) => (id === 'note' ? (read.note ? note : null) : els[id]), documentElement: root, fonts };
   new Function('document', 'location', 'innerWidth', 'innerHeight', 'addEventListener', 'removeEventListener', 'window', 'setTimeout', first)(
     doc,
@@ -314,6 +321,126 @@ describe('the preloader that stands in index.html', () => {
     page.read.note = true;
     page.heard.DOMContentLoaded!();
     expect(page.note.textContent).toBe(LINE);
+  });
+  // DECISION (600) 3 (b), Dec 15, the three debts of the rule above.
+  it('hears a file of the page that failed before its first lines ran: the lines in the head kept it', () => {
+    // The built page names its style sheet in the head. The browser holds the first lines back until it has come or
+    // failed, so the failure is told before they listen (SEEN Dec 15, 1:13 PM MT). Looking at the link afterwards
+    // does not tell it: in one browser a failed link bears an empty sheet (SEEN Dec 15, 2:56 PM MT).
+    const store = tabStore();
+    for (const nth of [1, 2]) {
+      const page = run('', 1440, 900, undefined, store, true, [SHEET]);
+      expect([page.timers.map((t) => t.ms), page.app.isConnected, page.note.textContent, store.kept.get('ctb-again')]).toEqual([[2000], true, '', String(nth)]);
+      // The keeping ends when it is read.
+      expect(page.win.__ctbFailed).toBeNull();
+    }
+    // The count is spent: the line, and the preloader is left as the rule for a sheet leaves it.
+    const spent = run('', 1440, 900, undefined, store, true, [SHEET]);
+    expect([spent.timers.length, spent.loads(), spent.app.isConnected, spent.note.textContent]).toEqual([0, 0, true, LINE]);
+    // The script that failed early is heard the same way, once, though the sheet failed beside it.
+    const both = tabStore();
+    const two = run('', 1440, 900, undefined, both, true, [SCRIPT, SHEET]);
+    expect([two.timers.map((t) => t.ms), both.kept.get('ctb-again')]).toEqual([[2000], '1']);
+    // Where the count cannot be kept the page does not come again at all: the line at the first coming, no timer.
+    for (const shut of [undefined, { getItem: () => { throw new Error('refused'); }, setItem: () => { throw new Error('refused'); } } as Store]) {
+      const page = run('', 390, 844, undefined, shut, true, [SHEET]);
+      expect([page.timers.length, page.loads(), page.app.isConnected, page.note.textContent]).toEqual([0, 0, true, LINE]);
+    }
+    // Not heard, DECISION (613) 3 (a): the faces' sheet, a face asked for ahead, a picture, though each was kept or
+    // handed in: no count begun, no line. Nor where nothing was kept, nor on a page with no lines in the head at all.
+    const fine = tabStore();
+    const others = [
+      { tagName: 'LINK', rel: 'stylesheet', href: 'https://tree.example/fonts/fonts.css' },
+      { tagName: 'LINK', rel: 'preload', href: 'https://tree.example/fonts/Boska-300.woff2' },
+      { tagName: 'IMG' },
+    ];
+    for (const page of [run('', 1440, 900, undefined, fine, true, others), run('', 1440, 900, undefined, fine, true, []), run('', 1440, 900, undefined, fine)]) {
+      expect([page.timers.length, page.app.isConnected, page.note.textContent, fine.kept.size]).toEqual([0, true, '', 0]);
+    }
+    // It is read after the listening has begun, so no failure falls between the two.
+    expect(first.indexOf('window.__ctbFailed')).toBeGreaterThan(first.indexOf("addEventListener('error', drop, true)"));
+  });
+  it('keeps in the head what fails to come, from before the first style sheet and the script are named', () => {
+    const head = html.slice(0, html.indexOf('</head>'));
+    const early = /<script id="early">\n([\s\S]*?)<\/script>/.exec(head)?.[1] ?? '';
+    expect(early).not.toBe('');
+    // Above every style sheet and every script the head names; what the build adds comes last in the head (READ in
+    // the built page), so it stands above the page's own sheet and script too.
+    const at = head.indexOf('<script id="early">');
+    for (const m of head.matchAll(/<link rel="stylesheet"|<script /g)) expect(m.index === at || m.index! > at).toBe(true);
+    expect(head.indexOf('<link rel="stylesheet"')).toBeGreaterThan(at);
+    // Run on a made up window. It keeps nothing more once the first lines have read it.
+    const win: { __ctbFailed?: unknown[] | null } = {};
+    const heard: { name: string; fn: (e: unknown) => void; capture: unknown }[] = [];
+    new Function('window', 'addEventListener', early)(win, (name: string, fn: (e: unknown) => void, capture: unknown) => {
+      heard.push({ name, fn, capture });
+    });
+    expect(heard.map((h) => [h.name, h.capture])).toEqual([['error', true]]);
+    expect(win.__ctbFailed).toEqual([]);
+    // It keeps a style sheet and a script that failed, in their order, and nothing else: not a face asked for
+    // ahead, not a picture, not an icon, not an error told to the window itself (DECISION (613) 3 (a)).
+    const faces = { tagName: 'LINK', rel: 'stylesheet', href: 'https://tree.example/fonts/fonts.css' };
+    heard[0]!.fn({ target: SHEET });
+    heard[0]!.fn({ target: { tagName: 'LINK', rel: 'preload', href: 'https://tree.example/fonts/Boska-300.woff2' } });
+    heard[0]!.fn({ target: { tagName: 'LINK', rel: 'icon' } });
+    heard[0]!.fn({ target: { tagName: 'IMG' } });
+    heard[0]!.fn({ target: win });
+    heard[0]!.fn({});
+    heard[0]!.fn({ target: faces });
+    heard[0]!.fn({ target: SCRIPT });
+    expect(win.__ctbFailed).toEqual([SHEET, faces, SCRIPT]);
+    // The faces' sheet is kept and then passed by where it is read: no count, no line, the page stands without its faces.
+    const none = tabStore();
+    const read = run('', 1440, 900, undefined, none, true, [faces]);
+    expect([read.timers.length, read.note.textContent, none.kept.size]).toEqual([0, '', 0]);
+    win.__ctbFailed = null;
+    heard[0]!.fn({ target: SCRIPT });
+    expect(win.__ctbFailed).toBeNull();
+  });
+  it('marks the note for its line and tells it as an alert, and the interface leaves a marked note alone', () => {
+    const page = run('', 1440, 900);
+    page.heard.error!({ target: SCRIPT });
+    expect([page.note.textContent, page.note.attrs]).toEqual([LINE, { 'data-told': '', role: 'alert' }]);
+    // A page with nothing failed marks nothing.
+    expect(run('', 1440, 900).note.attrs).toEqual({});
+    // The guard: the interface's own notes are written by one function, and it writes nothing into a marked note.
+    const main = text('src/main.ts');
+    const say = /function say\(text: string\): void \{\n([\s\S]*?)\n\}/.exec(main)?.[1] ?? '';
+    const lines = say.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('//'));
+    expect(lines).toEqual(["if (note.hasAttribute('data-told')) return;", 'note.textContent = text;']);
+    expect(main.match(/note\.textContent\s*=/g)?.length).toBe(1);
+    expect(text('src/ui/mount.ts').includes("getElementById('note')")).toBe(false);
+  });
+  it('sets that line where a visitor sees it at once: the middle of the window, 20 px, full cream on a plate of the ground', () => {
+    // My own bar, named to the lead before it was built (Dec 15, 1:37 PM MT): the middle of the window each way,
+    // above all else, 20 px at weight 500 in the machine's own face, no wider than 88 percent of the window, and
+    // 7 to 1 or more against its own plate, which is the page's ground.
+    const rule = (selector: string): Record<string, string> => {
+      const body = new RegExp(`${selector.replace(/[[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(html)?.[1] ?? '';
+      return Object.fromEntries(body.split(';').map((d) => d.trim()).filter((d) => d !== '').map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]));
+    };
+    const told = rule('#note[data-told]');
+    expect([told.left, told.top, told.bottom, told.transform]).toEqual(['50%', '50%', 'auto', 'translate(-50%, -50%)']);
+    expect([told.font, told.width, told['max-width'], told['box-sizing'], told['text-align']]).toEqual(['500 20px/1.4 system-ui, sans-serif', 'max-content', '88vw', 'border-box', 'center']);
+    expect([told.color, told.background]).toEqual(['#F4ECDD', '#0B0907']);
+    // The plate is the page's own ground, so the line reads the same on the empty page and over anything else.
+    expect(rule('html, body').background).toBe(told.background);
+    // Contrast, as the web's rule counts it, from the two colours.
+    const light = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * (r as number) + 0.7152 * (g as number) + 0.0722 * (b as number);
+    };
+    const contrast = (light(told.color as string) + 0.05) / (light(told.background as string) + 0.05);
+    expect(contrast).toBeGreaterThanOrEqual(7);
+    expect(Math.round(contrast * 10) / 10).toBe(16.9);
+    // Above all else: over every layer the interface's style sheet names.
+    const layers = [...css.matchAll(/z-index:\s*(-?\d+)/g)].map((m) => Number(m[1]));
+    expect(Number(told['z-index'])).toBeGreaterThan(Math.max(...layers));
+    // Every other note stays as it was: small and quiet at the lower left, and a marked note changes nothing else of it.
+    const plain = rule('#note');
+    expect([plain.position, plain.left, plain.bottom, plain.font, plain.color]).toEqual(['fixed', '12px', '10px', '500 12px/1.4 system-ui, sans-serif', 'rgba(244, 236, 221, 0.62)']);
+    expect(told.position).toBeUndefined();
+    expect(html.indexOf('#note[data-told] {')).toBeGreaterThan(html.indexOf('#note {'));
   });
   it('is taken over by the interface node for node', () => {
     const mount = text('src/ui/mount.ts');
