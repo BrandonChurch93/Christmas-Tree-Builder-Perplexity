@@ -16,6 +16,7 @@
 //                 low: as open at Low; lowbreath, mediumbreath, phonebreath: that level's or window's breath
 //                 phonebreath2, phonebreath3: the phone two and three breaths in
 //                 4kbreath: the 4K window's breath (0.00075, the desk's breath in dots)
+//         4kstill2, 4kstill4  as 4k, a still of 2 and of 4 samples (every other view: one sample)
 //         4kbetween  as 4k, half way in
 //   LOOK  the look words with a plus between them: all, all+lit
 //   ADDRESS  more of the page's address, with a plus between its parts (a scratch build's trial numbers alone)
@@ -59,6 +60,10 @@ const VIEWS = {
   // The 4K window's breath (decision (682), point 3): 0.00075, the same share of a dot there as the desk's breath
   // is at 2880 dots across.
   '4kbreath': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.00075 },
+  // The 4K window as a still of more samples (decision (685), point 4): 2 is the count the live page begins a rest
+  // with and 4 the most it asks (src/app/rest.ts). Every other view is a frame of one sample.
+  '4kstill2': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, samples: 2 },
+  '4kstill4': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, samples: 4 },
   // The wood at a 4K window (decision (670), point 3): as 4k, half way in.
   '4kbetween': { window: [3840, 2160], ratio: 1, level: 'high', design: {}, closer: 0.5 },
 };
@@ -85,7 +90,7 @@ async function draw(f, openCapture, savePng) {
   const cap = await openCapture({ query: `format=preview&scene=blockout&look=${encodeURIComponent(f.look)}${f.address ? '&' + f.address : ''}` });
   try {
     const win = { width: v.window[0], height: v.window[1], ratio: v.ratio };
-    const result = await cap.page.evaluate(async ({ win, design, level, lightsOut, closer }) => {
+    const result = await cap.page.evaluate(async ({ win, design, level, lightsOut, closer, samples }) => {
       window.__CTB.setFormat({ width: Math.round(win.width * win.ratio), height: Math.round(win.height * win.ratio) });
       window.__CTB.setWindow({ width: win.width, height: win.height });
       window.__CTB.setDiagnostic('final');
@@ -93,8 +98,8 @@ async function draw(f, openCapture, savePng) {
       window.__CTB.setDesign({ ...window.__CTB.info().design, ...design });
       window.__CTB.setView({ ...(window.__CTB.info().view ?? {}), lightsOut, turn: 0, ...(closer === null ? {} : { closer }) });
       window.__CTB.setLevel(level);
-      return window.__CTB.still({ tier: 'look', time: 0 });
-    }, { win, design: v.design, level: v.level, lightsOut: v.lightsOut === true, closer: v.closer ?? null });
+      return window.__CTB.still({ tier: 'look', time: 0, ...(samples === null ? {} : { samples }) });
+    }, { win, design: v.design, level: v.level, lightsOut: v.lightsOut === true, closer: v.closer ?? null, samples: v.samples ?? null });
     await savePng(cap.page, f.png);
     const counts = await cap.page.evaluate(() => { const i = window.__CTB.info(); return { design: i.design, standins: i.standins, counts: i.counts, shown: i.view, window: i.window, level: i.level }; });
     writeFileSync(f.log, JSON.stringify({ out: f.png, look: f.look, address: f.address, view: f.view, ...result, ...counts, errors: cap.errors }, null, 1) + '\n');
