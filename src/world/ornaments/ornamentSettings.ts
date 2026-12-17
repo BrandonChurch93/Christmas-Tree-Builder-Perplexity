@@ -158,8 +158,15 @@ export function hookGlintOn(): boolean {
  * The hook's glint (above). share: how much of the steel's soft light is the room along the mirrored ray. blur: how
  * many steps under the room's softest picture that look-up is taken (0 would be the soft light itself turned about;
  * a small picture of the room, in which a window is a patch and a bulb is nothing).
+ * Drawing 2 (the last): dies: the broad glint is whole on a wire that turns `dies[0]` from one pixel to the next
+ * (some six pixels wide) and gone at `dies[1]` (some four), so the far wire is as it was. rough: what the steel's
+ * mirror part keeps of its roughness with the word, for a narrower bright line along a wide strand; the thin wire
+ * has no mirror part. soft: what the wide steel keeps of its share of soft light (steel.soft) with the word, so the
+ * room's dark stands in the wire's body between the lights, as in M1 (the lead's eye, (932) 2b). thin: what the
+ * soft light of the thin wire keeps, whole on a wide wire and this on a thin one: an even steel grey, the mean of
+ * the near wire, where the thin wire was chalk white ((932) 2c).
  */
-export const hookGlint = { share: 0.5, blur: 2 } as const;
+export const hookGlint = { share: 0.5, blur: 2, dies: [0.5, 0.75] as const, rough: 0.5, soft: 0.3, thin: 0.5 } as const;
 
 // THE STANDING CAP (decision (759), point 2, of Dec 16): the cap's three cures are on for every visitor, with no
 // word given. They were tried behind a look word each ((745), point 5) and ruled in by the lead's eye on the fir and

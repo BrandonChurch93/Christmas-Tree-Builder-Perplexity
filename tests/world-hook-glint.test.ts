@@ -44,26 +44,38 @@ describe('the hook\'s glint stands behind the word hookglint', () => {
     setHookGlintLook(true);
     const on = ballFragment();
     expect(on).not.toBe(off);
-    expect(on.split('uniform vec2 uHookGlint;').length).toBe(2);
+    expect(on.split('uniform vec4 uHookGlint;').length).toBe(2);
     expect(on).not.toContain(OFF_LINE);
     // The broad look-up: the mirrored ray, so many steps under the softest picture, never under the sharpest; steel alone.
-    expect(on).toContain('if (steel) softly = mix(softly, room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y, uHookGlint.x);');
+    expect(on).toContain('if (steel) softly = mix(softly, room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y, uHookGlint.x * (1.0 - smoothstep(uHookLine.y, uHookLine.z, turns)));');
+    // Drawing 2: the steel's mirror part is taken anew, less rough; the thin wire has none of it.
+    expect(on).toContain('if (steel) light = room(vWorld, reflect(-eye, n), rough * uHookLine.x * uLods);');
+    expect(on.split('uniform vec3 uHookLine;').length).toBe(2);
+    // The dark body and the even grey of the thin wire ((932) 2b and 2c): steel alone, each one line.
+    expect(on).toContain('if (steel) share = max(uSteelIs.x * uHookGlint.z, thin);');
+    expect(on).toContain('if (steel) softly *= mix(1.0, uHookGlint.w, thin);');
     // Taking the two places out gives the head's text back, to the byte.
     const lines = on.split('\n');
     const from = lines.findIndex((line) => line.includes('// The word hookglint:'));
     const to = lines.findIndex((line) => line.trim() === 'light = mix(light, softly, share);');
     expect(from).toBeGreaterThan(0);
-    expect(to).toBe(from + 4);
-    const back = [...lines.slice(0, from), `      ${OFF_LINE}`, ...lines.slice(to + 1)].filter((line) => !line.startsWith('uniform vec2 uHookGlint;')).join('\n');
+    expect(to).toBe(from + 7);
+    const back = [...lines.slice(0, from), `      ${OFF_LINE}`, ...lines.slice(to + 1)].filter((line) => !line.startsWith('uniform vec4 uHookGlint;') && !line.startsWith('uniform vec3 uHookLine;')).join('\n');
     expect(back).toBe(off);
   });
 
   it('hands in its share and its blur, a share of the soft light and a blur of whole steps', () => {
     setHookGlintLook(true);
-    expect(hookGlintUniforms().uHookGlint!.value.toArray()).toEqual([hookGlint.share, hookGlint.blur]);
+    expect(hookGlintUniforms().uHookGlint!.value.toArray()).toEqual([hookGlint.share, hookGlint.blur, hookGlint.soft, hookGlint.thin]);
     expect(hookGlint.share).toBeGreaterThan(0);
     expect(hookGlint.share).toBeLessThanOrEqual(1);
     expect(Number.isInteger(hookGlint.blur) && hookGlint.blur >= 1).toBe(true);
+    // Drawing 2: the mirror keeps a share of its roughness; the glint dies out between two widths, the thinner last.
+    expect(hookGlintUniforms().uHookLine!.value.toArray()).toEqual([hookGlint.rough, hookGlint.dies[0], hookGlint.dies[1]]);
+    expect(hookGlint.rough).toBeGreaterThan(0);
+    expect(hookGlint.rough).toBeLessThanOrEqual(1);
+    expect(hookGlint.dies[1]).toBeGreaterThan(hookGlint.dies[0]);
+    for (const share of [hookGlint.soft, hookGlint.thin]) expect(share > 0 && share <= 1).toBe(true);
   });
   it('is handed to every making of the glass\'s text: the balls that are built read the word as the text for the tests does', () => {
     // The first sitting drew the same picture with the word and without: the built balls' text was made without it.

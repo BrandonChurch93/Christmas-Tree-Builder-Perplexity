@@ -404,9 +404,12 @@ export function ballFragment(): string {
 }
 
 /** What the hook's glint hands to the glass: nothing without the word hookglint; its share and its blur with it. */
-export function hookGlintUniforms(): Record<string, { value: THREE.Vector2 }> {
+export function hookGlintUniforms(): Record<string, { value: THREE.Vector4 | THREE.Vector3 }> {
   if (!hookGlintOn()) return {};
-  return { uHookGlint: { value: new THREE.Vector2(hookGlint.share, hookGlint.blur) } };
+  return {
+    uHookGlint: { value: new THREE.Vector4(hookGlint.share, hookGlint.blur, hookGlint.soft, hookGlint.thin) },
+    uHookLine: { value: new THREE.Vector3(hookGlint.rough, hookGlint.dies[0], hookGlint.dies[1]) },
+  };
 }
 
 /** Which of the cap's cures the glass's text carries: the crown's dark and the loop's grey, both unless a hand switched one off (setCapCure). */
@@ -875,7 +878,8 @@ uniform vec4 uTabsIs;   // a slit's half width, a point's half width, how flat a
 uniform vec4 uPress;    // the pressing of a tab: how far its bosses turn the sheet, what the field loses, how far the grain turns it, pebbles to the radius
 uniform float uLoopKeeps; // what the crown's loop keeps of the brass${cures.crown || cures.loop ? `
 uniform vec2 uCapCure; // the standing cap's cures: the dark of the crown's field, the grey of its wire` : ''}${glint ? `
-uniform vec2 uHookGlint; // the hook's glint (the word hookglint): its share of the steel's soft light, its blur in steps under the softest` : ''}
+uniform vec4 uHookGlint; // the hook's glint (the word hookglint): its share of the steel's soft light, its blur in steps under the softest; what the wide steel keeps of its soft share, what the thin wire's soft light keeps
+uniform vec3 uHookLine; // what the steel's mirror keeps of its roughness; the turns between which the broad glint dies out` : ''}
 uniform vec4 uDull;
 uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
 uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
@@ -1710,7 +1714,10 @@ void main() {
       ${glint ? `// The word hookglint: a part of the steel's soft light is the room along the mirrored ray at a broad blur, so
       // a thin wire has a light side and a dark one; one broad look-up cannot glitter in single pixels.
       vec3 softly = room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0);
-      if (steel) softly = mix(softly, room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y, uHookGlint.x);
+      if (steel) softly = mix(softly, room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y, uHookGlint.x * (1.0 - smoothstep(uHookLine.y, uHookLine.z, turns)));
+      if (steel) softly *= mix(1.0, uHookGlint.w, thin);
+      if (steel) share = max(uSteelIs.x * uHookGlint.z, thin);
+      if (steel) light = room(vWorld, reflect(-eye, n), rough * uHookLine.x * uLods);
       light = mix(light, softly, share);` : `light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);`}
       face *= 1.0 - share;
     }
