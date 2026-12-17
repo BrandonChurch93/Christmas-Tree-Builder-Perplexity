@@ -659,7 +659,7 @@ const from = Number(E.CTB_FROM); const to = Number(E.CTB_TO); const step = Numbe
 const name = (n) => path.join(E.CTB_OUT, 'f' + String(n).padStart(5, '0') + '.png');
 fs.mkdirSync(E.CTB_OUT, { recursive: true });
 const todo = []; for (let n = from; n < to; n += step) if (!fs.existsSync(name(n))) todo.push(n);
-fs.appendFileSync(path.join(ctl, 'calls.txt'), JSON.stringify({ label, from, to, step, out: path.basename(E.CTB_OUT), first: todo[0] ?? null, count: todo.length }) + '\\n');
+fs.appendFileSync(path.join(ctl, 'calls.txt'), JSON.stringify({ label, from, to, step, out: path.basename(E.CTB_OUT), first: todo[0] ?? null, count: todo.length, query: E.CTB_QUERY || '' }) + '\\n');
 const loseFile = path.join(ctl, 'lose-' + label); let lose = 0;
 if (fs.existsSync(loseFile)) { lose = Number(fs.readFileSync(loseFile, 'utf8')); if (lose > 1) fs.writeFileSync(loseFile, String(lose - 1)); else fs.rmSync(loseFile); }
 const killFile = path.join(ctl, 'killtool-' + label);
@@ -704,6 +704,9 @@ test('the draw by shots: 42 units cover each of the 4,080 frames exactly once, t
     // A frame of the check, drawn alone, lies in SIZE/check: the draw takes nothing from there.
     fs.mkdirSync(path.join(s.W, 'check'), { recursive: true }); fs.writeFileSync(path.join(s.W, 'check', 'f02664.png'), 'drawn alone');
     const r = s.draw(60);
+    // The film's words hold farfresh (decision (1103), point 4 (i)): in the tool's one line and in every pass's address.
+    assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /^const LOOK = 'all,nearneedle,quietbud,twigbrown,farfresh';$/m);
+    assert.ok(s.calls().length > 0 && s.calls().every((c) => /(^|&)look=all,nearneedle,quietbud,twigbrown,farfresh(&|$)/.test(c.query)), 'every pass is drawn with the word farfresh');
     assert.equal(r.code, 0, r.out);
     const calls = s.calls();
     assert.deepEqual(calls.map((c) => c.label), [...SHOTS_60.map((x) => `even-${x.code}`), ...SHOTS_60.map((x) => `odd-${x.code}`)]);
@@ -812,13 +815,23 @@ test('the word --by-spans: the draw as it was, by the 13 spans straight into the
   const s = unitsStandIn();
   try {
     const r = s.draw(30, '--by-spans');
-    assert.match(r.out, /THE OLD DRAW BY SPANS, BY THE WORD --by-spans\. A draw begun again by it begins at the first missing frame, in the middle of a shot/);
+    assert.match(r.out, /THE DRAW BY SPANS \(the old way: the word --by-spans, or DRAW_BY in this tool\)\. A draw begun again by it begins at the first missing frame, in the middle of a shot/);
     assert.doesNotMatch(r.out, /THE DRAW BY SHOTS/);
     assert.deepEqual(s.calls().map((c) => [c.label, c.from, c.to, c.step, c.out]), [[0, 240], [240, 720], [720, 840], [840, 960], [960, 1200], [1200, 1680], [1680, 1920], [1920, 2880], [2880, 3120], [3120, 3360], [3360, 3428], [3428, 3885], [3885, 4080]].map(([a, b], i) => [`even-${String(i + 1).padStart(2, '0')}`, a % 2 ? a + 1 : a, b, 2, 'frames']));
     assert.equal(r.code, 0, r.out); assert.equal(s.saved().length, 2040);
     assert.ok(!fs.existsSync(s.scratch));
     const t = unitsStandIn();
     try { const q = t.draw(30); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SHOTS: 21 units/); assert.ok(t.calls().every((c) => /^even-S\d\d$/.test(c.label) && c.out === 'run')); } finally { t.end(); }
+    // Which draw stands without a word is one word in the tool (decision (1103), point 4 (iii)); the other is one word typed.
+    assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /^const DRAW_BY = 'shots';$/m);
+    const flip = (text) => { const o = text.replace("const DRAW_BY = 'shots';", "const DRAW_BY = 'spans';"); assert.notEqual(o, text); return o; };
+    const u = unitsStandIn(flip);
+    try { const q = u.draw(30); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SPANS/); assert.doesNotMatch(q.out, /THE DRAW BY SHOTS/); assert.equal(u.calls().length, 13); } finally { u.end(); }
+    const v = unitsStandIn(flip);
+    try {
+      const q = v.draw(30, '--by-shots'); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SHOTS: 21 units/); assert.equal(v.calls().length, 21);
+      const both = v.draw(30, '--by-shots', '--by-spans'); assert.notEqual(both.code, 0); assert.match(both.out, /--by-spans and --by-shots are both given/); assert.equal(v.calls().length, 21);
+    } finally { v.end(); }
   } finally { s.end(); }
 });
 

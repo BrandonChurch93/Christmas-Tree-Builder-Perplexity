@@ -40,7 +40,10 @@ const word = (name, fallback = null) => { const i = argv.indexOf(`--${name}`); r
 
 // THE FILM'S WORDS: one line, set by the lead. Decision (832)'s: all, nearneedle, quietbud, twigbrown. At the
 // fifty-eighth cut nearneedle alone stands outside the word all; the others are named beside it and change nothing.
-const LOOK = 'all,nearneedle,quietbud,twigbrown';
+// Decision (1103), point 2: farfresh beside them. With it the lamps' far light is made again on every film frame,
+// so a frame is its own in any order and after any restart (without it the far light is made once a look and then
+// only scaled: a frame begun in the middle of a look was not the frame of a run). It stands outside the word all.
+const LOOK = 'all,nearneedle,quietbud,twigbrown,farfresh';
 const FRAMES = 4080; // the film on the grid of 60 a second
 // The film's spans on the grid of 60, in the film's order, the end not drawn; n near (the lens close), w wide.
 const SPANS = 'n:0:240 w:240:720 n:720:840 w:840:960 n:960:1200 w:1200:1680 n:1680:1920 w:1920:2880 n:2880:3120 w:3120:3360 n:3360:3428 w:3428:3885 n:3885:4080'.split(' ').map((s) => s.split(':')).map(([kind, a, b]) => ({ kind, a: Number(a), b: Number(b) }));
@@ -57,7 +60,12 @@ const UNIT_TRIES = 3;
 const LEAST_GB = 10;
 // THE WORD --by-spans: the draw as it was before decision (1100), by the 13 spans above, left whole. It is the
 // safety valve of the night: a draw begun again by it begins at the first missing frame, in the middle of a shot.
-const BY_SPANS = argv.includes('--by-spans');
+// WHICH DRAW STANDS WITHOUT A WORD: one word here, 'shots' or 'spans', set by the lead (decision (1103), point 4).
+// Either way the other is one word on the command line: --by-spans or --by-shots.
+const DRAW_BY = 'shots';
+if (DRAW_BY !== 'shots' && DRAW_BY !== 'spans') throw new Error(`DRAW_BY is ${DRAW_BY}: it is shots or spans`);
+if (argv.includes('--by-spans') && argv.includes('--by-shots')) { console.error('STOPPED: --by-spans and --by-shots are both given: give one'); process.exit(1); }
+const BY_SPANS = argv.includes('--by-spans') || (DRAW_BY === 'spans' && !argv.includes('--by-shots'));
 // The trial: a name, the first frame, the first not drawn, the step, a T4 card's seconds a frame at 1920 by 1080.
 const TRIAL = 'shot1:60:121:60:13.0 S06:1050:1141:90:13.0 L3:2924:2941:16:12.3 L4twinkle:3014:3017:2:42.4 S10:1830:1833:2:7.6 S21:4000:4003:2:16.7 wide:2664:2667:2:1.19'.split(' ').map((s) => s.split(':')).map(([name, a, b, c, card]) => ({ name, a: Number(a), b: Number(b), c: Number(c), card: Number(card) }));
 const NAME = 'Christmas Tree Builder';
@@ -875,7 +883,7 @@ function draw() {
   status();
   awake();
   if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
-  say('THE OLD DRAW BY SPANS, BY THE WORD --by-spans. A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
+  say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
   for (const parity of rate === 60 ? [0, 1] : [0]) {
     const pname = parity ? 'odd' : 'even';
     SPANS.forEach((s, i) => {

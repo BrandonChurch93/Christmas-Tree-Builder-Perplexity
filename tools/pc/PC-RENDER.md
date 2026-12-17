@@ -201,6 +201,14 @@ Look for: needles sharp and not crawling into dots; the glass balls' small pits 
 caps and wire whole; lamps round, their glow smooth; no stair-steps on edges; no square blocks in the soft background.
 A fault you can point at: STOP and report the frame's number in both counts.
 
+FRAME 1884 (942) FIRST, BEFORE THE LONG DRAW. Open `SIZE\check\f01884.png` (the PNG, not the JPG beside the trial)
+at 100 percent, own pixels, and show it to Brandon. The camera is inside the reach of the gold ball: the glass fills
+much of the picture. Look for BLOCKS in the gold ball: small squares or a checker of 5 to 8 pixels in the glass
+where it should be smooth, most of all near the bright gleam and along the rim. At 3840 by 2160 the film had them;
+a cure was made on Dec 17 and was seen remotely only in software at a lower tier. His card is the FIRST to draw
+this cure at the final tier. Blocks seen: STOP, draw no film, send the PNG with the report. No blocks: say so in
+`report\NOTES.md` in one line, with Brandon's word.
+
 C. The end of step 1. In this order:
 
 1. Write your verdict for A and B, pair by pair where one is in doubt, into `report\NOTES.md`.
@@ -247,13 +255,17 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
   unit that does not stand whole in `SIZE\frames`, at that shot's first frame, never inside a shot. A unit that
   stands whole is passed by. A unit that was being drawn when it stopped is drawn again whole (120 frames at most).
 - It reads the free disk before each unit and stops under 10 GB.
+- WHICH WAY STANDS WITHOUT A WORD is set in the tool (`DRAW_BY`), and the draw's first lines say which it is:
+  `THE DRAW BY SHOTS` or `THE DRAW BY SPANS`. The other way is one word on the same command: `--by-spans` or
+  `--by-shots`. Give never both.
 - THE OLD WAY, ONLY IF THE DRAW BY SHOTS FAILS ON THIS PC (units set aside twice over, or a stop it does not name):
   report first; then, on the remote team's word or Brandon's, the same command with `--by-spans` added. It draws by
   13 spans as before Dec 17. WHAT IT RISKS, said plainly: a draw begun again by it begins at the first missing
   frame, in the middle of a shot; after a lost context it goes on in the middle of a shot; and two of its spans
-  begin in the middle of a shot (frames 3428 and 3885). In the light show's second shot (2640 to 2879) a frame
-  begun so differs a little from its neighbours, which shows as a small jump at that place; what it does in the
-  other shots is not known. Do not mix the two ways in one draw without saying so: a unit that the old way left
+  begin in the middle of a shot (frames 3428 and 3885). Without the word `farfresh` a frame begun so in the light
+  show (2400 to 2879) was MEASURED different from the frame of a run: a small jump at that place. With `farfresh`
+  in the film's words (it is, section 10) that cause is gone in those two shots by measure; whether any other
+  such state is left in the other shots is not known. Do not mix the two ways in one draw without saying so: a unit that the old way left
   whole is passed by the new one. Say in your report which way drew the film.
 - It reads the PC's sleep on mains (`powercfg`), keeps the old value in `ctb-film\sleep-before.txt`, sets sleep to
   never, and puts the old value back after the join. If you stop for good before the end, put it back yourself:
@@ -357,7 +369,7 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
   compare tells the fifty-seventh cut's build apart (2 files differ).
 - `join` made the 30 and 60 a second films from 4,080 small trial pictures (2,040 and 4,080 frames, 68.0 s, tagged
   bt709) and refused when one frame was missing, naming it.
-- The film's words: `look=all,nearneedle,quietbud,twigbrown`, read against the cut's own list of words.
+- The film's words: `look=all,nearneedle,quietbud,twigbrown,farfresh`, read against the cut's own list of words.
 - The look gate's picture code, with a stand-in for the card (each remote frame enlarged, with noise): 18 of 18
   frames read from `tools/pc/look/` by their sums, set side by side and measured. The block, and the refusals of
   `send` and `render` without Brandon's word (`publish` asks by the same lines; it was not run).
@@ -394,6 +406,19 @@ UNKNOWN until you run it:
 - Ctrl+C on Windows: the tool stops when a child ends with the code 0xC000013A, read in Microsoft's list of codes;
   whether Node reports just that code is unread.
 
+- The draw by shots (section 6), written on Dec 17: it has run against a STAND-IN recorder alone (the guards' test).
+  The real recorder has never run under it: not remotely (the recorder refuses every software drawer, and this
+  tool draws at 1920 by 1080 and 3840 by 2160 only), not on a card, not on Windows. The move of a unit's files from
+  `SIZE\run` into `SIZE\frames` on Windows is unread; if a move fails the tool stops with Node's own error: run the
+  same command again, the unit is drawn again whole.
+- The word `farfresh` (in the film's words since Dec 17): with it a frame drawn alone was MEASURED the same as the
+  frame of a run in the light show's two shots, remotely, in software. Its seconds a frame on a card: not measured;
+  the trial's seconds on a T4 card and the megabytes a frame in this file were measured WITHOUT the word. The look
+  gate's 18 pinned frames and the 18 pictures in `tools/pc/look/` are drawn without it too (their own words are
+  none or `all`): the gate sets like beside like, and does not judge the far light made again. The 21 frames of the
+  trial and of fine detail are drawn WITH the film's words: judge them by eye (section 5, B).
+- Frame 1884 (942) with the cure for the blocks in the gold ball: seen remotely in software at a lower tier only.
+  At the final tier it was never drawn (a remote try was ended unfinished after 84 minutes). Your card is the first.
 - Which shell Claude Code types a line in on this PC (Git Bash or PowerShell: both are there with Git for
   Windows). The lines of this file are written to be the same in both; NONE HAS RUN in either.
 - The fallback (the checkout without `out/status`) and the second way (`--site remote`) on Windows: never run there.
