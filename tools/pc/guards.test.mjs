@@ -26,10 +26,14 @@ function standIn() {
   fs.writeFileSync(path.join(repo, 'tools', 'mac', 'render.mjs'), '// the stand-in recorder: it draws no frame\n');
   fs.writeFileSync(path.join(repo, 'package-lock.json'), '{"lock": 1}\n');
   fs.writeFileSync(path.join(repo, '.gitignore'), 'node_modules\ndist\n');
+  fs.mkdirSync(path.join(repo, 'out', 'status'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'out', 'status', 'a status picture with a long name.jpg'), 'a picture');
   // The stand-in npm and npx: each call is written down; "npm ci" makes node_modules anew; the build fails,
   // so the step stops there, after the part under test.
   const asked = path.join(root, 'npm-asked.txt');
-  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "npm $*" >> "${asked}"\nif [ "$1" = ci ]; then rm -rf node_modules; mkdir node_modules; exit 0; fi\nexit 1\n`, { mode: 0o755 });
+  // With the file npm-key beside it, "npm ci" ends as a program does that Ctrl+C reached.
+  const key = path.join(root, 'npm-key');
+  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "npm $*" >> "${asked}"\nif [ "$1" = ci ] && [ -f "${key}" ]; then kill -INT $$; sleep 5; fi\nif [ "$1" = ci ]; then rm -rf node_modules; mkdir node_modules; exit 0; fi\nexit 1\n`, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'npx'), `#!/bin/sh\necho "npx $*" >> "${asked}"\nexit 0\n`, { mode: 0o755 });
   const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=stand-in', '-c', 'user.email=stand-in@example.invalid', ...a], { cwd: repo, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
@@ -45,7 +49,7 @@ function standIn() {
     fs.writeFileSync(path.join(W, 'args.txt'), 'none\n');
   };
   const asks = () => (fs.existsSync(asked) ? fs.readFileSync(asked, 'utf8').split('\n').filter(Boolean) : []);
-  return { root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
+  return { key, root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
 test('guard a: the long draw records its head beside the frames, and stops at frames of another head or of none', { skip }, () => {
@@ -60,6 +64,10 @@ test('guard a: the long draw records its head beside the frames, and stops at fr
     assert.match(s.film('status', '--size', '1080').out, new RegExp(`head recorded for the frames of this size: ${first}; HEAD here: ${first}; the same`));
     // Frames of the same head: the draw goes on.
     fs.writeFileSync(s.frame, 'a frame');
+    r = s.render();
+    assert.match(r.out, /1 frames lie there, begun at the same head/); assert.doesNotMatch(r.out, MIXED);
+    // A head record with a Windows line ending (CR LF) is the same head still.
+    fs.writeFileSync(s.headFile, `${first}\r\n`);
     r = s.render();
     assert.match(r.out, /1 frames lie there, begun at the same head/); assert.doesNotMatch(r.out, MIXED);
     // Another commit, ready passed anew at it: frames of the old head lie there. It stops and names both heads.
@@ -133,5 +141,59 @@ test('guard c: npm ci runs again when package-lock.json is not the one node_modu
     fs.rmSync(mark); // a node_modules of before the guards: no record of its lock
     r = s.film('build');
     assert.equal(ci(), 3); assert.match(r.out, /no record says which package-lock\.json it was made from/);
+  } finally { s.end(); }
+});
+
+test('stopped by the key: a child that Ctrl+C ended ends the tool, which starts no further child', { skip }, () => {
+  const s = standIn();
+  try {
+    fs.writeFileSync(s.key, '');
+    const r = s.film('build');
+    assert.equal(r.code, 130);
+    assert.match(r.out, /STOPPED by the key/);
+    assert.doesNotMatch(r.out, /npm ci failed/);
+    assert.deepEqual(s.asks(), ['npm ci']); // the browser's install and the build were not begun
+  } finally { s.end(); }
+});
+
+test('a stop while the PC is kept awake says that its sleep stays at never, and how to put it back', { skip }, () => {
+  const s = standIn();
+  try {
+    s.passedAt(null); // the draw will stop at guard b
+    let r = s.render();
+    assert.doesNotMatch(r.out, /SLEEP ON MAINS STAYS SET TO NEVER/); // this tool changed no sleep: nothing is said
+    fs.writeFileSync(path.join(s.home, 'sleep-before.txt'), '1800\n'); // as the draw leaves it on Windows
+    r = s.render();
+    assert.match(r.out, /THE PC'S SLEEP ON MAINS STAYS SET TO NEVER \(its old value, 1800 s, .*put it back: node tools\/pc\/film\.mjs asleep/);
+  } finally { s.end(); }
+});
+
+test('preflight: tracked files that are only missing get the long-path line; an edited file does not', { skip }, () => {
+  const s = standIn();
+  try {
+    fs.rmSync(path.join(s.repo, 'out', 'status', 'a status picture with a long name.jpg'));
+    let r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.equal(r.code, 1);
+    assert.match(r.out, /1 tracked files are missing from the folder .*git config core\.longpaths true, then git restore out/);
+    s.git('restore', 'out');
+    fs.writeFileSync(path.join(s.repo, 'package-lock.json'), '{"lock": "edited"}\n');
+    r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.equal(r.code, 1);
+    assert.match(r.out, /tracked files are changed \(.*package-lock\.json\): nothing of the app is edited on this PC/);
+    assert.doesNotMatch(r.out, /longpaths true, then/);
+    // A clone whose checkout failed: git knows no file in the folder. Its own line, with the reset.
+    s.git('restore', '.');
+    s.git('rm', '-r', '-q', '--cached', '.');
+    r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.equal(r.code, 1);
+    assert.match(r.out, /git knows no file in this folder .*git config core\.longpaths true, then git reset --hard HEAD/);
+    s.git('reset', '-q', '--hard', 'HEAD');
+    assert.equal(s.git('status', '--porcelain', '--untracked-files=no'), '');
+    // The tool itself, mended on the PC as section 2 allows: said, and no stop for it.
+    fs.appendFileSync(path.join(s.repo, 'tools', 'pc', 'film.mjs'), '\n// a mend of a Windows fault\n');
+    r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.match(r.out, /tools\/pc\/film\.mjs IS CHANGED ON THIS PC/);
+    assert.match(r.out, /tracked files changed: 0;/);
+    assert.doesNotMatch(r.out, /tracked files are changed/);
   } finally { s.end(); }
 });

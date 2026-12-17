@@ -77,9 +77,17 @@ const needGb = (rate) => Math.ceil((framesOf(rate) * S.mb) / 1024 + 12);
 /** One program run to its end: its exit code and what it said. A .cmd of Windows (npm, npx) needs the shell. */
 function run(cmd, args, opts = {}) {
   const shell = WIN && /^(npm|npx)$/.test(cmd);
-  const r = spawnSync(cmd, args, { cwd: opts.cwd || repo, env: { ...process.env, ...(opts.env || {}) }, encoding: opts.raw ? 'buffer' : 'utf8', maxBuffer: 1024 * 1024 * 1024, shell, input: opts.input, windowsHide: true });
+  const how = { cwd: opts.cwd || repo, env: { ...process.env, ...(opts.env || {}) }, encoding: opts.raw ? 'buffer' : 'utf8', maxBuffer: 1024 * 1024 * 1024, shell, input: opts.input, windowsHide: true };
+  // Under the shell the words go as one line (they hold no space and no sign of the shell's): Node warns, from
+  // version 24 (DEP0190), when a list of words is given beside shell: true, and joins them by spaces just so.
+  const r = shell ? spawnSync([cmd, ...args].join(' '), how) : spawnSync(cmd, args, how);
   const out = opts.raw ? r.stdout : `${r.stdout || ''}${r.stderr || ''}`;
   if (opts.log) fs.appendFileSync(opts.log, `\n$ ${cmd} ${args.join(' ')}\n${opts.raw ? '' : out}\nexit ${r.status ?? r.signal ?? r.error?.message}\n`);
+  // STOPPED BY THE KEY: Ctrl+C reaches the child that is running, and this tool waits inside it, so the tool's own
+  // signal is never heard while it works (MEASURED on Linux: the child ended, the tool went on to its next child).
+  // So a child that was ended by the key ends the tool: SIGINT or SIGTERM where signals are, and on Windows the
+  // exit code 0xC000013A, STATUS_CONTROL_C_EXIT, "the application terminated as a result of a CTRL+C".
+  if (!ending && (r.signal === 'SIGINT' || r.signal === 'SIGTERM' || r.status === 0xC000013A)) stopped();
   return { code: r.status ?? 1, out, error: r.error ? String(r.error.message) : null };
 }
 const first = (text) => String(text || '').split(/\r?\n/).find((l) => l.trim()) || '';
@@ -91,6 +99,22 @@ function keep(step, facts) {
   s[`${step}${S ? '-' + sizeAsked : ''}`] = { at: clock(), head: fullHead(), ...facts };
   fs.mkdirSync(report, { recursive: true });
   fs.writeFileSync(stateFile, JSON.stringify(s, null, 1) + '\n');
+}
+
+/** Ctrl+C, or an end asked from outside: the browser of this run is ended, the frames saved stay, and it says how to go on. */
+let ending = false;
+function stopped() {
+  if (ending) process.exit(130);
+  ending = true;
+  endBrowser();
+  say(`STOPPED by the key, ${clock()}. Nothing is lost: the same command goes on where it left.`);
+  sleepLeft();
+  process.exit(130);
+}
+/** When the tool ends before its end and the PC's sleep was set to never by it: said, with the one command that puts it back. */
+function sleepLeft() {
+  const file = path.join(home, 'sleep-before.txt');
+  if (fs.existsSync(file)) say(`THE PC'S SLEEP ON MAINS STAYS SET TO NEVER (its old value, ${fs.readFileSync(file, 'utf8').trim()} s, is kept in ${file}). The same command sets nothing twice. If the film is not to go on now, put it back: node tools/pc/film.mjs asleep`);
 }
 
 /** Ends the browsers of this run alone, by the word they carry. */
@@ -144,9 +168,18 @@ function preflight() {
   const git = run('git', ['--version']);
   if (git.code !== 0) die('git is not installed');
   const head = run('git', ['rev-parse', 'HEAD']).out.trim();
-  const changed = run('git', ['status', '--porcelain', '--untracked-files=no']).out.split(/\r?\n/).filter(Boolean);
+  const all = run('git', ['status', '--porcelain', '--untracked-files=no']).out.split(/\r?\n/).filter(Boolean);
+  // This tool alone may be mended on the PC, for a Windows fault (PC-RENDER.md, section 2): that is said, not stopped.
+  const mended = all.filter((l) => /^ M "?tools\/pc\/film\.mjs"?$/.test(l));
+  const changed = all.filter((l) => !mended.includes(l));
+  if (mended.length) say('tools/pc/film.mjs IS CHANGED ON THIS PC (a mend of a Windows fault, section 2): say so in your report, with the lines changed (report/NOTES.md)');
   const crlf = run('git', ['config', '--get', 'core.autocrlf']).out.trim() || 'not set';
-  say(`${first(git.out)}; repo head: ${head}; tracked files changed: ${changed.length}; core.autocrlf: ${crlf}`);
+  say(`${first(git.out)}; repo head: ${head}; tracked files changed: ${changed.length}; core.autocrlf: ${crlf}; core.longpaths: ${run('git', ['config', '--get', 'core.longpaths']).out.trim() || 'not set'}`);
+  // Windows allows 260 letters for a whole path and Git for Windows keeps longer ones off by default
+  // (core.longpaths): the status pictures in out/ have longer names, and a clone without that word leaves them out.
+  const gone = changed.filter((l) => /^.D /.test(l) || /^D. /.test(l));
+  if (changed.length && !run('git', ['ls-files']).out.trim()) die('git knows no file in this folder (git ls-files prints nothing): the clone\'s checkout failed, on Windows most likely with the words Filename too long. Run git config core.longpaths true, then git reset --hard HEAD, then git status, which must name nothing; then this step again. If it names a file still: report.');
+  if (changed.length && gone.length === changed.length) die(`${changed.length} tracked files are missing from the folder (the first: ${changed[0].slice(3, 90)}). If they are the pictures in out/ with long names, Windows could not write them: run git config core.longpaths true, then git restore out, then this step again. If git status still names a file after that: report.`);
   if (changed.length) die(`tracked files are changed (${changed.slice(0, 5).join('; ')}): nothing of the app is edited on this PC. Report.`);
   if (crlf === 'true') die('the clone converts line endings (core.autocrlf=true): clone again as PC-RENDER.md says, with -c core.autocrlf=false');
   if (!fs.existsSync(RECORDER)) die(`the recorder is not at ${RECORDER}`);
@@ -218,8 +251,19 @@ function build() {
   }
   say('npx playwright install chromium');
   if (run('npx', ['playwright', 'install', 'chromium'], { log }).code !== 0) die(`the browser's install failed: its whole text is in ${log}. Report.`);
-  say('VITE_CTB_REVIEW=1 npm run build   (the review build, the only kind that has drawn the film)');
-  if (run('npm', ['run', 'build'], { log, env: { VITE_CTB_REVIEW: '1' } }).code !== 0) die(`the build failed: its whole text is in ${log}. Fix nothing; report.`);
+  // THE REVIEW BUILD (the only kind that has drawn the film), by node itself. "npm run build" is
+  // "node tools/fonts.mjs && node tools/build.mjs", and tools/build.mjs starts node_modules/.bin/tsc and .bin/vite
+  // as programs: on Windows those are a shell script, a .cmd and a .ps1, which Node cannot start so (its page on
+  // child_process, "Spawning .bat and .cmd files on Windows"). So the same three programs are run here with the same
+  // words, each by this node. The list of sums below judges the result as before.
+  const env = { VITE_CTB_REVIEW: '1', VITE_CTB_COMMIT: shortHead() };
+  const parts = [
+    ['the fonts', [path.join(repo, 'tools', 'fonts.mjs')]],
+    ['the type check', [path.join(repo, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '-p', 'tsconfig.json']],
+    ['the site', [path.join(repo, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'warn']],
+  ];
+  say('the review build (VITE_CTB_REVIEW=1), by node itself: tools/fonts.mjs, then tsc --noEmit, then vite build');
+  for (const [name, args] of parts) if (run(process.execPath, args, { log, env }).code !== 0) die(`the build failed at ${name}: its whole text is in ${log}. Fix nothing; report.`);
   if (!fs.existsSync(path.join(repo, 'dist', 'index.html'))) die('the build left no dist/index.html');
   const mine = distSums(path.join(repo, 'dist'), shortHead());
   const listFile = path.resolve(word('list', path.join(repo, 'tools', 'pc', 'dist-sums.json')));
@@ -724,7 +768,6 @@ if (!order.every((s) => STEPS[s])) {
   process.exit(1);
 }
 fs.mkdirSync(path.join(report, 'logs'), { recursive: true });
-const stopped = () => { endBrowser(); say(`STOPPED by the key, ${clock()}. The same command goes on where it left. If the film is not to go on now: node tools/pc/film.mjs asleep`); process.exit(130); };
 process.on('SIGINT', stopped); process.on('SIGTERM', stopped);
 let code = 0;
 for (const s of order) {
@@ -732,6 +775,7 @@ for (const s of order) {
   try { STEPS[s](); } catch (e) {
     if (!(e instanceof Stop)) { say(`THE TOOL ITSELF FAILED in the step ${s}: ${e.stack || e}`); say('If this is a Windows path, quoting or shell fault of tools/pc/film.mjs, you may mend that alone (PC-RENDER.md, section 2).'); } else say(`STOPPED: ${e.message}`);
     if (!['status', 'asleep', 'block'].includes(s)) keep(s, { ok: false, why: String(e.message).slice(0, 400) });
+    if (s !== 'asleep') sleepLeft();
     code = 1;
     break;
   }

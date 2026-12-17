@@ -24,6 +24,7 @@ graphics card and joined by ffmpeg. No sound: sound stays off until Brandon appr
 - `report/REPORT.md` with every step's log, the trial frames and the look gate's pictures.
 
 All of it lies under `%USERPROFILE%\ctb-film` (add `--home <folder>` to every command for another disk).
+`%USERPROFILE%` is the user's own folder, `C:\Users\<name>`; in PowerShell it is written `$env:USERPROFILE`.
 
 Two steps, with Brandon between them.
 
@@ -67,16 +68,20 @@ Free disk, read by the tool before anything is drawn (frames are kept until the 
 Both sizes at 60 on one disk: 75 GB of frames, 87 GB needed. The check measures a frame's size at SIZE on its trial
 frames and prints the film's by it. The clone is about 0.7 GB, `node_modules` and the browser about 1 GB more.
 
-Clone with no conversion of line endings (the built site is compared file by file):
+Clone with no conversion of line endings (the built site is compared file by file) and with long paths on (some
+pictures in `out/` have names over Windows' 260 letters; Git for Windows writes them only with `core.longpaths`):
 
 ```
-git clone -c core.autocrlf=false https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity.git
+git clone -c core.autocrlf=false -c core.longpaths=true https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity.git
 cd Christmas-Tree-Builder-Perplexity
 git checkout COMMIT
 ```
 
-If the folder is already there from an earlier trial, do not clone again: `git fetch origin`, `git checkout COMMIT`,
-and `git status` must name no changed tracked file. A trial at an earlier commit does not count: run `ready` again.
+If the folder is already there from an earlier trial, do not clone again. In it: `git config core.longpaths true`,
+then `git ls-files`. Only if that prints no line at all (the mark of a clone whose checkout failed, on Windows with
+the words `Filename too long`): `git reset --hard HEAD`, once. In every other folder reset nothing. Then
+`git fetch origin`, `git checkout COMMIT`, and `git status` must name no changed tracked file; one that is named is
+a STOP shown to Brandon. A trial at an earlier commit does not count: run `ready` again. (Not run on Windows.)
 
 Everything below is run in that folder. `npm ci` and the browser's install are done by the tool's step `build`.
 
@@ -101,7 +106,7 @@ prints it again.
 1. `preflight`: the machine, the graphics card as Windows lists it, the busiest programs (shown on the screen
    alone, written nowhere; none is ended), node, git,
    that no tracked file is changed, the recorder's sum, ffmpeg, and the free disk against the table above.
-2. `build`: `npm ci`, the browser, the review build, then the built site's files against `tools/pc/dist-sums.json`,
+2. `build`: `npm ci`, the browser, the review build (by node itself: `tools/fonts.mjs`, `tsc`, `vite build`), then the built site's files against `tools/pc/dist-sums.json`,
    the list of the build drawn remotely. A file that differs: STOP. Draw nothing with another build.
    `npm ci` runs again whenever `package-lock.json` is not the one `node_modules` was made from (its sum is kept in
    `node_modules`).
@@ -216,6 +221,48 @@ Stop when a step says STOP, when a command fails twice the same way, or when a j
 3. Write into `report\NOTES.md`: the step, the command, the whole error, what you tried (at most one retry).
 4. Tell Brandon: which step, the one line that failed, and the path `%USERPROFILE%\ctb-film\report\REPORT.md`.
 
+### If it stops
+
+Each stop the tool can print, by its own first words, and the one thing to do. "Report" means section 9's four
+points; "the same command" means the command that stopped, unchanged.
+
+| The tool says | Do this one thing |
+|---|---|
+| `name the size` / `name the rate` | Add the word Brandon chose (`--size`, `--rate`) and run the same command. |
+| `node must be 20 or newer` | Ask Brandon to install Node 20 or newer; new terminal; the same command. |
+| `ffmpeg is not on the PATH` / `ffprobe is not on the PATH` / `this ffmpeg has no libx264 encoder` | `winget install Gyan.FFmpeg`, a new terminal, the same command. |
+| `git knows no file in this folder` | `git config core.longpaths true`, `git reset --hard HEAD`, `git status` clean, the same command. |
+| `N tracked files are missing from the folder` | `git config core.longpaths true`, `git restore out`, the same command. |
+| `tracked files are changed` | Report the names. Put nothing back yourself. |
+| `the clone converts line endings` | Clone anew into a fresh folder as section 3 says; leave the old folder as it is. |
+| `the recorder is not at` / `the recorder is not the lead's file` | Report. The recorder is never edited. |
+| `under N GB free at` (preflight) | Ask Brandon: free the disk, or a folder on a bigger disk by `--home` on every command. |
+| `npm ci failed` / `the browser's install failed` / `the build failed at` / `the build left no dist/index.html` | The same command once more (the network); if it stops again, report with the log it names. |
+| `THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY` | Report its lines. Draw nothing with that build. |
+| `no build at dist/` / `no check has passed at this size` / `has not passed at this size` | Run `ready` with the same size and rate. |
+| `NO DRAWING BY THE CARD` | Report the lines above it whole. Try no other word. |
+| `THE CHECK DID NOT PASS WHOLE` / `a close frame was not drawn` | Report the table. Draw no film. |
+| `no software picture could be taken either` | Report with `report\logs\look-software.txt`. |
+| `THE LOOK'S NUMBERS DID NOT PASS` | Report its lines with the pictures of `report\look`. Draw no film. |
+| `THE LONG DRAW BEGINS ONLY ON BRANDON'S WORD` | Ask Brandon. On his go add `--brandon-said go`. |
+| `PASSED AT ANOTHER COMMIT, so it does not count` | Run `ready` again with the same size and rate, show Brandon the block, wait for his go. |
+| `frames lie in ... begun at the commit` / `no record says which commit drew them` | Report both heads. Move and delete nothing. |
+| `git names no commit here` | Report. |
+| `under 10 GB free` (the draw) | Report. The frames saved stay; after the disk is freed the same command goes on. |
+| `drew no frame` | Report the last 40 lines of the log it names. Fix nothing. |
+| `frames are still not saved after their passes` | The same command once more; if they stay missing, report. |
+| `frames are not saved, so no film is joined` / `even frames are not saved` | The same `render` command again: it draws only what is missing. |
+| `ffmpeg could not make` | Report its text. The frames stay; nothing is drawn twice. |
+| `STOPPED by the key` | The same command goes on where it left; if not now, `node tools/pc/film.mjs asleep`. |
+| `THE PC'S SLEEP ON MAINS STAYS SET TO NEVER` | Go on with the same command, or put it back: `node tools/pc/film.mjs asleep`. |
+| `THE TOOL ITSELF FAILED in the step` | A Windows path, quoting or shell fault: mend `tools/pc/film.mjs` alone (section 2), note it, the same command. `EBUSY` or `EPERM` on a file: close the program that shows it, the same command. Else report. |
+| `this step runs only on Brandon's yes` | Ask him once, in plain words, with the lines it printed. |
+| `THE REPORT WAS NOT SENT` / `gh could not make the draft release` / `NOT SENT:` / `is NOT a draft` | Report. Send nothing by another way. |
+| `no trial frame is drawn at this size` / `no film is joined at this size` | `ready` first, or `render` first. |
+
+When none of these fits: send back to the chat with the remote team the tool's last 40 lines and what
+`node tools/pc/film.mjs status --size SIZE` prints. Change nothing more.
+
 ## 10. What is known and not known
 
 MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth cut):
@@ -229,14 +276,37 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
 - The look gate's picture code, with a stand-in for the card (each remote frame enlarged, with noise): 18 of 18
   frames read from `tools/pc/look/` by their sums, set side by side and measured. The block, and the refusals of
   `send` and `render` without Brandon's word (`publish` asks by the same lines; it was not run).
-- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 3 tests): the
-  draw's head record and its two stops, the stop on a pass of another commit, and `npm ci` anew on a changed lock.
+- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 6 tests): the
+  draw's head record (also one ending in CR LF) and its two stops, the stop on a pass of another commit, `npm ci`
+  anew on a changed lock, the stop by the key (a child ended by SIGINT ends the tool), the line on the PC's sleep,
+  and preflight's three lines on changed, missing and unknown files.
+- The tracked names: 564 of 1,522 paths are over 190 letters, the longest 266, all in `out/status`; none holds a
+  letter Windows forbids, a reserved name, a twin by case or a link.
 
 UNKNOWN until you run it:
 
 - Everything on Windows: paths, quoting, `powershell` and `powercfg` calls, `npm ci`, the browser's install, whether
   a build on Windows gives the same files as the list (if not: STOP; the remote team decides).
 - The guards on Windows: their test is not run there; `git rev-parse HEAD` and the file writes are plain, but unread.
+- The clone with `core.longpaths` and the lines for a folder that is there: read in Git for Windows' own page and
+  tried on Linux with a stand-in for the failed checkout; never run on Windows.
+- The build by node itself (in place of `npm run build`, whose `.bin` files Node cannot start on Windows).
+- Ctrl+C on Windows: the tool stops when a child ends with the code 0xC000013A, read in Microsoft's list of codes;
+  whether Node reports just that code is unread.
+
+RISKS on Windows, listed and not mended:
+
+- Ending the tool from outside (the terminal closed, Task Manager, a command ended by Claude Code) instead of
+  Ctrl+C: its recorder and browser may draw on to the end of their span. Before the same command is started again,
+  see that no `node` or `chrome` program with `ctb-film-pass` in its command line is left; end none but those.
+- A disk that knows no second name for a file (exFAT, FAT32): the film at 30 a second is then made from copies of
+  the 2,040 even frames, about 30 GB more for a while at 2160. Keep `--home` on an NTFS disk.
+- A Windows in another language than English: the sleep on mains is then not read and not changed; the tool says so,
+  and you see that the PC does not sleep.
+- A picture of `ctb-film` open in a viewer while `ready` runs again: the folder cannot be cleared (`EBUSY`, `EPERM`).
+- The software pictures of the look gate (`tools/film-pins.mjs`, the repository's own) on Windows: if they fail, the
+  gate still stands on the 18 frames drawn remotely, and says so.
+- A virus scanner reading each frame as it is saved: the seconds a frame of the check tell.
 - Which of the browser's added words lets the card draw on this PC, and the seconds a frame.
 - `check`, `detail`, `look`, `draw` on any card by this tool: the recorder under it has drawn the film on a T4 card
   on Linux at 1920 by 1080; no frame of 3840 by 2160 from a card is known to the writer of this file.
