@@ -69,9 +69,11 @@ describe('the loops take the light: the text', () => {
     const held = (top: number): number => (top < from ? top : from + (to - from) * (1 - Math.exp(-(top - from) / (to - from))));
     const lift = G.sheenLoops.lift;
     expect(held(lift * 0.05)).toBe(lift * 0.05);
-    for (const top of [0.1, 0.2, 0.5, 1, 4]) {
+    for (const top of [0.1, 0.2, 0.5, 1]) {
       expect(held(lift * top)).toBeLessThan(to);
       expect(held(lift * top)).toBeGreaterThan(held(top));
     }
+    // Far over the hold the rule stands at its second number, to the last place of a number, and no higher.
+    expect(held(lift * 4)).toBeLessThanOrEqual(to);
   });
 });
