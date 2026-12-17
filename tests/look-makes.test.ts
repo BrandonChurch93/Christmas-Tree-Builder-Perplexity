@@ -84,6 +84,14 @@ describe('the tool that counts the fir at a window', () => {
     expect(low!.budget).toBe(450000);
   }, 60000);
 
+  // The fault mended after decision (782), point 3: the count without the asked words took the means with them and
+  // left out the study's body, so it said 552,160 triangles where the same fir asked plainly says 1,300,360.
+  it('counts the fir without the asked words as it counts it with none asked', () => {
+    const plain = count('--view', 'first')[0] as unknown as { fir: { triangles: number } };
+    const asked = count('--view', 'first', '--words', '-needlesfar')[0] as unknown as { without: { fir: { triangles: number } } };
+    expect(asked.without.fir.triangles).toBe(plain.fir.triangles);
+  }, 60000);
+
   it('refuses a view or a level it does not know', () => {
     const run = spawnSync(process.execPath, [tool, '--view', 'far'], { encoding: 'utf8' });
     expect(run.status).toBe(2);
