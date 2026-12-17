@@ -466,6 +466,12 @@ test('the look gate WITHOUT the word --own-picture (decision (1061), 4a and 4e):
     assert.doesNotMatch(r.out, /BY THE WORD|WAS TYPED/);
     assert.equal(s.state().ok, false);
     assert.equal(s.state().ownPicture, undefined);
+    // The record of a stopped gate still holds every row with its numbers, and the report shows them (decision (1109), 2).
+    const kept = s.state().rows;
+    assert.deepEqual(kept.map((x) => [x.tag, x.ok]), [['f599-all-preview', false], ['f990-preview', true], ['f1100-preview', true]]);
+    assert.ok(kept.every((x) => typeof x.whole === 'number' && typeof x.square === 'number'));
+    assert.match(s.state().why, /THE LOOK'S NUMBERS DID NOT PASS/);
+    assert.match(fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8'), /## look-1080: the frames\n\n- f599-all-preview: UNDER A FLOOR OR NOT DRAWN /);
   } finally { s.end(); }
   // A gate that passes without the word: its record holds what it always held, and no trace of the word.
   const p = lookStandIn(ALL_SOFT, ALL_GREY);
@@ -624,11 +630,15 @@ process.exit(1);
     assert.doesNotMatch(r.out, /f599-all-preview: BY THE WORD/);
     assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
     assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    // The record of a stopped gate keeps the stop, the word typed, and the rows (decision (1109), 2).
     const st = s.state(); assert.equal(st.ok, false);
+    assert.deepEqual(st.ownPicture, ['f599-all-preview']);
+    assert.match(st.why, /THE LOOK'S NUMBERS DID NOT PASS/);
     const row = st.rows.find((x) => x.tag === 'f599-all-preview');
-    assert.equal(row.ok, false); assert.match(row.why, /FAIL frame 599, look all, preview/);
-    // A row that is not named is judged beside the picture drawn remotely, as before.
+    assert.equal(row.ok, false); assert.equal(row.word, true); assert.match(row.why, /FAIL frame 599, look all, preview/);
     assert.equal(st.rows.find((x) => x.tag === 'f990-preview').ok, true);
+    // A row that is not named is judged beside the picture drawn remotely, as before.
+    assert.match(r.out, /f990-preview: whole .*over the floors/);
   } finally { s.end(); }
 });
 

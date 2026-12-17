@@ -150,7 +150,11 @@ const first = (text) => String(text || '').split(/\r?\n/).find((l) => l.trim()) 
 
 const stateFile = path.join(report, 'state.json');
 const readState = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return {}; } };
+// What a step has written into its record in THIS run: a stop after it keeps those facts beside the stop (the look
+// gate's rows, the trial's table), where before the stop's record replaced them and the report showed none.
+const keptNow = {};
 function keep(step, facts) {
+  keptNow[step] = facts;
   const s = readState();
   s[`${step}${S ? '-' + sizeAsked : ''}`] = { at: clock(), head: fullHead(), ...facts };
   fs.mkdirSync(report, { recursive: true });
@@ -1097,7 +1101,7 @@ for (const s of order) {
   logFile = path.join(report, 'logs', `${s}${S ? '-' + sizeAsked : ''}.txt`);
   try { STEPS[s](); } catch (e) {
     if (!(e instanceof Stop)) { say(`THE TOOL ITSELF FAILED in the step ${s}: ${e.stack || e}`); say('If this is a Windows path, quoting or shell fault of tools/pc/film.mjs, you may mend that alone (PC-RENDER.md, section 2).'); } else say(`STOPPED: ${e.message}`);
-    if (!['status', 'asleep', 'block'].includes(s)) keep(s, { ok: false, why: String(e.message).slice(0, 400), ...(e.facts || {}) });
+    if (!['status', 'asleep', 'block'].includes(s)) keep(s, { ...(keptNow[s] || {}), ok: false, why: String(e.message).slice(0, 400), ...(e.facts || {}) });
     if (s !== 'asleep') sleepLeft();
     code = 1;
     break;
