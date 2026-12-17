@@ -25,8 +25,8 @@ describe('the look word lit, the tree\'s light', () => {
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
     // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
-    // The pin was 44; stipple is the forty-fifth (decision (961), point 3).
-    expect(LOOK_WITH_ALL).toHaveLength(45);
+    // The pin was 46; lampwash is the forty-seventh (decision (981), point 4).
+    expect(LOOK_WITH_ALL).toHaveLength(47);
     expect(LOOK_WITH_ALL[25]).toBe('lit');
     expect(lookOn('lit')).toBe(false);
     expect(lookAsked(['all'])).toContain('lit');
