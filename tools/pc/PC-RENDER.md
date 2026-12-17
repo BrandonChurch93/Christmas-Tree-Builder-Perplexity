@@ -1,0 +1,234 @@
+# Christmas Tree Builder: render the film on the gaming PC
+
+You are an agent (Claude Code) on Brandon's Windows PC, the one with a graphics card. This file is all you need. One
+tool beside it, `tools/pc/film.mjs`, runs every step, logs it and writes a report. Run the commands as they stand, in
+order. Where a step says STOP, stop and report (section 9).
+
+Three marks stand in the commands. Brandon's two pasted lines give their values; if one is not given, ask him, and
+choose none yourself.
+
+- `COMMIT`: the commit to draw (a hash of 40 letters).
+- `SIZE`: `2160` (3840 by 2160) or `1080` (1920 by 1080).
+- `RATE`: `60` or `30` frames a second.
+
+Every line of this file that speaks of Windows is UNKNOWN: nothing here has run on Windows. What was MEASURED on Linux
+is named in section 10.
+
+## 1. What you are making
+
+A silent picture of the film, 68 seconds: 4,080 frames at 60 a second (2,040 at 30), drawn frame by frame by the
+graphics card and joined by ffmpeg. No sound: sound stays off until Brandon approves the first take.
+
+- `Christmas Tree Builder - Silent Picture 30 fps - <size>.mp4`: the even frames, made first. A whole film on its own.
+- `Christmas Tree Builder - Silent Picture 60 fps - <size>.mp4` and `... 60 fps Share - <size>.mp4`: at RATE 60 alone.
+- `report/REPORT.md` with every step's log, the trial frames and the look gate's pictures.
+
+All of it lies under `%USERPROFILE%\ctb-film` (add `--home <folder>` to every command for another disk).
+
+Two steps, with Brandon between them.
+
+- Step 1 draws no film: set up once (section 3), `ready` (section 4), your judgement and his (section 5). STOP there.
+- Step 2 is the long draw: `render` (section 6), look (section 7), publish (section 8). It begins only when Brandon
+  says go. You start no long draw on your own judgement.
+
+Nothing leaves the PC without Brandon's yes: not the report, not a frame, not a film.
+
+## 2. Rules
+
+- Edit nothing of the app: not `src/`, `public/`, `config/`, `cut/`, `tests/`, `tools/` outside `tools/pc/`, and never
+  `tools/mac/render.mjs` (the recorder; the tool checks its sum and refuses a changed one). If a picture is wrong,
+  stop and report; it is mended at the source.
+- You may mend `tools/pc/film.mjs`, and only for a Windows path, quoting or shell fault. Never change a floor, a
+  frame number, a word of the film or the order of steps; never skip a step or remove a check. Write each mend, with
+  its reason and the lines changed, into `%USERPROFILE%\ctb-film\report\NOTES.md`; the report takes that file in.
+- Never commit to `main` and never push to it. Only the step `send` pushes, and only the report, to the branch
+  `pc-render`; it and `publish` run only with Brandon's yes. The repository is public: what goes to that branch
+  anyone can read.
+- Print, log or write no token or password. Do not run `gh auth status`.
+- End no program but the tool's own browser. If another render or a game runs, say so in the report and wait.
+- Keep the whole text of every error. Stop and report rather than work round a fault.
+- Ask Brandon only for a password, a sign-in, a system prompt, a mark that was not given, the one question of
+  section 5 (may the report go), his go for section 6, and his yes for section 8.
+
+## 3. Set up (once)
+
+Needs: Node 20 or newer, git, and ffmpeg with ffprobe and the libx264 encoder on the PATH
+(`winget install Gyan.FFmpeg`, then open a new terminal). `gh`, signed in to an account that may push to the
+repository, is needed for sending alone (sections 5 and 8).
+Free disk, read by the tool before anything is drawn (frames are kept until the film is approved):
+
+| SIZE and RATE | frames | a frame | frames in all | needed with films and 10 GB kept free |
+|---|---|---|---|---|
+| 1080 at 60 | 4,080 | 3.8 MB, MEASURED on a T4 card's frames | 15 GB | 28 GB |
+| 1080 at 30 | 2,040 | 3.8 MB | 8 GB | 20 GB |
+| 2160 at 60 | 4,080 | 15 MB, an ESTIMATE (10 to 16) | 60 GB | 72 GB |
+| 2160 at 30 | 2,040 | 15 MB, an ESTIMATE | 30 GB | 42 GB |
+
+Both sizes at 60 on one disk: 75 GB of frames, 87 GB needed. The check measures a frame's size at SIZE on its trial
+frames and prints the film's by it. The clone is about 0.7 GB, `node_modules` and the browser about 1 GB more.
+
+Clone with no conversion of line endings (the built site is compared file by file):
+
+```
+git clone -c core.autocrlf=false https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity.git
+cd Christmas-Tree-Builder-Perplexity
+git checkout COMMIT
+```
+
+Everything below is run in that folder. `npm ci` and the browser's install are done by the tool's step `build`.
+
+The look gate's frames drawn remotely come with the clone: 18 pictures, 960 by 540, 14 MB in all, in
+`tools/pc/look/`, with their sums in `tools/pc/look/look-sums.json`. The tool reads them from there and checks each
+by its sum. Nothing is fetched from anywhere else. (`--look-from <folder>` names another folder, if one is given.)
+
+## 4. Ready: the machine, the build, the trial, the look (draws no film)
+
+```
+node tools/pc/film.mjs ready --size SIZE --rate RATE
+```
+
+If Brandon gave a With Prompt text or a music file, add `--prompt "<text>"` (or `--prompt-file <file>`) and
+`--music <file>`. They are written into the report and used by no step: the picture made here is silent.
+
+It runs five steps and stops at the first that fails. Each can be run alone by its name in place of `ready`.
+At its end, passed or not, it prints ONE BLOCK between two marked lines (`===== CTB PC READY REPORT: BEGIN` and
+`END`), under 60 lines, with the home folder written as `~`. `node tools/pc/film.mjs block --size SIZE --rate RATE`
+prints it again.
+
+1. `preflight`: the machine, the graphics card as Windows lists it, the busiest programs (shown on the screen
+   alone, written nowhere; none is ended), node, git,
+   that no tracked file is changed, the recorder's sum, ffmpeg, and the free disk against the table above.
+2. `build`: `npm ci`, the browser, the review build, then the built site's files against `tools/pc/dist-sums.json`,
+   the list of the build drawn remotely. A file that differs: STOP. Draw nothing with another build.
+3. `check`: 14 trial frames of the film at SIZE, final tier. It tries the browser's added words `--use-angle=d3d11`,
+   `--use-angle=gl`, then none, and keeps the first set under which the card draws. The recorder refuses every
+   software drawer by itself. It prints what draws (read that line: it must name the graphics card), seconds a frame
+   beside a T4 card's, an estimate of the whole film in hours, and a frame's size on disk. No drawing by the card,
+   a lost context or an error: STOP.
+4. `detail`: four more close frames whole at SIZE (section 5, B).
+5. `look`: the look gate's numbers (section 5, A).
+
+## 5. The look gate (the one judgement you make)
+
+Nothing long is drawn until both parts pass.
+
+A. The same frames drawn here and there. The film's 18 pinned frames (`cut/pins.json`) are drawn by this card, at the
+preview tier, 960 by 540, and set beside the same frames drawn remotely in software. For each the tool prints the
+whole picture's dB, the worst square's dB and where it lies, and writes into `report\look\`:
+`<frame>-remote-left-card-right.jpg`, `<frame>-difference-x8.jpg`, `<frame>-worst-remote.jpg`,
+`<frame>-worst-card.jpg`. Floors: 30 dB whole, 20 dB in the worst square. They are a STATED guide; no card has been
+measured against them. Under a floor: STOP and report the numbers and pictures; do not lower a floor.
+The tool also draws the 18 frames in software on this PC and prints how many match the pins to the bit; that number
+is for the report and stops nothing.
+
+Then open every pair yourself. PASS only if, in each: the tree, the room, the lights and the ornaments are all there
+and in the same place; no black, white or magenta patch; no part missing or doubled; the colours agree (glass, brass,
+needles, lamps' warmth); grain and soft edges may differ a little. One pair in doubt: STOP and report it.
+
+B. Fine detail at SIZE. Open the trial's frames in `report\trial-SIZE\` at full size. Frames on the grid of 60, with
+the same frame on the grid of 30 in brackets:
+
+- close shots of the trial: 60 (30), 120 (60), 1050 (525), 1140 (570), 1830 (915), 1832 (916), 2924 (1462),
+  2940 (1470), 3014 (1507), 3016 (1508), 4000 (2000), 4002 (2001); wide: 2664 (1332), 2666 (1333)
+- four more: 780 (390), 1884 (942, into the gold ball, the closest glass), 2280 (1140), 3394 (1697)
+
+Look for: needles sharp and not crawling into dots; the glass balls' small pits and gleam clean, no banding; hooks,
+caps and wire whole; lamps round, their glow smooth; no stair-steps on edges; no square blocks in the soft background.
+A fault you can point at: STOP and report the frame's number in both counts.
+
+C. The end of step 1. In this order:
+
+1. Write your verdict for A and B, pair by pair where one is in doubt, into `report\NOTES.md`.
+2. Show Brandon the block, and the folder where the 18 frames lie at SIZE (`%USERPROFILE%\ctb-film\SIZE\check`).
+   His own eye on his own screen is the first judge of the fine detail.
+3. Ask him once, in plain words: "May I send the report of this check? It would go to two places. The report
+   folder (logs, numbers, the look gate's pictures; no film) to a branch named pc-render of the repository, which
+   anyone can read; your home folder's name is written as ~ in it and the list of running programs is not in it.
+   The 18 frames your card drew, as PNG at full size, to a draft release, which only people who may push to the
+   repository can see." Run `node tools/pc/film.mjs send --size SIZE` first, without the word: it lists what would
+   go, with sizes, and sends nothing.
+4. On his yes, and only then: `node tools/pc/film.mjs send --size SIZE --brandon-said yes`. On a no, or on no
+   answer, send nothing; he can copy the block into the remote team's chat himself.
+5. STOP. Section 6 begins only when Brandon says go.
+
+## 6. Render (the long step)
+
+Only when Brandon has said go, after the report of step 1 was read:
+
+```
+node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
+```
+
+- Without that last word the tool draws nothing.
+- It draws the even frames first, in 13 spans, and joins them at once into the film at 30 a second. At RATE 60 it
+  then draws the odd frames and joins the two films at 60. At RATE 30 it ends with the first.
+- It can be stopped (Ctrl+C) and started again with the same command at any time. A frame that is saved is never
+  drawn twice; a span that is whole is passed by.
+- It reads the free disk before each span and stops under 10 GB.
+- It reads the PC's sleep on mains (`powercfg`), keeps the old value in `ctb-film\sleep-before.txt`, sets sleep to
+  never, and puts the old value back after the join. If you stop for good before the end, put it back yourself:
+  `node tools/pc/film.mjs asleep`. Leave the screen on or off as it is; do not lock the card to another program.
+- `node tools/pc/film.mjs status --size SIZE` says how many frames are saved.
+
+The hours are the check's estimate; say it to Brandon before you start if it is over 12.
+
+## 7. Look at what was made
+
+- The tool prints each film's frames, size, rate, colour tags and sha256. At 60: 4,080 frames, 68.0 s. At 30: 2,040.
+- Play the film at 30 a second as soon as it is joined, whole, before the odd frames are far along. Look for a
+  flicker between frames, a frame from another shot, a black frame, a jump at a cut.
+- Write what you saw into `report\NOTES.md`, with the time of each fault in seconds.
+
+## 8. Publish (only on Brandon's yes)
+
+The film stays on the PC until Brandon says otherwise. When he says yes:
+
+```
+node tools/pc/film.mjs publish --size SIZE --brandon-said yes
+```
+
+Without the last word it lists the films and their sizes and sends nothing. With it, it uploads the films alone to
+the draft release `film-pc-<commit>-<size>` (the one of section 5, made if it is not there). A draft is seen only
+by those who may push to the repository, and it makes no tag; the release's notes say so. Making anything public is
+Brandon's own click on GitHub, never yours. It does not touch `main`, your folder or its branch.
+To send the report of the render as well, ask him again, then run the `send` of section 5 once more.
+
+Then tell Brandon in a few lines: done or not, what drew (the card's name), the hours the draw took, and anything
+in `NOTES.md`.
+
+## 9. If you have to stop
+
+Stop when a step says STOP, when a command fails twice the same way, or when a judgement is in doubt. Then:
+
+1. Change nothing more. Leave the frames where they are.
+2. If the draw had begun: `node tools/pc/film.mjs asleep`.
+3. Write into `report\NOTES.md`: the step, the command, the whole error, what you tried (at most one retry).
+4. Tell Brandon: which step, the one line that failed, and the path `%USERPROFILE%\ctb-film\report\REPORT.md`.
+
+## 10. What is known and not known
+
+MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth cut):
+
+- `preflight` ran whole and stopped on the free disk it read (under 1 GB against 72 GB needed), as it should.
+- `build` ran (the review build) and its 102 files matched the list in `tools/pc/dist-sums.json`, 0 differ; the same
+  compare tells the fifty-seventh cut's build apart (2 files differ).
+- `join` made the 30 and 60 a second films from 4,080 small trial pictures (2,040 and 4,080 frames, 68.0 s, tagged
+  bt709) and refused when one frame was missing, naming it.
+- The film's words: `look=all,nearneedle,quietbud,twigbrown`, read against the cut's own list of words.
+- The look gate's picture code, with a stand-in for the card (each remote frame enlarged, with noise): 18 of 18
+  frames read from `tools/pc/look/` by their sums, set side by side and measured. The block, and the refusals of
+  `send` and `render` without Brandon's word (`publish` asks by the same lines; it was not run).
+
+UNKNOWN until you run it:
+
+- Everything on Windows: paths, quoting, `powershell` and `powercfg` calls, `npm ci`, the browser's install, whether
+  a build on Windows gives the same files as the list (if not: STOP; the remote team decides).
+- Which of the browser's added words lets the card draw on this PC, and the seconds a frame.
+- `check`, `detail`, `look`, `draw` on any card by this tool: the recorder under it has drawn the film on a T4 card
+  on Linux at 1920 by 1080; no frame of 3840 by 2160 from a card is known to the writer of this file.
+- A frame's size at 3840 by 2160 (the estimate is 15 MB) and so the disk for it.
+- Whether a card's picture sits over the look gate's floors beside a software picture; the floors are a guide.
+- `send` and `publish` against GitHub: whether `gh` makes, finds and fills a draft release as written. Here `send`
+  pushed the report to a trial repository on this machine (84 files, the report alone, no branch made in the clone)
+  and stopped where `gh` had no GitHub to speak to.
+- Whether software on Windows draws the pinned frames to the bit.

@@ -1,0 +1,24 @@
+{
+ "commit": "99d63a8c",
+ "said": "the film's pinned frames (cut/pins.json) drawn remotely in software, 960 by 540, by tools/film-pins.mjs --keep",
+ "files": {
+  "pin-f1100-all-preview.png": "7f9ac023c2bce51c34dfd27946f3d24f881f2a620b1a47b6e591bf419236a418",
+  "pin-f1100-preview.png": "cba88a856f977ab7154457004ed9f0685d7e29cf822dfd7cbc92dd13c2a2734b",
+  "pin-f1770-preview.png": "19f018c228b3e9ca1b148f7f8d1bd0643c5774e6c31f4d8843c6ee0956e32780",
+  "pin-f1830-all-preview.png": "e947cf791f905ef68577eefbbb1ec3d010eacaf9f854b200e5d546e8de7ec826",
+  "pin-f1830-preview.png": "2187863579323a396350281c1313f0aba1e397c4febb09270f8b476e34f19e25",
+  "pin-f1890-preview.png": "7e5c1bbd0e37b190725a4fc54741b99402d512b0fe5c2177445d14afbd411c72",
+  "pin-f1896-preview.png": "2f6bce29d6d2eaec2abea924097287cbd14d7ab818f5e3035a2203b341470c67",
+  "pin-f1919-preview.png": "cf77c2c7e148b5aa1aadfa2c0128d2cc7764069d2815f761a38cb1c0152d0b45",
+  "pin-f1925-preview.png": "a40ae9cfd09dcbba5ce3e5b0aa4350e658be861992f1bf359c295483ffa80afe",
+  "pin-f1938-preview.png": "8857695cce0741697846a73fa0a00b48c7e14002b96c4170e2887fa6184a8538",
+  "pin-f1942-preview.png": "a7ba58155a6e282a13c95aee15975744ba11afc220a64ed7c34c81dcf38fcf59",
+  "pin-f1943-preview.png": "0bb0efe6bb2146eedee259f3d30a9a65294cd3d0b1d7c8e4599482a85bc9cb03",
+  "pin-f1980-preview.png": "f11bf903f69f6ba01cc74432c97c8c5943facdb0ab99f6db8ab2b603b46a4d5e",
+  "pin-f270-preview.png": "092aba3d749d8731b69058bb82bf81efaa4189ca3ec1b2faeed68f58aa390708",
+  "pin-f599-all-preview.png": "7244e1761994b17956edcf00dac6c75340d571a59e75df57f33f1c184e5526bb",
+  "pin-f878-all-preview.png": "ae5cf4002b5266e81a924998b6c9e96d561d706b811d5dbf0c32594af00010f8",
+  "pin-f990-all-preview.png": "975f1ff99d5877108ccfd742a015998f865990c514113bc02fd590925f31875a",
+  "pin-f990-preview.png": "b33affa7a294ed1cc850a6e41c2bc5262dc57196fb1b5ae8bd266e395c0d76ca"
+ }
+}
