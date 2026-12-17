@@ -646,7 +646,7 @@ export const trimSettings = {
      * lift falls off evenly to none in the dark, so the hollows keep their dark.
      * The first numbers, by reckoning; not yet judged by the lead's eye.
      */
-    sheenLoops: { lift: 2.5, share: 0.55, lit: 0.08 },
+    sheenLoops: { lift: 2.5, share: 0.55, lit: 0.12 },
     ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
