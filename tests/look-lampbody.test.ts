@@ -90,8 +90,8 @@ describe('the lamp has a body of its own behind the word lampbody', () => {
     expect(LOOK_TRIALS).toContain('lampbody');
     expect(LOOK_KEPT).not.toContain('lampbody');
     expect(LOOK_WITH_ALL.indexOf('lampbody')).toBe(45);
-    // The pin was 46; lampwash is the forty-seventh (decision (981), point 4). The lamp's body keeps its place, the forty-sixth.
-    expect(LOOK_WITH_ALL.length).toBe(47);
+    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3). The lamp's body keeps its place, the forty-sixth.
+    expect(LOOK_WITH_ALL.length).toBe(50);
     expect(lookOn('lampbody')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('lampbody')).toBe(true);

@@ -233,13 +233,23 @@ export const MICRO_LAMP_WASH = /* glsl */ `  vec3 washWeigh = vec3(0.2126, 0.715
   burning += washTint * (clamp(washRoom, 0.0, uWash.z) * (1.0 - line) * burn / max(1e-4, dot(washTint, washWeigh)));
 `;
 
-/** The glass's fragment shader as the page draws it: the lamp's own, with the wash laid in under the word lampwash. */
+/**
+ * THE WASH IN THE LAMP'S OWN COLOUR (the look word lamphue; decisions (989), point 6, and (1017), point 3). The
+ * wash's tint was the lamp's colour paled by 0.3 toward white, so the clear middle of a red or an orange glass read
+ * pale beside its lamp. With the word the tint is the lamp's colour itself; the sum, its share of the edge and its
+ * most are the wash's own, so the edge stays the brightest of the glass. A white lamp's wash is its own white: a
+ * warm white glass reads a shade more amber, which is that lamp's colour. No draw more, no triangle more.
+ */
+export const MICRO_LAMP_WASH_HUE = MICRO_LAMP_WASH.replace('  vec3 washTint = mix(hue, pale, 0.3);\n', '  vec3 washTint = hue;\n');
+
+/** The glass's fragment shader as the page draws it: the lamp's own, with the wash laid in under the word lampwash, in the lamp's own colour under the word lamphue. */
 export function microLampFragment(): string {
   if (!lookOn('lampwash')) return MICRO_LAMP_FRAGMENT;
+  const wash = lookOn('lamphue') ? MICRO_LAMP_WASH_HUE : MICRO_LAMP_WASH;
   const head = 'uniform vec4 uSee;';
   const at = "  // Dark, the glass is clear and takes the room's light, and never less than a least: no black disc.\n";
   if (MICRO_LAMP_FRAGMENT.split(head).length !== 2 || MICRO_LAMP_FRAGMENT.split(at).length !== 2) throw new Error('microLampFragment: the glass has not one place for the wash');
-  return MICRO_LAMP_FRAGMENT.replace(head, `uniform vec3 uWash; // the wash: the share of the edge's light the inside may reach, the allowance for what stands behind, the most\n${head}`).replace(at, `${MICRO_LAMP_WASH}${at}`);
+  return MICRO_LAMP_FRAGMENT.replace(head, `uniform vec3 uWash; // the wash: the share of the edge's light the inside may reach, the allowance for what stands behind, the most\n${head}`).replace(at, `${wash}${at}`);
 }
 
 /** The uniforms of the glass under the word lampbody; the glass's own are kept where the two agree. */

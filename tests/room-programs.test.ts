@@ -121,7 +121,7 @@ describe("the uniform rows of the room's one surface text", () => {
   // by the lead's measure of the 40th batch), so the whole text's count is no row count of any program: it is
   // the measure of the text's growth. A setting that never changes while the page runs belongs in the text as a
   // constant set where the material is made; a uniform is for what moves while the page runs.
-  // On this head: 220 names; 51 vec4, 159 vec3, one mat3, 74 vec2, 49 single numbers and 15 samplers, arrays by
+  // On this head: 222 names; 51 vec4, 159 vec3, one mat3, 74 vec2, 50 single numbers and 16 samplers, arrays by
   // their length. 100 of the 250 rows are the six arrays of the baked sheets' places, 20 long each.
   const ROWS_ON_THIS_HEAD = 250;
   const ROWS_CEILING = ROWS_ON_THIS_HEAD + 16;

@@ -4,16 +4,20 @@
 // hook's steel takes a part of its soft light from the room along the mirrored ray at a broad blur.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lookAsked } from '../src/core/lookSettings';
 import { ballFragment, hookGlintUniforms } from '../src/world/ornaments/balls';
-import { hookGlint, hookGlintFromAddress, hookGlintOn, setHookGlintLook } from '../src/world/ornaments/ornamentSettings';
+import { hookGlint, hookGlintFromAddress, hookGlintOn, setHookGlintLook, setCapMetalLook } from '../src/world/ornaments/ornamentSettings';
 
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head d4c99de0, before a line of the glint was written: the standing cap's. */
 const HEAD = ['4778acbb1f3590f8', 65935] as const;
 const OFF_LINE = 'light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);';
 
+// The cap as metal is on without being named since decision (1000), point 4, of Dec 17. This file's numbers are of
+// the glass's text without it, so it is taken off here; tests/world-cap-metal.test.ts holds the text with it.
+beforeEach(() => setCapMetalLook(false));
+afterEach(() => setCapMetalLook(null));
 afterEach(() => setHookGlintLook(null));
 
 describe('the hook\'s glint is on by default and is taken off by the word -hookglint', () => {

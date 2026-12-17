@@ -52,8 +52,8 @@ describe('the look word mildsmooth: a milder smoothing of the one-sample frame (
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
     // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
-    // The pin was 46; lampwash is the forty-seventh (decision (981), point 4).
-    expect(LOOK_WITH_ALL).toHaveLength(47);
+    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(50);
     expect(LOOK_WITH_ALL[29]).toBe('mildsmooth');
     expect(lookOn('mildsmooth')).toBe(false);
     lookFromAddress('?look=fraser,room,lights');
