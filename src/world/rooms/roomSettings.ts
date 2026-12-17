@@ -532,8 +532,20 @@ export const roomSettings = {
        * across: how many metres one repeat covers (the collection gives it as 2). near: the metres one repeat
        * covers in the second, finer read, which gives a near lens the grain. tone: how much of the sheet's light
        * and dark a stone takes (1 all of it). nearTone: how much of the finer read's. relief: how strongly the
-       * sheet's normal turns the stone's (1 as measured). nearRelief: how strongly the finer read's does. */
-      flagSheet: { on: true as boolean, files: 1024 as 0 | 1024, across: 2, near: 0.25, tone: 1, nearTone: 1, relief: 1, nearRelief: 1 },
+       * sheet's normal turns the stone's (1 as measured). nearRelief: how strongly the finer read's does.
+       * top: the flags' upward faces under the sheet, behind a word of its own that is off (Decision (993) point
+       * 6): the approved top is even sandy flags with thin dark crevices, and under the sheet's broad read it
+       * stands as a coarse light and dark mottle. tone: the share of the broad read's light and dark the top
+       * takes (the front, the rim and the mortar keep theirs). marks: the share of the cleft marks' cells that
+       * hold one on the top under the sheet (flag.cleft has their measure; by it 26 marks lie on 0.34 square
+       * metres, which is 0.7 of the cells). It is 0, so no mark is drawn: in a fourth trial, at 0.7 on the
+       * sheet's rough face, the marks read near the approved's slivers through the hero lens and as flat dark
+       * stains from near, one a grey block on a flag's rim. With the word off nothing is drawn differently. No
+       * file, no triangle and no draw call more. */
+      flagSheet: {
+        on: true as boolean, files: 1024 as 0 | 1024, across: 2, near: 0.25, tone: 1, nearTone: 1, relief: 1, nearRelief: 1,
+        top: { on: false as boolean, tone: 0.35, marks: 0 },
+      },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],
