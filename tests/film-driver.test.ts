@@ -12,7 +12,7 @@ import { BALL_COLOUR, BALL_COLOURS, BALL_FAMILY, BALL_FINISH, goldOf, isFilmBall
 import { treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ballShape, MAT_WIRE } from '../src/world/ornaments/ballShape';
-import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
+import { ornamentSettings, ringRound, setRingRoundLook } from '../src/world/ornaments/ornamentSettings';
 import { ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { hangPoint } from '../src/world/tree/grow';
 import { topperBox } from '../src/world/trim/standin';
@@ -372,11 +372,23 @@ describe('the film on the scene', () => {
     // The upper end of what the aim holds is the top of the loop on the cap, as the ornaments shape it: the highest
     // corner of wire in the ball's own shape (in radii of the cap over the ball's top). It stands under the stem,
     // so the hook's wire runs on up out of the frame, as M2's does. The three are whole from the first frame on.
-    const shape = ballShape(0);
-    let top = -Infinity;
-    for (let k = 0; k < shape.mat.length; k += 1) if (shape.mat[k] === MAT_WIRE) top = Math.max(top, shape.cap[k * 3 + 1]!);
+    // The old value, kept as the case under the off word (-roundring): the shape's top and the aim's are one.
+    const topOf = (): number => {
+      const shape = ballShape(0);
+      let top = -Infinity;
+      for (let k = 0; k < shape.mat.length; k += 1) if (shape.mat[k] === MAT_WIRE) top = Math.max(top, shape.cap[k * 3 + 1]!);
+      return top;
+    };
     const capRadius = ornamentSettings.cap.width[BALL_SET.size]! / 2;
-    expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(top * capRadius, 6);
+    setRingRoundLook(false);
+    expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(topOf() * capRadius, 6);
+    // With the round ring of the thicker wire on without being named (decision (957), point 5) the crown's top on
+    // the nearest make stands over the aim's upper end by the wire's growth, 0.014 of the cap's radius: 0.16 mm on
+    // this Large ball. The film's aim is not moved by it (loopOver reads the settings' wire): no frame of S10 turns.
+    setRingRoundLook(null);
+    const grows = 2 * (ringRound.wire - ornamentSettings.loop.wire);
+    expect(topOf() * capRadius - (subjects.ballOver - subjects.ballRadius)).toBeCloseTo(grows * capRadius, 6);
+    expect(grows * capRadius).toBeCloseTo(0.0001575, 9);
     expect(subjects.ballOver - subjects.ballRadius).toBeCloseTo(loopOver(BALL_SET.size), 12);
     // 15.5 mm over a Large ball's top, 14.2 mm over a Small one's (its plain cup, 20.5 mm wide, since the dressing's
     // commit 83b7802; 11.4 mm under the crown of 16.5 mm before it). With no look word, as this file runs, the

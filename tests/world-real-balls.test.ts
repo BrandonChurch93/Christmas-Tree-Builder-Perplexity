@@ -12,7 +12,7 @@ import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbs
 import { ballShape, hookShape, MAT_SHEET, MAT_WIRE, slitTop } from '../src/world/ornaments/ballShape';
 import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
-import { hookGlintFromAddress, ornamentSettings, setBallGleamLook, setFlakeHueLook, setHookGlintLook, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
+import { hookGlintFromAddress, ornamentSettings, ringRound, setBallGleamLook, setFlakeHueLook, setHookGlintLook, setOrnamentLook, setRingRoundLook } from '../src/world/ornaments/ornamentSettings';
 import { ORNAMENT_HOOK, ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { themeKinds } from '../src/scenes/themes';
 import { fillTree } from '../src/scenes/placing';
@@ -816,7 +816,12 @@ describe('the real glass balls', () => {
     expect(cap('Large')).toBe(false);
     // The two caps share their corners: the plain cup differs from the crown at corners of the sheet and of the
     // loop's wire (the crown's is the thinner) and nowhere else.
-    for (const level of [0, 1, 2] as const) {
+    // The round ring of the thicker wire is on without being named (decision (957), point 5): on the nearest make the
+    // crown's top stands over the plain cup's by the wire's growth, twice 0.007 of the cap's radius (decision (958),
+    // point 4). The old value, both tops at one height on every make, is kept as the case under the off word.
+    for (const [ringOn, level] of [[false, 0], [false, 1], [false, 2], [true, 0], [true, 1], [true, 2]] as const) {
+      setRingRoundLook(ringOn ? null : false);
+      const grows = ringOn && level === 0 ? 2 * (ringRound.wire - ornamentSettings.loop.wire) : 0;
       const shape = ballShape(level);
       expect(shape.capPlain.length).toBe(shape.cap.length);
       let differs = 0;
@@ -830,15 +835,17 @@ describe('the real glass balls', () => {
           wire += 1;
           // Either loop's top is at one height: no corner of either stands over it.
           const top = ornamentSettings.cap.tall + ornamentSettings.loop.over + ornamentSettings.loop.ring + ornamentSettings.loop.wire;
-          expect(shape.cap[k * 3 + 1]!).toBeLessThanOrEqual(top + 1e-6);
+          expect(shape.cap[k * 3 + 1]!).toBeLessThanOrEqual(top + grows + 1e-6);
           expect(shape.capPlain[k * 3 + 1]!).toBeLessThanOrEqual(top + 1e-6);
           [tops[0], tops[1]] = [Math.max(tops[0]!, shape.cap[k * 3 + 1]!), Math.max(tops[1]!, shape.capPlain[k * 3 + 1]!)];
         }
       }
       expect(differs).toBeGreaterThan(0);
       expect(wire).toBeGreaterThan(0);
-      expect(tops[0]! - tops[1]!).toBeCloseTo(0, 6);
+      expect(tops[0]! - tops[1]!).toBeCloseTo(grows, 6);
     }
+    setRingRoundLook(null);
+    expect(2 * (ringRound.wire - ornamentSettings.loop.wire)).toBeCloseTo(0.014, 9);
   });
 
   it('wears two brasses: the crown a matte sheet lit from all its side of the room, the plain cup the brass it was taken in', () => {
@@ -949,7 +956,7 @@ describe('the real glass balls', () => {
     expect(rule).not.toMatch(/uTime|cameraPosition|gl_FragCoord|hash3|texture|vWorld/);
   });
 
-  it('keeps one ball with its hardware at 5,800, 1,062 and 438 triangles at the three levels', () => {
+  it('keeps one ball with its hardware at 6,944, 1,062 and 438 triangles at the three levels (6,504 the nearest under -roundring)', () => {
     // Worked out from the levels' numbers (ornamentSettings.levels.shapes), not read from the shapes:
     //   the glass, turned from top to foot: round x (2 x rings - 2);
     //   the neck inside the cap (near and middle only): 2 x the greater of 8 and round(cap / 3);
@@ -969,11 +976,20 @@ describe('the real glass balls', () => {
       return [glass + neck + cap + loop, hook];
     });
     expect(sums).toEqual([[5096, 1408], [990, 72], [408, 30]]);
+    // The old values, kept as the case under the off word: the levels' own loop of 20 by 5 on the nearest make.
+    setRingRoundLook(false);
     ([0, 1, 2] as const).forEach((level) => {
       expect(ballShape(level).triangles).toBe(sums[level]![0]);
       expect(hookShape(level).triangles).toBe(sums[level]![1]);
     });
     expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([6504, 1062, 438]);
+    // With no word (decision (957), point 5) the nearest make's ring is 2 x 40 x 8 = 640 for 200: 5,096 becomes 5,536
+    // and the ball with its hardware 6,944 for 6,504. The far makes are as they were.
+    setRingRoundLook(null);
+    const round = 2 * ringRound.loop[0] * ringRound.loop[1] - 2 * ornamentSettings.levels.shapes[0].loop[0] * ornamentSettings.levels.shapes[0].loop[1];
+    expect(round).toBe(440);
+    expect(([0, 1, 2] as const).map((level) => ballShape(level).triangles)).toEqual([5536, 990, 408]);
+    expect(([0, 1, 2] as const).map((level) => ballShape(level).triangles + hookShape(level).triangles)).toEqual([6944, 1062, 438]);
   });
 
   it('takes a wider own picture only for a frame drawn whole that asks one, and says what a picture weighs', () => {

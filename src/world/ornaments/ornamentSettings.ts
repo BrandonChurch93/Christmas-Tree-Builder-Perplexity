@@ -166,6 +166,9 @@ export function hookGlintOn(): boolean {
 // hook rests on it and neither the hook's seat nor the ball may move (decision (958), point 4): its outer edge and
 // its top take the growth, twice 0.007 of the cap's radius, 0.13 mm on a Medium ball. The plain cup's ring and the
 // far makes are not touched.
+// ON WITHOUT BEING NAMED since decision (957), point 5, of Dec 17, with the thicker wire: the search the page reads
+// its look from takes it off by -roundring, as -hookglint does, and asks the round ring of the old wire by
+// roundring:1; it stands outside the word all. Taken off, every shape is the head's of before it to the number.
 let ringRoundAsked: 0 | 1 | 2 | null = null;
 
 /** Sets the rounder ring by hand: 0 off, 1 the round ring, 2 the round ring of the thicker wire; null hands the choice back to the page's search. */
@@ -173,10 +176,11 @@ export function setRingRoundLook(drawing: boolean | 0 | 1 | 2 | null): void {
   ringRoundAsked = drawing === true ? 1 : drawing === false ? 0 : drawing;
 }
 
-/** Which drawing of the rounder ring an address asks: 1 by roundring, 2 by roundring:2, 0 by neither. */
+/** Which drawing of the rounder ring an address leaves on: 2, the round ring of the thicker wire, for every address
+ * but one whose look word holds -roundring (0, the ring of before) or roundring:1 (1, the round ring of the old wire). */
 export function ringRoundFromAddress(search: string): 0 | 1 | 2 {
   const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
-  return names.includes('roundring:2') ? 2 : names.includes('roundring') ? 1 : 0;
+  return names.includes('-roundring') ? 0 : names.includes('roundring:1') ? 1 : 2;
 }
 
 /** Which drawing of the rounder ring is built: 0 none. */

@@ -19,30 +19,42 @@ const HEAD = {
   ]
 };
 
+/** The nearest make's four sums as they stand with the ring on (drawing 2, decision (957), point 5); the old four are HEAD.shapes[0]. */
+const NOW_NEAREST = ['804463d87af365b9', 'd239f319126134d1', 'ae5338324994fb47', '5969d5405c5a5350'];
+const HEAD_TRIANGLES = ((): number[] => { setRingRoundLook(false); const t = triangles(); setRingRoundLook(null); return t; })();
+
 afterEach(() => setRingRoundLook(null));
 
-describe('the rounder ring stands behind the word roundring', () => {
-  it('is off with no word, off under the word all, on by its own name, and a hand sets it and hands it back', () => {
-    expect(ringRoundOn()).toBe(false);
-    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=roundrings', '?look=-roundring', '?look=roundring:3'].map(ringRoundFromAddress)).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(['?look=roundring', '?look=all,roundring', '?look=all, roundring ,twigbrown'].map(ringRoundFromAddress)).toEqual([1, 1, 1]);
-    expect(['?look=roundring:2', '?look=all, roundring:2 ,twigbrown', '?look=roundring,roundring:2'].map(ringRoundFromAddress)).toEqual([2, 2, 2]);
-    setRingRoundLook(true);
+describe('the rounder ring is on without being named, and -roundring takes it off', () => {
+  it('is on with no word and under the word all with the thicker wire, off by -roundring, the old wire by roundring:1, and a hand sets it and hands it back', () => {
     expect(ringRoundOn()).toBe(true);
-    setRingRoundLook(null);
+    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=roundrings', '?look=roundring', '?look=roundring:2', '?look=roundring:3'].map(ringRoundFromAddress)).toEqual([2, 2, 2, 2, 2, 2, 2]);
+    expect(['?look=-roundring', '?look=all,-roundring', '?look=all, -roundring ,twigbrown', '?look=-roundring,roundring:1'].map(ringRoundFromAddress)).toEqual([0, 0, 0, 0]);
+    expect(['?look=roundring:1', '?look=all, roundring:1 ,twigbrown'].map(ringRoundFromAddress)).toEqual([1, 1]);
+    setRingRoundLook(false);
     expect(ringRoundOn()).toBe(false);
+    setRingRoundLook(null);
+    expect(ringRoundOn()).toBe(true);
     // The look's own list does not know the word: it switches no part of the look on or off.
-    expect(lookAsked(['all', 'roundring'])).toEqual(lookAsked(['all']));
-    expect(lookAsked(['all', 'roundring:2'])).toEqual(lookAsked(['all']));
+    expect(lookAsked(['all', '-roundring'])).toEqual(lookAsked(['all']));
+    expect(lookAsked(['all', 'roundring:1'])).toEqual(lookAsked(['all']));
   });
 
-  it('leaves every shape the head\'s without the word', () => {
-    expect(shapes()).toEqual(HEAD.shapes);
+  it('leaves every shape the head\'s of before it under the off word', () => {
     setRingRoundLook(false);
     expect(shapes()).toEqual(HEAD.shapes);
+    expect(triangles()).toEqual(HEAD_TRIANGLES);
+  });
+
+  it('without a word builds the nearest make anew and no far make: the kept sums, old and new', () => {
+    const now = shapes();
+    expect(now.slice(1)).toEqual(HEAD.shapes.slice(1));
+    expect(now[0]).toEqual(NOW_NEAREST);
+    expect(triangles()).toEqual([HEAD_TRIANGLES[0]! + 440, HEAD_TRIANGLES[1]!, HEAD_TRIANGLES[2]!]);
   });
 
   it('with the word builds the nearest make\'s ring of 40 steps by 8 sides, 440 triangles more, and touches no far make and no glass', () => {
+    setRingRoundLook(false);
     const before = triangles();
     const [steps, sides] = ornamentSettings.levels.shapes[0].loop;
     expect([steps, sides]).toEqual([20, 5]);
