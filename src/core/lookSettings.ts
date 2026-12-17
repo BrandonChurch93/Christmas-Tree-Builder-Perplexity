@@ -660,6 +660,17 @@ export const lookSettings = {
        */
       leastPixels: 1.6,
       /**
+       * The lines of the picture the strand's measures in pixels are counted by (decision (1075)). A far glass is
+       * grown to `leastPixels`, drawn swollen while it is a few pixels wide and turned to its near self over a span
+       * of pixels; the wire fades by pixels too. All were set by eye on pictures of 900 to 1080 lines. On a picture
+       * of 2160 lines a glass is twice as many pixels wide, so the swell and the glow left it at twice the distance:
+       * at film frames 1342 and 1425 the strand's lamps all but went out at 3840 by 2160 and stood bright at 1920 by
+       * 1080. So a picture of more than `lines` lines is measured as one of `lines`: every measure stands at the
+       * same share of the picture's height as there. At `lines` and under nothing changes, to the byte. `app`: whether
+       * a frame of the live page takes it too; a film frame and a still always do (the pool is told which: setWhole).
+       */
+      measure: { lines: 1080, app: true },
+      /**
        * Which bulbs take the fine shapes (the look word `finebulb`, a trial that is off): a bulb whose glass is at
        * least `share` of the picture's height wide, and that stands in the picture or no farther outside it than
        * `frame` times its half. The share is of the height and not a count of pixels, so that a lens of the film

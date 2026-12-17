@@ -166,6 +166,8 @@ export interface TreePool {
    * lookSettings.lights.farRest). Never told, it is true.
    */
   setWhole(on: boolean): void;
+  /** What setWhole told last: true on a film frame or a still, false on a frame of the live page. Never told, true. */
+  readonly whole: boolean;
   /** True while the far light of the amount before is shown and the new one waits for the amount to rest. */
   readonly farWaits: boolean;
   /** Half the fir's height in metres: how far over its foot its middle stands. */
@@ -757,6 +759,9 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     },
     setWhole(on) {
       whole = on;
+    },
+    get whole() {
+      return whole;
     },
     get farWaits() {
       return farWaits;
