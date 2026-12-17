@@ -98,13 +98,14 @@ const withoutTheEase = (text: string): string => {
 /**
  * The text without the lines of the word nearblade: what stands from #ifdef NEAR_BLADE to its own #endif. And
  * without those of the word nearfill (decision (861)), from #ifdef NEAR_FILL to its own #endif, by the same pin.
+ * And without those of the trial word farpaint (decision (849), point 10), from #ifdef FAR_PAINT to its #endif.
  */
 const withoutTheBlade = (text: string): string => {
   const out: string[] = [];
   let deep = 0;
   for (const line of text.split('\n')) {
     const word = line.trim();
-    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL')) deep = 1;
+    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL' || word === '#ifdef FAR_PAINT')) deep = 1;
     else if (deep > 0 && /^#if/.test(word)) deep += 1;
     else if (deep > 0 && word === '#endif') deep -= 1;
     else if (deep === 0) out.push(line);
