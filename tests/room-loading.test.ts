@@ -126,29 +126,31 @@ describe('the living room tells the page of its loads', () => {
     expect(ROOM_LOADING_EVENT).toBe('ctb:room-loading');
   });
 
-  // Fifteen files, as tests/room-file-retry.test.ts counts them: the four sheets, the stone's two, the boards'
-  // two, the leather's two, the rug's one, the bark's two, the sawn end's one and the spines' one.
-  it('says 0 of 15 when every file is asked for, then one more as each comes, and ready says what it said before', async () => {
+  // Sixteen files where no level is told and at High, as tests/room-file-retry.test.ts counts them: the four
+  // sheets, the stone's two, the boards' two, the leather's two, the rug's one, the bark's two, the sawn end's
+  // one, the spines' one and the hearth stone's one sheet, read at High since Decision (993) point 3 (restated
+  // then: fifteen before). Medium and Low ask for fifteen still.
+  it('says 0 of 16 when every file is asked for, then one more as each comes, and ready says what it said before', async () => {
     await onPage(async (p) => {
       const room = buildLivingRoom(roomPlan('living'));
       expect(p.sent).toEqual([]);
       await Promise.resolve();
-      expect(p.asked.length).toBe(15);
-      expect(p.sent).toEqual([{ type: 'ctb:room-loading', detail: { done: 0, of: 15 } }]);
+      expect(p.asked.length).toBe(16);
+      expect(p.sent).toEqual([{ type: 'ctb:room-loading', detail: { done: 0, of: 16 } }]);
       expect(p.answer('living-light', 'come')).toBe(4);
       expect(dones(p.sent)).toEqual([0, 1, 2, 3, 4]);
       expect(p.answer('living-stone', 'come')).toBe(2);
       expect(dones(p.sent)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-      expect(p.answer('.', 'come')).toBe(9);
-      expect(dones(p.sent)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-      expect(p.sent.every((e) => e.type === 'ctb:room-loading' && e.detail.of === 15 && Object.keys(e.detail).sort().join() === 'done,of')).toBe(true);
+      expect(p.answer('.', 'come')).toBe(10);
+      expect(dones(p.sent)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+      expect(p.sent.every((e) => e.type === 'ctb:room-loading' && e.detail.of === 16 && Object.keys(e.detail).sort().join() === 'done,of')).toBe(true);
       await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
-      expect(p.sent.length).toBe(16);
+      expect(p.sent.length).toBe(17);
       room.dispose();
     });
   });
 
-  it('a file that fails counts as done, once, when its last ask has failed: the count still ends at 15 of 15', async () => {
+  it('a file that fails counts as done, once, when its last ask has failed: the count still ends at 16 of 16', async () => {
     await onPage(async (p) => {
       const room = buildLivingRoom(roomPlan('living'));
       await Promise.resolve();
@@ -156,24 +158,24 @@ describe('the living room tells the page of its loads', () => {
       expect(p.answer('living-bark-form', 'fail')).toBe(1);
       // Asked for again after the wait: not yet settled, so not yet told.
       expect(dones(p.sent)).toEqual([0]);
-      expect(p.answer('.', 'come')).toBe(13);
-      expect(dones(p.sent).at(-1)).toBe(13);
+      expect(p.answer('.', 'come')).toBe(14);
+      expect(dones(p.sent).at(-1)).toBe(14);
       await vi.advanceTimersByTimeAsync(ROOM_FILE_WAITS[0]!);
       expect(p.answer('.', 'fail')).toBe(2);
-      expect(dones(p.sent).at(-1)).toBe(13);
+      expect(dones(p.sent).at(-1)).toBe(14);
       await vi.advanceTimersByTimeAsync(ROOM_FILE_WAITS[1]!);
       expect(p.answer('-fire.png', 'fail')).toBe(1);
-      expect(dones(p.sent).at(-1)).toBe(14);
+      expect(dones(p.sent).at(-1)).toBe(15);
       expect(p.answer('living-bark-form', 'come')).toBe(1);
-      expect(dones(p.sent)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-      expect(p.sent.every((e) => e.detail.of === 15)).toBe(true);
+      expect(dones(p.sent)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+      expect(p.sent.every((e) => e.detail.of === 16)).toBe(true);
       await expect(room.ready()).resolves.toEqual({ asked: 4, came: 3, failed: 1 });
-      expect(p.asked.length).toBe(15 + 2 + 2);
+      expect(p.asked.length).toBe(16 + 2 + 2);
       room.dispose();
     });
   });
 
-  it('a level told right after building: the files of that level are the ones counted, still 15', async () => {
+  it('a level told right after building: the files of that level are the ones counted, 15 at Low', async () => {
     await onPage(async (p) => {
       const room = buildLivingRoom(roomPlan('living'));
       room.setQuality('low');
@@ -187,21 +189,21 @@ describe('the living room tells the page of its loads', () => {
     });
   });
 
-  it('a level changed later asks for other files and tells nothing of them: of stays 15 and done ends at 15', async () => {
+  it('a level changed later asks for other files and tells nothing of them: of stays 16 and done ends at 16', async () => {
     await onPage(async (p) => {
       const room = buildLivingRoom(roomPlan('living'));
       room.setQuality('high');
       await Promise.resolve();
       expect(p.answer('living-light', 'come')).toBe(4);
       room.setQuality('low');
-      const more = p.asked.length - 15;
+      const more = p.asked.length - 16;
       expect(more).toBeGreaterThan(0);
       // The first asks still answer, each once; the later ones are not in the count.
-      expect(p.answer('.', 'come')).toBe(11 + more);
-      expect(dones(p.sent)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-      expect(p.sent.every((e) => e.detail.of === 15)).toBe(true);
+      expect(p.answer('.', 'come')).toBe(12 + more);
+      expect(dones(p.sent)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+      expect(p.sent.every((e) => e.detail.of === 16)).toBe(true);
       await room.ready();
-      expect(p.sent.length).toBe(16);
+      expect(p.sent.length).toBe(17);
       room.dispose();
     });
   });
@@ -223,7 +225,7 @@ describe('the living room tells the page of its loads', () => {
     await onPage(async (p) => {
       const room = buildLivingRoom(roomPlan('living'));
       await Promise.resolve();
-      expect(p.answer('.', 'come')).toBe(15);
+      expect(p.answer('.', 'come')).toBe(16);
       await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
       expect(p.sent).toEqual([]);
       room.dispose();
