@@ -537,22 +537,27 @@ function join() {
 
 // THE PC KEPT AWAKE (Windows): the sleep on mains is read, kept in a file, set to never, and put back at the end.
 const sleepFile = path.join(home, 'sleep-before.txt');
+const sleepRead = () => { const m = /Current AC Power Setting Index:\s*0x([0-9a-f]+)/i.exec(run('powercfg', ['/query', 'SCHEME_CURRENT', 'SUB_SLEEP', 'STANDBYIDLE']).out); return m ? parseInt(m[1], 16) : null; };
 function awake() {
   if (!WIN) { say('keeping awake: not Windows, nothing is changed here (a Mac: start the tool under caffeinate -is)'); return; }
   if (!fs.existsSync(sleepFile)) {
-    const q = run('powercfg', ['/query', 'SCHEME_CURRENT', 'SUB_SLEEP', 'STANDBYIDLE']).out;
-    const m = /Current AC Power Setting Index:\s*0x([0-9a-f]+)/i.exec(q);
-    if (!m) { say('keeping awake: the PC\'s sleep on mains could not be read, so it is NOT changed. See that the PC does not sleep (PC-RENDER.md, section 6).'); return; }
-    fs.writeFileSync(sleepFile, `${parseInt(m[1], 16)}\n`);
+    const was = sleepRead();
+    if (was === null) { say('keeping awake: the PC\'s sleep on mains could not be read, so it is NOT changed. See that the PC does not sleep (PC-RENDER.md, section 6).'); return; }
+    fs.writeFileSync(sleepFile, `${was}\n`);
   }
   run('powercfg', ['/change', 'standby-timeout-ac', '0']);
-  say(`keeping awake: the sleep on mains was ${fs.readFileSync(sleepFile, 'utf8').trim()} s (kept in ${sleepFile}); it is set to never until the film is joined`);
+  // Read back: the change is believed only when the PC itself says never (0).
+  const now = sleepRead();
+  if (now === 0) say(`keeping awake: the sleep on mains was ${fs.readFileSync(sleepFile, 'utf8').trim()} s (kept in ${sleepFile}); it is set to never until the film is joined`);
+  else say(`KEEPING AWAKE: THE SLEEP ON MAINS COULD NOT BE SET TO NEVER (it reads ${now === null ? 'nothing' : `${now} s`} after the change; its old value is kept in ${sleepFile}). The draw goes on. See yourself that the PC does not sleep (PC-RENDER.md, section 6), and say so in your report.`);
 }
 function asleep() {
   if (!WIN || !fs.existsSync(sleepFile)) { say('the sleep on mains was not changed by this tool: nothing to put back'); return; }
   const old = fs.readFileSync(sleepFile, 'utf8').trim();
   run('powercfg', ['/setacvalueindex', 'SCHEME_CURRENT', 'SUB_SLEEP', 'STANDBYIDLE', old]);
   run('powercfg', ['/setactive', 'SCHEME_CURRENT']);
+  const now = sleepRead();
+  if (String(now) !== old) { say(`THE SLEEP ON MAINS COULD NOT BE PUT BACK to ${old} s (it reads ${now === null ? 'nothing' : `${now} s`}). Its old value stays in ${sleepFile}. Tell Brandon: Settings, System, Power, the sleep when plugged in.`); return; }
   fs.rmSync(sleepFile, { force: true });
   say(`the sleep on mains is put back to ${old} s`);
 }

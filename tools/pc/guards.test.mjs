@@ -18,11 +18,28 @@ const PASSED = /the guards: the build, the check and the look gate passed at thi
 const MIXED = /Frames of two commits are never mixed, and this tool deletes nothing/;
 const skip = process.platform === 'win32' ? 'not run on Windows' : false;
 
-function standIn() {
+function standIn(asWindows = false) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ctb-guards-'));
   const repo = path.join(root, 'repo'); const home = path.join(root, 'home'); const bin = path.join(root, 'bin');
   for (const d of [path.join(repo, 'tools', 'pc'), path.join(repo, 'tools', 'mac'), bin]) fs.mkdirSync(d, { recursive: true });
-  fs.copyFileSync(path.join(here, 'film.mjs'), path.join(repo, 'tools', 'pc', 'film.mjs'));
+  // asWindows: the copy takes its Windows branches (the shell for npm, powershell, powercfg) on this machine, with
+  // a powershell that does nothing and a powercfg that keeps the sleep's seconds in a file and prints them as
+  // Windows does. It proves the tool's own lines of those branches, not Windows.
+  const source = fs.readFileSync(path.join(here, 'film.mjs'), 'utf8');
+  const forced = source.replace("const WIN = process.platform === 'win32';", 'const WIN = true;');
+  if (asWindows) assert.notEqual(forced, source);
+  fs.writeFileSync(path.join(repo, 'tools', 'pc', 'film.mjs'), asWindows ? forced : source);
+  const sleep = path.join(root, 'powercfg-sleep'); const refuse = path.join(root, 'powercfg-refuses');
+  fs.writeFileSync(sleep, '1800\n');
+  fs.writeFileSync(path.join(bin, 'powershell'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'powercfg'), `#!/bin/sh
+case "$1" in
+  /query) printf '  Power Setting GUID: 29f6c1db-86da-48c5-9fdb-f2b67b1f44da  (Sleep after)\\n    Current AC Power Setting Index: 0x%08x\\n    Current DC Power Setting Index: 0x00000384\\n' "$(cat "${sleep}")" ;;
+  /change) [ -f "${refuse}" ] && exit 1; echo $(( $3 * 60 )) > "${sleep}" ;;
+  /setacvalueindex) [ -f "${refuse}" ] && exit 1; echo "$5" > "${sleep}" ;;
+esac
+exit 0
+`, { mode: 0o755 });
   fs.writeFileSync(path.join(repo, 'tools', 'mac', 'render.mjs'), '// the stand-in recorder: it draws no frame\n');
   fs.writeFileSync(path.join(repo, 'package-lock.json'), '{"lock": 1}\n');
   fs.writeFileSync(path.join(repo, '.gitignore'), 'node_modules\ndist\n');
@@ -49,7 +66,7 @@ function standIn() {
     fs.writeFileSync(path.join(W, 'args.txt'), 'none\n');
   };
   const asks = () => (fs.existsSync(asked) ? fs.readFileSync(asked, 'utf8').split('\n').filter(Boolean) : []);
-  return { key, root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
+  return { sleep, refuse, key, root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
 test('guard a: the long draw records its head beside the frames, and stops at frames of another head or of none', { skip }, () => {
@@ -195,5 +212,40 @@ test('preflight: tracked files that are only missing get the long-path line; an 
     assert.match(r.out, /tools\/pc\/film\.mjs IS CHANGED ON THIS PC/);
     assert.match(r.out, /tracked files changed: 0;/);
     assert.doesNotMatch(r.out, /tracked files are changed/);
+  } finally { s.end(); }
+});
+
+test('the Windows branches, by a stand-in: the sleep on mains is kept, set to never, read back, and put back', { skip }, () => {
+  const s = standIn(true);
+  try {
+    const kept = path.join(s.home, 'sleep-before.txt');
+    const seconds = () => fs.readFileSync(s.sleep, 'utf8').trim();
+    s.passedAt(s.git('rev-parse', 'HEAD'));
+    let r = s.render(); // the draw begins, keeps the PC awake, and then ends on this machine's disk or its recorder
+    assert.match(r.out, PASSED);
+    assert.match(r.out, /keeping awake: the sleep on mains was 1800 s .*it is set to never until the film is joined/);
+    assert.equal(seconds(), '0'); assert.equal(fs.readFileSync(kept, 'utf8').trim(), '1800');
+    assert.match(r.out, /THE PC'S SLEEP ON MAINS STAYS SET TO NEVER \(its old value, 1800 s/);
+    r = s.render(); // once more: the old value is not written over by the never it reads now
+    assert.equal(fs.readFileSync(kept, 'utf8').trim(), '1800');
+    r = s.film('asleep');
+    assert.match(r.out, /the sleep on mains is put back to 1800 s/);
+    assert.equal(seconds(), '1800'); assert.ok(!fs.existsSync(kept));
+    // A PC that refuses the change: said in capitals, and the draw goes on.
+    fs.writeFileSync(s.refuse, '');
+    r = s.render();
+    assert.match(r.out, /THE SLEEP ON MAINS COULD NOT BE SET TO NEVER \(it reads 1800 s after the change/);
+    assert.equal(seconds(), '1800');
+    r = s.film('asleep'); // nothing was changed, so the old value reads back: the record goes
+    assert.match(r.out, /put back to 1800 s/); assert.ok(!fs.existsSync(kept));
+  } finally { s.end(); }
+});
+
+test('the Windows branches, by a stand-in: npm goes through the shell as one line', { skip }, () => {
+  const s = standIn(true);
+  try {
+    const r = s.film('build');
+    assert.deepEqual(s.asks().slice(0, 2), ['npm ci', 'npx playwright install chromium']);
+    assert.doesNotMatch(r.out, /npm ci failed|THE TOOL ITSELF FAILED/);
   } finally { s.end(); }
 });
