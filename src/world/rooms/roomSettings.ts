@@ -1389,8 +1389,16 @@ export const roomSettings = {
        * nook's shade a wall's top keeps at the ceiling's line, 0: the shade stays on the ceiling and comes off
        * the wall there, since the wall is the darker fill already; the upright nooks keep it on both walls. And
        * the coarse grain's share from 0.025 to 0.015, since it read as suede in blotches about 10 pixels wide.
-       * The same text at High, Medium and Low; no uniform, no bake, no mesh, no draw call. */
-      plasterNear: { on: true as boolean, nook: [0.15, 0.2] as [number, number], wallTop: 0, uneven: [0.04, 0.8] as [number, number], tooth: { fine: [0.05, 400] as [number, number], coarse: [0.015, 250] as [number, number] } },
+       * The same text at High, Medium and Low; no uniform, no bake, no mesh, no draw call.
+       * relief (Decisions (919) point 6 and (928) point 5), a trial behind its word: at the nearest view by the
+       * star the plaster still read as flat paint, its tooth two tones and nothing on it telling the light's
+       * side. on: the tooth is relief; each grain takes the room's near lights by its side (the tree's lit
+       * body, the two lamps, the fire, the window), a flank toward them lit more and one from them less, the
+       * mean unmoved. fine, coarse: how steep a grain's flank is, rise over run. rake: the most a flank may
+       * gain or lose by a light near its own plane, as a multiple of its slope. It draws only where the tooth
+       * draws and fades with it. Off by its word the text is as it stood. No uniform, no bake, no mesh, no
+       * draw call. */
+      plasterNear: { on: true as boolean, nook: [0.15, 0.2] as [number, number], wallTop: 0, uneven: [0.04, 0.8] as [number, number], tooth: { fine: [0.05, 400] as [number, number], coarse: [0.015, 250] as [number, number] }, relief: { on: false as boolean, fine: 0.05, coarse: 0.025, rake: 2 } },
       /** The tree's pool on the plaster and the ceiling behind it (Decision (862) points 4 to 6): at the first
        * view the approved wall glows warm behind the tree where ours stood one even tone. on: the switch; off,
        * the even wash stands whole. by: how much more of the tree's own baked light the plaster takes nearest

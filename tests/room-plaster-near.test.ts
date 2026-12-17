@@ -24,7 +24,8 @@ describe('the plaster and the ceiling seen from near', () => {
   };
 
   it('stands on, at the values of the third drawing by the star (Decision (862) point 3)', () => {
-    expect(set.surfaces.plasterNear).toEqual({ on: true, nook: [0.15, 0.2], wallTop: 0, uneven: [0.04, 0.8], tooth: { fine: [0.05, 400], coarse: [0.015, 250] } });
+    // The tooth as relief has its own word and its own test (tests/room-plaster-relief.test.ts): it is passed through here.
+    expect(set.surfaces.plasterNear).toEqual({ on: true, nook: [0.15, 0.2], wallTop: 0, uneven: [0.04, 0.8], tooth: { fine: [0.05, 400], coarse: [0.015, 250] }, relief: set.surfaces.plasterNear.relief });
   });
 
   it('is five constants on every material of the surface text, and no uniform', () => {
