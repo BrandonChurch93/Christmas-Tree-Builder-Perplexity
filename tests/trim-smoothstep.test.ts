@@ -6,12 +6,16 @@
 // clothDeep.streak.told; and a streak parted from its neighbour, twice, between 0.5 less and 0.5 more than
 // clothDeep.streak.sharp, which is over nothing. The cloth's three are in its text with its word alone, and that
 // word is off; the paper's one is in the paper's text, on by decision (733), point 2.
+// Two more stand with the star's holes seen through (decisions (892) and (941)), read as they were written: the
+// far rim of a hole between its size less the grain and its size more the grain, the same two edges as the near
+// rim's, kept apart by the grain's floor below; and how straight a hole is looked through, between the two
+// numbers of star.through.straight.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { trimSettings } from '../src/world/trim/trimSettings';
 
 const FILES: Record<string, number> = {
-  'starMetal.ts': 18,
+  'starMetal.ts': 20,
   'beadGlass.ts': 7,
   'giftPaper.ts': 4,
   'light.ts': 2,
@@ -25,7 +29,7 @@ const calls = (text: string): number =>
   text.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).reduce((n, l) => n + (l.match(/\bsmoothstep\(/g)?.length ?? 0), 0);
 
 describe('the trimmings\' smoothsteps (decision (408))', () => {
-  it('are the 33 that were read and the 4 of the foot\'s two cures: a new one is read for its edges before it is pushed', () => {
+  it('are the 33 that were read, the 4 of the foot\'s two cures and the 2 of the star\'s holes seen through: a new one is read for its edges before it is pushed', () => {
     for (const [name, count] of Object.entries(FILES)) expect([name, calls(read(name))]).toEqual([name, count]);
   });
 
@@ -35,6 +39,7 @@ describe('the trimmings\' smoothsteps (decision (408))', () => {
     const pairs: [string, readonly [number, number]][] = [
       ['the punch is told', S.punch.told],
       ['a face is turned to the glow', S.glow.turned],
+      ['a hole is looked through straight', S.through.straight],
       ['the cloth\'s thread is told', trimSettings.cloth.told],
       ['the cloth\'s streak is told', trimSettings.clothDeep.streak.told],
       ['the cloth\'s streak parts from its neighbour', [0.5 - trimSettings.clothDeep.streak.sharp, 0.5 + trimSettings.clothDeep.streak.sharp]],
