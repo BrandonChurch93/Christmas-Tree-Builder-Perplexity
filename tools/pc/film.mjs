@@ -9,7 +9,7 @@
 //   node tools/pc/film.mjs asleep                          puts the PC's sleep back as it was (Windows)
 //   node tools/pc/film.mjs block --size ..                 the block Brandon copies to the remote team, once more
 //   node tools/pc/film.mjs send --size .. --brandon-said yes      after ready: the report to the branch pc-render,
-//        the 18 trial and detail frames to a draft release. publish --size .. --brandon-said yes: the films alone.
+//        the 21 trial and detail frames to a draft release. publish --size .. --brandon-said yes: the films alone.
 //        Without the word both say what would go and where, and send nothing.
 //   node tools/pc/film.mjs sums --write <file> [--dist <folder> --commit <short hash>]   the list of the built
 //        site's sums; looksums --from <folder> --write <file>: the list of the look's pictures (the remote team's)
@@ -467,10 +467,11 @@ function check() {
   say('=== THE CHECK PASSED. No film is drawn yet. ===');
 }
 
-// FINE DETAIL (decision (1027), point 4 (e)): four close frames the trial does not hold, drawn whole at the size
+// FINE DETAIL (decision (1027), point 4 (e); three more by decision (1099)): seven frames the trial does not hold, drawn whole at the size
 // asked, to be looked at beside the trial's twelve close frames before a whole film is drawn. On the grid of 60:
-// 780 (the near span 720 to 840), 1884 (into the gold ball, the closest glass), 2280 and 3394 (the near span 3360 to 3428).
-const DETAIL = [780, 1884, 2280, 3394];
+// 780 (the near span 720 to 840), 1884 (into the gold ball, the closest glass), 2280 and 3394 (the near span 3360 to 3428);
+// and 1198 (the red ball's cap at its closest), 2684 and 2850 (the lamps of the light show's second shot).
+const DETAIL = [780, 1198, 1884, 2280, 2684, 2850, 3394];
 function detail() {
   needSize();
   if (!fs.existsSync(path.join(W, 'args.txt'))) die('no check has passed at this size on this machine: run the step check first');
@@ -845,14 +846,14 @@ function block() {
     for (const r of lo.rows) L.push(`  ${r.tag}: ${r.whole != null ? `${r.whole} / ${r.square} ${r.ok ? 'over the floors' : 'UNDER A FLOOR'}${r.beside === 'drawn remotely' ? '' : r.word ? ` (BESIDE THIS PC'S OWN SOFTWARE, BY THE WORD --own-picture; beside the remote picture ${r.remoteWhole != null ? `${r.remoteWhole} / ${r.remoteSquare}` : 'not measured'})` : ' (BESIDE THIS PC\'S OWN SOFTWARE)'}` : `NOT DRAWN ${String(r.why || '').slice(0, 80)}`}`);
     L.push(`software frames on this PC the same to the bit as the pins: ${lo.softwareAsItWas} of ${lo.softwareLines}`);
   }
-  L.push(`the 18 frames at ${S ? S.res : 'the size asked'}: ${S ? path.join(W, 'check') : '?'}; the report: ${path.join(report, 'REPORT.md')}`);
+  L.push(`the 21 frames at ${S ? S.res : 'the size asked'}: ${S ? path.join(W, 'check') : '?'}; the report: ${path.join(report, 'REPORT.md')}`);
   L.push('===== CTB PC READY REPORT: END =====');
   const text = tilde(L.join('\n'));
   fs.writeFileSync(path.join(report, `BLOCK${S ? '-' + sizeAsked : ''}.txt`), text + '\n');
   console.log('\n' + text + '\n');
 }
 
-// WHAT LEAVES THE PC, AND ONLY ON BRANDON'S YES. Two steps: `send` after ready (the report, and the 18 trial and
+// WHAT LEAVES THE PC, AND ONLY ON BRANDON'S YES. Two steps: `send` after ready (the report, and the 21 trial and
 // detail frames whole as the card drew them) and `publish` after the render (the films alone). The report goes to
 // the branch pc-render, alone on it: anyone can read it. Frames and films go to a DRAFT release: only those who may
 // push to the repository see a draft, and it makes no tag. Making anything public stays Brandon's own click.

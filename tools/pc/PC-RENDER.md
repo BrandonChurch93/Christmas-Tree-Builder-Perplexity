@@ -151,7 +151,7 @@ prints it again.
    software drawer by itself. It prints what draws (read that line: it must name the graphics card), seconds a frame
    beside a T4 card's, an estimate of the whole film in hours, and a frame's size on disk. No drawing by the card,
    a lost context or an error: STOP.
-4. `detail`: four more close frames whole at SIZE (section 5, B).
+4. `detail`: seven more frames whole at SIZE, each drawn alone (section 5, B).
 5. `look`: the look gate's numbers (section 5, A).
 
 ## 5. The look gate (the one judgement you make)
@@ -189,7 +189,13 @@ the same frame on the grid of 30 in brackets:
 
 - close shots of the trial: 60 (30), 120 (60), 1050 (525), 1140 (570), 1830 (915), 1832 (916), 2924 (1462),
   2940 (1470), 3014 (1507), 3016 (1508), 4000 (2000), 4002 (2001); wide: 2664 (1332), 2666 (1333)
-- four more: 780 (390), 1884 (942, into the gold ball, the closest glass), 2280 (1140), 3394 (1697)
+- seven more: 780 (390), 1198 (599, the red ball's gold cap at its closest), 1884 (942, into the gold ball, the
+  closest glass), 2280 (1140), 2684 (1342) and 2850 (1425) (the lamps of the light show), 3394 (1697)
+
+These 21 frames are each drawn ALONE, into `SIZE\check`. They are for your eye and Brandon's only. None of them
+goes into the film: the long draw reads and writes `SIZE\frames` alone and takes nothing from `SIZE\check`. A frame
+drawn alone may differ a little from the same frame of the film (2664, 2666, 2684 and 2850 lie in such a shot).
+The three frames 1198, 2684 and 2850 were added on Dec 17; how long this card takes for them is not known.
 
 Look for: needles sharp and not crawling into dots; the glass balls' small pits and gleam clean, no banding; hooks,
 caps and wire whole; lamps round, their glow smooth; no stair-steps on edges; no square blocks in the soft background.
@@ -198,12 +204,12 @@ A fault you can point at: STOP and report the frame's number in both counts.
 C. The end of step 1. In this order:
 
 1. Write your verdict for A and B, pair by pair where one is in doubt, into `report\NOTES.md`.
-2. Show Brandon the block, and the folder where the 18 frames lie at SIZE (`SIZE\check` in the film's folder; the block prints its whole path).
+2. Show Brandon the block, and the folder where the 21 frames lie at SIZE (`SIZE\check` in the film's folder; the block prints its whole path).
    His own eye on his own screen is the first judge of the fine detail.
 3. Ask him once, in plain words: "May I send the report of this check? It would go to two places. The report
    folder (logs, numbers, the look gate's pictures; no film) to a branch named pc-render of the repository, which
    anyone can read; your home folder's name is written as ~ in it and the list of running programs is not in it.
-   The 18 frames your card drew, as PNG at full size, to a draft release, which only people who may push to the
+   The 21 frames your card drew, as PNG at full size, to a draft release, which only people who may push to the
    repository can see." Run `node tools/pc/film.mjs send --size SIZE` first, without the word: it lists what would
    go, with sizes, and sends nothing.
 4. On his yes, and only then: `node tools/pc/film.mjs send --size SIZE --brandon-said yes`. On a no, or on no
