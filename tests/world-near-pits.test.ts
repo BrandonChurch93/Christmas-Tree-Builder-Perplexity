@@ -68,12 +68,14 @@ describe('the near pits stand under the word nearpits', () => {
     expect(P.keeps.map((k, i) => mix(k, nearPits.keeps[i], 0))).toEqual([...P.keeps]);
   });
 
-  it('holds drawing 1\'s numbers: a darker, greyer core with a third of the red brown, a wider pit, a small pit as deep as it read', () => {
-    expect([...nearPits.keeps]).toEqual([0.11, 0.098, 0.096]);
-    expect([nearPits.grow, nearPits.pale, nearPits.small, nearPits.core]).toEqual([1.15, 0.38, P.small.core, P.core]);
+  it('holds drawing 2\'s numbers: a darker, greyer core with a third of the red brown, eased half way back, a wider pit, a small pit as deep as it read', () => {
+    expect([...nearPits.keeps]).toEqual([0.22, 0.196, 0.192]);
+    expect([nearPits.grow, nearPits.pale, nearPits.small, nearPits.core]).toEqual([1.15, 0.42, P.small.core, P.core]);
     const lum = (c: readonly number[]): number => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     const sat = (c: readonly number[]): number => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
-    expect(lum(nearPits.keeps)).toBeLessThan(0.5 * lum(P.keeps));
+    // Drawing 2 (decision (1040)): about half way between the far core and drawing 1's (0.324 and 0.100 of the light).
+    expect(lum(nearPits.keeps)).toBeLessThan(0.7 * lum(P.keeps));
+    expect(lum(nearPits.keeps)).toBeGreaterThan(0.5 * lum(P.keeps));
     expect(sat(nearPits.keeps) / sat(P.keeps)).toBeGreaterThan(0.25);
     expect(sat(nearPits.keeps) / sat(P.keeps)).toBeLessThan(0.45);
     // The hue's order stands: red over green over blue, as the far core's.

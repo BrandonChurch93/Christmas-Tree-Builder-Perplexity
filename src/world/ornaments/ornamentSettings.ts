@@ -314,8 +314,12 @@ export function nearPitsOn(): boolean {
  * and pits.core far). Drawing 1 (decision (1023), points 2 to 4): the core a dark grey with a third of the red brown
  * left in it, [0.42, 0.3, 0.28] to [0.11, 0.098, 0.096]; the pit 1.15 times as wide; a small pit 0.38 deep for 0.5,
  * so that under the darker core it reads as deep as it did; the cores' shares stand at the far values.
+ * Drawing 2 (decision (1040), part 1): the core eased, about half way back to the far core's light, the same grey:
+ * [0.22, 0.196, 0.192] for [0.11, 0.098, 0.096] (at 470 px drawing 1's cores read near black, twice as dark as
+ * M2's); a small pit 0.42 deep for 0.38 by the same rule, so that it reads as deep as it did. Width, count and
+ * edge are drawing 1's.
  */
-export const nearPits = { from: 0.22, to: 0.3, keeps: [0.11, 0.098, 0.096] as Rgb, grow: 1.15, pale: 0.38, small: 0.6, core: 0.25 };
+export const nearPits = { from: 0.22, to: 0.3, keeps: [0.22, 0.196, 0.192] as Rgb, grow: 1.15, pale: 0.42, small: 0.6, core: 0.25 };
 
 /**
  * The cap as metal, the word capmetal; the crown's sheet alone. soft: the share of its light that is the room's soft
