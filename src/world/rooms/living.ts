@@ -662,6 +662,42 @@ void main() {
         gloss *= 1.0 - BOARDS_EDGE.z * eased;
         sheen *= 1.0 - BOARDS_EDGE.z * eased;
       }
+      // The grain that stays a line (surfaces.boardsMap.lines; BOARDS_LINES and BOARDS_LINES_LOOK, constants of
+      // the text: how many lines lie in a metre across a board at the finest, the share of the wood's light a
+      // whole line takes (0 when off), how often in a metre along the board a line comes and goes, and how far
+      // the lines of one board sway together; then a line's half width as a share of the way to the next, the
+      // least and what the widest adds, the share of the polish a line takes, and the mean of all lines, which is
+      // given back so the board's level does not move; BOARDS_LINES_FEW: a line stands the stronger the further
+      // its own number lies over its first, and strays from the middle of its step by up to half its second).
+      // Long dark lines along the board, each board's own, in three sizes: the count, half and a quarter of it.
+      // A line's edge is one pixel of the picture soft and a
+      // line is never drawn thinner than half a pixel (its dark is thinned to match), so it stays a line as the
+      // lens turns and does not crawl. A size is drawn by how far apart its lines lie on the screen: none at two
+      // pixels of the picture or less, whole at four, so a lens further off draws none it cannot hold.
+      if (BOARDS_LINES.y > 0.0) {
+        float across = max(length(vec2(dFdx(p.x), dFdy(p.x))), 0.0000001);
+        float inBoard = fract(p.x / uBoard) * uBoard + BOARDS_LINES.w * (vnoise(vec2(along * 0.9, 61.0 * boardOwn.x)) - 0.5);
+        float streak = 0.0;
+        float count = BOARDS_LINES.x;
+        for (int size = 0; size < 3; size++) {
+          float drawn = smoothstep(2.0, 4.0, 1.0 / (count * across));
+          if (drawn > 0.0) {
+            float t = inBoard * count + 97.0 * boardOwn.x + 13.0 * float(size);
+            float i = floor(t);
+            vec2 own = vec2(h21(vec2(i, 3.0 + 61.0 * boardOwn.y)), h21(vec2(i + 57.0, 3.0 + 61.0 * boardOwn.y)));
+            float thin = (BOARDS_LINES_LOOK.x + BOARDS_LINES_LOOK.y * own.y * own.y) / count;
+            float held = max(thin, 0.5 * across);
+            float cover = clamp((held - abs(fract(t) - 0.5 - BOARDS_LINES_FEW.y * (fract(own.x * 37.0) - 0.5)) / count) / across + 0.5, 0.0, 1.0) * thin / held;
+            float strong = smoothstep(BOARDS_LINES_FEW.x, 1.0, own.x);
+            float lasts = smoothstep(0.25, 0.6, vnoise(vec2(along * BOARDS_LINES.z + 31.0 * own.y, i * 7.3 + 97.0 * boardOwn.x)));
+            streak += drawn * (strong * lasts * cover - BOARDS_LINES_LOOK.w);
+          }
+          count *= 0.5;
+        }
+        albedo *= 1.0 - BOARDS_LINES.y * streak;
+        gloss *= 1.0 - BOARDS_LINES_LOOK.z * max(streak, 0.0);
+        sheen *= 1.0 - BOARDS_LINES_LOOK.z * max(streak, 0.0);
+      }
     } else {
     float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
     float tone = h21(vec2(bi, floor(along / 1.4)));
@@ -3888,6 +3924,12 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // the seam, the light it takes and the polish it takes (0 and 0 when off or not drawn).
   const be = set.surfaces.boardsMap.edge;
   const edgeWord = (drawn: boolean): string => `vec3(${be.wide.toFixed(4)}, ${(drawn && be.on ? be.dark : 0).toFixed(4)}, ${(drawn && be.on ? be.dull : 0).toFixed(4)})`;
+  // The grain that stays a line (surfaces.boardsMap.lines), as the text reads it, drawn or not drawn: the count,
+  // the dark (0 when off or not drawn), how often a line comes and goes and the sway; and its look, which never
+  // changes: the two widths, the polish it takes and the mean given back.
+  const bl = set.surfaces.boardsMap.lines;
+  const linesWord = (drawn: boolean): string => `vec4(${bl.count.toFixed(4)}, ${(drawn && bl.on ? bl.dark : 0).toFixed(4)}, ${bl.lasts.toFixed(4)}, ${bl.sway.toFixed(4)})`;
+  const linesLook = `vec4(${bl.thin[0].toFixed(4)}, ${bl.thin[1].toFixed(4)}, ${bl.dull.toFixed(4)}, ${bl.mean.toFixed(4)})`;
   // The steps finer than the first view holds (Decision (624)): the wool's fuzz and a stitch's furrow, constants of
   // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
   const kf = set.armchair.knit.finer;
@@ -3919,7 +3961,8 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // uniform stays in the list either way, for the tools and the tests that read a material's kind.
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
         // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
-        // the boards' finer streaks (BOARDS_FINER) and their eased edge (BOARDS_EDGE).
+        // the boards' finer streaks (BOARDS_FINER), their eased edge (BOARDS_EDGE) and the grain that stays a line
+        // (BOARDS_LINES, BOARDS_LINES_LOOK, BOARDS_LINES_FEW).
         // And the wool's fuzz and furrow (KNIT_FINER).
         // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
         // And the hewn beam's checks, knots and facets (BEAM_CHECKS, BEAM_KNOT_A, BEAM_KNOT_B, BEAM_KNOT_LOOK, BEAM_FACETS, BEAM_LINES).
@@ -3934,7 +3977,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -6577,7 +6620,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       // the words off give and the floor's program is made again, once, when the level goes to Low or leaves it.
       // No other material moves.
       const floor = made.get('floor');
-      const words: Record<string, string> = { ...mirrorWords(fm.on && level !== 'low'), BOARDS_FINER: finerWord(level !== 'low'), BOARDS_EDGE: edgeWord(level !== 'low') };
+      const words: Record<string, string> = { ...mirrorWords(fm.on && level !== 'low'), BOARDS_FINER: finerWord(level !== 'low'), BOARDS_EDGE: edgeWord(level !== 'low'), BOARDS_LINES: linesWord(level !== 'low') };
       if (floor?.defines && Object.entries(words).some(([name, value]) => floor.defines?.[name] !== value)) {
         Object.assign(floor.defines, words);
         floor.needsUpdate = true;

@@ -1281,6 +1281,22 @@ export const roomSettings = {
          * four, so the room seen from across draws none; Low draws none. Off by its word gives the boards as
          * they stood. */
         edge: { on: true as boolean, wide: 0.012, dark: 0.3, dull: 0.6 },
+        /** lines: the grain that stays a line (Decision (891) point 3, a trial behind this word, off): long dark
+         * lines along each board, the board's own, where the approved room shows its long dark grain and ours
+         * stood broad and even. count: how many lie in a metre across a board at the finest (100: 10 mm apart),
+         * with a second size at half the count and a third at a quarter. dark: the share of the wood's light a
+         * whole line takes. few: a line stands the stronger the further its own number, 0 to 1, lies over this
+         * (0: half the lines' dark stands; more leaves fewer lines). stray: how far a line strays from the
+         * middle of its step, as a share of the step from one side to the other (0: the lines lie evenly apart,
+         * like ruled paper). lasts: how often in a metre along the board a line comes and goes. sway: how many
+         * metres the lines of one board sway together from side to side. thin: a line's half width as a share
+         * of the way to the next, the least and what the widest adds. dull: the share of the polish a line
+         * takes. mean: the mean of all lines by the rule's own arithmetic, given back so the level does not
+         * move (tests/room-boards-lines.test.ts works it again). A line's edge is one pixel of the picture
+         * soft and a line is never drawn thinner than half a pixel; a size is drawn only where its lines lie
+         * over two pixels of the picture apart, whole at four. Low draws none. Off by its word gives the
+         * boards as they stood. */
+        lines: { on: false as boolean, count: 100, dark: 0.3, few: 0, stray: 0.3, lasts: 1.2, sway: 0.004, thin: [0.06, 0.16] as [number, number], dull: 0.5, mean: 0.0689 },
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
        * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before
