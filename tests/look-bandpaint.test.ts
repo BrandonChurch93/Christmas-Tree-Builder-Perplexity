@@ -45,6 +45,20 @@ const drawn = (): { defines: Record<string, unknown>; fragment: string; vertex: 
 
 const light = (c: readonly number[]): number => 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 
+/** The text without the lines of the word nearblade: what stands from #ifdef NEAR_BLADE to its own #endif. */
+const withoutTheBlade = (text: string): string => {
+  const out: string[] = [];
+  let deep = 0;
+  for (const line of text.split('\n')) {
+    const word = line.trim();
+    if (deep === 0 && word === '#ifdef NEAR_BLADE') deep = 1;
+    else if (deep > 0 && /^#if/.test(word)) deep += 1;
+    else if (deep > 0 && word === '#endif') deep -= 1;
+    else if (deep === 0) out.push(line);
+  }
+  return out.join('\n');
+};
+
 describe("the green beside the needle's silver bands stands behind the word bandpaint", () => {
   it('is a trial of the kept list (decision (261)): off as the page opens, on by the word all or its own name, off again by a minus', () => {
     expect(LOOK_TRIALS).toContain('bandpaint');
@@ -102,9 +116,14 @@ describe("the green beside the needle's silver bands stands behind the word band
   it('the program reads the word in one place: the under side\'s colour, the green deeper under the word and as it was without it', () => {
     const one = drawn()[0]!;
     expect(one.vertex).not.toContain('BAND_BETWEEN');
-    expect(one.fragment.match(/#ifdef BAND_BETWEEN/g)!.length).toBe(1);
-    expect(one.fragment.match(/float\(BAND_BETWEEN\)/g)!.length).toBe(1);
-    const block = /#ifdef BAND_BETWEEN\n([\s\S]*?)#else\n([\s\S]*?)#endif\n/.exec(one.fragment)!;
+    // The word nearblade (decision (849), point 3) reads the word once more, within its own lines, for the under
+    // face of a near needle: the pins were 1 and 1 on the whole text, and are 1 and 1 without those lines, 2 and 2 with.
+    const plain = withoutTheBlade(one.fragment);
+    expect(plain.match(/#ifdef BAND_BETWEEN/g)!.length).toBe(1);
+    expect(plain.match(/float\(BAND_BETWEEN\)/g)!.length).toBe(1);
+    expect(one.fragment.match(/#ifdef BAND_BETWEEN/g)!.length).toBe(2);
+    expect(one.fragment.match(/float\(BAND_BETWEEN\)/g)!.length).toBe(2);
+    const block = /#ifdef BAND_BETWEEN\n([\s\S]*?)#else\n([\s\S]*?)#endif\n/.exec(plain)!;
     const code = (text: string): string[] => text.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('//'));
     expect(code(block[1]!)).toEqual(['vec3 under = mix(uUnder * float(BAND_BETWEEN), uBand, bands * 0.9);']);
     expect(code(block[2]!).length).toBe(1);

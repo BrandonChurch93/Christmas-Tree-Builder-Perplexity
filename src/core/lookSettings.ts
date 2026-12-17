@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -106,8 +106,20 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * takes the needles whole at once, its cap by hand. A page is asked without them by ?look=all,-needlespair,-needlesease. * The thirty-third, by decision (792), point 2: `showmotion`, the motions that read (lookSettings.lights.motionTrial):
  * a twinkle, a chase and a fade go near to dark, so they are seen on a strand that burns past white. A steady strand
  * is the same with and without it. A page is asked without it by ?look=all,-showmotion.
+ * The thirty-fourth, by decision (811), point 6: `microglass`, the near Micro as a glass lamp
+ * (lookSettings.lights.microGlassTrial): the bulbs the pick finds near the lens are drawn round, a clear glass
+ * with a small hot core in a round socket. The first view picks none and keeps its bytes; Low picks none.
+ * A page is asked without it by ?look=all,-microglass.
+ * The thirty-fifth and the thirty-sixth, by decision (831), point 4: `quietbud`, a bud that is a small dark matt
+ * knot where an orange bead stood (lookSettings.fraser.quietBud), and `twigbrown`, the stem of a shoot in the red
+ * brown of M1's twigs (lookSettings.fraser.twigBrown). Both change the first view's picture. A page is asked
+ * without them by ?look=all,-quietbud,-twigbrown; an address that names them beside all draws the same.
+ * The thirty-seventh, by decision (849), point 3: `nearblade`, a real needle near the lens painted as its upper
+ * face, deep green with a gleam, where two broad pale stripes stood (lookSettings.fraser.nearBlade). The first
+ * view keeps its picture (4 of 5,184,000 pixels by one step); from 2 m in the tree is a fuller green. A page is
+ * asked without it by ?look=all,-nearblade.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -150,6 +162,41 @@ let haloSparkedThird: HaloNumbers | null = null;
  */
 let sparkDrawing: 1 | 2 | 3 = 3;
 
+/** The caps of the word `nearneedle` a page asked by its address (nearneedle:FULL:MID), or none: the settings' own. */
+let nearNeedleAsked: readonly [number, number] | null = null;
+
+/**
+ * The caps of the look word `nearneedle`: full, lighter or full, and of the added shoots full, lighter or full
+ * and thin. The settings' own (lookSettings.fraser.nearNeedle), or the two a page asked by nearneedle:FULL:MID.
+ */
+export function nearNeedleCaps(): { full: number; mid: number; added: readonly [number, number, number] } {
+  const N = lookSettings.fraser.nearNeedle;
+  if (nearNeedleAsked === null) return N;
+  return { full: nearNeedleAsked[0], mid: nearNeedleAsked[1], added: [N.added[0], Math.min(N.added[1], nearNeedleAsked[1]), N.added[2]] };
+}
+
+/** The caps of the word `nearneedle` from now on (full, lighter or full), or null for the settings' own: for a trial page and the tests. */
+export function setNearNeedleCaps(caps: readonly [number, number] | null): void {
+  nearNeedleAsked = caps;
+}
+
+/** The tint of the word `twigbrown` a page asked by its address (twigbrown:R:G:B), or none: the settings' own. */
+let twigTintAsked: Rgb | null = null;
+
+/**
+ * The tint of the look word `twigbrown`: what the stem's two colours are multiplied by. The settings' own
+ * (lookSettings.fraser.twigBrown.tint), or the three a page asked by twigbrown:R:G:B (decision (844), point 4),
+ * so that a card can judge several tints by the lit frame in one job.
+ */
+export function twigTint(): Rgb {
+  return twigTintAsked ?? lookSettings.fraser.twigBrown.tint;
+}
+
+/** The tint of the word `twigbrown` from now on, or null for the settings' own: for a trial page and the tests. */
+export function setTwigTint(tint: Rgb | null): void {
+  twigTintAsked = tint;
+}
+
 /**
  * Which words of the look a list of asked names switches on: a real part by its name or by `all`, a trial of the
  * kept list (LOOK_WITH_ALL) by its name or by `all`, every other trial by its own name alone. `names` is the look
@@ -183,6 +230,21 @@ export function lookFromAddress(search: string): void {
   // ?look=...,spark:2 asks the second drawing of `spark` for this page (lights.sparkTrial.variant), spark:3 the third; spark:1 the first.
   const drawing = names.find((name) => /^spark:[123]$/.test(name));
   if (drawing) setSparkDrawing(drawing === 'spark:3' ? 3 : drawing === 'spark:2' ? 2 : 1);
+  // ?look=...,nearneedle:60:1500 switches the word `nearneedle` on with its caps: 60 full, 1,500 lighter or full.
+  const capped = names.map((name) => /^nearneedle:(\d+):(\d+)$/.exec(name)).find((found) => found !== null);
+  if (capped) {
+    switchedOn.add('nearneedle');
+    setNearNeedleCaps([Number(capped[1]), Number(capped[2])]);
+  }
+  // ?look=...,twigbrown:1.2:0.9:0.7 switches the word `twigbrown` on with its tint: red, green, blue, each from 0 to 4.
+  const tinted = names.map((name) => /^twigbrown:(\d+(?:\.\d+)?):(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(name)).find((found) => found !== null);
+  if (tinted) {
+    const tint: Rgb = [Number(tinted[1]), Number(tinted[2]), Number(tinted[3])];
+    if (tint.every((share) => share >= 0 && share <= 4)) {
+      switchedOn.add('twigbrown');
+      setTwigTint(tint);
+    }
+  }
 }
 
 /** Which drawing of the word `spark` stands from now on (lights.sparkTrial.variant): for a trial page and the tests. */
@@ -527,6 +589,12 @@ export const lookSettings = {
        */
       near: { from: 7, whole: 12, wall: 0.06, middle: 0.2, rim: 0.45, pale: 0.25, filament: 14, filamentAt: -0.25, filamentSize: 0.26, filamentTight: 12 },
       /**
+       * A glass that is down or out (a motion's dark bulb, a strand switched off), by decision (809), point 2. Far it
+       * is not drawn: its cover falls with how far it burns. Seen as from near it is its own dark glass, this
+       * colour where the lens looks straight at it and a third of it at its rim.
+       */
+      down: [0.02, 0.024, 0.02] as [number, number, number],
+      /**
        * The lit glass. The whole glass glows by `body` times the bulb's brightness and its middle, where the
        * filament is seen through it, by `core` more. `brightness` is what a bulb's colour is multiplied by in the
        * mesh's instance colours: the figure the stand-in writes there for a micro bulb, since what reads those
@@ -758,6 +826,25 @@ export const lookSettings = {
       chase: { seconds: 2, wide: 0.1, least: 0.03 },
       fade: { seconds: 2, least: 0.04 },
     },
+    /**
+     * The near Micro as a glass lamp (the look word `microglass`, kept under the word all by decision (811),
+     * point 6: decisions (799), point 5, and (811), point 2,
+     * by approved L1). The bulbs the pick finds near the lens (micro.pick) are drawn round, of `sides` sides: a
+     * glass capsule whose dome turns in from `shoulder` of its length and closes round (`point`: a sealed point's
+     * half width and length; nought, none, as L1 has none), in the fine socket turned as round. Burning: the
+     * glass is clear, its wall holding little of the colour (`wall`, `deep` deeper than the light's own colour)
+     * and told by its rim, brighter there by `rim` (a number under nought; over nought the rim is darker); the
+     * core is a small hot place `core[0]` along the glass from its middle (-1 its foot, 1 its tip), `core[1]` of
+     * half the glass long; round it the colour glows by `glow[0]` over `glow[1]` of the glass's half width, and
+     * only in its middle it is white, by `white[0]` over `white[1]`; `clear` is how far that glow pales toward the
+     * core, as light seen through clear glass, and how grey the dark glass is (0 the set's colour alone). Dark: the set's colour by `unlit[0]`, and by
+     * `unlit[1]` more at the rim, with a glint of `glint[0]`, of which a burning glass keeps the share `glint[1]`.
+     * About a burning glass its glow (decision (815), point 5): a round of the light's own colour laid over what
+     * stands about the lamp, `halo[0]` strong at the core, `halo[1]` of the glass's half width wide, falling
+     * off by `halo[2]`; by how far the bulb burns, so a bulb that is down has none. It stands `halo[3]` of the
+     * glass's half width behind the core, so the lamp's own glass and socket cover it. Two triangles a lamp picked.
+     */
+    microGlassTrial: { sides: 40, shoulder: 0.77, point: [0, 0] as [number, number], wall: 0.16, deep: 0.2, clear: 0.6, rim: -1.6, core: [-0.4, 0.05] as [number, number], glow: [1.3, 0.85] as [number, number], white: [6, 0.2] as [number, number], unlit: [0.03, 0.14] as [number, number], glint: [0.6, 0.25] as [number, number], halo: [0.4, 7, 5, 2.5] as [number, number, number, number] },
     /**
      * The real bulb of the larger kinds (the look word `realbulb`, a trial, off, outside the word all: decision
      * (785), point 4). Without the word a C9, a globe, a bubble, an icicle and a candle bulb are the stand-in's
@@ -1972,6 +2059,71 @@ export const lookSettings = {
      * word and with it (450 draw calls, 1,915,365 triangles). It is seen from nearer than half way alone.
      */
     fineWood: { times: 4, least: 2, scar: 0.5, grain: 0.35, long: 6, round: 0.4 },
+    /**
+     * The near needle (the look word `nearneedle`, a trial, off, outside the word all: decisions (808), point 3,
+     * and (816), points 4 and 5). At High the fir's shoots take the make they ask by their size in the picture,
+     * moving and still: no more than `full` of the tree's own in full and no more than `mid` lighter or full; of
+     * the added shoots `added` (full, lighter or full, thin). The numbers stand so wide that the ask alone rules:
+     * by count at the app's nearest view of 1440 by 900 at ratio 2, 511 of the tree's own shoots full and 7,911
+     * shoots lighter (1,305 and 7,451 at a 4K window), where the caps without the word (fullMost, midMost,
+     * twiglet.caps) give 5 and 145 and leave the rest thin at rest and far cards in a move. A drawn frame there:
+     * 6,973,499 triangles, at rest and without the pair alike (2,486,522 without the word): OVER THE BOUND of
+     * 2,600,000, which a real card must judge. The added shoots take no full make (562 ask it there).
+     * A page caps it by its address: ?look=all,nearneedle:60:1500 draws no more than 60 full and 1,500 lighter or
+     * full of the tree's own, and as many of the added shoots lighter (nearNeedleCaps).
+     */
+    nearNeedle: { full: 100000, mid: 100000, added: [0, 100000, 190] as readonly [number, number, number] },
+    /**
+     * The quiet bud (the look word `quietbud`, kept under the word all by decision (831), point 4: decision (824), point 4). A bud
+     * must not catch the eye: `colour` is a darker, greyer brown than the word needle's (which a warm lamp turned
+     * orange), `size` the share of its width and length that is left, `shine` the share of its gloss (none: matt).
+     * `edge` is how much paler a scale's edge is (the word needle's is 0.3). No triangle more or less.
+     */
+    quietBud: { colour: [0.07, 0.06, 0.052] as Rgb, size: 0.67, shine: 0, edge: 0.12 },
+    /**
+     * The twig's brown (the look word `twigbrown`, kept under the word all by decision (831), point 4: decisions (808), point 6, and
+     * (824), point 5). The stem of a shoot stood an orange copper beside the approved M1. MEASURED at the nearest
+     * view beside M1's twigs: ours red over green 1.40 and green over blue 1.93, M1's 1.68 and 1.64 (median
+     * #814d2f): as warm, with less green. `tint` multiplies the stem's two colours and brings ours to M1's at the
+     * same lightness. Colour alone: the skin's blotches and the green ticks stand as they were.
+     * Decision (844): on the card's film frames, lit by the warm lamp, that tint (blue 1.24) drew every stem a red
+     * line: under the word all the stem it tints is [0.072, 0.064, 0.042] (the grain has moved it), so the drawn
+     * stem stood [0.093, 0.056, 0.052], its blue nearly as high as its green: a maroon. The blue is now 0.78: the
+     * drawn stem is [0.093, 0.056, 0.033], red over green over blue, the green 0.60 of the red and the blue 0.35
+     * of it, and no lighter than it was. A page asks other numbers by twigbrown:R:G:B (twigTint).
+     * Decision (849), points 5 to 7: that aim was an aim on the paint, and the frame is lit by a warm lamp, which
+     * takes the red about twice and the blue about a third: [1.29, 0.87, 0.78] drew the stems orange beside a lit
+     * lamp (125, 67, 30 of 255 on the screen, MEASURED at the nearest view). The tint is now [0.75, 0.87, 1.18]: a
+     * near grey paint, [0.054, 0.056, 0.050], which the lamp draws a dry brown (91, 67, 43 on the screen; the aim
+     * was 95, 68, 45) and the lit room with the strand off a quiet grey brown (35, 30, 22), darker than it was.
+     */
+    twigBrown: { tint: [0.75, 0.87, 1.18] as Rgb },
+    /**
+     * The near blade (the look word `nearblade`, kept under the word all by decision (849), point 3: decision (835), points 3 to 5).
+     * MEASURED at the nearest view: the under faces of the needles filled 51.4% of the picture and the upper faces
+     * 18.5%, since a needle's upper face looks where its shoot's own top looks, and a shoot that rises or hangs
+     * near the lens turns its under side to the eye. Every such needle showed two broad pale stripes. With the
+     * word, paint and not shape: on a real needle near the lens the face turned to the eye is painted as the upper
+     * face, deep green with one fine groove, unless the lens is under the needle and looks up at it; there it
+     * keeps its bands, as two fine low lines. `near` is the distance from the lens in metres to which the paint
+     * is whole and from which there is none (the first view stands farther off and keeps its picture). `under`
+     * is how steeply the lens looks up at the needle (the sine of the angle) where the bands begin to show and
+     * where they show whole. `band` is the share of the band's colour in a kept band (0.9 without the word),
+     * `line` where a band's line lies across the half width and how wide it is, `deep` how far the field between
+     * the bands goes toward the upper face's green. `groove` is how dark the groove is and how wide (a share of
+     * the half width), `edge` how much darker the face is at its edge and from where across, `round` how far the
+     * facing leans out toward the edges, so a lamp lights the side turned to it. No triangle more or less.
+     */
+    nearBlade: {
+      near: [1.2, 2.0] as readonly [number, number],
+      under: [0.15, 0.45] as readonly [number, number],
+      band: 0.3,
+      line: [0.5, 0.14] as readonly [number, number],
+      deep: 0.5,
+      groove: [0.45, 0.14] as readonly [number, number],
+      edge: [0.35, 0.55] as readonly [number, number],
+      round: 0.6,
+    },
     /** No more twigs than this are ever drawn in full, nearest first; past it a twig is lighter. */
     fullMost: 5,
     /** No more twigs than this are lighter or full, nearest first; past it a twig is thin needles. */

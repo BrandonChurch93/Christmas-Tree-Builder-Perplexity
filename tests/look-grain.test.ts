@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook, setTwigTint } from '../src/core/lookSettings';
 import { buildFirShoots, buildFraserTwigs, type FraserTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
@@ -131,8 +131,18 @@ describe('the inside of the shoot stands behind the word grain', () => {
     for (const m of drawn()) {
       expect(m.defines.GRAIN).toBeUndefined();
       expect(m.colours.uCardStem).toEqual([...F.limbForks.stem]);
-      expect(m.colours.uStem).toEqual([...F.colour.stem]);
+      // Under the word all the stem is in the twig's brown (decision (831), point 4): its own colour times the
+      // tint of the word twigbrown. The old pin was the stem's own colour, [0.115, 0.088, 0.066]; the new one is
+      // that colour times the tint, [0.75, 0.87, 1.18] since decision (849).
+      expect(m.colours.uStem).toEqual(F.colour.stem.map((c, k) => c * F.twigBrown.tint[k]!));
     }
+    lookFromAddress('?look=all,-grain,-twigbrown');
+    for (const m of drawn()) expect(m.colours.uStem).toEqual([...F.colour.stem]);
+    // A tint asked by the address (twigbrown:R:G:B, decision (844), point 4) is the one the stem is drawn with.
+    off();
+    lookFromAddress('?look=all,-grain,twigbrown:1.2:0.9:0.7');
+    for (const m of drawn()) expect(m.colours.uStem).toEqual(F.colour.stem.map((c, k) => c * [1.2, 0.9, 0.7][k]!));
+    setTwigTint(null);
   });
 
   it('with the word every material of the fir takes four marks and the green stems, and nothing else differs: no uniform is added', () => {
@@ -157,7 +167,9 @@ describe('the inside of the shoot stands behind the word grain', () => {
       expect(m.colours.uCardStem).toEqual([...G.stem]);
       for (const [name, was] of [['uStem', F.colour.stem], ['uStemDark', F.colour.stemDark]] as const) {
         const now = m.colours[name]!;
-        for (let k = 0; k < 3; k += 1) expect(now[k]).toBeCloseTo(was[k]! + (G.stem[k]! - was[k]!) * G.near, 12);
+        // Under the word all the twig's brown tints the stem after the grain has moved it (decision (831), point 4):
+        // the old pin was the moved colour alone, the new one is that colour times the tint of the word twigbrown.
+        for (let k = 0; k < 3; k += 1) expect(now[k]).toBeCloseTo((was[k]! + (G.stem[k]! - was[k]!) * G.near) * F.twigBrown.tint[k]!, 12);
       }
       // The needles' own greens are not moved.
       expect(m.colours.uTop).toEqual(before[i]!.colours.uTop);

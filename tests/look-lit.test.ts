@@ -20,7 +20,7 @@ describe('the look word lit, the tree\'s light', () => {
   it('is a trial, off by itself, and the twenty-sixth under the word all (decision (675))', () => {
     expect(LOOK_TRIALS).toContain('lit');
     expect(LOOK_KEPT).not.toContain('lit');
-    expect(LOOK_WITH_ALL).toHaveLength(33);
+    expect(LOOK_WITH_ALL).toHaveLength(37);
     expect(LOOK_WITH_ALL[25]).toBe('lit');
     expect(lookOn('lit')).toBe(false);
     expect(lookAsked(['all'])).toContain('lit');

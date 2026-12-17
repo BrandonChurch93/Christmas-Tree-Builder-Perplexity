@@ -5,7 +5,7 @@
 // so the same frame always draws the same twigs at the same levels.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { farRule, layTop, lookOn, lookSettings, type Rgb } from '../../core/lookSettings';
+import { farRule, layTop, lookOn, lookSettings, nearNeedleCaps, twigTint as twigTintOf, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
@@ -512,6 +512,12 @@ void main() {
 #endif
     // The two silver bands take a little over half of the under side; a far card carries the same share.
     float bands = smoothstep(${BANDS[0]}, ${BANDS[1]}, across) * (1.0 - smoothstep(${BANDS[2]}, ${BANDS[3]}, across)) * smoothstep(0.04, 0.14, along);
+#ifdef NEAR_BLADE
+    // The look word nearblade: how near the lens this real needle is, whole to NB_FROM metres and none from NB_TO.
+    // A kept band there is a fine line at NB_LINE_AT across the half width, not a broad field.
+    float nbNear = card ? 0.0 : 1.0 - smoothstep(float(NB_FROM), float(NB_TO), distance(cameraPosition, vWorld));
+    bands = mix(bands, (1.0 - smoothstep(0.5 * float(NB_LINE_WIDE), float(NB_LINE_WIDE), abs(across - float(NB_LINE_AT)))) * smoothstep(0.04, 0.14, along), nbNear);
+#endif
 #ifdef BLADE_END
     // The look word blade: the bands die away before the needle's end, so the under side of its point, which
     // faces forward and takes a lamp before the needle, shows no silver fleck.
@@ -537,8 +543,32 @@ void main() {
     // The flat card's picture is seen from above, so its share of upper sides is what a lens well over the shoot
     // sees. The upright card's picture is seen from beside the shoot: its share is what a level lens sees, more
     // as the lens rises over the shoot and less as it sinks under it.
+#ifdef NEAR_BLADE
+    // The look word nearblade: the under face of a near needle is a deeper green, and its bands are low.
+#ifdef BAND_BETWEEN
+    if (!card) under = mix(under, mix(mix(uUnder * float(BAND_BETWEEN), top, float(NB_DEEP)), uBand, bands * float(NB_BAND)), nbNear);
+#else
+    if (!card) under = mix(under, mix(mix(uUnder, top, float(NB_DEEP)), uBand, bands * float(NB_BAND)), nbNear);
+#endif
+#endif
     float sweepUp = smoothstep(0.0, uSweep, abs(lensOver));
     float isTop = card ? (cardUpright ? (lensOver > 0.0 ? mix(cardTop, 1.0, sweepUp) : cardTop * (1.0 - sweepUp)) : cardTop * smoothstep(-uSweep, uSweep, lensOver)) : smoothstep(-0.35, 0.35, side);
+#ifdef NEAR_BLADE
+    if (!card) {
+      // The look word nearblade: the face of a near needle that is turned to the eye is painted as the upper face,
+      // unless the lens is under the needle and looks up at it (the way to the lens falls: V.y under 0).
+      isTop = mix(isTop, 1.0, nbNear * (1.0 - smoothstep(float(NB_UNDER_FROM), float(NB_UNDER_TO), -V.y)));
+      // One fine groove down its middle, and a face that darkens at its edge, so one needle stands off the next.
+      top *= 1.0 - float(NB_GROOVE) * nbNear * (1.0 - smoothstep(0.5 * float(NB_GROOVE_WIDE), float(NB_GROOVE_WIDE), across));
+      top *= 1.0 - float(NB_EDGE) * nbNear * smoothstep(float(NB_EDGE_FROM), 1.0, across);
+      // The face is round across: its facing leans out toward its edges, so a lamp lights the side turned to it.
+      // Which way across the needle grows is read from the picture itself, as the word gleam reads it.
+      vec3 nbB = cross(T, N);
+      float nbWay = dot(nbB, dFdx(vWorld)) * dFdx(vNeedle.x) + dot(nbB, dFdy(vWorld)) * dFdy(vNeedle.x);
+      N = normalize(N + nbB * ((nbWay < 0.0 ? -1.0 : 1.0) * float(NB_ROUND) * vNeedle.x * nbNear));
+      Nd = N;
+    }
+#endif
     albedo = mix(under, top, isTop);
     green = mix(uUnder, top, isTop);
     bandPale = dot(albedo, vec3(0.2126, 0.7152, 0.0722)) / max(dot(green, vec3(0.2126, 0.7152, 0.0722)), 0.0001);
@@ -1128,17 +1158,59 @@ export function takeWithFarFir<T>(take: () => T): T {
   }
 }
 
+/**
+ * The look word `quietbud` in the needles' shader (lookSettings.fraser.quietBud): the bud's shine, told with or without
+ * the word needle, so a bud under the word all is matt and shows no pin of light (decision (831), point 2).
+ */
+function quietBudDefines(): Record<string, string> {
+  return { BUD_SHINE: lookSettings.fraser.quietBud.shine.toFixed(3) };
+}
+
+/**
+ * The loop's mark on a scene (scene.userData.frameRest; decision (849), point 9): what the page's live loop says the
+ * frame is: 'rest' (at rest, in the level's own make), 'move', or 'finest' (at rest, and the fir draws High's finest
+ * make whatever level the scene stands at: a desk page's rest, decision (835), point 10); or the capture's 'kept'.
+ * No mark at all is null: the fir then reads the frame the old way, by its samples. A word the fir does not know is
+ * drawn as a move (decision (857), point 3): a loop newer than the fir never gets a make it did not ask for.
+ */
+export function restMarkOf(told: unknown): 'kept' | 'finest' | 'rest' | 'move' | null {
+  if (told === undefined || told === null) return null;
+  return told === 'kept' || told === 'finest' || told === 'rest' ? told : 'move';
+}
+
+/** The look word `nearblade` in the needles' shader (lookSettings.fraser.nearBlade): the paint of a real needle near the lens. */
+export function nearBladeDefines(): Record<string, string> {
+  const B = lookSettings.fraser.nearBlade;
+  return {
+    NEAR_BLADE: '',
+    NB_FROM: B.near[0].toFixed(3),
+    NB_TO: B.near[1].toFixed(3),
+    NB_UNDER_FROM: B.under[0].toFixed(3),
+    NB_UNDER_TO: B.under[1].toFixed(3),
+    NB_BAND: B.band.toFixed(3),
+    NB_LINE_AT: B.line[0].toFixed(3),
+    NB_LINE_WIDE: B.line[1].toFixed(3),
+    NB_DEEP: B.deep.toFixed(3),
+    NB_GROOVE: B.groove[0].toFixed(3),
+    NB_GROOVE_WIDE: B.groove[1].toFixed(3),
+    NB_EDGE: B.edge[0].toFixed(3),
+    NB_EDGE_FROM: B.edge[1].toFixed(3),
+    NB_ROUND: B.round.toFixed(3),
+  };
+}
+
 /** The look word `shoot`, a trial: every needle, stem and bud keeps its own make on a shoot of any length. */
 /** The look word `needle`, a trial: what the drawing is told of the needle's own make (the bud's scales and finish, the stem's skin). */
 const needleDefines = (): Record<string, string> => {
   const N = lookSettings.fraser.needleMake;
   return {
     NEEDLE_MAKE: '',
-    BUD_SHINE: lookSettings.fraser.shootMake.budShine.toFixed(3),
+    // The look word `quietbud`, a trial: a bud is matt and its scales' edges stand out less.
+    BUD_SHINE: (lookOn('quietbud') ? lookSettings.fraser.quietBud.shine : lookSettings.fraser.shootMake.budShine).toFixed(3),
     BUD_ROUND: N.bud.round.toFixed(1),
     BUD_ALONG: N.bud.along.toFixed(1),
     BUD_LINE: N.bud.line.toFixed(3),
-    BUD_EDGE: N.bud.edge.toFixed(3),
+    BUD_EDGE: (lookOn('quietbud') ? lookSettings.fraser.quietBud.edge : N.bud.edge).toFixed(3),
     SCAR_ALONG: N.scar.along.toFixed(1),
     SCAR_ROUND: N.scar.round.toFixed(1),
     SCAR_DARK: N.scar.dark.toFixed(3),
@@ -1531,8 +1603,10 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   const F = lookSettings.fraser;
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
-  const fullMost = Math.round(F.fullMost * keep);
-  const midMost = Math.round(F.midMost * keep);
+  // The near needle (the look word `nearneedle`): at High the nearest shoots take their better makes, by its own caps.
+  const nearer = lookOn('nearneedle') && detail >= 1 ? nearNeedleCaps() : null;
+  const fullMost = nearer ? nearer.full : Math.round(F.fullMost * keep);
+  const midMost = nearer ? nearer.mid : Math.round(F.midMost * keep);
   const thinMost = study ? study.most : Math.round(F.thinMost * keep);
   const thinAt = study ? study.from : thinFrom;
   const m = view?.clip;
@@ -1617,7 +1691,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   // The added shoots, nearest first, against their own caps: they take no place of the tree's own.
   if (nearAdded.length > 0) {
     const caps = F.twiglet.caps;
-    const most = [Math.round(caps[0] * keep), Math.round(caps[1] * keep), study ? study.most : Math.round(caps[2] * keep)] as const;
+    const most = [nearer ? nearer.added[0] : Math.round(caps[0] * keep), nearer ? nearer.added[1] : Math.round(caps[1] * keep), study ? study.most : Math.round(caps[2] * keep)] as const;
     nearAdded.sort((a, b) => a.d - b.d || a.i - b.i);
     let fullAdded = 0;
     let midAdded = 0;
@@ -2184,6 +2258,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
 
   // The forked tree's green is deeper and cooler than the even growth's, and its pale a soft grey green.
   const tint = forkedLook ? v3(F.limbForks.tint) : new THREE.Vector3(1, 1, 1);
+  const twigTint = lookOn('twigbrown') ? v3(twigTintOf()) : new THREE.Vector3(1, 1, 1);
   const shared = {
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },
@@ -2208,9 +2283,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uUnder: { value: v3(F.colour.under).multiply(tint) },
     uBand: { value: forkedLook ? v3(F.limbForks.pale) : v3(F.colour.band) },
     uThrough: { value: v3(F.colour.through).multiply(tint) },
-    uStem: { value: grained ? between(F.colour.stem, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stem) },
-    uStemDark: { value: grained ? between(F.colour.stemDark, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stemDark) },
-    uBud: { value: v3(lookOn('needle') ? F.needleMake.bud.colour : lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
+    // The look word `twigbrown`, a trial: the stem's two colours take M1's hue (lookSettings.fraser.twigBrown).
+    uStem: { value: (grained ? between(F.colour.stem, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stem)).multiply(twigTint) },
+    uStemDark: { value: (grained ? between(F.colour.stemDark, F.grainTrial.stem, F.grainTrial.near) : v3(F.colour.stemDark)).multiply(twigTint) },
+    uBud: { value: v3(lookOn('quietbud') ? F.quietBud.colour : lookOn('needle') ? F.needleMake.bud.colour : lookOn('shoot') ? F.shootMake.budColour : F.colour.bud) },
     uGloss: { value: new THREE.Vector4(F.stripe, F.stripePower, F.gloss, F.glossPower) },
     uThroughShare: { value: F.throughShare },
     uInner: { value: new THREE.Vector2(F.innerShade, F.innerLit) },
@@ -2301,7 +2377,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, ...(dots ? { uBodyDots: { value: bodyDots } } : {}), ...(pale ? { uPale: { value: pale } } : {}), ...(near && nearOn ? { uNearStudy: { value: near } } : {}), ...(eased ? { uNearEase: nearEase } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
@@ -2369,8 +2445,16 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // What the frame is to the word (FarFrame), said at the frame's own draw, first sample: kept where the capture
   // marked the scene (the mark is taken off as it is read); else resting where the frame before had a sample past
   // its first, moving where it had none. A frame's later sample makes a moving frame a resting one.
+  // The loop's mark (decisions (835), points 8 to 10, and (849), point 9): where the page's live loop has written
+  // scene.userData.frameRest ('rest' or 'move', anew before each frame's render; 'kept' is the capture's), the frame
+  // is what the mark says, whatever its samples: a slow page that rests in frames of one sample is at rest, and a
+  // frame of a move stays a moving one through all its samples. The mark is taken off as it is read, so a frame
+  // that no loop marked (a capture, the autopilot, a study page) is read the old way, by its samples.
   let farFrame: FarFrame = 'rest';
   let farMany = false;
+  let farMarked = false;
+  // The mark `finest`: a rest whose own picture is sorted by High's ask (1) whatever the level asks.
+  let farFinest = false;
   // The eased stop (the look word needlesease): the clock's reading at the rest's first frame (null: no rest
   // stands), the share of the ease this frame has, said at its first sample, and the makes as the fir rides.
   const eases = farCounts && lookOn('needlesease');
@@ -2434,12 +2518,16 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       const stale = !asks || farPage === null || eye.distanceTo(farPageAt) > F.needlesFar.fresh * eye.length();
       told = { page: stale ? null : farPage, extra: farExtra, standing: stale ? null : farStanding };
     }
-    study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told, farCounts ? farFrame : 'rest');
+    // The mark `finest` (decision (835), point 10): the frame's own picture at rest is sorted by High's ask whatever
+    // the level asks, so a desk page that moves on a lower rung rests in High's make. A mirror's picture, a move
+    // and the fir as it rides keep the level's ask.
+    const ask = farCounts && own && farFinest && farFrame === 'rest' ? 1 : detail;
+    study = farCounts && !own ? null : thinStudyOf(crown, ask, height, told, farCounts ? farFrame : 'rest');
     if (told && study && !first && farStanding !== null) study.most = farStanding;
     else if (told) farStanding = study ? study.most : null;
     // The eased stop: a resting frame's share, where the needles stand in the frame's own picture.
     const share = eases && study && own && farFrame === 'rest' ? easeShare : 1;
-    const by = `${px},${detail},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
+    const by = `${px},${ask},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
     // The sort once a resting frame: a later sample of the frame's own picture keeps the lists where the lens stands
     // as it stood and nothing else the lists go by has moved.
     // (Where the lens stands and faces against the fir, and how wide it sees: all of the picture but a sample's shift.)
@@ -2457,7 +2545,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), study);
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, ask, view, added, !(slim && !slimAt(ask) && !twigletAsked), thinFromPx(crown), study);
     // The eased stop: a shoot whose number is not yet under the share is drawn as the fir rides, where that is a far card.
     if (rides && share < 1) {
       rides.fill(LEVEL_NONE, shown);
@@ -2472,7 +2560,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       if (b.near) b.near.set(...nearStudyOf(study !== null));
     }
     // The look word `twiglet`: a level that asks little detail draws a share of the added shoots, the same ones always.
-    if (added[0] < added[1] && detail < F.twiglet.lowBelow) {
+    if (added[0] < added[1] && ask < F.twiglet.lowBelow) {
       for (let i = added[0]; i < added[1] && i < shown; i += 1) if (hash01(i, 0, 1229) >= F.twiglet.lowShare) levels[i] = LEVEL_NONE;
     }
     // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
@@ -2608,17 +2696,30 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     }
     if (farCounts && camera.userData.frameOwn === true) {
       if (sampleShare.value === 0) {
-        farFrame = scene.userData.frameKept === true ? 'kept' : farMany ? 'rest' : 'move';
+        const said = restMarkOf(scene.userData.frameRest);
+        // The fourth word is a rest to all that follows; what it adds is the ask the lists are sorted by.
+        const mark = said === 'finest' ? 'rest' : said;
+        farFinest = said === 'finest' && scene.userData.frameKept !== true;
+        const moved = farFrame === 'move';
+        farMarked = mark !== null;
+        farFrame = scene.userData.frameKept === true ? 'kept' : mark !== null ? mark : farMany ? 'rest' : 'move';
         scene.userData.frameKept = false;
+        scene.userData.frameRest = undefined;
         farMany = false;
         // A moving frame ends the cap that stood: the rest after it is told the count anew.
         if (farFrame === 'move') {
           farStanding = null;
           easeFrom = null;
-        } else if (eases && farFrame === 'rest') easeShare = easeFrom === null ? 1 : needlesEaseShare(needlesEaseClock.now() - easeFrom);
+        } else if (eases && farFrame === 'rest') {
+          // A marked rest is known at its first sample: the eased stop begins in the first frame after a move.
+          if (farMarked && moved) {
+            easeFrom = needlesEaseClock.now();
+            easeShare = 0;
+          } else easeShare = easeFrom === null ? 1 : needlesEaseShare(needlesEaseClock.now() - easeFrom);
+        }
       } else {
         farMany = true;
-        if (farFrame === 'move') {
+        if (!farMarked && farFrame === 'move') {
           farFrame = 'rest';
           // The rest's first frame, at its second sample: the eased stop begins here, with no shoot come in yet.
           if (eases) {
