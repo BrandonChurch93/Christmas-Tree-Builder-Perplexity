@@ -292,6 +292,27 @@ export function sheenLoops(): boolean {
   return sheenLoopsAsked ?? sheenLoopsFromAddress(lookSearch());
 }
 
+// The rounder loop (`gifts.loopRound` below, read in ./giftBow.ts): a trial by the lead's decision (1014), point 5,
+// way A, behind the word loop=round, which is OFF. A loop's steps are as many as before and are set closer where
+// its line turns most. A test or a tool sets it by hand; null hands the choice back to the address. It is read
+// when a bow's shape is made.
+let loopRoundAsked: boolean | null = null;
+
+/** Turns the rounder loop on (true) or off (false) by hand; null hands the choice back to the address. */
+export function setLoopRound(on: boolean | null): void {
+  loopRoundAsked = on;
+}
+
+/** Whether an address says loop=round. */
+export function loopRoundFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('loop') === 'round';
+}
+
+/** True while a bow's loops are made with their steps set by the turning: the hand, else the address. Off where neither says it. */
+export function loopRound(): boolean {
+  return loopRoundAsked ?? loopRoundFromAddress(lookSearch());
+}
+
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
 // by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
 // PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
@@ -647,6 +668,15 @@ export const trimSettings = {
      * The first numbers, by reckoning; not yet judged by the lead's eye.
      */
     sheenLoops: { lift: 2.5, share: 0.55, lit: 0.12 },
+    /**
+     * The rounder loop (a trial behind loop=round, off; decision (1014), point 5, way A). A loop's steps were set
+     * evenly round it, so where its line turns hardest (its tip, its upper hump, and where its lower run meets
+     * the paper) the outline ran in straight pieces. The same steps are set so that each takes an even share of
+     * the line's turning. even: the share of the steps that stays evenly set, so a flat run is not left bare;
+     * fine: in how many parts a step is read to find the turning. No triangle more.
+     * The first numbers, by reckoning; not yet judged by the lead's eye.
+     */
+    loopRound: { even: 0.35, fine: 8 },
     ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
