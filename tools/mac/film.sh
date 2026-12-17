@@ -9,8 +9,9 @@
 # It edits nothing in the repo. All it writes lies under ~/ctb-film and on the Desktop.
 # Plain sh, no arrays: the Mac's own shell is an old one.
 
-# THE FILM'S WORDS: one line, set by the lead. The look's words are decision (832)'s.
-QUERY="${CTB_QUERY:-format=hd&scene=blockout&look=all,nearneedle,quietbud,twigbrown&fps=60}"
+# THE FILM'S WORDS: one line, set by the lead. The look's words are decision (832)'s, with the two of decision (912)
+# from the fifty-fifth cut on: roundblade and bladegreen. A build that does not know a word passes it by.
+QUERY="${CTB_QUERY:-format=hd&scene=blockout&look=all,nearneedle,quietbud,twigbrown,roundblade,bladegreen&fps=60}"
 FRAMES=4080
 FPS=60
 # The film's spans on the grid of 60, in the film's order, the end not drawn; n near (lens points), w wide.
