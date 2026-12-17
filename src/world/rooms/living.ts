@@ -1919,6 +1919,19 @@ void main() {
     // The boards keep a share of their own of the tree's baked light beside lamps (the settings say why); with the
     // lamps out they keep the whole.
     if (piece == 0 && uKind == 1) tT *= uBoardsKeeps;
+    // The tree's pool on the plaster and the ceiling (surfaces.treePool; TREE_POOL and TREE_POOL_UP, constants of
+    // the text). The sheet holds the tree's light on the wall behind it as an even wash; a lit tree a metre from
+    // a wall lays a pool there, strongest where the wall is nearest its lit body. So within reach of that body
+    // (the trunk's line between TREE_POOL_UP.x and TREE_POOL_UP.y, metres up) the plaster takes more of the
+    // tree's own baked light: TREE_POOL.x more of it nearer than TREE_POOL.y, none past TREE_POOL.z. It is the
+    // same light by the same colour and the same weights as the wash, so it goes when the strand goes, takes no
+    // more of the strand's hue than the wash does, and beside the lamps it takes the one share the wash takes.
+    // Under the sill's board the wall keeps only a share of the tree's light by its own rule (UNDER_SHADE.z), and
+    // no pool is laid there.
+    if (TREE_POOL.x > 0.0 && (uKind == 0 || uKind == 8)) {
+      float toBody = length(p - vec3(uTreeAt.x, clamp(p.y, TREE_POOL_UP.x, TREE_POOL_UP.y), uTreeAt.z));
+      tT *= 1.0 + TREE_POOL.x * (1.0 - smoothstep(TREE_POOL.y, TREE_POOL.z, toBody)) * (1.0 - underSill);
+    }
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
       + tL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
@@ -3809,6 +3822,11 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const pn = set.surfaces.plasterNear;
   const front = (b: { at: readonly number[]; size: readonly number[] } | undefined): number => (b ? b.at[2]! + b.size[2]! / 2 : 0);
   const top = (b: { at: readonly number[]; size: readonly number[] } | undefined): number => (b ? b.at[1]! + b.size[1]! / 2 : 0);
+  // The tree's pool on the plaster and the ceiling (surfaces.treePool). Off by its word the share is 0 and the
+  // even wash stands whole.
+  const tp = set.surfaces.treePool;
+  const treePool = `vec3(${(tp.on ? tp.by : 0).toFixed(4)}, ${tp.from.toFixed(4)}, ${tp.to.toFixed(4)})`;
+  const treePoolUp = `vec2(${tp.low.toFixed(4)}, ${tp.high.toFixed(4)})`;
   const plasterNook = `vec3(${(pn.on ? pn.nook[0] : 0).toFixed(4)}, ${pn.nook[1].toFixed(4)}, ${pn.wallTop.toFixed(4)})`;
   const plasterUneven = `vec2(${(pn.on ? pn.uneven[0] : 0).toFixed(4)}, ${pn.uneven[1].toFixed(4)})`;
   const plasterTooth = `vec4(${(pn.on ? pn.tooth.fine[0] : 0).toFixed(4)}, ${pn.tooth.fine[1].toFixed(4)}, ${(pn.on ? pn.tooth.coarse[0] : 0).toFixed(4)}, ${pn.tooth.coarse[1].toFixed(4)})`;
@@ -3867,7 +3885,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

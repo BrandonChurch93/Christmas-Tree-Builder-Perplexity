@@ -1345,6 +1345,22 @@ export const roomSettings = {
        * the coarse grain's share from 0.025 to 0.015, since it read as suede in blotches about 10 pixels wide.
        * The same text at High, Medium and Low; no uniform, no bake, no mesh, no draw call. */
       plasterNear: { on: true as boolean, nook: [0.15, 0.2] as [number, number], wallTop: 0, uneven: [0.04, 0.8] as [number, number], tooth: { fine: [0.05, 400] as [number, number], coarse: [0.015, 250] as [number, number] } },
+      /** The tree's pool on the plaster and the ceiling behind it (Decision (862) points 4 to 6): at the first
+       * view the approved wall glows warm behind the tree where ours stood one even tone. on: the switch; off,
+       * the even wash stands whole. by: how much more of the tree's own baked light the plaster takes nearest
+       * the tree's lit body; from, to: whole nearer than from and none past to, metres from that body; low,
+       * high: the lit body is the trunk's line between these heights, metres. The same light, colour and weights
+       * as the wash, so it goes with the strand, takes no more of the strand's hue, and beside the lamps takes
+       * the one share the wash takes (baked.beside.tree). None under the sill's board, where the wall keeps a
+       * share only of the tree's light by its own rule. The rule named before the run (Decision (862) 4): no
+       * box further from the approved than it stood, the wall by the tree toward the approved and not past
+       * it. The first values (by 0.22) put the ceiling over the tree 1.2 of 100 past the approved with the
+       * lamps out and lit the wall under the sill, so by came to 0.19 and the sill's wall was left out.
+       * NOT REACHED: lit, the pool is weak. The tree's light beside lamps is 0.35 of its light with them out,
+       * so the pool that brings the wall right of the tree from 18.8 to 5.3 of 100 under the approved with
+       * the lamps out brings it only from 13.6 to about 10 under lit. No uniform, no bake, no mesh, no draw
+       * call. */
+      treePool: { on: true as boolean, by: 0.19, from: 0.9, to: 1.4, low: 0.4, high: 1.9 },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],

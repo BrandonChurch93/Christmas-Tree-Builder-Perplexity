@@ -253,3 +253,6 @@ The plaster and the ceiling seen from near (roomSettings `surfaces.plasterNear`)
 bake: the shade in the nooks where a wall meets the ceiling, a side wall the back wall and a corner case its wall is
 counted from the place's distance to the meeting line, since a sheet's cell is too coarse to hold a shade two hands
 wide; the broad change of tone and the paint's tooth are noise by rule. No sheet changed and none was baked for it.
+The tree's pool on the plaster and the ceiling behind it (roomSettings `surfaces.treePool`) is a rule of the page's
+text over the tree's own baked layer: nearer the tree's lit body the plaster takes more of what that sheet holds.
+No sheet changed and none was baked for it.
