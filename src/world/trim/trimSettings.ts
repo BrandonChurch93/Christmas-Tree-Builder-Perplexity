@@ -529,9 +529,11 @@ export const trimSettings = {
      * lighter stripe runs down it. rib: the width of one rib across the band, in metres; lean: how far a rib
      * turns the face along the thread, which breaks the sheen rib by rib; valley: how much deeper the hollow
      * between two ribs is. told: a rib is drawn whole where a pixel is under the first share of a rib and not at
-     * all over the second. All BY REASON, not yet judged by the eye.
+     * all over the second. The first numbers (hold 0.3 and 0.55, deep 0.3, valley 0.14) MEASURED on that frame:
+     * the band's red median 217, 0.3 in 100 over 235; by the builder's eye still a bright red and its stripe
+     * faint. These numbers are the second, by reason from the first; not yet judged by the lead's eye.
      */
-    ribbonWoven: { hold: [0.3, 0.55] as readonly [number, number], deep: 0.3, rib: 0.0014, lean: 0.3, valley: 0.14, told: [0.25, 0.5] as readonly [number, number] },
+    ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
