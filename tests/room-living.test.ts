@@ -1033,7 +1033,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     expect(flame).not.toContain('tongues *=');
     expect(flame).not.toContain('uRise.');
     expect(flame).not.toMatch(/random|Date|performance/);
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     room.dispose();
   });
 
@@ -1884,7 +1884,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
       else { expect(measure.getX(i)).toBe(1); expect(measure.getY(i)).toBe(-3); }
     }
     expect(right.getObjectByName('shelf frame')).toBeUndefined();
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     expect(d.frame).toEqual({ wide: 0.17, tall: 0.22, rim: 0.022, thick: 0.018, behind: 0.02, back: 8, wood: [0.06, 0.04, 0.022], mount: [0.3, 0.26, 0.19], print: [0.12, 0.1, 0.075] });
     expect(livingText).toContain('if (an.z > 0.6 && vUv.y > -0.5)');
     expect(livingText).toContain('if (an.z > 0.6 && vUv.x > 0.5 && vUv.y > -2.5) {');
@@ -1967,7 +1967,7 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     const [corners, , top] = sums('bookshelf right', 'darkPaint');
     expect(corners).toBe(648 + 9 * 36);
     expect(top).toBeCloseTo(box.size[1] + over, 6);
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     // The left case, each of its three meshes: its paint and its knobs as they stood before the joinery, its
     // books as dressed (9432 and -101230.58755838871 while they stood packed).
     expect(sums('bookshelf left', 'darkPaint').slice(0, 2)).toEqual([1368, -20417.543882489204]);
@@ -3066,7 +3066,7 @@ describe('the split logs by rule', () => {
     // What a place of the heap sees is laid into its tone, which cuts every layer of light alike.
     expect(livingText).toContain('float tone = (1.0 + uCordLook.z * (own - 0.5) * 2.0) * mix(uCordLook.w, 1.0, vTint.b);');
     // One mesh, one draw: the room's count stands.
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     room.dispose();
   });
 });

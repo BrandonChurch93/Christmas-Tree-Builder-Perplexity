@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import * as exact from '../../core/exact';
 import { HASH_GLSL, TRIM_LIGHT_GLSL, type TrimLight } from './light';
 import { keeper } from './kept';
-import { trimSettings } from './trimSettings';
+import { starDeep, trimSettings } from './trimSettings';
 
 /**
  * The glow's share read from the scene's one level number, and what is left for the room's light. The scene
@@ -125,6 +125,8 @@ uniform vec4 uBurn; // over share 1: what the ridges add, how wide their band, w
 uniform vec2 uBurnAt; // the height of the star's middle over its zero, and how far the burning pales to white
 uniform vec4 uPunch; // holes a metre, a hole's radius as a share of the step, how far its rim leans, how far from an edge none is punched
 uniform vec4 uPunchOn; // how much darker a hole is than the metal, how bright the glow through it, the two grains its telling fades between
+uniform vec4 uDeep; // the holes seen through: the word's share (0: off), the metal's thickness in steps of the punch, the lit inside's share straight through, how much the pressed rim shades the metal
+uniform vec4 uDeepOn; // the two cosines between which the lit inside comes, and the wall's share of the room's light and of the glow
 out vec4 colour;
 void main() {
   vec3 flat_ = normalize(vNormal);
@@ -267,6 +269,35 @@ void main() {
   // and no ring is lighter than the hole it lies round. None on a face turned from the glow.
   float ringed = uHalo.y * min(uGlow.a, 1.0) * turned * turned * ring * (1.0 - vPiece);
   colour = vec4(mix(mix(onMetal, inHole, ringed), inHole, hole), 1.0);
+  // THE HOLES SEEN THROUGH (on by decision (941); nothing of it is run while its share is 0). Close alone,
+  // where the holes are told one by one: under the fade to their mean the picture is as it was.
+  if (uDeep.x > 0.0) {
+    float deep = uDeep.x * told * clear;
+    float straight = abs(dot(view, flat_));
+    // The eye's line goes on through the metal: at the back it has moved, along the view's part in the face, by
+    // the thickness over the cosine. That move told in steps of the punch, by how the rows change over the picture.
+    vec3 px = dFdx(vWorld);
+    vec3 py = dFdy(vWorld);
+    vec3 slide = (flat_ * dot(view, flat_) - view) * (uDeep.y / (uPunch.x * max(straight, 0.2)));
+    float xx = dot(px, px);
+    float xy = dot(px, py);
+    float yy = dot(py, py);
+    vec2 by = vec2(dot(slide, px) * yy - dot(slide, py) * xy, dot(slide, py) * xx - dot(slide, px) * xy) / max(xx * yy - xy * xy, 1e-20);
+    vec2 moved = dFdx(at) * by.x + dFdy(at) * by.y;
+    // The hole's own place again (the lean of its rim turned it over by side), and the same point on the back.
+    float back = length(vec2(cell.x, cell.y * side) + moved);
+    float through_ = 1.0 - smoothstep(sized - grain, sized + grain, back);
+    // Straight through, the lit inside, whichever way the face is turned to the glow; aslant, the face's own share.
+    float inside = max(face, uDeep.z * smoothstep(uDeepOn.x, uDeepOn.y, straight));
+    vec3 seen = (brass * light) * (1.0 - uPunchOn.x * one) + uGlow.rgb * (uPunchOn.y * faces * inside * behind);
+    // Where the line meets the metal before the back: the hole's wall, a crescent of brass under the room's
+    // light and the glow's; on a face that carries the glow (face) the wall glows whole.
+    vec3 walled = brass * (light * uDeepOn.z + uGlow.rgb * (mix(uDeepOn.w, 1.0, face) * min(uGlow.a, 1.0)));
+    // The pressed rim shades the metal round the hole; not on a face that carries the glow, where the rim is lit.
+    vec3 shaded = onMetal * (1.0 - uDeep.w * pressed * (1.0 - face));
+    vec3 drawn = mix(mix(shaded, inHole, ringed), mix(walled, seen, through_), hole);
+    colour.rgb = mix(colour.rgb, drawn, deep);
+  }
 }`;
 
 /** The star's material and the two numbers the scene sets on it. */
@@ -323,6 +354,9 @@ export function starMetal(light: TrimLight, tall: number, centre: number): StarM
     uBurnAt: { value: new THREE.Vector2(centre, S.glow.burn.white) },
     uPunch: { value: new THREE.Vector4(S.punch.rows / tall, S.punch.size, S.punch.press, (S.punch.clear * tall) / S.punch.rows) },
     uPunchOn: { value: new THREE.Vector4(S.punch.dark, S.punch.points, S.punch.told[0], S.punch.told[1]) },
+    // The holes seen through: on (share 1) by decision (941); share 0 where star=plain is said (./trimSettings.ts, starDeep).
+    uDeep: { value: new THREE.Vector4(starDeep() ? 1 : 0, S.through.thick, S.through.inside, S.through.rim) },
+    uDeepOn: { value: new THREE.Vector4(S.through.straight[0], S.through.straight[1], S.through.wall, S.through.wallGlow) },
   };
   const lent = lend(uniforms);
   let handed = false;

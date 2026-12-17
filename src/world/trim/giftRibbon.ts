@@ -9,7 +9,7 @@ import { hash01 } from '../../core/random';
 import { keeper, type Lent } from './kept';
 import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
-import { trimSettings } from './trimSettings';
+import { ribbonWoven, trimSettings } from './trimSettings';
 
 /** How wide the ribbon of the gift with this number is (0 the first packed). */
 export function ribbonWidth(gift: Gift, index: number): number {
@@ -161,6 +161,9 @@ uniform vec4 uSatinLie; // how narrow the sheen across the threads; how far the 
 uniform vec4 uRibbonLow; // how much darker the foot of a band and how far up; the share of a plain light the satin gives back dull; the share of its far side's light that comes through
 uniform float uSatinWide; // the share of the room's and the bulbs' one-sided light the satin gives back as sheen
 uniform float uSatinCamber; // how far the band's face turns aside from its middle to its woven edge
+uniform vec4 uWoven; // the ribbon woven: the word's share (0: off), a rib's width in metres, how far a rib turns the face, how much deeper its hollow
+uniform vec4 uWovenOn; // a rib told whole under this share of a rib to a pixel and not at all over this one; the lit colour kept whole up to here and bent under here
+uniform float uWovenDeep; // how much deeper the band is at its woven edges than along its middle
 uniform float uBowGlint; // on a bow: the share of the lamps' glint it keeps
 uniform vec4 uBow; // on a bow: the share of a plain light it gives back dull, the share of its far side's light that comes through, the share of the wide lights' sheen it keeps; and the height by which a bow is known
 out vec4 colour;
@@ -178,6 +181,15 @@ void main() {
   // change across it and a soft light runs along its length (decision (838), point 4).
   vec3 aside = normalize(cross(n, thread));
   n = normalize(n + (2.0 * uSatinLie.y * streak + uSatinCamber * clamp(vBand.x / vBand.z, -1.0, 1.0)) * aside);
+  // THE RIBBON WOVEN (the word ribbon=woven; nothing of it is run while its share is 0). A woven ribbon has a
+  // fine rib across it: each rib turns the face a little along the thread, so the light and the sheen break rib
+  // by rib. A rib is told only where it is wider than a pixel; under that the band is as it was.
+  float ribbed = 0.0;
+  if (uWoven.x > 0.0) {
+    float fine = max(fwidth(vBand.y), 1e-7) / uWoven.y;
+    ribbed = uWoven.x * (1.0 - smoothstep(uWovenOn.x, uWovenOn.y, fine)) * cos(6.2831853 * vBand.y / uWoven.y);
+    n = normalize(n + uWoven.z * ribbed * thread);
+  }
   // The woven edges: the outer tenth of the band each side, a little darker.
   float rim = smoothstep(0.8, 0.95, abs(vBand.x) / vBand.z);
   vec3 satin = uRibbon * (1.0 - uSatin.w * rim) * (1.0 - uRibbonLow.x * exp(-vBand.w / uRibbonLow.y));
@@ -198,6 +210,19 @@ void main() {
   // A wide light's sheen is no white glint: it comes back in the thread's own dye.
   vec3 wide = max(trimRoom(vWorld, toward) + trimBulbs(vWorld, toward) - trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward), vec3(0.0)) * (uSatinWide * mix(1.0, uBow.z, bow) * shade);
   colour = vec4(satin * (light * body + wide) + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
+  if (uWoven.x > 0.0) {
+    vec3 lit = satin * (light * body + wide);
+    // Under the tree's bulbs a band on a box's top burnt to one flat signal red. Its lit colour is kept whole up
+    // to a first amount and bends under a second, its hue kept: a deep red that still has a light and a dark.
+    float top = max(lit.r, max(lit.g, lit.b));
+    float room = uWovenOn.w - uWovenOn.z;
+    float held = top < uWovenOn.z ? top : uWovenOn.z + room * (1.0 - exp(-(top - uWovenOn.z) / room));
+    // A lighter stripe runs down the band's middle and it deepens to its woven edges; the hollow between two
+    // ribs is deeper than a rib's back.
+    float across = clamp(vBand.x / vBand.z, -1.0, 1.0);
+    float woven = (held / max(top, 1e-6)) * (1.0 - uWovenDeep * across * across) * (1.0 - uWoven.w * (0.5 - 0.5 * ribbed));
+    colour.rgb += lit * (uWoven.x * (woven - 1.0));
+  }
 }`;
 
 /**
@@ -227,6 +252,10 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uSatinLie: { value: new THREE.Vector4(G.ribbon.across, G.ribbon.streak, G.ribbon.streakWide, G.ribbon.streakLong) },
     uSatinWide: { value: G.ribbon.wide },
     uSatinCamber: { value: G.ribbon.camber },
+    // The ribbon woven: off (share 0) unless the word ribbon=woven is said (./trimSettings.ts, ribbonWoven).
+    uWoven: { value: new THREE.Vector4(ribbonWoven() ? 1 : 0, G.ribbonWoven.rib, G.ribbonWoven.lean, G.ribbonWoven.valley) },
+    uWovenOn: { value: new THREE.Vector4(G.ribbonWoven.told[0], G.ribbonWoven.told[1], G.ribbonWoven.hold[0], G.ribbonWoven.hold[1]) },
+    uWovenDeep: { value: G.ribbonWoven.deep },
     uBowGlint: { value: G.bow.satin.glint },
     uBow: { value: new THREE.Vector4(G.bow.satin.body, G.bow.satin.through, G.bow.satin.wide, BOW_MARK) },
     uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },

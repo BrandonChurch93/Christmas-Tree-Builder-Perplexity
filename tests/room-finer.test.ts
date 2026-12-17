@@ -78,10 +78,21 @@ describe('the steps finer than the first view holds', () => {
     const room = buildLivingRoom(plan);
     const all = materials(room).filter((m) => m.name !== 'room floor');
     const made = all.map((m) => m.version);
+    // Restated when the plaster's relief went on by default (Decision (938) point 3): the wall's program and the
+    // ceiling's are made again when the level goes to Low or leaves it, by the relief's own word and no other
+    // (tests/room-plaster-relief.test.ts holds that rule), so those two count the crossings of Low; every other
+    // material stays as it was made. The paint's program counts them likewise where the rod's iron is on by its
+    // word (tests/room-rod-iron.test.ts).
+    const near = roomSettings.living.surfaces.plasterNear;
+    const walls = (m: THREE.ShaderMaterial): boolean =>
+      (near.on && near.relief.on && (m.name === 'room plaster' || m.name === 'room ceiling')) || (roomSettings.living.curtain.iron.on && m.name === 'room darkPaint');
+    let low = false;
+    let crossed = 0;
     for (const level of ['low', 'medium', 'high'] as const) {
       room.setQuality(level);
+      if ((level === 'low') !== low) { low = level === 'low'; crossed += 1; }
       for (const m of all) expect(m.defines?.KNIT_FINER).toBe(KNIT_WORD);
-      expect(all.map((m) => m.version)).toEqual(made);
+      expect(all.map((m) => m.version)).toEqual(made.map((v, i) => v + (walls(all[i]!) ? crossed : 0)));
     }
   });
 });
