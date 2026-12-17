@@ -2,11 +2,15 @@
 // THE FILM DRAWN ON BRANDON'S PC (decisions (1027) and (1028) of Dec 17, 2026): one tool for every step, read with
 // tools/pc/PC-RENDER.md. It runs with node, git and ffmpeg alone, the same file on Windows, Linux and a Mac.
 //   node tools/pc/film.mjs ready  --size 2160 --rate 60    preflight, build, check, detail, look: draws no film
-//   node tools/pc/film.mjs render --size 2160 --rate 60    the even frames (a film at 30 a second), the odd, the join
+//   node tools/pc/film.mjs render --size 2160 --rate 60 --brandon-said go   the even frames (a film at 30 a second),
+//        the odd, the join. It begins only with that word: the long draw is Brandon's to start.
 //   node tools/pc/film.mjs <step> --size .. --rate ..      one step by its name: preflight build check detail look draw join
 //   node tools/pc/film.mjs status --size ..                how many frames are saved
 //   node tools/pc/film.mjs asleep                          puts the PC's sleep back as it was (Windows)
-//   node tools/pc/film.mjs publish                         the report to the branch pc-render, the films to a release
+//   node tools/pc/film.mjs block --size ..                 the block Brandon copies to the remote team, once more
+//   node tools/pc/film.mjs send --size .. --brandon-said yes      after ready: the report to the branch pc-render,
+//        the 18 trial and detail frames to a draft release. publish --size .. --brandon-said yes: the films alone.
+//        Without the word both say what would go and where, and send nothing.
 //   node tools/pc/film.mjs sums --write <file> [--dist <folder> --commit <short hash>]   the list of the built
 //        site's sums; looksums --from <folder> --write <file>: the list of the look's pictures (the remote team's)
 // THE SIZE (1080: 1920 by 1080; 2160: 3840 by 2160) AND THE RATE (60 or 30 a second) ARE BRANDON'S: they are words
@@ -123,11 +127,12 @@ function preflight() {
   if (WIN) {
     say('graphics (Windows\' own list):');
     say(run('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name + ' | driver ' + $_.DriverVersion }"]).out.trim() || '  not read');
-    say('the eight programs with the most processor seconds so far (none is ended; another render here makes the check\'s seconds worth little):');
-    say(run('powershell', ['-NoProfile', '-Command', 'Get-Process | Sort-Object CPU -Descending | Select-Object -First 8 | ForEach-Object { "{0,10:N0} s  {1}" -f $_.CPU, $_.ProcessName }']).out.trim());
+    // Shown on the screen alone, never written to a log or the report: the repository is public.
+    console.log('the eight programs with the most processor seconds so far (none is ended; another render here makes the check\'s seconds worth little; this list is written nowhere):');
+    console.log(run('powershell', ['-NoProfile', '-Command', 'Get-Process | Sort-Object CPU -Descending | Select-Object -First 8 | ForEach-Object { "{0,10:N0} s  {1}" -f $_.CPU, $_.ProcessName }']).out.trim());
   } else {
-    say('the eight busiest programs now (share of one core, name); none is ended:');
-    say(run('sh', ['-c', 'ps -Ao pcpu,comm | sort -rn | head -8']).out.trim());
+    console.log('the eight busiest programs now (share of one core, name); none is ended; this list is written nowhere:');
+    console.log(run('sh', ['-c', 'ps -Ao pcpu,comm | sort -rn | head -8']).out.trim());
   }
   const major = Number(process.versions.node.split('.')[0]);
   say(`node: v${process.versions.node}`);
@@ -160,7 +165,7 @@ function preflight() {
   const prompt = word('prompt-file') ? fs.readFileSync(path.resolve(word('prompt-file')), 'utf8').trim() : word('prompt');
   const music = word('music');
   say(`the With Prompt text: ${prompt ? JSON.stringify(prompt.slice(0, 200)) : 'not given'}; the music: ${music ? `${music}${fs.existsSync(music) ? ` (${Math.round(fs.statSync(music).size / 1024)} KB, sha256 ${sum(music)})` : ' (NO SUCH FILE)'}` : 'not given'}; both are written down and used by no step: the picture made here is silent`);
-  keep('preflight', { ok: true, head, freeGb: gb, needGb: need, rate, prompt: prompt || null, music: music || null });
+  keep('preflight', { ok: true, head, freeGb: gb, needGb: need, rate, system: `${os.type()} ${os.release()} (${typeof os.version === 'function' ? os.version() : ''}) ${os.arch()}`, node: process.versions.node, ffmpeg: first(ff.out).slice(0, 60), prompt: prompt || null, music: music || null });
   say('=== PREFLIGHT PASSED ===');
 }
 
@@ -262,7 +267,7 @@ function check() {
   for (const f of files) run('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(dir, f), '-q:v', '2', path.join(shown, f.replace('.png', '.jpg'))]);
   say(`the trial frames: ${dir}; copies to look at: ${shown}`);
   const ok = files.length === 14 && !short.length && table.every((r) => r.lost === 0 && r.errors === 0);
-  keep('check', { ok, renderer: firstPass.renderer, words: kept, hours: Number(hours.toFixed(1)), frameMb: Number(mb.toFixed(1)), saved: files.length, lost: table.reduce((a, r) => a + r.lost, 0), errors: table.reduce((a, r) => a + r.errors, 0) });
+  keep('check', { ok, renderer: firstPass.renderer, words: kept, rate, table: table.map((r) => ({ name: r.name, draw: Number(r.draw.toFixed(2)), save: Number(r.save.toFixed(2)), samples: r.samples, lost: r.lost, errors: r.errors })), filmGb: Math.round((mb * framesOf(rate)) / 1024), hours: Number(hours.toFixed(1)), frameMb: Number(mb.toFixed(1)), saved: files.length, lost: table.reduce((a, r) => a + r.lost, 0), errors: table.reduce((a, r) => a + r.errors, 0) });
   if (!ok) die('THE CHECK DID NOT PASS WHOLE (fewer than 14 frames, a lost context or an error). Draw no film. Report the table above.');
   say('=== THE CHECK PASSED. No film is drawn yet. ===');
 }
@@ -335,10 +340,10 @@ function look() {
   say(`=== THE LOOK GATE, ${clock()}: the film's pinned frames drawn by this card, beside the same frames drawn remotely ===`);
   const pins = JSON.parse(fs.readFileSync(path.join(repo, 'cut', 'pins.json'), 'utf8')).pins;
   const tagOf = (p) => `f${p.frame}${p.look ? '-' + p.look.replace(/[^a-z0-9]+/gi, '-') : ''}-${p.tier}`;
-  // 1. The frames drawn remotely (in software, at the commit the pins name): a folder Brandon's PC is given, each
-  //    file checked by its sum against the list in git.
-  const from = path.resolve(word('look-from', path.join(home, 'look-here')));
-  const listFile = path.join(repo, 'tools', 'pc', 'look-sums.json');
+  // 1. The frames drawn remotely (in software, at the commit the pins name): they come with the clone, in
+  //    tools/pc/look (another folder by the word --look-from), each file checked by its sum against the list in git.
+  const from = path.resolve(word('look-from', path.join(repo, 'tools', 'pc', 'look')));
+  const listFile = path.join(repo, 'tools', 'pc', 'look', 'look-sums.json');
   const list = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, 'utf8')) : null;
   const remote = {};
   for (const p of pins) {
@@ -346,7 +351,7 @@ function look() {
     if (fs.existsSync(file) && list?.files?.[name] && sum(file) === list.files[name]) remote[name] = file;
   }
   const whole = Object.keys(remote).length === new Set(pins.map((p) => `pin-${tagOf(p)}.png`)).size;
-  say(`the frames drawn remotely: ${Object.keys(remote).length} of ${new Set(pins.map((p) => tagOf(p))).size} lie in ${from} with the sums of tools/pc/look-sums.json${list ? ` (drawn at ${list.commit})` : ' (no list in git)'}`);
+  say(`the frames drawn remotely: ${Object.keys(remote).length} of ${new Set(pins.map((p) => tagOf(p))).size} lie in ${from} with the sums of tools/pc/look/look-sums.json${list ? ` (drawn at ${list.commit})` : ' (no list in git)'}`);
   // 2. The same frames in software on this PC, by the repo's own tool, unedited: each hash beside the pin.
   say(`in software here (tools/film-pins.mjs --keep; no lock is asked for): ${pins.length} pictures`);
   const soft = run(process.execPath, [path.join(repo, 'tools', 'film-pins.mjs'), '--keep'], { env: { CTB_BROWSER_LOCK: '' }, log: path.join(report, 'logs', 'look-software.txt') });
@@ -467,6 +472,7 @@ function asleep() {
 function draw() {
   needSize();
   const rate = needRate();
+  if (word('brandon-said') !== 'go') die('THE LONG DRAW BEGINS ONLY ON BRANDON\'S WORD. When he has read the report of ready and says go, add: --brandon-said go');
   const st = readState();
   if (!fs.existsSync(path.join(W, 'args.txt')) || !st[`check-${sizeAsked}`]?.ok) die('no check has passed at this size on this machine: run ready first, with the same size');
   if (!st[`look-${sizeAsked}`]?.ok) die('the look gate has not passed at this size: run ready first, and judge the pictures (PC-RENDER.md, section 5)');
@@ -497,42 +503,143 @@ function draw() {
   keep('draw', { ok: true, rate });
 }
 
-// THE REPORT AND THE FILMS SENT (only on Brandon's word): the report folder to the branch pc-render, alone on it; the
-// films to a release of the repository by gh. Nothing goes to main; the working folder and its branch stay as they are.
+// HIS HOME FOLDER IS WRITTEN AS ~ in everything that may leave the PC: the repository is public.
+function tilde(text) {
+  const h = os.homedir();
+  if (!h || h.length < 4) return text;
+  const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const forms = [...new Set([h.split('\\').join('\\\\'), h, h.split('\\').join('/')])];
+  let out = String(text);
+  for (const f of forms) out = out.replace(new RegExp(esc(f), WIN ? 'gi' : 'g'), '~');
+  return out;
+}
+
+/** THE BLOCK Brandon copies into the remote team's chat after ready: under 60 lines, no folder of his by its whole name. */
+function block() {
+  const st = readState();
+  const of = (k) => st[`${k}-${sizeAsked}`] || st[k] || null;
+  const pre = of('preflight'); const bu = of('build'); const ch = of('check'); const de = of('detail'); const lo = of('look');
+  const mark = (x) => (x ? (x.ok ? 'passed' : `NOT PASSED (${String(x.why || '').slice(0, 90)})`) : 'not run');
+  const rate = Number(rateAsked) || ch?.rate || pre?.rate || 60;
+  const L = [];
+  L.push('===== CTB PC READY REPORT: BEGIN (copy from this line) =====');
+  L.push(`system: ${pre?.system || `${os.type()} ${os.release()} ${os.arch()}`}`);
+  L.push(`node ${pre?.node || process.versions.node}; ${pre?.ffmpeg || 'ffmpeg not read'}`);
+  L.push(`commit: ${pre?.head || run('git', ['rev-parse', 'HEAD']).out.trim()}; size ${S ? S.res : 'not named'}; rate ${rate} a second`);
+  L.push(`free disk: ${pre?.freeGb ?? '?'} GB at the start (needed ${pre?.needGb ?? '?'} GB), ${freeGb()} GB now`);
+  L.push(`drawn by: ${ch?.renderer || 'not known'}`);
+  L.push(`the browser's added words that drew: ${ch?.words || 'not known'}`);
+  L.push(`steps: preflight ${mark(pre)} | build ${mark(bu)}${bu?.files ? ` (${bu.files} files, ${bu.same === true ? '0 differ' : bu.same === false ? 'DIFFER' : 'not compared'})` : ''} | check ${mark(ch)} | detail ${mark(de)} | look ${mark(lo)}`);
+  if (ch?.table) {
+    L.push('seconds a frame at the final tier, draw + save (samples of its two frames):');
+    for (const r of ch.table) L.push(`  ${r.name}: ${r.draw} + ${r.save} (${r.samples})${r.lost ? ` LOST CONTEXTS ${r.lost}` : ''}${r.errors ? ` ERRORS ${r.errors}` : ''}`);
+    L.push(`the whole film at ${S ? S.res : '?'}, ${rate} a second, by those seconds: ${(rate === 60 ? ch.hours : ch.hours / 2).toFixed(1)} hours${rate === 60 ? ` (the even frames first: ${(ch.hours / 2).toFixed(1)})` : ''}`);
+    L.push(`a frame on disk: ${ch.frameMb} MB (${ch.saved} of 14 trial frames saved); the film's ${framesOf(rate)} frames by it: ${Math.round((ch.frameMb * framesOf(rate)) / 1024)} GB`);
+  }
+  if (lo?.rows) {
+    L.push(`the look gate, ${lo.rows.length} frames by this card beside the same drawn remotely (whole dB / worst square dB):`);
+    for (const r of lo.rows) L.push(`  ${r.tag}: ${r.whole != null ? `${r.whole} / ${r.square} ${r.ok ? 'over the floors' : 'UNDER A FLOOR'}${r.beside === 'drawn remotely' ? '' : ' (BESIDE THIS PC\'S OWN SOFTWARE)'}` : `NOT DRAWN ${String(r.why || '').slice(0, 80)}`}`);
+    L.push(`software frames on this PC the same to the bit as the pins: ${lo.softwareAsItWas} of ${lo.softwareLines}`);
+  }
+  L.push(`the 18 frames at ${S ? S.res : 'the size asked'}: ${S ? path.join(W, 'check') : '?'}; the report: ${path.join(report, 'REPORT.md')}`);
+  L.push('===== CTB PC READY REPORT: END =====');
+  const text = tilde(L.join('\n'));
+  fs.writeFileSync(path.join(report, `BLOCK${S ? '-' + sizeAsked : ''}.txt`), text + '\n');
+  console.log('\n' + text + '\n');
+}
+
+// WHAT LEAVES THE PC, AND ONLY ON BRANDON'S YES. Two steps: `send` after ready (the report, and the 18 trial and
+// detail frames whole as the card drew them) and `publish` after the render (the films alone). The report goes to
+// the branch pc-render, alone on it: anyone can read it. Frames and films go to a DRAFT release: only those who may
+// push to the repository see a draft, and it makes no tag. Making anything public stays Brandon's own click.
+// Nothing goes to main; the working folder and its branch stay as they are.
+function needYes(what) {
+  if (word('brandon-said') === 'yes') return;
+  say(`NOTHING IS SENT. What would go, and where:`);
+  for (const l of what) say(`  ${l}`);
+  die('this step runs only on Brandon\'s yes. Ask him once, in plain words, with the lines above. On a yes add: --brandon-said yes. On a no, or on no answer, send nothing.');
+}
+
+/**
+ * The report folder to the branch pc-render: texts with ~ for his home folder; no film, no PNG, no trial copies.
+ * The commit is made beside the clone, by an index of its own: nothing is checked out, no branch is made here, and
+ * the working folder and its branch stay as they are. The branch holds the report alone.
+ */
+function sendReportFolder(head) {
+  writeReport();
+  const pub = path.join(home, 'publish');
+  fs.rmSync(pub, { recursive: true, force: true });
+  const dest = path.join(pub, 'pc-report');
+  fs.cpSync(report, dest, { recursive: true, filter: (f) => !/\.(mp4|wav|mp3|png)$/i.test(f) && !/[\\/]trial-\d+$/.test(f) });
+  let texts = 0;
+  for (const f of walk(dest)) if (/\.(txt|md|json|log)$/i.test(f)) { const file = path.join(dest, f); const t = fs.readFileSync(file, 'utf8'); const u = tilde(t); if (u !== t) fs.writeFileSync(file, u); texts += 1; }
+  say(`the report's copy: ${walk(dest).length} files, ${texts} texts read through for the home folder's name`);
+  const env = { GIT_INDEX_FILE: path.join(home, 'publish.index'), GIT_WORK_TREE: pub };
+  fs.rmSync(env.GIT_INDEX_FILE, { force: true });
+  const g = (args) => run('git', args, { env });
+  const stop = (what, r) => { fs.rmSync(pub, { recursive: true, force: true }); fs.rmSync(env.GIT_INDEX_FILE, { force: true }); die(`THE REPORT WAS NOT SENT (${what}): ${tilde(r.out).slice(0, 400)}`); };
+  let r = g(['add', '-A', '--force', '.']); if (r.code !== 0) stop('git add', r);
+  r = g(['write-tree']); if (r.code !== 0) stop('git write-tree', r);
+  const tree = r.out.trim().split(/\r?\n/).pop();
+  const before = run('git', ['fetch', 'origin', 'pc-render']).code === 0 ? run('git', ['rev-parse', 'FETCH_HEAD']).out.trim() : null;
+  r = g(['-c', 'user.name=PC render', '-c', 'user.email=pc-render@users.noreply.github.com', 'commit-tree', tree, ...(before ? ['-p', before] : []), '-m', `The film on the PC: report of ${clock()} (${head.slice(0, 8)}, ${S.res})`]);
+  if (r.code !== 0) stop('git commit-tree', r);
+  const commit = r.out.trim().split(/\r?\n/).pop();
+  r = run('git', ['push', 'origin', `${commit}:refs/heads/pc-render`]);
+  if (r.code !== 0) stop('git push', r);
+  fs.rmSync(pub, { recursive: true, force: true }); fs.rmSync(env.GIT_INDEX_FILE, { force: true });
+  say(`the report is pushed to the branch pc-render (${commit.slice(0, 8)})`);
+}
+
+/** The draft release of this commit and size, made if it is not there. A draft has no tag: it is found by the list. */
+function draftRelease(head) {
+  const tag = `film-pc-${head.slice(0, 8)}-${sizeAsked}`;
+  const list = run('gh', ['release', 'list', '--limit', '100', '--json', 'tagName,isDraft']);
+  let found = null;
+  if (list.code === 0) { try { found = JSON.parse(list.out.slice(list.out.indexOf('['))).find((r) => r.tagName === tag) || null; } catch { found = null; } } else if (run('gh', ['release', 'view', tag]).code === 0) found = { tagName: tag, isDraft: null };
+  if (found && found.isDraft === false) die(`a release ${tag} is there already and it is NOT a draft. Nothing is sent to it. Report.`);
+  if (!found) {
+    const made = run('gh', ['release', 'create', tag, '--draft', '--target', head, '--title', `${NAME}: drawn on the PC, ${S.res} (draft)`, '--notes', `Drawn by tools/pc/film.mjs at ${head}. A DRAFT: seen only by those who may push to the repository, and it makes no tag. Trial frames as the card drew them, and later the silent films. The report is on the branch pc-render. Making this public is Brandon's own click.`]);
+    if (made.code !== 0) die(`gh could not make the draft release ${tag}: ${tilde(made.out).slice(0, 400)}`);
+    say(`the draft release ${tag} is made`);
+  } else say(`the draft release ${tag} is there already`);
+  return tag;
+}
+function upload(tag, files) {
+  for (const f of files) {
+    const up = run('gh', ['release', 'upload', tag, f, '--clobber']);
+    if (up.code !== 0) die(`NOT SENT: ${path.basename(f)}: ${tilde(up.out).slice(0, 400)}. Report; the files stay where they are.`);
+    say(`sent to the draft release ${tag}: ${path.basename(f)} (${(fs.statSync(f).size / 1048576).toFixed(1)} MB)`);
+  }
+}
+
+function send() {
+  needSize();
+  const dir = path.join(W, 'check');
+  const frames = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^f\d+\.png$/.test(f)).sort() : [];
+  if (!frames.length) die('no trial frame is drawn at this size: run ready first');
+  const mb = frames.reduce((a, f) => a + fs.statSync(path.join(dir, f)).size, 0) / 1048576;
+  const head = run('git', ['rev-parse', 'HEAD']).out.trim();
+  needYes([`the report folder (logs, the block, the look gate's pictures; no film) to the branch pc-render of the repository, which anyone can read; your home folder's name is written as ~ in it and the list of running programs is not in it`, `${frames.length} trial and detail frames as your card drew them at ${S.res} (PNG, ${mb.toFixed(0)} MB in all) to a draft release, which only those who may push to the repository can see`]);
+  sendReportFolder(head);
+  const tag = draftRelease(head);
+  // The frames carry their size in their names, so two sizes never share a name.
+  const named = path.join(home, 'send'); fs.rmSync(named, { recursive: true, force: true }); fs.mkdirSync(named, { recursive: true });
+  const files = frames.map((f) => { const to = path.join(named, `trial-${S.res}-${f}`); try { fs.linkSync(path.join(dir, f), to); } catch { fs.copyFileSync(path.join(dir, f), to); } return to; });
+  upload(tag, files);
+  fs.rmSync(named, { recursive: true, force: true });
+  keep('send', { ok: true, release: tag, frames: frames.length });
+}
+
 function publish() {
   needSize();
   const films = fs.existsSync(path.join(W, 'out')) ? fs.readdirSync(path.join(W, 'out')).filter((f) => f.endsWith('.mp4')) : [];
   if (!films.length) die('no film is joined at this size: nothing to send');
-  writeReport();
   const head = run('git', ['rev-parse', 'HEAD']).out.trim();
-  const pub = path.join(home, 'publish');
-  run('git', ['worktree', 'remove', '--force', pub]);
-  fs.rmSync(pub, { recursive: true, force: true });
-  if (run('git', ['worktree', 'add', '--detach', pub, head]).code !== 0) die('git could not make the folder for the report\'s branch');
-  const inPub = (args) => run('git', args, { cwd: pub });
-  const known = run('git', ['fetch', 'origin', 'pc-render']).code === 0;
-  if (known) inPub(['checkout', '-B', 'pc-render', 'FETCH_HEAD']); else { inPub(['checkout', '--orphan', 'pc-render']); inPub(['rm', '-rf', '-q', '.']); }
-  const dest = path.join(pub, 'pc-report');
-  fs.rmSync(dest, { recursive: true, force: true });
-  fs.cpSync(report, dest, { recursive: true, filter: (f) => !/\.(mp4|wav|mp3|png)$/i.test(f) });
-  inPub(['add', '-A', 'pc-report']);
-  const done = inPub(['-c', 'user.name=PC render', '-c', 'user.email=pc-render@users.noreply.github.com', 'commit', '-q', '-m', `The film on the PC: report of ${clock()} (drawn at ${head.slice(0, 8)}, ${S.res})`]);
-  say(first(done.out) || 'the report is committed on pc-render');
-  const pushed = inPub(['push', 'origin', 'pc-render']);
-  say(pushed.code === 0 ? 'the report is pushed to the branch pc-render' : `THE REPORT WAS NOT PUSHED: ${pushed.out.slice(0, 400)}`);
-  run('git', ['worktree', 'remove', '--force', pub]);
-  const tag = `film-pc-${head.slice(0, 8)}-${sizeAsked}`;
-  if (run('gh', ['release', 'view', tag]).code !== 0) {
-    const made = run('gh', ['release', 'create', tag, '--target', head, '--title', `${NAME}: the silent picture drawn on the PC, ${S.res}`, '--notes', 'Drawn by tools/pc/film.mjs. Silent picture alone; the report is on the branch pc-render.', '--prerelease']);
-    if (made.code !== 0) die(`gh could not make the release ${tag}: ${made.out.slice(0, 400)}`);
-  }
-  for (const f of films) {
-    const up = run('gh', ['release', 'upload', tag, path.join(W, 'out', f), '--clobber']);
-    say(up.code === 0 ? `sent to the release ${tag}: ${f} (${Math.round(fs.statSync(path.join(W, 'out', f)).size / 1048576)} MB)` : `NOT SENT: ${f}: ${up.out.slice(0, 400)}`);
-    if (up.code !== 0) die('a film was not sent. Report; the films stay where they are.');
-  }
-  keep('publish', { ok: pushed.code === 0, release: tag, films });
-  if (pushed.code !== 0) die('the films are sent, the report is not. Report.');
+  needYes(films.map((f) => `${f} (${Math.round(fs.statSync(path.join(W, 'out', f)).size / 1048576)} MB) to a draft release, which only those who may push to the repository can see`));
+  const tag = draftRelease(head);
+  upload(tag, films.map((f) => path.join(W, 'out', f)));
+  keep('publish', { ok: true, release: tag, films });
 }
 
 function writeReport() {
@@ -545,7 +652,7 @@ function writeReport() {
   fs.writeFileSync(path.join(report, 'REPORT.md'), lines.join('\n'));
 }
 
-const STEPS = { preflight, build, check, detail, look, draw, join, status, asleep, publish };
+const STEPS = { preflight, build, check, detail, look, draw, join, status, asleep, send, publish, block };
 const order = stepAsked === 'ready' ? ['preflight', 'build', 'check', 'detail', 'look'] : stepAsked === 'render' ? ['draw', 'join', 'asleep'] : [stepAsked];
 if (stepAsked === 'sums') {
   const target = word('write');
@@ -565,7 +672,7 @@ if (stepAsked === 'looksums') {
   process.exit(0);
 }
 if (!order.every((s) => STEPS[s])) {
-  console.log('usage: node tools/pc/film.mjs ready | render | preflight | build | check | detail | look | draw | join | status | asleep | publish, with --size 1080|2160 and --rate 60|30 (PC-RENDER.md)');
+  console.log('usage: node tools/pc/film.mjs ready | render | preflight | build | check | detail | look | draw | join | status | asleep | block | send | publish, with --size 1080|2160 and --rate 60|30 (PC-RENDER.md)');
   process.exit(1);
 }
 fs.mkdirSync(path.join(report, 'logs'), { recursive: true });
@@ -576,11 +683,12 @@ for (const s of order) {
   logFile = path.join(report, 'logs', `${s}${S ? '-' + sizeAsked : ''}.txt`);
   try { STEPS[s](); } catch (e) {
     if (!(e instanceof Stop)) { say(`THE TOOL ITSELF FAILED in the step ${s}: ${e.stack || e}`); say('If this is a Windows path, quoting or shell fault of tools/pc/film.mjs, you may mend that alone (PC-RENDER.md, section 2).'); } else say(`STOPPED: ${e.message}`);
-    if (!['status', 'asleep'].includes(s)) keep(s, { ok: false, why: String(e.message).slice(0, 400) });
+    if (!['status', 'asleep', 'block'].includes(s)) keep(s, { ok: false, why: String(e.message).slice(0, 400) });
     code = 1;
     break;
   }
 }
 writeReport();
+if (stepAsked === 'ready') block();
 say(`the report: ${path.join(report, 'REPORT.md')}; each step's log: ${path.join(report, 'logs')}`);
 process.exit(code);
