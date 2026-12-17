@@ -543,6 +543,14 @@ vec2 knitForm(vec2 c) {
   return vec2(c.y < uKnit.y ? rib : mix(ridge, max(h1, h2), inBody), h1 > h2 ? s1 : s2);
 }
 
+// A soft noise of one grain's size that comes round again every 251 grains, so that it keeps its fineness however
+// far along a wall the place lies (the plaster's tooth).
+float wrapNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec2 a = mod(i, 251.0), b = mod(i + 1.0, 251.0);
+  return mix(mix(h21(a), h21(vec2(b.x, a.y)), f.x), mix(h21(vec2(a.x, b.y)), h21(b), f.x), f.y);
+}
+
 // How far the straight line from one place to another runs through the armchair's own box, in metres: the box
 // turned as the chair is (uChairAt, uChairTall and uHideWay, as the window's gleam on the boards reads them),
 // its underside at the height foot.
@@ -902,6 +910,24 @@ void main() {
       * mix(1.0, 1.0 + uKerbGrain.z * (2.0 * vnoise(uv * uKerbGrain.w) - 1.0), sand);
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
+    // The plaster seen from near (surfaces.plasterNear; constants of the text). A broad faint change of tone, since
+    // no painted wall is one fill (PLASTER_UNEVEN: its share either way, and how many of its patches lie in a
+    // metre).
+    if (PLASTER_UNEVEN.x > 0.0) albedo *= 1.0 + PLASTER_UNEVEN.x * (2.0 * fbm(uv * PLASTER_UNEVEN.y + 11.3) - 1.0);
+    // And the paint's tooth: a fine grain and a coarser one under it, each turned its own way so that neither lies
+    // along the wall's lines (PLASTER_TOOTH: the fine grain's share and its grains in a metre, then the coarse
+    // one's). Each fades out where a pixel covers a quarter to a half of its grain, as the mortar's sand does, so
+    // it is there at a near view and gone at the first view, and never sparkles.
+    if (PLASTER_TOOTH.x + PLASTER_TOOTH.z > 0.0) {
+      float seen = max(length(dFdx(vP)), length(dFdy(vP)));
+      float fineSeen = 1.0 - smoothstep(uFine.x / PLASTER_TOOTH.y, uFine.y / PLASTER_TOOTH.y, seen);
+      float coarseSeen = 1.0 - smoothstep(uFine.x / PLASTER_TOOTH.w, uFine.y / PLASTER_TOOTH.w, seen);
+      if (coarseSeen > 0.0) {
+        vec2 fineAt = vec2(0.799 * uv.x - 0.602 * uv.y, 0.602 * uv.x + 0.799 * uv.y) * PLASTER_TOOTH.y;
+        vec2 coarseAt = vec2(0.921 * uv.x + 0.391 * uv.y, 0.921 * uv.y - 0.391 * uv.x) * PLASTER_TOOTH.w + 5.7;
+        albedo *= 1.0 + PLASTER_TOOTH.x * fineSeen * (2.0 * wrapNoise(fineAt) - 1.0) + PLASTER_TOOTH.z * coarseSeen * (2.0 * wrapNoise(coarseAt) - 1.0);
+      }
+    }
   } else if (uKind == 4) {
     // A box of the paint's mesh whose corners are marked is the pale line at a pane's edge: the night's light on
     // the glass's rim, drawn at the window's own level and not lit, as the far wall's pane is. The mark
@@ -2200,6 +2226,26 @@ void main() {
       + fill;
     lit = mix(lit, level * wallFall, farShare);
     spec *= 1.0 - farShare;
+  }
+  // The nook's shade on the plaster and the ceiling (surfaces.plasterNear; PLASTER_NOOK: the share of its light a
+  // place loses right in the nook, and how far out the shade reaches, metres; constants of the text). Where a
+  // wall meets the ceiling, where a side wall meets the back wall, and where the case that stands in a side
+  // wall's corner meets that wall, each of the two faces hides half the room from the other. The sheets' cells
+  // are too coarse to hold that, so the two fills met in one hard line. The shade is deepest in the nook and
+  // gone at its reach, on both faces alike, and it lies on the room past the open front as on the baked room, so
+  // no step stands where the one ends. NOOK_BACK: where the left case ends and the breast ends along the back
+  // wall, and the breast's front; NOOK_CASE: the left case's front and top, the right case's front and top.
+  if (uBaked > 0.5 && PLASTER_NOOK.x > 0.0 && (uKind == 8 || (uKind == 0 && an.y < 0.5))) {
+    float toMeet = uRoom.y - p.y;
+    if (uKind == 8) {
+      float backFront = p.x < NOOK_BACK.x ? NOOK_CASE.x : (p.x < NOOK_BACK.y ? NOOK_BACK.z : NOOK_CASE.z);
+      toMeet = min(min(abs(p.x), abs(uRoom.x - p.x)), p.z - backFront);
+    } else if (an.x > 0.6) {
+      vec2 corner = p.x < uRoom.x * 0.5 ? NOOK_CASE.xy : NOOK_CASE.zw;
+      toMeet = min(min(toMeet, p.z), length(max(vec2(p.z - corner.x, p.y - corner.y), 0.0)));
+    }
+    float inNook = 1.0 - smoothstep(0.0, PLASTER_NOOK.y, max(toMeet, 0.0));
+    lit *= 1.0 - PLASTER_NOOK.x * inNook * inNook;
   }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
 }
@@ -3750,6 +3796,16 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // uCaseRight has it), and from the back wall where no case stands there.
   const wallFrom = caseRight && caseRight.at[0] + caseRight.size[0] / 2 > ROOM_SIZE.width - set.surfaces.board ? caseRight.at[2] + caseRight.size[2] / 2 + 0.06 : 0;
   const floorWall = `vec4(${(fw.on ? fw.share : 0).toFixed(4)}, ${set.skirting.high.toFixed(4)}, ${TREE_CLEARANCE.toFixed(4)}, ${wallFrom.toFixed(4)})`;
+  // The plaster seen from near (surfaces.plasterNear): the nook's shade, the broad change of tone and the tooth,
+  // with where the back wall's furniture ends and how far it stands out. Off by its word every share is 0.
+  const pn = set.surfaces.plasterNear;
+  const front = (b: { at: readonly number[]; size: readonly number[] } | undefined): number => (b ? b.at[2]! + b.size[2]! / 2 : 0);
+  const top = (b: { at: readonly number[]; size: readonly number[] } | undefined): number => (b ? b.at[1]! + b.size[1]! / 2 : 0);
+  const plasterNook = `vec2(${(pn.on ? pn.nook[0] : 0).toFixed(4)}, ${pn.nook[1].toFixed(4)})`;
+  const plasterUneven = `vec2(${(pn.on ? pn.uneven[0] : 0).toFixed(4)}, ${pn.uneven[1].toFixed(4)})`;
+  const plasterTooth = `vec4(${(pn.on ? pn.tooth.fine[0] : 0).toFixed(4)}, ${pn.tooth.fine[1].toFixed(4)}, ${(pn.on ? pn.tooth.coarse[0] : 0).toFixed(4)}, ${pn.tooth.coarse[1].toFixed(4)})`;
+  const nookBack = `vec3(${(hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0).toFixed(4)}, ${(hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0).toFixed(4)}, ${front(hearthBox).toFixed(4)})`;
+  const nookCase = `vec4(${front(caseBox).toFixed(4)}, ${top(caseBox).toFixed(4)}, ${front(caseRight).toFixed(4)}, ${top(caseRight).toFixed(4)})`;
   const floorWallPaint = `vec3(${set.surfaces.plaster[0].toFixed(4)}, ${set.surfaces.plaster[1].toFixed(4)}, ${set.surfaces.plaster[2].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
@@ -3802,7 +3858,8 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

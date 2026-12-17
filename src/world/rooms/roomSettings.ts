@@ -1323,6 +1323,25 @@ export const roomSettings = {
        * wall reads 0.223 lit and 0.182 with the lamps out). NOT REACHED: lit the boards stand over the approved
        * there (the bare boards were at its level already), with the lamps out still under it, and redder in both. */
       floorMirrorWall: { on: true as boolean, share: 1 },
+      /** The plaster and the ceiling seen from near (Decision (858) points 4 and 5): at the nearest view by the
+       * star they fill over half the frame and stood as two even fills that met in one hard line. on: the
+       * switch; off, they are as they stood at 583e9e73. nook: the shade where a wall meets the ceiling, where a
+       * side wall meets the back wall and where the case in a side wall's corner meets that wall: the share of
+       * its light a place loses right in the nook, and how far out the shade reaches, metres (two hands); it
+       * lies on both faces alike. uneven: a broad faint change of tone, its share either way and how many of its
+       * patches lie in a metre. tooth: the paint's grain, a fine one and a coarser one under it, each its share
+       * either way and its grains in a metre (2.5 mm and 4 mm); each fades out where a pixel covers a quarter to
+       * a half of its grain (stone.flag.fine, the mortar's sand's rule), so the tooth stands at a near view in a
+       * 4K window and is gone at the first view. Two drawings by the star. The first stood at nook 0.3 and a
+       * coarse grain of 0.03 at 160 a metre: at the first view its band at the ceiling read heavier than the
+       * approved's, and at the star the coarse grain read as blotches and not as tooth. The second, named before
+       * its run, halved the nook and brought the coarse grain to 0.025 at 250 a metre; it stands. MEASURED at the
+       * first view, lit and lamps out: the walls' and the ceiling's bodies within 1.5 of 100 of 583e9e73; the
+       * strip right under the ceiling 9 to 10 of 100 darker and the ceiling at the wall 9 to 10 of 100 darker,
+       * which is the nook's doing. NOT REACHED: that strip stood under the approved already (0.165 against
+       * 0.202 lit) and stands further under it now. The same text at High, Medium and Low; no uniform, no bake,
+       * no mesh, no draw call. */
+      plasterNear: { on: true as boolean, nook: [0.15, 0.2] as [number, number], uneven: [0.04, 0.8] as [number, number], tooth: { fine: [0.05, 400] as [number, number], coarse: [0.025, 250] as [number, number] } },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],

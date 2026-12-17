@@ -249,3 +249,7 @@ mirrored line of sight from a board meets the right wall between the skirting's 
 looks up that wall's four layers at that place and gives the board the wall's own light. Nothing new is baked for it
 and no sheet changed.
 
+The plaster and the ceiling seen from near (roomSettings `surfaces.plasterNear`) are rules of the page's text and no
+bake: the shade in the nooks where a wall meets the ceiling, a side wall the back wall and a corner case its wall is
+counted from the place's distance to the meeting line, since a sheet's cell is too coarse to hold a shade two hands
+wide; the broad change of tone and the paint's tooth are noise by rule. No sheet changed and none was baked for it.
