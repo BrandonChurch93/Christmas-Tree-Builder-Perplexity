@@ -1,8 +1,9 @@
-// THE PITS, NEAR (decisions (1021), points 3 and 4, and (1023), points 2 to 4, of Dec 17): a trial behind the look
-// word `nearpits`, off and outside the word all. Without the word the glass's text and what is handed to it are the
-// head's to the byte (the sum tests/world-cap-metal.test.ts holds as standing). With it, where a pit stands broad in
-// the picture, values of the pits' own rule are others: what the core keeps, how wide the pit is drawn, how deep a
-// small one is. No pit is added, moved or taken away, a far pit is as it was, and no read of the room is added.
+// THE PITS, NEAR (decisions (1021), points 3 and 4, and (1023), points 2 to 4, of Dec 17): the look word `nearpits`,
+// ON WITHOUT BEING NAMED and outside the word all; -nearpits takes it off. Taken off, the glass's text and what is
+// handed to it are the head's to the byte (the sum tests/world-cap-metal.test.ts held as standing before it). On,
+// where a pit stands broad in the picture, values of the pits' own rule are others: what the core keeps, how wide the
+// pit is drawn, how deep a small one is. No pit is added, moved or taken away, a far pit is as it was, and no read of
+// the room is added.
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { lookAsked } from '../src/core/lookSettings';
@@ -16,20 +17,22 @@ const P = ornamentSettings.mirror.pits;
 
 afterEach(() => { setNearPitsLook(null); });
 
-describe('the near pits stand behind the word nearpits', () => {
-  it('is off with no word and under the word all, on by its name, and a hand sets it and hands it back', () => {
-    expect(nearPitsOn()).toBe(false);
-    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=nearpit', '?look=nearpitss', '?look=-nearpits'].map(nearPitsFromAddress)).toEqual([false, false, false, false, false, false]);
-    expect(['?look=nearpits', '?look=all,nearpits', '?look=all, nearpits ,twigbrown'].map(nearPitsFromAddress)).toEqual([true, true, true]);
-    setNearPitsLook(true);
+describe('the near pits stand under the word nearpits', () => {
+  it('is on without being named and under the word all, off by -nearpits, and a hand sets it and hands it back', () => {
     expect(nearPitsOn()).toBe(true);
-    setNearPitsLook(null);
+    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=nearpits', '?look=all,nearpits', '?look=nearpit', '?look=-nearpit'].map(nearPitsFromAddress)).toEqual([true, true, true, true, true, true, true]);
+    expect(['?look=-nearpits', '?look=all,-nearpits', '?look=all, -nearpits ,twigbrown'].map(nearPitsFromAddress)).toEqual([false, false, false]);
+    setNearPitsLook(false);
     expect(nearPitsOn()).toBe(false);
+    setNearPitsLook(null);
+    expect(nearPitsOn()).toBe(true);
     // The look's own list does not know the word: it switches no part of the look on or off.
     expect(lookAsked(['all', 'nearpits'])).toEqual(lookAsked(['all']));
+    expect(lookAsked(['all', '-nearpits'])).toEqual(lookAsked(['all']));
   });
 
-  it('leaves the glass\'s text and what is handed to it the head\'s to the byte without the word', () => {
+  it('leaves the glass\'s text and what is handed to it the head\'s to the byte when it is taken off', () => {
+    setNearPitsLook(nearPitsFromAddress('?look=all,-nearpits'));
     const text = ballFragment();
     expect([sum(text), text.length]).toEqual([...HEAD]);
     expect(text).not.toContain('uPitNear');
@@ -37,6 +40,7 @@ describe('the near pits stand behind the word nearpits', () => {
   });
 
   it('with the word changes three lines of the pits\' rule and adds no pit, no read and no draw', () => {
+    setNearPitsLook(false);
     const off = ballFragment();
     setNearPitsLook(true);
     const on = ballFragment();

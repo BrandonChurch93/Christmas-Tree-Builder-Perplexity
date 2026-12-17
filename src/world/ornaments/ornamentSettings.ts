@@ -283,8 +283,9 @@ export function capMetalOn(): boolean {
 // keeps, how wide a pit is drawn about its own middle, how deep a small pit is and the cores' shares. No pit is
 // added, moved or taken away, and from nearPits.to on (where the far fade of the pits begins) a pit is as it was.
 // A test or a tool sets it by setNearPitsLook; null hands the choice back to the page's search. Read when the
-// glass's drawing is made. Off, the glass's text and what is handed to it are the head's of before it to the byte
-// (tests/world-near-pits.test.ts).
+// glass's drawing is made. ON WITHOUT BEING NAMED: the search the page reads its look from takes it off by
+// -nearpits, as -capmetal does the cap's metal; it stands outside the word all. Taken off, the glass's text and what
+// is handed to it are the head's of before it to the byte (tests/world-near-pits.test.ts).
 let nearPitsAsked: boolean | null = null;
 
 /** Switches the near pits on or off by hand; null hands the choice back to the page's search. */
@@ -292,10 +293,10 @@ export function setNearPitsLook(on: boolean | null): void {
   nearPitsAsked = on;
 }
 
-/** Whether an address asks for the near pits: its look word holds nearpits. */
+/** Whether an address leaves the near pits on: every address but one whose look word holds -nearpits. */
 export function nearPitsFromAddress(search: string): boolean {
   const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
-  return names.includes('nearpits');
+  return !names.includes('-nearpits');
 }
 
 /** True while a new mirror's pits take their near values where they stand broad. */
