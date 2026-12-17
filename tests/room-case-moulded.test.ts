@@ -51,7 +51,7 @@ describe('the right case\'s head as one moulding', () => {
     expect(all.length).toBeGreaterThan(10);
     for (const m of all) expect(m.defines?.CASE_ROLL).toBe('0');
     expect(read(room, 'bookshelf right', 'darkPaint').corners).toBe(648 + 9 * 36);
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     room.dispose();
   });
 
@@ -78,7 +78,7 @@ describe('the right case\'s head as one moulding', () => {
       expect(b.corners % 3).toBe(0);
       expect(b.corners).toBeGreaterThan(a.corners);
       expect((b.corners - a.corners) / 3).toBeLessThan(400);
-      expect(room.drawCalls).toBe(54);
+      expect(room.drawCalls).toBe(53);
       // The moulding ends at the height the crown had, and stands 0.006 m further out than the crown's last
       // step did (0.056 against 0.05), inside the case's own bound in the text (its front and 0.06 m).
       const j = roomSettings.living.bookcase.joineryRight;

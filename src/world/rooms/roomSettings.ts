@@ -2390,7 +2390,7 @@ export const roomSettings = {
      * and at its neck, its height, and the ferrule's height. poker: the point's length, and the spur's length,
      * fall and radius. The names keep their "(stand-in)". */
     fireIrons: {
-      on: false as boolean,
+      on: true as boolean,
       gleam: 0.016,
       power: 36,
       round: { foot: 24, stem: 8, brush: 16, top: [16, 10] as [number, number], knob: [10, 5] as [number, number] },

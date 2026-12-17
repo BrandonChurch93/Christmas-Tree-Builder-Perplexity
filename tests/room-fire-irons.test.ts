@@ -18,9 +18,9 @@ describe('the fire irons on the hearth', () => {
   const text = readFileSync(new URL('../src/world/rooms/living.ts', import.meta.url), 'utf8');
   const word = roomSettings.living.fireIrons as { on: boolean };
   const rodWord = roomSettings.living.curtain.iron as { on: boolean };
-  // The word as this head holds it: off. The gleam's one mend held its bar (Decision (954) point 5), but with
-  // the word on the room passes its bound of triangles at High (tests/room-greens.test.ts), so it waits.
-  const WORD_ON_BY_DEFAULT = false;
+  // The word as this head holds it: on (Decision (959) point 6). The lead's eye took the form, the gleam's one
+  // mend held its bar, and the trimmed make stands under the room's bound of triangles at each level.
+  const WORD_ON_BY_DEFAULT = true;
   const ironsOf = (room: ReturnType<typeof buildLivingRoom>): THREE.Mesh => {
     let found: THREE.Mesh | undefined;
     room.group.traverse((o) => { if (o.name === 'fire irons') found = o as THREE.Mesh; });

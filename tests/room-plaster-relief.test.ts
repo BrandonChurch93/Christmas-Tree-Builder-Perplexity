@@ -113,8 +113,13 @@ describe('the plaster\'s tooth as relief', () => {
     const iron = roomSettings.living.curtain.iron as { on: boolean };
     const was = word.on;
     const ironWas = iron.on;
+    // Restated when the fire irons went on by default (Decision (959) point 6): they wear the rod's guard, so
+    // "the rod's iron off" now takes their word off too.
+    const irons = roomSettings.living.fireIrons as { on: boolean };
+    const ironsWas = irons.on;
     word.on = false;
     iron.on = false;
+    irons.on = false;
     try {
       const room = buildLivingRoom(plan);
       const wall = named(room, 'room plaster'), ceiling = named(room, 'room ceiling');
@@ -135,6 +140,7 @@ describe('the plaster\'s tooth as relief', () => {
     } finally {
       word.on = was;
       iron.on = ironWas;
+      irons.on = ironsWas;
     }
   });
 

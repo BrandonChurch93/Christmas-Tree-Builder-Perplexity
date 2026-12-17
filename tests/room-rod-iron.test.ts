@@ -35,7 +35,12 @@ describe('the drapes\' rod as iron', () => {
   /** The room built with the word as given: what the test reads of it, and the word put back. */
   const built = (on: boolean): { triangles: number; drawCalls: number; at: number[]; marks: number[]; normal: number[] } => {
     const was = word.on;
+    // Restated when the fire irons went on by default (Decision (959) point 6): the counts below are the rod's
+    // own, so the room is built with the irons' word off, and tests/room-fire-irons.test.ts holds the irons.
+    const irons = roomSettings.living.fireIrons as { on: boolean };
+    const ironsWas = irons.on;
     word.on = on;
+    irons.on = false;
     try {
       const room = buildLivingRoom(plan);
       const g = rodOf(room).geometry;
@@ -50,6 +55,7 @@ describe('the drapes\' rod as iron', () => {
       return got;
     } finally {
       word.on = was;
+      irons.on = ironsWas;
     }
   };
   // Counted on this head with the word off (MEASURED by this test's own first run): the room's triangles, the
@@ -177,9 +183,14 @@ describe('the drapes\' rod as iron', () => {
     }
   });
 
-  it('with its word off no level makes the paint\'s program again', () => {
+  // Restated when the fire irons went on by default (Decision (959) point 6): the irons wear the same guard, so
+  // the sense "no iron, no program made again" needs their word off too.
+  it('with its word off, and the fire irons\' word off, no level makes the paint\'s program again', () => {
     const was = word.on;
+    const irons = roomSettings.living.fireIrons as { on: boolean };
+    const ironsWas = irons.on;
     word.on = false;
+    irons.on = false;
     try {
       const room = buildLivingRoom(plan);
       const paint = materials(room).find((m) => m.name === 'room darkPaint');
@@ -193,6 +204,7 @@ describe('the drapes\' rod as iron', () => {
       room.dispose();
     } finally {
       word.on = was;
+      irons.on = ironsWas;
     }
   });
 });
