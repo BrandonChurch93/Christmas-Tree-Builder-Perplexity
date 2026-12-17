@@ -159,6 +159,57 @@ export function edgesCrisp(): boolean {
   return edgesAsked ?? edgesCrispFromAddress(lookSearch());
 }
 
+// The star's holes seen through (`star.through` below, read in ./starMetal.ts): a trial by the lead's decisions
+// (886), point 4, and (892), behind the word star=deep, and by decision (941), point 3, TAKEN: it is ON with no
+// word. STAR_DEEP_ON is the one line that turns it off again; while it is on, the word star=plain in the address
+// gives the star as it was, and star=deep is still read and changes nothing. A test or a tool sets it by hand;
+// null hands the choice back to the rule. It is read when the star's metal is made.
+/** The star's holes are seen through with no word (decision (941), point 3). This one line turns that off again. */
+export const STAR_DEEP_ON = true;
+
+let starDeepAsked: boolean | null = null;
+
+/** Turns the star's holes seen through on (true) or off (false) by hand; null hands the choice back to the rule. */
+export function setStarDeep(on: boolean | null): void {
+  starDeepAsked = on;
+}
+
+/** Whether an address says star=deep. */
+export function starDeepFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('star') === 'deep';
+}
+
+/** Whether an address says star=plain: the star as it was before decision (941). */
+export function starPlainFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('star') === 'plain';
+}
+
+/** True while the star's metal is made with its holes seen through: the hand, else the rule (on, unless the address says star=plain). */
+export function starDeep(): boolean {
+  if (starDeepAsked !== null) return starDeepAsked;
+  return STAR_DEEP_ON ? !starPlainFromAddress(lookSearch()) : starDeepFromAddress(lookSearch());
+}
+
+// The ribbon's weave (`gifts.ribbonWoven` below, read in ./giftRibbon.ts): ONE TRIAL by the lead's decisions (934)
+// and (952), behind the word ribbon=woven, which is OFF. A test or a tool sets it by hand; null hands the choice
+// back to the page address. It is read when a ribbon's numbers are made.
+let ribbonWovenAsked: boolean | null = null;
+
+/** Turns the ribbon's weave on (true) or off (false) by hand; null hands the choice back to the page address. */
+export function setRibbonWoven(on: boolean | null): void {
+  ribbonWovenAsked = on;
+}
+
+/** Whether an address says ribbon=woven. */
+export function ribbonWovenFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('ribbon') === 'woven';
+}
+
+/** True while a ribbon is made woven: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+export function ribbonWoven(): boolean {
+  return ribbonWovenAsked ?? ribbonWovenFromAddress(lookSearch());
+}
+
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
 // by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
 // PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
@@ -469,6 +520,20 @@ export const trimSettings = {
      * Where no gift carries another, none is warmer. No box and no triangle is moved by it.
      */
     paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
+    /**
+     * The ribbon woven (the word ribbon=woven, OFF; decisions (934) and (952)). MEASURED on the low near frame at
+     * 3840 by 2160, lit: the band on a box's top read red 249 of 255 at its median, 91 in 100 of its pixels over
+     * 235, where S1e's ribbons read 116 and 2 in 100: one flat signal red with no sheen left along it.
+     * hold: the band's lit colour is kept whole up to the first number and bends under the second, which it never
+     * reaches, its hue kept. deep: how much deeper the band is at its woven edges than along its middle, so a
+     * lighter stripe runs down it. rib: the width of one rib across the band, in metres; lean: how far a rib
+     * turns the face along the thread, which breaks the sheen rib by rib; valley: how much deeper the hollow
+     * between two ribs is. told: a rib is drawn whole where a pixel is under the first share of a rib and not at
+     * all over the second. The first numbers (hold 0.3 and 0.55, deep 0.3, valley 0.14) MEASURED on that frame:
+     * the band's red median 217, 0.3 in 100 over 235; by the builder's eye still a bright red and its stripe
+     * faint. These numbers are the second, by reason from the first; not yet judged by the lead's eye.
+     */
+    ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
@@ -713,6 +778,18 @@ export const trimSettings = {
      * about 0.01 of the wall darker at the hero.
      */
     glow: { colour: [1.0, 0.5, 0.17] as Rgb, faces: 0.1, kept: 0.08, tint: 1, even: 0.01, ridges: 0.07, from: [-0.5, -0.65, 0.57] as Rgb, turned: [0.7, 0.92] as readonly [number, number], over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
+    /**
+     * THE HOLES SEEN THROUGH (decisions (886) point 4, (892); the word star=deep, ON by (941)). Close, where the holes are
+     * told one by one, a hole is drawn as a hole in metal that has a thickness: `thick` of a step of the punch.
+     * The eye that looks straight into a hole sees the lit inside, `inside` of the glow through it at the most,
+     * rising from nothing to whole as the face turns to the eye between the two numbers of `straight` (the
+     * cosine of the turn), whichever way the face is turned to where the glow falls from. Where the eye's line
+     * through the front of a hole meets the metal before the back, the hole's wall shows as a crescent: the brass
+     * with `wall` of the room's light on it and `wallGlow` of the glow. And the pressed rim shades the metal
+     * round a hole by `rim` of its light. Far off, where the holes are drawn as their mean, none of this is drawn.
+     * Judged by the lead's eye on drawing two (decision (941), point 2).
+     */
+    through: { thick: 0.35, inside: 0.6, straight: [0.25, 0.8] as readonly [number, number], wall: 0.45, wallGlow: 0.35, rim: 0.25 },
   },
   /**
    * The crystal beads (G1's second cell, S1-G): round beads of clear cut glass on a pale thread, a big one and a
