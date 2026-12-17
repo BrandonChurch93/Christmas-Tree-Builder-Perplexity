@@ -58,8 +58,11 @@ describe('the kept list: what the word all switches on with the three real parts
   // The pin was thirty-seven, ending in nearblade; the word nearfill is the thirty-eighth (decision (861), point 7).
   // The pin was thirty-eight, ending in nearfill; restneedle, roundblade and bladegreen are the thirty-ninth to the
   // forty-first (decisions (909), point 4 and (910), point 2).
-  it('is forty-one trials: boughs, size, whorl, lowseat, tuft, topwood, onestem, poolgreen, bandpaint, comb, keen, spark, lamp, warm, grain, glint, facet, fuller, dot, phone, slim, spread, tips, finecard, thinfrom, lit, finewood, greencomb, finecut, mildsmooth, needlespair, needlesease, showmotion, microglass, quietbud, twigbrown, nearblade, nearfill, restneedle, roundblade, bladegreen; none of them is on from the start', () => {
-    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen']);
+  // The pin was forty-one, ending in bladegreen; toplay is the forty-second (decision (931), point 1).
+  // The pin was forty-two, ending in toplay; glowlast is the forty-third (decision (940), point 3).
+  // The pin was forty-four, ending in paleline; stipple is the forty-fifth (decision (961), point 3).
+  it('is forty-five trials: boughs, size, whorl, lowseat, tuft, topwood, onestem, poolgreen, bandpaint, comb, keen, spark, lamp, warm, grain, glint, facet, fuller, dot, phone, slim, spread, tips, finecard, thinfrom, lit, finewood, greencomb, finecut, mildsmooth, needlespair, needlesease, showmotion, microglass, quietbud, twigbrown, nearblade, nearfill, restneedle, roundblade, bladegreen, toplay, glowlast, paleline, stipple; none of them is on from the start', () => {
+    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple']);
     for (const word of LOOK_WITH_ALL) {
       expect(LOOK_TRIALS).toContain(word);
       expect(LOOK_KEPT).not.toContain(word);

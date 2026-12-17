@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -129,8 +129,22 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * across its breadth and in a deep green with some blue (lookSettings.fraser.roundBlade, bladeGreen). Both act with
  * nearblade alone, within its distance. The first view keeps its picture to the last pixel. A page is asked
  * without them by ?look=all,-roundblade,-bladegreen.
+ * The forty-second, by decision (931), point 1: `toplay`, a share of the upper needles of the two near makes laid
+ * over the twig, shorter and leaning forward (lookSettings.fraser.topLay). Not one triangle more; the first view
+ * keeps its picture to the last pixel. A page is asked without it by ?look=all,-toplay.
+ * The forty-third, by decision (940), point 3: `glowlast`, the glow about a near lamp drawn after the strand's wire
+ * (lookSettings.lights.glowLast), at every level. The first view keeps its picture to the last pixel; a near view
+ * with a lit lamp moves. A page is asked without it by ?look=all,-glowlast.
+ * The forty-fourth, by decision (946), point 3: `paleline`, the near blade's two under lines paler and broken into
+ * dots as on M1 (lookSettings.fraser.paleLine), wherever the word nearblade paints. The first view keeps its
+ * picture to the last pixel; a view from close with the lens looking up moves. A page is asked without it by
+ * ?look=all,-paleline.
+ * The forty-fifth, by decision (961), point 3: `stipple`, the needle's mend (lookSettings.fraser.stipple): on a near
+ * blade whose face is 12 pixels broad or more the two under lines are two fine bands of dots beside a green rib,
+ * silver grey, in place of the pale line's dashes. The first view keeps its picture to the last pixel; a near
+ * view moves. A page is asked without it by ?look=all,-stipple.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -857,6 +871,52 @@ export const lookSettings = {
      */
     microGlassTrial: { sides: 40, shoulder: 0.77, point: [0, 0] as [number, number], wall: 0.16, deep: 0.2, clear: 0.6, rim: -1.6, core: [-0.4, 0.05] as [number, number], glow: [1.3, 0.85] as [number, number], white: [6, 0.2] as [number, number], unlit: [0.03, 0.14] as [number, number], glint: [0.6, 0.25] as [number, number], halo: [0.4, 7, 5, 2.5] as [number, number, number, number] },
     /**
+     * THE GLOW DRAWN LAST (the look word `glowlast`, a trial the word all switches on, its forty-third: decisions
+     * (931), point 5 and (940), point 3). The glow about a near lamp is a round card, soft to its edge, laid over what stands about the lamp
+     * by adding its light. The strand's wire is drawn in the same pass, blended and writing no depth, and it was
+     * drawn after the card: so the wire stood over the glow in its own full outline, a straight line through the
+     * round, and in a near frame the glow read as a square patch (film frame 1507: the lower edge of the glow was
+     * the upper line of the wire). With the word the card is drawn in the place `order` of that pass, after the
+     * wire and every other blended shape that keeps the place 0, so its light lies over them as over the fir.
+     * Nothing else of the card changes: the same two triangles a lamp picked, the same shaders and numbers.
+     */
+    glowLast: { order: 1 },
+    /**
+     * THE LAMP'S OWN BODY (the look word `lampbody`, a trial that is OFF and outside the word all: decisions (924),
+     * point 7, and (931), point 4; by approved L1). It touches only the lamps the pick finds near the lens: the
+     * near glass lamp and its round socket. Without the word a burning glass is a milky pill of its colour with a
+     * soft white blot, the socket's slots are black bars, and a dark glass is near black. With it, paint alone:
+     * THE LIT BULB is clear glass: `wall` of the colour in the wall, and a fine pale line where the glass turns
+     * away from the lens (`edge`: from where and whole, as one less the facing, its strength burning and dark).
+     * Low in the glass a small hot filament (`glow` and `white`: each its strength and its width in half widths of
+     * the glass), in the dome a spot of its light (`dome`: where along the glass, -1 its foot and 1 its tip, how
+     * wide, how strong), and under the filament the stem's two pale legs (`stem`: their half width at the foot and
+     * at the filament in half widths of the glass, the line's width, its strength).
+     * THE SOCKET is a moulded form: a slot darkens its green by `slot` at most, soft at its edges, and a rib's back
+     * is lighter by `rib`; one soft light lies down the side turned up and to the lens, `sheen` strong, `gloss`
+     * tight, of the socket's own green made paler.
+     * THE UNLIT BULB is clear glass that takes the room's light (`room`: its share, and the least it reads, so a
+     * bulb that is down or out is never a black disc): a grey body tinted by the set's colour (`unlit`), the pale
+     * edge line, the stem's legs seen pale in it (`unlitStem`), a glint and a long soft `streak`.
+     * No triangle and no texture more.
+     */
+    lampBody: {
+      wall: 0.18,
+      edge: [0.55, 0.92, 1.1, 0.14] as [number, number, number, number],
+      glow: [0.9, 0.55] as [number, number],
+      white: [6, 0.16] as [number, number],
+      dome: [0.72, 0.3, 1.4] as [number, number, number],
+      stem: [0.4, 0.72, 0.16, 0.45] as [number, number, number, number],
+      slot: 0.62,
+      rib: 0.2,
+      sheen: 1,
+      gloss: 14,
+      room: [1, 1.5] as [number, number],
+      unlit: 0.02,
+      unlitStem: 0.05,
+      streak: 0.05,
+    },
+    /**
      * The real bulb of the larger kinds (the look word `realbulb`, a trial, off, outside the word all: decision
      * (785), point 4). Without the word a C9, a globe, a bubble, an icicle and a candle bulb are the stand-in's
      * flat ball of 6 sides. With it each is a round glass body on a socket: `sides` round the glass, `shapes` the
@@ -1384,6 +1444,16 @@ export const lookSettings = {
     topOver: 0.35,
     /** The least a needle on top leans to its own side: the parting down the top of a shoot through which T1c's stem shows. */
     topPart: 0.5,
+    /**
+     * THE LAY OVER THE TOP (the look word `toplay`, a trial the word all switches on, its forty-second: decisions
+     * (902), point 3, step 3 and (931), point 1). Today a needle of the upper side is parted at least `topPart` of the way to its side, so the
+     * top of a shoot is open down the middle and the twig shows from above. With the word, in the two near makes
+     * alone (the full and the lighter), `share` of the upper needles are not parted: they stand over the stem,
+     * shorter by `short` at the very top (where topShort stood) and lying along the shoot by `along` more (where
+     * topAlong stood), so they lean forward. No needle is added and none is taken: not one triangle more. The thin
+     * make, its body and the far shoot's picture keep their lay, so the first view does not move.
+     */
+    topLay: { share: 0.85, short: 0.4, along: 0.75 },
     /** How much denser the needles stand at the foot of a shoot than at its tip: 1 is even. */
     footDense: 1.25,
     /** Share of needles that are missing. */
@@ -2139,6 +2209,63 @@ export const lookSettings = {
       groove: [0.45, 0.14] as readonly [number, number],
       edge: [0.35, 0.55] as readonly [number, number],
       round: 0.6,
+    },
+    /**
+     * M1's two pale lines (the look word `paleline`, a trial the word all switches on, its forty-fourth: decisions
+     * (916), point 8 and (946), point 3). Under the word nearblade a near needle seen from under keeps its two bands as two fine low lines,
+     * ruled whole from foot to tip. On M1 each is a row of pale dots, plain to the eye. With the word, on the near
+     * blade alone: `band` is the share of the band's colour in a line (nearBlade.band without the word), `line`
+     * where it lies across the half width and how wide it is (nearBlade.line without it), `dots` how many breaks
+     * a line has along the blade and `gap` the share of each that is left green. Where a break is finer than the
+     * picture can draw, the line is drawn whole at its mean, so it does not crawl in a turn. Each needle begins
+     * its breaks at a place of its own, from the number it has. Paint alone: no triangle and no texture more.
+     * THE CURE (decision (935), point 3). In a slow turn the first drawing changed 40 in 100 more pixels of the
+     * touched blades from frame to frame than without the word (1.40 at 1920 by 1080, 1.32 at 4K): at the app's
+     * nearest view a blade is about 6 pixels broad and its line a fifth of half of that, a thread finer than a
+     * pixel, which flickers as it moves. So `fine`: a line finer than that many pixels is drawn that wide and
+     * weaker by as much, the same light spread. And `broad`: a blade under broad[0] pixels broad is drawn as
+     * without the word, its line whole and no stronger, and the word comes in whole at broad[1] pixels.
+     */
+    paleLine: {
+      band: 0.9,
+      line: [0.5, 0.2] as readonly [number, number],
+      dots: 24,
+      gap: 0.35,
+      broad: [1.5, 4] as readonly [number, number],
+      fine: 1.5,
+    },
+    /**
+     * THE NEEDLE'S MEND (the look word `stipple`, a trial the word all switches on, its forty-fifth: decisions
+     * (949), points 3 and 4, (956), point 5, and (961), point 3). With the word paleline a blade 20 to 27 pixels broad showed ONE line of pale
+     * dashes, and at 80 pixels blocks like a road's centre line: a line's breaks were 24 to a blade, each longer
+     * than the line is wide; the lines stood half way to the edges, where the round facing turns one of them from
+     * a lamp at the blade's side; and the band's paint read blue under a white lamp. With the word, on a blade
+     * `broad`[1] pixels broad and more (coming in from `broad`[0]; a narrower blade is as without the word; the
+     * breadth is the whole blade's as its face lies in the picture, and a blade that shows 20 pixels with its
+     * shoulder has a face of about 12):
+     * the two lines lie beside the rib, the green rib between them (`line`: where a line's middle lies across the
+     * half width, and its half breadth; whole over half of that); each line is a band of fine dots, `rows` of
+     * them across the half width and `along` down the blade, every other row half a dot on, each dot round
+     * (`round`: whole to that far from its middle and gone from that far, in shares of its place), a little off
+     * its place's middle (`shift`) and with a strength of its own from `dot` to 1, over a pale ground `base`;
+     * `mean` is a dot's mean over its place,
+     * drawn where a dot is finer than the picture draws, so nothing crawls in a turn (a test holds it to the
+     * dot's own rule); the band's paint is `silver`, a silver grey whose blue stands under its green; and the
+     * bands lie `flat`: the round facing leans that much less on them, so one lamp lights both lines.
+     * Paint alone: no triangle and no texture more.
+     */
+    stipple: {
+      line: [0.3, 0.2] as readonly [number, number],
+      rows: 8,
+      along: 160,
+      dot: 0.15,
+      round: [0.2, 0.45] as readonly [number, number],
+      shift: 0.05,
+      base: 0.3,
+      mean: 0.1964,
+      broad: [8, 12] as readonly [number, number],
+      silver: [0.33, 0.34, 0.2] as Rgb,
+      flat: 0.8,
     },
     /**
      * The far shoot's paint (the look word `farpaint`, a trial that is OFF and outside the word all: decision
