@@ -87,11 +87,19 @@ describe('the blade\'s body: the word bladebody', () => {
     expect(paints.filter((line) => /^\s*top \*=/.test(line))).toHaveLength(3);
     expect(paints.filter((line) => /^\s*c \+=/.test(line))).toHaveLength(1);
     expect(paints.filter((line) => /^\s*pool \+=/.test(line))).toHaveLength(1);
+    // The lamp's line is in the blade's own green, its colour over its largest part, so close under a lamp it
+    // reads as lit green and not as cream paint (decision (1001), point 7 (b)).
+    expect(own).toContain('nyGreen /= max(max(nyGreen.r, nyGreen.g), max(nyGreen.b, 1e-4));');
+    expect(own).toContain('pool += bulbLight[i] * nyGreen * (float(NY_LINE) * nyOn');
   });
 
   it('draws the ridge no finer than its least pixels, and weaker by as much', () => {
     const own = block('NEAR_BODY').join('\n');
-    expect(own).toContain('float nyWide = max(float(NY_RIDGE_WIDE), float(NY_PX_LINE) * fwidth(vNeedle.x));');
+    // Restated with the word bladeslim (decision (998), point 6). Old: the least breadth read one pixel's step of
+    // the blade as fwidth(vNeedle.x) in the line itself. New: the same step is named nyStep, so that on the
+    // narrower blade of bladeslim it is the step across what is drawn; without that word it is the same number.
+    expect(own).toContain('float nyStep = fwidth(vNeedle.x);');
+    expect(own).toContain('float nyWide = max(float(NY_RIDGE_WIDE), float(NY_PX_LINE) * nyStep);');
     expect(own).toContain('(float(NY_RIDGE_WIDE) / nyWide)');
   });
 
