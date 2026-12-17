@@ -2173,12 +2173,20 @@ export const lookSettings = {
      * a line has along the blade and `gap` the share of each that is left green. Where a break is finer than the
      * picture can draw, the line is drawn whole at its mean, so it does not crawl in a turn. Each needle begins
      * its breaks at a place of its own, from the number it has. Paint alone: no triangle and no texture more.
+     * THE CURE (decision (935), point 3). In a slow turn the first drawing changed 40 in 100 more pixels of the
+     * touched blades from frame to frame than without the word (1.40 at 1920 by 1080, 1.32 at 4K): at the app's
+     * nearest view a blade is about 6 pixels broad and its line a fifth of half of that, a thread finer than a
+     * pixel, which flickers as it moves. So `fine`: a line finer than that many pixels is drawn that wide and
+     * weaker by as much, the same light spread. And `broad`: a blade under broad[0] pixels broad is drawn as
+     * without the word, its line whole and no stronger, and the word comes in whole at broad[1] pixels.
      */
     paleLine: {
       band: 0.9,
       line: [0.5, 0.2] as readonly [number, number],
       dots: 24,
       gap: 0.35,
+      broad: [1.5, 4] as readonly [number, number],
+      fine: 1.5,
     },
     /**
      * The far shoot's paint (the look word `farpaint`, a trial that is OFF and outside the word all: decision

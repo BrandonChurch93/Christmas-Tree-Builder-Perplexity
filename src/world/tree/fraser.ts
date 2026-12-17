@@ -526,9 +526,15 @@ void main() {
     float npFine = fwidth(npRun);
     float npDot = smoothstep(float(NP_GAP) - 2.0 * npFine, float(NP_GAP) + 2.0 * npFine, abs(fract(npRun) - 0.5) * 2.0);
     npDot = mix(npDot, 1.0 - float(NP_GAP), smoothstep(0.2, 0.5, npFine));
-    float npLine = (1.0 - smoothstep(0.5 * float(NP_LINE_WIDE), float(NP_LINE_WIDE), abs(across - float(NP_LINE_AT)))) * smoothstep(0.04, 0.14, along);
-    float npGain = mix(1.0, float(NP_BAND) / float(NB_BAND), nbNear);
-    bands = mix(bands, npLine * npDot, nbNear);
+    // A line finer than NP_PX_LINE pixels is drawn that wide and weaker by as much: the same light, and no
+    // thread finer than the picture draws, which would flicker in a turn.
+    float npWide = max(float(NP_LINE_WIDE), float(NP_PX_LINE) * fwidth(across));
+    float npLine = (1.0 - smoothstep(0.5 * npWide, npWide, abs(across - float(NP_LINE_AT)))) * (float(NP_LINE_WIDE) / npWide) * smoothstep(0.04, 0.14, along);
+    // By the blade's breadth in the picture (decision (935), point 3): a blade under NP_PX_FROM pixels broad is
+    // drawn as without the word, its line whole and no stronger, and the word comes in whole at NP_PX_WHOLE.
+    float npBroad = smoothstep(float(NP_PX_FROM), float(NP_PX_WHOLE), 2.0 / max(fwidth(across), 1e-5));
+    float npGain = mix(1.0, float(NP_BAND) / float(NB_BAND), nbNear * npBroad);
+    bands = mix(bands, npLine * npDot, nbNear * npBroad);
 #else
     float npGain = 1.0;
 #endif
@@ -1259,7 +1265,7 @@ export function nearBladeDefines(): Record<string, string> {
 /** The look word `paleline` in the needles' shader (lookSettings.fraser.paleLine), on the word nearblade: the near blade's two under lines stronger and broken into dots. */
 export function paleLineDefines(): Record<string, string> {
   const P = lookSettings.fraser.paleLine;
-  return { NEAR_PALE: '', NP_BAND: P.band.toFixed(3), NP_LINE_AT: P.line[0].toFixed(3), NP_LINE_WIDE: P.line[1].toFixed(3), NP_DOTS: P.dots.toFixed(1), NP_GAP: P.gap.toFixed(3) };
+  return { NEAR_PALE: '', NP_BAND: P.band.toFixed(3), NP_LINE_AT: P.line[0].toFixed(3), NP_LINE_WIDE: P.line[1].toFixed(3), NP_DOTS: P.dots.toFixed(1), NP_GAP: P.gap.toFixed(3), NP_PX_FROM: P.broad[0].toFixed(2), NP_PX_WHOLE: P.broad[1].toFixed(2), NP_PX_LINE: P.fine.toFixed(2) };
 }
 
 /** The look word `roundblade` in the needles' shader (lookSettings.fraser.roundBlade), on the word nearblade: the near blade's facing rounder, its groove less. */

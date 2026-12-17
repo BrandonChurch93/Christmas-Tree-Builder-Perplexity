@@ -40,7 +40,8 @@ describe('M1\'s two pale lines: the word paleline', () => {
     expect(lookOn('paleline')).toBe(false);
     lookFromAddress('?look=all,paleline');
     expect(lookOn('paleline')).toBe(true);
-    expect(F.paleLine).toEqual({ band: 0.9, line: [0.5, 0.2], dots: 24, gap: 0.35 });
+    // The pin was { band: 0.9, line: [0.5, 0.2], dots: 24, gap: 0.35 }; the cure adds broad and fine (decision (935), point 3).
+    expect(F.paleLine).toEqual({ band: 0.9, line: [0.5, 0.2], dots: 24, gap: 0.35, broad: [1.5, 4], fine: 1.5 });
     // Stronger and wider than the near blade's line is today, and no more than the band's whole colour.
     expect(F.paleLine.band).toBeGreaterThan(F.nearBlade.band);
     expect(F.paleLine.band).toBeLessThanOrEqual(1);
@@ -49,8 +50,9 @@ describe('M1\'s two pale lines: the word paleline', () => {
     expect(F.paleLine.gap).toBeLessThan(1);
   });
 
-  it('hands the shader its five numbers under one mark', () => {
-    expect(paleLineDefines()).toEqual({ NEAR_PALE: '', NP_BAND: '0.900', NP_LINE_AT: '0.500', NP_LINE_WIDE: '0.200', NP_DOTS: '24.0', NP_GAP: '0.350' });
+  // The pin was five numbers; the cure's three are added, the five stand as they were (decision (935), point 3).
+  it('hands the shader its eight numbers under one mark', () => {
+    expect(paleLineDefines()).toEqual({ NEAR_PALE: '', NP_BAND: '0.900', NP_LINE_AT: '0.500', NP_LINE_WIDE: '0.200', NP_DOTS: '24.0', NP_GAP: '0.350', NP_PX_FROM: '1.50', NP_PX_WHOLE: '4.00', NP_PX_LINE: '1.50' });
   });
 
   it('stands inside the near blade\'s own lines, reads no texture, and draws a break too fine at its mean', () => {
@@ -66,9 +68,24 @@ describe('M1\'s two pale lines: the word paleline', () => {
     expect(own).toContain('vNeedle.w');
     // Without the word the line keeps the near blade's own strength.
     expect(near).toContain('float npGain = 1.0;');
-    expect(own).toContain('float npGain = mix(1.0, float(NP_BAND) / float(NB_BAND), nbNear);');
+    // The pin was the gain by nbNear alone; with the cure it is by nbNear and the blade's breadth together.
+    expect(own).toContain('float npGain = mix(1.0, float(NP_BAND) / float(NB_BAND), nbNear * npBroad);');
     // The mark is given only with both words.
     expect(text).toContain('lookOn(\'nearblade\') && lookOn(\'paleline\') ? paleLineDefines() : {}');
+  });
+
+  it('by the cure draws no thread finer than the picture: a fine line is drawn wider and weaker by as much, and a narrow blade as without the word', () => {
+    const own = block('NEAR_PALE').join('\n');
+    // The line's width is never under `fine` pixels, and its strength falls by the same share: the same light.
+    expect(own).toContain('float npWide = max(float(NP_LINE_WIDE), float(NP_PX_LINE) * fwidth(across));');
+    expect(own).toContain('* (float(NP_LINE_WIDE) / npWide) *');
+    // The blade's breadth in pixels: two half widths, each one over the change of `across` in a pixel.
+    expect(own).toContain('float npBroad = smoothstep(float(NP_PX_FROM), float(NP_PX_WHOLE), 2.0 / max(fwidth(across), 1e-5));');
+    // Under the breadth the bands and their strength are the near blade's own: both mixes go by the same share.
+    expect(own).toContain('bands = mix(bands, npLine * npDot, nbNear * npBroad);');
+    expect(F.paleLine.broad[0]).toBeGreaterThanOrEqual(1.5);
+    expect(F.paleLine.broad[1]).toBeGreaterThan(F.paleLine.broad[0]);
+    expect(F.paleLine.fine).toBeGreaterThanOrEqual(1);
   });
 
   it('adds no triangle: the near make is the same, byte for byte', () => {
