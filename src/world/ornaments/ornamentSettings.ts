@@ -154,6 +154,34 @@ export function hookGlintOn(): boolean {
   return hookGlintFromAddress(lookSearch());
 }
 
+// THE ROUNDER RING (decision (937), point 3, of Dec 16): a trial behind the look word `roundring`, off and outside
+// the word all. Near, the brass ring on the cap stood as a polygon of 20 straight steps beside M1's round ring. With
+// the word the ring of the nearest make alone is built of `ringRound.loop` steps round by sides (200 triangles
+// become 640); the far makes are not touched. Without the word every shape is the head's to the number
+// (tests/world-ring-round.test.ts). A test or a tool sets it by setRingRoundLook; null hands the choice back to the
+// page's search. The word is read when a ball's shape is made.
+let ringRoundAsked: boolean | null = null;
+
+/** Switches the rounder ring on or off by hand; null hands the choice back to the page's search. */
+export function setRingRoundLook(on: boolean | null): void {
+  ringRoundAsked = on;
+}
+
+/** Whether an address asks the rounder ring: one whose look word holds roundring. */
+export function ringRoundFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('roundring');
+}
+
+/** True while the nearest make's ring is built rounder. */
+export function ringRoundOn(): boolean {
+  if (ringRoundAsked !== null) return ringRoundAsked;
+  return ringRoundFromAddress(lookSearch());
+}
+
+/** The rounder ring (above): the steps round the ring and the sides of its wire on the nearest make. */
+export const ringRound = { loop: [40, 8] as const } as const;
+
 /**
  * The hook's glint (above). share: how much of the steel's soft light is the room along the mirrored ray. blur: how
  * many steps under the room's softest picture that look-up is taken (0 would be the soft light itself turned about;
