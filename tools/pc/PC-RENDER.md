@@ -69,7 +69,7 @@ git checkout COMMIT
 
 Everything below is run in that folder. `npm ci` and the browser's install are done by the tool's step `build`.
 
-For the look gate, lay the frames drawn remotely (18 pictures, 960 by 540, about 20 MB in all; Brandon's lines say
+For the look gate, lay the frames drawn remotely (18 pictures, 960 by 540, about 14 MB in all; Brandon's lines say
 where they come from) into `%USERPROFILE%\ctb-film\look-here`. The tool checks each by its sum against
 `tools/pc/look-sums.json`.
 
