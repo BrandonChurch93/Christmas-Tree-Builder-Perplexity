@@ -2514,11 +2514,13 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   let restMade = false;
   // THE READY WORD (the look word finestready, a trial that is OFF and outside the word all: decision (896), point
   // 2). A page that may rest under the mark finest says so once on the scene (scene.userData.finestWanted true).
-  // Where the fir first sees it, in a picture of the frame's own, it sets scene.userData.finestReady false, draws
-  // every make of its paint once with no shoot (the shoot's own, the pair's and the eased stop's, of every make of
-  // needles: so each is compiled there, at the load, and not in the first finest frame), and sets it true. A fir
-  // made anew does the same again. Unmade, it sets false only where the true was its own. Without the word, and
-  // for a room's greens, nothing is set: the page reads undefined, never heard, and need not wait.
+  // The fir says scene.userData.finestReady false from the first time it is drawn in a scene at all, in any
+  // picture, before the page asks (decision (916), point 4): a page that reads the word between its asking and the
+  // next frame reads false and waits. Where the fir first sees the page's asking, in a picture of the frame's own,
+  // it draws every make of its paint once with no shoot (the shoot's own, the pair's and the eased stop's, of every
+  // make of needles: so each is compiled there, at the load, and not in the first finest frame), and sets the word
+  // true. A fir made anew does the same again. Unmade, it sets false only where the word was its own. Without the
+  // word, and for a room's greens, nothing is set: the page reads undefined, never heard, and need not wait.
   const readies = crown && lookOn('finestready');
   let readyMade = false;
   let readyScene: THREE.Scene | null = null;
@@ -2780,6 +2782,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const rowsOf = new THREE.Vector2();
   drawer.onBeforeRender = (renderer, scene, camera) => {
     if (sent !== renderer) send(renderer as THREE.WebGLRenderer);
+    // The ready word: false from the fir's first drawing in a scene, whatever the picture, until its paints are made.
+    if (readies && !readyMade && readyScene !== scene) {
+      readyScene = scene;
+      scene.userData.finestReady = false;
+      scene.userData.finestReadyBy = readyBy;
+    }
     // The bulbs as they are this frame, and where the tree stands.
     pool.sync();
     if (phoned) {

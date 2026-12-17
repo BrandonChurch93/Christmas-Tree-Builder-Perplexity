@@ -1,8 +1,9 @@
 // THE READY WORD (decision (896), point 2): the look word `finestready`, a trial that is OFF and outside the word
 // all. A page that may rest under the mark finest says so once on the scene (scene.userData.finestWanted true).
-// Held here: with the word the fir, where it first sees that in a picture of the frame's own, sets
-// scene.userData.finestReady and draws every make of its paint once with no shoot, so each is compiled there and
-// not in the first finest frame; it does so once; it draws no shoot more and no shoot less; it does so at a level
+// Held here: with the word the fir says scene.userData.finestReady false from the first time it is drawn in the
+// scene, in any picture, before the page asks (decision (916), point 4); where it first sees the asking in a
+// picture of the frame's own it draws every make of its paint once with no shoot, so each is compiled there and
+// not in the first finest frame, and says true; it does so once; it draws no shoot more and no shoot less; it does so at a level
 // under High too, where the rest's own makes are not made otherwise; a fir made anew says it again and a fir unmade
 // takes back only its own word. Without the word nothing is set and nothing more is drawn.
 
@@ -85,18 +86,24 @@ describe('the ready word: the fir says when the makes of a finest frame are made
     }
   }, 120000);
 
-  it('with the word: unheard until the page wants it, then every make of the paint is drawn once with no shoot and the word is true', () => {
+  // The pin was: undefined until the page wants it (decision (896), point 2, as first built). By decision (916),
+  // point 4 the fir says false from its first drawing, so a page that asks and reads before the next frame waits.
+  it('with the word: false from the first drawing, then, the page wanting it, every make of the paint is drawn once with no shoot and the word is true', () => {
     const plain = harness([]);
     const before = [plain.frame(), plain.frame(), plain.frame()];
     plain.built.dispose();
     for (const word of [...LOOK_TRIALS, ...LOOK_KEPT, 'fraser', 'room', 'lights'] as const) setLook(word, false);
     const h = harness(['finestready']);
     try {
-      const first = h.frame();
-      const second = h.frame();
       expect(h.scene.userData.finestReady).toBeUndefined();
+      const first = h.frame();
+      expect(h.scene.userData.finestReady).toBe(false);
+      const second = h.frame();
+      expect(h.scene.userData.finestReady).toBe(false);
       expect([first.premade, second.premade]).toEqual([before[0]!.premade, []]);
       h.scene.userData.finestWanted = true;
+      // The page asks and reads before the next frame: false, so it waits.
+      expect(h.scene.userData.finestReady).toBe(false);
       const wanted = h.frame();
       expect(h.scene.userData.finestReady).toBe(true);
       // Every make: the shoot's own of the cards and of the needles, the pair's and the eased stop's.
@@ -118,13 +125,15 @@ describe('the ready word: the fir says when the makes of a finest frame are made
     }
   }, 120000);
 
-  it('waits for a picture of the frame\'s own: a mirror\'s picture sets nothing', () => {
+  // The pin was: a mirror's picture sets nothing (undefined). By decision (916), point 4 it says false, and makes nothing.
+  it('makes its paints in a picture of the frame\'s own alone: a mirror\'s picture says false and makes nothing', () => {
     const h = harness(['finestready']);
     try {
       h.scene.userData.finestWanted = true;
       h.camera.userData.frameOwn = false;
-      h.frame();
-      expect(h.scene.userData.finestReady).toBeUndefined();
+      const mirror = h.frame();
+      expect(h.scene.userData.finestReady).toBe(false);
+      expect(mirror.premade).toEqual([]);
       h.camera.userData.frameOwn = true;
       h.frame();
       expect(h.scene.userData.finestReady).toBe(true);
@@ -163,6 +172,7 @@ describe('the ready word: the fir says when the makes of a finest frame are made
     old.built.dispose();
     expect(scene.userData.finestReady).toBe(false);
     const next = harness(['finestready'], scene);
+    expect(scene.userData.finestReady).toBe(false);
     const made = next.frame();
     expect(scene.userData.finestReady).toBe(true);
     expect(made.premade.length).toBeGreaterThanOrEqual(8);
@@ -173,5 +183,12 @@ describe('the ready word: the fir says when the makes of a finest frame are made
     expect(scene.userData.finestReady).toBe(true);
     third.built.dispose();
     expect(scene.userData.finestReady).toBe(false);
+    // A fir drawn but never asked, then unmade: false stays, and it was never true.
+    const bare = new THREE.Scene();
+    const fourth = harness(['finestready'], bare);
+    fourth.frame();
+    expect(bare.userData.finestReady).toBe(false);
+    fourth.built.dispose();
+    expect(bare.userData.finestReady).toBe(false);
   }, 120000);
 });
