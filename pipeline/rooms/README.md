@@ -255,4 +255,6 @@ counted from the place's distance to the meeting line, since a sheet's cell is t
 wide; the broad change of tone and the paint's tooth are noise by rule. No sheet changed and none was baked for it.
 The tree's pool on the plaster and the ceiling behind it (roomSettings `surfaces.treePool`) is a rule of the page's
 text over the tree's own baked layer: nearer the tree's lit body the plaster takes more of what that sheet holds.
-No sheet changed and none was baked for it.
+No sheet changed and none was baked for it. Beside the lamps the pool leaves the wash's one share
+of the tree by its own number (`surfaces.treePool.beside`): at 1 it is as strong as with the lamps out, at 0 it
+takes the wash's share.

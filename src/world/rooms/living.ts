@@ -1925,12 +1925,18 @@ void main() {
     // (the trunk's line between TREE_POOL_UP.x and TREE_POOL_UP.y, metres up) the plaster takes more of the
     // tree's own baked light: TREE_POOL.x more of it nearer than TREE_POOL.y, none past TREE_POOL.z. It is the
     // same light by the same colour and the same weights as the wash, so it goes when the strand goes, takes no
-    // more of the strand's hue than the wash does, and beside the lamps it takes the one share the wash takes.
-    // Under the sill's board the wall keeps only a share of the tree's light by its own rule (UNDER_SHADE.z), and
-    // no pool is laid there.
+    // more of the strand's hue than the wash does. Under the sill's board the wall keeps only a share of the
+    // tree's light by its own rule (UNDER_SHADE.z), and no pool is laid there.
+    // Beside the lamps the wash takes one share of the tree (the tree's gain; on the ceiling its place's too).
+    // The pool leaves that share by TREE_POOL_UP.z (surfaces.treePool.beside, Decision (867) point 3): at 0 it
+    // takes the share as the wash does; at 1 it is as strong beside the lamps as with them out, for a tree's own
+    // light on the wall next to it does not fall when a lamp is lit. It is the one place on a baked face that
+    // takes more of the tree than the wall round it, no further than TREE_POOL.z from the trunk's line.
     if (TREE_POOL.x > 0.0 && (uKind == 0 || uKind == 8)) {
       float toBody = length(p - vec3(uTreeAt.x, clamp(p.y, TREE_POOL_UP.x, TREE_POOL_UP.y), uTreeAt.z));
-      tT *= 1.0 + TREE_POOL.x * (1.0 - smoothstep(TREE_POOL.y, TREE_POOL.z, toBody)) * (1.0 - underSill);
+      float pool = TREE_POOL.x * (1.0 - smoothstep(TREE_POOL.y, TREE_POOL.z, toBody)) * (1.0 - underSill);
+      if (TREE_POOL_UP.z > 0.0) pool *= mix(1.0, 1.0 / max(uTreeSeen * (uKind == 8 ? uPlaceKeeps.x : 1.0), 0.05), TREE_POOL_UP.z);
+      tT *= 1.0 + pool;
     }
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
@@ -3826,7 +3832,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // even wash stands whole.
   const tp = set.surfaces.treePool;
   const treePool = `vec3(${(tp.on ? tp.by : 0).toFixed(4)}, ${tp.from.toFixed(4)}, ${tp.to.toFixed(4)})`;
-  const treePoolUp = `vec2(${tp.low.toFixed(4)}, ${tp.high.toFixed(4)})`;
+  const treePoolUp = `vec3(${tp.low.toFixed(4)}, ${tp.high.toFixed(4)}, ${tp.beside.toFixed(4)})`;
   const plasterNook = `vec3(${(pn.on ? pn.nook[0] : 0).toFixed(4)}, ${pn.nook[1].toFixed(4)}, ${pn.wallTop.toFixed(4)})`;
   const plasterUneven = `vec2(${(pn.on ? pn.uneven[0] : 0).toFixed(4)}, ${pn.uneven[1].toFixed(4)})`;
   const plasterTooth = `vec4(${(pn.on ? pn.tooth.fine[0] : 0).toFixed(4)}, ${pn.tooth.fine[1].toFixed(4)}, ${(pn.on ? pn.tooth.coarse[0] : 0).toFixed(4)}, ${pn.tooth.coarse[1].toFixed(4)})`;

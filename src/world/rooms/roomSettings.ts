@@ -1356,11 +1356,23 @@ export const roomSettings = {
        * box further from the approved than it stood, the wall by the tree toward the approved and not past
        * it. The first values (by 0.22) put the ceiling over the tree 1.2 of 100 past the approved with the
        * lamps out and lit the wall under the sill, so by came to 0.19 and the sill's wall was left out.
-       * NOT REACHED: lit, the pool is weak. The tree's light beside lamps is 0.35 of its light with them out,
-       * so the pool that brings the wall right of the tree from 18.8 to 5.3 of 100 under the approved with
-       * the lamps out brings it only from 13.6 to about 10 under lit. No uniform, no bake, no mesh, no draw
-       * call. */
-      treePool: { on: true as boolean, by: 0.19, from: 0.9, to: 1.4, low: 0.4, high: 1.9 },
+       * At the wash's share beside the lamps the pool is weak lit: the tree's light beside lamps is 0.35 of
+       * its light with them out, so the pool that brings the wall right of the tree from 18.8 to 5.3 of 100
+       * under the approved with the lamps out brings it only from 13.6 to 10.1 under lit (see beside). No
+       * uniform, no bake, no mesh, no draw call.
+       * beside (Decision (867) point 3): how far the pool leaves the one share beside the lamps. 0: the pool
+       * takes the wash's share (baked.beside.tree, and on the ceiling besidePlaces.ceiling), as it was pushed
+       * at eca79f3d, and the picture is that head's pixel for pixel. 1: beside the lamps the pool is as strong
+       * as with them out, since a tree's own light on the wall next to it does not fall when a lamp is lit.
+       * The pool is the one place on a baked face that takes more of the tree than the wall round it, and no
+       * further than to from the trunk's line; every other line keeps the one share. At 1 the wall right of
+       * the tree stands 3.7 of 100 under the approved lit (10.1 at 0) and the ceiling over the tree 10.0 (18.9
+       * at 0). Under a coloured strand (MEASURED at the hero lens, the wall right of the tree, a magenta and a
+       * yellow strand): lit the pool tints the wall softly (magenta, red over green 1.86 with no pool, 1.92
+       * with it); with the lamps out the wall reads as painted in the strand's colour with the pool and
+       * without it (red over green 4.26 with no pool, 4.09 with it), which is the wash's own colour and no
+       * doing of the pool: the pool makes that wall lighter and no more coloured. */
+      treePool: { on: true as boolean, by: 0.19, from: 0.9, to: 1.4, low: 0.4, high: 1.9, beside: 1 },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],

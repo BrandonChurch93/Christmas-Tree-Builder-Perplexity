@@ -453,7 +453,13 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // Restated with the candles' third drawing (Decisions (609) 4 and (610) 3): a fourth time, on the light the
     // wax takes of the tree's point round the stick. It is the tree's light by rule again and takes the one
     // share as the line above does, so no thing takes the tree whole. (Six in the file.)
-    expect([...livingText.matchAll(/uTreeSeen/g)].length).toBe(6);
+    // Restated with the tree's pool (Decision (867) point 3), with open eyes: a fifth time, where the pool on the
+    // plaster and the ceiling divides the share out again (surfaces.treePool.beside 1). The pool is the one place
+    // on a baked face that takes more of the tree than the wall round it: within treePool.to of the trunk's line
+    // it is as strong beside the lamps as with them out, since a tree's own light on the wall next to it does not
+    // fall when a lamp is lit. Every other line keeps the one share; at beside 0 the pool keeps it too
+    // (tests/room-tree-pool.test.ts). (Seven in the file.)
+    expect([...livingText.matchAll(/uTreeSeen/g)].length).toBe(7);
     expect(livingText).toContain('if (uKind == 21) lit += waxRound(uTreeAt, uTreeCol, 0.5, p, n) * uTreeOnThings * uTreeSeen * uTree * inRoom;');
     expect(livingText).toContain('gain.y *= uTreeSeen;');
     expect(livingText).toContain('uniform float uTreeSeen;');
