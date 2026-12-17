@@ -161,6 +161,7 @@ uniform vec4 uSatinLie; // how narrow the sheen across the threads; how far the 
 uniform vec4 uRibbonLow; // how much darker the foot of a band and how far up; the share of a plain light the satin gives back dull; the share of its far side's light that comes through
 uniform float uSatinWide; // the share of the room's and the bulbs' one-sided light the satin gives back as sheen
 uniform float uSatinCamber; // how far the band's face turns aside from its middle to its woven edge
+uniform float uBowGlint; // on a bow: the share of the lamps' glint it keeps
 uniform vec4 uBow; // on a bow: the share of a plain light it gives back dull, the share of its far side's light that comes through, the share of the wide lights' sheen it keeps; and the height by which a bow is known
 out vec4 colour;
 void main() {
@@ -187,7 +188,7 @@ void main() {
   float bow = step(0.5 * uBow.w, vBand.w);
   float body = mix(uRibbonLow.z, uBow.x, bow);
   vec3 light = max(trimRoom(vWorld, n) + trimBulbs(vWorld, n), mix(uRibbonLow.w, uBow.y, bow) * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n))) * shade;
-  vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x, uSatinLie.x) * (uSatin.y * shade);
+  vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x, uSatinLie.x) * (uSatin.y * mix(1.0, uBowGlint, bow) * shade);
   // The room and the tree's bulbs are wide lights with no one place to shine from. A thread throws the eye's line
   // back in a ring about itself; of that ring the way nearest the face's own is read, and the satin gives back
   // what comes from that way over what comes from the way against it: the light's one-sided share, none of its
@@ -226,6 +227,7 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uSatinLie: { value: new THREE.Vector4(G.ribbon.across, G.ribbon.streak, G.ribbon.streakWide, G.ribbon.streakLong) },
     uSatinWide: { value: G.ribbon.wide },
     uSatinCamber: { value: G.ribbon.camber },
+    uBowGlint: { value: G.bow.satin.glint },
     uBow: { value: new THREE.Vector4(G.bow.satin.body, G.bow.satin.through, G.bow.satin.wide, BOW_MARK) },
     uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
   };

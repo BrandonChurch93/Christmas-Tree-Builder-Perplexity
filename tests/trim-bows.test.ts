@@ -218,7 +218,9 @@ describe("the bow's own satin (decision (886), points 2 and 3)", () => {
   });
   it('gives back less of a plain light and lets less through than a band, and keeps a share of the wide sheen', () => {
     const S = B.satin;
-    expect([S.body, S.through, S.wide]).toEqual([0.13, 0.2, 0.35]);
+    expect([S.body, S.through, S.wide, S.glint]).toEqual([0.09, 0.15, 0.25, 0.8]);
+    expect(S.glint).toBeGreaterThan(0);
+    expect(S.glint).toBeLessThanOrEqual(1);
     expect(S.body).toBeLessThan(G.ribbon.body);
     expect(S.through).toBeLessThan(G.ribbon.through);
     expect(S.wide).toBeGreaterThan(0);
@@ -232,6 +234,8 @@ describe("the bow's own satin (decision (886), points 2 and 3)", () => {
     expect(text).toContain('float body = mix(uRibbonLow.z, uBow.x, bow);');
     expect(text).toContain('mix(uRibbonLow.w, uBow.y, bow) * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n))');
     expect(text).toContain('(uSatinWide * mix(1.0, uBow.z, bow) * shade)');
+    expect(text).toContain('(uSatin.y * mix(1.0, uBowGlint, bow) * shade)');
+    expect(material.uniforms.uBowGlint!.value).toBe(B.satin.glint);
     expect(text).toContain('colour = vec4(satin * (light * body + wide) + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);');
   });
 });

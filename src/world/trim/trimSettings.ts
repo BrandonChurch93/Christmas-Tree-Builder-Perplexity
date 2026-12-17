@@ -487,7 +487,7 @@ export const trimSettings = {
       upper: { size: [0.55, 0.75] as readonly [number, number], off: [0.5, 0.9] as readonly [number, number], rise: [0.1, 0.16] as readonly [number, number], lift: 0.08 },
       uneven: [0.72, 1] as readonly [number, number],
       bulge: 0.7,
-      satin: { body: 0.13, through: 0.2, wide: 0.35 },
+      satin: { body: 0.09, through: 0.15, wide: 0.25, glint: 0.8 },
       knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
       broad: {
         full: 1.9,
