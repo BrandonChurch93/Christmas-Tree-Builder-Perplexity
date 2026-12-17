@@ -272,6 +272,26 @@ export function sheenBroad(): boolean {
   return sheenBroadAsked ?? sheenBroadFromAddress(lookSearch());
 }
 
+// The loops take the light (`gifts.sheenLoops` below, read in ./giftRibbon.ts): a trial by the lead's decision
+// (1014), point 4, behind the word sheen=loops, which is OFF. It is the broad sheen on the band and on the bow
+// together. A test or a tool sets it by hand; null hands the choice back to the address.
+let sheenLoopsAsked: boolean | null = null;
+
+/** Turns the sheen on band and bow together on (true) or off (false) by hand; null hands the choice back to the address. */
+export function setSheenLoops(on: boolean | null): void {
+  sheenLoopsAsked = on;
+}
+
+/** Whether an address says sheen=loops. */
+export function sheenLoopsFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('sheen') === 'loops';
+}
+
+/** True while band and bow are made with the broad sheen together: the hand, else the address. Off where neither says it. */
+export function sheenLoops(): boolean {
+  return sheenLoopsAsked ?? sheenLoopsFromAddress(lookSearch());
+}
+
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
 // by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
 // PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
@@ -616,6 +636,16 @@ export const trimSettings = {
      * The first numbers, by reckoning; not yet judged by the lead's eye.
      */
     sheenBroad: { share: 0.55, wide: 1 },
+    /**
+     * The loops take the light (a trial behind sheen=loops, off; decision (1014), point 4). The broad sheen was
+     * held to the band, and a bow keeps numbers of its own from before the weave's hold (body 0.09 against the
+     * band's 0.6), so with the sheen on a bow stood darker than the band it is tied from. lift: a bow's lit colour
+     * is taken this many times over BEFORE the hold, which then keeps it from a hot red as it keeps the band;
+     * share: by this much more the held colour stands along the middle of a loop's or a tail's width, as on the
+     * band. The hollows keep their dark: a face in shade has little to lift.
+     * The first numbers, by reckoning; not yet judged by the lead's eye.
+     */
+    sheenLoops: { lift: 2.5, share: 0.55 },
     ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
