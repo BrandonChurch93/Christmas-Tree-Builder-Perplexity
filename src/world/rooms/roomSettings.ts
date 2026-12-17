@@ -770,6 +770,30 @@ export const roomSettings = {
      * approved's head is its darkest part and ours the lightest. Every bar that failed by it stands failed in
      * pipeline/rooms/drape-light.md beside the question it went to, the tree's light by height. No number of
      * the shade was moved to darken the head. */
+    /** folds.head.pleats (Decisions (1022) point 3, (1039) point 2, (1043) and (1051)), behind a word that is on
+     * for the left drape alone (on true, both false, ruled on from the third drawing): the head gathered in
+     * pleats from its top edge, as the approved room's. With the head as it stood the band lay flat
+     * with five creases on the left drape and the top edge was level; the approved's edge rises and falls 4.4
+     * pixels at its own size (about 7 to 8 mm) over about 10 to 11 pleats. on: the switch. pitch: a pleat is so
+     * broad, metres, the same on both drapes; each drape takes the whole number of pleats nearest to it. dip:
+     * how far the top edge falls in a crease under a pleat's top, metres (the tops stay where the cloth's top
+     * stood; the rod's top lies 0.035 m under it; 0.0085 read 10.8 mm at the hero lens by the band's scale, over
+     * the lead's bar of 6 to 10, since a pleat's standing off the wall shows in the edge too; 0.0055 is the
+     * third drawing's). deep: the share of a fold's shade a pleat's crease takes. deepPast: the same on the
+     * drape past the window, lighter: that drape's shade goes out of its valley between two fixed shares
+     * (cloth.second.crease), a dark band with a flat bottom and steep sides, and a pleat there rises out of its
+     * crease inside one column, so at 0.8 its creases read as hard dark slits at the hero lens (drawings 1 and
+     * 2). both: pleats on both drapes; set false the left drape alone is pleated and the drape past the window
+     * keeps its head as it stood, corner for corner. It stands false: at 0.35 the slits were gone, but each
+     * crease there still ended below in a soft slanted tip and the head read as a notched edge, so the lead
+     * ruled the right drape's pleats off; its head lies flat beside a gathered left, an open fault that is told.
+     * crease: the power that narrows the crease between two pleats, on the form, on what the shade is told and
+     * on the edge's fall (level tops and a notch at each crease; 2, the head's own, read as a round and even
+     * corrugation in the first drawing). In the band each pleat takes a whole number of the cloth's own columns,
+     * a crease on a column, and both of the band's rows carry the pleats, so the first row under the edge is
+     * creased and no part lies flat; the panel's flat share ends where the band begins. A pleat stands off the wall by the band's own share (flat) of the standing the place has,
+     * so the cloth stays inside the depth the bake knows. No column, no triangle, no draw call and no line of
+     * the shader's text more: the form and what the shade is told, as the folds have them. */
     /** thread: the linen's thread, drawn, not kept on. on: the switch. mark: a mark across the cloth is so
      * high and so long, and a mark down it as wide and so long, metres. strength: how far a mark goes either
      * way, of the cloth's own tone; it hangs on no light. 0.14 is the strength at which the thread's own
@@ -870,7 +894,7 @@ export const roomSettings = {
      * hero lens (creases at x 1489, 1521, 1545), where ours showed 6 narrow ridges; 0.113 m gives 5 folds to the
      * drape and a little over 4 inside the frame. crease: the power that narrows the crease between two faces all
      * the way down, the same that the head's pleats have under the band (head.crease); 1 is the plain wave. */
-    curtain: { broad: { on: true as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], iron: { on: true as boolean, gleam: 0.1, power: 36, ball: 0.024, plate: [0.018, 0.005] as [number, number], collar: [0.004, 0.012] as [number, number], inboard: 0.072 }, cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.9] as [number, number], second: { crease: [0.15, 0.5] as [number, number], lamps: [0.5, 1.1] as [number, number], far: 0.3 } }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, threadNear: { on: true as boolean, mark: [0.0014, 0.0056, 0.02] as [number, number, number], strength: 0.16, slub: 0.35, wander: [1.1, 6, 0.014, 0.05] as [number, number, number, number], tone: 0.6, down: 0.8 }, hem: { on: true as boolean, high: 0.068, ridge: [0.0015, 0.006] as [number, number], strength: 0.2, stitch: [0.003, 0.004, 0.0012, 0.15] as [number, number, number, number] }, rings: 7, ring: 0.026 },
+    curtain: { broad: { on: true as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] }, pleats: { on: true as boolean, both: false as boolean, pitch: 0.047, dip: 0.0055, deep: 0.8, deepPast: 0.35, crease: 3 } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], iron: { on: true as boolean, gleam: 0.1, power: 36, ball: 0.024, plate: [0.018, 0.005] as [number, number], collar: [0.004, 0.012] as [number, number], inboard: 0.072 }, cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.9] as [number, number], second: { crease: [0.15, 0.5] as [number, number], lamps: [0.5, 1.1] as [number, number], far: 0.3 } }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, threadNear: { on: true as boolean, mark: [0.0014, 0.0056, 0.02] as [number, number, number], strength: 0.16, slub: 0.35, wander: [1.1, 6, 0.014, 0.05] as [number, number, number, number], tone: 0.6, down: 0.8 }, hem: { on: true as boolean, high: 0.068, ridge: [0.0015, 0.006] as [number, number], strength: 0.2, stitch: [0.003, 0.004, 0.0012, 0.15] as [number, number, number, number] }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {

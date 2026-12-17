@@ -5413,10 +5413,25 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // On which side of this drape the tree stands, along the wall.
         const toTree = (d.from + d.to) / 2 > (o.wall === 'back' ? plan.tree[0] : plan.tree[1]) ? -1 : 1;
         // A place on the cloth: so far along the wall, so far off it, and how far out of its valley it stands.
+        // The head in pleats (head.pleats, behind its own word): in the band the drape carries a whole number of
+        // pleats of one width, a crease at each end of the drape and between two pleats. Each pleat takes a whole
+        // number of the cloth's own columns, so every crease lies on a column and none is lost between two.
+        const P = H.pleats;
+        const pleated = H.on && P.on && (P.both || which === 0);
+        const pleats = Math.max(1, Math.min(Math.floor(steps / 2), Math.round((d.to - d.from) / P.pitch)));
+        // How far along the pleats a column stands: its pleat's number and its share of the way through it.
+        const gather = (i: number): number => {
+          const p = Math.min(pleats - 1, Math.floor((i * pleats) / steps));
+          const from = Math.round((p * steps) / pleats);
+          const to = Math.round(((p + 1) * steps) / pleats);
+          return p + (i - from) / (to - from);
+        };
+        const pleat = (i: number): number => 0.5 - 0.5 * cos(gather(i) * 2 * Math.PI);
         const place = (i: number, row: number): [number, number, number, number] => {
           const f = Math.min(count - 1, Math.floor(i / F.steps));
           const t = (i - f * F.steps) / F.steps;
-          const a = starts[row]![f]! + (starts[row]![f + 1]! - starts[row]![f]!) * t;
+          const inBand = H.on && heights[row]! > 1 - 1.5 * band;
+          const a = pleated && inBand ? d.from + ((d.to - d.from) * gather(i)) / pleats : starts[row]![f]! + (starts[row]![f + 1]! - starts[row]![f]!) * t;
           const ridge = 0.5 + F.lean * (2 * say(f, 73, row) - 1);
           // Most folds are deep and a few near flat (few: the power on the fold's own number), so two ridges with
           // a flat fold between them read as one broad mass.
@@ -5435,13 +5450,16 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
           // test: the whole way, so its crease is the head's at every height).
           const n0 = broad.on && which === 1 ? Math.max(rise, Math.min(1, (broad.crease - 1) / Math.max(1e-9, H.crease - 1))) : rise;
           const crease = 1 + (H.crease - 1) * n0 * n0 * (3 - 2 * n0);
-          const inBand = H.on && heights[row]! > 1 - 1.5 * band;
           // In the panel: nothing where the fold lives, and where it dies so much as the pleats have come in at
           // this height. The crease that bounds the panel (the first dying fold's corner next to a living one) is
           // left as it is.
           const bound = t === (windowEnd > 0 ? 0 : 1) && f - windowEnd >= 0 && f - windowEnd < count && !dies[f - windowEnd];
           const keep = dies[f] && !bound ? 1 - rise * rise * (3 - 2 * rise) : 1;
-          const out = H.on ? (1 - pow(1 - wave, crease)) * (inBand ? H.flat : 1) * keep : wave;
+          // A pleat in the band: its own wave by its own crease, standing by the band's share; no fold's
+          // depth and no dying fold speak there, so no part of the band lies flat.
+          const gathered = pleated && inBand;
+          const folded = gathered ? 1 - pow(1 - pleat(i), P.crease) : 0;
+          const out = gathered ? folded * H.flat : H.on ? (1 - pow(1 - wave, crease)) * (inBand ? H.flat : 1) * keep : wave;
           const flat0 = c.proud[0] + 0.012;
           const most = flat0 + (deep - flat0) * F.stand;
           // The drape hung broader over the glass (curtain.broad) lies before the sill's board; its ridges stay.
@@ -5463,6 +5481,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
           // same power, and in the band the share of its depth the cloth keeps there.
           const told = 0.5 - 0.5 * cos(v * 2 * Math.PI);
           const lit = H.on ? 1 - pow(1 - told, crease) : told;
+          if (gathered) return [a, base + (Math.max(most, base) - base) * out, folded, which === 1 ? P.deepPast : P.deep];
           return [a, base + (Math.max(most, base) - base) * depth * out, lit, depth * (inBand ? H.flat : 1) * keep];
         };
         const lean = (i: number, row: number): number[] => {
@@ -5504,7 +5523,9 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         const headKeeps = heights.map((h, row) => (H.on && h > H.from ? bodyShade / rowShade[row]! : 1));
         const put = (i: number, row: number): void => {
           const q = place(i, row);
-          const y = d.bottom + (d.top - d.bottom) * heights[row]!;
+          // With the pleats the top edge falls in each crease (head.pleats.dip) by the pleat's own creased form:
+          // a pleat's top stays level at the cloth's top and each crease is a notch.
+          const y = d.bottom + (d.top - d.bottom) * heights[row]! - (pleated && row === rows ? P.dip * pow(1 - pleat(i), P.crease) : 0);
           cloth.push(...fromTrunk(plan, onWallOf(d.wall, q[0], y, q[1])));
           clothNormal.push(...lean(i, row));
           clothSays.push(q[2], heights[row]!, q[3]);

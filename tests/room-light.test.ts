@@ -5,12 +5,13 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { ROOM_PLANS, ROOM_SIZE } from '../src/world/rooms/plan';
-import { drapeDeep, drapesOf } from '../src/world/rooms/drapes';
+import { drapeDeep, drapesDrawn, drapesOf } from '../src/world/rooms/drapes';
 import { DRAPE_REGION, LIGHT_REGIONS, SHEET_GAP, lightKey, lightSheet } from '../src/world/rooms/lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_KEY, LIVING_LIGHT_SIZE, LIVING_TREE_ROUND } from '../src/world/rooms/livingLight';
 import { buildLivingRoom, drapeRoundShare } from '../src/world/rooms/living';
 import * as THREE from 'three';
 import { roomSettings } from '../src/world/rooms/roomSettings';
+import { broadDrawn, clothDrawn, planDrawn } from '../src/world/rooms/windowDrawn';
 
 /** The lead's number for the living room's light sheets, all together, bytes (brief 3, ruled again at the first load's measure). */
 const LIGHT_BUDGET = 4_000_000;
@@ -317,8 +318,12 @@ describe('the living room light sheet', () => {
       inBand++;
       expect(k.into).toBeGreaterThanOrEqual(rodFront + H.clear - 1e-5);
       // The band is flat with small pinches: it keeps no more than the share (flat) of a fold's depth, in what
-      // it says and in how far it stands before the rod.
-      expect(first.says[i + 2]!).toBeLessThanOrEqual(H.flat + 1e-6);
+      // it says and in how far it stands before the rod. Restated for the pleats' own number alone (Decisions
+      // (1022) H7 and (1051) point 3 (b)): where a drape's band is gathered in pleats (head.pleats) a crease says
+      // the pleat's own depth and nothing else; how far the band stands is still held by flat, pleats or none.
+      const gathered = H.pleats.on && (H.pleats.both || k.d === hung[0]);
+      if (gathered) expect(first.says[i + 2]!).toBeCloseTo(k.d === hung[0] ? H.pleats.deep : H.pleats.deepPast, 6);
+      else expect(first.says[i + 2]!).toBeLessThanOrEqual(H.flat + 1e-6);
       const most = c.proud[0] + 0.012 + (drapeDeep(plan, c, wall, k.along) - c.proud[0] - 0.012) * F.stand;
       expect(k.into - (rodFront + H.clear)).toBeLessThanOrEqual(H.flat * Math.max(0, most - rodFront - H.clear) + 1e-5);
     }
@@ -456,7 +461,93 @@ describe('the living room light sheet', () => {
     expect(headRows.size).toBeGreaterThan(1);
     expect(shares.size).toBeGreaterThan(1);
     expect(shares.size).toBeLessThanOrEqual(2 * headRows.size);
-    expect(least).toBeLessThan(0.8);
+    // The head does lose light by it. A BOUND RESTATED BY THE LEAD'S WORD (Decision (1051) point 3 (c)), not a
+    // line that passed as it stood. With the pleats off the bound of 0.8 stays and is still run, just below. With
+    // the pleats on a crease takes itself the light the band's share took before (the left band's share is 0.669
+    // off and 0.886 on), so the least share is then a row's under the band, 0.8091, and the bound reads 0.85.
+    const P = H.pleats as { on: boolean; both: boolean };
+    expect(least).toBeLessThan(P.on ? 0.85 : 0.8);
+    const wasOn = P.on;
+    P.on = false;
+    let plain: THREE.Mesh | undefined;
+    let roomOff: ReturnType<typeof buildLivingRoom> | undefined;
+    try {
+      roomOff = buildLivingRoom(ROOM_PLANS.living!);
+      roomOff.group.traverse((o) => { if (o.name === 'drapes (stand-in)') plain = o as THREE.Mesh; });
+    } finally {
+      P.on = wasOn;
+    }
+    expect(plain).toBeDefined();
+    const saysOff = plain!.geometry.getAttribute('color').array as Float32Array;
+    const keepsOff = plain!.geometry.getAttribute('uv').array as Float32Array;
+    expect(saysOff.length).toBe(says.length);
+    let leastOff = 1;
+    for (let i = 0; i < saysOff.length / 3; i++) if (saysOff[i * 3 + 1]! > H.from) leastOff = Math.min(leastOff, keepsOff[i * 2]!);
+    expect(leastOff).toBeLessThan(0.8);
+    // Two lines that hold the substance with the pleats on (the same decision). Both read the cloth's own corners
+    // and the shader's own rule for the fold's shade; no picture is drawn here.
+    const plan = ROOM_PLANS.living!;
+    const near = roomSettings.living.windowNearer;
+    const drawn2 = clothDrawn(c, near);
+    const hung = drapesDrawn(planDrawn(plan, near), drawn2, broadDrawn(c.broad, near));
+    const wall = hung[0]!.wall;
+    const place = (at: Float32Array, i: number): { along: number; into: number } => {
+      const x = at[i * 3]! + plan.tree[0];
+      const z = at[i * 3 + 2]! + plan.tree[1];
+      return { along: wall === 'back' ? x : z, into: wall === 'back' ? z : wall === 'left' ? x : ROOM_SIZE.width - x };
+    };
+    const at = found!.geometry.getAttribute('position').array as Float32Array;
+    const atOff = plain!.geometry.getAttribute('position').array as Float32Array;
+    // 1. Where the pleats lie on the left drape alone, the drape past the window carries the same shares as with
+    // the pleats off, in its head and in its body, to the last number.
+    if (P.on && !P.both) {
+      const past = hung[1]!;
+      let seen = 0;
+      for (let i = 0; i < says.length / 3; i++) {
+        const along = place(atOff, i).along;
+        if (along < past.from - 1e-5 || along > past.to + 1e-5) continue;
+        seen++;
+        expect(keeps[i * 2]).toBe(keepsOff[i * 2]);
+      }
+      expect(seen).toBeGreaterThan(2000);
+    }
+    // 2. The left drape's head is no lighter with the pleats than without: each row above the body, its share
+    // times its own mean of the fold's shade along the cloth, on over off, within 0.99 to 1.01 (the lead's bar H5;
+    // MEASURED at the hero lens too: 0.998 lit and 0.999 with the lamps out on the drape whole).
+    const S = drawn2.cloth;
+    const rowLight = (pos: Float32Array, said: Float32Array, kept: Float32Array, high: number): number => {
+      const row = new Map<string, { along: number; into: number; said: number; deep: number; keep: number }>();
+      for (let i = 0; i < said.length / 3; i++) {
+        if (Math.abs(said[i * 3 + 1]! - high) > 1e-6) continue;
+        const q = place(pos, i);
+        if (q.along < hung[0]!.from - 1e-5 || q.along > hung[0]!.to + 1e-5) continue;
+        row.set(q.along.toFixed(5), { ...q, said: said[i * 3]!, deep: said[i * 3 + 2]!, keep: kept[i * 2]! });
+      }
+      const r = [...row.values()].sort((p, q) => p.along - q.along);
+      let sum = 0;
+      let wide = 0;
+      for (let i = 0; i + 1 < r.length; i++) {
+        const w = Math.sqrt((r[i + 1]!.along - r[i]!.along) * (r[i + 1]!.along - r[i]!.along) + (r[i + 1]!.into - r[i]!.into) * (r[i + 1]!.into - r[i]!.into));
+        for (let k = 0; k < 4; k++) {
+          const t = (k + 0.5) / 4;
+          const v = Math.min(1, Math.max(0, r[i]!.said + (r[i + 1]!.said - r[i]!.said) * t));
+          sum += (w / 4) * (S.ridge - (S.ridge - S.valley) * (r[i]!.deep + (r[i + 1]!.deep - r[i]!.deep) * t) * (1 - Math.pow(v, S.curve)));
+        }
+        wide += w;
+      }
+      expect(r.length).toBeGreaterThan(20);
+      return (r[0]!.keep * sum) / wide;
+    };
+    let headLit = 0;
+    for (const high of headRows) {
+      const on = rowLight(at, says, keeps, high);
+      const off = rowLight(atOff, saysOff, keepsOff, high);
+      expect(on / off).toBeGreaterThan(0.99);
+      expect(on / off).toBeLessThan(1.01);
+      headLit++;
+    }
+    expect(headLit).toBeGreaterThanOrEqual(4);
+    roomOff!.dispose();
     // The rest light by height: the first drape's alone, read off the tree's sheet on that drape's own face (ten
     // rows of three places), over the mean of the ten, so its mean on the face stays; the second's stays 1.
     expect(block).toContain('float fall = 1.0;\n    if (first) {');
