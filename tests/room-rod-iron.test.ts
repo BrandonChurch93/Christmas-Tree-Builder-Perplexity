@@ -60,7 +60,9 @@ describe('the drapes\' rod as iron', () => {
   };
   // Counted on this head with the word off (MEASURED by this test's own first run): the room's triangles, the
   // triangles of the rod's mesh, and those of one box at a rod's end as it stood.
-  const TRIANGLES_OFF = 47549;
+  // Restated at Decision (1039) point 1, said aloud to the lead: 47,549 before the right case's moulded head
+  // went on by the lead's ruling; the head costs 100 triangles.
+  const TRIANGLES_OFF = 47649;
   const ROD_TRIANGLES_OFF = 1216;
   const BOX_TRIANGLES = 588;
   const span = (at: number[], way: number): number => {

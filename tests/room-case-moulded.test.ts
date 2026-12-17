@@ -7,7 +7,8 @@ import { roomSettings } from '../src/world/rooms/roomSettings';
 
 // The right case's head as one moulding (Decisions (901) point 5 and (913) point 5): a head board, a lower
 // fillet, a hollow and an upper fillet in place of the crown's three flat steps, eased arrises and a bead round
-// the opening, all in the case's one mesh of paint, a trial behind the word bookcase.mouldedRight, off as pushed.
+// the opening, all in the case's one mesh of paint, behind the word bookcase.mouldedRight, on by the lead's
+// ruling (Decision (1039) point 1).
 // No picture is drawn here: that the head reads as one moulding with a roll of light is judged by eye on the sheet.
 describe('the right case\'s head as one moulding', () => {
   const plan = roomPlan('living');
@@ -44,15 +45,37 @@ describe('the right case\'s head as one moulding', () => {
   };
   const OLD = '  if (uKind == 4 && an.z > 0.6 && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z > SHELF_SHADE.y && p.z < uCaseRight.z) albedo *= mix(1.0, p.z < CASE_BOARDS.x ? CASE_FRONT.z * CASE_BOARDS.y : CASE_FRONT.z, smoothstep(CASE_FRONT.x, CASE_FRONT.y, p.y));\n';
 
-  it('is a trial behind its word, off as pushed, with the head as it stood', () => {
-    expect(set).toEqual({ on: false, ease: 0.004, fillet: [0.03, 0.012, 0.02], cove: [0.05, 0.03, 8], cap: [0.028, 0.006], bead: [0.012, 0.008] });
-    const room = buildLivingRoom(plan);
+  // The room built with the word as given, whatever the settings say, and the word put back after.
+  const built = (on: boolean): ReturnType<typeof buildLivingRoom> => {
+    const was = word.on;
+    word.on = on;
+    try {
+      return buildLivingRoom(plan);
+    } finally {
+      word.on = was;
+    }
+  };
+
+  it('is on by the lead\'s ruling, and off by its word gives the head as it stood', () => {
+    // Restated at Decision (1022) point 2, said aloud to the lead: the set gains `even`, the head's even light
+    // (the share of its own turn a face keeps, and the line of shade in each inner corner). The form's numbers
+    // stand as they stood.
+    // Restated at Decision (1039) point 1, said aloud to the lead: the word is on. What this test held of the
+    // head with the word off (the old rule's define, the mesh's corners, the draws) it holds still, by a build
+    // forced off; the build as the settings stand carries the moulding.
+    expect(set).toEqual({ on: true, ease: 0.004, fillet: [0.03, 0.012, 0.02], cove: [0.05, 0.03, 8], cap: [0.028, 0.006], bead: [0.012, 0.008], even: { turn: 0.05, line: [0.003, 0.5] } });
+    const room = built(false);
     const all = materials(room);
     expect(all.length).toBeGreaterThan(10);
     for (const m of all) expect(m.defines?.CASE_ROLL).toBe('0');
     expect(read(room, 'bookshelf right', 'darkPaint').corners).toBe(648 + 9 * 36);
     expect(room.drawCalls).toBe(53);
     room.dispose();
+    const now = buildLivingRoom(plan);
+    for (const m of materials(now)) expect(m.defines?.CASE_ROLL).toBe('1');
+    expect(read(now, 'bookshelf right', 'darkPaint').corners).toBeGreaterThan(648 + 9 * 36);
+    expect(now.drawCalls).toBe(53);
+    now.dispose();
   });
 
   it('keeps the old rule of the front\'s lift whole in the text, for the word off', () => {
@@ -67,7 +90,7 @@ describe('the right case\'s head as one moulding', () => {
   });
 
   it('with the word on adds under 400 triangles to the case\'s one mesh of paint, and no draw', () => {
-    const before = buildLivingRoom(plan);
+    const before = built(false);
     const was = word.on;
     word.on = true;
     try {
@@ -102,15 +125,9 @@ describe('the right case\'s head as one moulding', () => {
   });
 
   it('off again after a forced build gives the case as it stood, corner for corner', () => {
-    const a = buildLivingRoom(plan);
-    const was = word.on;
-    word.on = true;
-    try {
-      buildLivingRoom(plan).dispose();
-    } finally {
-      word.on = was;
-    }
-    const b = buildLivingRoom(plan);
+    const a = built(false);
+    built(true).dispose();
+    const b = built(false);
     expect(read(b, 'bookshelf right', 'darkPaint')).toEqual(read(a, 'bookshelf right', 'darkPaint'));
     a.dispose();
     b.dispose();
