@@ -1,12 +1,12 @@
-// The ribbon woven (decisions (934) and (952)): one trial behind a word that is off. Here: the word is off unless
-// said, a ribbon carries share 0 without it, nothing of the trial is run at share 0, and its numbers are in order.
-// The picture itself is judged in a browser, not here.
+// The ribbon woven (decisions (934), (952), (963) points 3 and 4): on with no word since (963). Here: the rule is on
+// unless ribbon=plain is said or the one line is turned, a ribbon carries share 1 by the rule and share 0 by the
+// hand, nothing of it is run at share 0, and its numbers are in order. The picture is judged in a browser, not here.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ribbonMaterial } from '../src/world/trim/giftRibbon';
 import { trimLight } from '../src/world/trim/light';
-import { ribbonWoven, ribbonWovenFromAddress, setRibbonWoven, trimSettings } from '../src/world/trim/trimSettings';
+import { RIBBON_WOVEN_ON, ribbonPlainFromAddress, ribbonWoven, ribbonWovenFromAddress, setRibbonWoven, trimSettings } from '../src/world/trim/trimSettings';
 
 const text = readFileSync(new URL('../src/world/trim/giftRibbon.ts', import.meta.url), 'utf8');
 const W = trimSettings.gifts.ribbonWoven;
@@ -15,14 +15,24 @@ const made = (): Record<string, THREE.IUniform> => ribbonMaterial(trimLight({ lo
 afterEach(() => setRibbonWoven(null));
 
 describe('the ribbon woven: the word', () => {
-  it('is off where nothing says it, and only ribbon=woven says it', () => {
-    expect(ribbonWoven()).toBe(false);
+  it('is on where nothing says it (decision (963), point 4), and only ribbon=plain says the ribbon as it was', () => {
+    // MOVED with the commit that turns the word on: was false.
+    expect(RIBBON_WOVEN_ON).toBe(true);
+    expect(ribbonWoven()).toBe(true);
+    expect(ribbonPlainFromAddress('?ribbon=plain')).toBe(true);
+    expect(ribbonPlainFromAddress('?scene=blockout&ribbon=plain&look=all')).toBe(true);
+    for (const other of ['', '?ribbon', '?ribbon=', '?ribbon=off', '?ribbon=Plain', '?plain=ribbon', '?ribbon=woven', '?look=all']) expect(ribbonPlainFromAddress(other)).toBe(false);
+    // The trial's own word is still read.
     expect(ribbonWovenFromAddress('?ribbon=woven')).toBe(true);
     expect(ribbonWovenFromAddress('?scene=blockout&ribbon=woven&look=all')).toBe(true);
     for (const other of ['', '?ribbon', '?ribbon=', '?ribbon=on', '?ribbon=Woven', '?woven=ribbon', '?look=all']) expect(ribbonWovenFromAddress(other)).toBe(false);
   });
 
-  it('gives a ribbon share 0 without the word and share 1 with it, by the hand', () => {
+  it('gives a ribbon share 1 by the rule, and share 0 or 1 by the hand', () => {
+    // MOVED with the commit that turns the word on: the first share was 0.
+    expect((made().uWoven!.value as THREE.Vector4).x).toBe(1);
+    setRibbonWoven(false);
+    expect(ribbonWoven()).toBe(false);
     expect((made().uWoven!.value as THREE.Vector4).x).toBe(0);
     setRibbonWoven(true);
     expect(ribbonWoven()).toBe(true);
