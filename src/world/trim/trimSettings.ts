@@ -340,7 +340,9 @@ export function loopRound(): boolean {
 // astride its rim. With the word the cloth's lying part is drawn out toward the gifts, so each stands whole on it as
 // S1e's do; the cloth has as many triangles, and with no gift it is the cloth as it was. A test or a tool sets it by
 // hand; null hands the choice back to the address. It is read when the cloth's rule is made.
-export const SEAT_CLOTH_ON = false;
+// ON with no word since drawing 2 (decision (1042), point 6): one broad bow before the gifts, kept off what stands in
+// the room (./seatRoom.ts). The word seat=boards shows the cloth as it lay, to the byte.
+export const SEAT_CLOTH_ON = true;
 let seatClothAsked: boolean | null = null;
 
 /** Turns the cloth drawn out under the gifts on (true) or off (false) by hand; null hands the choice back to the address. */
@@ -358,7 +360,7 @@ export function seatBoardsFromAddress(search: string): boolean {
   return new URLSearchParams(search).get('seat') === 'boards';
 }
 
-/** True while the cloth is drawn out under the gifts: the hand, else the address, where only seat=cloth turns it on. */
+/** True while the cloth is drawn out under the gifts: the hand, else the address, where only seat=boards turns it off. */
 export function seatCloth(): boolean {
   if (seatClothAsked !== null) return seatClothAsked;
   return SEAT_CLOTH_ON ? !seatBoardsFromAddress(lookSearch()) : seatClothFromAddress(lookSearch());

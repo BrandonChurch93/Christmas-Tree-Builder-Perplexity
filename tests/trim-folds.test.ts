@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clothAt, coneAt, rimAt, skirtRule, skirtShape } from '../src/world/trim/skirt';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
-import { foldsTall, setFoldsTall, trimSettings } from '../src/world/trim/trimSettings';
+import { foldsTall, setFoldsTall, setSeatCloth, trimSettings } from '../src/world/trim/trimSettings';
 
 const S = trimSettings.skirt;
 const tree = { lowest: 0.32 };
@@ -57,7 +57,10 @@ const SAT = [
   [1462207271, 2236001070, 3137072990, 809479154],
 ];
 
-afterEach(() => setFoldsTall(null));
+afterEach(() => {
+  setFoldsTall(null);
+  setSeatCloth(null);
+});
 
 describe('the taller folds', () => {
   it('are on where no hand says otherwise, and no address turns them', () => {
@@ -77,6 +80,9 @@ describe('the taller folds', () => {
   });
 
   it('with no word given are to the byte the cloth that sat at 6c09829b with the word, at each of its three shapes', () => {
+    // These sums are of the cloth that lies at the reach (the word seat=boards): the cloth drawn out before the
+    // gifts, on with no word since Dec 17, has its own pins in tests/trim-seat.test.ts.
+    setSeatCloth(false);
     expect([sums(0), sums(1), sums(2)]).toEqual(SAT);
     setFoldsTall(true);
     expect([sums(0), sums(1), sums(2)]).toEqual(SAT);
@@ -84,6 +90,7 @@ describe('the taller folds', () => {
 
   it('leave the cloth as it was, to the byte, where a hand turns them off', () => {
     setFoldsTall(false);
+    setSeatCloth(false);
     expect([sums(0), sums(1), sums(2)]).toEqual(WAS);
   });
 });

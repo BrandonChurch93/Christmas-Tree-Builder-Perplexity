@@ -2,7 +2,7 @@
 // word, the cloth as it was without it, every gift whole on the cloth with it, as many triangles, the cloth's own
 // sheet not stretched, and the drawn out cloth clear of what stands or lies in the rooms.
 import * as THREE from 'three';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import * as exact from '../src/core/exact';
@@ -57,9 +57,17 @@ afterAll(() => {
 });
 
 describe('the cloth drawn out under the gifts', () => {
-  it('is off with no word, on by seat=cloth alone, and a hand goes before the address', () => {
-    expect(SEAT_CLOTH_ON).toBe(false);
-    expect(seatCloth()).toBe(false);
+  it('is on with no word, off by seat=boards alone, and a hand goes before the address', () => {
+    expect(SEAT_CLOTH_ON).toBe(true);
+    expect(seatCloth()).toBe(true);
+    try {
+      for (const [search, on] of [['', true], ['?seat=cloth', true], ['?look=all', true], ['?seat=boards', false], ['?look=all&seat=boards', false]] as const) {
+        vi.stubGlobal('location', { search });
+        expect([search, seatCloth()]).toEqual([search, on]);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
     expect(seatClothFromAddress('?seat=cloth')).toBe(true);
     expect(seatClothFromAddress('?seat=boards')).toBe(false);
     expect(seatClothFromAddress('?look=all')).toBe(false);
@@ -241,12 +249,31 @@ describe('the cloth drawn out under the gifts', () => {
     expect(draws.length).toBe(4);
     expect(Math.max(...draws.map((d) => d.rise))).toBeCloseTo(Math.hypot(0.2, 1.1) + S.seat.before - S.reach, 12);
     expect(Math.max(...draws.map((d) => d.at))).toBeCloseTo(Math.atan2(0.2, 0.9), 12);
-    // With no word nothing is drawn; with it the rim stands before the far corners.
+    // With the cloth turned off nothing is drawn; with it on the rim stands before the far corners.
+    setSeatCloth(false);
     expect(skirtRule(profileOf(firs[0]!), [gift]).draws.length).toBe(0);
     setSeatCloth(true);
     const drawn = skirtRule(profileOf(firs[0]!), [gift]);
     expect(rimAt(drawn, Math.atan2(0.2, 1.1)) - Math.hypot(0.2, 1.1)).toBeGreaterThanOrEqual(S.seat.before - S.rim.in - 1e-9);
     expect(rimAt(drawn, Math.PI)).toBeLessThanOrEqual(S.reach);
+  });
+
+  it('pins the first view\'s cloth with no word: the living room, 7.5 ft, four gifts, at each of its three shapes', () => {
+    // The sums of the places, the normals and the cloth's own sheet, read on Dec 17 at the head that turned the cloth on.
+    const FIRST = [
+      [1312537052, 1160616908, 2228334112],
+      [349652498, 1556723030, 2500830430],
+      [2147716264, 3043032575, 824824187],
+    ];
+    const tree = firs[cat.heightsFt.indexOf(7.5)]!;
+    const rule = skirtRule(profileOf(tree), standingOf(tree, 4), undefined, freeFloor('living'));
+    expect(rule.draws.length).toBe(12);
+    expect(
+      [0, 1, 2].map((level) => {
+        const s = skirtShape(rule, level);
+        return [sum(s.positions), sum(s.normals), sum(s.cloth)];
+      }),
+    ).toEqual(FIRST);
   });
 
   it('reads the room it stands in from the scene, and keeps the bow off what stands there and as asked where the floor is free', () => {
