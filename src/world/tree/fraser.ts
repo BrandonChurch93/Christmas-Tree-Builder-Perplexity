@@ -1644,7 +1644,11 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
   // The near needle (the look word `nearneedle`): at High the nearest shoots take their better makes, by its own caps.
-  const nearer = lookOn('nearneedle') && detail >= 1 ? nearNeedleCaps() : null;
+  // The near needle at rest (the look word `restneedle`): where the study's needles stand (a frame at rest or a kept
+  // one, High's ask) the nearest shoots are lighter by its caps; the full make keeps its cap. A move has no study.
+  const R = F.restNeedle;
+  const rest = lookOn('restneedle') && study && detail >= 1 ? { full: Math.round(F.fullMost * keep), mid: R.mid, added: [Math.round(F.twiglet.caps[0] * keep), R.added, 0] as const } : null;
+  const nearer = lookOn('nearneedle') && detail >= 1 ? nearNeedleCaps() : rest;
   const fullMost = nearer ? nearer.full : Math.round(F.fullMost * keep);
   const midMost = nearer ? nearer.mid : Math.round(F.midMost * keep);
   const thinMost = study ? study.most : Math.round(F.thinMost * keep);
@@ -2386,7 +2390,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const placeOf = [0, 1, 3, 2];
   for (const level of order) {
     for (let variant = 0; variant < models; variant += 1) {
-      const model = makeTwig(level, variant, seed, level === LEVEL_THIN ? thinBody : undefined);
+      // The look word restneedle: the fir's lighter make at the full make's number and breadth; a room's greens keep theirs.
+      const model = makeTwig(level, variant, seed, level === LEVEL_THIN ? thinBody : undefined, level === LEVEL_MID && crown && lookOn('restneedle') ? F.restNeedle.make : undefined);
       // A thin twig with the study's body is drawn as it rides until the study stands: its first corners alone.
       const bodyFrom = model.bodyFrom ?? null;
       const asRides = bodyFrom === null ? model.triangles : bodyFrom / 3;
