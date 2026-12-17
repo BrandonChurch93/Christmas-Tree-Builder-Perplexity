@@ -63,8 +63,8 @@ describe('the near blade stands behind the word nearblade', () => {
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
     // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
-    // The pin was 44; stipple is the forty-fifth (decision (961), point 3).
-    expect(LOOK_WITH_ALL).toHaveLength(45);
+    // The pin was 45; lampbody is the forty-sixth (decision (969), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(46);
     expect(lookOn('nearblade')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('nearblade')).toBe(true);

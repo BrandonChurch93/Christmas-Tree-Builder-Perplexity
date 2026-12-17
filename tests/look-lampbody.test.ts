@@ -1,5 +1,5 @@
-// THE LAMP'S OWN BODY (decisions (924) point 7, (931) point 4 and (946) point 6): the look word `lampbody`, a trial,
-// off, outside the word all (lookSettings.lights.lampBody). The bar is the approved L1: clear glass with a filament
+// THE LAMP'S OWN BODY (decisions (924) point 7, (931) point 4 and (946) point 6): the look word `lampbody`, a trial
+// the word all switches on, its forty-sixth (decision (969), point 3; lookSettings.lights.lampBody). The bar is the approved L1: clear glass with a filament
 // over a moulded socket. Without the word a near micro lamp is a milky pill with a soft white blot, its socket's
 // slots are black bars, and a dark glass is near black. With the word, paint alone: the lit bulb is clear glass
 // with a fine pale edge, a hot filament, the dome's spot and the stem's legs; the socket's slots are a shade of its
@@ -84,16 +84,19 @@ function linesMore(text: string, than: string): string[] {
 }
 
 describe('the lamp has a body of its own behind the word lampbody', () => {
-  // The pin was forty-four; stipple is the forty-fifth (decision (961), point 3).
-  it('is a trial word, off, outside the word all, which keeps its forty-five', () => {
+  // The pin was: off and outside the word all, which kept its forty-five. By decision (969), point 3 the word all
+  // switches it on, its forty-sixth; a page is asked without it by a minus before it.
+  it('is a trial word that the word all switches on, the forty-sixth (decision (969), point 3), left out by its own minus', () => {
     expect(LOOK_TRIALS).toContain('lampbody');
     expect(LOOK_KEPT).not.toContain('lampbody');
-    expect(LOOK_WITH_ALL).not.toContain('lampbody');
-    expect(LOOK_WITH_ALL.length).toBe(45);
+    expect(LOOK_WITH_ALL.indexOf('lampbody')).toBe(45);
+    expect(LOOK_WITH_ALL.length).toBe(46);
     expect(lookOn('lampbody')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('lampbody')).toBe(true);
+    lookFromAddress('?look=all,-lampbody');
     expect(lookOn('lampbody')).toBe(false);
-    lookFromAddress('?look=all,lampbody');
+    lookFromAddress('?look=lampbody');
     expect(lookOn('lampbody')).toBe(true);
   });
 

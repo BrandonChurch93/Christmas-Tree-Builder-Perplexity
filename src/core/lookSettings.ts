@@ -143,8 +143,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * blade whose face is 12 pixels broad or more the two under lines are two fine bands of dots beside a green rib,
  * silver grey, in place of the pale line's dashes. The first view keeps its picture to the last pixel; a near
  * view moves. A page is asked without it by ?look=all,-stipple.
+ * The forty-sixth, by decision (969), point 3: `lampbody`, the lamp's own body as its third drawing
+ * (lookSettings.lights.lampBody): the lamps the pick finds near the lens are clear glass that is seen through, with
+ * a filament, a lit rim and a moulded socket. The lamps of the middle and the far makes are not touched, and Low
+ * draws no near glass lamp. A page is asked without it by ?look=all,-lampbody.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -882,8 +886,8 @@ export const lookSettings = {
      */
     glowLast: { order: 1 },
     /**
-     * THE LAMP'S OWN BODY (the look word `lampbody`, a trial that is OFF and outside the word all: decisions (924),
-     * point 7, and (931), point 4; by approved L1). It touches only the lamps the pick finds near the lens: the
+     * THE LAMP'S OWN BODY (the look word `lampbody`, a trial the word all switches on, its forty-sixth: decisions
+     * (924), point 7, (931), point 4, and (969), point 3; by approved L1). It touches only the lamps the pick finds near the lens: the
      * near glass lamp and its round socket. Without the word a burning glass is a milky pill of its colour with a
      * soft white blot, the socket's slots are black bars, and a dark glass is near black. With it, paint alone:
      * THE LIT BULB is clear glass: `wall` of the colour in the wall, and a fine pale line where the glass turns
