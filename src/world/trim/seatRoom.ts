@@ -48,7 +48,7 @@ function freeOf(plan: RoomPlan): Float64Array {
   // of a bearing and its two neighbours, so the reading between two bearings holds as well.
   const least = new Float64Array(n);
   for (let k = 0; k < n; k += 1) {
-    let low = F.far;
+    let low: number = F.far;
     for (let j = -F.wide; j <= F.wide; j += 1) low = Math.min(low, first[(k + j + n) % n]!);
     least[k] = low;
   }
