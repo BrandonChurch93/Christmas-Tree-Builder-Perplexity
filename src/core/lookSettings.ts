@@ -161,8 +161,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * colour (src/world/lights/microglass.ts): the wash of the word lampwash was the lamp's colour paled by 0.3 toward
  * white, and a red or an orange glass read pale inside; with the word it is the lamp's colour itself. It stands on
  * the word lampwash and is nothing without it. A page is asked without it by ?look=all,-lamphue.
+ * The fifty-first, by decisions (1020), points 2 and 3, and (1041), point 4: `twigbark`, the twig's bark from near
+ * (lookSettings.fraser.twigBark): round specks, dark and light, laid on the wood of a twig 3 pixels broad or more
+ * and within 2 m of the lens, its under side darker and its tint a red brown, by paint alone, with no triangle and
+ * no draw more. A page is asked without it by ?look=all,-twigbark.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2377,8 +2381,8 @@ export const lookSettings = {
      */
     bladeSlim: { breadth: 0.6, broad: [3, 6] as readonly [number, number] },
     /**
-     * THE TWIG'S BARK FROM NEAR (the look word `twigbark`, a trial that is OFF and outside the word all: decision
-     * (1020), points 2 and 3). M1's twig is a rough red brown bark, lit above and shaded under; ours read a smooth
+     * THE TWIG'S BARK FROM NEAR (the look word `twigbark`, a trial that is off by itself and on under the word all, its
+     * fifty-first, by decision (1041), point 4; first: decision (1020), points 2 and 3). M1's twig is a rough red brown bark, lit above and shaded under; ours read a smooth
      * tan stick with dark dashes, because the word finewood's grid lies fixed on the twig and is under a pixel at
      * the nearest view. With the word a twig's skin carries round specks, dark and light, in cells held near
      * `cell` pixels at any distance: the grid on the wood is doubled or halved as the lens nears, each size laid

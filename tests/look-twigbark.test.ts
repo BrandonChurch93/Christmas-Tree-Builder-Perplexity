@@ -36,14 +36,19 @@ function block(name: string): string[] {
 }
 
 describe('the twig\'s bark from near: the word twigbark', () => {
-  it('is a trial word, off, outside the word all; a page asks for it by name', () => {
+  // RESTATED for the on state (decision (1041), point 4). It read: a trial word, off, outside the word all;
+  // off under ?look=all and on by ?look=all,twigbark.
+  it('is a trial word, off by itself and on under the word all, its fifty-first; a word takes it off', () => {
     expect(LOOK_TRIALS).toContain('twigbark');
     expect(LOOK_KEPT).not.toContain('twigbark');
-    expect(LOOK_WITH_ALL).not.toContain('twigbark');
+    expect(LOOK_WITH_ALL[50]).toBe('twigbark');
+    expect(LOOK_WITH_ALL.length).toBe(51);
     expect(lookOn('twigbark')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('twigbark')).toBe(true);
+    lookFromAddress('?look=all,-twigbark');
     expect(lookOn('twigbark')).toBe(false);
-    lookFromAddress('?look=all,twigbark');
+    lookFromAddress('?look=twigbark');
     expect(lookOn('twigbark')).toBe(true);
   });
 
@@ -131,11 +136,12 @@ describe('the twig\'s bark from near: the word twigbark', () => {
 
   it('adds no triangle: the full make, the lighter make and the thin make are the same, byte for byte', () => {
     for (const level of [0, 1, 3] as const) {
+      // RESTATED for the on state: without the word is now ?look=all,-twigbark (it read ?look=all).
       setLook('twigbark', false);
-      lookFromAddress('?look=all');
+      lookFromAddress('?look=all,-twigbark');
       expect(lookOn('twigbark')).toBe(false);
       const a = makeTwig(level, 0, F.modelSeed);
-      lookFromAddress('?look=all,twigbark');
+      lookFromAddress('?look=all');
       expect(lookOn('twigbark')).toBe(true);
       const b = makeTwig(level, 0, F.modelSeed);
       expect(b.triangles, `level ${level}`).toBe(a.triangles);

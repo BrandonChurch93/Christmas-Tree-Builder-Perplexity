@@ -85,8 +85,8 @@ describe('the wood from near stands behind the word finewood', () => {
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
     // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
-    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3).
-    expect(LOOK_WITH_ALL).toHaveLength(50);
+    // The pin was 50; twigbark is the fifty-first (decision (1041), point 4).
+    expect(LOOK_WITH_ALL).toHaveLength(51);
     expect(LOOK_WITH_ALL[26]).toBe('finewood');
     expect(lookAsked(['all'])).toContain('finewood');
     expect(lookAsked(['fraser', 'room', 'lights'])).not.toContain('finewood');

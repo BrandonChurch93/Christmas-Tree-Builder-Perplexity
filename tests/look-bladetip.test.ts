@@ -50,8 +50,8 @@ describe('the blade\'s end: the word bladetip', () => {
     expect(LOOK_TRIALS).toContain('bladetip');
     expect(LOOK_KEPT).not.toContain('bladetip');
     expect(LOOK_WITH_ALL[47]).toBe('bladetip');
-    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3). The blade's end keeps its place, the forty-eighth.
-    expect(LOOK_WITH_ALL.length).toBe(50);
+    // The pin was 50; twigbark is the fifty-first (decision (1041), point 4). The blade's end keeps its place, the forty-eighth.
+    expect(LOOK_WITH_ALL.length).toBe(51);
     expect(lookOn('bladetip')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('bladetip')).toBe(true);
