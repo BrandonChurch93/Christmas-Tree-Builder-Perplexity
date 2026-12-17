@@ -9,7 +9,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
-import { LEVEL_CARD, LEVEL_FULL, LEVEL_MID, LEVEL_THIN, sortTwigs, type ThinStudy } from '../src/world/tree/fraser';
+import { readFileSync } from 'node:fs';
+import { LEVEL_CARD, LEVEL_FULL, LEVEL_MID, LEVEL_THIN, nearStudyOf, restNearOf, sortTwigs, type ThinStudy } from '../src/world/tree/fraser';
 import { TWIG_FLOATS } from '../src/world/tree/grow';
 import { makeTwig } from '../src/world/tree/twig';
 
@@ -61,7 +62,7 @@ describe('the near needle at rest stands behind the word restneedle', () => {
   });
 
   it('holds its numbers, and the two bounds stand side by side: 2,600,000 in motion, 3,200,000 at rest', () => {
-    expect(R).toEqual({ mid: 1050, added: 500, make: { density: 800, widen: 1 }, bound: 3200000 });
+    expect(R).toEqual({ mid: 1050, added: 500, make: { density: 800, widen: 1 }, bound: 3200000, near: { soft: 0.7, wide: 0.87 } });
     expect(F.needlesFar.bound).toBe(2600000);
     expect(config.levels.high.maxTriangles).toBe(2600000);
     expect(R.bound).toBe(3200000);
@@ -155,5 +156,21 @@ describe('the near needle at rest stands behind the word restneedle', () => {
     expect(added).toBeLessThanOrEqual(R.bound - F.needlesFar.bound);
     // The page without the word stands under the bound in motion less its spare; with it, under the bound at rest.
     expect(F.needlesFar.bound - F.needlesFar.spare + added).toBeLessThanOrEqual(R.bound);
+  });
+
+  // THE MEND OF THE GREEN (decision (893), point 4): the lighter make stood a brighter and yellower green than the
+  // thin make beside it, since a thin shoot at rest is painted by the near lamp's rule and the pair and the lighter
+  // one was not. With the word the fir's lighter make takes that paint at rest, with two numbers of its own.
+  it('at rest the lighter make takes the thin make\'s paint, the near lamp\'s rule with two numbers of its own', () => {
+    expect(restNearOf()).toEqual([R.near.soft * R.near.soft, R.near.wide]);
+    expect(restNearOf()).not.toEqual(nearStudyOf(true));
+    const text = readFileSync(new URL('../src/world/tree/fraser.ts', import.meta.url), 'utf8');
+    // Only the crown's lighter make, only with the word, only where the thin make carries the study's body.
+    expect(text).toContain("const rests = level === LEVEL_MID && crown && thinBody !== undefined && lookOn('restneedle');");
+    expect(text).toContain("const pairs = ((level === LEVEL_THIN && bodyFrom !== null) || rests) && lookOn('needlespair') && !lookOn('nearlamp');");
+    expect(text).toContain('...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {})');
+    // The thin make's line stands as it stood; the lighter make's own numbers are set after it, at rest alone.
+    expect(text).toContain('if (b.near) b.near.set(...nearStudyOf(study !== null));');
+    expect(text).toContain('if (b.near && b.rests && study) b.near.set(...restNearOf());');
   });
 });

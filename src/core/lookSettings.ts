@@ -2158,7 +2158,7 @@ export const lookSettings = {
      * shoots made lighter cost no more than the difference of the two bounds, 600,000, by the makes' own
      * triangles (a test reckons it). A move reads none of this: its caps are the caps without the word.
      */
-    restNeedle: { mid: 1050, added: 500, make: { density: 800, widen: 1 } as TwigLevelRule, bound: 3200000 },
+    restNeedle: { mid: 1050, added: 500, make: { density: 800, widen: 1 } as TwigLevelRule, bound: 3200000, near: { soft: 0.7, wide: 0.87 } },
     /**
      * The near fill (the look word `nearfill`, kept under the word all by decision (861)): a fill at the lens. A
      * lens that comes within a metre of a dark thing opens, or brings a fill; a near black frame shows none of

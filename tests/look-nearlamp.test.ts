@@ -107,7 +107,13 @@ describe('the look word nearlamp', () => {
     expect([...new Set(text.match(/uNear[A-Z]\w*/g)!)].sort()).toEqual(['uNearEase', 'uNearStudy']);
     expect(text).toContain('#ifdef NEAR_EASE\nuniform float uNearEase;');
     expect(text).toContain('#ifdef NEARLAMP_STUDY\nuniform vec2 uNearStudy;');
-    expect(text).toContain("const near = bodyFrom !== null && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;");
+    // A PIN CHANGED, old and new (decision (893), point 4, the mend of the word restneedle: the fir's lighter make
+    // takes the thin make's paint at rest, so it is given the study's two numbers too):
+    //   old: const near = bodyFrom !== null && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;
+    //   new: const near = (bodyFrom !== null || rests) && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;
+    // `rests` is false without the word restneedle, which is off and outside the word all: the line then says what it said.
+    expect(text).toContain("const rests = level === LEVEL_MID && crown && thinBody !== undefined && lookOn('restneedle');");
+    expect(text).toContain("const near = (bodyFrom !== null || rests) && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;");
     expect(text).toContain("...(near && nearOn ? { NEARLAMP_STUDY: '' } : {})");
     expect(text).toContain('...(near && nearOn ? { uNearStudy: { value: near } } : {})');
     // Every line of the program that reads it lies behind that word.
