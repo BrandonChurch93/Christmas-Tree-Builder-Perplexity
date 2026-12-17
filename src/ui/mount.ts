@@ -109,6 +109,8 @@ export interface Ui {
   reach(step: LoadStep, ok?: boolean): void;
   /** For review: the preloader is put at this share of the loading at once, from 0 to 100, and held there. */
   progress(percent: number): void;
+  /** The door waits for the fir's finest needles (src/app/rest.ts, doorHolds): its own line stands under the number while `on`. */
+  waiting(on: boolean): void;
   /**
    * Loading is over: once the preloader has travelled to its mark and stood there for `rest` milliseconds, it fades
    * and the interface opens.
@@ -1653,6 +1655,9 @@ export function mountUi(host: UiHost): Ui {
     },
     progress(p) {
       run.hold(p);
+    },
+    waiting(on) {
+      run.line(on ? copy.loader.finest : null);
     },
     open(rest = 0) {
       if (!loading || opening) return;
