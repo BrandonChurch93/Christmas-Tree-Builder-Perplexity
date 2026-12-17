@@ -233,8 +233,15 @@ export function agedBrassOn(): boolean {
  * Drawing 2 (the last): the colour. The first, (0.32, 0.176, 0.09), M1's own ratio as a mirror colour, stood copper
  * in the studio, whose soft light is warm: the ring's median (90,56,31) where M1's is (114,86,61). The colour is
  * taken so that the ring in the studio's light, not the metal by itself, stands at M1's.
+ * Drawing 3 (the third and last, decision (967) of Dec 17): the metal's answer to light. Drawings 1 and 2 were each
+ * one flat tone. The body is the colour between, (0.45, 0.32, 0.22). sides: the share of the wire's soft light that is
+ * the room along the mirrored ray at a broad blur (`blur` halvings sharper than the broadest), as the hook's glint:
+ * a bright side toward the lamp, a dark one turned from it; dies: the turns of the wire in a pixel between which
+ * that dies out (whole at some five pixels of wire, gone at some three), so the far wire is as it was. With it the
+ * soft share falls 0.6 -> 0.3, the mirror 0.5 -> 0.45 of the wire's roughness, the inner side keeps 0.5 -> 0.35,
+ * and the soft light is given at 1 -> 1.1.
  */
-export const agedBrass = { colour: [0.5, 0.38, 0.27] as Rgb, rough: 0.5, soft: 0.6, softKeeps: 1, hollow: 0.5 } as const;
+export const agedBrass = { colour: [0.45, 0.32, 0.22] as Rgb, rough: 0.45, soft: 0.3, softKeeps: 1.1, hollow: 0.35, sides: 0.7, blur: 2, dies: [0.8, 1.2] as const } as const;
 
 /** The rounder ring (above): the steps round the ring and the sides of its wire on the nearest make; the second drawing's wire, in radii of the cap. */
 export const ringRound = { loop: [40, 8] as const, wire: 0.035 } as const;

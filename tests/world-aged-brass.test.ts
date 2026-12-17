@@ -44,12 +44,15 @@ describe('the ring\'s aged brass stands behind the word agedbrass', () => {
     setAgedBrassLook(true);
     const on = ballFragment();
     expect(on).not.toBe(off);
-    for (const name of ['uniform vec4 uAgedBrass;', 'uniform vec3 uAgedSoft;', 'uniform vec3 uAgedRing;']) expect(on.split(name).length).toBe(2);
+    for (const name of ['uniform vec4 uAgedBrass;', 'uniform vec3 uAgedSoft;', 'uniform vec3 uAgedRing;', 'uniform vec4 uAgedSides;']) expect(on.split(name).length).toBe(2);
     // The crown's wire alone: not the sheet, not the steel, not the plain cup's loop.
     expect(on).toContain('if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal = uAgedBrass.rgb;');
     expect(on.split(LOOP).length).toBe(2);
     expect(on).toContain('share = max(uAgedSoft.x, thin);');
     expect(on).toContain('float hollow = mix(uAgedSoft.z, 1.0, smoothstep(uAgedRing.y - uAgedRing.z, uAgedRing.y + uAgedRing.z, fromMiddle));');
+    // Drawing 3: the mirrored ray at a broad blur in the soft light, dying out as the wire thins.
+    expect(on).toContain('uAgedSides.x * (1.0 - smoothstep(uAgedSides.z, uAgedSides.w, turns))');
+    expect(on).toContain('max(uLods - 1.0 - uAgedSides.y, 0.0)');
     // A thin wire has no mirror part and keeps the roughness it had: no single pixel takes a narrow mirror.
     expect(on).toContain('rough * mix(uAgedBrass.a, 1.0, thin) * uLods');
     // Taking the three places out gives the head's text back, to the byte.
@@ -58,21 +61,24 @@ describe('the ring\'s aged brass stands behind the word agedbrass', () => {
     const colour = lines.findIndex((l) => l.includes('// The word agedbrass: the crown\'s wire is an aged brown brass'));
     const light = lines.findIndex((l) => l.includes('// The word agedbrass, the crown\'s wire: a share of its light'));
     const end = lines.findIndex((l, k) => k > light && l === '      }');
-    expect([first > 0, colour > first, light > colour, end - light]).toEqual([true, true, true, 7]);
-    const gone = new Set<number>([first, first + 1, first + 2, colour, colour + 1]);
+    expect([first > 0, colour > first, light > colour, end - light]).toEqual([true, true, true, 10]);
+    const gone = new Set<number>([first, first + 1, first + 2, first + 3, colour, colour + 1]);
     for (let k = light; k <= end; k += 1) gone.add(k);
     expect(lines.filter((_, k) => !gone.has(k)).join('\n')).toBe(off);
-    expect(gone.size).toBe(13);
+    expect(gone.size).toBe(17);
   });
 
   it('hands in the colour, the shares and the ring\'s place as the nearest make builds it', () => {
     setAgedBrassLook(true);
     const u = agedBrassUniforms() as Record<string, { value: { toArray(): number[] } }>;
-    expect(Object.keys(u).sort()).toEqual(['uAgedBrass', 'uAgedRing', 'uAgedSoft']);
+    expect(Object.keys(u).sort()).toEqual(['uAgedBrass', 'uAgedRing', 'uAgedSides', 'uAgedSoft']);
     expect(u.uAgedBrass!.value.toArray()).toEqual([...agedBrass.colour, agedBrass.rough]);
     expect(u.uAgedSoft!.value.toArray()).toEqual([agedBrass.soft, agedBrass.softKeeps, agedBrass.hollow]);
-    // Drawing 2: a brown brass, redder than the tiles' brass and darker than the plain cup's.
-    expect([...agedBrass.colour]).toEqual([0.5, 0.38, 0.27]);
+    expect(u.uAgedSides!.value.toArray()).toEqual([agedBrass.sides, agedBrass.blur, ...agedBrass.dies]);
+    // Drawing 3: the colour between, a brown brass, redder than the tiles' brass and darker than the plain cup's; its
+    // side light dies later than the hook's glint (the ring's wire is the stouter) and is gone before a wire of two pixels.
+    expect([...agedBrass.colour]).toEqual([0.45, 0.32, 0.22]);
+    expect([agedBrass.rough, agedBrass.soft, agedBrass.softKeeps, agedBrass.hollow, agedBrass.sides, agedBrass.blur, ...agedBrass.dies]).toEqual([0.45, 0.3, 1.1, 0.35, 0.7, 2, 0.8, 1.2]);
     expect(agedBrass.colour[1] / agedBrass.colour[0]).toBeLessThan(ornamentSettings.brass.colour[1] / ornamentSettings.brass.colour[0]);
     expect(agedBrass.colour[0]).toBeLessThan(ornamentSettings.brass.cup.colour[0]);
     // The ring of the thicker wire, on without being named: its middle a wire's growth farther out.

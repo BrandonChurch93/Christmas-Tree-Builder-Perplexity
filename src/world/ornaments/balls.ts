@@ -411,6 +411,7 @@ export function agedBrassUniforms(): Record<string, { value: THREE.Vector4 | THR
     uAgedBrass: { value: new THREE.Vector4(agedBrass.colour[0], agedBrass.colour[1], agedBrass.colour[2], agedBrass.rough) },
     uAgedSoft: { value: new THREE.Vector3(agedBrass.soft, agedBrass.softKeeps, agedBrass.hollow) },
     uAgedRing: { value: new THREE.Vector3(ring[0], ring[1], ring[2]) },
+    uAgedSides: { value: new THREE.Vector4(agedBrass.sides, agedBrass.blur, agedBrass.dies[0], agedBrass.dies[1]) },
   };
 }
 
@@ -893,7 +894,8 @@ uniform vec4 uHookGlint; // the hook's glint (the word hookglint): its share of 
 uniform vec3 uHookLine; // what the steel's mirror keeps of its roughness; the turns between which the broad glint dies out` : ''}${aged ? `
 uniform vec4 uAgedBrass; // the ring's aged brass (the word agedbrass): its colour as a mirror; what its mirror keeps of its roughness where the wire stands wide
 uniform vec3 uAgedSoft;  // the least share of its light that is the room's soft light, what it gives of that, what its inner side keeps of it
-uniform vec3 uAgedRing;  // the crown's ring in cap radii: its middle's height over the ball's top, its radius, its wire's` : ''}
+uniform vec3 uAgedRing;  // the crown's ring in cap radii: its middle's height over the ball's top, its radius, its wire's
+uniform vec4 uAgedSides; // the share of its soft light that is the mirrored ray's; how many halvings sharper than the broadest; the turns between which it dies` : ''}
 uniform vec4 uDull;
 uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
 uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
@@ -1741,7 +1743,10 @@ void main() {
         share = max(uAgedSoft.x, thin);
         float fromMiddle = length(vec2(vField.x, vField.y - uAgedRing.x));
         float hollow = mix(uAgedSoft.z, 1.0, smoothstep(uAgedRing.y - uAgedRing.z, uAgedRing.y + uAgedRing.z, fromMiddle));
-        light = mix(room(vWorld, reflect(-eye, n), rough * mix(uAgedBrass.a, 1.0, thin) * uLods), room(vWorld, n, uLods - 1.0) * uAgedSoft.y * hollow, share);
+        // Drawing 3: a part of its soft light is the room along the mirrored ray at a broad blur, as the hook's glint:
+        // a side toward the lamp and a side turned from it. It dies out as the wire thins; a broad look-up cannot glitter.
+        vec3 softly = mix(room(vWorld, n, uLods - 1.0), room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uAgedSides.y, 0.0)), uAgedSides.x * (1.0 - smoothstep(uAgedSides.z, uAgedSides.w, turns)));
+        light = mix(room(vWorld, reflect(-eye, n), rough * mix(uAgedBrass.a, 1.0, thin) * uLods), softly * uAgedSoft.y * hollow, share);
       }` : ''}
       face *= 1.0 - share;
     }
