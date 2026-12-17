@@ -126,6 +126,11 @@ describe('the plaster\'s tooth as relief', () => {
     const hem = roomSettings.living.curtain.hem as { on: boolean };
     const hemWas = hem.on;
     hem.on = false;
+    // And again when the hearth stone's sheet went on by default (Decision (993) point 3): the stones' program
+    // is made again on entering or leaving High by the sheet's own word (tests/room-hearth-sheet.test.ts).
+    const flags = roomSettings.living.stone.flagSheet as { on: boolean };
+    const flagsWas = flags.on;
+    flags.on = false;
     word.on = false;
     iron.on = false;
     irons.on = false;
@@ -153,6 +158,7 @@ describe('the plaster\'s tooth as relief', () => {
       irons.on = ironsWas;
       thread.on = threadWas;
       hem.on = hemWas;
+      flags.on = flagsWas;
     }
   });
 

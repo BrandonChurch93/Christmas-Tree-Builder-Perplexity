@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { agedBrass, agedBrassOn, ballGleamOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -400,7 +400,7 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn());
 }
 
 /** What the ring's aged brass hands to the glass: nothing without the word agedbrass; its colour, its shares and the ring's place with it. */
@@ -413,6 +413,24 @@ export function agedBrassUniforms(): Record<string, { value: THREE.Vector4 | THR
     uAgedRing: { value: new THREE.Vector3(ring[0], ring[1], ring[2]) },
     uAgedSides: { value: new THREE.Vector4(agedBrass.sides, agedBrass.blur, agedBrass.dies[0], agedBrass.dies[1]) },
   };
+}
+
+/** What the cap as metal hands to the glass: nothing when the word capmetal is taken off. */
+export function capMetalUniforms(): Record<string, { value: THREE.Vector4 | THREE.Vector2 }> {
+  if (!capMetalOn()) return {};
+  return {
+    uCapMetal: { value: new THREE.Vector4(capMetal.soft, capMetal.rough, capMetal.roundSoft, capMetal.roundRough) },
+    uCapRound: { value: new THREE.Vector4(...capMetal.round) },
+    uCapFar: { value: new THREE.Vector2(capMetal.far[0], capMetal.far[1]) },
+  };
+}
+
+/** The crown's slits, its bosses' turn and its grain as they are handed to the glass: the settings', or the cap as metal's under its word. */
+export function capPressing(): { slit: number; turn: number; grain: number; cells: number } {
+  const S = ornamentSettings;
+  return capMetalOn()
+    ? { slit: capMetal.slit, turn: capMetal.turn, grain: capMetal.grain, cells: capMetal.cells }
+    : { slit: S.cap.tabs.slit, turn: S.cap.press.turn, grain: S.cap.press.grain, cells: S.cap.press.grainCells };
 }
 
 /** What the hook's glint hands to the glass: nothing without the word hookglint; its share and its blur with it. */
@@ -818,7 +836,7 @@ void main() {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false): string => /* glsl */ `
 uniform samplerCube tRoom;
 uniform float uOwn;
 uniform mat4 uToBox;
@@ -896,7 +914,10 @@ uniform vec4 uAgedBrass; // the ring's aged brass (the word agedbrass): its colo
 uniform vec3 uAgedSoft;  // the least share of its light that is the room's soft light, what it gives of that, what its inner side keeps of it
 uniform vec3 uAgedRing;  // the crown's ring in cap radii: its middle's height over the ball's top, its radius, its wire's
 uniform vec4 uAgedSides; // the share of its soft light that is the mirrored ray's; how many halvings sharper than the broadest; the turns between which it dies` : ''}
-uniform vec4 uDull;
+${capm ? `uniform vec4 uCapMetal; // the cap as metal (the word capmetal): the sheet's soft share and its roughness; the same two on the round of its top
+uniform vec4 uCapRound; // how far the sheet faces up where the round's smoother metal begins, is full, ends and is gone
+uniform vec2 uCapFar;   // the breadths of a pixel in cap radii between which the round's smoother metal dies out
+` : ''}uniform vec4 uDull;
 uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
 uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
 uniform vec3 uMatte;    // the crown's matte sheet: the sine and the cosine of how far its four side reads lean from the way it faces, and the share of the pool it takes on a ball with its own picture
@@ -1652,7 +1673,18 @@ void main() {
     // The standing cap: the crown's wire is turned toward its own grey (O1's wire is the greyer).
     if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal = mix(metal, vec3(dot(metal, vec3(0.2126, 0.7152, 0.0722))), uCapCure.y);` : ''}${aged ? `
     // The word agedbrass: the crown's wire is an aged brown brass (M1's ring), not the tiles' brass greyed.
-    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal = uAgedBrass.rgb;` : ''}
+    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal = uAgedBrass.rgb;` : ''}${capm ? `
+    // The word capmetal, the crown's sheet: more of its light is a mirror's. The round its top turns over into its
+    // side with is rubbed smooth, as a turned edge of sheet is: there the sheet is nearly all mirror and a narrow
+    // one, so the lamp the round leans to stands in it as a line of light, and no lamp gives no line. No light is
+    // added and none is multiplied: the line is the room's own picture read by the lean. A cap small in the picture
+    // keeps the sheet's one metal, so a round thinner than a pixel does not glitter.
+    if (sheet && !cup) {
+      float up0 = dot(n, normalize(vShape.xyz));
+      float capRound = smoothstep(uCapRound.x, uCapRound.y, up0) * (1.0 - smoothstep(uCapRound.z, uCapRound.w, up0)) * (1.0 - smoothstep(uCapFar.x, uCapFar.y, length(fwidth(vField))));
+      dull.x = mix(uCapMetal.x, uCapMetal.z, capRound);
+      rough = mix(uCapMetal.y, uCapMetal.w, capRound);
+    }` : ''}
     if (sheet) {
       float mark = sin(vField.y * uBrassIs.z + 3.0 * sin(atan(vField.z, vField.x) * 5.0 + vWhat.y));
       n = normalize(n + vec3(0.0, uBrassIs.w * mark, 0.0));
@@ -2035,8 +2067,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uBrass: { value: new THREE.Vector3(...brass.colour) },
     uBrassIs: { value: new THREE.Vector4(brass.capRough, brass.wireRough, S.brass.marks, S.brass.marksTurn) },
     uTabs: { value: new THREE.Vector4(S.cap.tabs.count, -S.cap.under, slitTop(), S.cap.tabs.tip) },
-    uTabsIs: { value: new THREE.Vector4(S.cap.tabs.slit, S.cap.tabs.point, S.cap.tabs.facet, S.cap.tabs.dark) },
-    uPress: { value: new THREE.Vector4(S.cap.press.turn, S.cap.press.hollow, S.cap.press.grain, S.cap.press.grainCells) },
+    uTabsIs: { value: new THREE.Vector4(capPressing().slit, S.cap.tabs.point, S.cap.tabs.facet, S.cap.tabs.dark) },
+    uPress: { value: new THREE.Vector4(capPressing().turn, S.cap.press.hollow, capPressing().grain, capPressing().cells) },
     uLoopKeeps: { value: brass.wire },
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
     uCup: { value: new THREE.Vector3(...brass.cup.colour) },
@@ -2045,6 +2077,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     ...capCureUniforms(),
     ...hookGlintUniforms(),
     ...agedBrassUniforms(),
+    ...capMetalUniforms(),
     uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
     uScratchIs: { value: new THREE.Vector4(S.cap.cup.foot - S.cap.cup.under, S.cap.cup.tall - S.cap.cup.turn, brass.cup.reach[0], brass.cup.reach[1]) },
     uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },
@@ -2066,7 +2099,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);

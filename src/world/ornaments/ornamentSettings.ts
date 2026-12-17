@@ -243,6 +243,56 @@ export function agedBrassOn(): boolean {
  */
 export const agedBrass = { colour: [0.45, 0.32, 0.22] as Rgb, rough: 0.45, soft: 0.3, softKeeps: 1.1, hollow: 0.35, sides: 0.7, blur: 2, dies: [0.8, 1.2] as const } as const;
 
+// THE CAP AS METAL (decisions (978), points 4 to 6, and (985), point 5, of Dec 17): a trial behind the look word
+// `capmetal`, outside the word all (off until decision (1000); see the foot of this note). In the app's nearest view at a 4K frame's pixels the crown's sheet read as
+// brown clay: an even matte tone, pale boss blobs with no shaded side, black broad bars, a faint line on its rim, no
+// grain. Its outline is sharp there, so no line of its shape is touched. Under the word half the sheet's light is a
+// mirror's; the round its top turns over into its side with is rubbed smooth, so the lamp it leans to stands in it
+// as a line of light; the bosses turn the sheet further, so each has a side toward the lamps and a side from them;
+// the slits are narrower and the grain's cells wider, so they stand in the picture. THE LINE AND THE SIDES ARE THE
+// LEAN OF THE SHEET UNDER THE ROOM'S OWN LIGHT, NO PAINT: no light is added or multiplied, so with the lamps out the
+// line goes out and under a strand of one colour it takes that colour. A test or a tool sets it by setCapMetalLook;
+// null hands the choice back to the page's search. Read when the glass's drawing is made.
+// ON WITHOUT BEING NAMED since decision (1000), point 4, of Dec 17, with its fourth drawing's values: the search the
+// page reads its look from takes it off by -capmetal, as -roundring and -hookglint do; it stands outside the word
+// all. Taken off, the glass's text and what is handed to it are the head's of before it to the byte
+// (tests/world-cap-metal.test.ts).
+let capMetalAsked: boolean | null = null;
+
+/** Switches the cap's metal on or off by hand; null hands the choice back to the page's search. */
+export function setCapMetalLook(on: boolean | null): void {
+  capMetalAsked = on;
+}
+
+/** Whether an address leaves the cap's metal on: every address but one whose look word holds -capmetal. */
+export function capMetalFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-capmetal');
+}
+
+/** True while the crown's sheet is drawn as metal. */
+export function capMetalOn(): boolean {
+  if (capMetalAsked !== null) return capMetalAsked;
+  return capMetalFromAddress(lookSearch());
+}
+
+/**
+ * The cap as metal, the word capmetal; the crown's sheet alone. soft: the share of its light that is the room's soft
+ * light (0.85 without the word). rough: its mirror's roughness (0.8 without). roundSoft, roundRough: the same two on
+ * the round of its top, rubbed smooth. round: how far the sheet there faces up, from where the smoother metal
+ * begins, is full, ends and is gone. far: it dies out between these breadths of a pixel in cap radii, so a small cap
+ * does not glitter. turn: how far a boss turns the sheet (0.2 without). slit: a slit's half width in cap radii (0.03
+ * without): the dark bar is 2.8 per cent of the radius. grain, cells: how far the pebble grain turns the sheet and
+ * its cells to the radius (0.22 and 40 without). Drawing 1 held 0.3 and 24: the cells stood 4.4 pixels broad in the
+ * app's nearest view at a 4K frame's pixels and read as a checker of squares; drawing 2 holds 0.2 and 30.
+ * Drawings 1 and 2 held soft 0.5, rough 0.5, roundSoft 0.1, roundRough 0.25: the cap's brightest hundredth over its
+ * median came to 1.60 (2.51 asked); drawing 3 gives the soft light a smaller share and rubs the round smoother.
+ * Drawing 3 held soft 0.35, rough 0.42, grain 0.2: at film frame 599 of 2040 (1198 of 4080) the grain read as
+ * hard-edged blotches, its turn swinging the smoother sheet between that room's bright and dark; drawing 4 holds
+ * soft 0.45, rough 0.55 and grain 0.06, the round as in drawing 3.
+ */
+export const capMetal = { soft: 0.45, rough: 0.55, roundSoft: 0.05, roundRough: 0.16, round: [0.1, 0.3, 0.85, 0.97] as const, far: [0.04, 0.12] as const, turn: 0.4, slit: 0.014, grain: 0.06, cells: 30 } as const;
+
 /** The rounder ring (above): the steps round the ring and the sides of its wire on the nearest make; the second drawing's wire, in radii of the cap. */
 export const ringRound = { loop: [40, 8] as const, wire: 0.035 } as const;
 
