@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../src/ui/copy';
 import {
-  BULB_MS, LOAD_MARKS, LOAD_STEPS, createLoaderRun, litBulbs, loaderStage, nextStop, reachedMark, shownPercent,
+  BULB_MS, LOAD_MARKS, LOAD_STEPS, ROOM_LOADING, createLoaderRun, goalOf, litBulbs, loaderStage, nextStop, reachedMark,
+  roomCount, shownPercent,
   type LoadStep, type LoaderClock,
 } from '../src/ui/loader';
 
@@ -302,5 +303,142 @@ describe('the page and its preloader', () => {
     expect(mount).toContain('run.settled(');
     expect(mount).toContain("if (run.failed() === 'light') say(copy.loader.lightFailed);");
     expect(mount).not.toContain('showProgress(');
+  });
+});
+
+// Decision (819): the room tells of its loads by an event; between the mark before the room's light and that light's
+// mark the value goes by the files done of the whole. A count, never a clock; with no event all is as it was.
+describe("the room's count inside the longest step", () => {
+  it('reads only whole, true numbers from the event', () => {
+    expect(ROOM_LOADING).toBe('ctb:room-loading');
+    expect(roomCount({ done: 0, of: 7 })).toEqual({ done: 0, of: 7 });
+    expect(roomCount({ done: 7, of: 7, bytesDone: 10, bytesOf: 10 })).toEqual({ done: 7, of: 7 });
+    for (const bad of [null, undefined, 3, 'x', {}, { done: 1 }, { of: 7 }, { done: 1.5, of: 7 }, { done: 8, of: 7 }, { done: -1, of: 7 }, { done: 0, of: 0 }, { done: '1', of: 7 }]) {
+      expect(roomCount(bad)).toBeNull();
+    }
+  });
+  it('goes from the mark reached toward the next by the share of the next step alone', () => {
+    const upTo = (n: number): Set<LoadStep> => new Set(ORDER.slice(0, n));
+    const told = new Map<LoadStep, number>([['light', 3 / 7]]);
+    expect(goalOf(upTo(3), new Map())).toBe(74);
+    expect(goalOf(upTo(3), told)).toBeCloseTo(74 + (17 * 3) / 7, 9);
+    // A whole count stands one under the next mark: the mark is the step's own to give.
+    expect(goalOf(upTo(3), new Map<LoadStep, number>([['light', 1]]))).toBe(91);
+    // The step before is not done: the light's share waits, the value stands on the mark reached.
+    expect(goalOf(upTo(2), told)).toBe(48);
+    expect(goalOf(upTo(4), told)).toBe(92);
+    expect(goalOf(upTo(5), told)).toBe(100);
+  });
+});
+
+/** A stand-in for the room: it sends the event on a line of its own, and the page's own lines hear it (src/main.ts). */
+function roomSender(run: { share(step: LoadStep, done: number, of: number): void }) {
+  const line = new EventTarget();
+  line.addEventListener(ROOM_LOADING, (told) => {
+    const count = roomCount((told as Event & { detail?: unknown }).detail);
+    if (count) run.share('light', count.done, count.of);
+  });
+  return (detail: unknown): void => {
+    line.dispatchEvent(Object.assign(new Event(ROOM_LOADING), { detail }));
+  };
+}
+
+describe('the preloader with a room that tells its count', () => {
+  const upTo74 = (calm = false) => {
+    const hand = handClock();
+    const page = nodes(31);
+    const run = createLoaderRun(hand.clock, () => calm);
+    run.bind(page.root);
+    for (const step of ['script', 'built', 'faces'] as const) run.reach(step);
+    while (hand.tick());
+    return { hand, page, run, send: roomSender(run) };
+  };
+  it('turns one long stand at 74 into seven short ones, each a true count, waits on no clock between, and stands one under the mark at the whole count', () => {
+    const { hand, page, run, send } = upTo74();
+    expect(page.drawn().number).toBe(74);
+    send({ done: 0, of: 7 });
+    expect(hand.row.length).toBe(0);
+    expect(run.value()).toBe(74);
+    const seen: number[] = [];
+    for (let done = 1; done <= 7; done++) {
+      send({ done, of: 7 });
+      while (hand.tick());
+      expect(run.value()).toBeCloseTo(74 + (17 * done) / 7, 9);
+      expect(run.goal()).toBe(run.value());
+      // Nothing waits once the count is shown: the value moves again only at the next event.
+      expect(hand.row.length).toBe(0);
+      // The line stays with the step that runs, at the whole count too.
+      expect(page.drawn().line).toBe(loaderStage(74));
+      seen.push(page.drawn().number);
+    }
+    expect(seen).toEqual([76, 78, 81, 83, 86, 88, 91]);
+    // The files are in, yet the light has not come: the value waits one under the mark, on the line of its step.
+    expect(run.mark()).toBe(74);
+    expect(run.value()).toBe(91);
+    run.reach('light');
+    while (hand.tick());
+    expect(run.mark()).toBe(92);
+    expect(run.value()).toBe(92);
+    expect(page.drawn().line).toBe(loaderStage(92));
+    expect(page.drawn().line).not.toBe(loaderStage(74));
+  });
+  it('stands exactly on its marks where no event comes', () => {
+    const { hand, run } = upTo74();
+    expect(run.goal()).toBe(run.mark());
+    expect(run.value()).toBe(74);
+    expect(hand.row.length).toBe(0);
+    run.reach('light');
+    while (hand.tick());
+    expect(run.value()).toBe(92);
+  });
+  it('shows a count told early only once the step before is done, and never goes back', () => {
+    const hand = handClock();
+    const page = nodes(31);
+    const run = createLoaderRun(hand.clock, () => false);
+    run.bind(page.root);
+    const send = roomSender(run);
+    run.reach('script');
+    run.reach('built');
+    send({ done: 4, of: 7 });
+    while (hand.tick());
+    expect(page.drawn().number).toBe(48);
+    run.reach('faces');
+    while (hand.tick());
+    expect(page.drawn().number).toBe(83);
+    for (const less of [{ done: 3, of: 7 }, { done: 1.5, of: 7 }, { done: 9, of: 7 }, { done: 5, of: 0 }, null]) send(less);
+    expect(hand.row.length).toBe(0);
+    expect(page.drawn().number).toBe(83);
+  });
+  it('stays where it stood when the light fails, and gives no 100 after', () => {
+    const { hand, page, run, send } = upTo74();
+    send({ done: 4, of: 7 });
+    while (hand.tick());
+    run.fail('light');
+    send({ done: 7, of: 7 });
+    run.reach('frames');
+    while (hand.tick());
+    expect(run.goal()).toBe(74);
+    expect(page.drawn().number).toBe(83);
+    expect(page.drawn().star).toBe(false);
+    expect(run.failed()).toBe('light');
+  });
+  it('jumps with reduced motion and stays where it is held for review', () => {
+    const calm = upTo74(true);
+    calm.send({ done: 2, of: 4 });
+    expect(calm.hand.row.length).toBe(0);
+    expect(calm.run.value()).toBe(82.5);
+    const held = upTo74();
+    held.run.hold(40);
+    held.send({ done: 3, of: 4 });
+    expect(held.hand.row.length).toBe(0);
+    expect(held.run.value()).toBe(40);
+  });
+  it('is heard by the page from before the scene is built, and by a count alone', () => {
+    const main = readFileSync('src/main.ts', 'utf8');
+    const hears = main.indexOf('window.addEventListener(ROOM_LOADING');
+    expect(hears).toBeGreaterThan(0);
+    expect(hears).toBeLessThan(main.indexOf('let config: Config;'));
+    expect(main).toContain("standing.share('light', count.done, count.of)");
+    expect(main.match(/\.share\(/g)?.length).toBe(1);
   });
 });

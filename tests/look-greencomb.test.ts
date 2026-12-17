@@ -65,7 +65,13 @@ describe("a room's greens combed stand behind the word greencomb", () => {
   it('is a trial word that is off by itself, and the twenty-eighth under the word all (decision (682), point 3)', () => {
     expect(LOOK_TRIALS).toContain('greencomb');
     expect(LOOK_KEPT).not.toContain('greencomb');
-    expect(LOOK_WITH_ALL).toHaveLength(34);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
+    // The pin was 41; toplay is the forty-second (decision (931), point 1).
+    // The pin was 42; glowlast is the forty-third (decision (940), point 3).
+    // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
+    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(50);
     expect(LOOK_WITH_ALL[27]).toBe('greencomb');
     expect(lookOn('greencomb')).toBe(false);
     expect(greensCombed()).toBe(false);

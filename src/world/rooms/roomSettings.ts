@@ -119,6 +119,15 @@ export const roomSettings = {
         lamps: [1.93231, 1.45658, 0.96685] as Rgb,
         window: [0.10334, 0.09992, 0.09656] as Rgb,
       },
+      /** The same for the second set of sheets (livingLightNear.ts, bake b24), read when the window is drawn nearer
+       * the tree: the same wall, the same sum. The window's layer is 0.72 of the first set's, since the broad drape
+       * covers more of the glass; the others are within a part in 200 of it. */
+      levelNear: {
+        fire: [0.02033, 0.0188, 0.01726] as Rgb,
+        tree: [0.07948, 0.07618, 0.07] as Rgb,
+        lamps: [1.93866, 1.46079, 0.96918] as Rgb,
+        window: [0.07389, 0.07154, 0.06915] as Rgb,
+      },
     },
     /** The wall that closes the room behind every lens, seen only in the tree's mirror balls: a cased doorway with
      * a closed door, a skirting board, two framed pictures and a window of the room's own window's make, all one
@@ -397,6 +406,16 @@ export const roomSettings = {
        * kept, holds each stone's red over green at 0.69 of its way from the eight's middle. */
       family: {
         draw: 0,
+        /** How far a long stone over the fire's opening is drawn from its own draw toward the hue of the family's
+         * middle (the mean of the eight tones), keeping its own light: 0 its own draw, 1 the middle's hue. The two
+         * long stones are 0.121 and 0.095 square metres where a stone of the breast is 0.029 at the mean, so one
+         * draw weighs there as three to four. The left one drew the family's greyest tone (the eighth: red over
+         * green 1.15, green over blue 1.25, where the middle has 1.31 and 1.55) and the head read as a slab of
+         * another stone. MEASURED at the hero lens, lit, the head's box, red over green and green over blue: 1.83
+         * and 1.62 before, 2.13 and 1.88 with this alone, beside our own breast over the mantel at 2.04 and 1.91
+         * (the approved's head 2.14 and 2.60). Its level did not move. The stones' length is the layout's and
+         * stays for the new bake. */
+        head: 1,
         hue: [0.234, 0.157, 0.093] as Rgb,
         tones: [
           [0.238, 0.184, 0.116], [0.247, 0.206, 0.149], [0.187, 0.15, 0.104], [0.166, 0.131, 0.095],
@@ -504,6 +523,25 @@ export const roomSettings = {
       map: {
         files: 1024 as 0 | 1024 | 512, across: 1.5, mean: [0.2788, 0.2105, 0.1353] as Rgb, light: 0.65, hue: 1, relief: 1,
         shine: 4, rough: 0.5166,
+      },
+      /** The hearth stone's sheet (Decision (983) point 3), on by its word at High (Decision (993) point 3): a measured cleft rock
+       * face in one file (assets-src/rooms/RECIPE.md; public/assets/rooms/living-flag-form-1024.webp), its normal
+       * and its tone, laid on the hearth stone's flags, its front's stones and its mortar in place of the rule's
+       * own tone, cleft marks and bump. A stone keeps its own colour. It is read at High only; with the word off
+       * no file is asked for and nothing is drawn differently. files: the size of the file read (0 reads none).
+       * across: how many metres one repeat covers (the collection gives it as 2). near: the metres one repeat
+       * covers in the second, finer read, which gives a near lens the grain. tone: how much of the sheet's light
+       * and dark a stone takes (1 all of it). nearTone: how much of the finer read's. relief: how strongly the
+       * sheet's normal turns the stone's (1 as measured). nearRelief: how strongly the finer read's does.
+       * top: the flags' upward faces under the sheet, on by its word (Decision (1004) point 3): the approved top
+       * is even sandy flags with thin dark crevices, and under the sheet's broad read it stood as a coarse light
+       * and dark mottle. tone: the share of the broad read's light and dark the top takes (the front, the rim and
+       * the mortar keep theirs). With the word off nothing is drawn differently. No file, no triangle and no
+       * draw call more. The cleft marks (flag.cleft) are not drawn under the sheet: in a fourth trial, at 0.7 of
+       * their cells on the sheet's rough face, they read as flat dark stains from near. */
+      flagSheet: {
+        on: true as boolean, files: 1024 as 0 | 1024, across: 2, near: 0.25, tone: 1, nearTone: 1, relief: 1, nearRelief: 1,
+        top: { on: true as boolean, tone: 0.35 },
       },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
@@ -635,6 +673,45 @@ export const roomSettings = {
        * float. At 0.25 the edge read as one straight cut from the near foot toward the rug. */
       shade: 0.6,
     },
+    /** windowNearer: the whole window drawn nearer the tree along its wall, behind a word that is off: opening,
+     * frame, sashes, bars, panes with their snow, the sill, the rod and both drapes. by: how far, metres. wideLeft,
+     * overLeft: the drape between the tree and the window then hangs so far past the window's side and so far over
+     * the glass (it covers the frame's upright, as the approved room's does). overRight: the drape past the window
+     * then comes so far over the glass (the broader drape, curtain.broad, with this in place of its own over).
+     * Why: at the hero lens, 1600 wide, the approved room's glass runs x 1218 to 1427 with the left drape on 1098 to
+     * 1213 and the right from 1427 to the frame's edge; ours had the glass from 1267, 49 dots to the right. The
+     * numbers are read off the panes' bars at that lens. The plan itself keeps the window of the rule. On since
+     * Decision (813), taken on sheet 675: the room reads the second set of baked light, made of the room as drawn
+     * with this word on (bake b24, livingLightNear.ts). Set off, the room is the rule's again over the first set. */
+    windowNearer: { on: true as boolean, by: 0.21, wideLeft: 0.363, overLeft: 0.111, overRight: 0.225 },
+    /** The wall under the window (Decision (813) point 6), with no new bake. A NAMED DEPARTURE from the bake, on the
+     * plaster under the sill's board only, between the window's two sides.
+     * dark, reach: the shade the sill's board throws on the plaster right under it: so much of the wall's whole
+     * light is taken at the board's underside, and so far under it, metres, the wall stands whole again.
+     * treeKeeps: the share of the tree's baked light the plaster under the sill keeps, down to the floor. The
+     * sheet holds the tree's light there as on a bare wall beside the tree; the approved wall under its window is
+     * lower and paler, most of all with the lamps out, where the tree is nearly all the light the wall has. One
+     * number, solved once on the lamps out read of the box under the sill at the hero lens against S1-out
+     * (0.182), not set by eye; the lit read is told as it lands. feather: over so far past each side of the
+     * sill's board, metres, both fade out; the drapes hang over those ends.
+     * MEASURED at the hero lens, the box under the sill, linear: lamps out 0.182 on the approved 0.182 (0.276
+     * before), lit 0.223 on 0.222 (0.259 before). The first drawing at 0.66 read 0.167 with the lamps out; the
+     * straight line between the two gave 0.71. NOT reached: the wall there stays warmer in hue than the
+     * approved's, and the approved's second, deeper board under the sill is not built.
+     * Both are constants of the walls' text (UNDER_SILL, UNDER_SHADE), no uniform. */
+    underSill: { dark: 0.45, reach: 0.1, treeKeeps: 0.71, feather: 0.1 },
+    /** The skirting board along the window's wall at the floor, as the approved room has it: one plain board in the
+     * window frame's dark paint, so high and so far proud of the wall, metres. It runs from the bookcase's front
+     * to the room's open front and stands behind the drapes. It is not in the bake. */
+    skirting: { high: 0.15, proud: 0.02 },
+    /** strandFollow: how far the room's share of the tree's light takes the lit strand's colour, behind a word that
+     * is off (Decision (788), point 3: the film's light show on the fir, lamps out). follow: the power in place of
+     * layers.tree.follow (0.3) while the word is on. Why 0.5: the least round power at which the plain wall beside
+     * the tree reads bluer than grey under the Frost strand (blue over red above 1); at 0.3 the wall kept red over
+     * blue at 1.31 under that strand, so a blue strand laid no blue. The caps stay as they were: no channel above
+     * the strand's own strongest, and no strand lights the room more than warm white does. The level by the frame
+     * (a fade, a twinkle, a chase) is not here: the room takes the strength it is handed, and the scene hands it. */
+    strandFollow: { on: false as boolean, follow: 0.5 },
     /** A drape: how far it hangs past the window's side (wideLeft for the one between the tree and the window), and
      * how far it comes over the glass. */
     /** proud: from and to how far it stands off the wall; it stays under 0.043 m so the gifts keep their reach. */
@@ -701,7 +778,48 @@ export const roomSettings = {
      * reads 0.033 (approved 0.046, without thread 0.020; the band was 0.034 to 0.058). Why off: with the lens
      * moved a quarter pixel a frame the marks slide with the cloth at 4 samples and come and go in place at 1
      * sample, which is what the live page draws while a view moves (pipeline/rooms/drape-light.md). */
+    /** threadNear (Decisions (951) point 7, (964) point 3, (966) point 3 and (968) point 4), on by its word: the linen's thread for a
+     * near lens only. on: the switch. mark: a thread is so broad, and its thick places so long across the cloth
+     * and so long down it, metres. The thread is even, a crown and a gap that repeat: at the nearest frame 1.4 mm
+     * stands about 3 pixels of a 4K window, where the approved's thread repeats every 2.8 to 3.6 pixels at its
+     * own size. strength: how far a thread goes either way, of the cloth's own tone; it hangs on no light.
+     * slub: how far one thread's weight rises and falls along its length, of that weight; an unevenness of
+     * the thread and no tone of its own. wander: a thread does not lie ruled: its place moves by so much of a
+     * thread either way, alike over so many threads beside it, along its length over so far across the cloth
+     * and so far down it (metres; the old thread's two lengths); so threads stand a little closer here and
+     * wider there, at most 55 parts in 100, and lean a little. tone: each thread's own tone, so much of the
+     * thread's weight either way, changing along it at the slub's lengths; it lies on the crown and is nothing
+     * in the gap. down: the weight of the threads down the cloth against those across (0.8: the nearest frame looks up the
+     * cloth, where the threads across fade first; so weighed, down stands over across there as in the approved). Wander and tone are by
+     * the cloth's place alone, nothing by the screen or by time. The fade: a thread is whole where it stands 3 pixels broad on the
+     * screen and gone where it stands 2 pixels or less, so no lens far off can shimmer: at the hero lens 1600
+     * across a pixel covers about 4 mm of the cloth and at a 4K first view 1.0 mm or more, and the thread is
+     * gone at both; at the nearest frame a pixel covers about 0.45 mm. Drawn at High only; a constant of the
+     * text and no uniform. The old thread (thread, above) is not touched and stays off. */
+    /** hem (Decisions (966) point 7, (968) point 6 and (972) point 5), on by its word: the drapes' foot is sewn and no bare
+     * cut. on: the switch. high: the hem's top stands so far over the drape's foot, metres (the approved room: 32
+     * pixels of a drape 1157 tall, by our drape 0.068 m). ridge: where the cloth turned up behind ends the face
+     * swells over it and takes a little more light: a line that rises over so far above the hem's top and falls
+     * away over so far under it, metres. strength: how far the line goes over the cloth's own tone. stitch: one
+     * row of stitches under the hem's top, seen near only: a stitch so long with as long a gap, the row so far
+     * under the top, so tall, and each a dint so deep, of the cloth's tone. All of it by the cloth's own height
+     * and its place along the wall, nothing by the screen or by time. Where the line is narrower than a step
+     * and a half of the screen it is drawn so broad and as much weaker, so it adds the same light at every
+     * lens and does not flicker; a stitch is whole where it stands 3 steps of the screen long and gone at 2 or
+     * less. Drawn at High only; constants of the text and no uniform. */
     /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
+    /** iron (Decisions (933) point 6, (938) points 6 to 8 and (948) points 4 to 6), on by its word: at the nearest view by
+     * the star the rod and its ends were one black shape, since they wore the room's paint, whose shine is a
+     * seventh of an iron's, and each end was a box. on: the rod, its ends and its clips are iron. gleam, power:
+     * how strong the room's lights gleam on the iron and how tight, in place of the paint's (surfaces.paintShine);
+     * the colour is the paint's own. ball: the radius of the round ball at each end, in place of the box. plate:
+     * the radius and the thickness of the round plate on the wall inboard of each ball. collar: how far the
+     * collar round the rod stands over the rod and how long it is along it; the rod stands a millimetre off the
+     * wall, so the collar sits in its plate and no stem is seen. inboard: how far the clip stands inboard of
+     * its ball's middle; at its one mend of form the plate is no broader than the collar and the clip stands
+     * where the drape's head meets it, so that the ball stands free. The gleam is drawn at High and Medium; Low keeps the paint's. The ball and the clips
+     * are in the rod's one mesh at every level. Off by its word the rod is as it stood, corner for corner. No
+     * uniform, no bake, no draw call. */
     /** cloth: the cloth's own rule on top of the fire's and the tree's baked light on the drapes' own places: away,
      * the share a flank turned from the light keeps (one turned to it keeps all); valley, ridge, curve: the
      * fold's shade under any light, by what the mesh says of each place: the deepest fold's valley keeps valley
@@ -724,11 +842,42 @@ export const roomSettings = {
      * the head's share is each row's mean of the fold's shade set to the body's, read off the cloth's own form,
      * and the rest light by height is the bake's tree sheet read down the drape's face). Those two take light
      * from the cloth, and the tone sets each drape's lit mean at the hero lens back on the approved's: first
-     * 0.1667 to 0.1819 against 0.1817, second 0.1256 to 0.1153 against 0.1153. */
-    curtain: { wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.94] as [number, number] }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
+     * 0.1667 to 0.1819 against 0.1817, second 0.1256 to 0.1153 against 0.1153.
+     * second: the drape past the window alone (Decision (813) point 7), read off the approved room and not off the
+     * bake, which lays the lamps' light and the rest evenly across that cloth. crease: the fold's shade there is
+     * dark whole up to the first share of the way out of the valley and light whole from the second, a dark band
+     * with a flat bottom between flat faces; the first drape keeps curve. lamps: the share of the lamps' baked
+     * light the cloth takes at its end over the glass and at its far end. far: the share of all its other light
+     * it keeps at the far end, whole at the end over the glass. With them the second tone went from 0.94 to 0.9.
+     * At the hero lens, 1600 wide, linear, the approved first: the drape's box lit 0.115 and 0.115 (0.140
+     * before), lamps out 0.041 and 0.039 (0.055 before); the fold at the glass lit 0.224 and 0.211 (0.295
+     * before). Not reached: the third by the glass lit, 0.106 against 0.083. */
+    /** broad: the drape past the window hung broader over the glass, behind a word that is off; the opening in the
+     * wall and the panes are not touched. over: how far that drape then comes over the glass, metres (in place of
+     * the plain over, which the drape between the tree and the window keeps). clear: how far off the wall its cloth
+     * then lies at the least, so it hangs before the sill's board (0.05 m into the room) and not through it; its
+     * ridges stand where they stood. Why: at the hero lens, 1600 wide, lamps out, the approved room's drape there
+     * takes 173 dots from the glass to the frame's edge (0.108 of the width, from x 1427) and ours took 42 (0.026,
+     * the glass running to x 1553). 0.435 m sets the cloth's free edge on x 1427 by the panes' bars read at that
+     * lens. A private drawing first (Decision (779)): the bake knows the narrow drape, so the broader cloth reads
+     * the baked light of the narrow one's face and edge, and the window's light on the boards and the wall is
+     * still baked through the glass the cloth now covers. On since Decision (813). With windowNearer on, the drape
+     * is drawn broad by that word and comes over the glass by its overRight, and the second bake (b24) is of that
+     * very room; this word then changes nothing. With windowNearer off this word alone draws the broader drape
+     * over the first bake, as the private drawing did.
+     * fold, crease: that drape's own folds (Decision (783) 8). fold: how wide one is, metres, in place of the plain
+     * fold: the approved room's drape there shows 4 broad masses parted by 3 deep creases in its 173 dots at the
+     * hero lens (creases at x 1489, 1521, 1545), where ours showed 6 narrow ridges; 0.113 m gives 5 folds to the
+     * drape and a little over 4 inside the frame. crease: the power that narrows the crease between two faces all
+     * the way down, the same that the head's pleats have under the band (head.crease); 1 is the plain wave. */
+    curtain: { broad: { on: true as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], iron: { on: true as boolean, gleam: 0.1, power: 36, ball: 0.024, plate: [0.018, 0.005] as [number, number], collar: [0.004, 0.012] as [number, number], inboard: 0.072 }, cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.9] as [number, number], second: { crease: [0.15, 0.5] as [number, number], lamps: [0.5, 1.1] as [number, number], far: 0.3 } }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, threadNear: { on: true as boolean, mark: [0.0014, 0.0056, 0.02] as [number, number, number], strength: 0.16, slub: 0.35, wander: [1.1, 6, 0.014, 0.05] as [number, number, number, number], tone: 0.6, down: 0.8 }, hem: { on: true as boolean, high: 0.068, ridge: [0.0015, 0.006] as [number, number], strength: 0.2, stitch: [0.003, 0.004, 0.0012, 0.15] as [number, number, number, number] }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
+      /** The side of the light sheets read at low, in pixels: 512 reads the smaller copy of the set in hand
+       * (pack_light.py with twice the shrink: the same bake, the same layout, a quarter of the memory), 0 reads the
+       * full sheets at every level. High and medium, and so the film, read the full sheets always. Decision (826). */
+      sheetAtLow: 512 as 0 | 512,
       /** The tree's light in the bake: so many small lights spread evenly over the cone's skin from this height to
        * that, so far off the skin (metres), sharing this power between them. The cone itself shades the far side. */
       treeLights: { count: 160, low: 0.3, high: 2.15, out: 0.04, watts: 60 },
@@ -906,6 +1055,86 @@ export const roomSettings = {
       ceilingLamps: { knee: 0.03, over: 0.08 },
       /** How much a stone's own lean changes the fire's and the tree's light on it. */
       rake: 1,
+      /** The fire's baked light on the chimney's stone where the fire's place lies in the face's plane or behind
+       * it, which is the whole of the breast's front and of the cheeks. No line runs from such a face to the
+       * fire: what the sheet holds of the fire there came round by the hearth stone and the room. The lean to
+       * the fire (rake) read it as straight light and took it away, from a flat front too: by its floor a flat
+       * front under the mantel kept 0 to 0.2 of what the sheet holds, where its sense is that a flat front
+       * keeps the whole. At 1 a stone there takes that light by how far it lies as the wall does, as it takes
+       * the window's, and a flat front takes it whole; 0 leaves the lean as it stood. A constant of the stones'
+       * text (STONE_FIRE_ROUND), no uniform. The sheet holds under the mantel 0.017 to 0.020 of the fire (the
+       * texel squared) against 0.007 over it. MEASURED at the hero lens, lit, the level against the breast's
+       * over the mantel, then red over green and green over blue, the approved | before | with this: the head
+       * of the opening 0.96 2.14 2.60 | 0.79 2.13 1.88 | 1.03 2.47 2.18; the row under the mantel 0.65 1.85
+       * 2.17 | 0.78 2.27 1.90 | 1.00 2.71 2.24; the left pier 1.20 2.01 1.95 | 0.67 1.97 1.78 | 1.06 2.45
+       * 2.26; the right pier 0.78 2.51 3.41 | 0.62 2.01 1.82 | 0.86 2.43 2.12. NOT reached: ours is redder
+       * than the approved there (red over green), and with the lamps out little moves.
+       * The same floor stands on the other baked pieces (the boards far from the fire, the back wall beside
+       * the chimney) and is not touched here. */
+      fireRound: 1,
+      /** The fill under the mantel's beam on the breast's front. The fill is made by rule and held no shade of
+       * the beam, which stands out before the front and hides from a stone under it the part of the room above
+       * the line to the beam's front edge. Of the fill an upright face takes from above the share the lamps'
+       * own two levels give (layers.lamps.up against layers.lamps.down, by green: 0.735), and of that share a
+       * stone so far under the beam keeps the sine of the angle the edge stands at over it: on the wall's own
+       * face 0.52 of the whole fill at 0.08 m under the beam and 0.80 at 0.23 m, and a stone's front, which
+       * stands nearer the edge, a little more. No level of its own: 1 is the rule whole, 0 leaves the
+       * fill as it stood. A constant of the stones' text (STONE_FILL_UNDER), no uniform. With the lamps out the
+       * fill is nothing. MEASURED at the hero lens, lit, the level against the breast's over the mantel, the
+       * approved | without | with: the row under the mantel 0.65 | 1.00 | 0.77; the head of the opening 0.96 |
+       * 1.03 | 0.97. The lamps' baked light holds the beam's shade by itself (the sheet: 0.006 right under the
+       * beam against 0.022 below). */
+      fillUnderBeam: 1,
+      /** A NAMED DEPARTURE from the bake (Decision (763) 4), because with the lamps out the approved picture holds
+       * the stones under the mantel near the breast's own level and the bake holds them about twice as light.
+       * On the breast's front from the head of the fire's opening up to the mantel's beam (the head's long
+       * stones and the row under the beam; not the piers, not the cheeks, not the breast over the mantel) the
+       * stone keeps this share of the tree's baked light: keeps, 1 the bake whole. edge: how far below the
+       * opening's head the share comes in (metres), over the joint under the head's course, so no line runs
+       * through a stone's front. A constant of the stones' text (STONE_TREE_UNDER), no uniform, one number for
+       * every state: beside the lamps the stone keeps none of the tree's baked light (besidePlaces.stone 0), so
+       * the lit state does not move.
+       * WHY THE BAKE STANDS SO, MEASURED: the tree's sheet holds 0.22 to 0.44 under the mantel against 0.14 to
+       * 0.22 high on the breast (the tree stands 1.13 m before the breast and its lights reach to the floor),
+       * and with the lamps out nearly all the light on these stones is the tree's.
+       * THE SHARE BY A RULE NAMED BEFORE THE RUN: the one share at which the head and the row miss the approved's
+       * levels against the breast over the mantel (1.27 and 0.94) by the same part, the head under and the row
+       * over. A first number, 0.45, came from each light drawn alone and was wrong, because the picture's levels
+       * do not add light for light (it gave the head 0.99 and the row 0.86, read in numbers only). On the
+       * straight line between that picture and the bake whole the rule gives 0.53 (the lead's bound for the
+       * share is 0.4 to 0.8).
+       * MEASURED at the hero lens, lamps out, the level against the breast over the mantel, the approved | the
+       * bake whole | with this: the head 1.27 | 2.17 | 1.15; the row under the beam 0.94 | 1.91 | 1.01. The
+       * piers are not touched: left 1.04 | 0.81 | 0.81, right 1.20 | 1.35 | 1.35. Lit, both lenses are the same
+       * bit for bit as without it. */
+      treeUnderBeam: { keeps: 0.53, edge: 0.04 },
+      /** The share of the tree's baked light on the chimney's stone that came round the room and not straight
+       * from the tree's lights: on the breast's front, on the left cheek, on the right cheek. The straight share
+       * has one way and keeps the lean to the tree's place (rake); the share that came round has none, and a
+       * stone takes it by how far it lies as the wall does, as the window's light. 0 leaves the lean on the
+       * whole, as it stood. A constant of the stones' text (STONE_TREE_ROUND), no uniform, one set of numbers
+       * for every state: beside the lamps the stone keeps none of the tree's baked light (besidePlaces.stone
+       * 0), so the lit state does not move.
+       * THE NUMBERS ARE THE BAKE'S OWN, MEASURED and named before the run: bake b23 holds the tree's light whole
+       * and its straight light by itself (the masters tree, tree-direct and the two of the room's share, joined
+       * as the sheet joins them). Over each face outside the fire's opening and the mantel, the light that is
+       * not straight over the whole: the breast's front 0.26 (over the mantel 0.31, under the beam 0.15, the
+       * piers 0.22 and 0.17), the left cheek 1.00 (it faces away from the tree), the right cheek 0.43. One
+       * number a face, so over the mantel a little too much keeps the lean and under the beam a little too
+       * little. The masters are not in the repository; the sheet the room reads holds the sum alone.
+       * WHY HERE: with the lamps out the light on the breast over the mantel is the tree's and not the fire's
+       * (the tree's sheet alone gives 0.0257 of the breast's 0.0325 at the hero lens), so the stones' grain
+       * there stands under the lean to the tree.
+       * MEASURED at the hero lens, lamps out, inside a stone's box on the breast over the mantel, the spread of
+       * the log of the light in the order all, under 3 dots, 3 to 10 dots, broader, the slope across the box:
+       * the approved 0.287, 0.150, 0.115, 0.133, 0.175; before 0.337, 0.196, 0.156, 0.131, 0.176; with this
+       * 0.312, 0.185, 0.137, 0.117, 0.144. Nearer at the fine and the middle scale; FURTHER at the broad scale
+       * and in the slope, which stood at the approved's before. The joint's line, the approved 0.266: before
+       * 0.224, with this 0.301, over the top of the band it was drawn to (0.22 to 0.30) by 0.001. The left
+       * pier's level against the breast, the approved 1.04: before 0.81, with this 0.77. Lit, both lenses are
+       * the same bit for bit as without it. Not reached: ours is still rougher than the approved at the fine and
+       * the middle scale; what is left is the measured rock's own surface under a light from one side. */
+      treeRoundOnStone: { breast: 0.26, cheekLeft: 1, cheekRight: 0.43 },
       /** How much a face of the chimney's stones takes the lamps' light by its own turn to each lamp (0: by how
        * far it lies as the wall does, as before). */
       lampRake: 1,
@@ -997,6 +1226,24 @@ export const roomSettings = {
          * turn a cool white strand's plaster blue (blue times seven), 0.3 leaves it near neutral. */
         strand: [1, 0.45641102317066595, 0.1412632911304446] as Rgb,
         follow: 0.3,
+        /** capLight, capDark, capLightAt, capDarkAt: a cap on how saturated the colour of the tree's light may
+         * be where it falls on the room (the walls, the ceiling, the boards, the drapes, the cases, the things
+         * by rule), Decisions (875) point 3 and (876) points 2 and 3. Saturation here is how far the colour's
+         * weakest channel stands under its strongest, as a share of the strongest, in linear light: 0 a grey,
+         * 1 a pure colour. A colour at or under its cap is not touched; a colour over it is drawn toward its
+         * own grey of equal light until its saturation is the cap, so the level of light does not move. The
+         * cap a colour gets goes by how light it is: L, its grey of equal light over its strongest channel.
+         * At or above capLightAt (the L of the film's FF2D9A, 0.4952) it gets capLight; at or under capDarkAt
+         * (the L of the film's 1438FF, 0.3789) it gets capDark; between the two a straight line. Both caps at
+         * 1 is no cap. Why two: with the lamps out FF2D9A at 0.65 still reads as paint and wants 0.45, and
+         * 1438FF at 0.45 goes grey on the warm wall and wants 0.65 (the lead's eye on the sheet of (837)).
+         * By this measure the room's colour under Warm White is 0.440 (L 0.797), Cool White 0.105, Frost
+         * 0.170, Candy Cane 0.236, Multicolor 0.231, all with L over 0.79, so none is touched; FF2D9A is
+         * 0.677, 1438FF 0.776. Not capped: the tree, its bulbs, the needles, the ornaments, the window's glass. */
+        capLight: 0.45,
+        capDark: 0.65,
+        capLightAt: 0.4951,
+        capDarkAt: 0.3789,
         /** How much of the tree's glow the things that are not in the baked sheets take (the books, the mantel),
          * by a rule: 1 is the glow as it was. The armchair takes the baked light of its own box instead. */
         onThings: 1,
@@ -1027,8 +1274,11 @@ export const roomSettings = {
     surfaces: {
       plaster: [0.5, 0.45, 0.38] as Rgb,
       ceiling: [0.4, 0.36, 0.315] as Rgb,
-      /** The dark wood floor: its brown, the width of a board, how shiny it is. */
-      floor: [0.062, 0.034, 0.02] as Rgb,
+      /** The dark wood floor: its brown, the width of a board, how shiny it is. The brown stood at 0.062, 0.034,
+       * 0.02 and is now less red against green at the same light (Decisions (862) point 8 and (890) point 4):
+       * read at the hero lens between the gifts and the rug the boards stood at red over green 2.37 lit and 2.49
+       * with the lamps out where the approved room has 1.98 and 2.24; they now read 2.19 and 2.25. */
+      floor: [0.0581, 0.0351, 0.0206] as Rgb,
       /** How much of the warm room the boards give back when seen low. */
       floorSheen: 0.09,
       /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
@@ -1082,6 +1332,31 @@ export const roomSettings = {
          * size is drawn only where its streak is over two pixels of the picture wide, whole at four, so the first
          * view draws none. Low draws none. Off by its word gives the boards as they stood. */
         finer: { on: true as boolean, across: 1600, along: 30, strength: 0.3 },
+        /** edge: the board's eased edge (Decision (862) point 8, the boards at the foot of the tree): a real
+         * board's top falls away to the seam, so over its last millimetres its light and its polish fall and
+         * each board stands apart from the next. wide: how many metres in from the seam it starts (0.012: at
+         * the size the approved room shows it by the gifts, where the dark between two boards is about a fifth
+         * of a board with its soft shoulders). dark: the share of the wood's light it takes at the seam. dull:
+         * the share of its polish. Drawn only where the edge is over two pixels of the picture wide, whole at
+         * four, so the room seen from across draws none; Low draws none. Off by its word gives the boards as
+         * they stood. */
+        edge: { on: true as boolean, wide: 0.012, dark: 0.3, dull: 0.6 },
+        /** lines: the grain that stays a line (Decisions (891) point 3 and (901) point 2, behind this word): long dark
+         * lines along each board, the board's own, where the approved room shows its long dark grain and ours
+         * stood broad and even. count: how many lie in a metre across a board at the finest (100: 10 mm apart),
+         * with a second size at half the count and a third at a quarter. dark: the share of the wood's light a
+         * whole line takes. few: a line stands the stronger the further its own number, 0 to 1, lies over this
+         * (0: half the lines' dark stands; more leaves fewer lines). stray: how far a line strays from the
+         * middle of its step, as a share of the step from one side to the other (0: the lines lie evenly apart,
+         * like ruled paper). lasts: how often in a metre along the board a line comes and goes. sway: how many
+         * metres the lines of one board sway together from side to side. thin: a line's half width as a share
+         * of the way to the next, the least and what the widest adds. dull: the share of the polish a line
+         * takes. mean: the mean of all lines by the rule's own arithmetic, given back so the level does not
+         * move (tests/room-boards-lines.test.ts works it again). A line's edge is one pixel of the picture
+         * soft and a line is never drawn thinner than half a pixel; a size is drawn only where its lines lie
+         * over two pixels of the picture apart, whole at four. Low draws none. Off by its word gives the
+         * boards as they stood. */
+        lines: { on: true as boolean, count: 100, dark: 0.3, few: 0, stray: 0.3, lasts: 1.2, sway: 0.004, thin: [0.06, 0.16] as [number, number], dull: 0.5, mean: 0.0689 },
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
        * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before
@@ -1133,6 +1408,85 @@ export const roomSettings = {
        * up (a flame is tall, and the polish draws it out along the line of sight). fire: its strength; the board
        * gives back little seen from above, so the number is large beside the tree's. */
       floorMirror: { on: true as boolean, tree: 0.7, fire: 6, pool: 0.28, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.075, fireTall: 0.6, streak: { room: 0.09, thin: 0.18, drawn: 0.4, wash: 0.1 } },
+      /** The boards' mirror gives back the window wall too (Decision (851) point 5): the pale plaster between the
+       * skirting's top and the underside of the sill's board, as a third body beside the tree and the fire. Where
+       * the mirrored line of sight meets that wall the boards give back the wall's own light at that place (its
+       * baked light read off the sheets there, the lamps' light come round as the plaster takes it, the shade
+       * under the sill), by the same polish, lie and softness as the other two bodies. The skirting is dark and
+       * gives nothing, so the boards at the wall's foot stay dark. Three bodies hide the wall: the armchair, from
+       * the boards before it and under it (its own box, closed to the floor, with an edge as soft as the mirror's
+       * own); the tree with its base and gifts, from the boards whose line passes the trunk within the plan's
+       * clearance; the case in the wall's corner, before whose front the wall does not start. The glass over the
+       * sill is not given back. Drawn where the mirror is drawn (not at Low). on: the switch; off, the boards are
+       * as they stood at 124faf9a. share: the share of the wall's light a board gives back beside what the polish
+       * gives by its slant; 1 is the polish's own and no fitted share (the rule named before the run: one share
+       * for both states by the straight line, which gave 1.05). Why: MEASURED at the hero lens, 1600 wide,
+       * linear, on the boards alone between the gifts and the rug (the approved's box 1215,750 to 1300,765, ours
+       * 1215,745 to 1300,780, since the rug's corner lies higher in the approved's frame): the approved 0.025 lit
+       * and 0.027 with the lamps out, red over green 1.97 and 2.23; ours stood at 0.025 and 0.014, red over green
+       * 2.55 and 2.70, and stands at 0.034 and 0.020, 2.37 and 2.49. The approved's boards there carry a grey
+       * sheen that is as strong with the lamps out as lit, which is the wall under the sill given back (that
+       * wall reads 0.223 lit and 0.182 with the lamps out). NOT REACHED: lit the boards stand over the approved
+       * there (the bare boards were at its level already), with the lamps out still under it, and redder in both. */
+      floorMirrorWall: { on: true as boolean, share: 1 },
+      /** The plaster and the ceiling seen from near (Decision (858) points 4 and 5): at the nearest view by the
+       * star they fill over half the frame and stood as two even fills that met in one hard line. on: the
+       * switch; off, they are as they stood at 583e9e73. nook: the shade where a wall meets the ceiling, where a
+       * side wall meets the back wall and where the case in a side wall's corner meets that wall: the share of
+       * its light a place loses right in the nook, and how far out the shade reaches, metres (two hands); it
+       * lies on both faces alike. uneven: a broad faint change of tone, its share either way and how many of its
+       * patches lie in a metre. tooth: the paint's grain, a fine one and a coarser one under it, each its share
+       * either way and its grains in a metre (2.5 mm and 4 mm); each fades out where a pixel covers a quarter to
+       * a half of its grain (stone.flag.fine, the mortar's sand's rule), so the tooth stands at a near view in a
+       * 4K window and is gone at the first view. Two drawings by the star. The first stood at nook 0.3 and a
+       * coarse grain of 0.03 at 160 a metre: at the first view its band at the ceiling read heavier than the
+       * approved's, and at the star the coarse grain read as blotches and not as tooth. The second, named before
+       * its run, halved the nook and brought the coarse grain to 0.025 at 250 a metre; it stands. MEASURED at the
+       * first view, lit and lamps out: the walls' and the ceiling's bodies within 1.5 of 100 of 583e9e73; the
+       * strip right under the ceiling 9 to 10 of 100 darker and the ceiling at the wall 9 to 10 of 100 darker,
+       * which is the nook's doing. NOT REACHED then: that strip stood under the approved already (0.165 against
+       * 0.202 lit) and stood further under it. THE MEND (Decision (862) point 3): wallTop, the share of the
+       * nook's shade a wall's top keeps at the ceiling's line, 0: the shade stays on the ceiling and comes off
+       * the wall there, since the wall is the darker fill already; the upright nooks keep it on both walls. And
+       * the coarse grain's share from 0.025 to 0.015, since it read as suede in blotches about 10 pixels wide.
+       * The same text at High, Medium and Low; no uniform, no bake, no mesh, no draw call.
+       * relief (Decisions (919) point 6, (928) point 5 and (938) point 3), on by its word: at the nearest view by the
+       * star the plaster still read as flat paint, its tooth two tones and nothing on it telling the light's
+       * side. on: the tooth is relief; each grain takes the room's near lights by its side (the tree's lit
+       * body, the two lamps, the fire, the window), a flank toward them lit more and one from them less, the
+       * mean unmoved. fine, coarse: how steep a grain's flank is, rise over run. rake: the most a flank may
+       * gain or lose by a light near its own plane, as a multiple of its slope. It draws only where the tooth
+       * draws and fades with it, at High and Medium; Low draws none. Off by its word the text is as it stood. No uniform, no bake, no mesh, no
+       * draw call. */
+      plasterNear: { on: true as boolean, nook: [0.15, 0.2] as [number, number], wallTop: 0, uneven: [0.04, 0.8] as [number, number], tooth: { fine: [0.05, 400] as [number, number], coarse: [0.015, 250] as [number, number] }, relief: { on: true as boolean, fine: 0.05, coarse: 0.025, rake: 2 } },
+      /** The tree's pool on the plaster and the ceiling behind it (Decision (862) points 4 to 6): at the first
+       * view the approved wall glows warm behind the tree where ours stood one even tone. on: the switch; off,
+       * the even wash stands whole. by: how much more of the tree's own baked light the plaster takes nearest
+       * the tree's lit body; from, to: whole nearer than from and none past to, metres from that body; low,
+       * high: the lit body is the trunk's line between these heights, metres. The same light, colour and weights
+       * as the wash, so it goes with the strand, takes no more of the strand's hue, and beside the lamps takes
+       * the one share the wash takes (baked.beside.tree). None under the sill's board, where the wall keeps a
+       * share only of the tree's light by its own rule. The rule named before the run (Decision (862) 4): no
+       * box further from the approved than it stood, the wall by the tree toward the approved and not past
+       * it. The first values (by 0.22) put the ceiling over the tree 1.2 of 100 past the approved with the
+       * lamps out and lit the wall under the sill, so by came to 0.19 and the sill's wall was left out.
+       * At the wash's share beside the lamps the pool is weak lit: the tree's light beside lamps is 0.35 of
+       * its light with them out, so the pool that brings the wall right of the tree from 18.8 to 5.3 of 100
+       * under the approved with the lamps out brings it only from 13.6 to 10.1 under lit (see beside). No
+       * uniform, no bake, no mesh, no draw call.
+       * beside (Decision (867) point 3): how far the pool leaves the one share beside the lamps. 0: the pool
+       * takes the wash's share (baked.beside.tree, and on the ceiling besidePlaces.ceiling), as it was pushed
+       * at eca79f3d, and the picture is that head's pixel for pixel. 1: beside the lamps the pool is as strong
+       * as with them out, since a tree's own light on the wall next to it does not fall when a lamp is lit.
+       * The pool is the one place on a baked face that takes more of the tree than the wall round it, and no
+       * further than to from the trunk's line; every other line keeps the one share. At 1 the wall right of
+       * the tree stands 3.7 of 100 under the approved lit (10.1 at 0) and the ceiling over the tree 10.0 (18.9
+       * at 0). Under a coloured strand (MEASURED at the hero lens, the wall right of the tree, a magenta and a
+       * yellow strand): lit the pool tints the wall softly (magenta, red over green 1.86 with no pool, 1.92
+       * with it); with the lamps out the wall reads as painted in the strand's colour with the pool and
+       * without it (red over green 4.26 with no pool, 4.09 with it), which is the wash's own colour and no
+       * doing of the pool: the pool makes that wall lighter and no more coloured. */
+      treePool: { on: true as boolean, by: 0.19, from: 0.9, to: 1.4, low: 0.4, high: 1.9, beside: 1 },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],
@@ -1251,10 +1605,14 @@ export const roomSettings = {
       side: 0.035,
       board: 0.03,
       cupboard: 0.92,
-      /** The cupboard's doors (stand-ins): about how wide one is, how wide its frame is, and the knob's colour. */
+      /** The cupboard's doors (stand-ins): about how wide one is, how wide its frame is, and the knob's colour.
+       * knobRound: how many steps round each of the knob's rounded edges; with 2 a knob is 5 steps a side and 300
+       * triangles, where 3 made it 7 a side and 588 (Decision (817): the room's count at High stays inside its
+       * bound with the eleventh fold of the drapes; a knob is 28 mm across). */
       door: 0.46,
       rail: 0.055,
       knob: [0.5, 0.33, 0.1] as Rgb,
+      knobRound: 2,
       shelves: 4,
       gaps: 0.07,
       thick: [0.018, 0.04],
@@ -1355,6 +1713,17 @@ export const roomSettings = {
         stile: 0.068, stileDeep: 0.02, lip: 0.045, lipDeep: 0.012,
         crown: { under: 0.045, steps: [[-0.015, 0.012], [0.02, 0.03], [0.06, 0.05]] as readonly (readonly [number, number])[] },
       },
+      /** The right case's head as one moulding (Decision (901) point 5, a trial behind this word, off), in place
+       * of the crown's three flat steps, whose undersides stood as two black lines along it. From below up: the
+       * head board (the crown's lowest band, as it stood), a lower fillet, a hollow, an upper fillet. ease: how
+       * broad the face aslant is that eases an arris (the head board's, the fillets', the stiles' inner ones),
+       * metres. fillet: how far under the case's top the lower fillet begins, how tall it is and how far it
+       * stands before the front. cove: the hollow's height, how far it carries the moulding out, and how many
+       * faces draw it (their normals turn smoothly, so it reads as one curve). cap: the upper fillet's height
+       * and how far it stands before the hollow's top. bead: a narrow step round the opening, inward of the
+       * stiles and under the head: how broad it is and how far its face is set back behind theirs. Both ends
+       * are cut square. Off by its word gives the head as it stood, span for span. */
+      mouldedRight: { on: false as boolean, ease: 0.004, fillet: [0.03, 0.012, 0.02] as [number, number, number], cove: [0.05, 0.03, 8] as [number, number, number], cap: [0.028, 0.006] as [number, number], bead: [0.012, 0.008] as [number, number] },
       /** The right case's shelves as they are dressed (the approved room's stand with gaps, leaning books, flat
        * piles and a frame, where ours stood packed book by book), from the lowest shelf up, each from its left
        * end to its right. A piece is: run, upright books up to this share of the shelf's clear breadth; lean, so
@@ -2050,6 +2419,37 @@ export const roomSettings = {
        * that keeps the lamps out's middle within a fifth over the approved's. */
       barkLit: 0.12,
     },
+    /** fireIrons (Decisions (948) point 7 and (951) point 5), on by default since Decision (959) point 6: at the low frame the
+     * stand of fire irons was a flat box on a stick, an 8 sided drum and 6 sided stems on a base whose 12 sides
+     * stood on its outline, all one black shape in the room's paint. on: the stand and its irons are turned and
+     * wrought iron inside the plan's same box, and every corner wears a mark of its own beside the rod's. gleam,
+     * power: how strong the room's lights gleam on these irons and how tight; the fire stands a step from them,
+     * so the rod's own 0.10 ran as an orange stripe down each stem, and the gleam is eased until the irons'
+     * brightest hundredth at the low frame stands no higher than the paint's did (Decision (954) point 5). Low
+     * keeps the paint's. round: how many sides the foot, a stem and the
+     * brush have, and how many round and how many rows the top's ball and a small knob; no more than their
+     * width on the screen needs, so that the room stays under its bound of triangles at High with the fir's
+     * shoots on the mantel (Decision (959) points 2 and 3: they were 32, 12, 24 and 12 by 8). foot: the foot's
+     * radius as a share of half the box, the height of its rim, of its shoulder and of its boss, and the
+     * boss's radius at its foot, metres. knob: the radius of the ball on the stand's top and of the small
+     * ones, at each end of the bar and on each iron's head. peg: the radius of the peg an iron hangs on. pan:
+     * the shovel's blade, so wide at its lip and at its back, so high, its sides and its back turned up so far,
+     * of plate so thick; socket: its radius at the blade and its length. brush: the head's radius at its foot
+     * and at its neck, its height, and the ferrule's height. poker: the point's length, and the spur's length,
+     * fall and radius. The names keep their "(stand-in)". */
+    fireIrons: {
+      on: true as boolean,
+      gleam: 0.016,
+      power: 36,
+      round: { foot: 24, stem: 8, brush: 16, top: [16, 10] as [number, number], knob: [10, 5] as [number, number] },
+      foot: [0.9, 0.008, 0.016, 0.03, 0.03] as [number, number, number, number, number],
+      knob: [0.012, 0.008] as [number, number],
+      peg: 0.003,
+      pan: [0.06, 0.05, 0.08, 0.012, 0.002] as [number, number, number, number, number],
+      socket: [0.008, 0.04] as [number, number],
+      brush: [0.021, 0.009, 0.07, 0.02] as [number, number, number, number],
+      poker: [0.04, 0.016, 0.008, 0.003] as [number, number, number, number],
+    },
     /**
      * The wood stack (stand-in): split firewood heaped in the plan's box, on the floor at the breast's left
      * corner. Three drawings were made; the third is kept and the question is closed at three. The plan's box is
@@ -2264,6 +2664,19 @@ export const roomSettings = {
     rug: {
       file: { high: 2048, medium: 1024, low: 512, untold: 1024 as 0 | 1024 },
       turn: 5, fringe: 0.07, fringeLies: 0.004, tassel: [0.016, 0.25] as [number, number], white: 0.5, knot: 0.008,
+      /** threads: the fringe as soft threads (Decisions (901) point 3 and (913) point 3, behind this word), in the strip
+       * that is there: each tassel three strands gathered at the rug's end, each with its own length, wave and
+       * light, thinning and parting toward its tip, where the fringe stood as straight white bars. wide: a
+       * strand's half width as a share of a tassel's pitch. waves: how many waves a strand makes in a metre.
+       * wave: how far a wave carries a strand's tip, as a share of the pitch. cut: the cover under which nothing
+       * is drawn. spread: how far a tassel's outer strands stand from its middle at the rug's end and how much
+       * further at their tips, shares of the pitch. edge: the light a strand keeps at its edge against its
+       * middle. single: how far the single threads move a strand's light, seen only from very near. lean: how
+       * far a tassel leans to either side at its tip, as a share of the pitch (it must stay inside the three
+       * tassels the rule reads). even: the least length of a tassel as a share of the fringe. A strand's
+       * edge is one pixel of the picture soft; where it covers a pixel in part the pixel takes the rest from
+       * the boards' own brown (surfaces.floor). Off by its word gives the fringe as it stood. */
+      threads: { on: true as boolean, wide: 0.2, waves: 45, wave: 0.35, cut: 0.06, spread: [0.14, 0.2] as [number, number], edge: 0.55, single: 0.3, lean: 0.5, even: 0.8 },
       bands: [0.012, 0.038, 0.17, 0.07] as [number, number, number, number], span: 0.28, cell: 9, wear: 0.3, blotch: 0.55,
       breaks: 0.1, accents: 0.3, corner: [0.6, 0.45] as [number, number], kin: [0.39, 0.26, 0.15] as Rgb,
       rose: [0.2, 0.142, 0.146] as Rgb, cream: [0.42, 0.36, 0.29] as Rgb, gold: [0.21, 0.137, 0.07] as Rgb, plum: [0.075, 0.042, 0.055] as Rgb,

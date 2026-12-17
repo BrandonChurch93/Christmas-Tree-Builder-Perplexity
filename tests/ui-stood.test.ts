@@ -120,6 +120,24 @@ describe('the preloader that stands in index.html', () => {
     expect(loaderHtml()).toContain(`<span id="pct">0</span>`);
     expect(loaderHtml()).toContain(`id="status">${copy.loader.stages[0].text}</p>`);
     expect(loaderHtml()).toContain(`<h1>${copy.loader.heading}</h1>`);
+    // The why and the thanks (decision (806)): three sentences under the stage line from the first paint, in the
+    // words as ruled, by the copy rule. The part that speaks as it changes holds the count and its line and no more,
+    // so the three are not said again at every number.
+    const made = loaderHtml();
+    expect(copy.loader.why).toBe('We are building a photorealistic Christmas tree right in your browser. That pushes it to its limits, so it takes a little time.');
+    expect(copy.loader.thanks).toBe('Thank you for your patience.');
+    expect(`${copy.loader.why} ${copy.loader.thanks}`).not.toMatch(/[!\u2014\u2013]/);
+    expect(made).toContain(`</div><p class="why">${copy.loader.why} <span>${copy.loader.thanks}</span></p></div><p class="tip">`);
+    const speaks = made.match(/<div class="now" role="status" aria-live="polite">(.*?)<\/div>/)?.[1] ?? '';
+    expect(speaks).toBe(`<p class="pct"><span id="pct">0</span><small>${copy.loader.percentSign}</small></p><p class="st" id="status">${copy.loader.stages[0].text}</p>`);
+    expect((made.match(/role="status"/g) ?? []).length).toBe(1);
+    expect(made.startsWith('<div id="loader" data-v="tree"><div class="bg">')).toBe(true);
+    // Decision (812), 4: in a short window the tip gives way first, the three sentences never go under 12 px, and no
+    // rule of a short window names the count or the stage line.
+    expect(css).toMatch(/\.ld \.why\{[^}]*max-width:33em;font-size:max\(12px,\.9375rem\);/);
+    expect(css).toContain('[data-layout="sheet"] .ld .why{margin-top:1.3rem;font-size:max(12px,.875rem);line-height:1.55}');
+    const short = [...css.matchAll(/@media \(max-height:(\d+)px\)\{([^{}]*)\{([^}]*)\}\}/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
+    expect(short).toEqual(['540 #loader .tip display:none', '770 [data-layout="sheet"] #loader .tip display:none']);
   });
 
   it('holds both strands unlit and in rem, so one piece of markup is the strand at every window size', () => {
@@ -132,9 +150,31 @@ describe('the preloader that stands in index.html', () => {
       expect(s.html).not.toMatch(/class="[^"]*\b(on|head)\b/);
       expect(stoodHtml()).toContain(`<template id="strand-${kind}" data-w="${width}" data-h="${height}">${s.html}</template>`);
     }
-    // No motion that is not progress: nothing in the standing form is animated by the style sheet.
+    // Decision (812), 3 (a): the lit bulbs breathe by the style sheet alone, so a long wait at one number does not
+    // read as a page that hangs. Nothing else in the standing form is animated but the unlit glass (below): not the string, not
+    // the star, not the preloader itself. Four beats are spread over the string; under reduced motion all is still.
     expect(css).not.toMatch(/#loader[^{]*\{[^}]*animation:/);
-    expect(css).not.toMatch(/\.(bulb|strand|star)[^{]*\{[^}]*animation:/);
+    const moved = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]*\.(?:bulb|strand|star)[^{}]*)\{[^}]*animation[^}]*\}/g)].map((m) => m[1]!.trim());
+    expect(moved).toEqual(['.bulb.on i', '.bulb.on:nth-child(4n+1) i', '.bulb.on:nth-child(4n+2) i', '.bulb.on:nth-child(4n+3) i', '.bulb.on i', '.bulb:first-of-type i', '.bulb:first-of-type i', '.bulb:not(.on):not(:first-of-type) i', '.bulb:not(.on):not(:first-of-type) i']);
+    expect(css).toContain('@keyframes bulb-breathe{0%,100%{opacity:1}50%{opacity:.5}}');
+    expect(css).toContain('.bulb.on i{animation:bulb-breathe 3.6s ease-in-out infinite}');
+    expect(css).toContain('@media (prefers-reduced-motion:reduce){.bulb.on i{animation:none !important}}');
+    // Decision (818), 3: life at 0. The standing form marks no bulb lit; the style sheet alone lights the first bulb
+    // of the string from the first paint and lets it breathe, and it is still under reduced motion. It wears the
+    // lit bulb's own look, in both forms of the string. No other unlit bulb is lit or moved by the sheet.
+    expect(stoodHtml()).not.toMatch(/class="bulb (on|head)/);
+    expect(css).toContain('\n.bulb.on i,.bulb:first-of-type i{background:radial-gradient(');
+    expect(css).toContain('#loader[data-v="tree"] .bulb.on i,#loader[data-v="tree"] .bulb:first-of-type i{box-shadow:');
+    expect(css).toContain('\n.bulb:first-of-type i{animation:bulb-breathe 3.6s ease-in-out infinite}');
+    expect(css).toContain('@media (prefers-reduced-motion:reduce){.bulb:first-of-type i{animation:none !important}}');
+    // Decision (833), 3: the whole unlit string breathes as one, softly and slowly, by the style sheet alone and on
+    // opacity alone, and is still under reduced motion. No bulb is lit by it, the string and the star do not move,
+    // and the lit bulbs keep their own breath.
+    expect(css).toContain('\n@keyframes strand-breathe{0%,100%{opacity:1}50%{opacity:.35}}');
+    expect(css).toContain('\n.bulb:not(.on):not(:first-of-type) i{animation:strand-breathe 5.4s ease-in-out infinite}');
+    expect(css).toContain('@media (prefers-reduced-motion:reduce){.bulb:not(.on):not(:first-of-type) i{animation:none !important}}');
+    expect([...css.matchAll(/@keyframes (?:bulb|strand)-breathe\{([^@]*?\})\}/g)].map((m) => m[1]!.replace(/[\d.%,]+\{opacity:[\d.]+\}/g, ''))).toEqual(['', '']);
+    for (const kind of ['full', 'phone'] as const) expect(strandHtml(kind).html).toMatch(/<\/svg><span class="bulb" /);
   });
 
   it('is laid out by the rule of pickLayout at every window size', () => {
@@ -173,13 +213,16 @@ describe('the preloader that stands in index.html', () => {
 
   it('keeps every word out of sight until its four faces have settled, then shows all at once, a failed face among them', async () => {
     // Every piece of the standing form that holds a word, and no other, is hidden while the words wait.
-    expect(css).toContain('#app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.tip){visibility:hidden}');
+    expect(css).toContain('#app[data-words="wait"] #loader :is(.ov,h1,.pct,.st,.why,.tip){visibility:hidden}');
     const worded = [...stoodHtml().split('<template')[0]!.matchAll(/<(p|h1) class="([a-z]+)"|<(h1)>/g)].map((m) => m[2] ?? m[3]);
-    expect(worded).toEqual(['ov', 'h1', 'pct', 'st', 'tip']);
+    expect(worded).toEqual(['ov', 'h1', 'pct', 'st', 'why', 'tip']);
     // The four faces those words are set in (src/ui/ui.css).
     expect(css).toMatch(/\.ld h1\{font-family:var\(--font-display\);font-weight:300;/);
     expect(css).toMatch(/\.ld \.pct\{font-size:2rem;font-weight:300;/);
-    expect(css).toMatch(/\.ld \.ov\{font-size:\.75rem;font-weight:500;/);
+    // Decision (818), 4: the stage line and the small heading over the title never go under 10 px, in every window.
+    expect(css).toMatch(/\.ld \.ov\{font-size:max\(10px,\.75rem\);font-weight:500;/);
+    expect(css).toMatch(/\.ld \.st\{margin-top:\.75rem;font-size:max\(10px,\.8125rem\);font-weight:500;/);
+    expect(css).toContain('[data-layout="sheet"] .ld .ov{font-size:max(10px,.75rem);');
     expect(css).toMatch(/\.ld \.st\{[^}]*font-weight:500;/);
     expect(css).not.toMatch(/#loader \.tip\{[^}]*font-weight/);
     const four = [`300 1em '${DISPLAY_FAMILY}'`, `300 1em '${UI_FAMILY}'`, `500 1em '${UI_FAMILY}'`, `400 1em '${UI_FAMILY}'`];

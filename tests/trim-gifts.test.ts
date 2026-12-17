@@ -41,7 +41,8 @@ describe('the boxes of the gifts', () => {
       const lines = 2 * (G.shapes[level].edge + 1);
       expect(boxShape(gifts[0]!, level, foot).triangles).toBe(5 * (lines - 1) * (lines - 1) * 2);
     }
-    expect(boxShape(gifts[0]!, 0, foot).triangles).toBe(250);
+    // 490 since the edges were made rounder (decision (812), 5 (a)): three strips round each edge where two were, 250 before.
+    expect(boxShape(gifts[0]!, 0, foot).triangles).toBe(490);
     expect(boxShape(gifts[0]!, 2, foot).triangles).toBe(90);
   });
 
@@ -192,7 +193,8 @@ describe('the ribbon of the gifts', () => {
 
   it('has the triangles its shapes say: two bands, each over two soft edges', () => {
     for (const level of [0, 1, 2] as const) expect(ribbonShape(gifts[0]!, 0, level, foot).triangles).toBe(2 * (4 * G.shapes[level].edge + 6));
-    expect(ribbonShape(gifts[0]!, 0, 0, foot).triangles).toBe(28);
+    // 36 with three strips over each soft edge (decision (812), 5 (a)); 28 with two.
+    expect(ribbonShape(gifts[0]!, 0, 0, foot).triangles).toBe(36);
     expect(ribbonShape(gifts[0]!, 0, 2, foot).triangles).toBe(20);
   });
 
@@ -274,7 +276,7 @@ describe('the ribbon of the gifts', () => {
   it('is one material under the tree\'s light, with every number its rule reads', () => {
     const light = trimLight(tree);
     const material = ribbonMaterial(light, '#B3121E');
-    for (const name of ['uRibbon', 'uSatin', 'uSatinLie', 'uSatinWide', 'uRibbonLow', 'uLevel', 'uToTree']) {
+    for (const name of ['uRibbon', 'uSatin', 'uSatinLie', 'uSatinWide', 'uSatinCamber', 'uRibbonLow', 'uLevel', 'uToTree']) {
       expect(material.uniforms[name], `the ribbon's material has no ${name}`).toBeDefined();
       expect(material.fragmentShader).toContain(name);
     }
@@ -286,6 +288,16 @@ describe('the ribbon of the gifts', () => {
     expect(R.wide).toBeGreaterThan(0);
     expect(R.body).toBeLessThan(R.wide);
     expect(material.fragmentShader).toContain('- trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward)');
+    // Decision (838), point 4: a band on a box's side is no flat dark band. It gives back more of a plain light
+    // (0.6 where 0.3 stood, and 1.5 of the one-sided light where 1.1 stood), and it stands a little round from
+    // edge to edge, by half of its own facing at the woven edge, so a soft light runs along its length.
+    expect([R.body, R.wide, R.camber]).toEqual([0.6, 1.5, 0.5]);
+    expect(material.uniforms.uSatinCamber!.value).toBe(R.camber);
+    expect(material.fragmentShader).toContain('uSatinCamber * clamp(vBand.x / vBand.z, -1.0, 1.0)) * aside');
+    // The streaks are told by the place across and along the band alone. Told by the band's width too, they broke
+    // into dots where a bow's loop widens from its knot.
+    expect(material.fragmentShader).toContain('noise2(vec2(vBand.x / uSatinLie.z, vBand.y / uSatinLie.w))');
+    expect(material.fragmentShader).not.toContain('9173');
     material.dispose();
     light.dispose();
   });

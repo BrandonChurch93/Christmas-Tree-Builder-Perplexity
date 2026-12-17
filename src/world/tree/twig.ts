@@ -5,7 +5,7 @@
 // The twig lies in its own space, in metres: y runs along the main shoot, z is up, x is to the side.
 // Pure numbers, no drawing: the same level, variant and seed always give the same arrays.
 import * as exact from '../../core/exact';
-import { lookOn, lookSettings } from '../../core/lookSettings';
+import { lookOn, lookSettings, type TwigLevelRule } from '../../core/lookSettings';
 import { stream, type Rng } from '../../core/random';
 
 export interface TwigModel {
@@ -220,10 +220,11 @@ const rings = (): readonly (readonly [number, number])[] => {
 
 type NeedleFrame = (u: number) => { c: V3; a: V3; w: V3; n: V3 };
 
-function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: NeedleFrame, half: number, seed: number) => void, body?: ThinBody): number {
+function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: NeedleFrame, half: number, seed: number) => void, body?: ThinBody, own?: TwigLevelRule): number {
   const F = lookSettings.fraser;
   // A traced shoot carries its needles at their true number and width: it is the picture a far shoot is drawn from.
-  const rule = trace ? F.levels[0]! : body ? body : level === 3 ? F.thin : F.levels[level]!;
+  // `own`: a level's rule given by the caller in place of the settings' (the look word restneedle, the fir's lighter make).
+  const rule = trace ? F.levels[0]! : body ? body : own ? own : level === 3 ? F.thin : F.levels[level]!;
   // The look word `shoot`, a trial: each level may carry more needles a length.
   const M = F.shootMake;
   const dense = lookOn('shoot') ? (trace || level === 0 ? M.dense[0] : level === 1 ? M.dense[1] : M.dense[2]) : 1;
@@ -237,6 +238,10 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
   const BL = N && lookOn('blade') ? F.bladeMake : null;
   // The look word `bowroll`, a trial on the word `blade`: each needle bows and rolls by its own amount.
   const BW = BL && lookOn('bowroll') ? F.bowMake : null;
+  // The look word `toplay`, a trial (decision (902), point 3, step 3): a share of the upper needles of the two near
+  // makes keeps over the top of the twig. A traced shoot, a thin twig and its body keep their lay: the far shoot's
+  // picture and the first view do not move.
+  const TL = !trace && !body && level < 2 && lookOn('toplay') ? F.topLay : null;
   const RINGS = BL ? BL.rings : N ? N.rings : rings();
   const ACROSS = N ? bladeSection() : SECTION;
   let made = 0;
@@ -263,18 +268,22 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     // A needle on top keeps over the stem, but the top parts a little down the middle and the stem shows from above.
     const topOver = N ? N.topOver : F.topOver;
     const topPart = N ? N.topPart * (1 - N.cup.round * cup) : F.topPart;
-    const outSide = sn < 0 ? (cs < 0 ? -1 : 1) * exact.cos(fan) : (cs < 0 ? -1 : 1) * Math.max(Math.abs(cs) * (1 - topOver * onTop), topPart);
+    // The word `toplay`: a needle of the share is not parted from the middle, so it stands over the stem. Which
+    // needle is of the share is a number of its own, made of two it has: no other needle moves.
+    const layPick = r2 * 61.7 + r4 * 113.3;
+    const lays = TL !== null && sn > 0 && layPick - Math.floor(layPick) < TL.share;
+    const outSide = sn < 0 ? (cs < 0 ? -1 : 1) * exact.cos(fan) : (cs < 0 ? -1 : 1) * Math.max(Math.abs(cs) * (1 - topOver * onTop), lays ? 0 : topPart);
     // No two needles leave in quite the same plane.
     const outUp = sn < 0 ? exact.sin(fan) : sn * F.combLift + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
     // A needle on top of the shoot lies more along it.
     const lean = BL ? BL.sweep : N ? N.sweep : lookOn('shoot') ? M.sweep : F.sweep;
     const leans = lerp(lerp(lean[0], lean[1], t * t), N ? N.cup.lean : 0, cup);
-    const sweep = (leans * (1 - (N ? N.topAlong : F.topAlong) * onTop) + (r3 - 0.5) * (N ? N.sweepJitter : lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0]) - (body ? body.lie : 0)) * RAD;
+    const sweep = (leans * (1 - (lays ? TL!.along : N ? N.topAlong : F.topAlong) * onTop) + (r3 - 0.5) * (N ? N.sweepJitter : lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0]) - (body ? body.lie : 0)) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
     // A little shorter at the base and at the tip of the shoot: its sides run nearly parallel and its end is blunt, as on T1.
     const shape = F.shootShape[0] + F.shootShape[1] * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
-    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - F.topShort * onTop) * (N ? N.long * lerp(1, N.cup.long, cup) : 1) * (body ? body.long : 1);
+    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - (lays ? TL!.short : F.topShort) * onTop) * (N ? N.long * lerp(1, N.cup.long, cup) : 1) * (body ? body.long : 1);
     const bow = lerp(F.bow[0], F.bow[1], r1) * length;
     // It leaves the twig steeply and bends forward, toward the tip of the shoot.
     const curl = lerp(F.curl[0], F.curl[1], r2) * length;
@@ -432,8 +441,9 @@ function shoots(rng: Rng, plain: boolean): Shoot[] {
  * One twig model at a level of detail (0 full, 1 lighter, 2 a far card, 3 thin needles of one triangle each). `variant` picks one of the handful of twigs.
  * `body` (a thin twig alone): the study's needles more are made after the whole twig, from streams of their own, so
  * the twig before them is the twig as it rides, corner for corner (TwigModel.bodyFrom).
+ * `own`: the needles' number and breadth for this level in place of the settings' (the look word restneedle).
  */
-export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, body?: ThinBody): TwigModel {
+export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, body?: ThinBody, own?: TwigLevelRule): TwigModel {
   const F = lookSettings.fraser;
   const m = new Mesh();
   // The shoots come from their own stream, so the three levels of one variant are the same twig.
@@ -445,7 +455,7 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, bo
     if (level < 2) stem(m, s, level === 0 ? 8 : 4, level === 0 ? 5 : 2);
     if (level === 3) stem(m, s, 3, 1);
     if (level === 2) made += card(m, s, (variant * 7 + k * 3) / 23);
-    else made += needles(m, s, level, stream(seed, `fraser twig ${variant} needles ${k}`));
+    else made += needles(m, s, level, stream(seed, `fraser twig ${variant} needles ${k}`), undefined, undefined, own);
     if (level < 2) {
       const tip = shootPoint(s, 1);
       // A bud at the tip of each shoot, about two needles across. Only a twig at a limb's tip shows its buds.

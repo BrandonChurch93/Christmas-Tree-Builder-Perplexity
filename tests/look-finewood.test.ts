@@ -80,7 +80,13 @@ describe('the wood from near stands behind the word finewood', () => {
   it('is a trial word that is off by itself, and the twenty-seventh under the word all (decision (670), point 3)', () => {
     expect(LOOK_TRIALS).toContain('finewood');
     expect(LOOK_KEPT).not.toContain('finewood');
-    expect(LOOK_WITH_ALL).toHaveLength(34);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
+    // The pin was 41; toplay is the forty-second (decision (931), point 1).
+    // The pin was 42; glowlast is the forty-third (decision (940), point 3).
+    // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
+    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(50);
     expect(LOOK_WITH_ALL[26]).toBe('finewood');
     expect(lookAsked(['all'])).toContain('finewood');
     expect(lookAsked(['fraser', 'room', 'lights'])).not.toContain('finewood');

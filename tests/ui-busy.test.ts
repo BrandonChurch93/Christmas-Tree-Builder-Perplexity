@@ -122,8 +122,17 @@ describe('the loading state of a card', () => {
     // stopped by name. The film stops every animation of the interface.
     expect(css.includes('@media (prefers-reduced-motion:reduce){.tile.busy[data-load="unmeasured"] .ph::before,.chip.busy[data-load="unmeasured"]{animation:none !important}}')).toBe(true);
     expect(/#app\.film \*::before[^{]*\{[^}]*animation:none !important/.test(css)).toBe(true);
-    // No other loop stands in the interface's sheet.
-    expect((css.match(/infinite/g) ?? []).length).toBe(2);
+    // No other loop stands in the interface's sheet, but one: the lit bulbs of the preloader breathe (decision
+    // (812), 3 (a)), and the first bulb from the first paint (decision (818), 3), each stopped by name under
+    // reduced motion as this one is.
+    // And the whole unlit string breathes as one on opacity alone (decision (833), 3), stopped by name likewise.
+    expect((css.match(/infinite/g) ?? []).length).toBe(5);
+    expect(css.includes('.bulb:not(.on):not(:first-of-type) i{animation:strand-breathe 5.4s ease-in-out infinite}')).toBe(true);
+    expect(css.includes('@media (prefers-reduced-motion:reduce){.bulb:not(.on):not(:first-of-type) i{animation:none !important}}')).toBe(true);
+    expect(css.includes('.bulb:first-of-type i{animation:bulb-breathe 3.6s ease-in-out infinite}')).toBe(true);
+    expect(css.includes('@media (prefers-reduced-motion:reduce){.bulb:first-of-type i{animation:none !important}}')).toBe(true);
+    expect(css.includes('.bulb.on i{animation:bulb-breathe 3.6s ease-in-out infinite}')).toBe(true);
+    expect(css.includes('@media (prefers-reduced-motion:reduce){.bulb.on i{animation:none !important}}')).toBe(true);
   });
 
   it('does not say a card is ready when the design holds another: a load the scene let go ends in silence', () => {

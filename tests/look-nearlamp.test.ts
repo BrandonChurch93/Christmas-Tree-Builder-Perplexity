@@ -20,7 +20,13 @@ describe('the look word nearlamp', () => {
     expect(LOOK_TRIALS.slice(LOOK_TRIALS.indexOf('nearlamp')).slice(0, 2)).toEqual(['nearlamp', 'finecard']);
     expect(LOOK_KEPT).not.toContain('nearlamp');
     expect(LOOK_WITH_ALL).not.toContain('nearlamp');
-    expect(LOOK_WITH_ALL).toHaveLength(34);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
+    // The pin was 41; toplay is the forty-second (decision (931), point 1).
+    // The pin was 42; glowlast is the forty-third (decision (940), point 3).
+    // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
+    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(50);
     expect(lookOn('nearlamp')).toBe(false);
     expect(lookAsked(['all'])).not.toContain('nearlamp');
     expect(lookAsked(['all', 'nearlamp'])).toContain('nearlamp');
@@ -106,7 +112,13 @@ describe('the look word nearlamp', () => {
     expect([...new Set(text.match(/uNear[A-Z]\w*/g)!)].sort()).toEqual(['uNearEase', 'uNearStudy']);
     expect(text).toContain('#ifdef NEAR_EASE\nuniform float uNearEase;');
     expect(text).toContain('#ifdef NEARLAMP_STUDY\nuniform vec2 uNearStudy;');
-    expect(text).toContain("const near = bodyFrom !== null && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;");
+    // A PIN CHANGED, old and new (decision (893), point 4, the mend of the word restneedle: the fir's lighter make
+    // takes the thin make's paint at rest, so it is given the study's two numbers too):
+    //   old: const near = bodyFrom !== null && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;
+    //   new: const near = (bodyFrom !== null || rests) && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;
+    // `rests` is false without the word restneedle, which is off and outside the word all: the line then says what it said.
+    expect(text).toContain("const rests = level === LEVEL_MID && crown && thinBody !== undefined && lookOn('restneedle');");
+    expect(text).toContain("const near = (bodyFrom !== null || rests) && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;");
     expect(text).toContain("...(near && nearOn ? { NEARLAMP_STUDY: '' } : {})");
     expect(text).toContain('...(near && nearOn ? { uNearStudy: { value: near } } : {})');
     // Every line of the program that reads it lies behind that word.

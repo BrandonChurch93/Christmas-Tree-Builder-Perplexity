@@ -144,6 +144,9 @@ const report = await withModules(async (load) => {
   setWords(true);
   const per = perOf();
   setWords(false);
+  // The same means with the asked words off, for the count without them: a word that changes a shoot's model
+  // changes its triangles, so the count without is not told by the means with (the fault told with decision (782)).
+  const perOff = extra.length > 0 ? perOf() : per;
   // What the word needlesfar is told of the page (--page): the drawer's own sum, a needled shoot's triangles more
   // than a far card's, and no cap standing from a frame before.
   const farCount = pageAsked === null ? undefined : { page: pageAsked, extra: per.thin + per.body - per.card, standing: null };
@@ -285,7 +288,7 @@ const report = await withModules(async (load) => {
       // With --page: the cap the count gives the study, and the page with the needled shoots as they are drawn.
       page: farCount && now.study ? { counted: farCount.page, extra: +farCount.extra.toFixed(1), most: now.most, triangles: Math.round(farCount.page + now.fir.by.thin.length * farCount.extra) } : undefined,
       greens: { shoots: greenCount, ...makes(now.green, F.card.picture.across, null) },
-      without: extra.length > 0 ? { fir: makes(off.fir, firBase << off.up, per, F.card.picture.along << off.up), greens: makes(off.green, F.card.picture.across, null), firMoved: moved(off.firGot, now.firGot, count), greensMoved: moved(off.greenGot, now.greenGot, greenCount) } : undefined,
+      without: extra.length > 0 ? { fir: makes(off.fir, firBase << off.up, off.study ? { ...perOff, thin: perOff.thin + perOff.body } : perOff, F.card.picture.along << off.up), greens: makes(off.green, F.card.picture.across, null), firMoved: moved(off.firGot, now.firGot, count), greensMoved: moved(off.greenGot, now.greenGot, greenCount) } : undefined,
       steps: {
         needle: span(all, dots(F.needleWidth)),
         thinNeedleAsDrawn: span(now.fir.by.thin, dots(F.needleWidth * F.thin.widen)),

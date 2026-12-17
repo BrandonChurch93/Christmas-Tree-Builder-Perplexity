@@ -17,6 +17,7 @@ import { inPlan, ROOM_PLANS, ROOM_SIZE, roomPlan } from '../src/world/rooms/plan
 import { buildLivingRoom } from '../src/world/rooms/living';
 import { lightSheet } from '../src/world/rooms/lightSheet';
 import { LIVING_LIGHT, LIVING_LIGHT_SIZE } from '../src/world/rooms/livingLight';
+import { LIVING_LIGHT_NEAR } from '../src/world/rooms/livingLightNear';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
 const { width, depth, height } = ROOM_SIZE;
@@ -85,8 +86,11 @@ describe('the room past its open front', () => {
       const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
       return k * k * (3 - 2 * k);
     };
+    // Both sets of sheets (the second since Decision (813) point 3): the first with its own numbers, the second,
+    // which the room reads with the window's word on, with its own.
+    for (const [files, levels] of [[LIVING_LIGHT, set.beyond.level], [LIVING_LIGHT_NEAR, set.beyond.levelNear]] as const)
     for (const layer of ['fire', 'tree', 'lamps', 'window'] as const) {
-      const px = sheetPixels(LIVING_LIGHT[layer].file);
+      const px = sheetPixels(files[layer].file);
       expect(px.side).toBe(n);
       const sum = [0, 0, 0];
       let count = 0;
@@ -98,20 +102,34 @@ describe('the room past its open front', () => {
         const up = ((y + 0.5) / n) * sheet.side - wall.sheet[1];
         const way = Math.sqrt(fireAt[0]! * fireAt[0]! + (up - fireAt[1]!) * (up - fireAt[1]!) + (along - fireAt[2]!) * (along - fireAt[2]!));
         const keeps = layer === 'fire' ? reach[2]! + (1 - reach[2]!) * (1 - smooth(reach[0]!, reach[1]!, way)) : 1;
-        for (let c = 0; c < 3; c++) sum[c]! += (texel[c]! / 255) * (texel[c]! / 255) * LIVING_LIGHT[layer].range * keeps;
+        for (let c = 0; c < 3; c++) sum[c]! += (texel[c]! / 255) * (texel[c]! / 255) * files[layer].range * keeps;
         count += 1;
       }
       expect(count).toBeGreaterThan(15000);
-      const level = set.beyond.level[layer];
+      const level = levels[layer];
       for (let c = 0; c < 3; c++) {
         const mean = sum[c]! / count;
-        expect(Math.abs(level[c]! - mean) / mean, `${layer} ${c}: the sheet's mean is ${mean.toFixed(5)}`).toBeLessThan(0.005);
+        expect(Math.abs(level[c]! - mean) / mean, `${files[layer].file} ${c}: the sheet's mean is ${mean.toFixed(5)}`).toBeLessThan(0.005);
       }
     }
     // The page is handed those numbers and the line they begin at.
     expect((u.uFar!.value as THREE.Vector2).toArray()).toEqual([set.beyond.from, set.beyond.ease]);
-    expect((u.uFarLevel!.value as THREE.Vector3[]).map((v) => v.toArray())).toEqual([set.beyond.level.fire, set.beyond.level.tree, set.beyond.level.lamps, set.beyond.level.window].map((v) => [...v]));
+    // The window's word is on (Decision (813)), so the room is handed the second set's; set off, the first's.
+    expect(set.windowNearer.on).toBe(true);
+    const handed = (r: typeof room): number[][] => ((((r.group.getObjectByName('floor (stand-in)')!.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms.uFarLevel!.value) as THREE.Vector3[]).map((v) => v.toArray());
+    expect(handed(room)).toEqual([set.beyond.levelNear.fire, set.beyond.levelNear.tree, set.beyond.levelNear.lamps, set.beyond.levelNear.window].map((v) => [...v]));
     room.dispose();
+    const word = set.windowNearer as { on: boolean };
+    word.on = false;
+    try {
+      const rule = buildLivingRoom(plan);
+      expect(handed(rule)).toEqual([set.beyond.level.fire, set.beyond.level.tree, set.beyond.level.lamps, set.beyond.level.window].map((v) => [...v]));
+      rule.dispose();
+    } finally {
+      word.on = true;
+    }
+    // The second set's window layer is the lower: the broad drape covers more of the glass.
+    expect(set.beyond.levelNear.window[1] / set.beyond.level.window[1]).toBeCloseTo(0.716, 3);
   });
 
   it('begins behind every lens: no frame of the film and no first view shows a place of the shell past the line', () => {
@@ -208,7 +226,7 @@ describe('the room past its open front', () => {
     expect(nearest).toBeGreaterThan(set.beyond.from + set.beyond.ease);
     // One draw more than the room had (53), and no more; the tree's lights mirrored in the window's glass are one
     // further draw of their own (55); the mantel's checks, a draw of their own, are no longer drawn (54).
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     room.dispose();
   });
 

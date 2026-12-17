@@ -5,7 +5,7 @@
 // so the same frame always draws the same twigs at the same levels.
 import * as THREE from 'three';
 import * as exact from '../../core/exact';
-import { farRule, layTop, lookOn, lookSettings, nearNeedleCaps, type Rgb } from '../../core/lookSettings';
+import { farRule, layTop, lookOn, lookSettings, nearNeedleCaps, twigTint as twigTintOf, type Rgb } from '../../core/lookSettings';
 import { hash01, mix32 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree, fraserForks } from './grow';
 import { crownShade, shadeAt, type CrownShade } from './shade';
@@ -160,8 +160,10 @@ void main() {
 #else
   vec3 local = a.xyz + frame * (placed * vec3(wide, size, wide));
 #endif
-  // A twig that begins on the trunk's line ends where a topper's sleeve begins, and its needles with it.
-  vOverFoot = leader > 0.5 ? local.y - uTopperFoot : -1.0;
+  // A twig that begins on the trunk's line ends where a topper's sleeve begins, and its needles with it. So does
+  // a shoot that begins on the leader's skin (lookSettings.fraser.tuft.skin, decision (859)): the leader under
+  // it is cut away there, and left standing its needles came through the topper's body.
+  vOverFoot = leader > 0.5 || dot(a.xz, a.xz) < ${(lookSettings.fraser.tuft.skin * lookSettings.fraser.tuft.skin).toExponential(3)} ? local.y - uTopperFoot : -1.0;
   // A twig of the tuft ends there too where it stands within the sleeve's room, and a little over it outside.
   float tuft = float(id) >= uTuft.x ? 1.0 : 0.0;
   if (tuft > 0.5) vOverFoot = local.y - uTopperFoot - (dot(local.xz, local.xz) < uTuftRoom.x * uTuftRoom.x ? 0.0 : uTuftRoom.y);
@@ -490,6 +492,11 @@ void main() {
   float sheen = 0.0;
   // How much of this place is the upper side of its needles: wood and buds count as upper sides.
   float upperShare = 1.0;
+#ifdef NEAR_BODY
+  // The look word bladebody: the near blade's round facing for its gloss line, and how much of the word stands here.
+  vec3 nyFace = N;
+  float nyOn = 0.0;
+#endif
   vec3 albedoUpper;
   vec3 albedoLower;
   float stemShare = 0.0;
@@ -512,6 +519,67 @@ void main() {
 #endif
     // The two silver bands take a little over half of the under side; a far card carries the same share.
     float bands = smoothstep(${BANDS[0]}, ${BANDS[1]}, across) * (1.0 - smoothstep(${BANDS[2]}, ${BANDS[3]}, across)) * smoothstep(0.04, 0.14, along);
+#ifdef NEAR_BLADE
+    // The look word nearblade: how near the lens this real needle is, whole to NB_FROM metres and none from NB_TO.
+    // A kept band there is a fine line at NB_LINE_AT across the half width, not a broad field.
+    float nbNear = card ? 0.0 : 1.0 - smoothstep(float(NB_FROM), float(NB_TO), distance(cameraPosition, vWorld));
+#ifdef NEAR_SLIM
+    // The look word bladeslim: a near blade is drawn only inside NW_BREADTH of its half breadth, and all its
+    // paint across is laid on the narrower blade. The word grows with the blade's breadth in the picture, from
+    // none under NW_PX_FROM pixels to whole at NW_PX_WHOLE.
+    float nwKeep = mix(1.0, float(NW_BREADTH), nbNear * smoothstep(float(NW_PX_FROM), float(NW_PX_WHOLE), 2.0 / max(fwidth(vNeedle.x), 1e-5)));
+    if (across > nwKeep) discard;
+    across /= nwKeep;
+#endif
+    bands = mix(bands, (1.0 - smoothstep(0.5 * float(NB_LINE_WIDE), float(NB_LINE_WIDE), abs(across - float(NB_LINE_AT)))) * smoothstep(0.04, 0.14, along), nbNear);
+#ifdef NEAR_TIP
+    // The look word bladetip: over its last NT_LONG a near blade is drawn only inside a round outline, so it
+    // ends in a blunt rounded tip and not in a flat cut. The outline grows with the blade's breadth in the
+    // picture, from none under NT_PX_FROM pixels to whole at NT_PX_WHOLE.
+    float ntLong = float(NT_LONG) * nbNear * smoothstep(float(NT_PX_FROM), float(NT_PX_WHOLE), 2.0 / max(fwidth(vNeedle.x), 1e-5));
+    float ntRun = (along - 1.0 + ntLong) / max(ntLong, 1e-5);
+    if (ntRun > 0.0 && across * across > 1.0 - pow(max(ntRun, 0.0), float(NT_BLUNT))) discard;
+#endif
+#ifdef NEAR_PALE
+    // The look word paleline: the line is wider and stronger, and broken along the blade into pale dots, each
+    // needle from a place of its own. A break finer than the picture draws is drawn at its mean.
+    float npRun = along * float(NP_DOTS) + vNeedle.w * 17.0;
+    float npFine = fwidth(npRun);
+    float npDot = smoothstep(float(NP_GAP) - 2.0 * npFine, float(NP_GAP) + 2.0 * npFine, abs(fract(npRun) - 0.5) * 2.0);
+    npDot = mix(npDot, 1.0 - float(NP_GAP), smoothstep(0.2, 0.5, npFine));
+    // A line finer than NP_PX_LINE pixels is drawn that wide and weaker by as much: the same light, and no
+    // thread finer than the picture draws, which would flicker in a turn.
+    float npWide = max(float(NP_LINE_WIDE), float(NP_PX_LINE) * fwidth(across));
+    float npLine = (1.0 - smoothstep(0.5 * npWide, npWide, abs(across - float(NP_LINE_AT)))) * (float(NP_LINE_WIDE) / npWide) * smoothstep(0.04, 0.14, along);
+    // By the blade's breadth in the picture (decision (935), point 3): a blade under NP_PX_FROM pixels broad is
+    // drawn as without the word, its line whole and no stronger, and the word comes in whole at NP_PX_WHOLE.
+    float npBroad = smoothstep(float(NP_PX_FROM), float(NP_PX_WHOLE), 2.0 / max(fwidth(across), 1e-5));
+    float npGain = mix(1.0, float(NP_BAND) / float(NB_BAND), nbNear * npBroad);
+    bands = mix(bands, npLine * npDot, nbNear * npBroad);
+#ifdef NEAR_STIPPLE
+    // The look word stipple: on a broad blade the two lines lie beside the rib, the green rib between them, and
+    // each is a band of fine dots, every other row half a dot on, each dot with a strength of its own. A dot
+    // finer than the picture draws is drawn at its mean. A blade under NS_PX_FROM pixels broad is as without the
+    // word, and the word is whole at NS_PX_WHOLE.
+    // The breadth is read from the signed place across the blade: the unsigned one folds at the rib, where a
+    // pixel and its neighbour on the other side read the same and a narrow blade would pass for a broad one.
+    float nsStep = fwidth(vNeedle.x);
+    float nsWhole = smoothstep(float(NS_PX_FROM), float(NS_PX_WHOLE), 2.0 / max(nsStep, 1e-5));
+    float nsBand = smoothstep(float(NS_AT) - float(NS_WIDE), float(NS_AT) - 0.5 * float(NS_WIDE), across) * (1.0 - smoothstep(float(NS_AT) + 0.5 * float(NS_WIDE), float(NS_AT) + float(NS_WIDE), across)) * smoothstep(0.04, 0.14, along);
+    vec2 nsAt = vec2(across * float(NS_ROWS), along * float(NS_ALONG) + vNeedle.w * 17.0);
+    nsAt.y += 0.5 * mod(floor(nsAt.x), 2.0);
+    float nsOwn = fract(sin(dot(floor(nsAt) + vNeedle.w * 31.0, vec2(12.9898, 78.233))) * 43758.5453);
+    // Each dot stands a little off its place's middle, by its own number, so the dots make no net.
+    vec2 nsOff = float(NS_SHIFT) * (2.0 * vec2(fract(nsOwn * 7.31), fract(nsOwn * 13.7)) - 1.0);
+    float nsDot = (1.0 - smoothstep(float(NS_DOT_IN), float(NS_DOT_OUT), length(fract(nsAt) - 0.5 - nsOff))) * mix(float(NS_DOT_LEAST), 1.0, nsOwn);
+    float nsFine = max(nsStep * float(NS_ROWS), fwidth(along) * float(NS_ALONG));
+    nsDot = mix(nsDot, float(NS_MEAN), smoothstep(0.2, 0.5, nsFine));
+    bands = mix(bands, nsBand * (float(NS_BASE) + (1.0 - float(NS_BASE)) * nsDot), nbNear * nsWhole);
+#endif
+#else
+    float npGain = 1.0;
+#endif
+#endif
 #ifdef BLADE_END
     // The look word blade: the bands die away before the needle's end, so the under side of its point, which
     // faces forward and takes a lamp before the needle, shows no silver fleck.
@@ -537,14 +605,109 @@ void main() {
     // The flat card's picture is seen from above, so its share of upper sides is what a lens well over the shoot
     // sees. The upright card's picture is seen from beside the shoot: its share is what a level lens sees, more
     // as the lens rises over the shoot and less as it sinks under it.
+#ifdef NEAR_BLADE
+    // The look word nearblade: the under face of a near needle is a deeper green, and its bands are low.
+#ifdef BAND_BETWEEN
+    if (!card) under = mix(under, mix(mix(uUnder * float(BAND_BETWEEN), top, float(NB_DEEP)), uBand, bands * float(NB_BAND) * npGain), nbNear);
+#else
+    if (!card) under = mix(under, mix(mix(uUnder, top, float(NB_DEEP)), uBand, bands * float(NB_BAND) * npGain), nbNear);
+#endif
+#ifdef NEAR_STIPPLE
+    // The look word stipple: the band's paint is silver grey, not the far band's own.
+    if (!card) under += (NS_SILVER - uBand) * (bands * float(NB_BAND) * npGain * nbNear * nsWhole);
+#endif
+#endif
     float sweepUp = smoothstep(0.0, uSweep, abs(lensOver));
     float isTop = card ? (cardUpright ? (lensOver > 0.0 ? mix(cardTop, 1.0, sweepUp) : cardTop * (1.0 - sweepUp)) : cardTop * smoothstep(-uSweep, uSweep, lensOver)) : smoothstep(-0.35, 0.35, side);
+#ifdef NEAR_BLADE
+    if (!card) {
+      // The look word nearblade: the face of a near needle that is turned to the eye is painted as the upper face,
+      // unless the lens is under the needle and looks up at it (the way to the lens falls: V.y under 0).
+      isTop = mix(isTop, 1.0, nbNear * (1.0 - smoothstep(float(NB_UNDER_FROM), float(NB_UNDER_TO), -V.y)));
+      // One fine groove down its middle, and a face that darkens at its edge, so one needle stands off the next.
+#ifdef NEAR_GREEN
+      // The look word bladegreen, a trial that is off: a near needle's green toward M1's, deeper and a little bluer,
+      // on both faces; its foot pale, and its upper face lighter and yellower toward the tip.
+      vec3 ngTint = mix(vec3(1.0), NG_TINT, nbNear);
+      top *= ngTint;
+      under *= ngTint;
+      top *= mix(vec3(1.0), NG_TIP, nbNear * smoothstep(float(NG_TIP_FROM), 1.0, along));
+      top *= mix(vec3(1.0), NG_FOOT_PALE, nbNear * (1.0 - smoothstep(0.0, float(NG_FOOT), along)));
+#endif
+#ifdef NEAR_ROUND
+      // The look word roundblade, a trial that is off: the groove keeps a share of its dark, so no fold reads.
+      top *= 1.0 - float(NB_GROOVE) * float(NR_GROOVE) * nbNear * (1.0 - smoothstep(0.5 * float(NB_GROOVE_WIDE), float(NB_GROOVE_WIDE), across));
+#else
+      top *= 1.0 - float(NB_GROOVE) * nbNear * (1.0 - smoothstep(0.5 * float(NB_GROOVE_WIDE), float(NB_GROOVE_WIDE), across));
+#endif
+      top *= 1.0 - float(NB_EDGE) * nbNear * smoothstep(float(NB_EDGE_FROM), 1.0, across);
+#ifdef NEAR_BODY
+      // The look word bladebody: both edges of a broad near blade fall darker, so the blade reads as a body.
+      // The word grows with the blade's breadth in the picture, from none under NY_PX_FROM pixels to whole at
+      // NY_PX_WHOLE.
+      nyOn = nbNear * smoothstep(float(NY_PX_FROM), float(NY_PX_WHOLE), 2.0 / max(fwidth(vNeedle.x), 1e-5));
+      top *= 1.0 - float(NY_EDGE) * nyOn * smoothstep(float(NY_EDGE_FROM), 1.0, across);
+#endif
+      // The face is round across: its facing leans out toward its edges, so a lamp lights the side turned to it.
+      // Which way across the needle grows is read from the picture itself, as the word gleam reads it.
+#ifdef NEAR_STIPPLE
+      vec3 nsFlat = N;
+#endif
+      vec3 nbB = cross(T, N);
+      float nbWay = dot(nbB, dFdx(vWorld)) * dFdx(vNeedle.x) + dot(nbB, dFdy(vWorld)) * dFdy(vNeedle.x);
+#ifdef NEAR_BODY
+      // The round that mirrors a lamp as a thin gloss line: the flat face leaning out by NY_ROUND at the edge.
+      // Where across the blade this place lies, and one pixel's step of it: on the narrower blade of the word
+      // bladeslim, across what is drawn.
+      float nyX = vNeedle.x;
+      float nyStep = fwidth(vNeedle.x);
+#ifdef NEAR_SLIM
+      nyX /= nwKeep;
+      nyStep /= nwKeep;
+#endif
+      nyFace = normalize(N + nbB * ((nbWay < 0.0 ? -1.0 : 1.0) * float(NY_ROUND) * nyX));
+      // Which way across the blade its upper side lies: the side whose round leans up is the lit side, the
+      // other the shaded side, darker toward its edge. It stands in the paint, so in any light.
+      float nyUp = (nbWay < 0.0 ? -1.0 : 1.0) * (nbB.y < 0.0 ? -1.0 : 1.0);
+      top *= 1.0 - float(NY_SHADE) * nyOn * smoothstep(0.0, float(NY_SHADE_TO), -nyUp * nyX);
+      // And a ridge runs along the blade on its lit side, off the middle: a thin lighter line. A line finer
+      // than NY_PX_LINE pixels is drawn that wide and weaker by as much, so no thread flickers in a turn.
+      float nyWide = max(float(NY_RIDGE_WIDE), float(NY_PX_LINE) * nyStep);
+      top *= 1.0 + float(NY_RIDGE) * nyOn * (float(NY_RIDGE_WIDE) / nyWide) * (1.0 - smoothstep(0.5 * nyWide, nyWide, abs(nyX - nyUp * float(NY_RIDGE_AT))));
+#endif
+#ifdef NEAR_ROUND
+      // And the facing leans out further toward the edges: the light runs along the blade as on a round needle.
+      N = normalize(N + nbB * ((nbWay < 0.0 ? -1.0 : 1.0) * mix(float(NB_ROUND), float(NR_ROUND), nbNear) * vNeedle.x * nbNear));
+#else
+      N = normalize(N + nbB * ((nbWay < 0.0 ? -1.0 : 1.0) * float(NB_ROUND) * vNeedle.x * nbNear));
+#endif
+#ifdef NEAR_STIPPLE
+      // The look word stipple: the two bands lie flat beside the rib, so the round facing leans less on them
+      // and one lamp at the blade's side lights both lines, not one.
+      // Only where there is a band on a broad blade: elsewhere the facing is not touched, to the last bit.
+      float nsLay = float(NS_FLAT) * nsBand * nbNear * nsWhole;
+      if (nsLay > 0.0) N = normalize(mix(N, nsFlat, nsLay));
+#endif
+      Nd = N;
+    }
+#endif
     albedo = mix(under, top, isTop);
     green = mix(uUnder, top, isTop);
     bandPale = dot(albedo, vec3(0.2126, 0.7152, 0.0722)) / max(dot(green, vec3(0.2126, 0.7152, 0.0722)), 0.0001);
     albedoUpper = card ? top : albedo;
     albedoLower = card ? under : albedo;
     upperShare = isTop;
+#ifdef FAR_PAINT
+    // The look word farpaint, a trial that is off: a far shoot's paint is drawn toward the near blade's mean
+    // colour, the upper face's green less its groove and its edge, by a share. A far shoot is lit by its two
+    // paints, the upper and the under, so both are drawn, and the one between them. The picture's tone comes after.
+    if (card) {
+      vec3 fpBlade = top * float(FP_BLADE);
+      albedo = mix(albedo, fpBlade, float(FP_SHARE));
+      albedoUpper = mix(albedoUpper, fpBlade, float(FP_SHARE));
+      albedoLower = mix(albedoLower, fpBlade, float(FP_SHARE));
+    }
+#endif
     // The pale foot of the needle, where it joins the twig.
     if (!card) {
 #ifdef NEEDLE_MAKE
@@ -806,6 +969,10 @@ void main() {
 #endif
     float nh = max(dot(N, H), 0.0);
     c += vec3(gloss * glossWide.y * pow(nh, glossWide.x) * step(0.0, facing)) * part.y;
+#ifdef NEAR_BODY
+    // The look word bladebody: the round of a near blade mirrors a lamp of the room as a thin line on its lit side.
+    c += vec3(float(NY_LINE) * nyOn * upperShare * pow(max(dot(nyFace, H), 0.0), float(NY_POWER)) * smoothstep(-0.05, 0.1, dot(nyFace, L))) * part.y;
+#endif
 #ifdef NEEDLE_LIGHT
     if (rounded > 0.0) {
       // The gleam, a narrow line where the round mirrors the lamp, and the broad pale band of the waxy skin beside it.
@@ -836,6 +1003,10 @@ void main() {
       vec3 bulbLight[4];
       int bulbs = bulbsAt(inTree, bulbTo, bulbLight);
       vec3 Nt = normalize(mat3(uToTree) * N);
+#ifdef NEAR_BODY
+      vec3 nyFaceT = normalize(mat3(uToTree) * nyFace);
+      vec3 nyVt = normalize(mat3(uToTree) * V);
+#endif
 #ifdef GLINT
       // The look word glint: a waxy needle mirrors a lamp that stands beside it. Seen small, the needles of a brush
       // face many ways and only one here and there throws the lamp to the lens: specks of light among the green
@@ -959,6 +1130,15 @@ void main() {
 #else
         pool += bulbLight[i] * (albedo * (uPoolNeedle.x + (1.0 - uPoolNeedle.x) * max(facing, 0.0)) + uThrough * (through * uPoolNeedle.y * max(-facing, 0.0)));
 #endif
+#ifdef NEAR_BODY
+        // The look word bladebody: the round of a near blade mirrors the lamp beside it as a thin line along
+        // the blade, in the lamp's light as the green beside it takes it. The line is in the blade's own green
+        // (its colour over its largest part), so close under a lamp it reads as lit green and not as cream
+        // paint (decision (1001), point 7 (b)).
+        vec3 nyGreen = green.x < 0.0 ? albedo : green;
+        nyGreen /= max(max(nyGreen.r, nyGreen.g), max(nyGreen.b, 1e-4));
+        pool += bulbLight[i] * nyGreen * (float(NY_LINE) * nyOn * upperShare * pow(max(dot(nyFaceT, normalize(bulbTo[i].xyz + nyVt)), 0.0), float(NY_POWER)) * smoothstep(-0.05, 0.1, dot(nyFaceT, bulbTo[i].xyz)));
+#endif
 #ifdef GLINT
         glint += mirrored * pow(max(dot(glintFaces, normalize(bulbTo[i].xyz + Vt)), 0.0), float(GLINT_POWER));
 #endif
@@ -1010,6 +1190,12 @@ void main() {
   // And it takes less of a bulb's light, as that wood does: no pale rod under the bulbs.
   if (!needle && vKind < 2.5) pool *= mix(1.0, float(YOUNG_POOL), vYoung);
 #endif
+#ifdef NEAR_FILL
+  // The look word nearfill, a fill at the lens: the room's light on a real needle near the lens (whole to NF_FROM
+  // metres, none from NF_TO) is times NF_GAIN. It is held by the strand: where the strand lights the needles (the
+  // very test under which its light is read above) there is no fill, and the lit fir is drawn as without the word.
+  if (needle && !card && !(uBulbPool.w > 0.5 || uBulbFar.x > 0.0)) light *= 1.0 + (float(NF_GAIN) - 1.0) * (1.0 - smoothstep(float(NF_FROM), float(NF_TO), distance(cameraPosition, vWorld)));
+#endif
   // A room may draw one shoot of its greens in less light than the next (buildFirShoots): all of its light alike,
   // needles and far card. On the tree the share taken is 0, and 1.0 times a number is that number.
   gl_FragColor = vec4((light * shade * uLevel + pool) * (1.0 - vOpen.w), alpha);
@@ -1060,6 +1246,12 @@ export function nearStudyOf(stands: boolean): [number, number] {
   const N = lookSettings.fraser.nearTrial;
   const S = lookSettings.fraser.thinStudy.near;
   return stands ? [S.soft * S.soft, S.wide] : [N.soft * N.soft, N.wide];
+}
+
+/** The two numbers of the near lamp's rule for the fir's lighter make at rest (the look word `restneedle`: lookSettings.fraser.restNeedle.near). */
+export function restNearOf(): [number, number] {
+  const R = lookSettings.fraser.restNeedle.near;
+  return [R.soft * R.soft, R.wide];
 }
 
 /** The share of a lamp's near light a near needle takes with the word `nearlamp`, at a distance in metres and a place along the needle (0 its foot, 1 its tip). */
@@ -1126,6 +1318,139 @@ export function takeWithFarFir<T>(take: () => T): T {
   } finally {
     fraserPicture.far = before;
   }
+}
+
+/**
+ * The look word `quietbud` in the needles' shader (lookSettings.fraser.quietBud): the bud's shine, told with or without
+ * the word needle, so a bud under the word all is matt and shows no pin of light (decision (831), point 2).
+ */
+function quietBudDefines(): Record<string, string> {
+  return { BUD_SHINE: lookSettings.fraser.quietBud.shine.toFixed(3) };
+}
+
+/**
+ * The loop's mark on a scene (scene.userData.frameRest; decision (849), point 9): what the page's live loop says the
+ * frame is: 'rest' (at rest, in the level's own make), 'move', or 'finest' (at rest, and the fir draws High's finest
+ * make whatever level the scene stands at: a desk page's rest, decision (835), point 10); or the capture's 'kept'.
+ * No mark at all is null: the fir then reads the frame the old way, by its samples. A word the fir does not know is
+ * drawn as a move (decision (857), point 3): a loop newer than the fir never gets a make it did not ask for.
+ */
+export function restMarkOf(told: unknown): 'kept' | 'finest' | 'rest' | 'move' | null {
+  if (told === undefined || told === null) return null;
+  return told === 'kept' || told === 'finest' || told === 'rest' ? told : 'move';
+}
+
+/** The look word `nearblade` in the needles' shader (lookSettings.fraser.nearBlade): the paint of a real needle near the lens. */
+export function nearBladeDefines(): Record<string, string> {
+  const B = lookSettings.fraser.nearBlade;
+  return {
+    NEAR_BLADE: '',
+    NB_FROM: B.near[0].toFixed(3),
+    NB_TO: B.near[1].toFixed(3),
+    NB_UNDER_FROM: B.under[0].toFixed(3),
+    NB_UNDER_TO: B.under[1].toFixed(3),
+    NB_BAND: B.band.toFixed(3),
+    NB_LINE_AT: B.line[0].toFixed(3),
+    NB_LINE_WIDE: B.line[1].toFixed(3),
+    NB_DEEP: B.deep.toFixed(3),
+    NB_GROOVE: B.groove[0].toFixed(3),
+    NB_GROOVE_WIDE: B.groove[1].toFixed(3),
+    NB_EDGE: B.edge[0].toFixed(3),
+    NB_EDGE_FROM: B.edge[1].toFixed(3),
+    NB_ROUND: B.round.toFixed(3),
+  };
+}
+
+/** The look word `paleline` in the needles' shader (lookSettings.fraser.paleLine), on the word nearblade: the near blade's two under lines stronger and broken into dots. */
+export function paleLineDefines(): Record<string, string> {
+  const P = lookSettings.fraser.paleLine;
+  return { NEAR_PALE: '', NP_BAND: P.band.toFixed(3), NP_LINE_AT: P.line[0].toFixed(3), NP_LINE_WIDE: P.line[1].toFixed(3), NP_DOTS: P.dots.toFixed(1), NP_GAP: P.gap.toFixed(3), NP_PX_FROM: P.broad[0].toFixed(2), NP_PX_WHOLE: P.broad[1].toFixed(2), NP_PX_LINE: P.fine.toFixed(2) };
+}
+
+/** The look word `stipple` in the needles' shader (lookSettings.fraser.stipple), on the words nearblade and paleline: on a broad blade the two under lines beside the rib, each a band of fine silver grey dots. */
+export function stippleDefines(): Record<string, string> {
+  const S = lookSettings.fraser.stipple;
+  return { NEAR_STIPPLE: '', NS_AT: S.line[0].toFixed(3), NS_WIDE: S.line[1].toFixed(3), NS_ROWS: S.rows.toFixed(1), NS_ALONG: S.along.toFixed(1), NS_DOT_LEAST: S.dot.toFixed(3), NS_DOT_IN: S.round[0].toFixed(3), NS_DOT_OUT: S.round[1].toFixed(3), NS_SHIFT: S.shift.toFixed(3), NS_MEAN: S.mean.toFixed(4), NS_BASE: S.base.toFixed(3), NS_PX_FROM: S.broad[0].toFixed(2), NS_PX_WHOLE: S.broad[1].toFixed(2), NS_SILVER: `vec3(${S.silver.map((v) => v.toFixed(3)).join(', ')})`, NS_FLAT: S.flat.toFixed(3) };
+}
+
+/** The look word `bladebody` in the needles' shader (lookSettings.fraser.bladeBody), on the word nearblade: a near blade is a body, with a thin line along it. */
+export function bladeBodyDefines(): Record<string, string> {
+  const B = lookSettings.fraser.bladeBody;
+  return {
+    NEAR_BODY: '',
+    NY_LINE: B.line.toFixed(3),
+    NY_POWER: B.power.toFixed(1),
+    NY_ROUND: B.round.toFixed(3),
+    NY_RIDGE: B.ridge[0].toFixed(3),
+    NY_RIDGE_AT: B.ridge[1].toFixed(3),
+    NY_RIDGE_WIDE: B.ridge[2].toFixed(3),
+    NY_PX_LINE: B.pxLine.toFixed(2),
+    NY_EDGE: B.edge[0].toFixed(3),
+    NY_EDGE_FROM: B.edge[1].toFixed(3),
+    NY_SHADE: B.shade[0].toFixed(3),
+    NY_SHADE_TO: B.shade[1].toFixed(3),
+    NY_PX_FROM: B.broad[0].toFixed(1),
+    NY_PX_WHOLE: B.broad[1].toFixed(1),
+  };
+}
+
+/** The look word `bladeslim` in the needles' shader (lookSettings.fraser.bladeSlim), on the word nearblade: a near blade is drawn narrower, by paint. */
+export function bladeSlimDefines(): Record<string, string> {
+  const S = lookSettings.fraser.bladeSlim;
+  return { NEAR_SLIM: '', NW_BREADTH: S.breadth.toFixed(3), NW_PX_FROM: S.broad[0].toFixed(1), NW_PX_WHOLE: S.broad[1].toFixed(1) };
+}
+
+/** The look word `bladetip` in the needles' shader (lookSettings.fraser.bladeTip), on the word nearblade: a near blade ends in a blunt rounded tip. */
+export function bladeTipDefines(): Record<string, string> {
+  const T = lookSettings.fraser.bladeTip;
+  return { NEAR_TIP: '', NT_LONG: T.long.toFixed(3), NT_BLUNT: T.blunt.toFixed(2), NT_PX_FROM: T.broad[0].toFixed(1), NT_PX_WHOLE: T.broad[1].toFixed(1) };
+}
+
+/**
+ * Whether a place on a near blade is drawn with the word `bladetip`: `across` from 0 at the rib to 1 at the edge,
+ * `along` from 0 at the foot to 1 at the end, the blade `broadPx` pixels broad in the picture, and `near` the near
+ * blade's own share (1 at the lens, 0 where the word nearblade paints nothing). The needles' shader does the same sum.
+ */
+export function bladeTipKeeps(across: number, along: number, broadPx: number, near = 1): boolean {
+  const T = lookSettings.fraser.bladeTip;
+  const t = Math.min(1, Math.max(0, (broadPx - T.broad[0]) / (T.broad[1] - T.broad[0])));
+  const long = T.long * near * t * t * (3 - 2 * t);
+  const run = (along - 1 + long) / Math.max(long, 1e-5);
+  return !(run > 0 && across * across > 1 - exact.pow(Math.max(run, 0), T.blunt));
+}
+
+/** The look word `roundblade` in the needles' shader (lookSettings.fraser.roundBlade), on the word nearblade: the near blade's facing rounder, its groove less. */
+export function roundBladeDefines(): Record<string, string> {
+  const R = lookSettings.fraser.roundBlade;
+  return { NEAR_ROUND: '', NR_ROUND: R.round.toFixed(3), NR_GROOVE: R.groove.toFixed(3) };
+}
+
+/** The look word `bladegreen` in the needles' shader (lookSettings.fraser.bladeGreen), on the word nearblade: the near blade's green toward M1's, its foot pale, its tip lighter. */
+export function bladeGreenDefines(): Record<string, string> {
+  const G = lookSettings.fraser.bladeGreen;
+  const vec = (c: readonly number[]): string => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`;
+  return { NEAR_GREEN: '', NG_TINT: vec(G.tint), NG_FOOT: G.foot.toFixed(3), NG_FOOT_PALE: vec(G.footPale), NG_TIP_FROM: G.tipFrom.toFixed(3), NG_TIP: vec(G.tip) };
+}
+
+/** The look word `nearfill` in the needles' shader (lookSettings.fraser.nearFill): the fill at the lens on a real needle. */
+export function nearFillDefines(): Record<string, string> {
+  const N = lookSettings.fraser.nearFill;
+  return { NEAR_FILL: '', NF_FROM: N.near[0].toFixed(3), NF_TO: N.near[1].toFixed(3), NF_GAIN: N.gain.toFixed(3) };
+}
+
+/**
+ * The mean over a needle's half width of what the near blade paints on the upper face: 1 less the groove's
+ * depth over its mean width less the edge's depth over its mean width. The two do not meet across the needle.
+ */
+export function nearBladeMean(): number {
+  const B = lookSettings.fraser.nearBlade;
+  return 1 - B.groove[0] * 0.75 * B.groove[1] - (B.edge[0] * (1 - B.edge[1])) / 2;
+}
+
+/** The look word `farpaint`, a trial that is off: what the drawing is told (lookSettings.fraser.farPaint). */
+export function farPaintDefines(): Record<string, string> {
+  const P = lookSettings.fraser.farPaint;
+  return { FAR_PAINT: '', FP_BLADE: P.blade.toFixed(3), FP_SHARE: P.share.toFixed(3) };
 }
 
 /** The look word `shoot`, a trial: every needle, stem and bud keeps its own make on a shoot of any length. */
@@ -1533,7 +1858,11 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
   // The near needle (the look word `nearneedle`): at High the nearest shoots take their better makes, by its own caps.
-  const nearer = lookOn('nearneedle') && detail >= 1 ? nearNeedleCaps() : null;
+  // The near needle at rest (the look word `restneedle`): where the study's needles stand (a frame at rest or a kept
+  // one, High's ask) the nearest shoots are lighter by its caps; the full make keeps its cap. A move has no study.
+  const R = F.restNeedle;
+  const rest = lookOn('restneedle') && study && detail >= 1 ? { full: Math.round(F.fullMost * keep), mid: R.mid, added: [Math.round(F.twiglet.caps[0] * keep), R.added, 0] as const } : null;
+  const nearer = lookOn('nearneedle') && detail >= 1 ? nearNeedleCaps() : rest;
   const fullMost = nearer ? nearer.full : Math.round(F.fullMost * keep);
   const midMost = nearer ? nearer.mid : Math.round(F.midMost * keep);
   const thinMost = study ? study.most : Math.round(F.thinMost * keep);
@@ -2187,7 +2516,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
 
   // The forked tree's green is deeper and cooler than the even growth's, and its pale a soft grey green.
   const tint = forkedLook ? v3(F.limbForks.tint) : new THREE.Vector3(1, 1, 1);
-  const twigTint = lookOn('twigbrown') ? v3(F.twigBrown.tint) : new THREE.Vector3(1, 1, 1);
+  const twigTint = lookOn('twigbrown') ? v3(twigTintOf()) : new THREE.Vector3(1, 1, 1);
   const shared = {
     tTwigs: { value: twigTex },
     uModelLength: { value: F.shootLength },
@@ -2256,7 +2585,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uPoolNeedle: { value: new THREE.Vector4(lookSettings.lights.pool.needle.round, lookSettings.lights.pool.needle.through, farRule().needle, farRule().through) },
   };
 
-  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; paired: THREE.ShaderMaterial | null; easing: THREE.ShaderMaterial | null; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number; bodyFrom: number | null; body: number; pale: THREE.Vector2 | null; near: THREE.Vector2 | null }
+  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; paired: THREE.ShaderMaterial | null; easing: THREE.ShaderMaterial | null; list: Float32Array; tex: THREE.DataTexture; triangles: number; n: number; bodyFrom: number | null; body: number; rests: boolean; pale: THREE.Vector2 | null; near: THREE.Vector2 | null }
   const batches: Batch[] = [];
   const perTwig: [number, number, number] = [0, 0, 0];
   let perTwigThin = 0;
@@ -2275,7 +2604,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const placeOf = [0, 1, 3, 2];
   for (const level of order) {
     for (let variant = 0; variant < models; variant += 1) {
-      const model = makeTwig(level, variant, seed, level === LEVEL_THIN ? thinBody : undefined);
+      // The look word restneedle: the fir's lighter make at the full make's number and breadth; a room's greens keep theirs.
+      const model = makeTwig(level, variant, seed, level === LEVEL_THIN ? thinBody : undefined, level === LEVEL_MID && crown && lookOn('restneedle') ? F.restNeedle.make : undefined);
       // A thin twig with the study's body is drawn as it rides until the study stands: its first corners alone.
       const bodyFrom = model.bodyFrom ?? null;
       const asRides = bodyFrom === null ? model.triangles : bodyFrom / 3;
@@ -2292,12 +2622,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       if (dots) geometry.setAttribute('aBody', new THREE.BufferAttribute(model.bodyFoot!, 3));
       if (bodyFrom !== null) geometry.setDrawRange(0, bodyFrom);
       // The thin make's own share of the outer shoots' pale, so the study can set it where it stands (thinStudy.tone).
-      const pale = bodyFrom !== null ? new THREE.Vector2(F.card.pale[0], F.card.pale[1]) : null;
+      // The look word restneedle: the fir's lighter make stands beside the thin make at rest, so it takes the thin
+      // make's paint there (its pale, the near lamp's rule and the pair): one green under one lamp (decision (893), 4).
+      const rests = level === LEVEL_MID && crown && thinBody !== undefined && lookOn('restneedle');
+      const pale = bodyFrom !== null || rests ? new THREE.Vector2(F.card.pale[0], F.card.pale[1]) : null;
       // And its own two numbers of the word nearlamp, so the study can set them where it stands (thinStudy.near).
       // The pair (the look word needlespair): a second make of the thin shoot's paint with the near lamp's rule,
       // drawn where and when the word needlesfar's needles stand; the first make is the paint without the pair.
-      const pairs = level === LEVEL_THIN && bodyFrom !== null && lookOn('needlespair') && !lookOn('nearlamp');
-      const near = bodyFrom !== null && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;
+      const pairs = ((level === LEVEL_THIN && bodyFrom !== null) || rests) && lookOn('needlespair') && !lookOn('nearlamp');
+      const near = (bodyFrom !== null || rests) && (lookOn('nearlamp') || pairs) ? new THREE.Vector2(...nearStudyOf(false)) : null;
       const list = new Float32Array(ROW * rows);
       const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
       tex.needsUpdate = true;
@@ -2306,7 +2639,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, ...(dots ? { uBodyDots: { value: bodyDots } } : {}), ...(pale ? { uPale: { value: pale } } : {}), ...(near && nearOn ? { uNearStudy: { value: near } } : {}), ...(eased ? { uNearEase: nearEase } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('roundblade') ? roundBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('bladegreen') ? bladeGreenDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') ? paleLineDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') && lookOn('stipple') ? stippleDefines() : {}), ...(lookOn('nearblade') && lookOn('bladetip') ? bladeTipDefines() : {}), ...(lookOn('nearblade') && lookOn('bladebody') ? bladeBodyDefines() : {}), ...(lookOn('nearblade') && lookOn('bladeslim') ? bladeSlimDefines() : {}), ...(crown && lookOn('nearfill') ? nearFillDefines() : {}), ...(crown && lookOn('farpaint') ? farPaintDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
@@ -2319,7 +2652,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       mesh.name = `fraser twigs level ${level} model ${variant}`;
       mesh.frustumCulled = false;
       mesh.userData = { level, variant };
-      batches.push({ mesh, geometry, material, paired, easing, list, tex, triangles: asRides, n: 0, bodyFrom, body: model.triangles - asRides, pale, near });
+      batches.push({ mesh, geometry, material, paired, easing, list, tex, triangles: asRides, n: 0, bodyFrom, body: model.triangles - asRides, rests, pale, near });
     }
   }
 
@@ -2355,6 +2688,19 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The rows of the picture last sorted for, and whether the makes of the paint that only a rest draws are made.
   let rowsSeen = 0;
   let restMade = false;
+  // THE READY WORD (the look word finestready, a trial that is OFF and outside the word all: decision (896), point
+  // 2). A page that may rest under the mark finest says so once on the scene (scene.userData.finestWanted true).
+  // The fir says scene.userData.finestReady false from the first time it is drawn in a scene at all, in any
+  // picture, before the page asks (decision (916), point 4): a page that reads the word between its asking and the
+  // next frame reads false and waits. Where the fir first sees the page's asking, in a picture of the frame's own,
+  // it draws every make of its paint once with no shoot (the shoot's own, the pair's and the eased stop's, of every
+  // make of needles: so each is compiled there, at the load, and not in the first finest frame), and sets the word
+  // true. A fir made anew does the same again. Unmade, it sets false only where the word was its own. Without the
+  // word, and for a room's greens, nothing is set: the page reads undefined, never heard, and need not wait.
+  const readies = crown && lookOn('finestready');
+  let readyMade = false;
+  let readyScene: THREE.Scene | null = null;
+  const readyBy = {};
   let detail = 1;
   const twigletAsked = lookOn('twiglet');
   const bold = lookOn('bold') && lookOn('comb');
@@ -2374,8 +2720,16 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // What the frame is to the word (FarFrame), said at the frame's own draw, first sample: kept where the capture
   // marked the scene (the mark is taken off as it is read); else resting where the frame before had a sample past
   // its first, moving where it had none. A frame's later sample makes a moving frame a resting one.
+  // The loop's mark (decisions (835), points 8 to 10, and (849), point 9): where the page's live loop has written
+  // scene.userData.frameRest ('rest' or 'move', anew before each frame's render; 'kept' is the capture's), the frame
+  // is what the mark says, whatever its samples: a slow page that rests in frames of one sample is at rest, and a
+  // frame of a move stays a moving one through all its samples. The mark is taken off as it is read, so a frame
+  // that no loop marked (a capture, the autopilot, a study page) is read the old way, by its samples.
   let farFrame: FarFrame = 'rest';
   let farMany = false;
+  let farMarked = false;
+  // The mark `finest`: a rest whose own picture is sorted by High's ask (1) whatever the level asks.
+  let farFinest = false;
   // The eased stop (the look word needlesease): the clock's reading at the rest's first frame (null: no rest
   // stands), the share of the ease this frame has, said at its first sample, and the makes as the fir rides.
   const eases = farCounts && lookOn('needlesease');
@@ -2439,12 +2793,16 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       const stale = !asks || farPage === null || eye.distanceTo(farPageAt) > F.needlesFar.fresh * eye.length();
       told = { page: stale ? null : farPage, extra: farExtra, standing: stale ? null : farStanding };
     }
-    study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told, farCounts ? farFrame : 'rest');
+    // The mark `finest` (decision (835), point 10): the frame's own picture at rest is sorted by High's ask whatever
+    // the level asks, so a desk page that moves on a lower rung rests in High's make. A mirror's picture, a move
+    // and the fir as it rides keep the level's ask.
+    const ask = farCounts && own && farFinest && farFrame === 'rest' ? 1 : detail;
+    study = farCounts && !own ? null : thinStudyOf(crown, ask, height, told, farCounts ? farFrame : 'rest');
     if (told && study && !first && farStanding !== null) study.most = farStanding;
     else if (told) farStanding = study ? study.most : null;
     // The eased stop: a resting frame's share, where the needles stand in the frame's own picture.
     const share = eases && study && own && farFrame === 'rest' ? easeShare : 1;
-    const by = `${px},${detail},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
+    const by = `${px},${ask},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
     // The sort once a resting frame: a later sample of the frame's own picture keeps the lists where the lens stands
     // as it stood and nothing else the lists go by has moved.
     // (Where the lens stands and faces against the fir, and how wide it sees: all of the picture but a sample's shift.)
@@ -2462,7 +2820,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), study);
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, ask, view, added, !(slim && !slimAt(ask) && !twigletAsked), thinFromPx(crown), study);
     // The eased stop: a shoot whose number is not yet under the share is drawn as the fir rides, where that is a far card.
     if (rides && share < 1) {
       rides.fill(LEVEL_NONE, shown);
@@ -2471,13 +2829,16 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     }
     // The study's body: a thin twig draws its needles more where the study stands, and is the twig as it rides elsewhere.
     for (const b of batches) {
-      if (b.bodyFrom === null) continue;
-      b.geometry.setDrawRange(0, study ? Infinity : b.bodyFrom);
+      if (b.bodyFrom === null && !b.pale) continue;
+      if (b.bodyFrom !== null) b.geometry.setDrawRange(0, study ? Infinity : b.bodyFrom);
       if (b.pale) b.pale.y = F.card.pale[1] * (study ? F.thinStudy.tone.pale : 1);
       if (b.near) b.near.set(...nearStudyOf(study !== null));
+      // The lighter make at rest (the look word restneedle) has its own two numbers: its blades are narrower than
+      // the study's body and cover less, so the same numbers would leave it darker than the thin make beside it.
+      if (b.near && b.rests && study) b.near.set(...restNearOf());
     }
     // The look word `twiglet`: a level that asks little detail draws a share of the added shoots, the same ones always.
-    if (added[0] < added[1] && detail < F.twiglet.lowBelow) {
+    if (added[0] < added[1] && ask < F.twiglet.lowBelow) {
       for (let i = added[0]; i < added[1] && i < shown; i += 1) if (hash01(i, 0, 1229) >= F.twiglet.lowShare) levels[i] = LEVEL_NONE;
     }
     // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
@@ -2597,6 +2958,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const rowsOf = new THREE.Vector2();
   drawer.onBeforeRender = (renderer, scene, camera) => {
     if (sent !== renderer) send(renderer as THREE.WebGLRenderer);
+    // The ready word: false from the fir's first drawing in a scene, whatever the picture, until its paints are made.
+    if (readies && !readyMade && readyScene !== scene) {
+      readyScene = scene;
+      scene.userData.finestReady = false;
+      scene.userData.finestReadyBy = readyBy;
+    }
     // The bulbs as they are this frame, and where the tree stands.
     pool.sync();
     if (phoned) {
@@ -2613,17 +2980,30 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     }
     if (farCounts && camera.userData.frameOwn === true) {
       if (sampleShare.value === 0) {
-        farFrame = scene.userData.frameKept === true ? 'kept' : farMany ? 'rest' : 'move';
+        const said = restMarkOf(scene.userData.frameRest);
+        // The fourth word is a rest to all that follows; what it adds is the ask the lists are sorted by.
+        const mark = said === 'finest' ? 'rest' : said;
+        farFinest = said === 'finest' && scene.userData.frameKept !== true;
+        const moved = farFrame === 'move';
+        farMarked = mark !== null;
+        farFrame = scene.userData.frameKept === true ? 'kept' : mark !== null ? mark : farMany ? 'rest' : 'move';
         scene.userData.frameKept = false;
+        scene.userData.frameRest = undefined;
         farMany = false;
         // A moving frame ends the cap that stood: the rest after it is told the count anew.
         if (farFrame === 'move') {
           farStanding = null;
           easeFrom = null;
-        } else if (eases && farFrame === 'rest') easeShare = easeFrom === null ? 1 : needlesEaseShare(needlesEaseClock.now() - easeFrom);
+        } else if (eases && farFrame === 'rest') {
+          // A marked rest is known at its first sample: the eased stop begins in the first frame after a move.
+          if (farMarked && moved) {
+            easeFrom = needlesEaseClock.now();
+            easeShare = 0;
+          } else easeShare = easeFrom === null ? 1 : needlesEaseShare(needlesEaseClock.now() - easeFrom);
+        }
       } else {
         farMany = true;
-        if (farFrame === 'move') {
+        if (!farMarked && farFrame === 'move') {
           farFrame = 'rest';
           // The rest's first frame, at its second sample: the eased stop begins here, with no shoot come in yet.
           if (eases) {
@@ -2671,6 +3051,25 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         }
       }
     }
+    // The ready word: every make of the paint is made here, once, where the page first says it may rest under finest.
+    if (readies && !readyMade && camera.userData.frameOwn === true && scene.userData.finestWanted === true) {
+      readyMade = true;
+      restMade = true;
+      readyScene = scene;
+      scene.userData.finestReady = false;
+      scene.userData.finestReadyBy = readyBy;
+      for (const b of batches) {
+        for (const paint of [b.material, b.paired, b.easing]) {
+          if (!paint) continue;
+          const shoots = b.geometry.instanceCount;
+          b.geometry.instanceCount = 0;
+          b.mesh.matrixWorld.copy(drawer.matrixWorld);
+          (renderer as THREE.WebGLRenderer).renderBufferDirect(camera, scene, b.geometry, paint, b.mesh, null as never);
+          b.geometry.instanceCount = shoots;
+        }
+      }
+      scene.userData.finestReady = true;
+    }
   };
 
   return {
@@ -2712,6 +3111,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       pool.setDetail(next);
     },
     dispose() {
+      // The ready word: a fir unmade takes its own true back; a newer fir's word is left as it stands.
+      if (readyScene && readyScene.userData.finestReadyBy === readyBy) {
+        readyScene.userData.finestReady = false;
+        readyScene.userData.finestReadyBy = undefined;
+      }
+      readyScene = null;
       for (const b of batches) {
         b.geometry.dispose();
         b.material.dispose();

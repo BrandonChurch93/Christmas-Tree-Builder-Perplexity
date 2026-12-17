@@ -13,10 +13,10 @@ import { amountOn, fullerShare, lightByAmount, lookOn, lookSettings } from '../.
 import { hash01 } from '../../core/random';
 import { shadeOf, shadeTextures, type NeedleLight, type ShadeTextures } from '../tree/fraser';
 import { reachAt, type GrownTree } from '../tree/grow';
-import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
+import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, farthestFirst, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
 import { BULB_POOL_GLSL, phoneSwell, pixelsAMetreAt, poolOf, type TreePool } from './pool';
 import { dressRealBulbs } from './realbulb';
-import { MICRO_GLASS_FRAGMENT, MICRO_GLASS_VERTEX, MICRO_HALO_FRAGMENT, MICRO_HALO_VERTEX, microGlassGeometry, microGlassUniforms, microHaloUniforms, setTexture } from './microglass';
+import { MICRO_GLASS_FRAGMENT, MICRO_GLASS_VERTEX, MICRO_HALO_FRAGMENT, MICRO_HALO_VERTEX, microLampFragment, microGlassGeometry, microGlassUniforms, microHaloUniforms, microLampUniforms, microLampVertex, setTexture } from './microglass';
 import { shownLevel } from './motion';
 import { STANDIN_BULB_WIDTH, buildStandInBulbs, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
@@ -828,6 +828,24 @@ ${RING_AGAINST_GLSL}
   gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed + own, 1.0);
 }`;
 
+/**
+ * THE SOCKET AS A MOULDED FORM (the look word lampbody, lookSettings.lights.lampBody): the socket's own drawing
+ * with its slots as shade and one soft light down its side. Two lines of the drawing are written anew and no
+ * other; the drawing without the word is not touched.
+ */
+export function mouldedSocketFragment(): string {
+  const slots = '    ribbed = 1.0 + vRibs * band * (1.0 - abs(vUp)) * (uRibLift * rib * rib - uRibs.y * (1.0 - rib));\n';
+  const last = '  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed + own, 1.0);\n';
+  const head = 'void main() {\n';
+  if (SOCKET_FRAGMENT.split(slots).length !== 2 || SOCKET_FRAGMENT.split(last).length !== 2 || SOCKET_FRAGMENT.split(head).length !== 2) throw new Error('mouldedSocketFragment: the socket\'s drawing has not the lines it mends');
+  return SOCKET_FRAGMENT
+    .replace(head, `uniform vec4 uMould; // a slot's shade at most, a rib's lift, the sheen's strength and how tight it is\nuniform vec3 uGroove; // the groove under the collar: its two depths under the rim in metres, its shade at most\n${head}`)
+    // A slot is a shade of the green, soft at its edges, and never black.
+    .replace(slots, '    ribbed = 1.0 + vRibs * band * (1.0 - abs(vUp)) * (uMould.y * rib * rib - uMould.x * (1.0 - rib) * (1.0 - rib));\n')
+    // One soft light down the side that is turned up and to the lens, of the socket's own green made paler.
+    .replace(last, `  vec3 mouldN = normalize(vNormal);\n  vec3 mouldV = normalize(vView);\n  if (dot(mouldN, mouldV) < 0.0) mouldN = -mouldN;\n  float mouldShine = pow(max(0.0, dot(mouldN, normalize(mouldV + normalize(vec3(-0.5, 0.7, 0.5))))), uMould.w);\n  vec3 mouldLight = (uColour + vec3(0.01)) * (vLight * uLevel + vPool * uPoolShare) * (uMould.z * mouldShine);\n  float mouldGroove = 1.0 - uGroove.z * smoothstep(uGroove.x - 0.0002, uGroove.x, vDown) * (1.0 - smoothstep(uGroove.y, uGroove.y + 0.0003, vDown));\n  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed * mouldGroove + own + mouldLight, 1.0);\n`);
+}
+
 const WIRE_VERTEX = /* glsl */ `${ROOM_LIGHT}
 ${BULB_POOL_GLSL}
 attribute vec3 along;
@@ -1442,15 +1460,25 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     const picked = new Uint32Array(Math.max(1, count));
     const scratch = new Float32Array(pickData.length);
     const nearParts: THREE.InstancedMesh[] = [];
+    const seeThrough = glassy && lookOn('lampbody');
+    const depths = new Float32Array(seeThrough ? Math.max(1, count) : 0);
     if (glassy) {
       // The glass as a lamp with a drawing of its own, in the fine socket turned as round as the glass.
       const lampGeometry = microGlassGeometry();
       const setOf = setTexture(set, count);
-      const lampMaterial = new THREE.ShaderMaterial({ uniforms: { ...microGlassUniforms(setOf), tPick: { value: pickTexture } }, vertexShader: pickedVertex(MICRO_GLASS_VERTEX), fragmentShader: MICRO_GLASS_FRAGMENT });
+      // The look word lampbody: the glass and the socket of a lamp picked take their own drawing (lookSettings.lights.lampBody).
+      const bodied = lookOn('lampbody');
+      const lampMaterial = bodied
+        ? new THREE.ShaderMaterial({ uniforms: { ...room, ...microLampUniforms(setOf), tPick: { value: pickTexture } }, vertexShader: pickedVertex(microLampVertex(ROOM_LIGHT)), fragmentShader: microLampFragment(), transparent: true, premultipliedAlpha: true })
+        : new THREE.ShaderMaterial({ uniforms: { ...microGlassUniforms(setOf), tPick: { value: pickTexture } }, vertexShader: pickedVertex(MICRO_GLASS_VERTEX), fragmentShader: MICRO_GLASS_FRAGMENT });
       const lamps = new THREE.InstancedMesh(lampGeometry, lampMaterial, Math.max(1, count));
       lamps.name = 'bulbs near (glass lamps)';
+      // Drawing three: the glass is blended over what stands behind it, after the wire and before the glow.
+      if (bodied) lamps.renderOrder = lookSettings.lights.lampBody.order;
       const roundSocket = socketGeometry(true, lookSettings.lights.microGlassTrial.sides);
-      const roundSocketMaterial = new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
+      const roundSocketMaterial = bodied
+        ? new THREE.ShaderMaterial({ defines: ringDefines, uniforms: { ...socketMaterial.uniforms, uMould: { value: new THREE.Vector4(lookSettings.lights.lampBody.slot, lookSettings.lights.lampBody.rib, lookSettings.lights.lampBody.sheen, lookSettings.lights.lampBody.gloss) }, uGroove: { value: new THREE.Vector3(M.socket.collar + lookSettings.lights.lampBody.groove[0], M.socket.collar + lookSettings.lights.lampBody.groove[1], lookSettings.lights.lampBody.groove[2]) } }, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: mouldedSocketFragment(), side: THREE.DoubleSide })
+        : new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
       const roundSockets = new THREE.InstancedMesh(roundSocket, roundSocketMaterial, Math.max(1, count));
       roundSockets.name = 'bulb sockets near';
       // The glow about a burning lamp: a round that faces the lens, laid over what stands about the lamp.
@@ -1458,6 +1486,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       const haloMaterial = new THREE.ShaderMaterial({ uniforms: { ...microHaloUniforms(), tPick: { value: pickTexture } }, vertexShader: pickedVertex(MICRO_HALO_VERTEX), fragmentShader: MICRO_HALO_FRAGMENT, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
       const halos = new THREE.InstancedMesh(haloGeometry, haloMaterial, Math.max(1, count));
       halos.name = 'bulbs near (glow)';
+      // The look word glowlast: after the wire, which is blended in the same pass and would stand over the glow.
+      if (lookOn('glowlast')) halos.renderOrder = lookSettings.lights.glowLast.order;
       nearParts.push(lamps, roundSockets, halos);
       near.push(lampGeometry, lampMaterial, setOf, lamps, roundSocket, roundSocketMaterial, roundSockets, haloGeometry, haloMaterial, halos);
     } else {
@@ -1492,6 +1522,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       const camera = told[2];
       // At the level whose places read no bulb of their own (Low) no bulb is picked.
       const n = pool.reads > 0 ? pickBulbs(places, count, drawn, mesh.matrixWorld.elements, camera.matrixWorldInverse.elements, camera.projectionMatrix.elements, picked) : 0;
+      // Glass that is seen through is drawn from the back to the front: a near lamp behind a near lamp shows through it.
+      if (seeThrough) farthestFirst(picked, n, places, mesh.matrixWorld.elements, camera.matrixWorldInverse.elements, depths);
       if (writePick(pickData, picked, n, count, places, mesh.instanceColor ? (mesh.instanceColor.array as ArrayLike<number>) : null, scratch)) pickTexture.needsUpdate = true;
       for (const part of nearParts) part.count = n;
     };

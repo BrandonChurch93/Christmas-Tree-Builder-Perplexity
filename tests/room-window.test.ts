@@ -187,7 +187,7 @@ describe('the night outside the window', () => {
     const night = withUniform(room, 'uFirs');
     expect(night.fragmentShader).not.toContain('uTime');
     expect(night.uniforms.uTime).toBeUndefined();
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     room.dispose();
   });
 });
@@ -230,10 +230,10 @@ describe('the window\'s two sashes', () => {
     const sashBoxes = 4 + (across - 1) + (rows / 2 - 1);
     // Each pane's pale line is three thin boxes of the same mesh: along its left side, its foot and its head.
     const edgeBoxes = 3 * across * (rows / 2);
-    // The frame's four, each sash's four, its bars and its panes' lines, the catch, and the two brackets of the
-    // drapes' rod.
-    expect(boxes).toBe(4 + 2 * (sashBoxes + edgeBoxes) + 1 + 2);
-    expect(room.drawCalls).toBe(54);
+    // The frame's four, each sash's four, its bars and its panes' lines, the catch, the two brackets of the
+    // drapes' rod, and the skirting board along the window's wall (Decision (813) point 6), in the same mesh.
+    expect(boxes).toBe(4 + 2 * (sashBoxes + edgeBoxes) + 1 + 2 + 1);
+    expect(room.drawCalls).toBe(53);
     room.dispose();
   });
 
@@ -321,7 +321,7 @@ describe('the drapes\' cloth', () => {
     expect(base('room wax')).toEqual(set.candles.wax);
     // Two materials, so one can change and the other stay.
     expect(set.surfaces.linen).not.toBe(set.candles.wax);
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     room.dispose();
   });
 });

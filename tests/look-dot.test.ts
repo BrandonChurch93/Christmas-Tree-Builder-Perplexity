@@ -47,7 +47,13 @@ describe('the smoothing of a one-sample frame holds what it adds beside a bright
   it('is kept: off with no word, on under the word all as its nineteenth, and off again by -dot (decision (486), point 3 (b))', () => {
     expect(LOOK_TRIALS).toContain('dot');
     expect(LOOK_KEPT).not.toContain('dot');
-    expect(LOOK_WITH_ALL).toHaveLength(34);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
+    // The pin was 41; toplay is the forty-second (decision (931), point 1).
+    // The pin was 42; glowlast is the forty-third (decision (940), point 3).
+    // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
+    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(50);
     expect(LOOK_WITH_ALL[18]).toBe('dot');
     expect(lookOn('dot')).toBe(false);
     lookFromAddress('?look=all');

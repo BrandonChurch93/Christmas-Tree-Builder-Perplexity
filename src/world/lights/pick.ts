@@ -85,6 +85,32 @@ export function pickBulbs(places: ArrayLike<number>, count: number, drawn: (bulb
 }
 
 /**
+ * The bulbs picked, put in order for glass that is seen through (the look word lampbody, drawing three): the
+ * farthest from the lens first, so a near lamp behind a near lamp is drawn before the glass that stands before it.
+ * Two at the same depth keep their order, lowest first. `depths` is the caller's own room for as many numbers.
+ * Plain sums and no room taken: the same lens and the same strand always give the same order.
+ */
+export function farthestFirst(picked: Uint32Array, n: number, places: ArrayLike<number>, world: Sixteen, view: Sixteen, depths: Float32Array): void {
+  times(view, world, viewWorld);
+  for (let j = 0; j < n; j += 1) {
+    const i = picked[j]!;
+    depths[j] = -(viewWorld[2]! * places[i * 16 + 12]! + viewWorld[6]! * places[i * 16 + 13]! + viewWorld[10]! * places[i * 16 + 14]! + viewWorld[14]!);
+  }
+  for (let j = 1; j < n; j += 1) {
+    const bulb = picked[j]!;
+    const depth = depths[j]!;
+    let k = j - 1;
+    while (k >= 0 && depths[k]! < depth) {
+      picked[k + 1] = picked[k]!;
+      depths[k + 1] = depths[k]!;
+      k -= 1;
+    }
+    picked[k + 1] = bulb;
+    depths[k + 1] = depth;
+  }
+}
+
+/**
  * Writes the pick's picture: row j holds the j-th picked bulb's place (four places), then its colour and its number;
  * the last place of row i says whether bulb i is picked. Returns whether anything in it changed.
  */

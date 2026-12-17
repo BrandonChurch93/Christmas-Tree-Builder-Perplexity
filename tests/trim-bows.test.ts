@@ -3,7 +3,8 @@
 // byte; the broad bow is two broad cupped loops, two tails and a knot inside the same measures.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BOW_RISE, bowShape } from '../src/world/trim/giftBow';
-import { ribbonWidth } from '../src/world/trim/giftRibbon';
+import { BOW_MARK, ribbonMaterial, ribbonShape, ribbonWidth } from '../src/world/trim/giftRibbon';
+import { trimLight } from '../src/world/trim/light';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
 import { bowsBroad, setBowsBroad, trimSettings } from '../src/world/trim/trimSettings';
 
@@ -49,8 +50,10 @@ describe("the broad bow's word", () => {
   });
 
   it('leaves the bow as it was, to the byte, where a hand turns the broad bow off, and is not that bow otherwise', () => {
-    // The sums of the eight gifts' bows at each shape, read at 81140c7c before the broad bow was written.
-    const was = [2556770624, 1440388387, 3411260181];
+    // The sums of the eight gifts' bows at each shape with the broad bow off. Read at 81140c7c before the broad bow
+    // was written they were 2556770624, 1440388387, 3411260181; the bow stands on the box's edge, so they were read
+    // anew when the edges were made rounder (decision (812), point 5 (a): 0.0035 m became 0.008 m).
+    const was = [3747711158, 3337101354, 176625171];
     setBowsBroad(false);
     expect([sumOfAll(0), sumOfAll(1), sumOfAll(2)]).toEqual(was);
     setBowsBroad(null);
@@ -108,6 +111,23 @@ describe('the broad bow', () => {
         expect(highest).toBeGreaterThan(0.012);
       });
     }
+  });
+
+  it('stands up from its knot: longer, taller loops whose far ends rise (decision (838), point 4)', () => {
+    expect([B.broad.long, B.broad.tall, B.broad.rise]).toEqual([2.4, 1.3, 0.16]);
+    setBowsBroad(true);
+    // How high each gift's bow stands over its box, in widths of its own ribbon, at the nearest shape.
+    const stands = gifts.map((g, i) => {
+      const s = bowShape(g, i, 0, foot);
+      let highest = 0;
+      for (let c = 0; c < s.positions.length / 3; c += 1) highest = Math.max(highest, s.positions[c * 3 + 1]! - g.height);
+      return Math.round((100 * highest) / ribbonWidth(g, i)) / 100;
+    });
+    // Read once: 1.82, 1.35, 1.84, 1.57, 1.85 and three more. The tallest stands over 1.8 widths of its ribbon
+    // and none lies lower than 1.1.
+    expect(stands.length).toBe(8);
+    expect(Math.max(...stands)).toBeGreaterThan(1.8);
+    expect(Math.min(...stands)).toBeGreaterThan(1.1);
   });
 
   it('is broader than the bow of today, and as broad as its rule says on a box with the room', () => {
@@ -180,3 +200,43 @@ describe('the broad bow', () => {
     }
   });
 });
+
+describe("the bow's own satin (decision (886), points 2 and 3)", () => {
+  it('a broad bow is known by its mark, a band and the bow as it was carry none', () => {
+    for (const level of [0, 1, 2] as const) {
+      gifts.forEach((g, i) => {
+        setBowsBroad(true);
+        const bow = bowShape(g, i, level, foot);
+        for (let c = 0; c < bow.band.length / 4; c += 1) expect(bow.band[c * 4 + 3]!).toBeGreaterThan(BOW_MARK - 0.01);
+        setBowsBroad(false);
+        const was = bowShape(g, i, level, foot);
+        for (let c = 0; c < was.band.length / 4; c += 1) expect(was.band[c * 4 + 3]!).toBeLessThan(0.5 * BOW_MARK);
+        const band = ribbonShape(g, i, level, foot);
+        for (let c = 0; c < band.band.length / 4; c += 1) expect(band.band[c * 4 + 3]!).toBeLessThan(0.5 * BOW_MARK);
+      });
+    }
+  });
+  it('gives back less of a plain light and lets less through than a band, and keeps a share of the wide sheen', () => {
+    const S = B.satin;
+    expect([S.body, S.through, S.wide, S.glint]).toEqual([0.09, 0.15, 0.25, 0.8]);
+    expect(S.glint).toBeGreaterThan(0);
+    expect(S.glint).toBeLessThanOrEqual(1);
+    expect(S.body).toBeLessThan(G.ribbon.body);
+    expect(S.through).toBeLessThan(G.ribbon.through);
+    expect(S.wide).toBeGreaterThan(0);
+    expect(S.wide).toBeLessThan(1);
+  });
+  it('is read by the ribbon\'s one material: one program, the bow told by the mark in the fourth number of band', () => {
+    const material = ribbonMaterial(trimLight(tree), '#B3121E');
+    expect((material.uniforms.uBow!.value as { toArray(): number[] }).toArray()).toEqual([B.satin.body, B.satin.through, B.satin.wide, BOW_MARK]);
+    const text = material.fragmentShader;
+    expect(text).toContain('float bow = step(0.5 * uBow.w, vBand.w);');
+    expect(text).toContain('float body = mix(uRibbonLow.z, uBow.x, bow);');
+    expect(text).toContain('mix(uRibbonLow.w, uBow.y, bow) * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n))');
+    expect(text).toContain('(uSatinWide * mix(1.0, uBow.z, bow) * shade)');
+    expect(text).toContain('(uSatin.y * mix(1.0, uBowGlint, bow) * shade)');
+    expect(material.uniforms.uBowGlint!.value).toBe(B.satin.glint);
+    expect(text).toContain('colour = vec4(satin * (light * body + wide) + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);');
+  });
+});
+
