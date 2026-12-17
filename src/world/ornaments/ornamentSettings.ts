@@ -279,9 +279,10 @@ export function capMetalOn(): boolean {
  * begins, is full, ends and is gone. far: it dies out between these breadths of a pixel in cap radii, so a small cap
  * does not glitter. turn: how far a boss turns the sheet (0.2 without). slit: a slit's half width in cap radii (0.03
  * without): the dark bar is 2.8 per cent of the radius. grain, cells: how far the pebble grain turns the sheet and
- * its cells to the radius (0.22 and 40 without).
+ * its cells to the radius (0.22 and 40 without). Drawing 1 held 0.3 and 24: the cells stood 4.4 pixels broad in the
+ * app's nearest view at a 4K frame's pixels and read as a checker of squares; drawing 2 holds 0.2 and 30.
  */
-export const capMetal = { soft: 0.5, rough: 0.5, roundSoft: 0.1, roundRough: 0.25, round: [0.1, 0.3, 0.85, 0.97] as const, far: [0.04, 0.12] as const, turn: 0.4, slit: 0.014, grain: 0.3, cells: 24 } as const;
+export const capMetal = { soft: 0.5, rough: 0.5, roundSoft: 0.1, roundRough: 0.25, round: [0.1, 0.3, 0.85, 0.97] as const, far: [0.04, 0.12] as const, turn: 0.4, slit: 0.014, grain: 0.2, cells: 30 } as const;
 
 /** The rounder ring (above): the steps round the ring and the sides of its wire on the nearest make; the second drawing's wire, in radii of the cap. */
 export const ringRound = { loop: [40, 8] as const, wire: 0.035 } as const;
