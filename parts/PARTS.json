@@ -1451,7 +1451,7 @@
    "files": [
     "src/film/interfaceCues.ts"
    ],
-   "standInHash": "008cff00f7052ad866b1e2dba90d96b8852473018a20183cf5c0b4b4d932c68a",
+   "standInHash": "fe906d0cebbcd4e48ddaae67edced0c9f062cb3f7ef3eb13a50f0f0ba4de5361",
    "note": "The cues are read into what the interface shows at each frame; the interface is drawn over the film from that reading by src/ui/film.ts."
   },
   {

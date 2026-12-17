@@ -8,7 +8,7 @@ Decisions (852) and (853), Dec 16, 2026. Written by the film builder for the lea
    - `tools/mac/render.mjs`: your recorder, a copy byte for byte of `out/work/gpu/render/render.mjs` (sha256 `5c3e34059a27bdff98c8616eed4da9b12049e4e624b04c7d87571b08b8e0c5cc`). The check prints the sum of the copy it finds.
    - `tools/mac/film.sh`: the wrapper. It ends no program but its own browser: every browser it opens carries the word `--ctb-film-pass=p<number of the run>p`, and a browser left behind is ended by that word alone (decision (853), mend A).
    - `tools/mac/MAC-RENDER-HANDOFF.md`: this text.
-2. Set the film's words in ONE line of `film.sh`, the line that begins `QUERY=`. It holds decision (832)'s words today: `look=all,nearneedle,quietbud,twigbrown`, with `format=hd`, `scene=blockout` and `fps=60`. If the blade's join adds a word, add it there.
+2. Set the film's words in ONE line of `film.sh`, the line that begins `QUERY=`. It holds decision (832)'s words and the two of decision (912) today: `look=all,nearneedle,quietbud,twigbrown,roundblade,bladegreen`, with `format=hd`, `scene=blockout` and `fps=60`. The two new words belong to the fifty-fifth cut; a build that does not know a word passes it by, so a copy of `film.sh` with the four older words goes on working as it did.
 3. Fill the mark `HEAD-OF-MAIN-AFTER-THE-53RD-CUT` in both texts below (three places) with the whole hash of a pushed commit that holds the three files. The mark is the lead's to fill.
 4. The texts are the two blocks below. Send the first; read its report; then send the second.
 

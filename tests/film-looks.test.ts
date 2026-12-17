@@ -3,7 +3,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import type { ShotsFile } from '../src/film/cut';
-import { filmInterfaceAt } from '../src/film/interfaceCues';
+import { filmInterfaceAt, motionNamed, shotInterface } from '../src/film/interfaceCues';
 import { filmLookAt, namedIn } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 
@@ -147,6 +147,42 @@ describe('the interface cues, read from the timeline', () => {
     expect(filmInterfaceAt(tl, marks.lightsOutFrame / fps, cat)!.lightsOut).toBe(true);
     expect(filmInterfaceAt(tl, (marks.photoSnapFrame - 1) / fps, cat)!.photo).toBe(false);
     expect(filmInterfaceAt(tl, marks.photoSnapFrame / fps, cat)!.photo).toBe(true);
+  });
+
+  it('read the motion a cue names by " on <Motion>", and carry the one before it (decision (800), point 8, of the lead)', () => {
+    expect(motionNamed('Candy Cane on Chase: red and white', cat.lightMotions)).toBe('chase');
+    expect(motionNamed('Multicolor on Twinkle', cat.lightMotions)).toBe('twinkle');
+    // A motion's word without "on" before it names no motion: the lamps fade, a chase of the eye.
+    expect(motionNamed('The lamps fade down', cat.lightMotions)).toBeNull();
+    expect(motionNamed('Cool White races up the string', cat.lightMotions)).toBeNull();
+    // No cue of today's interface shots names a motion.
+    const s05 = shot('S05');
+    for (const c of s05.cues) {
+      const at = filmInterfaceAt(tl, (c.frame + 2) / fps, cat)!;
+      expect([at.picked!.motion, at.motionBefore]).toEqual([null, null]);
+    }
+    // S05 with motions in its words: a colour and a motion in one cue, then a motion alone, which keeps the colour.
+    const words = ['Warm White', 'Candy Cane on Chase', 'on Twinkle', 'Cool White on Fade'];
+    const tried = { ...s05, cues: s05.cues.map((c, i) => ({ ...c, do: words[i]! })) };
+    const at = tried.cues.map((c) => shotInterface(tl, tried, (c.frame + 2 - tried.startFrame) / fps, cat)!);
+    expect(at.map((a) => a.picked!.id)).toEqual(['warm', 'candy', 'candy', 'cool']);
+    expect(at.map((a) => a.picked!.motion)).toEqual([null, 'chase', 'twinkle', 'fade']);
+    expect(at.map((a) => a.pickedBefore)).toEqual([null, 'warm', 'warm', 'candy']);
+    expect(at.map((a) => a.motionBefore)).toEqual([null, null, 'chase', 'twinkle']);
+    // The colour is as old as the cue that named it (the interface builder's asking, decision (883), point 8): on a
+    // cue of a motion alone the pick is new and the colour is not, so the colour's ring does not land a second time.
+    const sinceCandy = (tried.cues[2]!.frame - tried.cues[1]!.frame + 2) / fps;
+    expect(sinceCandy).toBeGreaterThan(2 / fps);
+    const ages = [2 / fps, 2 / fps, sinceCandy, 2 / fps];
+    at.forEach((a, i) => {
+      expect(a.picked!.ageSeconds).toBeCloseTo(2 / fps, 9);
+      expect(a.picked!.idAgeSeconds).toBeCloseTo(ages[i]!, 9);
+    });
+    // In the film as it stands every cue of S05 names its colour: the two ages are one.
+    for (const c of s05.cues) {
+      const p = filmInterfaceAt(tl, (c.frame + 7) / fps, cat)!.picked!;
+      expect(p.idAgeSeconds).toBe(p.ageSeconds);
+    }
   });
 
   it('carry the id of the pick before the newest, for the card that is left (row 79)', () => {
