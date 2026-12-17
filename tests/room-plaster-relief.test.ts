@@ -110,21 +110,31 @@ describe('the plaster\'s tooth as relief', () => {
   });
 
   it('with its word off no level makes a program again for it', () => {
+    const iron = roomSettings.living.curtain.iron as { on: boolean };
     const was = word.on;
+    const ironWas = iron.on;
     word.on = false;
+    iron.on = false;
     try {
       const room = buildLivingRoom(plan);
       const wall = named(room, 'room plaster'), ceiling = named(room, 'room ceiling');
+      // What three tests said before the relief went on by default (room-finer, room-boards-finer and
+      // room-floor-mirror, Decision (942) point 2): with the relief's word off, and the rod's iron off, a change
+      // of level makes no material again but the floor's.
+      const others = materials(room).filter((m) => m.name !== 'room floor');
+      const made = others.map((m) => m.version);
       for (const level of ['high', 'low', 'medium', 'low'] as const) {
         const before = [wall.version, ceiling.version];
         room.setQuality(level);
         expect(wall.defines?.PLASTER_RELIEF_ON).toBe('0');
         expect(ceiling.defines?.PLASTER_RELIEF_ON).toBe('0');
         expect([wall.version, ceiling.version]).toEqual(before);
+        expect(others.map((m) => m.version), level).toEqual(made);
       }
       room.dispose();
     } finally {
       word.on = was;
+      iron.on = ironWas;
     }
   });
 

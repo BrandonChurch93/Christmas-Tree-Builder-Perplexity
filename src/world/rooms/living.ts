@@ -1030,6 +1030,12 @@ void main() {
     // is 3 less the share of that light the strip keeps: 2 at a pane's left side, more at its head and foot.
     if (vUv.x > 1.5) { gl_FragColor = vec4(uPaneEdge * uWindow * (3.0 - vUv.x), 1.0); return; }
     albedo *= 0.8 + 0.4 * fbm(uv * vec2(3.0, 40.0)); gloss = uPaintShine.x; power = uPaintShine.y;
+#if ROD_IRON_ON
+    // The drapes' rod, its two balls and its clips are iron and not paint (curtain.iron; ROD_IRON, a constant of
+    // the text: how strong the room's lights gleam on the iron and how tight). Their mesh says so by the second
+    // mark of each corner. The colour stays the paint's.
+    if (vUv.y > 1.5) { gloss = ROD_IRON.x; power = ROD_IRON.y; }
+#endif
     // A cupboard's door is a raised frame round a sunk panel, and the two stand 12 mm apart: too little for the
     // room's light to tell them. The frame lays a contact shade on the panel along its inner edge, deepest under
     // the top rail, and the panel stands a tone under the frame (uDoors: a case's first door's left edge, a
@@ -4012,6 +4018,8 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const plasterUneven = `vec2(${(pn.on ? pn.uneven[0] : 0).toFixed(4)}, ${pn.uneven[1].toFixed(4)})`;
   const plasterTooth = `vec4(${(pn.on ? pn.tooth.fine[0] : 0).toFixed(4)}, ${pn.tooth.fine[1].toFixed(4)}, ${(pn.on ? pn.tooth.coarse[0] : 0).toFixed(4)}, ${pn.tooth.coarse[1].toFixed(4)})`;
   const reliefWord = (drawn: boolean): string => (drawn && pn.on && pn.relief.on ? '1' : '0');
+  const ironWord = (drawn: boolean): string => (drawn && set.curtain.iron.on ? '1' : '0');
+  const rodIron = `vec2(${set.curtain.iron.gleam.toFixed(4)}, ${set.curtain.iron.power.toFixed(4)})`;
   const plasterRelief = `vec3(${pn.relief.fine.toFixed(4)}, ${pn.relief.coarse.toFixed(4)}, ${pn.relief.rake.toFixed(4)})`;
   const nookBack = `vec3(${(hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0).toFixed(4)}, ${(hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0).toFixed(4)}, ${front(hearthBox).toFixed(4)})`;
   const nookCase = `vec4(${front(caseBox).toFixed(4)}, ${top(caseBox).toFixed(4)}, ${front(caseRight).toFixed(4)}, ${top(caseRight).toFixed(4)})`;
@@ -4088,7 +4096,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -4188,6 +4196,41 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       put(from, a, a); put(to, b, b); put(to, a, a);
       put(to, [0, 0, 0], ax); put(to, a, ax); put(to, b, ax);
       put(from, [0, 0, 0], back); put(from, b, back); put(from, a, back);
+    }
+  };
+  // A round ball about a point of the plan, its two poles along a way, added to a list of corners as a rod is.
+  const ball = (at: number[], normal: number[], mid: readonly number[], way: readonly number[], r: number, round = 24, rows = 16): void => {
+    const l = Math.sqrt(way[0]! * way[0]! + way[1]! * way[1]! + way[2]! * way[2]!) || 1;
+    const ax = [way[0]! / l, way[1]! / l, way[2]! / l];
+    const side = Math.abs(ax[1]!) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const cross = (a: number[], b: number[]): number[] => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+    let u = cross(side, ax);
+    const ul = Math.sqrt(u[0]! * u[0]! + u[1]! * u[1]! + u[2]! * u[2]!);
+    u = [u[0]! / ul, u[1]! / ul, u[2]! / ul];
+    const v = cross(ax, u);
+    const out = (row: number, i: number): number[] => {
+      const up = (row / rows) * Math.PI;
+      const a = (i / round) * 2 * Math.PI;
+      const flat = sin(up);
+      const far = -cos(up);
+      const c = cos(a);
+      const sn = sin(a);
+      return [ax[0]! * far + (u[0]! * c + v[0]! * sn) * flat, ax[1]! * far + (u[1]! * c + v[1]! * sn) * flat, ax[2]! * far + (u[2]! * c + v[2]! * sn) * flat];
+    };
+    const put = (n: number[]): void => {
+      at.push(...fromTrunk(plan, [mid[0]! + n[0]! * r, mid[1]! + n[1]! * r, mid[2]! + n[2]! * r]));
+      normal.push(n[0]!, n[1]!, n[2]!);
+    };
+    for (let row = 0; row < rows; row++) {
+      for (let i = 0; i < round; i++) {
+        const a = out(row, i);
+        const b = out(row, i + 1);
+        const c = out(row + 1, i + 1);
+        const d = out(row + 1, i);
+        // At a pole a ring is one point, and the piece there is one triangle and not two.
+        if (row > 0) { put(a); put(b); put(c); }
+        if (row < rows - 1) { put(a); put(c); put(d); }
+      }
     }
   };
   /** A box with its edges rounded off by r, added to a list of places and normals to be drawn as one mesh. */
@@ -5251,14 +5294,27 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         const to = Math.min(long - 0.01, Math.max(...hung.map((d) => d.to)) + 0.08);
         rod(iron, ironNormal, onWallOf(o.wall, from, rodY, rodOff), onWallOf(o.wall, to, rodY, rodOff), c.rod[0], 10);
         for (const a of [from, to]) {
-          const lo = onWallOf(o.wall, a - 0.025, rodY - 0.025, rodOff - 0.025);
-          const hi = onWallOf(o.wall, a + 0.025, rodY + 0.025, rodOff + 0.025);
-          const l = [Math.min(lo[0], hi[0]), Math.min(lo[1], hi[1]), Math.min(lo[2], hi[2])];
-          pillow(iron, ironNormal, l, [l[0]! + 0.05, l[1]! + 0.05, l[2]! + 0.05], 0.024);
+          if (c.iron.on) {
+            // The rod's end is a round ball, and inboard of it a clip holds the rod to the wall: a round plate on
+            // the wall and a collar round the rod (curtain.iron). The rod stands so near the wall that the collar
+            // sits in its plate.
+            const clip = a === from ? a + c.iron.inboard : a - c.iron.inboard;
+            ball(iron, ironNormal, onWallOf(o.wall, a, rodY, rodOff), along, c.iron.ball);
+            rod(iron, ironNormal, onWallOf(o.wall, clip, rodY, 0), onWallOf(o.wall, clip, rodY, c.iron.plate[1]), c.iron.plate[0], 24);
+            rod(iron, ironNormal, onWallOf(o.wall, clip - c.iron.collar[1] / 2, rodY, rodOff), onWallOf(o.wall, clip + c.iron.collar[1] / 2, rodY, rodOff), c.rod[0] + c.iron.collar[0], 24);
+          } else {
+            const lo = onWallOf(o.wall, a - 0.025, rodY - 0.025, rodOff - 0.025);
+            const hi = onWallOf(o.wall, a + 0.025, rodY + 0.025, rodOff + 0.025);
+            const l = [Math.min(lo[0], hi[0]), Math.min(lo[1], hi[1]), Math.min(lo[2], hi[2])];
+            pillow(iron, ironNormal, l, [l[0]! + 0.05, l[1]! + 0.05, l[2]! + 0.05], 0.024);
+          }
           on('darkPaint', [a - 0.008, rodY - 0.008, 0], [a + 0.008, rodY + 0.008, rodOff]);
         }
         mesh(g, 'drapes (stand-in)', 'linen', cloth, clothNormal, clothSays, clothKeeps);
-        mesh(g, 'drape rod and rings', 'darkPaint', iron, ironNormal);
+        // With the iron's word on every corner of the rod's mesh carries the iron's mark, 2, as its second mark.
+        const ironMarks: number[] = [];
+        if (c.iron.on) for (let i = 0; i < iron.length / 3; i++) ironMarks.push(0, 2);
+        mesh(g, 'drape rod and rings', 'darkPaint', iron, ironNormal, undefined, c.iron.on ? ironMarks : undefined);
       }
       const flakes = new THREE.ShaderMaterial({
         vertexShader: VERTEX,
@@ -6828,6 +6884,14 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
           m.defines.PLASTER_RELIEF_ON = reliefWord(level !== 'low');
           m.needsUpdate = true;
         }
+      }
+      // The iron's gleam on the drapes' rod is drawn at High and Medium and not at Low (Decision (938) point 6):
+      // the paint's program is made again, once, when the level goes to Low or leaves it. With the word off
+      // nothing is made again.
+      const paint = made.get('darkPaint');
+      if (paint?.defines && paint.defines.ROD_IRON_ON !== ironWord(level !== 'low')) {
+        paint.defines.ROD_IRON_ON = ironWord(level !== 'low');
+        paint.needsUpdate = true;
       }
       if (mapsBegun && !gone) mapsWait = Promise.all([askAll(), swapSheets()]);
     },
