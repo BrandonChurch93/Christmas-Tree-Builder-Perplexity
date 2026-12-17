@@ -35,7 +35,8 @@ Builder on this PC's card, frame by frame, and join it with ffmpeg. It is a sile
      `git sparse-checkout set --cone assets-src audio config cut docs kit out/compare parts pipeline public references src tests tools`
    - Either way `git status` must now name no changed tracked file. If it names one: STOP and show it to Brandon.
    This afternoon's trial does not count for tonight's commit: `ready` runs again first, then STOP, then Brandon's go.
-   `ready` will run `npm ci` once more tonight (some minutes): that is meant, not a fault.
+   `ready` runs `npm ci` (some minutes) unless the folder's node_modules was made from this same
+   package-lock.json, and says in one line which. Either is meant, not a fault.
 2. Read `tools/pc/PC-RENDER.md` whole and do as it says, in its order. Choose nothing that it does not name.
 3. STEP 1, the trial, draws no film: `node tools/pc/film.mjs ready --size 2160 --rate 60` (sections 3 to 5).
    If the build stops with `THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY` and names THE SECOND WAY, take it

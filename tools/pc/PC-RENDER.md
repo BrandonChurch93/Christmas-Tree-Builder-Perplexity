@@ -318,7 +318,8 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
 - The look gate's picture code, with a stand-in for the card (each remote frame enlarged, with noise): 18 of 18
   frames read from `tools/pc/look/` by their sums, set side by side and measured. The block, and the refusals of
   `send` and `render` without Brandon's word (`publish` asks by the same lines; it was not run).
-- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 6 tests): the
+- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 12 tests in all; these
+  are six of them): the
   draw's head record (also one ending in CR LF) and its two stops, the stop on a pass of another commit, `npm ci`
   anew on a changed lock, the stop by the key (a child ended by SIGINT ends the tool), the line on the PC's sleep,
   and preflight's three lines on changed, missing and unknown files.
