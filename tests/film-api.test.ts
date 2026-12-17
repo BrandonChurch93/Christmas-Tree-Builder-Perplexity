@@ -474,7 +474,10 @@ describe('the real ornaments through the frame interface', () => {
     };
     expect(await asked(920, 'look')).toBe(1);
     expect(await asked(920, 'preview')).toBe(16);
-    expect(await asked(920, 'final')).toBe(32);
+    // At the final tier the close of S10's push takes every lens point of its bounded blur (LENS_TAPS, src/film/lens.ts:
+    // decision (787), point 4); a wide frame keeps the tier's own.
+    expect(await asked(920, 'final')).toBe(256);
+    expect(await asked(150, 'final')).toBe(32);
     expect(await asked(839, 'preview')).toBe(4);
     expect(await asked(931, 'preview')).toBe(4);
     // A proof may ask for more than the frame is drawn with, never for less; and a count that is no count is refused.

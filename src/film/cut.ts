@@ -1,6 +1,7 @@
 // The cut: the shot list and cue sheet as data, and the checks that keep them on the grid.
 // `npm run measure -- --cut` prints what checkCut returns (kit/07-QUALITY-BAR.md, Machine checks).
 import type { Config } from '../core/config';
+import { BLUR_LEAST, BLUR_MOST } from './lens';
 import {
   type Grid,
   type Position,
@@ -27,6 +28,18 @@ export interface CutCue {
 export interface CutLens {
   focalMm: number;
   fStop: number;
+  /**
+   * The most the shot's focus blur may be, as a share of the frame's width (a radius), inside BLUR_LEAST to
+   * BLUR_MOST: the opening is narrowed until neither a far point nor the shot's own aim is blurred by more
+   * (decision (787), point 4). Left out: the opening is the lens's own.
+   */
+  blur?: number;
+  /**
+   * A close shot's nearness: how far the lens stands from the thing the shot is about, in metres. One number, so
+   * the shot can move nearer when the near needle and the near bulb hold (the lead's decisions (800) and (807) of
+   * Dec 16). Where the cut names none, the camera's own distance for the shot.
+   */
+  away?: number;
   /** The grip in a word or two: Slider, Crane, Dolly, Locked. */
   rig: string;
   move: string;
@@ -99,6 +112,22 @@ export interface CutCheck {
   ok: boolean;
   detail: string;
 }
+
+/**
+ * The light show (the lead's decisions (784), point 4, and (790) of Dec 16, on Brandon's word of 11:59 AM MT): the
+ * shots that stand where Film Draft 02's shots 13 to 18 stood, on the same bars and frames so that the music holds.
+ * They show the colours and the motions of the release on the real tree in the living room, the lamps low; each
+ * cue names a light colour and a motion in the catalogue's own words (src/film/looks.ts, showCue).
+ */
+export const LIGHT_SHOW_SHOTS: readonly string[] = ['S13', 'S14', 'S15', 'S16', 'S17', 'S18'];
+
+/**
+ * The shots of the draft whose name and cues the release has changed, on the draft's own beats: S04, which showed
+ * four bulb styles and shows the one bulb of the release, Micro, in four states (the lead's decision (790), point 6).
+ * S01, the prologue, whose spray is lit by its own strand and sharp from its first frame (decisions (800), point 4,
+ * and (814), point 2).
+ */
+export const RELEASE_CUES: readonly string[] = ['S01', 'S04'];
 
 /** The words a cue may expect of the music (the cue sheet's own list). */
 export const EXPECT_WORDS = ['kick', 'snare', 'low', 'soft', 'hat', 'any', 'quiet', 'pickup', 'none'];
@@ -388,6 +417,8 @@ export function checkCut(shots: ShotsFile, sheet: CueSheet, film: FilmConfig, dr
       }
       if (!(l.focalMm >= 12 && l.focalMm <= 200)) p.push(`${s.code} focal length ${l.focalMm} mm is outside 12 to 200`);
       if (!(l.fStop >= 1 && l.fStop <= 22)) p.push(`${s.code} f-stop ${l.fStop} is outside 1 to 22`);
+      if (l.blur !== undefined && !(l.blur >= BLUR_LEAST && l.blur <= BLUR_MOST)) p.push(`${s.code} blur ${l.blur} is outside ${BLUR_LEAST} to ${BLUR_MOST}`);
+      if (l.away !== undefined && !(l.away > 0 && l.away <= 2)) p.push(`${s.code} away ${l.away} is not a distance of a close shot, over 0 to 2 m`);
       for (const key of ['rig', 'move', 'framing', 'focus'] as const) if (!l[key]) p.push(`${s.code} lens plan has no ${key}`);
     }
     add('camera plan', p, `every shot has a lens, a move, a framing and a focus (cut/SHOTS.md)`);
@@ -401,14 +432,19 @@ export function checkCut(shots: ShotsFile, sheet: CueSheet, film: FilmConfig, dr
     list.forEach((s, i) => {
       const d = theirs[i];
       if (!d) return;
-      if (s.code !== d.code || s.name !== d.name) p.push(`shot ${i + 1} is "${s.code} ${s.name}", the draft has "${d.code} ${d.name}"`);
+      // The light show stands where the draft's shots 13 to 18 stood, on their bars (LIGHT_SHOW_SHOTS): its names,
+      // its room and its cues are its own, and its code and its place are still the draft's.
+      const show = LIGHT_SHOW_SHOTS.includes(s.code);
+      const own = RELEASE_CUES.includes(s.code);
+      if (s.code !== d.code || (!show && !own && s.name !== d.name)) p.push(`shot ${i + 1} is "${s.code} ${s.name}", the draft has "${d.code} ${d.name}"`);
       if (s.start !== d.start || s.end !== d.end) p.push(`${s.code} runs ${s.start} to ${s.end}, the draft has ${d.start} to ${d.end}`);
+      if (show) return;
       if (s.room !== d.room) p.push(`${s.code} is in ${s.room}, the draft has ${d.room}`);
-      const mine = s.cues.map((c) => `${c.at}|${c.expect}|${c.do}`).join('\n');
-      const their = d.cues.map((c) => `${c.at}|${c.expect}|${c.do}`).join('\n');
+      const mine = s.cues.map((c) => `${c.at}|${c.expect}|${own ? '' : c.do}`).join('\n');
+      const their = d.cues.map((c) => `${c.at}|${c.expect}|${own ? '' : c.do}`).join('\n');
       if (mine !== their) p.push(`${s.code} cues differ from the draft`);
     });
-    add('draft', p, `shot order, names, positions, rooms and cues equal ${draft.draft}`);
+    add('draft', p, `shot order, names, positions, rooms and cues equal ${draft.draft}, but for the light show on bars 21 to 28`);
   }
 
   return out;

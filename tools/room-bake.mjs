@@ -1,6 +1,9 @@
 // The room's light bake, the page's side of the recipe: writes what the bake needs to know (the plan, the light
 // sheet's layout, the lights) from the app's own source, so the bake and the page cannot drift apart.
 //   node tools/room-bake.mjs [name]     writes out/work/rooms/bake/<name>.json (room.json when no name is given)
+//   node tools/room-bake.mjs name near  the same of the room as drawn with the window nearer the tree (the settings'
+//                                       windowNearer, taken as on): the window moved, both drapes as drawn. The
+//                                       second bake, which lies beside the first (livingLightNear.ts).
 // The bake itself and the packing are in pipeline/rooms/ (bake_room.py, pack_light.py); the commands are in
 // pipeline/rooms/README.md.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -15,8 +18,14 @@ await withModules(async (load) => {
   const { roomSettings } = await load('/src/world/rooms/roomSettings.ts');
   const { drapeBoxes } = await load('/src/world/rooms/drapes.ts');
   const { buildLivingRoom } = await load('/src/world/rooms/living.ts');
-  const plan = ROOM_PLANS.living;
+  const { planDrawn, clothDrawn, broadDrawn } = await load('/src/world/rooms/windowDrawn.ts');
   const set = roomSettings.living;
+  // The second bake: the plan, the cloth and the broader drape as the page draws them with the window's word on.
+  const near = process.argv[3] === 'near' ? { ...set.windowNearer, on: true } : null;
+  if (process.argv[3] && !near) throw new Error(`room:bake: the second word is "near" or nothing, not "${process.argv[3]}"`);
+  const plan = near ? planDrawn(ROOM_PLANS.living, near) : ROOM_PLANS.living;
+  const cloth = near ? clothDrawn(set.curtain, near) : set.curtain;
+  const broad = near ? broadDrawn(set.curtain.broad, near) : undefined;
   // The bake's fire: a box by shares of the plan's firebox (the settings say which), in the plan's own measure,
   // moved off the mouth's middle with the fire itself.
   const fireBox = (plan, set) => {
@@ -72,7 +81,7 @@ await withModules(async (load) => {
     return { ...parts, throwColour: set.surfaces.knit };
   };
   const room = {
-    key: lightKey(plan),
+    key: lightKey(plan, cloth, broad),
     size: ROOM_SIZE,
     tree: plan.tree,
     boxes: plan.boxes.filter((b) => !b.flat && b.name !== 'snowfall' && b.name !== 'fire').map((b) => ({ name: b.name, size: b.size, at: b.at })),
@@ -87,9 +96,9 @@ await withModules(async (load) => {
     bounce: set.baked.bounce,
     treeSides: set.baked.treeSides,
     ...(set.baked.treeLights ? { treeLights: set.baked.treeLights } : {}),
-    drapes: drapeBoxes(plan, set.curtain),
+    drapes: drapeBoxes(plan, cloth, broad),
     ...(plan.boxes.some((b) => b.name === 'armchair') ? { chair: chairAsDrawn(plan) } : {}),
-    sheet: lightSheet(plan),
+    sheet: lightSheet(plan, cloth, broad),
   };
   const file = `${process.argv[2] ?? 'room'}.json`;
   writeFileSync(join(out, file), JSON.stringify(room, null, 1));

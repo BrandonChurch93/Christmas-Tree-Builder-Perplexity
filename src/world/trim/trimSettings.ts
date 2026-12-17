@@ -121,6 +121,65 @@ export function bowsBroad(): boolean {
   return bowsAsked ?? true;
 }
 
+// The cloth in taller folds that rise to the trunk (`skirt.tall` below, the rule in ./skirt.ts). THE TALLER FOLDS
+// ARE THE CLOTH, by the lead's decision (765), point 2: on for every visitor at every level, and no address says
+// otherwise (they sat behind the word folds=tall for one sitting, decision (733), point 4 (b)). A test or a tool
+// sets it by hand, and so shows the cloth as it was; null hands the choice back, and they are on. It is read when
+// the cloth's rule is made.
+let foldsAsked: boolean | null = null;
+
+/** Turns the cloth's taller folds on (true) or off (false) by hand; null hands the choice back, and they are on. */
+export function setFoldsTall(on: boolean | null): void {
+  foldsAsked = on;
+}
+
+/** True while the cloth is made with its taller folds: always, but where a hand has said otherwise (a test, a tool that shows the cloth as it was). */
+export function foldsTall(): boolean {
+  return foldsAsked ?? true;
+}
+
+// The boxes' edges crisper and darker (`gifts.paperCrisp` below, read in ./giftPaper.ts): ONE TRIAL by the lead's
+// decision (773), point 3 (a), behind a word that is OFF, so no visitor's page changes by it until the lead's
+// word: edges=crisp in the address. A test or a tool sets it by hand; null hands the choice back to the page
+// address. It is read when the gifts' paper is made.
+let edgesAsked: boolean | null = null;
+
+/** Turns the boxes' crisper edges on (true) or off (false) by hand; null hands the choice back to the page address. */
+export function setEdgesCrisp(on: boolean | null): void {
+  edgesAsked = on;
+}
+
+/** Whether an address says edges=crisp. */
+export function edgesCrispFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('edges') === 'crisp';
+}
+
+/** True while the gifts' paper is made with its crisper edges: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+export function edgesCrisp(): boolean {
+  return edgesAsked ?? edgesCrispFromAddress(lookSearch());
+}
+
+// The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
+// by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
+// PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
+// it off or on by hand; null hands the choice back to the rule. It is read when the gifts are built.
+let boxAsked: boolean | null = null;
+
+/** Turns the warmer middle box on (true) or off (false) by hand; null hands the choice back to the rule, which is on. */
+export function setBoxWarm(on: boolean | null): void {
+  boxAsked = on;
+}
+
+/** Whether an address says box=warm. */
+export function boxWarmFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('box') === 'warm';
+}
+
+/** True while the gifts are built with their middle box in a warmer paper: always, unless a hand has turned it off (decision (838), point 2). */
+export function boxWarm(): boolean {
+  return boxAsked ?? true;
+}
+
 export const trimSettings = {
   /** Which trimmings are real today. Every other keeps its stand-in. */
   real: { bases: ['Linen Skirt'] as readonly string[], gifts: true, toppers: ['Gold Star'] as readonly string[], garlands: ['Crystal Beads'] as readonly string[] },
@@ -259,7 +318,8 @@ export const trimSettings = {
    * The gifts (S1e): boxes in paper with a satin ribbon both ways and a bow, none like another. packGifts
    * (./standin.ts) says where each stands and how large it is; everything else of a gift comes from this seed and
    * the gift's own number, so adding a gift never changes the ones already there.
-   * edge: how round the paper lies over a box's edges. tone: how far one gift's paper differs from the next.
+   * edge: how round the paper lies over a box's edges: 0.008 m, three strips at the nearest shape, so the edge is
+   * round enough to take light (decision (812), point 5 (a); 0.0035 m and two strips before). tone: how far one gift's paper differs from the next.
    * paper: grain is how uneven the paper's fibres make it, fibre a fibre's length and width, patch the size of
    * the paper's broad unevenness, sheen its brightening seen along its face, grey how far the
    * paper answers to how bright the light is and not to its colour (kraft under a warm fire stays a dull brown,
@@ -311,7 +371,7 @@ export const trimSettings = {
    */
   gifts: {
     seed: 20261210,
-    edge: 0.0035,
+    edge: 0.008,
     /**
      * The real packing (row 115, ./packing.ts): three unlike boxes close together before the tree as S1e's foot has
      * them, a wide one, a tall one at its right and a little behind it, a small one at its left; the gifts after
@@ -365,8 +425,40 @@ export const trimSettings = {
      * patch, and a patch's size in metres. It fades to its mean before a patch is too small to be told.
      * The numbers were set at the desk from the take of 6:47 (REASONED: the finish undone and done again) and
      * stood at the sitting of 7:50. The paper's colour is as it was.
+     * THE COCKLE FAINTER AND FINER, by the lead's decision (773), point 1: 0.16 and 0.008 m, where it stood at 0.36
+     * and 0.02 m and by the lead's eye read as broad soft blotches beside S1e's smooth kraft. It sat once behind the
+     * word paper=fine (decision (765), point 4; 11:11 AM MT, Dec 16), and on the same face read level 79.7 with a
+     * spread of 4.9, and with the lamps out 35.9 with 2.9 (MEASURED, both at 2 dots a dot).
      */
-    paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.36, cockleSize: 0.02 },
+    paperLit: { take: 0.78, crease: 0.5, creaseWide: 0.0012, cockle: 0.16, cockleSize: 0.008 },
+    /**
+     * The trial of decision (773), point 3 (a), made only while its word is on (edgesCrisp above) and with the
+     * cure: in place of the paper's edgeLight and edgeWide. Where the paper is drawn over a box's edge it is
+     * DARKER and not paler, so an edge reads as a dark line as S1e's do. The same text; two numbers alone. No box
+     * and no triangle is moved by it.
+     * The pair by decision (781), point 2. MEASURED lit at the first view on the upright edge between the middle
+     * box's two faces, the line's least level over the mean of the faces beside it, and its breadth in dots at 2
+     * dots a dot: the first pair (-0.35 over 0.002 m) 0.77 and 2 dots; -0.60 over 0.008 m 0.48 and 4 dots;
+     * -0.78 over 0.008 m 0.28 and 5 dots; -0.78 over 0.012 m 0.27 and 7 dots. S1e's has about 0.31 and 8 dots,
+     * on the one edge where its paper laps. The two pairs at -0.78 read as a painted stripe on every edge of every
+     * box (with the lamps out 7 of 255); the pair kept is the strongest that did not.
+     */
+    paperCrisp: { edgeLight: -0.6, edgeWide: 0.008 },
+    /**
+     * The trial of decision (773), point 3 (b), made only while its word is on (boxWarm above) and with the cure:
+     * S1e's three boxes are not of one paper, its middle box is a warmer orange kraft beside two browner ones. So
+     * ONE gift, the first that carries another (the wide box in the middle of the first view), wears the pair's
+     * paper warmer: `colour` is what its red, green and blue are multiplied by (the three weigh to 0.99 of the
+     * level, so the box is no brighter). The paper's text tells that gift by its own tone, to within `told`.
+     * The weights by decision (781), point 3: the first (1.14, 0.97, 0.8) left the box's front face at the first
+     * view at 113.2 74.1 38.0 where S1e's has 114.9 73.3 46.6: its blue too low. Three tries MEASURED on that
+     * face: 1.10, 0.97, 1.0 gave 110.7 74.1 46.3; 1.15, 0.96, 1.0 gave 113.8 73.6 46.3; 1.20, 0.95, 1.0 gave
+     * 116.9 73.1 46.3; and 1.17, 0.95, 1.01 gave 115.0 73.0 46.7, the number met. But by the lead's eye and the
+     * builder's on the sheet (decision (786), point 1) that box read rosy brown where S1e's is orange kraft, and
+     * the first weights read nearest it: the eye outranks the number here, and the first weights stand.
+     * Where no gift carries another, none is warmer. No box and no triangle is moved by it.
+     */
+    paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
@@ -404,7 +496,7 @@ export const trimSettings = {
       },
     },
     shapes: [
-      { edge: 2, loop: 28, tail: 10, knot: 8 },
+      { edge: 3, loop: 28, tail: 10, knot: 8 },
       { edge: 1, loop: 14, tail: 6, knot: 4 },
       { edge: 1, loop: 8, tail: 3, knot: 2 },
     ] as const,
@@ -460,6 +552,15 @@ export const trimSettings = {
      * rule leaves them only the few millimetres the cloth may stand there.
      */
     folds: { count: 9, jitter: 0.4, width: [0.07, 0.14], depth: [0.02, 0.04], end: [0.45, 0.8], bend: 0.3, lean: 0.3, cap: 0.045 },
+    /**
+     * The taller folds, the cloth of every page (foldsTall above; a hand alone shows the cloth as it was, made with
+     * `sag` and the folds' own numbers): the same folds where they are, in the
+     * same mesh, under the same cone and flat under the same gifts. sag: in place of `sag`: the cloth hangs lower
+     * between the trunk and its foot, so the cone leaves its folds more room. width, depth, cap: in place of the
+     * folds' own. calm: the rumple's ridges begin at the first distance from the trunk and are whole at the
+     * second, so the part that hangs is folded and not rumpled.
+     */
+    tall: { sag: 3, width: [0.08, 0.15] as readonly [number, number], depth: [0.06, 0.09] as readonly [number, number], cap: 0.09, calm: [0.3, 0.5] as readonly [number, number] },
     /** The small wrinkles between the folds: how many, how wide, how high, and how long each runs. */
     wrinkles: { count: 10, width: [0.02, 0.045], depth: [0.0012, 0.003], run: [0.12, 0.3] },
     /**

@@ -9,12 +9,13 @@ import { lookSettings } from '../src/core/lookSettings';
 
 const tool = new URL('../tools/look-makes.mjs', import.meta.url).pathname;
 const text = readFileSync(tool, 'utf8');
-interface Makes { full: number; mid: number; thin: number; card: number }
+interface Makes { full: number; mid: number; thin: number; card: number; body?: number }
 interface Side { shoots: number; asked: Makes; drawn: Makes; underTheirAsk: number; triangles?: number; cardDotAcross: number[] | null }
 interface View { view: string; rows: number; ratio: number; detail: number; budget: number; perShoot: Makes; fir: Side; greens: Side; without?: { fir: Side } }
-// The count of Dec 15 stands without the two words that joined the kept list after it (decision (635): finecard
-// and thinfrom): it is asked with both taken off, and the tool's `without` is then the kept list as it stands.
-const DEC15 = ['--words', '-finecard,-thinfrom'];
+// The count of Dec 15 stands without the words that joined the kept list after it (decision (635): finecard and
+// thinfrom; decision (769), point 3: needlespair and needlesease, the needles at rest in 1,800 rows and more): it
+// is asked with them taken off, and the tool's `without` is then the kept list as it stands.
+const DEC15 = ['--words', '-finecard,-thinfrom,-needlespair,-needlesease'];
 const count = (...more: string[]): View[] => {
   const run = spawnSync(process.execPath, [tool, ...more, '--json'], { encoding: 'utf8' });
   expect(run.status, run.stderr).toBe(0);
@@ -30,8 +31,10 @@ describe('the tool that counts the fir at a window', () => {
     // body 250 -> 300, tails [130, 50] -> [130, 100], among its numbers); 630 before. The fir's own count did not move.
     expect(first!.greens.shoots).toBe(700);
     // A shoot's triangles are the means of the fir's own models, the single ones (decision (649), point 2: the tool
-    // had read the forked variants' means, 10476, 664, 122 and 12). `body` is the study's and 0 without its words.
-    expect(first!.perShoot).toEqual({ full: 5015.9, mid: 310, thin: 57.5, card: 4, body: 0 });
+    // had read the forked variants' means, 10476, 664, 122 and 12). `body` is the body the needles at rest wear
+    // (the pair's, under the word all since decision (769), point 3) and 0 without the words that draw one.
+    expect(first!.perShoot).toEqual({ full: 5015.9, mid: 310, thin: 57.5, card: 4, body: 87 });
+    expect(count('--view', 'first', ...DEC15)[0]!.perShoot.body).toBe(0);
   }, 60000);
 
   it('reads the 4K window at High as the count of Dec 15 has it', () => {
@@ -55,19 +58,23 @@ describe('the tool that counts the fir at a window', () => {
     expect(nearest!.fir.underTheirAsk).toBe(8751);
     expect(nearest!.fir.cardDotAcross![2]).toBeGreaterThan(2);
     expect(nearest!.fir.triangles).toBe(Math.round(5 * 5015.9 + 145 * 310 + 570 * 57.5 + 13906 * 4));
-    // The kept list as it stands (decision (635)): the first view is far cards whole, and at the nearest view no
-    // shoot changes its make and a card's dot stays under 2 screen dots.
-    expect(first!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
-    expect(nearest!.without!.fir.drawn).toEqual(nearest!.fir.drawn);
+    // The kept list as it stands, a frame at rest (decisions (635) and (769), point 3): the far cards of the first
+    // view take real needles to the word's largest cap (the tool keeps no count), the nearest view's likewise, and
+    // a card's dot stays under 2 screen dots.
+    expect(first!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 8600, card: 14415 });
+    expect(nearest!.without!.fir.drawn).toEqual({ full: 5, mid: 145, thin: 8345, card: 6131 });
     expect(nearest!.without!.fir.cardDotAcross![2]).toBeLessThan(1.2);
-    expect(count('--view', 'first')[0]!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
+    expect(count('--view', 'first')[0]!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 8600, card: 14415 });
+    // Without the pair the kept list is far cards whole at the first view, as it was.
+    expect(count('--view', 'first', '--words', '-needlespair,-needlesease')[0]!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
   }, 60000);
 
   it('takes the window in the page\'s measure and the rows by the ratio, no more than the level lets', () => {
     const [laptop] = count('--window', '1440x900', '--ratio', '2', '--view', 'first', ...DEC15);
     expect(laptop!.rows).toBe(1800);
     expect(laptop!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 285, card: 22730 });
-    expect(laptop!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
+    // 1,800 rows is the pair's least picture: the kept list at rest draws the needles there too.
+    expect(laptop!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 8600, card: 14415 });
     const [plain] = count('--window', '1440x900', '--view', 'first');
     expect(plain!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 0, card: 23015 });
     const [low] = count('--window', '390x844', '--ratio', '3', '--level', 'low', '--view', 'first');

@@ -9,7 +9,7 @@ import { cardSize, CARD_WIDTH } from '../src/scenes/endCard';
 import { familyOf } from '../src/app/design';
 import { BULB_SHARE, S10_FILLS, S10_PULL_BY, S10_PUSH, S10_WHOLE, STAR_DOWN, STAR_LENS_OUTSIDE, WHIP_FROM_DEG, filmCameraAt, placeInFilmFrame } from '../src/film/cameras';
 import { BALL_COLOUR, BALL_COLOURS, BALL_FAMILY, BALL_FINISH, goldOf, isFilmBall, BALL_MIRRORS, BALL_PLACE, BALL_SET, BALL_LENS_CLEAR, ballPushFrom, filmBalls, FIRST_COLOUR, FIRST_FINISH, firstSize, ballLensWay, loopOver, ballsOf, createFilmDriver, filmSubjects, ornamentToward, pickBall, seatFirst, setBall, shownDesign } from '../src/scenes/filmDriver';
-import { strandBulbs, treeOf } from '../src/scenes/trees';
+import { treeOf } from '../src/scenes/trees';
 import { STANDIN_BULB_WIDTH } from '../src/world/lights/standin';
 import { ballShape, MAT_WIRE } from '../src/world/ornaments/ballShape';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
@@ -18,7 +18,7 @@ import { hangPoint } from '../src/world/tree/grow';
 import { topperBox } from '../src/world/trim/standin';
 import { ROOM_SIZE, inPlan, inWorld, roomPlan } from '../src/world/rooms/plan';
 import { momentReport } from '../src/scenes/playing';
-import { OWN_PICTURE_FACES, STAR_RAYS } from '../src/film/looks';
+import { OWN_PICTURE_FACES, showCue, STAR_RAYS } from '../src/film/looks';
 import { ownFaceShare } from '../src/film/lens';
 import { firstView, themeDesign } from '../src/scenes/themes';
 
@@ -71,8 +71,6 @@ describe('the film on the scene', () => {
       const m = driver((s.startFrame + 1) / fps).moment;
       if (s.room) expect(m.room.room).toBe(s.room);
     }
-    expect(driver((shot('S16').startFrame + 1) / fps).moment.tree.species).toBe('aluminum');
-    expect(driver((shot('S14').endFrame - 1) / fps).moment.tree.species).toBe('aluminum');
   });
 
   it('draws the star\'s own light by the burst as it lights: (1 + burst) times its glow from the frame it seats to the end of S09, and as it was on every other frame', () => {
@@ -159,6 +157,9 @@ describe('the film on the scene', () => {
     expect(b.camera.position.toArray()).toEqual(driver(0).camera.position);
     expect(b.lens().aperture).toBeGreaterThan(0);
     expect(sheet('dip')).toBeDefined();
+    // S01's spray is lit by the strand on it: every bulb of the design is drawn, and none in S02.
+    expect(b.counts.bulbs).toBe(driver(0).design.lights);
+    b.setTime(shot('S02').startFrame / fps);
     expect(b.counts.bulbs).toBe(0);
     b.setTime(marks.dropFrame / fps);
     expect(sheet('dip')).toBeDefined();
@@ -226,29 +227,6 @@ describe('the film on the scene', () => {
     expect(height).toBeCloseTo(2 * 0.3 * Math.tan((20 * Math.PI) / 180), 12);
   });
 
-  it('shows the cabin as the cut asks: the Winter White theme with its blue spruce and cool white strand, edited into the cabin with a dusting of snow and Twinkle', () => {
-    const cat = config.catalogue;
-    const white = cat.themes.find((t) => t.name === 'Winter White')!;
-    for (const code of ['S17', 'S18']) {
-      const s = shot(code);
-      for (const f of [s.startFrame, s.startFrame + 20, s.endFrame - 1]) {
-        const fr = driver(f / fps);
-        expect(fr.moment.room.room, code).toBe('cabin');
-        expect(fr.design.species, code).toBe('spruce');
-        expect(fr.design.lightColour, code).toBe('cool');
-        expect(fr.design.motion, code).toBe('twinkle');
-        expect(fr.design.lights, code).toBe(white.lights);
-        expect(fr.design.bulb, code).toBe(white.bulb);
-      }
-    }
-    const s17 = shot('S17');
-    expect(driver(s17.startFrame / fps).design.snow).toBe('light');
-    // S18 steps the snow on its cues: none, a dusting, heavy.
-    const s18 = shot('S18');
-    const seen = new Set<string>();
-    for (let f = s18.startFrame; f < s18.endFrame; f++) seen.add(driver(f / fps).design.snow);
-    expect([...seen]).toEqual(['none', 'light', 'heavy']);
-  });
   it('turns the ball of S10 to the fire: it hangs on the hearth\'s side and the lens pushes in with its back to the hearth', () => {
     const s10 = shot('S10');
     const fr = driver(s10.startFrame / fps);
@@ -387,7 +365,10 @@ describe('the film on the scene', () => {
     const toFront: [number, number, number] = [(front[0] - mid[0]) / n, 0, (front[2] - mid[2]) / n];
     expect(ballPushFrom(plan, mid, toFront)).toBe(S10_PUSH.from);
     expect(ballPushFrom({ ...plan, boxes: [] }, inWorld(plan, [ROOM_SIZE.width / 2, 1.6, 0.6]), [-toFront[0], 0, -toFront[2]])).toBeCloseTo(0.6 - BALL_LENS_CLEAR, 9);
-    expect(before).toBeCloseTo(0.1, 9);
+    // The push ends as far off as the cut says, the ball's rim still in the frame; with no word in the cut, at S10_PUSH.to.
+    expect(before).toBeCloseTo(shot('S10').lens.away!, 9);
+    expect(shot('S10').lens.away).toBe(0.31);
+    expect(S10_PUSH.to).toBe(0.1);
     // The upper end of what the aim holds is the top of the loop on the cap, as the ornaments shape it: the highest
     // corner of wire in the ball's own shape (in radii of the cap over the ball's top). It stands under the stem,
     // so the hook's wire runs on up out of the frame, as M2's does. The three are whole from the first frame on.
@@ -465,16 +446,19 @@ describe('the film on the scene', () => {
       }
       nearest = Math.min(nearest, (c.focus - (away - r)) / (r / 2));
     }
-    // The ball is whole for a good part of the push, and the frame where it measures as the approved M2's is in it.
-    expect(whole).toBeGreaterThan(30);
-    // On the way in the focus leaves the image for the glass's face. How far it comes is the ball's size: a Large
-    // ball outgrows the frame before the first cue and the focus stands on its glass; a smaller one outgrows it
-    // later, when the pull to the room has begun.
-    expect(nearest).toBeLessThan(1);
+    // The ball is whole through the push to the black: the cut ends it while the rim is still in the frame, so the
+    // focus never leaves the room in the ball (the lead's decision (800) of Dec 16, point 7).
+    const lit = s10.cues[2]!.frame - s10.startFrame;
+    expect(whole).toBeGreaterThanOrEqual(lit);
+    expect(nearest).toBeGreaterThan(1 - 1e-9);
+    // With no nearness in the cut the push goes on to S10_PUSH.to and the focus leaves the image for the glass's
+    // face on the way in. How far it comes is the ball's size: a Large ball outgrows the frame before the first cue
+    // and the focus stands on its glass; a smaller one outgrows it later, when the pull to the room has begun.
+    const nearer = buildTimeline({ ...(shots as unknown as ShotsFile), shots: (shots as unknown as ShotsFile).shots.map((x) => (x.code === 'S10' ? { ...x, lens: { ...x.lens, away: undefined } } : x)) } as unknown as ShotsFile, config);
     for (const [half, most] of [[0.045, 0.02], [0.0335, 0.45]] as const) {
       let least = Infinity;
       for (let f = s10.startFrame; f < s10.endFrame; f += 1) {
-        const c = filmCameraAt(tl, f / fps, { ...subjects, ballRadius: half });
+        const c = filmCameraAt(nearer, f / fps, { ...subjects, ballRadius: half });
         const away = Math.hypot(c.position[0] - subjects.ball[0], c.position[1] - subjects.ball[1], c.position[2] - subjects.ball[2]);
         least = Math.min(least, (c.focus - (away - half)) / (half / 2));
       }
@@ -563,18 +547,19 @@ describe('the film on the scene', () => {
     expect(filmSubjects(none, config).ball).toHaveLength(3);
   });
 
-  it('frames each bulb of S04 at one share of the frame height, whatever its size', () => {
+  it('stands S04 as far from its bulb as the cut says, the Micro at most a fifth of the frame height', () => {
     const s04 = shot('S04');
     const beat = 60 / config.film.bpm;
     const tan = Math.tan((s04.lens.verticalFovDeg * Math.PI) / 360);
-    const styles: string[] = [];
+    expect(s04.lens.away).toBeDefined();
     for (let i = 0; i < 4; i++) {
       const fr = driver(s04.startFrame / fps + i * beat + 0.1);
-      styles.push(fr.design.bulb);
-      const width = STANDIN_BULB_WIDTH[fr.design.bulb]!;
-      expect(width / (2 * fr.camera.focus * tan), fr.design.bulb).toBeCloseTo(BULB_SHARE, 9);
+      expect(fr.design.bulb).toBe('micro');
+      expect(fr.camera.focus).toBeCloseTo(s04.lens.away!, 9);
+      expect(STANDIN_BULB_WIDTH.micro! / (2 * fr.camera.focus * tan)).toBeLessThanOrEqual(0.2);
     }
-    expect(styles).toEqual(['micro', 'c9', 'globe', 'bubble']);
+    // With no nearness in the cut the old share stands, that a shot may yet go as near as it did.
+    expect(BULB_SHARE).toBe(0.45);
   });
 
   it('puts the lens of S09 on the floor in front of the tree, with the star a third of the way down the frame and the tree and the room under it', () => {
@@ -604,11 +589,12 @@ describe('the film on the scene', () => {
   it('starts the whip of S17 on the room: the left edge of its first frame is on the left wall, not past its front end', () => {
     const s17 = shot('S17');
     const fr = driver(s17.startFrame / fps);
-    const end = inWorld(roomPlan('cabin'), [0, 0, ROOM_SIZE.depth]);
-    const at = placeInFilmFrame(fr.camera, 16 / 9, [end[0], fr.camera.position[1], end[2]])!;
-    // The front end of the left wall stands at the left edge of the frame, or outside it.
-    expect(at.x).toBeLessThanOrEqual(1e-6);
-    expect(at.x).toBeGreaterThan(-0.05);
+    const end = inWorld(roomPlan('living'), [0, 0, ROOM_SIZE.depth]);
+    const at = placeInFilmFrame(fr.camera, 16 / 9, [end[0], fr.camera.position[1], end[2]]);
+    // The front end of the left wall stands at the left edge of the frame, or outside it, or behind the lens, as
+    // it does from the low orbit of the light show: then the wall itself is all the frame's left can meet.
+    if (at) expect(at.x).toBeLessThanOrEqual(1e-6);
+
     // The whip still lands on the framing of the shot inside its first beat.
     const landed = driver(s17.startFrame / fps + 60 / config.film.bpm);
     expect(landed.camera.target[0]).toBeCloseTo(0, 6);
@@ -735,89 +721,20 @@ describe('the design the interface is handed in a film frame', () => {
     expect(later).toBeGreaterThan(0);
   });
 
-  it('a bulb shows as chosen on its cue\'s own frame, and the one before it on the frame before', () => {
-    // S04 is the shot that picks bulbs, one a beat; the themes of S13 change the bulb too.
-    const bulbs = config.catalogue.bulbs;
+  it('a state of the strand shows as chosen on its cue\'s own frame, and the one before it on the frame before', () => {
+    // S04 shows the one bulb of the release in four states, one a beat.
+    const s04 = shot('S04');
     const seen = new Set<string>();
-    for (const cue of shot('S04').cues) {
-      const named = bulbs.find((b) => cue.do.toLowerCase().startsWith(b.id) || cue.do.toLowerCase().startsWith(b.name.toLowerCase().split(' ').pop()!));
-      expect(named, cue.do).toBeDefined();
-      const shown = shownDesign(driver(cue.frame / fps));
-      expect(shown.bulb, cue.do).toBe(named!.id);
-      if (cue.index > 0) expect(shownDesign(driver((cue.frame - 1) / fps)).bulb, `the frame before ${cue.do}`).not.toBe(named!.id);
-      seen.add(shown.bulb);
-    }
-    expect(seen.size).toBe(shot('S04').cues.length);
-    let changed = 0;
-    for (const cue of shot('S13').cues) {
+    for (const cue of s04.cues) {
+      const said = showCue(cue.do, config.catalogue);
       const at = driver(cue.frame / fps);
-      const theme = config.catalogue.themes.find((t) => t.id === at.ui?.picked?.id)!;
-      expect(shownDesign(at).bulb, cue.do).toBe(theme.bulb);
-      if (cue.index > 0 && shownDesign(driver((cue.frame - 1) / fps)).bulb !== theme.bulb) changed += 1;
+      const state = (fr: typeof at): string => `${fr.moment.strands.map((s) => s.of.lightColour).join('+')} ${fr.look.motion}`;
+      expect(at.design.bulb, cue.do).toBe('micro');
+      expect(state(at), cue.do).toBe(`${said.colour} ${said.motion}`);
+      if (cue.index > 0) expect(state(driver((cue.frame - 1) / fps)), `the frame before ${cue.do}`).not.toBe(state(at));
+      seen.add(state(at));
     }
-    expect(changed).toBeGreaterThan(0);
-  });
-
-  it('S13: a theme shows as chosen on its cue\'s own frame: its tree, bulb, colour, count, topper and base, and the theme before it on the frame before', () => {
-    const s13 = shot('S13');
-    const line = (d: ReturnType<typeof shownDesign>) => [d.species, d.heightFt, d.bulb, d.lightColour, d.lights, d.motion, d.topper, d.base].join('|');
-    const lines = new Set<string>();
-    for (const cue of s13.cues) {
-      const at = driver(cue.frame / fps);
-      const theme = config.catalogue.themes.find((t) => t.id === at.ui?.picked?.id);
-      // The cue names a theme of the catalogue, and the interface is told of it on the very frame of the press.
-      expect(theme, cue.do).toBeDefined();
-      expect(theme!.name, cue.do).toBe(cue.do);
-      const shown = shownDesign(at);
-      const want = [theme!.species, theme!.heightFt, theme!.bulb, theme!.colour, theme!.lights, theme!.motion, theme!.topper, theme!.base].join('|');
-      expect(line(shown), cue.do).toBe(want);
-      // It stays chosen until the next cue, and the frame before the press still shows the theme before.
-      const next = s13.cues[cue.index + 1]?.frame ?? s13.endFrame;
-      for (let f = cue.frame; f < next; f += 1) expect(line(shownDesign(driver(f / fps))), `frame ${f}`).toBe(want);
-      if (cue.index > 0) expect(line(shownDesign(driver((cue.frame - 1) / fps))), `the frame before ${cue.do}`).not.toBe(want);
-      lines.add(want);
-    }
-    expect(lines.size).toBe(s13.cues.length);
-  });
-
-  it('never counts a share of a strand: from the cue\'s own frame the lights are the whole count of the design the cue sets', () => {
-    let running = 0;
-    let bare = 0;
-    for (const code of ['S13', 'S14']) {
-      const s = shot(code);
-      for (let f = s.startFrame; f < s.endFrame; f += 1) {
-        const at = driver(f / fps);
-        const shown = shownDesign(at);
-        // The scene's own rule (strandBulbs, src/scenes/trees.ts): a tree that carries no strand, whatever its
-        // design's light count, has no lit bulb. The look's master is 0 there, no strand is drawn and the count
-        // is 0, whole, never a share (kit/02-SUBJECT.md, Aluminum 1965: "No strand of lights").
-        if (strandBulbs(at.design) === 0) {
-          expect(at.look.master, `${code} frame ${f}`).toBe(0);
-          expect(at.moment.strands.length, `${code} frame ${f}`).toBe(0);
-          expect(shown.lights, `${code} frame ${f}`).toBe(0);
-          bare += 1;
-          continue;
-        }
-        expect(at.moment.strands.length, `${code} frame ${f}`).toBeGreaterThan(0);
-        expect(shown.lights, `${code} frame ${f}`).toBe(at.design.lights);
-        // The picture's strand runs up under it: frames where less than the whole strand is lit.
-        if (at.moment.strands.reduce((sum, x) => sum + (x.to - x.from), 0) < 0.999) running += 1;
-      }
-      // On the frame of each cue the count is already that of the design the cue sets.
-      for (const cue of s.cues) {
-        const at = driver(cue.frame / fps);
-        expect(shownDesign(at).lights, `${code} ${cue.do}`).toBe(strandBulbs(at.design) === 0 ? 0 : at.design.lights);
-      }
-    }
-    expect(running).toBeGreaterThan(10);
-    // The one tree of the two shots that carries no strand comes in on a cue of S14 and stands to the shot's end.
-    const first = shot('S14').cues.find((cue) => strandBulbs(driver(cue.frame / fps).design) === 0)!;
-    expect(first).toBeDefined();
-    expect(strandBulbs(driver((first.frame - 1) / fps).design)).toBeGreaterThan(0);
-    expect(bare).toBe(shot('S14').endFrame - first.frame);
-    // The themes of S13 do not all carry the same count, so the line does change, at once, on a cue.
-    const counts = new Set(shot('S13').cues.map((cue) => shownDesign(driver(cue.frame / fps)).lights));
-    expect(counts.size).toBeGreaterThan(1);
+    expect(seen.size).toBe(s04.cues.length);
   });
 
   it('S07: the ornaments counted are the ones that hang at that frame, from few to all, with the picked one among them', () => {

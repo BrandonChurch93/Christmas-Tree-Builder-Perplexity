@@ -49,8 +49,10 @@ describe("the broad bow's word", () => {
   });
 
   it('leaves the bow as it was, to the byte, where a hand turns the broad bow off, and is not that bow otherwise', () => {
-    // The sums of the eight gifts' bows at each shape, read at 81140c7c before the broad bow was written.
-    const was = [2556770624, 1440388387, 3411260181];
+    // The sums of the eight gifts' bows at each shape with the broad bow off. Read at 81140c7c before the broad bow
+    // was written they were 2556770624, 1440388387, 3411260181; the bow stands on the box's edge, so they were read
+    // anew when the edges were made rounder (decision (812), point 5 (a): 0.0035 m became 0.008 m).
+    const was = [3747711158, 3337101354, 176625171];
     setBowsBroad(false);
     expect([sumOfAll(0), sumOfAll(1), sumOfAll(2)]).toEqual(was);
     setBowsBroad(null);

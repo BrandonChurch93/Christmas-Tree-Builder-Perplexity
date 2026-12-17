@@ -42,11 +42,11 @@ describe('the film timeline', () => {
   });
 
   it('names rooms by their catalogue id and sorts clean from interface shots', () => {
-    expect(tl.shots.find((s) => s.code === 'S15')!.room).toBe('studio');
-    expect(tl.shots.find((s) => s.code === 'S17')!.room).toBe('cabin');
+    expect(tl.shots.find((s) => s.code === 'S15')!.room).toBe('living');
+    expect(tl.shots.find((s) => s.code === 'S17')!.room).toBe('living');
     expect(tl.shots.find((s) => s.code === 'S11')!.room).toBe('living');
     expect(tl.shots.find((s) => s.code === 'S21')!.room).toBeNull();
-    expect(tl.shots.filter((s) => s.kind === 'interface').map((s) => s.code)).toEqual(['S05', 'S07', 'S13', 'S14', 'S19', 'S20']);
+    expect(tl.shots.filter((s) => s.kind === 'interface').map((s) => s.code)).toEqual(['S05', 'S07', 'S19', 'S20']);
   });
 
   it('says where a frame sits on the grid and in its shot', () => {

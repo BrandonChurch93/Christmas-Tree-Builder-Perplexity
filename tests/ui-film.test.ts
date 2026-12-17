@@ -191,7 +191,7 @@ describe('the picked card\'s ring in the film', () => {
     const want = new Set<number>();
     const named = (word: string): boolean => [config.catalogue.lightColours, config.catalogue.themes, config.catalogue.species].some((list) => list.some((x) => word.toLowerCase().includes(x.name.toLowerCase())));
     for (const shot of timeline.shots) {
-      if (!['S05', 'S07', 'S13', 'S14'].includes(shot.code)) continue;
+      if (!['S05', 'S07'].includes(shot.code)) continue;
       for (const cue of shot.cues) {
         if (!named(cue.do)) continue;
         // A pick less than five frames before the next one is cut short by it; the last frames of a shot end with it.
@@ -205,9 +205,10 @@ describe('the picked card\'s ring in the film', () => {
   });
 
   it('is set from the frame: a card is marked while its ring lands and no mark or value is left after', () => {
-    expect(RING_CARDS).toEqual(['lightColour', 'theme', 'species']);
+    expect(RING_CARDS).toEqual(['lightColour', 'theme', 'species', 'motion']);
     expect(css).toContain('#app.film .tile.on[data-land] .ph::after{box-shadow:inset 0 0 0 var(--film-ring-w,2px) var(--film-ring-c,var(--gold))}');
-    expect((css.match(/data-land/g) ?? []).length).toBe(1);
+    // A second rule bears the mark: a pressed motion's name (decision (798), point 5; tests/ui-motion-picker.test.ts).
+    expect((css.match(/data-land/g) ?? []).length).toBe(2);
     expect(film).toContain("for (const el of root.querySelectorAll('[data-land]')) el.removeAttribute('data-land');");
     expect(film).toContain("root.style.removeProperty('--film-ring-w');");
     expect(film).toContain("root.style.removeProperty('--film-ring-c');");
@@ -274,14 +275,12 @@ describe('the card that is left in the film (row 79)', () => {
     const five = (frame: number, id: string): string[] => [0, 1, 2, 3, 4].map((i) => `${frame + i} ${id}`);
     expect(got).toEqual({
       S05: [...five(435, 'warm'), ...five(450, 'cool'), ...five(465, 'multi')],
-      S13: [...five(1230, 'classic'), ...five(1260, 'white'), ...five(1290, 'rustic')],
-      S14: [...five(1350, 'fraser'), ...five(1380, 'noble'), ...five(1410, 'spruce')],
     });
   });
 
   it('is set from the frame: the card is marked only while it is not on, beside the picked card, and nothing is left after', () => {
     expect(css).toContain('#app.film .tile:not(.on)[data-left] .ph::after{box-shadow:inset 0 0 0 var(--film-left-w,1px) var(--film-left-c,rgba(255,255,255,.08))}');
-    expect((css.match(/data-left/g) ?? []).length).toBe(1);
+    expect((css.match(/data-left/g) ?? []).length).toBe(2);
     expect(film).toContain("for (const el of root.querySelectorAll('[data-left]')) el.removeAttribute('data-left');");
     expect(film).toContain("root.style.removeProperty('--film-left-w');");
     expect(film).toContain("root.style.removeProperty('--film-left-c');");

@@ -86,6 +86,17 @@ export function shownDesign(frame: Pick<FilmFrame, 'design' | 'moment' | 'look'>
 
 const ALL_ON = { lights: 1, ornaments: 1, garland: 1, topper: 1, base: 1 } as const;
 
+/**
+ * The design a part of the strand is lit by: the frame's own, or the same with the colour set the look names for
+ * that part, and with the film's own custom colour where the look gives its six digits (the light show). The same
+ * object where nothing differs, so a strand that has not changed is not built again.
+ */
+export function strandDesign(design: Design, x: { colour: string | null; custom?: string }): Design {
+  const lightColour = x.colour ?? design.lightColour;
+  const customLight = x.custom ?? design.customLight;
+  return lightColour === design.lightColour && customLight === design.customLight ? design : { ...design, lightColour, customLight };
+}
+
 /** The point of a list that reaches farthest toward the open side of the room, inside a band of heights. */
 export function nearestToLens(points: readonly V3[], low: number, high: number): V3 | null {
   let best: V3 | null = null;
@@ -747,7 +758,7 @@ export function createFilmDriver(config: Config, timeline: Timeline): FilmDriver
       }
       ornaments = list;
     }
-    const strands: StrandShown[] = design.lights > 0 ? look.strands.filter((x) => x.to > x.from).map((x) => ({ of: x.colour && x.colour !== design.lightColour ? { ...design, lightColour: x.colour } : design, from: x.from, to: x.to })) : [];
+    const strands: StrandShown[] = design.lights > 0 ? look.strands.filter((x) => x.to > x.from).map((x) => ({ of: strandDesign(design, x), from: x.from, to: x.to })) : [];
     const moment: Moment = {
       tree: design,
       room: look.lamps >= 1 ? design : { ...design, lamps: design.lamps * Math.max(0, look.lamps) },

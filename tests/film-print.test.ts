@@ -332,9 +332,9 @@ describe('the flash, by the gloss\'s rule', () => {
         expect(sheet(), `frame ${f}`).toBeUndefined();
       }
     }
-    // The list held flashes of both colours and darks: the photo's five and six of the cues (the drop's two, the
-    // flare's three, the theme's one), and four darks.
-    expect(flashes).toBeGreaterThanOrEqual(11);
+    // The list held flashes of both colours and darks: the photo's five and five of the cues (the drop's two, the
+    // flare's three), and four darks.
+    expect(flashes).toBeGreaterThanOrEqual(10);
     expect(darks).toBeGreaterThanOrEqual(4);
     // With no film the sheet is the app's black dip again.
     b.film = null;

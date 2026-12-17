@@ -230,9 +230,9 @@ describe('the window\'s two sashes', () => {
     const sashBoxes = 4 + (across - 1) + (rows / 2 - 1);
     // Each pane's pale line is three thin boxes of the same mesh: along its left side, its foot and its head.
     const edgeBoxes = 3 * across * (rows / 2);
-    // The frame's four, each sash's four, its bars and its panes' lines, the catch, and the two brackets of the
-    // drapes' rod.
-    expect(boxes).toBe(4 + 2 * (sashBoxes + edgeBoxes) + 1 + 2);
+    // The frame's four, each sash's four, its bars and its panes' lines, the catch, the two brackets of the
+    // drapes' rod, and the skirting board along the window's wall (Decision (813) point 6), in the same mesh.
+    expect(boxes).toBe(4 + 2 * (sashBoxes + edgeBoxes) + 1 + 2 + 1);
     expect(room.drawCalls).toBe(54);
     room.dispose();
   });

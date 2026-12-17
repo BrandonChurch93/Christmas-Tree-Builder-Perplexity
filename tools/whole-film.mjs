@@ -12,6 +12,9 @@
 // older than that time is a failure, so a shot of an older build cannot slip in. Each shot's record carries the
 // revision its build was made from (tools/animatic.mjs writes it); for a kept shot drawn before that was written,
 // --kept-revision states it, and the record says that it is stated.
+// HELD FRAMES: a shot joined from one frame in N (tools/shot-part.mjs --every N --join) shows each picture for N frames.
+// The record carries each shot's held frames (drawnFrom[].held) and their sum, and the closing line says them, so a
+// stepped film cannot pass for the whole one (decision (748), point 4).
 // --look all (or fraser, or a comma list, as tools/still.mjs takes it) opens every shot's page with the look switches:
 // the film with the real units. Its shots, the film cut of them and its sheet lie apart, in out/work/animatic-look-<look>/
 // and out/work/film/whole-film-sheet-look-<look>.jpg, so that a kept shot of one film is never cut into the other.
@@ -22,6 +25,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { join } from 'node:path';
 import { withModules, root } from './lib/load-ts.mjs';
 import { animaticFolder, animaticWords, sheetFile } from './lib/film-look.mjs';
+import { heldLine, heldOf } from './lib/shot-parts.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -184,9 +188,11 @@ const drawnFrom = done.map((d) => {
   let own = null;
   try { own = JSON.parse(readFileSync(d.file.replace(/\.mp4$/, '.json'), 'utf8')); } catch { /* no record beside the shot */ }
   const revision = own?.revision?.hash ? own.revision : (d.keptFrom && keptRevision ? { hash: keptRevision, said: 'stated on the command line (--kept-revision): the shot was drawn before its record carried the revision' } : { hash: null, said: own?.revision?.said ?? 'unknown' });
-  return { shot: d.code, drawn: d.keptFrom ? 'before' : 'now', at: own?.at ?? d.keptFrom ?? null, revision: revision.hash, ...(revision.builtAt ? { builtAt: revision.builtAt } : {}), revisionSaid: revision.said, ...(revision.changedSince ? { changedSince: true } : {}), interfaceFrames: own?.interfaceFrames ?? null, interface: own?.interface ?? null };
+  return { shot: d.code, drawn: d.keptFrom ? 'before' : 'now', at: own?.at ?? d.keptFrom ?? null, revision: revision.hash, ...(revision.builtAt ? { builtAt: revision.builtAt } : {}), revisionSaid: revision.said, ...(revision.changedSince ? { changedSince: true } : {}), interfaceFrames: own?.interfaceFrames ?? null, interface: own?.interface ?? null, held: heldOf(own), heldFrames: own?.heldFrames ?? null };
 });
-const record = { at: new Date().toISOString(), tier, format, ...(look ? { look } : {}), fps, frames, shots: done.map((d) => d.code), ...(kept ? { drawnNow: done.filter((d) => !d.keptFrom).map((d) => d.code), kept: done.filter((d) => d.keptFrom).map((d) => ({ shot: d.code, drawnAt: d.keptFrom })), since } : {}), drawnFrom, failed: failed.map((d) => d.code), out, sheet, pictures, flashes, seconds: (Date.now() - began) / 1000, sound: 'none', ...(sheetOnly ? { sheetOnly: true } : {}) };
+// The held frames of the film: a film with a stepped shot in it says so in its record and in its closing line.
+const heldSaid = heldLine(drawnFrom);
+const record = { at: new Date().toISOString(), tier, format, ...(look ? { look } : {}), fps, frames, shots: done.map((d) => d.code), ...(kept ? { drawnNow: done.filter((d) => !d.keptFrom).map((d) => d.code), kept: done.filter((d) => d.keptFrom).map((d) => ({ shot: d.code, drawnAt: d.keptFrom })), since } : {}), drawnFrom, held: drawnFrom.reduce((n, d) => n + (d.held ?? 0), 0), heldSaid, failed: failed.map((d) => d.code), out, sheet, pictures, flashes, seconds: (Date.now() - began) / 1000, sound: 'none', ...(sheetOnly ? { sheetOnly: true } : {}) };
 writeFileSync(join(dir, 'whole-film.json'), JSON.stringify(record, null, 2) + '\n');
-console.log(`film:check: ${kept ? `${done.filter((d) => !d.keptFrom).length} shots drawn, ${done.filter((d) => d.keptFrom).length} kept` : `${done.length} shots drawn`}${failed.length ? `, ${failed.length} failed (${failed.map((d) => d.code).join(', ')})` : ''}, no sound, in ${record.seconds.toFixed(0)} s${out ? `: ${out}` : ''}${sheet ? `; sheet ${sheet}` : ''}`);
+console.log(`film:check: ${kept ? `${done.filter((d) => !d.keptFrom).length} shots drawn, ${done.filter((d) => d.keptFrom).length} kept` : `${done.length} shots drawn`}${failed.length ? `, ${failed.length} failed (${failed.map((d) => d.code).join(', ')})` : ''}, ${heldSaid}, no sound, in ${record.seconds.toFixed(0)} s${out ? `: ${out}` : ''}${sheet ? `; sheet ${sheet}` : ''}`);
 process.exit(failed.length ? 1 : 0);

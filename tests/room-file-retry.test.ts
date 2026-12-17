@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { roomPlan } from '../src/world/rooms/plan';
 import { askRoomFile, buildLivingRoom, ROOM_FILE_WAITS, type RoomFileTimer } from '../src/world/rooms/living';
+import { roomSettings } from '../src/world/rooms/roomSettings';
 import livingText from '../src/world/rooms/living.ts?raw';
 
 // A file of the room's that fails is asked for again: three asks in all, with a short wait before the second
@@ -403,6 +404,11 @@ describe('the living room asks again for a sheet or a file of a material that fa
   });
 
   it('a material\'s turn dropped between two asks: no further ask of that turn, and the new turn is asked afresh', async () => {
+    // The materials' turns alone: the smaller light sheets of low are set off for this test's length, so a change
+    // of level asks for the materials' files and no sheet. The sheets' own turns: tests/room-light-small.test.ts.
+    const sheetsSet = roomSettings.living.baked as { sheetAtLow: number };
+    const sheetsWas = sheetsSet.sheetAtLow;
+    sheetsSet.sheetAtLow = 0;
     await onPage(async (p) => {
       const room = buildLivingRoom(roomPlan('living'));
       room.setQuality('high');
@@ -447,6 +453,6 @@ describe('the living room asks again for a sheet or a file of a material that fa
       expect(p.pending()).toBe(0);
       await vi.advanceTimersByTimeAsync(10000);
       expect(p.asked.length).toBe(again);
-    });
+    }).finally(() => { sheetsSet.sheetAtLow = sheetsWas; });
   });
 });

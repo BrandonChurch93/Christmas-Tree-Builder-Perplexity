@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-// node tools/shot-part.mjs --shot S10 [--first 840] [--last 959] [--every 2] [--cap 300] [--look all] [--tier look] [--format preview] [--join] [--keep] [--dry [--reckon 16]] [--no-lead] [--lead-fade] [--lead-any-tree]
+// node tools/shot-part.mjs --shot S10 [--first 840] [--last 959] [--every 2] [--cap 300] [--look all] [--tier look] [--format preview] [--join [--held N]] [--keep] [--rest 5] [--dry [--reckon 16]] [--no-lead] [--lead-fade] [--lead-any-tree]
 // A PART OF A SHOT, drawn in holds of the browser lock (decision (678) 4 (a)).
 //   --shot          the shot's name; --first and --last are frames of the film inside it (the whole shot without them)
 //   --cap N         the seconds one hold of the lock may take, 300 without it. A hold opens the page, draws frames
 //                   while the next still fits (reckoned by the dearest frame of that hold), closes the page and lets
 //                   the lock go, so another browser job gets its turn between two holds. Where one frame is longer
-//                   than the cap, one frame is one hold: the first frame of a hold is always drawn.
+//                   than the cap, one frame is one hold: the first frame of a hold is always drawn. A frame whose
+//                   neighbours stand on the disk is reckoned by their seconds too, so a hold does not begin a dear
+//                   frame at the end of a row of cheap ones and run over the cap (decision (748), point 4).
+//   --rest N        the seconds the run waits between two holds with the lock let go, 5 without it: a job that came
+//                   to the lock meanwhile is before this run's next hold.
 //   --every N       one frame in N, each held for N frames of the film ((678) 2, for a preview only: every picture is
 //                   a frame the page draws, to the dot; the motion of that part steps)
 //   --look all      the look switches the page is opened with, as tools/animatic.mjs takes them
@@ -13,11 +17,16 @@
 //                   and its made-frame (the holds reckoned at --reckon seconds a frame, 16 without it)
 //   --join          when every frame of the WHOLE shot stands, joins them to out/work/<animatic folder>/
 //                   animatic-<from>-<to>.mp4 with its record, the file tools/whole-film.mjs --kept cuts the film
-//                   from, and removes the frames (unless --keep). Parts drawn with another --every join as they stand.
+//                   from, and removes the frames (unless --keep).
+//   --held N        with --join: a picture is held until the next frame that stands and no longer than N frames of
+//                   the film, itself counted; a wider gap is missing and nothing is joined. Without it N is --every
+//                   (1: every frame its own picture). The join's record says how many frames are held and which.
+//                   (The word is not --hold: that one, with no number, is the run's own word to the hold it starts.)
 // A FRAME THAT STANDS WHOLE ON THE DISK IS NOT DRAWN AGAIN. The frames lie in out/work/<animatic folder>/parts/<shot>/,
 // each a picture named by its film frame and a record written AFTER the picture: the record is the mark that the
 // picture was finished. A frame counts only if its record is of this build, tier, format and look and its picture has
-// the bytes the record says; any other is drawn again, and the tool says why.
+// the bytes the record says; any other is drawn again, and the tool says why. What a frame was held for when it was
+// drawn is no part of that: a frame drawn at --every 4 stands at --every 2 and at --every 1 and is not drawn again.
 // The lock: CTB_BROWSER_LOCK names it (/tmp/ctb-browser.lock when not set; set to nothing, none is taken),
 // CTB_BROWSER_LOCK_WAIT the seconds to wait for it (1500), as tools/film-pins.mjs reads them.
 // THE LEAD-IN FRAME (decision (683) 2). Each hold begins in a new page. On the real fir the bulbs' far light is made
@@ -41,7 +50,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { root } from './lib/load-ts.mjs';
 import { animaticFolder, filmQuery } from './lib/film-look.mjs';
-import { CAP_SECONDS, asRuns, coverage, frameName, holdWords, lampState, leadFor, leadRule, leadWords, madeFrames, partFrames, partsFolder, readFactWord, reckonHolds, runHold, standsWhole, wanted } from './lib/shot-parts.mjs';
+import { CAP_SECONDS, asRuns, coverage, frameName, holdWords, lampState, leadFor, leadRule, leadWords, madeFrames, nearCost, partFrames, partsFolder, readFactWord, reckonHolds, runHold, standsWhole, wanted } from './lib/shot-parts.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -58,6 +67,11 @@ const look = arg('look', null);
 const every = Number(arg('every', '1'));
 const cap = Number(arg('cap', String(CAP_SECONDS)));
 if (!(cap > 0)) fail('--cap is a number of seconds over 0', 2);
+// The longest a picture is held at the join, itself counted; and the seconds between two holds (none in a desk try).
+const holdMost = Number(arg('held', String(every)));
+if (!(Number.isInteger(holdMost) && holdMost >= 1)) fail('--held is a whole number of frames, 1 or more', 2);
+const rest = Number(arg('rest', process.env.CTB_SHOT_PART_TRY ? '0' : '5'));
+if (!(rest >= 0)) fail('--rest is a number of seconds, 0 or more', 2);
 const config = JSON.parse(readFileSync(join(root, 'config', 'showcase.json'), 'utf8'));
 const rule = leadRule(process.argv);
 const leadSaid = leadWords(rule).join(' ');
@@ -103,6 +117,8 @@ async function hold() {
     got = await runHold({
       frames, cap, now, began: 0, rule,
       factOf: (q) => facts.get(q.frame),
+      // What the frames that stand beside a frame cost: the frame is reckoned at least as dear ((748) 4).
+      costOf: (q) => nearCost(q.frame, (f) => { const r = readRecord(f); return r && standsWhole(r, bytesOf(f), { frame: f }, want).whole && r.seconds > 0 ? r.seconds : null; }),
       // The lead-in: the made-frame drawn in this page and its picture thrown away (nothing is saved of it).
       lead: async (made, q) => {
         const t = now();
@@ -213,6 +229,8 @@ async function run() {
     // A hold that drew nothing would be asked for ever: stop, and say so.
     if (got === 0) fail(`hold ${holds} drew no frame (exit ${r.status}); ${next.length} left: ${asRuns(next.map((q) => q.frame))}`);
     left = next;
+    // The lock is free here. The run rests before it asks again, so a job that waits there gets its turn first.
+    if (left.length && rest > 0) spawnSync('sleep', [String(rest)]);
   }
   console.log(`shot-part: ${code} frames ${first} to ${last} stand whole${holds ? `, ${holds} hold(s), ${((Date.now() - began) / 1000).toFixed(0)} s` : ', nothing drawn'}`);
   if (has('join')) join_(shot, fps, want, revision);
@@ -225,8 +243,8 @@ function join_(shot, fps, want, revision) {
     const r = readRecord(f);
     if (r && standsWhole(r, bytesOf(f), { frame: f, stands: r.stands }, want).whole) records.push(r);
   }
-  const c = coverage(shot, records);
-  if (!c.whole) fail(`${shot.code} is not whole, nothing joined: no picture stands for ${asRuns(c.missing)}`);
+  const c = coverage(shot, records, holdMost);
+  if (!c.whole) fail(`${shot.code} is not whole, nothing joined: no picture stands for ${asRuns(c.missing)}${holdMost > 1 ? ` (a picture held for ${holdMost} frames at most)` : ' (no frame held: --held N holds a picture for N frames)'}`);
   const pad = (n) => String(n).padStart(4, '0');
   const dir = join(work, animaticFolder(look));
   mkdirSync(dir, { recursive: true });
@@ -240,15 +258,16 @@ function join_(shot, fps, want, revision) {
   const ff = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', join(links, '%05d.png'), '-an', '-r', String(fps), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', out], { encoding: 'utf8' });
   rmSync(links, { recursive: true, force: true });
   if (ff.status !== 0) fail(`the frames are in ${folder}, but joining them failed: ${ff.error?.message ?? ff.stderr}`);
-  const held = c.pictures.filter((p) => p.picture !== p.frame).map((p) => p.frame);
+  const held = c.held;
   const used = records.filter((r) => c.pictures.some((p) => p.picture === r.frame));
+  const shows = (frame) => c.pictures.filter((p) => p.picture === frame).length;
   const record = {
     at: new Date().toISOString(), revision, ...(look ? { look } : {}), interfaceFrames: used.filter((r) => r.interface).length,
     interface: 'what the page hands in, if anything', what: 'the film', out, from: shot.from, to: shot.to, every: 1,
-    parts: 'drawn in holds by tools/shot-part.mjs', drawn: used.length,
+    parts: 'drawn in holds by tools/shot-part.mjs', drawn: used.length, held: held.length, hold: holdMost,
     heldFrames: held.length ? `${held.length} frames show the picture of the frame before them (one drawn, held): ${asRuns(held)}` : 'none: every frame is its own picture',
     leadIns: used.filter((r) => r.leadIn !== undefined).map((r) => ({ before: r.frame, made: r.leadIn })), leadRule: leadSaid || 'plain',
-    tier, format, fps, sound: 'none', seconds: used.reduce((s, r) => s + (r.seconds ?? 0), 0), frames: used.map((r) => ({ frame: r.frame, hash: r.hash, stands: r.stands })),
+    tier, format, fps, sound: 'none', seconds: used.reduce((s, r) => s + (r.seconds ?? 0), 0), frames: used.map((r) => ({ frame: r.frame, hash: r.hash, stands: shows(r.frame) })),
   };
   writeFileSync(join(dir, `${name}.json`), `${JSON.stringify(record, null, 1)}\n`);
   if (!has('keep')) rmSync(folder, { recursive: true, force: true });
