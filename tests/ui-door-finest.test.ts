@@ -2,7 +2,7 @@
 // second way; (892) point 3; (894) point 7; (895) point 6). Behind a rule that is off.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DOOR_CEILING_S, DOOR_WAITS_FINEST, doorFromAddress, doorHolds } from '../src/app/rest';
+import { DOOR_CEILING_S, DOOR_LINE_FRAMES, DOOR_WAITS_FINEST, createDoor, doorFromAddress, doorHolds } from '../src/app/rest';
 import { copy } from '../src/ui/copy';
 import { createLoaderRun, type LoaderClock } from '../src/ui/loader';
 
@@ -87,18 +87,74 @@ describe('the door: the line of the last stage', () => {
   });
 });
 
+describe('the door\'s order (decision (917))', () => {
+  // One animation frame of the page: the door reads the fir's word and may tell the fir; then the scene is drawn,
+  // and a fir that has been told compiles inside that one drawing and says true.
+  const run = (door: ReturnType<typeof createDoor>, fir: { wanted?: boolean; ready?: boolean }, frames: number, stepMs = 16): string[] => {
+    const seen: string[] = [];
+    for (let frame = 0; frame < frames; frame += 1) {
+      const at = door.frame(fir.ready, frame * stepMs);
+      if (at.ask) fir.wanted = true;
+      seen.push([at.line ? 'line' : '', at.ask ? 'ask' : '', at.open ? 'open' : ''].filter(Boolean).join(' '));
+      if (fir.wanted && fir.ready === false) fir.ready = true;
+    }
+    return seen;
+  };
+
+  it('paints its line before the fir is told, and opens after the fir says true and not before', () => {
+    // The fir says false from its own making, and true one frame after the word is set.
+    const fir: { wanted?: boolean; ready?: boolean } = { ready: false };
+    const seen = run(createDoor(true, true), fir, 6);
+    expect(DOOR_LINE_FRAMES).toBe(2);
+    expect(seen).toEqual(['line', 'line', 'line ask', 'open', 'open', 'open']);
+    expect(seen.indexOf('line')).toBeLessThan(seen.indexOf('line ask'));
+    expect(seen.filter((f) => f.includes('ask')).length).toBe(1);
+    expect(fir).toEqual({ wanted: true, ready: true });
+  });
+
+  it('does not wait for a fir that never answered, and still tells it once', () => {
+    for (const never of [undefined, null, true, 0]) {
+      const door = createDoor(true, true);
+      expect(door.frame(never, 0)).toEqual({ line: false, ask: true, open: true });
+      expect(door.frame(false, 16)).toEqual({ line: false, ask: false, open: true });
+    }
+  });
+
+  it('opens at the ceiling on a fir that stays at work, with no second telling', () => {
+    const door = createDoor(true, true);
+    const at = [0, 16, 32, 15000, DOOR_CEILING_S * 1000 - 1].map((now) => door.frame(false, now));
+    expect(at.map((f) => f.open)).toEqual([false, false, false, false, false]);
+    expect(at.map((f) => f.ask)).toEqual([false, false, true, false, false]);
+    expect(at.every((f) => f.line)).toBe(true);
+    expect(door.frame(false, DOOR_CEILING_S * 1000)).toEqual({ line: false, ask: false, open: true });
+    // A ceiling that passes before the word went out: the door opens and the word goes with it.
+    const slow = createDoor(true, true);
+    expect(slow.frame(false, 0)).toEqual({ line: true, ask: false, open: false });
+    expect(slow.frame(false, DOOR_CEILING_S * 1000)).toEqual({ line: false, ask: true, open: true });
+  });
+
+  it('a door that does not wait, or a visit that may not rest under finest, opens at once and tells nothing', () => {
+    for (const [waits, wants] of [[false, true], [true, false], [false, false]] as const) expect(createDoor(waits, wants).frame(false, 0)).toEqual({ line: false, ask: false, open: true });
+  });
+});
+
 describe('the door: the lines of src/main.ts', () => {
-  it('waits before the last mark and never past the fir or the ceiling', () => {
+  it('waits before the last mark, tells the fir itself, and never waits past the fir or the ceiling', () => {
     expect(main).toContain("const doorWaits = doorWord !== 'open' && (DOOR_WAITS_FINEST || (REVIEW_BUILD && doorWord === 'wait'));");
-    expect(main).toContain('if (doorHolds(true, told.finestWanted, told.finestReady, performance.now() - doorSince)) {');
+    expect(main).toContain('door ??= createDoor(true, finestWants);');
+    // A failed light is read as a fir that never answered: no wait.
+    expect(main).toContain('const at = door.frame(ok ? told.finestReady : undefined, performance.now());');
     // The wait stands before the last mark is reached: the number does not come to 100 while the door holds.
-    const holds = main.indexOf('if (doorHolds(');
+    const holds = main.indexOf('const at = door.frame(');
     const reach = main.indexOf("if (ok) ui?.reach('frames');");
     expect(holds).toBeGreaterThan(0);
     expect(reach).toBeGreaterThan(holds);
-    expect(main.slice(holds, reach)).toContain('ui?.waiting(true);');
-    expect(main.slice(holds, reach)).toContain('return;');
-    // A failed light opens the page from the mark it stands on, with no wait.
-    expect(main).toContain('if (ok && doorWaits) {');
+    const between = main.slice(holds, reach);
+    expect(between).toContain('if (at.ask) told.finestWanted = true;');
+    expect(between).toContain('ui?.waiting(at.line);');
+    expect(between).toContain('return;');
+    // Where the door stands and waits, the line before the loop leaves the telling to it.
+    expect(main).toContain('doorAsks = doorWaits;');
+    expect(main).toContain('if (finestWants && !doorAsks) scene.scene.userData.finestWanted = true;');
   });
 });

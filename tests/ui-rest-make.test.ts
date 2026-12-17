@@ -370,7 +370,9 @@ describe('the rest: the first finest frame of a visit waits for the fir (decisio
     expect(said(restWay(levels, moving, at(true)))).toEqual(['medium sharp finest', 'medium own finest', 'medium own rest', 'medium own move']);
   });
   it('the loop tells the fir once, before the first frame, and only a desk page that may write the word', () => {
-    const told = "if (desk && finestWaits && restAs.finest && !restAs.named) scene.scene.userData.finestWanted = true;";
+    // Where the door of the preloader stands and waits, the door tells the fir instead, after its line is painted.
+    const told = "if (finestWants && !doorAsks) scene.scene.userData.finestWanted = true;";
+    expect(main).toContain("const finestWants = desk && finestWaits && restAs.finest && !restAs.named;");
     expect(main.split('userData.finestWanted').length - 1).toBe(1);
     expect(main.indexOf(told)).toBeGreaterThan(0);
     expect(main.indexOf(told)).toBeLessThan(main.indexOf('const loop = (now: number)'));
