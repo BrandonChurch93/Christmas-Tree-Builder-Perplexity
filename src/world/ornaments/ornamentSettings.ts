@@ -310,6 +310,46 @@ export const ringRound = { loop: [40, 8] as const, wire: 0.035 } as const;
  */
 export const hookGlint = { share: 0.5, blur: 2, dies: [0.5, 0.75] as const, rough: 0.5, soft: 0.3, thin: 0.5 } as const;
 
+// THE HOOK'S WIRE AS STEEL (decision (1010), points 4 and 5, of Dec 17): a trial behind the look word `hookwire`, off
+// and outside the word all. Near, at four pixels a strand, the hook stood a flat pale tan cord (MEASURED in the app's
+// part: warmth 0.42, its brightest over its median 1.14) where M1's is grey steel with a dark body and a line of
+// light along each strand (0.08, 2.42): a wire under some six pixels counted as thin, and a thin wire's light is the
+// room's soft light alone, warm and even. With the word the hook's steel counts as thin only from `broad` on, so the
+// strand that stands broad enough to hold a line keeps the steel's own shares (the mirror, and the glint in its soft
+// part); and its mirror is read as softly as the mirrored ray swings within one pixel (`swing`), never finer than
+// the steel's own, so a pixel holds the mean of what it mirrors and no single point of it. A LEAN, NO PAINT: shares
+// and blurs only; no light is added or multiplied, no shape moves, the room is read no more often than before.
+// It leans on the hook's glint: with -hookglint it does nothing. Without the word the glass's text and what is
+// handed to it are the head's to the byte (tests/world-hook-wire.test.ts). A test or a tool sets it by
+// setHookWireLook; null hands the choice back to the page's search. Read when the glass's drawing is made.
+let hookWireAsked: boolean | null = null;
+
+/** Switches the hook's wire as steel on or off by hand; null hands the choice back to the page's search. */
+export function setHookWireLook(on: boolean | null): void {
+  hookWireAsked = on;
+}
+
+/** Whether an address asks the hook's wire as steel: its look word holds hookwire. */
+export function hookWireFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('hookwire');
+}
+
+/** True while the hook's wire is drawn as steel where it stands broad: the word, and the hook's glint it leans on. */
+export function hookWireOn(): boolean {
+  if (!hookGlintOn()) return false;
+  if (hookWireAsked !== null) return hookWireAsked;
+  return hookWireFromAddress(lookSearch());
+}
+
+/**
+ * The hook's wire as steel, the word hookwire. broad: the turns of the wire's face from one pixel to the next between
+ * which it comes to count as thin (about 1 on a strand three pixels wide): whole steel under `broad[0]`, the thin
+ * wire's soft light from `broad[1]` on, so the far wire is as it was. swing: how small a copy of the room the
+ * steel's mirror reads for a turn of 1 within a pixel, as a part of the softest (0.25: two steps under it).
+ */
+export const hookWire = { broad: [1.0, 1.6] as const, swing: 0.33 } as const;
+
 // THE STANDING CAP (decision (759), point 2, of Dec 16): the cap's three cures are on for every visitor, with no
 // word given. They were tried behind a look word each ((745), point 5) and ruled in by the lead's eye on the fir and
 // at the door: capfir (the crown's share of the bulbs' pool on a ball with its own picture, raised), capcrown (a

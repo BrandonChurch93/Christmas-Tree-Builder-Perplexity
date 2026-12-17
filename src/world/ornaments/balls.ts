@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, hookWire, hookWireOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -400,7 +400,7 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), hookWireOn());
 }
 
 /** What the ring's aged brass hands to the glass: nothing without the word agedbrass; its colour, its shares and the ring's place with it. */
@@ -431,6 +431,12 @@ export function capPressing(): { slit: number; turn: number; grain: number; cell
   return capMetalOn()
     ? { slit: capMetal.slit, turn: capMetal.turn, grain: capMetal.grain, cells: capMetal.cells }
     : { slit: S.cap.tabs.slit, turn: S.cap.press.turn, grain: S.cap.press.grain, cells: S.cap.press.grainCells };
+}
+
+/** What the hook's wire as steel hands to the glass: nothing without the word hookwire. */
+export function hookWireUniforms(): Record<string, { value: THREE.Vector3 }> {
+  if (!hookWireOn()) return {};
+  return { uHookWire: { value: new THREE.Vector3(hookWire.broad[0], hookWire.broad[1], hookWire.swing) } };
 }
 
 /** What the hook's glint hands to the glass: nothing without the word hookglint; its share and its blur with it. */
@@ -836,7 +842,7 @@ void main() {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, wire: boolean = false): string => /* glsl */ `
 uniform samplerCube tRoom;
 uniform float uOwn;
 uniform mat4 uToBox;
@@ -909,7 +915,8 @@ uniform vec4 uPress;    // the pressing of a tab: how far its bosses turn the sh
 uniform float uLoopKeeps; // what the crown's loop keeps of the brass${cures.crown || cures.loop ? `
 uniform vec2 uCapCure; // the standing cap's cures: the dark of the crown's field, the grey of its wire` : ''}${glint ? `
 uniform vec4 uHookGlint; // the hook's glint (the word hookglint): its share of the steel's soft light, its blur in steps under the softest; what the wide steel keeps of its soft share, what the thin wire's soft light keeps
-uniform vec3 uHookLine; // what the steel's mirror keeps of its roughness; the turns between which the broad glint dies out` : ''}${aged ? `
+uniform vec3 uHookLine; // what the steel's mirror keeps of its roughness; the turns between which the broad glint dies out${wire ? `
+uniform vec3 uHookWire; // the hook's wire as steel (the word hookwire): the turns between which it comes to count as thin; its mirror's blur for a turn of 1`: ''}` : ''}${aged ? `
 uniform vec4 uAgedBrass; // the ring's aged brass (the word agedbrass): its colour as a mirror; what its mirror keeps of its roughness where the wire stands wide
 uniform vec3 uAgedSoft;  // the least share of its light that is the room's soft light, what it gives of that, what its inner side keeps of it
 uniform vec3 uAgedRing;  // the crown's ring in cap radii: its middle's height over the ball's top, its radius, its wire's
@@ -1759,15 +1766,17 @@ void main() {
       // A wire a few pixels wide turns half round within them, so one pixel would mirror the fire and the next the
       // dark fir: the thinner it is in the picture, the more of its light is the room's soft light (uThin), and a
       // wire seen close keeps its glint.
-      float thin = smoothstep(uThin.x, uThin.y, turns);
+      float thin = smoothstep(uThin.x, uThin.y, turns);${glint && wire ? `
+      // The word hookwire: the hook's steel counts as thin only where a strand is too narrow to hold a line.
+      if (steel) thin = smoothstep(uHookWire.x, uHookWire.y, turns);` : ''}
       float share = steel ? max(uSteelIs.x, thin) : thin;
       ${glint ? `// The word hookglint: a part of the steel's soft light is the room along the mirrored ray at a broad blur, so
       // a thin wire has a light side and a dark one; one broad look-up cannot glitter in single pixels.
       vec3 softly = room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0);
-      if (steel) softly = mix(softly, room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y, uHookGlint.x * (1.0 - smoothstep(uHookLine.y, uHookLine.z, turns)));
+      if (steel) softly = mix(softly, room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y, uHookGlint.x * (1.0 - ${wire ? 'thin' : 'smoothstep(uHookLine.y, uHookLine.z, turns)'}));
       if (steel) softly *= mix(1.0, uHookGlint.w, thin);
       if (steel) share = max(uSteelIs.x * uHookGlint.z, thin);
-      if (steel) light = room(vWorld, reflect(-eye, n), rough * uHookLine.x * uLods);
+      if (steel) light = room(vWorld, reflect(-eye, n), ${wire ? `max(rough * uHookLine.x * uLods, min(uLods + log2(max(turns * uHookWire.z, 1e-6)), uLods - 1.0))` : `rough * uHookLine.x * uLods`});
       light = mix(light, softly, share);` : `light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);`}${aged ? `
       // The word agedbrass, the crown's wire: a share of its light is the room's soft light however wide it stands,
       // darker on its inner side, turned into the ring; its mirror is narrower where it stands wide, a line of light.
@@ -2076,6 +2085,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uMatte: { value: new THREE.Vector3(sin((brass.lean * Math.PI) / 180), cos((brass.lean * Math.PI) / 180), crownPool()) },
     ...capCureUniforms(),
     ...hookGlintUniforms(),
+    ...hookWireUniforms(),
     ...agedBrassUniforms(),
     ...capMetalUniforms(),
     uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
@@ -2099,7 +2109,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), hookWireOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
