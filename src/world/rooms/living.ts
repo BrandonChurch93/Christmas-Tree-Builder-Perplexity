@@ -2228,7 +2228,8 @@ void main() {
     spec *= 1.0 - farShare;
   }
   // The nook's shade on the plaster and the ceiling (surfaces.plasterNear; PLASTER_NOOK: the share of its light a
-  // place loses right in the nook, and how far out the shade reaches, metres; constants of the text). Where a
+  // place loses right in the nook, how far out the shade reaches, metres, and the share of it a wall's top keeps
+  // at the ceiling's line; constants of the text). Where a
   // wall meets the ceiling, where a side wall meets the back wall, and where the case that stands in a side
   // wall's corner meets that wall, each of the two faces hides half the room from the other. The sheets' cells
   // are too coarse to hold that, so the two fills met in one hard line. The shade is deepest in the nook and
@@ -2236,16 +2237,23 @@ void main() {
   // no step stands where the one ends. NOOK_BACK: where the left case ends and the breast ends along the back
   // wall, and the breast's front; NOOK_CASE: the left case's front and top, the right case's front and top.
   if (uBaked > 0.5 && PLASTER_NOOK.x > 0.0 && (uKind == 8 || (uKind == 0 && an.y < 0.5))) {
+    // A wall's top keeps only PLASTER_NOOK.z of the shade at the ceiling's line: the wall is the darker of the two
+    // fills there already, so its share deepened the line the shade was to soften. The upright nooks keep it whole.
     float toMeet = uRoom.y - p.y;
+    float keeps = PLASTER_NOOK.z;
     if (uKind == 8) {
       float backFront = p.x < NOOK_BACK.x ? NOOK_CASE.x : (p.x < NOOK_BACK.y ? NOOK_BACK.z : NOOK_CASE.z);
       toMeet = min(min(abs(p.x), abs(uRoom.x - p.x)), p.z - backFront);
-    } else if (an.x > 0.6) {
-      vec2 corner = p.x < uRoom.x * 0.5 ? NOOK_CASE.xy : NOOK_CASE.zw;
-      toMeet = min(min(toMeet, p.z), length(max(vec2(p.z - corner.x, p.y - corner.y), 0.0)));
+      keeps = 1.0;
     }
     float inNook = 1.0 - smoothstep(0.0, PLASTER_NOOK.y, max(toMeet, 0.0));
-    lit *= 1.0 - PLASTER_NOOK.x * inNook * inNook;
+    float nook = keeps * inNook * inNook;
+    if (uKind == 0 && an.x > 0.6) {
+      vec2 corner = p.x < uRoom.x * 0.5 ? NOOK_CASE.xy : NOOK_CASE.zw;
+      float inUpright = 1.0 - smoothstep(0.0, PLASTER_NOOK.y, max(min(p.z, length(max(vec2(p.z - corner.x, p.y - corner.y), 0.0))), 0.0));
+      nook = max(nook, inUpright * inUpright);
+    }
+    lit *= 1.0 - PLASTER_NOOK.x * nook;
   }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
 }
@@ -3801,7 +3809,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const pn = set.surfaces.plasterNear;
   const front = (b: { at: readonly number[]; size: readonly number[] } | undefined): number => (b ? b.at[2]! + b.size[2]! / 2 : 0);
   const top = (b: { at: readonly number[]; size: readonly number[] } | undefined): number => (b ? b.at[1]! + b.size[1]! / 2 : 0);
-  const plasterNook = `vec2(${(pn.on ? pn.nook[0] : 0).toFixed(4)}, ${pn.nook[1].toFixed(4)})`;
+  const plasterNook = `vec3(${(pn.on ? pn.nook[0] : 0).toFixed(4)}, ${pn.nook[1].toFixed(4)}, ${pn.wallTop.toFixed(4)})`;
   const plasterUneven = `vec2(${(pn.on ? pn.uneven[0] : 0).toFixed(4)}, ${pn.uneven[1].toFixed(4)})`;
   const plasterTooth = `vec4(${(pn.on ? pn.tooth.fine[0] : 0).toFixed(4)}, ${pn.tooth.fine[1].toFixed(4)}, ${(pn.on ? pn.tooth.coarse[0] : 0).toFixed(4)}, ${pn.tooth.coarse[1].toFixed(4)})`;
   const nookBack = `vec3(${(hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0).toFixed(4)}, ${(hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0).toFixed(4)}, ${front(hearthBox).toFixed(4)})`;

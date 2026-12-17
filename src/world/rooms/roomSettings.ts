@@ -1338,10 +1338,13 @@ export const roomSettings = {
        * its run, halved the nook and brought the coarse grain to 0.025 at 250 a metre; it stands. MEASURED at the
        * first view, lit and lamps out: the walls' and the ceiling's bodies within 1.5 of 100 of 583e9e73; the
        * strip right under the ceiling 9 to 10 of 100 darker and the ceiling at the wall 9 to 10 of 100 darker,
-       * which is the nook's doing. NOT REACHED: that strip stood under the approved already (0.165 against
-       * 0.202 lit) and stands further under it now. The same text at High, Medium and Low; no uniform, no bake,
-       * no mesh, no draw call. */
-      plasterNear: { on: true as boolean, nook: [0.15, 0.2] as [number, number], uneven: [0.04, 0.8] as [number, number], tooth: { fine: [0.05, 400] as [number, number], coarse: [0.025, 250] as [number, number] } },
+       * which is the nook's doing. NOT REACHED then: that strip stood under the approved already (0.165 against
+       * 0.202 lit) and stood further under it. THE MEND (Decision (862) point 3): wallTop, the share of the
+       * nook's shade a wall's top keeps at the ceiling's line, 0: the shade stays on the ceiling and comes off
+       * the wall there, since the wall is the darker fill already; the upright nooks keep it on both walls. And
+       * the coarse grain's share from 0.025 to 0.015, since it read as suede in blotches about 10 pixels wide.
+       * The same text at High, Medium and Low; no uniform, no bake, no mesh, no draw call. */
+      plasterNear: { on: true as boolean, nook: [0.15, 0.2] as [number, number], wallTop: 0, uneven: [0.04, 0.8] as [number, number], tooth: { fine: [0.05, 400] as [number, number], coarse: [0.015, 250] as [number, number] } },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],

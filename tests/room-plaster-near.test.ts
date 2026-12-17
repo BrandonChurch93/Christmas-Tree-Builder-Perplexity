@@ -23,8 +23,8 @@ describe('the plaster and the ceiling seen from near', () => {
     return [...seen];
   };
 
-  it('stands on, at the values of the second drawing by the star', () => {
-    expect(set.surfaces.plasterNear).toEqual({ on: true, nook: [0.15, 0.2], uneven: [0.04, 0.8], tooth: { fine: [0.05, 400], coarse: [0.025, 250] } });
+  it('stands on, at the values of the third drawing by the star (Decision (862) point 3)', () => {
+    expect(set.surfaces.plasterNear).toEqual({ on: true, nook: [0.15, 0.2], wallTop: 0, uneven: [0.04, 0.8], tooth: { fine: [0.05, 400], coarse: [0.015, 250] } });
   });
 
   it('is five constants on every material of the surface text, and no uniform', () => {
@@ -32,9 +32,9 @@ describe('the plaster and the ceiling seen from near', () => {
     const all = materials(room);
     expect(all.length).toBeGreaterThan(10);
     for (const m of all) {
-      expect(m.defines?.PLASTER_NOOK).toBe('vec2(0.1500, 0.2000)');
+      expect(m.defines?.PLASTER_NOOK).toBe('vec3(0.1500, 0.2000, 0.0000)');
       expect(m.defines?.PLASTER_UNEVEN).toBe('vec2(0.0400, 0.8000)');
-      expect(m.defines?.PLASTER_TOOTH).toBe('vec4(0.0500, 400.0000, 0.0250, 250.0000)');
+      expect(m.defines?.PLASTER_TOOTH).toBe('vec4(0.0500, 400.0000, 0.0150, 250.0000)');
       // Where the left case ends and the breast ends along the back wall, and the breast's front; then the left
       // case's front and top and the right case's front and top (its crown is not counted: the plan's box).
       expect(m.defines?.NOOK_BACK).toBe('vec3(2.6900, 4.0800, 0.5200)');
@@ -52,7 +52,7 @@ describe('the plaster and the ceiling seen from near', () => {
       word.on = false;
       const room = buildLivingRoom(plan);
       for (const m of materials(room)) {
-        expect(m.defines?.PLASTER_NOOK).toBe('vec2(0.0000, 0.2000)');
+        expect(m.defines?.PLASTER_NOOK).toBe('vec3(0.0000, 0.2000, 0.0000)');
         expect(m.defines?.PLASTER_UNEVEN).toBe('vec2(0.0000, 0.8000)');
         expect(m.defines?.PLASTER_TOOTH).toBe('vec4(0.0000, 400.0000, 0.0000, 250.0000)');
       }
@@ -90,15 +90,21 @@ describe('the plaster and the ceiling seen from near', () => {
     expect(nook).toBeGreaterThan(far);
     expect(out).toBeGreaterThan(nook);
     const block = text.slice(nook, out);
-    // The wall to the ceiling; the ceiling to the side walls and to the fronts of what stands on the back wall;
-    // a side wall also to the back wall and to the case in its corner.
-    expect(block).toContain('float toMeet = uRoom.y - p.y;');
+    // The ceiling to the side walls and to the fronts of what stands on the back wall, whole.
     expect(block).toContain('float backFront = p.x < NOOK_BACK.x ? NOOK_CASE.x : (p.x < NOOK_BACK.y ? NOOK_BACK.z : NOOK_CASE.z);');
     expect(block).toContain('toMeet = min(min(abs(p.x), abs(uRoom.x - p.x)), p.z - backFront);');
-    expect(block).toContain('toMeet = min(min(toMeet, p.z), length(max(vec2(p.z - corner.x, p.y - corner.y), 0.0)));');
+    // A wall's top keeps only its own share of the shade at the ceiling's line, and that share is nothing: the
+    // wall is the darker fill there already (Decision (862) point 3a).
+    expect(set.surfaces.plasterNear.wallTop).toBeLessThanOrEqual(1 / 3);
+    expect(block).toContain('float toMeet = uRoom.y - p.y;');
+    expect(block).toContain('float keeps = PLASTER_NOOK.z;');
+    expect(block).toContain('float nook = keeps * inNook * inNook;');
+    // A side wall keeps the shade whole in its upright nooks: at the back wall and beside the case in its corner.
+    expect(block).toContain('float inUpright = 1.0 - smoothstep(0.0, PLASTER_NOOK.y, max(min(p.z, length(max(vec2(p.z - corner.x, p.y - corner.y), 0.0))), 0.0));');
+    expect(block).toContain('nook = max(nook, inUpright * inUpright);');
     // Deepest in the nook and gone at its reach, with no step at either end.
     expect(block).toContain('float inNook = 1.0 - smoothstep(0.0, PLASTER_NOOK.y, max(toMeet, 0.0));');
-    expect(block).toContain('lit *= 1.0 - PLASTER_NOOK.x * inNook * inNook;');
+    expect(block).toContain('lit *= 1.0 - PLASTER_NOOK.x * nook;');
     // The older shade of the walls keeps its own line.
     expect(text.split('    lit *= wallFall;').length - 1).toBe(1);
   });
