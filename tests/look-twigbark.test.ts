@@ -42,7 +42,8 @@ describe('the twig\'s bark from near: the word twigbark', () => {
     expect(LOOK_TRIALS).toContain('twigbark');
     expect(LOOK_KEPT).not.toContain('twigbark');
     expect(LOOK_WITH_ALL[50]).toBe('twigbark');
-    expect(LOOK_WITH_ALL.length).toBe(51);
+    // The pin was 51; limbbark is the fifty-second (decision (1047), point 5). The twig's bark keeps its place, the fifty-first.
+    expect(LOOK_WITH_ALL.length).toBe(52);
     expect(lookOn('twigbark')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('twigbark')).toBe(true);
