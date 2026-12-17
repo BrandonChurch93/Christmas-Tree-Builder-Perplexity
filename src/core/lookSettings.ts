@@ -150,8 +150,11 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The forty-seventh, by decision (981), point 4: `lampwash`, the glow's wash in a burning glass
  * (lookSettings.lights.lampWash): the lamp's own light laid over the clear middle of its glass, under the edge's,
  * by paint alone, with no triangle and no draw more. A page is asked without it by ?look=all,-lampwash.
+ * The forty-eighth, by decision (974), point 4: `bladetip`, the blade's end (lookSettings.fraser.bladeTip): a near
+ * blade 4 pixels broad or more narrows over its last tenth to a blunt rounded tip, by paint alone, with no triangle
+ * and no draw more. A page is asked without it by ?look=all,-bladetip.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2343,8 +2346,9 @@ export const lookSettings = {
      */
     roundBlade: { round: 1.5, groove: 0 },
     /**
-     * THE BLADE'S END (the look word `bladetip`, a trial that is OFF and outside the word all: decision (965),
-     * point 9, the first step). On the word nearblade, and where its paint stands. The lighter make at rest ends
+     * THE BLADE'S END (the look word `bladetip`, a trial that is off by itself and on under the word all, its
+     * forty-eighth, by decision (974), point 4; first: decision (965), point 9, the first step).
+     * On the word nearblade, and where its paint stands. The lighter make at rest ends
      * its blade in a flat cut 0.68 of its breadth wide, the thin make in a flat cut of its whole breadth, and the
      * full make in a notched cut; from close a spray reads as cut strips. On M1 and T1c a needle narrows over its
      * last tenth to a blunt rounded tip. With the word, paint alone: over the last `long` of its length a near

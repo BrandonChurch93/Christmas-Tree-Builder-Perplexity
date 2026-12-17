@@ -1,5 +1,5 @@
-// THE BLADE'S END (decision (965), point 9, the first step): the look word `bladetip`, a trial, off, outside the
-// word all (lookSettings.fraser.bladeTip). From close a spray read as cut strips: the lighter make at rest ends its
+// THE BLADE'S END (decision (965), point 9, the first step): the look word `bladetip`, a trial, off by itself and on
+// under the word all, its forty-eighth, by decision (974), point 4 (lookSettings.fraser.bladeTip). From close a spray read as cut strips: the lighter make at rest ends its
 // blade in a flat cut, the thin make in a flat cut of its whole breadth, the full make in a notched cut. On M1 and
 // T1c a needle narrows over its last tenth to a blunt rounded tip. With the word, paint alone, on the word
 // nearblade: over its last tenth a near blade is drawn only inside a round outline.
@@ -44,16 +44,20 @@ function halfAt(along: number, broadPx: number, near = 1): number {
 }
 
 describe('the blade\'s end: the word bladetip', () => {
-  it('is a trial word, off, outside the word all, which counts forty-seven; a page asks for it by name', () => {
+  // RESTATED for the on state (decision (974), point 4). It read: a trial word, off, outside the word all, which
+  // counted forty-seven; off under ?look=all and on by ?look=all,bladetip.
+  it('is a trial word, off by itself and on under the word all, its forty-eighth; a word takes it off', () => {
     expect(LOOK_TRIALS).toContain('bladetip');
     expect(LOOK_KEPT).not.toContain('bladetip');
-    expect(LOOK_WITH_ALL).not.toContain('bladetip');
-    // The pin was 46; lampwash is the forty-seventh (decision (981), point 4). The blade's end stays outside.
-    expect(LOOK_WITH_ALL.length).toBe(47);
+    expect(LOOK_WITH_ALL[47]).toBe('bladetip');
+    // The pin was 47; bladetip is the forty-eighth (decision (974), point 4).
+    expect(LOOK_WITH_ALL.length).toBe(48);
     expect(lookOn('bladetip')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('bladetip')).toBe(true);
+    lookFromAddress('?look=all,-bladetip');
     expect(lookOn('bladetip')).toBe(false);
-    lookFromAddress('?look=all,bladetip');
+    lookFromAddress('?look=bladetip');
     expect(lookOn('bladetip')).toBe(true);
   });
 
@@ -115,11 +119,14 @@ describe('the blade\'s end: the word bladetip', () => {
     expect(own.match(/discard/g)).toHaveLength(1);
   });
 
+  // RESTATED for the on state: without the word is now ?look=all,-bladetip and with it ?look=all (they read
+  // ?look=all and ?look=all,bladetip).
   it('adds no triangle: the full make, the lighter make and the thin make are the same, byte for byte', () => {
     for (const level of [0, 1, 3] as const) {
-      lookFromAddress('?look=all');
+      lookFromAddress('?look=all,-bladetip');
+      expect(lookOn('bladetip')).toBe(false);
       const a = makeTwig(level, 0, F.modelSeed);
-      lookFromAddress('?look=all,bladetip');
+      lookFromAddress('?look=all');
       expect(lookOn('bladetip')).toBe(true);
       const b = makeTwig(level, 0, F.modelSeed);
       expect(b.triangles, `level ${level}`).toBe(a.triangles);
