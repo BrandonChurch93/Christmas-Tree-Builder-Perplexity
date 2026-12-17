@@ -127,11 +127,21 @@ describe('the far shoot\'s paint stands behind the trial word farpaint', () => {
       expect(m.fragment.split('#ifdef FAR_PAINT').length - 1).toBe(1);
       const block = /#ifdef FAR_PAINT\n([\s\S]*?)#endif\n/.exec(m.fragment)![1]!;
       const code = block.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('//'));
-      expect(code).toEqual(['if (card) albedo = mix(albedo, top * float(FP_BLADE), float(FP_SHARE));']);
-      // It stands right after the paint of the two sides is mixed, and the picture's tone is laid on after it.
+      // The pin's old and new. Old, one line, which drew the paint between the two sides only, and a far shoot is
+      // not lit by that paint: 'if (card) albedo = mix(albedo, top * float(FP_BLADE), float(FP_SHARE));'. Drawn, it
+      // moved the crown's mean by under one step. New: the two paints a far shoot is lit by are drawn too.
+      expect(code).toEqual([
+        'if (card) {',
+        'vec3 fpBlade = top * float(FP_BLADE);',
+        'albedo = mix(albedo, fpBlade, float(FP_SHARE));',
+        'albedoUpper = mix(albedoUpper, fpBlade, float(FP_SHARE));',
+        'albedoLower = mix(albedoLower, fpBlade, float(FP_SHARE));',
+        '}',
+      ]);
+      // It stands right after the paints of the two sides are set, and the picture's tone is laid on after it.
       const at = m.fragment.indexOf('#ifdef FAR_PAINT');
       const lines = m.fragment.slice(0, at).split('\n').map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('//'));
-      expect(lines[lines.length - 1]).toBe('albedo = mix(under, top, isTop);');
+      expect(lines[lines.length - 1]).toBe('upperShare = isTop;');
       expect(m.fragment.indexOf('albedo = mix(albedo * cardTone, uCardStem, cardLine * uCard.w);')).toBeGreaterThan(at);
       // Outside the mark no line names its numbers.
       const plain = m.fragment.replace(/#ifdef FAR_PAINT\n[\s\S]*?#endif\n/, '');

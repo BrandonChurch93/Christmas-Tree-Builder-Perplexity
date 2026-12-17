@@ -572,16 +572,22 @@ void main() {
     }
 #endif
     albedo = mix(under, top, isTop);
-#ifdef FAR_PAINT
-    // The look word farpaint, a trial that is off: a far shoot's paint is drawn toward the near blade's mean
-    // colour, the upper face's green less its groove and its edge, by a share. The picture's tone comes after.
-    if (card) albedo = mix(albedo, top * float(FP_BLADE), float(FP_SHARE));
-#endif
     green = mix(uUnder, top, isTop);
     bandPale = dot(albedo, vec3(0.2126, 0.7152, 0.0722)) / max(dot(green, vec3(0.2126, 0.7152, 0.0722)), 0.0001);
     albedoUpper = card ? top : albedo;
     albedoLower = card ? under : albedo;
     upperShare = isTop;
+#ifdef FAR_PAINT
+    // The look word farpaint, a trial that is off: a far shoot's paint is drawn toward the near blade's mean
+    // colour, the upper face's green less its groove and its edge, by a share. A far shoot is lit by its two
+    // paints, the upper and the under, so both are drawn, and the one between them. The picture's tone comes after.
+    if (card) {
+      vec3 fpBlade = top * float(FP_BLADE);
+      albedo = mix(albedo, fpBlade, float(FP_SHARE));
+      albedoUpper = mix(albedoUpper, fpBlade, float(FP_SHARE));
+      albedoLower = mix(albedoLower, fpBlade, float(FP_SHARE));
+    }
+#endif
     // The pale foot of the needle, where it joins the twig.
     if (!card) {
 #ifdef NEEDLE_MAKE
