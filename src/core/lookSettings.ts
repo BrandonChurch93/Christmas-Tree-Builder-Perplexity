@@ -129,8 +129,11 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * across its breadth and in a deep green with some blue (lookSettings.fraser.roundBlade, bladeGreen). Both act with
  * nearblade alone, within its distance. The first view keeps its picture to the last pixel. A page is asked
  * without them by ?look=all,-roundblade,-bladegreen.
+ * The forty-second, by decision (931), point 1: `toplay`, a share of the upper needles of the two near makes laid
+ * over the twig, shorter and leaning forward (lookSettings.fraser.topLay). Not one triangle more; the first view
+ * keeps its picture to the last pixel. A page is asked without it by ?look=all,-toplay.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -1385,8 +1388,8 @@ export const lookSettings = {
     /** The least a needle on top leans to its own side: the parting down the top of a shoot through which T1c's stem shows. */
     topPart: 0.5,
     /**
-     * THE LAY OVER THE TOP (the look word `toplay`, a trial that is OFF and outside the word all: decision (902),
-     * point 3, step 3). Today a needle of the upper side is parted at least `topPart` of the way to its side, so the
+     * THE LAY OVER THE TOP (the look word `toplay`, a trial the word all switches on, its forty-second: decisions
+     * (902), point 3, step 3 and (931), point 1). Today a needle of the upper side is parted at least `topPart` of the way to its side, so the
      * top of a shoot is open down the middle and the twig shows from above. With the word, in the two near makes
      * alone (the full and the lighter), `share` of the upper needles are not parted: they stand over the stem,
      * shorter by `short` at the very top (where topShort stood) and lying along the shoot by `along` more (where

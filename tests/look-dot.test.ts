@@ -49,7 +49,8 @@ describe('the smoothing of a one-sample frame holds what it adds beside a bright
     expect(LOOK_KEPT).not.toContain('dot');
     // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
     // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
-    expect(LOOK_WITH_ALL).toHaveLength(41);
+    // The pin was 41; toplay is the forty-second (decision (931), point 1).
+    expect(LOOK_WITH_ALL).toHaveLength(42);
     expect(LOOK_WITH_ALL[18]).toBe('dot');
     expect(lookOn('dot')).toBe(false);
     lookFromAddress('?look=all');

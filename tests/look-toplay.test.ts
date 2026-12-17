@@ -1,5 +1,5 @@
-// THE LAY OVER THE TOP (decision (902), point 3, step 3): the look word `toplay`, a trial that is OFF and outside
-// the word all (lookSettings.fraser.topLay). Today an upper needle is parted at least half way to its side, so the
+// THE LAY OVER THE TOP (decision (902), point 3, step 3): the look word `toplay`, a trial that the word all switches
+// on, its forty-second (decision (931), point 1; lookSettings.fraser.topLay). Today an upper needle is parted at least half way to its side, so the
 // top of a shoot is open down the middle and the twig shows from above. With the word a share of the upper needles
 // of the two near makes (the full and the lighter) stands over the stem, shorter and lying along the shoot.
 // Held here: the word and its three numbers; not one triangle, corner or needle more in any model; the stems and
@@ -19,13 +19,13 @@ const reset = (): void => {
 };
 afterEach(reset);
 
-/** Every model of a make under the word all, without the word and with it. */
+/** Every model of a make under the word all, without the word (asked by its minus, since all now switches it on) and with it. */
 function pair<T>(make: () => T): [T, T] {
   reset();
-  lookFromAddress('?look=all');
+  lookFromAddress('?look=all,-toplay');
   const without = make();
   reset();
-  lookFromAddress('?look=all,toplay');
+  lookFromAddress('?look=all');
   const withIt = make();
   return [without, withIt];
 }
@@ -48,15 +48,17 @@ function moved(a: TwigModel, b: TwigModel): { corners: number; of: number; woodM
 }
 
 describe('the lay over the top of the twig stands behind the word toplay', () => {
-  it('is a trial word that is off and outside the word all, with its three numbers', () => {
+  // The pin was: off and outside the word all (decision (902), point 3). By decision (931), point 1 the word all
+  // switches it on, its forty-second; a page is asked without it by a minus before it.
+  it('is a trial word that the word all switches on, the forty-second (decision (931), point 1), left out by its own minus, with its three numbers', () => {
     expect(LOOK_TRIALS).toContain('toplay');
     expect(LOOK_KEPT).not.toContain('toplay');
-    expect(LOOK_WITH_ALL).not.toContain('toplay');
+    expect(LOOK_WITH_ALL.indexOf('toplay')).toBe(41);
     expect(lookOn('toplay')).toBe(false);
     lookFromAddress('?look=all');
-    expect(lookOn('toplay')).toBe(false);
-    lookFromAddress('?look=all,toplay');
     expect(lookOn('toplay')).toBe(true);
+    lookFromAddress('?look=all,-toplay');
+    expect(lookOn('toplay')).toBe(false);
     expect(F.topLay).toEqual({ share: 0.85, short: 0.4, along: 0.75 });
     // Shorter and lying along more than an upper needle is today.
     expect(F.topLay.short).toBeGreaterThan(F.topShort);
