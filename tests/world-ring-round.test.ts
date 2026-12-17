@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { lookAsked } from '../src/core/lookSettings';
-import { ballShape } from '../src/world/ornaments/ballShape';
+import { ballShape, hookFoot } from '../src/world/ornaments/ballShape';
 import { ornamentSettings, ringRound, ringRoundFromAddress, ringRoundOn, setRingRoundLook } from '../src/world/ornaments/ornamentSettings';
 
 const sum = (v: Float32Array | Uint32Array): string => createHash('sha256').update(Buffer.from(v.buffer, v.byteOffset, v.byteLength)).digest('hex').slice(0, 16);
@@ -24,14 +24,16 @@ afterEach(() => setRingRoundLook(null));
 describe('the rounder ring stands behind the word roundring', () => {
   it('is off with no word, off under the word all, on by its own name, and a hand sets it and hands it back', () => {
     expect(ringRoundOn()).toBe(false);
-    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=roundrings', '?look=-roundring'].map(ringRoundFromAddress)).toEqual([false, false, false, false, false]);
-    expect(['?look=roundring', '?look=all,roundring', '?look=all, roundring ,twigbrown'].map(ringRoundFromAddress)).toEqual([true, true, true]);
+    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=roundrings', '?look=-roundring', '?look=roundring:3'].map(ringRoundFromAddress)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(['?look=roundring', '?look=all,roundring', '?look=all, roundring ,twigbrown'].map(ringRoundFromAddress)).toEqual([1, 1, 1]);
+    expect(['?look=roundring:2', '?look=all, roundring:2 ,twigbrown', '?look=roundring,roundring:2'].map(ringRoundFromAddress)).toEqual([2, 2, 2]);
     setRingRoundLook(true);
     expect(ringRoundOn()).toBe(true);
     setRingRoundLook(null);
     expect(ringRoundOn()).toBe(false);
     // The look's own list does not know the word: it switches no part of the look on or off.
     expect(lookAsked(['all', 'roundring'])).toEqual(lookAsked(['all']));
+    expect(lookAsked(['all', 'roundring:2'])).toEqual(lookAsked(['all']));
   });
 
   it('leaves every shape the head\'s without the word', () => {
@@ -59,5 +61,30 @@ describe('the rounder ring stands behind the word roundring', () => {
     const glass = off0.mat.findIndex((m) => m !== off0.mat[0]);
     expect(glass).toBeGreaterThan(0);
     expect(sum(on0.ball.slice(0, glass * 3))).toBe(sum(off0.ball.slice(0, glass * 3)));
+  });
+
+  it('its second drawing thickens the crown\'s wire outward on the nearest make alone: the triangles and the ring\'s inner edge are the first drawing\'s, the hook\'s seat is not moved', () => {
+    const seat = hookFoot(1, false);
+    setRingRoundLook(1);
+    const [one, plainOne, count] = [ballShape(0).cap, ballShape(0).capPlain, triangles()];
+    setRingRoundLook(2);
+    const [two, plainTwo] = [ballShape(0).cap, ballShape(0).capPlain];
+    expect(triangles()).toEqual(count);
+    expect(shapes()[1]).toEqual(HEAD.shapes[1]);
+    expect(shapes()[2]).toEqual(HEAD.shapes[2]);
+    // The plain cup's ring is not touched; the crown's is another.
+    expect(sum(plainTwo)).toBe(sum(plainOne));
+    expect(sum(two)).not.toBe(sum(one));
+    // The cap's top is the ring's: it and the ring's outer edge stand out by the growth, twice the wire's, and no more.
+    const grows = 2 * (ringRound.wire - ornamentSettings.loop.wire);
+    const most = (v: Float32Array, k: number): number => { let m = 0; for (let i = k; i < v.length; i += 3) m = Math.max(m, Math.abs(v[i]!)); return m; };
+    expect(most(two, 1) - most(one, 1)).toBeCloseTo(grows, 6);
+    const ring = (v: Float32Array): number => { let m = 0; for (let i = 0; i < v.length; i += 3) if (v[i + 1]! > ornamentSettings.cap.tall + 0.3) m = Math.max(m, Math.abs(v[i]!)); return m; };
+    expect(ring(two) - ring(one)).toBeCloseTo(grows, 6);
+    expect(grows).toBeCloseTo(0.014, 9);
+    // The hook's seat is the settings' and does not read the word.
+    expect(hookFoot(1, false)).toBe(seat);
+    expect(ringRound.wire).toBeGreaterThan(ornamentSettings.loop.wire);
+    expect(ringRound.wire).toBeLessThan(ornamentSettings.cap.cup.loop.wire);
   });
 });

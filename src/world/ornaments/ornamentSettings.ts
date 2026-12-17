@@ -160,27 +160,38 @@ export function hookGlintOn(): boolean {
 // become 640); the far makes are not touched. Without the word every shape is the head's to the number
 // (tests/world-ring-round.test.ts). A test or a tool sets it by setRingRoundLook; null hands the choice back to the
 // page's search. The word is read when a ball's shape is made.
-let ringRoundAsked: boolean | null = null;
+// ITS SECOND DRAWING (decision (957), point 4, of Dec 17), behind the value roundring:2, off: the crown's wire on
+// the nearest make is `ringRound.wire` of the cap's radius where it is 0.028, 14 wires across the ring where 17.5
+// stood (M1's ring is 14 across at the least, MEASURED on its picture). The ring's inner edge stays, since the
+// hook rests on it and neither the hook's seat nor the ball may move (decision (958), point 4): its outer edge and
+// its top take the growth, twice 0.007 of the cap's radius, 0.13 mm on a Medium ball. The plain cup's ring and the
+// far makes are not touched.
+let ringRoundAsked: 0 | 1 | 2 | null = null;
 
-/** Switches the rounder ring on or off by hand; null hands the choice back to the page's search. */
-export function setRingRoundLook(on: boolean | null): void {
-  ringRoundAsked = on;
+/** Sets the rounder ring by hand: 0 off, 1 the round ring, 2 the round ring of the thicker wire; null hands the choice back to the page's search. */
+export function setRingRoundLook(drawing: boolean | 0 | 1 | 2 | null): void {
+  ringRoundAsked = drawing === true ? 1 : drawing === false ? 0 : drawing;
 }
 
-/** Whether an address asks the rounder ring: one whose look word holds roundring. */
-export function ringRoundFromAddress(search: string): boolean {
+/** Which drawing of the rounder ring an address asks: 1 by roundring, 2 by roundring:2, 0 by neither. */
+export function ringRoundFromAddress(search: string): 0 | 1 | 2 {
   const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
-  return names.includes('roundring');
+  return names.includes('roundring:2') ? 2 : names.includes('roundring') ? 1 : 0;
 }
 
-/** True while the nearest make's ring is built rounder. */
-export function ringRoundOn(): boolean {
+/** Which drawing of the rounder ring is built: 0 none. */
+export function ringRoundDrawing(): 0 | 1 | 2 {
   if (ringRoundAsked !== null) return ringRoundAsked;
   return ringRoundFromAddress(lookSearch());
 }
 
-/** The rounder ring (above): the steps round the ring and the sides of its wire on the nearest make. */
-export const ringRound = { loop: [40, 8] as const } as const;
+/** True while the nearest make's ring is built rounder. */
+export function ringRoundOn(): boolean {
+  return ringRoundDrawing() > 0;
+}
+
+/** The rounder ring (above): the steps round the ring and the sides of its wire on the nearest make; the second drawing's wire, in radii of the cap. */
+export const ringRound = { loop: [40, 8] as const, wire: 0.035 } as const;
 
 /**
  * The hook's glint (above). share: how much of the steel's soft light is the room along the mirrored ray. blur: how
