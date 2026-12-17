@@ -133,28 +133,37 @@ export function evenTurns(point: (u: number) => P3, steps: number, even: number,
   const n = steps * fine;
   const P: P3[] = [];
   for (let j = 0; j <= n; j += 1) P.push(point(j / n));
-  // The turning at each inner place, and the whole of it.
+  // The turning at each inner place: the length of the step between the two unit ways, in and out. An end takes
+  // its neighbour's, so that a ring stays evenly set.
   const turn: number[] = new Array<number>(n + 1).fill(0);
-  let whole = 0;
   for (let j = 1; j < n; j += 1) {
     const a: P3 = [P[j]![0] - P[j - 1]![0], P[j]![1] - P[j - 1]![1], P[j]![2] - P[j - 1]![2]];
     const b: P3 = [P[j + 1]![0] - P[j]![0], P[j + 1]![1] - P[j]![1], P[j + 1]![2] - P[j]![2]];
-    const long = Math.sqrt((a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) * (b[0] * b[0] + b[1] * b[1] + b[2] * b[2]));
-    if (long > 0) turn[j] = Math.sqrt(Math.max(0, 2 * (1 - (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / long)));
-    whole += turn[j]!;
+    const la = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+    const lb = Math.sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
+    if (la > 0 && lb > 0) {
+      const d: P3 = [b[0] / lb - a[0] / la, b[1] / lb - a[1] / la, b[2] / lb - a[2] / la];
+      turn[j] = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    }
+  }
+  turn[0] = turn[1]!;
+  turn[n] = turn[n - 1]!;
+  // A part's turning is the mean of its two ends'. A whole too small to be a turning is the dust of the sums.
+  const part: number[] = [0];
+  let whole = 0;
+  for (let j = 1; j <= n; j += 1) {
+    part.push((turn[j - 1]! + turn[j]!) / 2);
+    whole += part[j]!;
   }
   const places: number[] = [0];
-  if (whole > 0) {
-    // How much of the measure lies before the end of part j: its share of the turning (a place's turning falls half
-    // to the part before it and half to the part after) and its share of the even length.
-    const upTo = (j: number): number => {
-      let sum = 0;
-      for (let i = 1; i <= j && i < n; i += 1) sum += i < j ? turn[i]! : turn[i]! / 2;
-      if (j >= n) return 1;
-      return (1 - even) * (sum / whole) + even * (j / n);
-    };
-    const measure: number[] = [];
-    for (let j = 0; j <= n; j += 1) measure.push(upTo(j));
+  if (whole > 1e-9) {
+    // How much of the measure lies before the end of part j: its share of the turning and of the even length.
+    const measure: number[] = [0];
+    let sum = 0;
+    for (let j = 1; j <= n; j += 1) {
+      sum += part[j]!;
+      measure.push(j === n ? 1 : (1 - even) * (sum / whole) + even * (j / n));
+    }
     let j = 0;
     for (let i = 1; i < steps; i += 1) {
       const want = i / steps;
