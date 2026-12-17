@@ -5419,8 +5419,23 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         const P = H.pleats;
         const pleated = H.on && P.on && (P.both || which === 0);
         const pleats = Math.max(1, Math.min(Math.floor(steps / 2), Math.round((d.to - d.from) / P.pitch)));
+        // The drape past the window, as the left's pair (the second word, both): each of its broad folds parts
+        // into pleats toward the head on the fold's own columns (toFold to a fold), so no column is laid anew and
+        // a crease stands on every boundary of two folds, where it runs on into the fold's own crease.
+        const paired = pleated && which === 1;
+        const power = paired ? P.creasePast : P.crease;
+        // The creases inside a fold: the columns where two of its pleats meet.
+        const inner = Array.from({ length: Math.max(0, P.toFold - 1) }, (_, p) => Math.round(((p + 1) * F.steps) / P.toFold));
         // How far along the pleats a column stands: its pleat's number and its share of the way through it.
         const gather = (i: number): number => {
+          if (paired) {
+            const f = Math.min(count - 1, Math.floor(i / F.steps));
+            const j = i - f * F.steps;
+            const p = Math.min(P.toFold - 1, Math.floor((j * P.toFold) / F.steps));
+            const from = Math.round((p * F.steps) / P.toFold);
+            const to = Math.round(((p + 1) * F.steps) / P.toFold);
+            return f * P.toFold + p + (j - from) / (to - from);
+          }
           const p = Math.min(pleats - 1, Math.floor((i * pleats) / steps));
           const from = Math.round((p * steps) / pleats);
           const to = Math.round(((p + 1) * steps) / pleats);
@@ -5431,7 +5446,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
           const f = Math.min(count - 1, Math.floor(i / F.steps));
           const t = (i - f * F.steps) / F.steps;
           const inBand = H.on && heights[row]! > 1 - 1.5 * band;
-          const a = pleated && inBand ? d.from + ((d.to - d.from) * gather(i)) / pleats : starts[row]![f]! + (starts[row]![f + 1]! - starts[row]![f]!) * t;
+          const a = pleated && !paired && inBand ? d.from + ((d.to - d.from) * gather(i)) / pleats : starts[row]![f]! + (starts[row]![f + 1]! - starts[row]![f]!) * t;
           const ridge = 0.5 + F.lean * (2 * say(f, 73, row) - 1);
           // Most folds are deep and a few near flat (few: the power on the fold's own number), so two ridges with
           // a flat fold between them read as one broad mass.
@@ -5481,7 +5496,39 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
           // same power, and in the band the share of its depth the cloth keeps there.
           const told = 0.5 - 0.5 * cos(v * 2 * Math.PI);
           const lit = H.on ? 1 - pow(1 - told, crease) : told;
-          if (gathered) return [a, base + (Math.max(most, base) - base) * out, folded, which === 1 ? P.deepPast : P.deep];
+          if (gathered) return [a, base + (Math.max(most, base) - base) * out, paired ? 1 - pow(1 - pleat(i), power) : folded, which === 1 ? P.deepPast : P.deep];
+          // Under the band on the paired drape a crease inside a fold does not end at the band's foot: it runs on
+          // and dies by its depth, evenly by height, down to the last row but two (the row under the pleats' end),
+          // where it is gone. It never dies by what the corner says: that drape's shade is a step, and under a
+          // step a floor that rises narrows the dark to a tip (drawings 2 and 3). The corner in the crease and
+          // the one on each side of it say the pleat's own wave at the band's foot. As the crease dies the
+          // corner in it comes a little out of its valley (tail, what it says on the row where the crease is
+          // gone), so that under that row little dark is left on the way to the fold's own ridge; and the
+          // corner on each side says what keeps the crease's width at half its dark where it was. The cloth's
+          // form is the fold's own there, and every other corner is as with the word off.
+          const j = i - f * F.steps;
+          const last = rows - 3;
+          if (paired && row >= last && i < steps && inner.some((c) => Math.abs(j - c) <= 1)) {
+            const k = Math.min(1, Math.max(0, (heights[row]! - heights[last]!) / (1 - band - heights[last]!)));
+            const s = P.tail * (1 - k);
+            if (inner.includes(j)) return [a, base + (Math.max(most, base) - base) * depth * out, s, P.deepPast * k];
+            // The corner beside the crease: where the dark stands at half the crease's own (the step's own two
+            // numbers, found by halving), so far along the way from the crease's corner to this one as in the band.
+            const C = c.cloth.second.crease;
+            const step = (v: number): number => {
+              const e = Math.min(1, Math.max(0, (v - C[0]) / (C[1] - C[0])));
+              return 1 - e * e * (3 - 2 * e);
+            };
+            let lo = s;
+            let hi = C[1];
+            for (let n = 0; n < 30; n++) {
+              const mid = (lo + hi) / 2;
+              if (step(mid) > 0.5 * step(s)) lo = mid;
+              else hi = mid;
+            }
+            const beside = 1 - pow(1 - pleat(i), power);
+            return [a, base + (Math.max(most, base) - base) * depth * out, s + ((lo - s) * beside) / ((C[0] + C[1]) / 2), P.deepPast * k];
+          }
           return [a, base + (Math.max(most, base) - base) * depth * out, lit, depth * (inBand ? H.flat : 1) * keep];
         };
         const lean = (i: number, row: number): number[] => {

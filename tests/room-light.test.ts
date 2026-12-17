@@ -499,7 +499,9 @@ describe('the living room light sheet', () => {
     const at = found!.geometry.getAttribute('position').array as Float32Array;
     const atOff = plain!.geometry.getAttribute('position').array as Float32Array;
     // 1. Where the pleats lie on the left drape alone, the drape past the window carries the same shares as with
-    // the pleats off, in its head and in its body, to the last number.
+    // the pleats off, in its head and in its body, to the last number. NOT RUN while the pair draws as pushed
+    // (both true, Decision (1065)): its sense is then held by tests/room-drape-pleats.test.ts, which sets the
+    // second word off and reads the cloth's three sums, the shares among them, against ca00fb18's own.
     if (P.on && !P.both) {
       const past = hung[1]!;
       let seen = 0;
