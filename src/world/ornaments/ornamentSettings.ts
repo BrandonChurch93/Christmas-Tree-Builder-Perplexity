@@ -244,7 +244,7 @@ export function agedBrassOn(): boolean {
 export const agedBrass = { colour: [0.45, 0.32, 0.22] as Rgb, rough: 0.45, soft: 0.3, softKeeps: 1.1, hollow: 0.35, sides: 0.7, blur: 2, dies: [0.8, 1.2] as const } as const;
 
 // THE CAP AS METAL (decisions (978), points 4 to 6, and (985), point 5, of Dec 17): a trial behind the look word
-// `capmetal`, off and outside the word all. In the app's nearest view at a 4K frame's pixels the crown's sheet read as
+// `capmetal`, outside the word all (off until decision (1000); see the foot of this note). In the app's nearest view at a 4K frame's pixels the crown's sheet read as
 // brown clay: an even matte tone, pale boss blobs with no shaded side, black broad bars, a faint line on its rim, no
 // grain. Its outline is sharp there, so no line of its shape is touched. Under the word half the sheet's light is a
 // mirror's; the round its top turns over into its side with is rubbed smooth, so the lamp it leans to stands in it
@@ -253,6 +253,10 @@ export const agedBrass = { colour: [0.45, 0.32, 0.22] as Rgb, rough: 0.45, soft:
 // LEAN OF THE SHEET UNDER THE ROOM'S OWN LIGHT, NO PAINT: no light is added or multiplied, so with the lamps out the
 // line goes out and under a strand of one colour it takes that colour. A test or a tool sets it by setCapMetalLook;
 // null hands the choice back to the page's search. Read when the glass's drawing is made.
+// ON WITHOUT BEING NAMED since decision (1000), point 4, of Dec 17, with its fourth drawing's values: the search the
+// page reads its look from takes it off by -capmetal, as -roundring and -hookglint do; it stands outside the word
+// all. Taken off, the glass's text and what is handed to it are the head's of before it to the byte
+// (tests/world-cap-metal.test.ts).
 let capMetalAsked: boolean | null = null;
 
 /** Switches the cap's metal on or off by hand; null hands the choice back to the page's search. */
@@ -260,10 +264,10 @@ export function setCapMetalLook(on: boolean | null): void {
   capMetalAsked = on;
 }
 
-/** Whether an address asks the cap's metal: its look word holds capmetal. */
+/** Whether an address leaves the cap's metal on: every address but one whose look word holds -capmetal. */
 export function capMetalFromAddress(search: string): boolean {
   const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
-  return names.includes('capmetal');
+  return !names.includes('-capmetal');
 }
 
 /** True while the crown's sheet is drawn as metal. */

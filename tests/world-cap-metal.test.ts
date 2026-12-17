@@ -14,23 +14,28 @@ import { capMetal, capMetalFromAddress, capMetalOn, ornamentSettings, setCapMeta
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head 123672da, before a line of the cap as metal was written. */
 const HEAD = ['d2e116f95e396561', 66929] as const;
+/** The glass's text as it stands, the cap as metal on without being named (decision (1000), point 4, of Dec 17). */
+const STANDING = ['1279415700583562', 68233] as const;
 
 afterEach(() => { setCapMetalLook(null); });
 
 describe('the cap as metal stands behind the word capmetal', () => {
-  it('is off with no word, off under the word all, on by its own name, and a hand sets it and hands it back', () => {
-    expect(capMetalOn()).toBe(false);
-    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=capmetals', '?look=-capmetal', '?look=agedbrass'].map(capMetalFromAddress)).toEqual([false, false, false, false, false, false]);
-    expect(['?look=capmetal', '?look=all,capmetal', '?look=all, capmetal ,twigbrown'].map(capMetalFromAddress)).toEqual([true, true, true]);
-    setCapMetalLook(true);
+  it('is on without being named, on under the word all, off by -capmetal, and a hand sets it and hands it back', () => {
+    // Restated by decision (1000), point 4: until it the word was off with no word and on by its own name.
     expect(capMetalOn()).toBe(true);
-    setCapMetalLook(null);
+    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=capmetals', '?look=capmetal', '?look=all,capmetal', '?look=agedbrass'].map(capMetalFromAddress)).toEqual([true, true, true, true, true, true, true]);
+    expect(['?look=-capmetal', '?look=all,-capmetal', '?look=all, -capmetal ,twigbrown'].map(capMetalFromAddress)).toEqual([false, false, false]);
+    setCapMetalLook(false);
     expect(capMetalOn()).toBe(false);
+    setCapMetalLook(null);
+    expect(capMetalOn()).toBe(true);
     // The look's own list does not know the word: it switches no part of the look on or off.
     expect(lookAsked(['all', 'capmetal'])).toEqual(lookAsked(['all']));
+    expect(lookAsked(['all', '-capmetal'])).toEqual(lookAsked(['all']));
   });
 
-  it('leaves the glass\'s text and what is handed to it the head\'s to the byte without the word', () => {
+  it('leaves the glass\'s text and what is handed to it the head\'s to the byte when it is taken off', () => {
+    setCapMetalLook(capMetalFromAddress('?look=all,-capmetal'));
     const text = ballFragment();
     expect([sum(text), text.length]).toEqual([...HEAD]);
     expect(text).not.toContain('uCapMetal');
@@ -38,11 +43,15 @@ describe('the cap as metal stands behind the word capmetal', () => {
     expect(capMetalUniforms()).toEqual({});
     const S = ornamentSettings;
     expect(capPressing()).toEqual({ slit: S.cap.tabs.slit, turn: S.cap.press.turn, grain: S.cap.press.grain, cells: S.cap.press.grainCells });
-    setCapMetalLook(false);
-    expect([sum(ballFragment()), ballFragment().length]).toEqual([...HEAD]);
+    // As it stands, with no word: the text with the cap as metal, and its fourth drawing's numbers.
+    setCapMetalLook(null);
+    expect([sum(ballFragment()), ballFragment().length]).toEqual([...STANDING]);
+    expect(capPressing()).toEqual({ slit: capMetal.slit, turn: capMetal.turn, grain: capMetal.grain, cells: capMetal.cells });
+    expect([capMetal.soft, capMetal.rough, capMetal.roundSoft, capMetal.roundRough, capMetal.grain, capMetal.cells]).toEqual([0.45, 0.55, 0.05, 0.16, 0.06, 30]);
   });
 
   it('with the word draws the crown\'s sheet alone as metal: its tone, its line, its bosses\' sides', () => {
+    setCapMetalLook(false);
     const off = ballFragment();
     setCapMetalLook(true);
     const on = ballFragment();

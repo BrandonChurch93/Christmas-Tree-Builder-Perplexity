@@ -415,7 +415,7 @@ export function agedBrassUniforms(): Record<string, { value: THREE.Vector4 | THR
   };
 }
 
-/** What the cap as metal hands to the glass: nothing without the word capmetal. */
+/** What the cap as metal hands to the glass: nothing when the word capmetal is taken off. */
 export function capMetalUniforms(): Record<string, { value: THREE.Vector4 | THREE.Vector2 }> {
   if (!capMetalOn()) return {};
   return {

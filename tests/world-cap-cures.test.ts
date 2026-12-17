@@ -4,10 +4,10 @@
 // the cures, to the byte (read there by one rule: sha256, its first 16 letters).
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ballShape, hookFoot } from '../src/world/ornaments/ballShape';
 import { ballFragment, ballVertex, capCureUniforms, capCuresDrawn, crownPool } from '../src/world/ornaments/balls';
-import { CAP_CURES, capCureOn, capCures, hookGlintFromAddress, ornamentSettings, ringRoundFromAddress, setCapCure, setHookGlintLook, setRingRoundLook } from '../src/world/ornaments/ornamentSettings';
+import { CAP_CURES, capCureOn, capCures, hookGlintFromAddress, ornamentSettings, ringRoundFromAddress, setCapCure, setHookGlintLook, setRingRoundLook, setCapMetalLook } from '../src/world/ornaments/ornamentSettings';
 
 const sum = (v: string | Float32Array | Uint16Array | Uint32Array): string =>
   createHash('sha256').update(typeof v === 'string' ? v : Buffer.from(v.buffer, v.byteOffset, v.byteLength)).digest('hex').slice(0, 16);
@@ -51,6 +51,10 @@ const asItWas = (): void => { for (const c of CAP_CURES) setCapCure(c, false); }
 /** One cure alone, the other two switched off: what each adds to the cap as it was. */
 const alone = (cure: (typeof CAP_CURES)[number]): void => { asItWas(); setCapCure(cure, true); };
 
+// The cap as metal is on without being named since decision (1000), point 4, of Dec 17. This file's numbers are of
+// the glass's text without it, so it is taken off here; tests/world-cap-metal.test.ts holds the text with it.
+beforeEach(() => setCapMetalLook(false));
+afterEach(() => setCapMetalLook(null));
 afterEach(() => { for (const c of CAP_CURES) setCapCure(c, null); setHookGlintLook(null); setRingRoundLook(null); });
 
 describe("the standing cap: its three cures on with no word, and the cap as it was kept by hand", () => {
