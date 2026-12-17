@@ -44,8 +44,8 @@ describe('the needle\'s mend: the word stipple', () => {
     expect(LOOK_TRIALS).toContain('stipple');
     expect(LOOK_KEPT).not.toContain('stipple');
     expect(LOOK_WITH_ALL.indexOf('stipple')).toBe(44);
-    // The pin was 46; lampwash is the forty-seventh (decision (981), point 4). The stipple keeps its place.
-    expect(LOOK_WITH_ALL.length).toBe(47);
+    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3). The stipple keeps its place.
+    expect(LOOK_WITH_ALL.length).toBe(50);
     expect(lookOn('stipple')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('stipple')).toBe(true);
