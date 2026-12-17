@@ -5,8 +5,8 @@ import { roomPlan } from '../src/world/rooms/plan';
 import { buildLivingRoom } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
-// The drapes' thread for a near lens (Decisions (951) point 7 and (954) point 8; curtain.threadNear), behind a
-// word that is off: an even thread of the linen drawn only where it stands broad enough on the screen, whole at
+// The drapes' thread for a near lens (Decisions (951) point 7 and (954) point 8; curtain.threadNear), on by its
+// word at High (Decision (968) point 4): an even thread of the linen drawn only where it stands broad enough on the screen, whole at
 // 3 pixels and gone at 2, at High only (the second drawing, Decision (964) point 3), each thread with a little
 // wander and a tone of its own (the third and last, Decision (966) point 3). A constant of the text: no uniform, no texture, no draw call. No picture
 // is drawn here: the pictures and their readings are told in the commit.
@@ -14,8 +14,8 @@ describe('the drapes\' thread for a near lens', () => {
   const plan = roomPlan('living');
   const text = readFileSync(new URL('../src/world/rooms/living.ts', import.meta.url), 'utf8');
   const word = roomSettings.living.curtain.threadNear as { on: boolean };
-  // The word as this head holds it: off, until the lead's eye has passed the sheet.
-  const WORD_ON_BY_DEFAULT = false;
+  // The word as this head holds it: on by default at High (Decision (968) point 4); off by its word gives the head before it.
+  const WORD_ON_BY_DEFAULT = true;
   const materials = (room: ReturnType<typeof buildLivingRoom>): THREE.ShaderMaterial[] => {
     const seen = new Set<THREE.ShaderMaterial>();
     room.group.traverse((o) => {
@@ -30,7 +30,7 @@ describe('the drapes\' thread for a near lens', () => {
     return linen;
   };
 
-  it('keeps its settings: off, a thread of 1.4 mm, the old slubs\' lengths, its strength, its slub, its wander and its tone', () => {
+  it('keeps its settings: its word, a thread of 1.4 mm, the old slubs\' lengths, its strength, its slub, its wander and its tone', () => {
     const c = roomSettings.living.curtain;
     expect(c.threadNear).toEqual({ on: WORD_ON_BY_DEFAULT, mark: [0.0014, 0.0056, 0.02], strength: 0.16, slub: 0.35, wander: [1.1, 6, 0.014, 0.05], tone: 0.6, down: 0.8 });
     // The old thread is not touched: off, its mark and its strength as they stood.

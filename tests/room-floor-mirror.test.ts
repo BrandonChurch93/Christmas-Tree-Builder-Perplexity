@@ -126,18 +126,25 @@ describe('the boards\' mirror', () => {
       (near.on && near.relief.on && (m.name === 'room plaster' || m.name === 'room ceiling')) || (roomSettings.living.curtain.iron.on && m.name === 'room darkPaint');
     let low = false;
     let crossed = 0;
+    // Restated again when the drapes' near thread went on by default (Decision (968) point 4): the linen's program
+    // is made again when the level goes to High or leaves it, by the thread's own word and no other
+    // (tests/room-drape-thread-near.test.ts holds that rule), so the linen counts the crossings of High.
+    const linen = (m: THREE.ShaderMaterial): boolean => roomSettings.living.curtain.threadNear.on && m.name === 'room linen';
+    let high = true;
+    let crossedHigh = 0;
     const steps: ['high' | 'medium' | 'low', typeof drawn, number][] = [
       ['high', drawn, 0], ['low', off, 1], ['low', off, 1], ['medium', drawn, 2], ['high', drawn, 2], ['low', off, 3],
     ];
     for (const [level, words, remade] of steps) {
       room.setQuality(level);
       if ((level === 'low') !== low) { low = level === 'low'; crossed += 1; }
+      if ((level === 'high') !== high) { high = level === 'high'; crossedHigh += 1; }
       expect(floor.defines).toMatchObject(words);
       expect(floor.version).toBe(first + remade);
       // No other material is touched by the mirror: each keeps the mirror's constants as built, and none is made
       // again but the wall and the ceiling at a crossing of Low, by the relief's word.
       for (const m of others) expect(m.defines).toMatchObject(drawn);
-      expect(others.map((m) => m.version)).toEqual(made.map((v, i) => v + (walls(others[i]!) ? crossed : 0)));
+      expect(others.map((m) => m.version)).toEqual(made.map((v, i) => v + (walls(others[i]!) ? crossed : 0) + (linen(others[i]!) ? crossedHigh : 0)));
     }
     // Off by its word it is off at every level; with the boards' finer streaks, their eased edge and the grain
     // that stays a line off by their words too (they also leave Low out, tests/room-boards-finer.test.ts,
