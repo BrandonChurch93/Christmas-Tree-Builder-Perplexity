@@ -127,6 +127,8 @@ export interface LoaderRun {
   share(step: LoadStep, done: number, of: number): void;
   /** For review: the value is put at this share at once and stays, whatever is reached after. */
   hold(percent: number): void;
+  /** A stage's own line under the number in place of the stage line, until the value is whole; null gives the stage line back. */
+  line(text: string | null): void;
   /** The value now, from 0 to 100. Bulbs, number, line and star are all drawn from it. */
   value(): number;
   /** The mark reached now. */
@@ -155,6 +157,7 @@ export function createLoaderRun(clock?: LoaderClock, calm?: () => boolean): Load
   let root: HTMLElement | null = null;
   let value = 0;
   let held = false;
+  let own: string | null = null;
   let timer = 0;
   let waits = false;
   // The time the bulb lit last was due.
@@ -170,7 +173,7 @@ export function createLoaderRun(clock?: LoaderClock, calm?: () => boolean): Load
   };
   const bulbs = (): number => root?.querySelectorAll('#strand .bulb').length ?? 0;
   const draw = (): void => {
-    if (root) showProgress(root, value);
+    if (root) showProgress(root, value, own);
   };
   const rest = (): void => {
     const calls = after;
@@ -231,6 +234,11 @@ export function createLoaderRun(clock?: LoaderClock, calm?: () => boolean): Load
       value = Math.min(100, Math.max(0, percent));
       draw();
       rest();
+    },
+    line(text) {
+      if (text === own) return;
+      own = text;
+      draw();
     },
     value: () => value,
     mark,
@@ -365,7 +373,7 @@ export function stoodHtml(): string {
 }
 
 /** Shows a share of the loading on the strand, the number and the line under it. */
-export function showProgress(root: HTMLElement, percent: number): void {
+export function showProgress(root: HTMLElement, percent: number, own: string | null = null): void {
   const strand = root.querySelector<HTMLElement>('#strand');
   if (!strand) return;
   const bulbs = [...strand.querySelectorAll<HTMLElement>('.bulb')];
@@ -380,6 +388,7 @@ export function showProgress(root: HTMLElement, percent: number): void {
   const pct = root.querySelector('#pct');
   if (pct && pct.textContent !== String(shown)) pct.textContent = String(shown);
   const status = root.querySelector('#status');
-  const line = loaderStage(shown);
+  // A stage's own line stands only while the value is not whole: at 100 the line is the ready word, as ever.
+  const line = own !== null && shown < 100 ? own : loaderStage(shown);
   if (status && status.textContent !== line) status.textContent = line;
 }

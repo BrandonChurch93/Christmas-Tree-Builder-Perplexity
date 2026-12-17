@@ -14,6 +14,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { openCapture, openFilm } from './lib/browser.mjs';
 import { picturesWaiting } from './ui-pictures-lib.mjs';
+import { filmPickFrame } from './ui-review-lib.mjs';
+import { withModules } from './lib/load-ts.mjs';
 
 const OUT = 'out/work/ui/film';
 // The film's panel holds the release list (decision (791)). This tool's six shots are written against the whole
@@ -238,6 +240,9 @@ const ringOf = (text) => {
 const nearRing = (got, want) => !!got && Math.abs(got.w - want.w) <= 0.002 && Math.abs(got.r - want.r) <= 1 && Math.abs(got.g - want.g) <= 1 && Math.abs(got.b - want.b) <= 1 && Math.abs(got.a - want.a) <= 0.01;
 const readCards = () => {
   const app = document.getElementById('app');
+  // The film's page mounts no interface until a frame first shows one (src/ui/film.ts): a frame read before that
+  // has nothing to read, and says so.
+  if (!app) return { none: true, on: [], marked: [], ring: null, rest: null, box: null, tick: null, name: null, w: '', c: '', left: [], rings: {}, lw: '', lc: '' };
   const on = [...app.querySelectorAll('#panel .tile.on')];
   const ring = (el) => (el ? getComputedStyle(el.querySelector('.ph'), '::after').boxShadow : null);
   const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
@@ -332,11 +337,35 @@ async function land() {
   }
 }
 
-// Through the film's hook: the frames around a pick of the cut, as the film itself gives them. --frames names the
-// pick's frame (1230 is the second theme of S13 in the cut of today).
+// Through the film's hook: the frames around a pick of the cut, as the film itself gives them. The pick is found in
+// the film's own cues (filmPick below); --frames names another frame by hand. A frame was written here once (the
+// second theme of S13) and went stale when the light show took the place of shots 13 to 18 (decision (897)).
+// The pick the land hook reads, from the film's own cues (decisions (897), (898)): the cut changes, so no frame is
+// written here. Best a pick that takes the ring from another card; else the first pick of a card; else null.
+async function filmPick() {
+  const cfg = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
+  return withModules(async (load) => {
+    const { loadConfig } = await load('/src/core/config.ts');
+    const { buildTimeline } = await load('/src/film/timeline.ts');
+    const { filmInterfaceAt } = await load('/src/film/interfaceCues.ts');
+    const config = loadConfig();
+    const tl = buildTimeline(JSON.parse(readFileSync(cfg.film.shotsFile, 'utf8')), config);
+    return filmPickFrame((f) => filmInterfaceAt(tl, f / tl.grid.fps, config.catalogue), tl.frames);
+  });
+}
+
 async function landHook() {
   const cfg = JSON.parse(readFileSync('config/showcase.json', 'utf8'));
-  const pick = Number(argOf('frames', '1230'));
+  // --frames names the pick's frame by hand; without it the film's own cues say where a card is picked.
+  const named = argOf('frames', '');
+  const found = named ? null : await filmPick();
+  if (!named && !found) {
+    check("through the film's hook: the cut of today holds no pick of a card in an interface shot, so there is no landing to read", true, 'nothing read; --frames names a frame by hand');
+    return;
+  }
+  const pick = named ? Number(named) : found.frame;
+  const takes = named ? true : found.kind === 'takes';
+  check(`through the film's hook: the pick read is frame ${pick}${found ? `, ${found.card} in ${found.shot}, found in the film's own cues` : ', named by hand'}`, Number.isInteger(pick) && pick > 0, takes ? (found ? `it takes the ring from ${found.left}` : 'taken as a pick that leaves another card') : 'THE CUT HOLDS NO PICK THAT TAKES THE RING FROM ANOTHER CARD: the three lines of the card that is left are not counted');
   const cap = await openFilm({ format: 'preview', size: cfg.formats.preview, query: `scene=blockout&${PANEL}` });
   try {
     const rows = [];
@@ -346,17 +375,22 @@ async function landHook() {
       rows.push({ f, shown: res.interface, ...(await cap.page.evaluate(readCards)), page: shaOf(shot).slice(0, 12) });
     }
     const at = (f) => rows.find((r) => r.f === f);
+    // Said plainly where a frame holds no interface: the film's page mounts none until a frame first shows one.
+    const bare = rows.filter((r) => r.none);
+    check(`through the film's hook, the pick of frame ${pick}: the pick's frame and the five read after it show the interface`, rows.filter((r) => r.f >= pick).every((r) => !r.none && r.shown), bare.length ? `no interface on the page at ${bare.map((r) => r.f).join(', ')}${bare.some((r) => r.f >= pick) ? ': this frame is no pick of a card in the cut of today' : ' (before the pick: nothing was mounted yet)'}` : 'the interface is on the page at every frame read');
     const say = rows.map((r) => `${r.f}: on ${r.on.join(', ') || 'none'}; marked ${r.marked.join(', ') || 'none'}; ring ${r.ring}; page ${r.page}`).join(' | ');
     check(`through the film's hook, the pick of frame ${pick}: the picked card is on and marked on the pick's frame and the four after it, and its ring grows`, [pick, pick + 2, pick + 4].every((f) => at(f).marked.length === 1 && at(f).on.includes(at(f).marked[0])) && (ringOf(at(pick).ring)?.w ?? 9) === 1 && (ringOf(at(pick + 2).ring)?.w ?? 0) > 1 && (ringOf(at(pick + 4).ring)?.w ?? 0) > (ringOf(at(pick + 2).ring)?.w ?? 9), say);
     check(`through the film's hook, the pick of frame ${pick}: from the fifth frame after it no card is marked and the ring is the page's own 2 px gold`, [pick + 5, pick + 12].every((f) => at(f).marked.length === 0 && nearRing(ringOf(at(f).ring), { w: 2, r: 217, g: 174, b: 106, a: 1 }) && at(f).w === ''), `${pick + 5}: ${at(pick + 5).ring}; ${pick + 12}: ${at(pick + 12).ring}`);
     check(`through the film's hook, the pick of frame ${pick}: the frame before the pick marks no card`, at(pick - 1).marked.length === 0, `on ${at(pick - 1).on.join(', ') || 'none'}; ring ${at(pick - 1).ring}`);
     // The card that is left: the card that was on the frame before the pick gives its ring back over the same frames.
-    const was = at(pick - 1).on.find((c) => /^(lightColour|theme|species) /.test(c)) ?? '';
-    const leftW = (f) => ringOf(at(f).rings[was])?.w ?? 0;
-    const sayLeft = [pick - 1, pick, pick + 2, pick + 4, pick + 5, pick + 12].map((f) => `${f}: left ${at(f).left.join(', ') || 'none'}; ring ${at(f).rings[was]}; set "${at(f).lw}" "${at(f).lc}"`).join(' | ');
-    check(`through the film's hook, the pick of frame ${pick}: the card that is left (${was}) is marked on the pick's frame and the four after it, is not on, and its ring goes from 2 px gold thinner on each`, was !== '' && [pick, pick + 2, pick + 4].every((f) => at(f).left.join() === was && !at(f).on.includes(was)) && nearRing(ringOf(at(pick).rings[was]), { w: 2, r: 217, g: 174, b: 106, a: 1 }) && leftW(pick + 2) < 2 && leftW(pick + 4) < leftW(pick + 2) && leftW(pick + 4) > 1, sayLeft);
-    check(`through the film's hook, the pick of frame ${pick}: from the fifth frame after it no card is marked as left, no value is left, and that card's ring is the page's own 1 px pale`, [pick + 5, pick + 12].every((f) => at(f).left.length === 0 && at(f).lw === '' && at(f).lc === '' && nearRing(ringOf(at(f).rings[was]), { w: 1, r: 255, g: 255, b: 255, a: 0.08 })), sayLeft);
-    check(`through the film's hook, the pick of frame ${pick}: the frame before the pick marks no card as left and the card is on with the 2 px gold ring`, at(pick - 1).left.length === 0 && nearRing(ringOf(at(pick - 1).rings[was]), { w: 2, r: 217, g: 174, b: 106, a: 1 }), sayLeft);
+    if (takes) {
+      const was = at(pick - 1).on.find((c) => /^(lightColour|theme|species) /.test(c)) ?? '';
+      const leftW = (f) => ringOf(at(f).rings[was])?.w ?? 0;
+      const sayLeft = [pick - 1, pick, pick + 2, pick + 4, pick + 5, pick + 12].map((f) => `${f}: left ${at(f).left.join(', ') || 'none'}; ring ${at(f).rings[was]}; set "${at(f).lw}" "${at(f).lc}"`).join(' | ');
+      check(`through the film's hook, the pick of frame ${pick}: the card that is left (${was}) is marked on the pick's frame and the four after it, is not on, and its ring goes from 2 px gold thinner on each`, was !== '' && [pick, pick + 2, pick + 4].every((f) => at(f).left.join() === was && !at(f).on.includes(was)) && nearRing(ringOf(at(pick).rings[was]), { w: 2, r: 217, g: 174, b: 106, a: 1 }) && leftW(pick + 2) < 2 && leftW(pick + 4) < leftW(pick + 2) && leftW(pick + 4) > 1, sayLeft);
+      check(`through the film's hook, the pick of frame ${pick}: from the fifth frame after it no card is marked as left, no value is left, and that card's ring is the page's own 1 px pale`, [pick + 5, pick + 12].every((f) => at(f).left.length === 0 && at(f).lw === '' && at(f).lc === '' && nearRing(ringOf(at(f).rings[was]), { w: 1, r: 255, g: 255, b: 255, a: 0.08 })), sayLeft);
+      check(`through the film's hook, the pick of frame ${pick}: the frame before the pick marks no card as left and the card is on with the 2 px gold ring`, at(pick - 1).left.length === 0 && nearRing(ringOf(at(pick - 1).rings[was]), { w: 2, r: 217, g: 174, b: 106, a: 1 }), sayLeft);
+    }
     const twice = rows.filter((r) => r.f === pick);
     check(`through the film's hook, the pick of frame ${pick}: asked again after other frames the page is the same picture`, twice.length === 2 && twice[0].page === twice[1].page, twice.map((r) => r.page).join(' then '));
     check('the landing through the film\'s hook raised no error', cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));

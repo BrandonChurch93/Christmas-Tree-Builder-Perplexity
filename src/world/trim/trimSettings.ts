@@ -341,6 +341,9 @@ export const trimSettings = {
    * streakLong: the satin lies in soft streaks along its threads; how far its face turns aside in one (as a share
    * of its own facing), and a streak's width and length in metres. wide: the share of the room's and the bulbs'
    * one-sided light the satin gives back as sheen (the lamps' own sheen is `sheen`).
+   * camber: a drawn band stands a little round from edge to edge; how far its face turns aside at the woven edge,
+   * as a share of its own facing, so a soft light runs along its length. Decision (838), point 4: body 0.6 where
+   * 0.3 stood and wide 1.5 where 1.1 stood, so a band on a box's side is red and no flat dark band.
    * bow: loop is a loop's length as a share of the box top's longer side, held between the two lengths of `span`;
    * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
    * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
@@ -357,9 +360,16 @@ export const trimSettings = {
    * share range of the bow's, off how far they are turned off the long ones (radians), rise how far their far ends
    * stand up, as a share range of their length, and lift how far over the long loops' roots they leave the knot,
    * as a share of the ribbon's width.
+   * satin: the bow's own satin (decision (886), points 2 and 3: the bows read as a hot red, too bright lit and as
+   * if lit from within with the lamps out, where S1e's are a deep crimson). A loop stands free and open to the
+   * tree's bulbs, where a band lies on a box's side; so on a bow, and on a bow alone, body stands in place of the
+   * ribbon's `body`, through in place of its `through`, and wide is the share of the ribbon's `wide` it keeps.
+   * The lamps' own sheen is the ribbon's, so the satin still glints.
    * broad: the broad bow, the bow of every page (bowsBroad above): the two long loops alone. full: how
    * much wider than the ribbon a loop lies open, where the box's top leaves it the room; long: the most a loop is
-   * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; roll: the
+   * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; rise: how
+   * far a loop's far end stands up over `rise`, as a share of its length (decision (838), point 4: the loops stand
+   * up from the knot, long 2.4, tall 1.3 and rise 0.16 where 2, 1.1 and none stood); roll: the
    * share of a loop's roll it keeps; cup: how far a loop's two edges are tucked in toward its inside, as a share
    * of half its width, and gap: the most of it, as a share of the room between its upper and lower run. tailFull:
    * in place of `tailFull`; tailCup: how far a tail's edges stand up, as a share of half its width; knotCup: how
@@ -459,7 +469,7 @@ export const trimSettings = {
      * Where no gift carries another, none is warmer. No box and no triangle is moved by it.
      */
     paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
-    ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
+    ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
       span: [0.05, 0.12] as readonly [number, number],
@@ -477,11 +487,13 @@ export const trimSettings = {
       upper: { size: [0.55, 0.75] as readonly [number, number], off: [0.5, 0.9] as readonly [number, number], rise: [0.1, 0.16] as readonly [number, number], lift: 0.08 },
       uneven: [0.72, 1] as readonly [number, number],
       bulge: 0.7,
+      satin: { body: 0.09, through: 0.15, wide: 0.25, glint: 0.8 },
       knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
       broad: {
         full: 1.9,
-        long: 2,
-        tall: 1.1,
+        long: 2.4,
+        tall: 1.3,
+        rise: 0.16,
         roll: 0.5,
         cup: 0.35,
         gap: 0.4,

@@ -170,3 +170,60 @@ export function openWhole(open, { whole = true, stop = (line) => { console.error
     return cap;
   };
 }
+
+/**
+ * THE NUMBER WHILE THE ROOM'S LIGHT COMES (decisions (819), (827) point 1, (894) and (895)). Between the faces' mark
+ * and the light's the number is a COUNT, never a clock: the room tells how many of its loads are in (the event
+ * ctb:room-loading, `done` of `of`), and the number may stand as far past the faces' mark as that share of the way
+ * to ONE UNDER the light's mark. The light's own mark is never set before the last light sheet has ended; from
+ * then on the number travels to it freely.
+ * `counts` are the room's words as heard, each with its time; a word that is no whole true count is not counted.
+ */
+export function roomCountAt(counts, t) {
+  let now = null;
+  for (const c of counts ?? []) {
+    if (!(c.t <= t)) continue;
+    if (!Number.isInteger(c.done) || !Number.isInteger(c.of) || c.of < 1 || c.done < 0 || c.done > c.of) continue;
+    now = { done: c.done, of: c.of };
+  }
+  return now;
+}
+
+/** The highest number the page may show at time `t` while the light is not whole: the faces' mark with no count told. */
+export function roomMost(counts, t, marks) {
+  const c = roomCountAt(counts, t);
+  return Math.floor(marks.faces + (marks.light - 1 - marks.faces) * (c ? c.done / c.of : 0) + 1e-9);
+}
+
+/** What is wrong with the number `n` set at `t`, in words, or null where it keeps the law. `lightIn`: when the last light sheet ended. */
+export function numberPastRoom(n, t, counts, marks, lightIn) {
+  if (!(n > marks.faces)) return null;
+  // The light is whole: the number travels to the light's mark and on, bulb by bulb, and this law has no more to say.
+  if (t >= lightIn) return null;
+  if (n >= marks.light) return `${n} before the last light sheet ended`;
+  const most = roomMost(counts, t, marks);
+  if (n <= most) return null;
+  const c = roomCountAt(counts, t);
+  return `${n} with ${c ? `${c.done} of ${c.of}` : 'nothing'} counted in by the room (${most} at the most)`;
+}
+
+/**
+ * A PICK'S FRAME IN THE FILM'S OWN CUES (decisions (897), (898)). `stateAt(f)` is what the film's interface shows at
+ * frame f, or null for a clean frame (src/film/interfaceCues.ts, filmInterfaceAt). The land hook reads the ring
+ * around a pick, so it needs a frame where a cue names a card with the panel open. Best: a pick that TAKES the ring
+ * from another card (the frame before shows the interface with another card picked); else the first pick of a card
+ * at all, where nothing is left. `kind` says which; null where the cut holds no pick of a card.
+ */
+export function filmPickFrame(stateAt, frames) {
+  let first = null;
+  let was = stateAt(0);
+  for (let f = 1; f < frames; f++) {
+    const now = stateAt(f);
+    const id = now && now.step ? (now.picked?.id ?? null) : null;
+    const before = was && was.step ? (was.picked?.id ?? null) : null;
+    if (id !== null && before !== null && id !== before) return { frame: f, kind: 'takes', shot: now.shot, card: id, left: before };
+    if (first === null && id !== null && before === null) first = { frame: f, kind: 'first', shot: now.shot, card: id, left: null };
+    was = now;
+  }
+  return first;
+}
