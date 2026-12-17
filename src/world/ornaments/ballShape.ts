@@ -7,7 +7,7 @@
 // cap * capRadius. The hook is told along its own line, so that one shape reaches a stem at any height (see
 // hookShape).
 import { cos, sin } from '../../core/exact';
-import { capCureOn, capCures, ornamentSettings } from './ornamentSettings';
+import { capCureOn, capCures, ornamentSettings, ringRound, ringRoundDrawing, ringRoundOn } from './ornamentSettings';
 
 /** What a corner is made of: the glass, the pressed brass sheet, or wire. */
 export const MAT_GLASS = 0;
@@ -237,7 +237,8 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
   // Twice over the same corners, as the cap: the crown's wire is thinner than the plain cup's, and its middle
   // stands as much higher, so that the top of either loop is at one height.
   {
-    const [steps, sides] = L.loop;
+    // The word roundring: the nearest make's ring alone is built rounder (ornamentSettings, the rounder ring).
+    const [steps, sides] = level === 0 && ringRoundOn() ? ringRound.loop : L.loop;
     const O = S.loop;
     const rowsOf = (over: number, wire: number, ring: number = O.ring): (readonly [number, number, number])[][] => {
       const rows: (readonly [number, number, number])[][] = [];
@@ -256,7 +257,10 @@ export function ballShape(level: 0 | 1 | 2): BallShape {
     const base = mesh.count;
     // The standing cap (caploop): the crown's ring is a little wider and its middle as much lower: its top stays.
     const cure = capCureOn('caploop') ? capCures.loop : null;
-    skin(mesh, cure ? rowsOf(cure.over, O.wire, cure.ring) : rowsOf(O.over, O.wire), MAT_WIRE, inCap);
+    // The word's second drawing (roundring:2): the crown's wire on the nearest make is thicker outward. Its inner
+    // edge, on which the hook rests (hookFoot), stays; its outer edge and its top take the growth.
+    const wire = level === 0 && ringRoundDrawing() === 2 ? ringRound.wire : O.wire;
+    skin(mesh, cure ? rowsOf(cure.over, wire, cure.ring + wire - O.wire) : rowsOf(O.over, wire, O.ring + wire - O.wire), MAT_WIRE, inCap);
     const other = new Mesh();
     skin(other, rowsOf(C.cup.loop.over, C.cup.loop.wire), MAT_WIRE, inCap);
     mesh.plainFrom(base, other);

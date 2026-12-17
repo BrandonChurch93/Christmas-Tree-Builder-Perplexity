@@ -127,6 +127,90 @@ export function flakeValueOn(): boolean {
   return flakeValueFromAddress(lookSearch());
 }
 
+// THE HOOK'S GLINT (decision (923), point 3, of Dec 16; on without being named since decision (937), point 2: the
+// search the page reads its look from takes it off by -hookglint, as -flakevalue does; it stands outside the word all). The hook's steel wire is drawn by the room's soft light where it is thin in the picture, so that it
+// does not glitter in single pixels; by that it had no bright side at all and read as chalk beside M1's wire, whose
+// strands each carry a glint along them. With the word a part of that soft light is taken from the room along the
+// MIRRORED ray at a broad blur (`hookGlint` below): the wire has a light side toward the window and the fire, and
+// one broad look-up spans too wide a cone to glitter. Taken off, the glass's text and what is handed to it
+// are the head's of before it to the byte (tests/world-hook-glint.test.ts). A test or a tool sets it by setHookGlintLook; null
+// hands the choice back to the page's search. The word is read when the glass's drawing is made.
+let hookGlintAsked: boolean | null = null;
+
+/** Switches the hook's glint on or off by hand; null hands the choice back to the page's search. */
+export function setHookGlintLook(on: boolean | null): void {
+  hookGlintAsked = on;
+}
+
+/** Whether an address leaves the hook's glint on: every address but one whose look word holds -hookglint. */
+export function hookGlintFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-hookglint');
+}
+
+/** True while the hook's steel is drawn with its broad glint. */
+export function hookGlintOn(): boolean {
+  if (hookGlintAsked !== null) return hookGlintAsked;
+  return hookGlintFromAddress(lookSearch());
+}
+
+// THE ROUNDER RING (decision (937), point 3, of Dec 16): a trial behind the look word `roundring`, off and outside
+// the word all. Near, the brass ring on the cap stood as a polygon of 20 straight steps beside M1's round ring. With
+// the word the ring of the nearest make alone is built of `ringRound.loop` steps round by sides (200 triangles
+// become 640); the far makes are not touched. Without the word every shape is the head's to the number
+// (tests/world-ring-round.test.ts). A test or a tool sets it by setRingRoundLook; null hands the choice back to the
+// page's search. The word is read when a ball's shape is made.
+// ITS SECOND DRAWING (decision (957), point 4, of Dec 17), behind the value roundring:2, off: the crown's wire on
+// the nearest make is `ringRound.wire` of the cap's radius where it is 0.028, 14 wires across the ring where 17.5
+// stood (M1's ring is 14 across at the least, MEASURED on its picture). The ring's inner edge stays, since the
+// hook rests on it and neither the hook's seat nor the ball may move (decision (958), point 4): its outer edge and
+// its top take the growth, twice 0.007 of the cap's radius, 0.13 mm on a Medium ball. The plain cup's ring and the
+// far makes are not touched.
+// ON WITHOUT BEING NAMED since decision (957), point 5, of Dec 17, with the thicker wire: the search the page reads
+// its look from takes it off by -roundring, as -hookglint does, and asks the round ring of the old wire by
+// roundring:1; it stands outside the word all. Taken off, every shape is the head's of before it to the number.
+let ringRoundAsked: 0 | 1 | 2 | null = null;
+
+/** Sets the rounder ring by hand: 0 off, 1 the round ring, 2 the round ring of the thicker wire; null hands the choice back to the page's search. */
+export function setRingRoundLook(drawing: boolean | 0 | 1 | 2 | null): void {
+  ringRoundAsked = drawing === true ? 1 : drawing === false ? 0 : drawing;
+}
+
+/** Which drawing of the rounder ring an address leaves on: 2, the round ring of the thicker wire, for every address
+ * but one whose look word holds -roundring (0, the ring of before) or roundring:1 (1, the round ring of the old wire). */
+export function ringRoundFromAddress(search: string): 0 | 1 | 2 {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('-roundring') ? 0 : names.includes('roundring:1') ? 1 : 2;
+}
+
+/** Which drawing of the rounder ring is built: 0 none. */
+export function ringRoundDrawing(): 0 | 1 | 2 {
+  if (ringRoundAsked !== null) return ringRoundAsked;
+  return ringRoundFromAddress(lookSearch());
+}
+
+/** True while the nearest make's ring is built rounder. */
+export function ringRoundOn(): boolean {
+  return ringRoundDrawing() > 0;
+}
+
+/** The rounder ring (above): the steps round the ring and the sides of its wire on the nearest make; the second drawing's wire, in radii of the cap. */
+export const ringRound = { loop: [40, 8] as const, wire: 0.035 } as const;
+
+/**
+ * The hook's glint (above). share: how much of the steel's soft light is the room along the mirrored ray. blur: how
+ * many steps under the room's softest picture that look-up is taken (0 would be the soft light itself turned about;
+ * a small picture of the room, in which a window is a patch and a bulb is nothing).
+ * Drawing 2 (the last): dies: the broad glint is whole on a wire that turns `dies[0]` from one pixel to the next
+ * (some six pixels wide) and gone at `dies[1]` (some four), so the far wire is as it was. rough: what the steel's
+ * mirror part keeps of its roughness with the word, for a narrower bright line along a wide strand; the thin wire
+ * has no mirror part. soft: what the wide steel keeps of its share of soft light (steel.soft) with the word, so the
+ * room's dark stands in the wire's body between the lights, as in M1 (the lead's eye, (932) 2b). thin: what the
+ * soft light of the thin wire keeps, whole on a wide wire and this on a thin one: an even steel grey, the mean of
+ * the near wire, where the thin wire was chalk white ((932) 2c).
+ */
+export const hookGlint = { share: 0.5, blur: 2, dies: [0.5, 0.75] as const, rough: 0.5, soft: 0.3, thin: 0.5 } as const;
+
 // THE STANDING CAP (decision (759), point 2, of Dec 16): the cap's three cures are on for every visitor, with no
 // word given. They were tried behind a look word each ((745), point 5) and ruled in by the lead's eye on the fir and
 // at the door: capfir (the crown's share of the bulbs' pool on a ball with its own picture, raised), capcrown (a
