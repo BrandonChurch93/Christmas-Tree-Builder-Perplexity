@@ -2512,6 +2512,17 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The rows of the picture last sorted for, and whether the makes of the paint that only a rest draws are made.
   let rowsSeen = 0;
   let restMade = false;
+  // THE READY WORD (the look word finestready, a trial that is OFF and outside the word all: decision (896), point
+  // 2). A page that may rest under the mark finest says so once on the scene (scene.userData.finestWanted true).
+  // Where the fir first sees it, in a picture of the frame's own, it sets scene.userData.finestReady false, draws
+  // every make of its paint once with no shoot (the shoot's own, the pair's and the eased stop's, of every make of
+  // needles: so each is compiled there, at the load, and not in the first finest frame), and sets it true. A fir
+  // made anew does the same again. Unmade, it sets false only where the true was its own. Without the word, and
+  // for a room's greens, nothing is set: the page reads undefined, never heard, and need not wait.
+  const readies = crown && lookOn('finestready');
+  let readyMade = false;
+  let readyScene: THREE.Scene | null = null;
+  const readyBy = {};
   let detail = 1;
   const twigletAsked = lookOn('twiglet');
   const bold = lookOn('bold') && lookOn('comb');
@@ -2856,6 +2867,25 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         }
       }
     }
+    // The ready word: every make of the paint is made here, once, where the page first says it may rest under finest.
+    if (readies && !readyMade && camera.userData.frameOwn === true && scene.userData.finestWanted === true) {
+      readyMade = true;
+      restMade = true;
+      readyScene = scene;
+      scene.userData.finestReady = false;
+      scene.userData.finestReadyBy = readyBy;
+      for (const b of batches) {
+        for (const paint of [b.material, b.paired, b.easing]) {
+          if (!paint) continue;
+          const shoots = b.geometry.instanceCount;
+          b.geometry.instanceCount = 0;
+          b.mesh.matrixWorld.copy(drawer.matrixWorld);
+          (renderer as THREE.WebGLRenderer).renderBufferDirect(camera, scene, b.geometry, paint, b.mesh, null as never);
+          b.geometry.instanceCount = shoots;
+        }
+      }
+      scene.userData.finestReady = true;
+    }
   };
 
   return {
@@ -2897,6 +2927,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       pool.setDetail(next);
     },
     dispose() {
+      // The ready word: a fir unmade takes its own true back; a newer fir's word is left as it stands.
+      if (readyScene && readyScene.userData.finestReadyBy === readyBy) {
+        readyScene.userData.finestReady = false;
+        readyScene.userData.finestReadyBy = undefined;
+      }
+      readyScene = null;
       for (const b of batches) {
         b.geometry.dispose();
         b.material.dispose();
