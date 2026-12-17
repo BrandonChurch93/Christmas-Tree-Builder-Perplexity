@@ -131,8 +131,10 @@ describe('the living room reads the smaller sheets at low', () => {
       expect(p.asked.length).toBe(0);
       expect(p.pending()).toBe(4);
       await Promise.resolve();
-      expect(p.asked.length).toBe(15);
-      expect(p.pending()).toBe(15);
+      // Restated when the hearth stone's sheet went on by default at High (Decision (993) point 3): no level told
+      // and High ask for sixteen files, the fifteen of before and that one; Medium and Low ask for fifteen.
+      expect(p.asked.length).toBe(16);
+      expect(p.pending()).toBe(16);
       room.dispose();
       p.answer('.', 'come');
       expect(p.pending()).toBe(0);
@@ -157,7 +159,7 @@ describe('the living room reads the smaller sheets at low', () => {
         if (level) room.setQuality(level);
         await Promise.resolve();
         expect(sheets(p.asked).sort()).toEqual(NAMES.map((name) => `./world/rooms/${full[name].file}`).sort());
-        expect(p.answer('.', 'come')).toBe(15);
+        expect(p.answer('.', 'come')).toBe(level === 'medium' ? 15 : 16);
         await expect(room.ready()).resolves.toEqual({ asked: 4, came: 4, failed: 0 });
         expect(uniformOf(room, 'uBaked')).toBe(1);
         expect(rangeOf(room)).toEqual(ranges(full));
@@ -188,7 +190,7 @@ describe('the living room reads the smaller sheets at low', () => {
       const room = buildLivingRoom(roomPlan('living'));
       room.setQuality('high');
       await Promise.resolve();
-      expect(p.answer('.', 'come')).toBe(15);
+      expect(p.answer('.', 'come')).toBe(16);
       await room.ready();
       const before = p.asked.length;
       room.setQuality('low');

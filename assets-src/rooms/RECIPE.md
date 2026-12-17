@@ -507,8 +507,9 @@ Fetched and packed Dec 16, 2026.
 
 ## The hearth stone's sheet
 
-Behind its word, which is off (roomSettings.living.stone.flagSheet.on, Decision (983) point 3). With the word off
-the file is asked for at no level and nothing reads it.
+On by its word at High (roomSettings.living.stone.flagSheet.on; made behind the word by Decision (983) point 3,
+turned on by Decision (993) point 3). Medium and Low do not ask for the file. With the word off the file is asked
+for at no level and nothing reads it.
 
 ### Files
 

@@ -130,7 +130,10 @@ describe('the boards\' mirror', () => {
     // is made again when the level goes to High or leaves it, by the thread's own word and no other
     // (tests/room-drape-thread-near.test.ts holds that rule), so the linen counts the crossings of High. The
     // drapes' hem, on by default since Decision (972) point 5, makes the same program again at the same change.
-    const linen = (m: THREE.ShaderMaterial): boolean => (roomSettings.living.curtain.threadNear.on || roomSettings.living.curtain.hem.on) && m.name === 'room linen';
+    // The hearth stone's sheet, on by default since Decision (993) point 3, makes the stones' program again at that
+    // change too, by its own word and no other (tests/room-hearth-sheet.test.ts holds that rule).
+    const linen = (m: THREE.ShaderMaterial): boolean =>
+      ((roomSettings.living.curtain.threadNear.on || roomSettings.living.curtain.hem.on) && m.name === 'room linen') || (roomSettings.living.stone.flagSheet.on && m.name === 'room fieldstone');
     let high = true;
     let crossedHigh = 0;
     const steps: ['high' | 'medium' | 'low', typeof drawn, number][] = [

@@ -5,7 +5,8 @@ import { roomPlan } from '../src/world/rooms/plan';
 import { buildLivingRoom } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
-// The hearth stone's sheet (Decision (983) point 3; stone.flagSheet), behind its word, which is off: a measured
+// The hearth stone's sheet (Decision (983) point 3; stone.flagSheet), on by its word at High (Decision (993)
+// point 3): a measured
 // cleft rock face in one file, its normal and its tone, laid on the hearth stone's flags, its front's stones and
 // its mortar in place of the rule's own tone, cleft marks and bump. At High only. One file, one texture; no draw
 // call and no triangle. No picture is drawn here: the drawings and their readings are told in the commit.
@@ -13,8 +14,9 @@ describe('the hearth stone\'s sheet', () => {
   const plan = roomPlan('living');
   const text = readFileSync(new URL('../src/world/rooms/living.ts', import.meta.url), 'utf8');
   const word = roomSettings.living.stone.flagSheet as { on: boolean };
-  // The word as this head holds it: off. On by its word the sheet is read at High; a later ruling may turn it on.
-  const WORD_ON_BY_DEFAULT = false;
+  // The word as this head holds it: on by default at High (Decision (993) point 3); off by its word gives the
+  // head before it.
+  const WORD_ON_BY_DEFAULT = true;
   const FILE = './assets/rooms/living-flag-form-1024.webp';
   const stonesOf = (room: ReturnType<typeof buildLivingRoom>): THREE.ShaderMaterial => {
     let found: THREE.ShaderMaterial | undefined;
