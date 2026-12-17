@@ -139,6 +139,9 @@ uniform vec4 uEdge; // the edge line: from where and whole (one less the facing)
 uniform vec4 uDome; // the dome's spot: how far along the glass from the core in metres, how wide, how strong; the streak
 uniform vec4 uStem; // the stem's legs: how far the foot is under the core in metres, their half width at the foot and at the filament, the line's width
 uniform vec3 uRoom; // the room's light on the dark glass: its share, the least it reads; the stem's strength
+uniform vec4 uBody; // the inside lit by the filament: its strength, how wide about the filament; the edge along the glass: the least it keeps, over how far it fades (half widths)
+uniform vec3 uThick; // the thick glass inside the edge: from where and whole (one less the facing), its strength
+uniform vec3 uFold; // the stem's fold under the filament: how far from it, how wide the line, its strength
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec3 vLit;
@@ -182,13 +185,24 @@ void main() {
   float legs = (1.0 - smoothstep(0.0, uStem.w, abs(offStem - legAt))) * step(run, 0.0) * step(-foot, run);
   // The edge: a fine pale line where the glass turns away from the lens.
   float line = smoothstep(uEdge.x, uEdge.y, 1.0 - facing);
+  // Burning, the edge is the lamp's own light in the glass: strongest beside the filament and fading along the
+  // glass toward the dome, never one even line; inside it the thick glass glows in a soft band.
+  float far = run / wide;
+  float fall = mix(uBody.z, 1.0, exp(-far * far / (uBody.w * uBody.w)));
+  float thick = smoothstep(uThick.x, uThick.y, 1.0 - facing);
+  // The inside is lit by the filament as the needles beside the lamp are: brightest about it, never dark.
+  float body = exp(-off * off / (uBody.y * uBody.y));
+  // The stem's fold: a fine pale bow under the filament, between the two legs.
+  float offCore = length(cross(vCore - at, ray)) / wide;
+  float fold = exp(-(offCore - uFold.x) * (offCore - uFold.x) / (uFold.y * uFold.y)) * (1.0 - smoothstep(-0.25, 0.0, far));
   vec3 deep = hue * mix(vec3(1.0), hue, uDeep);
   vec3 burning = deep * level * uLit.x
-    + mix(hue, pale, 0.5) * level * uEdge.z * line
+    + mix(hue, pale, 0.3) * level * uBody.x * body
+    + mix(hue, pale, 0.35) * level * (uEdge.z * line + uThick.z * thick) * fall
     + mix(hue, pale, uClear * glow) * level * uLit.y * glow
     + mix(hue, pale, 0.8) * level * uLit.z * white
-    + mix(hue, pale, 0.6) * level * uDome.z * dome
-    + mix(hue, pale, 0.5) * level * uRoom.z * legs;
+    + mix(hue, pale, 0.3) * level * uDome.z * dome
+    + mix(hue, pale, 0.5) * level * (uRoom.z * legs + uFold.z * fold);
   // Dark, the glass is clear and takes the room's light, and never less than a least: no black disc.
   vec3 room = max(vRoom * uRoom.x, vec3(uRoom.y));
   float glint = pow(max(0.0, dot(n, normalize(v + normalize(vec3(0.35, 0.8, 0.45))))), 70.0);
@@ -214,6 +228,9 @@ export function microLampUniforms(set: THREE.DataTexture): Record<string, THREE.
     uDome: { value: new THREE.Vector4((B.dome[0] - N.core[0]) * half, B.dome[1], B.dome[2], B.streak) },
     uStem: { value: new THREE.Vector4((N.core[0] + 1) * half, B.stem[0], B.stem[1], B.stem[2]) },
     uRoom: { value: new THREE.Vector3(B.room[0], B.room[1], B.stem[3]) },
+    uBody: { value: new THREE.Vector4(B.body[0], B.body[1], B.fall[0], B.fall[1]) },
+    uThick: { value: new THREE.Vector3(...B.thick) },
+    uFold: { value: new THREE.Vector3(...B.fold) },
   };
 }
 

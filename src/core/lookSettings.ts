@@ -892,9 +892,19 @@ export const lookSettings = {
      * the glass), in the dome a spot of its light (`dome`: where along the glass, -1 its foot and 1 its tip, how
      * wide, how strong), and under the filament the stem's two pale legs (`stem`: their half width at the foot and
      * at the filament in half widths of the glass, the line's width, its strength).
+     * DRAWING TWO (decision (956), point 4), paint alone again. The inside of the lit glass is lit by its filament
+     * as the needles beside the lamp are, and is no darker than they: `body` is its strength and how wide it lies
+     * about the filament, in half widths of the glass. The edge is the lamp's own light in the glass and never one
+     * even line: strongest beside the filament, it fades along the glass toward the dome to the share `fall[0]`
+     * over `fall[1]` half widths; inside the line the thick glass glows in a soft band (`thick`: from where and
+     * whole, as one less the facing, its strength), which fades with it. One hot filament: the dome is a soft wide
+     * glow, less bright than the filament. Under the filament the stem is folded: a fine pale bow between the two
+     * legs (`fold`: how far from the filament in half widths, the line's width, its strength).
      * THE SOCKET is a moulded form: a slot darkens its green by `slot` at most, soft at its edges, and a rib's back
      * is lighter by `rib`; one soft light lies down the side turned up and to the lens, `sheen` strong, `gloss`
-     * tight, of the socket's own green made paler.
+     * tight, of the socket's own green made paler. The groove the socket's shape has under its collar is shaded
+     * (`groove`: from where and to where under the collar's lower edge in metres, the share of the green it takes
+     * away at most; never black).
      * THE UNLIT BULB is clear glass that takes the room's light (`room`: its share, and the least it reads, so a
      * bulb that is down or out is never a black disc): a grey body tinted by the set's colour (`unlit`), the pale
      * edge line, the stem's legs seen pale in it (`unlitStem`), a glint and a long soft `streak`.
@@ -902,11 +912,16 @@ export const lookSettings = {
      */
     lampBody: {
       wall: 0.18,
-      edge: [0.55, 0.92, 1.1, 0.14] as [number, number, number, number],
+      body: [0.2, 2.6] as [number, number],
+      edge: [0.55, 0.92, 0.9, 0.14] as [number, number, number, number],
+      thick: [0.45, 0.95, 0.45] as [number, number, number],
+      fall: [0.12, 1.6] as [number, number],
       glow: [0.9, 0.55] as [number, number],
       white: [6, 0.16] as [number, number],
-      dome: [0.72, 0.3, 1.4] as [number, number, number],
-      stem: [0.4, 0.72, 0.16, 0.45] as [number, number, number, number],
+      dome: [0.8, 0.5, 0.7] as [number, number, number],
+      fold: [0.72, 0.08, 0.6] as [number, number, number],
+      groove: [0, 0.001, 0.55] as [number, number, number],
+      stem: [0.4, 0.72, 0.16, 0.6] as [number, number, number, number],
       slot: 0.62,
       rib: 0.2,
       sheen: 1,

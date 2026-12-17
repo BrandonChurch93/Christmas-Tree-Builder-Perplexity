@@ -839,11 +839,11 @@ export function mouldedSocketFragment(): string {
   const head = 'void main() {\n';
   if (SOCKET_FRAGMENT.split(slots).length !== 2 || SOCKET_FRAGMENT.split(last).length !== 2 || SOCKET_FRAGMENT.split(head).length !== 2) throw new Error('mouldedSocketFragment: the socket\'s drawing has not the lines it mends');
   return SOCKET_FRAGMENT
-    .replace(head, `uniform vec4 uMould; // a slot's shade at most, a rib's lift, the sheen's strength and how tight it is\n${head}`)
+    .replace(head, `uniform vec4 uMould; // a slot's shade at most, a rib's lift, the sheen's strength and how tight it is\nuniform vec3 uGroove; // the groove under the collar: its two depths under the rim in metres, its shade at most\n${head}`)
     // A slot is a shade of the green, soft at its edges, and never black.
     .replace(slots, '    ribbed = 1.0 + vRibs * band * (1.0 - abs(vUp)) * (uMould.y * rib * rib - uMould.x * (1.0 - rib) * (1.0 - rib));\n')
     // One soft light down the side that is turned up and to the lens, of the socket's own green made paler.
-    .replace(last, `  vec3 mouldN = normalize(vNormal);\n  vec3 mouldV = normalize(vView);\n  if (dot(mouldN, mouldV) < 0.0) mouldN = -mouldN;\n  float mouldShine = pow(max(0.0, dot(mouldN, normalize(mouldV + normalize(vec3(-0.5, 0.7, 0.5))))), uMould.w);\n  vec3 mouldLight = (uColour + vec3(0.01)) * (vLight * uLevel + vPool * uPoolShare) * (uMould.z * mouldShine);\n  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed + own + mouldLight, 1.0);\n`);
+    .replace(last, `  vec3 mouldN = normalize(vNormal);\n  vec3 mouldV = normalize(vView);\n  if (dot(mouldN, mouldV) < 0.0) mouldN = -mouldN;\n  float mouldShine = pow(max(0.0, dot(mouldN, normalize(mouldV + normalize(vec3(-0.5, 0.7, 0.5))))), uMould.w);\n  vec3 mouldLight = (uColour + vec3(0.01)) * (vLight * uLevel + vPool * uPoolShare) * (uMould.z * mouldShine);\n  float mouldGroove = 1.0 - uGroove.z * smoothstep(uGroove.x - 0.0002, uGroove.x, vDown) * (1.0 - smoothstep(uGroove.y, uGroove.y + 0.0003, vDown));\n  gl_FragColor = vec4(uColour * (vLight * uLevel + vPool * uPoolShare) * (0.45 + 0.55 * facing) * ribbed * mouldGroove + own + mouldLight, 1.0);\n`);
 }
 
 const WIRE_VERTEX = /* glsl */ `${ROOM_LIGHT}
@@ -1473,7 +1473,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       lamps.name = 'bulbs near (glass lamps)';
       const roundSocket = socketGeometry(true, lookSettings.lights.microGlassTrial.sides);
       const roundSocketMaterial = bodied
-        ? new THREE.ShaderMaterial({ defines: ringDefines, uniforms: { ...socketMaterial.uniforms, uMould: { value: new THREE.Vector4(lookSettings.lights.lampBody.slot, lookSettings.lights.lampBody.rib, lookSettings.lights.lampBody.sheen, lookSettings.lights.lampBody.gloss) } }, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: mouldedSocketFragment(), side: THREE.DoubleSide })
+        ? new THREE.ShaderMaterial({ defines: ringDefines, uniforms: { ...socketMaterial.uniforms, uMould: { value: new THREE.Vector4(lookSettings.lights.lampBody.slot, lookSettings.lights.lampBody.rib, lookSettings.lights.lampBody.sheen, lookSettings.lights.lampBody.gloss) }, uGroove: { value: new THREE.Vector3(M.socket.collar + lookSettings.lights.lampBody.groove[0], M.socket.collar + lookSettings.lights.lampBody.groove[1], lookSettings.lights.lampBody.groove[2]) } }, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: mouldedSocketFragment(), side: THREE.DoubleSide })
         : new THREE.ShaderMaterial({ defines: ringDefines, uniforms: socketMaterial.uniforms, vertexShader: pickedVertex(SOCKET_VERTEX), fragmentShader: SOCKET_FRAGMENT, side: THREE.DoubleSide });
       const roundSockets = new THREE.InstancedMesh(roundSocket, roundSocketMaterial, Math.max(1, count));
       roundSockets.name = 'bulb sockets near';

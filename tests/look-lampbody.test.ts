@@ -8,6 +8,10 @@
 // word the same shapes, draws and triangles, the lamp's and the near socket's drawings alone changed; a slot is
 // a shade and never black; and a bulb that is down or out is never a black disc (decision (809), point 2): by the
 // drawing's own numbers its least is no darker than the dark glass was.
+// DRAWING TWO (decision (956), point 4, bars (a) to (e)), paint alone again: the inside of the lit glass is lit by
+// its filament; the edge is strongest beside the filament and fades toward the dome; one hot filament, the dome a
+// soft glow less bright than it; the dark glass's own lines are not touched; the same shapes, draws and triangles.
+// The stem's fold and the collar's groove are paint: no shape more.
 
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -86,14 +90,22 @@ describe('the lamp has a body of its own behind the word lampbody', () => {
     expect(lookOn('lampbody')).toBe(true);
   });
 
+  // Drawing two restates three pins of drawing one, each named old and new: the edge's strength burning 1.1 -> 0.9,
+  // the dome [0.72, 0.3, 1.4] -> [0.8, 0.5, 0.7] (higher, wider, half as strong), the stem's strength burning
+  // 0.45 -> 0.6. New with it: body, thick, fall, fold, groove. The dark glass's numbers stand as they were.
   it('has its numbers', () => {
     expect(lookSettings.lights.lampBody).toEqual({
       wall: 0.18,
-      edge: [0.55, 0.92, 1.1, 0.14],
+      body: [0.2, 2.6],
+      edge: [0.55, 0.92, 0.9, 0.14],
+      thick: [0.45, 0.95, 0.45],
+      fall: [0.12, 1.6],
       glow: [0.9, 0.55],
       white: [6, 0.16],
-      dome: [0.72, 0.3, 1.4],
-      stem: [0.4, 0.72, 0.16, 0.45],
+      dome: [0.8, 0.5, 0.7],
+      fold: [0.72, 0.08, 0.6],
+      groove: [0, 0.001, 0.55],
+      stem: [0.4, 0.72, 0.16, 0.6],
       slot: 0.62,
       rib: 0.2,
       sheen: 1,
@@ -133,7 +145,7 @@ describe('the lamp has a body of its own behind the word lampbody', () => {
     expect(on.lamp.fragmentShader).toBe(MICRO_LAMP_FRAGMENT);
     expect(on.lamp.fragmentShader).not.toBe(MICRO_GLASS_FRAGMENT);
     expect(on.lamp.vertexShader).toContain('vRoom');
-    for (const key of ['uForm', 'uLit', 'uOff', 'uEdge', 'uDome', 'uStem', 'uRoom']) expect(on.lamp.uniforms[key], key).toBeDefined();
+    for (const key of ['uForm', 'uLit', 'uOff', 'uEdge', 'uDome', 'uStem', 'uRoom', 'uBody', 'uThick', 'uFold']) expect(on.lamp.uniforms[key], key).toBeDefined();
     for (const key of kept.shapes[LAMP]!.uniforms) expect(on.lamp.uniforms[key], key).toBeDefined();
     // The socket: its vertex drawing kept, its paint changed in the two named places and no other.
     expect(on.shapes[SOCKET]!.vertex).toBe(kept.shapes[SOCKET]!.vertex);
@@ -142,7 +154,8 @@ describe('the lamp has a body of its own behind the word lampbody', () => {
     expect(gone.length).toBe(2);
     expect(gone[0]).toContain('ribbed =');
     expect(gone[1]).toContain('gl_FragColor');
-    expect(on.shapes[SOCKET]!.uniforms).toEqual([...kept.shapes[SOCKET]!.uniforms, 'uMould'].sort());
+    // Drawing two: the groove's shade is one uniform more of the same drawing (the list was the old one and uMould).
+    expect(on.shapes[SOCKET]!.uniforms).toEqual([...kept.shapes[SOCKET]!.uniforms, 'uGroove', 'uMould'].sort());
     expect((on.socket.uniforms.uMould!.value as THREE.Vector4).toArray()).toEqual([0.62, 0.2, 1, 14]);
     on.dispose();
   });
@@ -188,5 +201,77 @@ describe('the lamp has a body of its own behind the word lampbody', () => {
     expect((uniforms.uEdge!.value as THREE.Vector4).w).toBe(0.14);
     // Burning, the dark part is dimmed by seven tenths at most and the light is laid over it: never less.
     expect(MICRO_LAMP_FRAGMENT).toContain('dark * (1.0 - 0.7 * burn) + burning');
+  });
+
+  it('drawing two, bar (a): the inside of the lit glass is lit by its filament, wide about it', () => {
+    const B = lookSettings.lights.lampBody;
+    expect(MICRO_LAMP_FRAGMENT).toContain('level * uBody.x * body');
+    expect(MICRO_LAMP_FRAGMENT).toContain('float body = exp(-off * off / (uBody.y * uBody.y));');
+    // The inside's own light is no less than the wall's, and lies wider than the filament's glow by four times.
+    expect(B.body[0]).toBeGreaterThanOrEqual(B.wall);
+    expect(B.body[1]).toBeGreaterThanOrEqual(4 * B.glow[1]);
+    const uniforms = microLampUniforms(setTexture([new THREE.Color('#ffffff')], 1));
+    expect((uniforms.uBody!.value as THREE.Vector4).toArray()).toEqual([0.2, 2.6, 0.12, 1.6]);
+  });
+
+  it('drawing two, bar (b): the edge is strongest beside the filament and fades toward the dome, never one even line', () => {
+    const B = lookSettings.lights.lampBody;
+    // The line and the thick glass inside it are both held by the fall along the glass, in the lamp's own colour.
+    expect(MICRO_LAMP_FRAGMENT).toContain('float fall = mix(uBody.z, 1.0, exp(-far * far / (uBody.w * uBody.w)));');
+    expect(MICRO_LAMP_FRAGMENT).toContain('mix(hue, pale, 0.35) * level * (uEdge.z * line + uThick.z * thick) * fall');
+    expect(MICRO_LAMP_FRAGMENT).toContain('float far = run / wide;');
+    // Far from the filament the edge keeps a small share, and never the whole: it is not even.
+    expect(B.fall[0]).toBeGreaterThan(0);
+    expect(B.fall[0]).toBeLessThanOrEqual(0.25);
+    expect(B.fall[1]).toBeGreaterThan(0);
+    const uniforms = microLampUniforms(setTexture([new THREE.Color('#ffffff')], 1));
+    expect((uniforms.uThick!.value as THREE.Vector3).toArray()).toEqual([0.45, 0.95, 0.45]);
+    expect((uniforms.uEdge!.value as THREE.Vector4).z).toBe(0.9);
+  });
+
+  it('drawing two, bar (c): one hot filament, and the dome a soft glow less bright than it', () => {
+    const B = lookSettings.lights.lampBody;
+    // In drawing one the dome's spot was stronger than the filament's glow (1.4 over 0.9) and tight: a second hot point.
+    expect(B.dome[2]).toBeLessThan(B.glow[0]);
+    expect(B.dome[2]).toBeLessThan(B.white[0] / 4);
+    // Soft: three times as wide as the filament's white.
+    expect(B.dome[1]).toBeGreaterThanOrEqual(3 * B.white[1]);
+    // The dome has no white of its own: it is the colour made a little paler, as the body is.
+    expect(MICRO_LAMP_FRAGMENT).toContain('mix(hue, pale, 0.3) * level * uDome.z * dome');
+    expect(MICRO_LAMP_FRAGMENT.split('uLit.z * white').length).toBe(2);
+  });
+
+  it('drawing two, bar (d): the dark glass is drawn by the same lines as in drawing one, and is never brighter than the same bulb lit', () => {
+    const B = lookSettings.lights.lampBody;
+    const dark = MICRO_LAMP_FRAGMENT.split('\n').filter((line) => line.includes('vec3 dark ='));
+    expect(dark).toEqual(['  vec3 dark = mix(hue, vec3(0.55), uClear) * room * (uOff.x + uEdge.w * line) + room * (uOff.z * glint + uDome.w * streak) * keep + room * uOff.y * legs;']);
+    // Nothing of drawing two is read by the dark glass.
+    for (const word of ['uBody', 'uThick', 'uFold', 'fall', 'fold', 'body']) expect(dark[0], word).not.toContain(word);
+    expect([B.room, B.unlit, B.unlitStem, B.streak, B.edge[3]]).toEqual([[1, 1.5], 0.02, 0.05, 0.05, 0.14]);
+    // Lit, seven tenths of the dark body at most are taken away and the wall's own light is laid over: at the least
+    // of the room's light that is more than was taken.
+    expect(B.wall).toBeGreaterThan(0.7 * B.room[1] * B.unlit);
+    // Every part of the burning light is added: none is taken away.
+    const burning = MICRO_LAMP_FRAGMENT.split('vec3 burning =')[1]!.split(';')[0]!;
+    expect(burning).not.toContain('-');
+  });
+
+  it('drawing two: the stem\'s fold and the collar\'s groove are paint, and the groove is never black', () => {
+    const B = lookSettings.lights.lampBody;
+    // The fold is a bow about the filament, on the foot's side of it only.
+    expect(MICRO_LAMP_FRAGMENT).toContain('* (1.0 - smoothstep(-0.25, 0.0, far));');
+    expect(MICRO_LAMP_FRAGMENT).toContain('(uRoom.z * legs + uFold.z * fold)');
+    // The groove: a shade of the socket's green under the collar the shape has already.
+    const socket = mouldedSocketFragment();
+    expect(socket).toContain('* ribbed * mouldGroove + own + mouldLight');
+    expect(1 - B.groove[2]).toBeGreaterThanOrEqual(0.4);
+    const on = drawn(true);
+    const groove = (on.socket.uniforms.uGroove!.value as THREE.Vector3).toArray();
+    const collar = lookSettings.lights.micro.socket.collar;
+    expect(collar).toBe(0.0026);
+    expect(groove[0]).toBeCloseTo(collar, 9);
+    expect(groove[1]).toBeCloseTo(collar + 0.001, 9);
+    expect(groove[2]).toBe(0.55);
+    on.dispose();
   });
 });
