@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
-import { bladeGreenDefines, buildFraserTwigs, nearBladeDefines, roundBladeDefines } from '../src/world/tree/fraser';
+import { bladeGreenDefines, buildFraserTwigs, nearBladeDefines, paleLineDefines, roundBladeDefines } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 
 const F = lookSettings.fraser;
@@ -62,7 +62,8 @@ describe('the near blade stands behind the word nearblade', () => {
     // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
-    expect(LOOK_WITH_ALL).toHaveLength(43);
+    // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(44);
     expect(lookOn('nearblade')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('nearblade')).toBe(true);
@@ -119,9 +120,11 @@ describe('the near blade stands behind the word nearblade', () => {
     expect(after.length).toBeGreaterThan(0);
     // The pin was the near blade's marks alone. The words roundblade and bladegreen stand on this word and are under
     // the word all (decision (910), point 2): with the near blade they bring their own marks, without it none.
-    expect([lookOn('roundblade'), lookOn('bladegreen')]).toEqual([true, true]);
-    const marks = { ...nearBladeDefines(), ...roundBladeDefines(), ...bladeGreenDefines() };
-    expect(Object.keys(marks).length).toBe(Object.keys(nearBladeDefines()).length + 3 + 6);
+    // The pin was those two words' marks more, 3 and 6. The word paleline stands on this word too and is under the
+    // word all (decision (946), point 3): with the near blade it brings its own 9 marks, without it none.
+    expect([lookOn('roundblade'), lookOn('bladegreen'), lookOn('paleline')]).toEqual([true, true, true]);
+    const marks = { ...nearBladeDefines(), ...roundBladeDefines(), ...bladeGreenDefines(), ...paleLineDefines() };
+    expect(Object.keys(marks).length).toBe(Object.keys(nearBladeDefines()).length + 3 + 6 + 9);
     for (const [i, m] of after.entries()) {
       expect(m.fragment).toBe(before[i]!.fragment);
       expect(m.vertex).toBe(before[i]!.vertex);

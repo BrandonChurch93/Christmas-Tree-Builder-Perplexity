@@ -22,7 +22,8 @@ describe('the look word tips', () => {
     // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
-    expect(LOOK_WITH_ALL).toHaveLength(43);
+    // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(44);
     expect(LOOK_WITH_ALL.slice(21, 23)).toEqual(['spread', 'tips']);
     expect(lookAsked(['all'])).toContain('tips');
     expect(lookLeftOut(['all', '-tips'])).toEqual(['tips']);

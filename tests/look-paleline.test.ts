@@ -1,4 +1,5 @@
-// M1's two pale lines (decision (916), point 8): the trial word `paleline`, off and outside the word all. On the
+// M1's two pale lines (decision (916), point 8): the trial word `paleline`, which the word all switches on, its
+// forty-fourth (decision (946), point 3). On the
 // near blade seen from under, the two lines are stronger and broken along the blade into pale dots, as on M1. It
 // stands on the word nearblade, inside its own lines of the needles' shader. Paint alone: no triangle, no texture.
 
@@ -31,15 +32,19 @@ function block(name: string): string[] {
 }
 
 describe('M1\'s two pale lines: the word paleline', () => {
-  it('is a trial word that is off and outside the word all, with its numbers', () => {
+  // The pin was: off and outside the word all (decision (916), point 8). By decision (946), point 3 the word all
+  // switches it on, its forty-fourth; a page is asked without it by a minus before it.
+  it('is a trial word that the word all switches on, the forty-fourth (decision (946), point 3), left out by its own minus, with its numbers', () => {
     expect(LOOK_TRIALS).toContain('paleline');
     expect(LOOK_KEPT).not.toContain('paleline');
-    expect(LOOK_WITH_ALL).not.toContain('paleline');
+    expect(LOOK_WITH_ALL.indexOf('paleline')).toBe(43);
     expect(lookOn('paleline')).toBe(false);
     lookFromAddress('?look=all');
-    expect(lookOn('paleline')).toBe(false);
-    lookFromAddress('?look=all,paleline');
     expect(lookOn('paleline')).toBe(true);
+    lookFromAddress('?look=all,-paleline');
+    expect(lookOn('paleline')).toBe(false);
+    // It paints where the near blade paints and nowhere else: without that word it has nothing to stand on.
+    expect(lookOn('nearblade')).toBe(true);
     // The pin was { band: 0.9, line: [0.5, 0.2], dots: 24, gap: 0.35 }; the cure adds broad and fine (decision (935), point 3).
     expect(F.paleLine).toEqual({ band: 0.9, line: [0.5, 0.2], dots: 24, gap: 0.35, broad: [1.5, 4], fine: 1.5 });
     // Stronger and wider than the near blade's line is today, and no more than the band's whole colour.

@@ -135,8 +135,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The forty-third, by decision (940), point 3: `glowlast`, the glow about a near lamp drawn after the strand's wire
  * (lookSettings.lights.glowLast), at every level. The first view keeps its picture to the last pixel; a near view
  * with a lit lamp moves. A page is asked without it by ?look=all,-glowlast.
+ * The forty-fourth, by decision (946), point 3: `paleline`, the near blade's two under lines paler and broken into
+ * dots as on M1 (lookSettings.fraser.paleLine), wherever the word nearblade paints. The first view keeps its
+ * picture to the last pixel; a view from close with the lens looking up moves. A page is asked without it by
+ * ?look=all,-paleline.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2168,8 +2172,8 @@ export const lookSettings = {
       round: 0.6,
     },
     /**
-     * M1's two pale lines (the look word `paleline`, a trial that is OFF and outside the word all: decision (916),
-     * point 8). Under the word nearblade a near needle seen from under keeps its two bands as two fine low lines,
+     * M1's two pale lines (the look word `paleline`, a trial the word all switches on, its forty-fourth: decisions
+     * (916), point 8 and (946), point 3). Under the word nearblade a near needle seen from under keeps its two bands as two fine low lines,
      * ruled whole from foot to tip. On M1 each is a row of pale dots, plain to the eye. With the word, on the near
      * blade alone: `band` is the share of the band's colour in a line (nearBlade.band without the word), `line`
      * where it lies across the half width and how wide it is (nearBlade.line without it), `dots` how many breaks

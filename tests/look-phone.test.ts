@@ -52,7 +52,8 @@ describe('the look word phone', () => {
     // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
-    expect(LOOK_WITH_ALL).toHaveLength(43);
+    // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(44);
     expect(LOOK_WITH_ALL[19]).toBe('phone');
     expect(lookOn('phone')).toBe(false);
     expect(lookAsked(['all'])).toContain('phone');
