@@ -305,6 +305,40 @@ export function nearPitsOn(): boolean {
   return nearPitsFromAddress(lookSearch());
 }
 
+// The room read finely (the word fineroom). CAUSE: every ball but the one with a picture of its own mirrors the
+// picture all balls share, 256 pixels a face (picture.size). In a frame of 540 lines a pixel of the film's nearest
+// mirror ball (S10's, at the end of its push) sees one square of it; in a frame of 2160 lines a square stands four
+// pixels wide and the mirrored room is drawn in blocks. CURE: a frame drawn whole that is over fineRoom.over lines
+// high takes the shared picture a second time, fineRoom.faces a face, from the same place and with the tree left out
+// in the same way, and a mirror's own sharp read (the mirror and the old silvering's clear share) is of that one, as
+// many halvings up as it is wider, so that a line that fell on one square of the shared picture falls on the same
+// width of the fine one. Every soft read stays with the shared picture. A frame of fineRoom.over lines or under, and
+// the live app at every level, take no second picture and read as they did, to the byte. The choice hangs on the
+// frame's height alone, so no frame of a shot differs from the next. On under the word all and by its own name; a
+// search with -fineroom takes it off; a search with no look (a test's) leaves it off. A test or a tool sets it by
+// setFineRoomLook; null hands the choice back to the page's search. Read when the glass's drawing is made.
+let fineRoomAsked: boolean | null = null;
+
+/** Switches the fine room on or off by hand; null hands the choice back to the page's search. */
+export function setFineRoomLook(on: boolean | null): void {
+  fineRoomAsked = on;
+}
+
+/** Whether an address asks for the fine room: the word all or fineroom in its look, and no -fineroom. */
+export function fineRoomFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return (names.includes('all') || names.includes('fineroom')) && !names.includes('-fineroom');
+}
+
+/** True while a frame drawn whole, over fineRoom.over lines high, reads its mirrors from a finer picture of the room. */
+export function fineRoomOn(): boolean {
+  if (fineRoomAsked !== null) return fineRoomAsked;
+  return fineRoomFromAddress(lookSearch());
+}
+
+/** The fine room's values (the word fineroom): over how many lines of a frame it is taken, and how wide a face of it is. */
+export const fineRoom = { over: 1080, faces: 1024 } as const;
+
 /**
  * The near pits' values (the word nearpits). from, to: the cells one pixel spans under which a pit is wholly near
  * and from which on it is as it was (the pits' own far fade begins at pits.far[0], so a far pit is untouched).
