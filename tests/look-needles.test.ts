@@ -91,7 +91,10 @@ describe('real needles on a large picture stand behind the words thinall and thi
     const page = read('../src/world/tree/fraser.ts');
     const tool = read('../tools/look-makes.mjs');
     // The gate: the page gives the height of the picture it draws, the tool the rows it reckons for the window.
-    expect(page).toContain("study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told, farCounts ? farFrame : 'rest');");
+    // The pin read `thinStudyOf(crown, detail, height, ...)` to 68b75a04. The page's ask is now `ask`: the level's
+    // own, or High's (1) in a frame the loop marks finest (decisions (835), point 10, and (857), point 3).
+    expect(page).toContain("study = farCounts && !own ? null : thinStudyOf(crown, ask, height, told, farCounts ? farFrame : 'rest');");
+    expect(page).toContain("const ask = farCounts && own && farFinest && farFrame === 'rest' ? 1 : detail;");
     expect(page).toContain('const height = target ? target.height : renderer.getDrawingBufferSize(size).y;');
     expect(tool).toContain('Z.thinStudyOf(fir, detail, rows, farCount, farFrame)');
     expect(tool).toContain('const told = Z.thinStudyOf(true, detail, rows, farCount, farFrame);');
@@ -177,7 +180,9 @@ describe('real needles on a large picture stand behind the words thinall and thi
     expect(open.map((v) => v.fir.drawn)).toEqual([
       { full: 0, mid: 0, thin: 11568, card: 11447 },
       { full: 0, mid: 0, thin: 11027, card: 11962 },
-      { full: 5, mid: 145, thin: 4825, card: 9540 },
+      // The pin was full 5, mid 145, thin 4825, card 9540. The word restneedle is under the word all (decision (909),
+      // point 4): where a study stands at rest the nearest shoots take the lighter make, 1,400 of them from the thin.
+      { full: 5, mid: 1545, thin: 3425, card: 9540 },
     ]);
     const shut = countAt('thinfront', 'first,0.5,nearest', '--window', '3198x1799');
     expect(shut.map((v) => [v.rows, v.study])).toEqual([[1799, false], [1799, false], [1799, false]]);

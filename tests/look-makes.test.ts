@@ -33,7 +33,10 @@ describe('the tool that counts the fir at a window', () => {
     // A shoot's triangles are the means of the fir's own models, the single ones (decision (649), point 2: the tool
     // had read the forked variants' means, 10476, 664, 122 and 12). `body` is the body the needles at rest wear
     // (the pair's, under the word all since decision (769), point 3) and 0 without the words that draw one.
-    expect(first!.perShoot).toEqual({ full: 5015.9, mid: 310, thin: 57.5, card: 4, body: 87 });
+    // The pin of the lighter make was 310; under the word all it is 396 since the word restneedle is the list's
+    // thirty-ninth (decision (909), point 4): the fir's lighter make at 800 needles to a metre, a needle's own breadth.
+    expect(first!.perShoot).toEqual({ full: 5015.9, mid: 396, thin: 57.5, card: 4, body: 87 });
+    expect(count('--view', 'first', '--words', '-restneedle')[0]!.perShoot.mid).toBe(310);
     expect(count('--view', 'first', ...DEC15)[0]!.perShoot.body).toBe(0);
   }, 60000);
 
@@ -57,12 +60,16 @@ describe('the tool that counts the fir at a window', () => {
     expect(nearest!.fir.drawn).toEqual({ full: 5, mid: 145, thin: 570, card: 13906 });
     expect(nearest!.fir.underTheirAsk).toBe(8751);
     expect(nearest!.fir.cardDotAcross![2]).toBeGreaterThan(2);
-    expect(nearest!.fir.triangles).toBe(Math.round(5 * 5015.9 + 145 * 310 + 570 * 57.5 + 13906 * 4));
+    // The pin was 145 * 310: the lighter make is 396 triangles under the word all (decision (909), point 4).
+    expect(nearest!.fir.triangles).toBe(Math.round(5 * 5015.9 + 145 * 396 + 570 * 57.5 + 13906 * 4));
     // The kept list as it stands, a frame at rest (decisions (635) and (769), point 3): the far cards of the first
     // view take real needles to the word's largest cap (the tool keeps no count), the nearest view's likewise, and
     // a card's dot stays under 2 screen dots.
     expect(first!.without!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 8600, card: 14415 });
-    expect(nearest!.without!.fir.drawn).toEqual({ full: 5, mid: 145, thin: 8345, card: 6131 });
+    // The pin was full 5, mid 145, thin 8345, card 6131. With the word restneedle under all (decision (909), point 4)
+    // a frame at rest gives the lighter make to 1,545 shoots here; without the word the old count stands, to the number.
+    expect(nearest!.without!.fir.drawn).toEqual({ full: 5, mid: 1545, thin: 7206, card: 5870 });
+    expect(count('--view', 'nearest', '--words', '-restneedle')[0]!.fir.drawn).toEqual({ full: 5, mid: 145, thin: 8345, card: 6131 });
     expect(nearest!.without!.fir.cardDotAcross![2]).toBeLessThan(1.2);
     expect(count('--view', 'first')[0]!.fir.drawn).toEqual({ full: 0, mid: 0, thin: 8600, card: 14415 });
     // Without the pair the kept list is far cards whole at the first view, as it was.

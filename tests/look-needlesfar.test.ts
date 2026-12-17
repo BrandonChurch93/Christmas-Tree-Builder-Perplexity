@@ -37,7 +37,7 @@ import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { sampleShare } from '../src/core/samplePattern';
 import { pixelJitter } from '../src/core/sampler';
-import { buildFraserTwigs, easeLevels, LEVEL_CARD, LEVEL_THIN, needlesSort, needlesEaseClock, needlesEaseOn, needlesEaseRank, needlesEaseShare, needlesFarBody, needlesFarMost, needlesFarOn, thinStudyOf } from '../src/world/tree/fraser';
+import { buildFraserTwigs, easeLevels, LEVEL_CARD, LEVEL_THIN, needlesSort, needlesEaseClock, needlesEaseOn, needlesEaseRank, needlesEaseShare, needlesFarBody, needlesFarMost, needlesFarOn, restMarkOf, thinStudyOf } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 import { makeTwig } from '../src/world/tree/twig';
 
@@ -195,6 +195,8 @@ const harness = (words: readonly string[], rows = 2160) => {
     before: (): number => before,
     ended: (): number => ended,
     premade: (): string[] => premade.slice(),
+    /** The level's ask from now on (src/scenes/levels.ts), as the scene sets it when the level changes. */
+    detail: (next: number): void => built.setDetail(next),
     dispose: (): void => built.dispose(),
   };
 };
@@ -409,9 +411,22 @@ describe('the cap of the word needlesfar by the page\'s count (decision (730), p
     expect(first.fir.drawn.thin).toBe(2 * N.most);
     const nearest = count('all,needlesfar', '--view', 'nearest', '--page', String(NEAREST));
     expect(nearest.page?.most).toBe(1600);
-    expect(nearest.fir.drawn).toEqual({ full: 5, mid: 145, thin: 3200, card: 11276 });
+    // The pin was full 5, mid 145, thin 3200, card 11276. The word restneedle is under the word all (decision (909),
+    // point 4): a frame at rest gives the lighter make to 1,545 shoots, 1,400 of them far cards before. Without the
+    // word the old count stands, to the number.
+    expect(nearest.fir.drawn).toEqual({ full: 5, mid: 1545, thin: 3200, card: 9876 });
+    const before = count('all,needlesfar,-restneedle', '--view', 'nearest', '--page', String(NEAREST));
+    expect(before.fir.drawn).toEqual({ full: 5, mid: 145, thin: 3200, card: 11276 });
+    expect(before.page?.triangles).toBe(2536863);
+    // The tool's page is the page with the word's needles and no lighter shoot more: under High's bound, as it was.
     expect(nearest.page?.triangles).toBe(2536863);
     expect(nearest.page!.triangles).toBeLessThanOrEqual(nearest.budget);
+    // What the lighter shoots add at rest, by the fir's own triangles (1,138,804 against 577,534): the page at rest
+    // is over the bound of a move and under the bound of a frame at rest (decision (888), point 3).
+    const more = nearest.fir.triangles! - before.fir.triangles!;
+    expect(more).toBe(1138804 - 577534);
+    expect(nearest.page!.triangles + more).toBeGreaterThan(nearest.budget);
+    expect(nearest.page!.triangles + more).toBeLessThanOrEqual(lookSettings.fraser.restNeedle.bound);
     // Without the page told the tool keeps no count: the cap is the largest, as before.
     expect(count('all,needlesfar').page).toBeUndefined();
   }, 180000);
@@ -629,7 +644,9 @@ describe('the cap by hand, the rest and the pair of the word needlesfar (decisio
     expect(api.split('frameKept').length - 1).toBe(1);
     expect(api).toMatch(/scene\.setWhole\?\.\(true\);\n\s+scene\.scene\.userData\.frameKept = true;/);
     const fir = readFileSync(new URL('../src/world/tree/fraser.ts', import.meta.url), 'utf8');
-    expect(fir).toContain("farFrame = scene.userData.frameKept === true ? 'kept' : farMany ? 'rest' : 'move';\n        scene.userData.frameKept = false;");
+    // The old pin: kept by the capture's mark, else by the samples of the frame before. The new one (decision (849),
+    // point 9): kept by the capture's mark, else what the loop's mark says, else by the samples; both marks taken off.
+    expect(fir).toContain("farFrame = scene.userData.frameKept === true ? 'kept' : mark !== null ? mark : farMany ? 'rest' : 'move';\n        scene.userData.frameKept = false;\n        scene.userData.frameRest = undefined;");
   });
 });
 
@@ -1062,6 +1079,201 @@ describe('the makes a rest alone draws are made at the opening (decision (769), 
       expect(none.premade()).toEqual([]);
     } finally {
       none.dispose();
+    }
+  }, 120000);
+});
+
+describe("the loop's mark on the scene: a frame is at rest or in a move by the page's word, not by its samples (decisions (835), points 8 to 10, and (849), point 9)", () => {
+  // The pin was three words (kept, rest, move) at 68b75a04; the fourth, finest, is the interface builder's word for
+  // a desk page's rest (agreed by mail, 5:03 PM MT on the 16th), so the pin is four.
+  // And a word the fir does not know was no mark (null, the old way) at 68b75a04; it is a move by decision (857), point 3.
+  it('reads four words; no mark is no mark; a word it does not know is a move', () => {
+    expect([restMarkOf('kept'), restMarkOf('finest'), restMarkOf('rest'), restMarkOf('move')]).toEqual(['kept', 'finest', 'rest', 'move']);
+    for (const none of [undefined, null]) expect(restMarkOf(none)).toBeNull();
+    for (const other of [true, false, 1, '', 'still', 'REST', 'FINEST', 'fine', 'finer']) expect(restMarkOf(other)).toBe('move');
+  });
+
+  it('a word the fir does not know is drawn as a move, through every sample and after a rest (decision (857), point 3)', () => {
+    const h = harness(['needlesfar']);
+    try {
+      h.scene.userData.frameRest = 'move';
+      expect(h.move(FIRST)).toBe(h.rides());
+      const moving = h.drawn();
+      // A rest of two samples stands; a frame no loop marked after it would be at rest still.
+      h.scene.userData.frameRest = 'rest';
+      expect(h.rest(FIRST)).toEqual([2 * N.most, 2 * N.most]);
+      // The unknown word: the fir as it rides in both samples, where the old way made the second a rest's beginning.
+      h.scene.userData.frameRest = 'finer';
+      expect(h.rest(FIRST + 2 * N.most * EXTRA)).toEqual([h.rides(), h.rides()]);
+      expect(h.drawn()).toBe(moving);
+      expect(h.scene.userData.frameRest).toBeUndefined();
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it("the mark finest is a rest in High's make whatever the level asks; the mark rest is a rest in the level's own make (decision (835), point 10)", () => {
+    const h = harness(['needlesfar']);
+    const levels = config.levels;
+    const mark = (word: string): void => {
+      h.scene.userData.frameRest = word;
+    };
+    // Two marked moves: the first ends the cap that stood, the second counts the page as it rides.
+    const moved = (): string => {
+      mark('move');
+      h.move(FIRST + 2 * N.most * EXTRA);
+      mark('move');
+      h.move(FIRST);
+      return h.drawn();
+    };
+    try {
+      // At High the two words are one picture.
+      const movingHigh = moved();
+      mark('rest');
+      expect(h.move(FIRST)).toBe(2 * N.most);
+      const high = h.drawn();
+      expect(high).not.toBe(movingHigh);
+      expect(moved()).toBe(movingHigh);
+      mark('finest');
+      expect(h.move(FIRST)).toBe(2 * N.most);
+      expect(h.drawn()).toBe(high);
+      expect(h.scene.userData.frameRest).toBeUndefined();
+      for (const level of ['medium', 'low'] as const) {
+        const ask = levels[level].maxTriangles / levels.high.maxTriangles;
+        expect(ask).toBeLessThan(1);
+        h.detail(ask);
+        // The level's own move: fewer close shoots than High's.
+        const moving = moved();
+        expect(moving).not.toBe(movingHigh);
+        // The mark rest: the level's own make, which takes no needles where far cards stand.
+        mark('rest');
+        h.move(FIRST);
+        expect(h.drawn()).toBe(moving);
+        // The mark finest: High's rest, to the shoot, in a frame of one sample and in both samples of two.
+        moved();
+        mark('finest');
+        expect(h.move(FIRST)).toBe(2 * N.most);
+        expect(h.drawn()).toBe(high);
+        moved();
+        mark('finest');
+        expect(h.rest(FIRST)).toEqual([2 * N.most, 2 * N.most]);
+        expect(h.drawn()).toBe(high);
+        // A picture that is not the frame's own (a mirror's) keeps the level's ask in a finest frame.
+        h.camera.userData.frameOwn = false;
+        h.move(null);
+        expect(h.drawn()).toBe(moving);
+        h.camera.userData.frameOwn = true;
+        // The very next marked move is the level's own again.
+        expect(moved()).toBe(moving);
+        // The capture's kept frame stands over it: the level's own make.
+        mark('finest');
+        h.kept();
+        expect(h.drawn()).toBe(moving);
+        // And a frame no loop marked after a finest one is read the old way, in the level's own make.
+        moved();
+        mark('finest');
+        h.move(FIRST);
+        expect(h.drawn()).toBe(high);
+        h.rest(FIRST + 2 * N.most * EXTRA);
+        expect(h.drawn()).toBe(moving);
+        h.detail(1);
+      }
+    } finally {
+      h.dispose();
+    }
+  }, 240000);
+
+  it('a frame of one sample marked at rest takes the needles at once, and a marked move keeps the fir as it rides through every sample', () => {
+    const h = harness(['needlesfar']);
+    const mark = (word: string): void => {
+      h.scene.userData.frameRest = word;
+    };
+    try {
+      // A move of one sample, marked: the fir as it rides, as without the mark; the mark is taken off as it is read.
+      mark('move');
+      expect(h.move(FIRST)).toBe(h.rides());
+      expect(h.scene.userData.frameRest).toBeUndefined();
+      const moving = h.drawn();
+      // A slow page's rest, frames of ONE sample: the needles stand in the first of them, by the count the move left.
+      // (Without the mark a frame of one sample was a moving one, whatever came before it.)
+      mark('rest');
+      expect(h.move(FIRST)).toBe(2 * N.most);
+      mark('rest');
+      expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(2 * N.most);
+      // A marked move after it is answered by the very next frame in the moving make, and ends the cap that stood.
+      mark('move');
+      expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(h.rides());
+      expect(h.drawn()).toBe(moving);
+      // A marked move of two samples stays a move: its second sample is no rest's beginning.
+      mark('move');
+      expect(h.rest(FIRST)).toEqual([h.rides(), h.rides()]);
+      // A marked rest of two samples: one cap, both samples.
+      mark('rest');
+      expect(h.rest(FIRST)).toEqual([2 * N.most, 2 * N.most]);
+      // A frame no loop marked is read the old way: after a frame of two samples it is at rest still, then a move.
+      expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(2 * N.most);
+      expect(h.move(NEAREST)).toBe(h.rides());
+      // A word the fir does not know is a move.
+      mark('still');
+      expect(h.move(NEAREST)).toBe(h.rides());
+      expect(h.scene.userData.frameRest).toBeUndefined();
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it("the capture's kept frame stands over the loop's mark", () => {
+    const h = harness(['needlesfar']);
+    try {
+      h.scene.userData.frameRest = 'move';
+      expect(h.kept()).toBe(2 * N.kept);
+      expect(h.scene.userData.frameRest).toBeUndefined();
+      expect(h.scene.userData.frameKept).toBe(false);
+      // The loop's own word kept is read as a kept frame too.
+      h.scene.userData.frameRest = 'kept';
+      expect(h.move(FIRST)).toBe(2 * N.kept);
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it('the eased stop begins in the first marked frame of a rest, with no shoot come in, and goes by the clock', () => {
+    let clock = 1000;
+    needlesEaseClock.now = () => clock;
+    const h = harness(['needlespair', 'needlesease']);
+    const mark = (word: string): void => {
+      h.scene.userData.frameRest = word;
+    };
+    try {
+      mark('move');
+      const rides = h.move(FIRST);
+      expect(rides).toBe(h.rides());
+      // The rest's first frame, one sample: the fir as it rides, the ease begun at share 0.
+      mark('rest');
+      expect(h.move(FIRST)).toBe(rides);
+      expect(h.eased().share).toBe(0);
+      // The frames after it, each of one sample, by the clock: more shoots each, never fewer.
+      let before = rides;
+      for (const ms of [50, 125, 240]) {
+        clock = 1000 + ms;
+        mark('rest');
+        const n = h.move(FIRST + (before - rides) * EXTRA);
+        expect(n).toBeGreaterThan(before);
+        expect(h.eased().share).toBeCloseTo(needlesEaseShare(ms), 12);
+        before = n;
+      }
+      // Past the ease the rest is whole.
+      clock = 1000 + 10 * F.needlesEase.ms;
+      mark('rest');
+      expect(h.move(FIRST + (before - rides) * EXTRA)).toBe(2 * N.most);
+      // A marked move ends it at once; the rest after it begins anew at share 0.
+      mark('move');
+      expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(rides);
+      mark('rest');
+      expect(h.move(FIRST)).toBe(rides);
+      expect(h.eased().share).toBe(0);
+    } finally {
+      h.dispose();
     }
   }, 120000);
 });
