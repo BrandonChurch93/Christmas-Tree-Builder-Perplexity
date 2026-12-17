@@ -190,6 +190,26 @@ export function starDeep(): boolean {
   return STAR_DEEP_ON ? !starPlainFromAddress(lookSearch()) : starDeepFromAddress(lookSearch());
 }
 
+// The ribbon's weave (`gifts.ribbonWoven` below, read in ./giftRibbon.ts): ONE TRIAL by the lead's decisions (934)
+// and (952), behind the word ribbon=woven, which is OFF. A test or a tool sets it by hand; null hands the choice
+// back to the page address. It is read when a ribbon's numbers are made.
+let ribbonWovenAsked: boolean | null = null;
+
+/** Turns the ribbon's weave on (true) or off (false) by hand; null hands the choice back to the page address. */
+export function setRibbonWoven(on: boolean | null): void {
+  ribbonWovenAsked = on;
+}
+
+/** Whether an address says ribbon=woven. */
+export function ribbonWovenFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('ribbon') === 'woven';
+}
+
+/** True while a ribbon is made woven: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+export function ribbonWoven(): boolean {
+  return ribbonWovenAsked ?? ribbonWovenFromAddress(lookSearch());
+}
+
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
 // by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
 // PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
@@ -500,6 +520,18 @@ export const trimSettings = {
      * Where no gift carries another, none is warmer. No box and no triangle is moved by it.
      */
     paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
+    /**
+     * The ribbon woven (the word ribbon=woven, OFF; decisions (934) and (952)). MEASURED on the low near frame at
+     * 3840 by 2160, lit: the band on a box's top read red 249 of 255 at its median, 91 in 100 of its pixels over
+     * 235, where S1e's ribbons read 116 and 2 in 100: one flat signal red with no sheen left along it.
+     * hold: the band's lit colour is kept whole up to the first number and bends under the second, which it never
+     * reaches, its hue kept. deep: how much deeper the band is at its woven edges than along its middle, so a
+     * lighter stripe runs down it. rib: the width of one rib across the band, in metres; lean: how far a rib
+     * turns the face along the thread, which breaks the sheen rib by rib; valley: how much deeper the hollow
+     * between two ribs is. told: a rib is drawn whole where a pixel is under the first share of a rib and not at
+     * all over the second. All BY REASON, not yet judged by the eye.
+     */
+    ribbonWoven: { hold: [0.3, 0.55] as readonly [number, number], deep: 0.3, rib: 0.0014, lean: 0.3, valley: 0.14, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
