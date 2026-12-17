@@ -16,16 +16,23 @@
 //   6 over    no hand, frames of 400 ms (over the floor of 200 ms)
 // Exit 0: every line holds. 1: one or more do not. 2: the page did not come to the end in the tool's time.
 import { readFileSync } from 'node:fs';
-import { openCapture } from './lib/browser.mjs';
+import { openCapture as openPage } from './lib/browser.mjs';
+import { openWhole } from './ui-review-lib.mjs';
 
 const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
+// The live page is opened as every tool of the interface opens it: through the one way that names the list.
+const openCapture = openWhole(openPage, { whole: !process.argv.includes('--release') });
 const results = [];
 const check = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail: String(detail) });
 const WAIT_MS = Number(process.env.UI_REST_MAKE_WAIT_MS ?? 200000);
 
+const T0 = Date.now();
+const el = () => ((Date.now() - T0) / 1000).toFixed(1);
+
 async function meterPart() {
   const cap = await openCapture({ query: 'scene=blockout', viewport: { width: 1440, height: 900 }, mode: 'live', ratio: 0.25 });
   let notes = null;
+  console.log(`  the page stood open at ${el()} s`);
   try {
     await cap.page.addInitScript(({ probeFrames }) => {
       const real = window.requestAnimationFrame.bind(window);
@@ -86,14 +93,15 @@ async function meterPart() {
         });
     }, { probeFrames: levels.probeFrames });
     await cap.page.reload({ waitUntil: 'load', timeout: 180000 });
-    const until = Date.now() + WAIT_MS;
+    console.log(`  loaded anew with the fed clock at ${el()} s`);
+    const until = T0 + WAIT_MS;
     let seen = '';
     while (Date.now() < until) {
       await cap.page.waitForTimeout(2000);
       const at = await cap.page.evaluate(() => (window.__FED ? { phase: window.__FED.phase, frames: window.__FED.frames, done: window.__FED.done } : null)).catch(() => null);
       if (at && at.phase !== seen) {
         seen = at.phase;
-        console.log(`  stretch ${at.phase} from the page's frame ${at.frames}`);
+        console.log(`  stretch ${at.phase} from the page's frame ${at.frames}, at ${el()} s`);
       }
       if (at?.done) break;
     }
