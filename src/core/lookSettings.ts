@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -161,8 +161,15 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * colour (src/world/lights/microglass.ts): the wash of the word lampwash was the lamp's colour paled by 0.3 toward
  * white, and a red or an orange glass read pale inside; with the word it is the lamp's colour itself. It stands on
  * the word lampwash and is nothing without it. A page is asked without it by ?look=all,-lamphue.
+ * The fifty-first, by decisions (1020), points 2 and 3, and (1041), point 4: `twigbark`, the twig's bark from near
+ * (lookSettings.fraser.twigBark): round specks, dark and light, laid on the wood of a twig 3 pixels broad or more
+ * and within 2 m of the lens, its under side darker and its tint a red brown, by paint alone, with no triangle and
+ * no draw more. A page is asked without it by ?look=all,-twigbark.
+ * The fifty-second, by decisions (1041), point 7, and (1047), point 5: `limbbark`, the limb's bark from near
+ * (lookSettings.fraser.limbBark): the twig's specks on a near limb, its own tint and round, by paint alone, with no
+ * triangle and no draw more. A page is asked without it by ?look=all,-limbbark.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -652,6 +659,17 @@ export const lookSettings = {
        * it sends stays what it was and a bulb smaller than a pixel does not flicker as the picture moves.
        */
       leastPixels: 1.6,
+      /**
+       * The lines of the picture the strand's measures in pixels are counted by (decision (1075)). A far glass is
+       * grown to `leastPixels`, drawn swollen while it is a few pixels wide and turned to its near self over a span
+       * of pixels; the wire fades by pixels too. All were set by eye on pictures of 900 to 1080 lines. On a picture
+       * of 2160 lines a glass is twice as many pixels wide, so the swell and the glow left it at twice the distance:
+       * at film frames 1342 and 1425 the strand's lamps all but went out at 3840 by 2160 and stood bright at 1920 by
+       * 1080. So a picture of more than `lines` lines is measured as one of `lines`: every measure stands at the
+       * same share of the picture's height as there. At `lines` and under nothing changes, to the byte. `app`: whether
+       * a frame of the live page takes it too; a film frame and a still always do (the pool is told which: setWhole).
+       */
+      measure: { lines: 1080, app: true },
       /**
        * Which bulbs take the fine shapes (the look word `finebulb`, a trial that is off): a bulb whose glass is at
        * least `share` of the picture's height wide, and that stands in the picture or no farther outside it than
@@ -2376,6 +2394,44 @@ export const lookSettings = {
      * No triangle and no texture more.
      */
     bladeSlim: { breadth: 0.6, broad: [3, 6] as readonly [number, number] },
+    /**
+     * THE TWIG'S BARK FROM NEAR (the look word `twigbark`, a trial that is off by itself and on under the word all, its
+     * fifty-first, by decision (1041), point 4; first: decision (1020), points 2 and 3). M1's twig is a rough red brown bark, lit above and shaded under; ours read a smooth
+     * tan stick with dark dashes, because the word finewood's grid lies fixed on the twig and is under a pixel at
+     * the nearest view. With the word a twig's skin carries round specks, dark and light, in cells held near
+     * `cell` pixels at any distance: the grid on the wood is doubled or halved as the lens nears, each size laid
+     * fixed on the wood and faded into the next, so no speck slides along the bark. Of the cells `share`[0] carry
+     * a dark speck and `share`[1] a light one, the rest a faint tone (`tone`); `deep` is how dark and how light
+     * a speck goes (the powers of e its colour is taken to), `speck` between which shares of a cell it fades out.
+     * The side turned down by the world's up is darker and the side turned up lighter by `round` of the colour,
+     * none on a twig that stands upright (`lies`: between which sines of its angle from upright the round comes
+     * in). The colour takes `tint`, toward M1's red brown. The word grows with the twig's breadth in the picture,
+     * from none under `broad`[0] pixels to whole at `broad`[1], and the square scars go as it comes. It is held to
+     * the near wood as the near blade's paint is: whole to `near`[0] metres from the lens, none from `near`[1], so
+     * the first view keeps its picture. Paint alone: no triangle and no texture more, and a far twig is as it was.
+     */
+    twigBark: { cell: 2.5, share: [0.45, 0.2] as readonly [number, number], deep: [1.0, 0.6] as readonly [number, number], tone: 0.4, speck: [0.3, 0.55] as readonly [number, number], round: 0.6, lies: [0.15, 0.5] as readonly [number, number], tint: [2.28, 1.71, 1.66] as Rgb, broad: [3, 5] as readonly [number, number], near: [1.2, 2.0] as readonly [number, number] },
+    /**
+     * THE LIMB'S BARK FROM NEAR (the look word `limbbark`, a trial that is off by itself and on under the word all, its
+     * fifty-second, by decision (1047), point 5; first: decision (1041), point 7). Beside a barked twig a limb read a plain orange stick. With the word a limb carries the
+     * twig's own paint (twigBark: its cell, shares, depths, speck, round and lies, and its gate by distance): round
+     * specks, dark and light, in cells held near `twigBark.cell` pixels and laid fixed on the wood, and the side
+     * turned down by the world's up darker. The limb's own grid is `cells`[0] cells in a metre along it and
+     * `cells`[1] in half a turn round it, doubled or halved by its size in the picture. `tint` multiplies the
+     * limb's brown: less orange, toward the red brown of M1's bark (set once, for the limb beside the lamp in film
+     * frame 60, whose facing by the world's up was read first). The cut end of a limb, the leader's young bark and the top's young wood keep today's paint.
+     * Second drawing (decision (1047), point 3): a limb seen from over it or under it went pale and flat; the tint was
+     * taken down, and the wood now darkens toward the limb's outline as well (`edge`), with the limb's own `round`.
+     * Paint alone: no triangle, no draw and no texture more.
+     */
+    limbBark: {
+      cells: [1200, 9] as readonly [number, number],
+      tint: [1.303, 1.489, 1.723] as Rgb,
+      /** The round by the world's up: how much lighter the side turned full up is, and how much darker the side turned full down. */
+      round: [0.3, 0.75] as readonly [number, number],
+      /** The round to the lens: what is left of the wood's light at the limb's outline, and the power its facing is taken to. */
+      edge: [0.45, 2] as readonly [number, number],
+    },
     /**
      * THE BLADE'S BODY (the look word `bladebody`, a trial that is off by itself and on under the word all, its
      * forty-ninth, by decision (1017), point 2; first: decision (965), point 9, the second step, and (998),

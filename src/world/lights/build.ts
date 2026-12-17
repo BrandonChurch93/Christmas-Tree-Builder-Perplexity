@@ -90,13 +90,27 @@ function roomLightUniforms(light: NeedleLight, shade: ShadeTextures): Record<str
 /** The lamp's dimming where no lamp is dimmed: whole, with its two marks past every place of the crown. */
 const LAMP_UNDIMMED = [1, 1e6, 2e6] as const;
 
+/**
+ * The lines a picture `height` lines high is measured by (lookSettings.lights.micro.measure, decision (1075)): its
+ * own up to `lines`, and `lines` over that, so a far lamp's least width, its swell and the wire's fade stand at the
+ * same share of a tall picture's height as of one 1080 high. `kept`: a film frame or a still; a frame of the live
+ * page takes it by the setting `app`.
+ */
+export function measuredLines(height: number, kept: boolean): number {
+  const M = lookSettings.lights.micro.measure;
+  return kept || M.app ? Math.min(height, M.lines) : height;
+}
+
+/** A strand's count of pixels a metre, and whether the frame about to be drawn is a kept one (left out: it is). */
+type Pixels = { value: number; kept?: () => boolean };
+
 /** Pixels a metre takes at one metre from the lens, told to every shader of the strand before it draws. */
-function pixelsTeller(px: { value: number }): THREE.Object3D['onBeforeRender'] {
+function pixelsTeller(px: Pixels): THREE.Object3D['onBeforeRender'] {
   const size = new THREE.Vector2();
   return (renderer, _scene, camera) => {
     const target = renderer.getRenderTarget();
     const height = target ? target.height : renderer.getDrawingBufferSize(size).y;
-    px.value = (height * (camera as THREE.PerspectiveCamera).projectionMatrix.elements[5]!) / 2;
+    px.value = (measuredLines(height, px.kept?.() ?? true) * (camera as THREE.PerspectiveCamera).projectionMatrix.elements[5]!) / 2;
   };
 }
 
@@ -1184,11 +1198,12 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
     }) as Bulbs;
   }
   const M = lookSettings.lights.micro;
-  const px = { value: 1 };
+  const px: Pixels = { value: 1 };
   // The crown's shade is the needles' own when they were built for this tree; a strand built before them is shaded by nothing.
   const own = shadeOf(tree) ? null : shadeTextures();
   // The tree's pool of bulb light: this strand's bulbs go into it, and its wire and sockets read it as the needles do.
   const pool = poolOf(tree);
+  px.kept = () => pool.whole;
   const room = { ...roomLightUniforms(ask.light ?? lookSettings.roomLight.living, shadeOf(tree) ?? own!), ...pool.uniforms };
   const length = wireLengths(strand);
   const directions = bulbDirections(strand, length);
