@@ -7,7 +7,7 @@
 // and only the core is white. Strand off, the glass is dark and tinted and takes a glint. The bulbs' places, their light by the motion and the pool on the needles are
 // the strand's own, as they were.
 import * as THREE from 'three';
-import { lookSettings } from '../../core/lookSettings';
+import { lookOn, lookSettings } from '../../core/lookSettings';
 
 /** The glass as one turned shape along +Y, its middle at the origin: a straight wall, a dome, a sealed point. */
 export function microGlassGeometry(): THREE.BufferGeometry {
@@ -219,6 +219,29 @@ void main() {
 }
 `;
 
+/**
+ * THE GLOW'S WASH IN THE GLASS (the look word lampwash, lookSettings.lights.lampWash; decision (971), point 3).
+ * A burning glass lays the lamp's own light over its clear part, so its inside is never darker than the lit needles
+ * beside it, and no further than the edge allows: the wash stops where the inside would stand over a share of the
+ * edge's own light, less an allowance for what stands behind, and never over a set most. The glass cannot read what
+ * stands behind it, so the allowance is a number, not a measure. No draw more, no triangle more.
+ */
+export const MICRO_LAMP_WASH = /* glsl */ `  vec3 washWeigh = vec3(0.2126, 0.7152, 0.0722);
+  vec3 washEdge = min(vec3(1.0), mix(hue, pale, 0.2) * level * (uEdge.z + uThick.z) + deep * level * uLit.x);
+  float washRoom = uWash.x * dot(washEdge, washWeigh) - dot(min(burning, vec3(1.0)), washWeigh) - uWash.y * level * dot(hue, washWeigh);
+  vec3 washTint = mix(hue, pale, 0.3);
+  burning += washTint * (clamp(washRoom, 0.0, uWash.z) * (1.0 - line) * burn / max(1e-4, dot(washTint, washWeigh)));
+`;
+
+/** The glass's fragment shader as the page draws it: the lamp's own, with the wash laid in under the word lampwash. */
+export function microLampFragment(): string {
+  if (!lookOn('lampwash')) return MICRO_LAMP_FRAGMENT;
+  const head = 'uniform vec4 uSee;';
+  const at = "  // Dark, the glass is clear and takes the room's light, and never less than a least: no black disc.\n";
+  if (MICRO_LAMP_FRAGMENT.split(head).length !== 2 || MICRO_LAMP_FRAGMENT.split(at).length !== 2) throw new Error('microLampFragment: the glass has not one place for the wash');
+  return MICRO_LAMP_FRAGMENT.replace(head, `uniform vec3 uWash; // the wash: the share of the edge's light the inside may reach, the allowance for what stands behind, the most\n${head}`).replace(at, `${MICRO_LAMP_WASH}${at}`);
+}
+
 /** The uniforms of the glass under the word lampbody; the glass's own are kept where the two agree. */
 export function microLampUniforms(set: THREE.DataTexture): Record<string, THREE.IUniform> {
   const M = lookSettings.lights.micro;
@@ -238,6 +261,7 @@ export function microLampUniforms(set: THREE.DataTexture): Record<string, THREE.
     uThick: { value: new THREE.Vector3(...B.thick) },
     uFold: { value: new THREE.Vector3(...B.fold) },
     uSee: { value: new THREE.Vector4(...B.see) },
+    ...(lookOn('lampwash') ? { uWash: { value: new THREE.Vector3(...lookSettings.lights.lampWash) } } : {}),
   };
 }
 

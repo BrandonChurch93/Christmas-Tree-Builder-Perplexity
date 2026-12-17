@@ -44,11 +44,12 @@ function halfAt(along: number, broadPx: number, near = 1): number {
 }
 
 describe('the blade\'s end: the word bladetip', () => {
-  it('is a trial word, off, outside the word all, which keeps its forty-six; a page asks for it by name', () => {
+  it('is a trial word, off, outside the word all, which counts forty-seven; a page asks for it by name', () => {
     expect(LOOK_TRIALS).toContain('bladetip');
     expect(LOOK_KEPT).not.toContain('bladetip');
     expect(LOOK_WITH_ALL).not.toContain('bladetip');
-    expect(LOOK_WITH_ALL.length).toBe(46);
+    // The pin was 46; lampwash is the forty-seventh (decision (981), point 4). The blade's end stays outside.
+    expect(LOOK_WITH_ALL.length).toBe(47);
     expect(lookOn('bladetip')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('bladetip')).toBe(false);

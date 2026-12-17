@@ -16,7 +16,7 @@ import { reachAt, type GrownTree } from '../tree/grow';
 import { PICK_PLACES, RING_AGAINST_GLSL, RING_GLSL, farthestFirst, pickBulbs, pickedVertex, unpickedVertex, writePick } from './pick';
 import { BULB_POOL_GLSL, phoneSwell, pixelsAMetreAt, poolOf, type TreePool } from './pool';
 import { dressRealBulbs } from './realbulb';
-import { MICRO_GLASS_FRAGMENT, MICRO_GLASS_VERTEX, MICRO_HALO_FRAGMENT, MICRO_HALO_VERTEX, MICRO_LAMP_FRAGMENT, microGlassGeometry, microGlassUniforms, microHaloUniforms, microLampUniforms, microLampVertex, setTexture } from './microglass';
+import { MICRO_GLASS_FRAGMENT, MICRO_GLASS_VERTEX, MICRO_HALO_FRAGMENT, MICRO_HALO_VERTEX, microLampFragment, microGlassGeometry, microGlassUniforms, microHaloUniforms, microLampUniforms, microLampVertex, setTexture } from './microglass';
 import { shownLevel } from './motion';
 import { STANDIN_BULB_WIDTH, buildStandInBulbs, type StandInBulbs } from './standin';
 import { BULB_FLOATS, WIRE_FLOATS, WIRE_WIDTH, strandIsReal, type Strand } from './strand';
@@ -1469,7 +1469,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       // The look word lampbody: the glass and the socket of a lamp picked take their own drawing (lookSettings.lights.lampBody).
       const bodied = lookOn('lampbody');
       const lampMaterial = bodied
-        ? new THREE.ShaderMaterial({ uniforms: { ...room, ...microLampUniforms(setOf), tPick: { value: pickTexture } }, vertexShader: pickedVertex(microLampVertex(ROOM_LIGHT)), fragmentShader: MICRO_LAMP_FRAGMENT, transparent: true, premultipliedAlpha: true })
+        ? new THREE.ShaderMaterial({ uniforms: { ...room, ...microLampUniforms(setOf), tPick: { value: pickTexture } }, vertexShader: pickedVertex(microLampVertex(ROOM_LIGHT)), fragmentShader: microLampFragment(), transparent: true, premultipliedAlpha: true })
         : new THREE.ShaderMaterial({ uniforms: { ...microGlassUniforms(setOf), tPick: { value: pickTexture } }, vertexShader: pickedVertex(MICRO_GLASS_VERTEX), fragmentShader: MICRO_GLASS_FRAGMENT });
       const lamps = new THREE.InstancedMesh(lampGeometry, lampMaterial, Math.max(1, count));
       lamps.name = 'bulbs near (glass lamps)';
