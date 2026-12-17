@@ -760,7 +760,7 @@ export const roomSettings = {
      * moved a quarter pixel a frame the marks slide with the cloth at 4 samples and come and go in place at 1
      * sample, which is what the live page draws while a view moves (pipeline/rooms/drape-light.md). */
     /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
-    /** iron (Decisions (933) point 6 and (938) points 6 to 8), a trial behind its word: at the nearest view by
+    /** iron (Decisions (933) point 6, (938) points 6 to 8 and (948) points 4 to 6), on by its word: at the nearest view by
      * the star the rod and its ends were one black shape, since they wore the room's paint, whose shine is a
      * seventh of an iron's, and each end was a box. on: the rod, its ends and its clips are iron. gleam, power:
      * how strong the room's lights gleam on the iron and how tight, in place of the paint's (surfaces.paintShine);
@@ -768,7 +768,8 @@ export const roomSettings = {
      * the radius and the thickness of the round plate on the wall inboard of each ball. collar: how far the
      * collar round the rod stands over the rod and how long it is along it; the rod stands a millimetre off the
      * wall, so the collar sits in its plate and no stem is seen. inboard: how far the clip stands inboard of
-     * its ball's middle. The gleam is drawn at High and Medium; Low keeps the paint's. The ball and the clips
+     * its ball's middle; at its one mend of form the plate is no broader than the collar and the clip stands
+     * where the drape's head meets it, so that the ball stands free. The gleam is drawn at High and Medium; Low keeps the paint's. The ball and the clips
      * are in the rod's one mesh at every level. Off by its word the rod is as it stood, corner for corner. No
      * uniform, no bake, no draw call. */
     /** cloth: the cloth's own rule on top of the fire's and the tree's baked light on the drapes' own places: away,
@@ -821,7 +822,7 @@ export const roomSettings = {
      * hero lens (creases at x 1489, 1521, 1545), where ours showed 6 narrow ridges; 0.113 m gives 5 folds to the
      * drape and a little over 4 inside the frame. crease: the power that narrows the crease between two faces all
      * the way down, the same that the head's pleats have under the band (head.crease); 1 is the plain wave. */
-    curtain: { broad: { on: true as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], iron: { on: false as boolean, gleam: 0.1, power: 36, ball: 0.024, plate: [0.022, 0.005] as [number, number], collar: [0.004, 0.012] as [number, number], inboard: 0.05 }, cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.9] as [number, number], second: { crease: [0.15, 0.5] as [number, number], lamps: [0.5, 1.1] as [number, number], far: 0.3 } }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
+    curtain: { broad: { on: true as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], iron: { on: true as boolean, gleam: 0.1, power: 36, ball: 0.024, plate: [0.018, 0.005] as [number, number], collar: [0.004, 0.012] as [number, number], inboard: 0.072 }, cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.9] as [number, number], second: { crease: [0.15, 0.5] as [number, number], lamps: [0.5, 1.1] as [number, number], far: 0.3 } }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {

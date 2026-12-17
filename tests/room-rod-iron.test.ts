@@ -14,8 +14,9 @@ describe('the drapes\' rod as iron', () => {
   const plan = roomPlan('living');
   const text = readFileSync(new URL('../src/world/rooms/living.ts', import.meta.url), 'utf8');
   const word = roomSettings.living.curtain.iron as { on: boolean };
-  // The word as this head holds it: off, until the lead's eye has passed the sheet.
-  const WORD_ON_BY_DEFAULT = false;
+  // The word as this head holds it: on, since the lead's eye took the ball and the bar and the clip's mend stood
+  // to the builder's (Decision (948) points 4 to 6).
+  const WORD_ON_BY_DEFAULT = true;
   const DEFAULT = WORD_ON_BY_DEFAULT ? '1' : '0';
   const materials = (room: ReturnType<typeof buildLivingRoom>): THREE.ShaderMaterial[] => {
     const seen = new Set<THREE.ShaderMaterial>();
@@ -63,8 +64,15 @@ describe('the drapes\' rod as iron', () => {
     return hi - lo;
   };
 
-  it('stands at the values named before its one drawing, its word as the lead ruled it', () => {
-    expect(roomSettings.living.curtain.iron).toEqual({ on: WORD_ON_BY_DEFAULT, gleam: 0.1, power: 36, ball: 0.024, plate: [0.022, 0.005], collar: [0.004, 0.012], inboard: 0.05 });
+  it('stands at the values named before its one drawing, the clip at its one mend of form, its word as the lead ruled it', () => {
+    expect(roomSettings.living.curtain.iron).toEqual({ on: WORD_ON_BY_DEFAULT, gleam: 0.1, power: 36, ball: 0.024, plate: [0.018, 0.005], collar: [0.004, 0.012], inboard: 0.072 });
+    // The mend (Decision (948) point 4): the plate is no broader than the collar, so that no lobe hangs under it,
+    // and the clip stands inboard until the drape's head meets it: the collar ends short of the drape's edge,
+    // which stands 0.08 m inboard of the ball's middle.
+    const iron = roomSettings.living.curtain.iron;
+    expect(iron.plate[0]).toBeLessThanOrEqual(roomSettings.living.curtain.rod[0] + iron.collar[0]);
+    expect(iron.inboard + iron.collar[1] / 2).toBeLessThanOrEqual(0.08);
+    expect(iron.inboard - iron.collar[1] / 2 - iron.ball).toBeGreaterThan(1.5 * iron.ball);
     // An iron's gleam is stronger and tighter than the paint's, and the paint's own stands where it stood.
     expect(roomSettings.living.surfaces.paintShine).toEqual([0.014, 30]);
   });
