@@ -2029,7 +2029,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);

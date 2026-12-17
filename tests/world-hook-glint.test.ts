@@ -3,6 +3,7 @@
 // cap's text of tests/world-cap-cures.test.ts, read by the same rule: sha256, its first 16 letters). With it the
 // hook's steel takes a part of its soft light from the room along the mirrored ray at a broad blur.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { lookAsked } from '../src/core/lookSettings';
 import { ballFragment, hookGlintUniforms } from '../src/world/ornaments/balls';
@@ -63,5 +64,12 @@ describe('the hook\'s glint stands behind the word hookglint', () => {
     expect(hookGlint.share).toBeGreaterThan(0);
     expect(hookGlint.share).toBeLessThanOrEqual(1);
     expect(Number.isInteger(hookGlint.blur) && hookGlint.blur >= 1).toBe(true);
+  });
+  it('is handed to every making of the glass\'s text: the balls that are built read the word as the text for the tests does', () => {
+    // The first sitting drew the same picture with the word and without: the built balls' text was made without it.
+    const source = readFileSync(new URL('../src/world/ornaments/balls.ts', import.meta.url), 'utf8');
+    const makings = source.split('\n').filter((line) => /(=|return) frag\(/.test(line));
+    expect(makings.length).toBe(2);
+    for (const line of makings) expect(line).toContain('hookGlintOn()');
   });
 });
