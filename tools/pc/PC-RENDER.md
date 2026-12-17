@@ -23,10 +23,17 @@ graphics card and joined by ffmpeg. No sound: sound stays off until Brandon appr
 - `Christmas Tree Builder - Silent Picture 60 fps - <size>.mp4` and `... 60 fps Share - <size>.mp4`: at RATE 60 alone.
 - `report/REPORT.md` with every step's log, the trial frames and the look gate's pictures.
 
-All of it lies under `%USERPROFILE%\ctb-film` (add `--home <folder>` to every command for another disk).
-`%USERPROFILE%` is the user's own folder, `C:\Users\<name>`; in PowerShell it is written `$env:USERPROFILE`.
-A folder given by `--home` with a space in its name stands in double quotes and ends in NO backslash
-(`--home "D:\my films"`): PowerShell hands `\"` on as a quote, and the words after it are lost.
+All of it lies in the folder `ctb-film` in the user's own folder (`C:\Users\<name>\ctb-film`); `--home <folder>` on
+every command names another, on another disk. Preflight prints the folder it will use, and the tool prints the
+whole path of every file it names: take a path from there, never from a variable of the shell.
+
+Claude Code on Windows types a line in Git Bash or in PowerShell (its own pages; which of the two is not known
+here). So every line of this file is written to be the same in both, and yours must be:
+- no word that begins with a slash (Git Bash turns it into a Windows path);
+- a folder for `--home` with forward slashes (`--home D:/films`, `--home "D:/my films"`), or in double quotes with
+  NO backslash at its end (`--home "D:\my films"`). An unquoted backslash is lost in Git Bash; a backslash before
+  the closing quote eats the words after it in PowerShell. The tool stops at both marks and says so.
+(REASONED from those pages and Node's; not run in Git Bash or PowerShell.)
 
 Two steps, with Brandon between them.
 
@@ -43,7 +50,7 @@ Nothing leaves the PC without Brandon's yes: not the report, not a frame, not a 
   stop and report; it is mended at the source.
 - You may mend `tools/pc/film.mjs`, and only for a Windows path, quoting or shell fault. Never change a floor, a
   frame number, a word of the film or the order of steps; never skip a step or remove a check. Write each mend, with
-  its reason and the lines changed, into `%USERPROFILE%\ctb-film\report\NOTES.md`; the report takes that file in.
+  its reason and the lines changed, into `report\NOTES.md` in the film's folder; the report takes that file in.
 - Never commit to `main` and never push to it. Only the step `send` pushes, and only the report, to the branch
   `pc-render`; it and `publish` run only with Brandon's yes. The repository is public: what goes to that branch
   anyone can read.
@@ -85,6 +92,26 @@ the words `Filename too long`): `git reset --hard HEAD`, once. In every other fo
 `git fetch origin`, `git checkout COMMIT`, and `git status` must name no changed tracked file; one that is named is
 a STOP shown to Brandon. A trial at an earlier commit does not count: run `ready` again. (Not run on Windows.)
 
+THE FALLBACK, only if `Filename too long` is still said with `core.longpaths` on: a checkout that leaves
+`out/status` out (607 status pictures, the only names over 70 letters; no step of this tool opens one). It needs
+git 2.35 or newer (`git --version`; the line is in Git's own page from 2.35.0 on). Every other tracked folder is
+named in the line, so nothing else is left out. A new clone:
+
+```
+git clone --no-checkout -c core.autocrlf=false -c core.longpaths=true https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity.git
+cd Christmas-Tree-Builder-Perplexity
+git sparse-checkout set --cone assets-src audio config cut docs kit out/compare parts pipeline public references src tests tools
+git checkout COMMIT
+```
+
+A folder that is there, its checkout failed: in it, `git config core.longpaths true`, then
+`git sparse-checkout set --cone assets-src audio config cut docs kit out/compare parts pipeline public references src tests tools`,
+then `git ls-files`; only if that prints no line at all, `git reset --hard HEAD`, once. Then `git fetch origin`,
+`git checkout COMMIT`, and `git status` must name no changed tracked file. Preflight then says in one line that the
+checkout is sparse and how many files it leaves out; it is no stop. Say in your report that you took the fallback.
+(Tried on Linux with git 2.53: a new clone by these lines, and a stand-in for the failed checkout. NOT RUN in Git
+Bash or PowerShell.)
+
 Everything below is run in that folder. `npm ci` and the browser's install are done by the tool's step `build`.
 
 The look gate's frames drawn remotely come with the clone: 18 pictures, 960 by 540, 14 MB in all, in
@@ -111,6 +138,12 @@ prints it again.
    that no tracked file is changed, the recorder's sum, ffmpeg, and the free disk against the table above.
 2. `build`: `npm ci`, the browser, the review build (by node itself: `tools/fonts.mjs`, `tsc`, `vite build`), then the built site's files against `tools/pc/dist-sums.json`,
    the list of the build drawn remotely. A file that differs: STOP. Draw nothing with another build.
+   THE SECOND WAY, when the stop names it: the same command once more with `--site remote` added
+   (`node tools/pc/film.mjs ready --size SIZE --rate RATE --site remote`). Nothing is built then: the tool takes the
+   remote build's own files out of git (one commit, named by its 40 letters in `tools/pc/site.json`), holds each
+   against the same list of sums, and draws from them. Take it without waiting for an answer; say in your report
+   that you took it, with the names that differed (the tool keeps them: `report\build-differ.txt`, and a line in
+   capitals in the block). The long draw needs no word for it: it draws from the site that `ready` left.
    `npm ci` runs again whenever `package-lock.json` is not the one `node_modules` was made from (its sum is kept in
    `node_modules`).
 3. `check`: 14 trial frames of the film at SIZE, final tier. It tries the browser's added words `--use-angle=d3d11`,
@@ -152,7 +185,7 @@ A fault you can point at: STOP and report the frame's number in both counts.
 C. The end of step 1. In this order:
 
 1. Write your verdict for A and B, pair by pair where one is in doubt, into `report\NOTES.md`.
-2. Show Brandon the block, and the folder where the 18 frames lie at SIZE (`%USERPROFILE%\ctb-film\SIZE\check`).
+2. Show Brandon the block, and the folder where the 18 frames lie at SIZE (`SIZE\check` in the film's folder; the block prints its whole path).
    His own eye on his own screen is the first judge of the fine detail.
 3. Ask him once, in plain words: "May I send the report of this check? It would go to two places. The report
    folder (logs, numbers, the look gate's pictures; no film) to a branch named pc-render of the repository, which
@@ -222,7 +255,7 @@ Stop when a step says STOP, when a command fails twice the same way, or when a j
 1. Change nothing more. Leave the frames where they are.
 2. If the draw had begun: `node tools/pc/film.mjs asleep`.
 3. Write into `report\NOTES.md`: the step, the command, the whole error, what you tried (at most one retry).
-4. Tell Brandon: which step, the one line that failed, and the path `%USERPROFILE%\ctb-film\report\REPORT.md`.
+4. Tell Brandon: which step, the one line that failed, and the path of `report\REPORT.md` as the tool printed it.
 
 ### If it stops
 
@@ -234,6 +267,8 @@ points; "the same command" means the command that stopped, unchanged.
 | `name the size` / `name the rate` | Add the word Brandon chose (`--size`, `--rate`) and run the same command. |
 | `node must be 20 or newer` | Ask Brandon to install Node 20 or newer; new terminal; the same command. |
 | `ffmpeg is not on the PATH` / `ffprobe is not on the PATH` / `this ffmpeg has no libx264 encoder` | `winget install Gyan.FFmpeg`, a new terminal, the same command. |
+| `Filename too long` (git's own words, at the clone or a checkout) | First `git config core.longpaths true` and the lines of section 3. If git says it again with that set: the fallback of section 3, a checkout without `out/status` (git 2.35 or newer). If that fails too: stop, and send the lines. |
+| `--home was read as` | Type the folder with forward slashes (`D:/folder`), or in double quotes with no backslash at its end. |
 | `git knows no file in this folder` | `git config core.longpaths true`, `git reset --hard HEAD`, `git status` clean, the same command. |
 | `N tracked files are missing from the folder` | `git config core.longpaths true`, `git restore out`, the same command. |
 | `tracked files are changed` | Report the names. Put nothing back yourself. |
@@ -241,7 +276,10 @@ points; "the same command" means the command that stopped, unchanged.
 | `the recorder is not at` / `the recorder is not the lead's file` | Report. The recorder is never edited. |
 | `under N GB free at` (preflight) | Ask Brandon: free the disk, or a folder on a bigger disk by `--home` on every command. |
 | `npm ci failed` / `the browser's install failed` / `the build failed at` / `the build left no dist/index.html` | The same command once more (the network); if it stops again, report with the log it names. |
-| `THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY` | Report its lines. Draw nothing with that build. |
+| `THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY` | Draw nothing with that build. If the stop names THE SECOND WAY: the same command once more with `--site remote` added, and say in your report that you took it. If it names none: report its lines. |
+| `THE FETCHED SITE IS NOT THE LIST'S EITHER` / `the commit ... holds no file under dist/` / `tools/pc/site.json does not name` / `the second way is not open` | Report its lines. Draw nothing. Mend nothing. |
+| `the site's commit ... is not in this clone and could not be fetched` / `git could not read` | The same command once more (the network); if it stops again, report. |
+| `--site knows one word, remote` | Type it so: `--site remote`. |
 | `no build at dist/` / `no check has passed at this size` / `has not passed at this size` | Run `ready` with the same size and rate. |
 | `NO DRAWING BY THE CARD` | Report the lines above it whole. Try no other word. |
 | `THE CHECK DID NOT PASS WHOLE` / `a close frame was not drawn` | Report the table. Draw no film. |
@@ -286,6 +324,14 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
   and preflight's three lines on changed, missing and unknown files.
 - The tracked names: 564 of 1,522 paths are over 190 letters, the longest 266, all in `out/status`; none holds a
   letter Windows forbids, a reserved name, a twin by case or a link.
+- The fallback of section 3, on Linux with git 2.53, a new clone by its lines: 607 tracked files left out, all in
+  `out/status`; `git status` names nothing; the build is 0 differ of 102. A stand-in for the failed checkout: the
+  same lines give a clean folder without the long names. A test holds the line against the repository's folders
+  and fails when a tracked folder is added that the line does not name.
+- The second way (`--site remote`): the site's commit was made from a build that is the list's, 102 files, 10.4 MB,
+  none over 1.8 MB. By the stand-in (12 tests in all): one byte spoiled in the built site stops as before and names
+  the second way; with the word the files are fetched, taken out byte for byte, and are 0 differ of the list; a
+  commit that is nowhere, or a site that is not the list's, is a stop.
 
 UNKNOWN until you run it:
 
@@ -297,6 +343,11 @@ UNKNOWN until you run it:
 - The build by node itself (in place of `npm run build`, whose `.bin` files Node cannot start on Windows).
 - Ctrl+C on Windows: the tool stops when a child ends with the code 0xC000013A, read in Microsoft's list of codes;
   whether Node reports just that code is unread.
+
+- Which shell Claude Code types a line in on this PC (Git Bash or PowerShell: both are there with Git for
+  Windows). The lines of this file are written to be the same in both; NONE HAS RUN in either.
+- The fallback (the checkout without `out/status`) and the second way (`--site remote`) on Windows: never run there.
+  The second way starts git alone (`git cat-file`, `git ls-tree`, `git fetch`), by name, with no shell.
 
 RISKS on Windows, listed and not mended:
 

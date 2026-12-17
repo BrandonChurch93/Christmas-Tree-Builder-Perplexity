@@ -58,16 +58,32 @@ const TRIES = WIN ? ['--use-angle=d3d11', '--use-angle=gl', 'none'] : process.pl
 const sizeAsked = word('size');
 const rateAsked = word('rate');
 const home = path.resolve(word('home', path.join(os.homedir(), 'ctb-film')));
+// --home AS IT WAS READ. Two faults of the typing are known by their marks and stopped before a folder is made:
+// a double quote inside it (PowerShell: a backslash before the closing quote ate the words after it), and a drive
+// letter with no slash after it (Git Bash: an unquoted backslash was lost, D:\films became D:films).
+const homeFault = () => {
+  const given = word('home');
+  if (given && given.includes('"')) return `--home was read as ${given}: a backslash stood before the closing quote and ate the words after it. Type the folder with forward slashes (D:/folder), or in double quotes with no backslash at its end.`;
+  if (given && /^[A-Za-z]:[^\\/]/.test(given)) return `--home was read as ${given}: a backslash was lost on the way (in Git Bash an unquoted backslash is). Type the folder with forward slashes (D:/folder), or in double quotes with no backslash at its end.`;
+  return null;
+};
 const report = path.join(home, 'report');
 const S = SIZES[sizeAsked] || null;
 const W = S ? path.join(home, sizeAsked) : null;
 const MARK = `ctb-film-pass=p${process.pid}p`;
+// THE SITE BY THE SECOND WAY (decision (1052)): --site remote. The build drawn remotely lies, file for file, in one
+// commit of the branch named in tools/pc/site.json; that file names the commit by its 40 letters, never the
+// branch's moving head. The files are taken out of git as they lie there and each is held against the list of sums.
+const SITE_FILE = path.join(repo, 'tools', 'pc', 'site.json');
+const siteAsked = word('site');
+const FETCHED = 'FETCHED: THE REMOTE BUILD\'S OWN FILES';
+const BUILT_HERE = 'BUILT ON THIS PC';
 
 let logFile = null;
 const clock = () => new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 const say = (...a) => { const line = a.join(' '); console.log(line); if (logFile) fs.appendFileSync(logFile, line + '\n'); };
 class Stop extends Error {}
-const die = (text) => { throw new Stop(text); };
+const die = (text, facts = null) => { const e = new Stop(text); e.facts = facts; throw e; }; // facts: what the step's record keeps beside the stop
 const sum = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const frameFile = (n) => path.join(W, 'frames', `f${String(n).padStart(5, '0')}.png`);
 const freeGb = () => { fs.mkdirSync(home, { recursive: true }); const s = fs.statfsSync(home); return Math.floor((Number(s.bavail) * Number(s.bsize)) / 107374182.4) / 10; };
@@ -162,11 +178,15 @@ function preflight() {
     console.log('the eight busiest programs now (share of one core, name); none is ended; this list is written nowhere:');
     console.log(run('sh', ['-c', 'ps -Ao pcpu,comm | sort -rn | head -8']).out.trim());
   }
+  say(`the film's folder: ${home}${word('home') ? ` (--home, given as ${word('home')})` : ' (ctb-film in the user\'s own folder; --home <folder> names another)'}`);
   const major = Number(process.versions.node.split('.')[0]);
   say(`node: v${process.versions.node}`);
   if (major < 20) die('node must be 20 or newer');
   const git = run('git', ['--version']);
   if (git.code !== 0) die('git is not installed');
+  // The fallback of PC-RENDER.md, section 3 (git sparse-checkout set --cone) is in Git's own page from 2.35.0 on.
+  const gv = /(\d+)\.(\d+)/.exec(git.out); const gitOld = gv ? Number(gv[1]) < 2 || (Number(gv[1]) === 2 && Number(gv[2]) < 35) : false;
+  if (gitOld) say(`THIS GIT IS OLDER THAN 2.35 (${first(git.out)}): the fallback of PC-RENDER.md, section 3 (a checkout without out/status) is not open with it; the first way, core.longpaths, is`);
   const head = run('git', ['rev-parse', 'HEAD']).out.trim();
   const all = run('git', ['status', '--porcelain', '--untracked-files=no']).out.split(/\r?\n/).filter(Boolean);
   // This tool alone may be mended on the PC, for a Windows fault (PC-RENDER.md, section 2): that is said, not stopped.
@@ -175,6 +195,13 @@ function preflight() {
   if (mended.length) say('tools/pc/film.mjs IS CHANGED ON THIS PC (a mend of a Windows fault, section 2): say so in your report, with the lines changed (report/NOTES.md)');
   const crlf = run('git', ['config', '--get', 'core.autocrlf']).out.trim() || 'not set';
   say(`${first(git.out)}; repo head: ${head}; tracked files changed: ${changed.length}; core.autocrlf: ${crlf}; core.longpaths: ${run('git', ['config', '--get', 'core.longpaths']).out.trim() || 'not set'}`);
+  // A SPARSE CHECKOUT (the fallback of PC-RENDER.md, section 3, where the long names cannot be written): said in one
+  // line, never a stop. This tool opens no file of out/status; the build's list and the recorder's sum judge the rest.
+  if (run('git', ['config', '--get', 'core.sparseCheckout']).out.trim() === 'true') {
+    const left = run('git', ['ls-files', '-t']).out.split(/\r?\n/).filter((l) => l.startsWith('S ')).map((l) => l.slice(2).replace(/^"/, ''));
+    const other = left.filter((f) => !f.startsWith('out/status/'));
+    say(`the checkout is sparse: ${left.length} tracked files are left out of the folder, ${left.length - other.length} of them in out/status, which no step needs${other.length ? `; ${other.length} LIE ELSEWHERE (the first: ${other[0]}): say so in your report` : ''}`);
+  }
   // Windows allows 260 letters for a whole path and Git for Windows keeps longer ones off by default
   // (core.longpaths): the status pictures in out/ have longer names, and a clone without that word leaves them out.
   const gone = changed.filter((l) => /^.D /.test(l) || /^D. /.test(l));
@@ -232,6 +259,77 @@ function distSums(dir, short) {
 const shortHead = () => run('git', ['rev-parse', '--short', 'HEAD']).out.trim();
 const fullHead = () => run('git', ['rev-parse', 'HEAD']).out.trim();
 
+// A commit made beside the clone (the report's, the site's) adds files of a folder that is not the checkout. In a
+// sparse checkout git refuses to add a path outside its folders (MEASURED on Linux, git 2.53), so for that one
+// command the sparse setting is put aside; the index is the commit's own and the checkout is not touched.
+const PLAIN = ['-c', 'core.sparseCheckout=false', '-c', 'core.sparseCheckoutCone=false', '-c', 'index.sparse=false'];
+/** tools/pc/site.json: the branch, the commit by its 40 letters, and the short hash that build carries in its pages. */
+function readSite() {
+  if (!fs.existsSync(SITE_FILE)) die('no fetched site is named at this commit (tools/pc/site.json is not there): the second way is not open. Report.');
+  let site = null;
+  try { site = JSON.parse(fs.readFileSync(SITE_FILE, 'utf8')); } catch { /* judged below */ }
+  if (!site || !/^[0-9a-f]{40}$/.test(site.commit || '') || !/^[\w./-]+$/.test(site.branch || '') || !/^[0-9a-f]{4,40}$/.test(site.built || '')) die('tools/pc/site.json does not name a branch, a commit of 40 letters and the build\'s short hash. Report; mend nothing.');
+  return site;
+}
+/** The second way: the remote build's files out of git into dist/, byte for byte (git cat-file converts nothing). */
+function fetchSite() {
+  const site = readSite();
+  const has = () => run('git', ['cat-file', '-e', `${site.commit}^{commit}`]).code === 0;
+  if (!has()) {
+    say(`git fetch origin ${site.branch}`);
+    const f = run('git', ['fetch', 'origin', site.branch]);
+    if (f.code !== 0 || !has()) die(`the site's commit ${site.commit} is not in this clone and could not be fetched (git fetch origin ${site.branch}): ${first(f.out).slice(0, 200)}. The same command once more (the network); if it stops again, report.`);
+  }
+  const names = run('git', ['ls-tree', '-r', '-z', '--name-only', site.commit, '--', 'dist']).out.split('\0').filter((n) => n.startsWith('dist/'));
+  if (!names.length) die(`the commit ${site.commit} holds no file under dist/. Report.`);
+  const dist = path.join(repo, 'dist');
+  fs.rmSync(dist, { recursive: true, force: true });
+  let bytes = 0;
+  for (const name of names) {
+    const blob = run('git', ['cat-file', 'blob', `${site.commit}:${name}`], { raw: true });
+    if (blob.code !== 0) { fs.rmSync(dist, { recursive: true, force: true }); die(`git could not read ${name} of the commit ${site.commit}. The same command once more (the network); if it stops again, report.`); }
+    const to = path.join(repo, ...name.split('/'));
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, blob.out);
+    bytes += blob.out.length;
+  }
+  say(`the site by the second way: ${names.length} files, ${(bytes / 1048576).toFixed(1)} MB, taken out of the commit ${site.commit} (branch ${site.branch}) into ${dist}; nothing is built here`);
+  return site;
+}
+
+/**
+ * THE REMOTE TEAM'S STEP, never the PC's: node tools/pc/film.mjs site [--push] [--built <short hash>].
+ * The built site in dist/ must be the list's, file for file. It is committed beside the clone, by an index of its
+ * own (no branch is made or checked out here), on top of the branch's last commit, and tools/pc/site.json is
+ * written to name that commit. With --push the commit goes to the branch; without, the line to push it is printed.
+ */
+function makeSite() {
+  const branch = word('branch', 'agent/film-pc-site');
+  const built = word('built', shortHead());
+  const listFile = path.join(repo, 'tools', 'pc', 'dist-sums.json');
+  if (!fs.existsSync(path.join(repo, 'dist', 'index.html')) || !fs.existsSync(listFile)) die('the step site needs dist/ built here and tools/pc/dist-sums.json');
+  const list = JSON.parse(fs.readFileSync(listFile, 'utf8'));
+  const mine = distSums(path.join(repo, 'dist'), built);
+  const differ = [...new Set([...Object.keys(list.files), ...Object.keys(mine)])].filter((n) => list.files[n] !== mine[n]);
+  if (differ.length) die(`dist/ is not the list's (${differ.length} names differ, the first: ${differ.slice(0, 5).join(', ')}; the short hash taken out was ${built}): no commit is made`);
+  const work = path.join(home, 'site');
+  fs.rmSync(work, { recursive: true, force: true });
+  fs.cpSync(path.join(repo, 'dist'), path.join(work, 'dist'), { recursive: true });
+  const head = fullHead();
+  fs.writeFileSync(path.join(work, 'SITE.json'), JSON.stringify({ said: 'the built site (the review build) as the remote team built it, for tools/pc/film.mjs --site remote; held against tools/pc/dist-sums.json file by file', builtAt: head, built, files: Object.keys(mine).length, list: list.commit }, null, 1) + '\n');
+  const env = { GIT_INDEX_FILE: path.join(home, 'site.index'), GIT_WORK_TREE: work };
+  fs.rmSync(env.GIT_INDEX_FILE, { force: true });
+  const g = (args) => { const r = run('git', args, { env }); if (r.code !== 0) die(`git ${args[0]} failed: ${r.out.slice(0, 300)}`); return r.out.trim().split(/\r?\n/).pop(); };
+  g([...PLAIN, 'add', '-A', '--force', '.']);
+  const tree = g(['write-tree']);
+  const parent = run('git', ['fetch', 'origin', branch]).code === 0 ? run('git', ['rev-parse', 'FETCH_HEAD']).out.trim() : null;
+  const commit = g(['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', `The site as built at ${head.slice(0, 8)}: ${Object.keys(mine).length} files, for the PC's second way`, '-m', 'Co-authored-by: Perplexity <noreply@perplexity.ai>']);
+  fs.rmSync(work, { recursive: true, force: true }); fs.rmSync(env.GIT_INDEX_FILE, { force: true });
+  fs.writeFileSync(SITE_FILE, JSON.stringify({ said: 'the commit that holds the built site of tools/pc/dist-sums.json, file for file, under dist/ (node tools/pc/film.mjs ready ... --site remote)', branch, commit, built, files: Object.keys(mine).length }, null, 1) + '\n');
+  console.log(`the site's commit: ${commit}${parent ? ` (on top of ${parent.slice(0, 8)})` : ' (the first of its branch)'}; ${Object.keys(mine).length} files; tools/pc/site.json is written`);
+  if (argv.includes('--push')) { const r = run('git', ['push', 'origin', `${commit}:refs/heads/${branch}`]); if (r.code !== 0) die(`git push failed: ${r.out.slice(0, 300)}`); console.log(`pushed to the branch ${branch}`); } else console.log(`to push it: git push origin ${commit}:refs/heads/${branch}`);
+}
+
 function build() {
   say(`=== BUILD, ${clock()} ===`);
   const log = path.join(report, 'logs', 'build-commands.txt');
@@ -251,21 +349,32 @@ function build() {
   }
   say('npx playwright install chromium');
   if (run('npx', ['playwright', 'install', 'chromium'], { log }).code !== 0) die(`the browser's install failed: its whole text is in ${log}. Report.`);
-  // THE REVIEW BUILD (the only kind that has drawn the film), by node itself. "npm run build" is
-  // "node tools/fonts.mjs && node tools/build.mjs", and tools/build.mjs starts node_modules/.bin/tsc and .bin/vite
-  // as programs: on Windows those are a shell script, a .cmd and a .ps1, which Node cannot start so (its page on
-  // child_process, "Spawning .bat and .cmd files on Windows"). So the same three programs are run here with the same
-  // words, each by this node. The list of sums below judges the result as before.
-  const env = { VITE_CTB_REVIEW: '1', VITE_CTB_COMMIT: shortHead() };
-  const parts = [
-    ['the fonts', [path.join(repo, 'tools', 'fonts.mjs')]],
-    ['the type check', [path.join(repo, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '-p', 'tsconfig.json']],
-    ['the site', [path.join(repo, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'warn']],
-  ];
-  say('the review build (VITE_CTB_REVIEW=1), by node itself: tools/fonts.mjs, then tsc --noEmit, then vite build');
-  for (const [name, args] of parts) if (run(process.execPath, args, { log, env }).code !== 0) die(`the build failed at ${name}: its whole text is in ${log}. Fix nothing; report.`);
+  if (siteAsked && siteAsked !== 'remote') die(`--site knows one word, remote; it was given ${siteAsked}`);
+  const stateKey = `build${S ? '-' + sizeAsked : ''}`;
+  const before = readState()[stateKey];
+  // The names that differed when the site was built on this PC are kept through a later run by the second way.
+  const hereDiffer = before?.way === BUILT_HERE && before.differ?.length ? before.differ : before?.hereDiffer || null;
+  let short = shortHead(); let way = BUILT_HERE; let site = null;
+  if (siteAsked === 'remote') {
+    try { site = fetchSite(); } catch (e) { if (e instanceof Stop) e.facts = { way: FETCHED, hereDiffer }; throw e; }
+    short = site.built; way = FETCHED;
+  } else {
+    // THE REVIEW BUILD (the only kind that has drawn the film), by node itself. "npm run build" is
+    // "node tools/fonts.mjs && node tools/build.mjs", and tools/build.mjs starts node_modules/.bin/tsc and .bin/vite
+    // as programs: on Windows those are a shell script, a .cmd and a .ps1, which Node cannot start so (its page on
+    // child_process, "Spawning .bat and .cmd files on Windows"). So the same three programs are run here with the same
+    // words, each by this node. The list of sums below judges the result as before.
+    const env = { VITE_CTB_REVIEW: '1', VITE_CTB_COMMIT: shortHead() };
+    const parts = [
+      ['the fonts', [path.join(repo, 'tools', 'fonts.mjs')]],
+      ['the type check', [path.join(repo, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '-p', 'tsconfig.json']],
+      ['the site', [path.join(repo, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'warn']],
+    ];
+    say('the review build (VITE_CTB_REVIEW=1), by node itself: tools/fonts.mjs, then tsc --noEmit, then vite build');
+    for (const [name, args] of parts) if (run(process.execPath, args, { log, env }).code !== 0) die(`the build failed at ${name}: its whole text is in ${log}. Fix nothing; report.`);
+  }
   if (!fs.existsSync(path.join(repo, 'dist', 'index.html'))) die('the build left no dist/index.html');
-  const mine = distSums(path.join(repo, 'dist'), shortHead());
+  const mine = distSums(path.join(repo, 'dist'), short);
   const listFile = path.resolve(word('list', path.join(repo, 'tools', 'pc', 'dist-sums.json')));
   let same = null; let differ = [];
   if (fs.existsSync(listFile)) {
@@ -274,10 +383,20 @@ function build() {
     differ = names.filter((n) => list.files[n] !== mine[n]);
     same = differ.length === 0;
     say(`the built site beside the list of the build drawn remotely (${list.commit}): ${Object.keys(mine).length} files here, ${Object.keys(list.files).length} there, ${differ.length} differ`);
-    if (!same) say(`  the first that differ: ${differ.slice(0, 10).join(', ')}`);
-  } else say('no list of the remote build lies in tools/pc/dist-sums.json: the build is not compared (UNKNOWN whether it is the same)');
-  keep('build', { ok: same !== false, files: Object.keys(mine).length, same, differ: differ.slice(0, 20) });
-  if (same === false) die('THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY. Draw nothing with it. Report the lines above; the remote team decides.');
+    if (!same) {
+      say(`  the first that differ: ${differ.slice(0, 10).join(', ')}`);
+      // Every name that differs, with both sums, for the remote team (names of the site's files alone).
+      const file = path.join(report, `build-differ${site ? '-fetched' : ''}.txt`);
+      fs.writeFileSync(file, `${clock()}, head ${fullHead()}, the site ${way}: ${differ.length} of ${names.length} names differ from the list of ${list.commit}\n${differ.map((n) => `${n}\n  here  ${mine[n] || 'not there'}\n  list  ${list.files[n] || 'not there'}`).join('\n')}\n`);
+      say(`  all ${differ.length} of them, with both sums: ${file}`);
+    }
+  } else if (site) die('no list of sums lies in tools/pc/dist-sums.json, so the fetched site cannot be checked. Draw nothing with it. Report.');
+  else say('no list of the remote build lies in tools/pc/dist-sums.json: the build is not compared (UNKNOWN whether it is the same)');
+  const facts = { files: Object.keys(mine).length, same, differ: differ.slice(0, 20), way, site: site ? site.commit : null, hereDiffer };
+  if (same === false && site) die('THE FETCHED SITE IS NOT THE LIST\'S EITHER. Draw nothing with it. Report the lines above; the remote team decides.', facts);
+  if (same === false) die(`THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY. Draw nothing with it. Report the lines above; the remote team decides.${fs.existsSync(SITE_FILE) ? ' THE SECOND WAY, which does not wait for them: the same command once more with --site remote added. It takes the remote build\'s own files out of git, holds each against the same list, and draws from them. Say in your report that you took it.' : ''}`, facts);
+  keep('build', { ok: true, ...facts });
+  say(`THE SITE: ${way}${site ? ` (commit ${site.commit} of the branch ${site.branch})` : ''}${hereDiffer ? `. BUILT ON THIS PC IT DIFFERED: ${hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   say('=== BUILD PASSED ===');
 }
 
@@ -572,6 +691,8 @@ function draw() {
   guards();
   const words = fs.readFileSync(path.join(W, 'args.txt'), 'utf8').trim();
   say(`=== THE DRAW AT ${S.res}, ${rate} a second, ${clock()}; head ${run('git', ['rev-parse', 'HEAD']).out.trim()}; words: look=${LOOK}; the browser's added words: ${words} ===`);
+  const bu = st[`build-${sizeAsked}`] ?? st.build;
+  say(`the site drawn from: ${bu?.way || 'not recorded'}${bu?.site ? ` (commit ${bu.site})` : ''}`);
   status();
   awake();
   for (const parity of rate === 60 ? [0, 1] : [0]) {
@@ -624,6 +745,7 @@ function block() {
   L.push(`commit: ${headNow}; size ${S ? S.res : 'not named'}; rate ${rate} a second`);
   L.push(elsewhere.length ? `STEPS RECORDED AT ANOTHER COMMIT, which do not count: ${elsewhere.join(', ')}. Run ready again.` : 'every step below was run at this commit');
   L.push(`free disk: ${pre?.freeGb ?? '?'} GB at the start (needed ${pre?.needGb ?? '?'} GB), ${freeGb()} GB now`);
+  L.push(`the site: ${bu?.way ? `${bu.way}${bu.site ? ` (commit ${bu.site})` : ''}` : 'not known'}${bu?.hereDiffer ? `. BUILT ON THIS PC IT DIFFERED, the first names: ${bu.hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   L.push(`drawn by: ${ch?.renderer || 'not known'}`);
   L.push(`the browser's added words that drew: ${ch?.words || 'not known'}`);
   L.push(`steps: preflight ${mark(pre)} | build ${mark(bu)}${bu?.files ? ` (${bu.files} files, ${bu.same === true ? '0 differ' : bu.same === false ? 'DIFFER' : 'not compared'})` : ''} | check ${mark(ch)} | detail ${mark(de)} | look ${mark(lo)}`);
@@ -675,7 +797,7 @@ function sendReportFolder(head) {
   fs.rmSync(env.GIT_INDEX_FILE, { force: true });
   const g = (args) => run('git', args, { env });
   const stop = (what, r) => { fs.rmSync(pub, { recursive: true, force: true }); fs.rmSync(env.GIT_INDEX_FILE, { force: true }); die(`THE REPORT WAS NOT SENT (${what}): ${tilde(r.out).slice(0, 400)}`); };
-  let r = g(['add', '-A', '--force', '.']); if (r.code !== 0) stop('git add', r);
+  let r = g([...PLAIN, 'add', '-A', '--force', '.']); if (r.code !== 0) stop('git add', r);
   r = g(['write-tree']); if (r.code !== 0) stop('git write-tree', r);
   const tree = r.out.trim().split(/\r?\n/).pop();
   const before = run('git', ['fetch', 'origin', 'pc-render']).code === 0 ? run('git', ['rev-parse', 'FETCH_HEAD']).out.trim() : null;
@@ -743,6 +865,7 @@ function writeReport() {
   const st = readState();
   const notes = path.join(report, 'NOTES.md');
   const lines = ['# Christmas Tree Builder: the film on the PC, report', '', `Written ${clock()} by tools/pc/film.mjs on ${os.type()} ${os.release()}.`, '', '## Steps', ''];
+  for (const [k, v] of Object.entries(st)) if (k.startsWith('build') && v.way) lines.push(`- THE SITE (${k}): ${v.way}${v.site ? `, commit ${v.site}` : ''}${v.hereDiffer ? `. BUILT ON THIS PC IT DIFFERED, the first names: ${v.hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   for (const [k, v] of Object.entries(st)) lines.push(`- ${k}: ${v.ok ? 'passed' : 'NOT PASSED'}, ${v.at}; ${JSON.stringify(Object.fromEntries(Object.entries(v).filter(([n]) => !['ok', 'at', 'rows', 'differ'].includes(n))))}`);
   for (const [k, v] of Object.entries(st)) if (v.rows) { lines.push('', `## ${k}: the frames`, ''); for (const r of v.rows) lines.push(`- ${r.tag}: ${r.ok ? '' : 'UNDER A FLOOR OR NOT DRAWN '}${r.whole != null ? `whole ${r.whole} dB, worst square ${r.square} dB at ${r.at}` : r.why}`); }
   lines.push('', '## The agent\'s notes', '', fs.existsSync(notes) ? fs.readFileSync(notes, 'utf8') : '(none: report/NOTES.md is not written)', '');
@@ -760,6 +883,10 @@ if (stepAsked === 'sums') {
   console.log(`${Object.keys(files).length} files' sums written to ${target}`);
   process.exit(0);
 }
+if (stepAsked === 'site') {
+  try { makeSite(); } catch (e) { console.log(e instanceof Stop ? `STOPPED: ${e.message}` : e.stack); process.exit(1); }
+  process.exit(0);
+}
 if (stepAsked === 'looksums') {
   const from = word('from'); const target = word('write');
   if (!from || !target) { console.log('usage: node tools/pc/film.mjs looksums --from <folder> --write <file> [--commit <hash>]'); process.exit(1); }
@@ -772,6 +899,7 @@ if (!order.every((s) => STEPS[s])) {
   console.log('usage: node tools/pc/film.mjs ready | render | preflight | build | check | detail | look | draw | join | status | asleep | block | send | publish, with --size 1080|2160 and --rate 60|30 (PC-RENDER.md)');
   process.exit(1);
 }
+if (homeFault()) { console.log(`STOPPED: ${homeFault()}`); process.exit(1); }
 fs.mkdirSync(path.join(report, 'logs'), { recursive: true });
 process.on('SIGINT', stopped); process.on('SIGTERM', stopped);
 let code = 0;
@@ -779,7 +907,7 @@ for (const s of order) {
   logFile = path.join(report, 'logs', `${s}${S ? '-' + sizeAsked : ''}.txt`);
   try { STEPS[s](); } catch (e) {
     if (!(e instanceof Stop)) { say(`THE TOOL ITSELF FAILED in the step ${s}: ${e.stack || e}`); say('If this is a Windows path, quoting or shell fault of tools/pc/film.mjs, you may mend that alone (PC-RENDER.md, section 2).'); } else say(`STOPPED: ${e.message}`);
-    if (!['status', 'asleep', 'block'].includes(s)) keep(s, { ok: false, why: String(e.message).slice(0, 400) });
+    if (!['status', 'asleep', 'block'].includes(s)) keep(s, { ok: false, why: String(e.message).slice(0, 400), ...(e.facts || {}) });
     if (s !== 'asleep') sleepLeft();
     code = 1;
     break;

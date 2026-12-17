@@ -18,7 +18,7 @@ const PASSED = /the guards: the build, the check and the look gate passed at thi
 const MIXED = /Frames of two commits are never mixed, and this tool deletes nothing/;
 const skip = process.platform === 'win32' ? 'not run on Windows' : false;
 
-function standIn(asWindows = false) {
+function standIn(asWindows = false, withSite = false) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ctb-guards-'));
   const repo = path.join(root, 'repo'); const home = path.join(root, 'home'); const bin = path.join(root, 'bin');
   for (const d of [path.join(repo, 'tools', 'pc'), path.join(repo, 'tools', 'mac'), bin]) fs.mkdirSync(d, { recursive: true });
@@ -48,13 +48,34 @@ exit 0
   // The stand-in npm and npx: each call is written down; "npm ci" makes node_modules anew; the build fails,
   // so the step stops there, after the part under test.
   const asked = path.join(root, 'npm-asked.txt');
+  // withSite: the stand-in can build. Its fonts and type check do nothing; its vite writes a site of three files
+  // that carries the commit's short hash and a script with a hashed name, as the true build does, and one file of
+  // bytes that no text would keep (a CR, a LF, a 255). With the file site-spoiled beside it, one byte more is built.
+  const fakes = path.join(root, 'fakes'); const spoiled = path.join(root, 'site-spoiled');
+  if (withSite) {
+    fs.mkdirSync(path.join(fakes, 'typescript', 'bin'), { recursive: true }); fs.mkdirSync(path.join(fakes, 'vite', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'tools', 'fonts.mjs'), '// the stand-in fonts: nothing to fetch\n');
+    fs.writeFileSync(path.join(fakes, 'typescript', 'bin', 'tsc'), '// the stand-in type check: nothing to check\n');
+    fs.writeFileSync(path.join(fakes, 'vite', 'package.json'), '{"type": "module"}\n');
+    fs.writeFileSync(path.join(fakes, 'vite', 'bin', 'vite.js'), `import fs from 'node:fs';
+const c = process.env.VITE_CTB_COMMIT;
+fs.rmSync('dist', { recursive: true, force: true }); fs.mkdirSync('dist/assets', { recursive: true });
+fs.writeFileSync('dist/index.html', '<script src="assets/app-AbCd1234.js"></script><!-- ' + c + ' -->\\n');
+fs.writeFileSync('dist/assets/app-AbCd1234.js', 'console.log("built at ' + c + '")\\n');
+fs.writeFileSync('dist/picture.bin', Buffer.from([0, 1, 2, 255, 13, 10]));
+if (fs.existsSync(${JSON.stringify(spoiled)})) fs.appendFileSync('dist/picture.bin', 'x');
+`);
+  }
   // With the file npm-key beside it, "npm ci" ends as a program does that Ctrl+C reached.
   const key = path.join(root, 'npm-key');
-  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "npm $*" >> "${asked}"\nif [ "$1" = ci ] && [ -f "${key}" ]; then kill -INT $$; sleep 5; fi\nif [ "$1" = ci ]; then rm -rf node_modules; mkdir node_modules; exit 0; fi\nexit 1\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "npm $*" >> "${asked}"\nif [ "$1" = ci ] && [ -f "${key}" ]; then kill -INT $$; sleep 5; fi\nif [ "$1" = ci ]; then rm -rf node_modules; mkdir node_modules; if [ -d "${fakes}" ]; then cp -r "${fakes}/." node_modules/; fi; exit 0; fi\nexit 1\n`, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'npx'), `#!/bin/sh\necho "npx $*" >> "${asked}"\nexit 0\n`, { mode: 0o755 });
-  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  const who = { GIT_AUTHOR_NAME: 'stand-in', GIT_AUTHOR_EMAIL: 'stand-in@example.invalid', GIT_COMMITTER_NAME: 'stand-in', GIT_COMMITTER_EMAIL: 'stand-in@example.invalid' };
+  const env = { ...process.env, ...who, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
   const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=stand-in', '-c', 'user.email=stand-in@example.invalid', ...a], { cwd: repo, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'the stand-in');
+  // withSite: a place to push to, as GitHub is to the clone.
+  if (withSite) { const origin = path.join(root, 'origin.git'); git('init', '-q', '--bare', origin); git('remote', 'add', 'origin', origin); }
   const W = path.join(home, '1080');
   const film = (...a) => { const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'pc', 'film.mjs'), ...a, '--home', home], { cwd: repo, env, encoding: 'utf8' }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
   const render = () => film('render', '--size', '1080', '--rate', '30', '--brandon-said', 'go');
@@ -66,7 +87,7 @@ exit 0
     fs.writeFileSync(path.join(W, 'args.txt'), 'none\n');
   };
   const asks = () => (fs.existsSync(asked) ? fs.readFileSync(asked, 'utf8').split('\n').filter(Boolean) : []);
-  return { sleep, refuse, key, root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
+  return { bin, spoiled, sleep, refuse, key, root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
 test('guard a: the long draw records its head beside the frames, and stops at frames of another head or of none', { skip }, () => {
@@ -215,6 +236,67 @@ test('preflight: tracked files that are only missing get the long-path line; an 
   } finally { s.end(); }
 });
 
+test('preflight (decision (1052), A): a sparse checkout without out/status is said in one line and is no stop; an old git is said', { skip }, () => {
+  const s = standIn();
+  try {
+    // The clone whose checkout failed, then the fallback's lines as PC-RENDER.md gives them (the stand-in's folders).
+    s.git('rm', '-r', '-q', '--cached', '.');
+    fs.rmSync(path.join(s.repo, 'out'), { recursive: true });
+    assert.equal(s.git('ls-files'), '');
+    s.git('config', 'core.longpaths', 'true');
+    s.git('sparse-checkout', 'set', '--cone', 'tools');
+    s.git('reset', '-q', '--hard', 'HEAD');
+    assert.equal(s.git('status', '--porcelain', '--untracked-files=no'), '');
+    assert.ok(!fs.existsSync(path.join(s.repo, 'out'))); // the long name is not written
+    let r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.match(r.out, /the checkout is sparse: 1 tracked files are left out of the folder, 1 of them in out\/status, which no step needs\n/);
+    assert.match(r.out, /tracked files changed: 0;/);
+    assert.doesNotMatch(r.out, /git knows no file|tracked files are missing|tracked files are changed|LIE ELSEWHERE|OLDER THAN 2\.35/);
+    assert.match(r.out, /the film's folder: .*home \(--home, given as /);
+    // A sparse checkout that leaves out more than out/status: said in capitals.
+    s.git('sparse-checkout', 'set', '--cone', 'tools/pc', 'out/status');
+    r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.match(r.out, /the checkout is sparse: 1 tracked files are left out of the folder, 0 of them in out\/status, which no step needs; 1 LIE ELSEWHERE \(the first: tools\/mac\/render\.mjs\)/);
+  } finally { s.end(); }
+  // A git older than 2.35: a stand-in that names itself so and hands every other word to the true git.
+  const o = standIn();
+  try {
+    fs.writeFileSync(path.join(o.bin, 'git'), `#!/bin/sh\nif [ "$1" = --version ]; then echo "git version 2.34.1.windows.1"; exit 0; fi\nexec "${spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()}" "$@"\n`, { mode: 0o755 });
+    const r = o.film('preflight', '--size', '1080', '--rate', '30');
+    assert.match(r.out, /THIS GIT IS OLDER THAN 2\.35 \(git version 2\.34\.1\.windows\.1\): the fallback of PC-RENDER\.md, section 3/);
+  } finally { o.end(); }
+});
+
+test('--home (decision (1053), 3): a folder whose typing lost a backslash or ate the words after it is stopped before any folder is made', { skip }, () => {
+  const s = standIn();
+  try {
+    let r = s.film('preflight', '--home', 'D:\\films" --size 1080 --rate 30');
+    assert.equal(r.code, 1); assert.match(r.out, /STOPPED: --home was read as D:\\films" --size 1080 --rate 30: a backslash stood before the closing quote/);
+    r = s.film('preflight', '--size', '1080', '--rate', '30', '--home', 'D:films');
+    assert.equal(r.code, 1); assert.match(r.out, /STOPPED: --home was read as D:films: a backslash was lost on the way/);
+    assert.ok(!fs.existsSync(s.home)); assert.ok(!fs.existsSync(path.join(s.repo, 'D:films')));
+    // What Windows makes of the two ways that are right (Node's own path for Windows, on this machine).
+    assert.equal(path.win32.resolve('D:/my films/ctb'), 'D:\\my films\\ctb');
+    assert.equal(path.win32.resolve('D:\\my films\\ctb'), 'D:\\my films\\ctb');
+  } finally { s.end(); }
+});
+
+test('the sparse line of PC-RENDER.md names every tracked folder of this repository but out/status (decision (1053), 2b)', { skip }, () => {
+  const top = path.resolve(here, '..', '..');
+  const tree = (name) => { const r = spawnSync('git', ['ls-tree', '-d', '--name-only', name], { cwd: top, encoding: 'utf8' }); return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : null; };
+  const folders = tree('HEAD'); const under = tree('HEAD:out');
+  if (!folders || !under) return; // not in the repository (a copy of tools/pc alone): nothing to hold the line against
+  assert.ok(under.includes('status'));
+  const want = [...folders.filter((f) => f !== 'out'), ...under.filter((f) => f !== 'status').map((f) => `out/${f}`)].sort();
+  const text = fs.readFileSync(path.join(here, 'PC-RENDER.md'), 'utf8') + fs.readFileSync(path.join(here, 'PASTE-THIS.md'), 'utf8');
+  const lines = [...text.matchAll(/git sparse-checkout set --cone ([^\n`|]+)/g)].map((m) => m[1].trim());
+  assert.equal(lines.length, 3, 'the line stands in PC-RENDER.md for a new clone and for a folder that is there, and in PASTE-THIS.md');
+  for (const line of lines) {
+    assert.deepEqual(line.split(' ').sort(), want, 'a tracked folder the line does not name would be missing on the PC');
+    assert.doesNotMatch(line, /^\/| \/|[*'"!\\]/); // no word begins with a slash, no star, no quote: the same in Git Bash and PowerShell
+  }
+});
+
 test('the Windows branches, by a stand-in: the sleep on mains is kept, set to never, read back, and put back', { skip }, () => {
   const s = standIn(true);
   try {
@@ -247,5 +329,68 @@ test('the Windows branches, by a stand-in: npm goes through the shell as one lin
     const r = s.film('build');
     assert.deepEqual(s.asks().slice(0, 2), ['npm ci', 'npx playwright install chromium']);
     assert.doesNotMatch(r.out, /npm ci failed|THE TOOL ITSELF FAILED/);
+  } finally { s.end(); }
+});
+
+test('the site by the second way (decision (1052), B): a built site that differs stops as before and names the way; --site remote takes the list\'s own files', { skip }, () => {
+  const s = standIn(false, true);
+  try {
+    const state = () => JSON.parse(fs.readFileSync(path.join(s.home, 'report', 'state.json'), 'utf8')).build;
+    const dist = (f) => fs.readFileSync(path.join(s.repo, 'dist', f));
+    // The remote team's part: a build, its list of sums, the site's commit pushed, and the commit named in site.json.
+    let r = s.film('build');
+    assert.match(r.out, /not compared/); assert.match(r.out, /THE SITE: BUILT ON THIS PC/);
+    r = s.film('sums', '--write', path.join(s.repo, 'tools', 'pc', 'dist-sums.json'));
+    assert.match(r.out, /3 files' sums written/);
+    // In a sparse checkout (the fallback of section 3) the commit beside the clone is made all the same.
+    s.git('sparse-checkout', 'set', '--cone', 'tools');
+    assert.ok(!fs.existsSync(path.join(s.repo, 'out')));
+    r = s.film('site', '--push');
+    assert.equal(r.code, 0, r.out); assert.match(r.out, /the first of its branch/); assert.match(r.out, /pushed to the branch agent\/film-pc-site/);
+    const pin = JSON.parse(fs.readFileSync(path.join(s.repo, 'tools', 'pc', 'site.json'), 'utf8'));
+    assert.match(pin.commit, /^[0-9a-f]{40}$/);
+    assert.equal(s.git('ls-remote', 'origin', 'agent/film-pc-site').slice(0, 40), pin.commit);
+    assert.equal(s.git('branch', '--list', 'agent/*'), ''); // no branch is made in the clone
+    s.git('add', 'tools/pc/dist-sums.json', 'tools/pc/site.json'); s.git('commit', '-q', '-m', 'the list and the site named');
+    // The first way at the new head: another short hash in the pages, the same sums.
+    r = s.film('build');
+    assert.equal(r.code, 0, r.out); assert.match(r.out, /3 files here, 3 there, 0 differ/); assert.equal(state().way, 'BUILT ON THIS PC');
+    // One byte spoiled in the built site: the stop as before, the names, and the one line of the second way.
+    fs.writeFileSync(s.spoiled, '');
+    r = s.film('build');
+    assert.equal(r.code, 1);
+    assert.match(r.out, /3 files here, 3 there, 1 differ/); assert.match(r.out, /the first that differ: picture\.bin/);
+    assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY\. Draw nothing with it\./);
+    assert.match(r.out, /THE SECOND WAY.*the same command once more with --site remote added/);
+    assert.equal(state().ok, false); assert.deepEqual(state().differ, ['picture.bin']);
+    assert.match(fs.readFileSync(path.join(s.home, 'report', 'build-differ.txt'), 'utf8'), /picture\.bin\n {2}here {2}[0-9a-f]{64}\n {2}list {2}[0-9a-f]{64}/);
+    // A spoiled site is never committed as the list's.
+    r = s.film('site');
+    assert.equal(r.code, 1); assert.match(r.out, /dist\/ is not the list's \(1 names differ, the first: picture\.bin/);
+    // The second way, in a clone that does not hold the site's commit yet: it is fetched, taken out, and checked.
+    s.git('update-ref', '-d', 'refs/remotes/origin/agent/film-pc-site'); s.git('reflog', 'expire', '--expire=now', '--all'); s.git('gc', '-q', '--prune=now');
+    assert.notEqual(spawnSync('git', ['cat-file', '-e', pin.commit], { cwd: s.repo }).status, 0);
+    r = s.film('build', '--site', 'remote');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /git fetch origin agent\/film-pc-site/);
+    assert.match(r.out, /the site by the second way: 3 files/);
+    assert.match(r.out, /3 files here, 3 there, 0 differ/);
+    assert.match(r.out, /THE SITE: FETCHED: THE REMOTE BUILD'S OWN FILES \(commit [0-9a-f]{40} of the branch agent\/film-pc-site\)\. BUILT ON THIS PC IT DIFFERED: picture\.bin/);
+    assert.deepEqual([...dist('picture.bin')], [0, 1, 2, 255, 13, 10]); // byte for byte: no line ending is changed
+    assert.equal(state().ok, true); assert.equal(state().way, 'FETCHED: THE REMOTE BUILD\'S OWN FILES'); assert.equal(state().site, pin.commit);
+    assert.deepEqual(state().hereDiffer, ['picture.bin']);
+    assert.match(fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8'), /THE SITE \(build\): FETCHED: THE REMOTE BUILD'S OWN FILES, commit [0-9a-f]{40}\. BUILT ON THIS PC IT DIFFERED, the first names: picture\.bin/);
+    assert.ok(!s.asks().slice(-1)[0].startsWith('npm run')); // the second way builds nothing
+    // A site.json that names a commit which is nowhere: a stop in the tool's words, and no site is left to draw from.
+    fs.writeFileSync(path.join(s.repo, 'tools', 'pc', 'site.json'), JSON.stringify({ ...pin, commit: 'f'.repeat(40) }));
+    r = s.film('build', '--site', 'remote');
+    assert.equal(r.code, 1); assert.match(r.out, /the site's commit f{40} is not in this clone and could not be fetched/);
+    assert.equal(state().ok, false);
+    // No site.json at all: the first way's stop names no second way.
+    fs.rmSync(path.join(s.repo, 'tools', 'pc', 'site.json'));
+    r = s.film('build');
+    assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY/); assert.doesNotMatch(r.out, /THE SECOND WAY/);
+    r = s.film('build', '--site', 'remote');
+    assert.match(r.out, /the second way is not open/);
   } finally { s.end(); }
 });
