@@ -10,8 +10,8 @@
 // far rim of a hole between its size less the grain and its size more the grain, the same two edges as the near
 // rim's, kept apart by the grain's floor below; and how straight a hole is looked through, between the two
 // numbers of star.through.straight.
-// One more stands with the ribbon woven (decisions (934) and (952)), in the ribbon's text with its word alone, and
-// that word is off: a rib told between the two numbers of gifts.ribbonWoven.told.
+// One more stands with the ribbon woven (decisions (934) and (952)), in the ribbon's text, on by decision (963),
+// point 4: a rib told between the two numbers of gifts.ribbonWoven.told.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { trimSettings } from '../src/world/trim/trimSettings';

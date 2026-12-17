@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -143,8 +143,15 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * blade whose face is 12 pixels broad or more the two under lines are two fine bands of dots beside a green rib,
  * silver grey, in place of the pale line's dashes. The first view keeps its picture to the last pixel; a near
  * view moves. A page is asked without it by ?look=all,-stipple.
+ * The forty-sixth, by decision (969), point 3: `lampbody`, the lamp's own body as its third drawing
+ * (lookSettings.lights.lampBody): the lamps the pick finds near the lens are clear glass that is seen through, with
+ * a filament, a lit rim and a moulded socket. The lamps of the middle and the far makes are not touched, and Low
+ * draws no near glass lamp. A page is asked without it by ?look=all,-lampbody.
+ * The forty-seventh, by decision (981), point 4: `lampwash`, the glow's wash in a burning glass
+ * (lookSettings.lights.lampWash): the lamp's own light laid over the clear middle of its glass, under the edge's,
+ * by paint alone, with no triangle and no draw more. A page is asked without it by ?look=all,-lampwash.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -882,8 +889,15 @@ export const lookSettings = {
      */
     glowLast: { order: 1 },
     /**
-     * THE LAMP'S OWN BODY (the look word `lampbody`, a trial that is OFF and outside the word all: decisions (924),
-     * point 7, and (931), point 4; by approved L1). It touches only the lamps the pick finds near the lens: the
+     * The glow's wash in a burning glass (the look word lampwash, off by itself and on under the word all, its
+     * forty-seventh, by decision (981), point 4; first: decision (971), point 3):
+     * the share of the edge's own light the inside may reach, the allowance for what stands behind the glass (by
+     * the lamp's level and the weight of its colour), and the most the wash adds, all in linear light.
+     */
+    lampWash: [0.36, 0.19, 0.064] as [number, number, number],
+    /**
+     * THE LAMP'S OWN BODY (the look word `lampbody`, a trial the word all switches on, its forty-sixth: decisions
+     * (924), point 7, (931), point 4, and (969), point 3; by approved L1). It touches only the lamps the pick finds near the lens: the
      * near glass lamp and its round socket. Without the word a burning glass is a milky pill of its colour with a
      * soft white blot, the socket's slots are black bars, and a dark glass is near black. With it, paint alone:
      * THE LIT BULB is clear glass: `wall` of the colour in the wall, and a fine pale line where the glass turns
@@ -892,21 +906,47 @@ export const lookSettings = {
      * the glass), in the dome a spot of its light (`dome`: where along the glass, -1 its foot and 1 its tip, how
      * wide, how strong), and under the filament the stem's two pale legs (`stem`: their half width at the foot and
      * at the filament in half widths of the glass, the line's width, its strength).
+     * DRAWING TWO (decision (956), point 4), paint alone again. The inside of the lit glass is lit by its filament
+     * as the needles beside the lamp are, and is no darker than they: `body` is its strength and how wide it lies
+     * about the filament, in half widths of the glass. The edge is the lamp's own light in the glass and never one
+     * even line: strongest beside the filament, it fades along the glass toward the dome to the share `fall[0]`
+     * over `fall[1]` half widths; inside the line the thick glass glows in a soft band (`thick`: from where and
+     * whole, as one less the facing, its strength), which fades with it. One hot filament: the dome is a soft wide
+     * glow, less bright than the filament. Under the filament the stem is folded: a fine pale bow between the two
+     * legs (`fold`: how far from the filament in half widths, the line's width, its strength).
+     * DRAWING THREE (decision (965), points 5 and 6): THE GLASS IS SEEN THROUGH, at the lamps the pick finds near
+     * the lens only. The glass is blended over what stands behind it: its own light and the room's on it are laid
+     * over that, and `see` is how much of it the glass covers, in its middle, in its thick wall, at its edge line
+     * and at the stem; burning, the filament covers what is behind it whole. So dark shows through the middle of
+     * a lit glass, its rim burns in the lamp's colour, and the light sits in the filament and in a small spot in
+     * the dome (`wall`, `body` and `dome` are the less for it). The glass is drawn in the place `order` of the
+     * blended pass: after the wire, before the glow, which keeps its own place (glowLast). The lamps picked are
+     * drawn from the back to the front (pick.ts, farthestFirst), so a near lamp behind a near lamp shows through
+     * the glass before it. No draw, no triangle and no copy of the picture more; what is behind is not bent.
      * THE SOCKET is a moulded form: a slot darkens its green by `slot` at most, soft at its edges, and a rib's back
      * is lighter by `rib`; one soft light lies down the side turned up and to the lens, `sheen` strong, `gloss`
-     * tight, of the socket's own green made paler.
+     * tight, of the socket's own green made paler. The groove the socket's shape has under its collar is shaded
+     * (`groove`: from where and to where under the collar's lower edge in metres, the share of the green it takes
+     * away at most; never black).
      * THE UNLIT BULB is clear glass that takes the room's light (`room`: its share, and the least it reads, so a
      * bulb that is down or out is never a black disc): a grey body tinted by the set's colour (`unlit`), the pale
      * edge line, the stem's legs seen pale in it (`unlitStem`), a glint and a long soft `streak`.
      * No triangle and no texture more.
      */
     lampBody: {
-      wall: 0.18,
-      edge: [0.55, 0.92, 1.1, 0.14] as [number, number, number, number],
-      glow: [0.9, 0.55] as [number, number],
+      wall: 0.06,
+      body: [0.03, 2.6] as [number, number],
+      edge: [0.55, 0.92, 0.9, 0.14] as [number, number, number, number],
+      thick: [0.45, 0.95, 0.45] as [number, number, number],
+      fall: [0.12, 1.6] as [number, number],
+      glow: [0.9, 0.4] as [number, number],
       white: [6, 0.16] as [number, number],
-      dome: [0.72, 0.3, 1.4] as [number, number, number],
-      stem: [0.4, 0.72, 0.16, 0.45] as [number, number, number, number],
+      dome: [0.8, 0.22, 0.75] as [number, number, number],
+      fold: [0.72, 0.08, 0.6] as [number, number, number],
+      groove: [0, 0.001, 0.55] as [number, number, number],
+      see: [0.12, 0.45, 0.9, 0.7] as [number, number, number, number],
+      order: 0.5,
+      stem: [0.4, 0.72, 0.16, 0.6] as [number, number, number, number],
       slot: 0.62,
       rib: 0.2,
       sheen: 1,
@@ -2302,6 +2342,18 @@ export const lookSettings = {
      * triangle more or less, on the full make, the lighter make and the thin make alike.
      */
     roundBlade: { round: 1.5, groove: 0 },
+    /**
+     * THE BLADE'S END (the look word `bladetip`, a trial that is OFF and outside the word all: decision (965),
+     * point 9, the first step). On the word nearblade, and where its paint stands. The lighter make at rest ends
+     * its blade in a flat cut 0.68 of its breadth wide, the thin make in a flat cut of its whole breadth, and the
+     * full make in a notched cut; from close a spray reads as cut strips. On M1 and T1c a needle narrows over its
+     * last tenth to a blunt rounded tip. With the word, paint alone: over the last `long` of its length a near
+     * blade is drawn only inside a round outline, whole in breadth where the tip begins and closing to nothing
+     * at the end; `blunt` is the outline's power (2 an oval's end, more a blunter one). A blade under `broad`[0]
+     * pixels broad keeps its end, and the tip is whole from `broad`[1]: the outline grows with the blade's
+     * breadth in the picture, so no blade changes its end at one step. No triangle and no texture more.
+     */
+    bladeTip: { long: 0.1, blunt: 2.5, broad: [4, 8] as readonly [number, number] },
     /**
      * The blade's green (the look word `bladegreen`, a trial that is off by itself and on under the word all by decision (910), point 2; first: decision (893),
      * point 5, THE GREEN). On the word nearblade, and where its paint stands. MEASURED off M1

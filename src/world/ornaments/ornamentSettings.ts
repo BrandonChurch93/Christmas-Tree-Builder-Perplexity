@@ -194,6 +194,55 @@ export function ringRoundOn(): boolean {
   return ringRoundDrawing() > 0;
 }
 
+// THE AGED BRASS OF THE RING (decision (957), point 6, and (960), point 6b, of Dec 17): a trial behind the look word
+// `agedbrass`, off and outside the word all. Near, the crown's ring stood a pale straw with a dark line round its
+// inner side where M1's ring is an aged brown brass with a warm line of light and darker hollows (MEASURED on M1:
+// the ring's median (114,86,61), in linear light about 1 : 0.55 : 0.28; ours (131,120,94)). The crown's wire was
+// the tiles' brass turned toward its own grey beside O1 and, seen wide, a mirror of the room alone. With the word
+// (`agedBrass` below) it wears a brown brass taken beside M1, a share of its light is the room's soft light however
+// wide it stands, its mirror is narrower so that the window and the fire lie on it as a line, and its inner side,
+// turned into the ring, holds a dark. Without the word the glass's text and what is handed to it are the head's to
+// the byte (tests/world-aged-brass.test.ts). No shape moves; the plain cup's loop, the hook and the glass are not
+// touched. A test or a tool sets it by setAgedBrassLook; null hands the choice back to the page's search. The
+// word is read when the glass's drawing is made.
+let agedBrassAsked: boolean | null = null;
+
+/** Switches the ring's aged brass on or off by hand; null hands the choice back to the page's search. */
+export function setAgedBrassLook(on: boolean | null): void {
+  agedBrassAsked = on;
+}
+
+/** Whether an address asks the ring's aged brass: its look word holds agedbrass. */
+export function agedBrassFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('agedbrass');
+}
+
+/** True while the crown's ring is drawn in aged brass. */
+export function agedBrassOn(): boolean {
+  if (agedBrassAsked !== null) return agedBrassAsked;
+  return agedBrassFromAddress(lookSearch());
+}
+
+/**
+ * The ring's aged brass, the word agedbrass. colour: the wire's colour as a mirror, M1's ratio. rough: what the
+ * wire's mirror keeps of its roughness where the wire stands wide, for a line of light; a thin wire has no mirror
+ * part, as before. soft: the least share of the wire's light that is the room's soft light, however wide it
+ * stands (a thin wire is all soft light, as before); softKeeps: what the wire gives of that soft light. hollow:
+ * what the soft light keeps on the wire's inner side, turned into the ring.
+ * Drawing 2 (the last): the colour. The first, (0.32, 0.176, 0.09), M1's own ratio as a mirror colour, stood copper
+ * in the studio, whose soft light is warm: the ring's median (90,56,31) where M1's is (114,86,61). The colour is
+ * taken so that the ring in the studio's light, not the metal by itself, stands at M1's.
+ * Drawing 3 (the third and last, decision (967) of Dec 17): the metal's answer to light. Drawings 1 and 2 were each
+ * one flat tone. The body is the colour between, (0.45, 0.32, 0.22). sides: the share of the wire's soft light that is
+ * the room along the mirrored ray at a broad blur (`blur` halvings sharper than the broadest), as the hook's glint:
+ * a bright side toward the lamp, a dark one turned from it; dies: the turns of the wire in a pixel between which
+ * that dies out (whole at some five pixels of wire, gone at some three), so the far wire is as it was. With it the
+ * soft share falls 0.6 -> 0.3, the mirror 0.5 -> 0.45 of the wire's roughness, the inner side keeps 0.5 -> 0.35,
+ * and the soft light is given at 1 -> 1.1.
+ */
+export const agedBrass = { colour: [0.45, 0.32, 0.22] as Rgb, rough: 0.45, soft: 0.3, softKeeps: 1.1, hollow: 0.35, sides: 0.7, blur: 2, dies: [0.8, 1.2] as const } as const;
+
 /** The rounder ring (above): the steps round the ring and the sides of its wire on the nearest make; the second drawing's wire, in radii of the cap. */
 export const ringRound = { loop: [40, 8] as const, wire: 0.035 } as const;
 
@@ -1032,3 +1081,14 @@ export const ornamentSettings = {
 } as const;
 
 export type OrnamentSettings = typeof ornamentSettings;
+
+/**
+ * The crown's ring on the nearest make as the shape builds it (ballShape, the loop), in cap radii: its middle's
+ * height over the ball's top, its radius, its wire's. The aged brass reads it for the ring's inner side.
+ */
+export function crownRing(): readonly [number, number, number] {
+  const S = ornamentSettings;
+  const cure = capCureOn('caploop') ? capCures.loop : null;
+  const thick = ringRoundDrawing() === 2;
+  return [S.cap.tall + (cure ? cure.over : S.loop.over), (cure ? cure.ring : S.loop.ring) + (thick ? ringRound.wire - S.loop.wire : 0), thick ? ringRound.wire : S.loop.wire];
+}
