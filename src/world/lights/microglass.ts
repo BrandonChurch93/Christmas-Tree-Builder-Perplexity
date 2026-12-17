@@ -142,6 +142,7 @@ uniform vec3 uRoom; // the room's light on the dark glass: its share, the least 
 uniform vec4 uBody; // the inside lit by the filament: its strength, how wide about the filament; the edge along the glass: the least it keeps, over how far it fades (half widths)
 uniform vec3 uThick; // the thick glass inside the edge: from where and whole (one less the facing), its strength
 uniform vec3 uFold; // the stem's fold under the filament: how far from it, how wide the line, its strength
+uniform vec4 uSee; // how much of what stands behind it the glass covers: in its middle, in its thick wall, at its edge line, at the stem
 varying vec3 vNormal;
 varying vec3 vView;
 varying vec3 vLit;
@@ -198,7 +199,7 @@ void main() {
   vec3 deep = hue * mix(vec3(1.0), hue, uDeep);
   vec3 burning = deep * level * uLit.x
     + mix(hue, pale, 0.3) * level * uBody.x * body
-    + mix(hue, pale, 0.35) * level * (uEdge.z * line + uThick.z * thick) * fall
+    + mix(hue, pale, 0.2) * level * (uEdge.z * line + uThick.z * thick) * fall
     + mix(hue, pale, uClear * glow) * level * uLit.y * glow
     + mix(hue, pale, 0.8) * level * uLit.z * white
     + mix(hue, pale, 0.3) * level * uDome.z * dome
@@ -209,7 +210,12 @@ void main() {
   float streak = pow(max(0.0, dot(n, normalize(v + normalize(vec3(-0.6, 0.25, 0.5))))), 12.0);
   float keep = mix(1.0, uOff.w, burn);
   vec3 dark = mix(hue, vec3(0.55), uClear) * room * (uOff.x + uEdge.w * line) + room * (uOff.z * glint + uDome.w * streak) * keep + room * uOff.y * legs;
-  gl_FragColor = vec4(dark * (1.0 - 0.7 * burn) + burning, 1.0);
+  // Drawing three: the glass is seen through. Its own light and the room's on it are laid over what stands
+  // behind, of which the glass covers little in its middle, more in its thick wall, most at its edge line and at
+  // the stem; burning, the filament covers what is behind it whole.
+  float cover = max(max(uSee.x, uSee.y * thick), max(uSee.z * line, uSee.w * max(legs, fold * burn)));
+  cover = max(cover, burn * clamp(4.0 * white + 0.6 * glow, 0.0, 1.0));
+  gl_FragColor = vec4(dark * (1.0 - 0.7 * burn) + burning, clamp(cover, 0.0, 1.0));
 }
 `;
 
@@ -231,6 +237,7 @@ export function microLampUniforms(set: THREE.DataTexture): Record<string, THREE.
     uBody: { value: new THREE.Vector4(B.body[0], B.body[1], B.fall[0], B.fall[1]) },
     uThick: { value: new THREE.Vector3(...B.thick) },
     uFold: { value: new THREE.Vector3(...B.fold) },
+    uSee: { value: new THREE.Vector4(...B.see) },
   };
 }
 

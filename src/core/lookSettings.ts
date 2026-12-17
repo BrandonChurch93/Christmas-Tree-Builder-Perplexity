@@ -900,6 +900,15 @@ export const lookSettings = {
      * whole, as one less the facing, its strength), which fades with it. One hot filament: the dome is a soft wide
      * glow, less bright than the filament. Under the filament the stem is folded: a fine pale bow between the two
      * legs (`fold`: how far from the filament in half widths, the line's width, its strength).
+     * DRAWING THREE (decision (965), points 5 and 6): THE GLASS IS SEEN THROUGH, at the lamps the pick finds near
+     * the lens only. The glass is blended over what stands behind it: its own light and the room's on it are laid
+     * over that, and `see` is how much of it the glass covers, in its middle, in its thick wall, at its edge line
+     * and at the stem; burning, the filament covers what is behind it whole. So dark shows through the middle of
+     * a lit glass, its rim burns in the lamp's colour, and the light sits in the filament and in a small spot in
+     * the dome (`wall`, `body` and `dome` are the less for it). The glass is drawn in the place `order` of the
+     * blended pass: after the wire, before the glow, which keeps its own place (glowLast). The lamps picked are
+     * drawn from the back to the front (pick.ts, farthestFirst), so a near lamp behind a near lamp shows through
+     * the glass before it. No draw, no triangle and no copy of the picture more; what is behind is not bent.
      * THE SOCKET is a moulded form: a slot darkens its green by `slot` at most, soft at its edges, and a rib's back
      * is lighter by `rib`; one soft light lies down the side turned up and to the lens, `sheen` strong, `gloss`
      * tight, of the socket's own green made paler. The groove the socket's shape has under its collar is shaded
@@ -911,16 +920,18 @@ export const lookSettings = {
      * No triangle and no texture more.
      */
     lampBody: {
-      wall: 0.18,
-      body: [0.2, 2.6] as [number, number],
+      wall: 0.06,
+      body: [0.03, 2.6] as [number, number],
       edge: [0.55, 0.92, 0.9, 0.14] as [number, number, number, number],
       thick: [0.45, 0.95, 0.45] as [number, number, number],
       fall: [0.12, 1.6] as [number, number],
-      glow: [0.9, 0.55] as [number, number],
+      glow: [0.9, 0.4] as [number, number],
       white: [6, 0.16] as [number, number],
-      dome: [0.8, 0.5, 0.7] as [number, number, number],
+      dome: [0.8, 0.22, 0.75] as [number, number, number],
       fold: [0.72, 0.08, 0.6] as [number, number, number],
       groove: [0, 0.001, 0.55] as [number, number, number],
+      see: [0.12, 0.45, 0.9, 0.7] as [number, number, number, number],
+      order: 0.5,
       stem: [0.4, 0.72, 0.16, 0.6] as [number, number, number, number],
       slot: 0.62,
       rib: 0.2,
