@@ -1,11 +1,12 @@
-// The rounder loop (decision (1014), point 5, way A): one trial behind the word loop=round, which is off. A loop
+// The rounder loop (decision (1014), point 5, way A), ON BY DEFAULT by decision (1034), point 4; the word loop=even
+// sets the steps evenly, as they stood. A loop
 // keeps its steps and has them set where its line turns most. Here: the word, the rule on lines whose turning is
 // known, and the bows of the gifts with the word (as many corners and triangles as without, the loops alone
 // moved). The picture itself is judged in a browser, not here.
 import { afterEach, describe, expect, it } from 'vitest';
 import { bowShape, evenTurns, placeAt } from '../src/world/trim/giftBow';
 import { baseEdge, baseProfile, packGifts } from '../src/world/trim/standin';
-import { loopRound, loopRoundFromAddress, setLoopRound, trimSettings } from '../src/world/trim/trimSettings';
+import { LOOP_ROUND_ON, loopEvenFromAddress, loopRound, loopRoundFromAddress, setBowsBroad, setLoopRound, trimSettings } from '../src/world/trim/trimSettings';
 
 type P3 = [number, number, number];
 const G = trimSettings.gifts;
@@ -26,11 +27,26 @@ function turns(P: P3[]): number[] {
   return out;
 }
 
-afterEach(() => setLoopRound(null));
+afterEach(() => {
+  setLoopRound(null);
+  setBowsBroad(null);
+});
 
 describe('the rounder loop: the word', () => {
-  it('is off where nothing says it, and only loop=round says it', () => {
+  it('is on by default where nothing says otherwise: decision (1034), point 4', () => {
+    expect(LOOP_ROUND_ON).toBe(true);
+    expect(loopRound()).toBe(true);
+    setLoopRound(false);
     expect(loopRound()).toBe(false);
+  });
+
+  it('keeps a word that sets the steps evenly, said only by loop=even', () => {
+    expect(loopEvenFromAddress('?loop=even')).toBe(true);
+    expect(loopEvenFromAddress('?scene=blockout&loop=even&look=all')).toBe(true);
+    for (const other of ['', '?loop', '?loop=', '?loop=off', '?loop=Even', '?loop=round', '?even=loop', '?look=all']) expect(loopEvenFromAddress(other)).toBe(false);
+  });
+
+  it('still knows its own word, said only by loop=round', () => {
     expect(loopRoundFromAddress('?loop=round')).toBe(true);
     expect(loopRoundFromAddress('?scene=blockout&loop=round&look=all')).toBe(true);
     for (const other of ['', '?loop', '?loop=', '?loop=on', '?loop=Round', '?round=loop', '?bow=round', '?look=all']) expect(loopRoundFromAddress(other)).toBe(false);
@@ -106,6 +122,21 @@ describe('the rounder loop: the bows of the gifts', () => {
         expect(moved).toBeGreaterThan(0);
         for (const v of on.positions) expect(Number.isFinite(v)).toBe(true);
         for (const v of on.normals) expect(Number.isFinite(v)).toBe(true);
+      });
+    }
+  });
+
+  it('leaves the bow that is not broad as it was, to the byte: its steps stay evenly set', () => {
+    setBowsBroad(false);
+    for (const level of [0, 1, 2] as const) {
+      gifts.forEach((g, i) => {
+        setLoopRound(false);
+        const off = bowShape(g, i, level, foot);
+        setLoopRound(true);
+        const on = bowShape(g, i, level, foot);
+        expect(Array.from(on.positions)).toEqual(Array.from(off.positions));
+        expect(Array.from(on.normals)).toEqual(Array.from(off.normals));
+        expect(Array.from(on.band)).toEqual(Array.from(off.band));
       });
     }
   });

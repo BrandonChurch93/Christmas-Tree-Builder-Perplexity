@@ -245,9 +245,10 @@ export function bowShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0):
       // A broad loop's lower run lies on the paper, not in it.
       return { out, y: broad ? Math.max(y, top) : y, wideHere, roll };
     };
-    // THE ROUNDER LOOP (a trial behind loop=round, off; decision (1014), point 5, way A): the same steps, set so
-    // that each takes an even share of the middle line's turning. With no word the steps stand evenly, as before.
-    const places = loopRound()
+    // THE ROUNDER LOOP (decision (1014), point 5, way A; ON by decision (1034), point 4): the same steps, set so
+    // that each takes an even share of the middle line's turning. Where loop=even is said the steps stand evenly,
+    // as before; so do the loops of the bow that is not broad, which a hand alone makes.
+    const places = loopRound() && broad
       ? evenTurns(
           (u) => {
             const here = line(u * 2 * Math.PI);

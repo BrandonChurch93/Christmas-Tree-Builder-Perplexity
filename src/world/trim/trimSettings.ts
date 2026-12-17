@@ -305,10 +305,12 @@ export function sheenLoops(): boolean {
   return !sheenOffFromAddress(search) && !sheenBroadFromAddress(search);
 }
 
-// The rounder loop (`gifts.loopRound` below, read in ./giftBow.ts): a trial by the lead's decision (1014), point 5,
-// way A, behind the word loop=round, which is OFF. A loop's steps are as many as before and are set closer where
-// its line turns most. A test or a tool sets it by hand; null hands the choice back to the address. It is read
-// when a bow's shape is made.
+// THE ROUNDER LOOP (`gifts.loopRound` below, read in ./giftBow.ts): way A of the lead's decision (1014), point 5,
+// ON BY DEFAULT by decision (1034), point 4, after its three reads. A broad loop's steps are as many as before and
+// are set closer where its line turns most. The word loop=even stays for comparisons and sets them evenly, as they
+// stood. A test or a tool sets it by hand; null hands the choice back to the address. It is read when a bow's
+// shape is made.
+export const LOOP_ROUND_ON = true;
 let loopRoundAsked: boolean | null = null;
 
 /** Turns the rounder loop on (true) or off (false) by hand; null hands the choice back to the address. */
@@ -321,9 +323,15 @@ export function loopRoundFromAddress(search: string): boolean {
   return new URLSearchParams(search).get('loop') === 'round';
 }
 
-/** True while a bow's loops are made with their steps set by the turning: the hand, else the address. Off where neither says it. */
+/** Whether an address says loop=even. */
+export function loopEvenFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('loop') === 'even';
+}
+
+/** True while a bow's loops are made with their steps set by the turning: the hand, else the address, where only loop=even turns it off. */
 export function loopRound(): boolean {
-  return loopRoundAsked ?? loopRoundFromAddress(lookSearch());
+  if (loopRoundAsked !== null) return loopRoundAsked;
+  return LOOP_ROUND_ON ? !loopEvenFromAddress(lookSearch()) : loopRoundFromAddress(lookSearch());
 }
 
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
@@ -683,12 +691,13 @@ export const trimSettings = {
      */
     sheenLoops: { lift: 2.5, share: 0.55, lit: 0.12 },
     /**
-     * The rounder loop (a trial behind loop=round, off; decision (1014), point 5, way A). A loop's steps were set
+     * The rounder loop (decision (1014), point 5, way A; ON by default by (1034), point 4). A loop's steps were set
      * evenly round it, so where its line turns hardest (its tip, its upper hump, and where its lower run meets
      * the paper) the outline ran in straight pieces. The same steps are set so that each takes an even share of
      * the line's turning. even: the share of the steps that stays evenly set, so a flat run is not left bare;
      * fine: in how many parts a step is read to find the turning. No triangle more.
-     * The first numbers, by reckoning; not yet judged by the lead's eye.
+     * The first numbers. RECKONED, the largest turn at a corner of the middle line, evenly and by the rule: 28 steps
+     * 19.9 and 11.1 degrees, 14 steps 38.8 and 22.5, 8 steps 61.9 and 40.1. Taken by the lead's eye (1034).
      */
     loopRound: { even: 0.35, fine: 8 },
     ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
