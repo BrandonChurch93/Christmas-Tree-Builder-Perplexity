@@ -276,6 +276,46 @@ export function capMetalOn(): boolean {
   return capMetalFromAddress(lookSearch());
 }
 
+// THE PITS, NEAR (decision (1021), points 3 and 4, of Dec 17): a trial behind the look word `nearpits`, off and
+// outside the word all. Where a new mirror's pits stand broad in the picture they are read beside M2 at the same
+// size: there M2's large pits are darker and greyer at the core and the pits cover more of the glass. With the word, and only
+// where a pixel spans under nearPits.to of a cell, the values of the pits' own rule are others: the colour the core
+// keeps, how wide a pit is drawn about its own middle, how deep a small pit is and the cores' shares. No pit is
+// added, moved or taken away, and from nearPits.to on (where the far fade of the pits begins) a pit is as it was.
+// A test or a tool sets it by setNearPitsLook; null hands the choice back to the page's search. Read when the
+// glass's drawing is made. Off, the glass's text and what is handed to it are the head's of before it to the byte
+// (tests/world-near-pits.test.ts).
+let nearPitsAsked: boolean | null = null;
+
+/** Switches the near pits on or off by hand; null hands the choice back to the page's search. */
+export function setNearPitsLook(on: boolean | null): void {
+  nearPitsAsked = on;
+}
+
+/** Whether an address asks for the near pits: its look word holds nearpits. */
+export function nearPitsFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('nearpits');
+}
+
+/** True while a new mirror's pits take their near values where they stand broad. */
+export function nearPitsOn(): boolean {
+  if (nearPitsAsked !== null) return nearPitsAsked;
+  return nearPitsFromAddress(lookSearch());
+}
+
+/**
+ * The near pits' values (the word nearpits). from, to: the cells one pixel spans under which a pit is wholly near
+ * and from which on it is as it was (the pits' own far fade begins at pits.far[0], so a far pit is untouched).
+ * keeps: what a pit's core keeps of the mirror's light, near (pits.keeps far): the same hue, darker, as M2's large
+ * pits read at the same size. grow: how much wider a pit is drawn about its own middle, near. pale: how deep a
+ * small pit is, near (pits.pale.least far). small, core: the cores' shares of the half width, near (pits.small.core
+ * and pits.core far). Drawing 1 (decision (1023), points 2 to 4): the core a dark grey with a third of the red brown
+ * left in it, [0.42, 0.3, 0.28] to [0.11, 0.098, 0.096]; the pit 1.15 times as wide; a small pit 0.38 deep for 0.5,
+ * so that under the darker core it reads as deep as it did; the cores' shares stand at the far values.
+ */
+export const nearPits = { from: 0.22, to: 0.3, keeps: [0.11, 0.098, 0.096] as Rgb, grow: 1.15, pale: 0.38, small: 0.6, core: 0.25 };
+
 /**
  * The cap as metal, the word capmetal; the crown's sheet alone. soft: the share of its light that is the room's soft
  * light (0.85 without the word). rough: its mirror's roughness (0.8 without). roundSoft, roundRough: the same two on

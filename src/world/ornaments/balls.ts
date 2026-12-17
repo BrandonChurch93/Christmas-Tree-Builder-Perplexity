@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, nearPits, nearPitsOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -400,7 +400,7 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn());
 }
 
 /** What the ring's aged brass hands to the glass: nothing without the word agedbrass; its colour, its shares and the ring's place with it. */
@@ -422,6 +422,16 @@ export function capMetalUniforms(): Record<string, { value: THREE.Vector4 | THRE
     uCapMetal: { value: new THREE.Vector4(capMetal.soft, capMetal.rough, capMetal.roundSoft, capMetal.roundRough) },
     uCapRound: { value: new THREE.Vector4(...capMetal.round) },
     uCapFar: { value: new THREE.Vector2(capMetal.far[0], capMetal.far[1]) },
+  };
+}
+
+/** What the near pits hand to the glass: nothing without the word nearpits; their bounds, width, depth, cores and what a core keeps with it. */
+export function nearPitsUniforms(): Record<string, { value: THREE.Vector4 | THREE.Vector3 | THREE.Vector2 }> {
+  if (!nearPitsOn()) return {};
+  return {
+    uPitNear: { value: new THREE.Vector4(nearPits.from, nearPits.to, nearPits.grow, nearPits.pale) },
+    uPitNearCore: { value: new THREE.Vector2(nearPits.small, nearPits.core) },
+    uPitNearKeeps: { value: new THREE.Vector3(...nearPits.keeps) },
   };
 }
 
@@ -836,7 +846,7 @@ void main() {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false): string => /* glsl */ `
 uniform samplerCube tRoom;
 uniform float uOwn;
 uniform mat4 uToBox;
@@ -860,7 +870,12 @@ uniform vec3 uPitPale;
 uniform vec4 uPitCore;
 uniform vec2 uPitFar;
 uniform vec3 uPitKeeps;
-uniform vec4 uOldPits;
+${nearp ? `// The pits, near (the word nearpits): the cells a pixel spans under which a pit is wholly near and from which on it
+// is as it was, how much wider it is drawn and how deep a small one is; the cores' shares; what a core keeps.
+uniform vec4 uPitNear;
+uniform vec2 uPitNearCore;
+uniform vec3 uPitNearKeeps;
+` : ''}uniform vec4 uOldPits;
 uniform float uOldPitShare;
 uniform vec3 uMottle;
 uniform vec4 uDust;
@@ -1047,8 +1062,10 @@ float pitAt(vec3 p, vec3 away, float share, float fine, float own) {
   longer = mix(longer, uPitLay.z, large);
   vec2 oval = vec2(along / pow(longer, uPitLay.w), length(d - axis * along) * pow(longer, 1.0 - uPitLay.w));
   float lobe = 2.0 * cloud(d / wide * uPitRag.y + floor(p) + own + 3.1) - 1.0;
-  float r = length(oval) / wide + uPitRag.x * lobe + uPitRag.z * (2.0 * cloud(d / wide * uPitRag.w + floor(p) + own + 19.7) - 1.0);
-  float depth = (1.0 - smoothstep(mix(uPitCore.x, uPitLaw.z, smoothstep(uPitCore.y, uPitCore.z, rel)), 1.0, r)) * mix(uPitPale.z, 1.0, large);
+${nearp ? `  // Near (the word nearpits) a pit is drawn wider about its own middle, and its depth and cores are the near ones.
+  float nearer = 1.0 - smoothstep(uPitNear.x, uPitNear.y, fine);
+  float r = length(oval) / (wide * mix(1.0, uPitNear.z, nearer)) + uPitRag.x * lobe` : `  float r = length(oval) / wide + uPitRag.x * lobe`} + uPitRag.z * (2.0 * cloud(d / wide * uPitRag.w + floor(p) + own + 19.7) - 1.0);
+${nearp ? `  float depth = (1.0 - smoothstep(mix(mix(uPitCore.x, uPitNearCore.x, nearer), mix(uPitLaw.z, uPitNearCore.y, nearer), smoothstep(uPitCore.y, uPitCore.z, rel)), 1.0, r)) * mix(mix(uPitPale.z, uPitNear.w, nearer), 1.0, large);` : `  float depth = (1.0 - smoothstep(mix(uPitCore.x, uPitLaw.z, smoothstep(uPitCore.y, uPitCore.z, rel)), 1.0, r)) * mix(uPitPale.z, 1.0, large);`}
   if (hash3(cell + 29.3) < uPitForm.z) depth *= smoothstep(0.0, uPitForm.w, abs(along / wide + 0.5 * lobe + 0.6 * (hash3(cell + 31.7) - 0.5)));
   return depth * shown * (1.0 - smoothstep(uPitLaw.w * (1.0 - uPitCore.w), uPitLaw.w, deep));
 }
@@ -1539,7 +1556,7 @@ void main() {
       // cells and their size are its own (uOldPitShare, uOldPits.w), and it reads none of a new mirror's but the cells.
       pit = pitFine * speck(bp * uPits.x, uOldPitShare * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uOldPits.w, own);
     }
-    col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), old ? uOldPits.rgb : uPitKeeps, pit);${gleam ? `
+    col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), old ? uOldPits.rgb : ${nearp ? 'mix(uPitKeeps, uPitNearKeeps, 1.0 - smoothstep(uPitNear.x, uPitNear.y, pitStep))' : 'uPitKeeps'}, pit);${gleam ? `
     // The balls' gleam: a new mirror's lacquer gives back a share of the soft light that falls on it from the lit
     // fir and the room, in its own colour, as the satin's and the glitter's do. Not the old silvering, and not the
     // ball with a picture of its own.
@@ -2078,6 +2095,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     ...hookGlintUniforms(),
     ...agedBrassUniforms(),
     ...capMetalUniforms(),
+    ...nearPitsUniforms(),
     uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
     uScratchIs: { value: new THREE.Vector4(S.cap.cup.foot - S.cap.cup.under, S.cap.cup.tall - S.cap.cup.turn, brass.cup.reach[0], brass.cup.reach[1]) },
     uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },
@@ -2099,7 +2117,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
