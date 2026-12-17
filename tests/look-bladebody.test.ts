@@ -1,5 +1,6 @@
 // THE BLADE'S BODY (decision (965), point 9, the second step; decision (998), point 5): the look word `bladebody`,
-// a trial, off, outside the word all (lookSettings.fraser.bladeBody). A near blade read as a flat strip, lit in one
+// a trial, off by itself and on under the word all, its forty-ninth, by decision (1017), point 2
+// (lookSettings.fraser.bladeBody). A near blade read as a flat strip, lit in one
 // even slope from edge to edge. On M1 a blade is a body: a thin bright line along it, off its middle, both edges
 // dark, a lit side and a shaded side. With the word, paint alone, on the word nearblade: a ridge, darker edges and
 // a shaded side in the green itself, and the lamp's gloss line on the blade's round.
@@ -36,14 +37,19 @@ function block(name: string): string[] {
 }
 
 describe('the blade\'s body: the word bladebody', () => {
-  it('is a trial word, off, outside the word all; a page asks for it by name', () => {
+  // RESTATED for the on state (decision (1017), point 2). It read: a trial word, off, outside the word all;
+  // off under ?look=all and on by ?look=all,bladebody.
+  it('is a trial word, off by itself and on under the word all, its forty-ninth; a word takes it off', () => {
     expect(LOOK_TRIALS).toContain('bladebody');
     expect(LOOK_KEPT).not.toContain('bladebody');
-    expect(LOOK_WITH_ALL).not.toContain('bladebody');
+    expect(LOOK_WITH_ALL[48]).toBe('bladebody');
+    expect(LOOK_WITH_ALL.length).toBe(49);
     expect(lookOn('bladebody')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('bladebody')).toBe(true);
+    lookFromAddress('?look=all,-bladebody');
     expect(lookOn('bladebody')).toBe(false);
-    lookFromAddress('?look=all,bladebody');
+    lookFromAddress('?look=bladebody');
     expect(lookOn('bladebody')).toBe(true);
   });
 
@@ -103,13 +109,14 @@ describe('the blade\'s body: the word bladebody', () => {
     expect(own).toContain('(float(NY_RIDGE_WIDE) / nyWide)');
   });
 
+  // RESTATED for the on state: without the word is now ?look=all,-bladebody and with it ?look=all (they read
+  // ?look=all and ?look=all,bladebody).
   it('adds no triangle: the full make, the lighter make and the thin make are the same, byte for byte', () => {
     for (const level of [0, 1, 3] as const) {
-      setLook('bladebody', false);
-      lookFromAddress('?look=all');
+      lookFromAddress('?look=all,-bladebody');
       expect(lookOn('bladebody')).toBe(false);
       const a = makeTwig(level, 0, F.modelSeed);
-      lookFromAddress('?look=all,bladebody');
+      lookFromAddress('?look=all');
       expect(lookOn('bladebody')).toBe(true);
       const b = makeTwig(level, 0, F.modelSeed);
       expect(b.triangles, `level ${level}`).toBe(a.triangles);

@@ -153,8 +153,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The forty-eighth, by decision (974), point 4: `bladetip`, the blade's end (lookSettings.fraser.bladeTip): a near
  * blade 4 pixels broad or more narrows over its last tenth to a blunt rounded tip, by paint alone, with no triangle
  * and no draw more. A page is asked without it by ?look=all,-bladetip.
+ * The forty-ninth, by decision (1017), point 2: `bladebody`, the near blade as a body
+ * (lookSettings.fraser.bladeBody): a ridge, darker edges and a shaded side in the green of a near blade 4 pixels
+ * broad or more, and a lamp's gloss line in the blade's own green, by paint alone, with no triangle and no draw
+ * more. A page is asked without it by ?look=all,-bladebody.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2369,8 +2373,9 @@ export const lookSettings = {
      */
     bladeSlim: { breadth: 0.6, broad: [3, 6] as readonly [number, number] },
     /**
-     * THE BLADE'S BODY (the look word `bladebody`, a trial that is OFF and outside the word all: decision (965),
-     * point 9, the second step, and (998), point 5). On the word nearblade, and where its paint stands. A near
+     * THE BLADE'S BODY (the look word `bladebody`, a trial that is off by itself and on under the word all, its
+     * forty-ninth, by decision (1017), point 2; first: decision (965), point 9, the second step, and (998),
+     * point 5). On the word nearblade, and where its paint stands. A near
      * blade read as a flat strip, lit in one even slope from edge to edge; on M1 a blade is a body: a thin
      * bright line along it, off its middle, both edges dark, a lit side and a shaded side. With the word, paint
      * alone. In the green itself, so in any light: a ridge along the blade on its upper side, `ridge`[1] of the
