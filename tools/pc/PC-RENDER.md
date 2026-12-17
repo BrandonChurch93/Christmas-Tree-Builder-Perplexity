@@ -25,6 +25,8 @@ graphics card and joined by ffmpeg. No sound: sound stays off until Brandon appr
 
 All of it lies under `%USERPROFILE%\ctb-film` (add `--home <folder>` to every command for another disk).
 `%USERPROFILE%` is the user's own folder, `C:\Users\<name>`; in PowerShell it is written `$env:USERPROFILE`.
+A folder given by `--home` with a space in its name stands in double quotes and ends in NO backslash
+(`--home "D:\my films"`): PowerShell hands `\"` on as a quote, and the words after it are lost.
 
 Two steps, with Brandon between them.
 
@@ -97,6 +99,7 @@ node tools/pc/film.mjs ready --size SIZE --rate RATE
 
 If Brandon gave a With Prompt text or a music file, add `--prompt "<text>"` (or `--prompt-file <file>`) and
 `--music <file>`. They are written into the report and used by no step: the picture made here is silent.
+A text that holds a double quote, a `$` or a backtick goes by `--prompt-file`: PowerShell would change it.
 
 It runs five steps and stops at the first that fails. Each can be run alone by its name in place of `ready`.
 At its end, passed or not, it prints ONE BLOCK between two marked lines (`===== CTB PC READY REPORT: BEGIN` and
