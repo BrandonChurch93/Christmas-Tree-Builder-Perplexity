@@ -5,11 +5,11 @@
 // grain. The line of light and the bosses' sides are the lean of the sheet under the room's own light, no paint
 // ((985), point 5): the word's text multiplies no light and adds none. No shape moves and no read of the room is added.
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lookAsked } from '../src/core/lookSettings';
 import { ballFragment, capMetalUniforms, capPressing } from '../src/world/ornaments/balls';
 import { ballShape } from '../src/world/ornaments/ballShape';
-import { capMetal, capMetalFromAddress, capMetalOn, ornamentSettings, setCapMetalLook } from '../src/world/ornaments/ornamentSettings';
+import { capMetal, capMetalFromAddress, capMetalOn, ornamentSettings, setCapMetalLook, setNearPitsLook } from '../src/world/ornaments/ornamentSettings';
 
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head 123672da, before a line of the cap as metal was written. */
@@ -17,7 +17,9 @@ const HEAD = ['d2e116f95e396561', 66929] as const;
 /** The glass's text as it stands, the cap as metal on without being named (decision (1000), point 4, of Dec 17). */
 const STANDING = ['1279415700583562', 68233] as const;
 
-afterEach(() => { setCapMetalLook(null); });
+// The near pits are on without being named too (the word nearpits): these sums stand before them.
+beforeEach(() => setNearPitsLook(false));
+afterEach(() => { setCapMetalLook(null); setNearPitsLook(null); });
 
 describe('the cap as metal stands behind the word capmetal', () => {
   it('is on without being named, on under the word all, off by -capmetal, and a hand sets it and hands it back', () => {

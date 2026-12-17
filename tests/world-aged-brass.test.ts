@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lookAsked } from '../src/core/lookSettings';
 import { agedBrassUniforms, ballFragment } from '../src/world/ornaments/balls';
 import { ballShape } from '../src/world/ornaments/ballShape';
-import { agedBrass, agedBrassFromAddress, agedBrassOn, capCures, ornamentSettings, ringRound, setAgedBrassLook, setRingRoundLook, setCapMetalLook } from '../src/world/ornaments/ornamentSettings';
+import { agedBrass, agedBrassFromAddress, agedBrassOn, capCures, ornamentSettings, ringRound, setAgedBrassLook, setRingRoundLook, setCapMetalLook, setNearPitsLook } from '../src/world/ornaments/ornamentSettings';
 
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head bed92f25, before a line of the aged brass was written: the standing cap's with the hook's glint. */
@@ -17,8 +17,9 @@ const LOOP = "if (!steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) {";
 
 // The cap as metal is on without being named since decision (1000), point 4, of Dec 17. This file's numbers are of
 // the glass's text without it, so it is taken off here; tests/world-cap-metal.test.ts holds the text with it.
-beforeEach(() => setCapMetalLook(false));
-afterEach(() => setCapMetalLook(null));
+// The near pits are on without being named too (the word nearpits): these heads stand before them.
+beforeEach(() => { setCapMetalLook(false); setNearPitsLook(false); });
+afterEach(() => { setCapMetalLook(null); setNearPitsLook(null); });
 afterEach(() => { setAgedBrassLook(null); setRingRoundLook(null); });
 
 describe('the ring\'s aged brass stands behind the word agedbrass', () => {

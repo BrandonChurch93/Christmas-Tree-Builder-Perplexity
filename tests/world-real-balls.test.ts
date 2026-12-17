@@ -122,21 +122,24 @@ describe('the real glass balls', () => {
     // uCapCure is the standing cap's (decision (759), point 2): the crown's dark and the grey of its wire.
     // uCapFar, uCapMetal and uCapRound are the cap as metal's, on without being named (decision (1000), point 4): 94
     // names where 91 stood.
+    // uPitNear, uPitNearCore and uPitNearKeeps are the near pits', on without being named (the word nearpits): 97
+    // names where those 94 stood.
     const text = ballFragment();
     const named = (glsl: string): string[] => [...glsl.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
     const pool = named(BULB_POOL_GLSL);
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCapCure', 'uCapFar', 'uCapMetal', 'uCapRound', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterDrift', 'uGlitterHue', 'uGlitterIs', 'uGlitterLoose', 'uGlitterOf', 'uGlitterRim',
-      'uHair', 'uHairIs', 'uHookGlint', 'uHookLine', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPitShare', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRibsEnds', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uHookGlint', 'uHookLine', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPitShare', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitNear', 'uPitNearCore', 'uPitNearKeeps', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRibsEnds', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
-    // The hook's glint is on without being named (decision (947), point 2) and hands in two of these 94 (91 before
-    // the cap as metal). Taken off by its word, what is handed in is the 92 of before it (89 before the cap as metal).
+    // The hook's glint is on without being named (decision (947), point 2) and hands in two of these 97 (94 before
+    // the near pits, 91 before the cap as metal). Taken off by its word, what is handed in is 95 (92 before the near
+    // pits, 89 before the cap as metal).
     setHookGlintLook(hookGlintFromAddress('?look=all,-hookglint'));
     const before = named(ballFragment()).filter((name) => !pool.includes(name));
     setHookGlintLook(null);
-    expect(named(text).filter((name) => !pool.includes(name)).length).toBe(94);
-    expect(before.length).toBe(92);
+    expect(named(text).filter((name) => !pool.includes(name)).length).toBe(97);
+    expect(before.length).toBe(95);
     expect(before).toEqual(named(text).filter((name) => !pool.includes(name) && name !== 'uHookGlint' && name !== 'uHookLine'));
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y as it comes for a soft cloud; own, the whole number taken back out of it, for
@@ -295,7 +298,8 @@ describe('the real glass balls', () => {
     const oldPit = old.split('\n').filter((line) => /pit = pitFine \* speck\(/.test(line));
     expect(oldPit).toEqual(['      pit = pitFine * speck(bp * uPits.x, uOldPitShare * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uOldPits.w, own);']);
     expect(oldPit[0]).not.toMatch(/uPits\.[yz]/);
-    expect(old).toContain('mix(vec3(1.0), old ? uOldPits.rgb : uPitKeeps, pit)');
+    // A new mirror's pit keeps the near pits' colour where it stands broad (the word nearpits, on without being named); the old silvering's pits keep their own.
+    expect(old).toContain('mix(vec3(1.0), old ? uOldPits.rgb : mix(uPitKeeps, uPitNearKeeps, 1.0 - smoothstep(uPitNear.x, uPitNear.y, pitStep)), pit)');
     const aged = old.slice(old.indexOf('if (old) {'));
     for (const name of ['uOldMilk.z', 'uOldCells', 'uOldShare', 'uOldSize', 'uOldGone', 'uOldChips', 'uOldDeep.z', 'uOldWall', 'uOldEdge']) expect(aged, name).toContain(name);
     // A light lacquer lies thin and a deep one thick, by the lacquer's own brightness: one rule for O2's gold and
