@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import config from '../config/showcase.json';
+import { lookOn, setLook } from '../src/core/lookSettings';
 import { roomPlan } from '../src/world/rooms/plan';
 import { buildLivingRoom } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
@@ -54,7 +56,13 @@ describe('the fire irons on the hearth', () => {
   // those of the irons' mesh; the shovel's box stood in the piece's gathered boxes, 12 triangles more.
   const TRIANGLES_OFF = 48197;
   const IRONS_TRIANGLES_OFF = 200;
-  const IRONS_TRIANGLES_ON = 2256;
+  // Restated at the trim of the make (Decision (959) points 2 and 3): it was 2,256. The foot has no underside,
+  // a rod's end buried in another piece is left open, a small knob is 10 by 5, a stem 8 sides, the foot 24 and
+  // the brush 16.
+  const IRONS_TRIANGLES_ON = 1376;
+  // The room's triangles at each level with the word on and the fir's shoots on the mantel (MEASURED by this
+  // test's own first run): 335 under the bound of 260,000 at High.
+  const [HIGH_ON, MEDIUM_ON, LOW_ON] = [259665, 93832, 43795];
   const box = plan.boxes.find((b) => b.name === 'fire tools')!;
 
   it('stands at the values named before its one drawing, its word as the lead ruled it', () => {
@@ -62,7 +70,7 @@ describe('the fire irons on the hearth', () => {
       on: WORD_ON_BY_DEFAULT,
       gleam: 0.016,
       power: 36,
-      round: { foot: 32, stem: 12, brush: 24, top: [16, 10], knob: [12, 8] },
+      round: { foot: 24, stem: 8, brush: 16, top: [16, 10], knob: [10, 5] },
       foot: [0.9, 0.008, 0.016, 0.03, 0.03],
       knob: [0.012, 0.008],
       peg: 0.003,
@@ -123,6 +131,32 @@ describe('the fire irons on the hearth', () => {
     const more = IRONS_TRIANGLES_ON - IRONS_TRIANGLES_OFF - 12;
     expect(on.triangles).toBe(TRIANGLES_OFF + more);
     expect(more).toBeLessThan(2500);
+  });
+
+  // Decision (959) point 7: before a word of the room goes on by default its counts at the three levels are
+  // read against their bounds with that word on. Counted with the fir's shoots on the mantel, as
+  // tests/room-greens.test.ts counts the room; the bound is a tenth of the level's triangles, and it is not this
+  // test's to move.
+  it('with the word on the room stands under its bound of triangles at each level, 300 and more under at High', () => {
+    const was = word.on;
+    const fir = lookOn('fraser');
+    word.on = true;
+    setLook('fraser', true);
+    try {
+      const room = buildLivingRoom(plan);
+      const counted: Record<string, number> = {};
+      for (const q of ['high', 'medium', 'low'] as const) {
+        room.setQuality(q);
+        counted[q] = room.triangles;
+        expect(room.triangles, q).toBeLessThan(config.levels[q].maxTriangles / 10);
+      }
+      room.dispose();
+      expect(counted).toEqual({ high: HIGH_ON, medium: MEDIUM_ON, low: LOW_ON });
+      expect(config.levels.high.maxTriangles / 10 - counted.high!).toBeGreaterThanOrEqual(300);
+    } finally {
+      word.on = was;
+      setLook('fraser', fir);
+    }
   });
 
   it('on by its word every corner lies inside the plan\'s own box, and the plan has not moved', () => {

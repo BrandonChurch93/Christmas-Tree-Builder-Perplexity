@@ -4172,7 +4172,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     return m;
   };
   // A straight round rod from one point of the plan to another, closed at both ends, added to a list of corners.
-  const rod = (at: number[], normal: number[], from: readonly number[], to: readonly number[], r: number, sides = 8): void => {
+  const rod = (at: number[], normal: number[], from: readonly number[], to: readonly number[], r: number, sides = 8, ends: readonly [boolean, boolean] = [true, true]): void => {
     const d = [to[0]! - from[0]!, to[1]! - from[1]!, to[2]! - from[2]!];
     const l = Math.sqrt(d[0]! * d[0]! + d[1]! * d[1]! + d[2]! * d[2]!) || 1;
     const ax = [d[0]! / l, d[1]! / l, d[2]! / l];
@@ -4198,8 +4198,9 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       const b = out(i + 1);
       put(from, a, a); put(from, b, b); put(to, b, b);
       put(from, a, a); put(to, b, b); put(to, a, a);
-      put(to, [0, 0, 0], ax); put(to, a, ax); put(to, b, ax);
-      put(from, [0, 0, 0], back); put(from, b, back); put(from, a, back);
+      // An end buried in another piece is left open where it is asked (ends: the first end, the far end).
+      if (ends[1]) { put(to, [0, 0, 0], ax); put(to, a, ax); put(to, b, ax); }
+      if (ends[0]) { put(from, [0, 0, 0], back); put(from, b, back); put(from, a, back); }
     }
   };
   // A round ball about a point of the plan, its two poles along a way, added to a list of corners as a rod is.
@@ -6684,22 +6685,26 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
           // a brush whose head flares to its foot under a ferrule.
           const [rim, shoulder, boss, bossFoot] = [fi.foot[1], fi.foot[2], fi.foot[3], fi.foot[4]];
           const wide = half * fi.foot[0];
-          lathe(iron, ironNormal, [mx, lo[1]!, mz], [[0, 0], [wide, 0], [wide, rim], [wide - (shoulder - rim) / 2, (rim + shoulder) / 2], [bossFoot, shoulder], [0.012, boss], [0.007, boss + 0.004]], fi.round.foot);
-          rod(iron, ironNormal, [mx, lo[1]! + boss, mz], [mx, hi[1]! - 2 * fi.knob[0], mz], 0.007, fi.round.stem);
+          // No face is made that no lens can see: the foot has no underside, and a rod's end buried in another
+          // piece is left open (Decision (959) point 2). The stem's top end under the ball is kept: a lens
+          // above the stand sees its rim.
+          const [buried, far] = [[false, false], [false, true]] as const;
+          lathe(iron, ironNormal, [mx, lo[1]!, mz], [[wide, 0], [wide, rim], [wide - (shoulder - rim) / 2, (rim + shoulder) / 2], [bossFoot, shoulder], [0.012, boss], [0.007, boss + 0.004]], fi.round.foot);
+          rod(iron, ironNormal, [mx, lo[1]! + boss, mz], [mx, hi[1]! - 2 * fi.knob[0], mz], 0.007, fi.round.stem, far);
           ball(iron, ironNormal, [mx, hi[1]! - fi.knob[0], mz], [0, 1, 0], fi.knob[0], fi.round.top[0], fi.round.top[1]);
-          rod(iron, ironNormal, [lo[0]! + 0.01, hi[1]! - 0.055, mz], [hi[0]! - 0.01, hi[1]! - 0.055, mz], 0.005, fi.round.stem);
+          rod(iron, ironNormal, [lo[0]! + 0.01, hi[1]! - 0.055, mz], [hi[0]! - 0.01, hi[1]! - 0.055, mz], 0.005, fi.round.stem, buried);
           for (const end of [lo[0]! + 0.01, hi[0]! - 0.01]) ball(iron, ironNormal, [end, hi[1]! - 0.055, mz], [1, 0, 0], fi.knob[1], fi.round.knob[0], fi.round.knob[1]);
           [-0.7, 0, 0.7].forEach((f, i) => {
             const x = mx + f * half * 0.8;
             const z = mz + 0.03 + (i === 1 ? 0.02 : 0);
             const head = hi[1]! - 0.66;
-            rod(iron, ironNormal, [x, hi[1]! - 0.58, z], [x, hi[1]! - 0.06, z], 0.0045, fi.round.stem);
-            rod(iron, ironNormal, [x, hi[1]! - 0.055, mz], [x, hi[1]! - 0.055, z], fi.peg, 8);
+            rod(iron, ironNormal, [x, hi[1]! - 0.58, z], [x, hi[1]! - 0.06, z], 0.0045, fi.round.stem, buried);
+            rod(iron, ironNormal, [x, hi[1]! - 0.055, mz], [x, hi[1]! - 0.055, z], fi.peg, 8, buried);
             ball(iron, ironNormal, [x, hi[1]! - 0.055, z], [0, 1, 0], fi.knob[1], fi.round.knob[0], fi.round.knob[1]);
             if (i === 0) {
               lathe(iron, ironNormal, [x, hi[1]! - 0.58 - fi.poker[0], z], [[0, 0], [0.0045, fi.poker[0]]], fi.round.stem);
               const spur = hi[1]! - 0.58;
-              rod(iron, ironNormal, [x, spur, z], [x - fi.poker[1], spur - fi.poker[2], z], fi.poker[3], 8);
+              rod(iron, ironNormal, [x, spur, z], [x - fi.poker[1], spur - fi.poker[2], z], fi.poker[3], 8, far);
             }
             if (i === 1) {
               const [lip, neck, high, up, thick] = fi.pan;

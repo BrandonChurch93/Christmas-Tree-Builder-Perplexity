@@ -2379,7 +2379,9 @@ export const roomSettings = {
      * so the rod's own 0.10 ran as an orange stripe down each stem, and the gleam is eased until the irons'
      * brightest hundredth at the low frame stands no higher than the paint's did (Decision (954) point 5). Low
      * keeps the paint's. round: how many sides the foot, a stem and the
-     * brush have, and how many round and how many rows the top's ball and a small knob. foot: the foot's
+     * brush have, and how many round and how many rows the top's ball and a small knob; no more than their
+     * width on the screen needs, so that the room stays under its bound of triangles at High with the fir's
+     * shoots on the mantel (Decision (959) points 2 and 3: they were 32, 12, 24 and 12 by 8). foot: the foot's
      * radius as a share of half the box, the height of its rim, of its shoulder and of its boss, and the
      * boss's radius at its foot, metres. knob: the radius of the ball on the stand's top and of the small
      * ones, at each end of the bar and on each iron's head. peg: the radius of the peg an iron hangs on. pan:
@@ -2391,7 +2393,7 @@ export const roomSettings = {
       on: false as boolean,
       gleam: 0.016,
       power: 36,
-      round: { foot: 32, stem: 12, brush: 24, top: [16, 10] as [number, number], knob: [12, 8] as [number, number] },
+      round: { foot: 24, stem: 8, brush: 16, top: [16, 10] as [number, number], knob: [10, 5] as [number, number] },
       foot: [0.9, 0.008, 0.016, 0.03, 0.03] as [number, number, number, number, number],
       knob: [0.012, 0.008] as [number, number],
       peg: 0.003,
