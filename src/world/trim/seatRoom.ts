@@ -10,6 +10,44 @@ import { trimSettings } from './trimSettings';
 
 const TAU = Math.PI * 2;
 
+/**
+ * EVERY FIELD THIS FILE READS OF WHAT IS NOT ITS OWN (decision (1066), point 3). The rooms' plan and the scene are
+ * read here and never changed. tests/trim-seat-room.test.ts fails by the field's name when one is missing or
+ * renamed, so a change in the rooms' plan is heard before the cloth is drawn through an armchair.
+ */
+export const SEAT_ROOM_READS = {
+  /** Of src/world/rooms/plan.ts itself: the plans by the room's name; a place about the trunk in a plan's measure. */
+  file: ['ROOM_PLANS', 'inPlan'],
+  /** Of a room's plan: the things it holds. */
+  plan: ['boxes'],
+  /** Of every thing of a plan: its name, its width, height and depth, its centre. */
+  box: ['name', 'size', 'at'],
+  /** Of a thing that lies flat (a rug), true there; a thing that stands bears none. */
+  lying: ['flat'],
+  /** A thing's name that is nothing on the floor. */
+  names: ['snowfall'],
+  /** Of the room's group in the scene, in its userData: 'room' at the first, the room's name at the second. */
+  scene: ['part', 'room'],
+} as const;
+
+const three = (v: unknown): boolean =>
+  Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
+
+/** The fields of SEAT_ROOM_READS a plan lacks, each by its name and the thing it is missing on; none for a whole plan. */
+export function readsMissing(plan: unknown): string[] {
+  const boxes = (plan as { boxes?: unknown } | null)?.boxes;
+  if (!Array.isArray(boxes)) return ['boxes'];
+  const missing: string[] = [];
+  boxes.forEach((box: Record<string, unknown> | null, i) => {
+    const called = typeof box?.name === 'string' ? box.name : `thing ${i}`;
+    if (typeof box?.name !== 'string') missing.push(`name (${called})`);
+    if (!three(box?.size)) missing.push(`size (${called})`);
+    if (!three(box?.at)) missing.push(`at (${called})`);
+    if (box?.flat !== undefined && typeof box.flat !== 'boolean') missing.push(`flat (${called})`);
+  });
+  return missing;
+}
+
 /** A room's free floor: for each of `reach.length` even bearings from 0 (the world's +z), how far the cloth may go. */
 export interface FreeFloor {
   readonly room: string;
@@ -63,10 +101,11 @@ function freeOf(plan: RoomPlan): Float64Array {
 
 const made = new Map<string, FreeFloor>();
 
-/** The free floor of a room by its name; null for a name that is no room (the cloth is then drawn as asked). */
+/** The free floor of a room by its name; null for a name that is no room or a plan not whole (the cloth is then drawn as asked). */
 export function freeFloor(room: string): FreeFloor | null {
   const plan = ROOM_PLANS[room];
-  if (!plan) return null;
+  // A plan that lacks a field read here bounds nothing: the cloth is drawn as asked, and the test tells the field.
+  if (!plan || readsMissing(plan).length > 0) return null;
   let free = made.get(room);
   if (!free) {
     free = { room, reach: freeOf(plan) };
