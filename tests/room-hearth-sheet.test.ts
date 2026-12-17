@@ -49,7 +49,7 @@ describe('the hearth stone\'s sheet', () => {
     // stand here as they were ruled.
     const { top, ...sheet } = roomSettings.living.stone.flagSheet;
     expect(sheet).toEqual({ on: WORD_ON_BY_DEFAULT, files: 1024, across: 2, near: 0.25, tone: 1, nearTone: 1, relief: 1, nearRelief: 1 });
-    expect(Object.keys(top).sort()).toEqual(['marks', 'on', 'tone']);
+    expect(Object.keys(top).sort()).toEqual(['on', 'tone']);
   });
 
   it('is one file of at most 400,000 bytes', () => {

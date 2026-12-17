@@ -905,9 +905,9 @@ void main() {
       vec3 grainX = textureGrad(uFlagForm, fineAt.zy, fineX.zy, fineY.zy).rgb, grainY = textureGrad(uFlagForm, fineAt.xz, fineX.xz, fineY.xz).rgb, grainZ = textureGrad(uFlagForm, fineAt.xy, fineX.xy, fineY.xy).rgb;
       float wide = 2.0 * (formX.b * share.x + formY.b * share.y + formZ.b * share.z);
       float grain = 2.0 * (grainX.b * share.x + grainY.b * share.y + grainZ.b * share.z);
-      // On the flags' upward faces the broad read takes a share of its own (FLAG_TOP.x; 1 with the top's word
+      // On the flags' upward faces the broad read takes a share of its own (FLAG_TOP; 1 with the top's word
       // off), so the top is not smudged in patches wider than a flag.
-      albedo = vTint * mix(1.0, wide, FLAG_LOOK.x * (flag && n.y > 0.5 ? FLAG_TOP.x : 1.0)) * mix(1.0, grain, FLAG_LOOK.y);
+      albedo = vTint * mix(1.0, wide, FLAG_LOOK.x * (flag && n.y > 0.5 ? FLAG_TOP : 1.0)) * mix(1.0, grain, FLAG_LOOK.y);
       vec2 turnX = ((formX.xy * 2.0 - 1.0) * FLAG_LOOK.z + (grainX.xy * 2.0 - 1.0) * FLAG_LOOK.w) * share.x;
       vec2 turnY = ((formY.xy * 2.0 - 1.0) * FLAG_LOOK.z + (grainY.xy * 2.0 - 1.0) * FLAG_LOOK.w) * share.y;
       vec2 turnZ = ((formZ.xy * 2.0 - 1.0) * FLAG_LOOK.z + (grainZ.xy * 2.0 - 1.0) * FLAG_LOOK.w) * share.z;
@@ -926,15 +926,7 @@ void main() {
       albedo *= (1.0 - uKerbGrain.x * (1.0 - smoothstep(0.3, 0.6, fbm(uv * uKerbGrain.y + 3.7))))
         * mix(1.0, 1.0 + uKerbGrain.z * (2.0 * vnoise(uv * uKerbGrain.w) - 1.0), sand);
     }
-    // The share of the cells that hold a cleft mark. With the top's word on (roomSettings stone.flagSheet.top) the
-    // marks are drawn under the sheet too, by a share of their own there (FLAG_TOP.y).
-#if FLAG_TOP_ON
-    float markShare = bySheet ? FLAG_TOP.y : uCleft.z;
-    if (flag && n.y > 0.5) {
-#else
-    float markShare = uCleft.z;
     if (flag && n.y > 0.5 && !bySheet) {
-#endif
       // The marks of cleft stone, as the approved lit picture shows them at one pixel: places where a flake has
       // come off the top, each a flat dark patch with a hard outline, about twice as long as wide, most of them
       // small and a few long, the long ones wider and darker, each flag's turned about that flag's own way, some
@@ -950,7 +942,7 @@ void main() {
       float own = (h21(vec2(floor(vTint.g * 4000.0 + 0.5), 3.1)) - 0.5) * 2.0 * uCleftWay.x;
       float dark = 0.0;
       // With the share at nothing no mark stands and none is looked for.
-      if (markShare > 0.0) for (int i = -1; i <= 1; i++) {
+      if (uCleft.z > 0.0) for (int i = -1; i <= 1; i++) {
         for (int k = -2; k <= 1; k++) {
           vec2 c = cellAt + vec2(float(i), float(k));
           float h = h21(c + 2.3);
@@ -974,7 +966,7 @@ void main() {
           // a mark narrower than that fades and does not flicker.
           float pixel = abs(dot(pixelX, across)) + abs(dot(pixelY, across));
           float soft = max(0.5 * pixel, 0.0005);
-          float here = step(h21(c + 7.3), markShare) * step(abs(along), 1.0) * min(1.0, 2.0 * halfWide / max(pixel, 0.0001));
+          float here = step(h21(c + 7.3), uCleft.z) * step(abs(along), 1.0) * min(1.0, 2.0 * halfWide / max(pixel, 0.0001));
           dark = max(dark, here * (1.0 - mix(uCleftLook.z, uCleftLook.w, big)) * smoothstep(-halfWide - soft, -halfWide + soft, off) * (1.0 - smoothstep(halfWide - soft, halfWide + soft, off)));
         }
       }
@@ -3857,10 +3849,9 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const flagMaps = material('flag', set.stone.flagSheet.on ? set.stone.flagSheet.files : 0, ['form']);
   const flagWord = (drawn: boolean): string => (drawn && set.stone.flagSheet.on ? '1' : '0');
   const flagSheet = `vec2(${set.stone.flagSheet.across.toFixed(4)}, ${set.stone.flagSheet.near.toFixed(4)})`;
-  // The top under the sheet, behind a word of its own: the broad read's share on the flags' upward faces and the
-  // share of the cells that hold a cleft mark there. With the word off the share is 1 and no mark is added.
-  const flagTopOn = set.stone.flagSheet.on && set.stone.flagSheet.top.on;
-  const flagTop = flagTopOn ? `vec2(${set.stone.flagSheet.top.tone.toFixed(4)}, ${set.stone.flagSheet.top.marks.toFixed(4)})` : 'vec2(1.0000, 0.0000)';
+  // The top under the sheet, behind a word of its own: the broad read's share on the flags' upward faces. With
+  // the word off the share is 1.
+  const flagTop = set.stone.flagSheet.on && set.stone.flagSheet.top.on ? set.stone.flagSheet.top.tone.toFixed(4) : '1.0000';
   const flagLook = `vec4(${set.stone.flagSheet.tone.toFixed(4)}, ${set.stone.flagSheet.nearTone.toFixed(4)}, ${set.stone.flagSheet.relief.toFixed(4)}, ${set.stone.flagSheet.nearRelief.toFixed(4)})`;
   if (typeof document !== 'undefined') {
     mapsWait = Promise.resolve().then(() => {
@@ -4242,7 +4233,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, DRAPE_THREAD_NEAR: threadWord(true), DRAPE_THREAD: drapeThread, DRAPE_SLUB: set.curtain.threadNear.slub.toFixed(4), DRAPE_WANDER: drapeWander, DRAPE_TONE: set.curtain.threadNear.tone.toFixed(4), DRAPE_DOWN: set.curtain.threadNear.down.toFixed(4), DRAPE_HEM_ON: hemWord(true), FLAG_SHEET_ON: flagWord(true), FLAG_SHEET: flagSheet, FLAG_LOOK: flagLook, FLAG_TOP_ON: flagTopOn ? '1' : '0', FLAG_TOP: flagTop, DRAPE_HEM: drapeHem, DRAPE_STITCH: drapeStitch, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, DRAPE_THREAD_NEAR: threadWord(true), DRAPE_THREAD: drapeThread, DRAPE_SLUB: set.curtain.threadNear.slub.toFixed(4), DRAPE_WANDER: drapeWander, DRAPE_TONE: set.curtain.threadNear.tone.toFixed(4), DRAPE_DOWN: set.curtain.threadNear.down.toFixed(4), DRAPE_HEM_ON: hemWord(true), FLAG_SHEET_ON: flagWord(true), FLAG_SHEET: flagSheet, FLAG_LOOK: flagLook, FLAG_TOP: flagTop, DRAPE_HEM: drapeHem, DRAPE_STITCH: drapeStitch, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
