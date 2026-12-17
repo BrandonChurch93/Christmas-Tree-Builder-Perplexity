@@ -100,6 +100,7 @@ prints it again.
    that no tracked file is changed, the recorder's sum, ffmpeg, and the free disk against the table above.
 2. `build`: `npm ci`, the browser, the review build, then the built site's files against `tools/pc/dist-sums.json`,
    the list of the build drawn remotely. A file that differs: STOP. Draw nothing with another build.
+   `npm ci` runs again whenever `package-lock.json` is not the one `node_modules` was made from (its sum is kept in `node_modules`).
 3. `check`: 14 trial frames of the film at SIZE, final tier. It tries the browser's added words `--use-angle=d3d11`,
    `--use-angle=gl`, then none, and keeps the first set under which the card draws. The recorder refuses every
    software drawer by itself. It prints what draws (read that line: it must name the graphics card), seconds a frame
@@ -160,6 +161,8 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 ```
 
 - Without that last word the tool draws nothing.
+- The build, the check and the look gate must have passed at the very commit that is checked out: a pass at another commit does not count, the tool STOPS and says to run `ready` again.
+- When it starts it writes the commit's full hash to `ctb-film\SIZE\frames-head.txt`; if frames lie in `ctb-film\SIZE\frames` from another commit, or with no such record, it STOPS and names both: frames of two commits are never mixed, and nothing is deleted by the tool or by you. Report.
 - It draws the even frames first, in 13 spans, and joins them at once into the film at 30 a second. At RATE 60 it
   then draws the odd frames and joins the two films at 60. At RATE 30 it ends with the first.
 - It can be stopped (Ctrl+C) and started again with the same command at any time. A frame that is saved is never
@@ -168,7 +171,7 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 - It reads the PC's sleep on mains (`powercfg`), keeps the old value in `ctb-film\sleep-before.txt`, sets sleep to
   never, and puts the old value back after the join. If you stop for good before the end, put it back yourself:
   `node tools/pc/film.mjs asleep`. Leave the screen on or off as it is; do not lock the card to another program.
-- `node tools/pc/film.mjs status --size SIZE` says how many frames are saved.
+- `node tools/pc/film.mjs status --size SIZE` says how many frames are saved, and the commit recorded for them beside the commit checked out.
 
 The hours are the check's estimate; say it to Brandon before you start if it is over 12.
 
@@ -218,11 +221,14 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
 - The look gate's picture code, with a stand-in for the card (each remote frame enlarged, with noise): 18 of 18
   frames read from `tools/pc/look/` by their sums, set side by side and measured. The block, and the refusals of
   `send` and `render` without Brandon's word (`publish` asks by the same lines; it was not run).
+- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 3 tests): the
+  draw's head record and its two stops, the stop on a pass of another commit, and `npm ci` anew on a changed lock.
 
 UNKNOWN until you run it:
 
 - Everything on Windows: paths, quoting, `powershell` and `powercfg` calls, `npm ci`, the browser's install, whether
   a build on Windows gives the same files as the list (if not: STOP; the remote team decides).
+- The guards on Windows: their test is not run there; `git rev-parse HEAD` and the file writes are plain, but unread.
 - Which of the browser's added words lets the card draw on this PC, and the seconds a frame.
 - `check`, `detail`, `look`, `draw` on any card by this tool: the recorder under it has drawn the film on a T4 card
   on Linux at 1920 by 1080; no frame of 3840 by 2160 from a card is known to the writer of this file.

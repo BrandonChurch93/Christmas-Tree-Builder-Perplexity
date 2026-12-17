@@ -1,0 +1,137 @@
+// THE GUARDS OF tools/pc/film.mjs (decision (1040), part 2, a to c), tested without a graphics card.
+//   node --test tools/pc/guards.test.mjs
+// The stand-in: a small repository of its own in the temp folder, holding a copy of film.mjs, a recorder that
+// draws nothing, and an npm that only writes down what it was asked. No browser is opened, nothing is installed,
+// and nothing outside the temp folder is touched. Not run on Windows: the long draw there changes the PC's sleep.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+// What the draw says once the guards have let it begin, and what it says when frames of another commit lie there.
+// (After the guards the stand-in's draw ends on its own: too little disk here, or a recorder that draws nothing.)
+const PASSED = /the guards: the build, the check and the look gate passed at this head/;
+const MIXED = /Frames of two commits are never mixed, and this tool deletes nothing/;
+const skip = process.platform === 'win32' ? 'not run on Windows' : false;
+
+function standIn() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ctb-guards-'));
+  const repo = path.join(root, 'repo'); const home = path.join(root, 'home'); const bin = path.join(root, 'bin');
+  for (const d of [path.join(repo, 'tools', 'pc'), path.join(repo, 'tools', 'mac'), bin]) fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(here, 'film.mjs'), path.join(repo, 'tools', 'pc', 'film.mjs'));
+  fs.writeFileSync(path.join(repo, 'tools', 'mac', 'render.mjs'), '// the stand-in recorder: it draws no frame\n');
+  fs.writeFileSync(path.join(repo, 'package-lock.json'), '{"lock": 1}\n');
+  fs.writeFileSync(path.join(repo, '.gitignore'), 'node_modules\ndist\n');
+  // The stand-in npm and npx: each call is written down; "npm ci" makes node_modules anew; the build fails,
+  // so the step stops there, after the part under test.
+  const asked = path.join(root, 'npm-asked.txt');
+  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "npm $*" >> "${asked}"\nif [ "$1" = ci ]; then rm -rf node_modules; mkdir node_modules; exit 0; fi\nexit 1\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'npx'), `#!/bin/sh\necho "npx $*" >> "${asked}"\nexit 0\n`, { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=stand-in', '-c', 'user.email=stand-in@example.invalid', ...a], { cwd: repo, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'the stand-in');
+  const W = path.join(home, '1080');
+  const film = (...a) => { const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'pc', 'film.mjs'), ...a, '--home', home], { cwd: repo, env, encoding: 'utf8' }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
+  const render = () => film('render', '--size', '1080', '--rate', '30', '--brandon-said', 'go');
+  /** ready's record as it stands after a pass at the head named (null: a record of before the guards, with no head). */
+  const passedAt = (head) => {
+    fs.mkdirSync(path.join(home, 'report'), { recursive: true }); fs.mkdirSync(W, { recursive: true });
+    const one = head ? { ok: true, head } : { ok: true };
+    fs.writeFileSync(path.join(home, 'report', 'state.json'), JSON.stringify({ 'build-1080': one, 'check-1080': one, 'look-1080': one }));
+    fs.writeFileSync(path.join(W, 'args.txt'), 'none\n');
+  };
+  const asks = () => (fs.existsSync(asked) ? fs.readFileSync(asked, 'utf8').split('\n').filter(Boolean) : []);
+  return { root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+test('guard a: the long draw records its head beside the frames, and stops at frames of another head or of none', { skip }, () => {
+  const s = standIn();
+  try {
+    const first = s.git('rev-parse', 'HEAD');
+    s.passedAt(first);
+    // No frame lies there: the head is written when the draw starts; the stand-in recorder then draws nothing.
+    let r = s.render();
+    assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), first);
+    assert.match(r.out, PASSED); assert.doesNotMatch(r.out, MIXED);
+    assert.match(s.film('status', '--size', '1080').out, new RegExp(`head recorded for the frames of this size: ${first}; HEAD here: ${first}; the same`));
+    // Frames of the same head: the draw goes on.
+    fs.writeFileSync(s.frame, 'a frame');
+    r = s.render();
+    assert.match(r.out, /1 frames lie there, begun at the same head/); assert.doesNotMatch(r.out, MIXED);
+    // Another commit, ready passed anew at it: frames of the old head lie there. It stops and names both heads.
+    s.git('commit', '-q', '--allow-empty', '-m', 'another commit');
+    const second = s.git('rev-parse', 'HEAD');
+    assert.notEqual(second, first);
+    s.passedAt(second);
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, new RegExp(`1 frames lie in .*begun at the commit ${first}\\. HEAD here is ${second}\\.`));
+    assert.match(r.out, MIXED); assert.doesNotMatch(r.out, PASSED);
+    assert.equal(fs.readFileSync(s.frame, 'utf8'), 'a frame'); // nothing is deleted
+    assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), first); // and the record is not written over
+    assert.match(s.film('status', '--size', '1080').out, new RegExp(`${first}; HEAD here: ${second}; NOT THE SAME`));
+    // Frames with no head record at all: it stops too.
+    fs.rmSync(s.headFile);
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, new RegExp(`1 frames lie in .*no record says which commit drew them.*HEAD here is ${second}`));
+    assert.match(r.out, MIXED); assert.doesNotMatch(r.out, PASSED);
+    assert.ok(fs.existsSync(s.frame)); assert.ok(!fs.existsSync(s.headFile));
+  } finally { s.end(); }
+});
+
+test('guard b: a pass of ready recorded at another head, or at none, does not count', { skip }, () => {
+  const s = standIn();
+  try {
+    const first = s.git('rev-parse', 'HEAD');
+    s.passedAt(first);
+    s.git('commit', '-q', '--allow-empty', '-m', 'another commit');
+    const second = s.git('rev-parse', 'HEAD');
+    let r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, new RegExp(`PASSED AT ANOTHER COMMIT, so it does not count\\. It passed at ${first}; HEAD here is ${second}\\. Run ready again`));
+    assert.ok(!fs.existsSync(s.headFile)); assert.doesNotMatch(r.out, PASSED);
+    // A record of before the guards (this afternoon's trial): no head in it.
+    s.passedAt(null);
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, new RegExp(`It passed at no recorded head; HEAD here is ${second}\\. Run ready again`));
+    // The check at this head, the look gate still at the old one: the look gate is named.
+    fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': { ok: true, head: second }, 'check-1080': { ok: true, head: second }, 'look-1080': { ok: true, head: first } }));
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, /THE LOOK GATE PASSED AT ANOTHER COMMIT/);
+    // All three at this head: the guards let the draw begin.
+    s.passedAt(second);
+    r = s.render();
+    assert.match(r.out, PASSED);
+    assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), second);
+    // And every step the tool itself records carries the head it ran at.
+    const kept = JSON.parse(fs.readFileSync(path.join(s.home, 'report', 'state.json'), 'utf8'));
+    assert.equal(kept['draw-1080'].head, second);
+  } finally { s.end(); }
+});
+
+test('guard c: npm ci runs again when package-lock.json is not the one node_modules was made from', { skip }, () => {
+  const s = standIn();
+  try {
+    const ci = () => s.asks().filter((l) => l === 'npm ci').length;
+    const mark = path.join(s.repo, 'node_modules', '.ctb-package-lock.sha256');
+    s.film('build');
+    assert.equal(ci(), 1); assert.ok(fs.existsSync(mark)); // no node_modules: npm ci, and the lock's sum is kept
+    let r = s.film('build');
+    assert.equal(ci(), 1); assert.match(r.out, /npm ci is not run again/); // the same lock: not again
+    fs.writeFileSync(path.join(s.repo, 'package-lock.json'), '{"lock": 2}\n');
+    r = s.film('build');
+    assert.equal(ci(), 2); assert.match(r.out, /package-lock\.json is not the one node_modules was made from/);
+    r = s.film('build');
+    assert.equal(ci(), 2);
+    fs.rmSync(mark); // a node_modules of before the guards: no record of its lock
+    r = s.film('build');
+    assert.equal(ci(), 3); assert.match(r.out, /no record says which package-lock\.json it was made from/);
+  } finally { s.end(); }
+});

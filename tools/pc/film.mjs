@@ -18,7 +18,11 @@
 // It draws by the lead's recorder, tools/mac/render.mjs, unedited (its sum is checked), one browser at a time, and
 // ends no program but its own browser: each browser it opens carries the word --ctb-film-pass=p<number>p and is
 // ended by that word alone. It edits no tracked file. All it writes lies under ~/ctb-film (or --home) and, for the
-// look's software pictures, in the repo's own ignored folder out/work/pins.
+// look's software pictures, in the repo's own ignored folder out/work/pins; one more small file in node_modules
+// keeps the sum of the package-lock.json it was made from.
+// THE GUARDS (decision (1040)): the long draw begins only when the build, the check and the look gate passed at
+// the very commit checked out, and never beside frames begun at another commit (their head is kept in
+// <home>/<size>/frames-head.txt); it deletes nothing. Their test, without a card: node --test tools/pc/guards.test.mjs
 // NOT RUN ON WINDOWS: UNKNOWN there until the PC's agent runs it. MEASURED on Linux: see PC-RENDER.md, section 10.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -84,7 +88,7 @@ const stateFile = path.join(report, 'state.json');
 const readState = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return {}; } };
 function keep(step, facts) {
   const s = readState();
-  s[`${step}${S ? '-' + sizeAsked : ''}`] = { at: clock(), ...facts };
+  s[`${step}${S ? '-' + sizeAsked : ''}`] = { at: clock(), head: fullHead(), ...facts };
   fs.mkdirSync(report, { recursive: true });
   fs.writeFileSync(stateFile, JSON.stringify(s, null, 1) + '\n');
 }
@@ -193,14 +197,25 @@ function distSums(dir, short) {
   return out;
 }
 const shortHead = () => run('git', ['rev-parse', '--short', 'HEAD']).out.trim();
+const fullHead = () => run('git', ['rev-parse', 'HEAD']).out.trim();
 
 function build() {
   say(`=== BUILD, ${clock()} ===`);
   const log = path.join(report, 'logs', 'build-commands.txt');
-  if (!fs.existsSync(path.join(repo, 'node_modules'))) {
-    say('npm ci');
+  // GUARD c (decision (1040)): node_modules counts only when it was made from this very package-lock.json.
+  // Its sum is kept inside node_modules, so it goes when node_modules goes.
+  const lockNow = sum(path.join(repo, 'package-lock.json'));
+  const lockMark = path.join(repo, 'node_modules', '.ctb-package-lock.sha256');
+  let lockThen = null;
+  try { lockThen = fs.readFileSync(lockMark, 'utf8').trim(); } catch { /* no record */ }
+  if (lockThen === lockNow) say(`node_modules was made from this package-lock.json (sum ${lockNow.slice(0, 12)}): npm ci is not run again`);
+  else {
+    if (!fs.existsSync(path.join(repo, 'node_modules'))) say('npm ci');
+    else if (!lockThen) say('node_modules is there, but no record says which package-lock.json it was made from: npm ci again');
+    else say(`package-lock.json is not the one node_modules was made from (sum ${lockThen.slice(0, 12)} then, ${lockNow.slice(0, 12)} now): npm ci again`);
     if (run('npm', ['ci'], { log }).code !== 0) die(`npm ci failed: its whole text is in ${log}. Fix nothing; report.`);
-  } else say('node_modules is there already: npm ci is not run again');
+    fs.writeFileSync(lockMark, `${lockNow}\n`);
+  }
   say('npx playwright install chromium');
   if (run('npx', ['playwright', 'install', 'chromium'], { log }).code !== 0) die(`the browser's install failed: its whole text is in ${log}. Report.`);
   say('VITE_CTB_REVIEW=1 npm run build   (the review build, the only kind that has drawn the film)');
@@ -402,8 +417,37 @@ function look() {
 }
 
 function count(parity) { let n = 0; for (let k = parity; k < FRAMES; k += 2) if (fs.existsSync(frameFile(k))) n += 1; return n; }
+/** The head the frames of this size were begun at: a small file beside the frames folder (GUARD a, decision (1040)). */
+const headFile = () => path.join(W, 'frames-head.txt');
+const framesHead = () => { try { return fs.readFileSync(headFile(), 'utf8').trim() || null; } catch { return null; } };
+const framesLying = () => { try { return fs.readdirSync(path.join(W, 'frames')).filter((f) => /^f\d{5}\.png$/.test(f)).length; } catch { return 0; } };
+
+/**
+ * THE GUARDS OF THE LONG DRAW (decision (1040), part 2, a and b). They draw nothing and delete nothing.
+ * b. the build, the check and the look gate must have passed AT THIS VERY HEAD; a pass at another head does not count.
+ * a. frames already lying in this size's folder must have been begun at this very head; else nothing is drawn.
+ */
+function guards() {
+  const head = fullHead();
+  if (!/^[0-9a-f]{40}$/.test(head)) die('git names no commit here (git rev-parse HEAD), so the frames could not be tied to one. Draw nothing; report.');
+  const st = readState();
+  for (const [step, name] of [['build', 'the build'], ['check', 'the check'], ['look', 'the look gate']]) {
+    const s = st[`${step}-${sizeAsked}`] ?? st[step];
+    if (!s?.ok) die(`${name} has not passed at this size on this machine: run ready first, with the same size`);
+    if (s.head !== head) die(`${name.toUpperCase()} PASSED AT ANOTHER COMMIT, so it does not count. It passed at ${s.head || 'no recorded head'}; HEAD here is ${head}. Run ready again with the same size and rate (node tools/pc/film.mjs ready --size ${sizeAsked} --rate ${rateAsked}), give Brandon its block, and wait for his go.`);
+  }
+  const lying = framesLying(); const then = framesHead();
+  const where = path.join(W, 'frames');
+  if (lying && !then) die(`${lying} frames lie in ${where} and no record says which commit drew them (${headFile()} is missing). HEAD here is ${head}; the frames' head is not known. Frames of two commits are never mixed, and this tool deletes nothing. Report these lines; the remote team says whether the frames are moved away.`);
+  if (lying && then !== head) die(`${lying} frames lie in ${where}, begun at the commit ${then}. HEAD here is ${head}. Frames of two commits are never mixed, and this tool deletes nothing. Report these lines; the remote team says whether the frames are moved away or the old commit is checked out again.`);
+  if (!lying) fs.writeFileSync(headFile(), `${head}\n`);
+  say(`the guards: the build, the check and the look gate passed at this head; the frames' head is recorded in ${headFile()}: ${head}${lying ? ` (${lying} frames lie there, begun at the same head)` : ''}`);
+}
+
 function status() {
   needSize();
+  const then = framesHead(); const head = fullHead();
+  say(`the head recorded for the frames of this size: ${then || 'none (no long draw has begun here)'}; HEAD here: ${head}${then ? (then === head ? '; the same' : '; NOT THE SAME: the long draw will stop') : ''}`);
   say(`frames saved at ${S.res}: even ${count(0)} of ${FRAMES / 2}, odd ${count(1)} of ${FRAMES / 2}, in ${path.join(W, 'frames')}; free disk ${freeGb()} GB`);
 }
 
@@ -476,6 +520,7 @@ function draw() {
   const st = readState();
   if (!fs.existsSync(path.join(W, 'args.txt')) || !st[`check-${sizeAsked}`]?.ok) die('no check has passed at this size on this machine: run ready first, with the same size');
   if (!st[`look-${sizeAsked}`]?.ok) die('the look gate has not passed at this size: run ready first, and judge the pictures (PC-RENDER.md, section 5)');
+  guards();
   const words = fs.readFileSync(path.join(W, 'args.txt'), 'utf8').trim();
   say(`=== THE DRAW AT ${S.res}, ${rate} a second, ${clock()}; head ${run('git', ['rev-parse', 'HEAD']).out.trim()}; words: look=${LOOK}; the browser's added words: ${words} ===`);
   status();
@@ -525,7 +570,10 @@ function block() {
   L.push('===== CTB PC READY REPORT: BEGIN (copy from this line) =====');
   L.push(`system: ${pre?.system || `${os.type()} ${os.release()} ${os.arch()}`}`);
   L.push(`node ${pre?.node || process.versions.node}; ${pre?.ffmpeg || 'ffmpeg not read'}`);
-  L.push(`commit: ${pre?.head || run('git', ['rev-parse', 'HEAD']).out.trim()}; size ${S ? S.res : 'not named'}; rate ${rate} a second`);
+  const headNow = fullHead();
+  const elsewhere = [['preflight', pre], ['build', bu], ['check', ch], ['detail', de], ['look', lo]].filter(([, x]) => x && x.head !== headNow).map(([k, x]) => `${k} (${String(x.head || 'no head').slice(0, 8)})`);
+  L.push(`commit: ${headNow}; size ${S ? S.res : 'not named'}; rate ${rate} a second`);
+  L.push(elsewhere.length ? `STEPS RECORDED AT ANOTHER COMMIT, which do not count: ${elsewhere.join(', ')}. Run ready again.` : 'every step below was run at this commit');
   L.push(`free disk: ${pre?.freeGb ?? '?'} GB at the start (needed ${pre?.needGb ?? '?'} GB), ${freeGb()} GB now`);
   L.push(`drawn by: ${ch?.renderer || 'not known'}`);
   L.push(`the browser's added words that drew: ${ch?.words || 'not known'}`);
