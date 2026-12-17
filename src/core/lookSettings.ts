@@ -1441,6 +1441,10 @@ export const lookSettings = {
      * clear and over are the room a sleeve needs: within `clear` metres of the leader's line nothing of the tuft
      * stands over the sleeve's foot (the widest sleeve's lip is 0.0235), and outside it a needle may stand `over`
      * metres past the foot, beside the sleeve.
+     * skin (decision (859)): a shoot that begins within this many metres of the trunk's line begins on the
+     * leader's skin and ends at the sleeve's foot as the leader does. MEASURED at 6, 7.5 and 9 ft: the leader's
+     * side shoots begin 0.001 to 0.002 m off the line, the tuft's nearest twigs 0.004 m, and no other twig
+     * nearer than 0.016 m; before it, one such shoot at 7.5 ft and four at 9 ft stood over the seat, in the star.
      */
     tuft: {
       leader: { every: 0.01, long: 0.05, sunk: 0.002 },
@@ -1449,6 +1453,7 @@ export const lookSettings = {
       again: 1,
       clear: 0.025,
       over: 0.008,
+      skin: 0.003,
     },
     /**
      * The needle's own make on the near levels (the look word `needle`, a trial that is off), by the numbers read

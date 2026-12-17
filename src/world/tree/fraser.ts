@@ -160,8 +160,10 @@ void main() {
 #else
   vec3 local = a.xyz + frame * (placed * vec3(wide, size, wide));
 #endif
-  // A twig that begins on the trunk's line ends where a topper's sleeve begins, and its needles with it.
-  vOverFoot = leader > 0.5 ? local.y - uTopperFoot : -1.0;
+  // A twig that begins on the trunk's line ends where a topper's sleeve begins, and its needles with it. So does
+  // a shoot that begins on the leader's skin (lookSettings.fraser.tuft.skin, decision (859)): the leader under
+  // it is cut away there, and left standing its needles came through the topper's body.
+  vOverFoot = leader > 0.5 || dot(a.xz, a.xz) < ${(lookSettings.fraser.tuft.skin * lookSettings.fraser.tuft.skin).toExponential(3)} ? local.y - uTopperFoot : -1.0;
   // A twig of the tuft ends there too where it stands within the sleeve's room, and a little over it outside.
   float tuft = float(id) >= uTuft.x ? 1.0 : 0.0;
   if (tuft > 0.5) vOverFoot = local.y - uTopperFoot - (dot(local.xz, local.xz) < uTuftRoom.x * uTuftRoom.x ? 0.0 : uTuftRoom.y);
