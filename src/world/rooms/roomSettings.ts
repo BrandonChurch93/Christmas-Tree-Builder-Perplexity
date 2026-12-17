@@ -1214,8 +1214,11 @@ export const roomSettings = {
     surfaces: {
       plaster: [0.5, 0.45, 0.38] as Rgb,
       ceiling: [0.4, 0.36, 0.315] as Rgb,
-      /** The dark wood floor: its brown, the width of a board, how shiny it is. */
-      floor: [0.062, 0.034, 0.02] as Rgb,
+      /** The dark wood floor: its brown, the width of a board, how shiny it is. The brown stood at 0.062, 0.034,
+       * 0.02 and is now less red against green at the same light (Decisions (862) point 8 and (890) point 4):
+       * read at the hero lens between the gifts and the rug the boards stood at red over green 2.37 lit and 2.49
+       * with the lamps out where the approved room has 1.98 and 2.24; they now read 2.19 and 2.25. */
+      floor: [0.0581, 0.0351, 0.0206] as Rgb,
       /** How much of the warm room the boards give back when seen low. */
       floorSheen: 0.09,
       /** How much of the lamps, the fire and the tree the floor's sheen gives back. */
