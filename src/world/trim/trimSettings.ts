@@ -855,7 +855,7 @@ export const trimSettings = {
      * falls to nothing, and `from` where on the lying cloth it begins, as a share of the way from the cloth's foot
      * to its rim.
      */
-    seat: { past: 0.02, ease: 0.3, from: 0 },
+    seat: { past: 0.07, ease: 0.45, from: 0 },
     /** The cut where the skirt closes: one edge lies over the other by `lap`, lifted by `lift`, settling over `ease`. */
     seam: { lap: 0.016, lift: 0.0022, ease: 0.035 },
     /**

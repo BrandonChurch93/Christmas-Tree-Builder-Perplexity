@@ -158,29 +158,17 @@ describe('the cloth drawn out under the gifts', () => {
     }
   });
 
-  it('keeps the drawn out cloth 0.01 m off everything that stands on a room\'s floor, and on what lies there no farther than a box is', () => {
+  it('keeps the drawn out cloth 0.01 m off everything that stands on a room\'s floor, and on what lies there no deeper than it lies past a box', () => {
     setSeatCloth(true);
     let most = 0;
     let deepest = 0;
-    // What standing thing the cloth comes within 0.01 m of, and where it lies on a lying thing away from any box.
+    // What standing thing the cloth comes within 0.01 m of, and how deep it lies on a lying thing.
     const near = new Map<string, string>();
-    const loose = new Map<string, string>();
+    let bare = 0;
     for (const tree of firs) {
       for (let count = 1; count <= cat.gifts.max; count += 1) {
         const gifts = standingOf(tree, count);
         const rule = skirtRule(profileOf(tree), gifts);
-        // How far a place lies from the nearest gift's footprint.
-        const fromBox = (x: number, z: number): number => {
-          let least = Infinity;
-          for (const g of gifts) {
-            const c = exact.cos(g.turn);
-            const sn = exact.sin(g.turn);
-            const u = Math.abs((x - g.x) * c - (z - g.z) * sn) - g.width / 2;
-            const v = Math.abs((x - g.x) * sn + (z - g.z) * c) - g.depth / 2;
-            least = Math.min(least, Math.hypot(Math.max(u, 0), Math.max(v, 0)));
-          }
-          return least;
-        };
         // Whether a corner of a gift stands on a lying thing of a plan.
         const on = new Map<string, boolean>();
         const boxOn = (plan: (typeof ROOM_PLANS)[keyof typeof ROOM_PLANS], b: (typeof plan.boxes)[number]): boolean => {
@@ -237,9 +225,8 @@ describe('the cloth drawn out under the gifts', () => {
                 // A thing that lies flat (a rug): where a box stands at its edge or on it, the cloth under the box does too.
                 if (gap >= 0) continue;
                 deepest = Math.max(deepest, -gap);
-                // Where a box itself stands on the lying thing, as the plan lets it, the cloth beside it lies there too.
-                if (boxOn(plan, b)) continue;
-                if (fromBox(x, z) > S.seat.past + 0.006 && !loose.has(what)) loose.set(what, where);
+                // Where no box itself stands on the lying thing, how deep on it the cloth lies.
+                if (!boxOn(plan, b)) bare = Math.max(bare, -gap);
               }
             }
           }
@@ -247,9 +234,12 @@ describe('the cloth drawn out under the gifts', () => {
       }
     }
     expect([...near].map(([a, b]) => `${a}: ${b}`)).toEqual([]);
-    expect([...loose].map(([a, b]) => `${a}: ${b}`)).toEqual([]);
-    // On a lying thing the cloth goes no deeper than 0.1 m (the little front box of seven or eight stands 0.067 m on the living room's rug).
-    expect(deepest).toBeLessThan(0.1);
+    // On a lying thing with no box on it the cloth lies no deeper than it lies past a box.
+    expect(bare).toBeGreaterThan(0);
+    expect(bare).toBeLessThanOrEqual(S.seat.past);
+    // On a lying thing the cloth goes no deeper than a box does and `past` more (the little front box of seven or
+    // eight stands 0.067 m on the living room's rug).
+    expect(deepest).toBeLessThan(0.08 + S.seat.past);
     // The farthest the rim is drawn: past the reach, and under 1.35 m.
     expect(most).toBeGreaterThan(S.reach);
     expect(most).toBeLessThan(1.35);
