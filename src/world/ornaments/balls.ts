@@ -544,6 +544,8 @@ export interface BallStats {
   perBall: [number, number, number];
   /** Draws of the balls themselves in the frame drawn last. */
   draws: number;
+  /** A PROBE, on no join: the widest balls in sight in the frame drawn last, widest first: index, radius (m), metres from the lens, width in pixels. */
+  probeWidest?: [number, number, number, number][];
   /**
    * Whether the balls have been drawn by the frame's own camera since the scene's clock was last set (`setTime`,
    * which the scene calls once before every sample of a frame): true says the pictures and the lists a later draw
@@ -2545,6 +2547,17 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       hook.n += 1;
     }
     stats.own = owner;
+    // A PROBE, on no join: which balls stand widest in this frame, to tell which one reads its own picture.
+    {
+      const rows: [number, number, number, number][] = [];
+      for (let i = 0; i < count; i += 1) {
+        if (!inSight[i]) continue;
+        const c = balls[i]!.centre;
+        rows.push([i, balls[i]!.radius, Math.hypot(c[0] - eye.x, c[1] - eye.y, c[2] - eye.z), wide(i)]);
+      }
+      rows.sort((x, y) => y[3] - x[3]);
+      stats.probeWidest = rows.slice(0, 4);
+    }
 
     tellBulbs(inverse);
     common.uToBox.value.copy(space.toBox);
