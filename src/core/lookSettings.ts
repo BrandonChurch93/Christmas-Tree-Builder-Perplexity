@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -2158,6 +2158,28 @@ export const lookSettings = {
      * shoots made lighter cost no more than the difference of the two bounds, 600,000, by the makes' own
      * triangles (a test reckons it). A move reads none of this: its caps are the caps without the word.
      */
+    /**
+     * The round blade (the look word `roundblade`, a trial that is OFF and outside the word all: decision (893),
+     * point 5, THE ROUND). On the word nearblade, and where its paint stands (near the lens). The film's frame 60
+     * showed broad flat blades with a fold along the middle: the near blade's dark groove, on a face that leans
+     * out only a little toward its edges. With the word the facing leans out `round` times the place across the
+     * half width (0.6 without it: at 1.5 the edge looks 56 degrees aside), so a lamp's light runs along the blade
+     * as on a round needle, and the groove keeps the share `groove` of its dark. Paint and facing alone: no
+     * triangle more or less, on the full make, the lighter make and the thin make alike.
+     */
+    roundBlade: { round: 1.5, groove: 0 },
+    /**
+     * The blade's green (the look word `bladegreen`, a trial that is OFF and outside the word all: decision (893),
+     * point 5, THE GREEN). On the word nearblade, and where its paint stands. MEASURED off M1
+     * (references/approved/M1.jpg), the mean of the needle's dots (green over red and over blue) in four boxes,
+     * (330,620)-(700,1000), (100,900)-(600,1300), (700,300)-(1300,620), (900,750)-(1300,1150): red over green
+     * 0.83 to 0.86, blue over green 0.56 to 0.61. The page's nearest view under the strand, four boxes: red over
+     * green 0.54 to 0.71, blue over green 0.23 to 0.29. M1's green is deeper and bluer. `tint` multiplies a near
+     * needle's paint, both faces: a step toward M1, not the whole way (the whole way is 5 times the blue).
+     * `foot`: how far along the needle its foot is pale, and `footPale` what multiplies the upper face there;
+     * `tip`: from `tipFrom` along to the end the upper face comes to this multiple, lighter and yellower.
+     */
+    bladeGreen: { tint: [1, 0.92, 1.8] as Rgb, foot: 0.2, footPale: [1.45, 1.4, 1.1] as Rgb, tipFrom: 0.55, tip: [1.15, 1.12, 0.95] as Rgb },
     restNeedle: { mid: 1050, added: 500, make: { density: 800, widen: 1 } as TwigLevelRule, bound: 3200000, near: { soft: 0.7, wide: 0.87 } },
     /**
      * The near fill (the look word `nearfill`, kept under the word all by decision (861)): a fill at the lens. A
