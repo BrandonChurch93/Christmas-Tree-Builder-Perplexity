@@ -6,8 +6,8 @@ import { buildLivingRoom } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
 // The drapes' thread for a near lens (Decisions (951) point 7 and (954) point 8; curtain.threadNear), behind a
-// word that is off: a thread of the linen drawn only where it stands broad enough on the screen, whole at 2
-// pixels and gone at 1, at High only. A constant of the text: no uniform, no texture, no draw call. No picture
+// word that is off: an even thread of the linen drawn only where it stands broad enough on the screen, whole at
+// 3 pixels and gone at 2, at High only (the second drawing, Decision (964) point 3). A constant of the text: no uniform, no texture, no draw call. No picture
 // is drawn here: the pictures and their readings are told in the commit.
 describe('the drapes\' thread for a near lens', () => {
   const plan = roomPlan('living');
@@ -29,48 +29,81 @@ describe('the drapes\' thread for a near lens', () => {
     return linen;
   };
 
-  it('keeps its settings: off, a yarn of 1.2 mm in the old mark\'s shares, the old thread\'s strength', () => {
+  it('keeps its settings: off, a thread of 1.4 mm, the old slubs\' lengths, its strength and its slub', () => {
     const c = roomSettings.living.curtain;
-    expect(c.threadNear).toEqual({ on: WORD_ON_BY_DEFAULT, mark: [0.0012, 0.0056, 0.02], strength: 0.14 });
+    expect(c.threadNear).toEqual({ on: WORD_ON_BY_DEFAULT, mark: [0.0014, 0.0056, 0.02], strength: 0.16, slub: 0.35 });
     // The old thread is not touched: off, its mark and its strength as they stood.
     expect(c.thread).toEqual({ on: false, mark: [0.003, 0.014, 0.05], strength: 0.14 });
-    expect(c.threadNear.strength).toBeLessThanOrEqual(c.thread.strength);
-    // The shares are the old mark's own, 3 to 14 to 50.
-    expect(c.threadNear.mark[1] / c.threadNear.mark[0]).toBeCloseTo(c.thread.mark[1] / c.thread.mark[0], 6);
-    expect(c.threadNear.mark[2] / c.threadNear.mark[0]).toBeCloseTo(c.thread.mark[2] / c.thread.mark[0], 6);
+    // The thick places keep the old mark's own shares of each other, 14 to 50, at four tenths of their size.
+    expect(c.threadNear.mark[2] / c.threadNear.mark[1]).toBeCloseTo(c.thread.mark[2] / c.thread.mark[1], 6);
+    expect(c.threadNear.mark[1] / c.thread.mark[1]).toBeCloseTo(0.4, 6);
+    // A slub is an unevenness of the thread: under half its weight, so no thread is ever turned over or gone.
+    expect(c.threadNear.slub).toBeGreaterThan(0);
+    expect(c.threadNear.slub).toBeLessThan(0.5);
+    // Two threads at their crowns and both slubs at their most: the cloth's light is never taken under a half.
+    expect(2 * c.threadNear.strength * (1 + c.threadNear.slub)).toBeLessThan(0.5);
   });
 
   it('stands once in the text, guarded, a constant and no uniform, before the old thread which stays as it was', () => {
     expect(text.split('#if DRAPE_THREAD_NEAR\n').length - 1).toBe(1);
     const from = text.indexOf('#if DRAPE_THREAD_NEAR\n');
     const guarded = text.slice(from, text.indexOf('#endif\n', from));
-    // The fade as the lead named it: whole where a thread is 2 steps of the screen broad, gone at 1 step.
-    expect(guarded).toContain('float nearWeft = clamp(DRAPE_THREAD.x / max(fwidth(p.y), 0.00001) - 1.0, 0.0, 1.0);');
+    // The fade: gone where a thread is 2 steps of the screen broad or less, as the lead named it, and whole at
+    // 3 steps, since an even thread under 2 steps would show as false bands.
+    expect(guarded).toContain('float nearWeft = clamp(DRAPE_THREAD.x / max(fwidth(p.y), 0.00001) - 2.0, 0.0, 1.0);');
     // Across the cloth the step is taken over the floor, so a fold's flank cannot make a stretched mark count
     // as broad (the one mend of the first drawing: 1,457 pixels of one flank stood over 2 levels at the first view).
-    expect(guarded).toContain('float nearWarp = clamp(DRAPE_THREAD.x / max(length(vec2(fwidth(p.x), fwidth(p.z))), 0.00001) - 1.0, 0.0, 1.0);');
+    expect(guarded).toContain('float nearWarp = clamp(DRAPE_THREAD.x / max(length(vec2(fwidth(p.x), fwidth(p.z))), 0.00001) - 2.0, 0.0, 1.0);');
     expect(guarded).not.toContain('fwidth(along)');
     // Where both are gone the cloth's light is not touched at all.
     expect(guarded).toContain('if (nearWeft + nearWarp > 0.0) {');
     expect(guarded).not.toMatch(/gl_FragCoord|uThread/);
+    // The thread is even: a crown and a gap to a thread, as much over the cloth's tone as under it, so the
+    // cloth's light is not moved on the whole.
+    expect(guarded).toContain('float crownWeft = abs(fract(runWeft) - 0.5) * 2.0;');
+    expect(guarded).toContain('crownWeft = 2.0 * crownWeft * crownWeft * (3.0 - 2.0 * crownWeft) - 1.0;');
+    expect(guarded).toContain('crownWarp = 2.0 * crownWarp * crownWarp * (3.0 - 2.0 * crownWarp) - 1.0;');
+    // A slub is one thread's own weight: each thread is told apart a quarter past its crown, where it adds
+    // nothing, and takes one row of the noise and no share of its neighbour's.
+    expect(guarded).toContain('floor(runWeft + 0.25)');
+    expect(guarded).toContain('floor(runWarp + 0.25) + 31.0');
+    expect(guarded.split('vnoise(').length - 1).toBe(2);
+    expect(guarded).toContain('lit *= 1.0 + DRAPE_THREAD.w * (crownWeft * slubWeft * nearWeft + crownWarp * slubWarp * nearWarp);');
     expect(text).not.toMatch(/uniform\s+\w+\s+(uThreadNear|uDrapeThread|DRAPE_THREAD)/);
     // The old thread's own lines follow, as they stood.
     expect(text.indexOf('    if (uThread.w > 0.0) {\n')).toBeGreaterThan(from);
     expect(text).toContain('float seenWeft = clamp(2.0 * uThread.x / max(fwidth(p.y), 0.00001) - 1.0, 0.0, 1.0);');
   });
 
-  it('is whole at 2 pixels a thread and gone at 1: gone at the hero lens and a 4K first view, whole at the nearest', () => {
+  it('is whole at 3 pixels a thread and gone at 2: gone at the hero lens and a 4K first view, whole at the nearest', () => {
     const mark = roomSettings.living.curtain.threadNear.mark[0];
     // The text's own fade, by how much of the cloth one pixel covers (metres).
-    const seen = (step: number): number => Math.min(1, Math.max(0, mark / Math.max(step, 0.00001) - 1));
-    expect(seen(mark / 2)).toBe(1);
+    const seen = (step: number): number => Math.min(1, Math.max(0, mark / Math.max(step, 0.00001) - 2));
+    expect(seen(mark / 3)).toBeCloseTo(1, 9);
+    expect(seen(mark / 2)).toBeCloseTo(0, 9);
     expect(seen(mark)).toBe(0);
-    expect(seen(mark * 0.75)).toBeCloseTo(1 / 3, 6);
-    // REASONED from the builder's own frames: about 4 mm a pixel at the hero lens 1600 across, about 1.7 mm at
-    // a 4K first view, about 0.6 mm at the nearest view.
+    expect(seen(mark / 2.5)).toBeCloseTo(0.5, 6);
+    // The builder's own frames: about 4 mm a pixel at the hero lens 1600 across, 1.0 mm or more at a 4K first
+    // view (REASONED), about 0.45 mm at the nearest frame (MEASURED off the first drawing).
     expect(seen(0.004)).toBe(0);
-    expect(seen(0.0017)).toBe(0);
-    expect(seen(0.0006)).toBe(1);
+    expect(seen(0.001)).toBe(0);
+    expect(seen(0.00045)).toBe(1);
+  });
+
+  it('the even thread adds as much as it takes: its crown and its gap are a like share over and under the tone', () => {
+    // The text's own crown, read here over one thread in 1000 steps: 1 at the crown, -1 at the gap, nothing a
+    // quarter either side, and nothing on the whole.
+    const crown = (run: number): number => {
+      const t = Math.abs((run - Math.floor(run)) - 0.5) * 2;
+      return 2 * t * t * (3 - 2 * t) - 1;
+    };
+    expect(crown(0)).toBe(1);
+    expect(crown(0.5)).toBe(-1);
+    expect(crown(0.25)).toBeCloseTo(0, 12);
+    expect(crown(0.75)).toBeCloseTo(0, 12);
+    let sum = 0;
+    for (let i = 0; i < 1000; i += 1) sum += crown((i + 0.5) / 1000);
+    expect(Math.abs(sum / 1000)).toBeLessThan(1e-9);
   });
 
   it('with its word off no level makes the cloth\'s program again, and the word stands at 0', () => {
@@ -81,7 +114,8 @@ describe('the drapes\' thread for a near lens', () => {
       const all = materials(room);
       const linen = linenOf(all);
       const made = all.map((m) => m.version);
-      expect(linen.defines?.DRAPE_THREAD).toBe('vec4(0.00120, 0.00560, 0.02000, 0.1400)');
+      expect(linen.defines?.DRAPE_THREAD).toBe('vec4(0.00140, 0.00560, 0.02000, 0.1600)');
+      expect(linen.defines?.DRAPE_SLUB).toBe('0.3500');
       for (const level of ['high', 'low', 'medium', 'low', 'high'] as const) {
         const before = linen.version;
         room.setQuality(level);

@@ -2225,20 +2225,31 @@ void main() {
     lit *= first ? uClothTone.x : uClothTone.y;
 #if DRAPE_THREAD_NEAR
     // The thread for a near lens (curtain.threadNear; DRAPE_THREAD, a constant of the text: a thread so broad,
-    // its thick places so long across and so long down, metres, and how far it goes either way). It is the
-    // cloth's own tone by its place along the wall and up it, as the old thread below is, and never by the
-    // screen. A thread is whole where it stands 2 steps of the screen broad and gone where it stands 1 step or
-    // less, and where it is gone the cloth's light is not touched, so a lens far off shows none of it. Across
-    // the cloth the step is the cloth's own, over the floor and not along the wall alone: on a fold's flank
-    // the place along the wall hardly moves from one step of the screen to the next while the cloth runs away
-    // from the lens, and by the wall's measure alone a mark stretched there counted as broad at the first view.
+    // its thick places so long across and so long down, metres, and how far it goes either way; DRAPE_SLUB,
+    // how far a thread's own weight rises and falls along it). It is the cloth's own tone by its place along
+    // the wall and up it, as the old thread below is, and never by the screen. The thread is even: a crown and
+    // a gap that repeat, one to a thread, down the cloth and across it, and as much above the cloth's tone as
+    // below it, so the cloth's light is not moved on the whole. A slub is one thread's weight along its own
+    // length and no tone of its own: each thread is told apart where its crown and its gap meet, where it
+    // adds nothing, so no edge stands between two threads. A thread is whole where it stands 3 steps of the
+    // screen broad and gone where it stands 2 steps or less: an even thread narrower than that cannot be drawn
+    // and would show as false bands that run when the lens moves. Where it is gone the cloth's light is not
+    // touched, so a lens far off shows none of it. Across the cloth the step is the cloth's own, over the
+    // floor and not along the wall alone: on a fold's flank the place along the wall hardly moves from one
+    // step of the screen to the next while the cloth runs away from the lens.
     {
-      float nearWeft = clamp(DRAPE_THREAD.x / max(fwidth(p.y), 0.00001) - 1.0, 0.0, 1.0);
-      float nearWarp = clamp(DRAPE_THREAD.x / max(length(vec2(fwidth(p.x), fwidth(p.z))), 0.00001) - 1.0, 0.0, 1.0);
+      float nearWeft = clamp(DRAPE_THREAD.x / max(fwidth(p.y), 0.00001) - 2.0, 0.0, 1.0);
+      float nearWarp = clamp(DRAPE_THREAD.x / max(length(vec2(fwidth(p.x), fwidth(p.z))), 0.00001) - 2.0, 0.0, 1.0);
       if (nearWeft + nearWarp > 0.0) {
-        float yarnWeft = vnoise(vec2(along / DRAPE_THREAD.y, p.y / DRAPE_THREAD.x));
-        float yarnWarp = vnoise(vec2(along / DRAPE_THREAD.x, p.y / DRAPE_THREAD.z) + 31.7);
-        lit *= 1.0 + DRAPE_THREAD.w * ((2.0 * yarnWeft - 1.0) * nearWeft + (2.0 * yarnWarp - 1.0) * nearWarp);
+        float runWeft = p.y / DRAPE_THREAD.x;
+        float runWarp = along / DRAPE_THREAD.x;
+        float crownWeft = abs(fract(runWeft) - 0.5) * 2.0;
+        float crownWarp = abs(fract(runWarp) - 0.5) * 2.0;
+        crownWeft = 2.0 * crownWeft * crownWeft * (3.0 - 2.0 * crownWeft) - 1.0;
+        crownWarp = 2.0 * crownWarp * crownWarp * (3.0 - 2.0 * crownWarp) - 1.0;
+        float slubWeft = 1.0 + DRAPE_SLUB * (2.0 * vnoise(vec2(along / DRAPE_THREAD.y, floor(runWeft + 0.25))) - 1.0);
+        float slubWarp = 1.0 + DRAPE_SLUB * (2.0 * vnoise(vec2(floor(runWarp + 0.25) + 31.0, p.y / DRAPE_THREAD.z)) - 1.0);
+        lit *= 1.0 + DRAPE_THREAD.w * (crownWeft * slubWeft * nearWeft + crownWarp * slubWarp * nearWarp);
       }
     }
 #endif
@@ -4121,7 +4132,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, DRAPE_THREAD_NEAR: threadWord(true), DRAPE_THREAD: drapeThread, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, DRAPE_THREAD_NEAR: threadWord(true), DRAPE_THREAD: drapeThread, DRAPE_SLUB: set.curtain.threadNear.slub.toFixed(4), NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
