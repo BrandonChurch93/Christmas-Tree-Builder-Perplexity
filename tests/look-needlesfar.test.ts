@@ -411,9 +411,22 @@ describe('the cap of the word needlesfar by the page\'s count (decision (730), p
     expect(first.fir.drawn.thin).toBe(2 * N.most);
     const nearest = count('all,needlesfar', '--view', 'nearest', '--page', String(NEAREST));
     expect(nearest.page?.most).toBe(1600);
-    expect(nearest.fir.drawn).toEqual({ full: 5, mid: 145, thin: 3200, card: 11276 });
+    // The pin was full 5, mid 145, thin 3200, card 11276. The word restneedle is under the word all (decision (909),
+    // point 4): a frame at rest gives the lighter make to 1,545 shoots, 1,400 of them far cards before. Without the
+    // word the old count stands, to the number.
+    expect(nearest.fir.drawn).toEqual({ full: 5, mid: 1545, thin: 3200, card: 9876 });
+    const before = count('all,needlesfar,-restneedle', '--view', 'nearest', '--page', String(NEAREST));
+    expect(before.fir.drawn).toEqual({ full: 5, mid: 145, thin: 3200, card: 11276 });
+    expect(before.page?.triangles).toBe(2536863);
+    // The tool's page is the page with the word's needles and no lighter shoot more: under High's bound, as it was.
     expect(nearest.page?.triangles).toBe(2536863);
     expect(nearest.page!.triangles).toBeLessThanOrEqual(nearest.budget);
+    // What the lighter shoots add at rest, by the fir's own triangles (1,138,804 against 577,534): the page at rest
+    // is over the bound of a move and under the bound of a frame at rest (decision (888), point 3).
+    const more = nearest.fir.triangles! - before.fir.triangles!;
+    expect(more).toBe(1138804 - 577534);
+    expect(nearest.page!.triangles + more).toBeGreaterThan(nearest.budget);
+    expect(nearest.page!.triangles + more).toBeLessThanOrEqual(lookSettings.fraser.restNeedle.bound);
     // Without the page told the tool keeps no count: the cap is the largest, as before.
     expect(count('all,needlesfar').page).toBeUndefined();
   }, 180000);

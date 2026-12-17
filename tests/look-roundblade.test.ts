@@ -1,5 +1,5 @@
-// Step 2 of the near needles (decision (893), point 5): two trial words, each OFF and outside the word all, so one
-// can be taken without the other. THE ROUND, `roundblade`: the near blade's facing leans out further toward its
+// Step 2 of the near needles (decision (893), point 5): two trial words, each off by itself, so one
+// can be taken without the other; the word all switches both on (decision (910), point 2). THE ROUND, `roundblade`: the near blade's facing leans out further toward its
 // edges and its groove keeps a share of its dark, so no fold reads. THE GREEN, `bladegreen`: the near blade's green
 // toward M1's, measured off M1, its foot pale and its upper face lighter toward the tip. Both stand on the word
 // nearblade, inside its own lines of the needles' shader, and cost no triangle.
@@ -31,20 +31,27 @@ function block(name: string): string[] {
 }
 
 describe('step 2 of the near needles: the round and the green, each behind its own word', () => {
-  it('both are trial words that are off and outside the word all', () => {
+  // The pin was: both off and outside the word all (decision (893), point 5). By decision (910), point 2 the word
+  // all switches both on, its fortieth and forty-first; a page is asked without one by a minus before it.
+  it('both are trials that the word all switches on, the fortieth and the forty-first (decision (910), point 2); each is left out by its own minus', () => {
     for (const word of ['roundblade', 'bladegreen'] as const) {
       expect(LOOK_TRIALS).toContain(word);
       expect(LOOK_KEPT).not.toContain(word);
-      expect(LOOK_WITH_ALL).not.toContain(word);
-      expect(lookOn(word)).toBe(false);
-      lookFromAddress('?look=all');
       expect(lookOn(word)).toBe(false);
     }
-    lookFromAddress('?look=all,roundblade');
+    expect([LOOK_WITH_ALL.indexOf('roundblade'), LOOK_WITH_ALL.indexOf('bladegreen')]).toEqual([39, 40]);
+    lookFromAddress('?look=all');
+    expect([lookOn('roundblade'), lookOn('bladegreen')]).toEqual([true, true]);
+    lookFromAddress('?look=all,-bladegreen');
     expect([lookOn('roundblade'), lookOn('bladegreen')]).toEqual([true, false]);
-    setLook('roundblade', false);
-    lookFromAddress('?look=all,bladegreen');
+    lookFromAddress('?look=all,-roundblade');
     expect([lookOn('roundblade'), lookOn('bladegreen')]).toEqual([false, true]);
+    lookFromAddress('?look=all,-roundblade,-bladegreen');
+    expect([lookOn('roundblade'), lookOn('bladegreen')]).toEqual([false, false]);
+    // And each by its own name, without the word all.
+    for (const word of [...LOOK_TRIALS, ...LOOK_KEPT]) setLook(word, false);
+    lookFromAddress('?look=roundblade');
+    expect([lookOn('roundblade'), lookOn('bladegreen')]).toEqual([true, false]);
   });
 
   it('the round holds its numbers: rounder than the near blade, and no groove', () => {

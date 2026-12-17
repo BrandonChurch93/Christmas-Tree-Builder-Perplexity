@@ -122,8 +122,15 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * lens times a number, where the bare fir stood dark green on black an arm's length away
  * (lookSettings.fraser.nearFill). The first view keeps its picture. A page is asked without it by
  * ?look=all,-nearfill.
+ * The thirty-ninth, by decision (909), point 4: `restneedle`, the fir's lighter make at the full make's number of
+ * needles, and more shoots in it in a frame at rest at High (lookSettings.fraser.restNeedle). A frame at rest stays
+ * under 3,200,000 triangles; a move keeps its bound. A page is asked without it by ?look=all,-restneedle.
+ * The fortieth and the forty-first, by decision (910), point 2: `roundblade` and `bladegreen`, the near blade round
+ * across its breadth and in a deep green with some blue (lookSettings.fraser.roundBlade, bladeGreen). Both act with
+ * nearblade alone, within its distance. The first view keeps its picture to the last pixel. A page is asked
+ * without them by ?look=all,-roundblade,-bladegreen.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2145,7 +2152,7 @@ export const lookSettings = {
      */
     farPaint: { blade: 0.874, share: 0.5 },
     /**
-     * The near needle at rest (the look word `restneedle`, a trial that is OFF and outside the word all: decision
+     * The near needle at rest (the look word `restneedle`, a trial that is off by itself and on under the word all by decision (909), point 4; first: decision
      * (888), points 3 to 5, step 1). Where and when the needles of the word `needlesfar` stand (a frame at rest
      * or a kept one, High's ask, a picture of 1,800 rows and more), the fir's nearest shoots take the lighter
      * make: a shaped blade of four triangles in place of a thin needle's one. No more than `mid` of the tree's own
@@ -2159,7 +2166,7 @@ export const lookSettings = {
      * triangles (a test reckons it). A move reads none of this: its caps are the caps without the word.
      */
     /**
-     * The round blade (the look word `roundblade`, a trial that is OFF and outside the word all: decision (893),
+     * The round blade (the look word `roundblade`, a trial that is off by itself and on under the word all by decision (910), point 2; first: decision (893),
      * point 5, THE ROUND). On the word nearblade, and where its paint stands (near the lens). The film's frame 60
      * showed broad flat blades with a fold along the middle: the near blade's dark groove, on a face that leans
      * out only a little toward its edges. With the word the facing leans out `round` times the place across the
@@ -2169,7 +2176,7 @@ export const lookSettings = {
      */
     roundBlade: { round: 1.5, groove: 0 },
     /**
-     * The blade's green (the look word `bladegreen`, a trial that is OFF and outside the word all: decision (893),
+     * The blade's green (the look word `bladegreen`, a trial that is off by itself and on under the word all by decision (910), point 2; first: decision (893),
      * point 5, THE GREEN). On the word nearblade, and where its paint stands. MEASURED off M1
      * (references/approved/M1.jpg), the mean of the needle's dots (green over red and over blue) in four boxes,
      * (330,620)-(700,1000), (100,900)-(600,1300), (700,300)-(1300,620), (900,750)-(1300,1150): red over green

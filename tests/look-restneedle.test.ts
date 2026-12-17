@@ -1,5 +1,5 @@
-// The near needle at rest (the look word `restneedle`: decision (888), points 3 to 5, step 1). A trial, off and
-// outside the word all. With it, in a frame at rest under High's ask (where the needles of the word needlesfar
+// The near needle at rest (the look word `restneedle`: decision (888), points 3 to 5, step 1). A trial, off by
+// itself; the word all switches it on (decision (909), point 4). With it, in a frame at rest under High's ask (where the needles of the word needlesfar
 // stand), the fir's nearest shoots take the lighter make, and that make has 800 needles to a metre at a needle's
 // own breadth. A move is sorted as before; its 145 lighter shoots carry the new make, 20,764 triangles (told as 22,600)
 // (decision (893), point 2). THE TWO BOUNDS: 2,600,000 triangles in motion (needlesFar.bound, High's
@@ -50,12 +50,16 @@ function triangles(level: 0 | 1 | 2 | 3, body?: Parameters<typeof makeTwig>[3], 
 }
 
 describe('the near needle at rest stands behind the word restneedle', () => {
-  it('is a trial word that is off and outside the word all', () => {
+  // The pin was: off and outside the word all, on by ?look=all,restneedle alone (decision (888), point 5). By
+  // decision (909), point 4 the word all switches it on, its thirty-ninth; a page is asked without it by -restneedle.
+  it('is a trial that the word all switches on, the thirty-ninth (decision (909), point 4); a page is asked without it by -restneedle', () => {
     expect(LOOK_TRIALS).toContain('restneedle');
     expect(LOOK_KEPT).not.toContain('restneedle');
-    expect(LOOK_WITH_ALL).not.toContain('restneedle');
+    expect(LOOK_WITH_ALL.indexOf('restneedle')).toBe(38);
     expect(lookOn('restneedle')).toBe(false);
     lookFromAddress('?look=all');
+    expect(lookOn('restneedle')).toBe(true);
+    lookFromAddress('?look=all,-restneedle');
     expect(lookOn('restneedle')).toBe(false);
     lookFromAddress('?look=all,restneedle');
     expect(lookOn('restneedle')).toBe(true);

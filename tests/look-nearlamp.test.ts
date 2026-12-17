@@ -21,7 +21,8 @@ describe('the look word nearlamp', () => {
     expect(LOOK_KEPT).not.toContain('nearlamp');
     expect(LOOK_WITH_ALL).not.toContain('nearlamp');
     // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
-    expect(LOOK_WITH_ALL).toHaveLength(38);
+    // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
+    expect(LOOK_WITH_ALL).toHaveLength(41);
     expect(lookOn('nearlamp')).toBe(false);
     expect(lookAsked(['all'])).not.toContain('nearlamp');
     expect(lookAsked(['all', 'nearlamp'])).toContain('nearlamp');
