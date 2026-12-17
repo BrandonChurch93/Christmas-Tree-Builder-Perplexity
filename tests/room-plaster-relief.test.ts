@@ -117,9 +117,19 @@ describe('the plaster\'s tooth as relief', () => {
     // "the rod's iron off" now takes their word off too.
     const irons = roomSettings.living.fireIrons as { on: boolean };
     const ironsWas = irons.on;
+    // Restated again when the drapes' near thread went on by default (Decision (968) point 4): the linen's
+    // program is made again on entering or leaving High by the thread's own word
+    // (tests/room-drape-thread-near.test.ts holds that rule), so that word is taken off here too.
+    const thread = roomSettings.living.curtain.threadNear as { on: boolean };
+    const threadWas = thread.on;
+    // And again when the drapes' hem went on by default (Decision (972) point 5): the same program, the same change.
+    const hem = roomSettings.living.curtain.hem as { on: boolean };
+    const hemWas = hem.on;
+    hem.on = false;
     word.on = false;
     iron.on = false;
     irons.on = false;
+    thread.on = false;
     try {
       const room = buildLivingRoom(plan);
       const wall = named(room, 'room plaster'), ceiling = named(room, 'room ceiling');
@@ -141,6 +151,8 @@ describe('the plaster\'s tooth as relief', () => {
       word.on = was;
       iron.on = ironWas;
       irons.on = ironsWas;
+      thread.on = threadWas;
+      hem.on = hemWas;
     }
   });
 

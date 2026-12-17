@@ -2223,6 +2223,76 @@ void main() {
       + uClothRest.y * (first ? 1.0 : uClothRound) * fall * uTreeCol * uTreeBounce * gain.y * uTree * cloth;
     // Each drape's own tone on all its light, the same under every light (uClothTone: the first's, the second's).
     lit *= first ? uClothTone.x : uClothTone.y;
+#if DRAPE_HEM_ON
+    // The hem (curtain.hem; DRAPE_HEM, a constant of the text: the height of the hem's top over the floor, how far
+    // over it the line rises and how far under it the line falls away, metres, and how far the line goes over the
+    // cloth's tone; DRAPE_STITCH: a stitch so long with as long a gap, the row so far under the hem's top, so
+    // tall, and how deep a stitch's dint is). The foot of a drape is sewn: the cloth is turned up behind and
+    // where that turn ends the face swells over it and takes a little more light, sharp at its upper edge and
+    // soft under it. It is by the cloth's own height, never by the screen. Where the line is narrower than a
+    // step and a half of the screen it is drawn so broad and as much weaker, so the light it adds is the same at
+    // every lens and it does not come and go when the lens moves. Near, one row of stitches lies under the
+    // line, each a small dint, by the place along the wall as the thread's own lines are: whole where a stitch
+    // stands 3 steps of the screen long and gone at 2 or less. Over the line and under the row nothing is touched.
+    {
+      float over = p.y - DRAPE_HEM.x;
+      float stepUp = max(fwidth(p.y), 0.00001);
+      float sharp = max(DRAPE_HEM.y, 0.75 * stepUp);
+      float soft = max(DRAPE_HEM.z, 0.75 * stepUp);
+      float stepOn = max(stepUp, length(vec2(fwidth(p.x), fwidth(p.z))));
+      if (over < sharp && over > -soft - DRAPE_STITCH.y - DRAPE_STITCH.z) {
+        float line = over > 0.0 ? 1.0 - smoothstep(0.0, sharp, over) : 1.0 - smoothstep(0.0, soft, -over);
+        float hem = DRAPE_HEM.w * line * (DRAPE_HEM.y + DRAPE_HEM.z) / (sharp + soft);
+        float nearStitch = clamp(DRAPE_STITCH.x / stepOn - 2.0, 0.0, 1.0);
+        if (nearStitch > 0.0) {
+          float run = fract(along / (2.0 * DRAPE_STITCH.x));
+          float sewn = smoothstep(0.0, 0.12, run) * (1.0 - smoothstep(0.5, 0.62, run));
+          float row = 1.0 - smoothstep(0.5 * DRAPE_STITCH.z, DRAPE_STITCH.z, abs(over + DRAPE_STITCH.y));
+          hem -= DRAPE_STITCH.w * sewn * row * nearStitch;
+        }
+        lit *= 1.0 + hem;
+      }
+    }
+#endif
+#if DRAPE_THREAD_NEAR
+    // The thread for a near lens (curtain.threadNear; DRAPE_THREAD, a constant of the text: a thread so broad,
+    // its thick places so long across and so long down, metres, and how far it goes either way; DRAPE_SLUB,
+    // how far a thread's own weight rises and falls along it). It is the cloth's own tone by its place along
+    // the wall and up it, as the old thread below is, and never by the screen. The thread is even: a crown and
+    // a gap that repeat, one to a thread, down the cloth and across it, and as much above the cloth's tone as
+    // below it, so the cloth's light is not moved on the whole. A slub is one thread's weight along its own
+    // length and no tone of its own: each thread is told apart where its crown and its gap meet, where it
+    // adds nothing, so no edge stands between two threads. A thread is whole where it stands 3 steps of the
+    // screen broad and gone where it stands 2 steps or less: an even thread narrower than that cannot be drawn
+    // and would show as false bands that run when the lens moves. Where it is gone the cloth's light is not
+    // touched, so a lens far off shows none of it. Across the cloth the step is the cloth's own, over the
+    // floor and not along the wall alone: on a fold's flank the place along the wall hardly moves from one
+    // step of the screen to the next while the cloth runs away from the lens.
+    // No thread lies ruled (the third drawing): its place moves a little (DRAPE_WANDER: by so much of a thread,
+    // alike over so many threads beside it, along its length over so far across the cloth and so far down it),
+    // and each thread has a tone of its own (DRAPE_TONE, of the thread's weight), laid on its crown and nothing
+    // in its gap, where one thread ends and the next begins, so no edge stands between two. DRAPE_DOWN weighs
+    // the threads down the cloth against those across. All of it by the cloth's place, none by the screen.
+    {
+      float nearWeft = clamp(DRAPE_THREAD.x / max(fwidth(p.y), 0.00001) - 2.0, 0.0, 1.0);
+      float nearWarp = clamp(DRAPE_THREAD.x / max(length(vec2(fwidth(p.x), fwidth(p.z))), 0.00001) - 2.0, 0.0, 1.0);
+      if (nearWeft + nearWarp > 0.0) {
+        float runWeft = p.y / DRAPE_THREAD.x;
+        float runWarp = along / DRAPE_THREAD.x;
+        runWeft += DRAPE_WANDER.x * (2.0 * vnoise(vec2(along / DRAPE_WANDER.z, runWeft / DRAPE_WANDER.y + 11.0)) - 1.0);
+        runWarp += DRAPE_WANDER.x * (2.0 * vnoise(vec2(runWarp / DRAPE_WANDER.y + 57.0, p.y / DRAPE_WANDER.w)) - 1.0);
+        float crownWeft = abs(fract(runWeft) - 0.5) * 2.0;
+        float crownWarp = abs(fract(runWarp) - 0.5) * 2.0;
+        crownWeft = 2.0 * crownWeft * crownWeft * (3.0 - 2.0 * crownWeft) - 1.0;
+        crownWarp = 2.0 * crownWarp * crownWarp * (3.0 - 2.0 * crownWarp) - 1.0;
+        float slubWeft = 1.0 + DRAPE_SLUB * (2.0 * vnoise(vec2(along / DRAPE_THREAD.y, floor(runWeft + 0.25))) - 1.0);
+        float slubWarp = 1.0 + DRAPE_SLUB * (2.0 * vnoise(vec2(floor(runWarp + 0.25) + 31.0, p.y / DRAPE_THREAD.z)) - 1.0);
+        float toneWeft = DRAPE_TONE * (2.0 * vnoise(vec2(along / DRAPE_THREAD.y + 5.3, floor(runWeft + 0.5) + 71.0)) - 1.0) * (0.5 + 0.5 * crownWeft);
+        float toneWarp = DRAPE_TONE * (2.0 * vnoise(vec2(floor(runWarp + 0.5) + 113.0, p.y / DRAPE_THREAD.z + 2.7)) - 1.0) * (0.5 + 0.5 * crownWarp);
+        lit *= 1.0 + DRAPE_THREAD.w * ((crownWeft * slubWeft + toneWeft) * nearWeft + DRAPE_DOWN * (crownWarp * slubWarp + toneWarp) * nearWarp);
+      }
+    }
+#endif
     // The thread: the cloth's own tone, under every light alike and by no light's direction. A linen yarn is
     // thick in one place and thin in the next, so the weave takes a little more light here and a little less
     // there: marks that lie across the cloth (uThread.x high, uThread.y long, metres) and marks that run down it
@@ -4024,6 +4094,13 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const ironWord = (drawn: boolean): string => (drawn && (set.curtain.iron.on || set.fireIrons.on) ? '1' : '0');
   const rodIron = `vec2(${set.curtain.iron.gleam.toFixed(4)}, ${set.curtain.iron.power.toFixed(4)})`;
   const fireIrons = `vec2(${set.fireIrons.gleam.toFixed(4)}, ${set.fireIrons.power.toFixed(4)})`;
+  const threadWord = (drawn: boolean): string => (drawn && set.curtain.threadNear.on ? '1' : '0');
+  const hemWord = (drawn: boolean): string => (drawn && set.curtain.hem.on ? '1' : '0');
+  const hemFoot = drapesOf(plan, set.curtain)[0]?.bottom ?? 0;
+  const drapeHem = `vec4(${(hemFoot + set.curtain.hem.high).toFixed(4)}, ${set.curtain.hem.ridge[0].toFixed(5)}, ${set.curtain.hem.ridge[1].toFixed(5)}, ${set.curtain.hem.strength.toFixed(4)})`;
+  const drapeStitch = `vec4(${set.curtain.hem.stitch[0].toFixed(5)}, ${set.curtain.hem.stitch[1].toFixed(5)}, ${set.curtain.hem.stitch[2].toFixed(5)}, ${set.curtain.hem.stitch[3].toFixed(4)})`;
+  const drapeWander = `vec4(${set.curtain.threadNear.wander[0].toFixed(4)}, ${set.curtain.threadNear.wander[1].toFixed(4)}, ${set.curtain.threadNear.wander[2].toFixed(5)}, ${set.curtain.threadNear.wander[3].toFixed(5)})`;
+  const drapeThread = `vec4(${set.curtain.threadNear.mark[0].toFixed(5)}, ${set.curtain.threadNear.mark[1].toFixed(5)}, ${set.curtain.threadNear.mark[2].toFixed(5)}, ${set.curtain.threadNear.strength.toFixed(4)})`;
   const plasterRelief = `vec3(${pn.relief.fine.toFixed(4)}, ${pn.relief.coarse.toFixed(4)}, ${pn.relief.rake.toFixed(4)})`;
   const nookBack = `vec3(${(hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0).toFixed(4)}, ${(hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0).toFixed(4)}, ${front(hearthBox).toFixed(4)})`;
   const nookCase = `vec4(${front(caseBox).toFixed(4)}, ${top(caseBox).toFixed(4)}, ${front(caseRight).toFixed(4)}, ${top(caseRight).toFixed(4)})`;
@@ -4100,7 +4177,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, DRAPE_THREAD_NEAR: threadWord(true), DRAPE_THREAD: drapeThread, DRAPE_SLUB: set.curtain.threadNear.slub.toFixed(4), DRAPE_WANDER: drapeWander, DRAPE_TONE: set.curtain.threadNear.tone.toFixed(4), DRAPE_DOWN: set.curtain.threadNear.down.toFixed(4), DRAPE_HEM_ON: hemWord(true), DRAPE_HEM: drapeHem, DRAPE_STITCH: drapeStitch, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -7003,6 +7080,15 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       if (paint?.defines && paint.defines.ROD_IRON_ON !== ironWord(level !== 'low')) {
         paint.defines.ROD_IRON_ON = ironWord(level !== 'low');
         paint.needsUpdate = true;
+      }
+      // The drapes' thread for a near lens is drawn at High only (Decision (951) point 7): the cloth's program
+      // is made again, once, when the level goes to High or leaves it. With the word off nothing is made again.
+      // The drapes' hem is drawn at High only too, behind its own word: the same program, made again once.
+      const linen = made.get('linen');
+      if (linen?.defines && (linen.defines.DRAPE_THREAD_NEAR !== threadWord(level === 'high') || linen.defines.DRAPE_HEM_ON !== hemWord(level === 'high'))) {
+        linen.defines.DRAPE_THREAD_NEAR = threadWord(level === 'high');
+        linen.defines.DRAPE_HEM_ON = hemWord(level === 'high');
+        linen.needsUpdate = true;
       }
       if (mapsBegun && !gone) mapsWait = Promise.all([askAll(), swapSheets()]);
     },
