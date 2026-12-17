@@ -258,6 +258,7 @@ points; "the same command" means the command that stopped, unchanged.
 | `ffmpeg could not make` | Report its text. The frames stay; nothing is drawn twice. |
 | `STOPPED by the key` | The same command goes on where it left; if not now, `node tools/pc/film.mjs asleep`. |
 | `THE PC'S SLEEP ON MAINS STAYS SET TO NEVER` | Go on with the same command, or put it back: `node tools/pc/film.mjs asleep`. |
+| `COULD NOT BE SET TO NEVER` / `COULD NOT BE PUT BACK` (no stop: the tool goes on) | Tell Brandon the line: Settings, System, Power, the sleep when plugged in, is his to set. |
 | `THE TOOL ITSELF FAILED in the step` | A Windows path, quoting or shell fault: mend `tools/pc/film.mjs` alone (section 2), note it, the same command. `EBUSY` or `EPERM` on a file: close the program that shows it, the same command. Else report. |
 | `this step runs only on Brandon's yes` | Ask him once, in plain words, with the lines it printed. |
 | `THE REPORT WAS NOT SENT` / `gh could not make the draft release` / `NOT SENT:` / `is NOT a draft` | Report. Send nothing by another way. |
@@ -305,7 +306,11 @@ RISKS on Windows, listed and not mended:
 - A disk that knows no second name for a file (exFAT, FAT32): the film at 30 a second is then made from copies of
   the 2,040 even frames, about 30 GB more for a while at 2160. Keep `--home` on an NTFS disk.
 - A Windows in another language than English: the sleep on mains is then not read and not changed; the tool says so,
-  and you see that the PC does not sleep.
+  and you see that the PC does not sleep. Where it is read, the tool reads it once more after each change and says
+  in capitals if the PC did not take it (`COULD NOT BE SET TO NEVER`, `COULD NOT BE PUT BACK`).
+- The build fetches six font files from cdn.fontshare.com (`tools/fonts.mjs`, each by its sum): it needs the network.
+- The tool's Windows lines (`npm` through the shell, `powershell`, `powercfg`) are tried on Linux alone, by a copy
+  of the tool told it is on Windows, with stand-ins for those programs: its own lines, not Windows.
 - A picture of `ctb-film` open in a viewer while `ready` runs again: the folder cannot be cleared (`EBUSY`, `EPERM`).
 - The software pictures of the look gate (`tools/film-pins.mjs`, the repository's own) on Windows: if they fail, the
   gate still stands on the 18 frames drawn remotely, and says so.
