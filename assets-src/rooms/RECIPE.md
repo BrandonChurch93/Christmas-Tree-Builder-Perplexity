@@ -504,3 +504,73 @@ fibre on the split faces; charred black on the fire's logs.
 ### Date
 
 Fetched and packed Dec 16, 2026.
+
+## The hearth stone's sheet
+
+Behind its word, which is off (roomSettings.living.stone.flagSheet.on, Decision (983) point 3). With the word off
+the file is asked for at no level and nothing reads it.
+
+### Files
+
+| File | Pixels | Bytes | What it holds |
+| --- | --- | --- | --- |
+| public/assets/rooms/living-flag-form-1024.webp | 1024 by 1024 | 287,666 | red and green the normal's two ways across the face, blue the tone about one half; linear |
+
+One size. It is read at High only (and until the scene tells a level); Medium and Low ask for no file and draw
+the hearth stone by rule as before.
+
+### Tool and version
+
+pipeline/rooms/flag_sheet.py, run by Python 3.14.8 with Pillow 13.0.0 and NumPy 2.5.5. The inputs were fetched
+by curl with the user agent ctb-rooms-builder/1.0.
+
+### Inputs
+
+- Collection: Poly Haven, https://polyhaven.com (licence page https://polyhaven.com/license: "Our assets are all
+  licensed as CC0"; the page was read 2026-12-12 for the breast's stone and not read again for this one).
+- Asset: Worn Rock Natural 01, https://polyhaven.com/a/worn_rock_natural_01, photographed by Dimitrios Savva
+  and processed by Rob Tuytel. One flat cleft rock face whose flakes end in ragged edges, with no joints of its
+  own, given as 2 m by 2 m. List of its files: https://api.polyhaven.com/files/worn_rock_natural_01
+
+The lossless files the sheet is made from (fetched 2026-12-17):
+
+| Map | URL | Bytes | sha256 |
+| --- | --- | --- | --- |
+| colour, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/worn_rock_natural_01/worn_rock_natural_01_diff_2k.png | 7,410,106 | cca4c9a90319f7169274a24d09113eba3ac7a95f8be4da2df5cf2d78bf8ec2ad |
+| normal (GL), 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/worn_rock_natural_01/worn_rock_natural_01_nor_gl_2k.png | 7,675,757 | bf54d704c51f258403f82f499570005af1be936ecca5fc5289148a1bf09a13ac |
+| shade, roughness, metal, 2k PNG | https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/worn_rock_natural_01/worn_rock_natural_01_arm_2k.png | 4,367,274 | 7a9780054c9956a5c9b24bacb8dbbe2ead3f4713684cb0ff2a26c7616f983b14 |
+
+The sources are not kept in the repo.
+
+### Command
+
+    python3 -B pipeline/rooms/flag_sheet.py --colour worn_rock_natural_01_diff_2k.png \
+      --normal worn_rock_natural_01_nor_gl_2k.png --arm worn_rock_natural_01_arm_2k.png --out public/assets/rooms
+
+It printed: the lean taken out of the normal -0.0139 -0.0148; the tone in linear light, its mean before it is set
+to one half 0.2818 (the shade map's share 1.00, its mean 0.9637); the tone as held least 0.0693, most 0.9495,
+nothing cut off above one; the normal's mean lean from straight up 9.05 degrees; 287,666 bytes. The file's
+sha256 is 0e71e13a556ae258e3007c2a474cf574dd8992284c2c40f085ea195fa577c150. Run again on
+2026-12-17 it made the same file, byte for byte.
+
+The file is WebP at quality 90, as the other form files. The colour's hue is not kept: a stone of the room keeps
+its own colour and the sheet moves it by the tone. The roughness is not used.
+
+### Takes
+
+One take of the kept face. Its picture was chosen beside three others of the collection, seen at 1024 pixels and
+not tried in the room: Sandstone Cracks (https://polyhaven.com/a/sandstone_cracks, sandy with open cracks and no
+flakes), Rock Surface (https://polyhaven.com/a/rock_surface, an even grain with no flakes) and Rock Face 03
+(https://polyhaven.com/a/rock_face_03, darker, with lichen).
+
+### How it is laid
+
+At its given size, 2 m a repeat, for the flakes, and once more at 0.25 m a repeat for the grain a near lens looks
+for (roomSettings.living.stone.flagSheet). Two drawings were made, the first with the finer read at 0.5 m a repeat
+and at half strength; the second was told from the first in three blind pairs, three of three, and its values are kept.
+
+### Why chosen
+
+The approved lit picture's hearth stone is laid of cleft flags: a sandy face with thin dark lines where a flake
+ends. The flags' form, count and joints are the room's own; the sheet gives only the surface, so it must be one
+cleft face with no joints. Worn Rock Natural 01 is that. Whether it is kept is the lead's ruling on its word.

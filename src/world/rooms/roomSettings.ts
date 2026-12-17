@@ -524,6 +524,16 @@ export const roomSettings = {
         files: 1024 as 0 | 1024 | 512, across: 1.5, mean: [0.2788, 0.2105, 0.1353] as Rgb, light: 0.65, hue: 1, relief: 1,
         shine: 4, rough: 0.5166,
       },
+      /** The hearth stone's sheet (Decision (983) point 3), behind its word, which is off: a measured cleft rock
+       * face in one file (assets-src/rooms/RECIPE.md; public/assets/rooms/living-flag-form-1024.webp), its normal
+       * and its tone, laid on the hearth stone's flags, its front's stones and its mortar in place of the rule's
+       * own tone, cleft marks and bump. A stone keeps its own colour. It is read at High only; with the word off
+       * no file is asked for and nothing is drawn differently. files: the size of the file read (0 reads none).
+       * across: how many metres one repeat covers (the collection gives it as 2). near: the metres one repeat
+       * covers in the second, finer read, which gives a near lens the grain. tone: how much of the sheet's light
+       * and dark a stone takes (1 all of it). nearTone: how much of the finer read's. relief: how strongly the
+       * sheet's normal turns the stone's (1 as measured). nearRelief: how strongly the finer read's does. */
+      flagSheet: { on: false as boolean, files: 1024 as 0 | 1024, across: 2, near: 0.25, tone: 1, nearTone: 1, relief: 1, nearRelief: 1 },
       tones: [
         [0.238, 0.184, 0.118], [0.264, 0.204, 0.122], [0.218, 0.143, 0.085], [0.158, 0.133, 0.1],
         [0.297, 0.238, 0.155], [0.185, 0.136, 0.089], [0.251, 0.211, 0.155], [0.132, 0.102, 0.07],

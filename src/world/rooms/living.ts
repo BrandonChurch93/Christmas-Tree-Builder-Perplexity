@@ -397,6 +397,12 @@ uniform float uBoardsKeeps, uBaked, uSheetSide, uRake, uLampRake, uStoneLamps, u
 uniform sampler2D uStoneColour, uStoneForm;
 uniform float uStoneOn, uStoneAcross;
 uniform vec4 uStoneLook, uStoneMean;
+#if FLAG_SHEET_ON
+// The hearth stone's sheet (roomSettings stone.flagSheet): a measured cleft face in one file, its normal (red,
+// green) and its tone about one half (blue). uFlagOn is 1 once it has come.
+uniform sampler2D uFlagForm;
+uniform float uFlagOn;
+#endif
 // The measured material of the floor's boards, held as the stone's is. uBoardsLay: how many of the material's own
 // planks lie side by side across one repeat, the metres one repeat covers, how far a board's own tone moves it,
 // and where the first seam between two of its planks lies, as a share of the repeat. uBoardsCut: the share of one
@@ -874,6 +880,38 @@ void main() {
     float fineTone = 1.0 - smoothstep(uFine.x / 47.0, uFine.y / 47.0, covers);
     float fineBump = 1.0 - smoothstep(uFine.x / 60.0, uFine.y / 60.0, covers);
     albedo = vTint * (0.7 + 0.6 * rough) * mix(1.0, 0.85 + 0.3 * fbm(uv * 47.0), fineTone);
+    bool bySheet = false;
+#if FLAG_SHEET_ON
+    // The hearth stone by its sheet: the flags, the front's stones and its mortar take a measured cleft face in
+    // place of the rule's own tone, marks and bump. It is laid by the place in the room along the room's three
+    // ways, each weighed by how far the surface itself faces that way, as the breast's stones take theirs, and
+    // each flag by a shift of its own, so no flake runs on across a joint. It is read twice: at the measured
+    // size for the flakes and at a smaller one for the grain a near lens looks for (FLAG_SHEET: the two sizes in
+    // metres; FLAG_LOOK: the share of the tone and of the finer tone, the strength of the normal and of the finer
+    // one). The steps a pixel covers are the place's own, so a flag's shift does not show as a seam.
+    vec3 sheetTurn = vec3(0.0);
+    vec3 sheetX = dFdx(vP), sheetY = dFdy(vP);
+    bySheet = uFlagOn > 0.5 && vUv.x <= 1.0 && p.y < uBreast.w + uFlags.z + 0.01 && p.z > uBreast.z - 0.02;
+    if (bySheet) {
+      // A flag's own number is read off its tone, which is one over the whole flag. A stone of the front shades
+      // toward its foot, so it has no such number: the front is laid by its place alone.
+      float ownAt = floor(vTint.g * 4000.0 + 0.5);
+      vec3 shift = flag ? vec3(h21(vec2(ownAt, 5.7)), h21(vec2(ownAt, 8.3)), h21(vec2(ownAt, 2.9))) : vec3(0.0);
+      vec3 share = abs(normalize(cross(sheetX, sheetY)));
+      share *= share; share *= share; share /= share.x + share.y + share.z;
+      vec3 at = p / FLAG_SHEET.x + shift, fineAt = p / FLAG_SHEET.y + shift.yzx;
+      vec3 wideX = sheetX / FLAG_SHEET.x, wideY = sheetY / FLAG_SHEET.x, fineX = sheetX / FLAG_SHEET.y, fineY = sheetY / FLAG_SHEET.y;
+      vec3 formX = textureGrad(uFlagForm, at.zy, wideX.zy, wideY.zy).rgb, formY = textureGrad(uFlagForm, at.xz, wideX.xz, wideY.xz).rgb, formZ = textureGrad(uFlagForm, at.xy, wideX.xy, wideY.xy).rgb;
+      vec3 grainX = textureGrad(uFlagForm, fineAt.zy, fineX.zy, fineY.zy).rgb, grainY = textureGrad(uFlagForm, fineAt.xz, fineX.xz, fineY.xz).rgb, grainZ = textureGrad(uFlagForm, fineAt.xy, fineX.xy, fineY.xy).rgb;
+      float wide = 2.0 * (formX.b * share.x + formY.b * share.y + formZ.b * share.z);
+      float grain = 2.0 * (grainX.b * share.x + grainY.b * share.y + grainZ.b * share.z);
+      albedo = vTint * mix(1.0, wide, FLAG_LOOK.x) * mix(1.0, grain, FLAG_LOOK.y);
+      vec2 turnX = ((formX.xy * 2.0 - 1.0) * FLAG_LOOK.z + (grainX.xy * 2.0 - 1.0) * FLAG_LOOK.w) * share.x;
+      vec2 turnY = ((formY.xy * 2.0 - 1.0) * FLAG_LOOK.z + (grainY.xy * 2.0 - 1.0) * FLAG_LOOK.w) * share.y;
+      vec2 turnZ = ((formZ.xy * 2.0 - 1.0) * FLAG_LOOK.z + (grainZ.xy * 2.0 - 1.0) * FLAG_LOOK.w) * share.z;
+      sheetTurn = vec3(0.0, turnX.y, turnX.x) + vec3(turnY.x, 0.0, turnY.y) + vec3(turnZ.x, turnZ.y, 0.0);
+    }
+#endif
     // The mortar of the hearth stone's front and ends: what lies no further past the slab's box than the mortar
     // and the edge's shade on it do (uKerbMortar), below the top. It is sandy and blotched: dark blotches about
     // 2 cm wide and a grain of about 4 mm (uKerbGrain: how dark a blotch, how many blotches to a metre, how far the
@@ -886,7 +924,7 @@ void main() {
       albedo *= (1.0 - uKerbGrain.x * (1.0 - smoothstep(0.3, 0.6, fbm(uv * uKerbGrain.y + 3.7))))
         * mix(1.0, 1.0 + uKerbGrain.z * (2.0 * vnoise(uv * uKerbGrain.w) - 1.0), sand);
     }
-    if (flag && n.y > 0.5) {
+    if (flag && n.y > 0.5 && !bySheet) {
       // The marks of cleft stone, as the approved lit picture shows them at one pixel: places where a flake has
       // come off the top, each a flat dark patch with a hard outline, about twice as long as wide, most of them
       // small and a few long, the long ones wider and darker, each flag's turned about that flag's own way, some
@@ -943,6 +981,10 @@ void main() {
     }
     height = rough + 0.5 * fineBump * fbm(uv * 60.0); bump = uStoneBump;
     gloss = 0.03; power = 12.0;
+#if FLAG_SHEET_ON
+    // Under its sheet the hearth stone's normal is the sheet's and the rule's bump is not read.
+    if (bySheet) { n = normalize(n + sheetTurn); bump = 0.0; }
+#endif
     // A wall stone of the breast carries its own move on the measured material (past 1 both ways; a flag and the
     // hearth stone's front carry none). The material is laid by the place in the room along the room's three
     // ways, each weighed by how far the stone's surface faces that way, so it is not drawn out down a steep side
@@ -3675,7 +3717,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // asked for again; the set in hand, if any, stays drawn.
   interface MapsTurn { size: number; colour: number; dropped: boolean; done: () => void; wait: Promise<void>; waits: (() => void)[] }
   interface Maps {
-    name: 'stone' | 'boards' | 'rug' | 'leather' | 'spines' | 'bark' | 'logend';
+    name: 'stone' | 'boards' | 'rug' | 'leather' | 'spines' | 'bark' | 'logend' | 'flag';
     files: number;
     maps: readonly ('colour' | 'form')[];
     held: { on: { value: number }; size: { value: number }; colour: { value: THREE.Texture | null }; form: { value: THREE.Texture | null } };
@@ -3695,7 +3737,9 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const ask = (m: Maps): Promise<void> => {
     // The rug has one file, its colour, in a size of its own for each level (rug.file); until a level is told it
     // reads the size named there for that.
-    const size = m.files <= 0 ? 0 : m.name === 'rug' ? (quality === null ? m.files : set.rug.file[quality]) : quality === null ? m.files : set.materialSets[quality];
+    // The hearth stone's sheet has one size and is read at High only (and until a level is told): at Medium and
+    // Low it is not asked for.
+    const size = m.files <= 0 ? 0 : m.name === 'rug' ? (quality === null ? m.files : set.rug.file[quality]) : m.name === 'flag' ? (quality === null || quality === 'high' ? m.files : 0) : quality === null ? m.files : set.materialSets[quality];
     // The boards' colour alone has a larger file for High (surfaces.boardsMap.colourAtHigh); the form stays the
     // set's, and so does every file of a room that was told no level or another one.
     const colour = size > 0 && m.name === 'boards' && quality === 'high' && set.surfaces.boardsMap.colourAtHigh > 0 ? set.surfaces.boardsMap.colourAtHigh : size;
@@ -3798,6 +3842,12 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const endMaps = material('logend', set.woodStack.endMap.files, ['colour']);
   // The books' spines: one drawn sheet. If it does not come the spines stay drawn by rule.
   const spineMaps = material('spines', set.bookcase.spine.sheet.files, ['form']);
+  // The hearth stone's sheet, behind its word: with the word off no file is asked for at any level. If it does
+  // not come the hearth stone stays drawn by rule.
+  const flagMaps = material('flag', set.stone.flagSheet.on ? set.stone.flagSheet.files : 0, ['form']);
+  const flagWord = (drawn: boolean): string => (drawn && set.stone.flagSheet.on ? '1' : '0');
+  const flagSheet = `vec2(${set.stone.flagSheet.across.toFixed(4)}, ${set.stone.flagSheet.near.toFixed(4)})`;
+  const flagLook = `vec4(${set.stone.flagSheet.tone.toFixed(4)}, ${set.stone.flagSheet.nearTone.toFixed(4)}, ${set.stone.flagSheet.relief.toFixed(4)}, ${set.stone.flagSheet.nearRelief.toFixed(4)})`;
   if (typeof document !== 'undefined') {
     mapsWait = Promise.resolve().then(() => {
       mapsBegun = true;
@@ -3956,6 +4006,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
     uSideBounce: { value: set.baked.sideBounce },
     uStoneBump: { value: set.stone.fine },
     uStoneColour: stoneMaps.colour, uStoneForm: stoneMaps.form, uStoneOn: stoneMaps.on, uStoneAcross: { value: set.stone.map.across },
+    uFlagForm: flagMaps.form, uFlagOn: flagMaps.on,
     uStoneLook: { value: new THREE.Vector4(set.stone.map.light, set.stone.map.hue, set.stone.rounded.on ? set.stone.rounded.relief : set.stone.map.relief, set.stone.map.shine) },
     uStoneMean: { value: new THREE.Vector4(...set.stone.map.mean, set.stone.map.rough) },
     uBoardsColour: boardsMaps.colour, uBoardsForm: boardsMaps.form, uBoardsOn: boardsMaps.on, uBoardsCut: { value: set.surfaces.boardsMap.cut },
@@ -4177,7 +4228,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, DRAPE_THREAD_NEAR: threadWord(true), DRAPE_THREAD: drapeThread, DRAPE_SLUB: set.curtain.threadNear.slub.toFixed(4), DRAPE_WANDER: drapeWander, DRAPE_TONE: set.curtain.threadNear.tone.toFixed(4), DRAPE_DOWN: set.curtain.threadNear.down.toFixed(4), DRAPE_HEM_ON: hemWord(true), DRAPE_HEM: drapeHem, DRAPE_STITCH: drapeStitch, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, DRAPE_THREAD_NEAR: threadWord(true), DRAPE_THREAD: drapeThread, DRAPE_SLUB: set.curtain.threadNear.slub.toFixed(4), DRAPE_WANDER: drapeWander, DRAPE_TONE: set.curtain.threadNear.tone.toFixed(4), DRAPE_DOWN: set.curtain.threadNear.down.toFixed(4), DRAPE_HEM_ON: hemWord(true), FLAG_SHEET_ON: flagWord(true), FLAG_SHEET: flagSheet, FLAG_LOOK: flagLook, DRAPE_HEM: drapeHem, DRAPE_STITCH: drapeStitch, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -7089,6 +7140,13 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         linen.defines.DRAPE_THREAD_NEAR = threadWord(level === 'high');
         linen.defines.DRAPE_HEM_ON = hemWord(level === 'high');
         linen.needsUpdate = true;
+      }
+      // The hearth stone's sheet is read at High only, behind its word: the stones' program is made again, once,
+      // when the level goes to High or leaves it. With the word off nothing is made again.
+      const stoneText = made.get('fieldstone');
+      if (stoneText?.defines && stoneText.defines.FLAG_SHEET_ON !== flagWord(level === 'high')) {
+        stoneText.defines.FLAG_SHEET_ON = flagWord(level === 'high');
+        stoneText.needsUpdate = true;
       }
       if (mapsBegun && !gone) mapsWait = Promise.all([askAll(), swapSheets()]);
     },
