@@ -238,6 +238,10 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
   const BL = N && lookOn('blade') ? F.bladeMake : null;
   // The look word `bowroll`, a trial on the word `blade`: each needle bows and rolls by its own amount.
   const BW = BL && lookOn('bowroll') ? F.bowMake : null;
+  // The look word `toplay`, a trial (decision (902), point 3, step 3): a share of the upper needles of the two near
+  // makes keeps over the top of the twig. A traced shoot, a thin twig and its body keep their lay: the far shoot's
+  // picture and the first view do not move.
+  const TL = !trace && !body && level < 2 && lookOn('toplay') ? F.topLay : null;
   const RINGS = BL ? BL.rings : N ? N.rings : rings();
   const ACROSS = N ? bladeSection() : SECTION;
   let made = 0;
@@ -264,18 +268,22 @@ function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: Nee
     // A needle on top keeps over the stem, but the top parts a little down the middle and the stem shows from above.
     const topOver = N ? N.topOver : F.topOver;
     const topPart = N ? N.topPart * (1 - N.cup.round * cup) : F.topPart;
-    const outSide = sn < 0 ? (cs < 0 ? -1 : 1) * exact.cos(fan) : (cs < 0 ? -1 : 1) * Math.max(Math.abs(cs) * (1 - topOver * onTop), topPart);
+    // The word `toplay`: a needle of the share is not parted from the middle, so it stands over the stem. Which
+    // needle is of the share is a number of its own, made of two it has: no other needle moves.
+    const layPick = r2 * 61.7 + r4 * 113.3;
+    const lays = TL !== null && sn > 0 && layPick - Math.floor(layPick) < TL.share;
+    const outSide = sn < 0 ? (cs < 0 ? -1 : 1) * exact.cos(fan) : (cs < 0 ? -1 : 1) * Math.max(Math.abs(cs) * (1 - topOver * onTop), lays ? 0 : topPart);
     // No two needles leave in quite the same plane.
     const outUp = sn < 0 ? exact.sin(fan) : sn * F.combLift + F.combUp + (r5 - 0.5) * F.sweepJitter[1];
     const out = unit(add(scale(s.side, outSide), s.up, outUp));
     // A needle on top of the shoot lies more along it.
     const lean = BL ? BL.sweep : N ? N.sweep : lookOn('shoot') ? M.sweep : F.sweep;
     const leans = lerp(lerp(lean[0], lean[1], t * t), N ? N.cup.lean : 0, cup);
-    const sweep = (leans * (1 - (N ? N.topAlong : F.topAlong) * onTop) + (r3 - 0.5) * (N ? N.sweepJitter : lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0]) - (body ? body.lie : 0)) * RAD;
+    const sweep = (leans * (1 - (lays ? TL!.along : N ? N.topAlong : F.topAlong) * onTop) + (r3 - 0.5) * (N ? N.sweepJitter : lookOn('shoot') ? M.sweepJitter : F.sweepJitter[0]) - (body ? body.lie : 0)) * RAD;
     const dir = unit(add(scale(s.along, exact.cos(sweep)), out, exact.sin(sweep)));
     // A little shorter at the base and at the tip of the shoot: its sides run nearly parallel and its end is blunt, as on T1.
     const shape = F.shootShape[0] + F.shootShape[1] * exact.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
-    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - F.topShort * onTop) * (N ? N.long * lerp(1, N.cup.long, cup) : 1) * (body ? body.long : 1);
+    const length = lerp(F.needleLength[0], F.needleLength[1], r4) * shape * (0.85 + 0.15 * s.size) * (1 - (lays ? TL!.short : F.topShort) * onTop) * (N ? N.long * lerp(1, N.cup.long, cup) : 1) * (body ? body.long : 1);
     const bow = lerp(F.bow[0], F.bow[1], r1) * length;
     // It leaves the twig steeply and bends forward, toward the tip of the shoot.
     const curl = lerp(F.curl[0], F.curl[1], r2) * length;
