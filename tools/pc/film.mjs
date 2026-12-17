@@ -565,6 +565,18 @@ function look() {
   }
   const whole = Object.keys(remote).length === new Set(pins.map((p) => `pin-${tagOf(p)}.png`)).size;
   say(`the frames drawn remotely: ${Object.keys(remote).length} of ${new Set(pins.map((p) => tagOf(p))).size} lie in ${from} with the sums of tools/pc/look/look-sums.json${list ? ` (drawn at ${list.commit})` : ' (no list in git)'}`);
+  // Decision (1071), 4: the own picture of a row named by --own-picture counts only if it was drawn in THIS run of
+  // the gate. tools/film-pins.mjs --keep removes nothing when a still fails, so a picture of an earlier run (another
+  // commit, the same clone) would stay. An older picture of a named row is removed here, before the software step;
+  // one that cannot be removed (held open by a program) is known afterwards by its unchanged time and does not count.
+  const olderOwn = {};
+  for (const tag of ownAsked) {
+    const f = path.join(repo, 'out', 'work', 'pins', `pin-${tag}.png`);
+    if (!fs.existsSync(f)) continue;
+    try { fs.rmSync(f, { force: true }); } catch { /* held: told by its time below */ }
+    olderOwn[tag] = fs.existsSync(f) ? fs.statSync(f).mtimeMs : 'removed';
+  }
+  if (Object.keys(olderOwn).length) say(`the word --own-picture: ${Object.keys(olderOwn).length} older software picture(s) of the named rows lay in out/work/pins (${Object.entries(olderOwn).map(([t, v]) => `${t}: ${v === 'removed' ? 'removed' : 'COULD NOT BE REMOVED'}`).join('; ')}); a named row counts only by a picture drawn in this run`);
   // 2. The same frames in software on this PC, by the repo's own tool, unedited: each hash beside the pin.
   say(`in software here (tools/film-pins.mjs --keep; no lock is asked for): ${pins.length} pictures`);
   const soft = run(process.execPath, [path.join(repo, 'tools', 'film-pins.mjs'), '--keep'], { env: { CTB_BROWSER_LOCK: '' }, log: path.join(report, 'logs', 'look-software.txt') });
@@ -592,11 +604,14 @@ function look() {
     const out = pass(`look-${tag}`, p.frame, p.frame + 1, 1, cardDir, words === 'none' ? '' : words, { tier: p.tier, query: `format=preview&scene=blockout${p.look ? '&look=' + p.look : ''}`, expect: FRAMES / 2 });
     const cardFile = path.join(cardDir, `f${String(p.frame).padStart(5, '0')}.png`);
     lie[tag] = { card: cardFile, remote: remote[`pin-${tag}.png`] || null, own: ownFile };
-    if (named && out.drawn >= 1 && fs.existsSync(cardFile) && !fs.existsSync(refFile)) {
-      rows.push({ tag, ok: false, word: true, why: `named by --own-picture, but this PC's own software picture is not there (${ownFile})` });
-      say(`  ${tag}: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN (${ownFile} is not there). The row fails.`);
+    const notAnew = named && typeof olderOwn[tag] === 'number' && fs.existsSync(ownFile) && fs.statSync(ownFile).mtimeMs === olderOwn[tag];
+    if (named && out.drawn >= 1 && fs.existsSync(cardFile) && (!fs.existsSync(refFile) || notAnew)) {
+      const how = notAnew ? `an older picture lies there that this run did not draw anew and could not remove: ${ownFile}; close any program that holds it open and run the step again` : `${ownFile} is not there`;
+      rows.push({ tag, ok: false, word: true, why: `named by --own-picture, but this PC's own software picture was not drawn in this run (${how})` });
+      say(`  ${tag}: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN (${how}). The row fails.`);
       continue;
     }
+    if (notAnew) { rows.push({ tag, ok: false, word: true, why: 'not drawn by the card; its own software picture was not drawn in this run either' }); say(`  ${tag}: NOT DRAWN ${out.firstError}`); continue; }
     if (out.drawn < 1 || !fs.existsSync(cardFile) || !fs.existsSync(refFile)) { rows.push({ tag, ok: false, why: `not drawn (${out.firstError || 'no picture'})` }); say(`  ${tag}: NOT DRAWN ${out.firstError}`); continue; }
     if (named) {
       // The same floors, another reference. Beside the remote picture too, for the record alone.

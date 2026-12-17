@@ -555,3 +555,46 @@ test('--own-picture is refused, before anything is drawn, with no row, with a ro
     assert.equal(s.ran(), 0, 'the recorder was started');
   } finally { s.end(); }
 });
+
+// Decision (1071), 3 and 4: the repository's tools/film-pins.mjs --keep, when a still fails, prints FAIL and removes
+// nothing, so a picture left in out/work/pins by an EARLIER run (the afternoon's trial, at another commit) stays.
+// The own picture of a named row counts only if it was drawn in THIS run of the gate.
+test('--own-picture: an older own picture lying there, with a failed software still in this run, does not pass a named row (decision (1071), 4)', { skip: skipLook }, () => {
+  const stale = (lockTheFolder) => {
+    const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+    const pins = path.join(s.repo, 'out', 'work', 'pins');
+    try {
+      // The older picture: over both floors beside the card's, so it WOULD pass the row if it were taken.
+      const name = 'pin-f599-all-preview.png'; const drawnBefore = path.join(s.root, 'own', name);
+      fs.mkdirSync(pins, { recursive: true });
+      fs.copyFileSync(drawnBefore, path.join(pins, name)); fs.rmSync(drawnBefore);
+      const anHourAgo = new Date(Date.now() - 3600e3); fs.utimesSync(path.join(pins, name), anHourAgo, anHourAgo);
+      // The stand-in of the software step, as the repository's tool behaves: it removes nothing, and a still that
+      // fails is one line FAIL and exit code 1.
+      fs.writeFileSync(path.join(s.repo, 'tools', 'film-pins.mjs'), `import fs from 'node:fs'; import path from 'node:path';
+const out = ${JSON.stringify(pins)}; const own = ${JSON.stringify(path.join(s.root, 'own'))};
+for (const f of ['pin-f599-all-preview.png', 'pin-f990-preview.png', 'pin-f1100-preview.png']) {
+  try { fs.mkdirSync(out, { recursive: true }); fs.copyFileSync(path.join(own, f), path.join(out, f)); console.log('SAME  ' + f); } catch { console.log('FAIL  ' + f + '  the still failed (stand-in)'); }
+}
+process.exit(1);
+`);
+      s.git('add', '-A'); s.git('commit', '-q', '-m', 'the software step as the repository\'s tool: removes nothing, FAIL on a failed still');
+      s.passedAt(s.git('rev-parse', 'HEAD'));
+      if (lockTheFolder) fs.chmodSync(pins, 0o555);
+      const r = s.look('--own-picture', 'f599-all-preview');
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, /FAIL {2}pin-f599-all-preview\.png/);
+      assert.match(r.out, /f599-all-preview: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN/);
+      assert.doesNotMatch(r.out, /f599-all-preview: BY THE WORD/);
+      assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+      assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
+      const st = s.state(); assert.equal(st.ok, false);
+      return r.out;
+    } finally { if (fs.existsSync(pins)) fs.chmodSync(pins, 0o755); s.end(); }
+  };
+  // The older picture is removed before the software step; the failed still leaves none.
+  assert.match(stale(false), /older software picture.* removed/);
+  // The older picture cannot be removed (a folder that may not be written; on Windows, a picture held open): it is
+  // known by its unchanged time and does not count.
+  if (process.platform !== 'win32' && process.getuid?.() !== 0) assert.match(stale(true), /an older picture lies there that this run did not draw anew/);
+});
