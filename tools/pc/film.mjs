@@ -68,6 +68,23 @@ const homeFault = () => {
   return null;
 };
 const report = path.join(home, 'report');
+// THE WORD --own-picture (decision (1061), 4): rows of the look gate, each by the name the gate prints for it
+// (f599-all-preview), with commas between. A row so named is set beside THIS PC'S OWN SOFTWARE PICTURE instead of
+// the picture drawn remotely, under the same floors. It is another reference, never a skipped check, and there is
+// no word for all rows. It is Brandon's alone to give. Without it nothing here acts.
+const ownGiven = argv.includes('--own-picture');
+const ownAsked = ownGiven ? String(word('own-picture', '')).split(',').map((t) => t.trim()).filter((t) => t && !t.startsWith('--')) : [];
+const tagOf = (p) => `f${p.frame}${p.look ? '-' + p.look.replace(/[^a-z0-9]+/gi, '-') : ''}-${p.tier}`;
+const ownFault = () => {
+  if (!ownGiven) return null;
+  if (!['look', 'ready'].includes(stepAsked)) return `--own-picture is read by the look gate alone (the steps look and ready); the step ${stepAsked} does not read it. Nothing is done.`;
+  let tags = [];
+  try { tags = JSON.parse(fs.readFileSync(path.join(repo, 'cut', 'pins.json'), 'utf8')).pins.map((p) => tagOf(p)); } catch { return '--own-picture: cut/pins.json could not be read, so no row can be named. Nothing is done.'; }
+  if (!ownAsked.length) return `--own-picture names rows of the look gate, each by the name the gate prints, with commas between (as --own-picture ${tags[0] || 'f599-all-preview'}); it was given none. There is no word for all rows. Nothing is done.`;
+  const strange = ownAsked.filter((t) => !tags.includes(t));
+  if (strange.length) return `--own-picture names ${strange.join(', ')}: none of the ${tags.length} rows of the look gate (${tags.join(', ')}). Nothing is done.`;
+  return null;
+};
 const S = SIZES[sizeAsked] || null;
 const W = S ? path.join(home, sizeAsked) : null;
 const MARK = `ctb-film-pass=p${process.pid}p`;
@@ -511,13 +528,31 @@ function compare(a, b) {
   return { whole: db(total / (w * h * 3)), square: db(worst / (side * side * 3)), at, side };
 }
 
+/**
+ * Side by side (the reference left, this card right), where they differ eight times brighter, and the worst square
+ * of each three times larger. own: '' for the picture drawn remotely (the names as they always were), 'own-' for
+ * this PC's own software picture under the word --own-picture.
+ */
+function sideBySide(dir, tag, a, b, c, own) {
+  const pair = Buffer.alloc(a.w * 2 * a.h * 3); const diff = Buffer.alloc(a.w * a.h * 3);
+  for (let y = 0; y < a.h; y += 1) {
+    a.data.copy(pair, y * a.w * 2 * 3, y * a.w * 3, (y + 1) * a.w * 3);
+    b.data.copy(pair, (y * a.w * 2 + a.w) * 3, y * a.w * 3, (y + 1) * a.w * 3);
+  }
+  for (let i = 0; i < diff.length; i += 1) diff[i] = Math.min(255, Math.abs(a.data[i] - b.data[i]) * 8);
+  const pairFile = path.join(dir, `${tag}-${own ? 'own' : 'remote'}-left-card-right.jpg`);
+  toJpg(pair, a.w * 2, a.h, pairFile);
+  toJpg(diff, a.w, a.h, path.join(dir, `${tag}-${own}difference-x8.jpg`));
+  run('ffmpeg', ['-y', '-v', 'error', '-i', pairFile, '-vf', `crop=${c.side}:${c.side}:${c.at[0]}:${c.at[1]},scale=iw*3:ih*3:flags=neighbor`, path.join(dir, `${tag}-${own}worst-${own ? 'own' : 'remote'}.jpg`)]);
+  run('ffmpeg', ['-y', '-v', 'error', '-i', pairFile, '-vf', `crop=${c.side}:${c.side}:${a.w + c.at[0]}:${c.at[1]},scale=iw*3:ih*3:flags=neighbor`, path.join(dir, `${tag}-${own}worst-card.jpg`)]);
+}
+
 function look() {
   needSize();
   if (!fs.existsSync(path.join(W, 'args.txt'))) die('no check has passed at this size on this machine: run the step check first');
   const words = fs.readFileSync(path.join(W, 'args.txt'), 'utf8').trim();
   say(`=== THE LOOK GATE, ${clock()}: the film's pinned frames drawn by this card, beside the same frames drawn remotely ===`);
   const pins = JSON.parse(fs.readFileSync(path.join(repo, 'cut', 'pins.json'), 'utf8')).pins;
-  const tagOf = (p) => `f${p.frame}${p.look ? '-' + p.look.replace(/[^a-z0-9]+/gi, '-') : ''}-${p.tier}`;
   // 1. The frames drawn remotely (in software, at the commit the pins name): they come with the clone, in
   //    tools/pc/look (another folder by the word --look-from), each file checked by its sum against the list in git.
   const from = path.resolve(word('look-from', path.join(repo, 'tools', 'pc', 'look')));
@@ -546,27 +581,38 @@ function look() {
   const dir = path.join(report, 'look');
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   const rows = [];
+  const lie = {}; // for a stop: where each row's pictures lie on this PC
+  if (ownAsked.length) say(`THE WORD --own-picture WAS TYPED for ${ownAsked.length} of ${pins.length} rows (${ownAsked.join(', ')}): each is set beside this PC's own software picture, under the same floors`);
   for (const p of pins) {
     const tag = tagOf(p);
-    const refFile = remote[`pin-${tag}.png`] || path.join(repo, 'out', 'work', 'pins', `pin-${tag}.png`);
+    const ownFile = path.join(repo, 'out', 'work', 'pins', `pin-${tag}.png`);
+    const named = ownAsked.includes(tag);
+    const refFile = named ? ownFile : remote[`pin-${tag}.png`] || ownFile;
     const cardDir = path.join(dir, `card-${tag}`);
     const out = pass(`look-${tag}`, p.frame, p.frame + 1, 1, cardDir, words === 'none' ? '' : words, { tier: p.tier, query: `format=preview&scene=blockout${p.look ? '&look=' + p.look : ''}`, expect: FRAMES / 2 });
     const cardFile = path.join(cardDir, `f${String(p.frame).padStart(5, '0')}.png`);
+    lie[tag] = { card: cardFile, remote: remote[`pin-${tag}.png`] || null, own: ownFile };
+    if (named && out.drawn >= 1 && fs.existsSync(cardFile) && !fs.existsSync(refFile)) {
+      rows.push({ tag, ok: false, word: true, why: `named by --own-picture, but this PC's own software picture is not there (${ownFile})` });
+      say(`  ${tag}: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN (${ownFile} is not there). The row fails.`);
+      continue;
+    }
     if (out.drawn < 1 || !fs.existsSync(cardFile) || !fs.existsSync(refFile)) { rows.push({ tag, ok: false, why: `not drawn (${out.firstError || 'no picture'})` }); say(`  ${tag}: NOT DRAWN ${out.firstError}`); continue; }
+    if (named) {
+      // The same floors, another reference. Beside the remote picture too, for the record alone.
+      const a = pixels(ownFile); const b = pixels(cardFile, a); const c = compare(a, b);
+      let far = null;
+      if (remote[`pin-${tag}.png`]) { const ra = pixels(remote[`pin-${tag}.png`]); const rb = pixels(cardFile, ra); far = compare(ra, rb); sideBySide(dir, tag, ra, rb, far, ''); }
+      sideBySide(dir, tag, a, b, c, 'own-');
+      const ok = c.whole >= FLOOR_WHOLE && c.square >= FLOOR_SQUARE;
+      const farOk = far && far.whole >= FLOOR_WHOLE && far.square >= FLOOR_SQUARE;
+      rows.push({ tag, ok, whole: Number(c.whole.toFixed(1)), square: Number(c.square.toFixed(1)), at: c.at, beside: 'this PC\'s software, BY THE WORD --own-picture', word: true, remoteWhole: far ? Number(far.whole.toFixed(1)) : null, remoteSquare: far ? Number(far.square.toFixed(1)) : null, ...(b.fit ? { fitted: `the card's picture was ${b.was}` } : {}) });
+      say(`  ${tag}: BY THE WORD --own-picture, typed on this command. Beside the picture drawn remotely: ${far ? `whole ${far.whole.toFixed(1)} dB, worst square ${far.square.toFixed(1)} dB (${farOk ? 'over the floors' : 'UNDER A FLOOR'})` : 'no remote picture lies here'}. Beside this PC's own software picture: whole ${c.whole.toFixed(1)} dB, worst square of ${c.side} px ${c.square.toFixed(1)} dB at ${c.at.join(',')}: ${ok ? 'over the floors' : 'UNDER A FLOOR'}. Judged by this PC's own picture (renderer ${out.renderer})`);
+      continue;
+    }
     const a = pixels(refFile); const b = pixels(cardFile, a);
     const c = compare(a, b);
-    // Side by side (drawn remotely left, this card right), and where they differ, eight times brighter.
-    const pair = Buffer.alloc(a.w * 2 * a.h * 3); const diff = Buffer.alloc(a.w * a.h * 3);
-    for (let y = 0; y < a.h; y += 1) {
-      a.data.copy(pair, y * a.w * 2 * 3, y * a.w * 3, (y + 1) * a.w * 3);
-      b.data.copy(pair, (y * a.w * 2 + a.w) * 3, y * a.w * 3, (y + 1) * a.w * 3);
-    }
-    for (let i = 0; i < diff.length; i += 1) diff[i] = Math.min(255, Math.abs(a.data[i] - b.data[i]) * 8);
-    const pairFile = path.join(dir, `${tag}-remote-left-card-right.jpg`);
-    toJpg(pair, a.w * 2, a.h, pairFile);
-    toJpg(diff, a.w, a.h, path.join(dir, `${tag}-difference-x8.jpg`));
-    run('ffmpeg', ['-y', '-v', 'error', '-i', pairFile, '-vf', `crop=${c.side}:${c.side}:${c.at[0]}:${c.at[1]},scale=iw*3:ih*3:flags=neighbor`, path.join(dir, `${tag}-worst-remote.jpg`)]);
-    run('ffmpeg', ['-y', '-v', 'error', '-i', pairFile, '-vf', `crop=${c.side}:${c.side}:${a.w + c.at[0]}:${c.at[1]},scale=iw*3:ih*3:flags=neighbor`, path.join(dir, `${tag}-worst-card.jpg`)]);
+    sideBySide(dir, tag, a, b, c, '');
     const ok = c.whole >= FLOOR_WHOLE && c.square >= FLOOR_SQUARE;
     rows.push({ tag, ok, whole: Number(c.whole.toFixed(1)), square: Number(c.square.toFixed(1)), at: c.at, beside: remote[`pin-${tag}.png`] ? 'drawn remotely' : 'this PC\'s software', ...(b.fit ? { fitted: `the card's picture was ${b.was}` } : {}) });
     say(`  ${tag}: whole ${c.whole.toFixed(1)} dB, worst square of ${c.side} px ${c.square.toFixed(1)} dB at ${c.at.join(',')}: ${ok ? 'over the floors' : 'UNDER A FLOOR'}${b.fit ? ` (the card's picture, ${b.was}, was fitted to ${a.w}x${a.h})` : ''} (renderer ${out.renderer})`);
@@ -574,8 +620,18 @@ function look() {
   const bad = rows.filter((r) => !r.ok);
   say(`THE NUMBERS: ${rows.length - bad.length} of ${rows.length} frames at or over ${FLOOR_WHOLE} dB whole and ${FLOOR_SQUARE} dB in the worst square (floors STATED, never measured on a card)`);
   say(`the pictures for your own eye: ${dir}`);
-  keep('look', { ok: bad.length === 0, remoteFrames: Object.keys(remote).length, softwareAsItWas: asItWas, softwareLines: lines.length, rows });
-  if (bad.length) die('THE LOOK\'S NUMBERS DID NOT PASS. Draw no film. Report the lines above with the pictures.');
+  keep('look', { ok: bad.length === 0, remoteFrames: Object.keys(remote).length, softwareAsItWas: asItWas, softwareLines: lines.length, rows, ...(ownAsked.length ? { ownPicture: ownAsked } : {}) });
+  if (bad.length) {
+    // Decision (1061), 4e: where the pictures of each failing row lie, so that Brandon can open them.
+    say('the rows that did not pass, and where their pictures lie on this PC:');
+    for (const r of bad) {
+      const l = lie[r.tag] || {};
+      say(`  ${r.tag}: the card's picture: ${l.card && fs.existsSync(l.card) ? l.card : 'not drawn'}; the picture drawn remotely: ${l.remote || 'none lies here'}; this PC's own software picture: ${l.own && fs.existsSync(l.own) ? l.own : 'not there'}`);
+    }
+    say('The word --own-picture is Brandon\'s alone (PC-RENDER.md, section 5): show him these rows and their pictures, and wait.');
+    die('THE LOOK\'S NUMBERS DID NOT PASS. Draw no film. Report the lines above with the pictures.', ownAsked.length ? { ownPicture: ownAsked } : null);
+  }
+  if (ownAsked.length) say(`PASSED BY THE WORD --own-picture: ${ownAsked.length} rows (${ownAsked.join(', ')}) were judged beside this PC's own software picture, not the one drawn remotely. Say so in your report.`);
   say('=== THE LOOK\'S NUMBERS PASSED. Now your own eye: PC-RENDER.md, section 5. ===');
 }
 
@@ -757,7 +813,7 @@ function block() {
   }
   if (lo?.rows) {
     L.push(`the look gate, ${lo.rows.length} frames by this card beside the same drawn remotely (whole dB / worst square dB):`);
-    for (const r of lo.rows) L.push(`  ${r.tag}: ${r.whole != null ? `${r.whole} / ${r.square} ${r.ok ? 'over the floors' : 'UNDER A FLOOR'}${r.beside === 'drawn remotely' ? '' : ' (BESIDE THIS PC\'S OWN SOFTWARE)'}` : `NOT DRAWN ${String(r.why || '').slice(0, 80)}`}`);
+    for (const r of lo.rows) L.push(`  ${r.tag}: ${r.whole != null ? `${r.whole} / ${r.square} ${r.ok ? 'over the floors' : 'UNDER A FLOOR'}${r.beside === 'drawn remotely' ? '' : r.word ? ` (BESIDE THIS PC'S OWN SOFTWARE, BY THE WORD --own-picture; beside the remote picture ${r.remoteWhole != null ? `${r.remoteWhole} / ${r.remoteSquare}` : 'not measured'})` : ' (BESIDE THIS PC\'S OWN SOFTWARE)'}` : `NOT DRAWN ${String(r.why || '').slice(0, 80)}`}`);
     L.push(`software frames on this PC the same to the bit as the pins: ${lo.softwareAsItWas} of ${lo.softwareLines}`);
   }
   L.push(`the 18 frames at ${S ? S.res : 'the size asked'}: ${S ? path.join(W, 'check') : '?'}; the report: ${path.join(report, 'REPORT.md')}`);
@@ -867,7 +923,7 @@ function writeReport() {
   const lines = ['# Christmas Tree Builder: the film on the PC, report', '', `Written ${clock()} by tools/pc/film.mjs on ${os.type()} ${os.release()}.`, '', '## Steps', ''];
   for (const [k, v] of Object.entries(st)) if (k.startsWith('build') && v.way) lines.push(`- THE SITE (${k}): ${v.way}${v.site ? `, commit ${v.site}` : ''}${v.hereDiffer ? `. BUILT ON THIS PC IT DIFFERED, the first names: ${v.hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   for (const [k, v] of Object.entries(st)) lines.push(`- ${k}: ${v.ok ? 'passed' : 'NOT PASSED'}, ${v.at}; ${JSON.stringify(Object.fromEntries(Object.entries(v).filter(([n]) => !['ok', 'at', 'rows', 'differ'].includes(n))))}`);
-  for (const [k, v] of Object.entries(st)) if (v.rows) { lines.push('', `## ${k}: the frames`, ''); for (const r of v.rows) lines.push(`- ${r.tag}: ${r.ok ? '' : 'UNDER A FLOOR OR NOT DRAWN '}${r.whole != null ? `whole ${r.whole} dB, worst square ${r.square} dB at ${r.at}` : r.why}`); }
+  for (const [k, v] of Object.entries(st)) if (v.rows) { lines.push('', `## ${k}: the frames`, ''); for (const r of v.rows) lines.push(`- ${r.tag}: ${r.ok ? '' : 'UNDER A FLOOR OR NOT DRAWN '}${r.whole != null ? `whole ${r.whole} dB, worst square ${r.square} dB at ${r.at}` : r.why}${r.word && r.whole != null ? `; BESIDE THIS PC'S OWN SOFTWARE PICTURE BY THE WORD --own-picture, typed on the command; beside the picture drawn remotely: ${r.remoteWhole != null ? `whole ${r.remoteWhole} dB, worst square ${r.remoteSquare} dB` : 'not measured'}` : ''}`); }
   lines.push('', '## The agent\'s notes', '', fs.existsSync(notes) ? fs.readFileSync(notes, 'utf8') : '(none: report/NOTES.md is not written)', '');
   fs.writeFileSync(path.join(report, 'REPORT.md'), lines.join('\n'));
 }
@@ -900,6 +956,7 @@ if (!order.every((s) => STEPS[s])) {
   process.exit(1);
 }
 if (homeFault()) { console.log(`STOPPED: ${homeFault()}`); process.exit(1); }
+if (ownFault()) { console.log(`STOPPED: ${ownFault()}`); process.exit(1); }
 fs.mkdirSync(path.join(report, 'logs'), { recursive: true });
 process.on('SIGINT', stopped); process.on('SIGTERM', stopped);
 let code = 0;

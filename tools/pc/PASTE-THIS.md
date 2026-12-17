@@ -43,6 +43,8 @@ Builder on this PC's card, frame by frame, and join it with ffmpeg. It is a sile
    without waiting: the same command with `--site remote` added, and say in your report that you took it.
    Then STOP. Show Brandon the block it prints between its two marked lines, name the report's folder, and ask
    him the one question of section 5.
+   At a stop of the look gate: show Brandon the rows it names and the pictures of each (the card's and the one
+   drawn remotely), and wait. The word `--own-picture` is typed only on his yes, never on your own judgement.
 4. The long draw (section 6) begins only when Brandon says go. Do not start it on your own judgement.
 5. Send nothing and publish nothing without Brandon's yes. Add no sound. End no program of his.
 6. Where a step says STOP, stop and report as section 9 says. Do not mend the tool or the film to get past it.

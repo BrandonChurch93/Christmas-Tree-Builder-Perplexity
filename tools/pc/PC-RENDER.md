@@ -167,6 +167,17 @@ measured against them. Under a floor: STOP and report the numbers and pictures; 
 The tool also draws the 18 frames in software on this PC and prints how many match the pins to the bit; that number
 is for the report and stops nothing.
 
+THE WORD `--own-picture` (Brandon's alone). At a stop of this gate the tool names, for each row that did not pass,
+where three pictures lie on this PC: the card's, the one drawn remotely, and this PC's own software picture. Show
+Brandon those rows and the pictures, and WAIT. Never type the word on your own judgement. Only on his yes, and
+only for the rows he names, each by the name the gate prints, with commas between:
+`node tools/pc/film.mjs look --size SIZE --own-picture f599-all-preview,f990-preview`, then
+`node tools/pc/film.mjs block --size SIZE`. There is no short way to name all rows. A named row is set beside this
+PC's own software picture under the SAME floors: it is another reference, never a skipped check. If that picture
+cannot be drawn, or lies under a floor, the row fails and no film is drawn. For each named row the tool prints,
+and writes into its record and the report, one line: the row, its two numbers beside the remote picture, its two
+numbers beside this PC's own picture, and that the word was typed. A row not named is judged as before.
+
 Then open every pair yourself. PASS only if, in each: the tree, the room, the lights and the ornaments are all there
 and in the same place; no black, white or magenta patch; no part missing or doubled; the colours agree (glass, brass,
 needles, lamps' warmth); grain and soft edges may differ a little. One pair in doubt: STOP and report it.
@@ -284,7 +295,8 @@ points; "the same command" means the command that stopped, unchanged.
 | `NO DRAWING BY THE CARD` | Report the lines above it whole. Try no other word. |
 | `THE CHECK DID NOT PASS WHOLE` / `a close frame was not drawn` | Report the table. Draw no film. |
 | `no software picture could be taken either` | Report with `report\logs\look-software.txt`. |
-| `THE LOOK'S NUMBERS DID NOT PASS` | Report its lines with the pictures of `report\look`. Draw no film. |
+| `THE LOOK'S NUMBERS DID NOT PASS` | Report its lines with the pictures of `report\look`. Show Brandon the rows it names and their pictures, and wait (section 5, the word). Draw no film. |
+| `--own-picture names ...` / `--own-picture is read by the look gate alone` | The word was typed wrongly; nothing was done. Name rows as the gate prints them, on `look` or `ready` only, and only on Brandon's yes. |
 | `THE LONG DRAW BEGINS ONLY ON BRANDON'S WORD` | Ask Brandon. On his go add `--brandon-said go`. |
 | `PASSED AT ANOTHER COMMIT, so it does not count` | Run `ready` again with the same size and rate, show Brandon the block, wait for his go. |
 | `frames lie in ... begun at the commit` / `no record says which commit drew them` | Report both heads. Move and delete nothing. |
@@ -318,7 +330,7 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
 - The look gate's picture code, with a stand-in for the card (each remote frame enlarged, with noise): 18 of 18
   frames read from `tools/pc/look/` by their sums, set side by side and measured. The block, and the refusals of
   `send` and `render` without Brandon's word (`publish` asks by the same lines; it was not run).
-- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 12 tests in all; these
+- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 16 tests in all; these
   are six of them): the
   draw's head record (also one ending in CR LF) and its two stops, the stop on a pass of another commit, `npm ci`
   anew on a changed lock, the stop by the key (a child ended by SIGINT ends the tool), the line on the PC's sleep,
@@ -330,9 +342,14 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
   same lines give a clean folder without the long names. A test holds the line against the repository's folders
   and fails when a tracked folder is added that the line does not name.
 - The second way (`--site remote`): the site's commit was made from a build that is the list's, 102 files, 10.4 MB,
-  none over 1.8 MB. By the stand-in (12 tests in all): one byte spoiled in the built site stops as before and names
+  none over 1.8 MB. By the stand-in (16 tests in all): one byte spoiled in the built site stops as before and names
   the second way; with the word the files are fetched, taken out byte for byte, and are 0 differ of the list; a
   commit that is nowhere, or a site that is not the list's, is a stop.
+- The word `--own-picture`, by the stand-in alone (4 of the 16 tests; small grey pictures stand for the card's, the
+  remote and this PC's own; no card, no browser): without the word the gate judges as before; a named row passes by
+  this PC's own picture and its line is in the record; a named row whose own picture is under a floor, or is not
+  drawn, fails; a row not named is judged as before; the word with no row, with `all`, with a row that is not the
+  gate's, or on another step, is refused. It has not been typed at a real look gate, on any machine.
 
 UNKNOWN until you run it:
 

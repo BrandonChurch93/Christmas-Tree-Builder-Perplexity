@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -392,5 +393,165 @@ test('the site by the second way (decision (1052), B): a built site that differs
     assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY/); assert.doesNotMatch(r.out, /THE SECOND WAY/);
     r = s.film('build', '--site', 'remote');
     assert.match(r.out, /the second way is not open/);
+  } finally { s.end(); }
+});
+
+// THE WORD --own-picture (decision (1061), 4), by a stand-in of the look gate: three rows of the film's pins, a
+// recorder that hands out the "card's" pictures, a film-pins that hands out "this PC's own software pictures", and
+// the pictures "drawn remotely" in tools/pc/look with their sums. The pictures are 64 by 36, made here by ffmpeg:
+// GREY; PATCH, grey with a white square of 16 (far under both floors beside GREY); NEAR, PATCH with one pixel four
+// levels off (far over both floors beside PATCH); SOFT, the same pixel off in GREY (far over both floors beside GREY).
+// Rows: f599-all-preview, f990-preview, f1100-preview.
+const noFfmpeg = spawnSync('ffmpeg', ['-version']).status !== 0 || spawnSync('ffprobe', ['-version']).status !== 0;
+const skipLook = skip || (noFfmpeg ? 'ffmpeg and ffprobe are not on the PATH here' : false);
+function lookStandIn(card, own) {
+  const s = standIn();
+  const dirs = { card: path.join(s.root, 'card'), own: path.join(s.root, 'own'), remote: path.join(s.repo, 'tools', 'pc', 'look') };
+  for (const d of [...Object.values(dirs), path.join(s.repo, 'cut')]) fs.mkdirSync(d, { recursive: true });
+  const W = 64; const H = 36;
+  const grey = () => Buffer.alloc(W * H * 3, 128);
+  const patch = () => { const b = grey(); for (let y = 0; y < 16; y += 1) for (let x = 0; x < 16; x += 1) b.fill(255, (y * W + x) * 3, (y * W + x) * 3 + 3); return b; };
+  const near = () => { const b = patch(); b[(20 * W + 40) * 3] += 4; return b; };
+  const soft = () => { const b = grey(); b[(20 * W + 40) * 3] += 4; return b; };
+  const kinds = { GREY: grey(), SOFT: soft(), PATCH: patch(), NEAR: near() };
+  const png = (file, kind) => { const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-i', '-', file], { input: kinds[kind] }); assert.equal(r.status, 0, String(r.stderr)); };
+  const rows = [{ frame: 599, look: 'all', tag: 'f599-all-preview' }, { frame: 990, look: '', tag: 'f990-preview' }, { frame: 1100, look: '', tag: 'f1100-preview' }];
+  fs.writeFileSync(path.join(s.repo, 'cut', 'pins.json'), JSON.stringify({ pins: rows.map((r) => ({ frame: r.frame, look: r.look, tier: 'preview', hash: 'stand-in', head: 'stand-in' })) }));
+  const sums = {};
+  for (const r of rows) {
+    const name = `pin-${r.tag}.png`;
+    png(path.join(dirs.remote, name), 'GREY');
+    sums[name] = createSum(path.join(dirs.remote, name));
+    if (card[r.tag]) png(path.join(dirs.card, `${r.frame}${r.look ? '-' + r.look : ''}.png`), card[r.tag]);
+    if (own[r.tag]) png(path.join(dirs.own, name), own[r.tag]);
+  }
+  fs.writeFileSync(path.join(dirs.remote, 'look-sums.json'), JSON.stringify({ commit: 'stand-in', files: sums }));
+  const ran = path.join(s.root, 'recorder-ran.txt');
+  fs.writeFileSync(path.join(s.repo, 'tools', 'mac', 'render.mjs'), `import fs from 'node:fs'; import path from 'node:path';
+const e = process.env; const n = Number(e.CTB_FROM); const look = /look=(\\w+)/.exec(e.CTB_QUERY || '')?.[1];
+fs.appendFileSync(${JSON.stringify(ran)}, n + '\\n');
+const card = path.join(${JSON.stringify(dirs.card)}, n + (look ? '-' + look : '') + '.png'); const rows = [];
+if (fs.existsSync(card)) { fs.mkdirSync(e.CTB_OUT, { recursive: true }); fs.copyFileSync(card, path.join(e.CTB_OUT, 'f' + String(n).padStart(5, '0') + '.png')); rows.push({ drawMs: 1, saveMs: 1, samples: 1 }); }
+fs.writeFileSync(e.CTB_REC, JSON.stringify({ renderer: 'stand-in', rows }));
+`);
+  fs.writeFileSync(path.join(s.repo, 'tools', 'film-pins.mjs'), `import fs from 'node:fs'; import path from 'node:path';
+const out = path.join(${JSON.stringify(s.repo)}, 'out', 'work', 'pins'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+for (const f of fs.readdirSync(${JSON.stringify(dirs.own)})) { fs.copyFileSync(path.join(${JSON.stringify(dirs.own)}, f), path.join(out, f)); console.log('SAME  ' + f); }
+`);
+  s.git('add', '-A'); s.git('commit', '-q', '-m', 'the stand-in of the look gate');
+  s.passedAt(s.git('rev-parse', 'HEAD'));
+  const state = () => JSON.parse(fs.readFileSync(path.join(s.home, 'report', 'state.json'), 'utf8'))['look-1080'];
+  const lookDir = path.join(s.home, 'report', 'look');
+  return { ...s, state, lookDir, ran: () => (fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8').split('\n').filter(Boolean).length : 0), look: (...a) => s.film('look', '--size', '1080', ...a) };
+}
+function createSum(file) { return createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
+const ALL_GREY = { 'f599-all-preview': 'GREY', 'f990-preview': 'GREY', 'f1100-preview': 'GREY' };
+const ALL_SOFT = { 'f599-all-preview': 'SOFT', 'f990-preview': 'SOFT', 'f1100-preview': 'SOFT' };
+
+test('the look gate WITHOUT the word --own-picture (decision (1061), 4a and 4e): judged beside the remote pictures as before; a stop names where each failing row\'s pictures lie', { skip: skipLook }, () => {
+  const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+  try {
+    const r = s.look();
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /f599-all-preview: whole [\d.]+ dB, worst square of 16 px [\d.]+ dB at 0,0: UNDER A FLOOR/);
+    assert.match(r.out, /f990-preview: whole .*over the floors/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    // 4e: the card's picture and the remote picture of the failing row, by their places on this machine.
+    const line = r.out.split('\n').find((l) => /^\s+f599-all-preview: the card's picture: /.test(l));
+    assert.ok(line, r.out);
+    const card = /the card's picture: (\S+);/.exec(line)[1]; const remote = /the picture drawn remotely: (\S+);/.exec(line)[1];
+    assert.ok(fs.existsSync(card) && fs.existsSync(remote), line);
+    assert.doesNotMatch(r.out.split('\n').filter((l) => /the card's picture: /.test(l)).join('\n'), /f990-preview|f1100-preview/);
+    // Nothing of the word acted: no row was set beside this PC's own picture, and the record names no word.
+    assert.doesNotMatch(r.out, /BY THE WORD|WAS TYPED/);
+    assert.equal(s.state().ok, false);
+    assert.equal(s.state().ownPicture, undefined);
+  } finally { s.end(); }
+  // A gate that passes without the word: its record holds what it always held, and no trace of the word.
+  const p = lookStandIn(ALL_SOFT, ALL_GREY);
+  try {
+    const before = p.look();
+    assert.equal(before.code, 0, before.out);
+    assert.match(before.out, /THE LOOK'S NUMBERS PASSED/);
+    assert.doesNotMatch(before.out, /own-picture/);
+    const st = p.state();
+    assert.deepEqual(Object.keys(st).sort(), ['at', 'head', 'ok', 'remoteFrames', 'rows', 'softwareAsItWas', 'softwareLines']);
+    for (const row of st.rows) { assert.deepEqual(Object.keys(row).sort(), ['at', 'beside', 'ok', 'square', 'tag', 'whole']); assert.equal(row.beside, 'drawn remotely'); }
+    assert.deepEqual(fs.readdirSync(p.lookDir).filter((f) => /own/.test(f)), []);
+  } finally { p.end(); }
+});
+
+test('--own-picture: a named row passes by this PC\'s own software picture under the same floors; its line and the record say both pairs of numbers and that the word was typed; a row not named is judged as before', { skip: skipLook }, () => {
+  const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+  try {
+    const r = s.look('--own-picture', 'f599-all-preview');
+    assert.equal(r.code, 0, r.out);
+    const line = r.out.split('\n').find((l) => /^\s+f599-all-preview: BY THE WORD --own-picture, typed on this command/.test(l));
+    assert.ok(line, r.out);
+    assert.match(line, /Beside the picture drawn remotely: whole [\d.]+ dB, worst square [\d.]+ dB \(UNDER A FLOOR\)/);
+    assert.match(line, /Beside this PC's own software picture: whole [\d.]+ dB, worst square of 16 px [\d.]+ dB at [\d,]+: over the floors/);
+    assert.match(r.out, /PASSED BY THE WORD --own-picture: 1 rows \(f599-all-preview\)/);
+    // The record of the run: the step's log, the state, the report.
+    assert.ok(fs.readFileSync(path.join(s.home, 'report', 'logs', 'look-1080.txt'), 'utf8').includes(line.trim()));
+    const st = s.state();
+    assert.equal(st.ok, true);
+    assert.deepEqual(st.ownPicture, ['f599-all-preview']);
+    const row = st.rows.find((x) => x.tag === 'f599-all-preview');
+    assert.equal(row.word, true);
+    assert.ok(row.remoteWhole < 30 && row.remoteSquare < 20 && row.whole >= 30 && row.square >= 20, JSON.stringify(row));
+    assert.match(fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8'), /f599-all-preview: whole [\d.]+ dB.*BY THE WORD --own-picture, typed on the command; beside the picture drawn remotely: whole [\d.]+ dB/);
+    for (const f of ['f599-all-preview-remote-left-card-right.jpg', 'f599-all-preview-own-left-card-right.jpg']) assert.ok(fs.existsSync(path.join(s.lookDir, f)), f);
+    // The rows not named: beside the remote picture, as before, with no mark of the word.
+    for (const tag of ['f990-preview', 'f1100-preview']) {
+      const other = st.rows.find((x) => x.tag === tag);
+      assert.equal(other.beside, 'drawn remotely'); assert.equal(other.word, undefined);
+    }
+  } finally { s.end(); }
+  // Named one row, and another row not named is under a floor beside its remote picture: it fails as before.
+  const t = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH', 'f1100-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR', 'f1100-preview': 'NEAR' });
+  try {
+    const r = t.look('--own-picture', 'f599-all-preview');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /f1100-preview: whole [\d.]+ dB, worst square of 16 px [\d.]+ dB at 0,0: UNDER A FLOOR/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
+  } finally { t.end(); }
+});
+
+test('--own-picture is never a skipped check: a named row whose own picture is under a floor fails, and so does one whose own picture could not be drawn', { skip: skipLook }, () => {
+  const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH', 'f1100-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+  try {
+    const r = s.look('--own-picture', 'f599-all-preview,f1100-preview');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /f599-all-preview: BY THE WORD.*Beside this PC's own software picture: .*: over the floors/);
+    assert.match(r.out, /f1100-preview: BY THE WORD.*Beside this PC's own software picture: .*: UNDER A FLOOR/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    assert.equal(s.state().ok, false);
+  } finally { s.end(); }
+  const own = { ...ALL_GREY }; delete own['f599-all-preview'];
+  const t = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, own);
+  try {
+    const r = t.look('--own-picture', 'f599-all-preview');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /f599-all-preview: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+  } finally { t.end(); }
+});
+
+test('--own-picture is refused, before anything is drawn, with no row, with a row that is not one of the gate\'s, with a word for all, and on a step that is not the look gate', { skip: skipLook }, () => {
+  const s = lookStandIn(ALL_SOFT, ALL_GREY);
+  try {
+    for (const [words, said] of [
+      [['--own-picture'], /it was given none\. There is no word for all rows/],
+      [['--own-picture', 'f599-preview'], /--own-picture names f599-preview: none of the 3 rows of the look gate \(f599-all-preview, f990-preview, f1100-preview\)/],
+      [['--own-picture', 'f599-all-preview,all'], /--own-picture names all: none of the 3 rows/],
+      [['--own-picture', '599'], /--own-picture names 599: none of the 3 rows/],
+    ]) {
+      const r = s.look(...words);
+      assert.equal(r.code, 1, r.out); assert.match(r.out, said); assert.match(r.out, /^STOPPED: /m);
+    }
+    const d = s.film('draw', '--size', '1080', '--rate', '30', '--own-picture', 'f599-all-preview');
+    assert.equal(d.code, 1, d.out); assert.match(d.out, /read by the look gate alone .* the step draw does not read it/);
+    assert.equal(s.ran(), 0, 'the recorder was started');
   } finally { s.end(); }
 });
