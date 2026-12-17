@@ -209,6 +209,18 @@ a cure was made on Dec 17 and was seen remotely only in software at a lower tier
 this cure at the final tier. Blocks seen: STOP, draw no film, send the PNG with the report. No blocks: say so in
 `report\NOTES.md` in one line, with Brandon's word.
 
+A KNOWN FAULT, IN TONIGHT'S FILM: THE TWO CAPS. Tell Brandon this before he looks, in these words. At 3840 by 2160
+the metal cap of the red ball in frame 1198 (599) and the metal cap of the gold ball in frame 1884 (942) STAND IN
+ROUNDED BLOCKS of about 8 pixels, where the metal should be smooth. For 1198 this is MEASURED remotely (a pair of
+stills in software: 76,484 of 8,294,400 pixels differ, all of them inside the cap); for 1884 it is seen BY EYE.
+A cure is in trial: it clears the cap at 1198 but for one small patch, it is not checked, and it is NOT in
+tonight's draw. So the film drawn tonight has these blocks on the caps wherever a cap comes this close (frames
+1020 to 1199 and 1764 to 1919, by a reckoning). At 1920 by 1080 the caps were not looked at.
+This is not the fault to look for in the gold ball's GLASS above: blocks in the glass are new and are a STOP;
+blocks on the two caps are known. Whether the known fault holds the long draw is BRANDON'S ALONE to say. Show him
+both PNGs at 100 percent, say what is written here, and wait for his word. Do not decide it for him and do not
+talk it smaller. Write his word into `report\NOTES.md`.
+
 C. The end of step 1. In this order:
 
 1. Write your verdict for A and B, pair by pair where one is in doubt, into `report\NOTES.md`.
@@ -419,6 +431,8 @@ UNKNOWN until you run it:
   trial and of fine detail are drawn WITH the film's words: judge them by eye (section 5, B).
 - Frame 1884 (942) with the cure for the blocks in the gold ball: seen remotely in software at a lower tier only.
   At the final tier it was never drawn (a remote try was ended unfinished after 84 minutes). Your card is the first.
+- The two caps (section 5, B): KNOWN, the blocks are in tonight's film at 3840 by 2160. Not known: how they look
+  on a card at the final tier (remotely they were drawn in software at a lower tier), and at 1920 by 1080.
 - Which shell Claude Code types a line in on this PC (Git Bash or PowerShell: both are there with Git for
   Windows). The lines of this file are written to be the same in both; NONE HAS RUN in either.
 - The fallback (the checkout without `out/status`) and the second way (`--site remote`) on Windows: never run there.
