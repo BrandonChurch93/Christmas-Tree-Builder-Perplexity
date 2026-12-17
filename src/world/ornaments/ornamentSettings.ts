@@ -317,7 +317,9 @@ export function nearPitsOn(): boolean {
  * Drawing 2 (decision (1040), part 1): the core eased, about half way back to the far core's light, the same grey:
  * [0.22, 0.196, 0.192] for [0.11, 0.098, 0.096] (at 470 px drawing 1's cores read near black, twice as dark as
  * M2's); a small pit 0.42 deep for 0.38 by the same rule, so that it reads as deep as it did. Width, count and
- * edge are drawing 1's.
+ * edge are drawing 1's. Read on Dec 17, the largest tenth of the pits, darkest over surround: at 470 px 0.45 off,
+ * 0.17 drawing 1, 0.31 drawing 2 (M2 0.36 to 0.38); on film frame 942 of 2040 (1884 of 4080), ball 940 px, 0.61,
+ * 0.41, 0.51 (M2 0.34).
  */
 export const nearPits = { from: 0.22, to: 0.3, keeps: [0.22, 0.196, 0.192] as Rgb, grow: 1.15, pale: 0.42, small: 0.6, core: 0.25 };
 
