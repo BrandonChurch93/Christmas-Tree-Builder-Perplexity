@@ -275,11 +275,33 @@ export interface RestAt {
  * the visit: the page rests in the level's own fir, as it did before the word, so that the two can be set side by
  * side on one machine with no new build. finest=on is for a review build alone (src/main.ts reads it there and
  * nowhere else): the way of a page that names no level, also where the address names one, for a sitting on a
- * machine whose meter cannot count. Anything else: null, the rule as it is.
+ * machine whose meter cannot count. finest=wait, a review build alone too: as on, and the visit waits for the fir's
+ * ready word (`FINEST_WAITS_READY`) whether the rule is on or not. Anything else: null, the rule as it is.
  */
-export function finestFromAddress(search: string): 'off' | 'on' | null {
+export function finestFromAddress(search: string): 'off' | 'on' | 'wait' | null {
   const asked = new URLSearchParams(search).get('finest');
-  return asked === 'off' || asked === 'on' ? asked : null;
+  return asked === 'off' || asked === 'on' || asked === 'wait' ? asked : null;
+}
+
+/**
+ * THE FIRST FINEST FRAME OF A VISIT (decision (880), point 2, the first way). High's fir as it is drawn near is not
+ * made when the page opens, and made inside a frame it holds that frame for as long as the card needs to compile it
+ * (65 to 130 seconds on the software card of the build machine, the look builder's measure). With this rule on, the
+ * loop tells the fir once that the visit may rest under finest (`scene.userData.finestWanted = true`), the fir
+ * compiles off the frame at its own time, and the word finest stays closed until the fir says it is ready
+ * (`scene.userData.finestReady === true`): until then the page rests in the level's own fir, as with finest=off, and
+ * no frame waits for a compile. OFF until the fir's side stands; finest=wait turns it on for one visit of a review
+ * build.
+ */
+export const FINEST_WAITS_READY: boolean = false;
+
+/**
+ * Whether the word finest may be written in this frame: never where the address holds it off, and where the visit
+ * waits for the fir only once the fir has said ready, by the one value true. A word not yet written, or any other
+ * value, keeps it closed.
+ */
+export function finestOpen(held: boolean, waits: boolean, ready: unknown): boolean {
+  return !held && (!waits || ready === true);
 }
 
 /**

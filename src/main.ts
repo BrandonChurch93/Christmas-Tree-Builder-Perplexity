@@ -25,7 +25,7 @@ import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
-import { finestFromAddress, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';
+import { FINEST_WAITS_READY, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
@@ -421,7 +421,12 @@ function start(): void {
   // The address word finest (decision (857), point 5 (a)): off holds the word finest off for the visit, in any
   // build; on, in a review build alone, walks the way of a page that names no level also where one is named.
   const finestWord = finestFromAddress(location.search);
-  const restAs = { named: named && !(REVIEW_BUILD && finestWord === 'on'), finest: finestWord !== 'off' };
+  const finestAsked = REVIEW_BUILD && (finestWord === 'on' || finestWord === 'wait');
+  const restAs = { named: named && !finestAsked, finest: finestWord !== 'off' };
+  // The first finest frame (decision (880), point 2): where the visit waits for the fir, the fir is told once that
+  // the visit may rest under finest, and the word stays closed until the fir says ready (src/app/rest.ts).
+  const finestWaits = FINEST_WAITS_READY || (REVIEW_BUILD && finestWord === 'wait');
+  if (desk && finestWaits && restAs.finest && !restAs.named) scene.scene.userData.finestWanted = true;
   if (mode === 'live') (window as unknown as { __CTB_REST?: unknown }).__CTB_REST = { report: () => ({ ...restReport(), moving: { level, sharp }, drawn: drawnAt, ratio: drawnRatio }), ...(REVIEW_BUILD ? { floor: (ms: number | null) => restFloor(ms) } : {}) };
   let lastFrame = -1;
   const loop = (now: number) => {
@@ -445,7 +450,7 @@ function start(): void {
       ? restFrame(now, scene, config.levels, canvas, {
           moving: { level, sharp },
           ratio: canvasFor(config.levels, level, dpr, window.innerWidth, window.innerHeight, sharp).ratio,
-          at: { ...restAs, sharp: sharpStart, devicePixelRatio: dpr },
+          at: { named: restAs.named, finest: finestOpen(!restAs.finest, finestWaits, scene.scene.userData.finestReady), sharp: sharpStart, devicePixelRatio: dpr },
           probing: meter !== null && meter.level === null,
           own: drawnAt.level !== level,
         })

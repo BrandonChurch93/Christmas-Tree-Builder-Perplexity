@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/core/config';
 import { createLevelMeter, type Rung } from '../src/scenes/levels';
 import { visitorsAddress, visitorsSearch } from '../src/app/doors';
-import { REST_AFTER_MS, REST_CLOSED_FOR_GOOD, REST_FLOOR_MS, REST_LENDS_LEVEL, REST_OVER_IN_A_ROW, createRestRule, finestFromAddress, restWay, type RestMake, type StillMoment } from '../src/app/rest';
+import { FINEST_WAITS_READY, REST_AFTER_MS, REST_CLOSED_FOR_GOOD, REST_FLOOR_MS, REST_LENDS_LEVEL, REST_OVER_IN_A_ROW, createRestRule, finestFromAddress, finestOpen, restWay, type RestMake, type StillMoment } from '../src/app/rest';
 
 const levels = loadConfig().levels;
 /** No loop of a made-up machine runs without end: past this many turns it stops with its name. */
@@ -46,6 +46,7 @@ describe('the rest: the way of its makes (point 5)', () => {
   it('decision (857), 5 (a): the address word finest=off holds the word off for the visit, in a release too; the page rests as before the word', () => {
     expect(finestFromAddress('?finest=off')).toBe('off');
     expect(finestFromAddress('?level=medium&finest=on')).toBe('on');
+    expect(finestFromAddress('?level=medium&finest=wait')).toBe('wait');
     expect(finestFromAddress('?finest=yes')).toBeNull();
     expect(finestFromAddress('')).toBeNull();
     const at = { named: false, sharp: true, devicePixelRatio: 2, finest: false };
@@ -341,10 +342,42 @@ describe('the rest: the loop\'s lines in src/main.ts', () => {
   });
   it('decision (857), 5 (a): the loop reads the address word finest; its saying on is a review build\'s alone', () => {
     expect(main).toContain('const finestWord = finestFromAddress(location.search);');
-    expect(main).toContain("const restAs = { named: named && !(REVIEW_BUILD && finestWord === 'on'), finest: finestWord !== 'off' };");
-    expect(loop).toContain('at: { ...restAs, sharp: sharpStart, devicePixelRatio: dpr },');
+    expect(main).toContain("const finestAsked = REVIEW_BUILD && (finestWord === 'on' || finestWord === 'wait');");
+    expect(main).toContain("const restAs = { named: named && !finestAsked, finest: finestWord !== 'off' };");
+    expect(loop).toContain('at: { named: restAs.named, finest: finestOpen(!restAs.finest, finestWaits, scene.scene.userData.finestReady), sharp: sharpStart, devicePixelRatio: dpr },');
   });
   it('a release build mounts no floor to lift: the entry is a review build\'s', () => {
     expect(main).toContain("...(REVIEW_BUILD ? { floor: (ms: number | null) => restFloor(ms) } : {})");
   });
 });
+
+describe('the rest: the first finest frame of a visit waits for the fir (decision (880), point 2, the first way)', () => {
+  const levels = loadConfig().levels;
+  const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+  it('the rule is off until the fir\'s side stands', () => {
+    expect(FINEST_WAITS_READY).toBe(false);
+  });
+  it('the word finest is open only by the one value true where the visit waits; held off by the address it is never open', () => {
+    expect(finestOpen(false, false, undefined)).toBe(true);
+    for (const ready of [undefined, null, false, 0, 1, 'true', 'ready', {}]) expect(finestOpen(false, true, ready), String(ready)).toBe(false);
+    expect(finestOpen(false, true, true)).toBe(true);
+    for (const waits of [false, true]) expect(finestOpen(true, waits, true)).toBe(false);
+  });
+  it('until ready the page rests in the level\'s own fir, as with finest=off, and after it the way is the finest\'s', () => {
+    const moving: Rung = { level: 'medium', sharp: false };
+    const at = (ready: unknown) => ({ named: false, sharp: true, devicePixelRatio: 2, finest: finestOpen(false, true, ready) });
+    expect(said(restWay(levels, moving, at(undefined)))).toEqual(['medium sharp rest', 'medium own rest', 'medium own move']);
+    expect(said(restWay(levels, moving, at(true)))).toEqual(['medium sharp finest', 'medium own finest', 'medium own rest', 'medium own move']);
+  });
+  it('the loop tells the fir once, before the first frame, and only a desk page that may write the word', () => {
+    const told = "if (desk && finestWaits && restAs.finest && !restAs.named) scene.scene.userData.finestWanted = true;";
+    expect(main.split('userData.finestWanted').length - 1).toBe(1);
+    expect(main.indexOf(told)).toBeGreaterThan(0);
+    expect(main.indexOf(told)).toBeLessThan(main.indexOf('const loop = (now: number)'));
+    expect(main).toContain("const finestWaits = FINEST_WAITS_READY || (REVIEW_BUILD && finestWord === 'wait');");
+    // The ready word is read, never written, by the loop: it is the fir's to say.
+    expect(main.split('userData.finestReady').length - 1).toBe(1);
+    expect(main).not.toMatch(/userData\.finestReady\s*=[^=]/);
+  });
+});
+
