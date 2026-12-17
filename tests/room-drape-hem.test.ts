@@ -5,7 +5,8 @@ import { roomPlan } from '../src/world/rooms/plan';
 import { buildLivingRoom } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
-// The drapes' hem (Decisions (966) point 7 and (968) point 6; curtain.hem), behind its word, off: the foot of a
+// The drapes' hem (Decisions (966) point 7 and (968) point 6; curtain.hem), on by its word at High (Decision
+// (972) point 5): the foot of a
 // drape is sewn, a light line where the cloth turned up behind ends, and near one row of stitches under it. At
 // High only. Constants of the text: no uniform, no texture, no draw call, no triangle. No picture is drawn here:
 // the one drawing and its readings are told in the commit.
@@ -14,8 +15,9 @@ describe('the drapes\' hem', () => {
   const text = readFileSync(new URL('../src/world/rooms/living.ts', import.meta.url), 'utf8');
   const word = roomSettings.living.curtain.hem as { on: boolean };
   const thread = roomSettings.living.curtain.threadNear as { on: boolean };
-  // The word as this head holds it: off.
-  const WORD_ON_BY_DEFAULT = false;
+  // The word as this head holds it: on by default at High (Decision (972) point 5); off by its word gives the
+  // head before it.
+  const WORD_ON_BY_DEFAULT = true;
   const materials = (room: ReturnType<typeof buildLivingRoom>): THREE.ShaderMaterial[] => {
     const seen = new Set<THREE.ShaderMaterial>();
     room.group.traverse((o) => {

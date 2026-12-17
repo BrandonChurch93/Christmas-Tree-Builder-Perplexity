@@ -128,8 +128,9 @@ describe('the boards\' mirror', () => {
     let crossed = 0;
     // Restated again when the drapes' near thread went on by default (Decision (968) point 4): the linen's program
     // is made again when the level goes to High or leaves it, by the thread's own word and no other
-    // (tests/room-drape-thread-near.test.ts holds that rule), so the linen counts the crossings of High.
-    const linen = (m: THREE.ShaderMaterial): boolean => roomSettings.living.curtain.threadNear.on && m.name === 'room linen';
+    // (tests/room-drape-thread-near.test.ts holds that rule), so the linen counts the crossings of High. The
+    // drapes' hem, on by default since Decision (972) point 5, makes the same program again at the same change.
+    const linen = (m: THREE.ShaderMaterial): boolean => (roomSettings.living.curtain.threadNear.on || roomSettings.living.curtain.hem.on) && m.name === 'room linen';
     let high = true;
     let crossedHigh = 0;
     const steps: ['high' | 'medium' | 'low', typeof drawn, number][] = [

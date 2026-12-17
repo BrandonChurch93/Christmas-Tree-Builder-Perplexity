@@ -126,7 +126,13 @@ describe('the drapes\' thread for a near lens', () => {
 
   it('with its word off no level makes the cloth\'s program again, and the word stands at 0', () => {
     const was = word.on;
+    // Restated when the drapes' hem went on by default (Decision (972) point 5): the hem's word makes the same
+    // program again at the same change of level (tests/room-drape-hem.test.ts holds that rule), so it is taken
+    // off here too.
+    const hem = roomSettings.living.curtain.hem as { on: boolean };
+    const hemWas = hem.on;
     word.on = false;
+    hem.on = false;
     try {
       const room = buildLivingRoom(plan);
       const all = materials(room);
@@ -149,6 +155,7 @@ describe('the drapes\' thread for a near lens', () => {
       room.dispose();
     } finally {
       word.on = was;
+      hem.on = hemWas;
     }
   });
 

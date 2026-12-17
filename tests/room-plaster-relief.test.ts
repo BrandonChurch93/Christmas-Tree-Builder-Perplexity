@@ -122,6 +122,10 @@ describe('the plaster\'s tooth as relief', () => {
     // (tests/room-drape-thread-near.test.ts holds that rule), so that word is taken off here too.
     const thread = roomSettings.living.curtain.threadNear as { on: boolean };
     const threadWas = thread.on;
+    // And again when the drapes' hem went on by default (Decision (972) point 5): the same program, the same change.
+    const hem = roomSettings.living.curtain.hem as { on: boolean };
+    const hemWas = hem.on;
+    hem.on = false;
     word.on = false;
     iron.on = false;
     irons.on = false;
@@ -148,6 +152,7 @@ describe('the plaster\'s tooth as relief', () => {
       iron.on = ironWas;
       irons.on = ironsWas;
       thread.on = threadWas;
+      hem.on = hemWas;
     }
   });
 
