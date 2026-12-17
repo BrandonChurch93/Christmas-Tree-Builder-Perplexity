@@ -2619,6 +2619,32 @@ void main() {
 const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 /** How bright a colour is to the eye, by the same weights as the renderer's (src/core/renderer.ts, luma). */
 const luminance = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** How saturated a colour of light is: how far its weakest channel stands under its strongest, as a share of the
+ * strongest, in linear light (0 a grey, 1 a pure colour). */
+export const saturationOf = (r: number, g: number, b: number): number => {
+  const most = Math.max(r, g, b);
+  return most > 0 ? (most - Math.min(r, g, b)) / most : 0;
+};
+/** The cap a colour of the tree's light gets, by how light the colour is (layers.tree.capLight and capDark). How
+ * light: the colour's grey of equal light over its strongest channel. At or above capLightAt it gets capLight, at
+ * or under capDarkAt it gets capDark, and between the two a straight line. */
+export function capFor(r: number, g: number, b: number, caps: { capLight: number; capDark: number; capLightAt: number; capDarkAt: number }): number {
+  const most = Math.max(r, g, b);
+  if (most <= 0) return caps.capLight;
+  const light = luminance(r, g, b) / most;
+  const share = Math.min(1, Math.max(0, (light - caps.capDarkAt) / (caps.capLightAt - caps.capDarkAt)));
+  return caps.capDark + (caps.capLight - caps.capDark) * share;
+}
+/** A colour of light held to a cap on its saturation (capFor): at or under the cap it is not touched; over
+ * it, it is drawn toward its own grey of equal light until its saturation is the cap, so its light does not move. */
+export function cappedColour(r: number, g: number, b: number, cap: number): [number, number, number] {
+  const most = Math.max(r, g, b);
+  const least = Math.min(r, g, b);
+  if (most <= 0 || most - least <= cap * most) return [r, g, b];
+  const grey = luminance(r, g, b);
+  const share = (cap * grey) / (most - least - cap * (most - grey));
+  return [grey + share * (r - grey), grey + share * (g - grey), grey + share * (b - grey)];
+}
 
 /** The room's group as the page holds it for the study tool, and the same group as this file remembers it, so
  * that a room which is left takes back its own hand-over and never a later room's. Nothing in the app reads what the
@@ -6571,6 +6597,15 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       const shifted = luminance(r, g, b);
       const even = shifted > 0 ? luminance(tree.colour[0], tree.colour[1], tree.colour[2]) / shifted : 1;
       const keep = Math.min(hold, even);
+      // A cap on how saturated the tree's light may be where it falls on the room (layers.tree.capLight and
+      // capDark, Decisions (875) point 3 and (876) point 2): under a strand of one strong colour with the lamps out
+      // the tree is nearly all of the room's light, and the wall, the linen and the wood all read as painted in it.
+      // With both at 1 there is no cap and the line below is the one that stood. The tree, its bulbs and the
+      // window's glass take the strand's own colour elsewhere and are not touched.
+      if (tree.capLight < 1 || tree.capDark < 1) {
+        const held = cappedColour(r * keep, g * keep, b * keep, capFor(r * keep, g * keep, b * keep, tree));
+        treeColour.value.set(held[0], held[1], held[2]);
+      } else
       treeColour.value.set(r * keep, g * keep, b * keep);
     },
     layers() {

@@ -292,10 +292,29 @@ describe('the four names the scene calls on any room', () => {
     }
     room.setTreeGlow(0.6, warm);
     expect(drawn()).toEqual([...tree.colour]);
+    // The shift alone, read with no cap on the saturation (both caps at 1, where the line that stood is the line
+    // taken): a plain blue gives blue alone, as it always did.
+    const caps = tree as { capLight: number; capDark: number };
+    const capsStood = [caps.capLight, caps.capDark] as const;
+    try {
+      caps.capLight = 1;
+      caps.capDark = 1;
+      room.setTreeGlow(0.6, new THREE.Color(0, 0, 1));
+      expect(drawn()[0]).toBe(0);
+      expect(drawn()[1]).toBe(0);
+      expect(drawn()[2]).toBeCloseTo(0.7555104824, 9);
+    } finally {
+      caps.capLight = capsStood[0];
+      caps.capDark = capsStood[1];
+    }
+    // With the caps as they stand (Decisions (875) point 3 and (876) points 2 and 3) the room no longer takes a
+    // plain blue as blue alone: as dark a colour as there is, it takes the dark cap and is drawn toward its own
+    // grey of equal light. The light is the same, the saturation is the cap, and blue still stands first.
     room.setTreeGlow(0.6, new THREE.Color(0, 0, 1));
-    expect(drawn()[0]).toBe(0);
-    expect(drawn()[1]).toBe(0);
-    expect(drawn()[2]).toBeCloseTo(0.7555104824, 9);
+    expect(seen(drawn())).toBeCloseTo(0.0722 * 0.7555104824, 9);
+    expect((drawn()[2]! - drawn()[0]!) / drawn()[2]!).toBeCloseTo(tree.capDark, 9);
+    expect(drawn()[0]).toBeCloseTo(drawn()[1]!, 12);
+    expect(drawn()[2]).toBeGreaterThan(drawn()[0]!);
     // No channel goes above the strand's own strongest: a dim strand dims the room and keeps its hue.
     for (const set of Object.values(STANDIN_SET_COLOURS)) {
       const mean = new THREE.Color(0, 0, 0);

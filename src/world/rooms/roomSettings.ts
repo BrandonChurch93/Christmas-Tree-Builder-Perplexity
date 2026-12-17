@@ -1166,6 +1166,24 @@ export const roomSettings = {
          * turn a cool white strand's plaster blue (blue times seven), 0.3 leaves it near neutral. */
         strand: [1, 0.45641102317066595, 0.1412632911304446] as Rgb,
         follow: 0.3,
+        /** capLight, capDark, capLightAt, capDarkAt: a cap on how saturated the colour of the tree's light may
+         * be where it falls on the room (the walls, the ceiling, the boards, the drapes, the cases, the things
+         * by rule), Decisions (875) point 3 and (876) points 2 and 3. Saturation here is how far the colour's
+         * weakest channel stands under its strongest, as a share of the strongest, in linear light: 0 a grey,
+         * 1 a pure colour. A colour at or under its cap is not touched; a colour over it is drawn toward its
+         * own grey of equal light until its saturation is the cap, so the level of light does not move. The
+         * cap a colour gets goes by how light it is: L, its grey of equal light over its strongest channel.
+         * At or above capLightAt (the L of the film's FF2D9A, 0.4952) it gets capLight; at or under capDarkAt
+         * (the L of the film's 1438FF, 0.3789) it gets capDark; between the two a straight line. Both caps at
+         * 1 is no cap. Why two: with the lamps out FF2D9A at 0.65 still reads as paint and wants 0.45, and
+         * 1438FF at 0.45 goes grey on the warm wall and wants 0.65 (the lead's eye on the sheet of (837)).
+         * By this measure the room's colour under Warm White is 0.440 (L 0.797), Cool White 0.105, Frost
+         * 0.170, Candy Cane 0.236, Multicolor 0.231, all with L over 0.79, so none is touched; FF2D9A is
+         * 0.677, 1438FF 0.776. Not capped: the tree, its bulbs, the needles, the ornaments, the window's glass. */
+        capLight: 0.45,
+        capDark: 0.65,
+        capLightAt: 0.4951,
+        capDarkAt: 0.3789,
         /** How much of the tree's glow the things that are not in the baked sheets take (the books, the mantel),
          * by a rule: 1 is the glow as it was. The armchair takes the baked light of its own box instead. */
         onThings: 1,
