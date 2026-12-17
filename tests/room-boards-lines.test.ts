@@ -5,8 +5,8 @@ import { roomPlan } from '../src/world/rooms/plan';
 import { buildLivingRoom } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
-// The grain that stays a line (Decision (891) point 3): long dark lines along each board, a trial behind the word
-// surfaces.boardsMap.lines, off as pushed. Each line's edge is one pixel of the picture soft, a line is never drawn
+// The grain that stays a line (Decisions (891) point 3 and (901) points 1 and 2): long dark lines along each board,
+// behind the word surfaces.boardsMap.lines, on on this head. Each line's edge is one pixel of the picture soft, a line is never drawn
 // thinner than half a pixel, a size is drawn by how far apart its lines lie on the screen, and Low draws none. No
 // picture is drawn here: that the lines read as lines and do not crawl is judged by eye on the sheets.
 describe('the boards\' grain that stays a line', () => {
@@ -26,17 +26,23 @@ describe('the boards\' grain that stays a line', () => {
   const LOOK = 'vec4(0.0600, 0.1600, 0.5000, 0.0689)';
   const FEW = 'vec2(0.0000, 0.3000)';
 
-  it('is a trial behind its word, off as pushed, at the numbers of its drawing', () => {
-    expect(roomSettings.living.surfaces.boardsMap.lines).toEqual({ on: false, count: 100, dark: 0.3, few: 0, stray: 0.3, lasts: 1.2, sway: 0.004, thin: [0.06, 0.16], dull: 0.5, mean: 0.0689 });
+  it('stands on, at the numbers of its drawing', () => {
+    expect(roomSettings.living.surfaces.boardsMap.lines).toEqual({ on: true, count: 100, dark: 0.3, few: 0, stray: 0.3, lasts: 1.2, sway: 0.004, thin: [0.06, 0.16], dull: 0.5, mean: 0.0689 });
   });
 
   it('is off by its word on every material of the surface text: it takes no light, and the text draws nothing of it', () => {
-    const all = materials(buildLivingRoom(plan));
-    expect(all.length).toBeGreaterThan(10);
-    for (const m of all) {
-      expect(m.defines?.BOARDS_LINES).toBe(OFF);
-      expect(m.defines?.BOARDS_LINES_LOOK).toBe(LOOK);
-      expect(m.defines?.BOARDS_LINES_FEW).toBe(FEW);
+    const was = word.on;
+    word.on = false;
+    try {
+      const all = materials(buildLivingRoom(plan));
+      expect(all.length).toBeGreaterThan(10);
+      for (const m of all) {
+        expect(m.defines?.BOARDS_LINES).toBe(OFF);
+        expect(m.defines?.BOARDS_LINES_LOOK).toBe(LOOK);
+        expect(m.defines?.BOARDS_LINES_FEW).toBe(FEW);
+      }
+    } finally {
+      word.on = was;
     }
     // Everything the lines do lies inside this one test of their dark, which is 0 with the word off.
     expect(text.split('if (BOARDS_LINES.y > 0.0) {').length - 1).toBe(1);
@@ -126,12 +132,17 @@ describe('the boards\' grain that stays a line', () => {
     } finally {
       word.on = was;
     }
-    const room = buildLivingRoom(plan);
-    const floor = materials(room).find((m) => m.name === 'room floor');
-    if (!floor) throw new Error('the room has no floor material');
-    for (const [level] of steps) {
-      room.setQuality(level);
-      expect(floor.defines?.BOARDS_LINES).toBe(OFF);
+    word.on = false;
+    try {
+      const room = buildLivingRoom(plan);
+      const floor = materials(room).find((m) => m.name === 'room floor');
+      if (!floor) throw new Error('the room has no floor material');
+      for (const [level] of steps) {
+        room.setQuality(level);
+        expect(floor.defines?.BOARDS_LINES).toBe(OFF);
+      }
+    } finally {
+      word.on = was;
     }
   });
 });
