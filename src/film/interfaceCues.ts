@@ -19,12 +19,19 @@ export interface InterfaceState {
    * `at` is the hang point of the ornament the shot picks, for the shot that picks one (S07), so the interface can
    * put its tag on it; null where the shot picks no ornament. The scene fills it in: it knows the design.
    */
-  picked: { index: number; id: string | null; words: string; ageSeconds: number; at: number | null } | null;
+  /**
+   * `motion` is the catalogue id of the light motion the cue names by the words " on <Motion>" ("Candy Cane on
+   * Chase"), null where it names none; its ring is as old as the pick (`ageSeconds`). A cue that names a motion and
+   * no colour keeps the colour of the pick before it as its `id`, for the colour stays chosen.
+   */
+  picked: { index: number; id: string | null; motion: string | null; words: string; ageSeconds: number; at: number | null } | null;
   /**
    * The catalogue id the pick before the newest named, so the interface can draw the card that is left (row 79 of
    * kit/REQUESTS.md); null before the shot's second cue, and where that earlier cue names no id.
    */
   pickedBefore: string | null;
+  /** The motion the pick before the newest named, so the interface can draw the motion's card that is left; null as `pickedBefore` is. */
+  motionBefore: string | null;
   lightsOut: boolean;
   /** Photo mode, from the camera button's press on. */
   photo: boolean;
@@ -43,27 +50,39 @@ function stepNamed(word: string, steps: readonly unknown[]): string | null {
   return null;
 }
 
+/** The light motion a cue names by the words " on <Motion>", in the catalogue's own names; null where it names none. */
+export function motionNamed(words: string, motions: readonly { id: string; name: string }[]): string | null {
+  const text = words.toLowerCase();
+  for (const m of motions) if (new RegExp(`\\bon ${m.name.toLowerCase().replace(/[^a-z0-9 ]/g, '')}\\b`).test(text)) return m.id;
+  return null;
+}
+
 /** What the interface shows `local` seconds into a shot; null for a clean shot. */
 export function shotInterface(timeline: Timeline, shot: TimedShot, local: number, cat: Config['catalogue']): InterfaceState | null {
   if (shot.kind !== 'interface') return null;
   const fps = timeline.grid.fps;
   let picked: InterfaceState['picked'] = null;
   let pickedBefore: string | null = null;
+  let motionBefore: string | null = null;
   for (const cue of shot.cues) {
     const at = (cue.frame - shot.startFrame) / fps;
     if (at > local + 1e-9) break;
     const lists = [cat.lightColours, cat.themes, cat.species] as readonly (readonly { id: string; name: string }[])[];
     let id: string | null = null;
     for (const list of lists) id = id ?? namedIn(cue.do, list)?.id ?? null;
-    pickedBefore = picked ? picked.id : null;
-    picked = { index: cue.index, id, words: cue.do, ageSeconds: local - at, at: null };
+    const motion = motionNamed(cue.do, cat.lightMotions);
+    // A cue of a motion alone leaves the colour chosen: the id stays, and so does the card that was left before it.
+    const keeps: boolean = id === null && motion !== null && picked !== null;
+    if (!keeps) pickedBefore = picked ? picked.id : null;
+    motionBefore = picked ? picked.motion : null;
+    picked = { index: cue.index, id: keeps ? picked!.id : id, motion, words: cue.do, ageSeconds: local - at, at: null };
   }
   const word = SHOT_STEPS[shot.code];
   const lightsOut = shot.code === 'S19' || shot.code === 'S20';
   // The camera button is pressed on the last cue of the photo shot.
   const last = shot.cues[shot.cues.length - 1];
   const pressedFor = shot.code === 'S20' && last && local >= (last.frame - shot.startFrame) / fps ? local - (last.frame - shot.startFrame) / fps : null;
-  return { shot: shot.code, step: word ? stepNamed(word, cat.steps as readonly unknown[]) : null, picked, pickedBefore, lightsOut, photo: pressedFor !== null, pressedFor };
+  return { shot: shot.code, step: word ? stepNamed(word, cat.steps as readonly unknown[]) : null, picked, pickedBefore, motionBefore, lightsOut, photo: pressedFor !== null, pressedFor };
 }
 
 export function filmInterfaceAt(timeline: Timeline, seconds: number, cat: Config['catalogue']): InterfaceState | null {
