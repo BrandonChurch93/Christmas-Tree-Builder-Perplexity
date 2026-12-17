@@ -1302,6 +1302,27 @@ export const roomSettings = {
        * up (a flame is tall, and the polish draws it out along the line of sight). fire: its strength; the board
        * gives back little seen from above, so the number is large beside the tree's. */
       floorMirror: { on: true as boolean, tree: 0.7, fire: 6, pool: 0.28, soft: 0.05, straight: 0.04, lean: 0.07, uneven: 0.45, tint: 0.55, seam: [0.01, 1] as [number, number], treeFoot: 0.25, treeTop: 2.15, treeWide: 1.2, fireWide: 0.075, fireTall: 0.6, streak: { room: 0.09, thin: 0.18, drawn: 0.4, wash: 0.1 } },
+      /** The boards' mirror gives back the window wall too (Decision (851) point 5): the pale plaster between the
+       * skirting's top and the underside of the sill's board, as a third body beside the tree and the fire. Where
+       * the mirrored line of sight meets that wall the boards give back the wall's own light at that place (its
+       * baked light read off the sheets there, the lamps' light come round as the plaster takes it, the shade
+       * under the sill), by the same polish, lie and softness as the other two bodies. The skirting is dark and
+       * gives nothing, so the boards at the wall's foot stay dark. Three bodies hide the wall: the armchair, from
+       * the boards before it and under it (its own box, closed to the floor, with an edge as soft as the mirror's
+       * own); the tree with its base and gifts, from the boards whose line passes the trunk within the plan's
+       * clearance; the case in the wall's corner, before whose front the wall does not start. The glass over the
+       * sill is not given back. Drawn where the mirror is drawn (not at Low). on: the switch; off, the boards are
+       * as they stood at 124faf9a. share: the share of the wall's light a board gives back beside what the polish
+       * gives by its slant; 1 is the polish's own and no fitted share (the rule named before the run: one share
+       * for both states by the straight line, which gave 1.05). Why: MEASURED at the hero lens, 1600 wide,
+       * linear, on the boards alone between the gifts and the rug (the approved's box 1215,750 to 1300,765, ours
+       * 1215,745 to 1300,780, since the rug's corner lies higher in the approved's frame): the approved 0.025 lit
+       * and 0.027 with the lamps out, red over green 1.97 and 2.23; ours stood at 0.025 and 0.014, red over green
+       * 2.55 and 2.70, and stands at 0.034 and 0.020, 2.37 and 2.49. The approved's boards there carry a grey
+       * sheen that is as strong with the lamps out as lit, which is the wall under the sill given back (that
+       * wall reads 0.223 lit and 0.182 with the lamps out). NOT REACHED: lit the boards stand over the approved
+       * there (the bare boards were at its level already), with the lamps out still under it, and redder in both. */
+      floorMirrorWall: { on: true as boolean, share: 1 },
       /** The stone of the hearth: its colour, and the size of a stone across and up. */
       stone: [0.3, 0.26, 0.215] as Rgb,
       stoneSize: [0.3, 0.2],

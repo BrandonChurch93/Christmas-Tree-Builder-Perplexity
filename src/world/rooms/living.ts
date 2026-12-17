@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { drapeDeep, drapesDrawn, drapesOf, onWallOf } from './drapes';
 import { broadDrawn, clothDrawn, planDrawn } from './windowDrawn';
-import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, TREE_CLEARANCE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { atan2, cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { lookSettings } from '../../core/lookSettings';
@@ -541,6 +541,21 @@ vec2 knitForm(vec2 c) {
   float rib = 0.3 - 0.3 * cos(6.2832 * c.x * uKnitLook.x);
   float inBody = step(0.0, c.x) * step(c.x, uKnit.x);
   return vec2(c.y < uKnit.y ? rib : mix(ridge, max(h1, h2), inBody), h1 > h2 ? s1 : s2);
+}
+
+// How far the straight line from one place to another runs through the armchair's own box, in metres: the box
+// turned as the chair is (uChairAt, uChairTall and uHideWay, as the window's gleam on the boards reads them),
+// its underside at the height foot.
+float throughChair(vec3 a, vec3 b, float foot) {
+  vec2 perp = vec2(-uHideWay.y, uHideWay.x);
+  vec2 o = a.xz - uChairAt.xy, q = b.xz - uChairAt.xy;
+  vec3 from = vec3(dot(o, uHideWay), a.y, dot(o, perp));
+  vec3 way = vec3(dot(q, uHideWay), b.y, dot(q, perp)) - from;
+  way += step(abs(way), vec3(0.0001)) * 0.0001;
+  vec3 lo = vec3(-uChairAt.z, foot, -uChairAt.w), hi = vec3(uChairAt.z, uChairTall.y, uChairAt.w);
+  vec3 t0 = (lo - from) / way, t1 = (hi - from) / way;
+  vec3 near = min(t0, t1), far = max(t0, t1);
+  return (min(min(far.x, far.y), min(far.z, 1.0)) - max(max(near.x, near.y), max(near.z, 0.0))) * length(way);
 }
 
 void main() {
@@ -1669,6 +1684,42 @@ void main() {
     float pastFire = length(vec2(length(atFire.xz), atFire.y * FLOOR_BODIES.w / FLOOR_POOL.y)) - FLOOR_BODIES.w;
     float softFire = FLOOR_MIRROR.z * max(toFire, 0.3);
     spec += uFireCol * (FLOOR_MIRROR.y * gives * (1.0 - smoothstep(-softFire, softFire, pastFire)) * mouth * uFire * waver);
+    // The window wall is the third body (surfaces.floorMirrorWall; FLOOR_WALL: its share, the skirting's top, the
+    // plan's clearance round the trunk and where the wall starts past the case in its corner;
+    // FLOOR_WALL_PAINT: the plaster's own colour; constants of the text): its pale plaster between the skirting's
+    // top and the underside of the sill's board. Where the mirrored line of sight meets that wall the boards give
+    // back the wall's own light at that place: its baked light read off the sheets there, the lamps' light come
+    // round as the plaster takes it, the tree's share and the board's shade under the sill, as the wall itself is
+    // drawn. The skirting is dark and gives nothing, so the boards at the wall's foot stay dark; the armchair hides
+    // the wall from the boards before it and under it (its box closed to the floor: no wall is seen under a
+    // chair), and the tree with its base and gifts from the boards past it; the wall starts at the front of the
+    // case that stands in its corner (FLOOR_WALL.w); the glass over the sill is not given back.
+    if (uBaked > 0.5 && FLOOR_WALL.x > 0.0 && back.x > 0.0001) {
+      float toWall = (uRoom.x - p.x) / back.x;
+      vec3 atWall = p + back * toWall;
+      float softWall = FLOOR_MIRROR.z * max(toWall, 0.3);
+      float pastWall = max(max(FLOOR_WALL.y - atWall.y, atWall.y - UNDER_SILL.z), max(FLOOR_WALL.w - atWall.z, atWall.z - uRegSize[4].x));
+      float wallUp = clamp(atWall.y, FLOOR_WALL.y, max(UNDER_SILL.z, FLOOR_WALL.y));
+      vec3 dWall = vec3(uRoom.x, wallUp, atWall.z) - uRegAt[4];
+      vec2 stWall = (uRegSheet[4] + clamp(vec2(dot(dWall, uRegU[4]), dot(dWall, uRegV[4])), vec2(0.0), uRegSize[4])) / uSheetSide;
+      vec3 wF = texture2D(uSheetFire, stWall).rgb, wT = texture2D(uSheetTree, stWall).rgb, wL = texture2D(uSheetLamps, stWall).rgb, wW = texture2D(uSheetWindow, stWall).rgb;
+      float underWall = smoothstep(UNDER_SILL.x - UNDER_SHADE.w, UNDER_SILL.x, atWall.z) * (1.0 - smoothstep(UNDER_SILL.y, UNDER_SILL.y + UNDER_SHADE.w, atWall.z));
+      float cornerWall = mix(1.0 - uCorner.x, 1.0, smoothstep(0.0, uCorner.y, max(min(atWall.z, uRoom.y - wallUp), 0.0)));
+      float reachWall = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(vec3(uRoom.x, wallUp, atWall.z) - uFireAt)));
+      vec3 wall = wF * wF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * reachWall
+        + wT * wT * mix(1.0, UNDER_SHADE.z, underWall) * uSheetRange.y * gain.y * uTreeCol * uTree
+        + wL * wL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
+        + wW * wW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow
+        + uLampFillTint * uLamps * uFillPlaster.x * mix(uFillPlaster.y, 1.0, clamp(wallUp / uRoom.y, 0.0, 1.0)) * mix(1.0, cornerWall, uFillPlaster.z);
+      wall *= mix(1.0, mix(1.0 - UNDER_SHADE.x, 1.0, smoothstep(0.0, UNDER_SHADE.y, UNDER_SILL.z - wallUp)), underWall);
+      // A body hides a mirrored line as a body does, at once, where the window's gleam goes out softly over the
+      // way through the chair: the edge here is as soft as the mirror's own (softWall), no more.
+      float pastChair = uChairAt.z > 0.0 ? 1.0 - smoothstep(0.0, softWall, throughChair(p, atWall, 0.0)) : 1.0;
+      // The tree, its base and its gifts stand within the plan's clearance of the trunk (FLOOR_WALL.z, metres): a
+      // mirrored line that passes the trunk nearer than that on its way to the wall does not reach the wall.
+      float pastTrunk = 1.0 - smoothstep(0.0, 0.3, toTree) * step(toTree, toWall) * (1.0 - smoothstep(-softTree, softTree, length(atTree.xz - uTreeAt.xz) - FLOOR_WALL.z));
+      spec += wall * FLOOR_WALL_PAINT * (FLOOR_WALL.x * gives * inBoard * pastChair * pastTrunk * (1.0 - smoothstep(-softWall, softWall, pastWall)));
+    }
   }
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
@@ -3691,6 +3742,15 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const drapeSecond = `vec4(${(past[0] ? past[0].from : 99).toFixed(4)}, ${(past[0] ? past[0].to : 100).toFixed(4)}, ${second.crease[0].toFixed(4)}, ${second.crease[1].toFixed(4)})`;
   const drapeSecondLight = `vec3(${second.lamps[0].toFixed(4)}, ${second.lamps[1].toFixed(4)}, ${second.far.toFixed(4)})`;
   const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
+  // The window wall in the boards' mirror (surfaces.floorMirrorWall): its share, the skirting's top, the plan's
+  // clearance round the trunk and where the wall starts along its length, and the plaster's own colour. Off by its word the share is 0 and the text draws nothing of it.
+  const fw = set.surfaces.floorMirrorWall;
+  // The right case stands in the corner of the window wall where its end comes within a board's width of that
+  // wall: the wall is then given back from the case's front on (its box's front and the crown before it, as
+  // uCaseRight has it), and from the back wall where no case stands there.
+  const wallFrom = caseRight && caseRight.at[0] + caseRight.size[0] / 2 > ROOM_SIZE.width - set.surfaces.board ? caseRight.at[2] + caseRight.size[2] / 2 + 0.06 : 0;
+  const floorWall = `vec4(${(fw.on ? fw.share : 0).toFixed(4)}, ${set.skirting.high.toFixed(4)}, ${TREE_CLEARANCE.toFixed(4)}, ${wallFrom.toFixed(4)})`;
+  const floorWallPaint = `vec3(${set.surfaces.plaster[0].toFixed(4)}, ${set.surfaces.plaster[1].toFixed(4)}, ${set.surfaces.plaster[2].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
   // The boards' finer streaks (surfaces.boardsMap.finer), as the text reads them, drawn or not drawn: how many in
@@ -3741,7 +3801,8 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

@@ -244,3 +244,8 @@ ceiling over the lamp took 6.1, so it could not stand in for the rule-made light
 The sheets on agent/rooms (the old plan) were baked before the script gave each corner of a turned face its own
 place: on four pieces (the floor, the left wall, the breast's right cheek, the hearth slab) their light lies mirrored
 across the piece. They are left as they are on that branch and are mended on agent/rooms-plan only.
+The boards' mirror reads the window wall's sheets a second time (roomSettings `surfaces.floorMirrorWall`): where the
+mirrored line of sight from a board meets the right wall between the skirting's top and the sill's underside, the page
+looks up that wall's four layers at that place and gives the board the wall's own light. Nothing new is baked for it
+and no sheet changed.
+
