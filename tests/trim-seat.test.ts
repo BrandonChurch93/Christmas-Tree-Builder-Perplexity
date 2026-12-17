@@ -269,7 +269,7 @@ describe('the cloth drawn out under the gifts', () => {
     const rule = skirtRule(profileOf(tree), standingOf(tree, 4), undefined, freeFloor('living'));
     expect(rule.draws.length).toBe(12);
     expect(
-      [0, 1, 2].map((level) => {
+      ([0, 1, 2] as const).map((level) => {
         const s = skirtShape(rule, level);
         return [sum(s.positions), sum(s.normals), sum(s.cloth)];
       }),
