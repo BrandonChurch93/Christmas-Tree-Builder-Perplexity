@@ -190,12 +190,17 @@ export function starDeep(): boolean {
   return STAR_DEEP_ON ? !starPlainFromAddress(lookSearch()) : starDeepFromAddress(lookSearch());
 }
 
-// The ribbon's weave (`gifts.ribbonWoven` below, read in ./giftRibbon.ts): ONE TRIAL by the lead's decisions (934)
-// and (952), behind the word ribbon=woven, which is OFF. A test or a tool sets it by hand; null hands the choice
-// back to the page address. It is read when a ribbon's numbers are made.
+// The ribbon's weave (`gifts.ribbonWoven` below, read in ./giftRibbon.ts): a trial by the lead's decisions (934)
+// and (952) behind the word ribbon=woven, and by decision (963), points 3 and 4, TAKEN: it is ON with no word.
+// RIBBON_WOVEN_ON is the one line that turns it off again; while it is on, the word ribbon=plain in the address
+// gives the ribbon as it was, and ribbon=woven is still read and changes nothing. A test or a tool sets it by
+// hand; null hands the choice back to the rule. It is read when a ribbon's numbers are made.
+/** The ribbon is woven with no word (decision (963), point 4). This one line turns that off again. */
+export const RIBBON_WOVEN_ON = true;
+
 let ribbonWovenAsked: boolean | null = null;
 
-/** Turns the ribbon's weave on (true) or off (false) by hand; null hands the choice back to the page address. */
+/** Turns the ribbon's weave on (true) or off (false) by hand; null hands the choice back to the rule. */
 export function setRibbonWoven(on: boolean | null): void {
   ribbonWovenAsked = on;
 }
@@ -205,9 +210,15 @@ export function ribbonWovenFromAddress(search: string): boolean {
   return new URLSearchParams(search).get('ribbon') === 'woven';
 }
 
-/** True while a ribbon is made woven: the hand, or the page's word. Where there is no page (Node) and no hand, false. */
+/** Whether an address says ribbon=plain: the ribbon as it was before decision (963). */
+export function ribbonPlainFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('ribbon') === 'plain';
+}
+
+/** True while a ribbon is made woven: the hand, else the rule (on, unless the address says ribbon=plain). */
 export function ribbonWoven(): boolean {
-  return ribbonWovenAsked ?? ribbonWovenFromAddress(lookSearch());
+  if (ribbonWovenAsked !== null) return ribbonWovenAsked;
+  return RIBBON_WOVEN_ON ? !ribbonPlainFromAddress(lookSearch()) : ribbonWovenFromAddress(lookSearch());
 }
 
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
@@ -521,7 +532,7 @@ export const trimSettings = {
      */
     paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
     /**
-     * The ribbon woven (the word ribbon=woven, OFF; decisions (934) and (952)). MEASURED on the low near frame at
+     * The ribbon woven (the word ribbon=woven, ON by (963); decisions (934) and (952)). MEASURED on the low near frame at
      * 3840 by 2160, lit: the band on a box's top read red 249 of 255 at its median, 91 in 100 of its pixels over
      * 235, where S1e's ribbons read 116 and 2 in 100: one flat signal red with no sheen left along it.
      * hold: the band's lit colour is kept whole up to the first number and bends under the second, which it never
@@ -531,7 +542,8 @@ export const trimSettings = {
      * between two ribs is. told: a rib is drawn whole where a pixel is under the first share of a rib and not at
      * all over the second. The first numbers (hold 0.3 and 0.55, deep 0.3, valley 0.14) MEASURED on that frame:
      * the band's red median 217, 0.3 in 100 over 235; by the builder's eye still a bright red and its stripe
-     * faint. These numbers are the second, by reason from the first; not yet judged by the lead's eye.
+     * faint. These numbers are the second, by reason from the first: MEASURED median 188, none over 235, and
+     * judged by the lead's eye on the sheet (decision (963), point 3).
      */
     ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },

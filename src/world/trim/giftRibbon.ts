@@ -181,7 +181,7 @@ void main() {
   // change across it and a soft light runs along its length (decision (838), point 4).
   vec3 aside = normalize(cross(n, thread));
   n = normalize(n + (2.0 * uSatinLie.y * streak + uSatinCamber * clamp(vBand.x / vBand.z, -1.0, 1.0)) * aside);
-  // THE RIBBON WOVEN (the word ribbon=woven; nothing of it is run while its share is 0). A woven ribbon has a
+  // THE RIBBON WOVEN (on by decision (963); nothing of it is run while its share is 0). A woven ribbon has a
   // fine rib across it: each rib turns the face a little along the thread, so the light and the sheen break rib
   // by rib. A rib is told only where it is wider than a pixel; under that the band is as it was.
   float ribbed = 0.0;
@@ -252,7 +252,7 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uSatinLie: { value: new THREE.Vector4(G.ribbon.across, G.ribbon.streak, G.ribbon.streakWide, G.ribbon.streakLong) },
     uSatinWide: { value: G.ribbon.wide },
     uSatinCamber: { value: G.ribbon.camber },
-    // The ribbon woven: off (share 0) unless the word ribbon=woven is said (./trimSettings.ts, ribbonWoven).
+    // The ribbon woven: on (share 1) by decision (963); share 0 where ribbon=plain is said (./trimSettings.ts, ribbonWoven).
     uWoven: { value: new THREE.Vector4(ribbonWoven() ? 1 : 0, G.ribbonWoven.rib, G.ribbonWoven.lean, G.ribbonWoven.valley) },
     uWovenOn: { value: new THREE.Vector4(G.ribbonWoven.told[0], G.ribbonWoven.told[1], G.ribbonWoven.hold[0], G.ribbonWoven.hold[1]) },
     uWovenDeep: { value: G.ribbonWoven.deep },
