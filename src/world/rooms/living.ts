@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { piecesOf, turnGroup } from './pieces';
 import { drapeDeep, drapesDrawn, drapesOf, onWallOf } from './drapes';
 import { broadDrawn, clothDrawn, planDrawn } from './windowDrawn';
-import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
+import { fromTrunk, ROOM_SIZE, roomTurn, SHELL_REACH, TREE_CLEARANCE, WALL_THICKNESS, wallPieces, type RoomPlan } from './plan';
 import { atan2, cos, pow, sin } from '../../core/exact';
 import { hash01 } from '../../core/random';
 import { lookSettings } from '../../core/lookSettings';
@@ -543,6 +543,29 @@ vec2 knitForm(vec2 c) {
   return vec2(c.y < uKnit.y ? rib : mix(ridge, max(h1, h2), inBody), h1 > h2 ? s1 : s2);
 }
 
+// A soft noise of one grain's size that comes round again every 251 grains, so that it keeps its fineness however
+// far along a wall the place lies (the plaster's tooth).
+float wrapNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec2 a = mod(i, 251.0), b = mod(i + 1.0, 251.0);
+  return mix(mix(h21(a), h21(vec2(b.x, a.y)), f.x), mix(h21(vec2(a.x, b.y)), h21(b), f.x), f.y);
+}
+
+// How far the straight line from one place to another runs through the armchair's own box, in metres: the box
+// turned as the chair is (uChairAt, uChairTall and uHideWay, as the window's gleam on the boards reads them),
+// its underside at the height foot.
+float throughChair(vec3 a, vec3 b, float foot) {
+  vec2 perp = vec2(-uHideWay.y, uHideWay.x);
+  vec2 o = a.xz - uChairAt.xy, q = b.xz - uChairAt.xy;
+  vec3 from = vec3(dot(o, uHideWay), a.y, dot(o, perp));
+  vec3 way = vec3(dot(q, uHideWay), b.y, dot(q, perp)) - from;
+  way += step(abs(way), vec3(0.0001)) * 0.0001;
+  vec3 lo = vec3(-uChairAt.z, foot, -uChairAt.w), hi = vec3(uChairAt.z, uChairTall.y, uChairAt.w);
+  vec3 t0 = (lo - from) / way, t1 = (hi - from) / way;
+  vec3 near = min(t0, t1), far = max(t0, t1);
+  return (min(min(far.x, far.y), min(far.z, 1.0)) - max(max(near.x, near.y), max(near.z, 0.0))) * length(way);
+}
+
 void main() {
   // The room weighs its baked layers by the tree's glow, as an eye does: one set with the tree dark, one with it lit.
   // The layers' weights are the same in every state but for the tree's: beside lamps that are on, the tree's
@@ -626,6 +649,55 @@ void main() {
       gloss = uGloss * (1.0 - uBoardsSeam.z * seam) * 0.95 * smoothness * (1.0 + FLOOR_LIE.y * (2.0 * boardOwn.y - 1.0));
       power = uFloorPower;
       sheen = (1.0 - uBoardsSeam.z * seam) * 0.85 * smoothness;
+      // The board's eased edge (surfaces.boardsMap.edge; BOARDS_EDGE, a constant of the text: how many metres in
+      // from the seam it starts, how much of the wood's light it takes at the seam, how much of its polish). A
+      // real board's top falls away to the seam, so its light and its polish fall there and each board stands
+      // apart from the next. It is drawn by its own width on the screen: none where the edge is two pixels of the
+      // picture wide or less, whole at four, so the room seen from across draws none. (The sunk edge the boards
+      // by rule once had was drawn at every width, thinner than a pixel, and came out as bright dots along the
+      // seams in the fire's glow; this one turns no face and is not drawn where a pixel cannot hold it.)
+      if (BOARDS_EDGE.y > 0.0) {
+        float eased = smoothstep(2.0, 4.0, BOARDS_EDGE.x / max(length(vec2(dFdx(p.x), dFdy(p.x))), 0.0000001)) * (1.0 - smoothstep(0.0, BOARDS_EDGE.x, toSeam.x));
+        albedo *= 1.0 - BOARDS_EDGE.y * eased;
+        gloss *= 1.0 - BOARDS_EDGE.z * eased;
+        sheen *= 1.0 - BOARDS_EDGE.z * eased;
+      }
+      // The grain that stays a line (surfaces.boardsMap.lines; BOARDS_LINES and BOARDS_LINES_LOOK, constants of
+      // the text: how many lines lie in a metre across a board at the finest, the share of the wood's light a
+      // whole line takes (0 when off), how often in a metre along the board a line comes and goes, and how far
+      // the lines of one board sway together; then a line's half width as a share of the way to the next, the
+      // least and what the widest adds, the share of the polish a line takes, and the mean of all lines, which is
+      // given back so the board's level does not move; BOARDS_LINES_FEW: a line stands the stronger the further
+      // its own number lies over its first, and strays from the middle of its step by up to half its second).
+      // Long dark lines along the board, each board's own, in three sizes: the count, half and a quarter of it.
+      // A line's edge is one pixel of the picture soft and a
+      // line is never drawn thinner than half a pixel (its dark is thinned to match), so it stays a line as the
+      // lens turns and does not crawl. A size is drawn by how far apart its lines lie on the screen: none at two
+      // pixels of the picture or less, whole at four, so a lens further off draws none it cannot hold.
+      if (BOARDS_LINES.y > 0.0) {
+        float across = max(length(vec2(dFdx(p.x), dFdy(p.x))), 0.0000001);
+        float inBoard = fract(p.x / uBoard) * uBoard + BOARDS_LINES.w * (vnoise(vec2(along * 0.9, 61.0 * boardOwn.x)) - 0.5);
+        float streak = 0.0;
+        float count = BOARDS_LINES.x;
+        for (int size = 0; size < 3; size++) {
+          float drawn = smoothstep(2.0, 4.0, 1.0 / (count * across));
+          if (drawn > 0.0) {
+            float t = inBoard * count + 97.0 * boardOwn.x + 13.0 * float(size);
+            float i = floor(t);
+            vec2 own = vec2(h21(vec2(i, 3.0 + 61.0 * boardOwn.y)), h21(vec2(i + 57.0, 3.0 + 61.0 * boardOwn.y)));
+            float thin = (BOARDS_LINES_LOOK.x + BOARDS_LINES_LOOK.y * own.y * own.y) / count;
+            float held = max(thin, 0.5 * across);
+            float cover = clamp((held - abs(fract(t) - 0.5 - BOARDS_LINES_FEW.y * (fract(own.x * 37.0) - 0.5)) / count) / across + 0.5, 0.0, 1.0) * thin / held;
+            float strong = smoothstep(BOARDS_LINES_FEW.x, 1.0, own.x);
+            float lasts = smoothstep(0.25, 0.6, vnoise(vec2(along * BOARDS_LINES.z + 31.0 * own.y, i * 7.3 + 97.0 * boardOwn.x)));
+            streak += drawn * (strong * lasts * cover - BOARDS_LINES_LOOK.w);
+          }
+          count *= 0.5;
+        }
+        albedo *= 1.0 - BOARDS_LINES.y * streak;
+        gloss *= 1.0 - BOARDS_LINES_LOOK.z * max(streak, 0.0);
+        sheen *= 1.0 - BOARDS_LINES_LOOK.z * max(streak, 0.0);
+      }
     } else {
     float along = p.z + h21(vec2(bi, 3.0)) * 2.0;
     float tone = h21(vec2(bi, floor(along / 1.4)));
@@ -887,6 +959,24 @@ void main() {
       * mix(1.0, 1.0 + uKerbGrain.z * (2.0 * vnoise(uv * uKerbGrain.w) - 1.0), sand);
   } else if (uKind == 0 || uKind == 8) {
     albedo *= 0.92 + 0.16 * fbm(uv * 6.0);
+    // The plaster seen from near (surfaces.plasterNear; constants of the text). A broad faint change of tone, since
+    // no painted wall is one fill (PLASTER_UNEVEN: its share either way, and how many of its patches lie in a
+    // metre).
+    if (PLASTER_UNEVEN.x > 0.0) albedo *= 1.0 + PLASTER_UNEVEN.x * (2.0 * fbm(uv * PLASTER_UNEVEN.y + 11.3) - 1.0);
+    // And the paint's tooth: a fine grain and a coarser one under it, each turned its own way so that neither lies
+    // along the wall's lines (PLASTER_TOOTH: the fine grain's share and its grains in a metre, then the coarse
+    // one's). Each fades out where a pixel covers a quarter to a half of its grain, as the mortar's sand does, so
+    // it is there at a near view and gone at the first view, and never sparkles.
+    if (PLASTER_TOOTH.x + PLASTER_TOOTH.z > 0.0) {
+      float seen = max(length(dFdx(vP)), length(dFdy(vP)));
+      float fineSeen = 1.0 - smoothstep(uFine.x / PLASTER_TOOTH.y, uFine.y / PLASTER_TOOTH.y, seen);
+      float coarseSeen = 1.0 - smoothstep(uFine.x / PLASTER_TOOTH.w, uFine.y / PLASTER_TOOTH.w, seen);
+      if (coarseSeen > 0.0) {
+        vec2 fineAt = vec2(0.799 * uv.x - 0.602 * uv.y, 0.602 * uv.x + 0.799 * uv.y) * PLASTER_TOOTH.y;
+        vec2 coarseAt = vec2(0.921 * uv.x + 0.391 * uv.y, 0.921 * uv.y - 0.391 * uv.x) * PLASTER_TOOTH.w + 5.7;
+        albedo *= 1.0 + PLASTER_TOOTH.x * fineSeen * (2.0 * wrapNoise(fineAt) - 1.0) + PLASTER_TOOTH.z * coarseSeen * (2.0 * wrapNoise(coarseAt) - 1.0);
+      }
+    }
   } else if (uKind == 4) {
     // A box of the paint's mesh whose corners are marked is the pale line at a pane's edge: the night's light on
     // the glass's rim, drawn at the window's own level and not lit, as the far wall's pane is. The mark
@@ -1062,6 +1152,47 @@ void main() {
       float past = -inward.x;
       float at = vUv.y / uRugTassel.x;
       float end = sign(vUv.x) * 9.0;
+      // Soft threads (rug.threads; RUG_THREADS, RUG_SPREAD and RUG_UNDER, constants of the text: a strand's half
+      // width as a share of a tassel's pitch (0 when off), how many waves a strand makes in a metre, how far a
+      // wave carries it as a share of the pitch, and the cover under which nothing is drawn; then how far a
+      // tassel's outer strands stand from its middle at the rug's end and how much further at their tips, the
+      // light a strand keeps at its edge, and the strength of the single threads; then the boards' own brown;
+      // and RUG_LIE: how far a tassel leans at its tip, as a share of the pitch, and the least length of a
+      // tassel as a share of the fringe).
+      // A tassel is three strands gathered at the rug's end, each with its own length, wave and light, thinning
+      // and parting toward its tip. A strand's edge is one pixel of the picture soft and a strand is never drawn
+      // thinner than half a pixel (its cover is thinned to match); where it covers a pixel in part, the pixel
+      // takes that share of the strand and the rest of the boards' brown, so a tassel has no hard side and a
+      // fringe too small for its strands is one soft pale band, thinner toward its ragged end.
+      if (RUG_THREADS.x > 0.0) {
+        vec2 dots = max(sqrt(liesX * liesX + liesY * liesY) * 2.0 * uRugSize.xy, vec2(0.000001));
+        float held = 0.0, shares = 0.0, lightOf = 0.0;
+        for (int j = -1; j <= 1; j++) {
+          float id = floor(at) + float(j);
+          float h1 = h21(vec2(id, 3.5 + end)), h2 = h21(vec2(id, 8.5 + end));
+          float len = uRugSize.z * (RUG_LIE.y + (1.0 - RUG_LIE.y) * h1);
+          float mid = (id + 0.5) * uRugTassel.x + uRugTassel.x * RUG_LIE.x * (2.0 * h2 - 1.0) * past / uRugSize.z;
+          for (int k = 0; k < 3; k++) {
+            float hk = h21(vec2(id * 3.0 + float(k), 21.5 + end));
+            float lk = len * (0.85 + 0.15 * hk);
+            float sk = min(past / lk, 1.0);
+            float wave = vnoise(vec2(past * RUG_THREADS.y, id * 5.1 + float(k) * 9.3 + end)) - 0.5;
+            float ck = mid + uRugTassel.x * ((float(k) - 1.0) * (RUG_SPREAD.x + RUG_SPREAD.y * sk) + RUG_THREADS.z * wave * sk);
+            float wk = uRugTassel.x * RUG_THREADS.x * (1.0 - 0.4 * sk * sk);
+            float wide = max(wk, 0.5 * dots.y);
+            float off = abs(vUv.y - ck);
+            float c = clamp((wide - off) / dots.y + 0.5, 0.0, 1.0) * (wk / wide) * clamp((lk - past) / dots.x + 0.5, 0.0, 1.0);
+            float full = 1.0 - clamp(off / wide, 0.0, 1.0);
+            lightOf += c * (0.75 + 0.5 * hk) * (RUG_SPREAD.z + (1.0 - RUG_SPREAD.z) * full * (2.0 - full));
+            shares += c;
+            held += c * (1.0 - held);
+          }
+        }
+        if (held < RUG_THREADS.w) discard;
+        float single = 1.0 + RUG_SPREAD.w * smoothstep(2.0, 4.0, 0.0004 / dots.y) * (vnoise(vec2(vUv.y * 2500.0, past * 60.0 + end)) - 0.5);
+        vec3 pale = mix(uRugCream, vec3(dot(uRugCream, vec3(0.2126, 0.7152, 0.0722))), uRugTassel.z) * 1.7 * weave * single * lightOf / max(shares, 0.0001);
+        albedo = mix(RUG_UNDER, pale, held);
+      } else {
       float cover = 0.0, tone = 1.0;
       for (int j = -1; j <= 1; j++) {
         float id = floor(at) + float(j);
@@ -1075,6 +1206,7 @@ void main() {
       float band = step(past, uRugSize.z * (0.45 + 0.45 * vnoise(vec2(at * 0.3, 5.5 + end))));
       if (mix(band, cover, seen) < 0.5) discard;
       albedo = mix(uRugCream, vec3(dot(uRugCream, vec3(0.2126, 0.7152, 0.0722))), uRugTassel.z) * 1.7 * tone * weave;
+      }
     } else if (uRugOn > 0.5) {
       // The rug from its file (pipeline/rooms/rug_chart.py): the knots' colours with the pile's soft edges in them.
       albedo = textureGrad(uRugColour, lies, liesX, liesY).rgb;
@@ -1669,6 +1801,42 @@ void main() {
     float pastFire = length(vec2(length(atFire.xz), atFire.y * FLOOR_BODIES.w / FLOOR_POOL.y)) - FLOOR_BODIES.w;
     float softFire = FLOOR_MIRROR.z * max(toFire, 0.3);
     spec += uFireCol * (FLOOR_MIRROR.y * gives * (1.0 - smoothstep(-softFire, softFire, pastFire)) * mouth * uFire * waver);
+    // The window wall is the third body (surfaces.floorMirrorWall; FLOOR_WALL: its share, the skirting's top, the
+    // plan's clearance round the trunk and where the wall starts past the case in its corner;
+    // FLOOR_WALL_PAINT: the plaster's own colour; constants of the text): its pale plaster between the skirting's
+    // top and the underside of the sill's board. Where the mirrored line of sight meets that wall the boards give
+    // back the wall's own light at that place: its baked light read off the sheets there, the lamps' light come
+    // round as the plaster takes it, the tree's share and the board's shade under the sill, as the wall itself is
+    // drawn. The skirting is dark and gives nothing, so the boards at the wall's foot stay dark; the armchair hides
+    // the wall from the boards before it and under it (its box closed to the floor: no wall is seen under a
+    // chair), and the tree with its base and gifts from the boards past it; the wall starts at the front of the
+    // case that stands in its corner (FLOOR_WALL.w); the glass over the sill is not given back.
+    if (uBaked > 0.5 && FLOOR_WALL.x > 0.0 && back.x > 0.0001) {
+      float toWall = (uRoom.x - p.x) / back.x;
+      vec3 atWall = p + back * toWall;
+      float softWall = FLOOR_MIRROR.z * max(toWall, 0.3);
+      float pastWall = max(max(FLOOR_WALL.y - atWall.y, atWall.y - UNDER_SILL.z), max(FLOOR_WALL.w - atWall.z, atWall.z - uRegSize[4].x));
+      float wallUp = clamp(atWall.y, FLOOR_WALL.y, max(UNDER_SILL.z, FLOOR_WALL.y));
+      vec3 dWall = vec3(uRoom.x, wallUp, atWall.z) - uRegAt[4];
+      vec2 stWall = (uRegSheet[4] + clamp(vec2(dot(dWall, uRegU[4]), dot(dWall, uRegV[4])), vec2(0.0), uRegSize[4])) / uSheetSide;
+      vec3 wF = texture2D(uSheetFire, stWall).rgb, wT = texture2D(uSheetTree, stWall).rgb, wL = texture2D(uSheetLamps, stWall).rgb, wW = texture2D(uSheetWindow, stWall).rgb;
+      float underWall = smoothstep(UNDER_SILL.x - UNDER_SHADE.w, UNDER_SILL.x, atWall.z) * (1.0 - smoothstep(UNDER_SILL.y, UNDER_SILL.y + UNDER_SHADE.w, atWall.z));
+      float cornerWall = mix(1.0 - uCorner.x, 1.0, smoothstep(0.0, uCorner.y, max(min(atWall.z, uRoom.y - wallUp), 0.0)));
+      float reachWall = mix(uFireReach.z, 1.0, 1.0 - smoothstep(uFireReach.x, uFireReach.y, length(vec3(uRoom.x, wallUp, atWall.z) - uFireAt)));
+      vec3 wall = wF * wF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * reachWall
+        + wT * wT * mix(1.0, UNDER_SHADE.z, underWall) * uSheetRange.y * gain.y * uTreeCol * uTree
+        + wL * wL * uSheetRange.z * gain.z * uSheetLampTint * uLamps
+        + wW * wW * uSheetRange.w * gain.w * (uWinCol / max(uWinCol.b, 0.001)) * uWindow
+        + uLampFillTint * uLamps * uFillPlaster.x * mix(uFillPlaster.y, 1.0, clamp(wallUp / uRoom.y, 0.0, 1.0)) * mix(1.0, cornerWall, uFillPlaster.z);
+      wall *= mix(1.0, mix(1.0 - UNDER_SHADE.x, 1.0, smoothstep(0.0, UNDER_SHADE.y, UNDER_SILL.z - wallUp)), underWall);
+      // A body hides a mirrored line as a body does, at once, where the window's gleam goes out softly over the
+      // way through the chair: the edge here is as soft as the mirror's own (softWall), no more.
+      float pastChair = uChairAt.z > 0.0 ? 1.0 - smoothstep(0.0, softWall, throughChair(p, atWall, 0.0)) : 1.0;
+      // The tree, its base and its gifts stand within the plan's clearance of the trunk (FLOOR_WALL.z, metres): a
+      // mirrored line that passes the trunk nearer than that on its way to the wall does not reach the wall.
+      float pastTrunk = 1.0 - smoothstep(0.0, 0.3, toTree) * step(toTree, toWall) * (1.0 - smoothstep(-softTree, softTree, length(atTree.xz - uTreeAt.xz) - FLOOR_WALL.z));
+      spec += wall * FLOOR_WALL_PAINT * (FLOOR_WALL.x * gives * inBoard * pastChair * pastTrunk * (1.0 - smoothstep(-softWall, softWall, pastWall)));
+    }
   }
   // The floor's sheen: seen low, polished boards give back the warm room, the fire and the tree.
   spec += sheen * uSheen * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0) * (uSheenOf.x * uUp * uLamps + uSheenOf.y * uFireCol * uFire * waver + uSheenOf.z * uTreeCol * uTree);
@@ -1842,6 +2010,25 @@ void main() {
     // The boards keep a share of their own of the tree's baked light beside lamps (the settings say why); with the
     // lamps out they keep the whole.
     if (piece == 0 && uKind == 1) tT *= uBoardsKeeps;
+    // The tree's pool on the plaster and the ceiling (surfaces.treePool; TREE_POOL and TREE_POOL_UP, constants of
+    // the text). The sheet holds the tree's light on the wall behind it as an even wash; a lit tree a metre from
+    // a wall lays a pool there, strongest where the wall is nearest its lit body. So within reach of that body
+    // (the trunk's line between TREE_POOL_UP.x and TREE_POOL_UP.y, metres up) the plaster takes more of the
+    // tree's own baked light: TREE_POOL.x more of it nearer than TREE_POOL.y, none past TREE_POOL.z. It is the
+    // same light by the same colour and the same weights as the wash, so it goes when the strand goes, takes no
+    // more of the strand's hue than the wash does. Under the sill's board the wall keeps only a share of the
+    // tree's light by its own rule (UNDER_SHADE.z), and no pool is laid there.
+    // Beside the lamps the wash takes one share of the tree (the tree's gain; on the ceiling its place's too).
+    // The pool leaves that share by TREE_POOL_UP.z (surfaces.treePool.beside, Decision (867) point 3): at 0 it
+    // takes the share as the wash does; at 1 it is as strong beside the lamps as with them out, for a tree's own
+    // light on the wall next to it does not fall when a lamp is lit. It is the one place on a baked face that
+    // takes more of the tree than the wall round it, no further than TREE_POOL.z from the trunk's line.
+    if (TREE_POOL.x > 0.0 && (uKind == 0 || uKind == 8)) {
+      float toBody = length(p - vec3(uTreeAt.x, clamp(p.y, TREE_POOL_UP.x, TREE_POOL_UP.y), uTreeAt.z));
+      float pool = TREE_POOL.x * (1.0 - smoothstep(TREE_POOL.y, TREE_POOL.z, toBody)) * (1.0 - underSill);
+      if (TREE_POOL_UP.z > 0.0) pool *= mix(1.0, 1.0 / max(uTreeSeen * (uKind == 8 ? uPlaceKeeps.x : 1.0), 0.05), TREE_POOL_UP.z);
+      tT *= 1.0 + pool;
+    }
     lit = eF * eF * uSheetRange.x * gain.x * uSheetFireCol * uFire * waver * rakeF * reach
       + tT * uSheetRange.y * gain.y * uTreeCol * uTree * rakeT
       + tL * uSheetRange.z * gain.z * uSheetLampTint * uLamps * lampsTaken
@@ -2149,6 +2336,34 @@ void main() {
       + fill;
     lit = mix(lit, level * wallFall, farShare);
     spec *= 1.0 - farShare;
+  }
+  // The nook's shade on the plaster and the ceiling (surfaces.plasterNear; PLASTER_NOOK: the share of its light a
+  // place loses right in the nook, how far out the shade reaches, metres, and the share of it a wall's top keeps
+  // at the ceiling's line; constants of the text). Where a
+  // wall meets the ceiling, where a side wall meets the back wall, and where the case that stands in a side
+  // wall's corner meets that wall, each of the two faces hides half the room from the other. The sheets' cells
+  // are too coarse to hold that, so the two fills met in one hard line. The shade is deepest in the nook and
+  // gone at its reach, on both faces alike, and it lies on the room past the open front as on the baked room, so
+  // no step stands where the one ends. NOOK_BACK: where the left case ends and the breast ends along the back
+  // wall, and the breast's front; NOOK_CASE: the left case's front and top, the right case's front and top.
+  if (uBaked > 0.5 && PLASTER_NOOK.x > 0.0 && (uKind == 8 || (uKind == 0 && an.y < 0.5))) {
+    // A wall's top keeps only PLASTER_NOOK.z of the shade at the ceiling's line: the wall is the darker of the two
+    // fills there already, so its share deepened the line the shade was to soften. The upright nooks keep it whole.
+    float toMeet = uRoom.y - p.y;
+    float keeps = PLASTER_NOOK.z;
+    if (uKind == 8) {
+      float backFront = p.x < NOOK_BACK.x ? NOOK_CASE.x : (p.x < NOOK_BACK.y ? NOOK_BACK.z : NOOK_CASE.z);
+      toMeet = min(min(abs(p.x), abs(uRoom.x - p.x)), p.z - backFront);
+      keeps = 1.0;
+    }
+    float inNook = 1.0 - smoothstep(0.0, PLASTER_NOOK.y, max(toMeet, 0.0));
+    float nook = keeps * inNook * inNook;
+    if (uKind == 0 && an.x > 0.6) {
+      vec2 corner = p.x < uRoom.x * 0.5 ? NOOK_CASE.xy : NOOK_CASE.zw;
+      float inUpright = 1.0 - smoothstep(0.0, PLASTER_NOOK.y, max(min(p.z, length(max(vec2(p.z - corner.x, p.y - corner.y), 0.0))), 0.0));
+      nook = max(nook, inUpright * inUpright);
+    }
+    lit *= 1.0 - PLASTER_NOOK.x * nook;
   }
   gl_FragColor = vec4((albedo * lit + spec) * shade + glow, 1.0);
 }
@@ -2495,6 +2710,32 @@ void main() {
 const v3 = (c: readonly number[]): THREE.Vector3 => new THREE.Vector3(c[0], c[1], c[2]);
 /** How bright a colour is to the eye, by the same weights as the renderer's (src/core/renderer.ts, luma). */
 const luminance = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** How saturated a colour of light is: how far its weakest channel stands under its strongest, as a share of the
+ * strongest, in linear light (0 a grey, 1 a pure colour). */
+export const saturationOf = (r: number, g: number, b: number): number => {
+  const most = Math.max(r, g, b);
+  return most > 0 ? (most - Math.min(r, g, b)) / most : 0;
+};
+/** The cap a colour of the tree's light gets, by how light the colour is (layers.tree.capLight and capDark). How
+ * light: the colour's grey of equal light over its strongest channel. At or above capLightAt it gets capLight, at
+ * or under capDarkAt it gets capDark, and between the two a straight line. */
+export function capFor(r: number, g: number, b: number, caps: { capLight: number; capDark: number; capLightAt: number; capDarkAt: number }): number {
+  const most = Math.max(r, g, b);
+  if (most <= 0) return caps.capLight;
+  const light = luminance(r, g, b) / most;
+  const share = Math.min(1, Math.max(0, (light - caps.capDarkAt) / (caps.capLightAt - caps.capDarkAt)));
+  return caps.capDark + (caps.capLight - caps.capDark) * share;
+}
+/** A colour of light held to a cap on its saturation (capFor): at or under the cap it is not touched; over
+ * it, it is drawn toward its own grey of equal light until its saturation is the cap, so its light does not move. */
+export function cappedColour(r: number, g: number, b: number, cap: number): [number, number, number] {
+  const most = Math.max(r, g, b);
+  const least = Math.min(r, g, b);
+  if (most <= 0 || most - least <= cap * most) return [r, g, b];
+  const grey = luminance(r, g, b);
+  const share = (cap * grey) / (most - least - cap * (most - grey));
+  return [grey + share * (r - grey), grey + share * (g - grey), grey + share * (b - grey)];
+}
 
 /** The room's group as the page holds it for the study tool, and the same group as this file remembers it, so
  * that a room which is left takes back its own hand-over and never a later room's. Nothing in the app reads what the
@@ -3691,12 +3932,54 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const drapeSecond = `vec4(${(past[0] ? past[0].from : 99).toFixed(4)}, ${(past[0] ? past[0].to : 100).toFixed(4)}, ${second.crease[0].toFixed(4)}, ${second.crease[1].toFixed(4)})`;
   const drapeSecondLight = `vec3(${second.lamps[0].toFixed(4)}, ${second.lamps[1].toFixed(4)}, ${second.far.toFixed(4)})`;
   const floorEdge = `vec2(${fm.seam[0].toFixed(4)}, ${fm.seam[1].toFixed(4)})`;
+  // The window wall in the boards' mirror (surfaces.floorMirrorWall): its share, the skirting's top, the plan's
+  // clearance round the trunk and where the wall starts along its length, and the plaster's own colour. Off by its word the share is 0 and the text draws nothing of it.
+  const fw = set.surfaces.floorMirrorWall;
+  // The right case stands in the corner of the window wall where its end comes within a board's width of that
+  // wall: the wall is then given back from the case's front on (its box's front and the crown before it, as
+  // uCaseRight has it), and from the back wall where no case stands there.
+  const wallFrom = caseRight && caseRight.at[0] + caseRight.size[0] / 2 > ROOM_SIZE.width - set.surfaces.board ? caseRight.at[2] + caseRight.size[2] / 2 + 0.06 : 0;
+  const floorWall = `vec4(${(fw.on ? fw.share : 0).toFixed(4)}, ${set.skirting.high.toFixed(4)}, ${TREE_CLEARANCE.toFixed(4)}, ${wallFrom.toFixed(4)})`;
+  // The plaster seen from near (surfaces.plasterNear): the nook's shade, the broad change of tone and the tooth,
+  // with where the back wall's furniture ends and how far it stands out. Off by its word every share is 0.
+  const pn = set.surfaces.plasterNear;
+  const front = (b: { at: readonly number[]; size: readonly number[] } | undefined): number => (b ? b.at[2]! + b.size[2]! / 2 : 0);
+  const top = (b: { at: readonly number[]; size: readonly number[] } | undefined): number => (b ? b.at[1]! + b.size[1]! / 2 : 0);
+  // The tree's pool on the plaster and the ceiling (surfaces.treePool). Off by its word the share is 0 and the
+  // even wash stands whole.
+  const tp = set.surfaces.treePool;
+  const treePool = `vec3(${(tp.on ? tp.by : 0).toFixed(4)}, ${tp.from.toFixed(4)}, ${tp.to.toFixed(4)})`;
+  const treePoolUp = `vec3(${tp.low.toFixed(4)}, ${tp.high.toFixed(4)}, ${tp.beside.toFixed(4)})`;
+  const plasterNook = `vec3(${(pn.on ? pn.nook[0] : 0).toFixed(4)}, ${pn.nook[1].toFixed(4)}, ${pn.wallTop.toFixed(4)})`;
+  const plasterUneven = `vec2(${(pn.on ? pn.uneven[0] : 0).toFixed(4)}, ${pn.uneven[1].toFixed(4)})`;
+  const plasterTooth = `vec4(${(pn.on ? pn.tooth.fine[0] : 0).toFixed(4)}, ${pn.tooth.fine[1].toFixed(4)}, ${(pn.on ? pn.tooth.coarse[0] : 0).toFixed(4)}, ${pn.tooth.coarse[1].toFixed(4)})`;
+  const nookBack = `vec3(${(hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0).toFixed(4)}, ${(hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0).toFixed(4)}, ${front(hearthBox).toFixed(4)})`;
+  const nookCase = `vec4(${front(caseBox).toFixed(4)}, ${top(caseBox).toFixed(4)}, ${front(caseRight).toFixed(4)}, ${top(caseRight).toFixed(4)})`;
+  const floorWallPaint = `vec3(${set.surfaces.plaster[0].toFixed(4)}, ${set.surfaces.plaster[1].toFixed(4)}, ${set.surfaces.plaster[2].toFixed(4)})`;
   const floorLights = `vec4(${fm.streak.room.toFixed(4)}, ${fm.streak.thin.toFixed(4)}, ${fm.streak.drawn.toFixed(4)}, ${fm.streak.wash.toFixed(4)})`;
   const floorBodies = `vec4(${fm.treeFoot.toFixed(4)}, ${fm.treeTop.toFixed(4)}, ${fm.treeWide.toFixed(4)}, ${fm.fireWide.toFixed(4)})`;
   // The boards' finer streaks (surfaces.boardsMap.finer), as the text reads them, drawn or not drawn: how many in
   // a metre across a board and along it, and their strength (0 when off or not drawn).
   const bf = set.surfaces.boardsMap.finer;
   const finerWord = (drawn: boolean): string => `vec3(${bf.across.toFixed(4)}, ${bf.along.toFixed(4)}, ${(drawn && bf.on ? bf.strength : 0).toFixed(4)})`;
+  // The boards' eased edge (surfaces.boardsMap.edge), as the text reads it, drawn or not drawn: its width in from
+  // the seam, the light it takes and the polish it takes (0 and 0 when off or not drawn).
+  const be = set.surfaces.boardsMap.edge;
+  const edgeWord = (drawn: boolean): string => `vec3(${be.wide.toFixed(4)}, ${(drawn && be.on ? be.dark : 0).toFixed(4)}, ${(drawn && be.on ? be.dull : 0).toFixed(4)})`;
+  // The grain that stays a line (surfaces.boardsMap.lines), as the text reads it, drawn or not drawn: the count,
+  // the dark (0 when off or not drawn), how often a line comes and goes and the sway; and its look, which never
+  // changes: the two widths, the polish it takes and the mean given back.
+  const bl = set.surfaces.boardsMap.lines;
+  const linesWord = (drawn: boolean): string => `vec4(${bl.count.toFixed(4)}, ${(drawn && bl.on ? bl.dark : 0).toFixed(4)}, ${bl.lasts.toFixed(4)}, ${bl.sway.toFixed(4)})`;
+  // The fringe's soft threads (rug.threads), as the text reads them: a strand's half width (0 when off), its waves
+  // and how far they carry it, the cover under which nothing is drawn; a tassel's spread, the light at a strand's
+  // edge and the single threads' strength; the boards' own brown under them; and a tassel's lean and least length.
+  const rt = set.rug.threads;
+  const rugThreads = `vec4(${(rt.on ? rt.wide : 0).toFixed(4)}, ${rt.waves.toFixed(4)}, ${rt.wave.toFixed(4)}, ${rt.cut.toFixed(4)})`;
+  const rugSpread = `vec4(${rt.spread[0].toFixed(4)}, ${rt.spread[1].toFixed(4)}, ${rt.edge.toFixed(4)}, ${rt.single.toFixed(4)})`;
+  const rugLie = `vec2(${rt.lean.toFixed(4)}, ${rt.even.toFixed(4)})`;
+  const rugUnder = `vec3(${set.surfaces.floor[0].toFixed(4)}, ${set.surfaces.floor[1].toFixed(4)}, ${set.surfaces.floor[2].toFixed(4)})`;
+  const linesLook = `vec4(${bl.thin[0].toFixed(4)}, ${bl.thin[1].toFixed(4)}, ${bl.dull.toFixed(4)}, ${bl.mean.toFixed(4)})`;
   // The steps finer than the first view holds (Decision (624)): the wool's fuzz and a stitch's furrow, constants of
   // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
   const kf = set.armchair.knit.finer;
@@ -3728,7 +4011,9 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // uniform stays in the list either way, for the tools and the tests that read a material's kind.
         // SHELF_SHADE, CASE_FRONT and CASE_BOARDS never change while the page runs, so they are constants of the text and no uniforms.
         // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
-        // the boards' finer streaks (BOARDS_FINER).
+        // the boards' finer streaks (BOARDS_FINER), their eased edge (BOARDS_EDGE) and the grain that stays a line
+        // (BOARDS_LINES, BOARDS_LINES_LOOK, BOARDS_LINES_FEW).
+        // And the fringe's soft threads (RUG_THREADS, RUG_SPREAD, RUG_UNDER, RUG_LIE).
         // And the wool's fuzz and furrow (KNIT_FINER).
         // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
         // And the hewn beam's checks, knots and facets (BEAM_CHECKS, BEAM_KNOT_A, BEAM_KNOT_B, BEAM_KNOT_LOOK, BEAM_FACETS, BEAM_LINES).
@@ -3741,7 +4026,9 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // (WAX_TAKES), and how far each stick's top rim stands from its own flame (WAX_RIMS).
         // And the knee of the lamps' pool on the ceiling and how far over it the light can rise (CEILING_LAMPS).
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
+        // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -6384,7 +6671,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       // the words off give and the floor's program is made again, once, when the level goes to Low or leaves it.
       // No other material moves.
       const floor = made.get('floor');
-      const words: Record<string, string> = { ...mirrorWords(fm.on && level !== 'low'), BOARDS_FINER: finerWord(level !== 'low') };
+      const words: Record<string, string> = { ...mirrorWords(fm.on && level !== 'low'), BOARDS_FINER: finerWord(level !== 'low'), BOARDS_EDGE: edgeWord(level !== 'low'), BOARDS_LINES: linesWord(level !== 'low') };
       if (floor?.defines && Object.entries(words).some(([name, value]) => floor.defines?.[name] !== value)) {
         Object.assign(floor.defines, words);
         floor.needsUpdate = true;
@@ -6421,6 +6708,15 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       const shifted = luminance(r, g, b);
       const even = shifted > 0 ? luminance(tree.colour[0], tree.colour[1], tree.colour[2]) / shifted : 1;
       const keep = Math.min(hold, even);
+      // A cap on how saturated the tree's light may be where it falls on the room (layers.tree.capLight and
+      // capDark, Decisions (875) point 3 and (876) point 2): under a strand of one strong colour with the lamps out
+      // the tree is nearly all of the room's light, and the wall, the linen and the wood all read as painted in it.
+      // With both at 1 there is no cap and the line below is the one that stood. The tree, its bulbs and the
+      // window's glass take the strand's own colour elsewhere and are not touched.
+      if (tree.capLight < 1 || tree.capDark < 1) {
+        const held = cappedColour(r * keep, g * keep, b * keep, capFor(r * keep, g * keep, b * keep, tree));
+        treeColour.value.set(held[0], held[1], held[2]);
+      } else
       treeColour.value.set(r * keep, g * keep, b * keep);
     },
     layers() {

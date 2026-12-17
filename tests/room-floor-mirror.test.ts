@@ -127,13 +127,20 @@ describe('the boards\' mirror', () => {
       for (const m of others) expect(m.defines).toMatchObject(drawn);
       expect(others.map((m) => m.version)).toEqual(made);
     }
-    // Off by its word it is off at every level; with the boards' finer streaks off by their word too (they also
-    // leave Low out, tests/room-boards-finer.test.ts) no level makes the floor's program again.
+    // Off by its word it is off at every level; with the boards' finer streaks, their eased edge and the grain
+    // that stays a line off by their words too (they also leave Low out, tests/room-boards-finer.test.ts,
+    // tests/room-boards-edge.test.ts and tests/room-boards-lines.test.ts) no level makes the floor's program again.
     const was = word.on;
     const finer = roomSettings.living.surfaces.boardsMap.finer as { on: boolean };
     const finerWas = finer.on;
+    const edge = roomSettings.living.surfaces.boardsMap.edge as { on: boolean };
+    const edgeWas = edge.on;
+    const lines = roomSettings.living.surfaces.boardsMap.lines as { on: boolean };
+    const linesWas = lines.on;
+    lines.on = false;
     word.on = false;
     finer.on = false;
+    edge.on = false;
     try {
       const plain = buildLivingRoom(plan);
       let boards: THREE.ShaderMaterial | undefined;
@@ -151,6 +158,8 @@ describe('the boards\' mirror', () => {
     } finally {
       word.on = was;
       finer.on = finerWas;
+      edge.on = edgeWas;
+      lines.on = linesWas;
     }
   });
 });

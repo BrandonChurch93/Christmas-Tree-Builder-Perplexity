@@ -292,10 +292,29 @@ describe('the four names the scene calls on any room', () => {
     }
     room.setTreeGlow(0.6, warm);
     expect(drawn()).toEqual([...tree.colour]);
+    // The shift alone, read with no cap on the saturation (both caps at 1, where the line that stood is the line
+    // taken): a plain blue gives blue alone, as it always did.
+    const caps = tree as { capLight: number; capDark: number };
+    const capsStood = [caps.capLight, caps.capDark] as const;
+    try {
+      caps.capLight = 1;
+      caps.capDark = 1;
+      room.setTreeGlow(0.6, new THREE.Color(0, 0, 1));
+      expect(drawn()[0]).toBe(0);
+      expect(drawn()[1]).toBe(0);
+      expect(drawn()[2]).toBeCloseTo(0.7555104824, 9);
+    } finally {
+      caps.capLight = capsStood[0];
+      caps.capDark = capsStood[1];
+    }
+    // With the caps as they stand (Decisions (875) point 3 and (876) points 2 and 3) the room no longer takes a
+    // plain blue as blue alone: as dark a colour as there is, it takes the dark cap and is drawn toward its own
+    // grey of equal light. The light is the same, the saturation is the cap, and blue still stands first.
     room.setTreeGlow(0.6, new THREE.Color(0, 0, 1));
-    expect(drawn()[0]).toBe(0);
-    expect(drawn()[1]).toBe(0);
-    expect(drawn()[2]).toBeCloseTo(0.7555104824, 9);
+    expect(seen(drawn())).toBeCloseTo(0.0722 * 0.7555104824, 9);
+    expect((drawn()[2]! - drawn()[0]!) / drawn()[2]!).toBeCloseTo(tree.capDark, 9);
+    expect(drawn()[0]).toBeCloseTo(drawn()[1]!, 12);
+    expect(drawn()[2]).toBeGreaterThan(drawn()[0]!);
     // No channel goes above the strand's own strongest: a dim strand dims the room and keeps its hue.
     for (const set of Object.values(STANDIN_SET_COLOURS)) {
       const mean = new THREE.Color(0, 0, 0);
@@ -453,7 +472,13 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     // Restated with the candles' third drawing (Decisions (609) 4 and (610) 3): a fourth time, on the light the
     // wax takes of the tree's point round the stick. It is the tree's light by rule again and takes the one
     // share as the line above does, so no thing takes the tree whole. (Six in the file.)
-    expect([...livingText.matchAll(/uTreeSeen/g)].length).toBe(6);
+    // Restated with the tree's pool (Decision (867) point 3), with open eyes: a fifth time, where the pool on the
+    // plaster and the ceiling divides the share out again (surfaces.treePool.beside 1). The pool is the one place
+    // on a baked face that takes more of the tree than the wall round it: within treePool.to of the trunk's line
+    // it is as strong beside the lamps as with them out, since a tree's own light on the wall next to it does not
+    // fall when a lamp is lit. Every other line keeps the one share; at beside 0 the pool keeps it too
+    // (tests/room-tree-pool.test.ts). (Seven in the file.)
+    expect([...livingText.matchAll(/uTreeSeen/g)].length).toBe(7);
     expect(livingText).toContain('if (uKind == 21) lit += waxRound(uTreeAt, uTreeCol, 0.5, p, n) * uTreeOnThings * uTreeSeen * uTree * inRoom;');
     expect(livingText).toContain('gain.y *= uTreeSeen;');
     expect(livingText).toContain('uniform float uTreeSeen;');
