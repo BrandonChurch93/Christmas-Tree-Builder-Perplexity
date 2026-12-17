@@ -7,7 +7,8 @@ import { roomSettings } from '../src/world/rooms/roomSettings';
 
 // The drapes' thread for a near lens (Decisions (951) point 7 and (954) point 8; curtain.threadNear), behind a
 // word that is off: an even thread of the linen drawn only where it stands broad enough on the screen, whole at
-// 3 pixels and gone at 2, at High only (the second drawing, Decision (964) point 3). A constant of the text: no uniform, no texture, no draw call. No picture
+// 3 pixels and gone at 2, at High only (the second drawing, Decision (964) point 3), each thread with a little
+// wander and a tone of its own (the third and last, Decision (966) point 3). A constant of the text: no uniform, no texture, no draw call. No picture
 // is drawn here: the pictures and their readings are told in the commit.
 describe('the drapes\' thread for a near lens', () => {
   const plan = roomPlan('living');
@@ -29,9 +30,9 @@ describe('the drapes\' thread for a near lens', () => {
     return linen;
   };
 
-  it('keeps its settings: off, a thread of 1.4 mm, the old slubs\' lengths, its strength and its slub', () => {
+  it('keeps its settings: off, a thread of 1.4 mm, the old slubs\' lengths, its strength, its slub, its wander and its tone', () => {
     const c = roomSettings.living.curtain;
-    expect(c.threadNear).toEqual({ on: WORD_ON_BY_DEFAULT, mark: [0.0014, 0.0056, 0.02], strength: 0.16, slub: 0.35 });
+    expect(c.threadNear).toEqual({ on: WORD_ON_BY_DEFAULT, mark: [0.0014, 0.0056, 0.02], strength: 0.16, slub: 0.35, wander: [1.1, 6, 0.014, 0.05], tone: 0.6, down: 0.8 });
     // The old thread is not touched: off, its mark and its strength as they stood.
     expect(c.thread).toEqual({ on: false, mark: [0.003, 0.014, 0.05], strength: 0.14 });
     // The thick places keep the old mark's own shares of each other, 14 to 50, at four tenths of their size.
@@ -42,6 +43,15 @@ describe('the drapes\' thread for a near lens', () => {
     expect(c.threadNear.slub).toBeLessThan(0.5);
     // Two threads at their crowns and both slubs at their most: the cloth's light is never taken under a half.
     expect(2 * c.threadNear.strength * (1 + c.threadNear.slub)).toBeLessThan(0.5);
+    // The tone lies on the crown alone, so it takes nothing more in the gap; at the crown it adds at most this.
+    expect(2 * c.threadNear.strength * (1 + c.threadNear.slub + c.threadNear.tone)).toBeLessThan(0.7);
+    // The wander: the threads beside one another never cross. The noise climbs at most 1.5 a cell, twice the
+    // wander over its cell of threads: under 1 keeps every thread in its order, 0.55 keeps it over 4 tenths broad.
+    const [by, over, across, down] = c.threadNear.wander;
+    expect((3 * by) / over).toBeLessThanOrEqual(0.55 + 1e-9);
+    // Its lengths are the old thread's own two, and a thread leans by a third at the very most.
+    expect([across, down]).toEqual([c.thread.mark[1], c.thread.mark[2]]);
+    expect((3 * by * c.threadNear.mark[0]) / across).toBeLessThanOrEqual(0.33 + 1e-9);
   });
 
   it('stands once in the text, guarded, a constant and no uniform, before the old thread which stays as it was', () => {
@@ -67,8 +77,16 @@ describe('the drapes\' thread for a near lens', () => {
     // nothing, and takes one row of the noise and no share of its neighbour's.
     expect(guarded).toContain('floor(runWeft + 0.25)');
     expect(guarded).toContain('floor(runWarp + 0.25) + 31.0');
-    expect(guarded.split('vnoise(').length - 1).toBe(2);
-    expect(guarded).toContain('lit *= 1.0 + DRAPE_THREAD.w * (crownWeft * slubWeft * nearWeft + crownWarp * slubWarp * nearWarp);');
+    // The wander moves a thread's place before its crown is taken, by the cloth's own place and no other.
+    expect(guarded).toContain('runWeft += DRAPE_WANDER.x * (2.0 * vnoise(vec2(along / DRAPE_WANDER.z, runWeft / DRAPE_WANDER.y + 11.0)) - 1.0);');
+    expect(guarded).toContain('runWarp += DRAPE_WANDER.x * (2.0 * vnoise(vec2(runWarp / DRAPE_WANDER.y + 57.0, p.y / DRAPE_WANDER.w)) - 1.0);');
+    expect(guarded.indexOf('runWarp += DRAPE_WANDER.x')).toBeLessThan(guarded.indexOf('float crownWeft ='));
+    // A thread's own tone: told apart in the gap, where it is nothing, and laid on the crown.
+    expect(guarded).toContain('floor(runWeft + 0.5) + 71.0)) - 1.0) * (0.5 + 0.5 * crownWeft);');
+    expect(guarded).toContain('floor(runWarp + 0.5) + 113.0, p.y / DRAPE_THREAD.z + 2.7)) - 1.0) * (0.5 + 0.5 * crownWarp);');
+    expect(guarded.split('vnoise(').length - 1).toBe(6);
+    expect(guarded).not.toMatch(/uTime|uClock|gl_FragCoord/);
+    expect(guarded).toContain('lit *= 1.0 + DRAPE_THREAD.w * ((crownWeft * slubWeft + toneWeft) * nearWeft + DRAPE_DOWN * (crownWarp * slubWarp + toneWarp) * nearWarp);');
     expect(text).not.toMatch(/uniform\s+\w+\s+(uThreadNear|uDrapeThread|DRAPE_THREAD)/);
     // The old thread's own lines follow, as they stood.
     expect(text.indexOf('    if (uThread.w > 0.0) {\n')).toBeGreaterThan(from);
@@ -116,6 +134,9 @@ describe('the drapes\' thread for a near lens', () => {
       const made = all.map((m) => m.version);
       expect(linen.defines?.DRAPE_THREAD).toBe('vec4(0.00140, 0.00560, 0.02000, 0.1600)');
       expect(linen.defines?.DRAPE_SLUB).toBe('0.3500');
+      expect(linen.defines?.DRAPE_WANDER).toBe('vec4(1.1000, 6.0000, 0.01400, 0.05000)');
+      expect(linen.defines?.DRAPE_TONE).toBe('0.6000');
+      expect(linen.defines?.DRAPE_DOWN).toBe('0.8000');
       for (const level of ['high', 'low', 'medium', 'low', 'high'] as const) {
         const before = linen.version;
         room.setQuality(level);
