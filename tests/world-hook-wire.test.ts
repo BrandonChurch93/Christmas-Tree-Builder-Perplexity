@@ -59,14 +59,22 @@ describe('the hook\'s wire as steel stands behind the word hookwire', () => {
     // What the word sets: the turn across a pixel and the mirror's blur, the same first read with the steel's own
     // face and blur in it, and the steel's thinness, soft part and mirror.
     const sets = added.filter((l) => / = /.test(l) && !l.trim().startsWith('//') && !l.includes('uniform'));
-    expect(sets.map((l) => l.trim().split(' = ')[0])).toEqual(['vec3 across', 'float wireLod', 'vec3 light', 'if (steel) thin', 'if (steel) softly', 'if (steel) light']);
+    // Drawing 3: and how much of the fir stands in the steel's mirrored ray (firStands, the crown's stand-in again).
+    // Its march's lines are room()'s own to the letter, so they are no new lines of the text.
+    expect(sets.map((l) => l.trim().split(' = ')[0])).toEqual(['vec3 across', 'float wireLod', 'vec3 light', 'if (steel) light', 'if (steel) thin', 'if (steel) softly', 'if (steel) light']);
+    // The stand-in is the crown's own, number for number, and acts only for a ball with a picture of its own.
+    const standIn = (t: string, from: string): string => t.slice(t.indexOf('vec3 q = ', t.indexOf(from)), t.indexOf('stride *= 1.45;', t.indexOf(from)));
+    expect(standIn(on, 'float firStands(')).toBe(standIn(on, 'vec3 room('));
+    expect(on).toContain('if (uOwn < 0.5 || uCrown.a <= 0.0) return 0.0;');
+    expect(on).toContain('return 1.0 - exp(-uCrown.a * inside);');
     // Any metal but the steel reads the room as the head did: the face itself, at its own roughness.
     expect(on).toContain('steel ? normalize(n + 0.25 * across) : n), steel ? wireLod : rough * uLods);');
     // The steel's mirror is a mean of its two reads, half and half: no light is added.
-    expect(on).toContain('if (steel) light = mix(light, room(vWorld, reflect(-eye, normalize(n - 0.25 * across)), wireLod), 0.5);');
+    expect(on).toContain('if (steel) light = mix(light, mix(room(vWorld, reflect(-eye, normalize(n - 0.25 * across)), wireLod), uCrown.rgb, firStands(vWorld, reflect(-eye, normalize(n - 0.25 * across)))), 0.5);');
     // No paint: nothing of the word's multiplies the light or adds to it, and the room is read as often as before.
-    for (const l of added) for (const word of ['pressed', 'col ', '+=', '*=']) if (!l.trim().startsWith('//')) expect(l, word).not.toContain(word);
-    const reads = (t: string): number => t.split('room(').length;
+    for (const l of added) for (const word of ['pressed', 'col ', 'light +=', 'light *=', 'softly +=', 'softly *=']) if (!l.trim().startsWith('//')) expect(l, word).not.toContain(word);
+    // (Counted in the lines that are no notes: the word's notes name room() twice.)
+    const reads = (t: string): number => lines(t).filter((l) => !l.trim().startsWith('//')).join('\n').split('room(').length;
     expect(reads(on)).toBe(reads(off));
     const u = hookWireUniforms();
     expect(Object.keys(u)).toEqual(['uHookWire']);

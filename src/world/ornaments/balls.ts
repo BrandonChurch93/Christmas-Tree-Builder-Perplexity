@@ -1097,7 +1097,29 @@ vec3 room(vec3 from, vec3 way, float blur) {
   }
   return mix(seen, uCrown.rgb${gleam ? ' + firGlow' : ''}, 1.0 - exp(-uCrown.a * inside));
 }
-
+${glint && wire ? `
+// The word hookwire, drawing 3: how much of the fir stands in a line's way from a place, by the crown's stand-in of
+// room() above, for the hook of a ball with a picture of its own. That picture is taken where the ball hangs, and
+// the hook hangs in the fir above it: most of what its steel mirrors is fir. A ball without a picture of its own
+// has the stand-in in room() already, so nothing is taken twice. Arithmetic alone: the room is not read.
+float firStands(vec3 from, vec3 way) {
+  if (uOwn < 0.5 || uCrown.a <= 0.0) return 0.0;
+  vec3 q = (uToTree * vec4(from, 1.0)).xyz;
+  vec3 e = mat3(uToTree) * way;
+  float inside = 0.0;
+  float stride = 0.03;
+  float at = 0.02;
+  for (int i = 0; i < 8; i += 1) {
+    vec3 s = q + e * at;
+    float r = uCone.y * (uCone.x - s.y);
+    float within = s.y > uCone.z && s.y < uCone.x ? 1.0 - smoothstep(r * 0.85, r, length(s.xz)) : 0.0;
+    inside += within * stride;
+    at += stride;
+    stride *= 1.45;
+  }
+  return 1.0 - exp(-uCrown.a * inside);
+}
+` : ''}
 // The pressing of one tab of the crown: how high the sheet stands, 0 the field and 1 a boss's top. at: across the
 // tab from -1 to 1 (slit to slit) and up it from 0 (its tip) to 1 (where the slits end). A leaf, a smaller one on
 // either side of it and a bud under it.
@@ -1759,7 +1781,8 @@ void main() {
     // finer than the steel's own: a pixel holds the mean of what it mirrors.
     vec3 across = length(dFdx(n)) > length(dFdy(n)) ? dFdx(n) : dFdy(n);
     float wireLod = max(rough * uHookLine.x * uLods, min(uLods + log2(max(turns * uHookWire.z, 1e-6)), uLods - 1.0));
-    vec3 light = room(vWorld, reflect(-eye, steel ? normalize(n + 0.25 * across) : n), steel ? wireLod : rough * uLods);` : `vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);`}
+    vec3 light = room(vWorld, reflect(-eye, steel ? normalize(n + 0.25 * across) : n), steel ? wireLod : rough * uLods);
+    if (steel) light = mix(light, uCrown.rgb, firStands(vWorld, reflect(-eye, normalize(n + 0.25 * across))));` : `vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);`}
     float keeps = 1.0;
     if (sheet) {
       float worn = smoothstep(0.35, 0.75, cloud(vField * dull.z + vWhat.y));
@@ -1778,10 +1801,10 @@ void main() {
       ${glint ? `// The word hookglint: a part of the steel's soft light is the room along the mirrored ray at a broad blur, so
       // a thin wire has a light side and a dark one; one broad look-up cannot glitter in single pixels.
       vec3 softly = room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0);
-      if (steel) softly = mix(softly, room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y, uHookGlint.x * (1.0 - ${wire ? 'thin' : 'smoothstep(uHookLine.y, uHookLine.z, turns)'}));
+      if (steel) softly = mix(softly, ${wire ? 'mix(' : ''}room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y${wire ? ', uCrown.rgb, firStands(vWorld, reflect(-eye, n)))' : ''}, uHookGlint.x * (1.0 - ${wire ? 'thin' : 'smoothstep(uHookLine.y, uHookLine.z, turns)'}));
       if (steel) softly *= mix(1.0, uHookGlint.w, thin);
       if (steel) share = max(uSteelIs.x * uHookGlint.z, thin);
-      if (steel) light = ${wire ? `mix(light, room(vWorld, reflect(-eye, normalize(n - 0.25 * across)), wireLod), 0.5)` : `room(vWorld, reflect(-eye, n), rough * uHookLine.x * uLods)`};
+      if (steel) light = ${wire ? `mix(light, mix(room(vWorld, reflect(-eye, normalize(n - 0.25 * across)), wireLod), uCrown.rgb, firStands(vWorld, reflect(-eye, normalize(n - 0.25 * across)))), 0.5)` : `room(vWorld, reflect(-eye, n), rough * uHookLine.x * uLods)`};
       light = mix(light, softly, share);` : `light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);`}${aged ? `
       // The word agedbrass, the crown's wire: a share of its light is the room's soft light however wide it stands,
       // darker on its inner side, turned into the ring; its mirror is narrower where it stands wide, a line of light.

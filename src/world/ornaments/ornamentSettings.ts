@@ -351,6 +351,10 @@ export function hookWireOn(): boolean {
  * blur the strand's bulbs all round the hook run into one even light. Drawing 2: swing 0.12 (three steps under the
  * softest at four pixels a strand), and the mirror is the mean of two reads a quarter of the pixel's turn to either
  * side of the face, in the place of the two reads the steel made before (one of them was never used).
+ * Drawing 2 MEASURED: 0.43, 1.18, 0.85: the bar not met. The hook mirrors the ball's own picture of the room, bright
+ * and warm all round at either blur: no dark in it to stand in the wire's body. Drawing 3, the last (decision (1016),
+ * point 2): for the hook's steel the fir stands in the mirrored ray's way, by the crown's stand-in the glass has
+ * for a ball with no picture of its own (firStands in balls.ts): arithmetic alone, with the crown's own numbers.
  */
 export const hookWire = { broad: [1.0, 1.6] as const, swing: 0.12 } as const;
 
