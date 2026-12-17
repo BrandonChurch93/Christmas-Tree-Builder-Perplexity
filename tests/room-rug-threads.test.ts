@@ -5,8 +5,9 @@ import { roomPlan } from '../src/world/rooms/plan';
 import { buildLivingRoom } from '../src/world/rooms/living';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 
-// The rug's fringe as soft threads (Decision (901) point 3): by rule in the strip that is there, a trial behind the
-// word rug.threads, off as pushed. No triangle, no file, no uniform and no draw call is added. No picture is drawn
+// The rug's fringe as soft threads (Decision (901) point 3): by rule in the strip that is there, behind the word
+// rug.threads, on since Decision (913) point 3 (it held in a slow tilt at High and at Medium and Low), kept as a
+// word that one line turns off. No triangle, no file, no uniform and no draw call is added. No picture is drawn
 // here: that a tassel reads as threads and the hero lens shows no dashed line is judged by eye on the sheets.
 describe('the rug\'s fringe as soft threads', () => {
   const plan = roomPlan('living');
@@ -27,12 +28,24 @@ describe('the rug\'s fringe as soft threads', () => {
   const SPREAD = four(set.spread[0], set.spread[1], set.edge, set.single);
   const LIE = `vec2(${set.lean.toFixed(4)}, ${set.even.toFixed(4)})`;
 
-  it('is a trial behind its word, off as pushed', () => {
-    expect(roomSettings.living.rug.threads.on).toBe(false);
+  it('stands on, at the numbers of its second drawing', () => {
+    expect(roomSettings.living.rug.threads).toEqual({ on: true, wide: 0.2, waves: 45, wave: 0.35, cut: 0.06, spread: [0.14, 0.2], edge: 0.55, single: 0.3, lean: 0.5, even: 0.8 });
     for (const m of materials(buildLivingRoom(plan))) {
-      expect(m.defines?.RUG_THREADS).toBe(OFF);
+      expect(m.defines?.RUG_THREADS).toBe(DRAWN);
       expect(m.defines?.RUG_SPREAD).toBe(SPREAD);
       expect(m.defines?.RUG_LIE).toBe(LIE);
+    }
+  });
+
+  it('one line turns it off: the word off gives a strand no width on every material', () => {
+    const was = word.on;
+    word.on = false;
+    try {
+      const all = materials(buildLivingRoom(plan));
+      expect(all.length).toBeGreaterThan(10);
+      for (const m of all) expect(m.defines?.RUG_THREADS).toBe(OFF);
+    } finally {
+      word.on = was;
     }
   });
 
