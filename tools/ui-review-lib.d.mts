@@ -32,3 +32,7 @@ export function openWhole<O extends { query?: string; mode?: string }, C extends
   open: (options: O) => Promise<C>,
   options?: { whole?: boolean; stop?: (line: string) => void },
 ): (options?: O) => Promise<C>;
+export interface RoomCountHeard { t: number; done?: unknown; of?: unknown }
+export function roomCountAt(counts: readonly RoomCountHeard[] | null | undefined, t: number): { done: number; of: number } | null;
+export function roomMost(counts: readonly RoomCountHeard[] | null | undefined, t: number, marks: { faces: number; light: number }): number;
+export function numberPastRoom(n: number, t: number, counts: readonly RoomCountHeard[] | null | undefined, marks: { faces: number; light: number }, lightIn: number): string | null;

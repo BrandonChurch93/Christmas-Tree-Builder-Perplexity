@@ -4,7 +4,7 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { openCapture as openPage } from './lib/browser.mjs';
-import { keptWords, openWhole, pressSaid, steadyAt, steadyFailed, STEADY_DEG, STEADY_FRAMES } from './ui-review-lib.mjs';
+import { keptWords, numberPastRoom, openWhole, pressSaid, steadyAt, steadyFailed, STEADY_DEG, STEADY_FRAMES } from './ui-review-lib.mjs';
 import { withModules } from './lib/load-ts.mjs';
 
 // The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
@@ -2139,7 +2139,14 @@ async function slowSeen(names, cases, room = false) {
           // frames are long a value can come and go between two of them.
           const sets = [];
           let lastSet = '';
-          window.__SLOW = { log, sets, frames: () => frames };
+          // What the room tells of its own loads (decision (819): the event ctb:room-loading, `done` things of `of`),
+          // by the same clock. Heard here before the page hears it: this script is in before the page's.
+          const counts = [];
+          window.addEventListener('ctb:room-loading', (told) => {
+            const d = told.detail ?? {};
+            counts.push({ t: Math.round(performance.now() * 10) / 10, done: d.done, of: d.of });
+          });
+          window.__SLOW = { log, sets, counts, frames: () => frames };
           new MutationObserver(() => {
             const l = document.getElementById('loader');
             if (!l) return;
@@ -2200,6 +2207,7 @@ async function slowSeen(names, cases, room = false) {
           res = await page.evaluate(() => ({
             log: window.__SLOW.log,
             sets: window.__SLOW.sets,
+            counts: window.__SLOW.counts,
             frames: window.__SLOW.frames(),
             paint: Math.round(performance.getEntriesByType('paint').find((p) => p.name === 'first-paint')?.startTime ?? -1),
             files: performance.getEntriesByType('resource').map((r) => ({ name: r.name.replace(/^.*\//, ''), start: Math.round(r.startTime), end: Math.round(r.responseEnd) })),
@@ -2245,7 +2253,8 @@ async function slowSeen(names, cases, room = false) {
         );
         // The marks (src/ui/loader.ts), each read here from what the page shows from outside: above 0 only once the
         // script is in, above the script's mark only once the interface is mounted, above the mount's only once every
-        // face is in, above the faces' only once every light sheet the page asked for has ended. The number never
+        // face is in, above the faces' only as far as the room's count of its loads allows (the law restated below),
+        // at the light's mark only once every light sheet the page asked for has ended. The number never
         // goes back; the bulbs lit and the number are one value (some value has that many whole bulbs and that whole
         // per cent); no bulb is lit before its time by the clock; the star is lit only at 100; the line is the
         // number's own; and where the preloader begins to go it reads 100 and the ready word. Read from every value
@@ -2255,14 +2264,20 @@ async function slowSeen(names, cases, room = false) {
         const lightIn = sheets.length ? Math.max(...sheets.map((f) => f.end)) : -Infinity;
         const past = [];
         let high = -1;
-        if (onWay > 0 && sets.some((f) => Number(f.pct) > MARK.faces)) past.push(`${onWay} of ${lights.length} light sheets still on their way when the preloader had gone, and a number past ${MARK.faces} was set`);
+        // THE LAW FOR THE ROOM, RESTATED (decisions (819), (827) point 1, (894), (895)): a number past the faces' mark
+        // is right where it stands for loads the room has counted in, a share of the way to one under the light's
+        // mark; the light's own mark is never set before the last light sheet has ended. The old law, that no number
+        // past the faces' mark is set before then, held until the room told its count and is withdrawn.
+        const counts = res?.counts ?? [];
+        if (onWay > 0 && sets.some((f) => Number(f.pct) >= MARK.light)) past.push(`${onWay} of ${lights.length} light sheets still on their way when the preloader had gone, and the light's mark ${MARK.light} was set`);
         for (const f of sets) {
           const n = Number(f.pct);
           if (!Number.isFinite(n)) { past.push(`${ms(f.t)}: "${f.pct}" is no number`); continue; }
           if (n > 0 && f.t < scriptIn) past.push(`${ms(f.t)}: ${n} before the script is in (${ms(script?.end)})`);
           if (n > MARK.script && !f.mounted) past.push(`${ms(f.t)}: ${n} before the interface is mounted`);
           if (n > MARK.built && f.faces < 6) past.push(`${ms(f.t)}: ${n} with ${f.faces} of 6 faces in`);
-          if (n > MARK.faces && f.t < lightIn) past.push(`${ms(f.t)}: ${n} before the last light sheet ended (${ms(lightIn)})`);
+          const room = numberPastRoom(n, f.t, counts, MARK, lightIn);
+          if (room) past.push(`${ms(f.t)}: ${room}${n >= MARK.light ? ` (${ms(lightIn)})` : ''}`);
           if (n < high) past.push(`${ms(f.t)}: ${n} after ${high}`);
           if (!((f.lit * 100) / f.bulbs < n + 1 && ((f.lit + 1) * 100) / f.bulbs > n)) past.push(`${ms(f.t)}: ${f.lit} of ${f.bulbs} bulbs lit at ${n}`);
           // A bulb takes its time by the clock from the script's end, with one bulb free where a travel begins (five
@@ -2281,9 +2296,9 @@ async function slowSeen(names, cases, room = false) {
         const stops = [MARK.script, MARK.built, MARK.faces, MARK.light].map((m) => { const on = sets.filter((f) => Number(f.pct) === m); return `${m} ${on.length ? `from ${ms(on[0].t)}` : 'not set'}`; }).join(', ');
         const seen = [...new Set(log.filter((f) => f.pct !== null && f.loader === 'there').map((f) => f.pct))];
         check(
-          `${name}, ${packed ? 'packed' : 'not packed'}: no number is set past a reached mark, the bulbs, the star and the line are the number's own, no bulb is lit before its ${BULB} ms from the script's end, and the preloader goes only from 100 and the ready word`,
+          `${name}, ${packed ? 'packed' : 'not packed'}: no number is set past a reached mark or past the room's count, the bulbs, the star and the line are the number's own, no bulb is lit before its ${BULB} ms from the script's end, and the preloader goes only from 100 and the ready word`,
           sets.length > 0 && past.length === 0 && whole && Number.isFinite(BULB) && Object.keys(MARK).length === 5,
-          `${at}: the page took ${ms(full?.t)} to reach 100 and ${ms(end?.t)} until the preloader had gone, watched ${(watched / 1000).toFixed(1)} s of ${SLOW_WATCH_MS / 1000}${gone ? '' : ' (THE WATCH ENDED BEFORE THE PRELOADER HAD GONE)'}; ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${lights.length} light sheets asked for${sheets.length ? ` and held ${SLOW_LIGHT_HOLD_MS} ms each, the last ended ${ms(lightIn)}, the first number past ${MARK.faces} set ${ms(sets.find((f) => Number(f.pct) > MARK.faces)?.t)}` : ''}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
+          `${at}: the page took ${ms(full?.t)} to reach 100 and ${ms(end?.t)} until the preloader had gone, watched ${(watched / 1000).toFixed(1)} s of ${SLOW_WATCH_MS / 1000}${gone ? '' : ' (THE WATCH ENDED BEFORE THE PRELOADER HAD GONE)'}; ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${lights.length} light sheets asked for${sheets.length ? ` and held ${SLOW_LIGHT_HOLD_MS} ms each, the last ended ${ms(lightIn)}, the first number past ${MARK.faces} set ${ms(sets.find((f) => Number(f.pct) > MARK.faces)?.t)}` : ''}; the room told ${counts.length} counts${counts.length ? `, the last ${String(counts[counts.length - 1].done)} of ${String(counts[counts.length - 1].of)} at ${ms(counts[counts.length - 1].t)}, the light's mark ${MARK.light} first set ${ms(sets.find((f) => Number(f.pct) >= MARK.light)?.t)}` : ''}; ${past.length} past a mark or past the room's count${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
         );
         check(`${name}, ${packed ? 'packed' : 'not packed'}: no page error under the slowed line`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? ` (${errors[0].slice(0, 160)})` : ''}`);
       }
