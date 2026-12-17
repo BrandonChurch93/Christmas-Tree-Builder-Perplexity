@@ -276,6 +276,87 @@ export function capMetalOn(): boolean {
   return capMetalFromAddress(lookSearch());
 }
 
+// THE PITS, NEAR (decision (1021), points 3 and 4, of Dec 17): a trial behind the look word `nearpits`, off and
+// outside the word all. Where a new mirror's pits stand broad in the picture they are read beside M2 at the same
+// size: there M2's large pits are darker and greyer at the core and the pits cover more of the glass. With the word, and only
+// where a pixel spans under nearPits.to of a cell, the values of the pits' own rule are others: the colour the core
+// keeps, how wide a pit is drawn about its own middle, how deep a small pit is and the cores' shares. No pit is
+// added, moved or taken away, and from nearPits.to on (where the far fade of the pits begins) a pit is as it was.
+// A test or a tool sets it by setNearPitsLook; null hands the choice back to the page's search. Read when the
+// glass's drawing is made. ON WITHOUT BEING NAMED: the search the page reads its look from takes it off by
+// -nearpits, as -capmetal does the cap's metal; it stands outside the word all. Taken off, the glass's text and what
+// is handed to it are the head's of before it to the byte (tests/world-near-pits.test.ts).
+let nearPitsAsked: boolean | null = null;
+
+/** Switches the near pits on or off by hand; null hands the choice back to the page's search. */
+export function setNearPitsLook(on: boolean | null): void {
+  nearPitsAsked = on;
+}
+
+/** Whether an address leaves the near pits on: every address but one whose look word holds -nearpits. */
+export function nearPitsFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-nearpits');
+}
+
+/** True while a new mirror's pits take their near values where they stand broad. */
+export function nearPitsOn(): boolean {
+  if (nearPitsAsked !== null) return nearPitsAsked;
+  return nearPitsFromAddress(lookSearch());
+}
+
+// The room read finely (the word fineroom). CAUSE: every ball but the one with a picture of its own mirrors the
+// picture all balls share, 256 pixels a face (picture.size). In a frame of 540 lines a pixel of the film's nearest
+// mirror ball (S10's, at the end of its push) sees one square of it; in a frame of 2160 lines a square stands four
+// pixels wide and the mirrored room is drawn in blocks. CURE: a frame drawn whole that is over fineRoom.over lines
+// high takes the shared picture a second time, fineRoom.faces a face, from the same place and with the tree left out
+// in the same way, and a mirror's own sharp read (the mirror and the old silvering's clear share) is of that one, as
+// many halvings up as it is wider, so that a line that fell on one square of the shared picture falls on the same
+// width of the fine one. Every soft read stays with the shared picture. A frame of fineRoom.over lines or under, and
+// the live app at every level, take no second picture and read as they did, to the byte. The choice hangs on the
+// frame's height alone, so no frame of a shot differs from the next. On under the word all and by its own name; a
+// search with -fineroom takes it off; a search with no look (a test's) leaves it off. A test or a tool sets it by
+// setFineRoomLook; null hands the choice back to the page's search. Read when the glass's drawing is made.
+let fineRoomAsked: boolean | null = null;
+
+/** Switches the fine room on or off by hand; null hands the choice back to the page's search. */
+export function setFineRoomLook(on: boolean | null): void {
+  fineRoomAsked = on;
+}
+
+/** Whether an address asks for the fine room: the word all or fineroom in its look, and no -fineroom. */
+export function fineRoomFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return (names.includes('all') || names.includes('fineroom')) && !names.includes('-fineroom');
+}
+
+/** True while a frame drawn whole, over fineRoom.over lines high, reads its mirrors from a finer picture of the room. */
+export function fineRoomOn(): boolean {
+  if (fineRoomAsked !== null) return fineRoomAsked;
+  return fineRoomFromAddress(lookSearch());
+}
+
+/** The fine room's values (the word fineroom): over how many lines of a frame it is taken, and how wide a face of it is. */
+export const fineRoom = { over: 1080, faces: 1024 } as const;
+
+/**
+ * The near pits' values (the word nearpits). from, to: the cells one pixel spans under which a pit is wholly near
+ * and from which on it is as it was (the pits' own far fade begins at pits.far[0], so a far pit is untouched).
+ * keeps: what a pit's core keeps of the mirror's light, near (pits.keeps far): the same hue, darker, as M2's large
+ * pits read at the same size. grow: how much wider a pit is drawn about its own middle, near. pale: how deep a
+ * small pit is, near (pits.pale.least far). small, core: the cores' shares of the half width, near (pits.small.core
+ * and pits.core far). Drawing 1 (decision (1023), points 2 to 4): the core a dark grey with a third of the red brown
+ * left in it, [0.42, 0.3, 0.28] to [0.11, 0.098, 0.096]; the pit 1.15 times as wide; a small pit 0.38 deep for 0.5,
+ * so that under the darker core it reads as deep as it did; the cores' shares stand at the far values.
+ * Drawing 2 (decision (1040), part 1): the core eased, about half way back to the far core's light, the same grey:
+ * [0.22, 0.196, 0.192] for [0.11, 0.098, 0.096] (at 470 px drawing 1's cores read near black, twice as dark as
+ * M2's); a small pit 0.42 deep for 0.38 by the same rule, so that it reads as deep as it did. Width, count and
+ * edge are drawing 1's. Read on Dec 17, the largest tenth of the pits, darkest over surround: at 470 px 0.45 off,
+ * 0.17 drawing 1, 0.31 drawing 2 (M2 0.36 to 0.38); on film frame 942 of 2040 (1884 of 4080), ball 940 px, 0.61,
+ * 0.41, 0.51 (M2 0.34).
+ */
+export const nearPits = { from: 0.22, to: 0.3, keeps: [0.22, 0.196, 0.192] as Rgb, grow: 1.15, pale: 0.42, small: 0.6, core: 0.25 };
+
 /**
  * The cap as metal, the word capmetal; the crown's sheet alone. soft: the share of its light that is the room's soft
  * light (0.85 without the word). rough: its mirror's roughness (0.8 without). roundSoft, roundRough: the same two on
