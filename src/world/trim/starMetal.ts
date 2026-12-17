@@ -269,7 +269,7 @@ void main() {
   // and no ring is lighter than the hole it lies round. None on a face turned from the glow.
   float ringed = uHalo.y * min(uGlow.a, 1.0) * turned * turned * ring * (1.0 - vPiece);
   colour = vec4(mix(mix(onMetal, inHole, ringed), inHole, hole), 1.0);
-  // THE HOLES SEEN THROUGH (uDeep, the word star=deep; nothing of it is run while its share is 0). Close alone,
+  // THE HOLES SEEN THROUGH (the word star=deep; nothing of it is run while its share is 0). Close alone,
   // where the holes are told one by one: under the fade to their mean the picture is as it was.
   if (uDeep.x > 0.0) {
     float deep = uDeep.x * told * clear;
@@ -284,7 +284,7 @@ void main() {
     float yy = dot(py, py);
     vec2 by = vec2(dot(slide, px) * yy - dot(slide, py) * xy, dot(slide, py) * xx - dot(slide, px) * xy) / max(xx * yy - xy * xy, 1e-20);
     vec2 moved = dFdx(at) * by.x + dFdy(at) * by.y;
-    // The hole's own place again (the lean of its rim turned it over by `side`), and the same point on the back.
+    // The hole's own place again (the lean of its rim turned it over by side), and the same point on the back.
     float back = length(vec2(cell.x, cell.y * side) + moved);
     float through_ = 1.0 - smoothstep(sized - grain, sized + grain, back);
     // Straight through, the lit inside, whichever way the face is turned to the glow; aslant, the face's own share.
@@ -355,8 +355,8 @@ export function starMetal(light: TrimLight, tall: number, centre: number): StarM
     uPunch: { value: new THREE.Vector4(S.punch.rows / tall, S.punch.size, S.punch.press, (S.punch.clear * tall) / S.punch.rows) },
     uPunchOn: { value: new THREE.Vector4(S.punch.dark, S.punch.points, S.punch.told[0], S.punch.told[1]) },
     // The holes seen through: off (share 0) unless the word star=deep is said (./trimSettings.ts, starDeep).
-    uDeep: { value: new THREE.Vector4(starDeep() ? 1 : 0, S.deep.thick, S.deep.inside, S.deep.rim) },
-    uDeepOn: { value: new THREE.Vector4(S.deep.straight[0], S.deep.straight[1], S.deep.wall, S.deep.wallGlow) },
+    uDeep: { value: new THREE.Vector4(starDeep() ? 1 : 0, S.through.thick, S.through.inside, S.through.rim) },
+    uDeepOn: { value: new THREE.Vector4(S.through.straight[0], S.through.straight[1], S.through.wall, S.through.wallGlow) },
   };
   const lent = lend(uniforms);
   let handed = false;

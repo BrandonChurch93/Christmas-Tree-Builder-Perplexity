@@ -9,7 +9,7 @@ import { starMetal } from '../src/world/trim/starMetal';
 import { setStarDeep, starDeep, starDeepFromAddress, trimSettings } from '../src/world/trim/trimSettings';
 
 const text = readFileSync(new URL('../src/world/trim/starMetal.ts', import.meta.url), 'utf8');
-const D = trimSettings.star.deep;
+const D = trimSettings.star.through;
 const made = (): Record<string, THREE.IUniform> => starMetal(trimLight({ lowest: 0.32 }), 0.27, 0.15).material.uniforms;
 
 afterEach(() => setStarDeep(null));

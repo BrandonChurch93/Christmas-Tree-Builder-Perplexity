@@ -159,7 +159,7 @@ export function edgesCrisp(): boolean {
   return edgesAsked ?? edgesCrispFromAddress(lookSearch());
 }
 
-// The star's holes seen through (`star.deep` below, read in ./starMetal.ts): ONE TRIAL by the lead's decisions
+// The star's holes seen through (`star.through` below, read in ./starMetal.ts): ONE TRIAL by the lead's decisions
 // (886), point 4, and (892), behind a word that is OFF, so no visitor's page changes by it until the lead's word:
 // star=deep in the address. A test or a tool sets it by hand; null hands the choice back to the page address. It
 // is read when the star's metal is made.
@@ -745,7 +745,7 @@ export const trimSettings = {
      * round a hole by `rim` of its light. Far off, where the holes are drawn as their mean, none of this is drawn.
      * All BY REASON, not yet judged by the eye.
      */
-    deep: { thick: 0.35, inside: 0.6, straight: [0.25, 0.8] as readonly [number, number], wall: 0.45, wallGlow: 0.35, rim: 0.25 },
+    through: { thick: 0.35, inside: 0.6, straight: [0.25, 0.8] as readonly [number, number], wall: 0.45, wallGlow: 0.35, rim: 0.25 },
   },
   /**
    * The crystal beads (G1's second cell, S1-G): round beads of clear cut glass on a pale thread, a big one and a
