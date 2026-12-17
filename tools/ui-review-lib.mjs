@@ -206,3 +206,24 @@ export function numberPastRoom(n, t, counts, marks, lightIn) {
   const c = roomCountAt(counts, t);
   return `${n} with ${c ? `${c.done} of ${c.of}` : 'nothing'} counted in by the room (${most} at the most)`;
 }
+
+/**
+ * A PICK'S FRAME IN THE FILM'S OWN CUES (decisions (897), (898)). `stateAt(f)` is what the film's interface shows at
+ * frame f, or null for a clean frame (src/film/interfaceCues.ts, filmInterfaceAt). The land hook reads the ring
+ * around a pick, so it needs a frame where a cue names a card with the panel open. Best: a pick that TAKES the ring
+ * from another card (the frame before shows the interface with another card picked); else the first pick of a card
+ * at all, where nothing is left. `kind` says which; null where the cut holds no pick of a card.
+ */
+export function filmPickFrame(stateAt, frames) {
+  let first = null;
+  let was = stateAt(0);
+  for (let f = 1; f < frames; f++) {
+    const now = stateAt(f);
+    const id = now && now.step ? (now.picked?.id ?? null) : null;
+    const before = was && was.step ? (was.picked?.id ?? null) : null;
+    if (id !== null && before !== null && id !== before) return { frame: f, kind: 'takes', shot: now.shot, card: id, left: before };
+    if (first === null && id !== null && before === null) first = { frame: f, kind: 'first', shot: now.shot, card: id, left: null };
+    was = now;
+  }
+  return first;
+}

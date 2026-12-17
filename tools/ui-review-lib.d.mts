@@ -36,3 +36,6 @@ export interface RoomCountHeard { t: number; done?: unknown; of?: unknown }
 export function roomCountAt(counts: readonly RoomCountHeard[] | null | undefined, t: number): { done: number; of: number } | null;
 export function roomMost(counts: readonly RoomCountHeard[] | null | undefined, t: number, marks: { faces: number; light: number }): number;
 export function numberPastRoom(n: number, t: number, counts: readonly RoomCountHeard[] | null | undefined, marks: { faces: number; light: number }, lightIn: number): string | null;
+export interface FilmStateRead { shot: string; step: unknown; picked: { id: string | null } | null }
+export interface FilmPick { frame: number; kind: 'takes' | 'first'; shot: string; card: string; left: string | null }
+export function filmPickFrame(stateAt: (frame: number) => FilmStateRead | null, frames: number): FilmPick | null;
