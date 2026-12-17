@@ -210,7 +210,7 @@ void main() {
   vec3 toward = normalize(n - thread * dot(n, thread)) * sqrt(max(1.0 - lean * lean, 0.0)) - thread * lean;
   // A wide light's sheen is no white glint: it comes back in the thread's own dye.
   vec3 sided = trimRoom(vWorld, toward) + trimBulbs(vWorld, toward) - trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward);
-  // THE BOW'S SOFT SIDE (the word bow=soft; its share is 0 without the word, and then this is the line as it was).
+  // THE BOW'S SOFT SIDE (on by decision (990); its share is 0 where bow=plain is said, and then this is the line as it was).
   // A loop's face turned from the tree had no sheen at all and stood as a black line on the band beneath it. Satin
   // is thin: of the one-sided light on its far side a share comes through, soft, on a bow alone.
   vec3 wide = (max(sided, vec3(0.0)) + (uBowSoft * bow) * max(-sided, vec3(0.0))) * (uSatinWide * mix(1.0, uBow.z, bow) * shade);
@@ -261,7 +261,7 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uWoven: { value: new THREE.Vector4(ribbonWoven() ? 1 : 0, G.ribbonWoven.rib, G.ribbonWoven.lean, G.ribbonWoven.valley) },
     uWovenOn: { value: new THREE.Vector4(G.ribbonWoven.told[0], G.ribbonWoven.told[1], G.ribbonWoven.hold[0], G.ribbonWoven.hold[1]) },
     uWovenDeep: { value: G.ribbonWoven.deep },
-    // The bow's soft side: off (0) unless the word bow=soft is said (./trimSettings.ts, bowSoft).
+    // The bow's soft side: on by decision (990); share 0 where bow=plain is said (./trimSettings.ts, bowSoft).
     uBowSoft: { value: bowSoft() ? G.bowSoft.share : 0 },
     uBowGlint: { value: G.bow.satin.glint },
     uBow: { value: new THREE.Vector4(G.bow.satin.body, G.bow.satin.through, G.bow.satin.wide, BOW_MARK) },
