@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ballShape, hookFoot } from '../src/world/ornaments/ballShape';
 import { ballFragment, ballVertex, capCureUniforms, capCuresDrawn, crownPool } from '../src/world/ornaments/balls';
-import { CAP_CURES, capCureOn, capCures, ornamentSettings, setCapCure } from '../src/world/ornaments/ornamentSettings';
+import { CAP_CURES, capCureOn, capCures, hookGlintFromAddress, ornamentSettings, setCapCure, setHookGlintLook } from '../src/world/ornaments/ornamentSettings';
 
 const sum = (v: string | Float32Array | Uint16Array | Uint32Array): string =>
   createHash('sha256').update(typeof v === 'string' ? v : Buffer.from(v.buffer, v.byteOffset, v.byteLength)).digest('hex').slice(0, 16);
@@ -16,6 +16,8 @@ const shapes = (): string[][] => ([0, 1, 2] as const).map((l) => { const s = bal
 /** The cap as it was: read on 86d3ce86 before a line of the cures was written. */
 const HEAD = {
   fragment: ['f978be8f52ce460f', 65325] as const,
+  /** The same with the hook's glint, on without being named since decision (947), point 2: what a visitor gets. */
+  glint: ['0b70f41d5f4bc189', 66319] as const,
   vertex: ['b2caac0eb40cc26f', 6400] as const,
   shapes: [
     ['f9900ead03a23c2c', 'f39599b5362ed75d', '729976f7a41daddd', '08b6993ac4b97fdd'],
@@ -29,7 +31,9 @@ const HEAD = {
 
 /** The standing cap's own, kept: the glass's text (the vertex text is the head's) and the three levels' shapes. */
 const STANDING = {
-  fragment: ['4778acbb1f3590f8', 65935] as const,
+  fragment: ['d2e116f95e396561', 66929] as const,
+  /** The standing cap's text before the hook's glint (decision (947), point 3): the word -hookglint gives it back. */
+  noGlint: ['4778acbb1f3590f8', 65935] as const,
   shapes: [
     ['21ecea0621c5a55a', 'f39599b5362ed75d', '88b11c00efcb6a93', '08b6993ac4b97fdd'],
     ['03b5cd0a14295572', 'cc1d5b62124b58f6', '1f2e0356a82ebf94', '6779fab2581eb030'],
@@ -44,7 +48,7 @@ const asItWas = (): void => { for (const c of CAP_CURES) setCapCure(c, false); }
 /** One cure alone, the other two switched off: what each adds to the cap as it was. */
 const alone = (cure: (typeof CAP_CURES)[number]): void => { asItWas(); setCapCure(cure, true); };
 
-afterEach(() => { for (const c of CAP_CURES) setCapCure(c, null); });
+afterEach(() => { for (const c of CAP_CURES) setCapCure(c, null); setHookGlintLook(null); });
 
 describe("the standing cap: its three cures on with no word, and the cap as it was kept by hand", () => {
   it('are on for every visitor, read no address, and a hand switches each off and hands it back', () => {
@@ -86,7 +90,8 @@ describe("the standing cap: its three cures on with no word, and the cap as it w
 
   it("the cap as it was, by hand: the glass's text, what is handed to it and the shapes are the head's to the byte", () => {
     asItWas();
-    expect([sum(ballFragment()), ballFragment().length]).toEqual([...HEAD.fragment]);
+    // The hook's glint is on without being named and is no cure of the cap: the text is the head's with the glint.
+    expect([sum(ballFragment()), ballFragment().length]).toEqual([...HEAD.glint]);
     expect([sum(ballVertex()), ballVertex().length]).toEqual([...HEAD.vertex]);
     expect(shapes()).toEqual(HEAD.shapes);
     expect(capCureUniforms()).toEqual({});
@@ -103,12 +108,19 @@ describe("the standing cap: its three cures on with no word, and the cap as it w
     expect(shape.split('capCureOn(').length - 1).toBe(1);
   });
 
+  it("the hook's glint taken off by its word gives the texts of before it byte for byte: the standing cap's and the cap as it was", () => {
+    setHookGlintLook(hookGlintFromAddress('?look=all,-hookglint'));
+    expect([sum(ballFragment()), ballFragment().length]).toEqual([...STANDING.noGlint]);
+    asItWas();
+    expect([sum(ballFragment()), ballFragment().length]).toEqual([...HEAD.fragment]);
+  });
+
   it('capfir alone raises the share of the pool: no text, no shape', () => {
     alone('capfir');
     expect(crownPool()).toBe(capCures.firPool);
     expect(capCures.firPool).toBeGreaterThan(ornamentSettings.brass.ownPool);
     expect(capCures.firPool).toBeLessThanOrEqual(1);
-    expect(sum(ballFragment())).toBe(HEAD.fragment[0]);
+    expect(sum(ballFragment())).toBe(HEAD.glint[0]);
     expect(shapes()).toEqual(HEAD.shapes);
     expect(capCureUniforms()).toEqual({});
   });

@@ -16,20 +16,21 @@ const OFF_LINE = 'light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSt
 
 afterEach(() => setHookGlintLook(null));
 
-describe('the hook\'s glint stands behind the word hookglint', () => {
-  it('is off with no word, off under the word all, on by its own name, and a hand sets it and hands it back', () => {
-    expect(hookGlintOn()).toBe(false);
-    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=hookglints', '?look=-hookglint'].map(hookGlintFromAddress)).toEqual([false, false, false, false, false]);
-    expect(['?look=hookglint', '?look=all,hookglint', '?look=all, hookglint ,twigbrown'].map(hookGlintFromAddress)).toEqual([true, true, true]);
-    setHookGlintLook(true);
+describe('the hook\'s glint is on by default and is taken off by the word -hookglint', () => {
+  it('is on without being named, off by -hookglint alone, and a hand sets it and hands it back', () => {
     expect(hookGlintOn()).toBe(true);
-    setHookGlintLook(null);
+    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=hookglint', '?look=-hookglints', '?look=none'].map(hookGlintFromAddress)).toEqual([true, true, true, true, true, true]);
+    expect(['?look=-hookglint', '?look=all,-hookglint', '?look=all, -hookglint ,twigbrown'].map(hookGlintFromAddress)).toEqual([false, false, false]);
+    setHookGlintLook(false);
     expect(hookGlintOn()).toBe(false);
+    setHookGlintLook(null);
+    expect(hookGlintOn()).toBe(true);
     // The look's own list does not know the word: it switches no part of the look on or off.
-    expect(lookAsked(['all', 'hookglint'])).toEqual(lookAsked(['all']));
+    expect(lookAsked(['all', '-hookglint'])).toEqual(lookAsked(['all']));
   });
 
-  it('leaves the glass\'s text and what is handed to it the head\'s to the byte without the word', () => {
+  it('leaves the glass\'s text and what is handed to it the head\'s of before it to the byte when it is taken off', () => {
+    setHookGlintLook(false);
     const text = ballFragment();
     expect([sum(text), text.length]).toEqual([...HEAD]);
     expect(text).not.toContain('uHookGlint');
@@ -40,8 +41,9 @@ describe('the hook\'s glint stands behind the word hookglint', () => {
   });
 
   it('with the word changes two places of the text alone: one number handed in and the steel\'s soft light', () => {
+    setHookGlintLook(false);
     const off = ballFragment();
-    setHookGlintLook(true);
+    setHookGlintLook(null);
     const on = ballFragment();
     expect(on).not.toBe(off);
     expect(on.split('uniform vec4 uHookGlint;').length).toBe(2);

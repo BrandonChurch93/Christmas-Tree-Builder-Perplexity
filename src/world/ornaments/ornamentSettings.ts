@@ -127,13 +127,13 @@ export function flakeValueOn(): boolean {
   return flakeValueFromAddress(lookSearch());
 }
 
-// THE HOOK'S GLINT (decision (923), point 3, of Dec 16): a trial behind the look word `hookglint`, off and outside
-// the word all. The hook's steel wire is drawn by the room's soft light where it is thin in the picture, so that it
+// THE HOOK'S GLINT (decision (923), point 3, of Dec 16; on without being named since decision (937), point 2: the
+// search the page reads its look from takes it off by -hookglint, as -flakevalue does; it stands outside the word all). The hook's steel wire is drawn by the room's soft light where it is thin in the picture, so that it
 // does not glitter in single pixels; by that it had no bright side at all and read as chalk beside M1's wire, whose
 // strands each carry a glint along them. With the word a part of that soft light is taken from the room along the
 // MIRRORED ray at a broad blur (`hookGlint` below): the wire has a light side toward the window and the fire, and
-// one broad look-up spans too wide a cone to glitter. Without the word the glass's text and what is handed to it
-// are the head's to the byte (tests/world-hook-glint.test.ts). A test or a tool sets it by setHookGlintLook; null
+// one broad look-up spans too wide a cone to glitter. Taken off, the glass's text and what is handed to it
+// are the head's of before it to the byte (tests/world-hook-glint.test.ts). A test or a tool sets it by setHookGlintLook; null
 // hands the choice back to the page's search. The word is read when the glass's drawing is made.
 let hookGlintAsked: boolean | null = null;
 
@@ -142,10 +142,10 @@ export function setHookGlintLook(on: boolean | null): void {
   hookGlintAsked = on;
 }
 
-/** Whether an address asks the hook's glint: one whose look word holds hookglint. */
+/** Whether an address leaves the hook's glint on: every address but one whose look word holds -hookglint. */
 export function hookGlintFromAddress(search: string): boolean {
   const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
-  return names.includes('hookglint');
+  return !names.includes('-hookglint');
 }
 
 /** True while the hook's steel is drawn with its broad glint. */

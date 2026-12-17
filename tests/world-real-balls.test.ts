@@ -12,7 +12,7 @@ import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbs
 import { ballShape, hookShape, MAT_SHEET, MAT_WIRE, slitTop } from '../src/world/ornaments/ballShape';
 import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
-import { ornamentSettings, setBallGleamLook, setFlakeHueLook, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
+import { hookGlintFromAddress, ornamentSettings, setBallGleamLook, setFlakeHueLook, setHookGlintLook, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
 import { ORNAMENT_HOOK, ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { themeKinds } from '../src/scenes/themes';
 import { fillTree } from '../src/scenes/placing';
@@ -126,8 +126,16 @@ describe('the real glass balls', () => {
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
       'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCapCure', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterDrift', 'uGlitterHue', 'uGlitterIs', 'uGlitterLoose', 'uGlitterOf', 'uGlitterRim',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPitShare', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRibsEnds', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
+      'uHair', 'uHairIs', 'uHookGlint', 'uHookLine', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPitShare', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRibsEnds', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
+    // The hook's glint is on without being named (decision (947), point 2) and hands in two of these 91. Taken off
+    // by its word, what is handed in is the 89 of before it.
+    setHookGlintLook(hookGlintFromAddress('?look=all,-hookglint'));
+    const before = named(ballFragment()).filter((name) => !pool.includes(name));
+    setHookGlintLook(null);
+    expect(named(text).filter((name) => !pool.includes(name)).length).toBe(91);
+    expect(before.length).toBe(89);
+    expect(before).toEqual(named(text).filter((name) => !pool.includes(name) && name !== 'uHookGlint' && name !== 'uHookLine'));
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y as it comes for a soft cloud; own, the whole number taken back out of it, for
     // the seed of a hash): never the place in the room, the lens or a frame's number.
@@ -782,7 +790,14 @@ describe('the real glass balls', () => {
     expect(lines).toContain('float thin = smoothstep(uThin.x, uThin.y, turns);');
     // The steel never gives less soft light than its own share; the loop's brass is a mirror when near.
     expect(lines).toContain('float share = steel ? max(uSteelIs.x, thin) : thin;');
-    expect(lines).toContain('light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);');
+    // With the hook's glint (on without being named, decision (947)) the soft light is made in a line of its own;
+    // taken off by its word the line is the one of before it.
+    expect(lines).toContain('light = mix(light, softly, share);');
+    setHookGlintLook(hookGlintFromAddress('?look=all,-hookglint'));
+    const before = ballFragment().split('\n').map((l) => l.trim());
+    setHookGlintLook(null);
+    expect(before).toContain('light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);');
+    expect(before).not.toContain('light = mix(light, softly, share);');
     expect(lines).toContain('face *= 1.0 - share;');
     // A round wire W pixels wide turns about pi / W a pixel: wholly soft at 6 pixels and thinner (the hook beside
     // M1 is 3), a mirror as before at 26 and wider.
