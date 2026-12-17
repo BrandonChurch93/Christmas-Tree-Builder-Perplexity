@@ -373,7 +373,7 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
 - The look gate's picture code, with a stand-in for the card (each remote frame enlarged, with noise): 18 of 18
   frames read from `tools/pc/look/` by their sums, set side by side and measured. The block, and the refusals of
   `send` and `render` without Brandon's word (`publish` asks by the same lines; it was not run).
-- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 17 tests in all; these
+- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 24 tests in all; these
   are six of them): the
   draw's head record (also one ending in CR LF) and its two stops, the stop on a pass of another commit, `npm ci`
   anew on a changed lock, the stop by the key (a child ended by SIGINT ends the tool), the line on the PC's sleep,
@@ -385,10 +385,10 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
   same lines give a clean folder without the long names. A test holds the line against the repository's folders
   and fails when a tracked folder is added that the line does not name.
 - The second way (`--site remote`): the site's commit was made from a build that is the list's, 102 files, 10.4 MB,
-  none over 1.8 MB. By the stand-in (17 tests in all): one byte spoiled in the built site stops as before and names
+  none over 1.8 MB. By the stand-in (24 tests in all): one byte spoiled in the built site stops as before and names
   the second way; with the word the files are fetched, taken out byte for byte, and are 0 differ of the list; a
   commit that is nowhere, or a site that is not the list's, is a stop.
-- The word `--own-picture`, by the stand-in alone (5 of the 17 tests; small grey pictures stand for the card's, the
+- The word `--own-picture`, by the stand-in alone (6 of the 24 tests; small grey pictures stand for the card's, the
   remote and this PC's own; no card, no browser): without the word the gate judges as before; a named row passes by
   this PC's own picture and its line is in the record; a named row whose own picture is under a floor, or is not
   drawn, fails; so does one with an older own picture lying there and a failed software still in this run,
