@@ -1,13 +1,13 @@
-// The loops take the light (decision (1014), point 4): one trial behind the word sheen=loops, which is off. It is
-// the broad sheen on the band and on the bow together. Here: the word is off unless said, a ribbon carries a lift
-// of 0 without it, the block is one that is not run at 0, the band's line is left as it was, and the numbers are
+// The loops take the light (decision (1014), point 4): the broad sheen on the band and on the bow together. By
+// decision (1034), point 1, it is ON BY DEFAULT; sheen=off draws a ribbon as before it, and sheen=broad the band's
+// sheen alone. Here: the default is pinned, a ribbon carries a lift of 0 where it is turned off, the block is one that is not run at 0, the band's line is left as it was, and the numbers are
 // in order. The picture itself is judged in a browser, not here.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ribbonMaterial } from '../src/world/trim/giftRibbon';
 import { trimLight } from '../src/world/trim/light';
-import { setSheenBroad, setSheenLoops, sheenBroad, sheenLoops, sheenLoopsFromAddress, trimSettings } from '../src/world/trim/trimSettings';
+import { SHEEN_LOOPS_ON, setSheenBroad, setSheenLoops, sheenBroad, sheenLoops, sheenLoopsFromAddress, sheenOffFromAddress, trimSettings } from '../src/world/trim/trimSettings';
 
 const text = readFileSync(new URL('../src/world/trim/giftRibbon.ts', import.meta.url), 'utf8');
 const made = (): Record<string, THREE.IUniform> => ribbonMaterial(trimLight({ lowest: 0.32 }), '#b3121c').uniforms;
@@ -21,14 +21,29 @@ afterEach(() => {
 });
 
 describe('the loops take the light: the word', () => {
-  it('is off where nothing says it, and only sheen=loops says it', () => {
-    expect(sheenLoops()).toBe(false);
+  it('is on by default where nothing says otherwise: decision (1034), point 1', () => {
+    expect(SHEEN_LOOPS_ON).toBe(true);
+    expect(sheenLoops()).toBe(true);
+    expect(sheenBroad()).toBe(false);
+    expect(two(made().uSheenBow)).toEqual([G.sheenLoops.lift, G.sheenLoops.share]);
+    expect(knee(made().uSheenBow)).toBe(G.sheenLoops.lit);
+    expect(two(made().uSheenBroad)).toEqual([G.sheenBroad.share, G.sheenBroad.wide]);
+  });
+
+  it('keeps a word that turns it off, said only by sheen=off', () => {
+    expect(sheenOffFromAddress('?sheen=off')).toBe(true);
+    expect(sheenOffFromAddress('?scene=blockout&sheen=off&look=all')).toBe(true);
+    for (const other of ['', '?sheen', '?sheen=', '?sheen=Off', '?sheen=no', '?sheen=broad', '?sheen=loops', '?off=sheen', '?look=all']) expect(sheenOffFromAddress(other)).toBe(false);
+  });
+
+  it('still knows its own word, said only by sheen=loops', () => {
     expect(sheenLoopsFromAddress('?sheen=loops')).toBe(true);
     expect(sheenLoopsFromAddress('?scene=blockout&sheen=loops&look=all')).toBe(true);
     for (const other of ['', '?sheen', '?sheen=', '?sheen=broad', '?sheen=Loops', '?loops=sheen', '?bow=soft', '?look=all']) expect(sheenLoopsFromAddress(other)).toBe(false);
   });
 
-  it('gives a bow a lift of 0 without the word, and with it the band its sheen and the bow its numbers', () => {
+  it('gives a bow a lift of 0 and a band a share of 0 where the hand turns it off, and by the hand on, their numbers', () => {
+    setSheenLoops(false);
     expect(two(made().uSheenBow)).toEqual([0, 0]);
     expect(two(made().uSheenBroad)[0]).toBe(0);
     setSheenLoops(true);
@@ -40,10 +55,15 @@ describe('the loops take the light: the word', () => {
     expect(two(made().uSheenBow)).toEqual([0, 0]);
   });
 
-  it('leaves a bow out where the band alone is asked for', () => {
+  it('leaves a bow out where the band alone is asked for, and both where that hand says off', () => {
     setSheenBroad(true);
+    expect(sheenLoops()).toBe(false);
     expect(two(made().uSheenBow)).toEqual([0, 0]);
     expect(two(made().uSheenBroad)[0]).toBe(G.sheenBroad.share);
+    setSheenBroad(false);
+    expect(sheenLoops()).toBe(false);
+    expect(two(made().uSheenBow)).toEqual([0, 0]);
+    expect(two(made().uSheenBroad)[0]).toBe(0);
   });
 
   it('keeps its numbers in order: a lift over one and under the band over the bow, a share as the band has', () => {

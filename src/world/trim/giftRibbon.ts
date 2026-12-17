@@ -228,11 +228,11 @@ void main() {
     // ribs is deeper than a rib's back.
     float across = clamp(vBand.x / vBand.z, -1.0, 1.0);
     float woven = (held / max(top, 1e-6)) * (1.0 - uWovenDeep * across * across) * (1.0 - uWoven.w * (0.5 - 0.5 * ribbed));
-    // THE BROAD SHEEN (a trial behind sheen=broad, off; decision (963), point 7). The hold keeps the wide lights'
+    // THE BROAD SHEEN (decision (963), point 7; ON with the loops' by decision (1034), point 1). The hold keeps the wide lights'
     // sheen under its ceiling with the rest, so no soft light was left along the band's length. Along the middle
     // the held colour stands a share higher and falls off softly to the edges; ribs and edges keep their depth.
     woven *= 1.0 + (uSheenBroad.x * (1.0 - bow)) * exp(-across * across / (uSheenBroad.y * uSheenBroad.y));
-    // THE LOOPS TAKE THE LIGHT (a trial behind sheen=loops, off; decision (1014), point 4). The line above leaves
+    // THE LOOPS TAKE THE LIGHT (decision (1014), point 4; ON by decision (1034), point 1; off where sheen=off is said). The line above leaves
     // a bow out, and a bow's own numbers keep it far under the hold, so beside a band with its sheen the loops
     // stood deep and dull. A bow's lit colour is taken some times over before the hold, which keeps it from a hot
     // red as it keeps the band, and the same soft light stands along the middle of its width. A sheen is of the
@@ -279,8 +279,8 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uWovenDeep: { value: G.ribbonWoven.deep },
     // The bow's soft side: on by decision (990); share 0 where bow=plain is said (./trimSettings.ts, bowSoft).
     uBowSoft: { value: bowSoft() ? G.bowSoft.share : 0 },
-    // The broad sheen: off (0) unless the word sheen=broad is said (./trimSettings.ts, sheenBroad), or sheen=loops,
-    // which is the same on the band and lets the bow take the light with it (sheenLoops).
+    // The sheen: on band and bow together by decision (1034) (./trimSettings.ts, sheenLoops). The word sheen=off
+    // gives 0 to both; sheen=broad gives the band its sheen alone (sheenBroad).
     uSheenBroad: { value: new THREE.Vector2(sheenBroad() || sheenLoops() ? G.sheenBroad.share : 0, G.sheenBroad.wide) },
     uSheenBow: { value: new THREE.Vector3(sheenLoops() ? G.sheenLoops.lift : 0, sheenLoops() ? G.sheenLoops.share : 0, G.sheenLoops.lit) },
     uBowGlint: { value: G.bow.satin.glint },

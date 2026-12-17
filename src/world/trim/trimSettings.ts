@@ -252,12 +252,16 @@ export function bowSoft(): boolean {
   return BOW_SOFT_ON ? !bowPlainFromAddress(lookSearch()) : bowSoftFromAddress(lookSearch());
 }
 
-// The broad sheen along a band (`gifts.sheenBroad` below, read in ./giftRibbon.ts): a trial by the lead's decision
-// (963), point 7, behind the word sheen=broad, which is OFF. A test or a tool sets it by hand; null hands the
-// choice back to the address. It is read when a ribbon's numbers are made.
+// THE SHEEN OF A GIFT'S RIBBON (`gifts.sheenBroad` and `gifts.sheenLoops` below, read in ./giftRibbon.ts). By the
+// lead's decision (1034), point 1, it is ON BY DEFAULT, band and loops together: what the word sheen=loops drew
+// as a trial of (1014), point 4, is drawn with no word. Two words stay for comparisons: sheen=off draws a ribbon
+// as it was before the sheen, and sheen=broad draws the band's sheen alone and leaves the bows out, the trial of
+// (963), point 7. A test or a tool sets either by hand; null hands the choice back to the address. They are read
+// when a ribbon's numbers are made.
+export const SHEEN_LOOPS_ON = true;
 let sheenBroadAsked: boolean | null = null;
 
-/** Turns the broad sheen on (true) or off (false) by hand; null hands the choice back to the address. */
+/** Turns the band's sheen alone on (true) or the whole sheen off (false) by hand; null hands the choice back to the address. */
 export function setSheenBroad(on: boolean | null): void {
   sheenBroadAsked = on;
 }
@@ -267,14 +271,16 @@ export function sheenBroadFromAddress(search: string): boolean {
   return new URLSearchParams(search).get('sheen') === 'broad';
 }
 
-/** True while a band is made with its broad sheen: the hand, else the address. Off where neither says it. */
+/** Whether an address says sheen=off. */
+export function sheenOffFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('sheen') === 'off';
+}
+
+/** True while the band's sheen alone is asked for: the hand, else the address. Off where neither says it. */
 export function sheenBroad(): boolean {
   return sheenBroadAsked ?? sheenBroadFromAddress(lookSearch());
 }
 
-// The loops take the light (`gifts.sheenLoops` below, read in ./giftRibbon.ts): a trial by the lead's decision
-// (1014), point 4, behind the word sheen=loops, which is OFF. It is the broad sheen on the band and on the bow
-// together. A test or a tool sets it by hand; null hands the choice back to the address.
 let sheenLoopsAsked: boolean | null = null;
 
 /** Turns the sheen on band and bow together on (true) or off (false) by hand; null hands the choice back to the address. */
@@ -287,9 +293,16 @@ export function sheenLoopsFromAddress(search: string): boolean {
   return new URLSearchParams(search).get('sheen') === 'loops';
 }
 
-/** True while band and bow are made with the broad sheen together: the hand, else the address. Off where neither says it. */
+/**
+ * True while band and bow are made with the sheen together: its own hand; else off where a hand has spoken for the
+ * band alone; else the address, where only sheen=off and sheen=broad turn it off.
+ */
 export function sheenLoops(): boolean {
-  return sheenLoopsAsked ?? sheenLoopsFromAddress(lookSearch());
+  if (sheenLoopsAsked !== null) return sheenLoopsAsked;
+  if (sheenBroadAsked !== null) return false;
+  const search = lookSearch();
+  if (!SHEEN_LOOPS_ON) return sheenLoopsFromAddress(search);
+  return !sheenOffFromAddress(search) && !sheenBroadFromAddress(search);
 }
 
 // The rounder loop (`gifts.loopRound` below, read in ./giftBow.ts): a trial by the lead's decision (1014), point 5,
@@ -649,16 +662,17 @@ export const trimSettings = {
      */
     bowSoft: { share: 0.8 },
     /**
-     * The broad sheen along a band (a trial behind sheen=broad, off; decision (963), point 7). The woven ribbon
+     * The broad sheen along a band (decision (963), point 7; on with the loops' by (1034), point 1). The woven ribbon
      * holds its lit colour under a ceiling and deepens to its edges, so the soft light that runs along a satin
      * band's length (S1e) was held flat with the rest. share: by this much more the held colour stands along the
      * band's middle; wide: how far across the band the light reaches, in half widths of the band (at this far from
      * the middle about a third of it is left). On a band alone: a bow keeps its own numbers.
-     * The first numbers, by reckoning; not yet judged by the lead's eye.
+     * The first numbers, by reckoning. MEASURED at 4K near, lit: the band's red median 216, 3.7 in 100 over 235;
+     * taken by the lead's eye (1014).
      */
     sheenBroad: { share: 0.55, wide: 1 },
     /**
-     * The loops take the light (a trial behind sheen=loops, off; decision (1014), point 4). The broad sheen was
+     * The loops take the light (decision (1014), point 4; ON by default by (1034), point 1). The broad sheen was
      * held to the band, and a bow keeps numbers of its own from before the weave's hold (body 0.09 against the
      * band's 0.6), so with the sheen on a bow stood darker than the band it is tied from. lift: a bow's lit colour
      * is taken this many times over BEFORE the hold, which then keeps it from a hot red as it keeps the band;

@@ -1,6 +1,7 @@
-// The broad sheen along a band (decision (963), point 7): one trial behind the word sheen=broad, which is off.
-// Here: the word is off unless said, a ribbon carries share 0 without it, the line is one that changes nothing at
-// share 0, a bow is left out, and the numbers are in order. The picture itself is judged in a browser, not here.
+// The broad sheen along a band (decision (963), point 7). Since decision (1034), point 1, it is on with the loops'
+// by default (tests/trim-sheen-loops.test.ts); the word sheen=broad stays and asks for the band's sheen alone.
+// Here: the word is said only by sheen=broad, the hand turns the band's sheen on alone or the whole sheen off, the
+// line is one that changes nothing at share 0, a bow is left out, and the numbers are in order. The picture itself is judged in a browser, not here.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
@@ -22,8 +23,7 @@ describe('the broad sheen along a band: the word', () => {
     for (const other of ['', '?sheen', '?sheen=', '?sheen=on', '?sheen=Broad', '?broad=sheen', '?bow=soft', '?ribbon=woven', '?look=all']) expect(sheenBroadFromAddress(other)).toBe(false);
   });
 
-  it('gives a ribbon share 0 without the word and its own share with it, by the hand', () => {
-    expect((made().uSheenBroad!.value as THREE.Vector2).x).toBe(0);
+  it('gives a ribbon its own share by the hand, and share 0 where the hand turns the sheen off', () => {
     setSheenBroad(true);
     expect(sheenBroad()).toBe(true);
     expect((made().uSheenBroad!.value as THREE.Vector2).x).toBe(B.share);
