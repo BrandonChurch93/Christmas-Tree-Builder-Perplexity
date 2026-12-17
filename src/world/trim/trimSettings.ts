@@ -878,6 +878,18 @@ export const trimSettings = {
        * before the gifts goes from 187 126 71 to 152 104 81, where S1-out has 147 104 81. Not yet sat.
        */
       night: { from: 0.4, to: 0.8, keep: 0.55, cool: [0, 0.09, 0.36] as Rgb },
+      /**
+       * The yarn told from afar (decision (1066), point 4 (2): a weave that holds at 4K own pixels). Where a
+       * thread is too narrow in the picture to be told, the yarn's unevenness is drawn in runs of threads: a run
+       * is `cell` pixels wide at the least and twice as many threads as the run before it, one run fading into
+       * the next, so nothing of it is finer than the picture and nothing swims as the eye comes near. `strength`
+       * is its share of the yarn's own unevenness (cloth.slub) where a run is one thread, and it falls by the
+       * power `fall` of a run's threads. `along`: it goes out between these two shares of a pixel that the yarn's
+       * drift along a thread takes. Only on a cloth drawn out before the gifts (seat=cloth). The numbers are from
+       * a model in numpy of the cloth's own rule, BY MODEL: the spread of a flat cloth's levels is 7.2 with its
+       * threads told, 5.0 where they cease to be told, 3.1 at the first view at 4K (0.9 without). Not yet sat.
+       */
+      yarn: { cell: 2, strength: 2.5, fall: 0.25, along: [0.25, 0.5] as readonly [number, number] },
     },
     /** The cut where the skirt closes: one edge lies over the other by `lap`, lifted by `lift`, settling over `ease`. */
     seam: { lap: 0.016, lift: 0.0022, ease: 0.035 },

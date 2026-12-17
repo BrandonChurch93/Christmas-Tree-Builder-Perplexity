@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { growTree } from '../src/world/tree/grow';
 import { buildBase } from '../src/world/trim/build';
-import { clothNight, clothText } from '../src/world/trim/realSkirt';
+import { SEAT_PIECES, clothNight, clothText, yarnRuns } from '../src/world/trim/realSkirt';
 import { setLinenDeep, setSeatCloth, setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
 afterEach(() => {
@@ -16,6 +16,8 @@ afterEach(() => {
 
 const N = trimSettings.skirt.seat.night;
 const R = trimSettings.skirt.seat.room;
+const Y = trimSettings.skirt.seat.yarn;
+const C = trimSettings.cloth;
 
 describe('the night\'s numbers (trimSettings.skirt.seat.night)', () => {
   it('begin on the cloth, end at or before the cloth\'s far reach, and take light, never give it', () => {
@@ -58,6 +60,60 @@ describe('what the cloth keeps of the bulbs\' light (clothNight)', () => {
   });
 });
 
+describe('the yarn told from afar (trimSettings.skirt.seat.yarn)', () => {
+  it('has a run of two pixels or more, a share over nothing, a fall between none and the fall of threads with nothing in common', () => {
+    expect(Y.cell).toBeGreaterThanOrEqual(2);
+    expect(Y.strength).toBeGreaterThan(0);
+    expect(Y.fall).toBeGreaterThanOrEqual(0);
+    expect(Y.fall).toBeLessThanOrEqual(0.5);
+    expect(Y.along[0]).toBeGreaterThan(0);
+    expect(Y.along[0]).toBeLessThan(Y.along[1]);
+    // A drift along a thread is never drawn finer than two pixels.
+    expect(Y.along[1]).toBeLessThanOrEqual(0.5);
+  });
+
+  it('is drawn in runs of one thread where a thread is wide enough, whole', () => {
+    for (const perPixel of [0.01, 0.2, 1 / Y.cell]) {
+      const r = yarnRuns(perPixel);
+      expect(r.threads).toEqual([1, 2]);
+      expect(r.larger).toBe(0);
+      expect(r.keeps[0]).toBe(1);
+    }
+  });
+
+  it('is never drawn finer than its least width in pixels, at any distance', () => {
+    for (let perPixel = 0.05; perPixel < 200; perPixel *= 1.07) {
+      const r = yarnRuns(perPixel);
+      expect(r.threads[1]).toBe(2 * r.threads[0]);
+      expect(r.larger).toBeGreaterThanOrEqual(0);
+      expect(r.larger).toBeLessThan(1);
+      // The smaller run in pixels: at least half the least width, and it has gone wholly by the time it is that narrow.
+      const narrow = r.threads[0] / perPixel;
+      if (perPixel > 1 / Y.cell) {
+        expect(narrow).toBeGreaterThan(Y.cell / 2 - 1e-9);
+        expect(narrow).toBeLessThanOrEqual(Y.cell + 1e-9);
+      }
+      expect(r.threads[1] / perPixel).toBeGreaterThanOrEqual(Y.cell - 1e-9);
+    }
+  });
+
+  it('keeps less of the yarn\'s unevenness the more threads a run holds, and never more than the whole', () => {
+    let last = 1;
+    for (let perPixel = 0.5; perPixel < 200; perPixel *= 2) {
+      const r = yarnRuns(perPixel);
+      expect(r.keeps[0]).toBeLessThanOrEqual(last + 1e-12);
+      expect(r.keeps[1]).toBeLessThan(r.keeps[0]);
+      last = r.keeps[0];
+    }
+  });
+
+  it('holds at the first view at 4K by the reckoning: a pixel of 1.7 mm on the cloth is a run of 2 and of 4 threads', () => {
+    const r = yarnRuns(0.0017 / C.pitch);
+    expect(r.threads).toEqual([2, 4]);
+    expect(r.keeps[0]).toBeGreaterThan(0.8);
+  });
+});
+
 describe('the cloth\'s text', () => {
   it('is the same to the letter where the night is not asked', () => {
     expect(clothText(false, false)).toBe(clothText(false));
@@ -67,19 +123,26 @@ describe('the cloth\'s text', () => {
     }
   });
 
-  it('with the night is the cure\'s text and three pieces more, and nothing else', () => {
+  it('for the cloth drawn out is the cure\'s text and the named pieces more, and nothing else', () => {
     const deep = clothText(true);
-    const night = clothText(true, true);
-    expect(night).not.toBe(deep);
-    expect(night).toContain('uniform vec4 uNight;');
-    expect(night).toContain('uniform vec3 uNightCool;');
+    const seat = clothText(true, true);
+    expect(seat).not.toBe(deep);
+    expect(seat).toContain('uniform vec4 uNight;');
+    expect(seat).toContain('uniform vec3 uNightCool;');
+    expect(seat).toContain('uniform vec4 uYarn;');
+    expect(seat).toContain('uniform vec2 uYarnAlong;');
     // Taken out again piece by piece, the text is the cure's.
-    const lines = night.split('\n');
-    const kept = lines.filter((line) => !/^uniform vec[34] uNight/.test(line)).join('\n');
-    const back = kept
-      .replace(/ \* mix\(1\.0, mix\(1\.0, uNight\.w, smoothstep\(uNight\.y, uNight\.z, length\(\(uToTree \* vec4\(vWorld, 1\.0\)\)\.xz\)\)\), uNight\.x\)/, '')
-      .replace(' + uNightCool * (uNight.x * shaded)', '');
+    let back = seat;
+    for (const piece of SEAT_PIECES) {
+      expect(piece.length).toBeGreaterThan(0);
+      expect(back.split(piece).length, piece).toBe(2);
+      back = back.replace(piece, '');
+    }
     expect(back).toBe(deep);
+  });
+
+  it('never has the plain cloth with the pieces: they stand on the cure alone', () => {
+    for (const piece of SEAT_PIECES) expect(clothText(false).includes(piece), piece).toBe(false);
   });
 });
 
@@ -107,6 +170,8 @@ describe('the cloth as it is built', () => {
     expect(c.material.fragmentShader).toBe(clothText(true));
     expect(c.material.uniforms.uNight).toBeUndefined();
     expect(c.material.uniforms.uNightCool).toBeUndefined();
+    expect(c.material.uniforms.uYarn).toBeUndefined();
+    expect(c.material.uniforms.uYarnAlong).toBeUndefined();
     tell(c.part, { lamps: 0, fire: 0 });
     expect(c.material.uniforms.uNight).toBeUndefined();
     c.free();
@@ -129,6 +194,8 @@ describe('the cloth as it is built', () => {
     const night = u.uNight!.value as THREE.Vector4;
     expect(night.toArray()).toEqual([0, N.from, N.to, N.keep]);
     expect((u.uNightCool!.value as THREE.Vector3).toArray()).toEqual([...N.cool]);
+    expect((u.uYarn!.value as THREE.Vector4).toArray()).toEqual([Y.cell, Y.strength, Y.fall, 0.035]);
+    expect((u.uYarnAlong!.value as THREE.Vector2).toArray()).toEqual([...Y.along]);
     tell(c.part, { lamps: 0, fire: 0 });
     expect(night.x).toBe(1);
     tell(c.part, { lamps: 0.25, fire: 1 });

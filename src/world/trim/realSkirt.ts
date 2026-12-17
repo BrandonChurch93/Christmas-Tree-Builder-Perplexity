@@ -5,6 +5,7 @@
 // address says look=trim or look=all.
 import * as THREE from 'three';
 import type { LevelName } from '../../core/config';
+import * as exact from '../../core/exact';
 import { CONTACT_GLSL, HASH_GLSL, contactUniforms, nearestShape, pickShape, TRIM_LIGHT_GLSL, trimLight } from './light';
 import { floorShadeGeometry, floorShadeLent, floorShadeShape, joinFloorShade, rimShadeShape, type FloorShadeShape } from './floorShade';
 import { keeper } from './kept';
@@ -55,11 +56,33 @@ uniform vec3 uNightCool; // the cool light laid on the cloth with the lamps out`
 const NIGHT_BULBS = ' * mix(1.0, mix(1.0, uNight.w, smoothstep(uNight.y, uNight.z, length((uToTree * vec4(vWorld, 1.0)).xz))), uNight.x)';
 const NIGHT_COOL = ' + uNightCool * (uNight.x * shaded)';
 
+// The yarn told from afar (decision (1066), point 4 (2); trimSettings.skirt.seat.yarn): where a thread is too narrow
+// to be told the yarn's unevenness is drawn in runs of threads, each run at least uYarn.x pixels wide and a power of
+// two of threads, two neighbouring sizes faded into one another. Each of the two ways of the weave has its own runs,
+// by its own width in the picture. Set into the text for a cloth drawn out before the gifts alone, as the night is.
+const YARN_UNIFORMS = /* glsl */ `
+uniform vec4 uYarn; // a run's least width in pixels, the share of the yarn's unevenness, the power it falls by, the drift along a thread
+uniform vec2 uYarnAlong; // the runs go out between these two shares of a pixel that the drift along a thread takes`;
+const YARN_GLSL = /* glsl */ `
+float yarnRuns(float across, float along, float perPixel, float alongPerPixel, float seed) {
+  float level = max(log2(max(uYarn.x * perPixel, 1.0)), 0.0);
+  float low = floor(level);
+  float a = exp2(low);
+  float b = 2.0 * a;
+  float fine = (noise2(vec2(across / a + seed, along * uYarn.w + 7.0 * low)) - 0.5) * pow(a, -uYarn.z);
+  float coarse = (noise2(vec2(across / b + seed, along * uYarn.w + 7.0 * (low + 1.0))) - 0.5) * pow(b, -uYarn.z);
+  return mix(fine, coarse, level - low) * (1.0 - smoothstep(uYarnAlong.x, uYarnAlong.y, uYarn.w * alongPerPixel));
+}`;
+const YARN_TIMES = ' * (1.0 + uWeave.z * uYarn.y * (1.0 - told) * 0.5 * (yarnRuns(t.x, t.y, w.x, w.y, 400.5) + yarnRuns(t.y, t.x, w.y, w.x, 0.5)))';
+
+/** Every piece set into the cure's text for a cloth drawn out before the gifts: with them taken out, the text is the cure's. */
+export const SEAT_PIECES: readonly string[] = [NIGHT_UNIFORMS, YARN_UNIFORMS, YARN_GLSL, YARN_TIMES, NIGHT_BULBS, NIGHT_COOL];
+
 /**
- * The cloth's own text: as it stands (false), or with the yarn's streaks of its cure (true). `night`: with the
- * lamps' going told in it as well, for a cloth drawn out before the gifts.
+ * The cloth's own text: as it stands (false), or with the yarn's streaks of its cure (true). `seat`: with the
+ * lamps' going and the yarn from afar told in it as well (SEAT_PIECES), for a cloth drawn out before the gifts.
  */
-export const clothText = (deep: boolean, night: boolean = false): string => /* glsl */ `
+export const clothText = (deep: boolean, seat: boolean = false): string => /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
 ${CONTACT_GLSL}
@@ -69,9 +92,9 @@ in vec3 vCloth;
 uniform vec3 uCloth;
 uniform vec4 uWeave; // one thread and its gap, how dark the gap, how uneven the yarn, the sheen
 uniform vec4 uTold; // a thread is told apart between these two widths in pixels; the mottle and its patch
-uniform float uClothBulbs; // what the cloth takes of the bulbs' light: 1 up to 600 bulbs, less past them (row 155)${deep ? STREAK_UNIFORMS : ''}${night ? NIGHT_UNIFORMS : ''}
+uniform float uClothBulbs; // what the cloth takes of the bulbs' light: 1 up to 600 bulbs, less past them (row 155)${deep ? STREAK_UNIFORMS : ''}${seat ? NIGHT_UNIFORMS + YARN_UNIFORMS : ''}
 out vec4 colour;
-${HASH_GLSL}${deep ? STREAK_GLSL : ''}
+${HASH_GLSL}${deep ? STREAK_GLSL : ''}${seat ? YARN_GLSL : ''}
 void main() {
   vec3 n = normalize(vNormal);
   if (!gl_FrontFacing) n = -n;
@@ -94,18 +117,33 @@ void main() {
   float yarn = 1.0 + uWeave.z * (thread - 0.5) * told;
   float uneven = 1.0 + uTold.z * (noise2(vCloth.xy / uTold.w) + 0.5 * noise2(vCloth.xy * 2.7 / uTold.w + 31.0) - 0.75);
 
-  vec3 cloth = uCloth * woven * yarn * uneven${deep ? STREAK_TIMES : ''};
+  vec3 cloth = uCloth * woven * yarn * uneven${deep ? STREAK_TIMES : ''}${seat ? YARN_TIMES : ''};
   float hollow = 1.0 - vCloth.z;
   // A gift by a place hides the bulbs over it as it hides the room.
   float shaded = hollow * giftShade(vWorld.xz);
   vec3 room = trimRoom(vWorld, n) * shaded;
-  vec3 bulbs = trimBulbs(vWorld, n) * (shaded * uClothBulbs)${night ? NIGHT_BULBS : ''};
+  vec3 bulbs = trimBulbs(vWorld, n) * (shaded * uClothBulbs)${seat ? NIGHT_BULBS : ''};
   float along = 1.0 - max(dot(n, view), 0.0);
-  colour = vec4(cloth * (room + bulbs${night ? NIGHT_COOL : ''}) * (1.0 + uWeave.w * along * along * along), 1.0);
+  colour = vec4(cloth * (room + bulbs${seat ? NIGHT_COOL : ''}) * (1.0 + uWeave.w * along * along * along), 1.0);
 }`;
 const FRAGMENT = clothText(false);
 const FRAGMENT_DEEP = clothText(true);
-const FRAGMENT_NIGHT = clothText(true, true);
+const FRAGMENT_SEAT = clothText(true, true);
+
+/**
+ * The runs the yarn is drawn in from afar where one way of the weave has `perPixel` threads to a pixel: the two
+ * sizes of run in threads, the share of the larger, and what each keeps of the yarn's unevenness: the rule of the
+ * text's own lines, told in Node (trimSettings.skirt.seat.yarn).
+ */
+export function yarnRuns(perPixel: number): { threads: [number, number]; larger: number; keeps: [number, number] } {
+  const Y = trimSettings.skirt.seat.yarn;
+  // By the exact functions, as every file but those that only reach a pixel (tests/exact.test.ts).
+  const level = Math.max(exact.log(Math.max(Y.cell * perPixel, 1)) / Math.LN2, 0);
+  const low = Math.floor(level);
+  const a = exact.pow(2, low);
+  const b = 2 * a;
+  return { threads: [a, b], larger: level - low, keeps: [exact.pow(a, -Y.fall), exact.pow(b, -Y.fall)] };
+}
 
 /**
  * What the cloth keeps of the bulbs' light `distance` metres from the trunk, with the lamps `out` (0 burning, 1
@@ -203,7 +241,7 @@ function make(profile: BaseProfile, gifts: readonly Gift[], free: FreeFloor | nu
 // One material kept from cloth to cloth (./kept.ts): its program is the same for every cloth, the numbers are the cloth's.
 const lend = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms }));
 // The cloth with its cure has a text of its own, so a material of its own is kept for it.
-const lendNight = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT_NIGHT, side: THREE.DoubleSide, uniforms }));
+const lendSeat = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT_SEAT, side: THREE.DoubleSide, uniforms }));
 const lendDeep = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT_DEEP, side: THREE.DoubleSide, uniforms }));
 
 /** Builds the real skirt for a tree. `tree` is the tree as the scene grew it, whose bulbs and shade light the cloth. */
@@ -242,8 +280,12 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   if (night) {
     numbers.uNight = { value: night };
     numbers.uNightCool = { value: new THREE.Vector3(...N.cool) };
+    // The yarn from afar: its drift along a thread is the near yarn's own (0.035 of a thread, in the text above).
+    const Y = S.seat.yarn;
+    numbers.uYarn = { value: new THREE.Vector4(Y.cell, Y.strength, Y.fall, 0.035) };
+    numbers.uYarnAlong = { value: new THREE.Vector2(Y.along[0], Y.along[1]) };
   }
-  const lent = (night ? lendNight : D ? lendDeep : lend)(numbers);
+  const lent = (night ? lendSeat : D ? lendDeep : lend)(numbers);
   const material = lent.material;
   let made = make(profile, []);
   const mesh = new THREE.Mesh(made.geometry, material);
