@@ -269,7 +269,7 @@ void main() {
   // and no ring is lighter than the hole it lies round. None on a face turned from the glow.
   float ringed = uHalo.y * min(uGlow.a, 1.0) * turned * turned * ring * (1.0 - vPiece);
   colour = vec4(mix(mix(onMetal, inHole, ringed), inHole, hole), 1.0);
-  // THE HOLES SEEN THROUGH (the word star=deep; nothing of it is run while its share is 0). Close alone,
+  // THE HOLES SEEN THROUGH (on by decision (941); nothing of it is run while its share is 0). Close alone,
   // where the holes are told one by one: under the fade to their mean the picture is as it was.
   if (uDeep.x > 0.0) {
     float deep = uDeep.x * told * clear;
@@ -354,7 +354,7 @@ export function starMetal(light: TrimLight, tall: number, centre: number): StarM
     uBurnAt: { value: new THREE.Vector2(centre, S.glow.burn.white) },
     uPunch: { value: new THREE.Vector4(S.punch.rows / tall, S.punch.size, S.punch.press, (S.punch.clear * tall) / S.punch.rows) },
     uPunchOn: { value: new THREE.Vector4(S.punch.dark, S.punch.points, S.punch.told[0], S.punch.told[1]) },
-    // The holes seen through: off (share 0) unless the word star=deep is said (./trimSettings.ts, starDeep).
+    // The holes seen through: on (share 1) by decision (941); share 0 where star=plain is said (./trimSettings.ts, starDeep).
     uDeep: { value: new THREE.Vector4(starDeep() ? 1 : 0, S.through.thick, S.through.inside, S.through.rim) },
     uDeepOn: { value: new THREE.Vector4(S.through.straight[0], S.through.straight[1], S.through.wall, S.through.wallGlow) },
   };

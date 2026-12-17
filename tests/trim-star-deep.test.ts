@@ -1,12 +1,12 @@
-// The star's holes seen through (decisions (886) point 4, (892)): one trial behind a word that is off. Here: the
-// word is off unless said, the star's metal carries share 0 without it, and nothing of the trial is run at share 0.
-// The picture itself is judged in a browser, not here.
+// The star's holes seen through (decisions (886) point 4, (892), (941) point 3): on with no word since (941). Here:
+// the rule is on unless star=plain is said or the one line is turned, the star's metal carries share 1 by the rule
+// and share 0 by the hand, and nothing of it is run at share 0. The picture itself is judged in a browser, not here.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { trimLight } from '../src/world/trim/light';
 import { starMetal } from '../src/world/trim/starMetal';
-import { setStarDeep, starDeep, starDeepFromAddress, trimSettings } from '../src/world/trim/trimSettings';
+import { STAR_DEEP_ON, setStarDeep, starDeep, starDeepFromAddress, starPlainFromAddress, trimSettings } from '../src/world/trim/trimSettings';
 
 const text = readFileSync(new URL('../src/world/trim/starMetal.ts', import.meta.url), 'utf8');
 const D = trimSettings.star.through;
@@ -15,21 +15,29 @@ const made = (): Record<string, THREE.IUniform> => starMetal(trimLight({ lowest:
 afterEach(() => setStarDeep(null));
 
 describe('the star\'s holes seen through: the word', () => {
-  it('is off where nothing says it, and only star=deep says it', () => {
-    expect(starDeep()).toBe(false);
+  it('is on where nothing says it (decision (941), point 3), and only star=plain says the star as it was', () => {
+    // MOVED with the commit that turns the word on: was false.
+    expect(STAR_DEEP_ON).toBe(true);
+    expect(starDeep()).toBe(true);
+    expect(starPlainFromAddress('?star=plain')).toBe(true);
+    expect(starPlainFromAddress('?scene=blockout&star=plain&look=all')).toBe(true);
+    for (const other of ['', '?star', '?star=', '?star=off', '?star=Plain', '?plain=star', '?star=deep', '?look=all']) expect(starPlainFromAddress(other)).toBe(false);
+    // The trial's own word is still read.
     expect(starDeepFromAddress('?star=deep')).toBe(true);
     expect(starDeepFromAddress('?scene=blockout&star=deep&look=all')).toBe(true);
     for (const other of ['', '?star', '?star=', '?star=on', '?star=Deep', '?deep=star', '?look=all']) expect(starDeepFromAddress(other)).toBe(false);
   });
 
-  it('gives the star\'s metal share 0 without the word and share 1 with it, by the hand', () => {
+  it('gives the star\'s metal share 1 by the rule, and share 0 or 1 by the hand', () => {
+    // MOVED with the commit that turns the word on: the first share was 0.
+    expect((made().uDeep!.value as THREE.Vector4).x).toBe(1);
+    setStarDeep(false);
+    expect(starDeep()).toBe(false);
     expect((made().uDeep!.value as THREE.Vector4).x).toBe(0);
     setStarDeep(true);
     expect(starDeep()).toBe(true);
     expect((made().uDeep!.value as THREE.Vector4).toArray()).toEqual([1, D.thick, D.inside, D.rim]);
     expect((made().uDeepOn!.value as THREE.Vector4).toArray()).toEqual([D.straight[0], D.straight[1], D.wall, D.wallGlow]);
-    setStarDeep(false);
-    expect((made().uDeep!.value as THREE.Vector4).x).toBe(0);
   });
 
   it('keeps its numbers in their bounds', () => {
