@@ -339,6 +339,44 @@ export function fineRoomOn(): boolean {
 /** The fine room's values (the word fineroom): over how many lines of a frame it is taken, and how wide a face of it is. */
 export const fineRoom = { over: 1080, faces: 1024 } as const;
 
+// The die's pebbling kept fine (the word finegrain). CAUSE: the pebbling all over a pressed crown is a cloud on a
+// square grid, so many cells to the cap's radius (cap.press.grainCells, capMetal.cells), left out where a cell is
+// finer than a pixel. In the film's nearest view of a cap (S06, frame 599 of 2040) a cell is some 2 pixels in a frame
+// of 540 lines and the pebbling is left out; some 4 in a frame of 1080 and it is faint; some 8.5 in a frame of 2160
+// lines, where it stands in full and each cell reads as a square block. CURE: a frame drawn whole that is over
+// fineGrain.over lines high has as many more cells to the radius as it is higher, so a cell is as many pixels wide
+// as in a frame of fineGrain.over lines, and as faint. One number handed to the drawing; its text is the same. A
+// frame of fineGrain.over lines or under, and the live app at every level, are as they were, to the byte. The choice
+// hangs on the frame's height alone, so no frame of a shot differs from the next. On under the word all and by its
+// own name; a search with -finegrain takes it off; a search with no look (a test's) leaves it off. A test or a tool
+// sets it by setFineGrainLook; null hands the choice back to the page's search.
+let fineGrainAsked: boolean | null = null;
+
+/** Switches the fine pebbling on or off by hand; null hands the choice back to the page's search. */
+export function setFineGrainLook(on: boolean | null): void {
+  fineGrainAsked = on;
+}
+
+/** Whether an address asks for the fine pebbling: the word all or finegrain in its look, and no -finegrain. */
+export function fineGrainFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return (names.includes('all') || names.includes('finegrain')) && !names.includes('-finegrain');
+}
+
+/** True while a frame drawn whole, over fineGrain.over lines high, has its crowns' pebbling as fine in pixels as a frame of that height. */
+export function fineGrainOn(): boolean {
+  if (fineGrainAsked !== null) return fineGrainAsked;
+  return fineGrainFromAddress(lookSearch());
+}
+
+/** The fine pebbling's value (the word finegrain): over how many lines of a frame it acts. */
+export const fineGrain = { over: 1080 } as const;
+
+/** How many times the cells of a crown's pebbling a frame has (the word finegrain): 1 unless it is drawn whole and is higher than fineGrain.over. */
+export function fineGrainTimes(whole: boolean, height: number): number {
+  return fineGrainOn() && whole && height > fineGrain.over ? height / fineGrain.over : 1;
+}
+
 /**
  * The near pits' values (the word nearpits). from, to: the cells one pixel spans under which a pit is wholly near
  * and from which on it is as it was (the pits' own far fade begins at pits.far[0], so a far pit is untouched).

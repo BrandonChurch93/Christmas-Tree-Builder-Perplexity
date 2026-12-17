@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, fineRoom, fineRoomOn, nearPits, nearPitsOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, fineGrainOn, fineGrainTimes, fineRoom, fineRoomOn, nearPits, nearPitsOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -2249,6 +2249,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   let frameWidest = -1;
   // The word fineroom: whether the frame being drawn has the fine picture (its first sample says).
   const fineAsked = fineRoomOn();
+  // The word finegrain: whether the crowns' pebbling is kept fine in a frame drawn whole and high.
+  const grainAsked = fineGrainOn();
   let fineNow = false;
   const fineCost = { draws: 0, triangles: 0, mostFace: 0 };
   // Which of the two pictures the live app made whole last: when both are due the other has its turn.
@@ -2587,6 +2589,14 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
         const fine = !b.own && whole && fineNow ? keptFine : null;
         more.value = fine ? halvings(fine.front.width) - halvings(pic.front.width) : 0;
         b.material.uniforms.tRoomFine!.value = (fine ?? pic).front.texture;
+      }
+      if (grainAsked) {
+        // The word finegrain: a frame drawn whole and high has more cells of the crown's pebbling to the radius.
+        const press = b.material.uniforms.uPress?.value as THREE.Vector4 | undefined;
+        if (press) {
+          const cells = (b.material.userData.pressCells ??= press.w) as number;
+          press.w = cells * fineGrainTimes(whole, height);
+        }
       }
       (b.material.uniforms.uTakenAt!.value as THREE.Vector3).copy(pic.frontAt);
       renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
