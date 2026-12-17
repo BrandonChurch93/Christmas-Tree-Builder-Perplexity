@@ -23,8 +23,12 @@ export interface InterfaceState {
    * `motion` is the catalogue id of the light motion the cue names by the words " on <Motion>" ("Candy Cane on
    * Chase"), null where it names none; its ring is as old as the pick (`ageSeconds`). A cue that names a motion and
    * no colour keeps the colour of the pick before it as its `id`, for the colour stays chosen.
+   *
+   * `idAgeSeconds` is the seconds since the cue that named `id`: equal to `ageSeconds` where the newest cue names the
+   * colour itself, and older than it where that cue names a motion alone and the colour is kept. The colour's ring
+   * reads it, so that it does not land a second time on a cue of a motion alone; the motion's ring reads `ageSeconds`.
    */
-  picked: { index: number; id: string | null; motion: string | null; words: string; ageSeconds: number; at: number | null } | null;
+  picked: { index: number; id: string | null; motion: string | null; words: string; ageSeconds: number; idAgeSeconds: number; at: number | null } | null;
   /**
    * The catalogue id the pick before the newest named, so the interface can draw the card that is left (row 79 of
    * kit/REQUESTS.md); null before the shot's second cue, and where that earlier cue names no id.
@@ -64,6 +68,8 @@ export function shotInterface(timeline: Timeline, shot: TimedShot, local: number
   let picked: InterfaceState['picked'] = null;
   let pickedBefore: string | null = null;
   let motionBefore: string | null = null;
+  /** The seconds into the shot of the cue that named the colour chosen. */
+  let idAt = 0;
   for (const cue of shot.cues) {
     const at = (cue.frame - shot.startFrame) / fps;
     if (at > local + 1e-9) break;
@@ -75,7 +81,9 @@ export function shotInterface(timeline: Timeline, shot: TimedShot, local: number
     const keeps: boolean = id === null && motion !== null && picked !== null;
     if (!keeps) pickedBefore = picked ? picked.id : null;
     motionBefore = picked ? picked.motion : null;
-    picked = { index: cue.index, id: keeps ? picked!.id : id, motion, words: cue.do, ageSeconds: local - at, at: null };
+    // The colour is as old as the cue that named it: a cue of a motion alone does not make it new.
+    if (!keeps) idAt = at;
+    picked = { index: cue.index, id: keeps ? picked!.id : id, motion, words: cue.do, ageSeconds: local - at, idAgeSeconds: local - idAt, at: null };
   }
   const word = SHOT_STEPS[shot.code];
   const lightsOut = shot.code === 'S19' || shot.code === 'S20';

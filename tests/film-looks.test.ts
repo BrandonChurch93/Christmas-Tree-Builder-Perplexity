@@ -169,6 +169,20 @@ describe('the interface cues, read from the timeline', () => {
     expect(at.map((a) => a.picked!.motion)).toEqual([null, 'chase', 'twinkle', 'fade']);
     expect(at.map((a) => a.pickedBefore)).toEqual([null, 'warm', 'warm', 'candy']);
     expect(at.map((a) => a.motionBefore)).toEqual([null, null, 'chase', 'twinkle']);
+    // The colour is as old as the cue that named it (the interface builder's asking, decision (883), point 8): on a
+    // cue of a motion alone the pick is new and the colour is not, so the colour's ring does not land a second time.
+    const sinceCandy = (tried.cues[2]!.frame - tried.cues[1]!.frame + 2) / fps;
+    expect(sinceCandy).toBeGreaterThan(2 / fps);
+    const ages = [2 / fps, 2 / fps, sinceCandy, 2 / fps];
+    at.forEach((a, i) => {
+      expect(a.picked!.ageSeconds).toBeCloseTo(2 / fps, 9);
+      expect(a.picked!.idAgeSeconds).toBeCloseTo(ages[i]!, 9);
+    });
+    // In the film as it stands every cue of S05 names its colour: the two ages are one.
+    for (const c of s05.cues) {
+      const p = filmInterfaceAt(tl, (c.frame + 7) / fps, cat)!.picked!;
+      expect(p.idAgeSeconds).toBe(p.ageSeconds);
+    }
   });
 
   it('carry the id of the pick before the newest, for the card that is left (row 79)', () => {
