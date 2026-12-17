@@ -226,7 +226,7 @@ describe('the room past its open front', () => {
     expect(nearest).toBeGreaterThan(set.beyond.from + set.beyond.ease);
     // One draw more than the room had (53), and no more; the tree's lights mirrored in the window's glass are one
     // further draw of their own (55); the mantel's checks, a draw of their own, are no longer drawn (54).
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     room.dispose();
   });
 

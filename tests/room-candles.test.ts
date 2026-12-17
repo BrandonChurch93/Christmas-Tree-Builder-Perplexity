@@ -269,7 +269,7 @@ describe('the mantel\'s candles', () => {
     // Seen square on the glass is nearly clear, and it never hides what is in it.
     expect(set.glassLook.face).toBeLessThanOrEqual(0.05);
     expect(set.glassLook.face + set.glassLook.strong).toBeLessThanOrEqual(1);
-    expect(room.drawCalls).toBe(54);
+    expect(room.drawCalls).toBe(53);
     room.dispose();
   });
 

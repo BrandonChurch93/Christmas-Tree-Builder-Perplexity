@@ -760,6 +760,18 @@ export const roomSettings = {
      * moved a quarter pixel a frame the marks slide with the cloth at 4 samples and come and go in place at 1
      * sample, which is what the live page draws while a view moves (pipeline/rooms/drape-light.md). */
     /** rod: how thick the rod is and how far off the wall; rings: how many on each drape, and a ring's size. */
+    /** iron (Decisions (933) point 6, (938) points 6 to 8 and (948) points 4 to 6), on by its word: at the nearest view by
+     * the star the rod and its ends were one black shape, since they wore the room's paint, whose shine is a
+     * seventh of an iron's, and each end was a box. on: the rod, its ends and its clips are iron. gleam, power:
+     * how strong the room's lights gleam on the iron and how tight, in place of the paint's (surfaces.paintShine);
+     * the colour is the paint's own. ball: the radius of the round ball at each end, in place of the box. plate:
+     * the radius and the thickness of the round plate on the wall inboard of each ball. collar: how far the
+     * collar round the rod stands over the rod and how long it is along it; the rod stands a millimetre off the
+     * wall, so the collar sits in its plate and no stem is seen. inboard: how far the clip stands inboard of
+     * its ball's middle; at its one mend of form the plate is no broader than the collar and the clip stands
+     * where the drape's head meets it, so that the ball stands free. The gleam is drawn at High and Medium; Low keeps the paint's. The ball and the clips
+     * are in the rod's one mesh at every level. Off by its word the rod is as it stood, corner for corner. No
+     * uniform, no bake, no draw call. */
     /** cloth: the cloth's own rule on top of the fire's and the tree's baked light on the drapes' own places: away,
      * the share a flank turned from the light keeps (one turned to it keeps all); valley, ridge, curve: the
      * fold's shade under any light, by what the mesh says of each place: the deepest fold's valley keeps valley
@@ -810,7 +822,7 @@ export const roomSettings = {
      * hero lens (creases at x 1489, 1521, 1545), where ours showed 6 narrow ridges; 0.113 m gives 5 folds to the
      * drape and a little over 4 inside the frame. crease: the power that narrows the crease between two faces all
      * the way down, the same that the head's pleats have under the band (head.crease); 1 is the plain wave. */
-    curtain: { broad: { on: true as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.9] as [number, number], second: { crease: [0.15, 0.5] as [number, number], lamps: [0.5, 1.1] as [number, number], far: 0.3 } }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
+    curtain: { broad: { on: true as boolean, over: 0.435, clear: 0.056, fold: 0.113, crease: 2 }, wide: 0.34, wideLeft: 0.46, over: 0.04, proud: [0.015, 0.04] as [number, number], deep: 0.2, fold: 0.085, folds: { stand: 0.5, unlike: 0.6, shallow: 0.7, few: 2.5, lean: 0.12, toLight: 0.2, wander: 0.6, round: 1, pinch: 2, gather: 0.5, steps: 10, rows: 8, head: { on: true as boolean, band: 0.09, flat: 0.2, from: 0.7, crease: 2, over: 0.042, rod: 0.015, clear: 0.002, panel: { on: true as boolean, wide: [0.3, 0] as [number, number] } } }, keep: 0.98, rod: [0.014, 0.1] as [number, number], iron: { on: true as boolean, gleam: 0.1, power: 36, ball: 0.024, plate: [0.018, 0.005] as [number, number], collar: [0.004, 0.012] as [number, number], inboard: 0.072 }, cloth: { away: 0.45, valley: 0.04, ridge: 1.25, curve: 1.3, near: [0.32, 0.25] as [number, number], direct: 0.15, rest: 28, tone: [1.07, 0.9] as [number, number], second: { crease: [0.15, 0.5] as [number, number], lamps: [0.5, 1.1] as [number, number], far: 0.3 } }, thread: { on: false as boolean, mark: [0.003, 0.014, 0.05] as [number, number, number], strength: 0.14 }, rings: 7, ring: 0.026 },
     /** The baked light sheets: how strongly each layer's sheet is read, and how much a stone's own lean changes
      * what it takes of the fire and the tree (0 is the flat face's light, 1 the full lean). */
     baked: {
@@ -1389,8 +1401,16 @@ export const roomSettings = {
        * nook's shade a wall's top keeps at the ceiling's line, 0: the shade stays on the ceiling and comes off
        * the wall there, since the wall is the darker fill already; the upright nooks keep it on both walls. And
        * the coarse grain's share from 0.025 to 0.015, since it read as suede in blotches about 10 pixels wide.
-       * The same text at High, Medium and Low; no uniform, no bake, no mesh, no draw call. */
-      plasterNear: { on: true as boolean, nook: [0.15, 0.2] as [number, number], wallTop: 0, uneven: [0.04, 0.8] as [number, number], tooth: { fine: [0.05, 400] as [number, number], coarse: [0.015, 250] as [number, number] } },
+       * The same text at High, Medium and Low; no uniform, no bake, no mesh, no draw call.
+       * relief (Decisions (919) point 6, (928) point 5 and (938) point 3), on by its word: at the nearest view by the
+       * star the plaster still read as flat paint, its tooth two tones and nothing on it telling the light's
+       * side. on: the tooth is relief; each grain takes the room's near lights by its side (the tree's lit
+       * body, the two lamps, the fire, the window), a flank toward them lit more and one from them less, the
+       * mean unmoved. fine, coarse: how steep a grain's flank is, rise over run. rake: the most a flank may
+       * gain or lose by a light near its own plane, as a multiple of its slope. It draws only where the tooth
+       * draws and fades with it, at High and Medium; Low draws none. Off by its word the text is as it stood. No uniform, no bake, no mesh, no
+       * draw call. */
+      plasterNear: { on: true as boolean, nook: [0.15, 0.2] as [number, number], wallTop: 0, uneven: [0.04, 0.8] as [number, number], tooth: { fine: [0.05, 400] as [number, number], coarse: [0.015, 250] as [number, number] }, relief: { on: true as boolean, fine: 0.05, coarse: 0.025, rake: 2 } },
       /** The tree's pool on the plaster and the ceiling behind it (Decision (862) points 4 to 6): at the first
        * view the approved wall glows warm behind the tree where ours stood one even tone. on: the switch; off,
        * the even wash stands whole. by: how much more of the tree's own baked light the plaster takes nearest
@@ -1645,6 +1665,17 @@ export const roomSettings = {
         stile: 0.068, stileDeep: 0.02, lip: 0.045, lipDeep: 0.012,
         crown: { under: 0.045, steps: [[-0.015, 0.012], [0.02, 0.03], [0.06, 0.05]] as readonly (readonly [number, number])[] },
       },
+      /** The right case's head as one moulding (Decision (901) point 5, a trial behind this word, off), in place
+       * of the crown's three flat steps, whose undersides stood as two black lines along it. From below up: the
+       * head board (the crown's lowest band, as it stood), a lower fillet, a hollow, an upper fillet. ease: how
+       * broad the face aslant is that eases an arris (the head board's, the fillets', the stiles' inner ones),
+       * metres. fillet: how far under the case's top the lower fillet begins, how tall it is and how far it
+       * stands before the front. cove: the hollow's height, how far it carries the moulding out, and how many
+       * faces draw it (their normals turn smoothly, so it reads as one curve). cap: the upper fillet's height
+       * and how far it stands before the hollow's top. bead: a narrow step round the opening, inward of the
+       * stiles and under the head: how broad it is and how far its face is set back behind theirs. Both ends
+       * are cut square. Off by its word gives the head as it stood, span for span. */
+      mouldedRight: { on: false as boolean, ease: 0.004, fillet: [0.03, 0.012, 0.02] as [number, number, number], cove: [0.05, 0.03, 8] as [number, number, number], cap: [0.028, 0.006] as [number, number], bead: [0.012, 0.008] as [number, number] },
       /** The right case's shelves as they are dressed (the approved room's stand with gaps, leaning books, flat
        * piles and a frame, where ours stood packed book by book), from the lowest shelf up, each from its left
        * end to its right. A piece is: run, upright books up to this share of the shelf's clear breadth; lean, so
@@ -2339,6 +2370,37 @@ export const roomSettings = {
        * the lamps out the box's middle 0.0026, 0.0078, 0.0137, 0.0187 (0.0121). 0.12 is the highest of them
        * that keeps the lamps out's middle within a fifth over the approved's. */
       barkLit: 0.12,
+    },
+    /** fireIrons (Decisions (948) point 7 and (951) point 5), a trial behind its word: at the low frame the
+     * stand of fire irons was a flat box on a stick, an 8 sided drum and 6 sided stems on a base whose 12 sides
+     * stood on its outline, all one black shape in the room's paint. on: the stand and its irons are turned and
+     * wrought iron inside the plan's same box, and every corner wears a mark of its own beside the rod's. gleam,
+     * power: how strong the room's lights gleam on these irons and how tight; the fire stands a step from them,
+     * so the rod's own 0.10 ran as an orange stripe down each stem, and the gleam is eased until the irons'
+     * brightest hundredth at the low frame stands no higher than the paint's did (Decision (954) point 5). Low
+     * keeps the paint's. round: how many sides the foot, a stem and the
+     * brush have, and how many round and how many rows the top's ball and a small knob; no more than their
+     * width on the screen needs, so that the room stays under its bound of triangles at High with the fir's
+     * shoots on the mantel (Decision (959) points 2 and 3: they were 32, 12, 24 and 12 by 8). foot: the foot's
+     * radius as a share of half the box, the height of its rim, of its shoulder and of its boss, and the
+     * boss's radius at its foot, metres. knob: the radius of the ball on the stand's top and of the small
+     * ones, at each end of the bar and on each iron's head. peg: the radius of the peg an iron hangs on. pan:
+     * the shovel's blade, so wide at its lip and at its back, so high, its sides and its back turned up so far,
+     * of plate so thick; socket: its radius at the blade and its length. brush: the head's radius at its foot
+     * and at its neck, its height, and the ferrule's height. poker: the point's length, and the spur's length,
+     * fall and radius. The names keep their "(stand-in)". */
+    fireIrons: {
+      on: true as boolean,
+      gleam: 0.016,
+      power: 36,
+      round: { foot: 24, stem: 8, brush: 16, top: [16, 10] as [number, number], knob: [10, 5] as [number, number] },
+      foot: [0.9, 0.008, 0.016, 0.03, 0.03] as [number, number, number, number, number],
+      knob: [0.012, 0.008] as [number, number],
+      peg: 0.003,
+      pan: [0.06, 0.05, 0.08, 0.012, 0.002] as [number, number, number, number, number],
+      socket: [0.008, 0.04] as [number, number],
+      brush: [0.021, 0.009, 0.07, 0.02] as [number, number, number, number],
+      poker: [0.04, 0.016, 0.008, 0.003] as [number, number, number, number],
     },
     /**
      * The wood stack (stand-in): split firewood heaped in the plan's box, on the floor at the breast's left
