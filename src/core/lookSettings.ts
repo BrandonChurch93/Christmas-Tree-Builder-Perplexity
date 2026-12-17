@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -877,6 +877,41 @@ export const lookSettings = {
      * Nothing else of the card changes: the same two triangles a lamp picked, the same shaders and numbers.
      */
     glowLast: { order: 1 },
+    /**
+     * THE LAMP'S OWN BODY (the look word `lampbody`, a trial that is OFF and outside the word all: decisions (924),
+     * point 7, and (931), point 4; by approved L1). It touches only the lamps the pick finds near the lens: the
+     * near glass lamp and its round socket. Without the word a burning glass is a milky pill of its colour with a
+     * soft white blot, the socket's slots are black bars, and a dark glass is near black. With it, paint alone:
+     * THE LIT BULB is clear glass: `wall` of the colour in the wall, and a fine pale line where the glass turns
+     * away from the lens (`edge`: from where and whole, as one less the facing, its strength burning and dark).
+     * Low in the glass a small hot filament (`glow` and `white`: each its strength and its width in half widths of
+     * the glass), in the dome a spot of its light (`dome`: where along the glass, -1 its foot and 1 its tip, how
+     * wide, how strong), and under the filament the stem's two pale legs (`stem`: their half width at the foot and
+     * at the filament in half widths of the glass, the line's width, its strength).
+     * THE SOCKET is a moulded form: a slot darkens its green by `slot` at most, soft at its edges, and a rib's back
+     * is lighter by `rib`; one soft light lies down the side turned up and to the lens, `sheen` strong, `gloss`
+     * tight, of the socket's own green made paler.
+     * THE UNLIT BULB is clear glass that takes the room's light (`room`: its share, and the least it reads, so a
+     * bulb that is down or out is never a black disc): a grey body tinted by the set's colour (`unlit`), the pale
+     * edge line, the stem's legs seen pale in it (`unlitStem`), a glint and a long soft `streak`.
+     * No triangle and no texture more.
+     */
+    lampBody: {
+      wall: 0.18,
+      edge: [0.55, 0.92, 1.1, 0.14] as [number, number, number, number],
+      glow: [0.9, 0.55] as [number, number],
+      white: [6, 0.16] as [number, number],
+      dome: [0.72, 0.3, 1.4] as [number, number, number],
+      stem: [0.4, 0.72, 0.16, 0.45] as [number, number, number, number],
+      slot: 0.62,
+      rib: 0.2,
+      sheen: 1,
+      gloss: 14,
+      room: [1, 1.5] as [number, number],
+      unlit: 0.02,
+      unlitStem: 0.05,
+      streak: 0.05,
+    },
     /**
      * The real bulb of the larger kinds (the look word `realbulb`, a trial, off, outside the word all: decision
      * (785), point 4). Without the word a C9, a globe, a bubble, an icicle and a candle bulb are the stand-in's
