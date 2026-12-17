@@ -9,7 +9,7 @@ import { hash01 } from '../../core/random';
 import { keeper, type Lent } from './kept';
 import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
-import { ribbonWoven, trimSettings } from './trimSettings';
+import { bowSoft, ribbonWoven, trimSettings } from './trimSettings';
 
 /** How wide the ribbon of the gift with this number is (0 the first packed). */
 export function ribbonWidth(gift: Gift, index: number): number {
@@ -164,6 +164,7 @@ uniform float uSatinCamber; // how far the band's face turns aside from its midd
 uniform vec4 uWoven; // the ribbon woven: the word's share (0: off), a rib's width in metres, how far a rib turns the face, how much deeper its hollow
 uniform vec4 uWovenOn; // a rib told whole under this share of a rib to a pixel and not at all over this one; the lit colour kept whole up to here and bent under here
 uniform float uWovenDeep; // how much deeper the band is at its woven edges than along its middle
+uniform float uBowSoft; // on a bow: the share of its far side's one-sided light that comes through as a soft light (0: off)
 uniform float uBowGlint; // on a bow: the share of the lamps' glint it keeps
 uniform vec4 uBow; // on a bow: the share of a plain light it gives back dull, the share of its far side's light that comes through, the share of the wide lights' sheen it keeps; and the height by which a bow is known
 out vec4 colour;
@@ -208,7 +209,11 @@ void main() {
   float lean = dot(view, thread);
   vec3 toward = normalize(n - thread * dot(n, thread)) * sqrt(max(1.0 - lean * lean, 0.0)) - thread * lean;
   // A wide light's sheen is no white glint: it comes back in the thread's own dye.
-  vec3 wide = max(trimRoom(vWorld, toward) + trimBulbs(vWorld, toward) - trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward), vec3(0.0)) * (uSatinWide * mix(1.0, uBow.z, bow) * shade);
+  vec3 sided = trimRoom(vWorld, toward) + trimBulbs(vWorld, toward) - trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward);
+  // THE BOW'S SOFT SIDE (the word bow=soft; its share is 0 without the word, and then this is the line as it was).
+  // A loop's face turned from the tree had no sheen at all and stood as a black line on the band beneath it. Satin
+  // is thin: of the one-sided light on its far side a share comes through, soft, on a bow alone.
+  vec3 wide = (max(sided, vec3(0.0)) + (uBowSoft * bow) * max(-sided, vec3(0.0))) * (uSatinWide * mix(1.0, uBow.z, bow) * shade);
   colour = vec4(satin * (light * body + wide) + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
   if (uWoven.x > 0.0) {
     vec3 lit = satin * (light * body + wide);
@@ -256,6 +261,8 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uWoven: { value: new THREE.Vector4(ribbonWoven() ? 1 : 0, G.ribbonWoven.rib, G.ribbonWoven.lean, G.ribbonWoven.valley) },
     uWovenOn: { value: new THREE.Vector4(G.ribbonWoven.told[0], G.ribbonWoven.told[1], G.ribbonWoven.hold[0], G.ribbonWoven.hold[1]) },
     uWovenDeep: { value: G.ribbonWoven.deep },
+    // The bow's soft side: off (0) unless the word bow=soft is said (./trimSettings.ts, bowSoft).
+    uBowSoft: { value: bowSoft() ? G.bowSoft.share : 0 },
     uBowGlint: { value: G.bow.satin.glint },
     uBow: { value: new THREE.Vector4(G.bow.satin.body, G.bow.satin.through, G.bow.satin.wide, BOW_MARK) },
     uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },

@@ -221,6 +221,26 @@ export function ribbonWoven(): boolean {
   return RIBBON_WOVEN_ON ? !ribbonPlainFromAddress(lookSearch()) : ribbonWovenFromAddress(lookSearch());
 }
 
+// The bow's soft side (`gifts.bowSoft` below, read in ./giftRibbon.ts): a trial by the lead's decision (963),
+// point 6, behind the word bow=soft, which is OFF. A test or a tool sets it by hand; null hands the choice back to
+// the address. It is read when a ribbon's numbers are made.
+let bowSoftAsked: boolean | null = null;
+
+/** Turns the bow's soft side on (true) or off (false) by hand; null hands the choice back to the address. */
+export function setBowSoft(on: boolean | null): void {
+  bowSoftAsked = on;
+}
+
+/** Whether an address says bow=soft. */
+export function bowSoftFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('bow') === 'soft';
+}
+
+/** True while a bow is made with its soft side: the hand, else the address. Off where neither says it. */
+export function bowSoft(): boolean {
+  return bowSoftAsked ?? bowSoftFromAddress(lookSearch());
+}
+
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
 // by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
 // PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
@@ -545,6 +565,15 @@ export const trimSettings = {
      * faint. These numbers are the second, by reason from the first: MEASURED median 188, none over 235, and
      * judged by the lead's eye on the sheet (decision (963), point 3).
      */
+    /**
+     * The bow's soft side (the word bow=soft, OFF; decision (963), point 6). At the low near frame a black line
+     * stood where a bow's loop meets the band beneath: MEASURED red 2 to 4 of 255 there, beside a band at 188. It
+     * is no gap: a bow's satin gives back `bow.satin.body` of a plain light and its sheen only from the side the
+     * light comes from, so a face of the loop turned from the tree had nothing. share: of the one-sided light that
+     * falls on the face's far side, this much comes through the thin satin as a soft light, on a bow alone.
+     * The first number, by reason; not yet judged by the lead's eye.
+     */
+    bowSoft: { share: 0.3 },
     ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
