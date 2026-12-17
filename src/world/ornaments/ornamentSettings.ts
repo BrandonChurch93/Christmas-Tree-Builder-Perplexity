@@ -305,6 +305,39 @@ export function nearPitsOn(): boolean {
   return nearPitsFromAddress(lookSearch());
 }
 
+// THE SOFT COPY, FINE (decision (1072), points 3a and 4, of Dec 17): the look word `softcopy`. The finish Mercury
+// reads a share of its mirrored room (mercury.milk.soft) from the picture halved milk.copy times, one read a pixel.
+// Where the lens stands in the ball and the frame is large, a square of that copy is many pixels wide (7.8 at 2160
+// lines at the end of S10's push, 2.0 at 540 lines, where the look was approved), and the room in the ball stands in
+// blocks. With the word, in a frame drawn whole whose soft copy's square is wider than softCopy.from pixels in the
+// middle of the ball with a picture of its own, that share is read as nine reads, 1-2-1 by 1-2-1, of the copy halved
+// `finer` times less, `apart` of its squares apart: about the same width of blur, without the squares. Up to
+// softCopy.to pixels the two are mixed, so nothing jumps along a push. Under softCopy.from, in every frame of the
+// live app and for every ball that reads the shared picture, nothing is read otherwise than before.
+// ON WITHOUT BEING NAMED, outside the word all; -softcopy takes it off, and then the glass's text and what is handed
+// to it are the head's of before it to the byte (tests/world-soft-copy.test.ts).
+let softCopyAsked: boolean | null = null;
+
+/** Switches the fine soft copy on or off by hand; null hands the choice back to the page's search. */
+export function setSoftCopyLook(on: boolean | null): void {
+  softCopyAsked = on;
+}
+
+/** Whether an address leaves the fine soft copy on: every address but one whose look word holds -softcopy. */
+export function softCopyFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-softcopy');
+}
+
+/** True while the finish Mercury reads its soft copy finely where its squares would stand wide in a whole frame. */
+export function softCopyOn(): boolean {
+  if (softCopyAsked !== null) return softCopyAsked;
+  return softCopyFromAddress(lookSearch());
+}
+
+/** The fine soft copy's values (the word softcopy): see the note above. */
+export const softCopy = { from: 2.5, to: 4, finer: 1, apart: 1.2 } as const;
+
 /**
  * The near pits' values (the word nearpits). from, to: the cells one pixel spans under which a pit is wholly near
  * and from which on it is as it was (the pits' own far fade begins at pits.far[0], so a far pit is untouched).

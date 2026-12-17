@@ -5,17 +5,19 @@
 // pit is drawn, how deep a small one is. No pit is added, moved or taken away, a far pit is as it was, and no read of
 // the room is added.
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lookAsked } from '../src/core/lookSettings';
 import { ballFragment, nearPitsUniforms } from '../src/world/ornaments/balls';
-import { nearPits, nearPitsFromAddress, nearPitsOn, ornamentSettings, setNearPitsLook } from '../src/world/ornaments/ornamentSettings';
+import { nearPits, nearPitsFromAddress, nearPitsOn, ornamentSettings, setNearPitsLook, setSoftCopyLook } from '../src/world/ornaments/ornamentSettings';
 
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head dc8c0520, before a line of the near pits was written. */
 const HEAD = ['1279415700583562', 68233] as const;
 const P = ornamentSettings.mirror.pits;
 
-afterEach(() => { setNearPitsLook(null); });
+// The fine soft copy (the word softcopy) is on without being named too: this head stands before it.
+beforeEach(() => { setSoftCopyLook(false); });
+afterEach(() => { setNearPitsLook(null); setSoftCopyLook(null); });
 
 describe('the near pits stand under the word nearpits', () => {
   it('is on without being named and under the word all, off by -nearpits, and a hand sets it and hands it back', () => {

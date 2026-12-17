@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, nearPits, nearPitsOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, nearPits, nearPitsOn, softCopy, softCopyOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -400,7 +400,7 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), softCopyOn());
 }
 
 /** What the ring's aged brass hands to the glass: nothing without the word agedbrass; its colour, its shares and the ring's place with it. */
@@ -594,6 +594,23 @@ export interface RealBalls {
   stale(): void;
   stats: BallStats;
   dispose(): void;
+}
+
+/**
+ * The word softcopy: how the soft copy of a ball's own picture is read in one whole frame. The lens is \`far\` metres
+ * from the middle of a ball of this radius; \`cot\` is the lens's own measure of its upright field (one over the
+ * tangent of its half, the projection's sixth number) in a frame \`lines\` pixels high; the picture is \`faces\` wide
+ * and its soft copy is halved \`copy\` times. px: how many pixels of the frame a square of that copy is wide in the
+ * middle of the ball (the measure of ownFaceShare, src/film/lens.ts). share: 0 up to softCopy.from pixels, 1 from
+ * softCopy.to on, evenly eased between. apart: how far apart the nine reads lie, as a length across a line of
+ * length one: softCopy.apart squares of the copy halved softCopy.finer times less, in the middle of a face.
+ */
+export function softCopyRead(far: number, radius: number, cot: number, lines: number, faces: number, copy: number): { px: number; share: number; apart: number } {
+  const pixel = 2 / (cot * lines);
+  const face = (((2 * Math.max(far - radius, 0)) / radius + 1) * pixel) / 2;
+  const px = Math.pow(2, copy) / (faces * face);
+  const t = Math.min(1, Math.max(0, (px - softCopy.from) / (softCopy.to - softCopy.from)));
+  return { px, share: t * t * (3 - 2 * t), apart: (softCopy.apart * 2 * Math.pow(2, Math.max(copy - softCopy.finer, 0))) / faces };
 }
 
 /** The width of a face of the own picture: what was asked for a frame drawn whole, the settings' own for every other. */
@@ -846,10 +863,11 @@ void main() {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, softc: boolean = false): string => /* glsl */ `
 uniform samplerCube tRoom;
 uniform float uOwn;
-uniform mat4 uToBox;
+${softc ? `uniform vec2 uSoftFine; // the word softcopy: the share of the soft copy read finely this frame, and how far apart its reads lie
+` : ''}uniform mat4 uToBox;
 uniform mat3 uFromBox;
 uniform vec3 uBoxMin;
 uniform vec3 uBoxMax;
@@ -1107,7 +1125,20 @@ vec3 room(vec3 from, vec3 way, float blur) {
   }
   return mix(seen, uCrown.rgb${gleam ? ' + firGlow' : ''}, 1.0 - exp(-uCrown.a * inside));
 }
-
+${softc ? `
+// The word softcopy: the own picture read softly without its squares. Nine reads of a finer copy, 1-2-1 by 1-2-1,
+// \`apart\` aside of each other across the line.
+vec3 softRoom(vec3 way, float lod, float apart) {
+  vec3 side = normalize(cross(way, abs(way.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+  vec3 up = cross(way, side);
+  vec3 a = apart * side;
+  vec3 b = apart * up;
+  vec3 sum = 4.0 * textureLod(tRoom, way, lod).rgb;
+  sum += 2.0 * (textureLod(tRoom, way + a, lod).rgb + textureLod(tRoom, way - a, lod).rgb + textureLod(tRoom, way + b, lod).rgb + textureLod(tRoom, way - b, lod).rgb);
+  sum += textureLod(tRoom, way + a + b, lod).rgb + textureLod(tRoom, way + a - b, lod).rgb + textureLod(tRoom, way - a + b, lod).rgb + textureLod(tRoom, way - a - b, lod).rgb;
+  return sum / 16.0;
+}
+` : ''}
 // The pressing of one tab of the crown: how high the sheet stands, 0 the field and 1 a boss's top. at: across the
 // tab from -1 to 1 (slit to slit) and up it from 0 (its tip) to 1 (where the slits end). A leaf, a smaller one on
 // either side of it and a bud under it.
@@ -1516,7 +1547,9 @@ void main() {
     // The soft copy is kept by itself: silver with its lacquer worn off reads the room from it alone.
     vec3 dim = old ? room(vWorld, way, max(uOldMilk.y, finer)) : seen;` : `vec3 seen = room(vWorld, way, 0.0);
     // The soft copy is kept by itself: silver with its lacquer worn off reads the room from it alone.
-    vec3 dim = old ? room(vWorld, way, uOldMilk.y) : seen;`}
+    vec3 dim = old ? room(vWorld, way, uOldMilk.y) : seen;`}${softc ? `
+    // The word softcopy: where the copy's squares would stand wide in this frame, the soft share without them.
+    if (old && uOwn > 0.5 && uSoftFine.x > 0.0) dim = mix(dim, softRoom(normalize(way), max(uOldMilk.y - ${glsl(softCopy.finer)}, 0.0), uSoftFine.y), uSoftFine.x);` : ''}
     if (old) seen = mix(seen, dim, uOldMilk.x);
     seen += bulbs(way);${ornamentSettings.mirror.pale.on ? `
     // The mirror shows a bright light paler (mirror.pale): a share of what it reads is drawn to its own greatest
@@ -2110,6 +2143,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     tRoom: { value: (own ? kept.own : kept.shared).front.texture },
     uOwn: { value: own ? 1 : 0 },
     uLods: { value: halvings((own ? kept.own : kept.shared).size) },
+    ...(softCopyOn() ? { uSoftFine: { value: new THREE.Vector2(0, 0) } } : {}),
     // Where the picture this batch reads was taken, in the room's box (the shared one alone reads it).
     uTakenAt: { value: new THREE.Vector3() },
   });
@@ -2117,7 +2151,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), softCopyOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
@@ -2538,6 +2572,14 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       b.material.uniforms.tRoom!.value = pic.front.texture;
       // The front's own width: the shared one is read on at the width it was taken at while a new one is taken.
       b.material.uniforms.uLods!.value = halvings(pic.front.width);
+      const fine = b.material.uniforms.uSoftFine;
+      if (fine) {
+        // The word softcopy: only a frame drawn whole, and only the ball that reads a picture of its own.
+        const of = b.own && whole && widest >= 0 ? balls[widest]! : null;
+        const far = of ? Math.hypot(of.centre[0] - eye.x, of.centre[1] - eye.y, of.centre[2] - eye.z) : 0;
+        const read = of ? softCopyRead(far, of.radius, camera.projectionMatrix.elements[5]!, height, pic.front.width, S.mercury.milk.copy) : { share: 0, apart: 0 };
+        (fine.value as THREE.Vector2).set(read.share, read.apart);
+      }
       (b.material.uniforms.uTakenAt!.value as THREE.Vector3).copy(pic.frontAt);
       renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
       stats.draws += 1;

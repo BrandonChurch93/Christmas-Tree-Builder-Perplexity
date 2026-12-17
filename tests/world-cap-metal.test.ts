@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lookAsked } from '../src/core/lookSettings';
 import { ballFragment, capMetalUniforms, capPressing } from '../src/world/ornaments/balls';
 import { ballShape } from '../src/world/ornaments/ballShape';
-import { capMetal, capMetalFromAddress, capMetalOn, ornamentSettings, setCapMetalLook, setNearPitsLook } from '../src/world/ornaments/ornamentSettings';
+import { capMetal, capMetalFromAddress, capMetalOn, ornamentSettings, setCapMetalLook, setNearPitsLook, setSoftCopyLook } from '../src/world/ornaments/ornamentSettings';
 
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head 123672da, before a line of the cap as metal was written. */
@@ -18,8 +18,9 @@ const HEAD = ['d2e116f95e396561', 66929] as const;
 const STANDING = ['1279415700583562', 68233] as const;
 
 // The near pits are on without being named too (the word nearpits): these sums stand before them.
-beforeEach(() => setNearPitsLook(false));
-afterEach(() => { setCapMetalLook(null); setNearPitsLook(null); });
+// So is the fine soft copy (the word softcopy).
+beforeEach(() => { setNearPitsLook(false); setSoftCopyLook(false); });
+afterEach(() => { setCapMetalLook(null); setNearPitsLook(null); setSoftCopyLook(null); });
 
 describe('the cap as metal stands behind the word capmetal', () => {
   it('is on without being named, on under the word all, off by -capmetal, and a hand sets it and hands it back', () => {
