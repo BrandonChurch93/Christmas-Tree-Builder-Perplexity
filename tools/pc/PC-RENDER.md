@@ -75,6 +75,9 @@ cd Christmas-Tree-Builder-Perplexity
 git checkout COMMIT
 ```
 
+If the folder is already there from an earlier trial, do not clone again: `git fetch origin`, `git checkout COMMIT`,
+and `git status` must name no changed tracked file. A trial at an earlier commit does not count: run `ready` again.
+
 Everything below is run in that folder. `npm ci` and the browser's install are done by the tool's step `build`.
 
 The look gate's frames drawn remotely come with the clone: 18 pictures, 960 by 540, 14 MB in all, in
@@ -100,7 +103,8 @@ prints it again.
    that no tracked file is changed, the recorder's sum, ffmpeg, and the free disk against the table above.
 2. `build`: `npm ci`, the browser, the review build, then the built site's files against `tools/pc/dist-sums.json`,
    the list of the build drawn remotely. A file that differs: STOP. Draw nothing with another build.
-   `npm ci` runs again whenever `package-lock.json` is not the one `node_modules` was made from (its sum is kept in `node_modules`).
+   `npm ci` runs again whenever `package-lock.json` is not the one `node_modules` was made from (its sum is kept in
+   `node_modules`).
 3. `check`: 14 trial frames of the film at SIZE, final tier. It tries the browser's added words `--use-angle=d3d11`,
    `--use-angle=gl`, then none, and keeps the first set under which the card draws. The recorder refuses every
    software drawer by itself. It prints what draws (read that line: it must name the graphics card), seconds a frame
@@ -161,8 +165,11 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 ```
 
 - Without that last word the tool draws nothing.
-- The build, the check and the look gate must have passed at the very commit that is checked out: a pass at another commit does not count, the tool STOPS and says to run `ready` again.
-- When it starts it writes the commit's full hash to `ctb-film\SIZE\frames-head.txt`; if frames lie in `ctb-film\SIZE\frames` from another commit, or with no such record, it STOPS and names both: frames of two commits are never mixed, and nothing is deleted by the tool or by you. Report.
+- The build, the check and the look gate must have passed at the very commit that is checked out: a pass at another
+  commit does not count, the tool STOPS and says to run `ready` again.
+- When it starts it writes the commit's full hash to `ctb-film\SIZE\frames-head.txt`; if frames lie in
+  `ctb-film\SIZE\frames` from another commit, or with no such record, it STOPS and names both: frames of two commits
+  are never mixed, and nothing is deleted by the tool or by you. Report.
 - It draws the even frames first, in 13 spans, and joins them at once into the film at 30 a second. At RATE 60 it
   then draws the odd frames and joins the two films at 60. At RATE 30 it ends with the first.
 - It can be stopped (Ctrl+C) and started again with the same command at any time. A frame that is saved is never
@@ -171,7 +178,8 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 - It reads the PC's sleep on mains (`powercfg`), keeps the old value in `ctb-film\sleep-before.txt`, sets sleep to
   never, and puts the old value back after the join. If you stop for good before the end, put it back yourself:
   `node tools/pc/film.mjs asleep`. Leave the screen on or off as it is; do not lock the card to another program.
-- `node tools/pc/film.mjs status --size SIZE` says how many frames are saved, and the commit recorded for them beside the commit checked out.
+- `node tools/pc/film.mjs status --size SIZE` says how many frames are saved, and the commit recorded for them beside
+  the commit checked out.
 
 The hours are the check's estimate; say it to Brandon before you start if it is over 12.
 
