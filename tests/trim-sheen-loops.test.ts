@@ -13,6 +13,7 @@ const text = readFileSync(new URL('../src/world/trim/giftRibbon.ts', import.meta
 const made = (): Record<string, THREE.IUniform> => ribbonMaterial(trimLight({ lowest: 0.32 }), '#b3121c').uniforms;
 const G = trimSettings.gifts;
 const two = (u: THREE.IUniform | undefined): [number, number] => [(u!.value as THREE.Vector2).x, (u!.value as THREE.Vector2).y];
+const knee = (u: THREE.IUniform | undefined): number => (u!.value as THREE.Vector3).z;
 
 afterEach(() => {
   setSheenLoops(null);
@@ -33,6 +34,7 @@ describe('the loops take the light: the word', () => {
     setSheenLoops(true);
     expect(sheenBroad()).toBe(false);
     expect(two(made().uSheenBow)).toEqual([G.sheenLoops.lift, G.sheenLoops.share]);
+    expect(knee(made().uSheenBow)).toBe(G.sheenLoops.lit);
     expect(two(made().uSheenBroad)).toEqual([G.sheenBroad.share, G.sheenBroad.wide]);
     setSheenLoops(false);
     expect(two(made().uSheenBow)).toEqual([0, 0]);
@@ -49,6 +51,9 @@ describe('the loops take the light: the word', () => {
     expect(G.sheenLoops.lift).toBeLessThanOrEqual(G.ribbon.body / G.bow.satin.body);
     expect(G.sheenLoops.share).toBeGreaterThan(0);
     expect(G.sheenLoops.share).toBeLessThan(1);
+    // The lift is whole from a lit colour under the hold's first number: over it the hold alone rules.
+    expect(G.sheenLoops.lit).toBeGreaterThan(0);
+    expect(G.sheenLoops.lit).toBeLessThan(G.ribbonWoven.hold[0]);
   });
 });
 
@@ -67,13 +72,20 @@ describe('the loops take the light: the text', () => {
   it('holds a lifted colour by the band rule: whole under the first number, never over the second', () => {
     const [from, to] = G.ribbonWoven.hold;
     const held = (top: number): number => (top < from ? top : from + (to - from) * (1 - Math.exp(-(top - from) / (to - from))));
-    const lift = G.sheenLoops.lift;
-    expect(held(lift * 0.05)).toBe(lift * 0.05);
-    for (const top of [0.1, 0.2, 0.5, 1]) {
-      expect(held(lift * top)).toBeLessThan(to);
-      expect(held(lift * top)).toBeGreaterThan(held(top));
+    const { lift, lit } = G.sheenLoops;
+    // The shader's own line, in numbers: the lift is whole from lit on and falls off evenly to none in the dark.
+    expect(text.includes('      float lifted = top * (1.0 + (uSheenBow.x - 1.0) * min(top / uSheenBow.z, 1.0));')).toBe(true);
+    const lifted = (top: number): number => top * (1 + (lift - 1) * Math.min(top / lit, 1));
+    expect(lifted(0)).toBe(0);
+    expect(lifted(lit)).toBeCloseTo(lift * lit, 12);
+    expect(lifted(lit / 2)).toBeCloseTo((lit / 2) * (1 + (lift - 1) / 2), 12);
+    expect(held(lifted(0.02))).toBe(lifted(0.02));
+    for (const top of [0.01, 0.04, 0.1, 0.2, 0.5, 1]) {
+      expect(held(lifted(top))).toBeLessThan(to);
+      expect(held(lifted(top))).toBeGreaterThan(held(top));
+      expect(lifted(top * 1.1)).toBeGreaterThan(lifted(top));
     }
     // Far over the hold the rule stands at its second number, to the last place of a number, and no higher.
-    expect(held(lift * 4)).toBeLessThanOrEqual(to);
+    expect(held(lifted(4))).toBeLessThanOrEqual(to);
   });
 });

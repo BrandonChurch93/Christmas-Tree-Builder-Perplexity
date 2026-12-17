@@ -642,10 +642,11 @@ export const trimSettings = {
      * band's 0.6), so with the sheen on a bow stood darker than the band it is tied from. lift: a bow's lit colour
      * is taken this many times over BEFORE the hold, which then keeps it from a hot red as it keeps the band;
      * share: by this much more the held colour stands along the middle of a loop's or a tail's width, as on the
-     * band. The hollows keep their dark: a face in shade has little to lift.
+     * band; lit: the lit colour (its greatest part, before the hold) from which the lift is whole; under it the
+     * lift falls off evenly to none in the dark, so the hollows keep their dark.
      * The first numbers, by reckoning; not yet judged by the lead's eye.
      */
-    sheenLoops: { lift: 2.5, share: 0.55 },
+    sheenLoops: { lift: 2.5, share: 0.55, lit: 0.08 },
     ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
