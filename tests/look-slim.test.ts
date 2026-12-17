@@ -96,7 +96,9 @@ describe('the look word slim', () => {
   it('is a trial that is off by itself, not kept, on under the word all as its twenty-first, and off again by -slim', () => {
     expect(LOOK_TRIALS).toContain('slim');
     expect(LOOK_KEPT).not.toContain('slim');
-    expect(LOOK_WITH_ALL).toHaveLength(37);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
+    expect(LOOK_WITH_ALL).toHaveLength(41);
     expect(LOOK_WITH_ALL[20]).toBe('slim');
     expect(lookOn('slim')).toBe(false);
     expect(lookAsked(['all'])).toContain('slim');

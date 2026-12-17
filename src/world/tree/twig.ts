@@ -5,7 +5,7 @@
 // The twig lies in its own space, in metres: y runs along the main shoot, z is up, x is to the side.
 // Pure numbers, no drawing: the same level, variant and seed always give the same arrays.
 import * as exact from '../../core/exact';
-import { lookOn, lookSettings } from '../../core/lookSettings';
+import { lookOn, lookSettings, type TwigLevelRule } from '../../core/lookSettings';
 import { stream, type Rng } from '../../core/random';
 
 export interface TwigModel {
@@ -220,10 +220,11 @@ const rings = (): readonly (readonly [number, number])[] => {
 
 type NeedleFrame = (u: number) => { c: V3; a: V3; w: V3; n: V3 };
 
-function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: NeedleFrame, half: number, seed: number) => void, body?: ThinBody): number {
+function needles(m: Mesh, s: Shoot, level: number, rng: Rng, trace?: (frame: NeedleFrame, half: number, seed: number) => void, body?: ThinBody, own?: TwigLevelRule): number {
   const F = lookSettings.fraser;
   // A traced shoot carries its needles at their true number and width: it is the picture a far shoot is drawn from.
-  const rule = trace ? F.levels[0]! : body ? body : level === 3 ? F.thin : F.levels[level]!;
+  // `own`: a level's rule given by the caller in place of the settings' (the look word restneedle, the fir's lighter make).
+  const rule = trace ? F.levels[0]! : body ? body : own ? own : level === 3 ? F.thin : F.levels[level]!;
   // The look word `shoot`, a trial: each level may carry more needles a length.
   const M = F.shootMake;
   const dense = lookOn('shoot') ? (trace || level === 0 ? M.dense[0] : level === 1 ? M.dense[1] : M.dense[2]) : 1;
@@ -432,8 +433,9 @@ function shoots(rng: Rng, plain: boolean): Shoot[] {
  * One twig model at a level of detail (0 full, 1 lighter, 2 a far card, 3 thin needles of one triangle each). `variant` picks one of the handful of twigs.
  * `body` (a thin twig alone): the study's needles more are made after the whole twig, from streams of their own, so
  * the twig before them is the twig as it rides, corner for corner (TwigModel.bodyFrom).
+ * `own`: the needles' number and breadth for this level in place of the settings' (the look word restneedle).
  */
-export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, body?: ThinBody): TwigModel {
+export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, body?: ThinBody, own?: TwigLevelRule): TwigModel {
   const F = lookSettings.fraser;
   const m = new Mesh();
   // The shoots come from their own stream, so the three levels of one variant are the same twig.
@@ -445,7 +447,7 @@ export function makeTwig(level: 0 | 1 | 2 | 3, variant: number, seed: number, bo
     if (level < 2) stem(m, s, level === 0 ? 8 : 4, level === 0 ? 5 : 2);
     if (level === 3) stem(m, s, 3, 1);
     if (level === 2) made += card(m, s, (variant * 7 + k * 3) / 23);
-    else made += needles(m, s, level, stream(seed, `fraser twig ${variant} needles ${k}`));
+    else made += needles(m, s, level, stream(seed, `fraser twig ${variant} needles ${k}`), undefined, undefined, own);
     if (level < 2) {
       const tip = shootPoint(s, 1);
       // A bud at the tip of each shoot, about two needles across. Only a twig at a limb's tip shows its buds.

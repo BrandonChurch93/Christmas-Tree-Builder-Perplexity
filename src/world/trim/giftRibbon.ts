@@ -122,6 +122,13 @@ export function ribbonShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 
   return { positions, normals, threads, band, index: index_, triangles: index_.length / 3 };
 }
 
+/**
+ * The mark of a bow, in metres: a corner of a bow carries its height over the foot and this much more in the
+ * fourth number of `band`, and by it the satin knows a bow from a band (no gift stands half so high). The foot's
+ * shade, read from the same number, is nothing at a bow's height either way.
+ */
+export const BOW_MARK = 10;
+
 const VERTEX = /* glsl */ `
 in vec3 thread;
 in vec4 band;
@@ -153,6 +160,9 @@ uniform vec4 uSatin; // how narrow the sheen and how strong, how much of it is w
 uniform vec4 uSatinLie; // how narrow the sheen across the threads; how far the face turns aside in a streak, a streak's width and its length
 uniform vec4 uRibbonLow; // how much darker the foot of a band and how far up; the share of a plain light the satin gives back dull; the share of its far side's light that comes through
 uniform float uSatinWide; // the share of the room's and the bulbs' one-sided light the satin gives back as sheen
+uniform float uSatinCamber; // how far the band's face turns aside from its middle to its woven edge
+uniform float uBowGlint; // on a bow: the share of the lamps' glint it keeps
+uniform vec4 uBow; // on a bow: the share of a plain light it gives back dull, the share of its far side's light that comes through, the share of the wide lights' sheen it keeps; and the height by which a bow is known
 out vec4 colour;
 void main() {
   vec3 n = normalize(vNormal);
@@ -161,16 +171,24 @@ void main() {
   vec3 thread = normalize(vThread);
   vec3 view = normalize(cameraPosition - vWorld);
   // Satin does not lie dead flat: it lies in soft streaks along its threads, its face turned a little aside in
-  // each, so its sheen stands in bands along the ribbon (S1e, B1). Each ribbon has its own, by its width.
-  float streak = noise2(vec2(vBand.x / uSatinLie.z + vBand.z * 9173.0, vBand.y / uSatinLie.w)) - 0.5;
-  n = normalize(n + (2.0 * uSatinLie.y * streak) * normalize(cross(n, thread)));
+  // each, so its sheen stands in bands along the ribbon (S1e, B1). The streaks are told by the place across and
+  // along the band alone: told by its width too, they broke into dots where a bow's loop widens from its knot.
+  float streak = noise2(vec2(vBand.x / uSatinLie.z, vBand.y / uSatinLie.w)) - 0.5;
+  // Nor does a drawn band lie flat across: it stands a little round from edge to edge, so its light and its sheen
+  // change across it and a soft light runs along its length (decision (838), point 4).
+  vec3 aside = normalize(cross(n, thread));
+  n = normalize(n + (2.0 * uSatinLie.y * streak + uSatinCamber * clamp(vBand.x / vBand.z, -1.0, 1.0)) * aside);
   // The woven edges: the outer tenth of the band each side, a little darker.
   float rim = smoothstep(0.8, 0.95, abs(vBand.x) / vBand.z);
   vec3 satin = uRibbon * (1.0 - uSatin.w * rim) * (1.0 - uRibbonLow.x * exp(-vBand.w / uRibbonLow.y));
   // Satin is thin: a face turned from the light still takes a share of what falls on its other side.
   float shade = giftShadeOn(vWorld, n);
-  vec3 light = max(trimRoom(vWorld, n) + trimBulbs(vWorld, n), uRibbonLow.w * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n))) * shade;
-  vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x, uSatinLie.x) * (uSatin.y * shade);
+  // A bow is known by its height: its corners carry the mark over their own (./giftBow.ts). Its loops stand free
+  // and open to the bulbs, so its satin has numbers of its own, or it reads as a hot red (decision (886)).
+  float bow = step(0.5 * uBow.w, vBand.w);
+  float body = mix(uRibbonLow.z, uBow.x, bow);
+  vec3 light = max(trimRoom(vWorld, n) + trimBulbs(vWorld, n), mix(uRibbonLow.w, uBow.y, bow) * (trimRoom(vWorld, -n) + trimBulbs(vWorld, -n))) * shade;
+  vec3 sheen = trimSheen(vWorld, n, thread, view, uSatin.x, uSatinLie.x) * (uSatin.y * mix(1.0, uBowGlint, bow) * shade);
   // The room and the tree's bulbs are wide lights with no one place to shine from. A thread throws the eye's line
   // back in a ring about itself; of that ring the way nearest the face's own is read, and the satin gives back
   // what comes from that way over what comes from the way against it: the light's one-sided share, none of its
@@ -178,8 +196,8 @@ void main() {
   float lean = dot(view, thread);
   vec3 toward = normalize(n - thread * dot(n, thread)) * sqrt(max(1.0 - lean * lean, 0.0)) - thread * lean;
   // A wide light's sheen is no white glint: it comes back in the thread's own dye.
-  vec3 wide = max(trimRoom(vWorld, toward) + trimBulbs(vWorld, toward) - trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward), vec3(0.0)) * (uSatinWide * shade);
-  colour = vec4(satin * (light * uRibbonLow.z + wide) + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
+  vec3 wide = max(trimRoom(vWorld, toward) + trimBulbs(vWorld, toward) - trimRoom(vWorld, -toward) - trimBulbs(vWorld, -toward), vec3(0.0)) * (uSatinWide * mix(1.0, uBow.z, bow) * shade);
+  colour = vec4(satin * (light * body + wide) + mix(satin, vec3(1.0), uSatin.z) * sheen, 1.0);
 }`;
 
 /**
@@ -208,6 +226,9 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uSatin: { value: new THREE.Vector4(G.ribbon.tight, G.ribbon.sheen, G.ribbon.pale, G.ribbon.edge) },
     uSatinLie: { value: new THREE.Vector4(G.ribbon.across, G.ribbon.streak, G.ribbon.streakWide, G.ribbon.streakLong) },
     uSatinWide: { value: G.ribbon.wide },
+    uSatinCamber: { value: G.ribbon.camber },
+    uBowGlint: { value: G.bow.satin.glint },
+    uBow: { value: new THREE.Vector4(G.bow.satin.body, G.bow.satin.through, G.bow.satin.wide, BOW_MARK) },
     uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
   };
 };

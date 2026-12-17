@@ -20,7 +20,9 @@ describe('the look word lit, the tree\'s light', () => {
   it('is a trial, off by itself, and the twenty-sixth under the word all (decision (675))', () => {
     expect(LOOK_TRIALS).toContain('lit');
     expect(LOOK_KEPT).not.toContain('lit');
-    expect(LOOK_WITH_ALL).toHaveLength(37);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
+    expect(LOOK_WITH_ALL).toHaveLength(41);
     expect(LOOK_WITH_ALL[25]).toBe('lit');
     expect(lookOn('lit')).toBe(false);
     expect(lookAsked(['all'])).toContain('lit');

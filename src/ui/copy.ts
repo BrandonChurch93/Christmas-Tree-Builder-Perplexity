@@ -30,6 +30,12 @@ export const copy = {
       { from: 92, text: 'Finding the star' },
     ],
     ready: 'Ready',
+    /**
+     * The last stage, where the door waits for the fir's finest needles (decisions (892) point 3, (894) point 7):
+     * it stands under the number in place of the stage line. One thanks on the screen at a time: the thanks stands
+     * under it already, so this line ends at its first sentence.
+     */
+    finest: 'One last pass, so the tree holds up when you lean in.',
     /** Said in the notice once the page has opened, where the room's light could not be loaded. */
     lightFailed: "The room's light did not load. Reload the page to try again.",
     percentSign: '%',

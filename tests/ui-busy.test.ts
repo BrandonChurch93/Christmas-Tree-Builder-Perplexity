@@ -125,7 +125,10 @@ describe('the loading state of a card', () => {
     // No other loop stands in the interface's sheet, but one: the lit bulbs of the preloader breathe (decision
     // (812), 3 (a)), and the first bulb from the first paint (decision (818), 3), each stopped by name under
     // reduced motion as this one is.
-    expect((css.match(/infinite/g) ?? []).length).toBe(4);
+    // And the whole unlit string breathes as one on opacity alone (decision (833), 3), stopped by name likewise.
+    expect((css.match(/infinite/g) ?? []).length).toBe(5);
+    expect(css.includes('.bulb:not(.on):not(:first-of-type) i{animation:strand-breathe 5.4s ease-in-out infinite}')).toBe(true);
+    expect(css.includes('@media (prefers-reduced-motion:reduce){.bulb:not(.on):not(:first-of-type) i{animation:none !important}}')).toBe(true);
     expect(css.includes('.bulb:first-of-type i{animation:bulb-breathe 3.6s ease-in-out infinite}')).toBe(true);
     expect(css.includes('@media (prefers-reduced-motion:reduce){.bulb:first-of-type i{animation:none !important}}')).toBe(true);
     expect(css.includes('.bulb.on i{animation:bulb-breathe 3.6s ease-in-out infinite}')).toBe(true);

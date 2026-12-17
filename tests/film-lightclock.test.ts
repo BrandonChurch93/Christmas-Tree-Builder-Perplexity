@@ -8,7 +8,7 @@ import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
 import { LIGHT_SHOW_SHOTS, type ShotsFile } from '../src/film/cut';
-import { CHASE_CLIMB_CLOCK, FADE_SWELL_CLOCK, SHOW, filmLookAt } from '../src/film/looks';
+import { CHASE_CLIMB_CLOCK, FADE_SWELL_CLOCK, SHOW, filmLookAt, showCue } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
 import { createBlockout } from '../src/scenes/blockout';
 import { createFilmDriver } from '../src/scenes/filmDriver';
@@ -40,7 +40,11 @@ describe('the lights\' clock in the film', () => {
     let plain = 0;
     const moved = new Set<string>();
     // The light show and S04, the release's four states, run each motion from its own cue (SHOW): there Twinkle
-    // runs at SHOW.twinkle times the film's seconds.
+    // runs at SHOW.twinkle times the film's seconds, at the pace its cue says (half where the cue says half as fast).
+    const paceAt = (code: string, f: number): number => {
+      const cue = [...tl.shots.find((x) => x.code === code)!.cues].reverse().find((c) => c.frame <= f);
+      return cue ? showCue(cue.do, config.catalogue).pace : 1;
+    };
     const show = [...LIGHT_SHOW_SHOTS, 'S04'];
     for (let f = 0; f < tl.frames; f += 1) {
       const l = lookAt(f);
@@ -48,7 +52,7 @@ describe('the lights\' clock in the film', () => {
       expect(Number.isFinite(l.lightClock), `frame ${f}`).toBe(true);
       if (l.motion === 'fade' || l.motion === 'chase') moved.add(code);
       else if (l.motion === 'twinkle' && show.includes(code)) {
-        expect(l.lightClock, `frame ${f}`).toBe(SHOW.twinkle * (f / fps));
+        expect(l.lightClock, `frame ${f}`).toBe(SHOW.twinkle * paceAt(code, f) * (f / fps));
         moved.add(code);
       } else {
         // No digit is lost: the very number the scene's clock had before the film kept a clock for the lights.

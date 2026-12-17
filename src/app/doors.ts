@@ -13,8 +13,10 @@
 // CLOSED ON EVERY PAGE BUT THE CAPTURE PAGE: look, smooth and roomPrograms. They say which parts are real, whether a
 // frame is smoothed and which programs the room draws by: a visitor's page takes the release's own of each. A page
 // that says mode=capture keeps all three as written, for the film's recorder and the checks.
-// THEY STAY: mode=capture, scene=test, level, start, format, still, budget, the tree's code after the #, and list,
-// which a release build does not read (src/app/release.ts).
+// THEY STAY: mode=capture, scene=test, level, start, format, still, finest (decision (857), point 5 (a): finest=off
+// holds the fir's finest make off at rest for a visit; its saying on is read by a review build alone,
+// src/app/rest.ts), budget, the tree's code after the #, and list, which a release build does not read
+// (src/app/release.ts).
 
 import { REVIEW_BUILD } from './review';
 

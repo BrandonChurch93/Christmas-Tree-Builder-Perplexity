@@ -9,7 +9,7 @@ import { createTestScene } from './scenes/testScene';
 import { createBlockout } from './scenes/blockout';
 import type { AppScene } from './scenes/scene';
 import { firstView, visitorsFirstView } from './scenes/themes';
-import { canvasFor, createLevelMeter } from './scenes/levels';
+import { canvasFor, createLevelMeter, type Rung } from './scenes/levels';
 import { busyFromAddress } from './ui/busy';
 import { frameFormat } from './ui/photo';
 import { installApi } from './capture/api';
@@ -25,7 +25,7 @@ import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
-import { pageSteady, stillSamples } from './app/rest';
+import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, createDoor, doorFromAddress, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
@@ -212,12 +212,19 @@ function start(): void {
   let sharp = mode === 'live' && sharpFromAddress(location.search);
   /** The meter's newest step, for the review line; the meter is made further down. */
   let stepOf: () => { fps: number } | null = () => null;
+  /** Whether the page began at the sharp start's ratio: a rest may take that ratio again (decision (850), point 5). */
+  const sharpStart = sharp;
+  /**
+   * What the scene and the canvas stand at: the rung the page moves on (`level`, `sharp`), or at rest a finer make
+   * (decision (850): src/app/rest.ts has the rule).
+   */
+  let drawnAt: Rung = { level, sharp };
   /** The real pixels to a CSS pixel the canvas was last fitted at. */
   let drawnRatio = 1;
   /** Tells the review line what the page draws at (src/ui/units.ts); set where the line is mounted. */
   let tellDrawn: (() => void) | null = null;
   const fit = () => {
-    const size = canvasFor(config.levels, level, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight, sharp);
+    const size = canvasFor(config.levels, drawnAt.level, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight, drawnAt.sharp);
     drawnRatio = size.ratio;
     renderer.setSize(size.width, size.height);
     canvas.style.width = `${window.innerWidth}px`;
@@ -227,6 +234,17 @@ function start(): void {
     tellDrawn?.();
   };
   fit();
+  /** From this frame on the scene and the canvas stand at `to`: the scene is told a new level, the canvas a new size, each only where it differs. */
+  const drawAs = (to: Rung): void => {
+    if (to.level !== drawnAt.level) api.setLevel(to.level);
+    drawnAt = { level: to.level, sharp: to.sharp };
+    const size = canvasFor(config.levels, to.level, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight, to.sharp);
+    if (size.width !== canvas.width || size.height !== canvas.height) fit();
+    else {
+      drawnRatio = size.ratio;
+      tellDrawn?.();
+    }
+  };
   window.addEventListener('resize', fit);
   // The canvas follows the screen (row 157, (h)): a window dragged to a screen of another pixel ratio gets no resize.
   if (typeof window.matchMedia === 'function') followScreen(window, fit);
@@ -271,6 +289,8 @@ function start(): void {
   }
   const page = (): PageCalls => (window as unknown as { __CTB?: PageCalls }).__CTB ?? {};
   let ui: Ui | null = null;
+  // True where the door of the preloader stands and waits: there the door tells the fir, not the line below it.
+  let doorAsks = false;
   let fps = 0;
   let clock = 0;
   if (withUi && store && easer && scene.view) {
@@ -325,7 +345,7 @@ function start(): void {
     // A review line, in a review build alone, as the controls are.
     if (REVIEW_BUILD) {
       const say = mountDrawnAt(ui.root);
-      tellDrawn = () => say({ level, width: canvas.width, height: canvas.height, ratio: drawnRatio, stepped: stepOf()?.fps ?? null });
+      tellDrawn = () => say({ level: drawnAt.level, width: canvas.width, height: canvas.height, ratio: drawnRatio, stepped: stepOf()?.fps ?? null });
       tellDrawn();
     }
     // Row 71: the scene tells of each load by this call (src/scenes/scene.ts, `SceneLoad`), and its card shows it
@@ -354,10 +374,30 @@ function start(): void {
     if (!holds) void lit.then((ok) => ui?.reach('light', ok));
     // The preloader goes once the letters are in, the room's light has come or failed, and the tree has been drawn.
     // Only a light that came gives 100 and Ready; after a failed one the page opens from the mark it stands on.
+    // The door (decisions (880) point 2, (892) point 3, (894) point 7; src/app/rest.ts): where the rule is on and
+    // the fir has answered that it is at work on its finest needles, the last stage waits for its ready word under
+    // a line of its own, up to the ceiling; the number does not reach 100 before. A fir that never answered, a
+    // failed light, and the word door=open (the tools' pages) open it at once. THE ORDER (decision (917)): the
+    // fir compiles inside the one frame after it is told, and nothing paints meanwhile; so the line is painted
+    // first and the door tells the fir itself, two animation frames after (createDoor).
+    const doorWord = doorFromAddress(location.search);
+    const doorWaits = doorWord !== 'open' && (DOOR_WAITS_FINEST || (REVIEW_BUILD && doorWord === 'wait'));
+    let door: ReturnType<typeof createDoor> | null = null;
     const opened = (ok: boolean): void => {
       if (frames < 2) {
         requestAnimationFrame(() => opened(ok));
         return;
+      }
+      if (doorWaits) {
+        door ??= createDoor(true, finestWants);
+        const told = scene.scene.userData;
+        const at = door.frame(ok ? told.finestReady : undefined, performance.now());
+        if (at.ask) told.finestWanted = true;
+        ui?.waiting(at.line);
+        if (!at.open) {
+          requestAnimationFrame(() => opened(ok));
+          return;
+        }
       }
       if (ok) ui?.reach('frames');
       ui?.open(ok && !calm?.matches ? 350 : 0);
@@ -365,7 +405,10 @@ function start(): void {
     if (holds) {
       const share = Math.min(100, Math.max(0, Number(held)));
       void lettered.then(() => ui?.progress(share));
-    } else void Promise.all([lettered, lit]).then(([, ok]) => requestAnimationFrame(() => opened(ok)));
+    } else {
+      doorAsks = doorWaits;
+      void Promise.all([lettered, lit]).then(([, ok]) => requestAnimationFrame(() => opened(ok)));
+    }
     // For review: ?busy=species:noble:40 holds that card as loading at 40 per cent, so the state can be pictured. The
     // scene reports its own loads by the same call and the same names (row 71, above): today a room whose light is
     // still on its way one step after it was asked for; a species and an ornament family have no wait and report none.
@@ -396,24 +439,54 @@ function start(): void {
     // For a check to read (tools/ui-check.mjs --level): what the meter has counted, and where the page stands by it.
     (window as unknown as { __CTB_METER?: () => unknown }).__CTB_METER = () => ({ counted: meter.counted, bar: meter.bar, level: meter.level, sharp: meter.sharp, stepped: meter.stepped, ratio: drawnRatio });
   }
+  // Decision (850). A desk page (a fine pointer) rests in a finer make than it moves in; phones and tablets rest
+  // as before. For a check and a tool to read: what the rest's rule holds; a review build may lift its floor.
+  const desk = mode === 'live' && !coarsePointer();
+  const named = params.get('level') !== null;
+  // The address word finest (decision (857), point 5 (a)): off holds the word finest off for the visit, in any
+  // build; on, in a review build alone, walks the way of a page that names no level also where one is named.
+  const finestWord = finestFromAddress(location.search);
+  const finestAsked = REVIEW_BUILD && (finestWord === 'on' || finestWord === 'wait');
+  const restAs = { named: named && !finestAsked, finest: finestWord !== 'off' };
+  // The first finest frame (decision (880), point 2): where the visit waits for the fir, the fir is told once that
+  // the visit may rest under finest, and the word stays closed until the fir says ready (src/app/rest.ts).
+  const finestWaits = FINEST_WAITS_READY || (REVIEW_BUILD && finestWord === 'wait');
+  const finestWants = desk && finestWaits && restAs.finest && !restAs.named;
+  if (finestWants && !doorAsks) scene.scene.userData.finestWanted = true;
+  if (mode === 'live') (window as unknown as { __CTB_REST?: unknown }).__CTB_REST = { report: () => ({ ...restReport(), moving: { level, sharp }, drawn: drawnAt, ratio: drawnRatio }), ...(REVIEW_BUILD ? { floor: (ms: number | null) => restFloor(ms) } : {}) };
   let lastFrame = -1;
   const loop = (now: number) => {
     if (first < 0) first = now;
     if (meter && lastFrame >= 0) {
-      const next = meter.push(now - lastFrame, pageSteady());
-      if (next !== null && (next !== level || meter.sharp !== sharp)) {
-        const other = next !== level;
+      // The meter counts moving frames only (point 4): a resting frame, however slow, never steps a visitor down.
+      const next = meter.push(now - lastFrame, pageSteady() && pageMoved());
+      if (next !== null) {
         level = next;
         sharp = meter.sharp;
-        if (other) api.setLevel(level);
-        fit();
       }
     }
     lastFrame = now;
     const t = (now - first) / 1000;
     easer?.frame(t, calm?.matches ?? false);
     clock = t;
-    renderer.render(scene, { time: t, shutter: 0, samples: stillSamples(now, level, scene, config.levels, canvas, drawnRatio), frameIndex: frames });
+    // The frame's make: the rung the page moves on, or at rest the finest the rest's rule holds open. The hand's
+    // first move is answered in this very frame by the moving make (point 6 (c)).
+    const dpr = window.devicePixelRatio || 1;
+    const rest = desk
+      ? restFrame(now, scene, config.levels, canvas, {
+          moving: { level, sharp },
+          ratio: canvasFor(config.levels, level, dpr, window.innerWidth, window.innerHeight, sharp).ratio,
+          at: { named: restAs.named, finest: finestOpen(!restAs.finest, finestWaits, scene.scene.userData.finestReady), sharp: sharpStart, devicePixelRatio: dpr },
+          probing: meter !== null && meter.level === null,
+          own: drawnAt.level !== level,
+        })
+      : null;
+    const to: Rung = rest ? rest.make : { level, sharp };
+    if (to.level !== drawnAt.level || to.sharp !== drawnAt.sharp) drawAs(to);
+    const samples = rest ? rest.samples : stillSamples(now, level, scene, config.levels, canvas, drawnRatio);
+    // The mark (point 3): one word a frame, set before the render; the word kept is the capture's own.
+    if (mode === 'live') scene.scene.userData.frameRest = rest ? rest.make.mark : samples > 1 ? 'rest' : 'move';
+    renderer.render(scene, { time: t, shutter: 0, samples, frameIndex: frames });
     frames++;
     budget?.frame(t, scene.ornaments?.frame);
     if (ui) {

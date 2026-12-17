@@ -4,7 +4,7 @@
 //   flock -w 1500 /tmp/ctb-browser.lock node tools/ui-check.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { openCapture as openPage } from './lib/browser.mjs';
-import { keptWords, openWhole, pressSaid, steadyAt, steadyFailed, STEADY_DEG, STEADY_FRAMES } from './ui-review-lib.mjs';
+import { keptWords, numberPastRoom, openWhole, pressSaid, steadyAt, steadyFailed, STEADY_DEG, STEADY_FRAMES } from './ui-review-lib.mjs';
 import { withModules } from './lib/load-ts.mjs';
 
 // The live pages of this tool are asked for the whole catalogue (list=whole, read in a review build alone) and must
@@ -142,6 +142,9 @@ async function levelStep() {
             // The time fed now is the one the meter counts as its next frame, if it counts it.
             const next = counted() + 1;
             now += next >= slowFrom && next <= slowTo ? slow : quick;
+            // Decision (850), point 4: the meter counts moving frames only, and a quiet page rests. So a hand is
+            // kept on the tree: a key the page has no use for, sent to the picture before every frame.
+            document.getElementById('view')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'F20' }));
           }
           const was = counted();
           fn(now);
@@ -208,6 +211,9 @@ async function levelStep() {
 }
 // The reading by real times. The page is opened as a visitor's, nothing is fed and nothing is slowed: the wrapper
 // around requestAnimationFrame only counts the frames and keeps the browser's own times, and hands them on untouched.
+// Since decision (850), point 4, the meter counts moving frames only. So the reading has three parts: the probe on the
+// page untouched; then the page left alone, where the count must stand still; then the page kept moving by the arrow
+// keys' events, sent to the page's own key handler one a frame, where the count must pass its mark as before.
 async function levelReal() {
   const by = 'by real frame times';
   const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
@@ -226,11 +232,22 @@ async function levelReal() {
       const took = [0];
       window.__UICHECK_FRAMES = counted;
       window.__UICHECK_TOOK = () => took;
+      // Decision (850), point 4: the meter counts moving frames only, so a page nobody moves stops counting half a
+      // second after its probe has chosen. Once the tool has seen the count stand still and gives its word
+      // (__UICHECK_MOVE), the view is turned one key's step in every frame, left then right, as a visitor's hand on
+      // the arrow keys: the page stays near its first view and keeps moving. The probe is read on the page untouched.
+      const chosen = () => typeof window.__CTB_METER === 'function' && window.__CTB_METER().level !== null;
+      let turns = 0;
+      window.__UICHECK_TURNS = () => turns;
       window.requestAnimationFrame = (fn) =>
         real((at) => {
           if (at !== last) {
             before = last;
             last = at;
+            if (window.__UICHECK_MOVE === true && chosen()) {
+              document.body.dispatchEvent(new KeyboardEvent('keydown', { key: turns % 2 ? 'ArrowRight' : 'ArrowLeft', bubbles: true, cancelable: true }));
+              turns += 1;
+            }
           }
           const was = counted();
           fn(at);
@@ -243,17 +260,39 @@ async function levelReal() {
       cap.page.evaluate(() => {
         const c = document.querySelector('canvas');
         const info = window.__CTB.info();
-        return { frames: window.__UICHECK_FRAMES(), level: info.level, detail: info.levelAsk?.detail ?? null, width: c.width, height: c.height };
+        const rest = window.__CTB_REST?.report?.() ?? null;
+        return { frames: window.__UICHECK_FRAMES(), level: info.level, detail: info.levelAsk?.detail ?? null, width: c.width, height: c.height, chosen: window.__CTB_METER().level !== null, resting: rest ? rest.resting === true : null };
       });
     const seen = [await read()];
     const until = Date.now() + 150000;
     let end = seen[0];
+    // The page nobody moves (decision (850), point 4): once the probe has chosen, the page is left alone until the
+    // meter's count has stood still for STILL_MS with the page saying it rests, or STILL_WITHIN_MS have passed. Only
+    // then is it kept moving, so that the count can pass its mark.
+    const STILL_MS = 3000;
+    const STILL_WITHIN_MS = 30000;
+    let chosenAt = null;
+    let stood = null;
+    let still = null;
     while (Date.now() < until) {
       await cap.page.waitForTimeout(100);
       end = await read();
       if (end.level !== seen[seen.length - 1].level) seen.push(end);
+      if (end.chosen && !still) {
+        const now = Date.now();
+        if (chosenAt === null) chosenAt = now;
+        if (!stood || stood.frames !== end.frames) stood = { frames: end.frames, at: now };
+        const held = now - stood.at;
+        if ((held >= STILL_MS && end.resting === true) || now - chosenAt >= STILL_WITHIN_MS) {
+          still = { frames: end.frames, held, after: now - chosenAt, resting: end.resting, ok: held >= STILL_MS && end.resting === true };
+          await cap.page.evaluate(() => {
+            window.__UICHECK_MOVE = true;
+          });
+        }
+      }
       if (end.frames > last) break;
     }
+    const turns = await cap.page.evaluate(() => window.__UICHECK_TURNS());
     const took = await cap.page.evaluate(() => window.__UICHECK_TOOK());
     // The rate as the page's rule reads it: by the middle frame time, frames longer than half a second not counted,
     // the first third of the probe left out (src/scenes/levels.ts).
@@ -283,9 +322,16 @@ async function levelReal() {
     );
     const down = seen.every((r, i) => i === 0 || order.indexOf(r.level) > order.indexOf(seen[i - 1].level));
     check(
-      `${by}: after the probe the level only ever moves lighter in the visit`,
+      `${by}: on a page nobody moves the meter's count stands still once the probe has chosen (decision (850), point 4)`,
+      !!still && still.ok,
+      still
+        ? `the count stood at frame ${still.frames} for ${(still.held / 1000).toFixed(1)} s and the page said ${still.resting === true ? 'it rested' : still.resting === false ? 'it did not rest' : 'nothing of its rest'}, ${(still.after / 1000).toFixed(1)} s after the probe chose; the bar: ${STILL_MS / 1000} s with no frame counted and the page at rest, within ${STILL_WITHIN_MS / 1000} s of the choice`
+        : 'the probe had not chosen when the reading ended',
+    );
+    check(
+      `${by}: after the probe the level only ever moves lighter in the visit, the page kept moving by the arrow keys`,
       down && end.frames > last,
-      `${seen.map((r) => `${r.level} at frame ${r.frames}`).join(', ')}; ${end.level} at the end, frame ${end.frames}; frame rate after the probe ${(rateOf(n + 2, end.frames) ?? 0).toFixed(1)} a second`,
+      `${seen.map((r) => `${r.level} at frame ${r.frames}`).join(', ')}; ${end.level} at the end, frame ${end.frames}, the mark ${last}; frame rate after the probe ${(rateOf(n + 2, end.frames) ?? 0).toFixed(1)} a second; the meter counts moving frames only, so from frame ${still ? still.frames : 'none'} on the tool sent the page's own key handler one arrow key's event a frame, left then right (${turns} sent): the view turned a key's step and back, near the first view`,
     );
     check(`${by}: the page of the level check raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
@@ -2136,7 +2182,14 @@ async function slowSeen(names, cases, room = false) {
           // frames are long a value can come and go between two of them.
           const sets = [];
           let lastSet = '';
-          window.__SLOW = { log, sets, frames: () => frames };
+          // What the room tells of its own loads (decision (819): the event ctb:room-loading, `done` things of `of`),
+          // by the same clock. Heard here before the page hears it: this script is in before the page's.
+          const counts = [];
+          window.addEventListener('ctb:room-loading', (told) => {
+            const d = told.detail ?? {};
+            counts.push({ t: Math.round(performance.now() * 10) / 10, done: d.done, of: d.of });
+          });
+          window.__SLOW = { log, sets, counts, frames: () => frames };
           new MutationObserver(() => {
             const l = document.getElementById('loader');
             if (!l) return;
@@ -2197,6 +2250,7 @@ async function slowSeen(names, cases, room = false) {
           res = await page.evaluate(() => ({
             log: window.__SLOW.log,
             sets: window.__SLOW.sets,
+            counts: window.__SLOW.counts,
             frames: window.__SLOW.frames(),
             paint: Math.round(performance.getEntriesByType('paint').find((p) => p.name === 'first-paint')?.startTime ?? -1),
             files: performance.getEntriesByType('resource').map((r) => ({ name: r.name.replace(/^.*\//, ''), start: Math.round(r.startTime), end: Math.round(r.responseEnd) })),
@@ -2242,7 +2296,8 @@ async function slowSeen(names, cases, room = false) {
         );
         // The marks (src/ui/loader.ts), each read here from what the page shows from outside: above 0 only once the
         // script is in, above the script's mark only once the interface is mounted, above the mount's only once every
-        // face is in, above the faces' only once every light sheet the page asked for has ended. The number never
+        // face is in, above the faces' only as far as the room's count of its loads allows (the law restated below),
+        // at the light's mark only once every light sheet the page asked for has ended. The number never
         // goes back; the bulbs lit and the number are one value (some value has that many whole bulbs and that whole
         // per cent); no bulb is lit before its time by the clock; the star is lit only at 100; the line is the
         // number's own; and where the preloader begins to go it reads 100 and the ready word. Read from every value
@@ -2252,14 +2307,20 @@ async function slowSeen(names, cases, room = false) {
         const lightIn = sheets.length ? Math.max(...sheets.map((f) => f.end)) : -Infinity;
         const past = [];
         let high = -1;
-        if (onWay > 0 && sets.some((f) => Number(f.pct) > MARK.faces)) past.push(`${onWay} of ${lights.length} light sheets still on their way when the preloader had gone, and a number past ${MARK.faces} was set`);
+        // THE LAW FOR THE ROOM, RESTATED (decisions (819), (827) point 1, (894), (895)): a number past the faces' mark
+        // is right where it stands for loads the room has counted in, a share of the way to one under the light's
+        // mark; the light's own mark is never set before the last light sheet has ended. The old law, that no number
+        // past the faces' mark is set before then, held until the room told its count and is withdrawn.
+        const counts = res?.counts ?? [];
+        if (onWay > 0 && sets.some((f) => Number(f.pct) >= MARK.light)) past.push(`${onWay} of ${lights.length} light sheets still on their way when the preloader had gone, and the light's mark ${MARK.light} was set`);
         for (const f of sets) {
           const n = Number(f.pct);
           if (!Number.isFinite(n)) { past.push(`${ms(f.t)}: "${f.pct}" is no number`); continue; }
           if (n > 0 && f.t < scriptIn) past.push(`${ms(f.t)}: ${n} before the script is in (${ms(script?.end)})`);
           if (n > MARK.script && !f.mounted) past.push(`${ms(f.t)}: ${n} before the interface is mounted`);
           if (n > MARK.built && f.faces < 6) past.push(`${ms(f.t)}: ${n} with ${f.faces} of 6 faces in`);
-          if (n > MARK.faces && f.t < lightIn) past.push(`${ms(f.t)}: ${n} before the last light sheet ended (${ms(lightIn)})`);
+          const room = numberPastRoom(n, f.t, counts, MARK, lightIn);
+          if (room) past.push(`${ms(f.t)}: ${room}${n >= MARK.light ? ` (${ms(lightIn)})` : ''}`);
           if (n < high) past.push(`${ms(f.t)}: ${n} after ${high}`);
           if (!((f.lit * 100) / f.bulbs < n + 1 && ((f.lit + 1) * 100) / f.bulbs > n)) past.push(`${ms(f.t)}: ${f.lit} of ${f.bulbs} bulbs lit at ${n}`);
           // A bulb takes its time by the clock from the script's end, with one bulb free where a travel begins (five
@@ -2278,9 +2339,9 @@ async function slowSeen(names, cases, room = false) {
         const stops = [MARK.script, MARK.built, MARK.faces, MARK.light].map((m) => { const on = sets.filter((f) => Number(f.pct) === m); return `${m} ${on.length ? `from ${ms(on[0].t)}` : 'not set'}`; }).join(', ');
         const seen = [...new Set(log.filter((f) => f.pct !== null && f.loader === 'there').map((f) => f.pct))];
         check(
-          `${name}, ${packed ? 'packed' : 'not packed'}: no number is set past a reached mark, the bulbs, the star and the line are the number's own, no bulb is lit before its ${BULB} ms from the script's end, and the preloader goes only from 100 and the ready word`,
+          `${name}, ${packed ? 'packed' : 'not packed'}: no number is set past a reached mark or past the room's count, the bulbs, the star and the line are the number's own, no bulb is lit before its ${BULB} ms from the script's end, and the preloader goes only from 100 and the ready word`,
           sets.length > 0 && past.length === 0 && whole && Number.isFinite(BULB) && Object.keys(MARK).length === 5,
-          `${at}: the page took ${ms(full?.t)} to reach 100 and ${ms(end?.t)} until the preloader had gone, watched ${(watched / 1000).toFixed(1)} s of ${SLOW_WATCH_MS / 1000}${gone ? '' : ' (THE WATCH ENDED BEFORE THE PRELOADER HAD GONE)'}; ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${lights.length} light sheets asked for${sheets.length ? ` and held ${SLOW_LIGHT_HOLD_MS} ms each, the last ended ${ms(lightIn)}, the first number past ${MARK.faces} set ${ms(sets.find((f) => Number(f.pct) > MARK.faces)?.t)}` : ''}; ${past.length} past a mark${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
+          `${at}: the page took ${ms(full?.t)} to reach 100 and ${ms(end?.t)} until the preloader had gone, watched ${(watched / 1000).toFixed(1)} s of ${SLOW_WATCH_MS / 1000}${gone ? '' : ' (THE WATCH ENDED BEFORE THE PRELOADER HAD GONE)'}; ${[...new Set(sets.map((f) => f.pct))].length} numbers set, ${[...new Set(sets.map((f) => f.pct))].join(' ') || 'none'}; of them in a made frame before it goes: ${seen.join(' ') || 'none'}; the marks ${stops}; the first bulb lit ${ms(lit1?.t)}, 100 from ${ms(full?.t)}; ${lights.length} light sheets asked for${sheets.length ? ` and held ${SLOW_LIGHT_HOLD_MS} ms each, the last ended ${ms(lightIn)}, the first number past ${MARK.faces} set ${ms(sets.find((f) => Number(f.pct) > MARK.faces)?.t)}` : ''}; the room told ${counts.length} counts${counts.length ? `, the last ${String(counts[counts.length - 1].done)} of ${String(counts[counts.length - 1].of)} at ${ms(counts[counts.length - 1].t)}, the light's mark ${MARK.light} first set ${ms(sets.find((f) => Number(f.pct) >= MARK.light)?.t)}` : ''}; ${past.length} past a mark or past the room's count${past.length ? ` (${past.slice(0, 3).join('; ')})` : ''}; where it begins to go (${ms(goes?.t)}${goes && full ? `, ${Math.round(goes.t - full.t)} ms after 100` : ''}) it reads "${goes?.pct ?? ''}" and "${goes?.status ?? ''}", ${goes?.lit ?? '?'} of ${goes?.bulbs ?? '?'} bulbs, the star ${goes?.star ? 'lit' : 'unlit'}`,
         );
         check(`${name}, ${packed ? 'packed' : 'not packed'}: no page error under the slowed line`, errors.length === 0, `${at}: ${errors.length} errors${errors.length ? ` (${errors[0].slice(0, 160)})` : ''}`);
       }

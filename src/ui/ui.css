@@ -342,6 +342,12 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
    sheet alone, so the page is never dead while the script comes. Nothing else moves at 0. */
 .bulb:first-of-type i{animation:bulb-breathe 3.6s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.bulb:first-of-type i{animation:none !important}}
+/* Decision (833), 3: the whole unlit string breathes, softly and slowly and as one, by the style sheet alone and on
+   opacity alone, so a long stand at one number is not a dead page. The unlit glass only dims and comes back; a lit
+   bulb keeps its own breath. Still under reduced motion. */
+@keyframes strand-breathe{0%,100%{opacity:1}50%{opacity:.35}}
+.bulb:not(.on):not(:first-of-type) i{animation:strand-breathe 5.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.bulb:not(.on):not(:first-of-type) i{animation:none !important}}
 .ld .pct{font-size:2rem;font-weight:300;letter-spacing:.04em;color:var(--ink);line-height:1}
 .ld .pct small{font-size:1rem;margin-left:.15rem;color:var(--ink-2)}
 .ld .st{margin-top:.75rem;font-size:max(10px,.8125rem);font-weight:500;letter-spacing:.26em;text-transform:uppercase;color:var(--ink-2);margin-right:-.26em}
