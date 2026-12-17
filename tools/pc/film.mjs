@@ -583,6 +583,14 @@ function look() {
   const lines = soft.out.split(/\r?\n/).filter((l) => /^(PIN|SAME|DIFF|FAIL|MOVED)/.test(l.trim()));
   const asItWas = lines.filter((l) => /as it was|^SAME/.test(l)).length;
   for (const l of lines) say(`  ${l.trim().slice(0, 150)}`);
+  // A row whose software line in this run is FAIL (decision (1072), 2): this PC's own picture of it could not be
+  // drawn, whatever lies in out/work/pins. The tool names the row as "frame 599, look all, preview".
+  const softFail = {};
+  for (const p of pins) {
+    const what = `FAIL frame ${p.frame}${p.look ? ', look ' + p.look : ''}, ${p.tier}:`;
+    const line = lines.map((l) => l.trim().replace(/^FAIL\s+/, 'FAIL ')).find((l) => l.startsWith(what));
+    if (line) softFail[tagOf(p)] = line.slice(0, 150);
+  }
   say(`software here beside the pins: ${asItWas} of ${lines.length} lines say the same to the bit; the tool's exit code ${soft.code} (0: every pin as it was)`);
   if (!whole) {
     say('THE FRAMES DRAWN REMOTELY ARE NOT ALL HERE. The card is set beside this PC\'s own software pictures instead:');
@@ -604,6 +612,12 @@ function look() {
     const out = pass(`look-${tag}`, p.frame, p.frame + 1, 1, cardDir, words === 'none' ? '' : words, { tier: p.tier, query: `format=preview&scene=blockout${p.look ? '&look=' + p.look : ''}`, expect: FRAMES / 2 });
     const cardFile = path.join(cardDir, `f${String(p.frame).padStart(5, '0')}.png`);
     lie[tag] = { card: cardFile, remote: remote[`pin-${tag}.png`] || null, own: ownFile };
+    if (named && softFail[tag]) {
+      const how = `the software step's own line in this run: ${softFail[tag]}`;
+      rows.push({ tag, ok: false, word: true, why: `named by --own-picture, but this PC's own software picture was not drawn in this run (${how})` });
+      say(`  ${tag}: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN (${how}). The row fails.`);
+      continue;
+    }
     const notAnew = named && typeof olderOwn[tag] === 'number' && fs.existsSync(ownFile) && fs.statSync(ownFile).mtimeMs === olderOwn[tag];
     if (named && out.drawn >= 1 && fs.existsSync(cardFile) && (!fs.existsSync(refFile) || notAnew)) {
       const how = notAnew ? `an older picture lies there that this run did not draw anew and could not remove: ${ownFile}; close any program that holds it open and run the step again` : `${ownFile} is not there`;

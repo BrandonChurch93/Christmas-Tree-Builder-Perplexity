@@ -598,3 +598,36 @@ process.exit(1);
   // known by its unchanged time and does not count.
   if (process.platform !== 'win32' && process.getuid?.() !== 0) assert.match(stale(true), /an older picture lies there that this run did not draw anew/);
 });
+
+test('--own-picture: a named row whose software line in this run is FAIL fails as could not be drawn, though a picture drawn anew lies there (decision (1072), 2)', { skip: skipLook }, () => {
+  // The own picture of 599 is over both floors beside the card's: the row WOULD pass if it were taken.
+  const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+  try {
+    // The stand-in of the software step, as the repository's tool behaves when the page of a still says an error:
+    // the picture IS written anew, the row's line is FAIL in the tool's own words, and the exit code is 1.
+    const pins = path.join(s.repo, 'out', 'work', 'pins');
+    fs.writeFileSync(path.join(s.repo, 'tools', 'film-pins.mjs'), `import fs from 'node:fs'; import path from 'node:path';
+const out = ${JSON.stringify(pins)}; const own = ${JSON.stringify(path.join(s.root, 'own'))};
+fs.mkdirSync(out, { recursive: true });
+for (const f of fs.readdirSync(own)) fs.copyFileSync(path.join(own, f), path.join(out, f));
+console.log('FAIL  frame 599, look all, preview: the page said: a shader did not compile (stand-in)');
+console.log('SAME  frame 990, preview: as it was');
+console.log('SAME  frame 1100, preview: as it was');
+process.exit(1);
+`);
+    s.git('add', '-A'); s.git('commit', '-q', '-m', 'the software step: a still whose page said an error, its picture written all the same');
+    s.passedAt(s.git('rev-parse', 'HEAD'));
+    const r = s.look('--own-picture', 'f599-all-preview');
+    assert.equal(r.code, 1, r.out);
+    assert.ok(fs.existsSync(path.join(pins, 'pin-f599-all-preview.png')), 'the picture drawn anew lies there');
+    assert.match(r.out, /f599-all-preview: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN \(the software step's own line in this run: FAIL frame 599, look all, preview: the page said/);
+    assert.doesNotMatch(r.out, /f599-all-preview: BY THE WORD/);
+    assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    const st = s.state(); assert.equal(st.ok, false);
+    const row = st.rows.find((x) => x.tag === 'f599-all-preview');
+    assert.equal(row.ok, false); assert.match(row.why, /FAIL frame 599, look all, preview/);
+    // A row that is not named is judged beside the picture drawn remotely, as before.
+    assert.equal(st.rows.find((x) => x.tag === 'f990-preview').ok, true);
+  } finally { s.end(); }
+});
