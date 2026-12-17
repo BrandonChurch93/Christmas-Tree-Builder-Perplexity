@@ -1654,8 +1654,14 @@ export const roomSettings = {
        * faces draw it (their normals turn smoothly, so it reads as one curve). cap: the upper fillet's height
        * and how far it stands before the hollow's top. bead: a narrow step round the opening, inward of the
        * stiles and under the head: how broad it is and how far its face is set back behind theirs. Both ends
-       * are cut square. Off by its word gives the head as it stood, span for span. */
-      mouldedRight: { on: false as boolean, ease: 0.004, fillet: [0.03, 0.012, 0.02] as [number, number, number], cove: [0.05, 0.03, 8] as [number, number, number], cap: [0.028, 0.006] as [number, number], bead: [0.012, 0.008] as [number, number] },
+       * are cut square. arrisOut: the share of its own turn to the light an eased arris keeps with the lamps out
+       * (1: it is lit by its own turn in every state; 0: with the lamps out it is lit as the front beside it,
+       * so it stands as no pale line in the dark room; Decision (919) point 3). arrisFull: the lamps' setting,
+       * as a share of the way to Bright, from which an arris is lit wholly by its own turn: the Evening
+       * setting (62 of 100 in src/app/design.ts), so the room as it is first seen stands as it was drawn; under
+       * it the arris falls evenly with the lamps' level. Off by its word gives the head as it stood, span for
+       * span. */
+      mouldedRight: { on: false as boolean, arrisOut: 0, arrisFull: 0.62, ease: 0.004, fillet: [0.03, 0.012, 0.02] as [number, number, number], cove: [0.05, 0.03, 8] as [number, number, number], cap: [0.028, 0.006] as [number, number], bead: [0.012, 0.008] as [number, number] },
       /** The right case's shelves as they are dressed (the approved room's stand with gaps, leaning books, flat
        * piles and a frame, where ours stood packed book by book), from the lowest shelf up, each from its left
        * end to its right. A piece is: run, upright books up to this share of the shelf's clear breadth; lean, so

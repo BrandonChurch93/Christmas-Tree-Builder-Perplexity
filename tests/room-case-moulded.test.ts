@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { roomPlan } from '../src/world/rooms/plan';
 import { buildLivingRoom } from '../src/world/rooms/living';
-import { roomSettings } from '../src/world/rooms/roomSettings';
+import { lampsRule, roomSettings } from '../src/world/rooms/roomSettings';
+import { LAMP_LEVELS } from '../src/app/design';
+import { pow } from '../src/core/exact';
 
 // The right case's head as one moulding (Decisions (901) point 5 and (913) point 5): a head board, a lower
 // fillet, a hollow and an upper fillet in place of the crown's three flat steps, eased arrises and a bead round
@@ -45,7 +47,7 @@ describe('the right case\'s head as one moulding', () => {
   const OLD = '  if (uKind == 4 && an.z > 0.6 && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z > SHELF_SHADE.y && p.z < uCaseRight.z) albedo *= mix(1.0, p.z < CASE_BOARDS.x ? CASE_FRONT.z * CASE_BOARDS.y : CASE_FRONT.z, smoothstep(CASE_FRONT.x, CASE_FRONT.y, p.y));\n';
 
   it('is a trial behind its word, off as pushed, with the head as it stood', () => {
-    expect(set).toEqual({ on: false, ease: 0.004, fillet: [0.03, 0.012, 0.02], cove: [0.05, 0.03, 8], cap: [0.028, 0.006], bead: [0.012, 0.008] });
+    expect(set).toEqual({ on: false, arrisOut: 0, arrisFull: 0.62, ease: 0.004, fillet: [0.03, 0.012, 0.02], cove: [0.05, 0.03, 8], cap: [0.028, 0.006], bead: [0.012, 0.008] });
     const room = buildLivingRoom(plan);
     const all = materials(room);
     expect(all.length).toBeGreaterThan(10);
@@ -61,9 +63,31 @@ describe('the right case\'s head as one moulding', () => {
     const other = text.indexOf('#else\n' + OLD + '#endif\n');
     expect(from).toBeGreaterThan(0);
     expect(other).toBeGreaterThan(from);
-    expect(text.split('#if CASE_ROLL').length - 1).toBe(1);
+    // Two guarded places: the arris that follows the lamps (drawing two, kept safe behind the same word) and the
+    // front's lift.
+    expect(text.split('#if CASE_ROLL').length - 1).toBe(2);
     // CASE_ROLL is a constant of the text and no uniform: the room's surface text rows stand.
     expect(text).not.toMatch(/uniform\s+\w+\s+\w*CASE_ROLL/);
+  });
+
+  it('keeps drawing two in the text behind the same word: an eased arris follows the lamps, the hollow its own', () => {
+    // Decisions (919) point 3 and (928) point 3: with the word on an eased arris is lit by its own turn from
+    // the Evening setting up and as the front beside it with the lamps out; the hollow is bound out by height.
+    // Kept, not judged on: the word is off and the head rests as it stood.
+    const ARRIS = '  if (uKind == 4 && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z < uCaseRight.z && abs(n.z - 0.70711) < 0.002 && abs(max(abs(n.x), abs(n.y)) - 0.70711) < 0.002 && (n.y > -0.5 || p.y < CASE_ARRIS.y || p.y > CASE_ARRIS.z)) n = normalize(mix(vec3(0.0, 0.0, 1.0), n, mix(CASE_ARRIS.x, 1.0, clamp(uLamps / CASE_ARRIS.w, 0.0, 1.0))));\n#endif\n';
+    expect(text.split(ARRIS).length - 1).toBe(1);
+    const from = text.indexOf('#if CASE_ROLL\n');
+    expect(text.indexOf(ARRIS)).toBeGreaterThan(from);
+    expect(text.slice(from, text.indexOf(ARRIS))).not.toContain('#endif');
+    expect(text).not.toMatch(/uniform\s+\w+\s+\w*CASE_ARRIS/);
+    const room = buildLivingRoom(plan);
+    // The share an arris keeps with the lamps out; the hollow's foot and a height just under its top, metres;
+    // the lamps' level at the Evening setting (0.62 to the power 1.4, cut short at its fourth place).
+    for (const m of materials(room)) expect(m.defines?.CASE_ARRIS).toBe('vec4(0.0000, 2.5820, 2.6300, 0.5120)');
+    expect(pow(set.arrisFull, lampsRule.curve)).toBeGreaterThanOrEqual(0.512);
+    expect(pow(set.arrisFull, lampsRule.curve)).toBeLessThan(0.5121);
+    expect(set.arrisFull * 100).toBeCloseTo(LAMP_LEVELS.Evening!, 9);
+    room.dispose();
   });
 
   it('with the word on adds under 400 triangles to the case\'s one mesh of paint, and no draw', () => {
