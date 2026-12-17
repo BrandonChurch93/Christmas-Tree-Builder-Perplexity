@@ -67,13 +67,22 @@ describe('the boards\' finer streaks', () => {
     const others = all.filter((m) => m !== floor);
     const made = others.map((m) => m.version);
     const first = floor.version;
+    // Restated when the plaster's relief went on by default (Decision (938) point 3): the wall's program and the
+    // ceiling's are made again when the level goes to Low or leaves it, by the relief's own word and no other
+    // (tests/room-plaster-relief.test.ts holds that rule), so those two count the crossings of Low; every other
+    // material stays as it was made.
+    const near = roomSettings.living.surfaces.plasterNear;
+    const walls = (m: THREE.ShaderMaterial): boolean => near.on && near.relief.on && (m.name === 'room plaster' || m.name === 'room ceiling');
+    let low = false;
+    let crossed = 0;
     const steps: ['high' | 'medium' | 'low', string, number][] = [['high', DRAWN, 0], ['low', OFF, 1], ['medium', DRAWN, 2], ['low', OFF, 3], ['low', OFF, 3]];
     for (const [level, value, remade] of steps) {
       room.setQuality(level);
+      if ((level === 'low') !== low) { low = level === 'low'; crossed += 1; }
       expect(floor.defines?.BOARDS_FINER).toBe(value);
       expect(floor.version).toBe(first + remade);
       for (const m of others) expect(m.defines?.BOARDS_FINER).toBe(DRAWN);
-      expect(others.map((m) => m.version)).toEqual(made);
+      expect(others.map((m) => m.version)).toEqual(made.map((v, i) => v + (walls(others[i]!) ? crossed : 0)));
     }
   });
 });

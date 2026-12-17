@@ -13,8 +13,8 @@ describe('the plaster\'s tooth as relief', () => {
   const plan = roomPlan('living');
   const text = readFileSync(new URL('../src/world/rooms/living.ts', import.meta.url), 'utf8');
   const word = roomSettings.living.surfaces.plasterNear.relief as { on: boolean };
-  // The word as this head holds it: off, until the lead's eye has passed the sheet.
-  const WORD_ON_BY_DEFAULT = false;
+  // The word as this head holds it: on, since the lead's eye passed the sheet (Decision (938) point 3).
+  const WORD_ON_BY_DEFAULT = true;
   const DEFAULT = WORD_ON_BY_DEFAULT ? '1' : '0';
   const materials = (room: ReturnType<typeof buildLivingRoom>): THREE.ShaderMaterial[] => {
     const seen = new Set<THREE.ShaderMaterial>();

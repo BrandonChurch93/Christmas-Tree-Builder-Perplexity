@@ -116,16 +116,26 @@ describe('the boards\' mirror', () => {
     expect(off.FLOOR_POOL.startsWith('vec2(1.0000,')).toBe(true);
     const made = others.map((m) => m.version);
     const first = floor.version;
+    // Restated when the plaster's relief went on by default (Decision (938) point 3): the wall's program and the
+    // ceiling's are made again when the level goes to Low or leaves it, by the relief's own word and no other
+    // (tests/room-plaster-relief.test.ts holds that rule), so those two count the crossings of Low; every other
+    // material stays as it was made.
+    const near = roomSettings.living.surfaces.plasterNear;
+    const walls = (m: THREE.ShaderMaterial): boolean => near.on && near.relief.on && (m.name === 'room plaster' || m.name === 'room ceiling');
+    let low = false;
+    let crossed = 0;
     const steps: ['high' | 'medium' | 'low', typeof drawn, number][] = [
       ['high', drawn, 0], ['low', off, 1], ['low', off, 1], ['medium', drawn, 2], ['high', drawn, 2], ['low', off, 3],
     ];
     for (const [level, words, remade] of steps) {
       room.setQuality(level);
+      if ((level === 'low') !== low) { low = level === 'low'; crossed += 1; }
       expect(floor.defines).toMatchObject(words);
       expect(floor.version).toBe(first + remade);
-      // No other material is touched: each keeps the mirror's constants as built and is not made again.
+      // No other material is touched by the mirror: each keeps the mirror's constants as built, and none is made
+      // again but the wall and the ceiling at a crossing of Low, by the relief's word.
       for (const m of others) expect(m.defines).toMatchObject(drawn);
-      expect(others.map((m) => m.version)).toEqual(made);
+      expect(others.map((m) => m.version)).toEqual(made.map((v, i) => v + (walls(others[i]!) ? crossed : 0)));
     }
     // Off by its word it is off at every level; with the boards' finer streaks, their eased edge and the grain
     // that stays a line off by their words too (they also leave Low out, tests/room-boards-finer.test.ts,
