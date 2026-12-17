@@ -222,11 +222,15 @@ export function createStillRule(levels: Levels, word: number | null = null): Sti
 // REST_FLOOR_MS: the makes are tried from the finest down (`restWay`), and one whose frames take longer than the
 // floor REST_OVER_IN_A_ROW times one after the other is closed for the visit. The last make of the way is the moving
 // frame itself, marked move: it is never closed, so no page holds a dead still. Each frame is marked for the scene
-// with one word, rest or move (`scene.userData.frameRest`, set in src/main.ts before the render); the word kept is
+// with one word, finest, rest or move (`scene.userData.frameRest`, set in src/main.ts before the render); the word kept is
 // the capture's own and is never written here.
 
 /** The word a live frame is marked with for the scene. */
-export type FrameRest = 'rest' | 'move';
+export type FrameRest = 'finest' | 'rest' | 'move';
+// The words, agreed with the look builder (Dec 16, 2026): finest = at rest, and the fir draws High's finest make
+// (the caps, the lifted needles) whatever level the scene stands at; rest = at rest in the level's own make;
+// move = a moving frame. finest is written only on a desk page that names no level and does not move on Low or
+// on High (on High the two words draw one fir, and its rest keeps its count of samples).
 
 /** A make a frame is drawn in: the level, whether at the sharp start's ratio, and the word the scene is told. */
 export interface RestMake extends Rung {
@@ -237,6 +241,12 @@ export interface RestMake extends Rung {
 export const REST_FLOOR_MS = 200;
 /** This many resting frames over the floor, one after the other, close their make for the visit. */
 export const REST_OVER_IN_A_ROW = 2;
+/**
+ * Decision (857), point 5 (b). A closed make is opened again by a change of place alone (a new window size, another
+ * screen). One the floor has closed this many times in one visit stays closed for that visit, whatever the place:
+ * no page pays for the same failure at every rest.
+ */
+export const REST_CLOSED_FOR_GOOD = 2;
 
 /**
  * Whether a rest lends the scene a finer LEVEL than the page moves on (High's rooms, ornaments and count of twigs),
@@ -256,12 +266,28 @@ export interface RestAt {
   sharp: boolean;
   /** The screen's own pixel ratio now. */
   devicePixelRatio: number;
+  /** False: the word finest is held off for the visit (the address word finest=off). Left out: it is written. */
+  finest?: boolean;
+}
+
+/**
+ * THE ADDRESS WORD finest (decision (857), point 5 (a)). finest=off, in any build, holds the word finest off for
+ * the visit: the page rests in the level's own fir, as it did before the word, so that the two can be set side by
+ * side on one machine with no new build. finest=on is for a review build alone (src/main.ts reads it there and
+ * nowhere else): the way of a page that names no level, also where the address names one, for a sitting on a
+ * machine whose meter cannot count. Anything else: null, the rule as it is.
+ */
+export function finestFromAddress(search: string): 'off' | 'on' | null {
+  const asked = new URLSearchParams(search).get('finest');
+  return asked === 'off' || asked === 'on' ? asked : null;
 }
 
 /**
  * The makes a desk page's rest may be drawn in, the finest first; the last is the moving frame itself.
  * A page that names no level: the rungs of the level it moves on, from that level's sharp rung down to the rung
- * it moves on, each marked rest; with `lendsLevel`, every rung from High's finest down to the rung it moves on.
+ * it moves on, each marked finest (High's fir by the mark), then the rung it moves on marked rest (the level's own
+ * fir); a page that moves on High has no finer fir to ask for and marks its rungs rest. With `lendsLevel`, every
+ * rung from High's finest down to the rung it moves on, marked rest.
  * A page that names a level keeps it: its own rung marked rest, then the moving frame. Low named in the address
  * rests as it moves (row 129: Low holds nothing more at rest).
  */
@@ -273,7 +299,11 @@ export function restWay(levels: Levels, moving: Rung, at: RestAt, lendsLevel: bo
   const rungs = lendsLevel ? ladder(levels, 'high', at.devicePixelRatio, true, at.sharp) : ladder(levels, moving.level, at.devicePixelRatio, true, at.sharp).filter((r) => r.level === moving.level);
   let to = rungs.findIndex((r) => r.level === moving.level && r.sharp === moving.sharp);
   if (to < 0) to = rungs.findIndex((r) => r.level === moving.level);
-  const way: RestMake[] = to < 0 ? [{ ...last, mark: 'rest' }] : rungs.slice(0, to + 1).map((r) => ({ level: r.level, sharp: r.sharp, mark: 'rest' as const }));
+  // High's fir by the mark: only where the scene's level is not lent and the page moves below High.
+  const finer = !lendsLevel && moving.level !== 'high' && at.finest !== false;
+  const upTo: Rung[] = to < 0 ? [{ level: moving.level, sharp: moving.sharp }] : rungs.slice(0, to + 1);
+  const way: RestMake[] = upTo.map((r) => ({ level: r.level, sharp: r.sharp, mark: finer ? ('finest' as const) : ('rest' as const) }));
+  if (finer) way.push({ ...last, mark: 'rest' });
   way.push(last);
   return way;
 }
@@ -293,7 +323,8 @@ export interface RestReport {
 export interface RestRule {
   /**
    * The time the frame before took, in milliseconds, and the place the page is drawn at (window and screen, as one
-   * string): a resting frame over the floor is counted against its make; a change of place opens every make again.
+   * string): a resting frame over the floor is counted against its make; a change of place opens the makes again,
+   * but for one closed REST_CLOSED_FOR_GOOD times in this visit.
    */
   time(ms: number | null, place?: string): void;
   /** The make a rest is drawn in now: the first of the way that is not closed. */
@@ -308,6 +339,8 @@ export interface RestRule {
 export function createRestRule(): RestRule {
   let floor: number | null = REST_FLOOR_MS;
   const closed = new Set<string>();
+  /** How many times the floor has closed each make in this visit. */
+  const times = new Map<string, number>();
   let last: RestMake | null = null;
   /** The frame before was a resting one, and not its make's first. */
   let judged = false;
@@ -317,7 +350,7 @@ export function createRestRule(): RestRule {
   return {
     time(ms, place) {
       if (place !== undefined && place !== lastPlace) {
-        if (lastPlace !== null) closed.clear();
+        if (lastPlace !== null) for (const key of [...closed]) if ((times.get(key) ?? 0) < REST_CLOSED_FOR_GOOD) closed.delete(key);
         lastPlace = place;
         over = 0;
         return;
@@ -328,7 +361,9 @@ export function createRestRule(): RestRule {
       }
       over += 1;
       if (over >= REST_OVER_IN_A_ROW) {
-        closed.add(makeKey(last));
+        const key = makeKey(last);
+        closed.add(key);
+        times.set(key, (times.get(key) ?? 0) + 1);
         over = 0;
       }
     },
@@ -508,7 +543,12 @@ export interface RestPage {
   /** The real pixels to a CSS pixel the moving rung is drawn at. */
   ratio: number;
   at: RestAt;
-  /** The meter still takes its first frames: they are moving frames, and no rest begins. */
+  /**
+   * The meter still takes its first frames: they are moving frames, and no rest begins.
+   * NO FAULT, decision (854), point 3: the meter counts no frame longer than LONGEST_FRAME_MS (500 ms), so a card
+   * whose every frame takes longer never fills the first frames, is never told a level, and so never rests. It
+   * draws its moving frame for the whole visit. That is as ruled for Dec 16, 2026.
+   */
   probing: boolean;
   /** The scene stands at a level the rest set: its level and its wait are the rest's own, and break no quiet. */
   own: boolean;
@@ -603,8 +643,9 @@ function frameOf(now: number, level: LevelName, scene: StillScene, levels: Level
     const probing = told.probing && !looked;
     p.rest.time(p.before && !looked ? now - p.beforeNow : null, `${seen.width}x${seen.height}@${told.at.devicePixelRatio}`);
     const way = restWay(levels, told.moving, told.at);
-    const finest = p.rest.open(way);
-    const lent = !probing && (finest.level !== moving.level || finest.sharp !== moving.sharp);
+    const open = p.rest.open(way);
+    // A lent make: a finer density than the page moves at, or High's fir by the word finest.
+    const lent = !probing && (open.mark === 'finest' || open.level !== moving.level || open.sharp !== moving.sharp);
     asked = p.rule.ask(now, still, drawn, ratio, p.steady, lent);
     p.rested = p.rule.report().resting && !probing;
     make = p.rest.pick(p.rested, way);

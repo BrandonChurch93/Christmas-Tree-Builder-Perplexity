@@ -142,6 +142,9 @@ async function levelStep() {
             // The time fed now is the one the meter counts as its next frame, if it counts it.
             const next = counted() + 1;
             now += next >= slowFrom && next <= slowTo ? slow : quick;
+            // Decision (850), point 4: the meter counts moving frames only, and a quiet page rests. So a hand is
+            // kept on the tree: a key the page has no use for, sent to the picture before every frame.
+            document.getElementById('view')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'F20' }));
           }
           const was = counted();
           fn(now);
