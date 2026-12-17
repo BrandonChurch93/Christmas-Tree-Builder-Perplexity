@@ -30,17 +30,23 @@ export function shownLevel(motion: string, i: number, along: number, t: number):
   if (motion === 'sparkle') return sparkleLevel(i, t);
   if (!lookOn('showmotion')) return motionLevel(motion, i, along, t);
   const T = lookSettings.lights.motionTrial;
+  // The motions that fill the tree (the look word `showfill`, a trial that is off): a wider band, a higher foot.
+  const fill = lookOn('showfill') ? lookSettings.lights.motionFill : null;
   if (motion === 'twinkle') {
     const wave = exact.sin(Math.PI * 2 * (t * (T.twinkle.rate[0] + (T.twinkle.rate[1] - T.twinkle.rate[0]) * hash01(i, 12)) + hash01(i, 11)));
     const off = Math.min(1, Math.max(0, (wave - T.twinkle.from) / T.twinkle.over));
     return 1 - (1 - T.twinkle.least) * off * off * (3 - 2 * off);
   }
-  if (motion === 'fade') return T.fade.least + (1 - T.fade.least) * (0.5 + 0.5 * exact.cos((Math.PI * 2 * t) / T.fade.seconds));
+  if (motion === 'fade') {
+    const least = fill ? fill.least : T.fade.least;
+    return least + (1 - least) * (0.5 + 0.5 * exact.cos((Math.PI * 2 * t) / T.fade.seconds));
+  }
   if (motion === 'chase') {
     const head = t / T.chase.seconds - Math.floor(t / T.chase.seconds);
     const gap = Math.abs(along - head);
-    const d = Math.min(gap, 1 - gap) / T.chase.wide;
-    return T.chase.least + (1 - T.chase.least) * exact.exp(-d * d);
+    const d = Math.min(gap, 1 - gap) / (fill ? fill.wide : T.chase.wide);
+    const least = fill ? fill.least : T.chase.least;
+    return least + (1 - least) * exact.exp(-d * d);
   }
   return 1;
 }
