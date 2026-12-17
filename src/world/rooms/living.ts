@@ -4018,7 +4018,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   const plasterUneven = `vec2(${(pn.on ? pn.uneven[0] : 0).toFixed(4)}, ${pn.uneven[1].toFixed(4)})`;
   const plasterTooth = `vec4(${(pn.on ? pn.tooth.fine[0] : 0).toFixed(4)}, ${pn.tooth.fine[1].toFixed(4)}, ${(pn.on ? pn.tooth.coarse[0] : 0).toFixed(4)}, ${pn.tooth.coarse[1].toFixed(4)})`;
   const reliefWord = (drawn: boolean): string => (drawn && pn.on && pn.relief.on ? '1' : '0');
-  const ironWord = (drawn: boolean): string => (drawn && set.curtain.iron.on ? '1' : '0');
+  const ironWord = (drawn: boolean): string => (drawn && (set.curtain.iron.on || set.fireIrons.on) ? '1' : '0');
   const rodIron = `vec2(${set.curtain.iron.gleam.toFixed(4)}, ${set.curtain.iron.power.toFixed(4)})`;
   const plasterRelief = `vec3(${pn.relief.fine.toFixed(4)}, ${pn.relief.coarse.toFixed(4)}, ${pn.relief.rake.toFixed(4)})`;
   const nookBack = `vec3(${(hearthBox ? hearthBox.at[0] - hearthBox.size[0] / 2 : 0).toFixed(4)}, ${(hearthBox ? hearthBox.at[0] + hearthBox.size[0] / 2 : 0).toFixed(4)}, ${front(hearthBox).toFixed(4)})`;
@@ -4231,6 +4231,64 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         if (row > 0) { put(a); put(b); put(c); }
         if (row < rows - 1) { put(a); put(c); put(d); }
       }
+    }
+  };
+  // A turned piece about an upright line of the plan, added to a list of corners as a rod is. The profile is
+  // read from the foot outward and up: each point is a radius and a height over the foot, and a point on the
+  // line itself closes the piece. Where two runs of the profile meet at less than a third of a turn the corner
+  // is rounded over; where they meet more sharply it is an edge.
+  const lathe = (at: number[], normal: number[], foot: readonly number[], profile: readonly (readonly [number, number])[], sides = 12): void => {
+    const lean = profile.slice(1).map((p, k): [number, number] => {
+      const dr = p[0] - profile[k]![0];
+      const dh = p[1] - profile[k]![1];
+      const l = Math.sqrt(dr * dr + dh * dh) || 1;
+      return [dh / l, -dr / l];
+    });
+    const leanAt = (k: number, end: 0 | 1): [number, number] => {
+      const own = lean[k]!;
+      const next = lean[end === 0 ? k - 1 : k + 1];
+      if (!next || own[0] * next[0] + own[1] * next[1] < 0.5) return own;
+      const l = Math.sqrt((own[0] + next[0]) * (own[0] + next[0]) + (own[1] + next[1]) * (own[1] + next[1])) || 1;
+      return [(own[0] + next[0]) / l, (own[1] + next[1]) / l];
+    };
+    const put = (p: readonly [number, number], n: readonly [number, number], i: number): void => {
+      const a = (i / sides) * 2 * Math.PI;
+      const c = cos(a);
+      const sn = sin(a);
+      at.push(...fromTrunk(plan, [foot[0]! + sn * p[0], foot[1]! + p[1], foot[2]! + c * p[0]]));
+      normal.push(sn * n[0], n[1], c * n[0]);
+    };
+    for (let k = 0; k + 1 < profile.length; k++) {
+      const p0 = profile[k]!;
+      const p1 = profile[k + 1]!;
+      const n0 = leanAt(k, 0);
+      const n1 = leanAt(k, 1);
+      for (let i = 0; i < sides; i++) {
+        if (p0[0] > 1e-9) { put(p0, n0, i); put(p0, n0, i + 1); put(p1, n1, i + 1); }
+        if (p1[0] > 1e-9) { put(p0, n0, i); put(p1, n1, i + 1); put(p1, n1, i); }
+      }
+    }
+  };
+  // A flat plate of four corners of the plan, given as its face is seen, and so thick behind that face.
+  const plate = (at: number[], normal: number[], q: readonly (readonly number[])[], thick: number): void => {
+    const less = (a: readonly number[], b: readonly number[]): number[] => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
+    const cross = (a: readonly number[], b: readonly number[]): number[] => {
+      const c = [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+      const l = Math.sqrt(c[0]! * c[0]! + c[1]! * c[1]! + c[2]! * c[2]!) || 1;
+      return [c[0]! / l, c[1]! / l, c[2]! / l];
+    };
+    const n = cross(less(q[1]!, q[0]!), less(q[3]!, q[0]!));
+    const back = q.map((p) => [p[0]! - n[0]! * thick, p[1]! - n[1]! * thick, p[2]! - n[2]! * thick]);
+    const three = (a: readonly number[], b: readonly number[], c: readonly number[], nm: readonly number[]): void => {
+      for (const p of [a, b, c]) { at.push(...fromTrunk(plan, [p[0]!, p[1]!, p[2]!])); normal.push(nm[0]!, nm[1]!, nm[2]!); }
+    };
+    const under = [-n[0]!, -n[1]!, -n[2]!];
+    three(q[0]!, q[1]!, q[2]!, n); three(q[0]!, q[2]!, q[3]!, n);
+    three(back[0]!, back[2]!, back[1]!, under); three(back[0]!, back[3]!, back[2]!, under);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      const out = cross(less(q[j]!, q[i]!), n);
+      three(q[i]!, back[i]!, back[j]!, out); three(q[i]!, back[j]!, q[j]!, out);
     }
   };
   /** A box with its edges rounded off by r, added to a list of places and normals to be drawn as one mesh. */
@@ -6614,17 +6672,61 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         const half = (hi[0]! - lo[0]!) / 2;
         const iron: number[] = [];
         const ironNormal: number[] = [];
-        rod(iron, ironNormal, [mx, lo[1]!, mz], [mx, lo[1]! + 0.015, mz], half * 0.9, 12);
-        rod(iron, ironNormal, [mx, lo[1]!, mz], [mx, hi[1]!, mz], 0.007, 6);
-        rod(iron, ironNormal, [lo[0]! + 0.01, hi[1]! - 0.055, mz], [hi[0]! - 0.01, hi[1]! - 0.055, mz], 0.005, 6);
-        [-0.7, 0, 0.7].forEach((f, i) => {
-          const x = mx + f * half * 0.8;
-          const z = mz + 0.03 + (i === 1 ? 0.02 : 0);
-          rod(iron, ironNormal, [x, hi[1]! - 0.58, z], [x, hi[1]! - 0.06, z], 0.0045, 6);
-          if (i === 1) span(g, 'darkPaint', [x - 0.03, hi[1]! - 0.66, z - 0.004], [x + 0.03, hi[1]! - 0.58, z + 0.004]);
-          if (i === 2) rod(iron, ironNormal, [x, hi[1]! - 0.66, z], [x, hi[1]! - 0.58, z], 0.018, 8);
-        });
-        mesh(g, 'fire irons', 'darkPaint', iron, ironNormal);
+        const fi = set.fireIrons;
+        if (fi.on) {
+          // Turned and wrought iron in the plan's same box (fireIrons): a round foot with a rim, a shoulder and
+          // a boss, a stem under a ball, a bar with a ball at each end, and three irons that hang on pegs by a
+          // small knob each: a poker with a point and a spur, a shovel that is a pan of plate on a socket, and
+          // a brush whose head flares to its foot under a ferrule.
+          const [rim, shoulder, boss, bossFoot] = [fi.foot[1], fi.foot[2], fi.foot[3], fi.foot[4]];
+          const wide = half * fi.foot[0];
+          lathe(iron, ironNormal, [mx, lo[1]!, mz], [[0, 0], [wide, 0], [wide, rim], [wide - (shoulder - rim) / 2, (rim + shoulder) / 2], [bossFoot, shoulder], [0.012, boss], [0.007, boss + 0.004]], fi.round.foot);
+          rod(iron, ironNormal, [mx, lo[1]! + boss, mz], [mx, hi[1]! - 2 * fi.knob[0], mz], 0.007, fi.round.stem);
+          ball(iron, ironNormal, [mx, hi[1]! - fi.knob[0], mz], [0, 1, 0], fi.knob[0], fi.round.top[0], fi.round.top[1]);
+          rod(iron, ironNormal, [lo[0]! + 0.01, hi[1]! - 0.055, mz], [hi[0]! - 0.01, hi[1]! - 0.055, mz], 0.005, fi.round.stem);
+          for (const end of [lo[0]! + 0.01, hi[0]! - 0.01]) ball(iron, ironNormal, [end, hi[1]! - 0.055, mz], [1, 0, 0], fi.knob[1], fi.round.knob[0], fi.round.knob[1]);
+          [-0.7, 0, 0.7].forEach((f, i) => {
+            const x = mx + f * half * 0.8;
+            const z = mz + 0.03 + (i === 1 ? 0.02 : 0);
+            const head = hi[1]! - 0.66;
+            rod(iron, ironNormal, [x, hi[1]! - 0.58, z], [x, hi[1]! - 0.06, z], 0.0045, fi.round.stem);
+            rod(iron, ironNormal, [x, hi[1]! - 0.055, mz], [x, hi[1]! - 0.055, z], fi.peg, 8);
+            ball(iron, ironNormal, [x, hi[1]! - 0.055, z], [0, 1, 0], fi.knob[1], fi.round.knob[0], fi.round.knob[1]);
+            if (i === 0) {
+              lathe(iron, ironNormal, [x, hi[1]! - 0.58 - fi.poker[0], z], [[0, 0], [0.0045, fi.poker[0]]], fi.round.stem);
+              const spur = hi[1]! - 0.58;
+              rod(iron, ironNormal, [x, spur, z], [x - fi.poker[1], spur - fi.poker[2], z], fi.poker[3], 8);
+            }
+            if (i === 1) {
+              const [lip, neck, high, up, thick] = fi.pan;
+              const top = head + high;
+              plate(iron, ironNormal, [[x - lip / 2, head, z], [x + lip / 2, head, z], [x + neck / 2, top, z], [x - neck / 2, top, z]], thick);
+              plate(iron, ironNormal, [[x - lip / 2, head, z], [x - neck / 2, top, z], [x - neck / 2, top, z + up], [x - lip / 2, head, z + up]], thick);
+              plate(iron, ironNormal, [[x + lip / 2, head, z], [x + lip / 2, head, z + up], [x + neck / 2, top, z + up], [x + neck / 2, top, z]], thick);
+              plate(iron, ironNormal, [[x - neck / 2, top, z], [x + neck / 2, top, z], [x + neck / 2, top, z + up], [x - neck / 2, top, z + up]], thick);
+              lathe(iron, ironNormal, [x, top - fi.socket[1] / 2, z], [[0, 0], [fi.socket[0], 0], [0.0045, fi.socket[1]]], fi.round.stem);
+            }
+            if (i === 2) {
+              const [low, neckOf, high, ferrule] = fi.brush;
+              lathe(iron, ironNormal, [x, head, z], [[0, 0], [low * 0.9, 0], [low, high * 0.08], [(low + neckOf) / 2 + 0.002, high * 0.55], [neckOf, high], [neckOf + 0.0005, high], [neckOf + 0.0005, high + ferrule], [0.0045, high + ferrule + 0.003]], fi.round.brush);
+            }
+          });
+          const marks: number[] = [];
+          for (let i = 0; i < iron.length / 3; i++) marks.push(0, 2);
+          mesh(g, 'fire irons', 'darkPaint', iron, ironNormal, undefined, marks);
+        } else {
+          rod(iron, ironNormal, [mx, lo[1]!, mz], [mx, lo[1]! + 0.015, mz], half * 0.9, 12);
+          rod(iron, ironNormal, [mx, lo[1]!, mz], [mx, hi[1]!, mz], 0.007, 6);
+          rod(iron, ironNormal, [lo[0]! + 0.01, hi[1]! - 0.055, mz], [hi[0]! - 0.01, hi[1]! - 0.055, mz], 0.005, 6);
+          [-0.7, 0, 0.7].forEach((f, i) => {
+            const x = mx + f * half * 0.8;
+            const z = mz + 0.03 + (i === 1 ? 0.02 : 0);
+            rod(iron, ironNormal, [x, hi[1]! - 0.58, z], [x, hi[1]! - 0.06, z], 0.0045, 6);
+            if (i === 1) span(g, 'darkPaint', [x - 0.03, hi[1]! - 0.66, z - 0.004], [x + 0.03, hi[1]! - 0.58, z + 0.004]);
+            if (i === 2) rod(iron, ironNormal, [x, hi[1]! - 0.66, z], [x, hi[1]! - 0.58, z], 0.018, 8);
+          });
+          mesh(g, 'fire irons', 'darkPaint', iron, ironNormal);
+        }
       }
       if (b.name === 'mantel' && set.candles.strength > 0) {
         // Four candles, stand-ins: a pillar of wax each in a clear glass, and a small flame over it. Their light on

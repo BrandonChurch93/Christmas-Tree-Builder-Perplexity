@@ -1,0 +1,187 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { roomPlan } from '../src/world/rooms/plan';
+import { buildLivingRoom } from '../src/world/rooms/living';
+import { roomSettings } from '../src/world/rooms/roomSettings';
+
+// The fire irons on the hearth (Decisions (948) point 7 and (951) point 5; fireIrons): at the low frame the stand
+// was a flat box on a stick, a drum and six sided stems on a twelve sided base, one black shape in the paint.
+// Behind a word that is off: turned and wrought iron inside the plan's same box, in the same one draw, wearing
+// the mark the drapes' rod wears. No uniform, no texture, no draw call, no new line in the surface text. No
+// picture is drawn here: the pictures and their readings are told in the commit.
+describe('the fire irons on the hearth', () => {
+  const plan = roomPlan('living');
+  const text = readFileSync(new URL('../src/world/rooms/living.ts', import.meta.url), 'utf8');
+  const word = roomSettings.living.fireIrons as { on: boolean };
+  const rodWord = roomSettings.living.curtain.iron as { on: boolean };
+  // The word as this head holds it: off, until the lead's eye has passed the sheet.
+  const WORD_ON_BY_DEFAULT = false;
+  const ironsOf = (room: ReturnType<typeof buildLivingRoom>): THREE.Mesh => {
+    let found: THREE.Mesh | undefined;
+    room.group.traverse((o) => { if (o.name === 'fire irons') found = o as THREE.Mesh; });
+    if (!found) throw new Error('the room has no fire irons');
+    return found;
+  };
+  /** The room built with the two words as given: what the test reads of it, and the words put back. */
+  const built = (on: boolean, rod = rodWord.on): { triangles: number; drawCalls: number; at: number[]; marks: number[]; normal: number[]; word: string; material: string } => {
+    const was = [word.on, rodWord.on];
+    word.on = on;
+    rodWord.on = rod;
+    try {
+      const room = buildLivingRoom(plan);
+      const m = ironsOf(room);
+      const g = m.geometry;
+      const got = {
+        triangles: room.triangles,
+        drawCalls: room.drawCalls,
+        at: Array.from(g.getAttribute('position').array as Float32Array),
+        marks: Array.from(g.getAttribute('uv').array as Float32Array),
+        normal: Array.from(g.getAttribute('normal').array as Float32Array),
+        word: String((m.material as THREE.ShaderMaterial).defines?.ROD_IRON_ON),
+        material: (m.material as THREE.ShaderMaterial).name,
+      };
+      room.dispose();
+      return got;
+    } finally {
+      word.on = was[0]!;
+      rodWord.on = was[1]!;
+    }
+  };
+  // Counted on this head with the word off (MEASURED by this test's own first run): the room's triangles and
+  // those of the irons' mesh; the shovel's box stood in the piece's gathered boxes, 12 triangles more.
+  const TRIANGLES_OFF = 48197;
+  const IRONS_TRIANGLES_OFF = 200;
+  const IRONS_TRIANGLES_ON = 2256;
+  const box = plan.boxes.find((b) => b.name === 'fire tools')!;
+
+  it('stands at the values named before its one drawing, its word as the lead ruled it', () => {
+    expect(roomSettings.living.fireIrons).toEqual({
+      on: WORD_ON_BY_DEFAULT,
+      round: { foot: 32, stem: 12, brush: 24, top: [16, 10], knob: [12, 8] },
+      foot: [0.9, 0.008, 0.016, 0.03, 0.03],
+      knob: [0.012, 0.008],
+      peg: 0.003,
+      pan: [0.06, 0.05, 0.08, 0.012, 0.002],
+      socket: [0.008, 0.04],
+      brush: [0.021, 0.009, 0.07, 0.02],
+      poker: [0.04, 0.016, 0.008, 0.003],
+    });
+    // No value of light is its own: the gleam is the rod's.
+    expect(Object.keys(roomSettings.living.fireIrons).some((k) => /gleam|power|shine/.test(k))).toBe(false);
+    expect(roomSettings.living.curtain.iron.gleam).toBe(0.1);
+    expect(roomSettings.living.curtain.iron.power).toBe(36);
+  });
+
+  it('adds no line to the surface text: the iron\'s guard stands once, as the rod left it', () => {
+    expect(text.split('#if ROD_IRON_ON\n').length - 1).toBe(1);
+    const shader = text.slice(text.indexOf('precision highp float;'), text.indexOf('const OUTSIDE = '));
+    expect(shader.split('ROD_IRON.').length - 1).toBe(2);
+    expect(shader).not.toMatch(/fireIrons|FIRE_IRON/);
+    expect(text).not.toMatch(/uniform\s+\w+\s+uFireIron/);
+  });
+
+  it('off by its word the irons are as they stood: no mark, the same corners, the room\'s count of triangles', () => {
+    const off = built(false);
+    expect(off.marks.every((v) => v === 0)).toBe(true);
+    expect(off.drawCalls).toBe(54);
+    expect(off.triangles).toBe(TRIANGLES_OFF);
+    expect(off.at.length / 9).toBe(IRONS_TRIANGLES_OFF);
+    expect(off.material).toBe('room darkPaint');
+  });
+
+  it('on by its word every corner carries the iron\'s mark, in one draw the fewer, under 2,500 triangles more', () => {
+    const on = built(true);
+    expect(on.marks.length).toBe((on.at.length / 3) * 2);
+    for (let i = 0; i < on.marks.length; i += 2) {
+      expect(on.marks[i]).toBe(0);
+      expect(on.marks[i + 1]).toBe(2);
+    }
+    // One draw fewer than off: the shovel's box was the only box of the paint in its piece, and it now stands
+    // in the irons' own mesh. Never one more.
+    expect(on.drawCalls).toBe(53);
+    expect(on.material).toBe('room darkPaint');
+    expect(on.at.length / 9).toBe(IRONS_TRIANGLES_ON);
+    // The shovel's box leaves the gathered boxes: 12 triangles.
+    const more = IRONS_TRIANGLES_ON - IRONS_TRIANGLES_OFF - 12;
+    expect(on.triangles).toBe(TRIANGLES_OFF + more);
+    expect(more).toBeLessThan(2500);
+  });
+
+  it('on by its word every corner lies inside the plan\'s own box, and the plan has not moved', () => {
+    expect(box.size).toEqual([0.16, 0.7, 0.16]);
+    expect(box.at).toEqual([4.05, 0.45, 0.62]);
+    const on = built(true);
+    const tree = plan.tree;
+    const from = [tree[0], 0, tree[1]];
+    for (let i = 0; i < on.at.length; i += 3) {
+      for (let w = 0; w < 3; w++) {
+        const p = on.at[i + w]! + from[w]!;
+        expect(p).toBeGreaterThanOrEqual(box.at[w]! - box.size[w]! / 2 - 1e-5);
+        expect(p).toBeLessThanOrEqual(box.at[w]! + box.size[w]! / 2 + 1e-5);
+      }
+    }
+    // It fills its box as the stand-in did: it stands on the box's foot and reaches its head.
+    let [low, high] = [Infinity, -Infinity];
+    for (let i = 1; i < on.at.length; i += 3) { low = Math.min(low, on.at[i]!); high = Math.max(high, on.at[i]!); }
+    expect(low).toBeCloseTo(box.at[1]! - box.size[1]! / 2, 5);
+    expect(high).toBeCloseTo(box.at[1]! + box.size[1]! / 2, 5);
+  });
+
+  it('on by its word every normal is of length one and every triangle faces the way its normals say', () => {
+    const on = built(true);
+    let turned = 0;
+    for (let i = 0; i < on.at.length; i += 9) {
+      const p = [0, 1, 2].map((k) => [on.at[i + 3 * k]!, on.at[i + 3 * k + 1]!, on.at[i + 3 * k + 2]!]);
+      const a = [p[1]![0]! - p[0]![0]!, p[1]![1]! - p[0]![1]!, p[1]![2]! - p[0]![2]!];
+      const b = [p[2]![0]! - p[0]![0]!, p[2]![1]! - p[0]![1]!, p[2]![2]! - p[0]![2]!];
+      const face = [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+      for (let k = 0; k < 3; k++) {
+        const n = [on.normal[i + 3 * k]!, on.normal[i + 3 * k + 1]!, on.normal[i + 3 * k + 2]!];
+        expect(Math.sqrt(n[0]! * n[0]! + n[1]! * n[1]! + n[2]! * n[2]!)).toBeCloseTo(1, 4);
+        if (face[0]! * n[0]! + face[1]! * n[1]! + face[2]! * n[2]! < -1e-12) turned += 1;
+      }
+    }
+    expect(turned).toBe(0);
+  });
+
+  it('the gleam is the rod\'s own word in the text: drawn with either word on, the paint\'s with both off', () => {
+    expect(built(false, false).word).toBe('0');
+    expect(built(true, false).word).toBe('1');
+    expect(built(false, true).word).toBe('1');
+    // With the rod's word off and the irons' on, the rod wears no mark: the gleam is the irons' alone.
+    const was = [word.on, rodWord.on];
+    word.on = true;
+    rodWord.on = false;
+    try {
+      const room = buildLivingRoom(plan);
+      let rod: THREE.Mesh | undefined;
+      room.group.traverse((o) => { if (o.name === 'drape rod and rings') rod = o as THREE.Mesh; });
+      expect(Array.from(rod!.geometry.getAttribute('uv').array as Float32Array).every((v) => v === 0)).toBe(true);
+      room.dispose();
+    } finally {
+      word.on = was[0]!;
+      rodWord.on = was[1]!;
+    }
+  });
+
+  it('Low takes the triangles and wears the paint: the word of the text goes off at Low and comes back', () => {
+    const was = word.on;
+    const rodWas = rodWord.on;
+    word.on = true;
+    rodWord.on = false;
+    try {
+      const room = buildLivingRoom(plan);
+      const material = ironsOf(room).material as THREE.ShaderMaterial;
+      expect(material.defines?.ROD_IRON_ON).toBe('1');
+      room.setQuality('low');
+      expect(material.defines?.ROD_IRON_ON).toBe('0');
+      room.setQuality('medium');
+      expect(material.defines?.ROD_IRON_ON).toBe('1');
+      room.dispose();
+    } finally {
+      word.on = was;
+      rodWord.on = rodWas;
+    }
+  });
+});

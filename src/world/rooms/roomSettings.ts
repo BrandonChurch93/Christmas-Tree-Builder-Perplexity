@@ -2371,6 +2371,30 @@ export const roomSettings = {
        * that keeps the lamps out's middle within a fifth over the approved's. */
       barkLit: 0.12,
     },
+    /** fireIrons (Decisions (948) point 7 and (951) point 5), a trial behind its word: at the low frame the
+     * stand of fire irons was a flat box on a stick, an 8 sided drum and 6 sided stems on a base whose 12 sides
+     * stood on its outline, all one black shape in the room's paint. on: the stand and its irons are turned and
+     * wrought iron inside the plan's same box, and every corner wears the mark the drapes' rod wears, so the
+     * gleam is curtain.iron's own and Low keeps the paint's. round: how many sides the foot, a stem and the
+     * brush have, and how many round and how many rows the top's ball and a small knob. foot: the foot's
+     * radius as a share of half the box, the height of its rim, of its shoulder and of its boss, and the
+     * boss's radius at its foot, metres. knob: the radius of the ball on the stand's top and of the small
+     * ones, at each end of the bar and on each iron's head. peg: the radius of the peg an iron hangs on. pan:
+     * the shovel's blade, so wide at its lip and at its back, so high, its sides and its back turned up so far,
+     * of plate so thick; socket: its radius at the blade and its length. brush: the head's radius at its foot
+     * and at its neck, its height, and the ferrule's height. poker: the point's length, and the spur's length,
+     * fall and radius. The names keep their "(stand-in)". */
+    fireIrons: {
+      on: false as boolean,
+      round: { foot: 32, stem: 12, brush: 24, top: [16, 10] as [number, number], knob: [12, 8] as [number, number] },
+      foot: [0.9, 0.008, 0.016, 0.03, 0.03] as [number, number, number, number, number],
+      knob: [0.012, 0.008] as [number, number],
+      peg: 0.003,
+      pan: [0.06, 0.05, 0.08, 0.012, 0.002] as [number, number, number, number, number],
+      socket: [0.008, 0.04] as [number, number],
+      brush: [0.021, 0.009, 0.07, 0.02] as [number, number, number, number],
+      poker: [0.04, 0.016, 0.008, 0.003] as [number, number, number, number],
+    },
     /**
      * The wood stack (stand-in): split firewood heaped in the plan's box, on the floor at the breast's left
      * corner. Three drawings were made; the third is kept and the question is closed at three. The plan's box is
