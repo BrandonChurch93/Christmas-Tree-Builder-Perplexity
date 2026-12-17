@@ -53,14 +53,17 @@ describe('the hook\'s wire as steel stands behind the word hookwire', () => {
     const lines = (t: string): string[] => t.split('\n');
     const gone = lines(off).filter((l) => !on.includes(l));
     const added = lines(on).filter((l) => !off.includes(l));
-    // Two lines of the head's text are restated (the glint's dying and the mirror's blur); every other line stands.
-    expect(gone.length).toBe(2);
-    for (const l of gone) expect(l.trim().startsWith('if (steel) ')).toBe(true);
-    // Every line the word writes that sets a thing is the steel's own.
+    // Three lines of the head's text are restated (the metal's first read, the glint's dying and the steel's mirror);
+    // every other line stands.
+    expect(gone.map((l) => l.trim().split(' = ')[0])).toEqual(['vec3 light', 'if (steel) softly', 'if (steel) light']);
+    // What the word sets: the turn across a pixel and the mirror's blur, the same first read with the steel's own
+    // face and blur in it, and the steel's thinness, soft part and mirror.
     const sets = added.filter((l) => / = /.test(l) && !l.trim().startsWith('//') && !l.includes('uniform'));
-    expect(sets.length).toBe(3);
-    for (const l of sets) expect(l.trim().startsWith('if (steel) '), l.slice(0, 60)).toBe(true);
-    expect(sets.map((l) => l.trim().split(' = ')[0])).toEqual(['if (steel) thin', 'if (steel) softly', 'if (steel) light']);
+    expect(sets.map((l) => l.trim().split(' = ')[0])).toEqual(['vec3 across', 'float wireLod', 'vec3 light', 'if (steel) thin', 'if (steel) softly', 'if (steel) light']);
+    // Any metal but the steel reads the room as the head did: the face itself, at its own roughness.
+    expect(on).toContain('steel ? normalize(n + 0.25 * across) : n), steel ? wireLod : rough * uLods);');
+    // The steel's mirror is a mean of its two reads, half and half: no light is added.
+    expect(on).toContain('if (steel) light = mix(light, room(vWorld, reflect(-eye, normalize(n - 0.25 * across)), wireLod), 0.5);');
     // No paint: nothing of the word's multiplies the light or adds to it, and the room is read as often as before.
     for (const l of added) for (const word of ['pressed', 'col ', '+=', '*=']) if (!l.trim().startsWith('//')) expect(l, word).not.toContain(word);
     const reads = (t: string): number => t.split('room(').length;

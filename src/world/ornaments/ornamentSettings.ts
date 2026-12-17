@@ -347,8 +347,12 @@ export function hookWireOn(): boolean {
  * which it comes to count as thin (about 1 on a strand three pixels wide): whole steel under `broad[0]`, the thin
  * wire's soft light from `broad[1]` on, so the far wire is as it was. swing: how small a copy of the room the
  * steel's mirror reads for a turn of 1 within a pixel, as a part of the softest (0.25: two steps under it).
+ * Drawing 1 (swing 0.33, one read): the cord stayed an even tan (warmth 0.44, brightest over median 1.16): at that
+ * blur the strand's bulbs all round the hook run into one even light. Drawing 2: swing 0.12 (three steps under the
+ * softest at four pixels a strand), and the mirror is the mean of two reads a quarter of the pixel's turn to either
+ * side of the face, in the place of the two reads the steel made before (one of them was never used).
  */
-export const hookWire = { broad: [1.0, 1.6] as const, swing: 0.33 } as const;
+export const hookWire = { broad: [1.0, 1.6] as const, swing: 0.12 } as const;
 
 // THE STANDING CAP (decision (759), point 2, of Dec 16): the cap's three cures are on for every visitor, with no
 // word given. They were tried behind a look word each ((745), point 5) and ruled in by the lead's eye on the fir and

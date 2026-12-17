@@ -1754,7 +1754,12 @@ void main() {
     // A wire is thinner than a few pixels: its edge, where the glancing light would be a whole bulb, is held back,
     // or the wire glitters in single pixels.
     float face = pow(1.0 - (sheet ? facing : max(facing, uSteelIs.z)), 5.0);
-    vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);
+    ${glint && wire ? `// The word hookwire: within one pixel a narrow strand's face turns far (across), so its mirror is the mean of two
+    // reads, a quarter of that turn to either side, each as soft as the mirrored ray's swing (wireLod) and never
+    // finer than the steel's own: a pixel holds the mean of what it mirrors.
+    vec3 across = length(dFdx(n)) > length(dFdy(n)) ? dFdx(n) : dFdy(n);
+    float wireLod = max(rough * uHookLine.x * uLods, min(uLods + log2(max(turns * uHookWire.z, 1e-6)), uLods - 1.0));
+    vec3 light = room(vWorld, reflect(-eye, steel ? normalize(n + 0.25 * across) : n), steel ? wireLod : rough * uLods);` : `vec3 light = room(vWorld, reflect(-eye, n), rough * uLods);`}
     float keeps = 1.0;
     if (sheet) {
       float worn = smoothstep(0.35, 0.75, cloud(vField * dull.z + vWhat.y));
@@ -1776,7 +1781,7 @@ void main() {
       if (steel) softly = mix(softly, room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y, uHookGlint.x * (1.0 - ${wire ? 'thin' : 'smoothstep(uHookLine.y, uHookLine.z, turns)'}));
       if (steel) softly *= mix(1.0, uHookGlint.w, thin);
       if (steel) share = max(uSteelIs.x * uHookGlint.z, thin);
-      if (steel) light = room(vWorld, reflect(-eye, n), ${wire ? `max(rough * uHookLine.x * uLods, min(uLods + log2(max(turns * uHookWire.z, 1e-6)), uLods - 1.0))` : `rough * uHookLine.x * uLods`});
+      if (steel) light = ${wire ? `mix(light, room(vWorld, reflect(-eye, normalize(n - 0.25 * across)), wireLod), 0.5)` : `room(vWorld, reflect(-eye, n), rough * uHookLine.x * uLods)`};
       light = mix(light, softly, share);` : `light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);`}${aged ? `
       // The word agedbrass, the crown's wire: a share of its light is the room's soft light however wide it stands,
       // darker on its inner side, turned into the ring; its mirror is narrower where it stands wide, a line of light.
