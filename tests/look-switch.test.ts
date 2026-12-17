@@ -55,8 +55,9 @@ describe('the kept list: what the word all switches on with the three real parts
 
   afterEach(start);
 
-  it('is thirty-seven trials: boughs, size, whorl, lowseat, tuft, topwood, onestem, poolgreen, bandpaint, comb, keen, spark, lamp, warm, grain, glint, facet, fuller, dot, phone, slim, spread, tips, finecard, thinfrom, lit, finewood, greencomb, finecut, mildsmooth, needlespair, needlesease, showmotion, microglass, quietbud, twigbrown, nearblade; none of them is on from the start', () => {
-    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade']);
+  // The pin was thirty-seven, ending in nearblade; the word nearfill is the thirty-eighth (decision (861), point 7).
+  it('is thirty-eight trials: boughs, size, whorl, lowseat, tuft, topwood, onestem, poolgreen, bandpaint, comb, keen, spark, lamp, warm, grain, glint, facet, fuller, dot, phone, slim, spread, tips, finecard, thinfrom, lit, finewood, greencomb, finecut, mildsmooth, needlespair, needlesease, showmotion, microglass, quietbud, twigbrown, nearblade, nearfill; none of them is on from the start', () => {
+    expect([...LOOK_WITH_ALL]).toEqual(['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill']);
     for (const word of LOOK_WITH_ALL) {
       expect(LOOK_TRIALS).toContain(word);
       expect(LOOK_KEPT).not.toContain(word);

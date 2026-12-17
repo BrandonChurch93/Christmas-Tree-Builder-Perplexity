@@ -47,7 +47,8 @@ describe('the look word mildsmooth: a milder smoothing of the one-sample frame (
   it('is a trial, off by itself, on under all, and left out by -mildsmooth', () => {
     expect(LOOK_TRIALS).toContain('mildsmooth');
     expect(LOOK_KEPT).not.toContain('mildsmooth');
-    expect(LOOK_WITH_ALL).toHaveLength(37);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    expect(LOOK_WITH_ALL).toHaveLength(38);
     expect(LOOK_WITH_ALL[29]).toBe('mildsmooth');
     expect(lookOn('mildsmooth')).toBe(false);
     lookFromAddress('?look=fraser,room,lights');

@@ -48,7 +48,8 @@ describe('the look word phone', () => {
   it('is a trial that is off by itself, not kept, on under the word all as its twentieth, and off again by -phone (decision (506), point 3)', () => {
     expect(LOOK_TRIALS).toContain('phone');
     expect(LOOK_KEPT).not.toContain('phone');
-    expect(LOOK_WITH_ALL).toHaveLength(37);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    expect(LOOK_WITH_ALL).toHaveLength(38);
     expect(LOOK_WITH_ALL[19]).toBe('phone');
     expect(lookOn('phone')).toBe(false);
     expect(lookAsked(['all'])).toContain('phone');

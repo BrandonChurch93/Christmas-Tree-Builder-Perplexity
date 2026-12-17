@@ -95,13 +95,16 @@ const withoutTheEase = (text: string): string => {
   return out.join('\n');
 };
 
-/** The text without the lines of the word nearblade: what stands from #ifdef NEAR_BLADE to its own #endif. */
+/**
+ * The text without the lines of the word nearblade: what stands from #ifdef NEAR_BLADE to its own #endif. And
+ * without those of the word nearfill (decision (861)), from #ifdef NEAR_FILL to its own #endif, by the same pin.
+ */
 const withoutTheBlade = (text: string): string => {
   const out: string[] = [];
   let deep = 0;
   for (const line of text.split('\n')) {
     const word = line.trim();
-    if (deep === 0 && word === '#ifdef NEAR_BLADE') deep = 1;
+    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL')) deep = 1;
     else if (deep > 0 && /^#if/.test(word)) deep += 1;
     else if (deep > 0 && word === '#endif') deep -= 1;
     else if (deep === 0) out.push(line);
@@ -116,7 +119,8 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
     expect(LOOK_TRIALS).toContain('finecut');
     expect(LOOK_KEPT).not.toContain('finecut');
     expect(LOOK_WITH_ALL).toContain('finecut');
-    expect(LOOK_WITH_ALL).toHaveLength(37);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    expect(LOOK_WITH_ALL).toHaveLength(38);
     expect(LOOK_WITH_ALL[28]).toBe('finecut');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
     lookFromAddress('?look=fraser,room,lights');

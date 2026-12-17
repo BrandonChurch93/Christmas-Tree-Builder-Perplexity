@@ -58,7 +58,8 @@ describe('the near blade stands behind the word nearblade', () => {
     expect(LOOK_TRIALS).toContain('nearblade');
     expect(LOOK_KEPT).not.toContain('nearblade');
     expect(LOOK_WITH_ALL).toContain('nearblade');
-    expect(LOOK_WITH_ALL).toHaveLength(37);
+    // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
+    expect(LOOK_WITH_ALL).toHaveLength(38);
     expect(lookOn('nearblade')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('nearblade')).toBe(true);
