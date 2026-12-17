@@ -54,7 +54,9 @@ describe('the fire irons on the hearth', () => {
   };
   // Counted on this head with the word off (MEASURED by this test's own first run): the room's triangles and
   // those of the irons' mesh; the shovel's box stood in the piece's gathered boxes, 12 triangles more.
-  const TRIANGLES_OFF = 48197;
+  // Restated at Decision (1039) point 1, said aloud to the lead: 48,197 before the right case's moulded head
+  // went on by the lead's ruling; the head costs 100 triangles.
+  const TRIANGLES_OFF = 48297;
   const IRONS_TRIANGLES_OFF = 200;
   // Restated at the trim of the make (Decision (959) points 2 and 3): it was 2,256. The foot has no underside,
   // a rod's end buried in another piece is left open, a small knob is 10 by 5, a stem 8 sides, the foot 24 and
@@ -62,7 +64,11 @@ describe('the fire irons on the hearth', () => {
   const IRONS_TRIANGLES_ON = 1376;
   // The room's triangles at each level with the word on and the fir's shoots on the mantel (MEASURED by this
   // test's own first run): 335 under the bound of 260,000 at High.
-  const [HIGH_ON, MEDIUM_ON, LOW_ON] = [259665, 93832, 43795];
+  // Restated at Decision (1039) point 1, said aloud to the lead as Decision (1022) point 2 (i) ruled: the right
+  // case's moulded head is on and costs 100 triangles at each level (they stood at 259,665, 93,832 and 43,795),
+  // so the room stands 235 under the bound at High, and the line below reads 200 and more under where it read
+  // 300. The bound itself is not moved.
+  const [HIGH_ON, MEDIUM_ON, LOW_ON] = [259765, 93932, 43895];
   const box = plan.boxes.find((b) => b.name === 'fire tools')!;
 
   it('stands at the values named before its one drawing, its word as the lead ruled it', () => {
@@ -137,7 +143,7 @@ describe('the fire irons on the hearth', () => {
   // read against their bounds with that word on. Counted with the fir's shoots on the mantel, as
   // tests/room-greens.test.ts counts the room; the bound is a tenth of the level's triangles, and it is not this
   // test's to move.
-  it('with the word on the room stands under its bound of triangles at each level, 300 and more under at High', () => {
+  it('with the word on the room stands under its bound of triangles at each level, 200 and more under at High', () => {
     const was = word.on;
     const fir = lookOn('fraser');
     word.on = true;
@@ -152,7 +158,7 @@ describe('the fire irons on the hearth', () => {
       }
       room.dispose();
       expect(counted).toEqual({ high: HIGH_ON, medium: MEDIUM_ON, low: LOW_ON });
-      expect(config.levels.high.maxTriangles / 10 - counted.high!).toBeGreaterThanOrEqual(300);
+      expect(config.levels.high.maxTriangles / 10 - counted.high!).toBeGreaterThanOrEqual(200);
     } finally {
       word.on = was;
       setLook('fraser', fir);

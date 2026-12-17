@@ -1946,7 +1946,19 @@ describe('the room weighs its baked layers by the tree\'s glow', () => {
     }
     const plan = roomPlan('living');
     const box = plan.boxes.find((b) => b.name === 'bookshelf right')!;
-    const room = buildLivingRoom(plan);
+    // Restated at Decision (1039) point 1, said aloud to the lead: the head's moulding (bookcase.mouldedRight)
+    // is on by the lead's ruling and stands in the crown's place. What this test holds is the joinery with the
+    // crown's three steps, so it builds the room with that one word off and puts the word back; every number
+    // below stands as it stood. The moulding's own numbers are held in tests/room-case-moulded.test.ts.
+    const moulded = c.mouldedRight as { on: boolean };
+    const mouldedWas = moulded.on;
+    moulded.on = false;
+    let room: ReturnType<typeof buildLivingRoom>;
+    try {
+      room = buildLivingRoom(plan);
+    } finally {
+      moulded.on = mouldedWas;
+    }
     // The crown stands out no further than the case's own bound in the text (its front and 0.06 m), so it takes
     // the case's paint and the front's lift, and it stays under the ceiling.
     const u = uniformsOf(room);

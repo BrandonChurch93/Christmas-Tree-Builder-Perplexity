@@ -1713,7 +1713,8 @@ export const roomSettings = {
         stile: 0.068, stileDeep: 0.02, lip: 0.045, lipDeep: 0.012,
         crown: { under: 0.045, steps: [[-0.015, 0.012], [0.02, 0.03], [0.06, 0.05]] as readonly (readonly [number, number])[] },
       },
-      /** The right case's head as one moulding (Decision (901) point 5, a trial behind this word, off), in place
+      /** The right case's head as one moulding (Decision (901) point 5; on at every level by the lead's ruling,
+       * Decision (1039) point 1, as its second drawing stood), in place
        * of the crown's three flat steps, whose undersides stood as two black lines along it. From below up: the
        * head board (the crown's lowest band, as it stood), a lower fillet, a hollow, an upper fillet. ease: how
        * broad the face aslant is that eases an arris (the head board's, the fillets', the stiles' inner ones),
@@ -1722,8 +1723,21 @@ export const roomSettings = {
        * faces draw it (their normals turn smoothly, so it reads as one curve). cap: the upper fillet's height
        * and how far it stands before the hollow's top. bead: a narrow step round the opening, inward of the
        * stiles and under the head: how broad it is and how far its face is set back behind theirs. Both ends
-       * are cut square. Off by its word gives the head as it stood, span for span. */
-      mouldedRight: { on: false as boolean, ease: 0.004, fillet: [0.03, 0.012, 0.02] as [number, number, number], cove: [0.05, 0.03, 8] as [number, number, number], cap: [0.028, 0.006] as [number, number], bead: [0.012, 0.008] as [number, number] },
+       * are cut square. Off by its word gives the head as it stood, span for span.
+       * even (Decision (1022) point 2, drawn behind the same word): the approved crown is evenly dark and tells
+       * its steps by fine dark lines, where the rule's light by each face's own turn gave the hollow and every
+       * face that looks down 1.25 to 1.4 times the fronts. turn: the share of its own turn a face of the head
+       * keeps for the light; the rest it takes as the front beside it does (1 is the rule as it stood, 0 the
+       * front's light on every face). line: in each inner corner of the head (under the lower fillet, under the
+       * upper fillet at the hollow's top, under the head board's lip) a line of shade so tall, metres, down from
+       * the corner, and how much of the paint's value it takes. The bead is no shelf board: it keeps the
+       * stile's value and not the boards' lighter one. Constants of the text. turn stood at 0.25 in the first
+       * drawing: with the lamps out, when the tree lights the head from below, each eased arris then stood 1.3
+       * to 1.4 times its face (MEASURED Dec 17 down 15 bands of columns at the nearest frame), a pale hair along
+       * every step; 0.05 since. The bead's underside is no face of the head and keeps its own turn. Open and not
+       * called done: the lines between the faces are wider and darker than the approved's, and the paint a warmer
+       * brown. */
+      mouldedRight: { on: true as boolean, ease: 0.004, fillet: [0.03, 0.012, 0.02] as [number, number, number], cove: [0.05, 0.03, 8] as [number, number, number], cap: [0.028, 0.006] as [number, number], bead: [0.012, 0.008] as [number, number], even: { turn: 0.05, line: [0.003, 0.5] as [number, number] } },
       /** The right case's shelves as they are dressed (the approved room's stand with gaps, leaning books, flat
        * piles and a frame, where ours stood packed book by book), from the lowest shelf up, each from its left
        * end to its right. A piece is: run, upright books up to this share of the shelf's clear breadth; lean, so
