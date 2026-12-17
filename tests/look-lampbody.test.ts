@@ -73,11 +73,12 @@ function linesMore(text: string, than: string): string[] {
 }
 
 describe('the lamp has a body of its own behind the word lampbody', () => {
-  it('is a trial word, off, outside the word all, which keeps its forty-four', () => {
+  // The pin was forty-four; stipple is the forty-fifth (decision (961), point 3).
+  it('is a trial word, off, outside the word all, which keeps its forty-five', () => {
     expect(LOOK_TRIALS).toContain('lampbody');
     expect(LOOK_KEPT).not.toContain('lampbody');
     expect(LOOK_WITH_ALL).not.toContain('lampbody');
-    expect(LOOK_WITH_ALL.length).toBe(44);
+    expect(LOOK_WITH_ALL.length).toBe(45);
     expect(lookOn('lampbody')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('lampbody')).toBe(false);

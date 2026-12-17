@@ -52,7 +52,8 @@ describe('the smoothing of a one-sample frame holds what it adds beside a bright
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
     // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
-    expect(LOOK_WITH_ALL).toHaveLength(44);
+    // The pin was 44; stipple is the forty-fifth (decision (961), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(45);
     expect(LOOK_WITH_ALL[18]).toBe('dot');
     expect(lookOn('dot')).toBe(false);
     lookFromAddress('?look=all');

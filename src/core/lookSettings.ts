@@ -139,8 +139,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * dots as on M1 (lookSettings.fraser.paleLine), wherever the word nearblade paints. The first view keeps its
  * picture to the last pixel; a view from close with the lens looking up moves. A page is asked without it by
  * ?look=all,-paleline.
+ * The forty-fifth, by decision (961), point 3: `stipple`, the needle's mend (lookSettings.fraser.stipple): on a near
+ * blade whose face is 12 pixels broad or more the two under lines are two fine bands of dots beside a green rib,
+ * silver grey, in place of the pale line's dashes. The first view keeps its picture to the last pixel; a near
+ * view moves. A page is asked without it by ?look=all,-stipple.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2231,8 +2235,8 @@ export const lookSettings = {
       fine: 1.5,
     },
     /**
-     * THE NEEDLE'S MEND (the look word `stipple`, a trial, off, outside the word all: decisions (949), points 3
-     * and 4, and (956), point 5). With the word paleline a blade 20 to 27 pixels broad showed ONE line of pale
+     * THE NEEDLE'S MEND (the look word `stipple`, a trial the word all switches on, its forty-fifth: decisions
+     * (949), points 3 and 4, (956), point 5, and (961), point 3). With the word paleline a blade 20 to 27 pixels broad showed ONE line of pale
      * dashes, and at 80 pixels blocks like a road's centre line: a line's breaks were 24 to a blade, each longer
      * than the line is wide; the lines stood half way to the edges, where the round facing turns one of them from
      * a lamp at the blade's side; and the band's paint read blue under a white lamp. With the word, on a blade

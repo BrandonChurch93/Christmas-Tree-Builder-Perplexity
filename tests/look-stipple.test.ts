@@ -1,5 +1,5 @@
-// THE NEEDLE'S MEND (decisions (949), points 3 and 4, and (956), point 5): the look word `stipple`, a trial, off,
-// outside the word all (lookSettings.fraser.stipple). With the word paleline a blade 20 to 27 pixels broad showed
+// THE NEEDLE'S MEND (decisions (949), points 3 and 4, and (956), point 5): the look word `stipple`, a trial which
+// the word all switches on, its forty-fifth (decision (961), point 3; lookSettings.fraser.stipple). With the word paleline a blade 20 to 27 pixels broad showed
 // one line of pale dashes, and at 80 pixels blocks like a road's centre line. With the word, on a broad blade: two
 // fine lines beside the rib with the green rib between them, each a band of fine dots, silver grey, and both lit
 // by one lamp at the blade's side. A narrower blade is as without the word.
@@ -38,16 +38,20 @@ function block(name: string): string[] {
 }
 
 describe('the needle\'s mend: the word stipple', () => {
-  it('is a trial word, off, outside the word all, which keeps its forty-four', () => {
+  // The pin was: off and outside the word all, which kept its forty-four. By decision (961), point 3 the word all
+  // switches it on, its forty-fifth; a page is asked without it by a minus before it.
+  it('is a trial word that the word all switches on, the forty-fifth (decision (961), point 3), left out by its own minus', () => {
     expect(LOOK_TRIALS).toContain('stipple');
     expect(LOOK_KEPT).not.toContain('stipple');
-    expect(LOOK_WITH_ALL).not.toContain('stipple');
-    expect(LOOK_WITH_ALL.length).toBe(44);
+    expect(LOOK_WITH_ALL.indexOf('stipple')).toBe(44);
+    expect(LOOK_WITH_ALL.length).toBe(45);
     expect(lookOn('stipple')).toBe(false);
     lookFromAddress('?look=all');
-    expect(lookOn('stipple')).toBe(false);
-    lookFromAddress('?look=all,stipple');
     expect(lookOn('stipple')).toBe(true);
+    lookFromAddress('?look=all,-stipple');
+    expect(lookOn('stipple')).toBe(false);
+    // It paints where the pale line paints and nowhere else: without those two words it has nothing to stand on.
+    expect([lookOn('nearblade'), lookOn('paleline')]).toEqual([true, true]);
   });
 
   it('has its numbers', () => {
@@ -149,9 +153,11 @@ describe('the needle\'s mend: the word stipple', () => {
   });
 
   it('adds no triangle: the near make is the same, byte for byte', () => {
-    lookFromAddress('?look=all');
+    // The pin was the word all against the word all with stipple; now the word all without it against the word all.
+    lookFromAddress('?look=all,-stipple');
     const a = makeTwig(0, 0, F.modelSeed);
-    lookFromAddress('?look=all,stipple');
+    lookFromAddress('?look=all');
+    expect(lookOn('stipple')).toBe(true);
     const b = makeTwig(0, 0, F.modelSeed);
     expect(b.triangles).toBe(a.triangles);
     expect(Array.from(b.position)).toEqual(Array.from(a.position));

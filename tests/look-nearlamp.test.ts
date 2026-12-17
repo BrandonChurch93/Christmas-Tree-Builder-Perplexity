@@ -25,7 +25,8 @@ describe('the look word nearlamp', () => {
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
     // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
-    expect(LOOK_WITH_ALL).toHaveLength(44);
+    // The pin was 44; stipple is the forty-fifth (decision (961), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(45);
     expect(lookOn('nearlamp')).toBe(false);
     expect(lookAsked(['all'])).not.toContain('nearlamp');
     expect(lookAsked(['all', 'nearlamp'])).toContain('nearlamp');
