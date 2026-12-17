@@ -2374,8 +2374,11 @@ export const roomSettings = {
     /** fireIrons (Decisions (948) point 7 and (951) point 5), a trial behind its word: at the low frame the
      * stand of fire irons was a flat box on a stick, an 8 sided drum and 6 sided stems on a base whose 12 sides
      * stood on its outline, all one black shape in the room's paint. on: the stand and its irons are turned and
-     * wrought iron inside the plan's same box, and every corner wears the mark the drapes' rod wears, so the
-     * gleam is curtain.iron's own and Low keeps the paint's. round: how many sides the foot, a stem and the
+     * wrought iron inside the plan's same box, and every corner wears a mark of its own beside the rod's. gleam,
+     * power: how strong the room's lights gleam on these irons and how tight; the fire stands a step from them,
+     * so the rod's own 0.10 ran as an orange stripe down each stem, and the gleam is eased until the irons'
+     * brightest hundredth at the low frame stands no higher than the paint's did (Decision (954) point 5). Low
+     * keeps the paint's. round: how many sides the foot, a stem and the
      * brush have, and how many round and how many rows the top's ball and a small knob. foot: the foot's
      * radius as a share of half the box, the height of its rim, of its shoulder and of its boss, and the
      * boss's radius at its foot, metres. knob: the radius of the ball on the stand's top and of the small
@@ -2386,6 +2389,8 @@ export const roomSettings = {
      * fall and radius. The names keep their "(stand-in)". */
     fireIrons: {
       on: false as boolean,
+      gleam: 0.016,
+      power: 36,
       round: { foot: 32, stem: 12, brush: 24, top: [16, 10] as [number, number], knob: [12, 8] as [number, number] },
       foot: [0.9, 0.008, 0.016, 0.03, 0.03] as [number, number, number, number, number],
       knob: [0.012, 0.008] as [number, number],

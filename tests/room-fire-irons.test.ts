@@ -8,14 +8,16 @@ import { roomSettings } from '../src/world/rooms/roomSettings';
 // The fire irons on the hearth (Decisions (948) point 7 and (951) point 5; fireIrons): at the low frame the stand
 // was a flat box on a stick, a drum and six sided stems on a twelve sided base, one black shape in the paint.
 // Behind a word that is off: turned and wrought iron inside the plan's same box, in the same one draw, wearing
-// the mark the drapes' rod wears. No uniform, no texture, no draw call, no new line in the surface text. No
-// picture is drawn here: the pictures and their readings are told in the commit.
+// a mark of their own beside the rod's, with a gleam eased for the fire a step away (Decision (954) point 5):
+// one line of the surface text inside the rod's guard and one constant. No uniform, no texture, no draw call
+// more. No picture is drawn here: the pictures and their readings are told in the commit.
 describe('the fire irons on the hearth', () => {
   const plan = roomPlan('living');
   const text = readFileSync(new URL('../src/world/rooms/living.ts', import.meta.url), 'utf8');
   const word = roomSettings.living.fireIrons as { on: boolean };
   const rodWord = roomSettings.living.curtain.iron as { on: boolean };
-  // The word as this head holds it: off, until the lead's eye has passed the sheet.
+  // The word as this head holds it: off. The gleam's one mend held its bar (Decision (954) point 5), but with
+  // the word on the room passes its bound of triangles at High (tests/room-greens.test.ts), so it waits.
   const WORD_ON_BY_DEFAULT = false;
   const ironsOf = (room: ReturnType<typeof buildLivingRoom>): THREE.Mesh => {
     let found: THREE.Mesh | undefined;
@@ -58,6 +60,8 @@ describe('the fire irons on the hearth', () => {
   it('stands at the values named before its one drawing, its word as the lead ruled it', () => {
     expect(roomSettings.living.fireIrons).toEqual({
       on: WORD_ON_BY_DEFAULT,
+      gleam: 0.016,
+      power: 36,
       round: { foot: 32, stem: 12, brush: 24, top: [16, 10], knob: [12, 8] },
       foot: [0.9, 0.008, 0.016, 0.03, 0.03],
       knob: [0.012, 0.008],
@@ -67,18 +71,31 @@ describe('the fire irons on the hearth', () => {
       brush: [0.021, 0.009, 0.07, 0.02],
       poker: [0.04, 0.016, 0.008, 0.003],
     });
-    // No value of light is its own: the gleam is the rod's.
-    expect(Object.keys(roomSettings.living.fireIrons).some((k) => /gleam|power|shine/.test(k))).toBe(false);
+    // Restated at the gleam's one mend (Decision (954) point 5): the irons' gleam is their own, eased under the
+    // rod's and over the paint's, as tight as the rod's; the rod keeps its 0.10 and 36.
+    expect(roomSettings.living.fireIrons.gleam).toBeLessThan(roomSettings.living.curtain.iron.gleam);
+    expect(roomSettings.living.fireIrons.gleam).toBeGreaterThan(roomSettings.living.surfaces.paintShine[0]);
+    expect(roomSettings.living.fireIrons.power).toBe(roomSettings.living.curtain.iron.power);
     expect(roomSettings.living.curtain.iron.gleam).toBe(0.1);
     expect(roomSettings.living.curtain.iron.power).toBe(36);
   });
 
-  it('adds no line to the surface text: the iron\'s guard stands once, as the rod left it', () => {
+  // Restated at the gleam's one mend: it was "adds no line to the surface text". The mend is one line inside
+  // the rod's guard and one constant, said aloud to the lead; the rod's own line and its count stand.
+  it('adds one line to the surface text, inside the rod\'s guard, and one constant; no uniform', () => {
     expect(text.split('#if ROD_IRON_ON\n').length - 1).toBe(1);
     const shader = text.slice(text.indexOf('precision highp float;'), text.indexOf('const OUTSIDE = '));
     expect(shader.split('ROD_IRON.').length - 1).toBe(2);
-    expect(shader).not.toMatch(/fireIrons|FIRE_IRON/);
-    expect(text).not.toMatch(/uniform\s+\w+\s+uFireIron/);
+    expect(shader.split('FIRE_IRONS.').length - 1).toBe(2);
+    const from = text.indexOf('#if ROD_IRON_ON\n');
+    const guarded = text.slice(from, text.indexOf('#endif\n', from));
+    expect(guarded).toContain('    if (vUv.y > 1.5) { gloss = ROD_IRON.x; power = ROD_IRON.y; }\n');
+    expect(guarded).toContain('    if (vUv.y > 2.5) { gloss = FIRE_IRONS.x; power = FIRE_IRONS.y; }\n');
+    expect(guarded.indexOf('ROD_IRON.x')).toBeLessThan(guarded.indexOf('FIRE_IRONS.x'));
+    expect(text).not.toMatch(/uniform\s+\w+\s+(uFireIron|FIRE_IRONS)/);
+    const room = buildLivingRoom(plan);
+    expect((ironsOf(room).material as THREE.ShaderMaterial).defines?.FIRE_IRONS).toBe('vec2(0.0160, 36.0000)');
+    room.dispose();
   });
 
   it('off by its word the irons are as they stood: no mark, the same corners, the room\'s count of triangles', () => {
@@ -90,12 +107,12 @@ describe('the fire irons on the hearth', () => {
     expect(off.material).toBe('room darkPaint');
   });
 
-  it('on by its word every corner carries the iron\'s mark, in one draw the fewer, under 2,500 triangles more', () => {
+  it('on by its word every corner carries the irons\' own mark, in one draw the fewer, under 2,500 triangles more', () => {
     const on = built(true);
     expect(on.marks.length).toBe((on.at.length / 3) * 2);
     for (let i = 0; i < on.marks.length; i += 2) {
       expect(on.marks[i]).toBe(0);
-      expect(on.marks[i + 1]).toBe(2);
+      expect(on.marks[i + 1]).toBe(3);
     }
     // One draw fewer than off: the shovel's box was the only box of the paint in its piece, and it now stands
     // in the irons' own mesh. Never one more.
