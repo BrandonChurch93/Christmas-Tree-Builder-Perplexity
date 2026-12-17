@@ -1458,6 +1458,8 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       const haloMaterial = new THREE.ShaderMaterial({ uniforms: { ...microHaloUniforms(), tPick: { value: pickTexture } }, vertexShader: pickedVertex(MICRO_HALO_VERTEX), fragmentShader: MICRO_HALO_FRAGMENT, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
       const halos = new THREE.InstancedMesh(haloGeometry, haloMaterial, Math.max(1, count));
       halos.name = 'bulbs near (glow)';
+      // The look word glowlast: after the wire, which is blended in the same pass and would stand over the glow.
+      if (lookOn('glowlast')) halos.renderOrder = lookSettings.lights.glowLast.order;
       nearParts.push(lamps, roundSockets, halos);
       near.push(lampGeometry, lampMaterial, setOf, lamps, roundSocket, roundSocketMaterial, roundSockets, haloGeometry, haloMaterial, halos);
     } else {
