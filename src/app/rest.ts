@@ -341,6 +341,49 @@ export function doorHolds(waits: boolean, wanted: unknown, ready: unknown, waite
   return waits && wanted === true && ready === false && waitedMs < DOOR_CEILING_S * 1000;
 }
 
+/** What the door does in one animation frame: whether its own line stands, whether the fir is now told, whether it opens. */
+export interface DoorFrame {
+  line: boolean;
+  ask: boolean;
+  open: boolean;
+}
+
+/** How many animation frames the door's own line stands on the screen before the fir is told. */
+export const DOOR_LINE_FRAMES = 2;
+
+/**
+ * THE DOOR'S ORDER (decision (917)). The fir says false from its own making and compiles its finest paints inside
+ * the one frame that follows the word finestWanted; nothing is painted while that frame runs. So the door's own
+ * line goes on the screen first and is painted, `DOOR_LINE_FRAMES` animation frames, before `ask` says to set the
+ * word; then the door holds while the fir reads false (doorHolds). `waits`: the door's rule for this visit.
+ * `wants`: the visit may rest under finest at all. A fir that has not said false at the door's first frame is not
+ * waited for: the door opens at once, and `ask` is said with it so that finest comes when it can, as with the door
+ * off. Past the ceiling the same. `ask` is said once at the most; a door that does not wait or want says none.
+ */
+export function createDoor(waits: boolean, wants: boolean): { frame(ready: unknown, now: number): DoorFrame } {
+  let since = -1;
+  let painted = 0;
+  let asked = false;
+  let open = !waits || !wants;
+  return {
+    frame(ready, now) {
+      if (open) return { line: false, ask: false, open: true };
+      if (since < 0) since = now;
+      if (!doorHolds(true, true, ready, now - since)) {
+        open = true;
+        const ask = !asked;
+        asked = true;
+        return { line: false, ask, open: true };
+      }
+      if (asked) return { line: true, ask: false, open: false };
+      painted += 1;
+      if (painted <= DOOR_LINE_FRAMES) return { line: true, ask: false, open: false };
+      asked = true;
+      return { line: true, ask: true, open: false };
+    },
+  };
+}
+
 /**
  * The makes a desk page's rest may be drawn in, the finest first; the last is the moving frame itself.
  * A page that names no level: the rungs of the level it moves on, from that level's sharp rung down to the rung

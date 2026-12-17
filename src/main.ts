@@ -25,7 +25,7 @@ import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
-import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, doorFromAddress, doorHolds, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';
+import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, createDoor, doorFromAddress, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
@@ -289,6 +289,8 @@ function start(): void {
   }
   const page = (): PageCalls => (window as unknown as { __CTB?: PageCalls }).__CTB ?? {};
   let ui: Ui | null = null;
+  // True where the door of the preloader stands and waits: there the door tells the fir, not the line below it.
+  let doorAsks = false;
   let fps = 0;
   let clock = 0;
   if (withUi && store && easer && scene.view) {
@@ -375,24 +377,27 @@ function start(): void {
     // The door (decisions (880) point 2, (892) point 3, (894) point 7; src/app/rest.ts): where the rule is on and
     // the fir has answered that it is at work on its finest needles, the last stage waits for its ready word under
     // a line of its own, up to the ceiling; the number does not reach 100 before. A fir that never answered, a
-    // failed light, and the word door=open (the tools' pages) open it at once.
+    // failed light, and the word door=open (the tools' pages) open it at once. THE ORDER (decision (917)): the
+    // fir compiles inside the one frame after it is told, and nothing paints meanwhile; so the line is painted
+    // first and the door tells the fir itself, two animation frames after (createDoor).
     const doorWord = doorFromAddress(location.search);
     const doorWaits = doorWord !== 'open' && (DOOR_WAITS_FINEST || (REVIEW_BUILD && doorWord === 'wait'));
-    let doorSince = -1;
+    let door: ReturnType<typeof createDoor> | null = null;
     const opened = (ok: boolean): void => {
       if (frames < 2) {
         requestAnimationFrame(() => opened(ok));
         return;
       }
-      if (ok && doorWaits) {
-        if (doorSince < 0) doorSince = performance.now();
+      if (doorWaits) {
+        door ??= createDoor(true, finestWants);
         const told = scene.scene.userData;
-        if (doorHolds(true, told.finestWanted, told.finestReady, performance.now() - doorSince)) {
-          ui?.waiting(true);
+        const at = door.frame(ok ? told.finestReady : undefined, performance.now());
+        if (at.ask) told.finestWanted = true;
+        ui?.waiting(at.line);
+        if (!at.open) {
           requestAnimationFrame(() => opened(ok));
           return;
         }
-        ui?.waiting(false);
       }
       if (ok) ui?.reach('frames');
       ui?.open(ok && !calm?.matches ? 350 : 0);
@@ -400,7 +405,10 @@ function start(): void {
     if (holds) {
       const share = Math.min(100, Math.max(0, Number(held)));
       void lettered.then(() => ui?.progress(share));
-    } else void Promise.all([lettered, lit]).then(([, ok]) => requestAnimationFrame(() => opened(ok)));
+    } else {
+      doorAsks = doorWaits;
+      void Promise.all([lettered, lit]).then(([, ok]) => requestAnimationFrame(() => opened(ok)));
+    }
     // For review: ?busy=species:noble:40 holds that card as loading at 40 per cent, so the state can be pictured. The
     // scene reports its own loads by the same call and the same names (row 71, above): today a room whose light is
     // still on its way one step after it was asked for; a species and an ornament family have no wait and report none.
@@ -443,7 +451,8 @@ function start(): void {
   // The first finest frame (decision (880), point 2): where the visit waits for the fir, the fir is told once that
   // the visit may rest under finest, and the word stays closed until the fir says ready (src/app/rest.ts).
   const finestWaits = FINEST_WAITS_READY || (REVIEW_BUILD && finestWord === 'wait');
-  if (desk && finestWaits && restAs.finest && !restAs.named) scene.scene.userData.finestWanted = true;
+  const finestWants = desk && finestWaits && restAs.finest && !restAs.named;
+  if (finestWants && !doorAsks) scene.scene.userData.finestWanted = true;
   if (mode === 'live') (window as unknown as { __CTB_REST?: unknown }).__CTB_REST = { report: () => ({ ...restReport(), moving: { level, sharp }, drawn: drawnAt, ratio: drawnRatio }), ...(REVIEW_BUILD ? { floor: (ms: number | null) => restFloor(ms) } : {}) };
   let lastFrame = -1;
   const loop = (now: number) => {
