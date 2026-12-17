@@ -595,6 +595,19 @@ void main() {
   vec3 p = vP + uOff;
   vec3 an = abs(n);
   vec2 uv = an.y > 0.6 ? p.xz : (an.x > 0.6 ? p.zy : p.xy);
+#if CASE_EVEN_ON
+  // The right case's head, evenly lit (bookcase.mouldedRight.even; CASE_EVEN, a constant of the text: the head's
+  // foot, metres over the floor, just over the bead's underside, which keeps its own turn; how far from the back wall its faces begin; the share of its own turn a face
+  // keeps; and behind which depth a front is the bead's). The rule lights a face by its turn, and a hollow and
+  // every face that looks down are turned to the tree, so they stood paler than the fronts, where the approved
+  // crown is evenly dark. A face of the head, but its two ends and its top, takes the light as the front beside
+  // it does and keeps a share of its own turn, so the hollow still reads round. The paint's grain is laid by
+  // the face's true turn, above.
+  float caseStep = fwidth(p.y);
+  bool inCase = uKind == 4 && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z > CASE_EVEN.y && p.z < uCaseRight.z;
+  bool inHead = inCase && p.y > CASE_EVEN.x && an.x < 0.5 && n.y < 0.9;
+  if (inHead) { n = normalize(mix(vec3(0.0, 0.0, 1.0), n, CASE_EVEN.z)); an = abs(n); }
+#endif
   vec3 albedo = uBase;
   vec3 glow = vec3(0.0);
   float gloss = 0.0, power = 24.0, height = 0.0, bump = 0.0, sheen = 0.0, cheek = 0.0;
@@ -2419,6 +2432,26 @@ void main() {
 #else
   if (uKind == 4 && an.z > 0.6 && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z > SHELF_SHADE.y && p.z < uCaseRight.z) albedo *= mix(1.0, p.z < CASE_BOARDS.x ? CASE_FRONT.z * CASE_BOARDS.y : CASE_FRONT.z, smoothstep(CASE_FRONT.x, CASE_FRONT.y, p.y));
 #endif
+#if CASE_EVEN_ON
+  // The bead round the opening is no shelf board: its face stands behind the stiles' and before the boards'
+  // fronts, and it keeps the stile's value, not the boards' lighter one (CASE_EVEN.w: behind which depth a
+  // front is a board's and no longer the bead's).
+  if (inCase && an.z > 0.6 && p.z < CASE_BOARDS.x && p.z > CASE_EVEN.w) {
+    float riseUp = smoothstep(CASE_FRONT.x, CASE_FRONT.y, p.y);
+    albedo *= mix(1.0, CASE_FRONT.z, riseUp) / mix(1.0, CASE_FRONT.z * CASE_BOARDS.y, riseUp);
+  }
+  // The steps of the head are told by fine dark lines (CASE_LINES: the heights of its three inner corners, under
+  // the lower fillet, under the upper fillet at the hollow's top and under the head board's lip; CASE_LINE: how
+  // tall the line is, down from the corner, and how much of the paint's value it takes). Whole over the upper
+  // half of its height and gone at its foot; a face that lies in the corner's own height, an underside, takes
+  // it whole. A line under a step of the screen tall is drawn a step tall and as much weaker.
+  if (inHead) {
+    float lineTall = max(CASE_LINE.x, caseStep);
+    vec3 under = CASE_LINES - p.y;
+    vec3 lineOn = step(vec3(-0.0003), under) * (1.0 - smoothstep(vec3(0.5 * lineTall), vec3(lineTall), under));
+    albedo *= 1.0 - CASE_LINE.y * max(lineOn.x, max(lineOn.y, lineOn.z)) * CASE_LINE.x / lineTall;
+  }
+#endif
   if (uBaked > 0.5 && (uKind == 4 || uKind == 11) && p.x < uCase.x && p.z < uCase.y) {
     vec3 d = vec3(0.0, p.y, uCase.z) - uRegAt[3];
     vec2 on = clamp(vec2(dot(d, uRegU[3]), dot(d, uRegV[3])), vec2(0.0), uRegSize[3]);
@@ -4098,6 +4131,15 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // The right case's front faces by height (bookcase.frontRight), as the text reads it.
   const caseFront = `vec3(${set.bookcase.cupboard.toFixed(4)}, ${(set.bookcase.cupboard + set.bookcase.frontRight.over).toFixed(4)}, ${(caseRight ? set.bookcase.frontRight.gain : 1).toFixed(4)})`;
   const caseBoards = `vec2(${((caseRight ? caseRight.at[2] + caseRight.size[2] / 2 : 0) - BOARD_BACK / 2).toFixed(4)}, ${(caseRight ? set.bookcase.frontRight.boards : 1).toFixed(4)})`;
+  // The right case's head evenly lit (bookcase.mouldedRight.even), as the text reads it, with the moulding's word.
+  const caseEvenOn = set.bookcase.mouldedRight.on && caseRight ? '1' : '0';
+  const caseHigh = caseRight ? caseRight.at[1] + caseRight.size[1] / 2 : 0;
+  const caseFore = caseRight ? caseRight.at[2] + caseRight.size[2] / 2 : 0;
+  const caseLip = caseHigh - 2 * set.bookcase.board - set.bookcase.joineryRight.crown.under;
+  const mouldedSet = set.bookcase.mouldedRight;
+  const caseEven = `vec4(${(caseLip - mouldedSet.bead[0] + 0.0005).toFixed(4)}, ${(caseFore - set.bookcase.joineryRight.stileDeep - 0.001).toFixed(4)}, ${mouldedSet.even.turn.toFixed(4)}, ${(caseFore - mouldedSet.bead[1] - 0.001).toFixed(4)})`;
+  const caseLines = `vec3(${(caseHigh - mouldedSet.fillet[0]).toFixed(4)}, ${(caseHigh - mouldedSet.fillet[0] + mouldedSet.fillet[1] + mouldedSet.cove[0]).toFixed(4)}, ${caseLip.toFixed(4)})`;
+  const caseLine = `vec2(${mouldedSet.even.line[0].toFixed(5)}, ${mouldedSet.even.line[1].toFixed(4)})`;
   // The boards' mirror (surfaces.floorMirror), as the text reads it: the tree's and the fire's strength, the polish's
   // softness and what a board gives back seen straight on; a board's own lie and polish; the two bodies' measures.
   const fm = set.surfaces.floorMirror;
@@ -4233,7 +4275,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, DRAPE_THREAD_NEAR: threadWord(true), DRAPE_THREAD: drapeThread, DRAPE_SLUB: set.curtain.threadNear.slub.toFixed(4), DRAPE_WANDER: drapeWander, DRAPE_TONE: set.curtain.threadNear.tone.toFixed(4), DRAPE_DOWN: set.curtain.threadNear.down.toFixed(4), DRAPE_HEM_ON: hemWord(true), FLAG_SHEET_ON: flagWord(true), FLAG_SHEET: flagSheet, FLAG_LOOK: flagLook, FLAG_TOP: flagTop, DRAPE_HEM: drapeHem, DRAPE_STITCH: drapeStitch, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_EVEN_ON: caseEvenOn, CASE_EVEN: caseEven, CASE_LINES: caseLines, CASE_LINE: caseLine, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, PLASTER_RELIEF_ON: reliefWord(true), PLASTER_RELIEF: plasterRelief, ROD_IRON_ON: ironWord(true), ROD_IRON: rodIron, FIRE_IRONS: fireIrons, DRAPE_THREAD_NEAR: threadWord(true), DRAPE_THREAD: drapeThread, DRAPE_SLUB: set.curtain.threadNear.slub.toFixed(4), DRAPE_WANDER: drapeWander, DRAPE_TONE: set.curtain.threadNear.tone.toFixed(4), DRAPE_DOWN: set.curtain.threadNear.down.toFixed(4), DRAPE_HEM_ON: hemWord(true), FLAG_SHEET_ON: flagWord(true), FLAG_SHEET: flagSheet, FLAG_LOOK: flagLook, FLAG_TOP: flagTop, DRAPE_HEM: drapeHem, DRAPE_STITCH: drapeStitch, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, fineRoom, fineRoomOn, nearPits, nearPitsOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -400,7 +400,7 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn());
 }
 
 /** What the ring's aged brass hands to the glass: nothing without the word agedbrass; its colour, its shares and the ring's place with it. */
@@ -422,6 +422,16 @@ export function capMetalUniforms(): Record<string, { value: THREE.Vector4 | THRE
     uCapMetal: { value: new THREE.Vector4(capMetal.soft, capMetal.rough, capMetal.roundSoft, capMetal.roundRough) },
     uCapRound: { value: new THREE.Vector4(...capMetal.round) },
     uCapFar: { value: new THREE.Vector2(capMetal.far[0], capMetal.far[1]) },
+  };
+}
+
+/** What the near pits hand to the glass: nothing without the word nearpits; their bounds, width, depth, cores and what a core keeps with it. */
+export function nearPitsUniforms(): Record<string, { value: THREE.Vector4 | THREE.Vector3 | THREE.Vector2 }> {
+  if (!nearPitsOn()) return {};
+  return {
+    uPitNear: { value: new THREE.Vector4(nearPits.from, nearPits.to, nearPits.grow, nearPits.pale) },
+    uPitNearCore: { value: new THREE.Vector2(nearPits.small, nearPits.core) },
+    uPitNearKeeps: { value: new THREE.Vector3(...nearPits.keeps) },
   };
 }
 
@@ -836,9 +846,12 @@ void main() {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, finep: boolean = false): string => /* glsl */ `
 uniform samplerCube tRoom;
-uniform float uOwn;
+${finep ? `uniform samplerCube tRoomFine; // the word fineroom: the shared picture taken a second time, finer
+uniform float uFineMore;      // how many halvings finer it is than the shared one; 0: this frame has none
+bool readFine = false;        // true while a mirror's own sharp read is under way
+` : ''}uniform float uOwn;
 uniform mat4 uToBox;
 uniform mat3 uFromBox;
 uniform vec3 uBoxMin;
@@ -860,7 +873,12 @@ uniform vec3 uPitPale;
 uniform vec4 uPitCore;
 uniform vec2 uPitFar;
 uniform vec3 uPitKeeps;
-uniform vec4 uOldPits;
+${nearp ? `// The pits, near (the word nearpits): the cells a pixel spans under which a pit is wholly near and from which on it
+// is as it was, how much wider it is drawn and how deep a small one is; the cores' shares; what a core keeps.
+uniform vec4 uPitNear;
+uniform vec2 uPitNearCore;
+uniform vec3 uPitNearKeeps;
+` : ''}uniform vec4 uOldPits;
 uniform float uOldPitShare;
 uniform vec3 uMottle;
 uniform vec4 uDust;
@@ -1047,8 +1065,10 @@ float pitAt(vec3 p, vec3 away, float share, float fine, float own) {
   longer = mix(longer, uPitLay.z, large);
   vec2 oval = vec2(along / pow(longer, uPitLay.w), length(d - axis * along) * pow(longer, 1.0 - uPitLay.w));
   float lobe = 2.0 * cloud(d / wide * uPitRag.y + floor(p) + own + 3.1) - 1.0;
-  float r = length(oval) / wide + uPitRag.x * lobe + uPitRag.z * (2.0 * cloud(d / wide * uPitRag.w + floor(p) + own + 19.7) - 1.0);
-  float depth = (1.0 - smoothstep(mix(uPitCore.x, uPitLaw.z, smoothstep(uPitCore.y, uPitCore.z, rel)), 1.0, r)) * mix(uPitPale.z, 1.0, large);
+${nearp ? `  // Near (the word nearpits) a pit is drawn wider about its own middle, and its depth and cores are the near ones.
+  float nearer = 1.0 - smoothstep(uPitNear.x, uPitNear.y, fine);
+  float r = length(oval) / (wide * mix(1.0, uPitNear.z, nearer)) + uPitRag.x * lobe` : `  float r = length(oval) / wide + uPitRag.x * lobe`} + uPitRag.z * (2.0 * cloud(d / wide * uPitRag.w + floor(p) + own + 19.7) - 1.0);
+${nearp ? `  float depth = (1.0 - smoothstep(mix(mix(uPitCore.x, uPitNearCore.x, nearer), mix(uPitLaw.z, uPitNearCore.y, nearer), smoothstep(uPitCore.y, uPitCore.z, rel)), 1.0, r)) * mix(mix(uPitPale.z, uPitNear.w, nearer), 1.0, large);` : `  float depth = (1.0 - smoothstep(mix(uPitCore.x, uPitLaw.z, smoothstep(uPitCore.y, uPitCore.z, rel)), 1.0, r)) * mix(uPitPale.z, 1.0, large);`}
   if (hash3(cell + 29.3) < uPitForm.z) depth *= smoothstep(0.0, uPitForm.w, abs(along / wide + 0.5 * lobe + 0.6 * (hash3(cell + 31.7) - 0.5)));
   return depth * shown * (1.0 - smoothstep(uPitLaw.w * (1.0 - uPitCore.w), uPitLaw.w, deep));
 }
@@ -1063,7 +1083,12 @@ float fineLod(vec3 way) {
   float span = sqrt(length(dFdx(way)) * length(dFdy(way)));
   return clamp(uLods + log2(max(span * ${glsl(2 / Math.PI / ornamentSettings.ballGleam.fine)}, 1e-6)), 0.0, uLods);
 }
-` : ''}// The room along a line from a place: the picture read toward where the line meets the room's walls.
+${finep ? `// The word fineroom: the same of the fine picture, which has uFineMore halvings more.
+float fineLodMore(vec3 way) {
+  float span = sqrt(length(dFdx(way)) * length(dFdy(way)));
+  return clamp(uLods + uFineMore + log2(max(span * ${glsl(2 / Math.PI / ornamentSettings.ballGleam.fine)}, 1e-6)), 0.0, uLods + uFineMore);
+}
+` : ''}` : ''}// The room along a line from a place: the picture read toward where the line meets the room's walls.
 vec3 room(vec3 from, vec3 way, float blur) {
   if (uOwn > 0.5) return textureLod(tRoom, way, blur).rgb;
   vec3 p = (uToBox * vec4(from, 1.0)).xyz;
@@ -1072,7 +1097,8 @@ vec3 room(vec3 from, vec3 way, float blur) {
   vec3 toward = mix(vec3(-1.0), vec3(1.0), step(0.0, d));
   vec3 t3 = (wall - p) * toward / max(abs(d), vec3(1e-6));
   float t = max(0.0, min(min(t3.x, t3.y), t3.z));
-  vec3 seen = textureLod(tRoom, uFromBox * (p + d * t - uTakenAt), blur).rgb;
+  ${finep ? `vec3 toward3 = uFromBox * (p + d * t - uTakenAt);
+  vec3 seen = readFine ? textureLod(tRoomFine, toward3, blur).rgb : textureLod(tRoom, toward3, blur).rgb;` : `vec3 seen = textureLod(tRoom, uFromBox * (p + d * t - uTakenAt), blur).rgb;`}
   if (uCrown.a <= 0.0) return seen;
   // The crown stands in the line's way for as long as the line runs inside its cone.
   vec3 q = (uToTree * vec4(from, 1.0)).xyz;
@@ -1495,7 +1521,16 @@ void main() {
     // is read from a soft copy; its thin places and its rim are the mirror's, by its own numbers.
     bool old = vWhat.z > 2.5;
     ${gleam ? `float finer = fineLod(way);
-    vec3 seen = room(vWorld, way, finer);
+    ${finep ? `float finerMore = fineLodMore(way);
+    vec3 seen;
+    // The word fineroom: the sharp read is of the fine picture in a frame that has one.
+    if (uFineMore > 0.5 && uOwn < 0.5) {
+      readFine = true;
+      seen = room(vWorld, way, finerMore);
+      readFine = false;
+    } else {
+      seen = room(vWorld, way, finer);
+    }` : `vec3 seen = room(vWorld, way, finer);`}
     // The soft copy is kept by itself: silver with its lacquer worn off reads the room from it alone.
     vec3 dim = old ? room(vWorld, way, max(uOldMilk.y, finer)) : seen;` : `vec3 seen = room(vWorld, way, 0.0);
     // The soft copy is kept by itself: silver with its lacquer worn off reads the room from it alone.
@@ -1539,7 +1574,7 @@ void main() {
       // cells and their size are its own (uOldPitShare, uOldPits.w), and it reads none of a new mirror's but the cells.
       pit = pitFine * speck(bp * uPits.x, uOldPitShare * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uOldPits.w, own);
     }
-    col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), old ? uOldPits.rgb : uPitKeeps, pit);${gleam ? `
+    col = seen * face + (1.0 - face) * silver * tint * mix(vec3(1.0), old ? uOldPits.rgb : ${nearp ? 'mix(uPitKeeps, uPitNearKeeps, 1.0 - smoothstep(uPitNear.x, uPitNear.y, pitStep))' : 'uPitKeeps'}, pit);${gleam ? `
     // The balls' gleam: a new mirror's lacquer gives back a share of the soft light that falls on it from the lit
     // fir and the room, in its own colour, as the satin's and the glitter's do. Not the old silvering, and not the
     // ball with a picture of its own.
@@ -1892,6 +1927,16 @@ function pictures(): { shared: Picture; own: Picture } {
   return kept;
 }
 
+// The word fineroom: the shared picture taken a second time, finer, for a frame drawn whole that is high enough. One
+// set of faces, taken into and read from within one frame, as the wide own picture is; made when first asked for.
+let keptFine: Picture | null = null;
+function finePicture(): Picture {
+  if (keptFine) return keptFine;
+  const front = pictureTarget(fineRoom.faces);
+  keptFine = { size: fineRoom.faces, front, back: front, cube: new THREE.CubeCamera(0.05, ornamentSettings.picture.far, front), whole: false, at: null, face: 0, begun: 0, of: -1, backOf: -1, frontAt: new THREE.Vector3(), backAt: new THREE.Vector3(), cost: { draws: 0, triangles: 0, mostFace: 0 } };
+  return keptFine;
+}
+
 /**
  * What the drawing reads of each ball: six fours of numbers to a ball. Its place and radius; its lacquer and the
  * number of its finish (finishNumber); its cap's radius, the turn of its loop and the number its marks are laid by;
@@ -1942,6 +1987,8 @@ export function disposePictures(): void {
     p.back.dispose();
   }
   kept = null;
+  keptFine?.front.dispose();
+  keptFine = null;
 }
 
 export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): RealBalls {
@@ -2078,6 +2125,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     ...hookGlintUniforms(),
     ...agedBrassUniforms(),
     ...capMetalUniforms(),
+    ...nearPitsUniforms(),
     uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
     uScratchIs: { value: new THREE.Vector4(S.cap.cup.foot - S.cap.cup.under, S.cap.cup.tall - S.cap.cup.turn, brass.cup.reach[0], brass.cup.reach[1]) },
     uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },
@@ -2092,6 +2140,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     tRoom: { value: (own ? kept.own : kept.shared).front.texture },
     uOwn: { value: own ? 1 : 0 },
     uLods: { value: halvings((own ? kept.own : kept.shared).size) },
+    ...(fineRoomOn() ? { tRoomFine: { value: (own ? kept.own : kept.shared).front.texture }, uFineMore: { value: 0 } } : {}),
     // Where the picture this batch reads was taken, in the room's box (the shared one alone reads it).
     uTakenAt: { value: new THREE.Vector3() },
   });
@@ -2099,7 +2148,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
@@ -2198,6 +2247,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   let pictureRoom: ((taking: boolean) => void) | null = null;
   let taking = false;
   let frameWidest = -1;
+  // The word fineroom: whether the frame being drawn has the fine picture (its first sample says).
+  const fineAsked = fineRoomOn();
+  let fineNow = false;
+  const fineCost = { draws: 0, triangles: 0, mostFace: 0 };
   // Which of the two pictures the live app made whole last: when both are due the other has its turn.
   let last: Picture | null = null;
   // How often the room has been said to have changed (`stale`), and the count the shared picture was last begun
@@ -2444,6 +2497,14 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
         while (shared.face < 6) takeFace(renderer, scene, shared, tree, false);
         show(shared, stats.shared);
         stats.taken[0] += 1;
+        // The word fineroom: a frame over fineRoom.over lines high takes the same picture again, finer.
+        fineNow = fineAsked && height > fineRoom.over;
+        if (fineNow) {
+          const fine = finePicture();
+          begin(fine, sharedPlace(), -1);
+          while (fine.face < 6) takeFace(renderer, scene, fine, tree, false);
+          show(fine, fineCost);
+        }
         if (widest >= 0) {
           begin(own, ownPlace(widest), widest);
           while (own.face < 6) takeFace(renderer, scene, own, null, true);
@@ -2520,6 +2581,13 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       b.material.uniforms.tRoom!.value = pic.front.texture;
       // The front's own width: the shared one is read on at the width it was taken at while a new one is taken.
       b.material.uniforms.uLods!.value = halvings(pic.front.width);
+      const more = b.material.uniforms.uFineMore;
+      if (more) {
+        // The word fineroom: the batches that read the shared picture read their sharp share from the fine one.
+        const fine = !b.own && whole && fineNow ? keptFine : null;
+        more.value = fine ? halvings(fine.front.width) - halvings(pic.front.width) : 0;
+        b.material.uniforms.tRoomFine!.value = (fine ?? pic).front.texture;
+      }
       (b.material.uniforms.uTakenAt!.value as THREE.Vector3).copy(pic.frontAt);
       renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
       stats.draws += 1;

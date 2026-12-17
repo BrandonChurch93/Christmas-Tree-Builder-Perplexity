@@ -309,6 +309,21 @@ float cardKeptAt(vec2 at, ivec2 q, bool upright, float turn, vec2 thin, float ba
   return on && cover > least ? 1.0 : 0.0;
 }
 #endif
+#ifdef TWIG_BARK
+// The look word twigbark: one size of the bark's grid, laid fixed on the wood. at is the place in the scars' own
+// grid and level how many times that grid is doubled along the twig and round it. Each cell carries a round
+// speck, dark or light, or a faint tone: the answer is the power of e the wood's colour is taken to there.
+float twigSpecks(vec2 at, vec2 level) {
+  vec2 skin = at * exp2(level);
+  skin.y += 0.5 * mod(floor(skin.x), 2.0);
+  vec2 cell = floor(skin);
+  float pick = fract(sin(dot(cell + vec2(37.0, 19.0) * level, vec2(12.9898, 78.233))) * 43758.5453);
+  float much = fract(sin(dot(cell.yx + vec2(11.0, 7.0) * level + vec2(5.3, 1.7), vec2(12.9898, 78.233))) * 43758.5453);
+  float speck = 1.0 - smoothstep(float(TB_SPECK), float(TB_SPECK_TO), length(fract(skin) - 0.5));
+  float tone = pick < float(TB_DARK) ? -float(TB_DEEP) * (0.6 + 0.4 * much) : pick > 1.0 - float(TB_LIGHT) ? float(TB_PALE) * (0.6 + 0.4 * much) : float(TB_TONE) * (2.0 * much - 1.0);
+  return speck * tone;
+}
+#endif
 void main() {
   if (vOverFoot > 0.0) discard;
   vec3 N = normalize(vNormal);
@@ -811,7 +826,40 @@ void main() {
     scar = max(scar, float(FINE_WOOD_SCAR) * fineSeen * fineRound * step(0.84, fract(sin(dot(fineCell + 17.0, vec2(12.9898, 78.233))) * 43758.5453)));
 #endif
 #endif
+#ifdef TWIG_BARK
+    // The look word twigbark: how broad the twig is in the picture, in pixels, read from how fast its round
+    // facing turns from one pixel to the next. The word is none under TB_PX_FROM pixels and whole from
+    // TB_PX_WHOLE, and the square scars go as it comes.
+    vec3 tbFlat = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+    vec3 tbRound = normalize(vNormal);
+    float tbTurn = length(vec2(length(dFdx(tbRound)), length(dFdy(tbRound))));
+    float tbBroad = 2.0 * abs(dot(tbFlat, V)) / (sqrt(max(1.0 - dot(T, V) * dot(T, V), 0.04)) * max(tbTurn, 1e-5));
+    float tbOn = smoothstep(float(TB_PX_FROM), float(TB_PX_WHOLE), tbBroad);
+    // Held to the near wood, as the near blade's paint is: whole to TB_NEAR metres from the lens and none from
+    // TB_NEAR_TO, so the first view keeps its picture.
+    tbOn *= 1.0 - smoothstep(float(TB_NEAR), float(TB_NEAR_TO), distance(cameraPosition, vWorld));
+    scar *= 1.0 - tbOn;
+#endif
     albedo = mix(uStemDark, uStem, smoothstep(0.08, 0.6, vOpen.y)) * (1.0 - 0.5 * scar);
+#ifdef TWIG_BARK
+    // Its specks lie in cells held near TB_CELL pixels: the scars' grid is doubled or halved, along the twig and
+    // round it each by its own size in the picture, and each size is laid fixed on the wood and faded into the
+    // next, so the grain comes and goes with its size and none of it slides along the bark as the lens nears.
+    vec2 tbAt = vec2(along * 120.0, vNeedle.x * 9.0);
+    vec2 tbStep = vec2(length(vec2(dFdx(tbAt.x), dFdy(tbAt.x))), length(vec2(dFdx(tbAt.y), dFdy(tbAt.y))));
+    vec2 tbLevel = -log2(max(tbStep * float(TB_CELL), 1e-6));
+    vec2 tbLow = floor(tbLevel);
+    vec2 tbUp = smoothstep(0.0, 1.0, tbLevel - tbLow);
+    float tbTone = (1.0 - tbUp.x) * ((1.0 - tbUp.y) * twigSpecks(tbAt, tbLow) + tbUp.y * twigSpecks(tbAt, tbLow + vec2(0.0, 1.0)))
+      + tbUp.x * ((1.0 - tbUp.y) * twigSpecks(tbAt, tbLow + vec2(1.0, 0.0)) + tbUp.y * twigSpecks(tbAt, tbLow + vec2(1.0)));
+    // Two sizes half faded into each other would read fainter than one: the sum keeps its strength.
+    tbTone /= sqrt((tbUp.x * tbUp.x + (1.0 - tbUp.x) * (1.0 - tbUp.x)) * (tbUp.y * tbUp.y + (1.0 - tbUp.y) * (1.0 - tbUp.y)));
+    // The round: the side turned down by the world's up is darker and the side turned up lighter, so it turns
+    // with the twig and not with the lens. A twig that stands upright has no under side and takes none.
+    float tbLies = sqrt(max(1.0 - T.y * T.y, 1e-4));
+    float tbUnder = float(TB_ROUND) * clamp(tbRound.y / tbLies, -1.0, 1.0) * smoothstep(float(TB_LIES), float(TB_LIES_TO), tbLies);
+    albedo *= mix(vec3(1.0), vec3(TB_TINT) * (exp(tbTone) * (1.0 + tbUnder)), tbOn);
+#endif
 #ifdef YOUNG_STEM
     // The look word shoot: a shoot of the top whorls lies on young wood and is its one stem, so it has that wood's colour.
     albedo = mix(albedo, uYoungWood * (1.0 - 0.3 * scar), vYoung);
@@ -1391,6 +1439,30 @@ export function bladeBodyDefines(): Record<string, string> {
     NY_SHADE_TO: B.shade[1].toFixed(3),
     NY_PX_FROM: B.broad[0].toFixed(1),
     NY_PX_WHOLE: B.broad[1].toFixed(1),
+  };
+}
+
+/** The look word `twigbark` in the needles' shader (lookSettings.fraser.twigBark): a near twig's skin is a rough red brown bark, round specks in cells held to the wood, its under side darker. */
+export function twigBarkDefines(): Record<string, string> {
+  const B = lookSettings.fraser.twigBark;
+  return {
+    TWIG_BARK: '',
+    TB_CELL: B.cell.toFixed(2),
+    TB_DARK: B.share[0].toFixed(3),
+    TB_LIGHT: B.share[1].toFixed(3),
+    TB_DEEP: B.deep[0].toFixed(3),
+    TB_PALE: B.deep[1].toFixed(3),
+    TB_TONE: B.tone.toFixed(3),
+    TB_SPECK: B.speck[0].toFixed(3),
+    TB_SPECK_TO: B.speck[1].toFixed(3),
+    TB_ROUND: B.round.toFixed(3),
+    TB_LIES: B.lies[0].toFixed(3),
+    TB_LIES_TO: B.lies[1].toFixed(3),
+    TB_TINT: `vec3(${B.tint.map((v) => v.toFixed(3)).join(', ')})`,
+    TB_PX_FROM: B.broad[0].toFixed(1),
+    TB_PX_WHOLE: B.broad[1].toFixed(1),
+    TB_NEAR: B.near[0].toFixed(3),
+    TB_NEAR_TO: B.near[1].toFixed(3),
   };
 }
 
@@ -2639,7 +2711,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, ...(dots ? { uBodyDots: { value: bodyDots } } : {}), ...(pale ? { uPale: { value: pale } } : {}), ...(near && nearOn ? { uNearStudy: { value: near } } : {}), ...(eased ? { uNearEase: nearEase } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('roundblade') ? roundBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('bladegreen') ? bladeGreenDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') ? paleLineDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') && lookOn('stipple') ? stippleDefines() : {}), ...(lookOn('nearblade') && lookOn('bladetip') ? bladeTipDefines() : {}), ...(lookOn('nearblade') && lookOn('bladebody') ? bladeBodyDefines() : {}), ...(lookOn('nearblade') && lookOn('bladeslim') ? bladeSlimDefines() : {}), ...(crown && lookOn('nearfill') ? nearFillDefines() : {}), ...(crown && lookOn('farpaint') ? farPaintDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('roundblade') ? roundBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('bladegreen') ? bladeGreenDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') ? paleLineDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') && lookOn('stipple') ? stippleDefines() : {}), ...(lookOn('nearblade') && lookOn('bladetip') ? bladeTipDefines() : {}), ...(lookOn('nearblade') && lookOn('bladebody') ? bladeBodyDefines() : {}), ...(lookOn('nearblade') && lookOn('bladeslim') ? bladeSlimDefines() : {}), ...(lookOn('twigbark') ? twigBarkDefines() : {}), ...(crown && lookOn('nearfill') ? nearFillDefines() : {}), ...(crown && lookOn('farpaint') ? farPaintDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });

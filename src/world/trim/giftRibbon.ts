@@ -9,7 +9,7 @@ import { hash01 } from '../../core/random';
 import { keeper, type Lent } from './kept';
 import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
-import { bowSoft, ribbonWoven, trimSettings } from './trimSettings';
+import { bowSoft, ribbonWoven, sheenBroad, sheenLoops, trimSettings } from './trimSettings';
 
 /** How wide the ribbon of the gift with this number is (0 the first packed). */
 export function ribbonWidth(gift: Gift, index: number): number {
@@ -165,6 +165,8 @@ uniform vec4 uWoven; // the ribbon woven: the word's share (0: off), a rib's wid
 uniform vec4 uWovenOn; // a rib told whole under this share of a rib to a pixel and not at all over this one; the lit colour kept whole up to here and bent under here
 uniform float uWovenDeep; // how much deeper the band is at its woven edges than along its middle
 uniform float uBowSoft; // on a bow: the share of its far side's one-sided light that comes through as a soft light (0: off)
+uniform vec2 uSheenBroad; // on a band: by how much more its held colour stands along its middle (0: off), and how far across the light reaches
+uniform vec3 uSheenBow; // on a bow: how many times its lit colour is taken before the hold (0: off), by how much more its held colour stands along the middle of its width, and the lit colour from which the lift is whole
 uniform float uBowGlint; // on a bow: the share of the lamps' glint it keeps
 uniform vec4 uBow; // on a bow: the share of a plain light it gives back dull, the share of its far side's light that comes through, the share of the wide lights' sheen it keeps; and the height by which a bow is known
 out vec4 colour;
@@ -226,6 +228,20 @@ void main() {
     // ribs is deeper than a rib's back.
     float across = clamp(vBand.x / vBand.z, -1.0, 1.0);
     float woven = (held / max(top, 1e-6)) * (1.0 - uWovenDeep * across * across) * (1.0 - uWoven.w * (0.5 - 0.5 * ribbed));
+    // THE BROAD SHEEN (decision (963), point 7; ON with the loops' by decision (1034), point 1). The hold keeps the wide lights'
+    // sheen under its ceiling with the rest, so no soft light was left along the band's length. Along the middle
+    // the held colour stands a share higher and falls off softly to the edges; ribs and edges keep their depth.
+    woven *= 1.0 + (uSheenBroad.x * (1.0 - bow)) * exp(-across * across / (uSheenBroad.y * uSheenBroad.y));
+    // THE LOOPS TAKE THE LIGHT (decision (1014), point 4; ON by decision (1034), point 1; off where sheen=off is said). The line above leaves
+    // a bow out, and a bow's own numbers keep it far under the hold, so beside a band with its sheen the loops
+    // stood deep and dull. A bow's lit colour is taken some times over before the hold, which keeps it from a hot
+    // red as it keeps the band, and the same soft light stands along the middle of its width. A sheen is of the
+    // light: the lift is whole on a face the light falls on and less on one in shade, so the hollows keep their dark.
+    if (uSheenBow.x > 0.0 && bow > 0.5) {
+      float lifted = top * (1.0 + (uSheenBow.x - 1.0) * min(top / uSheenBow.z, 1.0));
+      float heldUp = lifted < uWovenOn.z ? lifted : uWovenOn.z + room * (1.0 - exp(-(lifted - uWovenOn.z) / room));
+      woven *= (heldUp / max(held, 1e-6)) * (1.0 + uSheenBow.y * exp(-across * across / (uSheenBroad.y * uSheenBroad.y)));
+    }
     colour.rgb += lit * (uWoven.x * (woven - 1.0));
   }
 }`;
@@ -263,6 +279,10 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uWovenDeep: { value: G.ribbonWoven.deep },
     // The bow's soft side: on by decision (990); share 0 where bow=plain is said (./trimSettings.ts, bowSoft).
     uBowSoft: { value: bowSoft() ? G.bowSoft.share : 0 },
+    // The sheen: on band and bow together by decision (1034) (./trimSettings.ts, sheenLoops). The word sheen=off
+    // gives 0 to both; sheen=broad gives the band its sheen alone (sheenBroad).
+    uSheenBroad: { value: new THREE.Vector2(sheenBroad() || sheenLoops() ? G.sheenBroad.share : 0, G.sheenBroad.wide) },
+    uSheenBow: { value: new THREE.Vector3(sheenLoops() ? G.sheenLoops.lift : 0, sheenLoops() ? G.sheenLoops.share : 0, G.sheenLoops.lit) },
     uBowGlint: { value: G.bow.satin.glint },
     uBow: { value: new THREE.Vector4(G.bow.satin.body, G.bow.satin.through, G.bow.satin.wide, BOW_MARK) },
     uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },
