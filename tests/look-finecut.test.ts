@@ -123,7 +123,8 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
     // The pin was 37; the word nearfill is the thirty-eighth (decision (861), point 7).
     // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
-    expect(LOOK_WITH_ALL).toHaveLength(42);
+    // The pin was 42; glowlast is the forty-third (decision (940), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(43);
     expect(LOOK_WITH_ALL[28]).toBe('finecut');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
     lookFromAddress('?look=fraser,room,lights');

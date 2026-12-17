@@ -59,7 +59,8 @@ describe('the fill at the lens stands behind the word nearfill', () => {
     expect(LOOK_WITH_ALL).toContain('nearfill');
     // The pin was 38; restneedle, roundblade and bladegreen are the thirty-ninth to the forty-first (decisions (909), point 4 and (910), point 2).
     // The pin was 41; toplay is the forty-second (decision (931), point 1).
-    expect(LOOK_WITH_ALL).toHaveLength(42);
+    // The pin was 42; glowlast is the forty-third (decision (940), point 3).
+    expect(LOOK_WITH_ALL).toHaveLength(43);
     expect(LOOK_WITH_ALL[37]).toBe('nearfill');
     expect(lookOn('nearfill')).toBe(false);
     lookFromAddress('?look=all');

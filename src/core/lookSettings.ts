@@ -132,8 +132,11 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The forty-second, by decision (931), point 1: `toplay`, a share of the upper needles of the two near makes laid
  * over the twig, shorter and leaning forward (lookSettings.fraser.topLay). Not one triangle more; the first view
  * keeps its picture to the last pixel. A page is asked without it by ?look=all,-toplay.
+ * The forty-third, by decision (940), point 3: `glowlast`, the glow about a near lamp drawn after the strand's wire
+ * (lookSettings.lights.glowLast), at every level. The first view keeps its picture to the last pixel; a near view
+ * with a lit lamp moves. A page is asked without it by ?look=all,-glowlast.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -860,8 +863,8 @@ export const lookSettings = {
      */
     microGlassTrial: { sides: 40, shoulder: 0.77, point: [0, 0] as [number, number], wall: 0.16, deep: 0.2, clear: 0.6, rim: -1.6, core: [-0.4, 0.05] as [number, number], glow: [1.3, 0.85] as [number, number], white: [6, 0.2] as [number, number], unlit: [0.03, 0.14] as [number, number], glint: [0.6, 0.25] as [number, number], halo: [0.4, 7, 5, 2.5] as [number, number, number, number] },
     /**
-     * THE GLOW DRAWN LAST (the look word `glowlast`, a trial that is OFF and outside the word all: decision (931),
-     * point 5). The glow about a near lamp is a round card, soft to its edge, laid over what stands about the lamp
+     * THE GLOW DRAWN LAST (the look word `glowlast`, a trial the word all switches on, its forty-third: decisions
+     * (931), point 5 and (940), point 3). The glow about a near lamp is a round card, soft to its edge, laid over what stands about the lamp
      * by adding its light. The strand's wire is drawn in the same pass, blended and writing no depth, and it was
      * drawn after the card: so the wire stood over the glow in its own full outline, a straight line through the
      * round, and in a near frame the glow read as a square patch (film frame 1507: the lower edge of the glow was

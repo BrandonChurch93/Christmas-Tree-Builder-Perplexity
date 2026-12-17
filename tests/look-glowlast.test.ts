@@ -1,5 +1,5 @@
-// THE GLOW DRAWN LAST (decision (931), point 5): the look word `glowlast`, a trial that is OFF and outside the word
-// all (lookSettings.lights.glowLast). The glow about a near lamp is a round card that adds its light. The strand's
+// THE GLOW DRAWN LAST (decision (931), point 5): the look word `glowlast`, a trial that the word all switches on,
+// its forty-third (decision (940), point 3; lookSettings.lights.glowLast). The glow about a near lamp is a round card that adds its light. The strand's
 // wire is blended in the same pass and writes no depth; drawn after the card it stood over the glow in its own
 // outline, and in a near frame the glow ended in a straight line: a square patch. With the word the card is drawn
 // after the wire.
@@ -7,6 +7,7 @@
 // place 0; so does the card without the word); with the word the card alone moves to a later place, and its
 // shapes, draws, triangles, shaders and numbers stay.
 
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
@@ -53,15 +54,17 @@ function drawn(word: boolean): Drawn {
 }
 
 describe('the glow about a near lamp is drawn after the wire behind the word glowlast', () => {
-  it('is a trial word that is off and outside the word all, with its one number', () => {
+  // The pin was: off and outside the word all (decision (931), point 5). By decision (940), point 3 the word all
+  // switches it on, its forty-third; a page is asked without it by a minus before it.
+  it('is a trial word that the word all switches on, the forty-third (decision (940), point 3), left out by its own minus, with its one number', () => {
     expect(LOOK_TRIALS).toContain('glowlast');
     expect(LOOK_KEPT).not.toContain('glowlast');
-    expect(LOOK_WITH_ALL).not.toContain('glowlast');
+    expect(LOOK_WITH_ALL.indexOf('glowlast')).toBe(42);
     expect(lookOn('glowlast')).toBe(false);
     lookFromAddress('?look=all');
-    expect(lookOn('glowlast')).toBe(false);
-    lookFromAddress('?look=all,glowlast');
     expect(lookOn('glowlast')).toBe(true);
+    lookFromAddress('?look=all,-glowlast');
+    expect(lookOn('glowlast')).toBe(false);
     expect(lookSettings.lights.glowLast).toEqual({ order: 1 });
   });
 
@@ -98,5 +101,28 @@ describe('the glow about a near lamp is drawn after the wire behind the word glo
     expect(on.glow.depthWrite).toBe(false);
     expect(on.glow.depthTest).toBe(true);
     on.dispose();
+  });
+
+  // THE WATCH (decision (940), point 5): a lamp that stands behind wood or behind a ball stays hidden with the
+  // word on. The word moves the card's place in the pass and nothing of its depth.
+  it('with the word a lamp behind wood or a ball keeps its glow hidden: the card tests depth, stands behind its own lamp, and wood and balls write depth', () => {
+    const on = drawn(true);
+    expect(on.glow.depthTest).toBe(true);
+    expect(on.glow.depthFunc).toBe(THREE.LessEqualDepth);
+    // Behind the lamp's own core, so whatever hides the lamp from the lens hides the card too.
+    expect(on.glow.uniforms.uBack!.value).toBeGreaterThan(0);
+    expect(on.glow.vertexShader).toContain('core.z -= uBack * scale;');
+    on.dispose();
+    // The fir's wood and the balls are drawn solid, writing depth, before the blended pass: neither file asks a
+    // blended shape or one that writes no depth for what is seen (the one shape that writes none draws no colour).
+    const read = (file: string): string => readFileSync(new URL(file, import.meta.url), 'utf8');
+    const wood = read('../src/world/tree/limbs.ts');
+    expect(wood).not.toMatch(/transparent:\s*true/);
+    expect(wood).not.toMatch(/depthWrite:\s*false/);
+    expect(wood).not.toMatch(/depthTest:\s*false/);
+    const balls = read('../src/world/ornaments/balls.ts');
+    expect(balls).not.toMatch(/transparent:\s*true/);
+    const unwritten = balls.split('\n').filter((line) => /depthWrite:\s*false/.test(line));
+    for (const line of unwritten) expect(line).toContain('colorWrite: false');
   });
 });
