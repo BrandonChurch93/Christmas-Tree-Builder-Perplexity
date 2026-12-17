@@ -25,7 +25,7 @@ import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
-import { FINEST_WAITS_READY, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';
+import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, doorFromAddress, doorHolds, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
@@ -372,10 +372,27 @@ function start(): void {
     if (!holds) void lit.then((ok) => ui?.reach('light', ok));
     // The preloader goes once the letters are in, the room's light has come or failed, and the tree has been drawn.
     // Only a light that came gives 100 and Ready; after a failed one the page opens from the mark it stands on.
+    // The door (decisions (880) point 2, (892) point 3, (894) point 7; src/app/rest.ts): where the rule is on and
+    // the fir has answered that it is at work on its finest needles, the last stage waits for its ready word under
+    // a line of its own, up to the ceiling; the number does not reach 100 before. A fir that never answered, a
+    // failed light, and the word door=open (the tools' pages) open it at once.
+    const doorWord = doorFromAddress(location.search);
+    const doorWaits = doorWord !== 'open' && (DOOR_WAITS_FINEST || (REVIEW_BUILD && doorWord === 'wait'));
+    let doorSince = -1;
     const opened = (ok: boolean): void => {
       if (frames < 2) {
         requestAnimationFrame(() => opened(ok));
         return;
+      }
+      if (ok && doorWaits) {
+        if (doorSince < 0) doorSince = performance.now();
+        const told = scene.scene.userData;
+        if (doorHolds(true, told.finestWanted, told.finestReady, performance.now() - doorSince)) {
+          ui?.waiting(true);
+          requestAnimationFrame(() => opened(ok));
+          return;
+        }
+        ui?.waiting(false);
       }
       if (ok) ui?.reach('frames');
       ui?.open(ok && !calm?.matches ? 350 : 0);

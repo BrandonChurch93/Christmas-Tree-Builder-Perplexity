@@ -305,6 +305,43 @@ export function finestOpen(held: boolean, waits: boolean, ready: unknown): boole
 }
 
 /**
+ * THE DOOR OF THE PRELOADER (decisions (880), point 2, the second way, and (892), point 3). With this rule on, and
+ * the rule above it on, the preloader does not open as soon as the tree has been drawn: it waits as its last stage,
+ * under a line of its own (`copy.loader.finest`), until the fir says its near make is ready, so that the first
+ * close look of the visit is already the finest. OFF until the fir's side stands; door=wait turns it on for one
+ * visit of a review build.
+ */
+export const DOOR_WAITS_FINEST: boolean = false;
+
+/**
+ * The longest the door waits for the fir, in seconds: past it the door opens and finest stays closed until ready.
+ * 30 by reason, not by measure: a visitor who has waited through the whole load is held half a minute more at the
+ * most. A visitor's card NOT MEASURED; the software card of the build machine needs 65 to 130 seconds and so
+ * always runs into this ceiling.
+ */
+export const DOOR_CEILING_S = 30;
+
+/**
+ * THE ADDRESS WORD door. door=open, in any build, opens the door without the wait: the word of the tools' pages,
+ * so that a check on the build machine pays nothing. door=wait, a review build alone (src/main.ts reads it there
+ * and nowhere else): the wait for this visit whether the rule is on or not. Anything else: null, the rule as it is.
+ */
+export function doorFromAddress(search: string): 'open' | 'wait' | null {
+  const asked = new URLSearchParams(search).get('door');
+  return asked === 'open' || asked === 'wait' ? asked : null;
+}
+
+/**
+ * Whether the door stays shut for this frame. Only where the rule is on, the loop has told the fir that the visit
+ * may rest under finest, and the fir has ANSWERED that it is at work, by the one value false: a fir that never
+ * heard the word leaves it unwritten, and for that fir the door does not wait at all. Ready (true) opens it, and so
+ * does the ceiling.
+ */
+export function doorHolds(waits: boolean, wanted: unknown, ready: unknown, waitedMs: number): boolean {
+  return waits && wanted === true && ready === false && waitedMs < DOOR_CEILING_S * 1000;
+}
+
+/**
  * The makes a desk page's rest may be drawn in, the finest first; the last is the moving frame itself.
  * A page that names no level: the rungs of the level it moves on, from that level's sharp rung down to the rung
  * it moves on, each marked finest (High's fir by the mark), then the rung it moves on marked rest (the level's own

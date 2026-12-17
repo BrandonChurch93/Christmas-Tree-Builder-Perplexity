@@ -506,7 +506,7 @@ describe('the still: the two lines of src/main.ts', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
   it('the live frame is asked with the count of src/app/rest.ts, and nowhere with a fixed 1', () => {
     // Since decision (850) a desk page's frame comes from restFrame, which asks the same rule; a phone's from stillSamples as before.
-    expect(main.split("import { FINEST_WAITS_READY, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';").length - 1).toBe(1);
+    expect(main.split("import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, doorFromAddress, doorHolds, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';").length - 1).toBe(1);
     expect(main.split('stillSamples(').length - 1).toBe(1);
     expect(main.split('restFrame(').length - 1).toBe(1);
     expect(main).toContain('const samples = rest ? rest.samples : stillSamples(now, level, scene, config.levels, canvas, drawnRatio);');
