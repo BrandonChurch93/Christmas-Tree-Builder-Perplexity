@@ -571,9 +571,9 @@ export const trimSettings = {
      * is no gap: a bow's satin gives back `bow.satin.body` of a plain light and its sheen only from the side the
      * light comes from, so a face of the loop turned from the tree had nothing. share: of the one-sided light that
      * falls on the face's far side, this much comes through the thin satin as a soft light, on a bow alone.
-     * The first number, by reason; not yet judged by the lead's eye.
+     * The second number, by the lead's decision (990), point 3: at 0.3 the join stood too dark with the lamps out.
      */
-    bowSoft: { share: 0.3 },
+    bowSoft: { share: 0.6 },
     ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
