@@ -222,11 +222,16 @@ export function ribbonWoven(): boolean {
 }
 
 // The bow's soft side (`gifts.bowSoft` below, read in ./giftRibbon.ts): a trial by the lead's decision (963),
-// point 6, behind the word bow=soft, which is OFF. A test or a tool sets it by hand; null hands the choice back to
-// the address. It is read when a ribbon's numbers are made.
+// point 6, behind the word bow=soft, and by decisions (990), point 5, and (991), point 6, TAKEN at share 0.8: it is
+// ON with no word. BOW_SOFT_ON is the one line that turns it off again; while it is on, the word bow=plain in the
+// address gives the bow as it was, and bow=soft is still read and changes nothing. A test or a tool sets it by
+// hand; null hands the choice back to the rule. It is read when a ribbon's numbers are made.
+/** The bow has its soft side with no word (decision (990), point 5). This one line turns that off again. */
+export const BOW_SOFT_ON = true;
+
 let bowSoftAsked: boolean | null = null;
 
-/** Turns the bow's soft side on (true) or off (false) by hand; null hands the choice back to the address. */
+/** Turns the bow's soft side on (true) or off (false) by hand; null hands the choice back to the rule. */
 export function setBowSoft(on: boolean | null): void {
   bowSoftAsked = on;
 }
@@ -236,9 +241,15 @@ export function bowSoftFromAddress(search: string): boolean {
   return new URLSearchParams(search).get('bow') === 'soft';
 }
 
-/** True while a bow is made with its soft side: the hand, else the address. Off where neither says it. */
+/** Whether an address says bow=plain: the bow as it was before decision (990). */
+export function bowPlainFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('bow') === 'plain';
+}
+
+/** True while a bow is made with its soft side: the hand, else the rule (on, unless the address says bow=plain). */
 export function bowSoft(): boolean {
-  return bowSoftAsked ?? bowSoftFromAddress(lookSearch());
+  if (bowSoftAsked !== null) return bowSoftAsked;
+  return BOW_SOFT_ON ? !bowPlainFromAddress(lookSearch()) : bowSoftFromAddress(lookSearch());
 }
 
 // The broad sheen along a band (`gifts.sheenBroad` below, read in ./giftRibbon.ts): a trial by the lead's decision
@@ -586,14 +597,16 @@ export const trimSettings = {
      * judged by the lead's eye on the sheet (decision (963), point 3).
      */
     /**
-     * The bow's soft side (the word bow=soft, OFF; decision (963), point 6). At the low near frame a black line
+     * The bow's soft side (the word bow=soft, ON by (990); decision (963), point 6). At the low near frame a black line
      * stood where a bow's loop meets the band beneath: MEASURED red 2 to 4 of 255 there, beside a band at 188. It
      * is no gap: a bow's satin gives back `bow.satin.body` of a plain light and its sheen only from the side the
      * light comes from, so a face of the loop turned from the tree had nothing. share: of the one-sided light that
      * falls on the face's far side, this much comes through the thin satin as a soft light, on a bow alone.
-     * The first number, by reason; not yet judged by the lead's eye.
+     * The second number, by the lead's decisions (990) and (991), point 3: at 0.3 the join stood too dark with
+     * the lamps out. At 0.8, MEASURED at 4K near: the join's darkest red at 0.34 of the loop's face above it lit
+     * and 0.29 with the lamps out (the bar: a quarter to a half). No share over 0.8 without the lead's word.
      */
-    bowSoft: { share: 0.3 },
+    bowSoft: { share: 0.8 },
     /**
      * The broad sheen along a band (a trial behind sheen=broad, off; decision (963), point 7). The woven ribbon
      * holds its lit colour under a ceiling and deepens to its edges, so the soft light that runs along a satin
