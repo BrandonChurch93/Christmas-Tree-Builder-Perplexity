@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import raw from '../config/showcase.json';
 import shots from '../cut/shots.json';
 import type { Config } from '../src/core/config';
+import { lookFromAddress } from '../src/core/lookSettings';
 import type { ShotsFile } from '../src/film/cut';
 import { showCue } from '../src/film/looks';
 import { buildTimeline } from '../src/film/timeline';
@@ -29,8 +30,13 @@ const unit = (a: V): V => { const l = Math.hypot(...a); return [a[0] / l, a[1] /
 interface Seen { i: number; x: number; y: number; depth: number; level: number }
 
 describe('the aims of the close Twinkles (decision (845), point 8)', () => {
+  // The film is drawn with the look on (look=all and the words after it): the strand of the look, its bulbs and their
+  // numbers, is another than the stand-in's, so the aims are measured on that one.
+  lookFromAddress('?look=all');
   const b = createBlockout(config, firstView(config.catalogue, config.defaults, config.seed));
   b.film = driver;
+  /** The shot played from its first frame up to a frame, as the film plays it. */
+  const playTo = (code: string, frame: number): void => { for (let fr = shot(code).startFrame; fr < frame; fr += 1) b.setTime(fr / fps); };
   /** The bulbs in the picture at a frame of the grid, from the strand the scene shows first. */
   const seenAt = (frame: number): Seen[] => {
     b.setTime(frame / fps);
@@ -69,24 +75,29 @@ describe('the aims of the close Twinkles (decision (845), point 8)', () => {
     return seenAt(frame).reduce((best, s) => (Math.abs(s.depth - focus) < Math.abs(best.depth - focus) ? s : best));
   };
   /**
-   * Every bulb's level at a frame against the strand's brightest, by the bulb's own number, from the strand the scene
-   * shows first. Read by number and not by place: in some frames of a colour's crossing a dark bulb of that strand
-   * does not read at its place (measured Dec 16, not explained).
+   * Every bulb's level through the frames of a state, each against its own greatest there (0 where it never lights),
+   * by the bulb's own number, from the strand the scene shows first. Read by number and not by place: in some frames
+   * of a colour's crossing a dark bulb of that strand does not read at its place (measured Dec 16, not explained).
    */
-  const levelsAt = (frame: number): number[] => {
-    b.setTime(frame / fps);
-    let mesh: THREE.InstancedMesh | null = null;
-    b.scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (!mesh && o.userData.part === 'bulbs' && m.isInstancedMesh && m.instanceColor) mesh = m; });
-    const m = mesh! as THREE.InstancedMesh;
-    const c = new THREE.Color();
-    const out: number[] = [];
-    for (let i = 0; i < m.count; i += 1) { m.getColorAt(i, c); out.push(Math.max(c.r, c.g, c.b)); }
-    const top = Math.max(...out);
-    return out.map((v) => v / top);
+  const levelsThrough = (from: number, to: number): number[][] => {
+    const rows: number[][] = [];
+    for (let fr = from; fr < to; fr += 1) {
+      b.setTime(fr / fps);
+      let mesh: THREE.InstancedMesh | null = null;
+      b.scene.traverse((o) => { const m = o as THREE.InstancedMesh; if (!mesh && o.userData.part === 'bulbs' && m.isInstancedMesh && m.instanceColor) mesh = m; });
+      const m = mesh! as THREE.InstancedMesh;
+      const c = new THREE.Color();
+      const row: number[] = [];
+      for (let i = 0; i < m.count; i += 1) { m.getColorAt(i, c); row.push(Math.max(c.r, c.g, c.b)); }
+      rows.push(row);
+    }
+    const most = rows[0]!.map((_, i) => Math.max(...rows.map((r) => r[i]!)));
+    return rows.map((r) => r.map((v, i) => (most[i]! > 0 ? v / most[i]! : 0)));
   };
   /** The bulbs that stand in the middle half of the picture at a frame, by their numbers. */
   const middleHalf = (frame: number): number[] => seenAt(frame).filter((s) => Math.abs(s.x) <= 0.5 && Math.abs(s.y) <= 0.6).map((s) => s.i);
-  const LIT = 0.3;
+  /** Lit: over a third of the bulb's own greatest in the state. */
+  const LIT = 1 / 3;
 
   it('says "half as fast" in the two cues, and the cue reads it as half the pace', () => {
     for (const code of ['S04', 'S16']) {
@@ -104,18 +115,18 @@ describe('the aims of the close Twinkles (decision (845), point 8)', () => {
     const from = s04.cues[1]!.frame;
     const to = s04.cues[2]!.frame;
     expect(to - from).toBe(15);
+    playTo('S04', from);
     const who = subject(from);
     // On the right third, as the cut's framing says, at the lens' own height.
     expect(who.x).toBeCloseTo(1 / 3, 1);
     expect(Math.abs(who.y)).toBeLessThan(0.05);
     const near = middleHalf(from);
     const lit: number[] = [];
-    for (let fr = from; fr < to; fr += 1) {
-      const levels = levelsAt(fr);
-      if (levels[who.i]! > LIT) lit.push(fr);
+    levelsThrough(from, to).forEach((levels, k) => {
+      if (levels[who.i]! > LIT) lit.push(from + k);
       // And at every frame a lit bulb stands in the middle half of the picture.
-      expect(near.some((i) => levels[i]! > LIT), `frame ${fr}`).toBe(true);
-    }
+      expect(near.some((i) => levels[i]! > LIT), `frame ${from + k}`).toBe(true);
+    });
     expect(lit.length).toBeGreaterThanOrEqual(13);
     expect(lit.slice(0, 13)).toEqual(Array.from({ length: 13 }, (_, k) => from + k));
   });
@@ -125,16 +136,16 @@ describe('the aims of the close Twinkles (decision (845), point 8)', () => {
     const from = s16.cues[1]!.frame;
     const to = s16.endFrame;
     expect(to - from).toBe(30);
+    playTo('S16', from);
     const who = subject(from);
     expect(Math.abs(who.x)).toBeLessThan(0.1);
     expect(Math.abs(who.y)).toBeLessThan(0.05);
     const near = middleHalf(from);
     const lit: number[] = [];
-    for (let fr = from; fr < to; fr += 1) {
-      const levels = levelsAt(fr);
-      if (levels[who.i]! > LIT) lit.push(fr);
-      expect(near.some((i) => levels[i]! > LIT), `frame ${fr}`).toBe(true);
-    }
+    levelsThrough(from, to).forEach((levels, k) => {
+      if (levels[who.i]! > LIT) lit.push(from + k);
+      expect(near.some((i) => levels[i]! > LIT), `frame ${from + k}`).toBe(true);
+    });
     expect(lit.slice(0, 10)).toEqual(Array.from({ length: 10 }, (_, k) => from + k));
     expect(lit.length).toBeGreaterThanOrEqual(22);
     // The shot ends on the lit bulb.
