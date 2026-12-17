@@ -43,7 +43,8 @@ describe('the blade\'s body: the word bladebody', () => {
     expect(LOOK_TRIALS).toContain('bladebody');
     expect(LOOK_KEPT).not.toContain('bladebody');
     expect(LOOK_WITH_ALL[48]).toBe('bladebody');
-    expect(LOOK_WITH_ALL.length).toBe(49);
+    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3). The blade's body keeps its place, the forty-ninth.
+    expect(LOOK_WITH_ALL.length).toBe(50);
     expect(lookOn('bladebody')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('bladebody')).toBe(true);

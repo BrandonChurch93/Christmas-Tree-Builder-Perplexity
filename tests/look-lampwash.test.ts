@@ -33,8 +33,8 @@ describe('the look word lampwash: the glow\'s wash in a burning glass', () => {
     expect(LOOK_TRIALS).toContain('lampwash');
     expect(LOOK_KEPT).not.toContain('lampwash');
     expect(LOOK_WITH_ALL[46]).toBe('lampwash');
-    // The pin was 48; bladebody is the forty-ninth (decision (1017), point 2). The wash keeps its place, the forty-seventh.
-    expect(LOOK_WITH_ALL.length).toBe(49);
+    // The pin was 49; lamphue is the fiftieth (decision (1017), point 3). The wash keeps its place, the forty-seventh.
+    expect(LOOK_WITH_ALL.length).toBe(50);
     expect(lookOn('lampwash')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('lampwash')).toBe(true);
@@ -59,8 +59,11 @@ describe('the look word lampwash: the glow\'s wash in a burning glass', () => {
   });
 
   // RESTATED for the on state: with the word is now ?look=all (it read ?look=all,lampwash).
+  // RESTATED for the word lamphue under all (decision (1017), point 3): the wash as this test holds it, paled, is
+  // now asked by ?look=all,-lamphue (it read ?look=all); the wash in the lamp's own colour is held in
+  // tests/look-lamphue.test.ts.
   it('adds only the wash and its one uniform with the word, laid in before the dark glass', () => {
-    lookFromAddress('?look=all');
+    lookFromAddress('?look=all,-lamphue');
     const on = microLampFragment();
     expect(on.split(MICRO_LAMP_WASH).length).toBe(2);
     const head = on.split('\n').filter((line) => line.startsWith('uniform vec3 uWash;'));
