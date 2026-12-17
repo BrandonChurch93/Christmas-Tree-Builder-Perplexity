@@ -127,6 +127,43 @@ export function flakeValueOn(): boolean {
   return flakeValueFromAddress(lookSearch());
 }
 
+// THE STANDING CAP (decision (759), point 2, of Dec 16): the cap's three cures are on for every visitor, with no
+// word given. They were tried behind a look word each ((745), point 5) and ruled in by the lead's eye on the fir and
+// at the door: capfir (the crown's share of the bulbs' pool on a ball with its own picture, raised), capcrown (a
+// dark in the crown's pressed places) and caploop (the crown's ring a little wider, its top where it was, and its
+// wire greyer). The numbers are `capCures` below. No address reads these names any more.
+// THE CAP AS IT WAS is kept by hand: setCapCure(cure, false) draws the glass's text, what is handed to it and the
+// shapes of before the cures, to the byte (tests/world-cap-cures.test.ts holds their sums); null hands the choice
+// back, which is on. The choice is read when the glass's drawing and its shapes are made.
+export const CAP_CURES = ['capfir', 'capcrown', 'caploop'] as const;
+export type CapCure = (typeof CAP_CURES)[number];
+const capCureAsked: Record<CapCure, boolean | null> = { capfir: null, capcrown: null, caploop: null };
+
+/** Switches one of the cap's cures off or on by hand (a test, a tool: the cap as it was); null hands the choice back, which is on. */
+export function setCapCure(cure: CapCure, on: boolean | null): void {
+  capCureAsked[cure] = on;
+}
+
+/** True while one of the cap's cures is drawn: always, unless a hand has switched it off. */
+export function capCureOn(cure: CapCure): boolean {
+  return capCureAsked[cure] ?? true;
+}
+
+/**
+ * The cap's three cures, standing (above). firPool: what stands for brass.ownPool, the
+ * crown's share of the bulbs' pool on a ball with its own picture. crownDark: how much of the light the field
+ * between the crown's bosses loses, the bosses' tops keeping theirs; it dies out with the pressing where a cap is
+ * too far for it to be drawn. loop: the crown's ring and its middle's height, which together are what they were
+ * (0.784 of the cap's radius), so the loop's top and the hook's foot stay; O1's ring is 0.49 of the cap's radius
+ * to its outer edge (MEASURED on the tiles, Dec 16), this one 0.49 where it was 0.468. grey: how far the crown's
+ * wire is turned from the brass toward its own grey.
+ */
+export const capCures = {
+  firPool: 0.6,
+  crownDark: 0.35,
+  loop: { ring: 0.462, over: 0.322, grey: 0.3 }
+} as const;
+
 export const ornamentSettings = {
   /**
    * What is built today, one list for the fir and the door (the lead's ruling of 10:30 AM MT, Dec 13): each row a
@@ -157,17 +194,19 @@ export const ornamentSettings = {
    * crease: the share of a lobe's half width, from its crest, that is a plain round; past it the lobe turns over
    * into the crease, so the crease is a soft line and not a cut.
    * fine: a lobe narrower than the first number of pixels is drawn smooth, one wider than the second in full.
-   * ends: left out, and the lobes run to the very top and foot, as they are drawn today. Given, as the quilting's:
-   * toward cap and foot the lobes run out into plain glass between these two heights (shares of the radius from
-   * the middle). Why it is here: a lobe's flank leans as steeply under the cap as at the waist (by these numbers
-   * 0.035 * 2 * 20 / pi = 0.446 at every height, 24 degrees), which is the REASONED cause of the dark green streak
-   * the ribbed gold ball shows under its cap. No number is set: none has been seen in a picture, and which two
-   * heights O2's ball has is NOT KNOWN.
+   * ends: toward the cap the lobes run out into plain glass between these two heights (shares of the radius from
+   * the middle), the quilting's own two; left out, the lobes run to the very top. Toward the foot they run whole
+   * in either case, and the creases meet there in a point, as on a moulded ball (the decisions of 6:49 and
+   * 7:53 AM MT, Dec 16). Why: a lobe's flank leans as steeply under the cap as at the waist (by these numbers
+   * 0.035 * 2 * 20 / pi = 0.446 at every height, 24 degrees), so each crease ran whole into the cap's teeth with
+   * hard bright slivers in the gaps. MEASURED at the door (Mirror Gold, 640 px): the run-out moves two bands of
+   * the picture and nothing between them; with the foot kept, the band under the cap alone. Which two heights
+   * O2's ball has is NOT KNOWN; these are the quilting's.
    * How it is made: the ball's own corners are drawn in by the lobe where the level has enough of them (the near
    * level: 60 round, three to a lobe), and every pixel reads the lobe's own slope for the way it faces. It costs
    * no triangle.
    */
-  ribs: { designs: ['Ribbed'] as readonly string[], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] as const, ends: undefined as readonly [number, number] | undefined },
+  ribs: { designs: ['Ribbed'] as readonly string[], count: 20, deep: 0.035, crease: 0.85, fine: [1.6, 4] as const, ends: [0.85, 0.96] as readonly [number, number] | undefined },
   /**
    * The quilting of the design Quilted, read off O2's quilted ball (REASONED): diamonds that stand on their
    * points, row over row round the ball, each a low pyramid of four flat faces with its point in its middle and
@@ -210,8 +249,27 @@ export const ornamentSettings = {
    * laid by. shown: in the finish Mercury a design whose show look is an approved picture of a ball that is not
    * worn (O2, O3) is laid by a number of its own, one whose worn lacquer is next to none, so that the door shows
    * its picture's wear and not that of O1's fourth tile; in every other finish it keeps the door's one number.
+   * glitter: the number the door's ball is laid by in the finish Glitter. The flakes lie in drifts laid by the
+   * ball's number (glitter.drift), and under the door's one number a drift turns the flakes of one place off the
+   * overhead lamp: a dark branching mark above the middle, the same in all ten colours (MEASURED on the tiles:
+   * the darkest block there 0.19 to 0.33 of the upper half's mean, where O1's own ball reads 0.63). This number is
+   * of the same quarter as the door's (the loop keeps its turn) and was picked at the desk, REASONED and not yet
+   * drawn: of the hundred numbers 3, 7 ... 399 the one whose drifts take the least from the light at their
+   * darkest place on the face, by a reckoning of the drifts against the door's three lamps.
+   * tilt: how far a drift tilts the Glitter's flakes at the door, in place of glitter.drift.tilt; left out, the
+   * door's ball keeps the room's. Half the room's: the door's studio is three lamps in a dim room, and a drift that
+   * turns a place off a lamp falls darker there than in any room of the film. REASONED by the same reckoning (the
+   * darkest place keeps about twice the light) and not yet drawn.
+   * lean, copy: how far a flake leans from the glass at the door and how many halvings down its copy of the
+   * studio is read, in place of glitter.lean and glitter.copy; left out, the door's ball keeps the room's. The
+   * numbers of the Glitter's first drawing, under which main's first tiles stood: with the room's narrower lean
+   * and sharper copy every flake shows the door's dim studio between its three lamps, and the ball's middle falls
+   * dark whatever the drifts do (MEASURED at the door with the number and the tilt above: the middle of the band
+   * 0.62 to 0.70 of the upper half's mean in Red, Gold and Champagne, where 0.80 is asked). The decision of
+   * 6:49 AM MT, Dec 16. They are handed to the door's ball alone and read in the Glitter's branch alone: no ball
+   * of a room or of the film is drawn by them.
    */
-  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
+  door: { plain: 'glass', size: 'Medium', ground: '1C1C1F', fov: 8, fill: 0.8, studio: 1, seed: 7, glitter: 203, tilt: 0.35, lean: 0.3, copy: 6, shown: { Mercury: 80, Teardrop: 44 } as Readonly<Record<string, number>> },
   /**
    * The door's studio, which the ball shows and the lens does not see: a room of the kind O1's and O1g's mirror
    * balls show (read off them by the dressing builder, REASONED; the lead's word of 10:27 AM MT, Dec 13). A dim
@@ -311,6 +369,9 @@ export const ornamentSettings = {
    * steps, sides and strands (two strands are the twisted pair, one is a single wire as thick as both).
    * reach: how far past the ball's own round its cap, loop and hook may stand (metres), for telling whether any
    * of it is in the picture.
+   * The far ball is 20 round and 10 down (decision (771), point 2, of Dec 16; it was 12 and 6): at the first view
+   * at laptop size a Medium ball is some 21 pixels wide and a Large 28, both under `midFrom`, and on a pale ball
+   * with a bright rim the twelve corners read at plain size. Its cap, loop and hook are as they were.
    */
   levels: {
     nearFrom: 150,
@@ -319,7 +380,7 @@ export const ornamentSettings = {
     shapes: [
       { round: 60, rings: 30, cap: 72, loop: [20, 5], hook: [44, 8, 2] },
       { round: 28, rings: 14, cap: 28, loop: [8, 3], hook: [12, 3, 1] },
-      { round: 12, rings: 6, cap: 8, loop: [4, 3], hook: [5, 3, 1] },
+      { round: 20, rings: 10, cap: 8, loop: [4, 3], hook: [5, 3, 1] },
     ] as const,
   },
   /**

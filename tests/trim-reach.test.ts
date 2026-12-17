@@ -15,12 +15,15 @@ import { glowOf } from '../src/world/trim/starMetal';
 import { starOf } from '../src/world/trim/starShape';
 import type { RealGifts } from '../src/world/trim/realGifts';
 import { TOPPER_SHAPES, baseEdge, baseProfile, buildStandInBase, buildStandInTopper, packGifts, topperBox } from '../src/world/trim/standin';
-import { realTrimOn, setTrimLook, trimFromAddress, trimOnPage, trimSettings } from '../src/world/trim/trimSettings';
+import { realTrimOn, setLinenDeep, setTrimLook, trimFromAddress, trimOnPage, trimSettings } from '../src/world/trim/trimSettings';
 
 const scene = readFileSync(new URL('../src/scenes/blockout.ts', import.meta.url), 'utf8');
 const tree = { lowest: 0.32 };
 
-afterEach(() => setTrimLook(null));
+afterEach(() => {
+  setTrimLook(null);
+  setLinenDeep(null);
+});
 
 describe('what the real trimmings reach for', () => {
   it('finds the turning group by the name the scene gives it', () => {
@@ -113,9 +116,12 @@ describe('what the real trimmings reach for', () => {
       part.setQuality!('high');
       expect(part.drawn).toBe(1);
     }
-    // Said by level, the cloth with its floor shade, the eight gifts on it and the Medium star: 47,432 triangles at
-    // the finest shape (High and Medium, near), 19,992 at Low, and five draw calls at every level.
-    expect([skirt.shapes[0] + skirt.floorTriangles, gifts.shapes[0], star.shapes[0]]).toEqual([42832, 4464, 136]);
+    // Said by level, the cloth with its floor shade, the eight gifts on it and the Medium star: 53,448 triangles at
+    // the finest shape (High and Medium, near), 19,992 at Low, and five draw calls at every level. (47,432 until the
+    // broad bow became the bow, decision (751), point 3: 504 triangles more a bow at the finest shape, eight bows.)
+    // (51,464 until the boxes' edges were made rounder, decision (812), point 5 (a): 248 triangles more a gift at the
+    // finest shape, 240 of the box and 8 of the ribbon, eight gifts: 8,496 became 10,480.)
+    expect([skirt.shapes[0] + skirt.floorTriangles, gifts.shapes[0], star.shapes[0]]).toEqual([42832, 10480, 136]);
     expect([skirt.shapes[1] + skirt.floorTriangles, gifts.shapes[1], star.shapes[1]]).toEqual([17872, 2032, 88]);
     expect(skirt.meshes + gifts.meshes + star.meshes).toBe(5);
     gifts.dispose();
@@ -147,8 +153,11 @@ describe('what the real trimmings reach for', () => {
     // The lamp raised is the one the room's rig names the fire; the shader multiplies each lamp by its own number.
     expect(lookSettings.roomLight.living.lights[0]!.name).toBe('fire');
     expect(TRIM_LIGHT_GLSL).toContain('mix(uTrimShade.z, 1.0, lit[i]) * uLampUp[i])');
-    // The cloth and the gifts carry the name; the star does not, and its light is as it was.
+    // The cloth and the gifts carry the name; the star does not, and its light is as it was. The cloth is asked as it
+    // was, by a hand: with its cure it holds the fire's lamp at a number of its own, set as it is drawn
+    // (tests/trim-linen-deep.test.ts).
     setTrimLook(true);
+    setLinenDeep(false);
     const skirt = buildBase(tree, 'Linen Skirt') as RealSkirt;
     const gifts = buildGifts(tree, packGifts(tree, baseEdge(baseProfile('Linen Skirt', tree)), 4, 20261210), ['#B58D62', '#B3121E']) as RealGifts;
     const star = buildTopper({ height: 2.286 }, 'Gold Star', 'Medium') as RealStar;
@@ -297,7 +306,9 @@ describe('what the real trimmings reach for', () => {
     // No real cloth lies under this tree here, so every gift lays its shade on the floor: one sheet, two triangles each.
     expect(real.meshes).toBe(3);
     expect(real.group.children.length).toBe(3);
-    expect(real.shapes).toEqual([8 * 558 + 16, 8 * 254 + 16, 8 * 190 + 16]);
+    // 1,310 a gift at the finest shape: 1,062 until the edges were made rounder (decision (812), point 5 (a): 248
+    // more), 558 until the broad bow became the bow (784 triangles a bow where it had 280).
+    expect(real.shapes).toEqual([8 * 1310 + 16, 8 * 254 + 16, 8 * 190 + 16]);
     expect(real.triangles).toBe(real.shapes[0]);
     expect(real.group.children[2]!.name).toBe('gift shade on the floor');
     for (const mesh of real.group.children.slice(0, 2) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[]) {

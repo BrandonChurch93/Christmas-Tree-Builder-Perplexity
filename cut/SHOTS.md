@@ -21,7 +21,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 | S01 Needles, first light | 1.1 to 3.1 | 0 to 120 | clean | Fireside Living Room | 100 mm, f/2.8, 11.6 degrees | Slider |
 | S02 The bare tree | 3.1 to 5.1 | 120 to 240 | clean | Fireside Living Room | 32.6 mm, f/4, 34.5 degrees | Crane |
 | S03 Lights on | 5.1 to 7.1 | 240 to 360 | clean | Fireside Living Room | 35 mm, f/2.8, 32.3 degrees | Rising orbit |
-| S04 Bulb styles | 7.1 to 8.1 | 360 to 420 | clean | Fireside Living Room | 100 mm, f/2.8, 11.6 degrees | Locked |
+| S04 The strand in four states | 7.1 to 8.1 | 360 to 420 | clean | Fireside Living Room | 100 mm, f/2.8, 11.6 degrees | Locked |
 | S05 Light colours | 8.1 to 9.1 | 420 to 480 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Dolly |
 | S06 The first ornament | 9.1 to 11.1 | 480 to 600 | clean | Fireside Living Room | 85 mm, f/2.8, 13.6 degrees | Arc |
 | S07 Ornaments fill in | 11.1 to 13.1 | 600 to 720 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Orbit |
@@ -30,12 +30,12 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 | S10 Into the gold ball | 15.1 to 17.1 | 840 to 960 | clean | Fireside Living Room | 60 mm, f/4, 19.2 degrees | Dolly |
 | S11 The tree | 17.1 to 19.1 | 960 to 1080 | clean | Fireside Living Room | 32.6 mm, f/4, 34.5 degrees | Dolly |
 | S12 Hero orbit | 19.1 to 21.1 | 1080 to 1200 | clean | Fireside Living Room | 24 mm, f/2.8, 45.7 degrees | Low orbit |
-| S13 Themes | 21.1 to 23.1 | 1200 to 1320 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Locked |
-| S14 Tree types | 23.1 to 25.1 | 1320 to 1440 | interface | Fireside Living Room | 35 mm, f/4, 32.3 degrees | Locked |
-| S15 Dark Studio | 25.1 to 26.1 | 1440 to 1500 | clean | Dark Studio | 35 mm, f/2.8, 32.3 degrees | Whip pan, then orbit |
-| S16 Foil and colour wheel | 26.1 to 27.1 | 1500 to 1560 | clean | Dark Studio | 100 mm, f/2.8, 11.6 degrees | Slider |
-| S17 Blue Hour Cabin | 27.1 to 28.1 | 1560 to 1620 | clean | Blue Hour Cabin | 35 mm, f/2.8, 32.3 degrees | Whip pan, then dolly |
-| S18 Snow on the branches | 28.1 to 29.1 | 1620 to 1680 | clean | Blue Hour Cabin | 100 mm, f/4, 11.6 degrees | Locked |
+| S13 Light show, the whole tree | 21.1 to 23.1 | 1200 to 1320 | clean | Fireside Living Room | 32.6 mm, f/4, 34.5 degrees | Locked |
+| S14 Light show, round the branches | 23.1 to 25.1 | 1320 to 1440 | clean | Fireside Living Room | 50 mm, f/4, 22.9 degrees | Orbit |
+| S15 Light show, a ball among the bulbs | 25.1 to 26.1 | 1440 to 1500 | clean | Fireside Living Room | 85 mm, f/2.8, 13.6 degrees | Whip pan, then locked |
+| S16 Light show, one bulb | 26.1 to 27.1 | 1500 to 1560 | clean | Fireside Living Room | 100 mm, f/2.8, 11.6 degrees | Slider |
+| S17 Light show, from the floor | 27.1 to 28.1 | 1560 to 1620 | clean | Fireside Living Room | 24 mm, f/2.8, 45.7 degrees | Whip pan, then low orbit |
+| S18 Light show, three hits and home | 28.1 to 29.1 | 1620 to 1680 | clean | Fireside Living Room | 32.6 mm, f/4, 34.5 degrees | Locked |
 | S19 Lights out | 29.1 to 31.1 | 1680 to 1800 | interface | Fireside Living Room | 35 mm, f/2.8, 32.3 degrees | Dolly |
 | S20 The photo | 31.1 to 33.1 | 1800 to 1920 | interface | Fireside Living Room | 35 mm, f/2.8, 32.3 degrees | Dolly and rise |
 | S21 End card | 33.1 to 35.1 | 1920 to 2040 | clean | none | 85 mm, f/1.4, 13.6 degrees | Still |
@@ -43,16 +43,16 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 ## S01 · Needles, first light
 
 - Bars 1.1 to 3.1, frames 0 to 120 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: T1c, M1.
-- Way in: Fade in from black, out of focus.
+- Way in: Fade in from black over 0.8 s, in focus.
 - Lens: 100 mm at f/2.8 (11.6 degrees tall, lens opening 35.7 mm).
-- Move: Slider. Travels about 6 cm along the twig from stem to tip, left to right, easing in and out, about 12 cm from the needles.
-- Framing: The twig crosses the lower two thirds on a slight rising diagonal. The fire sits upper left as soft discs. The sharp needle cluster stays at least 8 percent of the frame width from every edge.
-- Focus: Starts far behind the twig so the whole frame is blur, racks forward and lands on the nearest row of needles at 2.1, then holds. A few millimetres deep.
-- Shows: Bare Fraser fir needles, the fire as soft blobs behind.
-- Light: Firelight glows in from the left, dust drifts in the air, one band of warm light crosses the needles.
+- Move: Slider. Travels about 6 cm along the twig from stem to tip, left to right, easing in and out, about 45 cm from the needles.
+- Framing: One whole spray of the twig crosses the lower two thirds on a slight rising diagonal; no sharp needle is broader than a 60th of the frame's width. The fire sits upper left as soft discs. The sharp needle cluster stays at least 8 percent of the frame width from every edge.
+- Focus: On the spray from the first frame to the last. The depth behind it falls off.
+- Shows: The prologue, a glimpse ahead: one spray of Fraser fir needles lit by the warm bulbs of its own strand, two or three of them in the frame. The story starts bare at S02, on a hard cut.
+- Light: The strand, Warm White and steady, lights the needles. Dust drifts in the air, one band of warm light crosses the needles.
 - Cues:
   - 1.1 (soft): Picture and music fade in together
-  - 2.1 (soft): Needles reach full focus as a band of firelight crosses them
+  - 2.1 (soft): A band of firelight crosses the lit needles
 
 ## S02 · The bare tree
 
@@ -83,21 +83,21 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
   - 6.1 (kick): Chase reaches the top: every bulb pulses and the room glows
   - 6.3 (any): Sparkle pass across the whole string
 
-## S04 · Bulb styles
+## S04 · The strand in four states
 
 - Bars 7.1 to 8.1, frames 360 to 420 (60 frames, 2 s). Clean shot. Room: Fireside Living Room. Approved pictures: L1, M3.
 - Way in: Hard cuts on every beat.
 - Lens: 100 mm at f/2.8 (11.6 degrees tall, lens opening 35.7 mm).
 - Move: Locked. Four set-ups, one per beat, no move inside a set-up.
-- Framing: One bulb each: Micro on the left third, Classic C9 on the right third, Globe on the left third, Bubble on the right third. The bulb stays at least 8 percent of the frame width from every edge.
-- Focus: On the glass of the bulb. The rest of the string falls to soft discs.
-- Shows: Micro, C9, Globe and Bubble bulbs, each lit, close enough to see the glass.
-- Light: Each bulb flares as its cut lands, then settles to its steady glow.
+- Framing: A cluster of three to six Micro bulbs with the needles they light: the nearest bulb on the left third, the right third, the left, the right, no taller than a fifth of the frame. The nearest bulb stays at least 8 percent of the frame width from every edge.
+- Focus: On the nearest bulb. The others fall off as round soft discs.
+- Shows: The Micro strand, close: three to six bulbs with the needles they light, in four states of the release.
+- Light: Each state stands whole as its cut lands, with a flare, and moves as its motion says.
 - Cues:
-  - 7.1 (kick): Micro bulb flares on
-  - 7.2 (any): C9 bulb flares on
-  - 7.3 (kick): Globe bulb flares on
-  - 7.4 (any): Bubble light flares on
+  - 7.1 (kick): Warm White on Steady: the strand as it was lit, flaring on
+  - 7.2 (any): Multicolor on Twinkle: many colours, sparkling
+  - 7.3 (kick): Candy Cane on Chase: red and white, the band crossing the bulbs half as fast, from 0.4 of the strand
+  - 7.4 (any): Frost on Fade: ice blue and white, breathing
 
 ## S05 · Light colours
 
@@ -180,9 +180,9 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Bars 15.1 to 17.1, frames 840 to 960 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: M2.
 - Way in: Flare from the star.
 - Lens: 60 mm at f/4 (19.2 degrees tall, lens opening 15.0 mm).
-- Move: Dolly. One long push straight at a gold ball, from 1.2 m to 10 cm, slowing as it arrives. Where the hearth stands nearer the ball than 1.2 m on the lens's way, the push starts 5 cm before it.
-- Framing: The ball centred. By 16.3 the ball fills the frame and the room mirrored in it is the picture.
-- Focus: On the surface of the ball for the push, then pulled to the room in the reflection as it fills the frame.
+- Move: Dolly. One long push straight at a gold ball, from 1.2 m to 31 cm, slowing as it arrives. Where the hearth stands nearer the ball than 1.2 m on the lens's way, the push starts 5 cm before it.
+- Framing: The ball centred. The push ends while the ball's rim is still in the frame, the ball 86 percent of the frame's height, and the room mirrored in it is the picture.
+- Focus: On the room in the ball's reflection, half a radius behind its glass, from the first frame to the last.
 - Shows: The whole room, the fire and the lit tree, mirrored in a gold ball. Every light goes out on 16.4.
 - Light: Through bar 16 the lights surge and a streak opens across the frame, then every light cuts out.
 - Cues:
@@ -220,97 +220,95 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
   - 19.1 (kick): Cut to the low orbit. Lights on Chase: a band of light climbs the string every beat
   - 20.1 (kick): Lights switch to Twinkle
 
-## S13 · Themes
+## S13 · Light show, the whole tree
 
-- Bars 21.1 to 23.1, frames 1200 to 1320 (120 frames, 4 s). Interface shot. Room: Fireside Living Room. Approved pictures: S1e, S1-W, S1-R, S1-M.
+- Bars 21.1 to 23.1, frames 1200 to 1320 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e.
 - Way in: Cut on the downbeat.
-- Lens: 35 mm at f/4 (32.3 degrees tall, lens opening 8.8 mm).
-- Move: Locked.
-- Framing: Interface shot at the wide layout: the panel at the left, the tree right of centre with its trunk line between 55 and 68 percent of the frame width, no part of the tree under the panel.
+- Lens: 32.6 mm at f/4 (34.5 degrees tall, lens opening 8.2 mm).
+- Move: Locked. The hero wide, where S11 begins its push.
+- Framing: Hero wide with the whole room in frame: the tree fills 62 to 78 percent of the frame height and its trunk line sits between 55 and 68 percent of the frame width.
 - Focus: On the tree at half height. Deep.
-- Shows: One click restyles the whole tree: Classic Red and Gold, Winter White, Rustic Lodge, Retro Rainbow.
-- Light: On each theme the new light colour races up the tree and a band of light wipes across it.
-- Interface: Themes panel, one theme card picked every two beats.
+- Shows: The room's lamps sink and the lights carry the frame: four looks of the strand, one every two beats, each with a motion of its own.
+- Light: The lamps go low over the first half beat and stay low; the fire stays. Each new colour climbs the strand from the bottom over the one before, and the bulbs lift as it lands.
 - Cues:
-  - 21.1 (kick): Classic Red and Gold
-  - 21.3 (kick): Winter White
-  - 22.1 (kick): Rustic Lodge
-  - 22.3 (kick): Retro Rainbow
+  - 21.1 (kick): Multicolor on Twinkle: the lamps sink, the whole tree turns to many colours and sparkles
+  - 21.3 (kick): Candy Cane on Chase: red and white run up the tree in a band
+  - 22.1 (kick): Frost on Fade: the tree goes ice blue and breathes once
+  - 22.3 (kick): Cool White on Twinkle: a cold sparkle
 
-## S14 · Tree types
+## S14 · Light show, round the branches
 
-- Bars 23.1 to 25.1, frames 1320 to 1440 (120 frames, 4 s). Interface shot. Room: Fireside Living Room. Approved pictures: T1, T2, T3, T4.
+- Bars 23.1 to 25.1, frames 1320 to 1440 (120 frames, 4 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e.
 - Way in: Cut on the downbeat.
-- Lens: 35 mm at f/4 (32.3 degrees tall, lens opening 8.8 mm).
-- Move: Locked. The tree turns like a turntable, with a fast spin on each swap. The camera does not move.
-- Framing: The same frame as S13.
-- Focus: On the tree at half height. Deep.
-- Shows: The tree itself changes: Fraser Fir, Noble Fir, Blue Spruce, Aluminum 1965.
-- Light: After each swap the lights race back up the new tree. The aluminum tree sparkles in the wheel colours.
-- Interface: Tree panel, one tree card picked every two beats.
+- Lens: 50 mm at f/4 (22.9 degrees tall, lens opening 12.5 mm).
+- Move: Orbit at 1.2 m, the camera travelling to its right through 25 degrees.
+- Framing: The middle of the tree fills the frame: a little under half its height, the trunk line near the centre.
+- Focus: On the trunk at the lens's height. Deep enough that the near branches and their ornaments are sharp.
+- Shows: Nearer: the lights run round the branches and the ornaments take their colour. A colour no set has, the rainbow on the run, red and white in sparkle, a deep blue that swells.
+- Light: The lamps stay low. Each new colour climbs the strand over the one before; the band of Chase passes through the frame once every two beats.
 - Cues:
-  - 23.1 (kick): Fraser Fir
-  - 23.3 (kick): Noble Fir
-  - 24.1 (kick): Blue Spruce
-  - 24.3 (kick): Aluminum 1965
-  - 24.4+ (any): Whoosh starts into the room change
+  - 23.1 (kick): Custom #FF2D9A on Chase: a magenta no set has runs round the branches
+  - 23.3 (kick): Multicolor on Chase: the rainbow runs, each ball mirrors it
+  - 24.1 (kick): Candy Cane on Twinkle: red and white sparkle
+  - 24.3 (kick): Custom #1438FF on Fade: one deep blue swells and sinks
 
-## S15 · Dark Studio
+## S15 · Light show, a ball among the bulbs
 
-- Bars 25.1 to 26.1, frames 1440 to 1500 (60 frames, 2 s). Clean shot. Room: Dark Studio. Approved pictures: S4.
-- Way in: Whip pan to the right, room changes inside the blur.
-- Lens: 35 mm at f/2.8 (32.3 degrees tall, lens opening 12.5 mm).
-- Move: Whip pan to the right that lands on the tree inside the first beat, then a slow orbit of about 10 degrees.
-- Framing: The aluminum tree on the glossy black floor with its reflection in the lower third, the colour wheel's beam entering from one side.
-- Focus: On the tree. The pan itself is blur.
-- Shows: The aluminum tree on a glossy black floor, lit by a turning colour wheel.
-- Light: The colour wheel throws a beam onto the tree, two spots cross from above, and the foil sparkles.
+- Bars 25.1 to 26.1, frames 1440 to 1500 (60 frames, 2 s). Clean shot. Room: Fireside Living Room. Approved pictures: M1.
+- Way in: Whip pan to the right.
+- Lens: 85 mm at f/2.8 (13.6 degrees tall, lens opening 30.4 mm).
+- Move: Whip pan to the right that lands on the ball inside the first beat, then locked.
+- Framing: The first ball with its cap and hook right of centre, five or six bulbs of the strand round it. The ball stays at least 8 percent of the frame width from every edge.
+- Focus: On the ball. The bulbs behind are soft round discs.
+- Shows: Close: the colours pass bulb by bulb round a mirror ball and slide over its glass.
+- Light: The rainbow on Chase, then on Twinkle from the half bar. Behind, the far bulbs are soft round discs that change colour as the band passes.
 - Cues:
-  - 25.1 (kick): Whip pan lands in the Dark Studio, the colour wheel beam flares
+  - 25.1 (kick): Whip pan lands on the ball. Multicolor on Chase: the colours pass bulb by bulb and slide over the glass
+  - 25.3 (kick): Multicolor on Twinkle: the bulbs sparkle and the glitter and the glass answer them
 
-## S16 · Foil and colour wheel
+## S16 · Light show, one bulb
 
-- Bars 26.1 to 27.1, frames 1500 to 1560 (60 frames, 2 s). Clean shot. Room: Dark Studio. Approved pictures: M4.
+- Bars 26.1 to 27.1, frames 1500 to 1560 (60 frames, 2 s). Clean shot. Room: Fireside Living Room. Approved pictures: L1.
 - Way in: Cut on the downbeat.
 - Lens: 100 mm at f/2.8 (11.6 degrees tall, lens opening 35.7 mm).
-- Move: Slider. A slow slide of about 5 cm across the foil branch tips.
-- Framing: Foil tips fill the frame on a diagonal. The sharp tips stay at least 8 percent of the frame width from every edge.
-- Focus: On the foil tips at the centre of the frame. The wheel's colours are soft discs behind.
-- Shows: Foil needles up close, changing colour as the wheel turns: red, amber, green, blue.
-- Light: Glints run along the foil needles in the wheel colour as it turns.
+- Move: Slider. A slow slide of about 5 cm past the bulb.
+- Framing: One bulb on its wire, needles round it. The bulb stays at least 8 percent of the frame width from every edge.
+- Focus: On the glass of the bulb. The rest of the strand falls to soft round discs.
+- Shows: Closest: one bulb on its wire among the needles, sparkling, and its colour changing.
+- Light: The near bulb lights the needles round it. The colour changes on the half bar and again on the last beat.
 - Cues:
-  - 26.1 (kick): Foil macro, wheel on red
-  - 26.3 (kick): Wheel reaches green
-  - 26.4+ (any): Whoosh starts into the room change
+  - 26.1 (kick): Frost on Twinkle: the near bulb sparkles ice blue and white
+  - 26.3 (kick): Custom #FF2D9A on Twinkle: the colour changes on the half bar, from the cool to magenta, in the bulb and on the needles
 
-## S17 · Blue Hour Cabin
+## S17 · Light show, from the floor
 
-- Bars 27.1 to 28.1, frames 1560 to 1620 (60 frames, 2 s). Clean shot. Room: Blue Hour Cabin. Approved pictures: S3.
-- Way in: Whip pan to the right, room changes inside the blur.
-- Lens: 35 mm at f/2.8 (32.3 degrees tall, lens opening 12.5 mm).
-- Move: Whip pan to the right that lands in the cabin inside the first beat, then a sideways dolly of about 0.4 m past the window.
-- Framing: The blue spruce right of centre, the window and the blue dusk at the left. A window post passes in the foreground.
-- Focus: On the tree. The pan itself is blur.
-- Shows: A snow-dusted blue spruce in the cabin, snow falling outside the big window.
-- Light: Blue moonlight in shafts through the big window, the stove glows, cool white lights twinkle.
+- Bars 27.1 to 28.1, frames 1560 to 1620 (60 frames, 2 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e.
+- Way in: Whip pan to the right.
+- Lens: 24 mm at f/2.8 (45.7 degrees tall, lens opening 8.6 mm).
+- Move: Whip pan to the right that lands on the tree inside the first beat, then a low orbit 0.3 m above the floor through 20 degrees, the camera travelling to its right.
+- Framing: The tree from below its lowest branches to its top, the gifts near the lens.
+- Focus: On the lower third of the tree. The gifts nearest the lens stay soft.
+- Shows: Wide and low: the bands run up the whole tree, the gifts in front take the colours. The run doubles into the last bar.
+- Light: Candy Cane on Chase, then the rainbow on Chase at twice the pace.
 - Cues:
-  - 27.1 (kick): Whip pan lands in the Blue Hour Cabin
+  - 27.1 (kick): Whip pan lands under the tree. Candy Cane on Chase: bands run up the whole tree
+  - 27.3 (kick): Multicolor on Chase, twice as fast: the run doubles
 
-## S18 · Snow on the branches
+## S18 · Light show, three hits and home
 
-- Bars 28.1 to 29.1, frames 1620 to 1680 (60 frames, 2 s). Clean shot. Room: Blue Hour Cabin. Approved pictures: M5, TFc.
+- Bars 28.1 to 29.1, frames 1620 to 1680 (60 frames, 2 s). Clean shot. Room: Fireside Living Room. Approved pictures: S1e.
 - Way in: Cut on the downbeat.
-- Lens: 100 mm at f/4 (11.6 degrees tall, lens opening 25.0 mm).
-- Move: Locked.
-- Framing: One twig across the frame, the same framing for all three snow levels. The twig stays at least 8 percent of the frame width from every edge.
-- Focus: On the nearest needles of the twig. Held.
-- Shows: Three snow levels on the same twig: none, a dusting, heavy. Then one beat of stillness.
-- Light: The snow sparkles as each level lands, then goes still for the hush.
+- Lens: 32.6 mm at f/4 (34.5 degrees tall, lens opening 8.2 mm).
+- Move: Locked. The hero wide, where S11 ends its push.
+- Framing: Hero wide with the whole room in frame: the tree fills 62 to 78 percent of the frame height and its trunk line sits between 55 and 68 percent of the frame width.
+- Focus: On the tree at half height. Deep.
+- Shows: Three looks, one a beat, then the strand comes home to warm white and the room's lamps come up.
+- Light: One look a beat. On the last beat the strand is warm and steady and the lamps rise, for the hush.
 - Cues:
-  - 28.1 (kick): Bare needles
-  - 28.2 (any): A dusting of snow, it sparkles
-  - 28.3 (kick): Heavy snow, it sparkles
-  - 28.4 (quiet): Hush. One beat of stillness
+  - 28.1 (kick): Multicolor on Twinkle: all colours sparkling
+  - 28.2 (any): Frost on Fade: the tree ice blue
+  - 28.3 (kick): Custom #FF2D9A on Chase: one colour on the run
+  - 28.4 (quiet): Warm White on Steady: home. The lamps come up. One beat of stillness
 
 ## S19 · Lights out
 

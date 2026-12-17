@@ -79,6 +79,21 @@ export const RELEASE: ReleaseList = {
 export const LIST_WORD = 'list';
 export const LIST_WHOLE = 'whole';
 
+/**
+ * The film's panel (decision (791)): the panel the film draws over its interface shots is handed the catalogue cut
+ * to the release list ALWAYS, as the live page is: seven steps with no Themes, one tree, one bulb. The scene of the
+ * capture page keeps the whole catalogue, and the film's design is not touched. One word hands the panel the whole
+ * catalogue again: panel=whole in the capture page's address. It is for a tool that pictures a step the release list
+ * has not (tools/ui-film.mjs, the Themes step), and for a frame of before beside after; no film address carries it.
+ */
+export const PANEL_WORD = 'panel';
+export const PANEL_WHOLE = 'whole';
+
+/** Whether an address asks for the film's panel on the whole catalogue. Any other word, or none: the release list. */
+export function filmPanelWhole(search: string): boolean {
+  return new URLSearchParams(search).get(PANEL_WORD) === PANEL_WHOLE;
+}
+
 /** Which list a live page holds. It stands on the page's body as `data-list`, so a tool can read it. */
 export type ListHeld = 'release' | 'whole';
 

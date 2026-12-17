@@ -45,6 +45,12 @@ vi.mock('../src/world/rooms/standin', async (original) => {
 
 const config = raw as unknown as Config;
 const first = firstView(config.catalogue, config.defaults, config.seed);
+// The cut stands in one room since the light show (shots S13 to S18 of the cut). These tests need a film frame that
+// builds another room, so the cut they and the scene read has one shot of it set in another.
+vi.mock('../cut/shots.json', async (original) => {
+  const real = (await original()) as { default: { shots: { code: string; room: string | null }[] } };
+  return { default: { ...real.default, shots: real.default.shots.map((s) => (s.code === 'S17' ? { ...s, room: 'Blue Hour Cabin' } : s)) } };
+});
 const tl = buildTimeline(shots as unknown as ShotsFile, config);
 /** A frame of the film in the first view's room, and one in another room: read from the cut, not written here. */
 const home = tl.shots.find((s) => s.room === config.defaults.room)!;

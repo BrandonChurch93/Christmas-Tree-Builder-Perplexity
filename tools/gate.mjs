@@ -50,7 +50,7 @@ for (const [name, ...args] of gate.machine) {
   }
   const npmArgs = ['run', '-s', name, ...(args.length ? ['--', ...args] : [])];
   const held = lock && BROWSER_LINES.includes(name);
-  const run = spawnSync(held ? 'flock' : 'npm', held ? ['-w', '1500', BROWSER_LOCK, 'npm', ...npmArgs] : npmArgs, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const run = spawnSync(held ? 'flock' : 'npm', held ? ['-o', '-w', '1500', BROWSER_LOCK, 'npm', ...npmArgs] : npmArgs, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const lines = `${run.stdout || ''}\n${run.stderr || ''}`.replace(/\u001b\[[0-9;]*m/g, '').split('\n').map((l) => l.trim()).filter(Boolean);
   const says = name === 'test' ? lines.filter((l) => /^Tests\s/.test(l)).pop() ?? lines.pop() ?? '' : lines.pop() ?? '';
   results.push({ line: label, ok: run.status === 0, says });

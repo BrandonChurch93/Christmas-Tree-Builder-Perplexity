@@ -187,7 +187,7 @@ if (process.argv.includes('--sitting')) {
   if (process.argv.includes('--plan')) process.exit(0);
   const lock = process.env.CTB_BROWSER_LOCK ?? '/tmp/ctb-browser.lock';
   const own = [process.execPath, here, ...process.argv.slice(2), '--sitting'];
-  const run = spawnSync('flock', ['-n', lock, ...own], { cwd: root, stdio: 'inherit' });
+  const run = spawnSync('flock', ['-o', '-n', lock, ...own], { cwd: root, stdio: 'inherit' });
   if (run.status !== 0) console.log(`look-lit: the sitting ended with ${run.status ?? run.signal}${run.status === 4 ? ' (frames left for the clock)' : run.status === 1 ? ' (the lock was not free)' : ''}`);
   process.exit(run.status ?? 1);
 }

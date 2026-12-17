@@ -11,7 +11,7 @@ import { baseEdge, baseProfile } from '../world/trim/standin';
 import { freeArea, pickLayout } from '../ui/layout';
 import { frameTree, placeInFrame, type Framed } from './framing';
 import { treeOf } from './trees';
-import { MACRO_SUBJECTS, placeInFilmFrame } from '../film/cameras';
+import { MACRO_SUBJECTS, placeInFilmFrame, whipFrames } from '../film/cameras';
 import { SHOT_STEPS } from '../film/interfaceCues';
 import { centredCrop, LOOP_ASPECT, loopFrame, loopOf } from '../film/loop';
 import type { Timeline } from '../film/timeline';
@@ -202,7 +202,8 @@ export function framingChecks(config: Config, frame: Framer = frameTree, timelin
             least = Math.min(least, at.x);
           }
         }
-        if (isMacro) {
+        // A macro that opens on a whip pan is measured from where the whip has landed (whipFrames).
+        if (isMacro && f - shot.startFrame >= whipFrames(shot.code, timeline.grid)) {
           const at = fr.subject ? placeInFilmFrame(fr.camera, aspect, [fr.subject[0], fr.subject[1], fr.subject[2]]) : null;
           if (!at) { behind += 1; continue; }
           edge = Math.min(edge, at.x, 1 - at.x, at.y / aspect, (1 - at.y) / aspect);

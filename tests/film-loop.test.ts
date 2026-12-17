@@ -69,7 +69,7 @@ describe('the framing checks on the film', () => {
     expect(by['interface shots']!.ok).toBe(true);
     expect(by['macro shots']!.ok).toBe(true);
     expect(by['card']!.ok).toBe(true);
-    for (const code of ['S05', 'S07', 'S13', 'S14']) expect(by['interface shots']!.detail).toContain(code);
+    for (const code of ['S05', 'S07']) expect(by['interface shots']!.detail).toContain(code);
     for (const code of Object.keys(MACRO_SUBJECTS)) expect(by['macro shots']!.detail).toContain(code);
     expect(MACRO_EDGE).toBeGreaterThan(0);
     expect(framingVerdict(lines).green).toBe(true);

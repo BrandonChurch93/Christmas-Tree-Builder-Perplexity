@@ -142,7 +142,7 @@ if (has('sitting')) {
   const lock = process.env.CTB_BROWSER_LOCK ?? '/tmp/ctb-browser.lock';
   const wait = process.env.CTB_BROWSER_LOCK_WAIT ?? '1500';
   const own = [process.execPath, here, ...process.argv.slice(2), '--sitting'];
-  const command = lock ? ['flock', '-w', wait, lock, ...own] : own;
+  const command = lock ? ['flock', '-o', '-w', wait, lock, ...own] : own;
   const run = spawnSync(command[0], command.slice(1), { cwd: root, stdio: 'inherit' });
   process.exit(run.status ?? 1);
 }

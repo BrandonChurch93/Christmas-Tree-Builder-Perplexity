@@ -11,9 +11,13 @@ const STAR = 'M12 1.6l3.1 6.6 7.2 .9-5.3 5 1.4 7.1-6.4-3.5-6.4 3.5 1.4-7.1-5.3-5
 
 export function loaderHtml(): string {
   return (
-    `<div id="loader" data-v="tree" role="status" aria-live="polite"><div class="bg"></div><div class="veil"></div><div class="ld">` +
+    // The count and its stage line alone are the part that speaks as it changes. The why and the thanks stand under
+    // it outside that part, so a screen reader meets them once in reading the page and not again at every number.
+    `<div id="loader" data-v="tree"><div class="bg"></div><div class="veil"></div><div class="ld">` +
     `<p class="ov">${copy.loader.overline}</p><h1>${copy.loader.heading}</h1><div class="strand" id="strand" aria-hidden="true"></div>` +
-    `<p class="pct"><span id="pct">0</span><small>${copy.loader.percentSign}</small></p><p class="st" id="status">${copy.loader.stages[0].text}</p></div>` +
+    `<div class="now" role="status" aria-live="polite"><p class="pct"><span id="pct">0</span><small>${copy.loader.percentSign}</small></p>` +
+    `<p class="st" id="status">${copy.loader.stages[0].text}</p></div>` +
+    `<p class="why">${copy.loader.why} <span>${copy.loader.thanks}</span></p></div>` +
     `<p class="tip">${copy.loader.tip}</p></div>`
   );
 }
@@ -59,6 +63,34 @@ export function reachedMark(done: ReadonlySet<LoadStep>): number {
 }
 
 /**
+ * Decision (819): the room tells of its loads by this event on window. Its detail holds two whole numbers, `done`
+ * and `of`: sent once as the loads begin (done 0) and once more as each file settles, loaded or failed.
+ */
+export const ROOM_LOADING = 'ctb:room-loading';
+
+/** The count an event of the room tells, or null where it tells none that can be shown: only whole, true numbers. */
+export function roomCount(detail: unknown): { done: number; of: number } | null {
+  if (typeof detail !== 'object' || detail === null) return null;
+  const { done, of } = detail as { done?: unknown; of?: unknown };
+  if (typeof done !== 'number' || typeof of !== 'number') return null;
+  if (!Number.isInteger(done) || !Number.isInteger(of) || of < 1 || done < 0 || done > of) return null;
+  return { done, of };
+}
+
+/**
+ * Where the value may go with these steps done: the mark reached, and from it toward the next mark by the share the
+ * next step has told of itself (0 where it told none). A count of things done, never a clock. A whole count stands
+ * one under the next mark (decision (827), 1): the mark itself, and the line that goes with it, are the step's own
+ * to give when it is done, so the line never runs ahead of its step.
+ */
+export function goalOf(done: ReadonlySet<LoadStep>, shares: ReadonlyMap<LoadStep, number>): number {
+  const mark = reachedMark(done);
+  const next = LOAD_STEPS.find((step) => !done.has(step));
+  if (next === undefined) return mark;
+  return mark + (LOAD_MARKS[next] - 1 - mark) * (shares.get(next) ?? 0);
+}
+
+/**
  * How long the value takes to light one more bulb on its way to a reached mark, in milliseconds. The time is the
  * clock's, not a count of turns: on a page whose frames are long the bulbs due by then are lit together, so the
  * travel never lasts longer than a bulb's time for each bulb.
@@ -86,12 +118,21 @@ export interface LoaderRun {
   reach(step: LoadStep): void;
   /** A step could not be done: its mark and every mark after it are never reached, whatever is done later. */
   fail(step: LoadStep): void;
+  /**
+   * A step tells how much of itself is done: `done` things of `of`. Once the step before it is done the value
+   * travels from the mark reached toward this step's mark by that share, and stands one under it at the whole
+   * count. It never goes back, and a step that told
+   * nothing stands on the mark reached, as before.
+   */
+  share(step: LoadStep, done: number, of: number): void;
   /** For review: the value is put at this share at once and stays, whatever is reached after. */
   hold(percent: number): void;
   /** The value now, from 0 to 100. Bulbs, number, line and star are all drawn from it. */
   value(): number;
   /** The mark reached now. */
   mark(): number;
+  /** Where the value travels to now: the mark reached and the told share of the step after it. */
+  goal(): number;
   /** The step that failed, or null. */
   failed(): LoadStep | null;
   /** Calls `then` once the value is at rest on its mark: at once when it is there already. */
@@ -119,7 +160,14 @@ export function createLoaderRun(clock?: LoaderClock, calm?: () => boolean): Load
   // The time the bulb lit last was due.
   let due = 0;
   let after: (() => void)[] = [];
+  const shares = new Map<LoadStep, number>();
   const mark = (): number => reachedMark(done);
+  // A failed step's share is never counted: the value stays on the mark before it.
+  const goal = (): number => {
+    const next = LOAD_STEPS.find((s) => !done.has(s));
+    if (failed !== null && next !== undefined && LOAD_STEPS.indexOf(next) >= LOAD_STEPS.indexOf(failed)) return mark();
+    return goalOf(done, shares);
+  };
   const bulbs = (): number => root?.querySelectorAll('#strand .bulb').length ?? 0;
   const draw = (): void => {
     if (root) showProgress(root, value);
@@ -138,20 +186,20 @@ export function createLoaderRun(clock?: LoaderClock, calm?: () => boolean): Load
       const now = wait.now();
       const bulbsDue = first ? 1 : Math.max(1, Math.floor((now - due) / BULB_MS + DUST));
       due = first ? now : due + bulbsDue * BULB_MS;
-      for (let k = 0; k < bulbsDue && value < mark(); k++) value = nextStop(value, mark(), bulbs());
+      for (let k = 0; k < bulbsDue && value < goal(); k++) value = nextStop(value, goal(), bulbs());
     } else {
       // With nothing to draw on, or with reduced motion, there is no travel: the value is the mark.
-      value = Math.max(value, mark());
+      value = Math.max(value, goal());
     }
     draw();
-    if (value < mark()) {
+    if (value < goal()) {
       waits = true;
       timer = wait.later(() => step(false), BULB_MS);
     } else rest();
   };
   const go = (): void => {
     if (held || waits) return;
-    if (value < mark()) step(true);
+    if (value < goal()) step(true);
     else rest();
   };
   return {
@@ -169,6 +217,13 @@ export function createLoaderRun(clock?: LoaderClock, calm?: () => boolean): Load
       if (failed === null || LOAD_STEPS.indexOf(s) < LOAD_STEPS.indexOf(failed)) failed = s;
       for (const later of LOAD_STEPS.slice(LOAD_STEPS.indexOf(failed))) done.delete(later);
     },
+    share(s, count, of) {
+      if (!Number.isInteger(count) || !Number.isInteger(of) || of < 1 || count < 0) return;
+      const told = Math.min(1, count / of);
+      if (told <= (shares.get(s) ?? 0)) return;
+      shares.set(s, told);
+      go();
+    },
     hold(percent) {
       held = true;
       if (waits) wait.drop(timer);
@@ -179,6 +234,7 @@ export function createLoaderRun(clock?: LoaderClock, calm?: () => boolean): Load
     },
     value: () => value,
     mark,
+    goal,
     failed: () => failed,
     settled(then) {
       if (!waits) then();

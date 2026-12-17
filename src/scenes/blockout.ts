@@ -856,6 +856,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   let starTurn = 0;
   // The clock the film hands the lights (its look's lightClock); null in the app, where the lights take the scene's own.
   let lightsClock: number | null = null;
+  // The lights' clock held through the samples of one frame with an open shutter (FrameSource.holdLights); null otherwise.
+  let lightsHeld: number | null = null;
   // The share of the garland the film has drawn on, from its top (S08: the look's `fx.headAt` while `fx.head` is
   // 'garland'); 1, the whole garland, in every other shot and in the app.
   let garlandDrawn = 1;
@@ -985,7 +987,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     for (const s of strands.values()) {
       // Row 160: the bulbs are told whether this picture is whole (a still or a film frame) before they are told the time.
       s.bulbs.setWhole?.(whole);
-      s.bulbs.setTime(lightsClock ?? time, s.motion, (1 + bulbLift) * bulbMaster);
+      s.bulbs.setTime(lightsHeld ?? lightsClock ?? time, s.motion, (1 + bulbLift) * bulbMaster);
     }
     // Decision (375): the scene's own order for its solid things, said at every picture (orderPart).
     orderPart(treeMesh?.group, 'tree');
@@ -1433,6 +1435,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       const p = advance(play, time, cat);
       play = settledOn(p.next ? p.next.design : p.to, reduced);
       draw(momentNow());
+    },
+    holdLights(at: number | null) {
+      // The film's lights go by its look's clock (lightClock): the clock of the time held. Without the film, the time itself.
+      const f = at !== null && api.film && !api.fixedCamera ? api.film(at) : null;
+      lightsHeld = at === null ? null : f ? f.look.lightClock : at;
     },
     setTime(t: number) {
       // The film, when its driver is set and no still's camera is: everything drawn is what the film says of this time.

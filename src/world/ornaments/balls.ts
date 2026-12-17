@@ -28,7 +28,7 @@ import { takeWithFarFir } from '../tree/fraser';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
-import { ballGleamOn, flakeHueOn, flakeValueOn, ornamentSettings, type Rgb } from './ornamentSettings';
+import { ballGleamOn, capCureOn, capCures, flakeHueOn, flakeValueOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
 
@@ -62,7 +62,8 @@ export interface PlacedBall {
  * A ribbed ball's lobe at a place of the unit ball, in plain numbers: the sums of the drawing's own ribLobe
  * (RIBS_GLSL below), which tests/world-ribs.test.ts holds against that text. inside: how far the glass lies inside
  * the round; round, up: that depth's slope round the ball (by the waist's own length) and up it. ends: the two
- * heights of ornamentSettings.ribs.ends between which the lobes run out; left out, they run to the top and foot.
+ * heights of ornamentSettings.ribs.ends between which the lobes run out toward the cap; left out, they run to the
+ * top. Toward the foot they run whole in either case: there the creases meet in a point.
  */
 export function ribLobe(unit: V3, count: number, deep: number, crease: number, ends?: readonly [number, number]): { inside: number; round: number; up: number } {
   const waist = Math.sqrt(Math.max(1 - unit[1] * unit[1], 0));
@@ -72,11 +73,12 @@ export function ribLobe(unit: V3, count: number, deep: number, crease: number, e
   const fall = s < crease ? s * s : crease * crease + crease * (1 - crease) - (crease * (1 - s) * (1 - s)) / (1 - crease);
   const slope = s < crease ? 2 * s : (2 * crease * (1 - s)) / (1 - crease);
   if (!ends) return { inside: (deep * waist * fall) / crease, round: (deep * slope * Math.sign(t) * count) / (Math.PI * crease), up: (-deep * unit[1] * fall) / crease };
-  // The run-out toward cap and foot, as the quilting's: the share of the lobes that is kept at this height, and
-  // how fast that share falls going up the ball.
-  const w = Math.min(Math.max((Math.abs(unit[1]) - ends[0]) / (ends[1] - ends[0]), 0), 1);
+  // The run-out toward the cap, as the quilting's toward both ends: the share of the lobes that is kept at this
+  // height, and how fast that share falls going up the ball. Under the first height, and so in the whole lower
+  // half, the share is one and falls nowhere: the foot keeps its point.
+  const w = Math.min(Math.max((unit[1] - ends[0]) / (ends[1] - ends[0]), 0), 1);
   const keeps = 1 - w * w * (3 - 2 * w);
-  const fades = (-6 * w * (1 - w)) / (ends[1] - ends[0]) * Math.sign(unit[1]) * waist;
+  const fades = (-6 * w * (1 - w)) / (ends[1] - ends[0]) * waist;
   return { inside: (deep * waist * keeps * fall) / crease, round: (deep * keeps * slope * Math.sign(t) * count) / (Math.PI * crease), up: (deep * (waist * fades - unit[1] * keeps) * fall) / crease };
 }
 
@@ -398,7 +400,24 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn());
+}
+
+/** Which of the cap's cures the glass's text carries: the crown's dark and the loop's grey, both unless a hand switched one off (setCapCure). */
+export function capCuresDrawn(): { crown: boolean; loop: boolean } {
+  return { crown: capCureOn('capcrown'), loop: capCureOn('caploop') };
+}
+
+/** What the cap's cures hand to the glass: nothing with both switched off by hand; the crown's share of the pool is uMatte's. */
+export function capCureUniforms(): Record<string, { value: THREE.Vector2 }> {
+  const on = capCuresDrawn();
+  if (!on.crown && !on.loop) return {};
+  return { uCapCure: { value: new THREE.Vector2(on.crown ? capCures.crownDark : 0, on.loop ? capCures.loop.grey : 0) } };
+}
+
+/** The crown's share of the bulbs' pool on a ball with its own picture: the standing cap's raised share, or brass.ownPool with the cure switched off by hand. */
+export function crownPool(): number {
+  return capCureOn('capfir') ? capCures.firPool : ornamentSettings.brass.ownPool;
 }
 
 /** Where the glass's corners are put, as text: what the tests hold the shapes' sums against. */
@@ -431,6 +450,20 @@ export interface BallsAsk {
   pool?: TreePool;
   /** A layer the balls' own pictures see besides the frame's: what stands on it the balls show and the lens does not (the door's studio). */
   studio?: number;
+  /**
+   * How far a drift tilts the Glitter's flakes on these balls (ornamentSettings.glitter.drift.tilt where it is left
+   * out): the door names a lower one, since its studio is three lamps in a dim room and a drift that turns a place
+   * off a lamp there falls dark.
+   */
+  glitterTilt?: number;
+  /**
+   * How far a flake of the Glitter leans from the glass on these balls, and how many halvings down its copy of the
+   * room is read (ornamentSettings.glitter.lean and .copy where they are left out): the door names its own, the
+   * first drawing's, since its dim studio shows between the lamps in a flake that leans as little as the room's.
+   * Both are read in the Glitter's branch of the ball program alone.
+   */
+  glitterLean?: number;
+  glitterCopy?: number;
 }
 
 /** What the last frame drew and what the pictures cost, for the study tool. */
@@ -568,9 +601,12 @@ vec3 ribLobe(vec3 unit, float count, vec2 is) {
 }
 `;
 
-/** The ribs with a run-out toward cap and foot, as the quilting has one: the same sums, with the share kept. */
+/**
+ * The ribs with a run-out toward the cap, as the quilting has one toward both ends: the same sums, with the share
+ * kept. The height is read with its sign, so under the middle the share kept is one: the foot keeps its point.
+ */
 const RIBS_ENDS_GLSL = /* glsl */ `
-uniform vec2 uRibsEnds; // the two heights between which the lobes run out toward cap and foot
+uniform vec2 uRibsEnds; // the two heights between which the lobes run out toward the cap
 vec3 ribLobe(vec3 unit, float count, vec2 is) {
   float waist = sqrt(max(1.0 - unit.y * unit.y, 0.0));
   // At the very top and foot there is no turn to read: any stands for it, since the lobes are nothing there.
@@ -578,9 +614,9 @@ vec3 ribLobe(vec3 unit, float count, vec2 is) {
   float s = 2.0 * abs(t);
   float fall = s < is.y ? s * s : is.y * is.y + is.y * (1.0 - is.y) - is.y * (1.0 - s) * (1.0 - s) / (1.0 - is.y);
   float slope = s < is.y ? 2.0 * s : 2.0 * is.y * (1.0 - s) / (1.0 - is.y);
-  float w = clamp((abs(unit.y) - uRibsEnds.x) / (uRibsEnds.y - uRibsEnds.x), 0.0, 1.0);
+  float w = clamp((unit.y - uRibsEnds.x) / (uRibsEnds.y - uRibsEnds.x), 0.0, 1.0);
   float keeps = 1.0 - w * w * (3.0 - 2.0 * w);
-  float fades = -6.0 * w * (1.0 - w) / (uRibsEnds.y - uRibsEnds.x) * sign(unit.y) * waist;
+  float fades = -6.0 * w * (1.0 - w) / (uRibsEnds.y - uRibsEnds.x) * waist;
   float deep = is.x * waist * keeps;
   return vec3(deep * fall / is.y, is.x * keeps * slope * sign(t) * count / (3.14159265 * is.y), is.x * (waist * fades - unit.y * keeps) * fall / is.y);
 }
@@ -761,7 +797,7 @@ void main() {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }): string => /* glsl */ `
 uniform samplerCube tRoom;
 uniform float uOwn;
 uniform mat4 uToBox;
@@ -831,7 +867,8 @@ uniform vec4 uBrassIs;
 uniform vec4 uTabs;     // the crown's tabs: how many round, the height of their tips, the height their slits end at, the height over which a tab narrows to its point
 uniform vec4 uTabsIs;   // a slit's half width, a point's half width, how flat a tab lies, what a cut narrower than a pixel takes
 uniform vec4 uPress;    // the pressing of a tab: how far its bosses turn the sheet, what the field loses, how far the grain turns it, pebbles to the radius
-uniform float uLoopKeeps; // what the crown's loop keeps of the brass
+uniform float uLoopKeeps; // what the crown's loop keeps of the brass${cures.crown || cures.loop ? `
+uniform vec2 uCapCure; // the standing cap's cures: the dark of the crown's field, the grey of its wire` : ''}
 uniform vec4 uDull;
 uniform vec3 uCup;      // the plain cup's own brass: what it keeps of each colour of light
 uniform vec4 uCupIs;    // how rough it is, the share of its light that is the room's soft light, how much darker its dark patches are, what the soft light keeps
@@ -1584,7 +1621,9 @@ void main() {
     vec4 dull = cup ? vec4(uCupIs.y, uCupIs.z, uDull.z, uCupIs.w) : uDull;
     float rough = sheet ? (cup ? uCupIs.x : uBrassIs.x) : (steel ? uSteel.a : uBrassIs.y);
     float up = n.y;
-    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal *= uLoopKeeps;
+    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal *= uLoopKeeps;${cures.loop ? `
+    // The standing cap: the crown's wire is turned toward its own grey (O1's wire is the greyer).
+    if (!sheet && !steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) metal = mix(metal, vec3(dot(metal, vec3(0.2126, 0.7152, 0.0722))), uCapCure.y);` : ''}
     if (sheet) {
       float mark = sin(vField.y * uBrassIs.z + 3.0 * sin(atan(vField.z, vField.x) * 5.0 + vWhat.y));
       n = normalize(n + vec3(0.0, uBrassIs.w * mark, 0.0));
@@ -1630,7 +1669,10 @@ void main() {
       n = normalize(n - tab * fine * uPress.x * (slope.x * along + slope.y * upright));
       // The field holds the dark and the bosses' tops are rubbed bright; 0.94 of a tab is field, and the mean is
       // kept, so that a cap too far for its pressing to be drawn is of the sheet's own colour.
-      pressed *= mix(1.0, (1.0 - uPress.y * (1.0 - h0)) / (1.0 - uPress.y * 0.94), tab * fine);
+      pressed *= mix(1.0, (1.0 - uPress.y * (1.0 - h0)) / (1.0 - uPress.y * 0.94), tab * fine);${cures.crown ? `
+      // Under its word the field between the bosses holds a dark of its own (O1's patina in the pressed places);
+      // the bosses' tops keep their light, and it dies out with the pressing.
+      pressed *= 1.0 - uCapCure.x * (1.0 - h0) * tab * fine;` : ''}
     }
     if (sheet && !cup) {
       // The die's pebbling, all over the crown.
@@ -1936,10 +1978,10 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uQuilt: { value: new THREE.Vector3(S.quilt.deep, S.quilt.ends[0], S.quilt.ends[1]) },
     uDrop: { value: new THREE.Vector4(...dropIs()) },
     uQuiltFine: { value: new THREE.Vector2(S.quilt.fine[0], S.quilt.fine[1]) },
-    uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, S.glitter.lean, S.glitter.doublings) },
-    uGlitterIs: { value: new THREE.Vector4(S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
+    uGlitter: { value: new THREE.Vector4(S.glitter.cells, S.glitter.pixels, ask.glitterLean ?? S.glitter.lean, S.glitter.doublings) },
+    uGlitterIs: { value: new THREE.Vector4(ask.glitterCopy ?? S.glitter.copy, S.glitter.bulb, S.glitter.thin.cells, S.glitter.thin.deep) },
     uGlitterRim: { value: new THREE.Vector4(S.glitter.rim[0], S.glitter.rim[1], S.glitter.edge[0], S.glitter.edge[1]) },
-    uGlitterDrift: { value: new THREE.Vector4(S.glitter.drift.cells, S.glitter.drift.tilt, S.glitter.faces, S.glitter.glint) },
+    uGlitterDrift: { value: new THREE.Vector4(S.glitter.drift.cells, ask.glitterTilt ?? S.glitter.drift.tilt, S.glitter.faces, S.glitter.glint) },
     uGlitterLoose: { value: new THREE.Vector2(S.glitter.loose.share, S.glitter.loose.times) },
     uGlitterHue: { value: new THREE.Vector4(S.glitter.hue[0], S.glitter.hue[1], S.glitter.hue[2], S.glitter.grain) },
     uGlitterOf: { value: new THREE.Vector4(S.glitter.gives, S.glitter.white, S.glitter.soft, S.glitter.spark) },
@@ -1952,7 +1994,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uDull: { value: new THREE.Vector4(brass.soft, brass.patina, S.brass.patches, brass.softKeeps) },
     uCup: { value: new THREE.Vector3(...brass.cup.colour) },
     uCupIs: { value: new THREE.Vector4(brass.cup.rough, brass.cup.soft, brass.cup.patina, brass.cup.softKeeps) },
-    uMatte: { value: new THREE.Vector3(sin((brass.lean * Math.PI) / 180), cos((brass.lean * Math.PI) / 180), brass.ownPool) },
+    uMatte: { value: new THREE.Vector3(sin((brass.lean * Math.PI) / 180), cos((brass.lean * Math.PI) / 180), crownPool()) },
+    ...capCureUniforms(),
     uScratch: { value: new THREE.Vector4(brass.cup.sheaves, brass.cup.gap, brass.cup.thick, brass.cup.lines) },
     uScratchIs: { value: new THREE.Vector4(S.cap.cup.foot - S.cap.cup.under, S.cap.cup.tall - S.cap.cup.turn, brass.cup.reach[0], brass.cup.reach[1]) },
     uScuff: { value: new THREE.Vector4(brass.cup.scuff[0], brass.cup.scuff[1], brass.cup.dark, brass.cup.bright) },
@@ -1974,7 +2017,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row);
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);

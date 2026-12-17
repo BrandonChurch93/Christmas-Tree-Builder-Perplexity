@@ -3,8 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
-import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, doorSeed, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
-import { wornShareOf } from '../src/world/ornaments/balls';
+import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, doorLean, doorSeed, doorTilt, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
+import { buildRealBalls, wornShareOf } from '../src/world/ornaments/balls';
+import { boxSpace } from '../src/world/ornaments/roomSpace';
 import { isReal } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { createBallStudy, createOneStudy } from '../src/world/ornaments/study';
@@ -220,7 +221,139 @@ describe('the door for one ornament alone', () => {
       expect(wornShareOf({ seed }), design).toBeLessThan(0.05 * most);
       expect(wornShareOf({ seed }), design).toBeGreaterThan(0.005 * most);
     }
+    // The Glitter: a number of its own in every design, since its drifts are laid by the ball's number and the
+    // door's one number leaves a dark mark above the middle. Of the same quarter as the door's, so that the hook
+    // and the loop keep their turn; and no other finish is moved by it.
+    expect(doorSeed({ design: null, finish: 'Glitter' })).toBe(D.glitter);
+    expect(doorSeed({ design: 'Teardrop', finish: 'Glitter' })).toBe(D.glitter);
+    expect(D.glitter).not.toBe(D.seed);
+    expect(D.glitter % 4).toBe(D.seed % 4);
+    for (const finish of ['Mirror', 'Satin', 'Matte', 'Mercury']) expect(doorSeed({ design: null, finish }), finish).toBe(D.seed);
+  });
+
+  it('tilts the flakes of its Glitter ball by a number of its own, lower than the room\'s, and keeps the room\'s where it names none', () => {
+    const D = ornamentSettings.door;
+    const room = ornamentSettings.glitter.drift.tilt;
+    /** The drifts a group of balls hands its batches when it is drawn (cells, tilt, faces, glint): the renderer draws nothing and keeps what it is handed. */
+    const drifts = (root: THREE.Object3D): number[] => {
+      const seen: number[][] = [];
+      let target: unknown = null;
+      const r = {
+        info: { render: { calls: 0, triangles: 0 } },
+        coordinateSystem: THREE.WebGLCoordinateSystem,
+        getRenderTarget: () => target,
+        setRenderTarget: (t: unknown) => { target = t; },
+        getActiveCubeFace: () => 0,
+        getActiveMipmapLevel: () => 0,
+        getDrawingBufferSize: (v: THREE.Vector2) => v.set(960, 540),
+        render: () => {},
+        renderBufferDirect: (_c: unknown, _s: unknown, _g: unknown, material: THREE.ShaderMaterial) => {
+          seen.push((material.uniforms.uGlitterDrift!.value as THREE.Vector4).toArray());
+        },
+      } as unknown as THREE.WebGLRenderer;
+      const scene = new THREE.Scene();
+      root.updateMatrixWorld(true);
+      const lens = new THREE.PerspectiveCamera(30, 16 / 9, 0.01, 30);
+      lens.position.set(0, 0.5, 3);
+      lens.updateMatrixWorld(true);
+      const drawer = root.getObjectByName('glass balls')!.children[0] as THREE.Mesh;
+      drawer.onBeforeRender(r, scene, lens, drawer.geometry, drawer.material as THREE.Material, null as never);
+      expect(seen.length).toBeGreaterThan(0);
+      for (const one of seen) expect(one).toEqual(seen[0]);
+      return seen[0]!;
+    };
+    // The setting: a tilt of its own, under the room's; a door that names none hands nothing on.
+    expect(doorTilt()).toBe(D.tilt);
+    expect(D.tilt).toBeGreaterThan(0);
+    expect(D.tilt).toBeLessThan(room);
+    expect(doorTilt({})).toBe(undefined);
+    expect(doorTilt({ tilt: Number.NaN })).toBe(undefined);
+    // The door's ball is drawn by it, and by nothing else of the drifts that is not the room's.
+    const S = ornamentSettings.glitter;
+    expect(drifts(createOneStudy('?finish=Glitter&colour=Red').scene)).toEqual([S.drift.cells, D.tilt, S.faces, S.glint]);
+    // Balls built with no word of it (every ball of the fir) keep the room's tilt; a word of it is taken as it is.
+    const ball = { centre: [0, 1, 0] as [number, number, number], radius: 0.03, capRadius: 0.011, plainCap: false, colour: [0.6, 0.1, 0.1] as [number, number, number], stem: null, seed: 1, finish: 'Glitter' };
+    const ask = { crown: null, pictureAt: [0, 1, 0] as [number, number, number], space: boxSpace('test', [-3, 0, -3], [3, 3, 3]) };
+    expect(drifts(buildRealBalls([ball], ask).group)).toEqual([S.drift.cells, room, S.faces, S.glint]);
+    expect(drifts(buildRealBalls([ball], { ...ask, glitterTilt: 0.2 }).group)).toEqual([S.drift.cells, 0.2, S.faces, S.glint]);
     expect(new Set(Object.values(D.shown)).size).toBe(Object.keys(D.shown).length);
+  });
+
+  it('leans the flakes of its Glitter ball by a lean and a copy of its own, the first drawing\'s, and leaves the room\'s as they stand', () => {
+    const D = ornamentSettings.door;
+    const S = ornamentSettings.glitter;
+    /** What a group of balls hands its batches when it is drawn: the flakes' lean, the halvings of their copy of the room, and the program they are drawn by. */
+    const handed = (root: THREE.Object3D): { lean: number; copy: number; program: string } => {
+      const seen: { lean: number; copy: number; program: string }[] = [];
+      let target: unknown = null;
+      const r = {
+        info: { render: { calls: 0, triangles: 0 } },
+        coordinateSystem: THREE.WebGLCoordinateSystem,
+        getRenderTarget: () => target,
+        setRenderTarget: (t: unknown) => { target = t; },
+        getActiveCubeFace: () => 0,
+        getActiveMipmapLevel: () => 0,
+        getDrawingBufferSize: (v: THREE.Vector2) => v.set(960, 540),
+        render: () => {},
+        renderBufferDirect: (_c: unknown, _s: unknown, _g: unknown, material: THREE.ShaderMaterial) => {
+          seen.push({ lean: (material.uniforms.uGlitter!.value as THREE.Vector4).z, copy: (material.uniforms.uGlitterIs!.value as THREE.Vector4).x, program: material.fragmentShader });
+        },
+      } as unknown as THREE.WebGLRenderer;
+      const scene = new THREE.Scene();
+      root.updateMatrixWorld(true);
+      const lens = new THREE.PerspectiveCamera(30, 16 / 9, 0.01, 30);
+      lens.position.set(0, 0.5, 3);
+      lens.updateMatrixWorld(true);
+      const drawer = root.getObjectByName('glass balls')!.children[0] as THREE.Mesh;
+      drawer.onBeforeRender(r, scene, lens, drawer.geometry, drawer.material as THREE.Material, null as never);
+      expect(seen.length).toBeGreaterThan(0);
+      for (const one of seen) expect([one.lean, one.copy]).toEqual([seen[0]!.lean, seen[0]!.copy]);
+      return seen[0]!;
+    };
+    // The room's own lean and its read, pinned as they stand (the decision of 6:49 AM MT, Dec 16): the door's are beside them, not in their place.
+    expect([S.lean, S.copy]).toEqual([0.19, 5]);
+    expect([D.lean, D.copy]).toEqual([0.3, 6]);
+    // The setting: each word alone; a door that names none, or no number, hands nothing on.
+    expect(doorLean()).toEqual({ glitterLean: D.lean, glitterCopy: D.copy });
+    expect(doorLean({})).toEqual({});
+    expect(doorLean({ lean: 0.25 })).toEqual({ glitterLean: 0.25 });
+    expect(doorLean({ lean: Number.NaN, copy: 4 })).toEqual({ glitterCopy: 4 });
+    expect(doorLean({ lean: -0.1, copy: Number.POSITIVE_INFINITY })).toEqual({});
+    // The door's ball is drawn by them.
+    const door = handed(createOneStudy('?finish=Glitter&colour=Red').scene);
+    expect([door.lean, door.copy]).toEqual([D.lean, D.copy]);
+    // Balls built with no word of them (every ball of a room and of the film) keep the room's; a word is taken as it is.
+    const ball = { centre: [0, 1, 0] as [number, number, number], radius: 0.03, capRadius: 0.011, plainCap: false, colour: [0.6, 0.1, 0.1] as [number, number, number], stem: null, seed: 1, finish: 'Glitter' };
+    const ask = { crown: null, pictureAt: [0, 1, 0] as [number, number, number], space: boxSpace('test', [-3, 0, -3], [3, 3, 3]) };
+    const room = handed(buildRealBalls([ball], ask).group);
+    expect([room.lean, room.copy]).toEqual([S.lean, S.copy]);
+    const told = handed(buildRealBalls([ball], { ...ask, glitterLean: 0.25, glitterCopy: 4 }).group);
+    expect([told.lean, told.copy]).toEqual([0.25, 4]);
+    // By the program's text: the two numbers are read in the flake's own function and in the Glitter's branch,
+    // the flake is called from that branch alone, and so no ball of another finish is drawn by them.
+    const text = room.program;
+    const flakeAt = text.indexOf('vec3 flake(');
+    const flakeEnd = text.indexOf('\n}\n', flakeAt);
+    const branchAt = text.indexOf('if (vWhat.x < 0.5 && vWhat.z > 1.5 && vWhat.z < 2.5) {');
+    const branchEnd = text.indexOf('} else if (vWhat.x < 0.5 && vWhat.z > 0.5 && vWhat.z < 1.5) {', branchAt);
+    expect(flakeAt).toBeGreaterThan(0);
+    expect(flakeEnd).toBeGreaterThan(flakeAt);
+    expect(branchAt).toBeGreaterThan(flakeEnd);
+    expect(branchEnd).toBeGreaterThan(branchAt);
+    const within = (at: number): boolean => (at > flakeAt && at < flakeEnd) || (at > branchAt && at < branchEnd);
+    const reads = (word: RegExp): number[] => [...text.matchAll(word)].map((m) => m.index!).filter((at) => !/^\s*(\/\/|uniform )/.test(text.slice(text.lastIndexOf('\n', at) + 1, at + 1)));
+    const lean = reads(/uGlitter\.[xyzw]*z/g);
+    const copy = reads(/uGlitterIs\.[xyzw]*x/g);
+    expect(lean.length).toBe(2);
+    expect(copy.length).toBe(1);
+    for (const at of [...lean, ...copy]) expect(within(at)).toBe(true);
+    // Never the whole vector handed on, which would carry the two numbers out of the branch unseen.
+    expect(reads(/uGlitter(Is)?\b(?!\.)/g)).toEqual([]);
+    const calls = reads(/\bflake\(/g).filter((at) => at !== flakeAt + 'vec3 '.length);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const at of calls) expect(at > branchAt && at < branchEnd).toBe(true);
+    // The door and a room are drawn by one program: the door's numbers are handed, not written into it.
+    expect(door.program).toBe(room.program);
   });
 
   it('frames every size alike: the box round ball, cap and loop takes 80 per cent of the frame\'s shorter side, in its middle, through a lens of 8 degrees straight on', () => {

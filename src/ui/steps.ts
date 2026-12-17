@@ -2,7 +2,7 @@
 // (references/drafts/mock/mock.js, VIEW), so its style sheet lays them out as on the approved screens; the names come
 // from the catalogue and the words from ./copy. A control says what it does in `data-a` (the action) and `data-v` (the
 // value); ./mount hands those to ./actions. Pure: nothing here reads the page, and tests/ui-steps.test.ts reads the markup.
-import { colourHex, lampName, type Catalogue, type Design } from '../app/design';
+import { colourHex, defaultCustomLight, lampName, type Catalogue, type Design } from '../app/design';
 import { THEMES_STEP, finishesFor, fitKind } from '../app/release';
 import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
@@ -86,8 +86,8 @@ function tile(name: string, on: boolean, o: TileOptions): string {
 const tiles = (inner: string, cls = '', cols = 3): string => `<div class="tiles ${cls}" style="--cols:${cols}">${inner}</div>`;
 const sub = (text: string, em = '', cls = '', key = ''): string =>
   `<p class="sub ${cls}">${esc(text)}${em || key ? `<em${key ? ` data-em="${key}"` : ''}>${esc(em)}</em>` : ''}</p>`;
-const seg = (a: string, label: string, items: readonly { v: string | number; name: string }[], sel: string | number): string =>
-  `<div class="seg" role="group" aria-label="${esc(label)}">${items
+const seg = (a: string, label: string, items: readonly { v: string | number; name: string }[], sel: string | number, more = ''): string =>
+  `<div class="seg${more ? ` ${more}` : ''}" role="group" aria-label="${esc(label)}">${items
     .map((i) => `<button type="button" class="${i.v === sel ? 'on' : ''}" aria-pressed="${i.v === sel}" data-a="${a}" data-v="${esc(i.v)}">${esc(i.name)}</button>`)
     .join('')}</div>`;
 const slider = (a: string, label: string, value: number, min: number, max: number, step: number, low: string, high: string, says?: string): string => {
@@ -108,10 +108,26 @@ const head = (title: string, right: string, act?: { label: string; a: string }):
  * Wrapping 1 to 4 where the design names all four; decision (493) 4.
  */
 export const paperName = (name: string | null | undefined, place: number): string => (name && name.trim() ? name : copy.base.wrapping(place + 1));
-const wrap = (body: string, fixed: string, actions: string): string =>
-  `<div class="scroll-wrap"><div class="scroll">${body}</div><div class="sb"><i></i></div></div><div class="fixed">${fixed}</div>${actions}`;
+// `stack` (decision (798), point 4; the Lights and the Ornaments steps): the fixed part stands straight under the
+// list and the free space falls at the foot, over the buttons, where it would else stand between the two.
+const wrap = (body: string, fixed: string, actions: string, stack = false): string =>
+  `<div class="scroll-wrap${stack ? ' stack' : ''}"><div class="scroll">${body}</div><div class="sb"><i></i></div></div><div class="fixed">${fixed}</div>${actions}`;
 
 const SURPRISE = { label: copy.panel.surprise, a: 'surprise' } as const;
+
+/**
+ * How the motion picker seats its names (decision (798), point 5): up to four in one row, as it was; more in rows of
+ * three, so five sit three over two and six three over three. The picker seats whatever the list in hand holds.
+ */
+export const MOTION_ROW = 3;
+export function motionSeats(names: number): string {
+  return names > 4 ? 'motion rows' : 'motion';
+}
+
+/** Whether a visitor has chosen a custom light colour: the Custom card is on, or the colour it holds is no longer the one a design is born with. */
+export function customLightChosen(d: Pick<Design, 'lightColour' | 'customLight'>, cat: Catalogue): boolean {
+  return d.lightColour === 'custom' || d.customLight.toUpperCase() !== defaultCustomLight(cat).toUpperCase();
+}
 
 /** The name of an ornament colour as a visitor reads it: the catalogue's name, or Custom. */
 export function colourName(colour: string, cat: Catalogue): string {
@@ -213,6 +229,8 @@ export function stepHtml(
       const custom = cat.lightColours.find((c) => c.id === 'custom');
       const bulbName = cat.bulbs.find((b) => b.id === d.bulb)?.name ?? '';
       const colourNameNow = cat.lightColours.find((c) => c.id === d.lightColour)?.name ?? '';
+      // Once a custom colour is chosen the Custom card wears it, also after another card is taken; blank only before (decision (798), point 3).
+      const own = customLightChosen(d, cat) ? d.customLight.toUpperCase() : null;
       return (
         head(s.step, right, SURPRISE) +
         wrap(
@@ -221,14 +239,15 @@ export function stepHtml(
             `<div class="grp bleed">${sub(copy.lights.colour, colourNameNow)}${tiles(
               colours.map((c) => tile(c.name, c.id === d.lightColour, { a: 'lightColour', v: c.id, cap: true, pic: strandArt(c.id) })).join('') +
                 (custom
-                  ? `<label class="tile custom${d.lightColour === 'custom' ? ' on' : ''}"><span class="ph">${icon('palette')}<span>${esc(copy.lights.custom)}</span><span class="ck">${icon('check')}</span></span><input class="pick" type="color" data-a="customLight" value="${esc(d.customLight.toLowerCase())}" aria-label="${esc(`${copy.lights.custom} ${copy.lights.colour}`)}"></label>`
+                  ? `<label class="tile custom${d.lightColour === 'custom' ? ' on' : ''}${own ? ' own' : ''}"${own ? ` style="--own:${esc(own)}"` : ''}><span class="ph">${icon('palette')}<span>${esc(copy.lights.custom)}</span><span class="ck">${icon('check')}</span></span><input class="pick" type="color" data-a="customLight" value="${esc(d.customLight.toLowerCase())}" aria-label="${esc(`${copy.lights.custom} ${copy.lights.colour}`)}"></label>`
                   : ''),
               'strip',
               2,
             )}</div>`,
           `<div class="grp">${sub(copy.lights.amount, amountText(d), '', 'lights')}${slider('lights', copy.lights.amount, stopOf(lightStops(cat, d.bulb), d.lights), 0, lightStops(cat, d.bulb).length - 1, 1, copy.lights.amountLow, copy.lights.amountHigh, amountText(d))}</div>` +
-            `<div class="grp">${sub(copy.lights.motion)}${seg('motion', copy.lights.motion, cat.lightMotions.map((m) => ({ v: m.id, name: m.name })), d.motion)}</div>`,
+            `<div class="grp">${sub(copy.lights.motion)}${seg('motion', copy.lights.motion, cat.lightMotions.map((m) => ({ v: m.id, name: m.name })), d.motion, motionSeats(cat.lightMotions.length))}</div>`,
           acts(SURPRISE.label, SURPRISE.a, next),
+          true,
         )
       );
     }
@@ -274,6 +293,7 @@ export function stepHtml(
               .join('')}<label class="any${customOn ? ' on' : ''}" title="${esc(copy.ornaments.customColour)}"><input class="pick" type="color" data-a="brush-custom" value="${esc((HEX.test(k.colour) ? k.colour : hex).toLowerCase())}" aria-label="${esc(copy.ornaments.customColour)}"></label></div></div>` +
             `<div class="grp no-sheet tab-ok">${sub(copy.ornaments.size)}${seg('brush-size', copy.ornaments.size, cat.ornamentSizes.map((n) => ({ v: n, name: n })), k.size)}</div>`,
           acts(fill.label, fill.a, next),
+          true,
         )
       );
     }
