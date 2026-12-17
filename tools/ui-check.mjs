@@ -211,6 +211,9 @@ async function levelStep() {
 }
 // The reading by real times. The page is opened as a visitor's, nothing is fed and nothing is slowed: the wrapper
 // around requestAnimationFrame only counts the frames and keeps the browser's own times, and hands them on untouched.
+// Since decision (850), point 4, the meter counts moving frames only. So the reading has three parts: the probe on the
+// page untouched; then the page left alone, where the count must stand still; then the page kept moving by the arrow
+// keys' events, sent to the page's own key handler one a frame, where the count must pass its mark as before.
 async function levelReal() {
   const by = 'by real frame times';
   const levels = JSON.parse(readFileSync('config/showcase.json', 'utf8')).levels;
@@ -229,11 +232,22 @@ async function levelReal() {
       const took = [0];
       window.__UICHECK_FRAMES = counted;
       window.__UICHECK_TOOK = () => took;
+      // Decision (850), point 4: the meter counts moving frames only, so a page nobody moves stops counting half a
+      // second after its probe has chosen. Once the tool has seen the count stand still and gives its word
+      // (__UICHECK_MOVE), the view is turned one key's step in every frame, left then right, as a visitor's hand on
+      // the arrow keys: the page stays near its first view and keeps moving. The probe is read on the page untouched.
+      const chosen = () => typeof window.__CTB_METER === 'function' && window.__CTB_METER().level !== null;
+      let turns = 0;
+      window.__UICHECK_TURNS = () => turns;
       window.requestAnimationFrame = (fn) =>
         real((at) => {
           if (at !== last) {
             before = last;
             last = at;
+            if (window.__UICHECK_MOVE === true && chosen()) {
+              document.body.dispatchEvent(new KeyboardEvent('keydown', { key: turns % 2 ? 'ArrowRight' : 'ArrowLeft', bubbles: true, cancelable: true }));
+              turns += 1;
+            }
           }
           const was = counted();
           fn(at);
@@ -246,17 +260,39 @@ async function levelReal() {
       cap.page.evaluate(() => {
         const c = document.querySelector('canvas');
         const info = window.__CTB.info();
-        return { frames: window.__UICHECK_FRAMES(), level: info.level, detail: info.levelAsk?.detail ?? null, width: c.width, height: c.height };
+        const rest = window.__CTB_REST?.report?.() ?? null;
+        return { frames: window.__UICHECK_FRAMES(), level: info.level, detail: info.levelAsk?.detail ?? null, width: c.width, height: c.height, chosen: window.__CTB_METER().level !== null, resting: rest ? rest.resting === true : null };
       });
     const seen = [await read()];
     const until = Date.now() + 150000;
     let end = seen[0];
+    // The page nobody moves (decision (850), point 4): once the probe has chosen, the page is left alone until the
+    // meter's count has stood still for STILL_MS with the page saying it rests, or STILL_WITHIN_MS have passed. Only
+    // then is it kept moving, so that the count can pass its mark.
+    const STILL_MS = 3000;
+    const STILL_WITHIN_MS = 30000;
+    let chosenAt = null;
+    let stood = null;
+    let still = null;
     while (Date.now() < until) {
       await cap.page.waitForTimeout(100);
       end = await read();
       if (end.level !== seen[seen.length - 1].level) seen.push(end);
+      if (end.chosen && !still) {
+        const now = Date.now();
+        if (chosenAt === null) chosenAt = now;
+        if (!stood || stood.frames !== end.frames) stood = { frames: end.frames, at: now };
+        const held = now - stood.at;
+        if ((held >= STILL_MS && end.resting === true) || now - chosenAt >= STILL_WITHIN_MS) {
+          still = { frames: end.frames, held, after: now - chosenAt, resting: end.resting, ok: held >= STILL_MS && end.resting === true };
+          await cap.page.evaluate(() => {
+            window.__UICHECK_MOVE = true;
+          });
+        }
+      }
       if (end.frames > last) break;
     }
+    const turns = await cap.page.evaluate(() => window.__UICHECK_TURNS());
     const took = await cap.page.evaluate(() => window.__UICHECK_TOOK());
     // The rate as the page's rule reads it: by the middle frame time, frames longer than half a second not counted,
     // the first third of the probe left out (src/scenes/levels.ts).
@@ -286,9 +322,16 @@ async function levelReal() {
     );
     const down = seen.every((r, i) => i === 0 || order.indexOf(r.level) > order.indexOf(seen[i - 1].level));
     check(
-      `${by}: after the probe the level only ever moves lighter in the visit`,
+      `${by}: on a page nobody moves the meter's count stands still once the probe has chosen (decision (850), point 4)`,
+      !!still && still.ok,
+      still
+        ? `the count stood at frame ${still.frames} for ${(still.held / 1000).toFixed(1)} s and the page said ${still.resting === true ? 'it rested' : still.resting === false ? 'it did not rest' : 'nothing of its rest'}, ${(still.after / 1000).toFixed(1)} s after the probe chose; the bar: ${STILL_MS / 1000} s with no frame counted and the page at rest, within ${STILL_WITHIN_MS / 1000} s of the choice`
+        : 'the probe had not chosen when the reading ended',
+    );
+    check(
+      `${by}: after the probe the level only ever moves lighter in the visit, the page kept moving by the arrow keys`,
       down && end.frames > last,
-      `${seen.map((r) => `${r.level} at frame ${r.frames}`).join(', ')}; ${end.level} at the end, frame ${end.frames}; frame rate after the probe ${(rateOf(n + 2, end.frames) ?? 0).toFixed(1)} a second`,
+      `${seen.map((r) => `${r.level} at frame ${r.frames}`).join(', ')}; ${end.level} at the end, frame ${end.frames}, the mark ${last}; frame rate after the probe ${(rateOf(n + 2, end.frames) ?? 0).toFixed(1)} a second; the meter counts moving frames only, so from frame ${still ? still.frames : 'none'} on the tool sent the page's own key handler one arrow key's event a frame, left then right (${turns} sent): the view turned a key's step and back, near the first view`,
     );
     check(`${by}: the page of the level check raised no error`, cap.errors.length === 0, cap.errors.slice(0, 3).join(' | '));
   } catch (err) {
