@@ -9,7 +9,7 @@ import { hash01 } from '../../core/random';
 import { keeper, type Lent } from './kept';
 import { BETWEEN_GLSL, CONTACT_GLSL, HASH_GLSL, TRIM_LIGHT_GLSL, contactUniforms, type TrimLight } from './light';
 import type { Gift } from './standin';
-import { bowSoft, ribbonWoven, trimSettings } from './trimSettings';
+import { bowSoft, ribbonWoven, sheenBroad, trimSettings } from './trimSettings';
 
 /** How wide the ribbon of the gift with this number is (0 the first packed). */
 export function ribbonWidth(gift: Gift, index: number): number {
@@ -165,6 +165,7 @@ uniform vec4 uWoven; // the ribbon woven: the word's share (0: off), a rib's wid
 uniform vec4 uWovenOn; // a rib told whole under this share of a rib to a pixel and not at all over this one; the lit colour kept whole up to here and bent under here
 uniform float uWovenDeep; // how much deeper the band is at its woven edges than along its middle
 uniform float uBowSoft; // on a bow: the share of its far side's one-sided light that comes through as a soft light (0: off)
+uniform vec2 uSheenBroad; // on a band: by how much more its held colour stands along its middle (0: off), and how far across the light reaches
 uniform float uBowGlint; // on a bow: the share of the lamps' glint it keeps
 uniform vec4 uBow; // on a bow: the share of a plain light it gives back dull, the share of its far side's light that comes through, the share of the wide lights' sheen it keeps; and the height by which a bow is known
 out vec4 colour;
@@ -226,6 +227,10 @@ void main() {
     // ribs is deeper than a rib's back.
     float across = clamp(vBand.x / vBand.z, -1.0, 1.0);
     float woven = (held / max(top, 1e-6)) * (1.0 - uWovenDeep * across * across) * (1.0 - uWoven.w * (0.5 - 0.5 * ribbed));
+    // THE BROAD SHEEN (a trial behind sheen=broad, off; decision (963), point 7). The hold keeps the wide lights'
+    // sheen under its ceiling with the rest, so no soft light was left along the band's length. Along the middle
+    // the held colour stands a share higher and falls off softly to the edges; ribs and edges keep their depth.
+    woven *= 1.0 + (uSheenBroad.x * (1.0 - bow)) * exp(-across * across / (uSheenBroad.y * uSheenBroad.y));
     colour.rgb += lit * (uWoven.x * (woven - 1.0));
   }
 }`;
@@ -263,6 +268,8 @@ const numbers = (light: TrimLight, colour: THREE.ColorRepresentation, shade: Rec
     uWovenDeep: { value: G.ribbonWoven.deep },
     // The bow's soft side: off (0) unless the word bow=soft is said (./trimSettings.ts, bowSoft).
     uBowSoft: { value: bowSoft() ? G.bowSoft.share : 0 },
+    // The broad sheen: off (0) unless the word sheen=broad is said (./trimSettings.ts, sheenBroad).
+    uSheenBroad: { value: new THREE.Vector2(sheenBroad() ? G.sheenBroad.share : 0, G.sheenBroad.wide) },
     uBowGlint: { value: G.bow.satin.glint },
     uBow: { value: new THREE.Vector4(G.bow.satin.body, G.bow.satin.through, G.bow.satin.wide, BOW_MARK) },
     uRibbonLow: { value: new THREE.Vector4(G.paper.low, G.paper.lowReach, G.ribbon.body, G.ribbon.through) },

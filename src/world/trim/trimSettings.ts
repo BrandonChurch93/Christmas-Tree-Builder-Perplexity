@@ -241,6 +241,26 @@ export function bowSoft(): boolean {
   return bowSoftAsked ?? bowSoftFromAddress(lookSearch());
 }
 
+// The broad sheen along a band (`gifts.sheenBroad` below, read in ./giftRibbon.ts): a trial by the lead's decision
+// (963), point 7, behind the word sheen=broad, which is OFF. A test or a tool sets it by hand; null hands the
+// choice back to the address. It is read when a ribbon's numbers are made.
+let sheenBroadAsked: boolean | null = null;
+
+/** Turns the broad sheen on (true) or off (false) by hand; null hands the choice back to the address. */
+export function setSheenBroad(on: boolean | null): void {
+  sheenBroadAsked = on;
+}
+
+/** Whether an address says sheen=broad. */
+export function sheenBroadFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('sheen') === 'broad';
+}
+
+/** True while a band is made with its broad sheen: the hand, else the address. Off where neither says it. */
+export function sheenBroad(): boolean {
+  return sheenBroadAsked ?? sheenBroadFromAddress(lookSearch());
+}
+
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
 // by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
 // PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
@@ -574,6 +594,15 @@ export const trimSettings = {
      * The first number, by reason; not yet judged by the lead's eye.
      */
     bowSoft: { share: 0.3 },
+    /**
+     * The broad sheen along a band (a trial behind sheen=broad, off; decision (963), point 7). The woven ribbon
+     * holds its lit colour under a ceiling and deepens to its edges, so the soft light that runs along a satin
+     * band's length (S1e) was held flat with the rest. share: by this much more the held colour stands along the
+     * band's middle; wide: how far across the band the light reaches, in half widths of the band (at this far from
+     * the middle about a third of it is left). On a band alone: a bow keeps its own numbers.
+     * The first numbers, by reckoning; not yet judged by the lead's eye.
+     */
+    sheenBroad: { share: 0.55, wide: 1 },
     ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
     ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
