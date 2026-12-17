@@ -2237,7 +2237,14 @@ void main() {
   // set where the material is made: the cupboard's top, where the rise ends, metres over the floor, and the gain).
   // A shelf board's front stands a little behind the sides' and lighter again (CASE_BOARDS: behind where a front
   // is a board's, and how much lighter).
+#if CASE_ROLL
+  // The head as one moulding (bookcase.mouldedRight; CASE_ROLL, a constant of the text, 1 or 0): a face aslant
+  // takes the front's lift by how far it is turned to the room, so no line breaks the hollow where its faces
+  // pass the bound.
+  if (uKind == 4 && an.z > 0.0 && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z > SHELF_SHADE.y && p.z < uCaseRight.z) albedo *= mix(1.0, mix(1.0, p.z < CASE_BOARDS.x ? CASE_FRONT.z * CASE_BOARDS.y : CASE_FRONT.z, smoothstep(CASE_FRONT.x, CASE_FRONT.y, p.y)), smoothstep(0.0, 0.6, an.z));
+#else
   if (uKind == 4 && an.z > 0.6 && p.x > uCaseRight.x && p.x < uCaseRight.y && p.z > SHELF_SHADE.y && p.z < uCaseRight.z) albedo *= mix(1.0, p.z < CASE_BOARDS.x ? CASE_FRONT.z * CASE_BOARDS.y : CASE_FRONT.z, smoothstep(CASE_FRONT.x, CASE_FRONT.y, p.y));
+#endif
   if (uBaked > 0.5 && (uKind == 4 || uKind == 11) && p.x < uCase.x && p.z < uCase.y) {
     vec3 d = vec3(0.0, p.y, uCase.z) - uRegAt[3];
     vec2 on = clamp(vec2(dot(d, uRegU[3]), dot(d, uRegV[3])), vec2(0.0), uRegSize[3]);
@@ -4028,7 +4035,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_ROLL: set.bookcase.mouldedRight.on ? '1' : '0', CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });
@@ -5285,15 +5292,97 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
       // The right case's joinery (bookcase.joineryRight): a face stile across the front of each side, inward of
       // the side board, and a crown at the head, stepped forward only. All in the case's one mesh of paint.
       const j = c.joineryRight;
-      span(g, 'darkPaint', [lo[0] + c.side, c.cupboard, hi[2] - j.stileDeep], [lo[0] + j.stile, top, hi[2]]);
-      span(g, 'darkPaint', [hi[0] - j.stile, c.cupboard, hi[2] - j.stileDeep], [hi[0] - c.side, top, hi[2]]);
-      let from = top - j.crown.under;
-      for (const [over, out] of j.crown.steps) {
-        const to = hi[1] + over;
-        // Before the head a band stands on the front alone; over the case's top it runs back to the wall.
-        if (from < hi[1]) span(g, 'darkPaint', [lo[0], from, hi[2]], [hi[0], Math.min(to, hi[1]), hi[2] + out]);
-        if (to > hi[1]) span(g, 'darkPaint', [lo[0], Math.max(from, hi[1]), lo[2]], [hi[0], to, hi[2] + out]);
-        from = to;
+      // The head as one moulding (bookcase.mouldedRight, a trial behind its word): with the word off the stiles
+      // and the stepped crown stand as they stood, span for span.
+      const m = c.mouldedRight;
+      const e = m.on ? m.ease : 0;
+      span(g, 'darkPaint', [lo[0] + c.side, c.cupboard, hi[2] - j.stileDeep], [lo[0] + j.stile - e, top, hi[2]]);
+      span(g, 'darkPaint', [hi[0] - j.stile + e, c.cupboard, hi[2] - j.stileDeep], [hi[0] - c.side, top, hi[2]]);
+      const under = top - j.crown.under;
+      let from = under;
+      if (m.on) {
+        const paint = looseOf(g, 'darkPaint');
+        // Four corners with a normal at each, turned so that the face looks the way its normals do.
+        const face = (q: readonly (readonly number[])[], n: readonly (readonly number[])[]): void => {
+          const [a, b, d] = [q[0]!, q[1]!, q[3]!];
+          const u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!];
+          const v = [d[0]! - a[0]!, d[1]! - a[1]!, d[2]! - a[2]!];
+          const way = (u[1]! * v[2]! - u[2]! * v[1]!) * n[0]![0]! + (u[2]! * v[0]! - u[0]! * v[2]!) * n[0]![1]! + (u[0]! * v[1]! - u[1]! * v[0]!) * n[0]![2]!;
+          for (const i of way >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+            paint.at.push(...fromTrunk(plan, [q[i]![0]!, q[i]![1]!, q[i]![2]!]));
+            paint.normal.push(n[i]![0]!, n[i]![1]!, n[i]![2]!);
+          }
+        };
+        const flatFace = (q: readonly (readonly number[])[], n: readonly number[]): void => face(q, [n, n, n, n]);
+        // The section from below up, each point its height over the case's top and how far it stands before the
+        // front: the back of the head board's lip, its underside, its eased arris, its face; the lower fillet;
+        // the hollow, a quarter of an oval in so many faces whose normals turn smoothly; the upper fillet with
+        // both its arrises eased. A point's normal is the one of the face it begins, but in the hollow, where
+        // each point has its own.
+        const [filletUnder, filletTall, filletOut] = m.fillet;
+        const [coveTall, coveOut, coveFaces] = m.cove;
+        const [capTall, capOut] = m.cap;
+        const board = j.crown.steps[0]![1];
+        const y0 = from - hi[1];
+        const section: [number, number][] = [[top - hi[1], 0], [y0, 0], [y0, board - m.ease], [y0 + m.ease, board], [-filletUnder, board], [-filletUnder, filletOut - m.ease], [-filletUnder + m.ease, filletOut], [-filletUnder + filletTall, filletOut]];
+        const coveFrom = section.length - 1;
+        const yc = -filletUnder + filletTall;
+        for (let k = 1; k <= coveFaces; k++) {
+          const t = (Math.PI / 2) * (k / coveFaces);
+          section.push([yc + coveTall * sin(t), filletOut + coveOut * (1 - cos(t))]);
+        }
+        const coveTo = section.length - 1;
+        const yCap = yc + coveTall;
+        const outCap = filletOut + coveOut + capOut;
+        section.push([yCap, outCap - m.ease], [yCap + m.ease, outCap], [yCap + capTall - m.ease, outCap], [yCap + capTall, outCap - m.ease]);
+        // A face's normal: the section runs with the room on its right hand.
+        const turned = (a: readonly number[], b: readonly number[]): [number, number, number] => {
+          const dy = b[0]! - a[0]!;
+          const dz = b[1]! - a[1]!;
+          const len = Math.sqrt(dy * dy + dz * dz);
+          return [0, -dz / len, dy / len];
+        };
+        const round = (k: number): [number, number, number] => {
+          const t = (Math.PI / 2) * ((k - coveFrom) / coveFaces);
+          const ny = -sin(t) / coveTall;
+          const nz = cos(t) / coveOut;
+          const len = Math.sqrt(ny * ny + nz * nz);
+          return [0, ny / len, nz / len];
+        };
+        for (let k = 0; k + 1 < section.length; k++) {
+          const a = section[k]!;
+          const b = section[k + 1]!;
+          const inCove = k >= coveFrom && k < coveTo;
+          const na = inCove ? round(k) : turned(a, b);
+          const nb = inCove ? round(k + 1) : na;
+          face([[lo[0], hi[1] + a[0], hi[2] + a[1]], [hi[0], hi[1] + a[0], hi[2] + a[1]], [hi[0], hi[1] + b[0], hi[2] + b[1]], [lo[0], hi[1] + b[0], hi[2] + b[1]]], [na, na, nb, nb]);
+          // Both ends are cut square (the right end stands 0.05 m from the window wall; a return would stand past
+          // the case's own bound in the text): the section's area from the front out, face by face.
+          if (b[0] > a[0]) for (const [x, nx] of [[lo[0], -1], [hi[0], 1]] as const) flatFace([[x, hi[1] + a[0], hi[2]], [x, hi[1] + a[0], hi[2] + a[1]], [x, hi[1] + b[0], hi[2] + b[1]], [x, hi[1] + b[0], hi[2]]], [nx, 0, 0]);
+        }
+        // Over the case's top the moulding runs back to the wall: its top and its two ends there.
+        const high = hi[1] + yCap + capTall;
+        flatFace([[lo[0], high, lo[2]], [hi[0], high, lo[2]], [hi[0], high, hi[2] + outCap - m.ease], [lo[0], high, hi[2] + outCap - m.ease]], [0, 1, 0]);
+        for (const [x, nx] of [[lo[0], -1], [hi[0], 1]] as const) flatFace([[x, hi[1], lo[2]], [x, hi[1], hi[2]], [x, high, hi[2]], [x, high, lo[2]]], [nx, 0, 0]);
+        // The stiles' inner arrises eased: a narrow face aslant, and the side behind it.
+        const r = Math.SQRT1_2;
+        for (const [x, way] of [[lo[0] + j.stile, 1], [hi[0] - j.stile, -1]] as const) {
+          flatFace([[x - way * m.ease, c.cupboard, hi[2]], [x, c.cupboard, hi[2] - m.ease], [x, top, hi[2] - m.ease], [x - way * m.ease, top, hi[2]]], [way * r, 0, r]);
+          flatFace([[x, c.cupboard, hi[2] - m.ease], [x, c.cupboard, hi[2] - j.stileDeep], [x, top, hi[2] - j.stileDeep], [x, top, hi[2] - m.ease]], [way, 0, 0]);
+        }
+        // The bead round the opening: a narrow step inward of the stiles and under the head, set back.
+        const [beadWide, beadBack] = m.bead;
+        span(g, 'darkPaint', [lo[0] + j.stile, c.cupboard, hi[2] - j.stileDeep], [lo[0] + j.stile + beadWide, from - beadWide, hi[2] - beadBack]);
+        span(g, 'darkPaint', [hi[0] - j.stile - beadWide, c.cupboard, hi[2] - j.stileDeep], [hi[0] - j.stile, from - beadWide, hi[2] - beadBack]);
+        span(g, 'darkPaint', [lo[0] + j.stile, from - beadWide, hi[2] - j.stileDeep], [hi[0] - j.stile, top, hi[2] - beadBack]);
+      } else {
+        for (const [over, out] of j.crown.steps) {
+          const to = hi[1] + over;
+          // Before the head a band stands on the front alone; over the case's top it runs back to the wall.
+          if (from < hi[1]) span(g, 'darkPaint', [lo[0], from, hi[2]], [hi[0], Math.min(to, hi[1]), hi[2] + out]);
+          if (to > hi[1]) span(g, 'darkPaint', [lo[0], Math.max(from, hi[1]), lo[2]], [hi[0], to, hi[2] + out]);
+          from = to;
+        }
       }
     }
     // The cupboard's doors, stand-ins: so many across, each a slab with a raised frame round a sunk panel and a
