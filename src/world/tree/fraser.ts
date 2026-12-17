@@ -1166,6 +1166,15 @@ function quietBudDefines(): Record<string, string> {
   return { BUD_SHINE: lookSettings.fraser.quietBud.shine.toFixed(3) };
 }
 
+/**
+ * The loop's mark on a scene (scene.userData.frameRest; decision (849), point 9): what the page's live loop says the
+ * frame is, 'rest' or 'move', or the capture's 'kept'. Anything else, and no mark at all, is null: the fir then
+ * reads the frame the old way, by its samples.
+ */
+export function restMarkOf(told: unknown): 'kept' | 'rest' | 'move' | null {
+  return told === 'kept' || told === 'rest' || told === 'move' ? told : null;
+}
+
 /** The look word `nearblade` in the needles' shader (lookSettings.fraser.nearBlade): the paint of a real needle near the lens. */
 export function nearBladeDefines(): Record<string, string> {
   const B = lookSettings.fraser.nearBlade;
@@ -2433,8 +2442,14 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // What the frame is to the word (FarFrame), said at the frame's own draw, first sample: kept where the capture
   // marked the scene (the mark is taken off as it is read); else resting where the frame before had a sample past
   // its first, moving where it had none. A frame's later sample makes a moving frame a resting one.
+  // The loop's mark (decisions (835), points 8 to 10, and (849), point 9): where the page's live loop has written
+  // scene.userData.frameRest ('rest' or 'move', anew before each frame's render; 'kept' is the capture's), the frame
+  // is what the mark says, whatever its samples: a slow page that rests in frames of one sample is at rest, and a
+  // frame of a move stays a moving one through all its samples. The mark is taken off as it is read, so a frame
+  // that no loop marked (a capture, the autopilot, a study page) is read the old way, by its samples.
   let farFrame: FarFrame = 'rest';
   let farMany = false;
+  let farMarked = false;
   // The eased stop (the look word needlesease): the clock's reading at the rest's first frame (null: no rest
   // stands), the share of the ease this frame has, said at its first sample, and the makes as the fir rides.
   const eases = farCounts && lookOn('needlesease');
@@ -2672,17 +2687,27 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     }
     if (farCounts && camera.userData.frameOwn === true) {
       if (sampleShare.value === 0) {
-        farFrame = scene.userData.frameKept === true ? 'kept' : farMany ? 'rest' : 'move';
+        const mark = restMarkOf(scene.userData.frameRest);
+        const moved = farFrame === 'move';
+        farMarked = mark !== null;
+        farFrame = scene.userData.frameKept === true ? 'kept' : mark !== null ? mark : farMany ? 'rest' : 'move';
         scene.userData.frameKept = false;
+        scene.userData.frameRest = undefined;
         farMany = false;
         // A moving frame ends the cap that stood: the rest after it is told the count anew.
         if (farFrame === 'move') {
           farStanding = null;
           easeFrom = null;
-        } else if (eases && farFrame === 'rest') easeShare = easeFrom === null ? 1 : needlesEaseShare(needlesEaseClock.now() - easeFrom);
+        } else if (eases && farFrame === 'rest') {
+          // A marked rest is known at its first sample: the eased stop begins in the first frame after a move.
+          if (farMarked && moved) {
+            easeFrom = needlesEaseClock.now();
+            easeShare = 0;
+          } else easeShare = easeFrom === null ? 1 : needlesEaseShare(needlesEaseClock.now() - easeFrom);
+        }
       } else {
         farMany = true;
-        if (farFrame === 'move') {
+        if (!farMarked && farFrame === 'move') {
           farFrame = 'rest';
           // The rest's first frame, at its second sample: the eased stop begins here, with no shoot come in yet.
           if (eases) {

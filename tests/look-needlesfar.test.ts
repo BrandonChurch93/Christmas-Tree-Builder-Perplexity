@@ -37,7 +37,7 @@ import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { sampleShare } from '../src/core/samplePattern';
 import { pixelJitter } from '../src/core/sampler';
-import { buildFraserTwigs, easeLevels, LEVEL_CARD, LEVEL_THIN, needlesSort, needlesEaseClock, needlesEaseOn, needlesEaseRank, needlesEaseShare, needlesFarBody, needlesFarMost, needlesFarOn, thinStudyOf } from '../src/world/tree/fraser';
+import { buildFraserTwigs, easeLevels, LEVEL_CARD, LEVEL_THIN, needlesSort, needlesEaseClock, needlesEaseOn, needlesEaseRank, needlesEaseShare, needlesFarBody, needlesFarMost, needlesFarOn, restMarkOf, thinStudyOf } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 import { makeTwig } from '../src/world/tree/twig';
 
@@ -629,7 +629,9 @@ describe('the cap by hand, the rest and the pair of the word needlesfar (decisio
     expect(api.split('frameKept').length - 1).toBe(1);
     expect(api).toMatch(/scene\.setWhole\?\.\(true\);\n\s+scene\.scene\.userData\.frameKept = true;/);
     const fir = readFileSync(new URL('../src/world/tree/fraser.ts', import.meta.url), 'utf8');
-    expect(fir).toContain("farFrame = scene.userData.frameKept === true ? 'kept' : farMany ? 'rest' : 'move';\n        scene.userData.frameKept = false;");
+    // The old pin: kept by the capture's mark, else by the samples of the frame before. The new one (decision (849),
+    // point 9): kept by the capture's mark, else what the loop's mark says, else by the samples; both marks taken off.
+    expect(fir).toContain("farFrame = scene.userData.frameKept === true ? 'kept' : mark !== null ? mark : farMany ? 'rest' : 'move';\n        scene.userData.frameKept = false;\n        scene.userData.frameRest = undefined;");
   });
 });
 
@@ -1062,6 +1064,107 @@ describe('the makes a rest alone draws are made at the opening (decision (769), 
       expect(none.premade()).toEqual([]);
     } finally {
       none.dispose();
+    }
+  }, 120000);
+});
+
+describe("the loop's mark on the scene: a frame is at rest or in a move by the page's word, not by its samples (decisions (835), points 8 to 10, and (849), point 9)", () => {
+  it('reads three words and nothing else', () => {
+    expect([restMarkOf('kept'), restMarkOf('rest'), restMarkOf('move')]).toEqual(['kept', 'rest', 'move']);
+    for (const other of [undefined, null, true, false, 1, '', 'still', 'REST']) expect(restMarkOf(other)).toBeNull();
+  });
+
+  it('a frame of one sample marked at rest takes the needles at once, and a marked move keeps the fir as it rides through every sample', () => {
+    const h = harness(['needlesfar']);
+    const mark = (word: string): void => {
+      h.scene.userData.frameRest = word;
+    };
+    try {
+      // A move of one sample, marked: the fir as it rides, as without the mark; the mark is taken off as it is read.
+      mark('move');
+      expect(h.move(FIRST)).toBe(h.rides());
+      expect(h.scene.userData.frameRest).toBeUndefined();
+      const moving = h.drawn();
+      // A slow page's rest, frames of ONE sample: the needles stand in the first of them, by the count the move left.
+      // (Without the mark a frame of one sample was a moving one, whatever came before it.)
+      mark('rest');
+      expect(h.move(FIRST)).toBe(2 * N.most);
+      mark('rest');
+      expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(2 * N.most);
+      // A marked move after it is answered by the very next frame in the moving make, and ends the cap that stood.
+      mark('move');
+      expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(h.rides());
+      expect(h.drawn()).toBe(moving);
+      // A marked move of two samples stays a move: its second sample is no rest's beginning.
+      mark('move');
+      expect(h.rest(FIRST)).toEqual([h.rides(), h.rides()]);
+      // A marked rest of two samples: one cap, both samples.
+      mark('rest');
+      expect(h.rest(FIRST)).toEqual([2 * N.most, 2 * N.most]);
+      // A frame no loop marked is read the old way: after a frame of two samples it is at rest still, then a move.
+      expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(2 * N.most);
+      expect(h.move(NEAREST)).toBe(h.rides());
+      // A word that is no mark is no mark.
+      mark('still');
+      expect(h.move(NEAREST)).toBe(h.rides());
+      expect(h.scene.userData.frameRest).toBeUndefined();
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it("the capture's kept frame stands over the loop's mark", () => {
+    const h = harness(['needlesfar']);
+    try {
+      h.scene.userData.frameRest = 'move';
+      expect(h.kept()).toBe(2 * N.kept);
+      expect(h.scene.userData.frameRest).toBeUndefined();
+      expect(h.scene.userData.frameKept).toBe(false);
+      // The loop's own word kept is read as a kept frame too.
+      h.scene.userData.frameRest = 'kept';
+      expect(h.move(FIRST)).toBe(2 * N.kept);
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it('the eased stop begins in the first marked frame of a rest, with no shoot come in, and goes by the clock', () => {
+    let clock = 1000;
+    needlesEaseClock.now = () => clock;
+    const h = harness(['needlespair', 'needlesease']);
+    const mark = (word: string): void => {
+      h.scene.userData.frameRest = word;
+    };
+    try {
+      mark('move');
+      const rides = h.move(FIRST);
+      expect(rides).toBe(h.rides());
+      // The rest's first frame, one sample: the fir as it rides, the ease begun at share 0.
+      mark('rest');
+      expect(h.move(FIRST)).toBe(rides);
+      expect(h.eased().share).toBe(0);
+      // The frames after it, each of one sample, by the clock: more shoots each, never fewer.
+      let before = rides;
+      for (const ms of [50, 125, 240]) {
+        clock = 1000 + ms;
+        mark('rest');
+        const n = h.move(FIRST + (before - rides) * EXTRA);
+        expect(n).toBeGreaterThan(before);
+        expect(h.eased().share).toBeCloseTo(needlesEaseShare(ms), 12);
+        before = n;
+      }
+      // Past the ease the rest is whole.
+      clock = 1000 + 10 * F.needlesEase.ms;
+      mark('rest');
+      expect(h.move(FIRST + (before - rides) * EXTRA)).toBe(2 * N.most);
+      // A marked move ends it at once; the rest after it begins anew at share 0.
+      mark('move');
+      expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(rides);
+      mark('rest');
+      expect(h.move(FIRST)).toBe(rides);
+      expect(h.eased().share).toBe(0);
+    } finally {
+      h.dispose();
     }
   }, 120000);
 });
