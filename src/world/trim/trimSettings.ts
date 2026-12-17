@@ -360,6 +360,11 @@ export const trimSettings = {
    * share range of the bow's, off how far they are turned off the long ones (radians), rise how far their far ends
    * stand up, as a share range of their length, and lift how far over the long loops' roots they leave the knot,
    * as a share of the ribbon's width.
+   * satin: the bow's own satin (decision (886), points 2 and 3: the bows read as a hot red, too bright lit and as
+   * if lit from within with the lamps out, where S1e's are a deep crimson). A loop stands free and open to the
+   * tree's bulbs, where a band lies on a box's side; so on a bow, and on a bow alone, body stands in place of the
+   * ribbon's `body`, through in place of its `through`, and wide is the share of the ribbon's `wide` it keeps.
+   * The lamps' own sheen is the ribbon's, so the satin still glints.
    * broad: the broad bow, the bow of every page (bowsBroad above): the two long loops alone. full: how
    * much wider than the ribbon a loop lies open, where the box's top leaves it the room; long: the most a loop is
    * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; rise: how
@@ -482,6 +487,7 @@ export const trimSettings = {
       upper: { size: [0.55, 0.75] as readonly [number, number], off: [0.5, 0.9] as readonly [number, number], rise: [0.1, 0.16] as readonly [number, number], lift: 0.08 },
       uneven: [0.72, 1] as readonly [number, number],
       bulge: 0.7,
+      satin: { body: 0.13, through: 0.2, wide: 0.35 },
       knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
       broad: {
         full: 1.9,

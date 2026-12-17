@@ -13,7 +13,7 @@
 // (bowOf) gives it, so a gift keeps its bow; it stands inside the same measures (the box's top, BOW_RISE).
 import * as exact from '../../core/exact';
 import { hash01 } from '../../core/random';
-import { ribbonWidth, type RibbonShape } from './giftRibbon';
+import { BOW_MARK, ribbonWidth, type RibbonShape } from './giftRibbon';
 import type { Gift } from './standin';
 import { bowsBroad, trimSettings } from './trimSettings';
 
@@ -341,7 +341,9 @@ export function bowShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0):
         band[c * 4] = v;
         band[c * 4 + 1] = along;
         band[c * 4 + 2] = here.half;
-        band[c * 4 + 3] = y - foot;
+        // The broad bow carries the bow's mark over its height (./giftRibbon.ts): by it the satin knows a bow. The
+        // bow as it was carries none and stays as it was, to the byte.
+        band[c * 4 + 3] = y - foot + (broad ? BOW_MARK : 0);
         c += 1;
       }
     }
