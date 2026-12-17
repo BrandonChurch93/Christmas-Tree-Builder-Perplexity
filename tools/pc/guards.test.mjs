@@ -1,0 +1,600 @@
+// THE GUARDS OF tools/pc/film.mjs (decision (1040), part 2, a to c), tested without a graphics card.
+//   node --test tools/pc/guards.test.mjs
+// The stand-in: a small repository of its own in the temp folder, holding a copy of film.mjs, a recorder that
+// draws nothing, and an npm that only writes down what it was asked. No browser is opened, nothing is installed,
+// and nothing outside the temp folder is touched. Not run on Windows: the long draw there changes the PC's sleep.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+// What the draw says once the guards have let it begin, and what it says when frames of another commit lie there.
+// (After the guards the stand-in's draw ends on its own: too little disk here, or a recorder that draws nothing.)
+const PASSED = /the guards: the build, the check and the look gate passed at this head/;
+const MIXED = /Frames of two commits are never mixed, and this tool deletes nothing/;
+const skip = process.platform === 'win32' ? 'not run on Windows' : false;
+
+function standIn(asWindows = false, withSite = false) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ctb-guards-'));
+  const repo = path.join(root, 'repo'); const home = path.join(root, 'home'); const bin = path.join(root, 'bin');
+  for (const d of [path.join(repo, 'tools', 'pc'), path.join(repo, 'tools', 'mac'), bin]) fs.mkdirSync(d, { recursive: true });
+  // asWindows: the copy takes its Windows branches (the shell for npm, powershell, powercfg) on this machine, with
+  // a powershell that does nothing and a powercfg that keeps the sleep's seconds in a file and prints them as
+  // Windows does. It proves the tool's own lines of those branches, not Windows.
+  const source = fs.readFileSync(path.join(here, 'film.mjs'), 'utf8');
+  const forced = source.replace("const WIN = process.platform === 'win32';", 'const WIN = true;');
+  if (asWindows) assert.notEqual(forced, source);
+  fs.writeFileSync(path.join(repo, 'tools', 'pc', 'film.mjs'), asWindows ? forced : source);
+  const sleep = path.join(root, 'powercfg-sleep'); const refuse = path.join(root, 'powercfg-refuses');
+  fs.writeFileSync(sleep, '1800\n');
+  fs.writeFileSync(path.join(bin, 'powershell'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'powercfg'), `#!/bin/sh
+case "$1" in
+  /query) printf '  Power Setting GUID: 29f6c1db-86da-48c5-9fdb-f2b67b1f44da  (Sleep after)\\n    Current AC Power Setting Index: 0x%08x\\n    Current DC Power Setting Index: 0x00000384\\n' "$(cat "${sleep}")" ;;
+  /change) [ -f "${refuse}" ] && exit 1; echo $(( $3 * 60 )) > "${sleep}" ;;
+  /setacvalueindex) [ -f "${refuse}" ] && exit 1; echo "$5" > "${sleep}" ;;
+esac
+exit 0
+`, { mode: 0o755 });
+  fs.writeFileSync(path.join(repo, 'tools', 'mac', 'render.mjs'), '// the stand-in recorder: it draws no frame\n');
+  fs.writeFileSync(path.join(repo, 'package-lock.json'), '{"lock": 1}\n');
+  fs.writeFileSync(path.join(repo, '.gitignore'), 'node_modules\ndist\n');
+  fs.mkdirSync(path.join(repo, 'out', 'status'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'out', 'status', 'a status picture with a long name.jpg'), 'a picture');
+  // The stand-in npm and npx: each call is written down; "npm ci" makes node_modules anew; the build fails,
+  // so the step stops there, after the part under test.
+  const asked = path.join(root, 'npm-asked.txt');
+  // withSite: the stand-in can build. Its fonts and type check do nothing; its vite writes a site of three files
+  // that carries the commit's short hash and a script with a hashed name, as the true build does, and one file of
+  // bytes that no text would keep (a CR, a LF, a 255). With the file site-spoiled beside it, one byte more is built.
+  const fakes = path.join(root, 'fakes'); const spoiled = path.join(root, 'site-spoiled');
+  if (withSite) {
+    fs.mkdirSync(path.join(fakes, 'typescript', 'bin'), { recursive: true }); fs.mkdirSync(path.join(fakes, 'vite', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'tools', 'fonts.mjs'), '// the stand-in fonts: nothing to fetch\n');
+    fs.writeFileSync(path.join(fakes, 'typescript', 'bin', 'tsc'), '// the stand-in type check: nothing to check\n');
+    fs.writeFileSync(path.join(fakes, 'vite', 'package.json'), '{"type": "module"}\n');
+    fs.writeFileSync(path.join(fakes, 'vite', 'bin', 'vite.js'), `import fs from 'node:fs';
+const c = process.env.VITE_CTB_COMMIT;
+fs.rmSync('dist', { recursive: true, force: true }); fs.mkdirSync('dist/assets', { recursive: true });
+fs.writeFileSync('dist/index.html', '<script src="assets/app-AbCd1234.js"></script><!-- ' + c + ' -->\\n');
+fs.writeFileSync('dist/assets/app-AbCd1234.js', 'console.log("built at ' + c + '")\\n');
+fs.writeFileSync('dist/picture.bin', Buffer.from([0, 1, 2, 255, 13, 10]));
+if (fs.existsSync(${JSON.stringify(spoiled)})) fs.appendFileSync('dist/picture.bin', 'x');
+`);
+  }
+  // With the file npm-key beside it, "npm ci" ends as a program does that Ctrl+C reached.
+  const key = path.join(root, 'npm-key');
+  fs.writeFileSync(path.join(bin, 'npm'), `#!/bin/sh\necho "npm $*" >> "${asked}"\nif [ "$1" = ci ] && [ -f "${key}" ]; then kill -INT $$; sleep 5; fi\nif [ "$1" = ci ]; then rm -rf node_modules; mkdir node_modules; if [ -d "${fakes}" ]; then cp -r "${fakes}/." node_modules/; fi; exit 0; fi\nexit 1\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'npx'), `#!/bin/sh\necho "npx $*" >> "${asked}"\nexit 0\n`, { mode: 0o755 });
+  const who = { GIT_AUTHOR_NAME: 'stand-in', GIT_AUTHOR_EMAIL: 'stand-in@example.invalid', GIT_COMMITTER_NAME: 'stand-in', GIT_COMMITTER_EMAIL: 'stand-in@example.invalid' };
+  const env = { ...process.env, ...who, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+  const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=stand-in', '-c', 'user.email=stand-in@example.invalid', ...a], { cwd: repo, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'the stand-in');
+  // withSite: a place to push to, as GitHub is to the clone.
+  if (withSite) { const origin = path.join(root, 'origin.git'); git('init', '-q', '--bare', origin); git('remote', 'add', 'origin', origin); }
+  const W = path.join(home, '1080');
+  const film = (...a) => { const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'pc', 'film.mjs'), ...a, '--home', home], { cwd: repo, env, encoding: 'utf8' }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
+  const render = () => film('render', '--size', '1080', '--rate', '30', '--brandon-said', 'go');
+  /** ready's record as it stands after a pass at the head named (null: a record of before the guards, with no head). */
+  const passedAt = (head) => {
+    fs.mkdirSync(path.join(home, 'report'), { recursive: true }); fs.mkdirSync(W, { recursive: true });
+    const one = head ? { ok: true, head } : { ok: true };
+    fs.writeFileSync(path.join(home, 'report', 'state.json'), JSON.stringify({ 'build-1080': one, 'check-1080': one, 'look-1080': one }));
+    fs.writeFileSync(path.join(W, 'args.txt'), 'none\n');
+  };
+  const asks = () => (fs.existsSync(asked) ? fs.readFileSync(asked, 'utf8').split('\n').filter(Boolean) : []);
+  return { bin, spoiled, sleep, refuse, key, root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+test('guard a: the long draw records its head beside the frames, and stops at frames of another head or of none', { skip }, () => {
+  const s = standIn();
+  try {
+    const first = s.git('rev-parse', 'HEAD');
+    s.passedAt(first);
+    // No frame lies there: the head is written when the draw starts; the stand-in recorder then draws nothing.
+    let r = s.render();
+    assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), first);
+    assert.match(r.out, PASSED); assert.doesNotMatch(r.out, MIXED);
+    assert.match(s.film('status', '--size', '1080').out, new RegExp(`head recorded for the frames of this size: ${first}; HEAD here: ${first}; the same`));
+    // Frames of the same head: the draw goes on.
+    fs.writeFileSync(s.frame, 'a frame');
+    r = s.render();
+    assert.match(r.out, /1 frames lie there, begun at the same head/); assert.doesNotMatch(r.out, MIXED);
+    // A head record with a Windows line ending (CR LF) is the same head still.
+    fs.writeFileSync(s.headFile, `${first}\r\n`);
+    r = s.render();
+    assert.match(r.out, /1 frames lie there, begun at the same head/); assert.doesNotMatch(r.out, MIXED);
+    // Another commit, ready passed anew at it: frames of the old head lie there. It stops and names both heads.
+    s.git('commit', '-q', '--allow-empty', '-m', 'another commit');
+    const second = s.git('rev-parse', 'HEAD');
+    assert.notEqual(second, first);
+    s.passedAt(second);
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, new RegExp(`1 frames lie in .*begun at the commit ${first}\\. HEAD here is ${second}\\.`));
+    assert.match(r.out, MIXED); assert.doesNotMatch(r.out, PASSED);
+    assert.equal(fs.readFileSync(s.frame, 'utf8'), 'a frame'); // nothing is deleted
+    assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), first); // and the record is not written over
+    assert.match(s.film('status', '--size', '1080').out, new RegExp(`${first}; HEAD here: ${second}; NOT THE SAME`));
+    // Frames with no head record at all: it stops too.
+    fs.rmSync(s.headFile);
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, new RegExp(`1 frames lie in .*no record says which commit drew them.*HEAD here is ${second}`));
+    assert.match(r.out, MIXED); assert.doesNotMatch(r.out, PASSED);
+    assert.ok(fs.existsSync(s.frame)); assert.ok(!fs.existsSync(s.headFile));
+  } finally { s.end(); }
+});
+
+test('guard b: a pass of ready recorded at another head, or at none, does not count', { skip }, () => {
+  const s = standIn();
+  try {
+    const first = s.git('rev-parse', 'HEAD');
+    s.passedAt(first);
+    s.git('commit', '-q', '--allow-empty', '-m', 'another commit');
+    const second = s.git('rev-parse', 'HEAD');
+    let r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, new RegExp(`PASSED AT ANOTHER COMMIT, so it does not count\\. It passed at ${first}; HEAD here is ${second}\\. Run ready again`));
+    assert.ok(!fs.existsSync(s.headFile)); assert.doesNotMatch(r.out, PASSED);
+    // A record of before the guards (this afternoon's trial): no head in it.
+    s.passedAt(null);
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, new RegExp(`It passed at no recorded head; HEAD here is ${second}\\. Run ready again`));
+    // The check at this head, the look gate still at the old one: the look gate is named.
+    fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': { ok: true, head: second }, 'check-1080': { ok: true, head: second }, 'look-1080': { ok: true, head: first } }));
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, /THE LOOK GATE PASSED AT ANOTHER COMMIT/);
+    // All three at this head: the guards let the draw begin.
+    s.passedAt(second);
+    r = s.render();
+    assert.match(r.out, PASSED);
+    assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), second);
+    // And every step the tool itself records carries the head it ran at.
+    const kept = JSON.parse(fs.readFileSync(path.join(s.home, 'report', 'state.json'), 'utf8'));
+    assert.equal(kept['draw-1080'].head, second);
+  } finally { s.end(); }
+});
+
+test('guard c: npm ci runs again when package-lock.json is not the one node_modules was made from', { skip }, () => {
+  const s = standIn();
+  try {
+    const ci = () => s.asks().filter((l) => l === 'npm ci').length;
+    const mark = path.join(s.repo, 'node_modules', '.ctb-package-lock.sha256');
+    s.film('build');
+    assert.equal(ci(), 1); assert.ok(fs.existsSync(mark)); // no node_modules: npm ci, and the lock's sum is kept
+    let r = s.film('build');
+    assert.equal(ci(), 1); assert.match(r.out, /npm ci is not run again/); // the same lock: not again
+    fs.writeFileSync(path.join(s.repo, 'package-lock.json'), '{"lock": 2}\n');
+    r = s.film('build');
+    assert.equal(ci(), 2); assert.match(r.out, /package-lock\.json is not the one node_modules was made from/);
+    r = s.film('build');
+    assert.equal(ci(), 2);
+    fs.rmSync(mark); // a node_modules of before the guards: no record of its lock
+    r = s.film('build');
+    assert.equal(ci(), 3); assert.match(r.out, /no record says which package-lock\.json it was made from/);
+  } finally { s.end(); }
+});
+
+test('stopped by the key: a child that Ctrl+C ended ends the tool, which starts no further child', { skip }, () => {
+  const s = standIn();
+  try {
+    fs.writeFileSync(s.key, '');
+    const r = s.film('build');
+    assert.equal(r.code, 130);
+    assert.match(r.out, /STOPPED by the key/);
+    assert.doesNotMatch(r.out, /npm ci failed/);
+    assert.deepEqual(s.asks(), ['npm ci']); // the browser's install and the build were not begun
+  } finally { s.end(); }
+});
+
+test('a stop while the PC is kept awake says that its sleep stays at never, and how to put it back', { skip }, () => {
+  const s = standIn();
+  try {
+    s.passedAt(null); // the draw will stop at guard b
+    let r = s.render();
+    assert.doesNotMatch(r.out, /SLEEP ON MAINS STAYS SET TO NEVER/); // this tool changed no sleep: nothing is said
+    fs.writeFileSync(path.join(s.home, 'sleep-before.txt'), '1800\n'); // as the draw leaves it on Windows
+    r = s.render();
+    assert.match(r.out, /THE PC'S SLEEP ON MAINS STAYS SET TO NEVER \(its old value, 1800 s, .*put it back: node tools\/pc\/film\.mjs asleep/);
+  } finally { s.end(); }
+});
+
+test('preflight: tracked files that are only missing get the long-path line; an edited file does not', { skip }, () => {
+  const s = standIn();
+  try {
+    fs.rmSync(path.join(s.repo, 'out', 'status', 'a status picture with a long name.jpg'));
+    let r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.equal(r.code, 1);
+    assert.match(r.out, /1 tracked files are missing from the folder .*git config core\.longpaths true, then git restore out/);
+    s.git('restore', 'out');
+    fs.writeFileSync(path.join(s.repo, 'package-lock.json'), '{"lock": "edited"}\n');
+    r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.equal(r.code, 1);
+    assert.match(r.out, /tracked files are changed \(.*package-lock\.json\): nothing of the app is edited on this PC/);
+    assert.doesNotMatch(r.out, /longpaths true, then/);
+    // A clone whose checkout failed: git knows no file in the folder. Its own line, with the reset.
+    s.git('restore', '.');
+    s.git('rm', '-r', '-q', '--cached', '.');
+    r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.equal(r.code, 1);
+    assert.match(r.out, /git knows no file in this folder .*git config core\.longpaths true, then git reset --hard HEAD/);
+    s.git('reset', '-q', '--hard', 'HEAD');
+    assert.equal(s.git('status', '--porcelain', '--untracked-files=no'), '');
+    // The tool itself, mended on the PC as section 2 allows: said, and no stop for it.
+    fs.appendFileSync(path.join(s.repo, 'tools', 'pc', 'film.mjs'), '\n// a mend of a Windows fault\n');
+    r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.match(r.out, /tools\/pc\/film\.mjs IS CHANGED ON THIS PC/);
+    assert.match(r.out, /tracked files changed: 0;/);
+    assert.doesNotMatch(r.out, /tracked files are changed/);
+  } finally { s.end(); }
+});
+
+test('preflight (decision (1052), A): a sparse checkout without out/status is said in one line and is no stop; an old git is said', { skip }, () => {
+  const s = standIn();
+  try {
+    // The clone whose checkout failed, then the fallback's lines as PC-RENDER.md gives them (the stand-in's folders).
+    s.git('rm', '-r', '-q', '--cached', '.');
+    fs.rmSync(path.join(s.repo, 'out'), { recursive: true });
+    assert.equal(s.git('ls-files'), '');
+    s.git('config', 'core.longpaths', 'true');
+    s.git('sparse-checkout', 'set', '--cone', 'tools');
+    s.git('reset', '-q', '--hard', 'HEAD');
+    assert.equal(s.git('status', '--porcelain', '--untracked-files=no'), '');
+    assert.ok(!fs.existsSync(path.join(s.repo, 'out'))); // the long name is not written
+    let r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.match(r.out, /the checkout is sparse: 1 tracked files are left out of the folder, 1 of them in out\/status, which no step needs\n/);
+    assert.match(r.out, /tracked files changed: 0;/);
+    assert.doesNotMatch(r.out, /git knows no file|tracked files are missing|tracked files are changed|LIE ELSEWHERE|OLDER THAN 2\.35/);
+    assert.match(r.out, /the film's folder: .*home \(--home, given as /);
+    // A sparse checkout that leaves out more than out/status: said in capitals.
+    s.git('sparse-checkout', 'set', '--cone', 'tools/pc', 'out/status');
+    r = s.film('preflight', '--size', '1080', '--rate', '30');
+    assert.match(r.out, /the checkout is sparse: 1 tracked files are left out of the folder, 0 of them in out\/status, which no step needs; 1 LIE ELSEWHERE \(the first: tools\/mac\/render\.mjs\)/);
+  } finally { s.end(); }
+  // A git older than 2.35: a stand-in that names itself so and hands every other word to the true git.
+  const o = standIn();
+  try {
+    fs.writeFileSync(path.join(o.bin, 'git'), `#!/bin/sh\nif [ "$1" = --version ]; then echo "git version 2.34.1.windows.1"; exit 0; fi\nexec "${spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()}" "$@"\n`, { mode: 0o755 });
+    const r = o.film('preflight', '--size', '1080', '--rate', '30');
+    assert.match(r.out, /THIS GIT IS OLDER THAN 2\.35 \(git version 2\.34\.1\.windows\.1\): the fallback of PC-RENDER\.md, section 3/);
+  } finally { o.end(); }
+});
+
+test('--home (decision (1053), 3): a folder whose typing lost a backslash or ate the words after it is stopped before any folder is made', { skip }, () => {
+  const s = standIn();
+  try {
+    let r = s.film('preflight', '--home', 'D:\\films" --size 1080 --rate 30');
+    assert.equal(r.code, 1); assert.match(r.out, /STOPPED: --home was read as D:\\films" --size 1080 --rate 30: a backslash stood before the closing quote/);
+    r = s.film('preflight', '--size', '1080', '--rate', '30', '--home', 'D:films');
+    assert.equal(r.code, 1); assert.match(r.out, /STOPPED: --home was read as D:films: a backslash was lost on the way/);
+    assert.ok(!fs.existsSync(s.home)); assert.ok(!fs.existsSync(path.join(s.repo, 'D:films')));
+    // What Windows makes of the two ways that are right (Node's own path for Windows, on this machine).
+    assert.equal(path.win32.resolve('D:/my films/ctb'), 'D:\\my films\\ctb');
+    assert.equal(path.win32.resolve('D:\\my films\\ctb'), 'D:\\my films\\ctb');
+  } finally { s.end(); }
+});
+
+test('the sparse line of PC-RENDER.md names every tracked folder of this repository but out/status (decision (1053), 2b)', { skip }, () => {
+  const top = path.resolve(here, '..', '..');
+  const tree = (name) => { const r = spawnSync('git', ['ls-tree', '-d', '--name-only', name], { cwd: top, encoding: 'utf8' }); return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : null; };
+  const folders = tree('HEAD'); const under = tree('HEAD:out');
+  if (!folders || !under) return; // not in the repository (a copy of tools/pc alone): nothing to hold the line against
+  assert.ok(under.includes('status'));
+  const want = [...folders.filter((f) => f !== 'out'), ...under.filter((f) => f !== 'status').map((f) => `out/${f}`)].sort();
+  const text = fs.readFileSync(path.join(here, 'PC-RENDER.md'), 'utf8') + fs.readFileSync(path.join(here, 'PASTE-THIS.md'), 'utf8');
+  const lines = [...text.matchAll(/git sparse-checkout set --cone ([^\n`|]+)/g)].map((m) => m[1].trim());
+  assert.equal(lines.length, 3, 'the line stands in PC-RENDER.md for a new clone and for a folder that is there, and in PASTE-THIS.md');
+  for (const line of lines) {
+    assert.deepEqual(line.split(' ').sort(), want, 'a tracked folder the line does not name would be missing on the PC');
+    assert.doesNotMatch(line, /^\/| \/|[*'"!\\]/); // no word begins with a slash, no star, no quote: the same in Git Bash and PowerShell
+  }
+});
+
+test('the Windows branches, by a stand-in: the sleep on mains is kept, set to never, read back, and put back', { skip }, () => {
+  const s = standIn(true);
+  try {
+    const kept = path.join(s.home, 'sleep-before.txt');
+    const seconds = () => fs.readFileSync(s.sleep, 'utf8').trim();
+    s.passedAt(s.git('rev-parse', 'HEAD'));
+    let r = s.render(); // the draw begins, keeps the PC awake, and then ends on this machine's disk or its recorder
+    assert.match(r.out, PASSED);
+    assert.match(r.out, /keeping awake: the sleep on mains was 1800 s .*it is set to never until the film is joined/);
+    assert.equal(seconds(), '0'); assert.equal(fs.readFileSync(kept, 'utf8').trim(), '1800');
+    assert.match(r.out, /THE PC'S SLEEP ON MAINS STAYS SET TO NEVER \(its old value, 1800 s/);
+    r = s.render(); // once more: the old value is not written over by the never it reads now
+    assert.equal(fs.readFileSync(kept, 'utf8').trim(), '1800');
+    r = s.film('asleep');
+    assert.match(r.out, /the sleep on mains is put back to 1800 s/);
+    assert.equal(seconds(), '1800'); assert.ok(!fs.existsSync(kept));
+    // A PC that refuses the change: said in capitals, and the draw goes on.
+    fs.writeFileSync(s.refuse, '');
+    r = s.render();
+    assert.match(r.out, /THE SLEEP ON MAINS COULD NOT BE SET TO NEVER \(it reads 1800 s after the change/);
+    assert.equal(seconds(), '1800');
+    r = s.film('asleep'); // nothing was changed, so the old value reads back: the record goes
+    assert.match(r.out, /put back to 1800 s/); assert.ok(!fs.existsSync(kept));
+  } finally { s.end(); }
+});
+
+test('the Windows branches, by a stand-in: npm goes through the shell as one line', { skip }, () => {
+  const s = standIn(true);
+  try {
+    const r = s.film('build');
+    assert.deepEqual(s.asks().slice(0, 2), ['npm ci', 'npx playwright install chromium']);
+    assert.doesNotMatch(r.out, /npm ci failed|THE TOOL ITSELF FAILED/);
+  } finally { s.end(); }
+});
+
+test('the site by the second way (decision (1052), B): a built site that differs stops as before and names the way; --site remote takes the list\'s own files', { skip }, () => {
+  const s = standIn(false, true);
+  try {
+    const state = () => JSON.parse(fs.readFileSync(path.join(s.home, 'report', 'state.json'), 'utf8')).build;
+    const dist = (f) => fs.readFileSync(path.join(s.repo, 'dist', f));
+    // The remote team's part: a build, its list of sums, the site's commit pushed, and the commit named in site.json.
+    let r = s.film('build');
+    assert.match(r.out, /not compared/); assert.match(r.out, /THE SITE: BUILT ON THIS PC/);
+    r = s.film('sums', '--write', path.join(s.repo, 'tools', 'pc', 'dist-sums.json'));
+    assert.match(r.out, /3 files' sums written/);
+    // In a sparse checkout (the fallback of section 3) the commit beside the clone is made all the same.
+    s.git('sparse-checkout', 'set', '--cone', 'tools');
+    assert.ok(!fs.existsSync(path.join(s.repo, 'out')));
+    r = s.film('site', '--push');
+    assert.equal(r.code, 0, r.out); assert.match(r.out, /the first of its branch/); assert.match(r.out, /pushed to the branch agent\/film-pc-site/);
+    const pin = JSON.parse(fs.readFileSync(path.join(s.repo, 'tools', 'pc', 'site.json'), 'utf8'));
+    assert.match(pin.commit, /^[0-9a-f]{40}$/);
+    assert.equal(s.git('ls-remote', 'origin', 'agent/film-pc-site').slice(0, 40), pin.commit);
+    assert.equal(s.git('branch', '--list', 'agent/*'), ''); // no branch is made in the clone
+    s.git('add', 'tools/pc/dist-sums.json', 'tools/pc/site.json'); s.git('commit', '-q', '-m', 'the list and the site named');
+    // The first way at the new head: another short hash in the pages, the same sums.
+    r = s.film('build');
+    assert.equal(r.code, 0, r.out); assert.match(r.out, /3 files here, 3 there, 0 differ/); assert.equal(state().way, 'BUILT ON THIS PC');
+    // One byte spoiled in the built site: the stop as before, the names, and the one line of the second way.
+    fs.writeFileSync(s.spoiled, '');
+    r = s.film('build');
+    assert.equal(r.code, 1);
+    assert.match(r.out, /3 files here, 3 there, 1 differ/); assert.match(r.out, /the first that differ: picture\.bin/);
+    assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY\. Draw nothing with it\./);
+    assert.match(r.out, /THE SECOND WAY.*the same command once more with --site remote added/);
+    assert.equal(state().ok, false); assert.deepEqual(state().differ, ['picture.bin']);
+    assert.match(fs.readFileSync(path.join(s.home, 'report', 'build-differ.txt'), 'utf8'), /picture\.bin\n {2}here {2}[0-9a-f]{64}\n {2}list {2}[0-9a-f]{64}/);
+    // A spoiled site is never committed as the list's.
+    r = s.film('site');
+    assert.equal(r.code, 1); assert.match(r.out, /dist\/ is not the list's \(1 names differ, the first: picture\.bin/);
+    // The second way, in a clone that does not hold the site's commit yet: it is fetched, taken out, and checked.
+    s.git('update-ref', '-d', 'refs/remotes/origin/agent/film-pc-site'); s.git('reflog', 'expire', '--expire=now', '--all'); s.git('gc', '-q', '--prune=now');
+    assert.notEqual(spawnSync('git', ['cat-file', '-e', pin.commit], { cwd: s.repo }).status, 0);
+    r = s.film('build', '--site', 'remote');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /git fetch origin agent\/film-pc-site/);
+    assert.match(r.out, /the site by the second way: 3 files/);
+    assert.match(r.out, /3 files here, 3 there, 0 differ/);
+    assert.match(r.out, /THE SITE: FETCHED: THE REMOTE BUILD'S OWN FILES \(commit [0-9a-f]{40} of the branch agent\/film-pc-site\)\. BUILT ON THIS PC IT DIFFERED: picture\.bin/);
+    assert.deepEqual([...dist('picture.bin')], [0, 1, 2, 255, 13, 10]); // byte for byte: no line ending is changed
+    assert.equal(state().ok, true); assert.equal(state().way, 'FETCHED: THE REMOTE BUILD\'S OWN FILES'); assert.equal(state().site, pin.commit);
+    assert.deepEqual(state().hereDiffer, ['picture.bin']);
+    assert.match(fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8'), /THE SITE \(build\): FETCHED: THE REMOTE BUILD'S OWN FILES, commit [0-9a-f]{40}\. BUILT ON THIS PC IT DIFFERED, the first names: picture\.bin/);
+    assert.ok(!s.asks().slice(-1)[0].startsWith('npm run')); // the second way builds nothing
+    // A site.json that names a commit which is nowhere: a stop in the tool's words, and no site is left to draw from.
+    fs.writeFileSync(path.join(s.repo, 'tools', 'pc', 'site.json'), JSON.stringify({ ...pin, commit: 'f'.repeat(40) }));
+    r = s.film('build', '--site', 'remote');
+    assert.equal(r.code, 1); assert.match(r.out, /the site's commit f{40} is not in this clone and could not be fetched/);
+    assert.equal(state().ok, false);
+    // No site.json at all: the first way's stop names no second way.
+    fs.rmSync(path.join(s.repo, 'tools', 'pc', 'site.json'));
+    r = s.film('build');
+    assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY/); assert.doesNotMatch(r.out, /THE SECOND WAY/);
+    r = s.film('build', '--site', 'remote');
+    assert.match(r.out, /the second way is not open/);
+  } finally { s.end(); }
+});
+
+// THE WORD --own-picture (decision (1061), 4), by a stand-in of the look gate: three rows of the film's pins, a
+// recorder that hands out the "card's" pictures, a film-pins that hands out "this PC's own software pictures", and
+// the pictures "drawn remotely" in tools/pc/look with their sums. The pictures are 64 by 36, made here by ffmpeg:
+// GREY; PATCH, grey with a white square of 16 (far under both floors beside GREY); NEAR, PATCH with one pixel four
+// levels off (far over both floors beside PATCH); SOFT, the same pixel off in GREY (far over both floors beside GREY).
+// Rows: f599-all-preview, f990-preview, f1100-preview.
+const noFfmpeg = spawnSync('ffmpeg', ['-version']).status !== 0 || spawnSync('ffprobe', ['-version']).status !== 0;
+const skipLook = skip || (noFfmpeg ? 'ffmpeg and ffprobe are not on the PATH here' : false);
+function lookStandIn(card, own) {
+  const s = standIn();
+  const dirs = { card: path.join(s.root, 'card'), own: path.join(s.root, 'own'), remote: path.join(s.repo, 'tools', 'pc', 'look') };
+  for (const d of [...Object.values(dirs), path.join(s.repo, 'cut')]) fs.mkdirSync(d, { recursive: true });
+  const W = 64; const H = 36;
+  const grey = () => Buffer.alloc(W * H * 3, 128);
+  const patch = () => { const b = grey(); for (let y = 0; y < 16; y += 1) for (let x = 0; x < 16; x += 1) b.fill(255, (y * W + x) * 3, (y * W + x) * 3 + 3); return b; };
+  const near = () => { const b = patch(); b[(20 * W + 40) * 3] += 4; return b; };
+  const soft = () => { const b = grey(); b[(20 * W + 40) * 3] += 4; return b; };
+  const kinds = { GREY: grey(), SOFT: soft(), PATCH: patch(), NEAR: near() };
+  const png = (file, kind) => { const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-i', '-', file], { input: kinds[kind] }); assert.equal(r.status, 0, String(r.stderr)); };
+  const rows = [{ frame: 599, look: 'all', tag: 'f599-all-preview' }, { frame: 990, look: '', tag: 'f990-preview' }, { frame: 1100, look: '', tag: 'f1100-preview' }];
+  fs.writeFileSync(path.join(s.repo, 'cut', 'pins.json'), JSON.stringify({ pins: rows.map((r) => ({ frame: r.frame, look: r.look, tier: 'preview', hash: 'stand-in', head: 'stand-in' })) }));
+  const sums = {};
+  for (const r of rows) {
+    const name = `pin-${r.tag}.png`;
+    png(path.join(dirs.remote, name), 'GREY');
+    sums[name] = createSum(path.join(dirs.remote, name));
+    if (card[r.tag]) png(path.join(dirs.card, `${r.frame}${r.look ? '-' + r.look : ''}.png`), card[r.tag]);
+    if (own[r.tag]) png(path.join(dirs.own, name), own[r.tag]);
+  }
+  fs.writeFileSync(path.join(dirs.remote, 'look-sums.json'), JSON.stringify({ commit: 'stand-in', files: sums }));
+  const ran = path.join(s.root, 'recorder-ran.txt');
+  fs.writeFileSync(path.join(s.repo, 'tools', 'mac', 'render.mjs'), `import fs from 'node:fs'; import path from 'node:path';
+const e = process.env; const n = Number(e.CTB_FROM); const look = /look=(\\w+)/.exec(e.CTB_QUERY || '')?.[1];
+fs.appendFileSync(${JSON.stringify(ran)}, n + '\\n');
+const card = path.join(${JSON.stringify(dirs.card)}, n + (look ? '-' + look : '') + '.png'); const rows = [];
+if (fs.existsSync(card)) { fs.mkdirSync(e.CTB_OUT, { recursive: true }); fs.copyFileSync(card, path.join(e.CTB_OUT, 'f' + String(n).padStart(5, '0') + '.png')); rows.push({ drawMs: 1, saveMs: 1, samples: 1 }); }
+fs.writeFileSync(e.CTB_REC, JSON.stringify({ renderer: 'stand-in', rows }));
+`);
+  fs.writeFileSync(path.join(s.repo, 'tools', 'film-pins.mjs'), `import fs from 'node:fs'; import path from 'node:path';
+const out = path.join(${JSON.stringify(s.repo)}, 'out', 'work', 'pins'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+for (const f of fs.readdirSync(${JSON.stringify(dirs.own)})) { fs.copyFileSync(path.join(${JSON.stringify(dirs.own)}, f), path.join(out, f)); console.log('SAME  ' + f); }
+`);
+  s.git('add', '-A'); s.git('commit', '-q', '-m', 'the stand-in of the look gate');
+  s.passedAt(s.git('rev-parse', 'HEAD'));
+  const state = () => JSON.parse(fs.readFileSync(path.join(s.home, 'report', 'state.json'), 'utf8'))['look-1080'];
+  const lookDir = path.join(s.home, 'report', 'look');
+  return { ...s, state, lookDir, ran: () => (fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8').split('\n').filter(Boolean).length : 0), look: (...a) => s.film('look', '--size', '1080', ...a) };
+}
+function createSum(file) { return createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
+const ALL_GREY = { 'f599-all-preview': 'GREY', 'f990-preview': 'GREY', 'f1100-preview': 'GREY' };
+const ALL_SOFT = { 'f599-all-preview': 'SOFT', 'f990-preview': 'SOFT', 'f1100-preview': 'SOFT' };
+
+test('the look gate WITHOUT the word --own-picture (decision (1061), 4a and 4e): judged beside the remote pictures as before; a stop names where each failing row\'s pictures lie', { skip: skipLook }, () => {
+  const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+  try {
+    const r = s.look();
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /f599-all-preview: whole [\d.]+ dB, worst square of 16 px [\d.]+ dB at 0,0: UNDER A FLOOR/);
+    assert.match(r.out, /f990-preview: whole .*over the floors/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    // 4e: the card's picture and the remote picture of the failing row, by their places on this machine.
+    const line = r.out.split('\n').find((l) => /^\s+f599-all-preview: the card's picture: /.test(l));
+    assert.ok(line, r.out);
+    const card = /the card's picture: (\S+);/.exec(line)[1]; const remote = /the picture drawn remotely: (\S+);/.exec(line)[1];
+    assert.ok(fs.existsSync(card) && fs.existsSync(remote), line);
+    assert.doesNotMatch(r.out.split('\n').filter((l) => /the card's picture: /.test(l)).join('\n'), /f990-preview|f1100-preview/);
+    // Nothing of the word acted: no row was set beside this PC's own picture, and the record names no word.
+    assert.doesNotMatch(r.out, /BY THE WORD|WAS TYPED/);
+    assert.equal(s.state().ok, false);
+    assert.equal(s.state().ownPicture, undefined);
+  } finally { s.end(); }
+  // A gate that passes without the word: its record holds what it always held, and no trace of the word.
+  const p = lookStandIn(ALL_SOFT, ALL_GREY);
+  try {
+    const before = p.look();
+    assert.equal(before.code, 0, before.out);
+    assert.match(before.out, /THE LOOK'S NUMBERS PASSED/);
+    assert.doesNotMatch(before.out, /own-picture/);
+    const st = p.state();
+    assert.deepEqual(Object.keys(st).sort(), ['at', 'head', 'ok', 'remoteFrames', 'rows', 'softwareAsItWas', 'softwareLines']);
+    for (const row of st.rows) { assert.deepEqual(Object.keys(row).sort(), ['at', 'beside', 'ok', 'square', 'tag', 'whole']); assert.equal(row.beside, 'drawn remotely'); }
+    assert.deepEqual(fs.readdirSync(p.lookDir).filter((f) => /own/.test(f)), []);
+  } finally { p.end(); }
+});
+
+test('--own-picture: a named row passes by this PC\'s own software picture under the same floors; its line and the record say both pairs of numbers and that the word was typed; a row not named is judged as before', { skip: skipLook }, () => {
+  const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+  try {
+    const r = s.look('--own-picture', 'f599-all-preview');
+    assert.equal(r.code, 0, r.out);
+    const line = r.out.split('\n').find((l) => /^\s+f599-all-preview: BY THE WORD --own-picture, typed on this command/.test(l));
+    assert.ok(line, r.out);
+    assert.match(line, /Beside the picture drawn remotely: whole [\d.]+ dB, worst square [\d.]+ dB \(UNDER A FLOOR\)/);
+    assert.match(line, /Beside this PC's own software picture: whole [\d.]+ dB, worst square of 16 px [\d.]+ dB at [\d,]+: over the floors/);
+    assert.match(r.out, /PASSED BY THE WORD --own-picture: 1 rows \(f599-all-preview\)/);
+    // The record of the run: the step's log, the state, the report.
+    assert.ok(fs.readFileSync(path.join(s.home, 'report', 'logs', 'look-1080.txt'), 'utf8').includes(line.trim()));
+    const st = s.state();
+    assert.equal(st.ok, true);
+    assert.deepEqual(st.ownPicture, ['f599-all-preview']);
+    const row = st.rows.find((x) => x.tag === 'f599-all-preview');
+    assert.equal(row.word, true);
+    assert.ok(row.remoteWhole < 30 && row.remoteSquare < 20 && row.whole >= 30 && row.square >= 20, JSON.stringify(row));
+    assert.match(fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8'), /f599-all-preview: whole [\d.]+ dB.*BY THE WORD --own-picture, typed on the command; beside the picture drawn remotely: whole [\d.]+ dB/);
+    for (const f of ['f599-all-preview-remote-left-card-right.jpg', 'f599-all-preview-own-left-card-right.jpg']) assert.ok(fs.existsSync(path.join(s.lookDir, f)), f);
+    // The rows not named: beside the remote picture, as before, with no mark of the word.
+    for (const tag of ['f990-preview', 'f1100-preview']) {
+      const other = st.rows.find((x) => x.tag === tag);
+      assert.equal(other.beside, 'drawn remotely'); assert.equal(other.word, undefined);
+    }
+  } finally { s.end(); }
+  // Named one row, and another row not named is under a floor beside its remote picture: it fails as before.
+  const t = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH', 'f1100-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR', 'f1100-preview': 'NEAR' });
+  try {
+    const r = t.look('--own-picture', 'f599-all-preview');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /f1100-preview: whole [\d.]+ dB, worst square of 16 px [\d.]+ dB at 0,0: UNDER A FLOOR/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
+  } finally { t.end(); }
+});
+
+test('--own-picture is never a skipped check: a named row whose own picture is under a floor fails, and so does one whose own picture could not be drawn', { skip: skipLook }, () => {
+  const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH', 'f1100-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+  try {
+    const r = s.look('--own-picture', 'f599-all-preview,f1100-preview');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /f599-all-preview: BY THE WORD.*Beside this PC's own software picture: .*: over the floors/);
+    assert.match(r.out, /f1100-preview: BY THE WORD.*Beside this PC's own software picture: .*: UNDER A FLOOR/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    assert.equal(s.state().ok, false);
+  } finally { s.end(); }
+  const own = { ...ALL_GREY }; delete own['f599-all-preview'];
+  const t = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, own);
+  try {
+    const r = t.look('--own-picture', 'f599-all-preview');
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /f599-all-preview: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+  } finally { t.end(); }
+});
+
+test('--own-picture is refused, before anything is drawn, with no row, with a row that is not one of the gate\'s, with a word for all, and on a step that is not the look gate', { skip: skipLook }, () => {
+  const s = lookStandIn(ALL_SOFT, ALL_GREY);
+  try {
+    for (const [words, said] of [
+      [['--own-picture'], /it was given none\. There is no word for all rows/],
+      [['--own-picture', 'f599-preview'], /--own-picture names f599-preview: none of the 3 rows of the look gate \(f599-all-preview, f990-preview, f1100-preview\)/],
+      [['--own-picture', 'f599-all-preview,all'], /--own-picture names all: none of the 3 rows/],
+      [['--own-picture', '599'], /--own-picture names 599: none of the 3 rows/],
+    ]) {
+      const r = s.look(...words);
+      assert.equal(r.code, 1, r.out); assert.match(r.out, said); assert.match(r.out, /^STOPPED: /m);
+    }
+    const d = s.film('draw', '--size', '1080', '--rate', '30', '--own-picture', 'f599-all-preview');
+    assert.equal(d.code, 1, d.out); assert.match(d.out, /read by the look gate alone .* the step draw does not read it/);
+    assert.equal(s.ran(), 0, 'the recorder was started');
+  } finally { s.end(); }
+});
+
+// Decision (1071), 3 and 4: the repository's tools/film-pins.mjs --keep, when a still fails, prints FAIL and removes
+// nothing, so a picture left in out/work/pins by an EARLIER run (the afternoon's trial, at another commit) stays.
+// The own picture of a named row counts only if it was drawn in THIS run of the gate.
+test('--own-picture: an older own picture lying there, with a failed software still in this run, does not pass a named row (decision (1071), 4)', { skip: skipLook }, () => {
+  const stale = (lockTheFolder) => {
+    const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+    const pins = path.join(s.repo, 'out', 'work', 'pins');
+    try {
+      // The older picture: over both floors beside the card's, so it WOULD pass the row if it were taken.
+      const name = 'pin-f599-all-preview.png'; const drawnBefore = path.join(s.root, 'own', name);
+      fs.mkdirSync(pins, { recursive: true });
+      fs.copyFileSync(drawnBefore, path.join(pins, name)); fs.rmSync(drawnBefore);
+      const anHourAgo = new Date(Date.now() - 3600e3); fs.utimesSync(path.join(pins, name), anHourAgo, anHourAgo);
+      // The stand-in of the software step, as the repository's tool behaves: it removes nothing, and a still that
+      // fails is one line FAIL and exit code 1.
+      fs.writeFileSync(path.join(s.repo, 'tools', 'film-pins.mjs'), `import fs from 'node:fs'; import path from 'node:path';
+const out = ${JSON.stringify(pins)}; const own = ${JSON.stringify(path.join(s.root, 'own'))};
+for (const f of ['pin-f599-all-preview.png', 'pin-f990-preview.png', 'pin-f1100-preview.png']) {
+  try { fs.mkdirSync(out, { recursive: true }); fs.copyFileSync(path.join(own, f), path.join(out, f)); console.log('SAME  ' + f); } catch { console.log('FAIL  ' + f + '  the still failed (stand-in)'); }
+}
+process.exit(1);
+`);
+      s.git('add', '-A'); s.git('commit', '-q', '-m', 'the software step as the repository\'s tool: removes nothing, FAIL on a failed still');
+      s.passedAt(s.git('rev-parse', 'HEAD'));
+      if (lockTheFolder) fs.chmodSync(pins, 0o555);
+      const r = s.look('--own-picture', 'f599-all-preview');
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, /FAIL {2}pin-f599-all-preview\.png/);
+      assert.match(r.out, /f599-all-preview: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN/);
+      assert.doesNotMatch(r.out, /f599-all-preview: BY THE WORD/);
+      assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+      assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
+      const st = s.state(); assert.equal(st.ok, false);
+      return r.out;
+    } finally { if (fs.existsSync(pins)) fs.chmodSync(pins, 0o755); s.end(); }
+  };
+  // The older picture is removed before the software step; the failed still leaves none.
+  assert.match(stale(false), /older software picture.* removed/);
+  // The older picture cannot be removed (a folder that may not be written; on Windows, a picture held open): it is
+  // known by its unchanged time and does not count.
+  if (process.platform !== 'win32' && process.getuid?.() !== 0) assert.match(stale(true), /an older picture lies there that this run did not draw anew/);
+});
