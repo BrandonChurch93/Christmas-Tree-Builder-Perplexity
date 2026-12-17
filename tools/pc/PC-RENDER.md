@@ -230,11 +230,31 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 - When it starts it writes the commit's full hash to `ctb-film\SIZE\frames-head.txt`; if frames lie in
   `ctb-film\SIZE\frames` from another commit, or with no such record, it STOPS and names both: frames of two commits
   are never mixed, and nothing is deleted by the tool or by you. Report.
-- It draws the even frames first, in 13 spans, and joins them at once into the film at 30 a second. At RATE 60 it
-  then draws the odd frames and joins the two films at 60. At RATE 30 it ends with the first.
-- It can be stopped (Ctrl+C) and started again with the same command at any time. A frame that is saved is never
-  drawn twice; a span that is whole is passed by.
-- It reads the free disk before each span and stops under 10 GB.
+- It draws BY SHOTS, in units. A unit is one shot's even frames or one shot's odd frames: 21 even units, then at
+  RATE 60 21 odd units. Each unit is one fresh browser begun at its shot's first frame. An odd unit draws the
+  shot's first frame first and throws it away. Why: a frame begun in the middle of a shot is not always the frame
+  of a run (measured in the light show's second shot on Dec 17, 2026; the cause is not known).
+- A unit is drawn into the scratch folder `ctb-film\SIZE\run`, which the tool empties when a unit begins. Its
+  frames enter `ctb-film\SIZE\frames` only when the unit was drawn whole in one run: no lost context, no browser
+  opened again, no error, every frame saved. Else none of them is kept and the unit is drawn again from its shot's
+  first frame. After 3 draws that were not whole the unit is SET ASIDE and the draw goes on with the next unit.
+- The tool prints one line a unit, with its seconds and its seconds a frame: tell Brandon the pace from them.
+- When every even unit has had its turn the even frames are joined at once into the film at 30 a second. At RATE 60
+  the odd units follow and the two are joined into the film at 60. At RATE 30 it ends with the first.
+- If units were set aside, the last line names every one of them, the tool ends with an error, and no film is
+  joined. Run the same command once more: it draws only the units that do not stand whole.
+- It can be stopped (Ctrl+C) and started again with the same command at any time. It begins again at the first
+  unit that does not stand whole in `SIZE\frames`, at that shot's first frame, never inside a shot. A unit that
+  stands whole is passed by. A unit that was being drawn when it stopped is drawn again whole (120 frames at most).
+- It reads the free disk before each unit and stops under 10 GB.
+- THE OLD WAY, ONLY IF THE DRAW BY SHOTS FAILS ON THIS PC (units set aside twice over, or a stop it does not name):
+  report first; then, on the remote team's word or Brandon's, the same command with `--by-spans` added. It draws by
+  13 spans as before Dec 17. WHAT IT RISKS, said plainly: a draw begun again by it begins at the first missing
+  frame, in the middle of a shot; after a lost context it goes on in the middle of a shot; and two of its spans
+  begin in the middle of a shot (frames 3428 and 3885). In the light show's second shot (2640 to 2879) a frame
+  begun so differs a little from its neighbours, which shows as a small jump at that place; what it does in the
+  other shots is not known. Do not mix the two ways in one draw without saying so: a unit that the old way left
+  whole is passed by the new one. Say in your report which way drew the film.
 - It reads the PC's sleep on mains (`powercfg`), keeps the old value in `ctb-film\sleep-before.txt`, sets sleep to
   never, and puts the old value back after the join. If you stop for good before the end, put it back yourself:
   `node tools/pc/film.mjs asleep`. Leave the screen on or off as it is; do not lock the card to another program.
@@ -310,6 +330,9 @@ points; "the same command" means the command that stopped, unchanged.
 | `frames lie in ... begun at the commit` / `no record says which commit drew them` | Report both heads. Move and delete nothing. |
 | `git names no commit here` | Report. |
 | `under 10 GB free` (the draw) | Report. The frames saved stay; after the disk is freed the same command goes on. |
+| `NOT WHOLE at try` | Nothing to do: the tool draws the unit again by itself. Note the line for your report. |
+| `UNITS WERE SET ASIDE AND ARE NOT DRAWN` | The same command once more. If units are set aside again: report the last 40 lines of each log it names. Fix nothing. The old way (`--by-spans`, section 6) only on the remote team's word or Brandon's. |
+| `cut/shots.json could not be read` / `cut/shots.json: ` / `the list of shots in steps of 1 names` | Report. Draw nothing. |
 | `drew no frame` | Report the last 40 lines of the log it names. Fix nothing. |
 | `frames are still not saved after their passes` | The same command once more; if they stay missing, report. |
 | `frames are not saved, so no film is joined` / `even frames are not saved` | The same `render` command again: it draws only what is missing. |
@@ -379,7 +402,7 @@ UNKNOWN until you run it:
 RISKS on Windows, listed and not mended:
 
 - Ending the tool from outside (the terminal closed, Task Manager, a command ended by Claude Code) instead of
-  Ctrl+C: its recorder and browser may draw on to the end of their span. Before the same command is started again,
+  Ctrl+C: its recorder and browser may draw on to the end of their unit (or span). Before the same command is started again,
   see that no `node` or `chrome` program with `ctb-film-pass` in its command line is left; end none but those.
 - A disk that knows no second name for a file (exFAT, FAT32): the film at 30 a second is then made from copies of
   the 2,040 even frames, about 30 GB more for a while at 2160. Keep `--home` on an NTFS disk.

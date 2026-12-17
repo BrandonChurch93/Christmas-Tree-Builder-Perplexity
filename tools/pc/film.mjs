@@ -3,7 +3,8 @@
 // tools/pc/PC-RENDER.md. It runs with node, git and ffmpeg alone, the same file on Windows, Linux and a Mac.
 //   node tools/pc/film.mjs ready  --size 2160 --rate 60    preflight, build, check, detail, look: draws no film
 //   node tools/pc/film.mjs render --size 2160 --rate 60 --brandon-said go   the even frames (a film at 30 a second),
-//        the odd, the join. It begins only with that word: the long draw is Brandon's to start.
+//        the odd, the join. It begins only with that word: the long draw is Brandon's to start. It draws by
+//        shots (decision (1100)); with --by-spans beside it, by the 13 spans as before, the safety valve.
 //   node tools/pc/film.mjs <step> --size .. --rate ..      one step by its name: preflight build check detail look draw join
 //   node tools/pc/film.mjs status --size ..                how many frames are saved
 //   node tools/pc/film.mjs asleep                          puts the PC's sleep back as it was (Windows)
@@ -43,6 +44,20 @@ const LOOK = 'all,nearneedle,quietbud,twigbrown';
 const FRAMES = 4080; // the film on the grid of 60 a second
 // The film's spans on the grid of 60, in the film's order, the end not drawn; n near (the lens close), w wide.
 const SPANS = 'n:0:240 w:240:720 n:720:840 w:840:960 n:960:1200 w:1200:1680 n:1680:1920 w:1920:2880 n:2880:3120 w:3120:3360 n:3360:3428 w:3428:3885 n:3885:4080'.split(' ').map((s) => s.split(':')).map(([kind, a, b]) => ({ kind, a: Number(a), b: Number(b) }));
+// THE DRAW BY SHOTS (decision (1100)). A frame drawn alone is not always the frame of a run: in S14 a frame begun
+// in the middle of the shot differs from the same frame of a run begun at the shot's first frame (measured Dec 17,
+// 2026; the cause is not known). So the long draw goes by units, each one shot's even frames or its odd frames,
+// each a fresh browser begun at its shot's first frame, and a unit's frames enter the frames folder only when the
+// unit was drawn whole in one run. The shots are read from cut/shots.json.
+// SHOTS_IN_STEPS_OF_1: shots drawn as ONE unit, even and odd frames together in steps of 1, by their codes as in
+// cut/shots.json (as ['S14']). Set by the lead. Empty: every shot is an even unit and an odd unit.
+const SHOTS_IN_STEPS_OF_1 = [];
+// How often a unit is drawn before it is set aside, and the free disk under which nothing more is drawn.
+const UNIT_TRIES = 3;
+const LEAST_GB = 10;
+// THE WORD --by-spans: the draw as it was before decision (1100), by the 13 spans above, left whole. It is the
+// safety valve of the night: a draw begun again by it begins at the first missing frame, in the middle of a shot.
+const BY_SPANS = argv.includes('--by-spans');
 // The trial: a name, the first frame, the first not drawn, the step, a T4 card's seconds a frame at 1920 by 1080.
 const TRIAL = 'shot1:60:121:60:13.0 S06:1050:1141:90:13.0 L3:2924:2941:16:12.3 L4twinkle:3014:3017:2:42.4 S10:1830:1833:2:7.6 S21:4000:4003:2:16.7 wide:2664:2667:2:1.19'.split(' ').map((s) => s.split(':')).map(([name, a, b, c, card]) => ({ name, a: Number(a), b: Number(b), c: Number(c), card: Number(card) }));
 const NAME = 'Christmas Tree Builder';
@@ -767,6 +782,84 @@ function asleep() {
   say(`the sleep on mains is put back to ${old} s`);
 }
 
+/** The film's shots on the grid of 60, from cut/shots.json: each a code, its first frame and the first not its own. */
+function shotsOfFilm() {
+  let file;
+  try { file = JSON.parse(fs.readFileSync(path.join(repo, 'cut', 'shots.json'), 'utf8')); } catch (e) { die(`cut/shots.json could not be read (${first(String(e))}), so the draw by shots has no shots. Draw nothing; report.`); }
+  const by = FRAMES / Number(file.frames);
+  const shots = (Array.isArray(file.shots) ? file.shots : []).map((x) => ({ code: String(x.code), a: Number(x.f0) * by, b: Number(x.f1) * by }));
+  let at = 0;
+  for (const x of shots) { if (!Number.isInteger(x.a) || !Number.isInteger(x.b) || x.a !== at || x.b <= x.a || x.a % 2 !== 0) die(`cut/shots.json: the shot ${x.code} (${x.a} to ${x.b} of ${FRAMES}) does not follow the shot before it at ${at}, so the shots do not cover the film once. Draw nothing; report.`); at = x.b; }
+  if (!shots.length || at !== FRAMES) die(`cut/shots.json: its shots end at ${at}, not at ${FRAMES}. Draw nothing; report.`);
+  const strange = SHOTS_IN_STEPS_OF_1.filter((c) => !shots.some((x) => x.code === c));
+  if (strange.length) die(`the list of shots in steps of 1 names ${strange.join(', ')}: no shot of cut/shots.json. Draw nothing; report.`);
+  return shots;
+}
+/**
+ * The units of the draw, in their order: every even unit first (and with them the shots drawn in steps of 1), so
+ * the film at 30 a second stands whole before any odd frame; then the odd units. At 30 a second: the even alone.
+ * A unit: its label, its shot, the frames it gives the film (`want`), and how the recorder is asked for them.
+ */
+function unitsOf(rate, shots) {
+  const seq = (a, b, step) => { const out = []; for (let k = a; k < b; k += step) out.push(k); return out; };
+  const even = []; const odd = [];
+  for (const x of shots) {
+    if (rate === 60 && SHOTS_IN_STEPS_OF_1.includes(x.code)) { even.push({ label: `both-${x.code}`, kind: 'both', ...x, step: 1, want: seq(x.a, x.b, 1), stand: [], toss: [] }); continue; }
+    even.push({ label: `even-${x.code}`, kind: 'even', ...x, step: 2, want: seq(x.a, x.b, 2), stand: [], toss: [] });
+    // An odd unit: the recorder is asked for every frame of the shot in steps of 1, and an empty file stands in the
+    // scratch folder for each even frame after the first (the recorder draws no frame whose file is there). So the
+    // one browser draws the shot's first frame and then its odd frames in their order. The first frame is thrown away.
+    odd.push({ label: `odd-${x.code}`, kind: 'odd', ...x, step: 1, want: seq(x.a + 1, x.b, 2), stand: seq(x.a + 2, x.b, 2), toss: [x.a] });
+  }
+  return rate === 60 ? [...even, ...odd] : even;
+}
+const unitWhole = (u) => u.want.every((k) => fs.existsSync(frameFile(k)));
+function drawByShots(rate, words) {
+  const units = unitsOf(rate, shotsOfFilm());
+  const scratch = path.join(W, 'run');
+  const inScratch = (k) => path.join(scratch, `f${String(k).padStart(5, '0')}.png`);
+  say(`THE DRAW BY SHOTS: ${units.length} units (${units.filter((u) => u.kind === 'even').length} even${rate === 60 ? `, ${units.filter((u) => u.kind === 'odd').length} odd, ${units.filter((u) => u.kind === 'both').length} in steps of 1` : ''}), each a fresh browser begun at its shot's first frame; a unit's frames enter ${path.join(W, 'frames')} only when it was drawn whole in one run. The scratch folder: ${scratch}`);
+  const aside = [];
+  let told30 = false;
+  const film30 = () => {
+    if (told30) return;
+    told30 = true;
+    if (count(0) === FRAMES / 2) checkpoint();
+    else say(`the film at 30 a second is NOT joined: ${FRAMES / 2 - count(0)} even frames are not saved`);
+  };
+  for (const u of units) {
+    if (u.kind === 'odd') film30(); // every even unit has had its turn
+    if (unitWhole(u)) { say(`${u.label} (${u.a} to ${u.b}): whole already`); continue; }
+    let whole = false;
+    for (let attempt = 1; attempt <= UNIT_TRIES && !whole; attempt += 1) {
+      const gb = freeGb();
+      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}): nothing more is drawn. Report.`);
+      // The scratch folder is the tool's own and is emptied when a unit begins: what lies there is of a unit that did not end whole.
+      fs.rmSync(scratch, { recursive: true, force: true }); fs.mkdirSync(scratch, { recursive: true });
+      for (const k of u.stand) fs.writeFileSync(inScratch(k), '');
+      const t0 = Date.now();
+      const out = pass(u.label, u.a, u.b, u.step, scratch, words);
+      const seconds = (Date.now() - t0) / 1000;
+      const asked = u.want.length + u.toss.length;
+      const got = u.want.filter((k) => { try { return fs.statSync(inScratch(k)).size > 0; } catch { return false; } }).length;
+      whole = out.lost === 0 && out.reopened === 0 && out.errors === 0 && out.drawn === asked && got === u.want.length;
+      if (whole) {
+        // Only now do the unit's frames enter the film's folder; a frame of the same number lying there gives way.
+        for (const k of u.want) fs.renameSync(inScratch(k), frameFile(k));
+        say(`${u.label} (${u.a} to ${u.b}): ${u.want.length} frames in ${seconds.toFixed(0)} s, ${(seconds / u.want.length).toFixed(2)} s a frame (draw ${out.draw.toFixed(2)} s, save ${out.save.toFixed(2)} s)${u.toss.length ? `; frame ${u.toss.join(', ')} drawn first and thrown away` : ''}; try ${attempt}; ended ${clock()}; free disk ${gb} GB | ${out.renderer}`);
+      } else {
+        say(`${u.label} (${u.a} to ${u.b}): NOT WHOLE at try ${attempt} of ${UNIT_TRIES}, after ${seconds.toFixed(0)} s: code ${out.code} | drawn ${out.drawn} of ${asked} | saved ${got} of ${u.want.length} | lost ${out.lost} | reopened ${out.reopened} | errors ${out.errors} ${out.firstError}. None of its frames is kept${attempt < UNIT_TRIES ? '; it is drawn again from its shot\'s first frame' : ''}.`);
+      }
+    }
+    fs.rmSync(scratch, { recursive: true, force: true });
+    if (!whole) { aside.push(u.label); say(`${u.label}: SET ASIDE after ${UNIT_TRIES} draws that were not whole. Its log: ${path.join(W, 'log', u.label + '.log')}. The draw goes on with the next unit.`); }
+  }
+  film30();
+  status();
+  if (aside.length) die(`${aside.length} UNITS WERE SET ASIDE AND ARE NOT DRAWN: ${aside.join(', ')}. No film is joined while a unit is missing. Run the same command once more: it draws only the units that do not stand whole, each from its shot's first frame. If they are set aside again, report their logs' last 40 lines; fix nothing.`);
+  keep('draw', { ok: true, rate, way: 'by shots', units: units.length });
+}
+
 function draw() {
   needSize();
   const rate = needRate();
@@ -781,6 +874,8 @@ function draw() {
   say(`the site drawn from: ${bu?.way || 'not recorded'}${bu?.site ? ` (commit ${bu.site})` : ''}`);
   status();
   awake();
+  if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
+  say('THE OLD DRAW BY SPANS, BY THE WORD --by-spans. A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
   for (const parity of rate === 60 ? [0, 1] : [0]) {
     const pname = parity ? 'odd' : 'even';
     SPANS.forEach((s, i) => {
