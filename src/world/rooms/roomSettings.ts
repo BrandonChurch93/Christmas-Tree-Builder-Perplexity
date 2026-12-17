@@ -1272,6 +1272,15 @@ export const roomSettings = {
          * size is drawn only where its streak is over two pixels of the picture wide, whole at four, so the first
          * view draws none. Low draws none. Off by its word gives the boards as they stood. */
         finer: { on: true as boolean, across: 1600, along: 30, strength: 0.3 },
+        /** edge: the board's eased edge (Decision (862) point 8, the boards at the foot of the tree): a real
+         * board's top falls away to the seam, so over its last millimetres its light and its polish fall and
+         * each board stands apart from the next. wide: how many metres in from the seam it starts (0.012: at
+         * the size the approved room shows it by the gifts, where the dark between two boards is about a fifth
+         * of a board with its soft shoulders). dark: the share of the wood's light it takes at the seam. dull:
+         * the share of its polish. Drawn only where the edge is over two pixels of the picture wide, whole at
+         * four, so the room seen from across draws none; Low draws none. Off by its word gives the boards as
+         * they stood. */
+        edge: { on: true as boolean, wide: 0.012, dark: 0.3, dull: 0.6 },
       },
       /** The gleam of a light on the boards: how strong it is, and how narrow (more is narrower). The two go
        * together: a broader gleam is set weaker, so the middle of the fire's streak does not grow. The box before
