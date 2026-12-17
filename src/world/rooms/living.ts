@@ -1152,6 +1152,47 @@ void main() {
       float past = -inward.x;
       float at = vUv.y / uRugTassel.x;
       float end = sign(vUv.x) * 9.0;
+      // Soft threads (rug.threads; RUG_THREADS, RUG_SPREAD and RUG_UNDER, constants of the text: a strand's half
+      // width as a share of a tassel's pitch (0 when off), how many waves a strand makes in a metre, how far a
+      // wave carries it as a share of the pitch, and the cover under which nothing is drawn; then how far a
+      // tassel's outer strands stand from its middle at the rug's end and how much further at their tips, the
+      // light a strand keeps at its edge, and the strength of the single threads; then the boards' own brown;
+      // and RUG_LIE: how far a tassel leans at its tip, as a share of the pitch, and the least length of a
+      // tassel as a share of the fringe).
+      // A tassel is three strands gathered at the rug's end, each with its own length, wave and light, thinning
+      // and parting toward its tip. A strand's edge is one pixel of the picture soft and a strand is never drawn
+      // thinner than half a pixel (its cover is thinned to match); where it covers a pixel in part, the pixel
+      // takes that share of the strand and the rest of the boards' brown, so a tassel has no hard side and a
+      // fringe too small for its strands is one soft pale band, thinner toward its ragged end.
+      if (RUG_THREADS.x > 0.0) {
+        vec2 dots = max(sqrt(liesX * liesX + liesY * liesY) * 2.0 * uRugSize.xy, vec2(0.000001));
+        float held = 0.0, shares = 0.0, lightOf = 0.0;
+        for (int j = -1; j <= 1; j++) {
+          float id = floor(at) + float(j);
+          float h1 = h21(vec2(id, 3.5 + end)), h2 = h21(vec2(id, 8.5 + end));
+          float len = uRugSize.z * (RUG_LIE.y + (1.0 - RUG_LIE.y) * h1);
+          float mid = (id + 0.5) * uRugTassel.x + uRugTassel.x * RUG_LIE.x * (2.0 * h2 - 1.0) * past / uRugSize.z;
+          for (int k = 0; k < 3; k++) {
+            float hk = h21(vec2(id * 3.0 + float(k), 21.5 + end));
+            float lk = len * (0.85 + 0.15 * hk);
+            float sk = min(past / lk, 1.0);
+            float wave = vnoise(vec2(past * RUG_THREADS.y, id * 5.1 + float(k) * 9.3 + end)) - 0.5;
+            float ck = mid + uRugTassel.x * ((float(k) - 1.0) * (RUG_SPREAD.x + RUG_SPREAD.y * sk) + RUG_THREADS.z * wave * sk);
+            float wk = uRugTassel.x * RUG_THREADS.x * (1.0 - 0.4 * sk * sk);
+            float wide = max(wk, 0.5 * dots.y);
+            float off = abs(vUv.y - ck);
+            float c = clamp((wide - off) / dots.y + 0.5, 0.0, 1.0) * (wk / wide) * clamp((lk - past) / dots.x + 0.5, 0.0, 1.0);
+            float full = 1.0 - clamp(off / wide, 0.0, 1.0);
+            lightOf += c * (0.75 + 0.5 * hk) * (RUG_SPREAD.z + (1.0 - RUG_SPREAD.z) * full * (2.0 - full));
+            shares += c;
+            held += c * (1.0 - held);
+          }
+        }
+        if (held < RUG_THREADS.w) discard;
+        float single = 1.0 + RUG_SPREAD.w * smoothstep(2.0, 4.0, 0.0004 / dots.y) * (vnoise(vec2(vUv.y * 2500.0, past * 60.0 + end)) - 0.5);
+        vec3 pale = mix(uRugCream, vec3(dot(uRugCream, vec3(0.2126, 0.7152, 0.0722))), uRugTassel.z) * 1.7 * weave * single * lightOf / max(shares, 0.0001);
+        albedo = mix(RUG_UNDER, pale, held);
+      } else {
       float cover = 0.0, tone = 1.0;
       for (int j = -1; j <= 1; j++) {
         float id = floor(at) + float(j);
@@ -1165,6 +1206,7 @@ void main() {
       float band = step(past, uRugSize.z * (0.45 + 0.45 * vnoise(vec2(at * 0.3, 5.5 + end))));
       if (mix(band, cover, seen) < 0.5) discard;
       albedo = mix(uRugCream, vec3(dot(uRugCream, vec3(0.2126, 0.7152, 0.0722))), uRugTassel.z) * 1.7 * tone * weave;
+      }
     } else if (uRugOn > 0.5) {
       // The rug from its file (pipeline/rooms/rug_chart.py): the knots' colours with the pile's soft edges in them.
       albedo = textureGrad(uRugColour, lies, liesX, liesY).rgb;
@@ -3929,6 +3971,14 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
   // changes: the two widths, the polish it takes and the mean given back.
   const bl = set.surfaces.boardsMap.lines;
   const linesWord = (drawn: boolean): string => `vec4(${bl.count.toFixed(4)}, ${(drawn && bl.on ? bl.dark : 0).toFixed(4)}, ${bl.lasts.toFixed(4)}, ${bl.sway.toFixed(4)})`;
+  // The fringe's soft threads (rug.threads), as the text reads them: a strand's half width (0 when off), its waves
+  // and how far they carry it, the cover under which nothing is drawn; a tassel's spread, the light at a strand's
+  // edge and the single threads' strength; the boards' own brown under them; and a tassel's lean and least length.
+  const rt = set.rug.threads;
+  const rugThreads = `vec4(${(rt.on ? rt.wide : 0).toFixed(4)}, ${rt.waves.toFixed(4)}, ${rt.wave.toFixed(4)}, ${rt.cut.toFixed(4)})`;
+  const rugSpread = `vec4(${rt.spread[0].toFixed(4)}, ${rt.spread[1].toFixed(4)}, ${rt.edge.toFixed(4)}, ${rt.single.toFixed(4)})`;
+  const rugLie = `vec2(${rt.lean.toFixed(4)}, ${rt.even.toFixed(4)})`;
+  const rugUnder = `vec3(${set.surfaces.floor[0].toFixed(4)}, ${set.surfaces.floor[1].toFixed(4)}, ${set.surfaces.floor[2].toFixed(4)})`;
   const linesLook = `vec4(${bl.thin[0].toFixed(4)}, ${bl.thin[1].toFixed(4)}, ${bl.dull.toFixed(4)}, ${bl.mean.toFixed(4)})`;
   // The steps finer than the first view holds (Decision (624)): the wool's fuzz and a stitch's furrow, constants of
   // the text, 0 when off. Each is drawn by its own width on the screen, at every level.
@@ -3963,6 +4013,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // So are the boards' mirror's (FLOOR_MIRROR, FLOOR_LIE, FLOOR_POOL, FLOOR_EDGE, FLOOR_BODIES, FLOOR_LIGHTS) and
         // the boards' finer streaks (BOARDS_FINER), their eased edge (BOARDS_EDGE) and the grain that stays a line
         // (BOARDS_LINES, BOARDS_LINES_LOOK, BOARDS_LINES_FEW).
+        // And the fringe's soft threads (RUG_THREADS, RUG_SPREAD, RUG_UNDER, RUG_LIE).
         // And the wool's fuzz and furrow (KNIT_FINER).
         // And the mantel's own share of the tree's light (TREE_ON_MANTEL).
         // And the hewn beam's checks, knots and facets (BEAM_CHECKS, BEAM_KNOT_A, BEAM_KNOT_B, BEAM_KNOT_LOOK, BEAM_FACETS, BEAM_LINES).
@@ -3977,7 +4028,7 @@ export function buildLivingRoom(ruled: RoomPlan): LivingRoom {
         // And the wall under the window's sill: where it lies (UNDER_SILL) and its shade (UNDER_SHADE).
         // And the window wall in the boards' mirror (FLOOR_WALL, FLOOR_WALL_PAINT).
         // And the plaster seen from near (PLASTER_NOOK, PLASTER_UNEVEN, PLASTER_TOOTH, NOOK_BACK, NOOK_CASE).
-        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
+        defines: { ...(ownProgram(kind, programs) ? { ROOM_KIND: KIND[kind] } : {}), SHELF_SHADE: shelfShade, CASE_FRONT: caseFront, CASE_BOARDS: caseBoards, FLOOR_MIRROR: floorMirror, FLOOR_WALL: floorWall, FLOOR_WALL_PAINT: floorWallPaint, PLASTER_NOOK: plasterNook, PLASTER_UNEVEN: plasterUneven, PLASTER_TOOTH: plasterTooth, NOOK_BACK: nookBack, NOOK_CASE: nookCase, TREE_POOL: treePool, TREE_POOL_UP: treePoolUp, FLOOR_LIE: floorLie, FLOOR_POOL: floorPool, FLOOR_EDGE: floorEdge, FLOOR_BODIES: floorBodies, FLOOR_LIGHTS: floorLights, BOARDS_FINER: finerWord(true), BOARDS_EDGE: edgeWord(true), BOARDS_LINES: linesWord(true), BOARDS_LINES_LOOK: linesLook, BOARDS_LINES_FEW: `vec2(${bl.few.toFixed(4)}, ${bl.stray.toFixed(4)})`, RUG_THREADS: rugThreads, RUG_SPREAD: rugSpread, RUG_UNDER: rugUnder, RUG_LIE: rugLie, ...finerWords, WAX_TAKES: `vec2(${set.candles.waxTakes.toFixed(4)}, ${set.candles.waxOfLamps.toFixed(4)})`, WAX_ROUND: `vec3(${set.candles.waxRound[0].toFixed(4)}, ${set.candles.waxRound[1].toFixed(4)}, ${set.candles.wake.toFixed(4)})`, WAX_RIMS: `vec4(${set.candles.sticks.map((k) => Math.sqrt(k[0] * k[0] + set.candles.wick * set.candles.wick).toFixed(5)).join(', ')})`, CANDLE_STONE: `vec4(${set.candles.onStone.turned.toFixed(4)}, ${set.candles.onStone.bed.toFixed(4)}, ${set.candles.onStone.share.toFixed(4)}, ${set.candles.onStone.reach.toFixed(4)})`, TREE_ON_MANTEL: set.layers.tree.onMantel.toFixed(4), STONE_FIRE_ROUND: set.baked.fireRound.toFixed(4), STONE_FILL_UNDER: set.baked.fillUnderBeam.toFixed(4), STONE_TREE_UNDER: `vec2(${set.baked.treeUnderBeam.keeps.toFixed(4)}, ${set.baked.treeUnderBeam.edge.toFixed(4)})`, STONE_TREE_ROUND: `vec3(${set.baked.treeRoundOnStone.breast.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekLeft.toFixed(4)}, ${set.baked.treeRoundOnStone.cheekRight.toFixed(4)})`, BEAM_EVEN: `vec2(${set.mantel.even.toFixed(4)}, ${(mantelBox ? mantelBox.at[0] : 0).toFixed(4)})`, ...beamWords, ...hearthWords, LOG_BARK: set.grate.barkLit.toFixed(4), COAL_DRIFT: `vec4(${set.grate.bed.drift.share.toFixed(4)}, ${set.grate.bed.drift.spread.toFixed(4)}, ${set.grate.bed.drift.grain.toFixed(4)}, ${set.grate.bed.drift.rise.toFixed(4)})`, CEILING_LAMPS: `vec2(${set.baked.ceilingLamps.knee.toFixed(4)}, ${set.baked.ceilingLamps.over.toFixed(4)})`, UNDER_SILL: underSill, UNDER_SHADE: underShade, DRAPE_SECOND: drapeSecond, DRAPE_SECOND_LIGHT: drapeSecondLight },
         uniforms: { ...shared, uKind: { value: KIND[kind] }, uBase: { value: v3(colourOf[kind]) } },
         vertexColors: kind === 'book' || kind === 'fieldstone' || kind === 'joinery' || kind === 'cordwood' || kind === 'linen',
       });

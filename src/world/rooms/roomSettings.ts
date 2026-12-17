@@ -2554,6 +2554,19 @@ export const roomSettings = {
     rug: {
       file: { high: 2048, medium: 1024, low: 512, untold: 1024 as 0 | 1024 },
       turn: 5, fringe: 0.07, fringeLies: 0.004, tassel: [0.016, 0.25] as [number, number], white: 0.5, knot: 0.008,
+      /** threads: the fringe as soft threads (Decision (901) point 3, a trial behind this word, off), in the strip
+       * that is there: each tassel three strands gathered at the rug's end, each with its own length, wave and
+       * light, thinning and parting toward its tip, where the fringe stood as straight white bars. wide: a
+       * strand's half width as a share of a tassel's pitch. waves: how many waves a strand makes in a metre.
+       * wave: how far a wave carries a strand's tip, as a share of the pitch. cut: the cover under which nothing
+       * is drawn. spread: how far a tassel's outer strands stand from its middle at the rug's end and how much
+       * further at their tips, shares of the pitch. edge: the light a strand keeps at its edge against its
+       * middle. single: how far the single threads move a strand's light, seen only from very near. lean: how
+       * far a tassel leans to either side at its tip, as a share of the pitch (it must stay inside the three
+       * tassels the rule reads). even: the least length of a tassel as a share of the fringe. A strand's
+       * edge is one pixel of the picture soft; where it covers a pixel in part the pixel takes the rest from
+       * the boards' own brown (surfaces.floor). Off by its word gives the fringe as it stood. */
+      threads: { on: false as boolean, wide: 0.2, waves: 45, wave: 0.35, cut: 0.06, spread: [0.14, 0.2] as [number, number], edge: 0.55, single: 0.3, lean: 0.5, even: 0.8 },
       bands: [0.012, 0.038, 0.17, 0.07] as [number, number, number, number], span: 0.28, cell: 9, wear: 0.3, blotch: 0.55,
       breaks: 0.1, accents: 0.3, corner: [0.6, 0.45] as [number, number], kin: [0.39, 0.26, 0.15] as Rgb,
       rose: [0.2, 0.142, 0.146] as Rgb, cream: [0.42, 0.36, 0.29] as Rgb, gold: [0.21, 0.137, 0.07] as Rgb, plum: [0.075, 0.042, 0.055] as Rgb,
