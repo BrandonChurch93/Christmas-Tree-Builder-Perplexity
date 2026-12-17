@@ -65,7 +65,8 @@ describe('the star\'s holes seen through: the program', () => {
 
   it('draws the trial close alone: its share falls with the holes\' own telling, so far off the mean is as it was', () => {
     expect(text).toContain('float told = 1.0 - smoothstep(uPunchOn.z, uPunchOn.w, grain);');
-    expect(text).toContain('vec3 shaded = onMetal * (1.0 - uDeep.w * pressed);');
+    expect(text).toContain('vec3 shaded = onMetal * (1.0 - uDeep.w * pressed * (1.0 - face));');
+    expect(text).toContain('uGlow.rgb * (mix(uDeepOn.w, 1.0, face) * min(uGlow.a, 1.0))');
     expect(text).toMatch(/float pressed = [^\n]* \* within \* told \* clear;/);
   });
 });

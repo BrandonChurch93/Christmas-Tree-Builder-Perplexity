@@ -291,10 +291,10 @@ void main() {
     float inside = max(face, uDeep.z * smoothstep(uDeepOn.x, uDeepOn.y, straight));
     vec3 seen = (brass * light) * (1.0 - uPunchOn.x * one) + uGlow.rgb * (uPunchOn.y * faces * inside * behind);
     // Where the line meets the metal before the back: the hole's wall, a crescent of brass under the room's
-    // light and the glow's.
-    vec3 walled = brass * (light * uDeepOn.z + uGlow.rgb * (uDeepOn.w * min(uGlow.a, 1.0)));
-    // The pressed rim shades the metal round the hole.
-    vec3 shaded = onMetal * (1.0 - uDeep.w * pressed);
+    // light and the glow's; on a face that carries the glow (face) the wall glows whole.
+    vec3 walled = brass * (light * uDeepOn.z + uGlow.rgb * (mix(uDeepOn.w, 1.0, face) * min(uGlow.a, 1.0)));
+    // The pressed rim shades the metal round the hole; not on a face that carries the glow, where the rim is lit.
+    vec3 shaded = onMetal * (1.0 - uDeep.w * pressed * (1.0 - face));
     vec3 drawn = mix(mix(shaded, inHole, ringed), mix(walled, seen, through_), hole);
     colour.rgb = mix(colour.rgb, drawn, deep);
   }
