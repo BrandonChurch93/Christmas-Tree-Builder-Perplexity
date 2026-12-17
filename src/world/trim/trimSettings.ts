@@ -890,6 +890,34 @@ export const trimSettings = {
        * threads told, 5.0 where they cease to be told, 3.1 at the first view at 4K (0.9 without). Not yet sat.
        */
       yarn: { cell: 2, strength: 2.5, fall: 0.25, along: [0.25, 0.5] as readonly [number, number] },
+      /**
+       * One low ruck over the drawn out part (decision (1066), point 4 (2)), so that it does not lie as a pressed
+       * sheet: a single ridge in the bow's flank before the first gift's corner, where the slack of a cloth drawn
+       * toward the gifts gathers. `high` its height at its middle and `wide` half its width, `half` half its
+       * length, metres; `aside` how far before the first corner its middle lies, as a share of the bow's `turn`
+       * past its `flat`; `at` where between the cloth's rim as it lay and the drawn rim; `lean` how far it is
+       * turned from lying across the spoke, radians, its end toward the gifts the farther out; `least`: no ruck
+       * where the cloth is drawn out less than this at its place. BY RULE, the numbers NOT SAT in a picture.
+       */
+      ruck: { high: 0.016, wide: 0.045, half: 0.17, aside: 0.25, at: 0.5, lean: 0.45, least: 0.1 },
+      /**
+       * Soft folds over the drawn out part (the same point): low broad swells that run out toward the drawn rim,
+       * as a cloth pulled from one side lies. One runs through each gap between two gifts that stand side by
+       * side (midway between the bearings of their middles), and one lies in the bow's other flank, `aside` of
+       * the bow's `turn` past the last corner's `flat`, as the ruck lies before the first. `high` and `wide`
+       * (half the width) as the ruck's; `at` where a fold's middle lies between the rim as it lay and the drawn
+       * rim; `run`: half its length as a share of how far the cloth is drawn out there; `lean`: each is turned so
+       * far from its spoke, radians, one this way and the next the other; `least` as the ruck's. BY RULE, NOT SAT.
+       */
+      soft: { high: 0.007, wide: 0.085, aside: 0.25, at: 0.55, run: 0.45, lean: 0.3, least: 0.1 },
+      /**
+       * Where the ruck and the soft folds give way: they are gone `hem` from the rim (the hem lies on the floor)
+       * and whole `hemEase` farther in; they are gone within `off` of a thing that lies on the room's floor (a
+       * rug: the plan's box, which the living room's rug is turned 5 degrees in with 0.07 m of fringe past its
+       * ends, both inside the `off`) and whole `offEase` farther off. Under a gift they are pressed as the folds
+       * are. With no room told there is neither ruck nor fold: what lies on the floor is then not known.
+       */
+      relief: { hem: 0.02, hemEase: 0.05, off: 0.18, offEase: 0.12 },
     },
     /** The cut where the skirt closes: one edge lies over the other by `lap`, lifted by `lift`, settling over `ease`. */
     seam: { lap: 0.016, lift: 0.0022, ease: 0.035 },

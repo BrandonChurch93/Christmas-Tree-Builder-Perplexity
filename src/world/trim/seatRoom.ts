@@ -48,10 +48,37 @@ export function readsMissing(plan: unknown): string[] {
   return missing;
 }
 
-/** A room's free floor: for each of `reach.length` even bearings from 0 (the world's +z), how far the cloth may go. */
+/** A thing that lies flat on a room's floor, as the plan has it: its middle and half its width and depth, in the plan's measure. */
+export interface Lying {
+  readonly name: string;
+  readonly x: number;
+  readonly z: number;
+  readonly halfWidth: number;
+  readonly halfDepth: number;
+}
+
+/**
+ * A room's free floor: for each of `reach.length` even bearings from 0 (the world's +z), how far the cloth may go;
+ * and what lies flat on the floor there (`lying`), which is no bound but which the cloth must lie low under.
+ */
 export interface FreeFloor {
   readonly room: string;
   readonly reach: Float64Array;
+  readonly lying: readonly Lying[];
+}
+
+/** What lies flat on a plan's floor: not the snow, nothing that begins over the cloth's highest wave, and not what the trunk itself stands on. */
+function lyingOf(plan: RoomPlan): Lying[] {
+  const [tx, , tz] = inPlan(plan, [0, 0, 0]);
+  return plan.boxes
+    .filter(
+      (b) =>
+        b.name !== 'snowfall' &&
+        b.flat === true &&
+        b.at[1] - b.size[1] / 2 <= 0.05 &&
+        !(Math.abs(tx - b.at[0]) < b.size[0] / 2 && Math.abs(tz - b.at[2]) < b.size[2] / 2),
+    )
+    .map((b) => ({ name: b.name, x: b.at[0], z: b.at[2], halfWidth: b.size[0] / 2, halfDepth: b.size[2] / 2 }));
 }
 
 function freeOf(plan: RoomPlan): Float64Array {
@@ -108,7 +135,7 @@ export function freeFloor(room: string): FreeFloor | null {
   if (!plan || readsMissing(plan).length > 0) return null;
   let free = made.get(room);
   if (!free) {
-    free = { room, reach: freeOf(plan) };
+    free = { room, reach: freeOf(plan), lying: lyingOf(plan) };
     made.set(room, free);
   }
   return free;
@@ -122,6 +149,23 @@ export function freeAt(free: FreeFloor, angle: number): number {
   const i = Math.floor(u) % n;
   const f = u - Math.floor(u);
   return free.reach[i]! * (1 - f) + free.reach[(i + 1) % n]! * f;
+}
+
+/**
+ * How far a place about the trunk (the world's x and z) lies from the nearest thing that lies flat on the room's
+ * floor, by the plan's own box: 0 or less inside it; Infinity where nothing lies.
+ */
+export function lyingGap(free: FreeFloor, x: number, z: number): number {
+  const plan = ROOM_PLANS[free.room];
+  if (!plan || free.lying.length === 0) return Infinity;
+  const [px, , pz] = inPlan(plan, [x, 0, z]);
+  let gap = Infinity;
+  for (const b of free.lying) {
+    const across = Math.abs(px - b.x) - b.halfWidth;
+    const deep = Math.abs(pz - b.z) - b.halfDepth;
+    gap = Math.min(gap, across <= 0 && deep <= 0 ? Math.max(across, deep) : exact.hypot(Math.max(across, 0), Math.max(deep, 0)));
+  }
+  return gap;
 }
 
 /** The name of the room a piece stands in: the room's group as the scene holds it (userData.room); '' with none. */

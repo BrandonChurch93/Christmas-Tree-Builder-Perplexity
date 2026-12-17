@@ -6,7 +6,7 @@
 // Angles are measured as the stand-in measures them: 0 is the +z side (the first view's), x is sin, z is cos.
 import * as exact from '../../core/exact';
 import { stream } from '../../core/random';
-import { freeAt, type FreeFloor } from './seatRoom';
+import { freeAt, lyingGap, type FreeFloor } from './seatRoom';
 import type { BaseProfile, Gift } from './standin';
 import { foldsTall, seatCloth, trimSettings } from './trimSettings';
 
@@ -111,7 +111,7 @@ function drawnWith(draws: readonly Draw[], angle: number): number {
  * The bow at an angle as the room leaves it room: where a thing stands on the room's floor (rule.free) the bow is
  * the lesser of what the gifts ask and what is free past the rim `rimR`, taken softly and never over either.
  */
-function drawnAt(rule: SkirtRule, angle: number, rimR: number): number {
+function drawnAt(rule: Pick<SkirtRule, 'draws' | 'free'>, angle: number, rimR: number): number {
   const drawn = drawnWith(rule.draws, angle);
   if (drawn <= 0 || rule.free === null) return drawn;
   const room = freeAt(rule.free, angle) - rimR;
@@ -198,6 +198,11 @@ export interface SkirtRule {
   draws: readonly Draw[];
   /** The room's free floor the drawn cloth keeps to (./seatRoom.ts); null where no room is told or nothing is drawn. */
   free: FreeFloor | null;
+  /**
+   * The one low ruck and the soft folds of the drawn out part (trimSettings.skirt.seat.ruck and .soft), as runs
+   * on the floor where the cloth now lies. None with the word off, with nothing drawn out or with no room told.
+   */
+  relief: readonly Ridge[];
   /**
    * The taller folds (decisions (733), point 4 (b), and (765), point 2): the numbers of trimSettings.skirt.tall
    * the cloth's height is made with on every page. Null, by a hand alone (setFoldsTall in ./trimSettings.ts): the
@@ -289,7 +294,99 @@ export function skirtRule(profile: BaseProfile, gifts: readonly Gift[] = [], see
     });
   }
   const draws = seatCloth() ? drawsOf(gifts) : [];
-  return { profile, folds, wrinkles, rim, lobes, lift, ridges, seamAt, flats: flatsOf(gifts), draws, free: draws.length > 0 ? room : null, tall };
+  const free = draws.length > 0 ? room : null;
+  return { profile, folds, wrinkles, rim, lobes, lift, ridges, seamAt, flats: flatsOf(gifts), draws, free, relief: reliefOf(draws, gifts, free, rim, lobes), tall };
+}
+
+/**
+ * The one low ruck and the soft folds of a drawn out cloth (decision (1066), point 4 (2)), by rule from the gifts'
+ * places alone: no number is drawn for them, so the cloth behind stays as it was. The ruck lies in the bow's
+ * flank before the first corner; the folds run out toward the rim through the gaps between the gifts and in the
+ * other flank.
+ */
+function reliefOf(draws: readonly Draw[], gifts: readonly Gift[], free: FreeFloor | null, rim: readonly Wave[], lobes: readonly Wave[]): Ridge[] {
+  if (draws.length === 0 || free === null) return [];
+  const B = trimSettings.skirt.seat;
+  // The corners' bearings about their own middle, so that a bow across the back of the turn is read whole.
+  let sumX = 0;
+  let sumZ = 0;
+  for (const d of draws) {
+    sumX += exact.sin(d.at);
+    sumZ += exact.cos(d.at);
+  }
+  const mid = exact.atan2(sumX, sumZ);
+  let first = 0;
+  let last = 0;
+  for (const d of draws) {
+    let turn = d.at - mid;
+    turn -= TAU * Math.round(turn / TAU);
+    first = Math.min(first, turn);
+    last = Math.max(last, turn);
+  }
+  const rule = { draws, free };
+  const list: Ridge[] = [];
+  // A run on the floor through the place `share` of the way from the rim as it lay to the drawn rim at an angle,
+  // turned `lean` from lying across the spoke toward lying along it; `half` and `perDrawn` give half its length,
+  // in metres or as a share of how far the cloth is drawn out there. None where it is drawn out less than `least`.
+  const run = (angle: number, share: number, lean: number, half: number, perDrawn: boolean, wide: number, depth: number, least: number): void => {
+    const lay = rimWith(rim, lobes, angle);
+    const drawn = drawnAt(rule, angle, lay);
+    if (drawn < least) return;
+    const sin = exact.sin(angle);
+    const cos = exact.cos(angle);
+    const r = lay + share * drawn;
+    const across = exact.cos(lean);
+    const along = exact.sin(lean);
+    // Across the spoke is (cos, -sin) on the floor, toward the greater bearing; along it is (sin, cos), outward.
+    list.push({ x: sin * r, z: cos * r, alongX: cos * across + sin * along, alongZ: cos * along - sin * across, half: perDrawn ? half * drawn : half, wide, depth });
+  };
+  const K = B.ruck;
+  run(mid + first - B.flat - K.aside * B.turn, K.at, K.lean, K.half, false, K.wide, K.high, K.least);
+  // The folds: one through each gap between two gifts that stand side by side, by the bearings of their middles,
+  // and one in the bow's other flank, past the last corner as the ruck lies before the first. Each lies along its
+  // spoke, leaned one way and the next the other; half its length is a share of the drawing there.
+  const F = B.soft;
+  const stand: number[] = [];
+  for (const g of gifts) {
+    let turn = exact.atan2(g.x, g.z) - mid;
+    turn -= TAU * Math.round(turn / TAU);
+    stand.push(turn);
+  }
+  stand.sort((a, b) => a - b);
+  const at: number[] = [];
+  for (let k = 1; k < stand.length; k += 1) at.push((stand[k - 1]! + stand[k]!) / 2);
+  at.push(last + B.flat + F.aside * B.turn);
+  at.forEach((turn, k) => {
+    run(mid + turn, F.at, Math.PI / 2 - (k % 2 === 0 ? F.lean : -F.lean), F.run, true, F.wide, F.high, F.least);
+  });
+  return list;
+}
+
+/**
+ * How high the ruck and the soft folds stand at a place of the drawn out cloth: `r` and `rimR` as the cloth lay,
+ * `x` and `z` where it lies now, `free` how free of a gift the place is (0 under a box). Nothing at the hem,
+ * nothing near a thing that lies on the room's floor (trimSettings.skirt.seat.relief).
+ */
+function reliefAt(rule: SkirtRule, r: number, rimR: number, x: number, z: number, free: number): number {
+  if (rule.relief.length === 0 || rule.free === null || free <= 0) return 0;
+  let sum = 0;
+  for (const g of rule.relief) {
+    const dx = x - g.x;
+    const dz = z - g.z;
+    const along = (dx * g.alongX + dz * g.alongZ) / g.half;
+    if (along <= -1 || along >= 1) continue;
+    const across = (dz * g.alongX - dx * g.alongZ) / g.wide;
+    if (across <= -1 || across >= 1) continue;
+    const a = 1 - along * along;
+    const b = 1 - across * across;
+    sum += g.depth * a * a * b * b;
+  }
+  if (sum <= 0) return 0;
+  const E = trimSettings.skirt.seat.relief;
+  const hem = smooth((rimR - r - E.hem) / E.hemEase);
+  if (hem <= 0) return 0;
+  const clear = smooth((lyingGap(rule.free, x, z) - E.off) / E.offEase);
+  return free * hem * clear * sum;
 }
 
 /** The rim's distance from the trunk by its two sets of waves. */
@@ -420,12 +517,14 @@ function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift
     free = Math.min(free, smooth((outsideFlat(f, nowX, nowZ) - S.flat.margin) / S.flat.ease));
   }
   // The hem too is pressed flat under a box.
-  if (low <= 0) return S.thick + tent + free * (pleats + most * lift * lift + hem);
+  // The ruck and the soft folds of a drawn out cloth stand on top of all this: 0 with the word off.
+  const relief = reliefAt(rule, r, rimR, nowX, nowZ, free);
+  if (low <= 0) return S.thick + tent + free * (pleats + most * lift * lift + hem) + relief;
   // Far out the drawn cloth lies low: what stands over its own thickness is pressed under the cap, so that it lies
   // under a rug's upper face and never through it.
   const over = tent + free * (pleats + most * lift * lift + hem);
   const cap = S.seat.low.cap;
-  return S.thick + over * (1 - low) + (low * over) / (1 + over / cap);
+  return S.thick + over * (1 - low) + (low * over) / (1 + over / cap) + relief;
 }
 
 /** One shape of the cloth, ready to be drawn. */
