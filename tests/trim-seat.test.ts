@@ -1,6 +1,7 @@
 // The cloth drawn out under the gifts (decision (812), point 5 (b); the word seat=cloth, off with no word): the
 // word, the cloth as it was without it, every gift whole on the cloth with it, as many triangles, the cloth's own
 // sheet not stretched, and the drawn out cloth clear of what stands or lies in the rooms.
+import * as THREE from 'three';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
@@ -10,6 +11,7 @@ import { ROOM_PLANS, inPlan } from '../src/world/rooms/plan';
 import { roomSettings } from '../src/world/rooms/roomSettings';
 import { growTree, type GrownTree } from '../src/world/tree/grow';
 import { giftsOf, type PackedGift } from '../src/world/trim/packing';
+import { freeAt, freeFloor, roomAbout } from '../src/world/trim/seatRoom';
 import { clothAt, drawsOf, rimAt, skirtRule, skirtShape } from '../src/world/trim/skirt';
 import { baseEdge, baseProfile, type Gift } from '../src/world/trim/standin';
 import { SEAT_CLOTH_ON, seatBoardsFromAddress, seatCloth, seatClothFromAddress, setSeatCloth, setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
@@ -82,21 +84,28 @@ describe('the cloth drawn out under the gifts', () => {
     }
   });
 
-  it('stands every gift whole on the cloth, the rim past its farthest corner, the cloth flat under it', () => {
+  it('stands every gift whole on the cloth, the rim before its farthest corner, the cloth flat under it', () => {
     setSeatCloth(true);
     for (const tree of firs) {
       for (let count = 1; count <= cat.gifts.max; count += 1) {
         const gifts = standingOf(tree, count);
         const rule = skirtRule(profileOf(tree), gifts);
-        expect(rule.draws.length).toBe(gifts.length);
+        expect(rule.draws.length).toBe(gifts.length * 4);
+        let far = 0;
+        let farAt = 0;
         for (const g of gifts) {
           for (const [x, z] of placesOf(g)) {
             const r = exact.hypot(x, z);
             const angle = exact.atan2(x, z);
-            expect(rimAt(rule, angle) - r).toBeGreaterThanOrEqual(S.seat.past - 1e-9);
+            // Before every corner the rim lies `before`, less at most the rim's own wave there.
+            expect(rimAt(rule, angle) - r).toBeGreaterThanOrEqual(S.seat.before - S.rim.in - 1e-9);
+            if (r > far) [far, farAt] = [r, angle];
             expect(rimAt(rule, angle) - r).toBeLessThan(1);
             expect(clothAt(rule, r, angle)).toBeCloseTo(S.thick, 9);
           }
+          // Before a gift's farthest corner the bow stands no farther than `before` and half as much again.
+          expect(rimAt(rule, farAt) - far).toBeLessThan(1.5 * S.seat.before);
+          far = 0;
         }
       }
     }
@@ -158,48 +167,29 @@ describe('the cloth drawn out under the gifts', () => {
     }
   });
 
-  it('keeps the drawn out cloth 0.01 m off everything that stands on a room\'s floor, and on what lies there no deeper than it lies past a box', () => {
+  it('keeps the drawn out cloth 0.01 m off everything that stands on a room\'s floor, and under the upper face of everything that lies there', () => {
     setSeatCloth(true);
     let most = 0;
     let deepest = 0;
-    // What standing thing the cloth comes within 0.01 m of, and how deep it lies on a lying thing.
+    // What standing thing the cloth comes within 0.01 m of, how deep it lies on a lying thing, and how high there.
     const near = new Map<string, string>();
-    let bare = 0;
+    let highest = 0;
+    const through = new Map<string, string>();
     for (const tree of firs) {
       for (let count = 1; count <= cat.gifts.max; count += 1) {
         const gifts = standingOf(tree, count);
-        const rule = skirtRule(profileOf(tree), gifts);
-        // Whether a corner of a gift stands on a lying thing of a plan.
-        const on = new Map<string, boolean>();
-        const boxOn = (plan: (typeof ROOM_PLANS)[keyof typeof ROOM_PLANS], b: (typeof plan.boxes)[number]): boolean => {
-          const key = `${plan.id}, ${b.name}`;
-          const had = on.get(key);
-          if (had !== undefined) return had;
-          const rug = plan.id === 'living' && b.name === 'rug' ? roomSettings.living.rug : null;
-          const turn = rug ? (-rug.turn * Math.PI) / 180 : 0;
-          const is = gifts.some((g) =>
-            placesOf(g).some(([x, z]) => {
-              const [px, , pz] = inPlan(plan, [x, 0, z]);
-              const dx = px - b.at[0];
-              const dz = pz - b.at[2];
-              const across = Math.abs(dx * Math.cos(turn) + dz * Math.sin(turn)) - b.size[0] / 2 - (rug ? rug.fringe : 0);
-              const deep = Math.abs(dz * Math.cos(turn) - dx * Math.sin(turn)) - b.size[2] / 2;
-              return Math.max(across, deep) < 0;
-            }),
-          );
-          on.set(key, is);
-          return is;
-        };
-        for (let k = 0; k < 720; k += 1) {
-          const angle = (k / 720) * TAU - Math.PI;
-          const rim = rimAt(rule, angle);
-          most = Math.max(most, rim);
-          if (rim <= S.reach) continue;
-          // Only what is drawn out past the reach is read: inside it the cloth lies where it lay.
-          for (let r = S.reach; r <= rim + 1e-9; r += 0.005) {
-            const x = exact.sin(angle) * r;
-            const z = exact.cos(angle) * r;
-            for (const plan of Object.values(ROOM_PLANS)) {
+        for (const plan of Object.values(ROOM_PLANS)) {
+          // The cloth as the room's own skirt makes it: told the room's free floor (src/world/trim/seatRoom.ts).
+          const rule = skirtRule(profileOf(tree), gifts, undefined, freeFloor(plan.id));
+          for (let k = 0; k < 1000; k += 1) {
+            const angle = (k / 1000) * TAU - Math.PI;
+            const rim = rimAt(rule, angle);
+            most = Math.max(most, rim);
+            if (rim <= S.reach) continue;
+            // Only what is drawn out past the reach is read: inside it the cloth lies where it lay.
+            for (let r = S.reach; r <= rim + 1e-9; r += 0.005) {
+              const x = exact.sin(angle) * r;
+              const z = exact.cos(angle) * r;
               const [px, , pz] = inPlan(plan, [x, 0, z]);
               const [tx, , tz] = inPlan(plan, [0, 0, 0]);
               for (const b of plan.boxes) {
@@ -222,11 +212,13 @@ describe('the cloth drawn out under the gifts', () => {
                   if (gap < 0.01 && !near.has(what)) near.set(what, where);
                   continue;
                 }
-                // A thing that lies flat (a rug): where a box stands at its edge or on it, the cloth under the box does too.
+                // A thing that lies flat (a rug): the cloth may lie under it.
                 if (gap >= 0) continue;
                 deepest = Math.max(deepest, -gap);
-                // Where no box itself stands on the lying thing, how deep on it the cloth lies.
-                if (!boxOn(plan, b)) bare = Math.max(bare, -gap);
+                // The cloth lies under the thing's upper face by 0.003 m or more: the thing is drawn over it.
+                const tall = clothAt(rule, r, angle);
+                highest = Math.max(highest, tall);
+                if (tall > b.at[1] + b.size[1] / 2 - 0.003 && !through.has(what)) through.set(what, `${where}, ${tall.toFixed(4)} m high`);
               }
             }
           }
@@ -234,30 +226,60 @@ describe('the cloth drawn out under the gifts', () => {
       }
     }
     expect([...near].map(([a, b]) => `${a}: ${b}`)).toEqual([]);
-    // On a lying thing with no box on it the cloth lies no deeper than it lies past a box.
-    expect(bare).toBeGreaterThan(0);
-    expect(bare).toBeLessThanOrEqual(S.seat.past);
-    // On a lying thing the cloth goes no deeper than a box does and `past` more (the little front box of seven or
-    // eight stands 0.067 m on the living room's rug).
-    expect(deepest).toBeLessThan(0.08 + S.seat.past);
-    // The farthest the rim is drawn: past the reach, and under 1.35 m.
+    expect([...through].map(([a, b]) => `${a}: ${b}`)).toEqual([]);
+    // It does lie on a lying thing (the living room's rug), and nowhere there higher than 0.009 m.
+    expect(deepest).toBeGreaterThan(0);
+    expect(highest).toBeLessThan(0.009);
+    // The farthest the rim is drawn: past the reach, and under 1.6 m.
     expect(most).toBeGreaterThan(S.reach);
-    expect(most).toBeLessThan(1.35);
+    expect(most).toBeLessThan(1.6);
   });
 
-  it('reads a gift\'s bearing, the turn it takes up and how far out the cloth lies at its two ends', () => {
-    const [d] = drawsOf([{ x: 0, z: 1, width: 0.4, depth: 0.2, height: 0.1, turn: 0 } as Gift]);
-    expect(d!.at).toBeCloseTo(0, 12);
-    expect(d!.hi).toBeCloseTo(Math.atan2(0.2, 0.9), 12);
-    expect(d!.lo).toBeCloseTo(-Math.atan2(0.2, 0.9), 12);
-    expect(d!.farLo).toBeCloseTo(d!.farHi, 12);
-    expect(d!.farHi).toBeGreaterThan(Math.hypot(0.2, 0.9));
-    expect(d!.farHi).toBeLessThan(Math.hypot(0.2, 1.1) + S.seat.past);
-    // Straight before the trunk the rim lies past the gift's far side by `past`.
-    const rule = skirtRule(profileOf(firs[0]!), [{ x: 0, z: 1, width: 0.4, depth: 0.2, height: 0.1, turn: 0 } as Gift]);
-    expect(rule.draws.length).toBe(0);
+  it('reads each corner of a gift: its bearing and how far past the reach the rim is asked there', () => {
+    const gift = { x: 0, z: 1, width: 0.4, depth: 0.2, height: 0.1, turn: 0 } as Gift;
+    const draws = drawsOf([gift]);
+    expect(draws.length).toBe(4);
+    expect(Math.max(...draws.map((d) => d.rise))).toBeCloseTo(Math.hypot(0.2, 1.1) + S.seat.before - S.reach, 12);
+    expect(Math.max(...draws.map((d) => d.at))).toBeCloseTo(Math.atan2(0.2, 0.9), 12);
+    // With no word nothing is drawn; with it the rim stands before the far corners.
+    expect(skirtRule(profileOf(firs[0]!), [gift]).draws.length).toBe(0);
     setSeatCloth(true);
-    const drawn = skirtRule(profileOf(firs[0]!), [{ x: 0, z: 1, width: 0.4, depth: 0.2, height: 0.1, turn: 0 } as Gift]);
-    expect(rimAt(drawn, 0)).toBeCloseTo(1.1 + S.seat.past, 12);
+    const drawn = skirtRule(profileOf(firs[0]!), [gift]);
+    expect(rimAt(drawn, Math.atan2(0.2, 1.1)) - Math.hypot(0.2, 1.1)).toBeGreaterThanOrEqual(S.seat.before - S.rim.in - 1e-9);
+    expect(rimAt(drawn, Math.PI)).toBeLessThanOrEqual(S.reach);
+  });
+
+  it('reads the room it stands in from the scene, and keeps the bow off what stands there and as asked where the floor is free', () => {
+    const scene = new THREE.Group();
+    const room = new THREE.Group();
+    room.userData = { part: 'room', room: 'cabin' };
+    const holder = new THREE.Group();
+    const piece = new THREE.Group();
+    holder.add(piece);
+    scene.add(room, holder);
+    expect(roomAbout(piece)).toBe('cabin');
+    expect(roomAbout(new THREE.Group())).toBe('');
+    expect(freeFloor('')).toBeNull();
+    expect(freeFloor('no such room')).toBeNull();
+    // The living room: free straight before the tree, and the armchair to the right of it.
+    const living = freeFloor('living')!;
+    expect(freeAt(living, 0)).toBeCloseTo(S.seat.room.far, 9);
+    expect(freeAt(living, 0.85)).toBeGreaterThan(1.1);
+    expect(freeAt(living, 0.85)).toBeLessThan(1.21 - S.seat.room.off);
+    setSeatCloth(true);
+    const tree = firs[cat.heightsFt.indexOf(7.5)]!;
+    const gifts = standingOf(tree, 4);
+    const asked = skirtRule(profileOf(tree), gifts);
+    const kept = skirtRule(profileOf(tree), gifts, undefined, living);
+    expect(asked.free).toBeNull();
+    expect(Math.abs(rimAt(kept, 0) - rimAt(asked, 0))).toBeLessThan(0.002);
+    for (let k = 0; k < 360; k += 1) {
+      const angle = (k / 360) * TAU - Math.PI;
+      expect(rimAt(kept, angle)).toBeLessThanOrEqual(rimAt(asked, angle));
+      expect(rimAt(kept, angle)).toBeLessThanOrEqual(Math.max(S.reach, freeAt(living, angle)));
+    }
+    expect(rimAt(kept, 0.85)).toBeLessThan(rimAt(asked, 0.85) - 0.01);
+    // With no gift nothing is drawn, and no room is kept.
+    expect(skirtRule(profileOf(tree), [], undefined, living).free).toBeNull();
   });
 });

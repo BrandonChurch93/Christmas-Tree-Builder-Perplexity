@@ -850,12 +850,26 @@ export const trimSettings = {
     /** Under a gift the cloth lies flat; its folds and waves come back over this distance from the box's side. */
     flat: { ease: 0.05, margin: 0.004 },
     /**
-     * The cloth drawn out under the gifts (the word seat=cloth): `past` is how far the cloth lies past a gift's
-     * sides and round its corners, `ease` over what turn, in radians, to either side of a gift the drawing out
-     * falls to nothing, and `from` where on the lying cloth it begins, as a share of the way from the cloth's foot
-     * to its rim.
+     * The cloth drawn out before the gifts (the word seat=cloth), one broad bow: `before` is how far the rim lies
+     * before a gift's corner where the rim's own waves stand full out, `flat` the turn to either side of a corner
+     * over which the bow keeps its whole rise, `turn` the turn over which it then falls to nothing, in radians, and
+     * `from` where on the lying cloth the drawing begins, as a share of the way from the cloth's foot to its rim.
+     * `low`: from `from` to `to` metres from the trunk the drawn cloth comes to lie low, nothing of it more than
+     * `cap` over its own thickness, so that a rug it meets is drawn over it.
      */
-    seat: { past: 0.07, ease: 0.45, from: 0 },
+    seat: {
+      before: 0.25,
+      flat: 0.1,
+      turn: 0.6,
+      from: 0,
+      low: { from: 0.86, to: 0.98, cap: 0.006 },
+      /**
+       * The room's free floor (./seatRoom.ts): read at `bearings` even bearings, from `from` metres out by `step`
+       * to `far`; the cloth stops `off` short of what stands there, and the bound is made soft over `wide` bearings
+       * to either side.
+       */
+      room: { bearings: 720, from: 0.5, far: 1.7, step: 0.005, off: 0.03, wide: 8 },
+    },
     /** The cut where the skirt closes: one edge lies over the other by `lap`, lifted by `lift`, settling over `ease`. */
     seam: { lap: 0.016, lift: 0.0022, ease: 0.035 },
     /**

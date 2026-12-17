@@ -8,9 +8,10 @@ import type { LevelName } from '../../core/config';
 import { CONTACT_GLSL, HASH_GLSL, contactUniforms, nearestShape, pickShape, TRIM_LIGHT_GLSL, trimLight } from './light';
 import { floorShadeGeometry, floorShadeLent, floorShadeShape, joinFloorShade, rimShadeShape, type FloorShadeShape } from './floorShade';
 import { keeper } from './kept';
+import { freeFloor, roomAbout, type FreeFloor } from './seatRoom';
 import { skirtRule, skirtShape } from './skirt';
 import type { BaseProfile, Gift, StandInPart } from './standin';
-import { clothWhole, linenDeep, trimSettings } from './trimSettings';
+import { clothWhole, linenDeep, seatCloth, trimSettings } from './trimSettings';
 import { farRule, lookSettings } from '../../core/lookSettings';
 
 const VERTEX = /* glsl */ `
@@ -144,8 +145,8 @@ interface Made {
   floor: FloorShadeShape;
 }
 
-function make(profile: BaseProfile, gifts: readonly Gift[]): Made {
-  const rule = skirtRule(profile, gifts);
+function make(profile: BaseProfile, gifts: readonly Gift[], free: FreeFloor | null = null): Made {
+  const rule = skirtRule(profile, gifts, undefined, free);
   const shapes = [skirtShape(rule, 0), skirtShape(rule, 1), skirtShape(rule, 2)];
   const corners = shapes.reduce((sum, s) => sum + s.positions.length / 3, 0);
   const positions = new Float32Array(corners * 3);
@@ -250,6 +251,16 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
 
   const shapes = made.ranges.map((q) => q[1] / 3) as [number, number, number];
   let told: readonly Gift[] = [];
+  // The free floor of the room the cloth stands in (./seatRoom.ts): read only with the word seat=cloth.
+  let free: FreeFloor | null = null;
+  const remake = (): void => {
+    made.geometry.dispose();
+    made = make(profile, told, free);
+    mesh.geometry = made.geometry;
+    sheet.geometry.dispose();
+    sheet.geometry = floorShadeGeometry(made.floor);
+    show(drawn);
+  };
   const skirt: RealSkirt = {
     group,
     meshes: 2,
@@ -271,6 +282,13 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     },
     setTurn(turn) {
       light.setTurn(turn);
+      // Told at every picture: the cloth drawn out before the gifts (seat=cloth) keeps to the free floor of the
+      // room it stands in now, so it is made again when the room is another.
+      if (!seatCloth()) return;
+      const now = freeFloor(roomAbout(group));
+      if (now === free) return;
+      free = now;
+      if (told.length > 0) remake();
     },
     setRoomLight(room) {
       light.setRoomLight(room);
@@ -283,12 +301,8 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
       if (gifts.length === 0 && told.length === 0) return;
       told = gifts;
       contact.set(gifts);
-      made.geometry.dispose();
-      made = make(profile, gifts);
-      mesh.geometry = made.geometry;
-      sheet.geometry.dispose();
-      sheet.geometry = floorShadeGeometry(made.floor);
-      show(drawn);
+      if (seatCloth()) free = freeFloor(roomAbout(group));
+      remake();
     },
     dispose() {
       if (standing?.skirt === skirt) standing = null;
