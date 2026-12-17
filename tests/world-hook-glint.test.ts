@@ -1,0 +1,67 @@
+// THE HOOK'S GLINT (decision (923), point 3, of Dec 16): a trial behind the look word `hookglint`, off and outside
+// the word all. Without the word the glass's text and what is handed to it are the head's to the byte (the standing
+// cap's text of tests/world-cap-cures.test.ts, read by the same rule: sha256, its first 16 letters). With it the
+// hook's steel takes a part of its soft light from the room along the mirrored ray at a broad blur.
+import { createHash } from 'node:crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { lookAsked } from '../src/core/lookSettings';
+import { ballFragment, hookGlintUniforms } from '../src/world/ornaments/balls';
+import { hookGlint, hookGlintFromAddress, hookGlintOn, setHookGlintLook } from '../src/world/ornaments/ornamentSettings';
+
+const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
+/** The glass's text on the head d4c99de0, before a line of the glint was written: the standing cap's. */
+const HEAD = ['4778acbb1f3590f8', 65935] as const;
+const OFF_LINE = 'light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);';
+
+afterEach(() => setHookGlintLook(null));
+
+describe('the hook\'s glint stands behind the word hookglint', () => {
+  it('is off with no word, off under the word all, on by its own name, and a hand sets it and hands it back', () => {
+    expect(hookGlintOn()).toBe(false);
+    expect(['', '?look=all', '?look=all,nearneedle,quietbud,twigbrown', '?look=hookglints', '?look=-hookglint'].map(hookGlintFromAddress)).toEqual([false, false, false, false, false]);
+    expect(['?look=hookglint', '?look=all,hookglint', '?look=all, hookglint ,twigbrown'].map(hookGlintFromAddress)).toEqual([true, true, true]);
+    setHookGlintLook(true);
+    expect(hookGlintOn()).toBe(true);
+    setHookGlintLook(null);
+    expect(hookGlintOn()).toBe(false);
+    // The look's own list does not know the word: it switches no part of the look on or off.
+    expect(lookAsked(['all', 'hookglint'])).toEqual(lookAsked(['all']));
+  });
+
+  it('leaves the glass\'s text and what is handed to it the head\'s to the byte without the word', () => {
+    const text = ballFragment();
+    expect([sum(text), text.length]).toEqual([...HEAD]);
+    expect(text).not.toContain('uHookGlint');
+    expect(text.split(OFF_LINE).length).toBe(2);
+    expect(hookGlintUniforms()).toEqual({});
+    setHookGlintLook(false);
+    expect([sum(ballFragment()), ballFragment().length]).toEqual([...HEAD]);
+  });
+
+  it('with the word changes two places of the text alone: one number handed in and the steel\'s soft light', () => {
+    const off = ballFragment();
+    setHookGlintLook(true);
+    const on = ballFragment();
+    expect(on).not.toBe(off);
+    expect(on.split('uniform vec2 uHookGlint;').length).toBe(2);
+    expect(on).not.toContain(OFF_LINE);
+    // The broad look-up: the mirrored ray, so many steps under the softest picture, never under the sharpest; steel alone.
+    expect(on).toContain('if (steel) softly = mix(softly, room(vWorld, reflect(-eye, n), max(uLods - 1.0 - uHookGlint.y, 0.0)) * uSteelIs.y, uHookGlint.x);');
+    // Taking the two places out gives the head's text back, to the byte.
+    const lines = on.split('\n');
+    const from = lines.findIndex((line) => line.includes('// The word hookglint:'));
+    const to = lines.findIndex((line) => line.trim() === 'light = mix(light, softly, share);');
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBe(from + 4);
+    const back = [...lines.slice(0, from), `      ${OFF_LINE}`, ...lines.slice(to + 1)].filter((line) => !line.startsWith('uniform vec2 uHookGlint;')).join('\n');
+    expect(back).toBe(off);
+  });
+
+  it('hands in its share and its blur, a share of the soft light and a blur of whole steps', () => {
+    setHookGlintLook(true);
+    expect(hookGlintUniforms().uHookGlint!.value.toArray()).toEqual([hookGlint.share, hookGlint.blur]);
+    expect(hookGlint.share).toBeGreaterThan(0);
+    expect(hookGlint.share).toBeLessThanOrEqual(1);
+    expect(Number.isInteger(hookGlint.blur) && hookGlint.blur >= 1).toBe(true);
+  });
+});

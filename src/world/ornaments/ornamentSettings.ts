@@ -127,6 +127,40 @@ export function flakeValueOn(): boolean {
   return flakeValueFromAddress(lookSearch());
 }
 
+// THE HOOK'S GLINT (decision (923), point 3, of Dec 16): a trial behind the look word `hookglint`, off and outside
+// the word all. The hook's steel wire is drawn by the room's soft light where it is thin in the picture, so that it
+// does not glitter in single pixels; by that it had no bright side at all and read as chalk beside M1's wire, whose
+// strands each carry a glint along them. With the word a part of that soft light is taken from the room along the
+// MIRRORED ray at a broad blur (`hookGlint` below): the wire has a light side toward the window and the fire, and
+// one broad look-up spans too wide a cone to glitter. Without the word the glass's text and what is handed to it
+// are the head's to the byte (tests/world-hook-glint.test.ts). A test or a tool sets it by setHookGlintLook; null
+// hands the choice back to the page's search. The word is read when the glass's drawing is made.
+let hookGlintAsked: boolean | null = null;
+
+/** Switches the hook's glint on or off by hand; null hands the choice back to the page's search. */
+export function setHookGlintLook(on: boolean | null): void {
+  hookGlintAsked = on;
+}
+
+/** Whether an address asks the hook's glint: one whose look word holds hookglint. */
+export function hookGlintFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('hookglint');
+}
+
+/** True while the hook's steel is drawn with its broad glint. */
+export function hookGlintOn(): boolean {
+  if (hookGlintAsked !== null) return hookGlintAsked;
+  return hookGlintFromAddress(lookSearch());
+}
+
+/**
+ * The hook's glint (above). share: how much of the steel's soft light is the room along the mirrored ray. blur: how
+ * many steps under the room's softest picture that look-up is taken (0 would be the soft light itself turned about;
+ * a small picture of the room, in which a window is a patch and a bulb is nothing).
+ */
+export const hookGlint = { share: 0.5, blur: 2 } as const;
+
 // THE STANDING CAP (decision (759), point 2, of Dec 16): the cap's three cures are on for every visitor, with no
 // word given. They were tried behind a look word each ((745), point 5) and ruled in by the lead's eye on the fir and
 // at the door: capfir (the crown's share of the bulbs' pool on a ball with its own picture, raised), capcrown (a
