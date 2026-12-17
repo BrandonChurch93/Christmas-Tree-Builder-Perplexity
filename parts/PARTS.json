@@ -1330,7 +1330,7 @@
    "files": [
     "src/ui/loader.ts"
    ],
-   "standInHash": "4d455634a335f20ba3b7ac1f4e4a76e95d739f953294adb5915580b37bef9c47",
+   "standInHash": "409b6d0de57120eb90b73725354f58b62be840fb4ec23355b4e3eb6ad3eb2ff0",
    "note": "Preloader A is written; the room behind the strand is drawn with gradients, not the picture of the room."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "18b98297e96d9b199806ff2a85c18a0317e92620800e61e24c5c3cf43afbed2c",
+   "standInHash": "5a1b0b3e0e31ae5780dd3c493275c3b61b85e5503c5c7344d254edf44991ba49",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "18b98297e96d9b199806ff2a85c18a0317e92620800e61e24c5c3cf43afbed2c",
+   "standInHash": "5a1b0b3e0e31ae5780dd3c493275c3b61b85e5503c5c7344d254edf44991ba49",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "18b98297e96d9b199806ff2a85c18a0317e92620800e61e24c5c3cf43afbed2c",
+   "standInHash": "5a1b0b3e0e31ae5780dd3c493275c3b61b85e5503c5c7344d254edf44991ba49",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1402,7 +1402,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "18b98297e96d9b199806ff2a85c18a0317e92620800e61e24c5c3cf43afbed2c",
+   "standInHash": "5a1b0b3e0e31ae5780dd3c493275c3b61b85e5503c5c7344d254edf44991ba49",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {
