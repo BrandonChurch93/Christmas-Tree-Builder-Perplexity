@@ -869,6 +869,15 @@ export const trimSettings = {
        * to either side.
        */
       room: { bearings: 720, from: 0.5, far: 1.7, step: 0.005, off: 0.03, wide: 8 },
+      /**
+       * The cloth with the lamps out (decision (1066), point 4 (1)), toward the approved S1-out: from `from` metres
+       * from the trunk to `to` the bulbs' light on the cloth falls to `keep` of what it is, and a cool light `cool`
+       * (the window's night) is laid on the whole cloth. Both come with the lamps' going; while the lamps burn there
+       * is nothing of either. Only on a cloth drawn out before the gifts (seat=cloth). RECKONED from stills of
+       * Dec 17 with the page's finish turned back, its glow and vignette left out: by the reckoning the cloth
+       * before the gifts goes from 187 126 71 to 152 104 81, where S1-out has 147 104 81. Not yet sat.
+       */
+      night: { from: 0.4, to: 0.8, keep: 0.55, cool: [0, 0.09, 0.36] as Rgb },
     },
     /** The cut where the skirt closes: one edge lies over the other by `lap`, lifted by `lift`, settling over `ease`. */
     seam: { lap: 0.016, lift: 0.0022, ease: 0.035 },

@@ -46,8 +46,20 @@ float streaks(vec2 at) {
 }`;
 const STREAK_TIMES = ' * streaks(vCloth.xy)';
 
-/** The cloth's own text: as it stands (false), or with the yarn's streaks of its cure (true). */
-export const clothText = (deep: boolean): string => /* glsl */ `
+// The cloth with the lamps out (decision (1066), point 4 (1); trimSettings.skirt.seat.night): the bulbs' light on
+// it falls toward its rim and a cool light is laid on it, as the lamps go. The pieces below are set into the
+// cloth's text only for a cloth drawn out before the gifts (seat=cloth): without it the text is the same to the letter.
+const NIGHT_UNIFORMS = /* glsl */ `
+uniform vec4 uNight; // how far the lamps are out, 0 to 1; from where to where the bulbs' light falls, in metres from the trunk; what it keeps
+uniform vec3 uNightCool; // the cool light laid on the cloth with the lamps out`;
+const NIGHT_BULBS = ' * mix(1.0, mix(1.0, uNight.w, smoothstep(uNight.y, uNight.z, length((uToTree * vec4(vWorld, 1.0)).xz))), uNight.x)';
+const NIGHT_COOL = ' + uNightCool * (uNight.x * shaded)';
+
+/**
+ * The cloth's own text: as it stands (false), or with the yarn's streaks of its cure (true). `night`: with the
+ * lamps' going told in it as well, for a cloth drawn out before the gifts.
+ */
+export const clothText = (deep: boolean, night: boolean = false): string => /* glsl */ `
 precision highp float;
 ${TRIM_LIGHT_GLSL}
 ${CONTACT_GLSL}
@@ -57,7 +69,7 @@ in vec3 vCloth;
 uniform vec3 uCloth;
 uniform vec4 uWeave; // one thread and its gap, how dark the gap, how uneven the yarn, the sheen
 uniform vec4 uTold; // a thread is told apart between these two widths in pixels; the mottle and its patch
-uniform float uClothBulbs; // what the cloth takes of the bulbs' light: 1 up to 600 bulbs, less past them (row 155)${deep ? STREAK_UNIFORMS : ''}
+uniform float uClothBulbs; // what the cloth takes of the bulbs' light: 1 up to 600 bulbs, less past them (row 155)${deep ? STREAK_UNIFORMS : ''}${night ? NIGHT_UNIFORMS : ''}
 out vec4 colour;
 ${HASH_GLSL}${deep ? STREAK_GLSL : ''}
 void main() {
@@ -87,12 +99,24 @@ void main() {
   // A gift by a place hides the bulbs over it as it hides the room.
   float shaded = hollow * giftShade(vWorld.xz);
   vec3 room = trimRoom(vWorld, n) * shaded;
-  vec3 bulbs = trimBulbs(vWorld, n) * (shaded * uClothBulbs);
+  vec3 bulbs = trimBulbs(vWorld, n) * (shaded * uClothBulbs)${night ? NIGHT_BULBS : ''};
   float along = 1.0 - max(dot(n, view), 0.0);
-  colour = vec4(cloth * (room + bulbs) * (1.0 + uWeave.w * along * along * along), 1.0);
+  colour = vec4(cloth * (room + bulbs${night ? NIGHT_COOL : ''}) * (1.0 + uWeave.w * along * along * along), 1.0);
 }`;
 const FRAGMENT = clothText(false);
 const FRAGMENT_DEEP = clothText(true);
+const FRAGMENT_NIGHT = clothText(true, true);
+
+/**
+ * What the cloth keeps of the bulbs' light `distance` metres from the trunk, with the lamps `out` (0 burning, 1
+ * out): the rule of the text's own line, told in Node (trimSettings.skirt.seat.night).
+ */
+export function clothNight(distance: number, out: number): number {
+  const N = trimSettings.skirt.seat.night;
+  const t = Math.min(1, Math.max(0, (distance - N.from) / (N.to - N.from)));
+  const eased = t * t * (3 - 2 * t);
+  return 1 + (N.keep - 1) * eased * Math.min(1, Math.max(0, out));
+}
 
 /**
  * What the cloth takes of the bulbs' light (row 155, decision (464)), by the fade of the tree's far light as it is
@@ -179,6 +203,7 @@ function make(profile: BaseProfile, gifts: readonly Gift[], free: FreeFloor | nu
 // One material kept from cloth to cloth (./kept.ts): its program is the same for every cloth, the numbers are the cloth's.
 const lend = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, uniforms }));
 // The cloth with its cure has a text of its own, so a material of its own is kept for it.
+const lendNight = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT_NIGHT, side: THREE.DoubleSide, uniforms }));
 const lendDeep = keeper((uniforms) => new THREE.ShaderMaterial({ name: 'linen cloth', glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT_DEEP, side: THREE.DoubleSide, uniforms }));
 
 /** Builds the real skirt for a tree. `tree` is the tree as the scene grew it, whose bulbs and shade light the cloth. */
@@ -211,7 +236,14 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     numbers.uStreak = { value: new THREE.Vector4(D.streak.strength, D.streak.warp, D.streak.wide, D.streak.long) };
     numbers.uStreakTold = { value: new THREE.Vector3(D.streak.told[0], D.streak.told[1], D.streak.sharp) };
   }
-  const lent = (D ? lendDeep : lend)(numbers);
+  // The lamps' going, told to a cloth drawn out before the gifts alone (seat=cloth), read once as the cloth is built.
+  const N = S.seat.night;
+  const night = D && seatCloth() ? new THREE.Vector4(0, N.from, N.to, N.keep) : null;
+  if (night) {
+    numbers.uNight = { value: night };
+    numbers.uNightCool = { value: new THREE.Vector3(...N.cool) };
+  }
+  const lent = (night ? lendNight : D ? lendDeep : lend)(numbers);
   const material = lent.material;
   let made = make(profile, []);
   const mesh = new THREE.Mesh(made.geometry, material);
@@ -292,6 +324,7 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     },
     setRoomLight(room) {
       light.setRoomLight(room);
+      if (night) night.x = 1 - Math.min(1, Math.max(0, room.lamps));
     },
     setQuality(level) {
       nearest = nearestShape(level);

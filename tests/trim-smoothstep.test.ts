@@ -12,6 +12,8 @@
 // numbers of star.through.straight.
 // One more stands with the ribbon woven (decisions (934) and (952)), in the ribbon's text, on by decision (963),
 // point 4: a rib told between the two numbers of gifts.ribbonWoven.told.
+// One more stands with the cloth's night (decision (1066), point 4 (1)), in the cloth's text with the word seat=cloth
+// alone, and that word is off: the bulbs' light falling between skirt.seat.night.from and skirt.seat.night.to.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { trimSettings } from '../src/world/trim/trimSettings';
@@ -23,7 +25,7 @@ const FILES: Record<string, number> = {
   'light.ts': 2,
   'floorShade.ts': 1,
   'giftRibbon.ts': 2,
-  'realSkirt.ts': 4,
+  'realSkirt.ts': 5,
 };
 const read = (name: string): string => readFileSync(new URL(`../src/world/trim/${name}`, import.meta.url), 'utf8');
 // A call in the shader's own text; a word in a comment is not one.
@@ -31,7 +33,7 @@ const calls = (text: string): number =>
   text.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).reduce((n, l) => n + (l.match(/\bsmoothstep\(/g)?.length ?? 0), 0);
 
 describe('the trimmings\' smoothsteps (decision (408))', () => {
-  it('are the 33 that were read, the 4 of the foot\'s two cures and the 2 of the star\'s holes seen through and the 1 of the ribbon woven: a new one is read for its edges before it is pushed', () => {
+  it('are the 33 that were read, the 4 of the foot\'s two cures and the 2 of the star\'s holes seen through and the 1 of the ribbon woven and the 1 of the cloth\'s night: a new one is read for its edges before it is pushed', () => {
     for (const [name, count] of Object.entries(FILES)) expect([name, calls(read(name))]).toEqual([name, count]);
   });
 
@@ -45,6 +47,7 @@ describe('the trimmings\' smoothsteps (decision (408))', () => {
       ['a rib of the ribbon is told', trimSettings.gifts.ribbonWoven.told],
       ['the cloth\'s thread is told', trimSettings.cloth.told],
       ['the cloth\'s streak is told', trimSettings.clothDeep.streak.told],
+      ['the cloth\'s night falls', [trimSettings.skirt.seat.night.from, trimSettings.skirt.seat.night.to]],
       ['the cloth\'s streak parts from its neighbour', [0.5 - trimSettings.clothDeep.streak.sharp, 0.5 + trimSettings.clothDeep.streak.sharp]],
       ['a bead is small', G.small.from],
       ['a bead is far', G.string.from],
