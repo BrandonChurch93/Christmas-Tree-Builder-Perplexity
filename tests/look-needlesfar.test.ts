@@ -195,6 +195,8 @@ const harness = (words: readonly string[], rows = 2160) => {
     before: (): number => before,
     ended: (): number => ended,
     premade: (): string[] => premade.slice(),
+    /** The level's ask from now on (src/scenes/levels.ts), as the scene sets it when the level changes. */
+    detail: (next: number): void => built.setDetail(next),
     dispose: (): void => built.dispose(),
   };
 };
@@ -1069,10 +1071,104 @@ describe('the makes a rest alone draws are made at the opening (decision (769), 
 });
 
 describe("the loop's mark on the scene: a frame is at rest or in a move by the page's word, not by its samples (decisions (835), points 8 to 10, and (849), point 9)", () => {
-  it('reads three words and nothing else', () => {
-    expect([restMarkOf('kept'), restMarkOf('rest'), restMarkOf('move')]).toEqual(['kept', 'rest', 'move']);
-    for (const other of [undefined, null, true, false, 1, '', 'still', 'REST']) expect(restMarkOf(other)).toBeNull();
+  // The pin was three words (kept, rest, move) at 68b75a04; the fourth, finest, is the interface builder's word for
+  // a desk page's rest (agreed by mail, 5:03 PM MT on the 16th), so the pin is four.
+  // And a word the fir does not know was no mark (null, the old way) at 68b75a04; it is a move by decision (857), point 3.
+  it('reads four words; no mark is no mark; a word it does not know is a move', () => {
+    expect([restMarkOf('kept'), restMarkOf('finest'), restMarkOf('rest'), restMarkOf('move')]).toEqual(['kept', 'finest', 'rest', 'move']);
+    for (const none of [undefined, null]) expect(restMarkOf(none)).toBeNull();
+    for (const other of [true, false, 1, '', 'still', 'REST', 'FINEST', 'fine', 'finer']) expect(restMarkOf(other)).toBe('move');
   });
+
+  it('a word the fir does not know is drawn as a move, through every sample and after a rest (decision (857), point 3)', () => {
+    const h = harness(['needlesfar']);
+    try {
+      h.scene.userData.frameRest = 'move';
+      expect(h.move(FIRST)).toBe(h.rides());
+      const moving = h.drawn();
+      // A rest of two samples stands; a frame no loop marked after it would be at rest still.
+      h.scene.userData.frameRest = 'rest';
+      expect(h.rest(FIRST)).toEqual([2 * N.most, 2 * N.most]);
+      // The unknown word: the fir as it rides in both samples, where the old way made the second a rest's beginning.
+      h.scene.userData.frameRest = 'finer';
+      expect(h.rest(FIRST + 2 * N.most * EXTRA)).toEqual([h.rides(), h.rides()]);
+      expect(h.drawn()).toBe(moving);
+      expect(h.scene.userData.frameRest).toBeUndefined();
+    } finally {
+      h.dispose();
+    }
+  }, 120000);
+
+  it("the mark finest is a rest in High's make whatever the level asks; the mark rest is a rest in the level's own make (decision (835), point 10)", () => {
+    const h = harness(['needlesfar']);
+    const levels = config.levels;
+    const mark = (word: string): void => {
+      h.scene.userData.frameRest = word;
+    };
+    // Two marked moves: the first ends the cap that stood, the second counts the page as it rides.
+    const moved = (): string => {
+      mark('move');
+      h.move(FIRST + 2 * N.most * EXTRA);
+      mark('move');
+      h.move(FIRST);
+      return h.drawn();
+    };
+    try {
+      // At High the two words are one picture.
+      const movingHigh = moved();
+      mark('rest');
+      expect(h.move(FIRST)).toBe(2 * N.most);
+      const high = h.drawn();
+      expect(high).not.toBe(movingHigh);
+      expect(moved()).toBe(movingHigh);
+      mark('finest');
+      expect(h.move(FIRST)).toBe(2 * N.most);
+      expect(h.drawn()).toBe(high);
+      expect(h.scene.userData.frameRest).toBeUndefined();
+      for (const level of ['medium', 'low'] as const) {
+        const ask = levels[level].maxTriangles / levels.high.maxTriangles;
+        expect(ask).toBeLessThan(1);
+        h.detail(ask);
+        // The level's own move: fewer close shoots than High's.
+        const moving = moved();
+        expect(moving).not.toBe(movingHigh);
+        // The mark rest: the level's own make, which takes no needles where far cards stand.
+        mark('rest');
+        h.move(FIRST);
+        expect(h.drawn()).toBe(moving);
+        // The mark finest: High's rest, to the shoot, in a frame of one sample and in both samples of two.
+        moved();
+        mark('finest');
+        expect(h.move(FIRST)).toBe(2 * N.most);
+        expect(h.drawn()).toBe(high);
+        moved();
+        mark('finest');
+        expect(h.rest(FIRST)).toEqual([2 * N.most, 2 * N.most]);
+        expect(h.drawn()).toBe(high);
+        // A picture that is not the frame's own (a mirror's) keeps the level's ask in a finest frame.
+        h.camera.userData.frameOwn = false;
+        h.move(null);
+        expect(h.drawn()).toBe(moving);
+        h.camera.userData.frameOwn = true;
+        // The very next marked move is the level's own again.
+        expect(moved()).toBe(moving);
+        // The capture's kept frame stands over it: the level's own make.
+        mark('finest');
+        h.kept();
+        expect(h.drawn()).toBe(moving);
+        // And a frame no loop marked after a finest one is read the old way, in the level's own make.
+        moved();
+        mark('finest');
+        h.move(FIRST);
+        expect(h.drawn()).toBe(high);
+        h.rest(FIRST + 2 * N.most * EXTRA);
+        expect(h.drawn()).toBe(moving);
+        h.detail(1);
+      }
+    } finally {
+      h.dispose();
+    }
+  }, 240000);
 
   it('a frame of one sample marked at rest takes the needles at once, and a marked move keeps the fir as it rides through every sample', () => {
     const h = harness(['needlesfar']);
@@ -1104,7 +1200,7 @@ describe("the loop's mark on the scene: a frame is at rest or in a move by the p
       // A frame no loop marked is read the old way: after a frame of two samples it is at rest still, then a move.
       expect(h.move(FIRST + 2 * N.most * EXTRA)).toBe(2 * N.most);
       expect(h.move(NEAREST)).toBe(h.rides());
-      // A word that is no mark is no mark.
+      // A word the fir does not know is a move.
       mark('still');
       expect(h.move(NEAREST)).toBe(h.rides());
       expect(h.scene.userData.frameRest).toBeUndefined();

@@ -91,7 +91,10 @@ describe('real needles on a large picture stand behind the words thinall and thi
     const page = read('../src/world/tree/fraser.ts');
     const tool = read('../tools/look-makes.mjs');
     // The gate: the page gives the height of the picture it draws, the tool the rows it reckons for the window.
-    expect(page).toContain("study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told, farCounts ? farFrame : 'rest');");
+    // The pin read `thinStudyOf(crown, detail, height, ...)` to 68b75a04. The page's ask is now `ask`: the level's
+    // own, or High's (1) in a frame the loop marks finest (decisions (835), point 10, and (857), point 3).
+    expect(page).toContain("study = farCounts && !own ? null : thinStudyOf(crown, ask, height, told, farCounts ? farFrame : 'rest');");
+    expect(page).toContain("const ask = farCounts && own && farFinest && farFrame === 'rest' ? 1 : detail;");
     expect(page).toContain('const height = target ? target.height : renderer.getDrawingBufferSize(size).y;');
     expect(tool).toContain('Z.thinStudyOf(fir, detail, rows, farCount, farFrame)');
     expect(tool).toContain('const told = Z.thinStudyOf(true, detail, rows, farCount, farFrame);');

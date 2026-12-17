@@ -1168,11 +1168,14 @@ function quietBudDefines(): Record<string, string> {
 
 /**
  * The loop's mark on a scene (scene.userData.frameRest; decision (849), point 9): what the page's live loop says the
- * frame is, 'rest' or 'move', or the capture's 'kept'. Anything else, and no mark at all, is null: the fir then
- * reads the frame the old way, by its samples.
+ * frame is: 'rest' (at rest, in the level's own make), 'move', or 'finest' (at rest, and the fir draws High's finest
+ * make whatever level the scene stands at: a desk page's rest, decision (835), point 10); or the capture's 'kept'.
+ * No mark at all is null: the fir then reads the frame the old way, by its samples. A word the fir does not know is
+ * drawn as a move (decision (857), point 3): a loop newer than the fir never gets a make it did not ask for.
  */
-export function restMarkOf(told: unknown): 'kept' | 'rest' | 'move' | null {
-  return told === 'kept' || told === 'rest' || told === 'move' ? told : null;
+export function restMarkOf(told: unknown): 'kept' | 'finest' | 'rest' | 'move' | null {
+  if (told === undefined || told === null) return null;
+  return told === 'kept' || told === 'finest' || told === 'rest' ? told : 'move';
 }
 
 /** The look word `nearblade` in the needles' shader (lookSettings.fraser.nearBlade): the paint of a real needle near the lens. */
@@ -2450,6 +2453,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   let farFrame: FarFrame = 'rest';
   let farMany = false;
   let farMarked = false;
+  // The mark `finest`: a rest whose own picture is sorted by High's ask (1) whatever the level asks.
+  let farFinest = false;
   // The eased stop (the look word needlesease): the clock's reading at the rest's first frame (null: no rest
   // stands), the share of the ease this frame has, said at its first sample, and the makes as the fir rides.
   const eases = farCounts && lookOn('needlesease');
@@ -2513,12 +2518,16 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       const stale = !asks || farPage === null || eye.distanceTo(farPageAt) > F.needlesFar.fresh * eye.length();
       told = { page: stale ? null : farPage, extra: farExtra, standing: stale ? null : farStanding };
     }
-    study = farCounts && !own ? null : thinStudyOf(crown, detail, height, told, farCounts ? farFrame : 'rest');
+    // The mark `finest` (decision (835), point 10): the frame's own picture at rest is sorted by High's ask whatever
+    // the level asks, so a desk page that moves on a lower rung rests in High's make. A mirror's picture, a move
+    // and the fir as it rides keep the level's ask.
+    const ask = farCounts && own && farFinest && farFrame === 'rest' ? 1 : detail;
+    study = farCounts && !own ? null : thinStudyOf(crown, ask, height, told, farCounts ? farFrame : 'rest');
     if (told && study && !first && farStanding !== null) study.most = farStanding;
     else if (told) farStanding = study ? study.most : null;
     // The eased stop: a resting frame's share, where the needles stand in the frame's own picture.
     const share = eases && study && own && farFrame === 'rest' ? easeShare : 1;
-    const by = `${px},${detail},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
+    const by = `${px},${ask},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
     // The sort once a resting frame: a later sample of the frame's own picture keeps the lists where the lens stands
     // as it stood and nothing else the lists go by has moved.
     // (Where the lens stands and faces against the fir, and how wide it sees: all of the picture but a sample's shift.)
@@ -2536,7 +2545,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), study);
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, ask, view, added, !(slim && !slimAt(ask) && !twigletAsked), thinFromPx(crown), study);
     // The eased stop: a shoot whose number is not yet under the share is drawn as the fir rides, where that is a far card.
     if (rides && share < 1) {
       rides.fill(LEVEL_NONE, shown);
@@ -2551,7 +2560,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       if (b.near) b.near.set(...nearStudyOf(study !== null));
     }
     // The look word `twiglet`: a level that asks little detail draws a share of the added shoots, the same ones always.
-    if (added[0] < added[1] && detail < F.twiglet.lowBelow) {
+    if (added[0] < added[1] && ask < F.twiglet.lowBelow) {
       for (let i = added[0]; i < added[1] && i < shown; i += 1) if (hash01(i, 0, 1229) >= F.twiglet.lowShare) levels[i] = LEVEL_NONE;
     }
     // The study can ask for every twig as a far shoot, to set a far shoot beside the spray it stands for.
@@ -2687,7 +2696,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     }
     if (farCounts && camera.userData.frameOwn === true) {
       if (sampleShare.value === 0) {
-        const mark = restMarkOf(scene.userData.frameRest);
+        const said = restMarkOf(scene.userData.frameRest);
+        // The fourth word is a rest to all that follows; what it adds is the ask the lists are sorted by.
+        const mark = said === 'finest' ? 'rest' : said;
+        farFinest = said === 'finest' && scene.userData.frameKept !== true;
         const moved = farFrame === 'move';
         farMarked = mark !== null;
         farFrame = scene.userData.frameKept === true ? 'kept' : mark !== null ? mark : farMany ? 'rest' : 'move';
