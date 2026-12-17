@@ -7,7 +7,7 @@
 import * as exact from '../../core/exact';
 import { stream } from '../../core/random';
 import type { BaseProfile, Gift } from './standin';
-import { foldsTall, trimSettings } from './trimSettings';
+import { foldsTall, seatCloth, trimSettings } from './trimSettings';
 
 const TAU = 2 * Math.PI;
 
@@ -57,6 +57,150 @@ export interface Flat {
   halfDepth: number;
 }
 
+/**
+ * A gift the cloth is drawn out under: its bearing from the trunk, the turn its corners take up to either side
+ * (`lo`, `hi`), the trunk as the gift's own frame sees it (`ou`, `ov`), its turn, its half sides, how far the cloth
+ * lies past it, and how far out the cloth lies at the two ends of its turn.
+ */
+export interface Draw {
+  at: number;
+  lo: number;
+  hi: number;
+  ou: number;
+  ov: number;
+  cos: number;
+  sin: number;
+  halfWidth: number;
+  halfDepth: number;
+  past: number;
+  farLo: number;
+  farHi: number;
+}
+
+/**
+ * How far from the trunk a bearing leaves a gift's footprint grown by `past` all round, its corners round; under
+ * zero where the bearing misses it.
+ */
+function leaves(d: Draw, sinA: number, cosA: number): number {
+  const du = sinA * d.cos - cosA * d.sin;
+  const dv = sinA * d.sin + cosA * d.cos;
+  let far = -1;
+  // The two boxes that make the grown footprint's straight sides.
+  for (const [hu, hv] of [[d.halfWidth + d.past, d.halfDepth], [d.halfWidth, d.halfDepth + d.past]] as const) {
+    let enter = 0;
+    let leave = Infinity;
+    let hit = true;
+    for (const [o, way, h] of [[d.ou, du, hu], [d.ov, dv, hv]] as const) {
+      if (Math.abs(way) < 1e-12) {
+        if (Math.abs(o) > h) hit = false;
+        continue;
+      }
+      const one = (-h - o) / way;
+      const two = (h - o) / way;
+      enter = Math.max(enter, Math.min(one, two));
+      leave = Math.min(leave, Math.max(one, two));
+    }
+    if (hit && leave >= enter && leave !== Infinity) far = Math.max(far, leave);
+  }
+  // The four round corners.
+  for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
+    const u = d.ou - a * d.halfWidth;
+    const v = d.ov - b * d.halfDepth;
+    const along = u * du + v * dv;
+    const under = along * along - (u * u + v * v - d.past * d.past);
+    if (under < 0) continue;
+    const t = -along + Math.sqrt(under);
+    if (t >= 0) far = Math.max(far, t);
+  }
+  return far;
+}
+
+/** What draws the cloth out, for a set of gifts that stand on the floor. */
+export function drawsOf(gifts: readonly Gift[]): Draw[] {
+  const past = trimSettings.skirt.seat.past;
+  return gifts.map((g) => {
+    const at = exact.atan2(g.x, g.z);
+    const cos = exact.cos(g.turn);
+    const sin = exact.sin(g.turn);
+    let lo = 0;
+    let hi = 0;
+    for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
+      // A corner as flatsOf's frame has it: across by the width, deep by the depth.
+      const u = (a * g.width) / 2;
+      const v = (b * g.depth) / 2;
+      const x = g.x + u * cos + v * sin;
+      const z = g.z - u * sin + v * cos;
+      let turn = exact.atan2(x, z) - at;
+      turn -= TAU * Math.round(turn / TAU);
+      lo = Math.min(lo, turn);
+      hi = Math.max(hi, turn);
+    }
+    const d: Draw = {
+      at,
+      lo,
+      hi,
+      ou: -g.x * cos + g.z * sin,
+      ov: -g.x * sin - g.z * cos,
+      cos,
+      sin,
+      halfWidth: g.width / 2,
+      halfDepth: g.depth / 2,
+      past,
+      farLo: 0,
+      farHi: 0,
+    };
+    d.farLo = leaves(d, exact.sin(at + lo), exact.cos(at + lo));
+    d.farHi = leaves(d, exact.sin(at + hi), exact.cos(at + hi));
+    return d;
+  });
+}
+
+/**
+ * How far the rim is drawn out at an angle where it lay at `rimR`: to where the bearing leaves a gift's footprint
+ * grown by `past`, and beside the gift falling to nothing over the ease.
+ */
+function drawnWith(draws: readonly Draw[], angle: number, rimR: number): number {
+  const ease = trimSettings.skirt.seat.ease;
+  const sinA = exact.sin(angle);
+  const cosA = exact.cos(angle);
+  let most = 0;
+  for (const d of draws) {
+    let turn = angle - d.at;
+    turn -= TAU * Math.round(turn / TAU);
+    const off = turn < d.lo ? d.lo - turn : turn > d.hi ? turn - d.hi : 0;
+    if (off >= ease + 0.2) continue;
+    most = Math.max(most, leaves(d, sinA, cosA) - rimR);
+    if (off > 0 && off < ease) most = Math.max(most, ((turn < d.lo ? d.farLo : d.farHi) - rimR) * (1 - smooth(off / ease)));
+  }
+  return most;
+}
+
+/** Where the drawing out begins on a spoke whose rim lay at `rimR`. */
+function drawnFrom(rimR: number): number {
+  const S = trimSettings.skirt;
+  return S.foot + S.seat.from * (rimR - S.foot);
+}
+
+/** Where a place of the cloth as it lay, `r` from the trunk, lies once the spoke is drawn out by `drawn`. */
+function drawnOut(r: number, rimR: number, drawn: number): number {
+  const from = drawnFrom(rimR);
+  return r + drawn * smooth((r - from) / (rimR - from));
+}
+
+/** The place of the cloth as it lay that lies `out` from the trunk once the spoke is drawn out: drawnOut read back. */
+function drawnBack(out: number, rimR: number, drawn: number): number {
+  let low = drawnFrom(rimR);
+  if (out <= low) return out;
+  if (out >= rimR + drawn) return out - drawn;
+  let high = rimR;
+  for (let k = 0; k < 48; k += 1) {
+    const mid = (low + high) / 2;
+    if (drawnOut(mid, rimR, drawn) < out) low = mid;
+    else high = mid;
+  }
+  return (low + high) / 2;
+}
+
 /** The footprints of a packed set of gifts. */
 export function flatsOf(gifts: readonly Gift[]): Flat[] {
   return gifts.map((g) => ({ x: g.x, z: g.z, cos: exact.cos(g.turn), sin: exact.sin(g.turn), halfWidth: g.width / 2, halfDepth: g.depth / 2 }));
@@ -93,6 +237,11 @@ export interface SkirtRule {
   /** Where the cloth is cut, as an angle. */
   seamAt: number;
   flats: readonly Flat[];
+  /**
+   * The gifts the cloth is drawn out under (the word seat=cloth, trimSettings.skirt.seat). None with the word off
+   * or where no gift stands: the cloth as it was.
+   */
+  draws: readonly Draw[];
   /**
    * The taller folds (decisions (733), point 4 (b), and (765), point 2): the numbers of trimSettings.skirt.tall
    * the cloth's height is made with on every page. Null, by a hand alone (setFoldsTall in ./trimSettings.ts): the
@@ -183,7 +332,7 @@ export function skirtRule(profile: BaseProfile, gifts: readonly Gift[] = [], see
       depth: more.range(M.rippleDepth[0], M.rippleDepth[1]),
     });
   }
-  return { profile, folds, wrinkles, rim, lobes, lift, ridges, seamAt, flats: flatsOf(gifts), tall };
+  return { profile, folds, wrinkles, rim, lobes, lift, ridges, seamAt, flats: flatsOf(gifts), draws: seatCloth() ? drawsOf(gifts) : [], tall };
 }
 
 /** The rim's distance from the trunk by its two sets of waves. */
@@ -207,9 +356,13 @@ export function overAt(p: BaseProfile, r: number): number {
   return R.over * smooth((r - (p.bottom - R.overWithin)) / R.overWithin);
 }
 
-/** How far the rim lies from the trunk at an angle: inside the reach, never past it. */
+/**
+ * How far the rim lies from the trunk at an angle: inside the reach, never past it, but where the cloth is drawn
+ * out under a gift (rule.draws), and there past the gift's farthest corner.
+ */
 export function rimAt(rule: SkirtRule, angle: number): number {
-  return rimWith(rule.rim, rule.lobes, angle);
+  const rimR = rimWith(rule.rim, rule.lobes, angle);
+  return rule.draws.length > 0 ? rimR + drawnWith(rule.draws, angle, rimR) : rimR;
 }
 
 /**
@@ -236,11 +389,18 @@ function waveMost(r: number): number {
  * The lift of the lapped edge at the cut is not in it (skirtShape adds it to the one edge).
  */
 export function clothAt(rule: SkirtRule, r: number, angle: number, rimR: number = rimAt(rule, angle)): number {
+  const lay = rule.draws.length > 0 ? rimWith(rule.rim, rule.lobes, angle) : 0;
+  const drawn = rule.draws.length > 0 ? drawnWith(rule.draws, angle, lay) : 0;
+  if (drawn > 0) {
+    // The place is read where the cloth lay before it was drawn out; a gift presses it where it lies now.
+    const back = drawnBack(r, lay, drawn);
+    return clothWith(rule, back, angle, lay, 0.5 + 0.5 * waveAt(rule.lift, angle), exact.sin(angle) * back, exact.cos(angle) * back, exact.sin(angle) * r, exact.cos(angle) * r);
+  }
   return clothWith(rule, r, angle, rimR, 0.5 + 0.5 * waveAt(rule.lift, angle), exact.sin(angle) * r, exact.cos(angle) * r);
 }
 
 /** clothAt with what hangs on the angle alone handed in: the rim there, the rim's lift (0 to 1) and the place on the floor. */
-function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift: number, x: number, z: number): number {
+function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift: number, x: number, z: number, nowX: number = x, nowZ: number = z): number {
   const S = trimSettings.skirt;
   const p = rule.profile;
   const T = rule.tall;
@@ -296,11 +456,11 @@ function clothWith(rule: SkirtRule, r: number, angle: number, rimR: number, lift
   let free = 1;
   for (const f of rule.flats) {
     // A box too far off to flatten this place is not measured to the corner.
-    const dx = x - f.x;
-    const dz = z - f.z;
+    const dx = nowX - f.x;
+    const dz = nowZ - f.z;
     const near = S.flat.margin + S.flat.ease;
     if (Math.abs(dx * f.cos - dz * f.sin) - f.halfWidth >= near || Math.abs(dx * f.sin + dz * f.cos) - f.halfDepth >= near) continue;
-    free = Math.min(free, smooth((outsideFlat(f, x, z) - S.flat.margin) / S.flat.ease));
+    free = Math.min(free, smooth((outsideFlat(f, nowX, nowZ) - S.flat.margin) / S.flat.ease));
   }
   // The hem too is pressed flat under a box.
   return S.thick + tent + free * (pleats + most * lift * lift + hem);
@@ -359,20 +519,35 @@ export function skirtShape(rule: SkirtRule, level: 0 | 1 | 2): SkirtShape {
     const angle = rule.seamAt - lapTurn + u * (TAU + lapTurn);
     const sin = exact.sin(angle);
     const cos = exact.cos(angle);
-    const rimR = rimAt(rule, angle);
+    // The rim as the cloth lay; where a gift draws the cloth out, `drawn` is how far (0 where none does).
+    const rimR = rimWith(rule.rim, rule.lobes, angle);
+    const drawn = rule.draws.length > 0 ? drawnWith(rule.draws, angle, rimR) : 0;
+    const hemOut = drawn > 0 ? drawnOut(rimR - S.rim.hem, rimR, drawn) : 0;
     const lift = 0.5 + 0.5 * waveAt(rule.lift, angle);
     for (let i = 0; i <= rings; i += 1) {
       const o = i * (spokes + 1) + j;
-      const r = S.hole + (rimR - S.hole) * Math.min(1, Math.max(0, ringShare(i, rimR)));
+      // `r` is the place as the cloth lay, `out` where it lies now. A spoke drawn out keeps its rings evenly
+      // apart as it lies now, from the hole to the hem.
+      let r = S.hole + (rimR - S.hole) * Math.min(1, Math.max(0, ringShare(i, rimR)));
+      let out = r;
+      if (drawn > 0) {
+        if (i <= rings - 2) {
+          out = S.hole + ((hemOut - S.hole) * i) / (rings - 2);
+          r = drawnBack(out, rimR, drawn);
+        } else {
+          out = drawnOut(r, rimR, drawn);
+        }
+      }
       const fromEdge = u * (TAU + lapTurn) * r;
       const eased = Math.max(0, 1 - fromEdge / S.seam.ease);
-      const here = clothWith(rule, r, angle, rimR, lift, sin * r, cos * r);
+      const here = drawn > 0 ? clothWith(rule, r, angle, rimR, lift, sin * r, cos * r, sin * out, cos * out) : clothWith(rule, r, angle, rimR, lift, sin * r, cos * r);
       heights[o] = here;
-      radii[o] = r;
-      positions[o * 3] = sin * r;
+      radii[o] = out;
+      positions[o * 3] = sin * out;
       positions[o * 3 + 1] = here + S.seam.lift * eased * eased;
-      positions[o * 3 + 2] = cos * r;
-      const run = runAt(r);
+      positions[o * 3 + 2] = cos * out;
+      // The cloth's own sheet is not stretched by the drawing out: it runs on by as much as the place moved.
+      const run = drawn > 0 ? runAt(r) + (out - r) : runAt(r);
       cloth[o * 3] = sin * run;
       cloth[o * 3 + 1] = cos * run;
     }

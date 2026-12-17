@@ -334,6 +334,36 @@ export function loopRound(): boolean {
   return LOOP_ROUND_ON ? !loopEvenFromAddress(lookSearch()) : loopRoundFromAddress(lookSearch());
 }
 
+// THE CLOTH DRAWN OUT UNDER THE GIFTS (`skirt.seat` below, read in ./skirt.ts): a trial by the lead's decision
+// (812), point 5 (b), behind the word seat=cloth, OFF with no word. As it stands the packing puts every gift outside
+// the crown's low boughs and the rim is held at the reach, so the boxes stand on the boards before the cloth, or
+// astride its rim. With the word the cloth's lying part is drawn out toward the gifts, so each stands whole on it as
+// S1e's do; the cloth has as many triangles, and with no gift it is the cloth as it was. A test or a tool sets it by
+// hand; null hands the choice back to the address. It is read when the cloth's rule is made.
+export const SEAT_CLOTH_ON = false;
+let seatClothAsked: boolean | null = null;
+
+/** Turns the cloth drawn out under the gifts on (true) or off (false) by hand; null hands the choice back to the address. */
+export function setSeatCloth(on: boolean | null): void {
+  seatClothAsked = on;
+}
+
+/** Whether an address says seat=cloth. */
+export function seatClothFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('seat') === 'cloth';
+}
+
+/** Whether an address says seat=boards. */
+export function seatBoardsFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('seat') === 'boards';
+}
+
+/** True while the cloth is drawn out under the gifts: the hand, else the address, where only seat=cloth turns it on. */
+export function seatCloth(): boolean {
+  if (seatClothAsked !== null) return seatClothAsked;
+  return SEAT_CLOTH_ON ? !seatBoardsFromAddress(lookSearch()) : seatClothFromAddress(lookSearch());
+}
+
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
 // by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
 // PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
@@ -819,6 +849,13 @@ export const trimSettings = {
     rumple: { ridges: 22, from: 0.3, short: 0.06, run: [0.16, 0.42], width: [0.06, 0.12], depth: [0.008, 0.022], ripples: 17, rippleRun: [0.08, 0.32], rippleWidth: [0.06, 0.2], rippleDepth: [0.005, 0.03], lobes: [7, 9, 13], lobeShare: 0.4 },
     /** Under a gift the cloth lies flat; its folds and waves come back over this distance from the box's side. */
     flat: { ease: 0.05, margin: 0.004 },
+    /**
+     * The cloth drawn out under the gifts (the word seat=cloth): `past` is how far the cloth lies past a gift's
+     * sides and round its corners, `ease` over what turn, in radians, to either side of a gift the drawing out
+     * falls to nothing, and `from` where on the lying cloth it begins, as a share of the way from the cloth's foot
+     * to its rim.
+     */
+    seat: { past: 0.02, ease: 0.3, from: 0 },
     /** The cut where the skirt closes: one edge lies over the other by `lap`, lifted by `lift`, settling over `ease`. */
     seam: { lap: 0.016, lift: 0.0022, ease: 0.035 },
     /**
