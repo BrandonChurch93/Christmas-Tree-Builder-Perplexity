@@ -535,6 +535,26 @@ void main() {
     float npBroad = smoothstep(float(NP_PX_FROM), float(NP_PX_WHOLE), 2.0 / max(fwidth(across), 1e-5));
     float npGain = mix(1.0, float(NP_BAND) / float(NB_BAND), nbNear * npBroad);
     bands = mix(bands, npLine * npDot, nbNear * npBroad);
+#ifdef NEAR_STIPPLE
+    // The look word stipple: on a broad blade the two lines lie beside the rib, the green rib between them, and
+    // each is a band of fine dots, every other row half a dot on, each dot with a strength of its own. A dot
+    // finer than the picture draws is drawn at its mean. A blade under NS_PX_FROM pixels broad is as without the
+    // word, and the word is whole at NS_PX_WHOLE.
+    // The breadth is read from the signed place across the blade: the unsigned one folds at the rib, where a
+    // pixel and its neighbour on the other side read the same and a narrow blade would pass for a broad one.
+    float nsStep = fwidth(vNeedle.x);
+    float nsWhole = smoothstep(float(NS_PX_FROM), float(NS_PX_WHOLE), 2.0 / max(nsStep, 1e-5));
+    float nsBand = smoothstep(float(NS_AT) - float(NS_WIDE), float(NS_AT) - 0.5 * float(NS_WIDE), across) * (1.0 - smoothstep(float(NS_AT) + 0.5 * float(NS_WIDE), float(NS_AT) + float(NS_WIDE), across)) * smoothstep(0.04, 0.14, along);
+    vec2 nsAt = vec2(across * float(NS_ROWS), along * float(NS_ALONG) + vNeedle.w * 17.0);
+    nsAt.y += 0.5 * mod(floor(nsAt.x), 2.0);
+    float nsOwn = fract(sin(dot(floor(nsAt) + vNeedle.w * 31.0, vec2(12.9898, 78.233))) * 43758.5453);
+    // Each dot stands a little off its place's middle, by its own number, so the dots make no net.
+    vec2 nsOff = float(NS_SHIFT) * (2.0 * vec2(fract(nsOwn * 7.31), fract(nsOwn * 13.7)) - 1.0);
+    float nsDot = (1.0 - smoothstep(float(NS_DOT_IN), float(NS_DOT_OUT), length(fract(nsAt) - 0.5 - nsOff))) * mix(float(NS_DOT_LEAST), 1.0, nsOwn);
+    float nsFine = max(nsStep * float(NS_ROWS), fwidth(along) * float(NS_ALONG));
+    nsDot = mix(nsDot, float(NS_MEAN), smoothstep(0.2, 0.5, nsFine));
+    bands = mix(bands, nsBand * (float(NS_BASE) + (1.0 - float(NS_BASE)) * nsDot), nbNear * nsWhole);
+#endif
 #else
     float npGain = 1.0;
 #endif
@@ -571,6 +591,10 @@ void main() {
 #else
     if (!card) under = mix(under, mix(mix(uUnder, top, float(NB_DEEP)), uBand, bands * float(NB_BAND) * npGain), nbNear);
 #endif
+#ifdef NEAR_STIPPLE
+    // The look word stipple: the band's paint is silver grey, not the far band's own.
+    if (!card) under += (NS_SILVER - uBand) * (bands * float(NB_BAND) * npGain * nbNear * nsWhole);
+#endif
 #endif
     float sweepUp = smoothstep(0.0, uSweep, abs(lensOver));
     float isTop = card ? (cardUpright ? (lensOver > 0.0 ? mix(cardTop, 1.0, sweepUp) : cardTop * (1.0 - sweepUp)) : cardTop * smoothstep(-uSweep, uSweep, lensOver)) : smoothstep(-0.35, 0.35, side);
@@ -598,6 +622,9 @@ void main() {
       top *= 1.0 - float(NB_EDGE) * nbNear * smoothstep(float(NB_EDGE_FROM), 1.0, across);
       // The face is round across: its facing leans out toward its edges, so a lamp lights the side turned to it.
       // Which way across the needle grows is read from the picture itself, as the word gleam reads it.
+#ifdef NEAR_STIPPLE
+      vec3 nsFlat = N;
+#endif
       vec3 nbB = cross(T, N);
       float nbWay = dot(nbB, dFdx(vWorld)) * dFdx(vNeedle.x) + dot(nbB, dFdy(vWorld)) * dFdy(vNeedle.x);
 #ifdef NEAR_ROUND
@@ -605,6 +632,13 @@ void main() {
       N = normalize(N + nbB * ((nbWay < 0.0 ? -1.0 : 1.0) * mix(float(NB_ROUND), float(NR_ROUND), nbNear) * vNeedle.x * nbNear));
 #else
       N = normalize(N + nbB * ((nbWay < 0.0 ? -1.0 : 1.0) * float(NB_ROUND) * vNeedle.x * nbNear));
+#endif
+#ifdef NEAR_STIPPLE
+      // The look word stipple: the two bands lie flat beside the rib, so the round facing leans less on them
+      // and one lamp at the blade's side lights both lines, not one.
+      // Only where there is a band on a broad blade: elsewhere the facing is not touched, to the last bit.
+      float nsLay = float(NS_FLAT) * nsBand * nbNear * nsWhole;
+      if (nsLay > 0.0) N = normalize(mix(N, nsFlat, nsLay));
 #endif
       Nd = N;
     }
@@ -1266,6 +1300,12 @@ export function nearBladeDefines(): Record<string, string> {
 export function paleLineDefines(): Record<string, string> {
   const P = lookSettings.fraser.paleLine;
   return { NEAR_PALE: '', NP_BAND: P.band.toFixed(3), NP_LINE_AT: P.line[0].toFixed(3), NP_LINE_WIDE: P.line[1].toFixed(3), NP_DOTS: P.dots.toFixed(1), NP_GAP: P.gap.toFixed(3), NP_PX_FROM: P.broad[0].toFixed(2), NP_PX_WHOLE: P.broad[1].toFixed(2), NP_PX_LINE: P.fine.toFixed(2) };
+}
+
+/** The look word `stipple` in the needles' shader (lookSettings.fraser.stipple), on the words nearblade and paleline: on a broad blade the two under lines beside the rib, each a band of fine silver grey dots. */
+export function stippleDefines(): Record<string, string> {
+  const S = lookSettings.fraser.stipple;
+  return { NEAR_STIPPLE: '', NS_AT: S.line[0].toFixed(3), NS_WIDE: S.line[1].toFixed(3), NS_ROWS: S.rows.toFixed(1), NS_ALONG: S.along.toFixed(1), NS_DOT_LEAST: S.dot.toFixed(3), NS_DOT_IN: S.round[0].toFixed(3), NS_DOT_OUT: S.round[1].toFixed(3), NS_SHIFT: S.shift.toFixed(3), NS_MEAN: S.mean.toFixed(4), NS_BASE: S.base.toFixed(3), NS_PX_FROM: S.broad[0].toFixed(2), NS_PX_WHOLE: S.broad[1].toFixed(2), NS_SILVER: `vec3(${S.silver.map((v) => v.toFixed(3)).join(', ')})`, NS_FLAT: S.flat.toFixed(3) };
 }
 
 /** The look word `roundblade` in the needles' shader (lookSettings.fraser.roundBlade), on the word nearblade: the near blade's facing rounder, its groove less. */
@@ -2488,7 +2528,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, ...(dots ? { uBodyDots: { value: bodyDots } } : {}), ...(pale ? { uPale: { value: pale } } : {}), ...(near && nearOn ? { uNearStudy: { value: near } } : {}), ...(eased ? { uNearEase: nearEase } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('roundblade') ? roundBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('bladegreen') ? bladeGreenDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') ? paleLineDefines() : {}), ...(crown && lookOn('nearfill') ? nearFillDefines() : {}), ...(crown && lookOn('farpaint') ? farPaintDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('roundblade') ? roundBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('bladegreen') ? bladeGreenDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') ? paleLineDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') && lookOn('stipple') ? stippleDefines() : {}), ...(crown && lookOn('nearfill') ? nearFillDefines() : {}), ...(crown && lookOn('farpaint') ? farPaintDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
