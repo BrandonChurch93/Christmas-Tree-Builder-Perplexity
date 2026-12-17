@@ -105,7 +105,9 @@ const withoutTheBlade = (text: string): string => {
   let deep = 0;
   for (const line of text.split('\n')) {
     const word = line.trim();
-    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL' || word === '#ifdef FAR_PAINT')) deep = 1;
+    // The word bladebody (decision (998), point 5) lays its lines under a mark of its own, NEAR_BODY, handed only
+    // with the word nearblade: the lamps' lines stand outside the near blade's own place, so its mark is named here.
+    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL' || word === '#ifdef FAR_PAINT' || word === '#ifdef NEAR_BODY')) deep = 1;
     else if (deep > 0 && /^#if/.test(word)) deep += 1;
     else if (deep > 0 && word === '#endif') deep -= 1;
     else if (deep === 0) out.push(line);
