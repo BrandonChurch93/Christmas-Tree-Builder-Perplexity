@@ -30,7 +30,7 @@
 // sample and not before, so a page that only ever asks with 1 never holds it: width by height by 8 bytes saved,
 // MEASURED by tools/ui-rest.mjs --check as 10,368,000 bytes at 1440 by 900.)
 import type { Config, LevelName } from '../core/config';
-import { LONGEST_FRAME_MS, ladder, type Rung } from '../scenes/levels';
+import { LONGEST_FRAME_MS, ladder, levelAsk, type Rung } from '../scenes/levels';
 
 type Levels = Config['levels'];
 
@@ -673,13 +673,14 @@ export function restFrame(now: number, scene: StillScene, levels: Levels, canvas
 }
 
 /**
- * The word of a phone's or a tablet's frame (decision (1182), B.1): rest where the still's rule says the page rests,
- * though the frame is asked with 1 sample. Low never asks more (STILL_NEVER_AT), and Medium asks 1 where its frames
- * were slow, so by the samples alone the fir could not know that such a page rests. A frame of more samples is a
- * resting one, as before.
+ * The word of a phone's or a tablet's frame (decisions (1182), B.1 and (1190), A.1). A frame of more samples is a
+ * resting one, as before. At a level whose detail is under 1 (Low and Medium) a frame of 1 sample is a resting one
+ * too where the still's rule says the page rests: Low never asks more (STILL_NEVER_AT), and Medium asks 1 where its
+ * frames were slow, so by the samples alone the fir could not know that such a page rests. At High (detail 1) the
+ * word stays the samples' own, as the live page gives it.
  */
-export function phoneMark(asked: number, resting: boolean): 'rest' | 'move' {
-  return asked > 1 || resting ? 'rest' : 'move';
+export function phoneMark(asked: number, resting: boolean, detail: number): 'rest' | 'move' {
+  return asked > 1 || (resting && detail < 1) ? 'rest' : 'move';
 }
 
 /** The word of the live page's newest frame where the pointer is a coarse one (`phoneMark`); move on a page that is not live. */
@@ -693,6 +694,23 @@ export function stillMark(): 'rest' | 'move' {
  */
 export function pageMoved(): boolean {
   return !page || !page.rested;
+}
+
+/**
+ * Whether the time now told to the level meter is a lifted frame's (decision (1190), A.2): the fir says of each frame
+ * whether it drew it with the phone's lift (`scene.userData.frameLifted`, written in the render), and the meter does
+ * not weigh such a frame, or the lift's heavier resting frames would take the level away and the lift with it; the
+ * lift has a guard by time of its own. The loop asks once a frame, before its render, so the word it hands in is the
+ * frame before's, whose time is told (`pageSteady`). The frame after a lifted one is left out as well: what a
+ * graphics card still owes for a frame can hold up the frame after it, and that time is the lift's too. A word that
+ * is not `true` (none written, another build of the fir) is no lift: every frame is weighed as before.
+ */
+let liftedBefore = false;
+export function pageLifted(word: unknown): boolean {
+  const lifted = word === true;
+  const told = lifted || liftedBefore;
+  liftedBefore = lifted;
+  return told;
 }
 
 /** What the rest's rule holds on the live page, and the samples of the newest frame; null on a page that is not live. */
@@ -772,7 +790,7 @@ function frameOf(now: number, level: LevelName, scene: StillScene, levels: Level
   } else {
     // A phone or a tablet, as before (850): a frame asked with more than 1 sample is the resting one.
     asked = p.rule.ask(now, still, drawn, ratio, p.steady);
-    make = { ...moving, mark: phoneMark(asked, p.rule.report().resting) };
+    make = { ...moving, mark: phoneMark(asked, p.rule.report().resting, levelAsk(levels, level).detail) };
     p.make = null;
     p.rested = false;
     p.said = make.mark === 'rest' ? 'rest' : 'move';

@@ -25,7 +25,7 @@ import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
-import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, createDoor, doorFromAddress, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillMark, stillSamples } from './app/rest';
+import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, createDoor, doorFromAddress, finestFromAddress, finestOpen, pageLifted, pageMoved, pageSteady, restFloor, restFrame, restReport, stillMark, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
@@ -459,7 +459,7 @@ function start(): void {
     if (first < 0) first = now;
     if (meter && lastFrame >= 0) {
       // The meter counts moving frames only (point 4): a resting frame, however slow, never steps a visitor down.
-      const next = meter.push(now - lastFrame, pageSteady() && pageMoved());
+      const next = meter.push(now - lastFrame, !pageLifted(scene.scene.userData.frameLifted) && pageSteady() && pageMoved());
       if (next !== null) {
         level = next;
         sharp = meter.sharp;
