@@ -407,7 +407,7 @@ export function mountUi(host: UiHost): Ui {
   // own top, at whatever height it stands: raised it is as tall as its step needs, lowered it is the low bar
   // (decision (1185), A.4; src/ui/sheet.ts). In a layout with no sheet, or before the sheet has a box, the layout's
   // own area, which the scene works out itself (null). The sheet is read again once it has come to rest, and
-  // whenever its box changes; a top that moved by less than a line of words leaves the tree where it is.
+  // whenever its box changes; a top that fell by less than a line of words leaves the tree where it is.
   let handed = 'null';
   let handedTop: number | null = null;
   function handFree(): void {

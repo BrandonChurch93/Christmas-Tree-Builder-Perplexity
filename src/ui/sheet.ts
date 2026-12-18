@@ -9,7 +9,7 @@ import type { FreeArea } from './layout';
 export const SHEET_KEY = 'ctb.sheet';
 /** The most of the window's height a sheet takes, as a share (ui.css, the sheet's max-height, says the same). */
 export const SHEET_MOST = 0.5;
-/** How far, in CSS pixels, the sheet's top must have moved before the tree is framed anew: a line of words more or less does not move the tree. */
+/** How far down, in CSS pixels, the sheet's top must have moved before the tree is framed anew: a little more room does not move the tree. */
 export const SHEET_FRAME_STEP = 8;
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -52,10 +52,14 @@ export function sheetFree(base: FreeArea, top: number, height: number): FreeArea
   return { ...base, bottom };
 }
 
-/** Whether a sheet whose top went from `was` to `now` (CSS pixels; null: not told yet) has moved enough to frame the tree anew. */
+/**
+ * Whether a sheet whose top went from `was` to `now` (CSS pixels; null: not told yet) has moved enough to frame the
+ * tree anew. A top that rose by a pixel or more always has: the sheet then stands over what was free, and the tree
+ * must stay whole above it. A top that fell by less than SHEET_FRAME_STEP has not: the tree is whole as it stands.
+ */
 export function sheetMoved(was: number | null, now: number): boolean {
   if (!Number.isFinite(now)) return false;
-  return was === null || !Number.isFinite(was) || Math.abs(now - was) >= SHEET_FRAME_STEP;
+  return was === null || !Number.isFinite(was) || was - now >= 1 || now - was >= SHEET_FRAME_STEP;
 }
 
 /**

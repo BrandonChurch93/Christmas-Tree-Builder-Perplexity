@@ -93,10 +93,16 @@ describe('the tree above the sheet', () => {
     expect(sheetFree(base, Number.NaN, 844)).toBe(base);
     expect(sheetFree(base, 400, 0)).toBe(base);
   });
-  it('is not framed anew for a top that moved by less than a line of words', () => {
+  it('is framed anew for a top that rose at all, and not for one that fell by less than a line of words', () => {
     expect(sheetMoved(null, 500)).toBe(true);
     expect(sheetMoved(500, 500 + SHEET_FRAME_STEP - 1)).toBe(false);
+    expect(sheetMoved(500, 500 + SHEET_FRAME_STEP)).toBe(true);
+    // A sheet that rose stands over what was free (MEASURED at 834 by 1194: the tree's box 7 px under the sheet's top).
+    expect(sheetMoved(500, 499)).toBe(true);
     expect(sheetMoved(500, 500 - SHEET_FRAME_STEP)).toBe(true);
+    // Less than a pixel is the browser's own rounding, not a move.
+    expect(sheetMoved(500, 499.6)).toBe(false);
+    expect(sheetMoved(500, 500)).toBe(false);
     expect(sheetMoved(500, Number.NaN)).toBe(false);
   });
   it('is told by the page with a sheet raised as with one lowered, and again when the sheet\'s box changes', () => {
