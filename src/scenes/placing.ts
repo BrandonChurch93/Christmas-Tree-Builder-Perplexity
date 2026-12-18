@@ -538,19 +538,20 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
   const from = hangPoint(tree, picked);
   if (tap) {
     const lensRule = rule.lensClear!;
-    // The places in reach that the window shows, the nearest the tap first.
+    // The places in reach that the window shows, the nearest the tap first: the way is measured to the middle of the
+    // ball as it would hang there, which is what the visitor sees, not to the hang point above it (decision (1506)).
+    const family = familyOf(kind.design, cat);
     const shown: { i: number; by: number; d: number }[] = [];
     for (let i = 0; i < tree.hangCount; i += 1) {
       const p = hangPoint(tree, i);
       const d = exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
       if (d > rule.withinM) continue;
-      const by = tap.by(i);
+      const by = tap.by(i, family, kind.size);
       if (by !== null) shown.push({ i, by, d });
     }
     shown.sort((a, b) => a.by - b.by || a.d - b.d || a.i - b.i);
     // The hung balls as the window shows them at this tap. A place is free at a tap only where the ball to be hung
     // and every ball that hangs each read as a ball of its own, whichever is in front (decision (1513), point 4).
-    const family = familyOf(kind.design, cat);
     const hung: { x: number; y: number; r: number }[] = [];
     for (const o of ornaments) {
       const b = o.at === skip ? null : tap.ball(o.at, familyOf(o.design, cat), o.size);

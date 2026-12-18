@@ -71,7 +71,7 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
     const list: { i: number; by: number; clear: number }[] = [];
     for (let i = 0; i < tree.hangCount; i += 1) {
       const p = hangPoint(tree, i);
-      const by = tap.by(i);
+      const by = tap.by(i, familyOf(kind.design, cat), kind.size);
       if (by === null || Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) > within) continue;
       if (!placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: i })) continue;
       if (coveredAt(tap, i)) continue;
