@@ -4,6 +4,8 @@ For Brandon, before the draw at 9:00 PM MT on Dec 17. Renewed by the look builde
 
 Three entries were added at 8:27 PM MT, Dec 17 (29 to 31, at the end, with what the lead adds under them): the focus blur of the close shots, and two small grain faults in the blurred parts of the picture.
 
+One line was added at 8:55 PM MT, Dec 17, under "What the lead adds", near the end: the grain behind the gold ball at half the blur, as the look team has now drawn it. It is less, not gone.
+
 ## What this list rests on
 
 - One eye, mine. Not two fresh reviewers, as the quality bar asks.
@@ -123,5 +125,6 @@ What arrived since 6:55 PM MT: the look team drew two close frames the way the l
 - NOT KNOWN: whether entries 30 and 31 are one fault. The look team reads from the code that 256 lens points are enough in shots 1 and 6, yet it saw a fine weave in shot 6 when the picture was enlarged three times.
 - A cure for entries 29 to 31 is ready, but not proven: one number, FOCUS, for the blur of the six close shots. 1 keeps tonight's blur, 0.5 halves it, 0 takes it away; any number between is taken. STATED by the film team: it stands on a side line of the repository, not in the commit your PC draws tonight; it was NOT RUN on Windows, on a graphics card or at 3840 by 2160; its first proof is the trial on your PC, before your go. MEASURED by the lead by git: it changes four files of the PC program and no file of the app or the film.
 - REASONED, not measured: at half the blur the grain of entry 31 should go. By the film team's reading of the code, the frames of shots 10, 15 and 16 then want at most 213 lens points, inside the 256 a frame takes. The look team has been asked to draw frame 1884 at half the blur to measure it; that picture is not in yet. The red ball of shot 6 at half the blur is being drawn now (the look team's ESTIMATE: in by 8:47 to 9:12 PM MT).
+- Added at 8:55 PM MT, Dec 17; it corrects the line above. The look team has drawn frame 1884 at half the blur (Screenshot 649 in the chat). STATED by the look team at 8:54 PM MT, and my own eye on its sheet agrees: the grain of entry 31 is LESS at all three places and GONE at none. At the picture's own size it is no longer seen at two of the places; at the third, at the right edge, a small hatched disc still shows. So the cause read from the code holds in part only, and what stays is not explained. At half about 45 to 50 in 100 of that frame is still soft, but milder: the twigs behind can be told. NOT KNOWN, as before: how any of it looks at 3840 by 2160.
 - What the number costs: your PC prepares at the new commit, 40 to 100 minutes by the film team's ESTIMATE. If it has prepared at tonight's commit already, it prepares again.
 - Yours alone: keep, half or none. If you say nothing, the draw goes as it stands, with the blur of entry 29 and the grain of entries 30 and 31.
