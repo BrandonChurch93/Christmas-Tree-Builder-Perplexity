@@ -106,6 +106,34 @@ describe('where the armed word stands', () => {
     const high: Box = { left: 334, top: 20, right: 378, bottom: 64 };
     expect(wordPlace(300, 400, r, REM, place, BAR, WORD, room, [high]).x).toBe(wordPlace(300, 400, r, REM, place, BAR, WORD, room).x);
   });
+
+  it('stands over the bar where two controls in its row leave it too little between them', () => {
+    // As measured at 844 by 390 on a low ball (head bfa6690c): the counts' pill at the left and the zoom pill at the
+    // right of the word's row, 183.2 px between them, and a word 183 px wide that wants 7 px at each side.
+    const rem = 14;
+    const word = { width: 183, height: 24 };
+    const stats: Box = { left: 344.5, top: 336, right: 470.5, bottom: 376 };
+    const zoom: Box = { left: 653.7, top: 328.5, right: 830, bottom: 376 };
+    const win: Box = { left: 0, top: 0, right: 844, bottom: 390 };
+    const room: Box = { left: 228, top: 0, right: 844, bottom: 390 };
+    const x = 548.5;
+    const y = 295.3;
+    const r = 9.8;
+    const place = markerPlace(x, y, r, rem, BAR, [stats, zoom], win);
+    const at = wordPlace(x, y, r, rem, place, BAR, word, room, [stats, zoom]);
+    const box: Box = { left: at.x - word.width / 2, top: at.top, right: at.x + word.width / 2, bottom: at.top + word.height };
+    expect(meets(box, stats)).toBe(false);
+    expect(meets(box, zoom)).toBe(false);
+    expect(meets(box, ringOf(x, y, r))).toBe(false);
+    // Over the bar, a gap above it, its middle the ball's.
+    expect(place.under).toBe(false);
+    expect(box.bottom).toBeCloseTo(place.barY - BAR.height - TAG_GAP_REM * rem, 6);
+    expect(at.x).toBeCloseTo(x, 6);
+    // With the zoom pill away the counts' pill alone moves it sideways, in its own row.
+    const beside = wordPlace(x, y, r, rem, place, BAR, word, room, [stats]);
+    expect(beside.top).toBeCloseTo(place.tagY, 6);
+    expect(beside.x - word.width / 2).toBeCloseTo(stats.right + WORD_EDGE_REM * rem, 6);
+  });
 });
 
 describe('the armed word on the page', () => {
