@@ -13,6 +13,7 @@ import type { View } from '../app/view';
 import type { Config } from '../core/config';
 import { pow } from '../core/exact';
 import { landingOf } from '../scenes/landing';
+import { FREE_RADIUS } from '../scenes/pointing';
 import type { Kind } from '../scenes/placing';
 import {
   applyHang,
@@ -26,6 +27,7 @@ import {
   applySurprise,
   applyTheme,
   countsOf,
+  hangDrop,
   noStrand,
   noRoomWords,
   themeOf,
@@ -44,7 +46,7 @@ import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
 import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
-import { LAND_PROBES, landAsks, landKey, landLook } from './land';
+import { LAND_PROBES, landAsks, landBall, landKey, landLook } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
 import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordFits, wordFoot, wordPlace, type Box as ControlBox } from './marker';
@@ -1169,7 +1171,16 @@ export function mountUi(host: UiHost): Ui {
         const at = host.pick(landPointer.x, landPointer.y);
         landAt = at === null ? null : landingOf(d, at, kind, armed?.kind === 'move' ? armed.from : -1, cat, config.seed);
       }
-      p = landAt === null ? null : host.place(landAt);
+      const free = landAt === null ? null : host.place(landAt);
+      // The ring lies on the ball that will hang, not on the twig: down by the ball's own drop and as wide as it
+      // (land.ts, landBall; decision (1566)). A carried ball is the one that moves. A point that is taken is the
+      // carried ball's own, when a move would leave it where it hangs: the scene gives its middle already.
+      const from = armed?.kind === 'move' ? armed.from : -1;
+      const will = kind ?? d.ornaments.find((o) => o.at === from) ?? null;
+      if (free && will && landAt !== null && !d.ornaments.some((o) => o.at === landAt)) {
+        const ball = hangDrop(d, landAt, will, ctx);
+        p = landBall(free, FREE_RADIUS, ball.drop, ball.width);
+      } else p = free;
     } else landSeen = '';
     if (!p) {
       if (land) land.ring.hidden = land.line.hidden = true;

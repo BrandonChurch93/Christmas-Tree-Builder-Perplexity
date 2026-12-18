@@ -4,12 +4,14 @@
 // functions are pure, and tests/ui-actions.test.ts holds every control to them.
 import { lightStops } from './amount';
 import { copy } from './copy';
-import { LAMP_LEVELS, designFromTheme, lampLevel, lampName, openingDesign, removeOrnament, sameDesign, type Catalogue, type Defaults, type Design } from '../app/design';
+import { LAMP_LEVELS, designFromTheme, familyOf, lampLevel, lampName, openingDesign, removeOrnament, sameDesign, type Catalogue, type Defaults, type Design } from '../app/design';
 import { hash01 } from '../core/random';
 import { editDesign, type Edit } from '../scenes/edits';
 import { copyOrnament, fillDesign, moveOrnament, placeOrnament, type Kind } from '../scenes/placing';
 import { themeDesign } from '../scenes/themes';
 import { aroundFor, strandBulbs, treeOf } from '../scenes/trees';
+import { ornamentCentre, ornamentWidth } from '../world/ornaments/standin';
+import { hangPoint } from '../world/tree/grow';
 
 export interface Ctx {
   cat: Catalogue;
@@ -58,6 +60,18 @@ export function applyHang(design: Design, at: number, kind: Kind, ctx: Ctx): Out
   const tree = treeOf(design.species, design.heightFt, ctx.seed);
   const placed = placeOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, at, kind, true);
   return outcome(placed.design, 'edit', { added: placed.at >= 0 ? 1 : 0, at: placed.at });
+}
+
+/**
+ * A ball of this design and size hung on point `at`, as the world hangs it (src/world/ornaments/standin.ts): how far
+ * its middle lies below the hang point and how wide it is, in metres. The ring under the mouse is drawn by it
+ * (src/ui/land.ts, landBall), so the ring lies on the ball the click will hang and is as wide as that ball. It only
+ * reads the world's rule: where the ball goes is the scene's to say (src/scenes/landing.ts).
+ */
+export function hangDrop(design: Design, at: number, kind: Pick<Kind, 'design' | 'size'>, ctx: Ctx): { drop: number; width: number } {
+  const tree = treeOf(design.species, design.heightFt, ctx.seed);
+  const middle = ornamentCentre(tree, { at, family: familyOf(kind.design, ctx.cat), size: kind.size });
+  return { drop: hangPoint(tree, at).y - middle[1], width: ornamentWidth(kind.size) };
 }
 
 /**
