@@ -35,7 +35,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { armedWordAt, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
+import { armedWordAt, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -917,7 +917,8 @@ export function mountUi(host: UiHost): Ui {
     }
     if (armed?.kind === 'move') {
       const o = applyMove(d, armed.from, at, ctx);
-      armed = null;
+      // No room there: the tool stays armed for a tap beside it (src/ui/first.ts, staysArmed).
+      if (!staysArmed('move', o.at, false)) armed = null;
       if (o.at >= 0 && commit(o)) {
         selectHung(o.at);
         fresh = o.at;
@@ -928,7 +929,7 @@ export function mountUi(host: UiHost): Ui {
       }
     } else if (armed || view.step === 'Ornaments') {
       const o = applyHang(d, at, armed ? armed.like : brush, ctx);
-      armed = null;
+      if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;
       if (o.at >= 0 && commit(o)) {
         selectHung(o.at);
         fresh = o.at;
