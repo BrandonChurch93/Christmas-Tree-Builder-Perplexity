@@ -343,7 +343,7 @@ export function mountUi(host: UiHost): Ui {
     const told = `${px.toFixed(1)}px`;
     if (told === aboveAt) return;
     aboveAt = told;
-    app.style.setProperty('--sheet-h', told);
+    app.style.setProperty('--sheet-now', told);
   }
   function placeAboveSoon(): void {
     placeAbove();

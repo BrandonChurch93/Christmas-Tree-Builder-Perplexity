@@ -489,13 +489,13 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"] .tg + .tg{border-top:0}
 [data-layout="sheet"] #hud-tl{display:flex}
 [data-layout="sheet"] .only-land,[data-layout="sheet"] .only-wide,[data-layout="sheet"] .pill.lo .txt,[data-layout="sheet"] #hint:not([data-first]),[data-layout="sheet"] #hud-bl{display:none}
-/* Above the sheet, at whatever height it stands (--sheet-h, src/ui/mount.ts): the zoom pill at the right, upright, each
+/* Above the sheet, at whatever height it stands (--sheet-now, src/ui/mount.ts): the zoom pill at the right, upright, each
    press a whole touch target; and, until the first gesture, the hint beside it. */
-[data-layout="sheet"] #hud-br{bottom:calc(var(--sheet-h,0px) + .75rem);right:var(--inset);transition:bottom .22s ease}
+[data-layout="sheet"] #hud-br{bottom:calc(var(--sheet-now,0px) + .75rem);right:var(--inset);transition:bottom .22s ease}
 [data-layout="sheet"] .pill.zoom{flex-direction:column-reverse;height:auto;padding:.125rem;border-radius:calc(var(--touch,2.75rem) / 2 + .125rem)}
 [data-layout="sheet"] .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
 [data-layout="sheet"] .pill.zoom .zv{display:none}
-[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-h,0px) + 1rem);left:calc((100% - var(--touch,2.75rem) - var(--inset)) / 2);max-width:calc(100% - var(--touch,2.75rem) - var(--inset) * 4);
+[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,0px) + 1rem);left:calc((100% - var(--touch,2.75rem) - var(--inset)) / 2);max-width:calc(100% - var(--touch,2.75rem) - var(--inset) * 4);
   white-space:normal;text-align:center;font-size:.75rem;letter-spacing:.08em;line-height:1.35;transition:bottom .22s ease}
 [data-layout="sheet"] #hint[data-first] .c{display:none}
 [data-layout="sheet"] #hint[data-first] .t{padding:.5rem .9rem;border-radius:1.25rem;background:rgba(18,15,12,.6);border:1px solid var(--line);text-shadow:none}
