@@ -32,3 +32,22 @@ the film's words: format=uhd&scene=blockout&look=all,nearneedle,quietbud,twigbro
 the With Prompt text: not given; the music: not given; both are written down and used by no step: the picture made here is silent
 === PREFLIGHT PASSED ===
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+=== PREFLIGHT, 2026-12-18 18:39:05 UTC ===
+machine: Windows_NT 10.0.26300 x64; AMD Ryzen 7 9800X3D 8-Core Processor           , 8 threads; memory 62 GB
+graphics (Windows' own list):
+Virtual Desktop Monitor | driver 13.50.53.699
+AMD Radeon(TM) Graphics | driver 32.0.13018.6
+NVIDIA GeForce RTX 5080 | driver 32.0.16.1692
+the film's folder: ~\ctb-film (ctb-film in the user's own folder; --home <folder> names another)
+node: v24.13.0
+git version 2.56.0.windows.1; repo head: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d; tracked files changed: 1; core.autocrlf: false; core.longpaths: true
+WARNING (changed-files): TRACKED FILES ARE CHANGED ON THIS PC ( M tools/mac/render.mjs). The picture is held by the built site's list of sums, not by this line; a change of the app's own source (src/, cut/) changes the picture and is not ours to pass. PASSED by the walk-away run: the tool goes on.
+recorder sha256: 2af2b51b416a92bd6bd8f2d7eda4bfda944dc14edcddd033126539cbb66006b9
+WARNING (recorder): THE RECORDER IS NOT THE FILE OF THE PINNED COMMIT (its sum there is ffef789c717c4a65041e680276efea0c34b0cde3b1ac09384146c467816b52c1; this one is C:\ctb\tools\mac\render.mjs). A recorder mended on this PC is allowed; write what was changed and why into CHANGES.md. PASSED by the walk-away run: the tool goes on.
+ffmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+the size: 3840x2160 (the address word format=uhd); the rate: 60 a second, 4080 frames
+free disk at ~\ctb-film: 1175.3 GB. The plan: 4080 frames of about 15 MB (an ESTIMATE, four times the pixels; the check measures it) = 60 GB, the films about 2 GB, 10 GB kept free: 71.8 GB needed
+the film's words: format=uhd&scene=blockout&look=all,nearneedle,quietbud,twigbrown,farfresh&fps=60
+the With Prompt text: not given; the music: not given; both are written down and used by no step: the picture made here is silent
+=== PREFLIGHT PASSED ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs

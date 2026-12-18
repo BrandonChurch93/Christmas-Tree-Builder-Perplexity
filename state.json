@@ -1,10 +1,10 @@
 {
  "preflight-2160": {
-  "at": "2026-12-18 18:32:51 UTC",
+  "at": "2026-12-18 18:39:05 UTC",
   "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
   "focus": 0.5,
   "ok": true,
-  "freeGb": 1177.5,
+  "freeGb": 1175.3,
   "needGb": 71.8,
   "rate": 60,
   "system": "Windows_NT 10.0.26300 (Windows 11 Home) x64",
@@ -14,7 +14,7 @@
   "music": null
  },
  "build-2160": {
-  "at": "2026-12-18 18:32:56 UTC",
+  "at": "2026-12-18 18:39:10 UTC",
   "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
   "focus": 0.5,
   "ok": true,
@@ -124,10 +124,11 @@
   }
  },
  "look-2160": {
-  "at": "2026-12-18 18:37:29 UTC",
+  "at": "2026-12-18 18:39:04 UTC",
   "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
   "focus": 0.5,
-  "ok": false,
+  "ok": true,
+  "whole": false,
   "remoteFrames": 18,
   "softwareAsItWas": 0,
   "softwareLines": 0,
@@ -211,85 +212,69 @@
    },
    {
     "tag": "f1770-preview",
-    "ok": false,
-    "broken": true,
-    "why": "plainly broken: whole 13.6 dB, the card's mean 14.1 of 255 beside ours 29.6",
-    "whole": 13.6,
-    "square": 4.2,
+    "ok": true,
+    "whole": 38.2,
+    "square": 30.2,
     "at": [
-     180,
-     420
+     480,
+     300
     ],
-    "beside": "drawn remotely",
-    "fitted": "the card's picture was 1920x1080"
+    "beside": "drawn remotely"
    },
    {
     "tag": "f1830-preview",
-    "ok": false,
-    "whole": 16.1,
-    "square": 6.9,
+    "ok": true,
+    "whole": 40.7,
+    "square": 29.2,
     "at": [
-     300,
+     600,
      300
     ],
-    "beside": "drawn remotely",
-    "fitted": "the card's picture was 1920x1080"
+    "beside": "drawn remotely"
    },
    {
     "tag": "f1830-all-preview",
-    "ok": false,
-    "broken": true,
-    "why": "plainly broken: whole 12.0 dB, the card's mean 20.0 of 255 beside ours 53.0",
-    "whole": 12,
-    "square": 6.9,
+    "ok": true,
+    "whole": 31.9,
+    "square": 22.6,
     "at": [
-     600,
-     0
+     780,
+     120
     ],
-    "beside": "drawn remotely",
-    "fitted": "the card's picture was 1920x1080"
+    "beside": "drawn remotely"
    },
    {
     "tag": "f1890-preview",
-    "ok": false,
-    "broken": true,
-    "why": "plainly broken: whole 2.4 dB, the card's mean 65.1 of 255 beside ours 233.5",
-    "whole": 2.4,
-    "square": 1,
+    "ok": true,
+    "whole": 58.5,
+    "square": 50.5,
     "at": [
      540,
-     420
+     240
     ],
-    "beside": "drawn remotely",
-    "fitted": "the card's picture was 1920x1080"
+    "beside": "drawn remotely"
    },
    {
     "tag": "f1896-preview",
-    "ok": false,
-    "broken": true,
-    "why": "plainly broken: whole 10.1 dB, the card's mean 21.3 of 255 beside ours 58.1",
-    "whole": 10.1,
-    "square": 6.1,
+    "ok": true,
+    "whole": 40.8,
+    "square": 30.4,
     "at": [
-     60,
-     420
+     540,
+     240
     ],
-    "beside": "drawn remotely",
-    "fitted": "the card's picture was 1920x1080"
+    "beside": "drawn remotely"
    },
    {
     "tag": "f1919-preview",
-    "ok": false,
-    "broken": true,
-    "why": "plainly broken: whole 9.9 dB, the card's mean 16.8 of 255 beside ours 40.4",
-    "whole": 9.9,
-    "square": 6,
+    "ok": true,
+    "whole": 39.7,
+    "square": 29,
     "at": [
-     780,
-     420
+     540,
+     240
     ],
-    "beside": "drawn remotely",
-    "fitted": "the card's picture was 1920x1080"
+    "beside": "drawn remotely"
    },
    {
     "tag": "f1925-preview",
@@ -347,13 +332,6 @@
     "beside": "drawn remotely"
    }
   ],
-  "broken": [
-   "f1770-preview",
-   "f1830-all-preview",
-   "f1890-preview",
-   "f1896-preview",
-   "f1919-preview"
-  ],
-  "why": "THE CARD'S PICTURE IS PLAINLY BROKEN in 5 of 18 rows (f1770-preview, f1830-all-preview, f1890-preview, f1896-preview, f1919-preview): not drawn, black where ours is not, or under 15 dB as a whole (a floor STATED by us, never measured on a card). Both pictures of each row lie in ~\\ctb-film\\report\\look. Look at them yourself. Yours to mend: another set of the browser's words (check --"
+  "broken": []
  }
 }

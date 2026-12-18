@@ -1,0 +1,13 @@
+diff --git a/tools/mac/render.mjs b/tools/mac/render.mjs
+index ecd77d4f..7c74942b 100644
+--- a/tools/mac/render.mjs
++++ b/tools/mac/render.mjs
+@@ -147,7 +147,7 @@ const site = await serveDist();
+ async function openPage(w) {
+   const t = Date.now();
+   const browser = await chromium.launch({ channel: 'chromium', args: [...ARGS, ...EXTRA] });
+-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: density });
++  const page = await browser.newPage({ viewport: /(^|&)format=preview(&|$)/.test(query) ? { width: 960, height: 540 } : { width: 1920, height: 1080 }, deviceScaleFactor: density });
+   await page.addInitScript(() => {
+     window.__LOST = 0;
+     window.addEventListener('webglcontextlost', () => { window.__LOST += 1; }, true);

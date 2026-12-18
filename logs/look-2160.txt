@@ -34,3 +34,32 @@ STOPPED: THE CARD'S PICTURE IS PLAINLY BROKEN in 5 of 18 rows (f1770-preview, f1
 NOBODY IS ASKED AND NOTHING WAITS: whoever runs this may mend, replace or go round anything of tools/pc and of the recorder that stands in the way (the picture alone is held: the size, the rate, the 4,080 frames, the pinned commit's site, the focus number), writes what was changed and why into CHANGES.md in the report folder, and runs the same command again.
 THE PC'S SLEEP ON MAINS STAYS SET TO NEVER (its old value, 0 s, is kept in ~\ctb-film\sleep-before.txt). The same command sets nothing twice. If the film is not to go on now, put it back: node tools/pc/film.mjs asleep
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+=== THE LOOK GATE, 2026-12-18 18:38:17 UTC: the film's pinned frames drawn by this card, beside the same frames drawn remotely ===
+the frames drawn remotely: 18 of 18 lie in C:\ctb\tools\pc\look with the sums of tools/pc/look/look-sums.json (drawn at 456e9281)
+in software here: NOT DRAWN (about an hour, and they judge nothing the remote pictures do not; the word --software-pictures draws them)
+software here beside the pins: 0 of 0 lines say the same to the bit; the tool's exit code 0 (0: every pin as it was)
+  f270-preview: whole 46.2 dB, worst square of 120 px 33.8 dB at 420,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f599-all-preview: whole 31.7 dB, worst square of 120 px 27.5 dB at 0,0: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f878-all-preview: whole 37.6 dB, worst square of 120 px 31.5 dB at 180,0: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f990-preview: whole 41.2 dB, worst square of 120 px 30.9 dB at 480,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f990-all-preview: whole 30.3 dB, worst square of 120 px 21.0 dB at 180,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1100-preview: whole 42.3 dB, worst square of 120 px 32.4 dB at 360,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1100-all-preview: whole 29.8 dB, worst square of 120 px 17.3 dB at 0,300: UNDER A FLOOR (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1770-preview: whole 38.2 dB, worst square of 120 px 30.2 dB at 480,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1830-preview: whole 40.7 dB, worst square of 120 px 29.2 dB at 600,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1830-all-preview: whole 31.9 dB, worst square of 120 px 22.6 dB at 780,120: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1890-preview: whole 58.5 dB, worst square of 120 px 50.5 dB at 540,240: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1896-preview: whole 40.8 dB, worst square of 120 px 30.4 dB at 540,240: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1919-preview: whole 39.7 dB, worst square of 120 px 29.0 dB at 540,240: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1925-preview: whole 40.0 dB, worst square of 120 px 29.5 dB at 540,240: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1938-preview: whole 41.6 dB, worst square of 120 px 31.0 dB at 540,240: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1942-preview: whole 42.4 dB, worst square of 120 px 32.5 dB at 240,180: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1943-preview: whole 42.4 dB, worst square of 120 px 32.4 dB at 240,180: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1980-preview: whole 42.8 dB, worst square of 120 px 32.5 dB at 480,240: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+THE NUMBERS: 17 of 18 frames at or over 30 dB whole and 20 dB in the worst square (floors STATED, never measured on a card)
+the pictures for your own eye: ~\ctb-film\report\look
+the rows that did not pass, and where their pictures lie on this PC:
+  f1100-all-preview: the card's picture: ~\ctb-film\report\look\card-f1100-all-preview\f01100.png; the picture drawn remotely: C:\ctb\tools\pc\look\pin-f1100-all-preview.png; this PC's own software picture: not there
+WARNING (look): THE LOOK'S NUMBERS: 1 of 18 rows are under a floor or were not judged (f1100-all-preview). The floors (30 dB whole, 20 dB in the worst square) are STATED by us and were never measured on a card. Both pictures of every row lie in ~\ctb-film\report\look: look at them yourself; if the card's are plainly wrong, stop the run, mend, and start it again. PASSED by the walk-away run: the tool goes on.
+=== THE LOOK GATE IS PASSED WITH A WARNING. The pictures are yours to look at. ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs

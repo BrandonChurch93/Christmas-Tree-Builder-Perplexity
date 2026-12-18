@@ -13,3 +13,4 @@ One entry a change: the file, what was changed, why, and what it did. Written by
   --use-angle=vulkan --enable-features=Vulkan: DRAWS, 6.7 s, 66 samples, no lost context.
   The command from now on: node tools/pc/walk.mjs --focus 0.5 --words "--use-angle=vulkan --enable-features=Vulkan"
   The trial frames of these tests lie in ~/ctb-film/2160/wordtest*; none goes into the film.
+- 11:40 AM. tools/mac/render.mjs, row 150, CHANGED: the window is 960x540 when the address says format=preview (1920x1080 as before for everything else). Why: the look gate called 5 rows plainly broken. I looked: the card's pictures were right, but frames with the interface are saved as a picture of the whole window, so the 960x540 page stood small in a 1920x1080 one. The film (format=uhd) is drawn exactly as before. The gate was then run again in full and did not stop; no --pass word was used. Its rows: report/notes/look-again.txt.
