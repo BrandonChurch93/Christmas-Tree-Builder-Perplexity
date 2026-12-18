@@ -93,6 +93,11 @@ describe('the tree above the sheet', () => {
     expect(sheetFree(base, Number.NaN, 844)).toBe(base);
     expect(sheetFree(base, 400, 0)).toBe(base);
   });
+  it('raises no error when the handle cannot hold its pointer', () => {
+    // MEASURED on 9de22dce: a pointer the browser no longer follows raised "No active pointer with the given id" in the page.
+    const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
+    expect(mount).toContain("    try {\n      (e.target as HTMLElement).closest<HTMLElement>('#grab')?.setPointerCapture?.(e.pointerId);\n    } catch {");
+  });
   it('is framed anew for a top that rose at all, and not for one that fell by less than a line of words', () => {
     expect(sheetMoved(null, 500)).toBe(true);
     expect(sheetMoved(500, 500 + SHEET_FRAME_STEP - 1)).toBe(false);

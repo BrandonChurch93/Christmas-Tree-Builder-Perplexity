@@ -449,7 +449,12 @@ export function mountUi(host: UiHost): Ui {
     if (!(e.target as HTMLElement | null)?.closest('#grab') || layout.layout !== 'sheet' || pull) return;
     pull = { id: e.pointerId, y: e.clientY, moved: false };
     pulled = false;
-    (e.target as HTMLElement).closest<HTMLElement>('#grab')?.setPointerCapture?.(e.pointerId);
+    // The pointer stays with the handle until it lifts. One the browser has already let go of cannot be held, and that is no fault.
+    try {
+      (e.target as HTMLElement).closest<HTMLElement>('#grab')?.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* not held */
+    }
   };
   const onGrabMove = (e: PointerEvent): void => {
     if (!pull || e.pointerId !== pull.id) return;
