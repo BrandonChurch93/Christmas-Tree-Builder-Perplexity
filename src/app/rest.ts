@@ -35,7 +35,7 @@ import { LONGEST_FRAME_MS, ladder, type Rung } from '../scenes/levels';
 type Levels = Config['levels'];
 
 /** Milliseconds the picture must be quiet, without a break, before it rests. */
-export const REST_AFTER_MS = 500;
+export const REST_AFTER_MS = 250;
 /** The view may turn and tilt this many degrees a second and still rest. */
 export const TURN_LIMIT = 1;
 /** The room over a frame time that a still may take. */
@@ -601,6 +601,8 @@ interface PageStill {
   make: RestMake | null;
   /** The newest frame of a desk page was a resting one, in whatever make. */
   rested: boolean;
+  /** A phone's or a tablet's word for the newest frame (`stillMark`); a desk page's word is its make's own. */
+  said: 'rest' | 'move';
 }
 let page: PageStill | null | undefined;
 /** A count set before the page's rule was made: it is given to the rule at its making, over the address's word. */
@@ -671,6 +673,21 @@ export function restFrame(now: number, scene: StillScene, levels: Levels, canvas
 }
 
 /**
+ * The word of a phone's or a tablet's frame (decision (1182), B.1): rest where the still's rule says the page rests,
+ * though the frame is asked with 1 sample. Low never asks more (STILL_NEVER_AT), and Medium asks 1 where its frames
+ * were slow, so by the samples alone the fir could not know that such a page rests. A frame of more samples is a
+ * resting one, as before.
+ */
+export function phoneMark(asked: number, resting: boolean): 'rest' | 'move' {
+  return asked > 1 || resting ? 'rest' : 'move';
+}
+
+/** The word of the live page's newest frame where the pointer is a coarse one (`phoneMark`); move on a page that is not live. */
+export function stillMark(): 'rest' | 'move' {
+  return page ? page.said : 'move';
+}
+
+/**
  * Whether the live page's newest frame was a moving one (decision (850), point 4): false for every resting frame
  * of a desk page, in whatever make it was drawn, the moving make too. True where the page has no rest's way.
  */
@@ -695,7 +712,7 @@ function frameOf(now: number, level: LevelName, scene: StillScene, levels: Level
   if (page === undefined) {
     if (document.body.dataset.mode !== 'live') page = null;
     else {
-      const p: PageStill = { rule: createStillRule(levels, ahead !== undefined ? ahead : stillFromAddress(location.search)), root: null, down: new Set(), came: false, before: null, beforeNow: 0, marked: 0, steady: false, rest: createRestRule(), make: null, rested: false };
+      const p: PageStill = { rule: createStillRule(levels, ahead !== undefined ? ahead : stillFromAddress(location.search)), root: null, down: new Set(), came: false, before: null, beforeNow: 0, marked: 0, steady: false, rest: createRestRule(), make: null, rested: false, said: 'move' };
       // A hand on the tree: a pointer down on the picture until it is let go anywhere, a wheel, a key.
       canvas.addEventListener('pointerdown', (e) => p.down.add(e.pointerId), { capture: true, passive: true });
       for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, (e) => p.down.delete(e.pointerId), { capture: true, passive: true });
@@ -755,9 +772,10 @@ function frameOf(now: number, level: LevelName, scene: StillScene, levels: Level
   } else {
     // A phone or a tablet, as before (850): a frame asked with more than 1 sample is the resting one.
     asked = p.rule.ask(now, still, drawn, ratio, p.steady);
-    make = { ...moving, mark: asked > 1 ? 'rest' : 'move' };
+    make = { ...moving, mark: phoneMark(asked, p.rule.report().resting) };
     p.make = null;
     p.rested = false;
+    p.said = make.mark === 'rest' ? 'rest' : 'move';
   }
   p.before = seen;
   p.beforeNow = now;

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../src/core/config';
 import { stillBuffer } from '../tools/ui-rest-lib.mjs';
 import { createLevelMeter } from '../src/scenes/levels';
-import { CEILING, LIMIT_ROOM, OVER_IN_A_ROW, REST_AFTER_MS, STILL_NEVER_AT, TRIAL_FRAMES, TURN_LIMIT, createStillRule, forceStill, middle, quiet, sameMoment, stillAsked, stillFromAddress, type Seen, type StillMoment, type StillRule } from '../src/app/rest';
+import { CEILING, LIMIT_ROOM, OVER_IN_A_ROW, REST_AFTER_MS, STILL_NEVER_AT, TRIAL_FRAMES, TURN_LIMIT, createStillRule, forceStill, middle, phoneMark, quiet, sameMoment, stillAsked, stillFromAddress, type Seen, type StillMoment, type StillRule } from '../src/app/rest';
 
 const levels = loadConfig().levels;
 const BASE = (1000 / levels.targetFps) * LIMIT_ROOM;
@@ -40,8 +40,43 @@ const runsOf = (asked: readonly number[]): [number, number][] => {
 };
 
 describe('the still: when the picture rests', () => {
-  it('asks with 1 until the picture has been quiet for half a second, and the numbers are the ruled ones', () => {
-    expect(REST_AFTER_MS).toBe(500);
+  it('a phone that rests is told rest though its frame has 1 sample (decision (1182), B.1)', () => {
+    expect(phoneMark(1, false)).toBe('move');
+    expect(phoneMark(1, true)).toBe('rest');
+    expect(phoneMark(2, true)).toBe('rest');
+    expect(phoneMark(4, false)).toBe('rest');
+    // Low never asks more than 1 (STILL_NEVER_AT), and yet its page rests: by the samples alone it was a move for ever.
+    expect(STILL_NEVER_AT).toBe('low');
+    const rule = createStillRule(levels);
+    const at = { now: 0, i: 0 };
+    const word = (asked: number): string => phoneMark(asked, rule.report().resting);
+    const moved = drive(rule, 60, () => 16, () => false, () => 'low', at);
+    expect(moved.asked.every((n) => n === 1)).toBe(true);
+    expect(word(1)).toBe('move');
+    // Quiet frames: a move until REST_AFTER_MS has gone by, a rest from then on, with 1 sample in every frame.
+    const words: string[] = [];
+    const start = at.now;
+    const times: number[] = [];
+    for (let k = 0; k < 40; k += 1) {
+      times.push(at.now - start);
+      const n = drive(rule, 1, () => 16, () => true, () => 'low', at).asked[0]!;
+      expect(n).toBe(1);
+      words.push(word(n));
+    }
+    const first = words.indexOf('rest');
+    expect(first).toBeGreaterThan(0);
+    expect(times[first]!).toBeGreaterThanOrEqual(REST_AFTER_MS);
+    expect(times[first - 1]!).toBeLessThan(REST_AFTER_MS);
+    expect(words.slice(0, first).every((w) => w === 'move')).toBe(true);
+    expect(words.slice(first).every((w) => w === 'rest')).toBe(true);
+    // The hand comes back: the very next frame is a move again.
+    const n = drive(rule, 1, () => 16, () => false, () => 'low', at).asked[0]!;
+    expect(word(n)).toBe('move');
+  });
+
+  it('asks with 1 until the picture has been quiet for a quarter of a second, and the numbers are the ruled ones', () => {
+    // Decision (1182), B.2: 500 to 250.
+    expect(REST_AFTER_MS).toBe(250);
     expect(TURN_LIMIT).toBe(1);
     expect(CEILING).toBe(4);
     expect(TRIAL_FRAMES).toBe(12);
@@ -56,14 +91,14 @@ describe('the still: when the picture rests', () => {
     const first = run.asked.findIndex((n) => n > 1);
     let t = start;
     for (let k = 0; k < first; k += 1) t += run.times[k]!;
-    // The first quiet frame starts the half second: the still comes in the first frame 500 ms after it.
+    // The first quiet frame starts the wait: the still comes in the first frame REST_AFTER_MS after it.
     expect(t - start).toBeGreaterThanOrEqual(REST_AFTER_MS);
     expect(t - start - run.times[first - 1]!).toBeLessThan(REST_AFTER_MS);
     expect(run.asked[first]).toBe(2);
     expect(rule.report().resting).toBe(true);
   });
 
-  it('asks with 1 in the very frame something moves, and waits half a second again', () => {
+  it('asks with 1 in the very frame something moves, and waits the whole of REST_AFTER_MS again', () => {
     const rule = createStillRule(levels);
     const at = { now: 0, i: 0 };
     drive(rule, 100, () => 10, () => false, () => 'high', at);
@@ -72,7 +107,7 @@ describe('the still: when the picture rests', () => {
     const moved = drive(rule, 1, (n) => 3 * n, () => false, () => 'high', at);
     expect(moved.asked).toEqual([1]);
     expect(rule.report().resting).toBe(false);
-    const again = drive(rule, 30, () => 10, () => true, () => 'high', at); // 300 ms: not yet
+    const again = drive(rule, 20, () => 10, () => true, () => 'high', at); // 200 ms: not yet
     expect(new Set(again.asked)).toEqual(new Set([1]));
   });
 });
@@ -120,12 +155,12 @@ describe('the still: when the picture rests, at slow steps', () => {
     expect(run.ones).toBe(2);
   });
 
-  it('a frame that falls 499 ms after the first quiet one is asked with 1, and the next with 4', () => {
+  it('a frame that falls 249 ms after the first quiet one is asked with 1, and the next with 4', () => {
     const rule = createStillRule(levels, 4);
     expect(rule.ask(0, false, 'high')).toBe(1);
     expect(rule.ask(100, true, 'high')).toBe(1); // the first quiet frame
-    expect(rule.ask(599, true, 'high')).toBe(1); // 499 ms after it
-    expect(rule.ask(600, true, 'high')).toBe(4); // 500 ms after it
+    expect(rule.ask(349, true, 'high')).toBe(1); // 249 ms after it
+    expect(rule.ask(350, true, 'high')).toBe(4); // 250 ms after it
   });
 });
 
@@ -506,7 +541,7 @@ describe('the still: the two lines of src/main.ts', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
   it('the live frame is asked with the count of src/app/rest.ts, and nowhere with a fixed 1', () => {
     // Since decision (850) a desk page's frame comes from restFrame, which asks the same rule; a phone's from stillSamples as before.
-    expect(main.split("import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, createDoor, doorFromAddress, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';").length - 1).toBe(1);
+    expect(main.split("import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, createDoor, doorFromAddress, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillMark, stillSamples } from './app/rest';").length - 1).toBe(1);
     expect(main.split('stillSamples(').length - 1).toBe(1);
     expect(main.split('restFrame(').length - 1).toBe(1);
     expect(main).toContain('const samples = rest ? rest.samples : stillSamples(now, level, scene, config.levels, canvas, drawnRatio);');

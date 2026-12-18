@@ -313,7 +313,8 @@ describe('the rest: the loop\'s lines in src/main.ts', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
   const loop = main.slice(main.indexOf('const loop = (now: number)'));
   it('point 3: the mark is one word a live frame, written before the render, and the word kept is never written here', () => {
-    const mark = "if (mode === 'live') scene.scene.userData.frameRest = rest ? rest.make.mark : samples > 1 ? 'rest' : 'move';";
+    // Decision (1182), B.1: a phone's word is the still's rule's own (stillMark, src/app/rest.ts), not its samples alone.
+    const mark = "if (mode === 'live') scene.scene.userData.frameRest = rest ? rest.make.mark : stillMark();";
     expect(main.split('userData.frameRest').length - 1).toBe(1);
     expect(loop.indexOf(mark)).toBeGreaterThan(0);
     expect(loop.indexOf(mark)).toBeLessThan(loop.indexOf('renderer.render(scene,'));
