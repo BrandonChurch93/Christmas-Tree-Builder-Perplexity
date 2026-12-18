@@ -103,6 +103,22 @@ export const SHEET_MAX_SHARE = 0.6;
 export const PANEL_LOW_REM = 22.5;
 export const PANEL_LOW_MAX_SHARE = 0.4;
 
+/**
+ * Where the hint's middle stands, in px from the window's left, or null where it has no room and is not drawn.
+ * It stands at `wish` (under the trunk) kept whole between `lo` and `hi`, the ends of the part the panel leaves free
+ * less a margin; and where a pill of the picture's corner stands in the hint's own row it is kept clear of it by
+ * `gap`: left of the zoom buttons (`pillRight`, their left edge) and right of the counts (`pillLeft`, their right
+ * edge). Closer in, the trunk's middle goes to the side and the hint with it, to the corner the zoom buttons stand
+ * in: MEASURED by the rooms builder at 1440 by 900, the hint at 1219 to 1423 px under the buttons at 1252 to 1423,
+ * its words covered and its round sign cut (decision (1366)).
+ */
+export function hintMiddle(wish: number, half: number, lo: number, hi: number, pillLeft: number | null, pillRight: number | null, gap: number): number | null {
+  const from = Math.max(lo + half, pillLeft === null ? -Infinity : pillLeft + gap + half);
+  const to = Math.min(hi - half, pillRight === null ? Infinity : pillRight - gap - half);
+  if (!(from <= to)) return null;
+  return Math.max(from, Math.min(to, Number.isFinite(wish) ? wish : (from + to) / 2));
+}
+
 /** A part of the window, as shares of its width and height from the top left. */
 export interface FreeArea {
   left: number;

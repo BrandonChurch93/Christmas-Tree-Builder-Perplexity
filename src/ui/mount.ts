@@ -36,7 +36,7 @@ import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
 import { firstWords, gesturedBefore, mayCarry, mouseOver, rememberGesture } from './first';
-import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
@@ -1107,6 +1107,19 @@ export function mountUi(host: UiHost): Ui {
     if (box && Number.isFinite(box.left) && Number.isFinite(box.right)) {
       const half = $('#hint').offsetWidth / 2 + layout.remPx;
       x = Math.max(free.left * w + half, Math.min(free.right * w - half, (box.left + box.right) / 2));
+    }
+    if (!host.film) {
+      // On the page the hint stands clear of the pills of the two lower corners where they stand in its row, and is
+      // not drawn where that leaves it no room: closer in, the trunk took it under the zoom buttons (decision (1366)).
+      const hint = $('#hint');
+      const row = hint.getBoundingClientRect();
+      const edge = (id: string): DOMRect | null => {
+        const r = app.querySelector(`#${id}`)?.getBoundingClientRect();
+        return r && r.width > 0 && r.bottom > row.top && r.top < row.bottom ? r : null;
+      };
+      const at = hintMiddle(x, hint.offsetWidth / 2, free.left * w + layout.remPx, free.right * w - layout.remPx, edge('hud-bl')?.right ?? null, edge('hud-br')?.left ?? null, layout.remPx);
+      hint.style.visibility = at === null ? 'hidden' : '';
+      if (at !== null) x = at;
     }
     const left = `${x.toFixed(1)}px`;
     if (left === hintAt) return;
