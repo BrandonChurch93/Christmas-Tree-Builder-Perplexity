@@ -271,6 +271,10 @@ function start(): void {
         grab: (x, y) => ui?.grab(x, y) ?? false,
         carry: (x, y) => ui?.carry(x, y),
         drop: (x, y) => ui?.drop(x, y),
+        // Mend B: where a height on the trunk line is drawn for a stance, for a pinch, a wheel or a double tap that
+        // comes closer at the place under the fingers. Spread in, so that this line stands with and without the
+        // member lineAt?() of GestureHost, which is the interface builder's to add (src/app/input.ts).
+        ...{ lineAt: (s: { tilt: number; closer: number }, h: number): number | null => scene.lineAt?.(s, h) ?? null },
       },
       copy.added.treeLabel,
       // What the keys do is said once when the picture takes the focus (the words stand in the interface's shell).

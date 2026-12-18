@@ -4,8 +4,8 @@
 //
 // The picture is never asked for before the step is opened: its <img> is in the step's markup only, and the browser
 // holds back those out of view (loading="lazy"). It is not seen until its file stands whole, and a file that fails
-// is taken away again, so a slow or a broken fetch shows the drawn shape and never an empty tile (src/ui/ui.css,
-// img.pic; `watchPictures` below).
+// is asked for once more and then taken away, so a slow or a broken fetch shows the drawn shape and never an empty
+// tile (src/ui/ui.css, img.pic; `watchPictures` below).
 import type { GarlandRow, LookRow, TileRow, TintRow, TintRule, WaistRow } from './tiles-list';
 
 /** Where the files stand, from the page's own address (public/assets/tiles/). */
@@ -169,16 +169,36 @@ export interface WatchedPictures {
   stop(): void;
 }
 
+/** A picture whose file failed is asked for once more after this wait, in milliseconds (decision (1198), point 6: R11). */
+export const PICTURE_AGAIN_MS = 2000;
+
+/** What is known of a file that has failed: its wait is running, or it has been asked for again. */
+export type FileTry = 'waiting' | 'again';
+
+/**
+ * What a failure of a file means, by what is known of it. The first failure starts the wait ('wait'): one fetch lost
+ * on a poor line does not cost the picture for the whole visit. A failure while the wait runs changes nothing
+ * ('hold'): the same file named twice, or written again meanwhile. A failure after it was asked for again takes the
+ * file out for the visit ('out'), and the drawn shape stands in its place as before.
+ */
+export function fileFailed(known: FileTry | undefined): 'wait' | 'hold' | 'out' {
+  return known === undefined ? 'wait' : known === 'waiting' ? 'hold' : 'out';
+}
+
 /**
  * Watches the pictures inside `root`. A picture is shown (class `in`) once its file has loaded whole, and the drawn
- * shape under it is hidden then; a picture whose file fails is taken out, and is not asked for again in this visit.
+ * shape under it is hidden then; a picture whose file fails is asked for once more after PICTURE_AGAIN_MS, and one
+ * that fails again is taken out and is not asked for again in this visit (fileFailed).
  * The markup of a step is written again at every change. A picture that has stood whole is kept, and when the
  * markup names its file again the kept picture itself is put in the new one's place: it is shown in the same task,
  * with no frame of the drawn shape between and no second fetch, whatever the host says of caching.
+ * `later` is the page's own timer; a test hands in its own.
  */
-export function watchPictures(root: HTMLElement): WatchedPictures {
+export function watchPictures(root: HTMLElement, later: (run: () => void, ms: number) => unknown = (run, ms) => setTimeout(run, ms)): WatchedPictures {
   const stood = new Map<string, HTMLImageElement>();
   const failed = new Set<string>();
+  const tries = new Map<string, FileTry>();
+  let watching = true;
   const picture = (e: Event): HTMLImageElement | null => {
     const t = e.target;
     return t instanceof HTMLImageElement && t.classList.contains('pic') ? t : null;
@@ -192,8 +212,21 @@ export function watchPictures(root: HTMLElement): WatchedPictures {
     } else onFail(img);
   };
   const onFail = (img: HTMLImageElement): void => {
-    failed.add(img.getAttribute('src') ?? '');
-    img.remove();
+    const src = img.getAttribute('src') ?? '';
+    const act = fileFailed(tries.get(src));
+    if (act === 'out') {
+      failed.add(src);
+      img.remove();
+    } else if (act === 'wait') {
+      // The picture stays where it is, unseen (ui.css: img.pic without `in`), and the drawn shape shows meanwhile.
+      tries.set(src, 'waiting');
+      later(() => {
+        tries.set(src, 'again');
+        if (!watching || stood.has(src)) return;
+        // Every picture of that file that stands in the page now and has not come whole is asked for again.
+        for (const again of Array.from(root.querySelectorAll<HTMLImageElement>('img.pic'))) if (again.getAttribute('src') === src && !again.classList.contains('in')) again.src = src;
+      }, PICTURE_AGAIN_MS);
+    }
   };
   const onError = (e: Event): void => {
     const img = picture(e);
@@ -219,6 +252,7 @@ export function watchPictures(root: HTMLElement): WatchedPictures {
       }
     },
     stop(): void {
+      watching = false;
       root.removeEventListener('load', onLoad, true);
       root.removeEventListener('error', onError, true);
     },

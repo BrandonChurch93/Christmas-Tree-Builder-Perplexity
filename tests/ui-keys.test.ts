@@ -217,7 +217,7 @@ describe('the picture of the tree as one stop for the keys', () => {
     expect(rule).toContain("matches(':focus-visible')");
     // A key on the picture, a press on it, and the focus coming or going each set it and draw the hint again.
     expect(mount).toMatch(/function onTreeKey\(key: string, shift: boolean\): boolean \{\n\s+\/\/[^\n]+\n\s+treeInput = 'keys';\n\s+if \(!\$\('#hint'\)\.hasAttribute\('data-keys'\)\) drawBars\(\);/);
-    expect(mount).toMatch(/function onTree\(x: number, y: number\): void \{\n\s+treeInput = 'pointer';/);
+    expect(mount).toMatch(/function onTree\(x: number, y: number\): boolean \{\n\s+treeInput = 'pointer';/);
     expect(mount).toContain("document.addEventListener('focusin', onAnyFocus);");
     expect(mount).toContain("document.addEventListener('focusout', onAnyFocus);");
     expect(mount).toContain("document.removeEventListener('focusin', onAnyFocus);");
