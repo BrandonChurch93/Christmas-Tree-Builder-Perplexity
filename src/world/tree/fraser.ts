@@ -2971,7 +2971,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const addedDrawn = !(slim && !slimAt(ask) && !twigletAsked);
     let lift: number | null = null;
     // Under High the lift stands only with the trial word liftlow (lookSettings.ts, THE THIN MAKE AT HIGH ALONE).
-    if (lifts && farMarked && told && !study && (detail >= F.thinFromDetail || lookOn('liftlow'))) {
+    // In a picture under the lift's least measure it stands only with the trial word liftsmall (THE LIFT IN A
+    // SMALL PICTURE): there its shoots run together, so the resting frame is the moving one.
+    if (lifts && farMarked && told && !study && (detail >= F.thinFromDetail || lookOn('liftlow')) && (px >= F.liftFromPx || lookOn('liftsmall'))) {
       lift = !first && liftStanding !== null ? liftStanding : restLiftMost({ page: told.page, extra: liftExtra, standing: told.page === null ? null : liftStanding }, addedDrawn && added[0] < added[1], liftCeiling ?? undefined);
       liftStanding = lift;
     }
