@@ -279,7 +279,7 @@ test('preflight: tracked files that are only missing get the long-path line; an 
     assert.match(r.out, /git knows no file in this folder .*git config core\.longpaths true, then git reset --hard HEAD/);
     s.git('reset', '-q', '--hard', 'HEAD');
     assert.equal(s.git('status', '--porcelain', '--untracked-files=no'), '');
-    // The tool itself, mended on the PC as section 2 allows: said, and no stop for it.
+    // The tool itself, mended on the PC as the prompt allows: said, and no stop for it.
     fs.appendFileSync(path.join(s.repo, 'tools', 'pc', 'film.mjs'), '\n// a mend of a Windows fault\n');
     r = s.film('preflight', '--size', '1080', '--rate', '30');
     assert.match(r.out, /tools\/pc\/film\.mjs IS CHANGED ON THIS PC/);
@@ -315,7 +315,7 @@ test('preflight (decision (1052), A): a sparse checkout without out/status is sa
   try {
     fs.writeFileSync(path.join(o.bin, 'git'), `#!/bin/sh\nif [ "$1" = --version ]; then echo "git version 2.34.1.windows.1"; exit 0; fi\nexec "${spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()}" "$@"\n`, { mode: 0o755 });
     const r = o.film('preflight', '--size', '1080', '--rate', '30');
-    assert.match(r.out, /THIS GIT IS OLDER THAN 2\.35 \(git version 2\.34\.1\.windows\.1\): the fallback of PC-RENDER\.md, section 3/);
+    assert.match(r.out, /THIS GIT IS OLDER THAN 2\.35 \(git version 2\.34\.1\.windows\.1\): the fallback of PC-RENDER\.md, section 6/); // restated Dec 17: PC-RENDER.md is a reference now and Windows is its section 6
   } finally { o.end(); }
 });
 
@@ -340,9 +340,9 @@ test('the sparse line of PC-RENDER.md names every tracked folder of this reposit
   if (!folders || !under) return; // not in the repository (a copy of tools/pc alone): nothing to hold the line against
   assert.ok(under.includes('status'));
   const want = [...folders.filter((f) => f !== 'out'), ...under.filter((f) => f !== 'status').map((f) => `out/${f}`)].sort();
-  const text = fs.readFileSync(path.join(here, 'PC-RENDER.md'), 'utf8') + fs.readFileSync(path.join(here, 'PASTE-THIS.md'), 'utf8');
+  const text = fs.readFileSync(path.join(here, 'PC-RENDER.md'), 'utf8') + fs.readFileSync(path.join(here, 'PROMPT.md'), 'utf8');
   const lines = [...text.matchAll(/git sparse-checkout set --cone ([^\n`|]+)/g)].map((m) => m[1].trim());
-  assert.equal(lines.length, 3, 'the line stands in PC-RENDER.md for a new clone and for a folder that is there, and in PASTE-THIS.md');
+  assert.equal(lines.length, 2, 'the line stands once in PC-RENDER.md (section 6) and once in PROMPT.md'); // restated Dec 18: the two PASTE files are gone, the prompt carries the line
   for (const line of lines) {
     assert.deepEqual(line.split(' ').sort(), want, 'a tracked folder the line does not name would be missing on the PC');
     assert.doesNotMatch(line, /^\/| \/|[*'"!\\]/); // no word begins with a slash, no star, no quote: the same in Git Bash and PowerShell
@@ -394,7 +394,7 @@ test('the site by the second way (decision (1052), B): a built site that differs
     assert.match(r.out, /not compared/); assert.match(r.out, /THE SITE: BUILT ON THIS PC/);
     r = s.film('sums', '--write', path.join(s.repo, 'tools', 'pc', 'dist-sums.json'));
     assert.match(r.out, /3 files' sums written/);
-    // In a sparse checkout (the fallback of section 3) the commit beside the clone is made all the same.
+    // In a sparse checkout (the fallback of section 6) the commit beside the clone is made all the same.
     s.git('sparse-checkout', 'set', '--cone', 'tools');
     assert.ok(!fs.existsSync(path.join(s.repo, 'out')));
     r = s.film('site', '--push');

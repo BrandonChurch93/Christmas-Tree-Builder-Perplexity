@@ -296,7 +296,7 @@ async function end(stateWord, code, hands = null) {
   say(`THE RUN ENDS: ${stateWord}`);
   process.exit(code);
 }
-const why = (name) => String(state(name)?.why || 'its log says why').slice(0, 900);
+const why = (name) => String(state(name)?.why || 'its log says why').slice(0, 2600);
 const needsHands = (name) => end('NEEDS HANDS', 1, `the step ${name} stopped: ${why(name)} (its log: ${path.join(report, 'logs', `${name}-${size}.txt`)})`);
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { if (child) try { child.kill(sig); } catch { /* gone */ } me.state = `STOPPED by ${sig}`; writeStatus(); fs.rmSync(runFile, { force: true }); process.exit(130); });
 

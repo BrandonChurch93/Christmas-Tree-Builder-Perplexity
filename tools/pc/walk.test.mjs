@@ -172,9 +172,45 @@ test('the start apart from the window: the command comes back at once, a second 
   } finally { s.end(); }
 });
 
+test('a remote that cannot be reached: nothing is pushed and nothing fetched, the status file says both, and the run goes on to the proven film', { skip }, () => {
+  const s = standIn({ draw: [{ frames: ALL }] });
+  try {
+    assert.equal(spawnSync('git', ['remote', 'set-url', 'origin', path.join(s.root, 'gone.git')], { cwd: s.repo }).status, 0);
+    const r = s.walk('--here');
+    assert.equal(r.code, 0, r.out);
+    const st = s.status();
+    assert.match(st, /^STATE: DONE: THE FILM IS WHOLE AND PROVEN$/m);
+    assert.match(st, /THE CHANNEL: branch pc\/render-dec18: NOT PUSHED at .*the run goes on, and the report stays on this PC in /);
+    assert.match(st, /ANSWERS \(pc\/answers-dec18\): NOT FETCHED at /);
+    assert.ok(fs.existsSync(path.join(s.home, 'report', 'CHANGES.md')));
+  } finally { s.end(); }
+});
+
 test('no text of the two tools sends anyone to Brandon for a word, a go or a look', () => {
   for (const f of ['film.mjs', 'walk.mjs']) {
     const text = fs.readFileSync(path.join(here, f), 'utf8');
     for (const bad of [/brandon-said/i, /ask Brandon/i, /show (it|them) to Brandon/i, /Brandon'?s go\b/i, /Tell Brandon/i, /wait(s)? for Brandon/i]) assert.doesNotMatch(text, bad, `${f}: ${bad}`);
   }
+});
+
+// (1194) B1: the two stops that no word passes name the ways known and send nobody to a wait.
+test('the disk under its floor: the stop names another drive, the run\'s own files and a lower floor, and waits for nobody', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ctb-disk-'));
+  try {
+    const r = spawnSync(process.execPath, [path.join(here, 'film.mjs'), 'preflight', '--walk', '--size', '540', '--home', tmp, '--least-gb', '99999999'], { encoding: 'utf8', timeout: 120000 });
+    const out = `${r.stdout}\n${r.stderr}`;
+    assert.notEqual(r.status, 0, 'a disk under the floor stops the step');
+    assert.match(out, /under [\d.]+ GB free at /);
+    for (const way of [/WAYS TO MEND IT/, /--home </, /needs no longer/, /--least-gb N/, /IF NONE SERVES/, /Nobody is asked and nobody is waited for/, /Nothing outside this folder and the repository's folder is deleted/]) assert.match(out, way, String(way));
+    assert.doesNotMatch(out.slice(out.indexOf('WAYS TO MEND IT')), /Brandon/);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('a card that draws under no words: the stop names other words, another browser, fewer pages, a restart and the driver', () => {
+  const text = fs.readFileSync(path.join(here, 'film.mjs'), 'utf8');
+  const ways = text.slice(text.indexOf('const cardWays = '), text.indexOf('const needGb = '));
+  for (const way of [/--words "/, /channel: 'chrome' or channel: 'msedge'/, /--recorder </, /--pages 1/, /end every chrome and chromium process/, /driver/, /IF NONE SERVES/, /Nobody is asked and nobody is waited for/]) assert.match(ways, way, String(way));
+  assert.doesNotMatch(ways, /Brandon/);
+  assert.match(text, /NO DRAWING BY THE CARD under any of the sets of words tried[^\n]*\$\{cardWays\(\)\}/);
+  assert.equal((text.match(/GB free[^\n]*\$\{diskWays\(\)\}/g) || []).length, 4, 'each of the four disk stops names the ways');
 });

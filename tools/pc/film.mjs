@@ -22,7 +22,7 @@
 // or under its word --pass, else a stop that names that word. Frames lying here from another picture (another built
 // site or focus) are moved aside whole, never deleted and never joined. Their test, without a card:
 // node --test tools/pc/guards.test.mjs
-// NOT RUN ON WINDOWS: UNKNOWN there until the PC's agent runs it. MEASURED on Linux: see PC-RENDER.md, section 10.
+// NOT RUN ON WINDOWS: UNKNOWN there until the PC's agent runs it. MEASURED on Linux: see PC-RENDER.md, section 7.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -172,6 +172,10 @@ const frameFile = (n) => path.join(W, 'frames', `f${String(n).padStart(5, '0')}.
 const freeGb = () => { fs.mkdirSync(home, { recursive: true }); const s = fs.statfsSync(home); return Math.floor((Number(s.bavail) * Number(s.bsize)) / 107374182.4) / 10; };
 const framesOf = (rate) => (rate === 60 ? FRAMES : FRAMES / 2);
 const FILMS_GB = sizeAsked === '540' ? 0.1 : 2;
+// THE TWO STOPS THAT NO WORD PASSES (the disk under its floor; a card that draws under no set of words): each names
+// the ways we know, and whoever runs this mends it by their own wits. No stop of these waits for a person.
+const diskWays = () => `WAYS TO MEND IT, yours to choose (write the one taken into CHANGES.md): (1) another drive: the same command with --home <a folder on a drive with room>; what is drawn already (${S ? path.join(home, sizeAsked) : home}) may be moved there whole first, and the run goes on at the first missing frame; (2) the run's own files it needs no longer: ${S ? path.join(home, sizeAsked, 'check') : 'check'} and ${S ? path.join(home, sizeAsked, 'pages') : 'pages'} once the check, the look gate and the browsers' trial have passed (trial frames only), the folders broken and again beside them, and any folder aside-* of older frames; (3) a lower floor with --least-gb N, where what is still to draw fits (a frame is about ${S ? S.mb : '?'} MB). Nothing outside this folder and the repository's folder is deleted to make room. Then the same command. IF NONE SERVES: the run ends here; write into CHANGES.md what was tried and the one step that is left, in words read in a minute. Nobody is asked and nobody is waited for.`;
+const cardWays = () => `WAYS TO MEND IT, yours to choose (write the one taken into CHANGES.md): (1) other words for the browser: --words "--use-angle=d3d11 --disable-gpu-watchdog", or any set of your own; (2) another installed browser: a copy of the recorder whose one line chromium.launch says channel: 'chrome' or channel: 'msedge', named with --recorder <the copy>; (3) fewer pages: --pages 1; (4) a restart of the browser: end every chrome and chromium process, then the same command; (5) the card's driver, Windows' graphics setting for the browser (high performance), and a remote-desktop session, which hides the card: leave it; (6) the recorder itself. Then the same command. IF NONE SERVES: the run ends here; write into CHANGES.md what was tried and the one step that is left, in words read in a minute. Nobody is asked and nobody is waited for.`;
 const needGb = (rate) => Math.ceil(((framesOf(rate) * S.mb) / 1024 + LEAST_GB + FILMS_GB) * 10) / 10;
 
 /** One program run to its end: its exit code and what it said. A .cmd of Windows (npm, npx) needs the shell. */
@@ -306,18 +310,18 @@ function preflight() {
   if (major < 20) die('node must be 20 or newer');
   const git = run('git', ['--version']);
   if (git.code !== 0) die('git is not installed');
-  // The fallback of PC-RENDER.md, section 3 (git sparse-checkout set --cone) is in Git's own page from 2.35.0 on.
+  // The fallback of PC-RENDER.md, section 6 (git sparse-checkout set --cone) is in Git's own page from 2.35.0 on.
   const gv = /(\d+)\.(\d+)/.exec(git.out); const gitOld = gv ? Number(gv[1]) < 2 || (Number(gv[1]) === 2 && Number(gv[2]) < 35) : false;
-  if (gitOld) say(`THIS GIT IS OLDER THAN 2.35 (${first(git.out)}): the fallback of PC-RENDER.md, section 3 (a checkout without out/status) is not open with it; the first way, core.longpaths, is`);
+  if (gitOld) say(`THIS GIT IS OLDER THAN 2.35 (${first(git.out)}): the fallback of PC-RENDER.md, section 6 (a checkout without out/status) is not open with it; the first way, core.longpaths, is`);
   const head = run('git', ['rev-parse', 'HEAD']).out.trim();
   const all = run('git', ['status', '--porcelain', '--untracked-files=no']).out.split(/\r?\n/).filter(Boolean);
-  // This tool alone may be mended on the PC, for a Windows fault (PC-RENDER.md, section 2): that is said, not stopped.
+  // This tool alone may be mended on the PC, for a Windows fault (the prompt, tools/pc/PROMPT.md): that is said, not stopped.
   const mended = all.filter((l) => /^ M "?tools\/pc\/film\.mjs"?$/.test(l));
   const changed = all.filter((l) => !mended.includes(l));
-  if (mended.length) say('tools/pc/film.mjs IS CHANGED ON THIS PC (a mend of a Windows fault, section 2): say so in your report, with the lines changed (report/NOTES.md)');
+  if (mended.length) say('tools/pc/film.mjs IS CHANGED ON THIS PC (yours to change): write into CHANGES.md which lines and why (report/NOTES.md)');
   const crlf = run('git', ['config', '--get', 'core.autocrlf']).out.trim() || 'not set';
   say(`${first(git.out)}; repo head: ${head}; tracked files changed: ${changed.length}; core.autocrlf: ${crlf}; core.longpaths: ${run('git', ['config', '--get', 'core.longpaths']).out.trim() || 'not set'}`);
-  // A SPARSE CHECKOUT (the fallback of PC-RENDER.md, section 3, where the long names cannot be written): said in one
+  // A SPARSE CHECKOUT (the fallback of PC-RENDER.md, section 6, where the long names cannot be written): said in one
   // line, never a stop. This tool opens no file of out/status; the build's list and the recorder's sum judge the rest.
   if (run('git', ['config', '--get', 'core.sparseCheckout']).out.trim() === 'true') {
     const left = run('git', ['ls-files', '-t']).out.split(/\r?\n/).filter((l) => l.startsWith('S ')).map((l) => l.slice(2).replace(/^"/, ''));
@@ -344,7 +348,7 @@ function preflight() {
   const need = needGb(rate);
   say(`the size: ${S.res} (the address word format=${S.format}); the rate: ${rate} a second, ${framesOf(rate)} frames`);
   say(`free disk at ${home}: ${gb} GB. The plan: ${framesOf(rate)} frames of about ${S.mb} MB (${S.said}) = ${Math.round((framesOf(rate) * S.mb) / 1024)} GB, the films about ${FILMS_GB} GB, ${LEAST_GB} GB kept free: ${need} GB needed`);
-  if (gb < need) die(`under ${need} GB free at ${home}: free some, or name another folder with --home`);
+  if (gb < need) die(`under ${need} GB free at ${home} (${gb} GB are free; the plan is the line above). ${diskWays()}`);
   say(`the film's words: format=${S.format}&scene=blockout&look=${LOOK}&fps=60`);
   // Brandon's other two words: taken and written down. This tool makes the silent picture alone (sound is off until
   // he approves take 1), so neither is used by a step here; the remote team reads them from the report.
@@ -556,7 +560,7 @@ function check() {
     say(`  shot1: renderer ${out.renderer}; drawn ${out.drawn}; errors ${out.errors} ${out.firstError}`);
     if (out.drawn >= 1) { kept = words; firstPass = out; break; }
   }
-  if (!kept) die(`NO DRAWING BY THE CARD under any of the sets of words tried (${sets.join(' | ') || 'none left to try'}). The lines above and ${path.join(W, 'log', 'check-shot1.log')} hold the browser's own word for what draws. WHAT IS KNOWN: the recorder refuses a software drawer (SwiftShader, llvmpipe, Microsoft Basic Render) on purpose, since a film drawn so takes days. Yours to mend: the card's driver; Windows' graphics setting for the browser (high performance); a remote-desktop session, which hides the card; a set of words of your own (--words "--use-angle=d3d11 --disable-gpu-watchdog"); the recorder itself. Then the same command.`);
+  if (!kept) die(`NO DRAWING BY THE CARD under any of the sets of words tried (${sets.join(' | ') || 'none left to try'}). The lines above and ${path.join(W, 'log', 'check-shot1.log')} hold the browser's own word for what draws. WHAT IS KNOWN: the recorder refuses a software drawer (SwiftShader, llvmpipe, Microsoft Basic Render) on purpose, since a film drawn so takes days. ${cardWays()}`);
   fs.writeFileSync(path.join(W, 'args.txt'), kept + '\n');
   say(`WHAT DRAWS: ${firstPass.renderer}`);
   say(`the browser's added words kept for the draw: ${kept}`);
@@ -1315,7 +1319,7 @@ function drawByShots(rate, words) {
     let whole = false;
     for (let attempt = 1; attempt <= UNIT_TRIES && !whole; attempt += 1) {
       const gb = freeGb();
-      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}): nothing more is drawn. Free some disk, then the same command: it goes on where it left.`);
+      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}) at ${home}: nothing more is drawn; what is drawn stays. ${diskWays()}`);
       // The scratch folder is the tool's own and is emptied when a unit begins: what lies there is of a unit that did not end whole.
       fs.rmSync(scratch, { recursive: true, force: true }); fs.mkdirSync(scratch, { recursive: true });
       for (const k of u.stand) fs.writeFileSync(inScratch(k), '');
@@ -1359,7 +1363,7 @@ function draw() {
   awake();
   say(focusLine());
   if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
-  say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
+  say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run. Write into CHANGES.md that the film was drawn by spans.');
   say(DRAW_BY === 'spans' && !argv.includes('--by-spans') ? 'It stands without a word (DRAW_BY in this tool, ruled Dec 17, 2026). The other way is the draw by shots, by the word --by-shots: NOT RUN with the real recorder; it is there to take, by your own choice, where the draw by spans stands in the way.' : 'It was asked by the word --by-spans.');
   // A shot named in SHOTS_IN_STEPS_OF_1, at 60 a second: ONE pass from its first frame to its end in steps of 1, before
   // any span. A shot whose frames all stand is passed by; one that stands in part is cleared and drawn again whole.
@@ -1370,7 +1374,7 @@ function draw() {
       const want = []; for (let k = x.a; k < x.b; k += 1) want.push(k);
       if (want.every((k) => fs.existsSync(frameFile(k)))) { say(`${label} (${x.a} to ${x.b}): whole already`); continue; }
       const gb = freeGb();
-      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}): nothing more is drawn. Free some disk, then the same command: it goes on where it left.`);
+      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}) at ${home}: nothing more is drawn; what is drawn stays. ${diskWays()}`);
       for (const k of want) fs.rmSync(frameFile(k), { force: true });
       say(`${label} (${x.a} to ${x.b}): ${want.length} frames in ONE pass in steps of 1, before any span; began ${clock()}, free disk ${gb} GB`);
       const out = pass(label, x.a, x.b, 1, path.join(W, 'frames'), words === 'none' ? '' : words);
@@ -1389,7 +1393,7 @@ function draw() {
   // ONE PASS of a span's even or odd frames: drawn, looked over, measured, and the finish told anew.
   const drawOnce = (label, s, i, parity, pages, trySaid) => {
     const gb = freeGb();
-    if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}) at ${home}: nothing more is drawn, since a frame half written is worse than none. Free some disk (the trial's folders ${path.join(W, 'check')} and ${path.join(W, 'pages')} may go; so may a folder aside-* of older frames once you have seen it is not wanted), then the same command: it goes on at the first missing frame.`);
+    if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}) at ${home}: nothing more is drawn, since a frame half written is worse than none; what is drawn stays. ${diskWays()}`);
     const before = todoOf(s, parity);
     say(`${label} (${s.kind}, ${s.a} to ${s.b}): ${before} frames to draw, ${trySaid}, ${pages} browser${pages > 1 ? 's' : ''}; began ${clock()}, free disk ${gb} GB`);
     const t0 = Date.now();

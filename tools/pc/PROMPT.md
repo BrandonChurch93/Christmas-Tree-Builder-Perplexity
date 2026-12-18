@@ -1,6 +1,7 @@
 # The prompt for Claude Code on the Windows PC
 
-Brandon: paste everything below the line, once. To name another focus number, change the one line FOCUS.
+Brandon: paste everything below the line, once. To name another focus number, change the one line FOCUS; to
+put the frames on another drive, the one line HOME. The page for you: `tools/pc/FOR-BRANDON.md`.
 
 ---
 
@@ -15,6 +16,7 @@ of 68 seconds.
 - Repository: https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity.git
 - COMMIT: NOT-YET-SET
 - FOCUS: as the cut has it (no word)
+- HOME: `~/ctb-film` (no word)
 
 HELD, and yours to hold: 3840 by 2160; 60 frames a second; 4,080 frames; the picture of the commit above (its
 built site, kept in git); the focus number above. The size, the rate and this PC as the host are Brandon's
@@ -38,7 +40,8 @@ the same command later draws the gaps alone. Your last act: the state, the proof
 
 ## 3. WHERE THINGS ARE
 
-- THE ONE COMMAND, in the repository's folder: `node tools/pc/walk.mjs` (with a focus number: add `--focus N`).
+- THE ONE COMMAND, in the repository's folder: `node tools/pc/walk.mjs` (with a focus number above: add `--focus N`;
+  with another HOME above: add `--home <folder>`, forward slashes).
   It starts the run apart from your terminal and comes back at once. It checks the PC, takes the kept site out
   of git, finds the browser's words that draw on the card, draws trial frames, judges the look, draws the film,
   joins it and proves it. Run it again whenever you like: it starts nothing twice, and after a stop, a crash or
@@ -46,6 +49,11 @@ the same command later draws the gaps alone. Your last act: the state, the proof
 - The state, written every half minute: `~/ctb-film/STATUS.md` (or `node tools/pc/walk.mjs --status`). It gives
   the expected finish as a clock time. `--stop` ends the run and loses nothing.
 - If STATUS.md says NEEDS HANDS, the hands are yours: it names the step and its log. Mend, then the one command.
+- Two stops have no word that passes them: the disk under its floor, and a card that draws under no set of the
+  browser's words. Each names the ways we know (another drive by `--home`, the run's own trial files; another
+  installed browser, other words, fewer pages, a restart of the browser, the driver). Mend it by your own wits.
+  If nothing serves, end with a plain report in `CHANGES.md`: what you tried and the one step that is left,
+  written so that Brandon reads it in a minute when he is back.
 - Every guard is a logged warning, or a stop that names its way round (`--pass <name>`). Take the way round
   when you judge the picture safe, and write why.
 - The steps one by one, the words of the tool and the known faults: `tools/pc/PC-RENDER.md`. It is a reference
@@ -70,4 +78,8 @@ browsers on one card. Expect faults there first.
 - The browser may draw by software instead of the card: the tool tries several sets of words and refuses
   software. If none draws, find the words that do on this card and give them with `--words`.
 - The PC may sleep: the tool sets the sleep on mains off and puts it back at the end. Check that it did.
-- Spend no money and delete nothing outside `~/ctb-film` and the repository's folder.
+
+## 5. THE FOUR LIMITS (ours, the remote team's; they cannot be undone, so they hold)
+
+Spend no money. Delete nothing outside `~/ctb-film` and the repository's folder. Push nothing to `main`. Never
+name a film smaller or shorter than 3840 by 2160, 60 a second, 4,080 frames as the delivery.

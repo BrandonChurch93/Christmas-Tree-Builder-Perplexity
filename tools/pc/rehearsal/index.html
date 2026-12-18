@@ -1,0 +1,35 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>A REHEARSAL'S STAND-IN PAGE, not the film</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c" width="960" height="540"></canvas>
+<script>
+// A STAND-IN PAGE for the rehearsal of tools/pc/walk.mjs (film builder, Dec 17, 2026). It is NOT the film's page:
+// it answers the recorder's calls (window.__CTB.ready, film, frame, png) with a flat picture that names its frame,
+// so that every step of the walk-away run can run once on a machine with no card. Frames 1896 to 1905 of 4,080 are
+// whole black, as a beat of the cut may be. A near frame takes longer than a wide one.
+const q = new URLSearchParams(location.search);
+const sixty = q.get('fps') === '60';
+const frames = sixty ? 4080 : 2040;
+const c = document.getElementById('c'); const g = c.getContext('2d');
+const NEAR = [[0, 240], [720, 840], [960, 1200], [1680, 1920], [2880, 3120], [3360, 3428], [3885, 4080]];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+window.__CTB = {
+  ready: Promise.resolve(true),
+  film: () => ({ fps: sixty ? 60 : 30, frames, seconds: 68 }),
+  frame: async (n, tier) => {
+    const k = sixty ? n : n * 2; // on the grid of 60
+    const near = NEAR.some(([a, b]) => k >= a && k < b);
+    await wait(near ? 60 : 12);
+    g.fillStyle = '#000'; g.fillRect(0, 0, 960, 540);
+    if (!(sixty && ((k >= 1896 && k <= 1905) || k === 3000 || k === 3001))) { // 3000 and 3001: black and on no list of the cut
+      const hue = (k * 360) / 4080;
+      g.fillStyle = `hsl(${hue}, 60%, ${near ? 30 : 45}%)`; g.fillRect(0, 0, 960, 540);
+      for (let i = 0; i < 40; i += 1) { g.fillStyle = `hsl(${(hue + i * 37) % 360}, 70%, ${20 + ((i * 53 + k) % 50)}%)`; g.fillRect((i * 97 + k * 3) % 900, (i * 61) % 500, 60, 40); }
+      g.fillStyle = '#fff'; g.font = 'bold 72px sans-serif'; g.fillText(`frame ${n}`, 60, 270);
+      g.font = '28px sans-serif'; g.fillText(`${tier} | ${q.get('format')} | blur ${q.get('blur') ?? 'as the cut'} | A REHEARSAL, NOT THE FILM`, 60, 330);
+    }
+    return { hash: `stand-in-${n}`, interface: false, samples: near ? 32 : 4 };
+  },
+  png: () => c.toDataURL('image/png'),
+};
+</script></body></html>
