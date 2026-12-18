@@ -220,9 +220,18 @@ export const copy = {
     moveArmedTouch: 'Tap a branch to move it there',
     copyArmed: 'Click a branch to hang a copy',
     copyArmedTouch: 'Tap a branch to hang a copy',
-    /** Under the ring of the first ball hung in a visit, whose bar is away until it is pressed (decision (1466), 4). */
-    pressHung: 'Click an ornament to move or remove it',
-    pressHungTouch: 'Tap an ornament to move or remove it',
+    /**
+     * Under the ring of the first ball hung in a visit, whose bar is away until it is pressed (decision (1466), 4).
+     * It names the change too (decision (1520), 2): a pressed ball takes what the panel is pressed to.
+     */
+    pressHung: 'Click an ornament to change, move or remove it',
+    pressHungTouch: 'Tap an ornament to change, move or remove it',
+    /**
+     * The line as it stood before, for a window too narrow to hold the longer one whole on its one line
+     * ((1520), 2: the type is not made smaller; src/ui/marker.ts, wordFits).
+     */
+    pressHungShort: 'Click an ornament to move or remove it',
+    pressHungTouchShort: 'Tap an ornament to move or remove it',
     /** Said when Move or Duplicate stops waiting because the design or the step was changed by another control. */
     moveOff: 'Move is off.',
     copyOff: 'Duplicate is off.',

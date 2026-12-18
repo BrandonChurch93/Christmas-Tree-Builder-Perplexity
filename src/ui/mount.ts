@@ -47,7 +47,7 @@ import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHe
 import { LAND_PROBES, landAsks, landKey, landLook } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordFoot, wordPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordFits, wordFoot, wordPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -856,17 +856,20 @@ export function mountUi(host: UiHost): Ui {
     const teach = says === null && teachAt === o.at && marker.hasAttribute('data-bare') ? (coarse ? copy.added.pressHungTouch : copy.added.pressHung) : null;
     if (teach !== null) {
       const word = $('.mk-word');
-      const key = `${teach}|${rem}|${layout.layout}`;
+      const w = win();
+      const free = freeArea(w.width, w.height);
+      const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
+      const key = `${teach}|${rem}|${layout.layout}|${Math.round(room.right - room.left)}`;
       if (wordFor !== key) {
         word.textContent = teach;
         word.hidden = false;
+        // Decision (1520), 2: where the room is too narrow to hold the line whole, the line as it stood before; the
+        // type is not made smaller.
+        if (!wordFits(word.offsetWidth, room, rem)) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;
         wordFor = key;
         wordSize = { width: word.offsetWidth, height: word.offsetHeight };
         wordDrop = tag.offsetHeight > 0 ? tag.offsetHeight + CLEAR_REM * rem : 0;
       }
-      const w = win();
-      const free = freeArea(w.width, w.height);
-      const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
       const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());
       word.style.left = `${at.x}px`;
       word.style.top = `${at.top}px`;
