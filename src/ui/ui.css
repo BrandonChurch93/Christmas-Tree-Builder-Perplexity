@@ -580,6 +580,14 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"][data-size="tablet"] .tiles.portrait .cp small{display:block}
 [data-layout="sheet"][data-size="tablet"] .tiles.strip{--tw:10.5rem}
 [data-layout="sheet"][data-size="tablet"] .tiles.room{--tw:17rem}
+/* The previews of the Themes step on an upright tablet keep their approved size by themselves (UI-TP1: 271.8 by
+   339.7 px at 834 px wide, where a rem is 17.558 px; three in sight and no row under them). The page once made a
+   sheet's tiles larger until they filled a sheet of a fixed height (src/ui/mount.ts, fitSheet: the factor --k); the
+   sheet now stands as tall as what it holds (decision (1185), A.4), nothing is left to fill, and the previews stood
+   at 144.8 by 181.0 px, six in sight: the touch walk at the tablet's size on e93b6abb. The factor is not theirs any
+   more: no fit of the page makes them other than approved. */
+[data-layout="sheet"][data-size="tablet"] .tiles.looks{--tw:15.48rem}
+[data-layout="sheet"][data-size="tablet"] .tiles.looks .tile{width:var(--tw)}
 [data-layout="sheet"][data-size="tablet"] #rail{justify-content:center;padding:0 .75rem}
 [data-layout="sheet"][data-size="tablet"] #rail button{flex:1 1 0;width:auto;max-width:7rem}
 [data-layout="sheet"][data-size="tablet"] .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:2rem;align-items:center;padding:0 1rem;margin-top:.6rem}
