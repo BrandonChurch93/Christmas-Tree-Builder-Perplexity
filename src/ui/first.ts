@@ -52,8 +52,31 @@ export function hintShows(selected: boolean, armed: boolean, keys: boolean): boo
 }
 
 /**
+ * Whether the hint's word is a word of hanging, which the sheet shows too (decision (1420), 3.a). The phone's first
+ * design left the hint out whole and Mend A let the first visit's word through; so in the Ornaments step a phone
+ * said nothing of the tap that hangs, and nothing of the next tap while Move or Copy was armed. `hang` is the
+ * Ornaments step or an armed Move or Copy. The keys' hint is not such a word: a sheet is held in the hands.
+ */
+export function hangWord(hang: boolean, keys: boolean): boolean {
+  return hang && !keys;
+}
+
+/**
+ * Where the word of an armed Move or Copy stands (decision (1423), 5), or null with nothing armed. `ring`: under the
+ * ring of the armed ornament, in the name's place: the name is away then, the eye is on that ball, and the place
+ * keeps clear of the ring, which the hint's words at the foot did not for a ball low on the tree. `hint`: in the
+ * hint, where no ring is drawn (the scene gives the ornament no place, or photo mode), where the keys hold the hint, and in the film,
+ * whose marker holds the name and nothing else.
+ */
+export function armedWordAt(armed: boolean, ring: boolean, keys: boolean, film: boolean): 'ring' | 'hint' | null {
+  if (!armed) return null;
+  return ring && !keys && !film ? 'ring' : 'hint';
+}
+
+/**
  * Whether the name under the ring of a selected ornament is drawn (decision (1409)): on the page not while Move or
- * Copy is armed, when the hint has the word and the visitor has read the name before the press. In the film always.
+ * Copy is armed, when the armed word takes its place (armedWordAt) and the visitor has read the name before the press.
+ * In the film always.
  */
 export function nameShows(armed: boolean, film: boolean): boolean {
   return film || !armed;

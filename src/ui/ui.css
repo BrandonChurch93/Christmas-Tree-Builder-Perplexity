@@ -319,6 +319,11 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
   #app:not(.film) #marker .mk-bar .ib:last-child::after{right:-6px}}
 #marker .mk-tag{position:absolute;transform:translate(-50%,0);white-space:nowrap;font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--ink);padding:.3rem .65rem;border-radius:999px;background:rgba(18,15,12,.66);border:1px solid var(--line);-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
 #marker .mk-tag span{color:var(--ink-2);font-weight:400;margin-left:.35rem}
+/* The word of an armed Move or Copy, in the name's place under the ring and in the name's dress (decision (1423), 5):
+   it says what the next tap does where the eye is, clear of the ring, in every layout; the hint gives way to it. */
+#marker .mk-word{position:absolute;transform:translate(-50%,0);white-space:nowrap;font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--ink);padding:.3rem .65rem;border-radius:999px;background:rgba(18,15,12,.66);border:1px solid var(--line);-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
+#marker .mk-word[hidden]{display:none}
+#hint[data-ring]{visibility:hidden}
 
 /* ---------- photo mode ---------- */
 #photo{position:absolute;inset:0;z-index:30;display:none}
@@ -587,18 +592,19 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"] .tg{width:auto;gap:.6rem;height:2.25rem}
 [data-layout="sheet"] .tg + .tg{border-top:0}
 [data-layout="sheet"] #hud-tl{display:flex}
-[data-layout="sheet"] .only-land,[data-layout="sheet"] .only-wide,[data-layout="sheet"] .pill.lo .txt,[data-layout="sheet"] #hint:not([data-first]),[data-layout="sheet"] #hud-bl{display:none}
+[data-layout="sheet"] .only-land,[data-layout="sheet"] .only-wide,[data-layout="sheet"] .pill.lo .txt,[data-layout="sheet"] #hint:not([data-first]):not([data-hang]),[data-layout="sheet"] #hud-bl{display:none}
 /* Above the sheet, at whatever height it stands (--sheet-now, src/ui/mount.ts): the zoom pill at the right, upright, each
-   press a whole touch target; and, until the first gesture, the hint beside it. */
+   press a whole touch target; and beside it the hint, where its word is the first visit's (until the first gesture)
+   or a word of hanging (the Ornaments step, Move or Copy armed: decision (1420), 3.a). No other hint on the sheet. */
 [data-layout="sheet"] #hud-br{bottom:calc(var(--sheet-now,var(--sheet-h)) + .75rem);right:var(--inset);transition:bottom .22s ease}
 [data-layout="sheet"] .pill.zoom{flex-direction:column-reverse;height:auto;padding:.125rem;border-radius:calc(var(--touch,2.75rem) / 2 + .125rem)}
 [data-layout="sheet"] .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
 [data-layout="sheet"] .pill.zoom .zv{display:none}
-[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,var(--sheet-h)) + 1rem);left:var(--inset);right:calc(var(--touch,2.75rem) + var(--inset) * 2);transform:none;justify-content:center;
+[data-layout="sheet"] #hint[data-hang],[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,var(--sheet-h)) + 1rem);left:var(--inset);right:calc(var(--touch,2.75rem) + var(--inset) * 2);transform:none;justify-content:center;
   white-space:normal;text-align:center;font-size:.75rem;letter-spacing:.08em;line-height:1.35;transition:bottom .22s ease}
-[data-layout="sheet"] #hint[data-first] .c{display:none}
-[data-layout="sheet"] #hint[data-first] .t{padding:.5rem .9rem;border-radius:1.25rem;background:rgba(18,15,12,.6);border:1px solid var(--line);text-shadow:none}
-@media (prefers-reduced-motion:reduce){[data-layout="sheet"] #hud-br,[data-layout="sheet"] #hint[data-first]{transition:none}}
+[data-layout="sheet"] #hint[data-hang] .c,[data-layout="sheet"] #hint[data-first] .c{display:none}
+[data-layout="sheet"] #hint[data-hang] .t,[data-layout="sheet"] #hint[data-first] .t{padding:.5rem .9rem;border-radius:1.25rem;background:rgba(18,15,12,.6);border:1px solid var(--line);text-shadow:none}
+@media (prefers-reduced-motion:reduce){[data-layout="sheet"] #hud-br,[data-layout="sheet"] #hint[data-hang],[data-layout="sheet"] #hint[data-first]{transition:none}}
 [data-layout="sheet"] .pill{height:2.75rem}
 [data-layout="sheet"] .pill.lo .switch{margin-left:.15rem}
 [data-layout="sheet"] #marker .mk-tag{display:none}
