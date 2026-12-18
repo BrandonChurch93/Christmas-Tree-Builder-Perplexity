@@ -210,6 +210,8 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * stood darker in the middle ground, with more fine wood, than their own moves: no still has yet shown the lifted
  * rest the better. So fraser.liftFromPx stands above every picture and a resting frame at High is its moving
  * frame until a still proves a measure; the setting and the word liftsmall stay for that.
+ * THE BODY AT REST ALONE (decision (1300), point 3): but for the measures 1,738 to 2,319, where at rest the thin
+ * shoots of a move take their body and no card becomes a shoot (lookSettings.fraser.restBody).
  */
 export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift'];
 /**
@@ -2257,6 +2259,24 @@ export const lookSettings = {
      * The trial word `liftunguarded` holds the guard off.
      */
     restLift: { most: 6000, bound: 2600000, spare: 20000, step: 50, bar: 40, pause: 1000, pale: 1.6 },
+    /**
+     * THE BODY AT REST ALONE (decision (1300), point 3, and (1306), points 2 and 3). With the whole lift off at High
+     * (fraser.liftFromPx), a resting frame at High was its moving frame, and at the nearest view a move's thin
+     * shoots ride without their body: long bare stems in the lit top. Drawn Dec 18 at 2560 by 1440 (measure
+     * 2,318) and at 1920 by 1080 (1,739): with the body on and few cards turned to shoots the top is clothed and
+     * the middle ground keeps its soft green; the whole lift's dark middle ground came of the cards it turned to
+     * narrow needles (1,230 of them), not of the body. So in a resting frame at High, in a picture whose measure
+     * is from `fromPx` to `toPx` (the measures a pair was drawn and seen at, and those between; none
+     * above the highest drawn), every thin shoot of the level's own count takes its body and no card becomes a
+     * shoot: `most` 0. (A number over 0 there: the thin make's cap at such a rest, of the tree's own shoots
+     * and of the added ones; 400 is the cap of the first pair drawn, 230 cards more than a move.) It stands only
+     * where the lift's own reckoning leaves room under its bound (restLift.bound) for that count, it comes in by the eased stop, the
+     * guard by time judges it, and the frame is marked lifted for the page's meter. Low and Medium have none of
+     * it; a moving frame, a kept frame (a film's, a capture's) and a mirror's picture have none. The word
+     * restlift holds it as it holds the lift: ?look=all,-restlift is a page without it. One line turns it off:
+     * fromPx above toPx.
+     */
+    restBody: { fromPx: 1738, toPx: 2319, most: 0 },
     /**
      * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each
