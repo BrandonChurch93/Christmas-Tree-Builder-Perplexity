@@ -1,0 +1,48 @@
+[walk 2026-12-18 18:20:11 UTC] THE RUN BEGINS, Fri, Dec 18, 11:20 AM by this PC's clock: node tools/pc/walk.mjs --focus 0.5; home ~\ctb-film; size 2160, rate 60, focus 0.5; head 5d1025ebd62c573c1a18d10401b2787c6bec9e8d
+[walk 2026-12-18 18:20:11 UTC] the step clear
+the browsers a killed run of this tool may have left behind are ended (those carrying the word --ctb-film-pass alone; no other program)
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 18:20:11 UTC] the step clear ended: 0
+[walk 2026-12-18 18:20:11 UTC] the step awake
+keeping awake: the sleep on mains was 0 s (kept in ~\ctb-film\sleep-before.txt); it is set to never until the film is joined
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 18:20:11 UTC] the step awake ended: 0
+[walk 2026-12-18 18:20:11 UTC] the step preflight
+=== PREFLIGHT, 2026-12-18 18:20:11 UTC ===
+machine: Windows_NT 10.0.26300 x64; AMD Ryzen 7 9800X3D 8-Core Processor           , 8 threads; memory 62 GB
+graphics (Windows' own list):
+Virtual Desktop Monitor | driver 13.50.53.699
+AMD Radeon(TM) Graphics | driver 32.0.13018.6
+NVIDIA GeForce RTX 5080 | driver 32.0.16.1692
+the eight programs with the most processor seconds so far (none is ended; another render here makes the check's seconds worth little; this list is written nowhere):
+422,589 s  Adobe Desktop Service
+    69,531 s  cam_helper
+    14,005 s  Creative Cloud UI Helper
+     8,767 s  Creative Cloud UI Helper
+     8,037 s  Creative Cloud
+     7,727 s  chrome
+     6,557 s  OktaVerify
+     5,869 s  chrome
+the film's folder: ~\ctb-film (ctb-film in the user's own folder; --home <folder> names another)
+node: v24.13.0
+git version 2.56.0.windows.1; repo head: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d; tracked files changed: 0; core.autocrlf: false; core.longpaths: true
+recorder sha256: ffef789c717c4a65041e680276efea0c34b0cde3b1ac09384146c467816b52c1
+ffmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+the size: 3840x2160 (the address word format=uhd); the rate: 60 a second, 4080 frames
+free disk at ~\ctb-film: 1178 GB. The plan: 4080 frames of about 15 MB (an ESTIMATE, four times the pixels; the check measures it) = 60 GB, the films about 2 GB, 10 GB kept free: 71.8 GB needed
+the film's words: format=uhd&scene=blockout&look=all,nearneedle,quietbud,twigbrown,farfresh&fps=60
+the With Prompt text: not given; the music: not given; both are written down and used by no step: the picture made here is silent
+=== PREFLIGHT PASSED ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 18:20:12 UTC] the step preflight ended: 0
+[walk 2026-12-18 18:20:12 UTC] the step build
+=== BUILD, 2026-12-18 18:20:12 UTC ===
+npm ci
+npx playwright install chromium
+the site by the second way: 102 files, 10.4 MB, taken out of the commit a3501d10a4dd98ce086dff559e7395c53db1fdef (branch agent/film-pc-site-c66) into C:\ctb\dist; nothing is built here
+the built site beside the list of the build drawn remotely (456e9281): 102 files here, 102 there, 0 differ
+THE SITE: FETCHED: THE REMOTE BUILD'S OWN FILES (commit a3501d10a4dd98ce086dff559e7395c53db1fdef of the branch agent/film-pc-site-c66)
+=== BUILD PASSED ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 18:20:32 UTC] the step build ended: 0
+[walk 2026-12-18 18:20:32 UTC] ANSWERS.md of pc/answers-dec18 has changed: ~\ctb-film\report\ANSWERS.md

@@ -1,0 +1,17 @@
+=== PREFLIGHT, 2026-12-18 18:20:11 UTC ===
+machine: Windows_NT 10.0.26300 x64; AMD Ryzen 7 9800X3D 8-Core Processor           , 8 threads; memory 62 GB
+graphics (Windows' own list):
+Virtual Desktop Monitor | driver 13.50.53.699
+AMD Radeon(TM) Graphics | driver 32.0.13018.6
+NVIDIA GeForce RTX 5080 | driver 32.0.16.1692
+the film's folder: ~\ctb-film (ctb-film in the user's own folder; --home <folder> names another)
+node: v24.13.0
+git version 2.56.0.windows.1; repo head: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d; tracked files changed: 0; core.autocrlf: false; core.longpaths: true
+recorder sha256: ffef789c717c4a65041e680276efea0c34b0cde3b1ac09384146c467816b52c1
+ffmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+the size: 3840x2160 (the address word format=uhd); the rate: 60 a second, 4080 frames
+free disk at ~\ctb-film: 1178 GB. The plan: 4080 frames of about 15 MB (an ESTIMATE, four times the pixels; the check measures it) = 60 GB, the films about 2 GB, 10 GB kept free: 71.8 GB needed
+the film's words: format=uhd&scene=blockout&look=all,nearneedle,quietbud,twigbrown,farfresh&fps=60
+the With Prompt text: not given; the music: not given; both are written down and used by no step: the picture made here is silent
+=== PREFLIGHT PASSED ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
