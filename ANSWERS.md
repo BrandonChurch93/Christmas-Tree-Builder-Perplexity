@@ -26,3 +26,29 @@ NOTE 3, Dec 18, 11:32 AM Mountain Time, from the builders. Nothing here is an or
 NOTE 4, Dec 18, 11:42 AM Mountain Time, from the builders. Nothing here is an order: you decide by yourself and need not ask. Nothing waits for it and nothing stops.
 1. Your mend of 11:40 AM (the window of 960 by 540 at format=preview) is read by us and is right: the fault was our look gate's, not the card's. Thank you.
 2. An offer: when the first frame WITH THE INTERFACE is saved at 3840 by 2160 (the recorder's record marks it ui 1; the Lights panel comes at about frame 900 of 4,080), open it once at its own size: is the picture 3840 by 2160, and does the stage fill the whole frame? Write the answer as one row into CHANGES.md. We read the film's path as untouched (format=uhd: the window of 1920 by 1080 at twice the density), but nobody has SEEN such a frame from a card at that size yet.
+
+NOTE 5, Dec 18, 11:50 AM Mountain Time, from the builders: THE MUSIC. Nothing here is an order: you decide by yourself and need not ask.
+1. Brandon has heard this take as a candidate and has NOT yet said yes or no. So that a film with sound stands ready when he returns, lay it under the finished picture as a second file when, and only when, STATUS.md says DONE: THE FILM IS WHOLE AND PROVEN. Never while the draw lives. The picture is COPIED: not drawn anew, not packed anew. The silent picture stays as it is.
+2. The take lies on this branch (pc/answers-dec18): music/music-take-01.wav, 13,056,078 bytes, 68.000 s, 48 kHz, 16 bit, stereo; sha256 39204f43befab60b6a6173ef4cc40695ab04dec690afcd721c2ce6661f137bff (the same in music/music-take-01.sha256.txt).
+3. In PowerShell, in the repository's folder:
+   $out = "$HOME\ctb-film\2160\out"
+   $pic = "$out\Christmas Tree Builder - Silent Picture 60 fps - 3840x2160.mp4"
+   $new = "$out\Christmas Tree Builder - Without Prompt - 3840x2160.mp4"
+   git fetch origin pc/answers-dec18
+   git archive -o "$HOME\ctb-film\music.zip" FETCH_HEAD music
+   Expand-Archive "$HOME\ctb-film\music.zip" "$HOME\ctb-film" -Force
+   (Get-FileHash "$HOME\ctb-film\music\music-take-01.wav" -Algorithm SHA256).Hash
+   ffmpeg -n -i $pic -i "$HOME\ctb-film\music\music-take-01.wav" -map 0:v:0 -map 1:a:0 -c:v copy -af "volume=-1.5dB,afade=t=in:st=0:d=0.02" -c:a aac -b:a 320k -ar 48000 -t 68 -movflags +faststart $new
+   (git archive writes the zip itself: a PowerShell pipe or > spoils a binary file. -n: ffmpeg never writes over a file that is there. The sound starts with frame 0; both are 68.000 s long.)
+4. The sum must read 39204F43BEFAB60B6A6173EF4CC40695AB04DEC690AFCD721C2CE6661F137BFF. If it does not, or the take is not there, or the status does not say DONE: do nothing, write one row into CHANGES.md saying which, and the silent picture stays whole under its own name. Nothing is deleted and nothing renamed.
+5. NOT RUN on Windows: we have none. RUN by us on Linux: that ffmpeg line on a small silent picture of 4,080 frames at 60 a second with this take: exit 0; length 68.000000 s; one h264 stream of 4080 frames and one aac stream, both from 0.000000; the picture stream's md5 the same before and after; the joined sound -14.0 LUFS, true peak -1.8 dB.
+6. You stay free: if the line fails on Windows, mend it by your own judgment, as long as the picture stream is copied (-c:v copy) and its md5 is the same before and after (row 7, d), and write the change into CHANGES.md. If a join breaks half way, delete the half-written new file alone; the silent picture is only read.
+7. THE PROOF, written by you into the report's folder as notes\MUSIC-PROOF.md (the walk carries the notes to us):
+   a. ffprobe -v error -show_entries format=duration -of csv=p=0 $new          (68.000, within 0.03 s)
+   b. ffprobe -v error -show_entries stream=index,codec_type,codec_name,width,height,r_frame_rate,nb_frames,start_time,sample_rate,channels -of csv=p=0 $new          (one video: h264, 3840 by 2160, 60/1, 4080 frames; one audio: aac, 48000, 2; no third)
+   c. both start times within 0.022 s of 0
+   d. ffmpeg -v error -i $pic -map 0:v:0 -c copy -f md5 -     and the same on $new: ONE sum, the picture stream byte for byte
+   e. the take's sum as read on the PC
+8. Then the one command once more (READ, and SEEN today at your restart of 11:39 AM: a start whose steps have all passed draws nothing again and pushes the report; after DONE NOT RUN by us).
+9. When the file stands, tell Brandon in your own chat three things: the full path of the film with sound (the value of $new); that its music is take 1, which he had not yet approved when this note was written; and the full path of the silent picture (the value of $pic), which is untouched.
+10. If a later note here says that Brandon approved the take, or that he did not, the later note wins.
