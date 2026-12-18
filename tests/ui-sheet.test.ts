@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../src/ui/copy';
-import { freeArea } from '../src/ui/layout';
+import { freeArea, pickLayout } from '../src/ui/layout';
 import { SHEET_FRAME_STEP, SHEET_KEY, SHEET_MOST, keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from '../src/ui/sheet';
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -160,6 +160,21 @@ describe('what a sheet as tall as what it holds must not starve (the touch walk 
       expect(r.body, r.selector).not.toMatch(/flex:1 1 0/);
       expect(r.body, r.selector).not.toMatch(/grid-auto-rows:minmax\(0,1fr\)/);
     }
+  });
+  it('gives the Themes previews of an upright tablet their approved size by themselves', () => {
+    // UI-TP1: 271.8 by 339.7 px at 834 px wide. A rem there is 16 * 834 / 760 px; the picture is four wide to five high.
+    expect(css).toContain('[data-layout="sheet"][data-size="tablet"] .tiles.looks{--tw:15.48rem}');
+    expect(css).toContain('[data-layout="sheet"][data-size="tablet"] .tiles.looks .tile{width:var(--tw)}');
+    expect(css).toContain('[data-layout="sheet"] .tiles.portrait .ph{aspect-ratio:4 / 5}');
+    const rem = pickLayout(834, 1194).remPx;
+    expect(Math.abs(15.48 * rem - 271.8)).toBeLessThan(0.1);
+    expect(Math.abs(15.48 * rem * 1.25 - 339.7)).toBeLessThan(0.1);
+    // The rule stands after the tablet's rule for every upright tile, so it is the one that holds.
+    expect(css.indexOf('[data-size="tablet"] .tiles.looks{--tw:15.48rem}')).toBeGreaterThan(css.indexOf('[data-layout="sheet"][data-size="tablet"] .tiles.portrait{--tw:8.25rem}'));
+    // Three stand in sight: three tiles and the two gaps between them are wider than what is left beside a fourth.
+    const gap = 0.625 * rem;
+    expect(3 * 15.48 * rem + 2 * gap).toBeGreaterThan(834 - 2 * rem - 15.48 * rem);
+    expect(2 * 15.48 * rem + 2 * gap + rem).toBeLessThan(834);
   });
   it('lets nothing in a sheet take its height as a share of what the sheet has left', () => {
     // Inside the sheet's body every piece keeps its own height (flex-shrink 0) and none grows from nothing.
