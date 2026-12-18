@@ -134,6 +134,30 @@ block then each say one line that begins `focus`, with the number and the most f
 drawn with; that line goes to Brandon with the block. A `ready` that passed at another commit or with another number
 does not count: it runs again.
 
+THE ONE PROOF ON THIS PC THAT THE NUMBER REACHED THE PAGE (only at a FOCUS below 1; the tool does not make this check,
+you do). REASONED from the code (`src/capture/api.ts`, `src/film/lens.ts`), not measured on a card. In the block,
+under `seconds a frame at the final tier`, each row ends with two numbers in brackets: the samples its two trial
+frames were drawn with. A frame takes the larger of 32 and the lens points its focus blur needs, at most 256. Read
+five rows and say their numbers to Brandon beside the `focus` line:
+
+| row | shot | the cut's bound | no FOCUS, or 1 | at 0.5 | at 0 |
+|---|---|---|---|---|---|
+| `shot1` | 1 | 0.0167 | up to 256 | 32 to 66 | 32 |
+| `S06` | 6 | 0.0167 | up to 256 | 32 to 66 | 32 |
+| `S10` | 10 | 0.03 | up to 256 | 32 to 213 | 32 |
+| `L3` | 15 | 0.03 | up to 256 | 32 to 213 | 32 |
+| `L4twinkle` | 16 | 0.03 | up to 256 | 32 to 213 | 32 |
+
+- A number above its row's most, and plainly a 256 at 0.5 or at 0, means the number did NOT reach the page: STOP,
+  no go, report (section 9).
+- For another number the most a row may say is the larger of 32 and N, where N is 3.1416 times the square of
+  (bound times FOCUS times 1920 divided by 3.5), rounded up, and never over 256.
+- Where that most is itself 256 the row proves nothing. So at a FOCUS above 0.54 read `shot1` and `S06` alone; at a
+  FOCUS above 0.98 this check proves nothing at all: say so to Brandon in those words.
+- A `?` in place of a number: the count is not known. Say so; the check is not made.
+- Shot 4 has no row: its frame 780 is one of the seven close frames, whose lines carry no samples. The rows `S21`
+  and `wide` are not touched by FOCUS.
+
 If Brandon gave a With Prompt text or a music file, add `--prompt "<text>"` (or `--prompt-file <file>`) and
 `--music <file>`. They are written into the report and used by no step: the picture made here is silent.
 A text that holds a double quote, a `$` or a backtick goes by `--prompt-file`: PowerShell would change it.
@@ -405,6 +429,9 @@ points; "the same command" means the command that stopped, unchanged.
 | `--own-picture names ...` / `--own-picture is read by the look gate alone` | The word was typed wrongly; nothing was done. Name rows as the gate prints them, on `look` or `ready` only, and only on Brandon's yes. |
 | `THE LONG DRAW BEGINS ONLY ON BRANDON'S WORD` | Ask Brandon. On his go add `--brandon-said go`. |
 | `PASSED AT ANOTHER COMMIT, so it does not count` | Run `ready` again with the same size and rate, show Brandon the block, wait for his go. |
+| `WERE DRAWN AT THE FOCUS` | The draw's `--focus` is not the number the trial frames were drawn with. Give the draw that number, as the stop's own line says; a new number needs `ready` again, the block to Brandon, and his go. |
+| `Frames of two focuses are never mixed` | Change nothing, delete nothing. Report the stop's lines; the remote team says what is moved away. |
+| `--focus takes ONE number from 0 to 1` | The number was typed wrongly. Type the pasted text's FOCUS as it stands (`1`, `0.5`, `0`); choose none yourself. |
 | `frames lie in ... begun at the commit` / `no record says which commit drew them` | Report both heads. Move and delete nothing. |
 | `git names no commit here` | Report. |
 | `under 10 GB free` (the draw) | Report. The frames saved stay; after the disk is freed the same command goes on. |

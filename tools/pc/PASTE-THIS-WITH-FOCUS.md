@@ -58,6 +58,13 @@ Builder on this PC's card, frame by frame, and join it with ffmpeg. It is a sile
    focus blur each of the six shots is drawn with. Show him the close frame `f01198.jpg` of the report's folder
    `trial-2160` (shot 6), and with it `f00780.jpg` (shot 4) and `f01884.jpg` (shot 10): the focus he judges there
    is the focus of the film.
+   At a FOCUS below 1, ONE CHECK MORE before you show him the block (`PC-RENDER.md`, section 4, THE ONE PROOF): it
+   is the only proof on this PC that the number reached the page, and the tool does not make it. In the block's
+   table read the two numbers in brackets at the end of the rows `shot1`, `S06`, `S10`, `L3` and `L4twinkle`
+   (shots 1, 6, 10, 15 and 16; shot 4 has no row) and say them to Brandon beside the number in force. At 0.5 they
+   must lie from 32 to 66 in `shot1` and `S06` and from 32 to 213 in the other three; at 0 every one must be 32.
+   A 256 in any of the five at 0.5 or at 0 means the number did not reach the page: STOP, no go, report. For
+   another number section 4 gives the rule. (REASONED from the code, not measured on a card.)
    At a stop of the look gate: show Brandon the rows it names and the pictures of each (the card's and the one
    drawn remotely), and wait. The word `--own-picture` is typed only on his yes, never on your own judgement.
 4. The long draw (section 6) begins only when Brandon says go. Do not start it on your own judgement. Its command
