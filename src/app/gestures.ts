@@ -256,6 +256,16 @@ export function doubleTapped(view: Stance, y: number, lineAt?: LineAt | null): S
  * The arrows move the visitor round the tree and tilt the camera, plus and minus move closer and away, and Home or 0
  * goes back to the first view.
  */
+/**
+ * Whether a key that moves closer or away has nothing left to do at this view: "+" at the nearest view and "-" at the
+ * farthest. The interface shows the matching button as not to be had (decision (1228), D.2).
+ */
+export function spent(view: Stance, key: string): boolean {
+  if (key !== '+' && key !== '-') return false;
+  const next = keyed(view, key);
+  return next !== null && next.closer === clamp(view.closer, 0, 1);
+}
+
 export function keyed(view: Stance, key: string): Stance | null {
   switch (key) {
     case 'ArrowLeft':

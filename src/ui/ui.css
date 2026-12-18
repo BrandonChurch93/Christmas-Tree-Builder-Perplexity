@@ -789,6 +789,9 @@ label.tile{display:block;position:relative}
 .tg:active .switch{background:rgba(244,236,221,.34)}
 .tg:active .switch.on{background:var(--gold-hi)}
 button.ib:active:not(:disabled){background:rgba(244,236,221,.2)}
+/* A zoom button at its end (decision (1228), D.2): dimmed by the rule for what is not to be had, the same size in the same
+   place, and no answer under the pointer or the finger. */
+.pill.zoom button.ib[aria-disabled="true"]{background:none !important}
 button.ib[aria-pressed="true"]{background:rgba(217,174,106,.22);color:var(--gold-hi)}
 button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.34)}
 .sec-act:active{background:rgba(217,174,106,.2)}
