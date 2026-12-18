@@ -155,7 +155,9 @@ describe('the armed word on the page', () => {
     expect(away).toContain("$('.mk-word').hidden = true;");
     expect(away).toContain("$('#hint').removeAttribute('data-ring');");
     expect(mount).toMatch(/marker\.hidden = true;\n\s+\/\/ No ring is drawn: an armed word goes back to the hint\.\n\s+wordAway\(\);/);
-    expect(mount).toContain("if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring') wordAway();");
+    // Decision (1466), 4: the line that teaches the press stands in the same element under the first ball hung;
+    // while it stands the drawing of the bars leaves it (tests/ui-bar-away.test.ts). With none, as before.
+    expect(mount).toContain("if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring' && teachAt === null) wordAway();");
     expect(mount).toContain('if (says === null) wordAway();');
   });
 
@@ -172,6 +174,17 @@ describe('the armed word on the page', () => {
     expect(css).not.toMatch(/\[data-layout="sheet"\][^{]*\.mk-word[^{]*\{[^}]*display:none/);
   });
 
+  it('eats no tap (decision (1499), 2): the interface takes no pointer but where a row gives it back, and no such row names the word', () => {
+    // A tap or a click on the word lands on the bough under it, and the armed Move puts the ball there.
+    expect(css).toMatch(/(^|\})\s*#app\{pointer-events:none\}/m);
+    const live = [...css.matchAll(/([^{}]+)\{[^{}]*pointer-events:auto[^{}]*\}/g)].flatMap((m) => m[1]!.split(',').map((x) => x.trim()));
+    expect(live).toContain('#marker .mk-bar');
+    for (const sel of live) {
+      expect(sel).not.toMatch(/\.mk-word|\.mk-tag/);
+      expect(sel).not.toMatch(/#marker$/);
+      expect(sel).not.toMatch(/#marker\s*(>\s*)?(\*|div|span)$/);
+    }
+  });
   it('has no row of its own under the film: there it is never called', () => {
     expect(css).not.toMatch(/#app\.film[^{]*\.mk-word/);
     expect(css).not.toMatch(/#app\.film[^{]*#hint\[data-(ring|hang)\]/);

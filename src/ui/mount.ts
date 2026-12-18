@@ -12,6 +12,7 @@ import type { DesignStore } from '../app/history';
 import type { View } from '../app/view';
 import type { Config } from '../core/config';
 import { pow } from '../core/exact';
+import { landingOf } from '../scenes/landing';
 import type { Kind } from '../scenes/placing';
 import {
   applyHang,
@@ -35,7 +36,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { armedWordAt, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
+import { armedWordAt, barAway, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed, teachNext } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -43,9 +44,10 @@ import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
 import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
+import { LAND_PROBES, landAsks, landKey, landLook } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, markerPlace, wordPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -273,6 +275,11 @@ export function mountUi(host: UiHost): Ui {
   let carried: { from: number; to: number; design: Design } | null = null;
   /** The ball just hung, until a press of its own, another selection or another step (src/ui/first.ts, justHung). */
   let fresh: number | null = null;
+  /** That ball where it was hung by keys, or reached by them since: its bar shows as before (src/ui/first.ts, barAway). */
+  let keyHung: number | null = null;
+  /** The first ball hung in this visit with its bar away, while the line that teaches the press stands under its ring. */
+  let teachAt: number | null = null;
+  let taught = false;
   // The ornament to hang next is always one the catalogue in hand offers: a finish its design does not stand in
   // falls to that design's first (src/app/release.ts). Under the whole catalogue every finish goes with every design.
   let brush: Kind = fitKind(defaultOrnament(cat), cat);
@@ -342,9 +349,12 @@ export function mountUi(host: UiHost): Ui {
     }
     if (over) w.el.dataset.over = over;
     else delete w.el.dataset.over;
+    drawLand(true);
   };
   const onAnyDown = (e: PointerEvent): void => {
     lastPointer = e.pointerType || 'mouse';
+    // Any press ends the showing of where a click would hang: a drag may begin, and a finger or a pen has no such ring.
+    landOff();
     if (e.pointerType === 'mouse' && e.button === 0 && onPicture(e)) (e.target as HTMLCanvasElement).dataset.hold = '1';
     if (gestured || !onPicture(e)) return;
     // A second finger on the picture is a pinch at once.
@@ -354,8 +364,9 @@ export function mountUi(host: UiHost): Ui {
   const onAnyMove = (e: PointerEvent): void => {
     if (e.pointerType === 'mouse' && e.buttons === 0 && onPicture(e)) {
       shapeAt = { el: e.target as HTMLCanvasElement, x: e.clientX, y: e.clientY };
+      landPointer = { x: e.clientX, y: e.clientY };
       if (!shapeTick) shapeTick = requestAnimationFrame(shapeNow);
-    }
+    } else if (landPointer) landOff();
     if (!pressed || e.pointerId !== pressed.id) return;
     const dx = e.clientX - pressed.x;
     const dy = e.clientY - pressed.y;
@@ -364,6 +375,16 @@ export function mountUi(host: UiHost): Ui {
   const onAnyUp = (e: PointerEvent): void => {
     if (e.pointerType === 'mouse' && e.target instanceof HTMLCanvasElement) delete e.target.dataset.hold;
     if (pressed && e.pointerId === pressed.id) pressed = null;
+    // The mouse let go over the picture: where the next click would hang is drawn anew at the next frame.
+    if (e.type === 'pointerup' && e.pointerType === 'mouse' && e.buttons === 0 && onPicture(e)) {
+      shapeAt = { el: e.target as HTMLCanvasElement, x: e.clientX, y: e.clientY };
+      landPointer = { x: e.clientX, y: e.clientY };
+      if (!shapeTick) shapeTick = requestAnimationFrame(shapeNow);
+    }
+  };
+  /** The mouse leaves the picture, for a panel, a button or the window's edge. */
+  const onAnyOut = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && onPicture(e)) landOff();
   };
   const onAnyWheel = (e: WheelEvent): void => {
     if (onPicture(e)) firstGesture();
@@ -736,8 +757,15 @@ export function mountUi(host: UiHost): Ui {
     // No hint on the page while a hung ornament is selected and nothing is armed: the bar and the name speak then.
     const chosen = !v.photo && v.selected !== null && d.ornaments.some((x) => x.at === v.selected);
     $('#hint').toggleAttribute('data-away', !host.film && !hintShows(chosen, armed !== null, keys));
+    // Decision (1466), 3: the bar of a ball just hung by the pointer is away until the ball itself is pressed; by
+    // keys it shows as before. Under the first such ball of a visit stands the line that teaches the press, once.
+    const just = justHung(fresh, v.step, v.selected);
+    if (keys && just !== null) keyHung = just;
+    const away = barAway(just !== null, just !== null && keyHung === just, keys, !!host.film);
+    marker.toggleAttribute('data-bare', away);
+    ({ teachAt, taught } = teachNext(teachAt, taught, away, v.selected));
     // The armed word under the ring (drawMarker) goes with what armed it, and with the keys' taking of the hint.
-    if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring') wordAway();
+    if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring' && teachAt === null) wordAway();
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     // FAULT f, decision (1426), 2: while one is armed the two other buttons rest, and a tap on them is the tree's.
@@ -801,7 +829,26 @@ export function mountUi(host: UiHost): Ui {
     // Decision (1423), 5: where the ring is drawn the word of an armed Move or Copy stands under it, in the name's
     // place and clear of the ring, and the hint gives way to it. Never in the film, and not while the keys hold the hint.
     const says = armedWordAt(armed !== null, true, keysOn(), !!host.film) === 'ring' ? armedWords() : null;
-    if (says === null) wordAway();
+    // Decision (1466), 4: with nothing armed, the line that teaches the press, under the first ball hung with its
+    // bar away. The name stays: the line stands under it where the name is drawn, and in its place on a sheet.
+    const teach = says === null && teachAt === o.at && marker.hasAttribute('data-bare') ? (coarse ? copy.added.pressHungTouch : copy.added.pressHung) : null;
+    if (teach !== null) {
+      const word = $('.mk-word');
+      const key = `${teach}|${rem}|${layout.layout}`;
+      if (wordFor !== key) {
+        word.textContent = teach;
+        word.hidden = false;
+        wordFor = key;
+        wordSize = { width: word.offsetWidth, height: word.offsetHeight };
+        wordDrop = tag.offsetHeight > 0 ? tag.offsetHeight + CLEAR_REM * rem : 0;
+      }
+      const w = win();
+      const free = freeArea(w.width, w.height);
+      const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
+      const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());
+      word.style.left = `${at.x}px`;
+      word.style.top = `${at.top}px`;
+    } else if (says === null) wordAway();
     else {
       const word = $('.mk-word');
       const key = `${says}|${rem}`;
@@ -830,6 +877,8 @@ export function mountUi(host: UiHost): Ui {
   // The armed word under the ring: what it says at which size of the rem, and its size, read once for each.
   let wordFor = '';
   let wordSize = { width: 0, height: 0 };
+  /** How far under the name's head the teaching line stands: the name's height and a breath, nothing on a sheet. */
+  let wordDrop = 0;
   /** The armed word leaves the ring, and the hint is the hint again. */
   function wordAway(): void {
     if (wordFor === '') return;
@@ -917,7 +966,8 @@ export function mountUi(host: UiHost): Ui {
     }
     if (armed?.kind === 'move') {
       const o = applyMove(d, armed.from, at, ctx);
-      armed = null;
+      // No room there: the tool stays armed for a tap beside it (src/ui/first.ts, staysArmed).
+      if (!staysArmed('move', o.at, false)) armed = null;
       if (o.at >= 0 && commit(o)) {
         selectHung(o.at);
         fresh = o.at;
@@ -928,7 +978,7 @@ export function mountUi(host: UiHost): Ui {
       }
     } else if (armed || view.step === 'Ornaments') {
       const o = applyHang(d, at, armed ? armed.like : brush, ctx);
-      armed = null;
+      if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;
       if (o.at >= 0 && commit(o)) {
         selectHung(o.at);
         fresh = o.at;
@@ -993,6 +1043,66 @@ export function mountUi(host: UiHost): Ui {
     // The hang point under the marker, for the check lines (tools/ui-check.mjs --keys).
     cursor.dataset.at = String(keyAt);
     cursor.hidden = false;
+  }
+  // ---------- where a click of the mouse would hang (src/ui/land.ts, decision (1483)) ----------
+  /** The mouse over the picture with no button down, or null: no ring is drawn without it. */
+  let landPointer: { x: number; y: number } | null = null;
+  /** The hang point the click would take, as the scene answered last; null: the click hangs nothing. */
+  let landAt: number | null = null;
+  /** What the last answer hung on (land.ts, landKey): the scene is asked again only when it changes or the mouse moves. */
+  let landSeen = '';
+  let landOf: { design: Design; kind: Kind | null; n: number } | null = null;
+  /** The ring and its line, made at the first showing: a visit without a mouse never has them. */
+  let land: { ring: HTMLElement; line: HTMLElement } | null = null;
+  function landOff(): void {
+    landPointer = null;
+    landAt = null;
+    landSeen = '';
+    if (land) land.ring.hidden = land.line.hidden = true;
+  }
+  /**
+   * The ring at the place the click would hang or move a ball to, drawn anew or hidden. Called once a frame at most:
+   * from the mouse's own frame when it has moved, and from the view's frame, where the scene is asked again only
+   * after a turn, a zoom or a change of the design, the tile, the step or the armed tool.
+   */
+  function drawLand(moved = false): void {
+    if (!landPointer) return;
+    const v = host.view();
+    let p: { x: number; y: number; r: number } | null = null;
+    if (host.place && host.pick && landAsks({ pointer: 'mouse', buttons: 0, onPicture: true, clear: clear(), film: !!host.film, step: v.step, armed: armed?.kind ?? null })) {
+      const d = store.get();
+      const kind = armed?.kind === 'move' ? null : armed ? armed.like : brush;
+      if (!landOf || landOf.design !== d || landOf.kind !== kind) landOf = { design: d, kind, n: (landOf?.n ?? 0) + 1 };
+      const key = landKey(LAND_PROBES.map((at) => host.place?.(at) ?? null), landOf.n, v.step, armed ? `${armed.kind}${armed.kind === 'move' ? armed.from : ''}` : '');
+      if (moved || key !== landSeen) {
+        landSeen = key;
+        const at = host.pick(landPointer.x, landPointer.y);
+        landAt = at === null ? null : landingOf(d, at, kind, armed?.kind === 'move' ? armed.from : -1, cat, config.seed);
+      }
+      p = landAt === null ? null : host.place(landAt);
+    } else landSeen = '';
+    if (!p) {
+      if (land) land.ring.hidden = land.line.hidden = true;
+      return;
+    }
+    if (!land) {
+      const ring = document.createElement('div');
+      ring.id = 'land';
+      ring.setAttribute('aria-hidden', 'true');
+      const line = document.createElement('div');
+      line.id = 'land-line';
+      line.setAttribute('aria-hidden', 'true');
+      cursor.after(ring, line);
+      land = { ring, line };
+    }
+    const look = landLook(p, landPointer, layout.remPx);
+    land.ring.style.cssText = `left:${look.left.toFixed(1)}px;top:${look.top.toFixed(1)}px;width:${look.size.toFixed(1)}px;height:${look.size.toFixed(1)}px`;
+    // The hang point and whether it is far from the pointer, for the walks.
+    land.ring.dataset.at = String(landAt);
+    land.ring.toggleAttribute('data-far', look.far);
+    land.ring.hidden = false;
+    if (look.line) land.line.style.cssText = `left:${look.line.x.toFixed(1)}px;top:${look.line.y.toFixed(1)}px;width:${look.line.length.toFixed(1)}px;transform:rotate(${look.line.turn.toFixed(4)}rad)`;
+    land.line.hidden = !look.line;
   }
   /** A carried ornament goes back where it hung: Escape, or the focus leaving the tree while it is carried. */
   function putBack(): void {
@@ -1203,6 +1313,7 @@ export function mountUi(host: UiHost): Ui {
     const mark = `${v.step}|${v.selected}|${v.lightsOut}|${v.photo}|${v.photoFrame}|${v.closer.toFixed(3)}`;
     if (v.selected !== null && host.place) drawMarker();
     if (keyAt !== null || !cursor.hidden) drawCursor();
+    if (landPointer) drawLand();
     if (!force && mark === seen) return;
     seen = mark;
     fresh = justHung(fresh, v.step, v.selected);
@@ -1923,6 +2034,7 @@ export function mountUi(host: UiHost): Ui {
     window.addEventListener('pointermove', onAnyMove, { capture: true, passive: true });
     window.addEventListener('pointerup', onAnyUp, { capture: true, passive: true });
     window.addEventListener('pointercancel', onAnyUp, { capture: true, passive: true });
+    window.addEventListener('pointerout', onAnyOut, { capture: true, passive: true });
     window.addEventListener('wheel', onAnyWheel, { capture: true, passive: true });
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
@@ -2071,6 +2183,7 @@ export function mountUi(host: UiHost): Ui {
       window.removeEventListener('pointermove', onAnyMove, { capture: true });
       window.removeEventListener('pointerup', onAnyUp, { capture: true });
       window.removeEventListener('pointercancel', onAnyUp, { capture: true });
+      window.removeEventListener('pointerout', onAnyOut, { capture: true });
       window.removeEventListener('wheel', onAnyWheel, { capture: true });
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);

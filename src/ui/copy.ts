@@ -220,6 +220,9 @@ export const copy = {
     moveArmedTouch: 'Tap a branch to move it there',
     copyArmed: 'Click a branch to hang a copy',
     copyArmedTouch: 'Tap a branch to hang a copy',
+    /** Under the ring of the first ball hung in a visit, whose bar is away until it is pressed (decision (1466), 4). */
+    pressHung: 'Click an ornament to move or remove it',
+    pressHungTouch: 'Tap an ornament to move or remove it',
     /** Said when Move or Duplicate stops waiting because the design or the step was changed by another control. */
     moveOff: 'Move is off.',
     copyOff: 'Duplicate is off.',
