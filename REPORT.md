@@ -1,12 +1,12 @@
 # Christmas Tree Builder: the film on the PC, report
 
-Written 2026-12-18 20:48:59 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
+Written 2026-12-18 20:54:27 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
 
 ## Steps
 
 - THE SITE (build-2160): FETCHED: THE REMOTE BUILD'S OWN FILES, commit a3501d10a4dd98ce086dff559e7395c53db1fdef
-- preflight-2160: passed, 2026-12-18 18:39:05 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"freeGb":1175.3,"needGb":71.8,"rate":60,"system":"Windows_NT 10.0.26300 (Windows 11 Home) x64","node":"24.13.0","ffmpeg":"ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 200","prompt":null,"music":null}
-- build-2160: passed, 2026-12-18 18:39:10 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"files":102,"same":true,"way":"FETCHED: THE REMOTE BUILD'S OWN FILES","site":"a3501d10a4dd98ce086dff559e7395c53db1fdef","hereDiffer":null,"key":"7c2936f3d6b65019"}
+- preflight-2160: passed, 2026-12-18 20:54:22 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"freeGb":1114,"needGb":71.8,"rate":60,"system":"Windows_NT 10.0.26300 (Windows 11 Home) x64","node":"24.13.0","ffmpeg":"ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 200","prompt":null,"music":null}
+- build-2160: passed, 2026-12-18 20:54:27 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"files":102,"same":true,"way":"FETCHED: THE REMOTE BUILD'S OWN FILES","site":"a3501d10a4dd98ce086dff559e7395c53db1fdef","hereDiffer":null,"key":"7c2936f3d6b65019"}
 - check-2160: passed, 2026-12-18 18:35:34 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"renderer":"ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)","words":"--use-angle=vulkan --enable-features=Vulkan","rate":60,"table":[{"name":"shot1","draw":3.81,"save":0.41,"samples":"66,66","lost":0,"errors":0},{"name":"S06","draw":3.95,"save":0.41,"samples":"66,66","lost":0,"errors":0},{"name":"L3","draw":11.75,"save":0.37,"samples":"213,213","lost":0,"errors":0},{"name":"L4twinkle","draw":11.2,"save":0.37,"samples":"213,213","lost":0,"errors":0},{"name":"S10","draw":10.87,"save":0.38,"samples":"213,213","lost":0,"errors":0},{"name":"S21","draw":19.07,"save":0.32,"samples":"256,256","lost":0,"errors":0},{"name":"wide","draw":2.5,"save":0.4,"samples":"32,32","lost":0,"errors":0}],"filmGb":58,"hours":6.1,"frameMb":14.5,"saved":14,"lost":0,"errors":0}
 - detail-2160: passed, 2026-12-18 18:36:42 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"frames":[780,1198,1884,2280,2684,2850,3394],"secs":{"780":11.72,"1198":4.95,"1884":11.96,"2280":3.65,"2684":3.63,"2850":3.49,"3394":7.21}}
 - look-2160: passed, 2026-12-18 18:39:04 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"whole":false,"remoteFrames":18,"softwareAsItWas":0,"softwareLines":0,"broken":[]}

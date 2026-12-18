@@ -31,3 +31,18 @@ index ecd77d4f..4eaafb1b 100644
    await page.addInitScript(() => {
      window.__LOST = 0;
      window.addEventListener('webglcontextlost', () => { window.__LOST += 1; }, true);
+diff --git a/tools/pc/film.mjs b/tools/pc/film.mjs
+index c56583cf..7f971076 100644
+--- a/tools/pc/film.mjs
++++ b/tools/pc/film.mjs
+@@ -1348,7 +1348,9 @@ function proof() {
+   // THE FILM ITSELF, every frame of it in one reading: a black frame the draw's own look never opened is named here.
+   let unseen = null;
+   if (target && fs.existsSync(target)) {
+-    const raw = run('ffmpeg', ['-v', 'error', '-i', target, '-vf', 'scale=64:36:flags=area,format=gray', '-f', 'rawvideo', '-'], { raw: true });
++    const raw = run('ffmpeg', ['-v', 'error', '-i', target, '-vf', 'scale=64:36:flags=area,format=rgb24', '-f', 'rawvideo', '-'], { raw: true });
++    // Read in colour, the grey reckoned here: ffmpeg 9.1's own grey of a film tagged iec61966-2-1 read the end card at 1.6 of 255 where its frames hold about 6 (Dec 18, 2026).
++    if (raw.code === 0 && raw.out) { const c = raw.out; const g = Buffer.alloc(Math.floor(c.length / 3)); for (let i = 0; i < g.length; i += 1) g[i] = Math.round(0.2126 * c[i * 3] + 0.7152 * c[i * 3 + 1] + 0.0722 * c[i * 3 + 2]); raw.out = g; }
+     if (raw.code === 0 && raw.out && raw.out.length >= 2304) {
+       const dark = darkList(); unseen = []; const stepOf = rate === 60 ? 1 : 2;
+       for (let i = 0; i * 2304 + 2304 <= raw.out.length; i += 1) { if (meanOf(raw.out.subarray(i * 2304, i * 2304 + 2304)) < BLACK_UNDER && !dark.has(i * stepOf) && !scr.black[i * stepOf]) unseen.push(i * stepOf); }

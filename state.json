@@ -1,10 +1,10 @@
 {
  "preflight-2160": {
-  "at": "2026-12-18 18:39:05 UTC",
+  "at": "2026-12-18 20:54:22 UTC",
   "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
   "focus": 0.5,
   "ok": true,
-  "freeGb": 1175.3,
+  "freeGb": 1114,
   "needGb": 71.8,
   "rate": 60,
   "system": "Windows_NT 10.0.26300 (Windows 11 Home) x64",
@@ -14,7 +14,7 @@
   "music": null
  },
  "build-2160": {
-  "at": "2026-12-18 18:39:10 UTC",
+  "at": "2026-12-18 20:54:27 UTC",
   "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
   "focus": 0.5,
   "ok": true,

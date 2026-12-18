@@ -414,3 +414,55 @@ the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
 the sleep on mains is put back to 0 s
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
 [walk 2026-12-18 20:48:59 UTC] the step asleep ended: 0
+[walk 2026-12-18 20:49:04 UTC] the channel: pushed Fri, Dec 18, 1:49 PM by this PC's clock (DONE, BUT THE PROOF IS NOT WHOLE: see the proof file; commit aed4a4ea)
+[walk 2026-12-18 20:49:04 UTC] THE RUN ENDS: DONE, BUT THE PROOF IS NOT WHOLE: see the proof file
+[walk 2026-12-18 20:54:21 UTC] THE RUN BEGINS, Fri, Dec 18, 1:54 PM by this PC's clock: node tools/pc/walk.mjs --focus 0.5 --words "--use-angle=vulkan --enable-features=Vulkan"; home ~\ctb-film; size 2160, rate 60, focus 0.5; head 5d1025ebd62c573c1a18d10401b2787c6bec9e8d
+[walk 2026-12-18 20:54:21 UTC] the step clear
+the browsers a killed run of this tool may have left behind are ended (those carrying the word --ctb-film-pass alone; no other program)
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 20:54:21 UTC] the step clear ended: 0
+[walk 2026-12-18 20:54:21 UTC] the step awake
+keeping awake: the sleep on mains was 0 s (kept in ~\ctb-film\sleep-before.txt); it is set to never until the film is joined
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 20:54:21 UTC] the step awake ended: 0
+[walk 2026-12-18 20:54:21 UTC] the step preflight
+=== PREFLIGHT, 2026-12-18 20:54:21 UTC ===
+machine: Windows_NT 10.0.26300 x64; AMD Ryzen 7 9800X3D 8-Core Processor           , 8 threads; memory 62 GB
+graphics (Windows' own list):
+Virtual Desktop Monitor | driver 13.50.53.699
+AMD Radeon(TM) Graphics | driver 32.0.13018.6
+NVIDIA GeForce RTX 5080 | driver 32.0.16.1692
+the eight programs with the most processor seconds so far (none is ended; another render here makes the check's seconds worth little; this list is written nowhere):
+430,838 s  Adobe Desktop Service
+    70,687 s  cam_helper
+    14,322 s  Creative Cloud UI Helper
+    13,150 s  chrome
+     8,991 s  Creative Cloud UI Helper
+     8,457 s  Creative Cloud
+     6,975 s  chrome
+     6,691 s  chrome
+the film's folder: ~\ctb-film (ctb-film in the user's own folder; --home <folder> names another)
+node: v24.13.0
+tools/pc/film.mjs IS CHANGED ON THIS PC (yours to change): write into CHANGES.md which lines and why (report/NOTES.md)
+git version 2.56.0.windows.1; repo head: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d; tracked files changed: 1; core.autocrlf: false; core.longpaths: true
+WARNING (changed-files): TRACKED FILES ARE CHANGED ON THIS PC ( M tools/mac/render.mjs). The picture is held by the built site's list of sums, not by this line; a change of the app's own source (src/, cut/) changes the picture and is not ours to pass. PASSED by the walk-away run: the tool goes on.
+recorder sha256: e33a9786218da255e149a31f835d2398a83674a0a49bf41deba8bcc3f9afd498
+WARNING (recorder): THE RECORDER IS NOT THE FILE OF THE PINNED COMMIT (its sum there is ffef789c717c4a65041e680276efea0c34b0cde3b1ac09384146c467816b52c1; this one is C:\ctb\tools\mac\render.mjs). A recorder mended on this PC is allowed; write what was changed and why into CHANGES.md. PASSED by the walk-away run: the tool goes on.
+ffmpeg: ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers
+the size: 3840x2160 (the address word format=uhd); the rate: 60 a second, 4080 frames
+free disk at ~\ctb-film: 1114 GB. The plan: 4080 frames of about 15 MB (an ESTIMATE, four times the pixels; the check measures it) = 60 GB, the films about 2 GB, 10 GB kept free: 71.8 GB needed
+the film's words: format=uhd&scene=blockout&look=all,nearneedle,quietbud,twigbrown,farfresh&fps=60
+the With Prompt text: not given; the music: not given; both are written down and used by no step: the picture made here is silent
+=== PREFLIGHT PASSED ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 20:54:22 UTC] the step preflight ended: 0
+[walk 2026-12-18 20:54:22 UTC] the step build
+=== BUILD, 2026-12-18 20:54:22 UTC ===
+node_modules was made from this package-lock.json (sum 0aa3a105b0ee): npm ci is not run again
+npx playwright install chromium
+the site by the second way: 102 files, 10.4 MB, taken out of the commit a3501d10a4dd98ce086dff559e7395c53db1fdef (branch agent/film-pc-site-c66) into C:\ctb\dist; nothing is built here
+the built site beside the list of the build drawn remotely (456e9281): 102 files here, 102 there, 0 differ
+THE SITE: FETCHED: THE REMOTE BUILD'S OWN FILES (commit a3501d10a4dd98ce086dff559e7395c53db1fdef of the branch agent/film-pc-site-c66)
+=== BUILD PASSED ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 20:54:28 UTC] the step build ended: 0

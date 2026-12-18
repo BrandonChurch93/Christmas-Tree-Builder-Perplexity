@@ -63,3 +63,7 @@ exit 0
 $ npx playwright install chromium
 
 exit 0
+
+$ npx playwright install chromium
+
+exit 0
