@@ -208,6 +208,19 @@ describe('the page', () => {
     for (const sel of ['#land', '#land-line']) expect(rules(sel)[0]).toMatch(/(^|;)transition:none(;|$)/);
     for (const sel of ['#land', '#land::before', '#land-line']) for (const r of rules(sel)) expect(r.replace('transition:none', '')).not.toMatch(/transition|animation/);
   });
+  it('takes the keys\' ring and the chosen ball\'s ring, bar, name and word out of that transition too: none has one of its own (decision (1505), 4)', () => {
+    const placed = ['#cursor', '#marker .ring', '#marker .mk-bar', '#marker .mk-tag', '#marker .mk-word'];
+    expect(css).toContain(`${placed.join(',')}{transition:none}`);
+    // None of the five names a transition or an animation in a row of its own: the row above takes nothing away
+    // from a visit with motion.
+    for (const sel of placed) for (const r of rules(sel).filter((x) => x !== 'transition:none')) expect(r).not.toMatch(/transition|animation/);
+    // Each is placed by its style, frame by frame.
+    expect(mount).toMatch(/\$\('\.ring'\)\.style\.cssText = `left:/);
+    expect(mount).toMatch(/cursor\.style\.cssText = `left:/);
+    expect(mount).toMatch(/bar\.style\.left = /);
+    expect(mount).toMatch(/tag\.style\.left = /);
+    expect(mount).toMatch(/word\.style\.left = /);
+  });
   it('has no row under the film', () => {
     expect(css).not.toMatch(/\.film[^{]*#land/);
     expect(css).not.toMatch(/#land[^{]*\.film/);

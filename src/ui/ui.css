@@ -350,6 +350,11 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
    it says what the next tap does where the eye is, clear of the ring, in every layout; the hint gives way to it. */
 #marker .mk-word{position:absolute;transform:translate(-50%,0);white-space:nowrap;font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--ink);padding:.3rem .65rem;border-radius:999px;background:rgba(18,15,12,.66);border:1px solid var(--line);-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
 #marker .mk-word[hidden]{display:none}
+/* Out of the .01 ms transition of reduced motion, as the mouse's ring is, all that is placed frame by frame on a
+   ball: the keys' ring, the chosen ball's ring, its bar, its name and the armed word. None of them has a transition of its own; under reduced motion the row "*{transition-duration:
+   .01ms !important}" gave each one on all it has, and so a place one frame behind the tree's (MEASURED on the
+   mouse's ring at 1440; REASONED for these five, NOT MEASURED). With no property named there is nothing to ease. */
+#cursor,#marker .ring,#marker .mk-bar,#marker .mk-tag,#marker .mk-word{transition:none}
 #hint[data-ring]{visibility:hidden}
 
 /* ---------- photo mode ---------- */
