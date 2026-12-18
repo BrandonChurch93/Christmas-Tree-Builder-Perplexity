@@ -214,3 +214,47 @@ test('a card that draws under no words: the stop names other words, another brow
   assert.match(text, /NO DRAWING BY THE CARD under any of the sets of words tried[^\n]*\$\{cardWays\(\)\}/);
   assert.equal((text.match(/GB free[^\n]*\$\{diskWays\(\)\}/g) || []).length, 4, 'each of the four disk stops names the ways');
 });
+
+// (1200) 4: the word that waits. It starts nothing and ends nothing; it comes back when no run is alive or the minutes are up.
+test('--wait: with no run alive it comes back at once with the status and the one command; with a run alive it waits its minutes and says so', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ctb-wait-'));
+  try {
+    const wait = (...more) => spawnSync(process.execPath, [path.join(here, 'walk.mjs'), '--wait', '--home', home, ...more], { encoding: 'utf8', timeout: 60000 });
+    fs.writeFileSync(path.join(home, 'STATUS.md'), '# THE FILM ON THIS PC: STATUS\n\nSTATE: NEEDS HANDS\n');
+    let t = Date.now(); let r = wait('--wait-min', '5');
+    assert.equal(r.status, 0); assert.ok(Date.now() - t < 20000, 'no run alive: it does not wait');
+    assert.match(r.stdout, /STATE: NEEDS HANDS/); assert.match(r.stdout, /NO RUN IS ALIVE/);
+    assert.match(r.stdout, /the one command takes it up at the first missing frame: node tools\/pc\/walk\.mjs --home \S+\s*$/, 'the one command is named without the waiting words');
+    // A run that is alive: a record that names this very process, of this start of the machine, written just now.
+    fs.writeFileSync(path.join(home, 'run.json'), JSON.stringify({ pid: process.pid, started: Date.now(), boot: Math.round((Date.now() - os.uptime() * 1000) / 60000), beat: Date.now() }));
+    t = Date.now(); r = wait('--wait-min', '0.1');
+    assert.equal(r.status, 0); assert.ok(Date.now() - t >= 5000, 'a run alive: it waits its minutes');
+    assert.match(r.stdout, /THE RUN IS ALIVE after 0\.1 minutes of waiting/);
+    assert.ok(fs.existsSync(path.join(home, 'run.json')), 'it ends nothing: the run\'s record stays');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+// The line COMMIT of the prompt: not yet set, or the 40 letters of the pinned commit; it stands once.
+test('PROMPT.md: the line COMMIT stands once and is NOT-YET-SET or 40 hex letters; the prompt keeps its reader at the run', () => {
+  const text = fs.readFileSync(path.join(here, 'PROMPT.md'), 'utf8');
+  const lines = text.split(/\r?\n/).filter((l) => /^- COMMIT:/.test(l));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^- COMMIT: (NOT-YET-SET|[0-9a-f]{40})$/);
+  assert.match(text, /node tools\/pc\/walk\.mjs --wait/);
+  assert.match(text, /Stay at the run/);
+});
+
+// (1203) 5: the answers' branch as the lead made it on Dec 18: one commit with no parent, ANSWERS.md alone, 62 bytes.
+test('the answers as the lead set them (no parent, two lines, no TOOL line): kept word for word, said CHANGED once and "nothing new" after, and no number of pages is written', { skip }, () => {
+  const first = '# ANSWERS to the PC\nNo answer yet. Go on; never wait for one.\n';
+  assert.equal(Buffer.byteLength(first), 62);
+  const s = standIn({ draw: [{ frames: ALL }] }, first);
+  try {
+    const r = s.walk('--here');
+    assert.equal(r.code, 0, r.out);
+    assert.equal(fs.readFileSync(path.join(s.home, 'report', 'ANSWERS.md'), 'utf8'), first);
+    assert.equal((r.out.match(/ANSWERS\.md of pc\/answers-dec18 has changed/g) || []).length, 1, 'an end of line alone is no change: it is said once');
+    assert.match(s.status(), /ANSWERS \(pc\/answers-dec18\): fetched [^\n]*nothing new/);
+    assert.ok(!fs.existsSync(path.join(s.home, 'pages.txt')), 'no TOOL line: the tool keeps its own number of pages');
+  } finally { s.end(); }
+});

@@ -7,6 +7,7 @@
 //        from this window and returns at once. The same command while a run is alive only shows the status. The same
 //        command after a stop, a crash or a restart of the PC takes the film up at the first missing frame.
 //   node tools/pc/walk.mjs --status     the status file, printed          node tools/pc/walk.mjs --stop     ends the run
+//   node tools/pc/walk.mjs --wait       waits until no run is alive or 9 minutes are up (--wait-min N), then prints the status
 //   node tools/pc/walk.mjs --here       the run in this very window (when the start apart fails on this PC)
 //
 // WHAT IT DOES, in this order, each step by tools/pc/film.mjs --walk: awake (the PC's sleep on mains set to never),
@@ -37,8 +38,8 @@ const FILM = path.join(repo, 'tools', 'pc', 'film.mjs');
 const WIN = process.platform === 'win32';
 const argv = process.argv.slice(2);
 const word = (name, fallback = null) => { const i = argv.indexOf(`--${name}`); return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback; };
-const OWN = ['--here', '--stop', '--status', '--again'];
-const rest = argv.filter((a) => !OWN.includes(a));
+const OWN = ['--here', '--stop', '--status', '--again', '--wait'];
+const rest = argv.filter((a, i) => !OWN.includes(a) && a !== '--wait-min' && argv[i - 1] !== '--wait-min');
 const home = path.resolve(word('home', path.join(os.homedir(), 'ctb-film')));
 const size = word('size', '2160');
 const rate = word('rate', '60');
@@ -84,6 +85,20 @@ function running() {
 // ---------------------------------------------------------------------------------------------------------------
 if (argv.includes('--status')) {
   console.log(fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8') : `no status is written yet at ${statusFile}`);
+  process.exit(0);
+}
+// --wait: waits until no run is alive (it is done, it needs hands, it was stopped, it died) or until the minutes are
+// up (--wait-min N; 9 without the word), then prints the status. It starts nothing and ends nothing.
+if (argv.includes('--wait')) {
+  const mins = Math.min(600, Math.max(0.01, Number(word('wait-min', '9')) || 9));
+  const until = Date.now() + mins * 60000;
+  const nap = new Int32Array(new SharedArrayBuffer(4));
+  while (running() && Date.now() < until) Atomics.wait(nap, 0, 0, 2000);
+  const r = running();
+  console.log(fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8') : `no status is written yet at ${statusFile}`);
+  console.log(r
+    ? `THE RUN IS ALIVE after ${mins} minutes of waiting (process ${r.pid}). Wait again with the same words.`
+    : `NO RUN IS ALIVE (no process, or none that wrote in the last five minutes). The status above says how it ended: DONE, NEEDS HANDS or STOPPED. If it says none of these the run died without a word, and the one command takes it up at the first missing frame: ${ONE}`);
   process.exit(0);
 }
 if (argv.includes('--stop')) {

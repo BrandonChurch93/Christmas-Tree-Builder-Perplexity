@@ -48,6 +48,11 @@ the same command later draws the gaps alone. Your last act: the state, the proof
   a restart of the PC it goes on at the first missing frame.
 - The state, written every half minute: `~/ctb-film/STATUS.md` (or `node tools/pc/walk.mjs --status`). It gives
   the expected finish as a clock time. `--stop` ends the run and loses nothing.
+- STAY AT THE RUN. The one command comes back at once; the run then goes on for many hours, and a stop in any
+  hour needs your hands. Stay at the run until the film is proven or your plain report is written, and never end
+  your work before. Look at the status at least every ten minutes: `node tools/pc/walk.mjs --wait` waits until
+  no run is alive or 9 minutes are up, then prints the status (`--wait-min N` for a shorter wait, where your
+  shell ends a command sooner). Then wait again.
 - If STATUS.md says NEEDS HANDS, the hands are yours: it names the step and its log. Mend, then the one command.
 - Two stops have no word that passes them: the disk under its floor, and a card that draws under no set of the
   browser's words. Each names the ways we know (another drive by `--home`, the run's own trial files; another

@@ -26,6 +26,7 @@ command goes on at the first missing frame, and the trial is not drawn again at 
 | word | what it does |
 |---|---|
 | `--status` | prints `~/ctb-film/STATUS.md` |
+| `--wait` | waits until no run is alive or 9 minutes are up (`--wait-min N`), then prints the status; starts and ends nothing |
 | `--stop` | ends the run and puts the PC's sleep back; nothing is lost |
 | `--here` | the run in this terminal, which must stay open (when the start apart fails) |
 | `--again` | the trial steps once more, though they passed |
@@ -193,8 +194,10 @@ whole; lamps round with a smooth glow; no stair-steps on edges; no square blocks
 
 KNOWN ON DEC 17, and not looked at by us on a card: at 3840 by 2160 the metal cap of the red ball (frame 1198) and
 of the gold ball (frame 1884) stood in rounded blocks of about 8 pixels in software. Whether the pinned commit
-still shows them on a card is NOT KNOWN. They are not "plainly broken": they do not hold the draw. Write what you
-see in frames 1198 and 1884 at 100 percent into `report/notes/`, so that we read it.
+still shows them on a card is NOT KNOWN. They do not hold the draw, unless Brandon says otherwise: whether a known
+fault holds the long draw is his alone, and with no word from him it draws as it stands. That is no judgement of
+ours that they are good. Write what you see in frames 1198 and 1884 at 100 percent into `report/notes/`, so that
+we read it.
 
 ## 6. Windows: what is known to go wrong
 
