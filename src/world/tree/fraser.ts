@@ -1418,11 +1418,12 @@ export function nearClothed(detail: number, fir: boolean): boolean {
 
 /**
  * Whether the limb tubes a shoot lies along are painted at a level's ask (lookSettings.ts, THE CARD UNDER AND THE
- * TWIG PAINTED; the trial word neartwig): at the asks nearClothed acts at, and only with its own word.
+ * TWIG PAINTED; the word neartwig): at the asks nearClothed acts at, with its own word, and only where the word
+ * nearclothe is on too (decision (1536), point 5: -nearclothe alone turns the whole make off).
  */
 export function nearTwigged(detail: number): boolean {
   const F = lookSettings.fraser;
-  return lookOn('neartwig') && detail >= F.nearClothe.fromDetail && detail < F.needleFromDetail;
+  return lookOn('neartwig') && lookOn('nearclothe') && detail >= F.nearClothe.fromDetail && detail < F.needleFromDetail;
 }
 
 /** The look word `nearblade` in the needles' shader (lookSettings.fraser.nearBlade): the paint of a real needle near the lens. */

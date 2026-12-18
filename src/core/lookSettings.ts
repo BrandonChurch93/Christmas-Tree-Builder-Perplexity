@@ -218,6 +218,12 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * green (fraser.nearTwig); no triangle more, no row of a shader. ?look=all,nearclothe,nearunder,neartwig.
  * `twigslim` (the fourth step, decision (1479); with neartwig alone): a painted tube is drawn thinner than a
  * needle is wide (fraser.twigSlim). ?look=all,nearclothe,neartwig,twigslim.
+ * ON WITH THE WORD ALL (decision (1536), points 4 to 6): nearclothe, neartwig and twigslim are words of the word
+ * all from here, so a visitor at Medium with no address word gets the make on the fir. nearunder stays a trial, off
+ * and outside all. Low and High are under none of it, as before; a film frame and a kept frame are drawn at High's
+ * ask, so none takes it. ONE WORD TURNS THE MAKE OFF: ?look=all,-nearclothe. The painted twig and its thinner tube
+ * act only where nearclothe is on (fraser.ts, nearTwigged), so without it Medium is every shoot a far card and the
+ * limbs' one mesh again, as before the make.
  * THE LIFT IN A SMALL PICTURE (decisions (1240), points C 6 and C 7, and (1251), point C). Drawn Dec 18 at High at
  * the nearest view: in a picture 390 by 844 at ratio 1 the lift's 3,286 shoots with their body ran together to a
  * flat green over the upper part, and at ratio 2 its 3,000 stood darker than the fir as it rides, with no less
@@ -237,7 +243,7 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * THE BODY AT REST ALONE (decision (1300), point 3): but for the measures 1,738 to 2,319, where at rest the thin
  * shoots of a move take their body and no card becomes a shoot (lookSettings.fraser.restBody).
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift', 'nearclothe', 'neartwig', 'twigslim'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.

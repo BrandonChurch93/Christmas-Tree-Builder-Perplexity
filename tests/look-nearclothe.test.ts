@@ -5,6 +5,8 @@
 // CLOTHED; fraser.nearClothe). Held here, in the rule and in the sort that every frame's makes come from: the
 // word is a trial; it acts at Medium and on the fir alone; without it Medium is every shoot a far card as before;
 // with it Medium's lists are the lists the word needlelow gives, shoot for shoot; High and Low are not moved.
+// ON WITH THE WORD ALL from decision (1536): nearclothe, neartwig and twigslim are words of all; -nearclothe alone
+// turns the whole make off. The tests that said "off and outside the word all" are restated for the on state below.
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
@@ -36,14 +38,16 @@ describe('the near shoot clothed: the trial word nearclothe', () => {
   };
   const number = (levels: Uint8Array, level: number): number => levels.filter((l) => l === level).length;
 
-  it('is a trial, off and outside the word all, and its numbers stand between Low and High', () => {
+  // RESTATED for the on state (decision (1536), point 5): the word is a word of all from here; one word turns it off.
+  it('is on with the word all, off by its own name with a minus, and its numbers stand between Low and High', () => {
     expect(LOOK_TRIALS).toContain('nearclothe');
-    expect(LOOK_WITH_ALL).not.toContain('nearclothe');
+    expect(LOOK_WITH_ALL).toContain('nearclothe');
     expect(LOOK_KEPT).not.toContain('nearclothe');
-    lookFromAddress('?look=all');
     expect(lookOn('nearclothe')).toBe(false);
-    lookFromAddress('?look=all,nearclothe');
+    lookFromAddress('?look=all');
     expect(lookOn('nearclothe')).toBe(true);
+    lookFromAddress('?look=all,-nearclothe');
+    expect(lookOn('nearclothe')).toBe(false);
     expect(LOW).toBeLessThan(F.nearClothe.fromDetail);
     expect(MEDIUM).toBeGreaterThan(F.nearClothe.fromDetail);
     expect(MEDIUM).toBeLessThan(F.needleFromDetail);
@@ -95,25 +99,48 @@ describe('the near shoot clothed: the trial word nearclothe', () => {
 // own word alone; the limbs' two meshes draw between them the whole mesh's triangles, each once, from the whole
 // mesh's own corners, and a painted tube is one a shoot begins on.
 describe('the card under and the twig painted: the trial words nearunder and neartwig', () => {
-  it('are trials, off and outside the word all', () => {
+  // RESTATED for the on state (decision (1536), point 5): neartwig is a word of all; nearunder stays a trial, off.
+  it('has neartwig on with the word all, and nearunder a trial, off and outside it', () => {
     for (const word of ['nearunder', 'neartwig'] as const) {
       expect(LOOK_TRIALS).toContain(word);
-      expect(LOOK_WITH_ALL).not.toContain(word);
       expect(LOOK_KEPT).not.toContain(word);
-      lookFromAddress('?look=all');
       expect(lookOn(word)).toBe(false);
     }
-    lookFromAddress('?look=all,nearclothe,nearunder,neartwig');
-    expect(lookOn('nearunder')).toBe(true);
+    expect(LOOK_WITH_ALL).toContain('neartwig');
+    expect(LOOK_WITH_ALL).not.toContain('nearunder');
+    lookFromAddress('?look=all');
     expect(lookOn('neartwig')).toBe(true);
+    expect(lookOn('nearunder')).toBe(false);
+    lookFromAddress('?look=all,nearunder');
+    expect(lookOn('nearunder')).toBe(true);
   });
 
-  it('paints the twig at Medium alone and with its own word alone', () => {
+  it('turns the whole make off with the one word -nearclothe: no shoot clothed, no twig painted, at any level', () => {
+    lookFromAddress('?look=all');
+    expect(nearClothed(MEDIUM, true)).toBe(true);
+    expect(nearTwigged(MEDIUM)).toBe(true);
+    for (const detail of [LOW, 1]) {
+      expect(nearClothed(detail, true)).toBe(false);
+      expect(nearTwigged(detail)).toBe(false);
+    }
+    lookFromAddress('?look=all,-nearclothe');
+    expect(lookOn('neartwig')).toBe(true);
+    for (const detail of [LOW, MEDIUM, 1]) {
+      expect(nearClothed(detail, true)).toBe(false);
+      expect(nearTwigged(detail)).toBe(false);
+    }
+  });
+
+  // RESTATED for the on state (decision (1536), point 5): the twig is painted only where nearclothe is on too.
+  it('paints the twig at Medium alone, with its own word, and only where nearclothe is on', () => {
     for (const detail of [LOW, MEDIUM, 1]) expect(nearTwigged(detail)).toBe(false);
     setLook('nearclothe', true);
     expect(nearTwigged(MEDIUM)).toBe(false);
     setLook('neartwig', true);
     expect(nearTwigged(MEDIUM)).toBe(true);
+    setLook('nearclothe', false);
+    expect(nearTwigged(MEDIUM)).toBe(false);
+    setLook('nearclothe', true);
     expect(nearTwigged(LOW)).toBe(false);
     expect(nearTwigged(1)).toBe(false);
     expect(nearTwigged(F.needleFromDetail)).toBe(false);
@@ -189,14 +216,16 @@ describe('the card under and the twig painted: the trial words nearunder and nea
 // same triangles, each corner on its own normal's line, no tube thicker than the measure and none made thicker,
 // and the old wood's mesh is not moved.
 describe('the twig thinner than a needle: the trial word twigslim', () => {
-  it('is a trial, off and outside the word all, and its measure is under the needle make\'s stem and under a needle\'s width', () => {
+  // RESTATED for the on state (decision (1536), point 5): the word is a word of all from here.
+  it('is on with the word all, and its measure is under the needle make\'s stem and under a needle\'s width', () => {
     expect(LOOK_TRIALS).toContain('twigslim');
-    expect(LOOK_WITH_ALL).not.toContain('twigslim');
+    expect(LOOK_WITH_ALL).toContain('twigslim');
     expect(LOOK_KEPT).not.toContain('twigslim');
-    lookFromAddress('?look=all,nearclothe,neartwig');
     expect(lookOn('twigslim')).toBe(false);
-    lookFromAddress('?look=all,nearclothe,neartwig,twigslim');
+    lookFromAddress('?look=all');
     expect(lookOn('twigslim')).toBe(true);
+    lookFromAddress('?look=all,-twigslim');
+    expect(lookOn('twigslim')).toBe(false);
     expect(F.twigSlim.widest).toBe(0.0006);
     expect(F.twigSlim.widest).toBeLessThan(F.stemRadius[1]);
     expect(F.twigSlim.widest * 2).toBeLessThan(F.needleWidth);
