@@ -2222,7 +2222,7 @@ export const lookSettings = {
      * 40 ms: on a screen of 60 a second a frame lands on 16.7, 33.3 or 50, so 30 a second passes and 20 does not.
      * The trial word `liftunguarded` holds the guard off.
      */
-    restLift: { most: 6000, bound: 2600000, spare: 20000, step: 50, bar: 40, pause: 1000 },
+    restLift: { most: 6000, bound: 2600000, spare: 20000, step: 50, bar: 40, pause: 1000, pale: 1.6 },
     /**
      * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each

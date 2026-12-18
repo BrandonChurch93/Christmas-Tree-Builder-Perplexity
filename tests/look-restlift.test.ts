@@ -79,13 +79,13 @@ const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguar
     }
     return needled;
   };
-  return { frame, drawn: (): string => drawn.join(' '), camera, dispose: (): void => built.dispose() };
+  return { frame, drawn: (): string => drawn.join(' '), camera, scene, dispose: (): void => built.dispose() };
 };
 /** The clock the eased stop reads, by hand. */
-const clock = (): { at: (ms: number) => void } => {
+const clock = (): { at: (ms: number) => void; now: () => number } => {
   let now = 1000;
   needlesEaseClock.now = () => now;
-  return { at: (ms) => { now = 1000 + ms; } };
+  return { at: (ms) => { now = 1000 + ms; }, now: () => now - 1000 };
 };
 
 describe('the nearer needles lifted at rest: the word restlift', () => {
@@ -108,7 +108,7 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
   it('caps by the page\'s count against the lift\'s own bound, High\'s at every level: in whole steps, falling at once, rising by two steps', () => {
     // Restated by decision (1187), point A 1: the bound was the level's own (Low's 450,000), and the page as it
     // rides is over it at the closest view (554,266, drawn), so the lift stood at none there.
-    expect(L).toEqual({ most: 6000, bound: 2600000, spare: 20000, step: 50, bar: 40, pause: 1000 });
+    expect(L).toEqual({ most: 6000, bound: 2600000, spare: 20000, step: 50, bar: 40, pause: 1000, pale: 1.6 });
     expect(L.bound).toBe(F.needlesFar.bound);
     expect(L.bound).toBe(config.levels.high.maxTriangles);
     // No count: no lift (the sort keeps the level's own cap).
@@ -226,6 +226,96 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
     off.dispose();
   });
 
+  it('says in scene.userData.frameLifted whether the frame was drawn lifted: at rest from the first thin needle on, never in a move, a kept frame or with the word off', () => {
+    const t = clock();
+    const h = harness(true, LOW);
+    const said = (): unknown => h.scene.userData.frameLifted;
+    h.frame('move', 100000);
+    expect(said()).toBe(false);
+    // The rest's first frame is the fir of the move still: not lifted.
+    h.frame('rest', 100000);
+    expect(said()).toBe(false);
+    // The coming: lifted from the first thin needle over the move's count.
+    t.at(F.needlesEase.ms / 5);
+    h.frame('rest', 100000);
+    expect(said()).toBe(true);
+    t.at(F.needlesEase.ms + 1);
+    h.frame('rest', 100000);
+    expect(said()).toBe(true);
+    // The first frame of a move after a lifted rest says no, and so does each frame through the move
+    // (decision (1192), point B 1 d): the word does not flicker.
+    for (let k = 0; k < 12; k += 1) {
+      t.at(F.needlesEase.ms + 20 + k * 16);
+      h.frame('move', 100000);
+      expect(said(), `move frame ${k}`).toBe(false);
+    }
+    // Through a standing rest it says yes on every frame once the needles are in.
+    t.at(2000);
+    h.frame('rest', 100000);
+    for (let k = 1; k <= 12; k += 1) {
+      t.at(2000 + F.needlesEase.ms + k * 16);
+      h.frame('rest', 100000);
+      expect(said(), `rest frame ${k}`).toBe(true);
+    }
+    // A kept frame and a move say no; the rest after it says yes again once the needles are in.
+    h.frame('kept', 100000);
+    expect(said()).toBe(false);
+    h.frame('move', 100000);
+    expect(said()).toBe(false);
+    t.at(5000);
+    h.frame('rest', 100000);
+    t.at(6000);
+    h.frame('rest', 100000);
+    expect(said()).toBe(true);
+    // A page at the lift's bound has no lift: no.
+    h.frame('move', L.bound);
+    t.at(7000);
+    h.frame('rest', L.bound);
+    t.at(8000);
+    h.frame('rest', L.bound);
+    expect(said()).toBe(false);
+    // It is written in every frame, false too: a word left standing by another hand is put right, with no count too.
+    h.scene.userData.frameLifted = true;
+    h.frame('move', null);
+    expect(said()).toBe(false);
+    h.dispose();
+    // With the lift's word off no frame says yes.
+    const off = harness(false, LOW);
+    for (const mark of ['move', 'rest', 'rest', 'kept', 'finest'] as const) {
+      t.at(t.now() + 1000);
+      off.frame(mark, 100000);
+      expect(off.scene.userData.frameLifted === true, mark).toBe(false);
+    }
+    off.dispose();
+  });
+
+  it('draws the lifted shoots with their body, in the paint of the move: the same fir grown finer (decision (1190), point B 3)', () => {
+    const t = clock();
+    const h = harness(true, LOW);
+    h.frame('move', 100000);
+    // A draw is told as count:range:defines; the thin make as it rides stops at its body's first index.
+    const ranges = (): Set<string> => new Set(h.drawn().split(' ').filter((d) => !d.includes('CARD')).map((d) => d.split(':')[1]!));
+    const rode = ranges();
+    expect([...rode].some((r) => r !== 'Infinity')).toBe(true);
+    h.frame('rest', 100000);
+    // The rest's first frame is the fir of the move, range for range.
+    expect(ranges()).toEqual(rode);
+    t.at(F.needlesEase.ms / 5);
+    h.frame('rest', 100000);
+    const coming = ranges();
+    t.at(F.needlesEase.ms + 1);
+    h.frame('rest', 100000);
+    const whole = ranges();
+    // From the first shoot that comes in, each make that has a body draws it whole.
+    expect(coming).toEqual(whole);
+    expect(whole.has('Infinity')).toBe(true);
+    expect(whole).not.toEqual(rode);
+    // And the move after it is the fir as it rides again.
+    h.frame('move', 100000);
+    expect(ranges()).toEqual(rode);
+    h.dispose();
+  });
+
   it('lifts nothing with no count, nor on a page at the lift\'s bound; a page over Low\'s own count is lifted', () => {
     const t = clock();
     const h = harness(true, LOW);
@@ -341,6 +431,7 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
         for (let k = 0; k < 20; k += 1) {
           t.at((at += 50));
           expect(quick.frame('rest', 554266), `round ${round}, frame ${k}`).toBe(before);
+          expect(quick.scene.userData.frameLifted, `round ${round}, frame ${k}`).toBe(true);
         }
         // Judged once in the rest, however long it stands.
         expect(restLiftGuard.halved).toBe(halved + 1);
@@ -353,6 +444,8 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
         rests.push(quick.frame('rest', 554266));
       }
       expect(rests[rests.length - 1]).toBe(moving);
+      // The word of the frame says no once the guard has taken the lift away (decision (1192), point B 2).
+      expect(quick.scene.userData.frameLifted).toBe(false);
       for (let k = 1; k < rests.length; k += 1) expect(rests[k]).toBeLessThan(rests[k - 1]!);
       // A ceiling under the level's own cap of a move (144 at Low) is the fir as it rides already.
       expect(restLiftGuard.ceiling).toBeLessThanOrEqual(144);

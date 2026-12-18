@@ -2850,8 +2850,14 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // The nearer needles lifted at rest (the look word restlift): what a thin shoot as it rides costs more than a far
   // card, and the cap of the frame before (null where there was none: a move ends it).
   const lifts = farCounts && restLiftOn();
-  const liftExtra = perShootThin - perShoot[LEVEL_CARD];
+  const liftExtra = farExtra;
   let liftStanding: number | null = null;
+  // Whether this draw's thin shoots have the study's body (the lift draws them as the study does: decision (1190), point B 3).
+  let bodied = false;
+  // Whether the frame's own picture stands lifted, and the thin make's cap of a move at this draw's ask: the word
+  // scene.userData.frameLifted is written from them (decision (1190), point B 2).
+  let liftedNow = false;
+  let liftOwn = 0;
   // The guard by time: what the frame before was to it (0 none of its own, 1 lifted with its lists sorted anew,
   // 2 lifted with its lists as they stood), when that frame began, and the thin shoots it drew.
   // A rest keeps the ceiling it began under, and is judged once: the lower one is taken at the rest after a move.
@@ -2955,7 +2961,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     }
     // The eased stop: a resting frame's share, where the needles stand in the frame's own picture.
     const share = eases && (study || lift !== null) && own && farFrame === 'rest' ? easeShare : 1;
-    const by = `${px},${ask},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}${lift !== null ? `,lift ${lift}` : ''}`;
+    // The lifted shoots are drawn in the study's make (its body, its tone, its lamp's paint), so that the fir at
+    // rest is the fir of the move grown finer, not a thinner one: from the first shoot that comes in.
+    const ownMost = Math.round(F.thinMost * (F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, ask))));
+    const lifted = lift !== null && lift > ownMost && share > 0;
+    if (own) {
+      liftedNow = lifted;
+      liftOwn = ownMost;
+    }
+    const by = `${px},${ask},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}${lift !== null ? `,lift ${lift}` : ''}${lifted ? ',bodied' : ''}`;
     // The sort once a resting frame: a later sample of the frame's own picture keeps the lists where the lens stands
     // as it stood and nothing else the lists go by has moved.
     // (Where the lens stands and faces against the fir, and how wide it sees: all of the picture but a sample's shift.)
@@ -2969,6 +2983,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     if (guards && own && first) liftKind = lift !== null && lift > 0 ? (now === key ? 2 : 1) : 0;
     if (now === key) return;
     key = now;
+    bodied = study !== null || lifted;
     stood = stands;
     needlesSort.made += 1;
     levels.fill(LEVEL_NONE, shown);
@@ -2985,8 +3000,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The study's body: a thin twig draws its needles more where the study stands, and is the twig as it rides elsewhere.
     for (const b of batches) {
       if (b.bodyFrom === null && !b.pale) continue;
-      if (b.bodyFrom !== null) b.geometry.setDrawRange(0, study ? Infinity : b.bodyFrom);
-      if (b.pale) b.pale.y = F.card.pale[1] * (study ? F.thinStudy.tone.pale : 1);
+      if (b.bodyFrom !== null) b.geometry.setDrawRange(0, bodied ? Infinity : b.bodyFrom);
+      if (b.pale) b.pale.y = F.card.pale[1] * (study ? F.thinStudy.tone.pale : bodied ? F.restLift.pale : 1);
       if (b.near) b.near.set(...nearStudyOf(study !== null));
       // The lighter make at rest (the look word restneedle) has its own two numbers: its blades are narrower than
       // the study's body and cover less, so the same numbers would leave it darker than the thin make beside it.
@@ -3182,6 +3197,11 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     sort(renderer as THREE.WebGLRenderer, camera);
     // The eased stop with the pair: the near lamp's paint by the frame's share, in the frame's own picture at rest.
     nearEase.value = eases && camera.userData.frameOwn === true && farFrame === 'rest' ? easeShare : 1;
+    // The word the page's meter reads (decision (1190), points A 2 and B 2): whether this frame's own picture was
+    // drawn with thin needles above the count of a move. The frames of the coming say so from the first such
+    // needle on; a move (from its first frame), a kept frame and a fir without the lift say no. It is written in
+    // every frame the fir draws, false too, never left standing (decision (1192), point B 1).
+    if (camera.userData.frameOwn === true) scene.userData.frameLifted = false;
     // A kept frame neither reads the page's count nor leaves one.
     if (farCounts && camera.userData.frameOwn === true && farFrame !== 'kept') {
       // What this frame's needled shoots cost more than far cards of their own make would: taken off the count.
@@ -3189,9 +3209,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       liftThin = 0;
       for (let k = 0; k < batches.length; k += 1) {
         const b = batches[k]!;
-        if (b.bodyFrom !== null) farMore += b.n * (b.triangles + (study ? b.body : 0) - cardBatch(k % models).triangles);
+        if (b.bodyFrom !== null) farMore += b.n * (b.triangles + (bodied ? b.body : 0) - cardBatch(k % models).triangles);
         if (Math.floor(k / models) === placeOf[LEVEL_THIN]) liftThin += b.n;
       }
+      scene.userData.frameLifted = liftedNow && liftThin > liftOwn;
       farEye.copy(eye);
       farDrew = true;
       if (farHooked !== scene) farHook(scene);
