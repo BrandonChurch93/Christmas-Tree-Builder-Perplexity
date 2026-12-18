@@ -2074,6 +2074,16 @@ export const lookSettings = {
        * shows upper sides or under sides alone.
        */
       sweep: 0.6,
+      /**
+       * THE NEAR CARD'S UPPER FACE (decision (1394)). Under fraser.needleFromDetail (Medium and Low) no shoot rides
+       * in a needle make, so the shoots nearest the lens are far cards; a lens level with such a shoot or under it
+       * saw the card's silver-green under side where the real needle is painted by its deep green upper face (the
+       * word nearblade). How far a card within the near blade's reach (fraser.nearBlade.near and .under) is painted
+       * by its upper face: 0 not at all, 1 as the near needle. At High it is 0 always: no pixel of High changes.
+       * The half was taken of three drawn (whole, three quarters, half), as the one whose mean colour stands nearest
+       * High's at the same place (a laptop's 1366 by 768 at the nearest view; drawn Dec 18).
+       */
+      nearTop: 0.5,
       /** Seen along its length a far shoot is denser by as much as it is shorter in the picture, down to this share of its length. */
       endOn: 0.25,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
