@@ -151,7 +151,7 @@ prints it again.
    software drawer by itself. It prints what draws (read that line: it must name the graphics card), seconds a frame
    beside a T4 card's, an estimate of the whole film in hours, and a frame's size on disk. No drawing by the card,
    a lost context or an error: STOP.
-4. `detail`: four more close frames whole at SIZE (section 5, B).
+4. `detail`: seven more frames whole at SIZE, each drawn alone (section 5, B).
 5. `look`: the look gate's numbers (section 5, A).
 
 ## 5. The look gate (the one judgement you make)
@@ -189,21 +189,47 @@ the same frame on the grid of 30 in brackets:
 
 - close shots of the trial: 60 (30), 120 (60), 1050 (525), 1140 (570), 1830 (915), 1832 (916), 2924 (1462),
   2940 (1470), 3014 (1507), 3016 (1508), 4000 (2000), 4002 (2001); wide: 2664 (1332), 2666 (1333)
-- four more: 780 (390), 1884 (942, into the gold ball, the closest glass), 2280 (1140), 3394 (1697)
+- seven more: 780 (390), 1198 (599, the red ball's gold cap at its closest), 1884 (942, into the gold ball, the
+  closest glass), 2280 (1140), 2684 (1342) and 2850 (1425) (the lamps of the light show), 3394 (1697)
+
+These 21 frames are each drawn ALONE, into `SIZE\check`. They are for your eye and Brandon's only. None of them
+goes into the film: the long draw reads and writes `SIZE\frames` alone and takes nothing from `SIZE\check`. A frame
+drawn alone may differ a little from the same frame of the film (2664, 2666, 2684 and 2850 lie in such a shot).
+The three frames 1198, 2684 and 2850 were added on Dec 17; how long this card takes for them is not known.
 
 Look for: needles sharp and not crawling into dots; the glass balls' small pits and gleam clean, no banding; hooks,
 caps and wire whole; lamps round, their glow smooth; no stair-steps on edges; no square blocks in the soft background.
 A fault you can point at: STOP and report the frame's number in both counts.
 
+FRAME 1884 (942) FIRST, BEFORE THE LONG DRAW. Open `SIZE\check\f01884.png` (the PNG, not the JPG beside the trial)
+at 100 percent, own pixels, and show it to Brandon. The camera is inside the reach of the gold ball: the glass fills
+much of the picture. Look for BLOCKS in the gold ball: small squares or a checker of 5 to 8 pixels in the glass
+where it should be smooth, most of all near the bright gleam and along the rim. At 3840 by 2160 the film had them;
+a cure was made on Dec 17 and was seen remotely only in software at a lower tier. His card is the FIRST to draw
+this cure at the final tier. Blocks seen: STOP, draw no film, send the PNG with the report. No blocks: say so in
+`report\NOTES.md` in one line, with Brandon's word.
+
+A KNOWN FAULT, IN TONIGHT'S FILM: THE TWO CAPS. Tell Brandon this before he looks, in these words. At 3840 by 2160
+the metal cap of the red ball in frame 1198 (599) and the metal cap of the gold ball in frame 1884 (942) STAND IN
+ROUNDED BLOCKS of about 8 pixels, where the metal should be smooth. For 1198 this is MEASURED remotely (a pair of
+stills in software: 76,484 of 8,294,400 pixels differ, all of them inside the cap); for 1884 it is seen BY EYE.
+A cure is in trial: it clears the cap at 1198 but for one small patch, it is not checked, and it is NOT in
+tonight's draw. So the film drawn tonight has these blocks on the caps wherever a cap comes this close (frames
+1020 to 1199 and 1764 to 1919, by a reckoning). At 1920 by 1080 the caps were not looked at.
+This is not the fault to look for in the gold ball's GLASS above: blocks in the glass are new and are a STOP;
+blocks on the two caps are known. Whether the known fault holds the long draw is BRANDON'S ALONE to say. Show him
+both PNGs at 100 percent, say what is written here, and wait for his word. Do not decide it for him and do not
+talk it smaller. Write his word into `report\NOTES.md`.
+
 C. The end of step 1. In this order:
 
 1. Write your verdict for A and B, pair by pair where one is in doubt, into `report\NOTES.md`.
-2. Show Brandon the block, and the folder where the 18 frames lie at SIZE (`SIZE\check` in the film's folder; the block prints its whole path).
+2. Show Brandon the block, and the folder where the 21 frames lie at SIZE (`SIZE\check` in the film's folder; the block prints its whole path).
    His own eye on his own screen is the first judge of the fine detail.
 3. Ask him once, in plain words: "May I send the report of this check? It would go to two places. The report
    folder (logs, numbers, the look gate's pictures; no film) to a branch named pc-render of the repository, which
    anyone can read; your home folder's name is written as ~ in it and the list of running programs is not in it.
-   The 18 frames your card drew, as PNG at full size, to a draft release, which only people who may push to the
+   The 21 frames your card drew, as PNG at full size, to a draft release, which only people who may push to the
    repository can see." Run `node tools/pc/film.mjs send --size SIZE` first, without the word: it lists what would
    go, with sizes, and sends nothing.
 4. On his yes, and only then: `node tools/pc/film.mjs send --size SIZE --brandon-said yes`. On a no, or on no
@@ -224,11 +250,35 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 - When it starts it writes the commit's full hash to `ctb-film\SIZE\frames-head.txt`; if frames lie in
   `ctb-film\SIZE\frames` from another commit, or with no such record, it STOPS and names both: frames of two commits
   are never mixed, and nothing is deleted by the tool or by you. Report.
-- It draws the even frames first, in 13 spans, and joins them at once into the film at 30 a second. At RATE 60 it
-  then draws the odd frames and joins the two films at 60. At RATE 30 it ends with the first.
-- It can be stopped (Ctrl+C) and started again with the same command at any time. A frame that is saved is never
-  drawn twice; a span that is whole is passed by.
-- It reads the free disk before each span and stops under 10 GB.
+- It draws BY SHOTS, in units. A unit is one shot's even frames or one shot's odd frames: 21 even units, then at
+  RATE 60 21 odd units. Each unit is one fresh browser begun at its shot's first frame. An odd unit draws the
+  shot's first frame first and throws it away. Why: a frame begun in the middle of a shot is not always the frame
+  of a run (measured in the light show's second shot on Dec 17, 2026; the cause is not known).
+- A unit is drawn into the scratch folder `ctb-film\SIZE\run`, which the tool empties when a unit begins. Its
+  frames enter `ctb-film\SIZE\frames` only when the unit was drawn whole in one run: no lost context, no browser
+  opened again, no error, every frame saved. Else none of them is kept and the unit is drawn again from its shot's
+  first frame. After 3 draws that were not whole the unit is SET ASIDE and the draw goes on with the next unit.
+- The tool prints one line a unit, with its seconds and its seconds a frame: tell Brandon the pace from them.
+- When every even unit has had its turn the even frames are joined at once into the film at 30 a second. At RATE 60
+  the odd units follow and the two are joined into the film at 60. At RATE 30 it ends with the first.
+- If units were set aside, the last line names every one of them, the tool ends with an error, and no film is
+  joined. Run the same command once more: it draws only the units that do not stand whole.
+- It can be stopped (Ctrl+C) and started again with the same command at any time. It begins again at the first
+  unit that does not stand whole in `SIZE\frames`, at that shot's first frame, never inside a shot. A unit that
+  stands whole is passed by. A unit that was being drawn when it stopped is drawn again whole (120 frames at most).
+- It reads the free disk before each unit and stops under 10 GB.
+- WHICH WAY STANDS WITHOUT A WORD is set in the tool (`DRAW_BY`), and the draw's first lines say which it is:
+  `THE DRAW BY SHOTS` or `THE DRAW BY SPANS`. The other way is one word on the same command: `--by-spans` or
+  `--by-shots`. Give never both.
+- THE OLD WAY, ONLY IF THE DRAW BY SHOTS FAILS ON THIS PC (units set aside twice over, or a stop it does not name):
+  report first; then, on the remote team's word or Brandon's, the same command with `--by-spans` added. It draws by
+  13 spans as before Dec 17. WHAT IT RISKS, said plainly: a draw begun again by it begins at the first missing
+  frame, in the middle of a shot; after a lost context it goes on in the middle of a shot; and two of its spans
+  begin in the middle of a shot (frames 3428 and 3885). Without the word `farfresh` a frame begun so in the light
+  show (2400 to 2879) was MEASURED different from the frame of a run: a small jump at that place. With `farfresh`
+  in the film's words (it is, section 10) that cause is gone in those two shots by measure; whether any other
+  such state is left in the other shots is not known. Do not mix the two ways in one draw without saying so: a unit that the old way left
+  whole is passed by the new one. Say in your report which way drew the film.
 - It reads the PC's sleep on mains (`powercfg`), keeps the old value in `ctb-film\sleep-before.txt`, sets sleep to
   never, and puts the old value back after the join. If you stop for good before the end, put it back yourself:
   `node tools/pc/film.mjs asleep`. Leave the screen on or off as it is; do not lock the card to another program.
@@ -304,6 +354,9 @@ points; "the same command" means the command that stopped, unchanged.
 | `frames lie in ... begun at the commit` / `no record says which commit drew them` | Report both heads. Move and delete nothing. |
 | `git names no commit here` | Report. |
 | `under 10 GB free` (the draw) | Report. The frames saved stay; after the disk is freed the same command goes on. |
+| `NOT WHOLE at try` | Nothing to do: the tool draws the unit again by itself. Note the line for your report. |
+| `UNITS WERE SET ASIDE AND ARE NOT DRAWN` | The same command once more. If units are set aside again: report the last 40 lines of each log it names. Fix nothing. The old way (`--by-spans`, section 6) only on the remote team's word or Brandon's. |
+| `cut/shots.json could not be read` / `cut/shots.json: ` / `the list of shots in steps of 1 names` | Report. Draw nothing. |
 | `drew no frame` | Report the last 40 lines of the log it names. Fix nothing. |
 | `frames are still not saved after their passes` | The same command once more; if they stay missing, report. |
 | `frames are not saved, so no film is joined` / `even frames are not saved` | The same `render` command again: it draws only what is missing. |
@@ -328,11 +381,11 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
   compare tells the fifty-seventh cut's build apart (2 files differ).
 - `join` made the 30 and 60 a second films from 4,080 small trial pictures (2,040 and 4,080 frames, 68.0 s, tagged
   bt709) and refused when one frame was missing, naming it.
-- The film's words: `look=all,nearneedle,quietbud,twigbrown`, read against the cut's own list of words.
+- The film's words: `look=all,nearneedle,quietbud,twigbrown,farfresh`, read against the cut's own list of words.
 - The look gate's picture code, with a stand-in for the card (each remote frame enlarged, with noise): 18 of 18
   frames read from `tools/pc/look/` by their sums, set side by side and measured. The block, and the refusals of
   `send` and `render` without Brandon's word (`publish` asks by the same lines; it was not run).
-- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 17 tests in all; these
+- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 24 tests in all; these
   are six of them): the
   draw's head record (also one ending in CR LF) and its two stops, the stop on a pass of another commit, `npm ci`
   anew on a changed lock, the stop by the key (a child ended by SIGINT ends the tool), the line on the PC's sleep,
@@ -344,10 +397,10 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
   same lines give a clean folder without the long names. A test holds the line against the repository's folders
   and fails when a tracked folder is added that the line does not name.
 - The second way (`--site remote`): the site's commit was made from a build that is the list's, 102 files, 10.4 MB,
-  none over 1.8 MB. By the stand-in (17 tests in all): one byte spoiled in the built site stops as before and names
+  none over 1.8 MB. By the stand-in (24 tests in all): one byte spoiled in the built site stops as before and names
   the second way; with the word the files are fetched, taken out byte for byte, and are 0 differ of the list; a
   commit that is nowhere, or a site that is not the list's, is a stop.
-- The word `--own-picture`, by the stand-in alone (5 of the 17 tests; small grey pictures stand for the card's, the
+- The word `--own-picture`, by the stand-in alone (6 of the 24 tests; small grey pictures stand for the card's, the
   remote and this PC's own; no card, no browser): without the word the gate judges as before; a named row passes by
   this PC's own picture and its line is in the record; a named row whose own picture is under a floor, or is not
   drawn, fails; so does one with an older own picture lying there and a failed software still in this run,
@@ -365,6 +418,21 @@ UNKNOWN until you run it:
 - Ctrl+C on Windows: the tool stops when a child ends with the code 0xC000013A, read in Microsoft's list of codes;
   whether Node reports just that code is unread.
 
+- The draw by shots (section 6), written on Dec 17: it has run against a STAND-IN recorder alone (the guards' test).
+  The real recorder has never run under it: not remotely (the recorder refuses every software drawer, and this
+  tool draws at 1920 by 1080 and 3840 by 2160 only), not on a card, not on Windows. The move of a unit's files from
+  `SIZE\run` into `SIZE\frames` on Windows is unread; if a move fails the tool stops with Node's own error: run the
+  same command again, the unit is drawn again whole.
+- The word `farfresh` (in the film's words since Dec 17): with it a frame drawn alone was MEASURED the same as the
+  frame of a run in the light show's two shots, remotely, in software. Its seconds a frame on a card: not measured;
+  the trial's seconds on a T4 card and the megabytes a frame in this file were measured WITHOUT the word. The look
+  gate's 18 pinned frames and the 18 pictures in `tools/pc/look/` are drawn without it too (their own words are
+  none or `all`): the gate sets like beside like, and does not judge the far light made again. The 21 frames of the
+  trial and of fine detail are drawn WITH the film's words: judge them by eye (section 5, B).
+- Frame 1884 (942) with the cure for the blocks in the gold ball: seen remotely in software at a lower tier only.
+  At the final tier it was never drawn (a remote try was ended unfinished after 84 minutes). Your card is the first.
+- The two caps (section 5, B): KNOWN, the blocks are in tonight's film at 3840 by 2160. Not known: how they look
+  on a card at the final tier (remotely they were drawn in software at a lower tier), and at 1920 by 1080.
 - Which shell Claude Code types a line in on this PC (Git Bash or PowerShell: both are there with Git for
   Windows). The lines of this file are written to be the same in both; NONE HAS RUN in either.
 - The fallback (the checkout without `out/status`) and the second way (`--site remote`) on Windows: never run there.
@@ -373,7 +441,7 @@ UNKNOWN until you run it:
 RISKS on Windows, listed and not mended:
 
 - Ending the tool from outside (the terminal closed, Task Manager, a command ended by Claude Code) instead of
-  Ctrl+C: its recorder and browser may draw on to the end of their span. Before the same command is started again,
+  Ctrl+C: its recorder and browser may draw on to the end of their unit (or span). Before the same command is started again,
   see that no `node` or `chrome` program with `ctb-film-pass` in its command line is left; end none but those.
 - A disk that knows no second name for a file (exFAT, FAT32): the film at 30 a second is then made from copies of
   the 2,040 even frames, about 30 GB more for a while at 2160. Keep `--home` on an NTFS disk.

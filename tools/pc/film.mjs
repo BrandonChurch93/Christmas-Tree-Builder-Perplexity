@@ -3,13 +3,14 @@
 // tools/pc/PC-RENDER.md. It runs with node, git and ffmpeg alone, the same file on Windows, Linux and a Mac.
 //   node tools/pc/film.mjs ready  --size 2160 --rate 60    preflight, build, check, detail, look: draws no film
 //   node tools/pc/film.mjs render --size 2160 --rate 60 --brandon-said go   the even frames (a film at 30 a second),
-//        the odd, the join. It begins only with that word: the long draw is Brandon's to start.
+//        the odd, the join. It begins only with that word: the long draw is Brandon's to start. It draws by
+//        shots (decision (1100)); with --by-spans beside it, by the 13 spans as before, the safety valve.
 //   node tools/pc/film.mjs <step> --size .. --rate ..      one step by its name: preflight build check detail look draw join
 //   node tools/pc/film.mjs status --size ..                how many frames are saved
 //   node tools/pc/film.mjs asleep                          puts the PC's sleep back as it was (Windows)
 //   node tools/pc/film.mjs block --size ..                 the block Brandon copies to the remote team, once more
 //   node tools/pc/film.mjs send --size .. --brandon-said yes      after ready: the report to the branch pc-render,
-//        the 18 trial and detail frames to a draft release. publish --size .. --brandon-said yes: the films alone.
+//        the 21 trial and detail frames to a draft release. publish --size .. --brandon-said yes: the films alone.
 //        Without the word both say what would go and where, and send nothing.
 //   node tools/pc/film.mjs sums --write <file> [--dist <folder> --commit <short hash>]   the list of the built
 //        site's sums; looksums --from <folder> --write <file>: the list of the look's pictures (the remote team's)
@@ -39,10 +40,32 @@ const word = (name, fallback = null) => { const i = argv.indexOf(`--${name}`); r
 
 // THE FILM'S WORDS: one line, set by the lead. Decision (832)'s: all, nearneedle, quietbud, twigbrown. At the
 // fifty-eighth cut nearneedle alone stands outside the word all; the others are named beside it and change nothing.
-const LOOK = 'all,nearneedle,quietbud,twigbrown';
+// Decision (1103), point 2: farfresh beside them. With it the lamps' far light is made again on every film frame,
+// so a frame is its own in any order and after any restart (without it the far light is made once a look and then
+// only scaled: a frame begun in the middle of a look was not the frame of a run). It stands outside the word all.
+const LOOK = 'all,nearneedle,quietbud,twigbrown,farfresh';
 const FRAMES = 4080; // the film on the grid of 60 a second
 // The film's spans on the grid of 60, in the film's order, the end not drawn; n near (the lens close), w wide.
 const SPANS = 'n:0:240 w:240:720 n:720:840 w:840:960 n:960:1200 w:1200:1680 n:1680:1920 w:1920:2880 n:2880:3120 w:3120:3360 n:3360:3428 w:3428:3885 n:3885:4080'.split(' ').map((s) => s.split(':')).map(([kind, a, b]) => ({ kind, a: Number(a), b: Number(b) }));
+// THE DRAW BY SHOTS (decision (1100)). A frame drawn alone is not always the frame of a run: in S14 a frame begun
+// in the middle of the shot differs from the same frame of a run begun at the shot's first frame (measured Dec 17,
+// 2026; the cause is not known). So the long draw goes by units, each one shot's even frames or its odd frames,
+// each a fresh browser begun at its shot's first frame, and a unit's frames enter the frames folder only when the
+// unit was drawn whole in one run. The shots are read from cut/shots.json.
+// SHOTS_IN_STEPS_OF_1: shots drawn as ONE unit, even and odd frames together in steps of 1, by their codes as in
+// cut/shots.json (as ['S14']). Set by the lead. Empty: every shot is an even unit and an odd unit.
+const SHOTS_IN_STEPS_OF_1 = [];
+// How often a unit is drawn before it is set aside, and the free disk under which nothing more is drawn.
+const UNIT_TRIES = 3;
+const LEAST_GB = 10;
+// THE WORD --by-spans: the draw as it was before decision (1100), by the 13 spans above, left whole. It is the
+// safety valve of the night: a draw begun again by it begins at the first missing frame, in the middle of a shot.
+// WHICH DRAW STANDS WITHOUT A WORD: one word here, 'shots' or 'spans', set by the lead (decision (1103), point 4).
+// Either way the other is one word on the command line: --by-spans or --by-shots.
+const DRAW_BY = 'shots';
+if (DRAW_BY !== 'shots' && DRAW_BY !== 'spans') throw new Error(`DRAW_BY is ${DRAW_BY}: it is shots or spans`);
+if (argv.includes('--by-spans') && argv.includes('--by-shots')) { console.error('STOPPED: --by-spans and --by-shots are both given: give one'); process.exit(1); }
+const BY_SPANS = argv.includes('--by-spans') || (DRAW_BY === 'spans' && !argv.includes('--by-shots'));
 // The trial: a name, the first frame, the first not drawn, the step, a T4 card's seconds a frame at 1920 by 1080.
 const TRIAL = 'shot1:60:121:60:13.0 S06:1050:1141:90:13.0 L3:2924:2941:16:12.3 L4twinkle:3014:3017:2:42.4 S10:1830:1833:2:7.6 S21:4000:4003:2:16.7 wide:2664:2667:2:1.19'.split(' ').map((s) => s.split(':')).map(([name, a, b, c, card]) => ({ name, a: Number(a), b: Number(b), c: Number(c), card: Number(card) }));
 const NAME = 'Christmas Tree Builder';
@@ -127,7 +150,11 @@ const first = (text) => String(text || '').split(/\r?\n/).find((l) => l.trim()) 
 
 const stateFile = path.join(report, 'state.json');
 const readState = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return {}; } };
+// What a step has written into its record in THIS run: a stop after it keeps those facts beside the stop (the look
+// gate's rows, the trial's table), where before the stop's record replaced them and the report showed none.
+const keptNow = {};
 function keep(step, facts) {
+  keptNow[step] = facts;
   const s = readState();
   s[`${step}${S ? '-' + sizeAsked : ''}`] = { at: clock(), head: fullHead(), ...facts };
   fs.mkdirSync(report, { recursive: true });
@@ -467,10 +494,11 @@ function check() {
   say('=== THE CHECK PASSED. No film is drawn yet. ===');
 }
 
-// FINE DETAIL (decision (1027), point 4 (e)): four close frames the trial does not hold, drawn whole at the size
+// FINE DETAIL (decision (1027), point 4 (e); three more by decision (1099)): seven frames the trial does not hold, drawn whole at the size
 // asked, to be looked at beside the trial's twelve close frames before a whole film is drawn. On the grid of 60:
-// 780 (the near span 720 to 840), 1884 (into the gold ball, the closest glass), 2280 and 3394 (the near span 3360 to 3428).
-const DETAIL = [780, 1884, 2280, 3394];
+// 780 (the near span 720 to 840), 1884 (into the gold ball, the closest glass), 2280 and 3394 (the near span 3360 to 3428);
+// and 1198 (the red ball's cap at its closest), 2684 and 2850 (the lamps of the light show's second shot).
+const DETAIL = [780, 1198, 1884, 2280, 2684, 2850, 3394];
 function detail() {
   needSize();
   if (!fs.existsSync(path.join(W, 'args.txt'))) die('no check has passed at this size on this machine: run the step check first');
@@ -583,6 +611,14 @@ function look() {
   const lines = soft.out.split(/\r?\n/).filter((l) => /^(PIN|SAME|DIFF|FAIL|MOVED)/.test(l.trim()));
   const asItWas = lines.filter((l) => /as it was|^SAME/.test(l)).length;
   for (const l of lines) say(`  ${l.trim().slice(0, 150)}`);
+  // A row whose software line in this run is FAIL (decision (1072), 2): this PC's own picture of it could not be
+  // drawn, whatever lies in out/work/pins. The tool names the row as "frame 599, look all, preview".
+  const softFail = {};
+  for (const p of pins) {
+    const what = `FAIL frame ${p.frame}${p.look ? ', look ' + p.look : ''}, ${p.tier}:`;
+    const line = lines.map((l) => l.trim().replace(/^FAIL\s+/, 'FAIL ')).find((l) => l.startsWith(what));
+    if (line) softFail[tagOf(p)] = line.slice(0, 150);
+  }
   say(`software here beside the pins: ${asItWas} of ${lines.length} lines say the same to the bit; the tool's exit code ${soft.code} (0: every pin as it was)`);
   if (!whole) {
     say('THE FRAMES DRAWN REMOTELY ARE NOT ALL HERE. The card is set beside this PC\'s own software pictures instead:');
@@ -604,6 +640,12 @@ function look() {
     const out = pass(`look-${tag}`, p.frame, p.frame + 1, 1, cardDir, words === 'none' ? '' : words, { tier: p.tier, query: `format=preview&scene=blockout${p.look ? '&look=' + p.look : ''}`, expect: FRAMES / 2 });
     const cardFile = path.join(cardDir, `f${String(p.frame).padStart(5, '0')}.png`);
     lie[tag] = { card: cardFile, remote: remote[`pin-${tag}.png`] || null, own: ownFile };
+    if (named && softFail[tag]) {
+      const how = `the software step's own line in this run: ${softFail[tag]}`;
+      rows.push({ tag, ok: false, word: true, why: `named by --own-picture, but this PC's own software picture was not drawn in this run (${how})` });
+      say(`  ${tag}: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN (${how}). The row fails.`);
+      continue;
+    }
     const notAnew = named && typeof olderOwn[tag] === 'number' && fs.existsSync(ownFile) && fs.statSync(ownFile).mtimeMs === olderOwn[tag];
     if (named && out.drawn >= 1 && fs.existsSync(cardFile) && (!fs.existsSync(refFile) || notAnew)) {
       const how = notAnew ? `an older picture lies there that this run did not draw anew and could not remove: ${ownFile}; close any program that holds it open and run the step again` : `${ownFile} is not there`;
@@ -752,6 +794,84 @@ function asleep() {
   say(`the sleep on mains is put back to ${old} s`);
 }
 
+/** The film's shots on the grid of 60, from cut/shots.json: each a code, its first frame and the first not its own. */
+function shotsOfFilm() {
+  let file;
+  try { file = JSON.parse(fs.readFileSync(path.join(repo, 'cut', 'shots.json'), 'utf8')); } catch (e) { die(`cut/shots.json could not be read (${first(String(e))}), so the draw by shots has no shots. Draw nothing; report.`); }
+  const by = FRAMES / Number(file.frames);
+  const shots = (Array.isArray(file.shots) ? file.shots : []).map((x) => ({ code: String(x.code), a: Number(x.f0) * by, b: Number(x.f1) * by }));
+  let at = 0;
+  for (const x of shots) { if (!Number.isInteger(x.a) || !Number.isInteger(x.b) || x.a !== at || x.b <= x.a || x.a % 2 !== 0) die(`cut/shots.json: the shot ${x.code} (${x.a} to ${x.b} of ${FRAMES}) does not follow the shot before it at ${at}, so the shots do not cover the film once. Draw nothing; report.`); at = x.b; }
+  if (!shots.length || at !== FRAMES) die(`cut/shots.json: its shots end at ${at}, not at ${FRAMES}. Draw nothing; report.`);
+  const strange = SHOTS_IN_STEPS_OF_1.filter((c) => !shots.some((x) => x.code === c));
+  if (strange.length) die(`the list of shots in steps of 1 names ${strange.join(', ')}: no shot of cut/shots.json. Draw nothing; report.`);
+  return shots;
+}
+/**
+ * The units of the draw, in their order: every even unit first (and with them the shots drawn in steps of 1), so
+ * the film at 30 a second stands whole before any odd frame; then the odd units. At 30 a second: the even alone.
+ * A unit: its label, its shot, the frames it gives the film (`want`), and how the recorder is asked for them.
+ */
+function unitsOf(rate, shots) {
+  const seq = (a, b, step) => { const out = []; for (let k = a; k < b; k += step) out.push(k); return out; };
+  const even = []; const odd = [];
+  for (const x of shots) {
+    if (rate === 60 && SHOTS_IN_STEPS_OF_1.includes(x.code)) { even.push({ label: `both-${x.code}`, kind: 'both', ...x, step: 1, want: seq(x.a, x.b, 1), stand: [], toss: [] }); continue; }
+    even.push({ label: `even-${x.code}`, kind: 'even', ...x, step: 2, want: seq(x.a, x.b, 2), stand: [], toss: [] });
+    // An odd unit: the recorder is asked for every frame of the shot in steps of 1, and an empty file stands in the
+    // scratch folder for each even frame after the first (the recorder draws no frame whose file is there). So the
+    // one browser draws the shot's first frame and then its odd frames in their order. The first frame is thrown away.
+    odd.push({ label: `odd-${x.code}`, kind: 'odd', ...x, step: 1, want: seq(x.a + 1, x.b, 2), stand: seq(x.a + 2, x.b, 2), toss: [x.a] });
+  }
+  return rate === 60 ? [...even, ...odd] : even;
+}
+const unitWhole = (u) => u.want.every((k) => fs.existsSync(frameFile(k)));
+function drawByShots(rate, words) {
+  const units = unitsOf(rate, shotsOfFilm());
+  const scratch = path.join(W, 'run');
+  const inScratch = (k) => path.join(scratch, `f${String(k).padStart(5, '0')}.png`);
+  say(`THE DRAW BY SHOTS: ${units.length} units (${units.filter((u) => u.kind === 'even').length} even${rate === 60 ? `, ${units.filter((u) => u.kind === 'odd').length} odd, ${units.filter((u) => u.kind === 'both').length} in steps of 1` : ''}), each a fresh browser begun at its shot's first frame; a unit's frames enter ${path.join(W, 'frames')} only when it was drawn whole in one run. The scratch folder: ${scratch}`);
+  const aside = [];
+  let told30 = false;
+  const film30 = () => {
+    if (told30) return;
+    told30 = true;
+    if (count(0) === FRAMES / 2) checkpoint();
+    else say(`the film at 30 a second is NOT joined: ${FRAMES / 2 - count(0)} even frames are not saved`);
+  };
+  for (const u of units) {
+    if (u.kind === 'odd') film30(); // every even unit has had its turn
+    if (unitWhole(u)) { say(`${u.label} (${u.a} to ${u.b}): whole already`); continue; }
+    let whole = false;
+    for (let attempt = 1; attempt <= UNIT_TRIES && !whole; attempt += 1) {
+      const gb = freeGb();
+      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}): nothing more is drawn. Report.`);
+      // The scratch folder is the tool's own and is emptied when a unit begins: what lies there is of a unit that did not end whole.
+      fs.rmSync(scratch, { recursive: true, force: true }); fs.mkdirSync(scratch, { recursive: true });
+      for (const k of u.stand) fs.writeFileSync(inScratch(k), '');
+      const t0 = Date.now();
+      const out = pass(u.label, u.a, u.b, u.step, scratch, words);
+      const seconds = (Date.now() - t0) / 1000;
+      const asked = u.want.length + u.toss.length;
+      const got = u.want.filter((k) => { try { return fs.statSync(inScratch(k)).size > 0; } catch { return false; } }).length;
+      whole = out.lost === 0 && out.reopened === 0 && out.errors === 0 && out.drawn === asked && got === u.want.length;
+      if (whole) {
+        // Only now do the unit's frames enter the film's folder; a frame of the same number lying there gives way.
+        for (const k of u.want) fs.renameSync(inScratch(k), frameFile(k));
+        say(`${u.label} (${u.a} to ${u.b}): ${u.want.length} frames in ${seconds.toFixed(0)} s, ${(seconds / u.want.length).toFixed(2)} s a frame (draw ${out.draw.toFixed(2)} s, save ${out.save.toFixed(2)} s)${u.toss.length ? `; frame ${u.toss.join(', ')} drawn first and thrown away` : ''}; try ${attempt}; ended ${clock()}; free disk ${gb} GB | ${out.renderer}`);
+      } else {
+        say(`${u.label} (${u.a} to ${u.b}): NOT WHOLE at try ${attempt} of ${UNIT_TRIES}, after ${seconds.toFixed(0)} s: code ${out.code} | drawn ${out.drawn} of ${asked} | saved ${got} of ${u.want.length} | lost ${out.lost} | reopened ${out.reopened} | errors ${out.errors} ${out.firstError}. None of its frames is kept${attempt < UNIT_TRIES ? '; it is drawn again from its shot\'s first frame' : ''}.`);
+      }
+    }
+    fs.rmSync(scratch, { recursive: true, force: true });
+    if (!whole) { aside.push(u.label); say(`${u.label}: SET ASIDE after ${UNIT_TRIES} draws that were not whole. Its log: ${path.join(W, 'log', u.label + '.log')}. The draw goes on with the next unit.`); }
+  }
+  film30();
+  status();
+  if (aside.length) die(`${aside.length} UNITS WERE SET ASIDE AND ARE NOT DRAWN: ${aside.join(', ')}. No film is joined while a unit is missing. Run the same command once more: it draws only the units that do not stand whole, each from its shot's first frame. If they are set aside again, report their logs' last 40 lines; fix nothing.`);
+  keep('draw', { ok: true, rate, way: 'by shots', units: units.length });
+}
+
 function draw() {
   needSize();
   const rate = needRate();
@@ -766,6 +886,8 @@ function draw() {
   say(`the site drawn from: ${bu?.way || 'not recorded'}${bu?.site ? ` (commit ${bu.site})` : ''}`);
   status();
   awake();
+  if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
+  say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
   for (const parity of rate === 60 ? [0, 1] : [0]) {
     const pname = parity ? 'odd' : 'even';
     SPANS.forEach((s, i) => {
@@ -831,14 +953,14 @@ function block() {
     for (const r of lo.rows) L.push(`  ${r.tag}: ${r.whole != null ? `${r.whole} / ${r.square} ${r.ok ? 'over the floors' : 'UNDER A FLOOR'}${r.beside === 'drawn remotely' ? '' : r.word ? ` (BESIDE THIS PC'S OWN SOFTWARE, BY THE WORD --own-picture; beside the remote picture ${r.remoteWhole != null ? `${r.remoteWhole} / ${r.remoteSquare}` : 'not measured'})` : ' (BESIDE THIS PC\'S OWN SOFTWARE)'}` : `NOT DRAWN ${String(r.why || '').slice(0, 80)}`}`);
     L.push(`software frames on this PC the same to the bit as the pins: ${lo.softwareAsItWas} of ${lo.softwareLines}`);
   }
-  L.push(`the 18 frames at ${S ? S.res : 'the size asked'}: ${S ? path.join(W, 'check') : '?'}; the report: ${path.join(report, 'REPORT.md')}`);
+  L.push(`the 21 frames at ${S ? S.res : 'the size asked'}: ${S ? path.join(W, 'check') : '?'}; the report: ${path.join(report, 'REPORT.md')}`);
   L.push('===== CTB PC READY REPORT: END =====');
   const text = tilde(L.join('\n'));
   fs.writeFileSync(path.join(report, `BLOCK${S ? '-' + sizeAsked : ''}.txt`), text + '\n');
   console.log('\n' + text + '\n');
 }
 
-// WHAT LEAVES THE PC, AND ONLY ON BRANDON'S YES. Two steps: `send` after ready (the report, and the 18 trial and
+// WHAT LEAVES THE PC, AND ONLY ON BRANDON'S YES. Two steps: `send` after ready (the report, and the 21 trial and
 // detail frames whole as the card drew them) and `publish` after the render (the films alone). The report goes to
 // the branch pc-render, alone on it: anyone can read it. Frames and films go to a DRAFT release: only those who may
 // push to the repository see a draft, and it makes no tag. Making anything public stays Brandon's own click.
@@ -979,7 +1101,7 @@ for (const s of order) {
   logFile = path.join(report, 'logs', `${s}${S ? '-' + sizeAsked : ''}.txt`);
   try { STEPS[s](); } catch (e) {
     if (!(e instanceof Stop)) { say(`THE TOOL ITSELF FAILED in the step ${s}: ${e.stack || e}`); say('If this is a Windows path, quoting or shell fault of tools/pc/film.mjs, you may mend that alone (PC-RENDER.md, section 2).'); } else say(`STOPPED: ${e.message}`);
-    if (!['status', 'asleep', 'block'].includes(s)) keep(s, { ok: false, why: String(e.message).slice(0, 400), ...(e.facts || {}) });
+    if (!['status', 'asleep', 'block'].includes(s)) keep(s, { ...(keptNow[s] || {}), ok: false, why: String(e.message).slice(0, 400), ...(e.facts || {}) });
     if (s !== 'asleep') sleepLeft();
     code = 1;
     break;

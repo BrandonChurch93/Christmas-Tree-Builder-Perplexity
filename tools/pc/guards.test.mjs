@@ -466,6 +466,12 @@ test('the look gate WITHOUT the word --own-picture (decision (1061), 4a and 4e):
     assert.doesNotMatch(r.out, /BY THE WORD|WAS TYPED/);
     assert.equal(s.state().ok, false);
     assert.equal(s.state().ownPicture, undefined);
+    // The record of a stopped gate still holds every row with its numbers, and the report shows them (decision (1109), 2).
+    const kept = s.state().rows;
+    assert.deepEqual(kept.map((x) => [x.tag, x.ok]), [['f599-all-preview', false], ['f990-preview', true], ['f1100-preview', true]]);
+    assert.ok(kept.every((x) => typeof x.whole === 'number' && typeof x.square === 'number'));
+    assert.match(s.state().why, /THE LOOK'S NUMBERS DID NOT PASS/);
+    assert.match(fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8'), /## look-1080: the frames\n\n- f599-all-preview: UNDER A FLOOR OR NOT DRAWN /);
   } finally { s.end(); }
   // A gate that passes without the word: its record holds what it always held, and no trace of the word.
   const p = lookStandIn(ALL_SOFT, ALL_GREY);
@@ -597,4 +603,267 @@ process.exit(1);
   // The older picture cannot be removed (a folder that may not be written; on Windows, a picture held open): it is
   // known by its unchanged time and does not count.
   if (process.platform !== 'win32' && process.getuid?.() !== 0) assert.match(stale(true), /an older picture lies there that this run did not draw anew/);
+});
+
+test('--own-picture: a named row whose software line in this run is FAIL fails as could not be drawn, though a picture drawn anew lies there (decision (1072), 2)', { skip: skipLook }, () => {
+  // The own picture of 599 is over both floors beside the card's: the row WOULD pass if it were taken.
+  const s = lookStandIn({ ...ALL_SOFT, 'f599-all-preview': 'PATCH' }, { ...ALL_GREY, 'f599-all-preview': 'NEAR' });
+  try {
+    // The stand-in of the software step, as the repository's tool behaves when the page of a still says an error:
+    // the picture IS written anew, the row's line is FAIL in the tool's own words, and the exit code is 1.
+    const pins = path.join(s.repo, 'out', 'work', 'pins');
+    fs.writeFileSync(path.join(s.repo, 'tools', 'film-pins.mjs'), `import fs from 'node:fs'; import path from 'node:path';
+const out = ${JSON.stringify(pins)}; const own = ${JSON.stringify(path.join(s.root, 'own'))};
+fs.mkdirSync(out, { recursive: true });
+for (const f of fs.readdirSync(own)) fs.copyFileSync(path.join(own, f), path.join(out, f));
+console.log('FAIL  frame 599, look all, preview: the page said: a shader did not compile (stand-in)');
+console.log('SAME  frame 990, preview: as it was');
+console.log('SAME  frame 1100, preview: as it was');
+process.exit(1);
+`);
+    s.git('add', '-A'); s.git('commit', '-q', '-m', 'the software step: a still whose page said an error, its picture written all the same');
+    s.passedAt(s.git('rev-parse', 'HEAD'));
+    const r = s.look('--own-picture', 'f599-all-preview');
+    assert.equal(r.code, 1, r.out);
+    assert.ok(fs.existsSync(path.join(pins, 'pin-f599-all-preview.png')), 'the picture drawn anew lies there');
+    assert.match(r.out, /f599-all-preview: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN \(the software step's own line in this run: FAIL frame 599, look all, preview: the page said/);
+    assert.doesNotMatch(r.out, /f599-all-preview: BY THE WORD/);
+    assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
+    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    // The record of a stopped gate keeps the stop, the word typed, and the rows (decision (1109), 2).
+    const st = s.state(); assert.equal(st.ok, false);
+    assert.deepEqual(st.ownPicture, ['f599-all-preview']);
+    assert.match(st.why, /THE LOOK'S NUMBERS DID NOT PASS/);
+    const row = st.rows.find((x) => x.tag === 'f599-all-preview');
+    assert.equal(row.ok, false); assert.equal(row.word, true); assert.match(row.why, /FAIL frame 599, look all, preview/);
+    assert.equal(st.rows.find((x) => x.tag === 'f990-preview').ok, true);
+    // A row that is not named is judged beside the picture drawn remotely, as before.
+    assert.match(r.out, /f990-preview: whole .*over the floors/);
+  } finally { s.end(); }
+});
+
+// THE DRAW BY SHOTS (decision (1100)), against a stand-in recorder that "draws" a small file for each frame it is
+// asked, passes by a frame whose file is there as the true recorder does, and keeps the true one's record. Each
+// file says which unit's pass wrote it and which frame that pass drew first. Faults, by files beside it: lose-<label>
+// (so many passes of that unit lose a context at their third frame) and killtool-<label> (the pass ends the tool
+// itself, as a closed terminal does, at its fourth frame). The film's shots are typed here as cut/shots.json has them.
+const SHOTS_30 = 'S01:0:120 S02:120:240 S03:240:360 S04:360:420 S05:420:480 S06:480:600 S07:600:720 S08:720:780 S09:780:840 S10:840:960 S11:960:1080 S12:1080:1200 S13:1200:1320 S14:1320:1440 S15:1440:1500 S16:1500:1560 S17:1560:1620 S18:1620:1680 S19:1680:1800 S20:1800:1920 S21:1920:2040'.split(' ').map((t) => t.split(':')).map(([code, a, b]) => ({ code, f0: Number(a), f1: Number(b) }));
+const SHOTS_60 = SHOTS_30.map((x) => ({ code: x.code, a: x.f0 * 2, b: x.f1 * 2 }));
+const shotOf60 = (k) => SHOTS_60.find((x) => k >= x.a && k < x.b);
+function unitsStandIn(change = (text) => text) {
+  const s = standIn();
+  const tool = path.join(s.repo, 'tools', 'pc', 'film.mjs');
+  // The stand-in's disk is small: the floor of 10 GB free is taken off in the copy, and nothing else.
+  const source = fs.readFileSync(tool, 'utf8');
+  const low = source.replace('const LEAST_GB = 10;', 'const LEAST_GB = 0;');
+  assert.notEqual(low, source);
+  const lower = low.replace('if (gb < 10) die(', 'if (gb < 0) die('); // the same floor in the old draw by spans
+  assert.notEqual(lower, low);
+  fs.writeFileSync(tool, change(lower));
+  const ctl = path.join(s.root, 'recorder'); fs.mkdirSync(ctl);
+  fs.mkdirSync(path.join(s.repo, 'cut'), { recursive: true });
+  fs.writeFileSync(path.join(s.repo, 'cut', 'shots.json'), JSON.stringify({ fps: 30, frames: 2040, shots: SHOTS_30 }));
+  fs.writeFileSync(path.join(s.repo, 'tools', 'mac', 'render.mjs'), `import fs from 'node:fs'; import path from 'node:path';
+const E = process.env; const ctl = ${JSON.stringify(ctl)};
+const from = Number(E.CTB_FROM); const to = Number(E.CTB_TO); const step = Number(E.CTB_STEP); const label = E.CTB_LABEL;
+const name = (n) => path.join(E.CTB_OUT, 'f' + String(n).padStart(5, '0') + '.png');
+fs.mkdirSync(E.CTB_OUT, { recursive: true });
+const todo = []; for (let n = from; n < to; n += step) if (!fs.existsSync(name(n))) todo.push(n);
+fs.appendFileSync(path.join(ctl, 'calls.txt'), JSON.stringify({ label, from, to, step, out: path.basename(E.CTB_OUT), first: todo[0] ?? null, count: todo.length, query: E.CTB_QUERY || '' }) + '\\n');
+const loseFile = path.join(ctl, 'lose-' + label); let lose = 0;
+if (fs.existsSync(loseFile)) { lose = Number(fs.readFileSync(loseFile, 'utf8')); if (lose > 1) fs.writeFileSync(loseFile, String(lose - 1)); else fs.rmSync(loseFile); }
+const killFile = path.join(ctl, 'killtool-' + label);
+const rec = { renderer: 'a stand-in card', rows: [], errors: [], reopened: 0, lostContexts: 0 };
+todo.forEach((n, i) => {
+  if (i === 3 && fs.existsSync(killFile)) { fs.rmSync(killFile); process.kill(process.ppid, 'SIGKILL'); process.exit(9); }
+  fs.writeFileSync(name(n), label + '|' + todo[0]);
+  fs.appendFileSync(path.join(ctl, 'drawn.txt'), label + ' ' + n + '\\n');
+  rec.rows.push({ n, drawMs: 10, saveMs: 5, samples: 1 });
+  if (lose > 0 && i === 2) { rec.lostContexts = 1; rec.reopened = 1; rec.errors.push('the drawing context was lost at frame ' + n); }
+});
+fs.writeFileSync(E.CTB_REC, JSON.stringify(rec));
+`);
+  // The stand-in ffmpeg and ffprobe: the film is one small file, so the even frames' film can be "joined".
+  fs.writeFileSync(path.join(s.bin, 'ffmpeg'), '#!/bin/sh\nfor a in "$@"; do last="$a"; done\necho film > "$last"\nexit 0\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(s.bin, 'ffprobe'), '#!/bin/sh\necho stand-in\nexit 0\n', { mode: 0o755 });
+  s.git('add', '-A'); s.git('commit', '-q', '-m', 'the stand-in recorder that draws, and the shots');
+  s.passedAt(s.git('rev-parse', 'HEAD'));
+  const frames = path.join(s.W, 'frames');
+  const calls = () => (fs.existsSync(path.join(ctl, 'calls.txt')) ? fs.readFileSync(path.join(ctl, 'calls.txt'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const drawn = () => (fs.existsSync(path.join(ctl, 'drawn.txt')) ? fs.readFileSync(path.join(ctl, 'drawn.txt'), 'utf8').split('\n').filter(Boolean).map((l) => { const [label, n] = l.split(' '); return { label, n: Number(n) }; }) : []);
+  const saved = () => (fs.existsSync(frames) ? fs.readdirSync(frames).filter((f) => /^f\d{5}\.png$/.test(f)).sort() : []);
+  const frameOf = (k) => { const [label, first] = fs.readFileSync(path.join(frames, `f${String(k).padStart(5, '0')}.png`), 'utf8').split('|'); return { label, first: Number(first) }; };
+  const draw = (rate, ...more) => s.film('draw', '--size', '1080', '--rate', String(rate), '--brandon-said', 'go', ...more);
+  const fault = (name, text = '') => fs.writeFileSync(path.join(ctl, name), text);
+  /** Every frame of the film at this rate lies in the frames folder, written by its own unit in a pass begun at its shot's first frame. */
+  const wholeFilm = (rate, both = []) => {
+    const want = []; for (let k = 0; k < 4080; k += rate === 60 ? 1 : 2) want.push(`f${String(k).padStart(5, '0')}.png`);
+    assert.deepEqual(saved(), want);
+    for (let k = 0; k < 4080; k += rate === 60 ? 1 : 2) {
+      const x = shotOf60(k); const f = frameOf(k);
+      assert.equal(f.label, `${both.includes(x.code) ? 'both' : k % 2 ? 'odd' : 'even'}-${x.code}`, `frame ${k}`);
+      assert.equal(f.first, x.a, `frame ${k}: its pass began at the shot's first frame`);
+    }
+  };
+  return { ...s, ctl, frames, scratch: path.join(s.W, 'run'), calls, drawn, saved, frameOf, draw, fault, wholeFilm };
+}
+
+test('the draw by shots: 42 units cover each of the 4,080 frames exactly once, the even units first; each a pass begun at its shot\'s first frame; a frame thrown away or drawn alone never lands in the frames folder', { skip }, () => {
+  const s = unitsStandIn();
+  try {
+    // A frame of the check, drawn alone, lies in SIZE/check: the draw takes nothing from there.
+    fs.mkdirSync(path.join(s.W, 'check'), { recursive: true }); fs.writeFileSync(path.join(s.W, 'check', 'f02664.png'), 'drawn alone');
+    const r = s.draw(60);
+    // The film's words hold farfresh (decision (1103), point 4 (i)): in the tool's one line and in every pass's address.
+    assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /^const LOOK = 'all,nearneedle,quietbud,twigbrown,farfresh';$/m);
+    assert.ok(s.calls().length > 0 && s.calls().every((c) => /(^|&)look=all,nearneedle,quietbud,twigbrown,farfresh(&|$)/.test(c.query)), 'every pass is drawn with the word farfresh');
+    assert.equal(r.code, 0, r.out);
+    const calls = s.calls();
+    assert.deepEqual(calls.map((c) => c.label), [...SHOTS_60.map((x) => `even-${x.code}`), ...SHOTS_60.map((x) => `odd-${x.code}`)]);
+    for (const c of calls) {
+      const x = SHOTS_60.find((y) => c.label.endsWith(y.code)); const n = (x.b - x.a) / 2;
+      assert.equal(c.out, 'run'); assert.equal(c.from, x.a); assert.equal(c.to, x.b); assert.equal(c.first, x.a, `${c.label} draws its shot's first frame first`);
+      assert.equal(c.step, c.label.startsWith('even') ? 2 : 1); assert.equal(c.count, c.label.startsWith('even') ? n : n + 1);
+    }
+    // Each frame is drawn once for the film; a shot's first frame once more, by its odd unit, and that one is thrown away.
+    const times = new Map(); for (const d of s.drawn()) times.set(d.n, [...(times.get(d.n) || []), d.label]);
+    for (let k = 0; k < 4080; k += 1) { const x = shotOf60(k); assert.deepEqual(times.get(k), k === x.a ? [`even-${x.code}`, `odd-${x.code}`] : [`${k % 2 ? 'odd' : 'even'}-${x.code}`], `frame ${k}`); }
+    assert.equal(s.drawn().length, 4080 + 21);
+    s.wholeFilm(60);
+    assert.equal(s.frameOf(2664).label, 'even-S14');
+    assert.ok(!fs.existsSync(s.scratch), 'the scratch folder is gone at the end');
+    // One line a unit with its seconds; the film at 30 a second stands before any odd unit begins.
+    assert.equal((r.out.match(/^(even|odd)-S\d\d \(\d+ to \d+\): \d+ frames in \d+ s, \d+\.\d\d s a frame/gm) || []).length, 42);
+    assert.match(r.out, /odd-S01 \(0 to 240\): 120 frames in .*; frame 0 drawn first and thrown away; try 1;/);
+    assert.ok(r.out.indexOf('THE EVEN FRAMES ARE WHOLE') > r.out.indexOf('even-S21 (3840 to 4080)') && r.out.indexOf('THE EVEN FRAMES ARE WHOLE') < r.out.indexOf('odd-S01 (0 to 240)'));
+    // The same command once more draws nothing.
+    const again = s.draw(60);
+    assert.equal(again.code, 0, again.out); assert.equal(s.calls().length, 42);
+    assert.equal((again.out.match(/: whole already$/gm) || []).length, 42);
+    // The trial's seven frames of fine detail hold the three of decision (1099).
+    assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /const DETAIL = \[780, 1198, 1884, 2280, 2684, 2850, 3394\];/);
+  } finally { s.end(); }
+});
+
+test('the draw by shots: a unit with one lost frame is not kept and is drawn again from its shot\'s first frame', { skip }, () => {
+  const s = unitsStandIn();
+  try {
+    s.fault('lose-even-S03', '1');
+    const r = s.draw(30);
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /even-S03 \(480 to 720\): NOT WHOLE at try 1 of 3, .* drawn 120 of 120 \| saved 120 of 120 \| lost 1 \| reopened 1 \| errors 1 .*None of its frames is kept; it is drawn again from its shot's first frame/);
+    assert.match(r.out, /even-S03 \(480 to 720\): 120 frames in .* try 2;/);
+    const mine = s.calls().filter((c) => c.label === 'even-S03');
+    assert.deepEqual(mine.map((c) => [c.from, c.first, c.count]), [[480, 480, 120], [480, 480, 120]]);
+    assert.equal(s.calls().length, 22);
+    s.wholeFilm(30);
+  } finally { s.end(); }
+});
+
+test('the draw by shots: after 3 draws that were not whole a unit is set aside, the draw goes on, the stop names every unit set aside, no film is joined; the same command draws them alone', { skip }, () => {
+  const s = unitsStandIn();
+  try {
+    s.fault('lose-even-S02', '3'); s.fault('lose-odd-S14', '3');
+    let r = s.draw(60);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /even-S02: SET ASIDE after 3 draws that were not whole/); assert.match(r.out, /odd-S14: SET ASIDE after 3 draws that were not whole/);
+    assert.match(r.out, /the film at 30 a second is NOT joined: 120 even frames are not saved/);
+    assert.doesNotMatch(r.out, /THE EVEN FRAMES ARE WHOLE/);
+    // The draw went on to the last unit; the stop is the draw's last line (the tool's line of where the report lies follows it).
+    assert.equal(s.calls().filter((c) => c.label === 'even-S02').length, 3); assert.equal(s.calls().filter((c) => c.label === 'odd-S14').length, 3);
+    assert.equal(s.calls().at(-1).label, 'odd-S21');
+    const lines = r.out.split('\n').filter(Boolean);
+    const stop = lines.findIndex((l) => /^STOPPED: 2 UNITS WERE SET ASIDE AND ARE NOT DRAWN: even-S02, odd-S14\. No film is joined while a unit is missing\./.test(l));
+    assert.ok(stop > 0, r.out.slice(-600));
+    assert.ok(lines.slice(stop + 1).every((l) => !/^(even|odd|both)-S\d\d/.test(l)), 'no unit is told after the stop');
+    assert.match(lines.at(-1), /^the report: /);
+    // None of their frames stands in the frames folder, and the frame an odd unit throws away is the even unit's.
+    assert.equal(s.saved().length, 4080 - 120 - 120);
+    for (let k = 240; k < 480; k += 2) assert.ok(!s.saved().includes(`f${String(k).padStart(5, '0')}.png`));
+    for (let k = 2641; k < 2880; k += 2) assert.ok(!s.saved().includes(`f${String(k).padStart(5, '0')}.png`));
+    assert.equal(s.frameOf(2640).label, 'even-S14');
+    const j = s.film('join', '--size', '1080', '--rate', '60');
+    assert.equal(j.code, 1, j.out); assert.match(j.out, /240 frames are not saved, so no film is joined/);
+    // The same command once more: only the two units, each from its shot's first frame.
+    const before = s.calls().length;
+    r = s.draw(60);
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(s.calls().slice(before).map((c) => [c.label, c.from, c.first]), [['even-S02', 240, 240], ['odd-S14', 2640, 2640]]);
+    assert.match(r.out, /THE EVEN FRAMES ARE WHOLE/);
+    s.wholeFilm(60);
+  } finally { s.end(); }
+});
+
+test('the draw by shots: a draw killed inside a unit begins again at that unit\'s shot\'s first frame, and nothing of the killed pass is in the film', { skip }, () => {
+  const s = unitsStandIn();
+  try {
+    s.fault('killtool-even-S05');
+    let r = s.draw(30);
+    assert.notEqual(r.code, 0);
+    // The units before it stand whole; of the unit that was being drawn, three frames lie in the scratch folder and none in the frames folder.
+    assert.equal(s.saved().length, 420);
+    assert.deepEqual(fs.readdirSync(s.scratch).sort(), ['f00840.png', 'f00842.png', 'f00844.png']);
+    const before = s.calls().length;
+    r = s.draw(30);
+    assert.equal(r.code, 0, r.out);
+    assert.equal((r.out.match(/: whole already$/gm) || []).length, 4);
+    const next = s.calls()[before];
+    assert.deepEqual([next.label, next.from, next.first, next.count], ['even-S05', 840, 840, 60]);
+    s.wholeFilm(30);
+    // A unit half moved into the frames folder (a stop between two of its frames) is not whole: it is drawn again whole.
+    for (let k = 2700; k < 2880; k += 2) fs.rmSync(path.join(s.frames, `f${String(k).padStart(5, '0')}.png`));
+    fs.writeFileSync(path.join(s.frames, 'f02640.png'), 'of a pass begun elsewhere|2660');
+    const at = s.calls().length;
+    r = s.draw(30);
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(s.calls().slice(at).map((c) => [c.label, c.from, c.first, c.count]), [['even-S14', 2640, 2640, 120]]);
+    s.wholeFilm(30);
+  } finally { s.end(); }
+});
+
+test('the word --by-spans: the draw as it was, by the 13 spans straight into the frames folder, with its risk said; without the word no span is drawn', { skip }, () => {
+  const s = unitsStandIn();
+  try {
+    const r = s.draw(30, '--by-spans');
+    assert.match(r.out, /THE DRAW BY SPANS \(the old way: the word --by-spans, or DRAW_BY in this tool\)\. A draw begun again by it begins at the first missing frame, in the middle of a shot/);
+    assert.doesNotMatch(r.out, /THE DRAW BY SHOTS/);
+    assert.deepEqual(s.calls().map((c) => [c.label, c.from, c.to, c.step, c.out]), [[0, 240], [240, 720], [720, 840], [840, 960], [960, 1200], [1200, 1680], [1680, 1920], [1920, 2880], [2880, 3120], [3120, 3360], [3360, 3428], [3428, 3885], [3885, 4080]].map(([a, b], i) => [`even-${String(i + 1).padStart(2, '0')}`, a % 2 ? a + 1 : a, b, 2, 'frames']));
+    assert.equal(r.code, 0, r.out); assert.equal(s.saved().length, 2040);
+    assert.ok(!fs.existsSync(s.scratch));
+    const t = unitsStandIn();
+    try { const q = t.draw(30); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SHOTS: 21 units/); assert.ok(t.calls().every((c) => /^even-S\d\d$/.test(c.label) && c.out === 'run')); } finally { t.end(); }
+    // Which draw stands without a word is one word in the tool (decision (1103), point 4 (iii)); the other is one word typed.
+    assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /^const DRAW_BY = 'shots';$/m);
+    const flip = (text) => { const o = text.replace("const DRAW_BY = 'shots';", "const DRAW_BY = 'spans';"); assert.notEqual(o, text); return o; };
+    const u = unitsStandIn(flip);
+    try { const q = u.draw(30); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SPANS/); assert.doesNotMatch(q.out, /THE DRAW BY SHOTS/); assert.equal(u.calls().length, 13); } finally { u.end(); }
+    const v = unitsStandIn(flip);
+    try {
+      const q = v.draw(30, '--by-shots'); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SHOTS: 21 units/); assert.equal(v.calls().length, 21);
+      const both = v.draw(30, '--by-shots', '--by-spans'); assert.notEqual(both.code, 0); assert.match(both.out, /--by-spans and --by-shots are both given/); assert.equal(v.calls().length, 21);
+    } finally { v.end(); }
+  } finally { s.end(); }
+});
+
+test('the list of shots in steps of 1: a shot named there is one unit, even and odd together, drawn with the even units; a name that is no shot stops the draw', { skip }, () => {
+  const named = (list) => (text) => { const out = text.replace('const SHOTS_IN_STEPS_OF_1 = [];', `const SHOTS_IN_STEPS_OF_1 = ${JSON.stringify(list)};`); assert.notEqual(out, text); return out; };
+  // Tonight the list is empty.
+  assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /^const SHOTS_IN_STEPS_OF_1 = \[\];$/m);
+  const s = unitsStandIn(named(['S14']));
+  try {
+    const r = s.draw(60);
+    assert.equal(r.code, 0, r.out);
+    const labels = s.calls().map((c) => c.label);
+    assert.deepEqual(labels, [...SHOTS_60.map((x) => (x.code === 'S14' ? 'both-S14' : `even-${x.code}`)), ...SHOTS_60.filter((x) => x.code !== 'S14').map((x) => `odd-${x.code}`)]);
+    const one = s.calls().find((c) => c.label === 'both-S14');
+    assert.deepEqual([one.from, one.to, one.step, one.first, one.count, one.out], [2640, 2880, 1, 2640, 240, 'run']);
+    assert.match(r.out, /THE DRAW BY SHOTS: 41 units \(20 even, 20 odd, 1 in steps of 1\)/);
+    s.wholeFilm(60, ['S14']);
+    assert.equal(s.drawn().length, 4080 + 20);
+  } finally { s.end(); }
+  // At 30 a second the odd frames are not drawn at all, so the shot is an even unit like the others.
+  const t = unitsStandIn(named(['S14']));
+  try { const r = t.draw(30); assert.equal(r.code, 0, r.out); assert.ok(t.calls().some((c) => c.label === 'even-S14')); t.wholeFilm(30); } finally { t.end(); }
+  const u = unitsStandIn(named(['S99']));
+  try { const r = u.draw(60); assert.equal(r.code, 1, r.out); assert.match(r.out, /STOPPED: the list of shots in steps of 1 names S99: no shot of cut\/shots\.json\. Draw nothing; report\./); assert.equal(u.calls().length, 0); } finally { u.end(); }
 });
