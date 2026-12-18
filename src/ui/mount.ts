@@ -37,7 +37,7 @@ import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
 import { armedWordAt, barAway, barPress, barRests, type BarDown, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed, teachNext } from './first';
-import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, moreBelow, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, brushTakes, panelBall, railHtml, restyles, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
@@ -578,9 +578,19 @@ export function mountUi(host: UiHost): Ui {
       }
     }
     fitSheet();
-    // More below the fold: in the sheet, and in the panel of a phone on its side, whose content is one list.
+    // The row under the fold starts where the list ends: at the fold, or lower where the list is longer than the
+    // sheet. Read with the row laid over the list's head, where it adds nothing to the list's length.
+    const under = underFold();
+    if (under) {
+      under.style.top = '0';
+      under.style.top = `${content.scrollHeight}px`;
+    }
+    // More below the fold: in the sheet, and in the panel of a phone on its side, whose content is one list. The
+    // fade is lifted where the list has been pushed to its end, so the last row reads whole (src/ui/layout.ts, moreBelow).
     const oneList = sheet || app.hasAttribute('data-low');
-    content.classList.toggle('more', oneList && content.scrollHeight > content.clientHeight + 4);
+    const more = (): void => void content.classList.toggle('more', moreBelow(oneList, content.scrollTop, content.clientHeight, content.scrollHeight));
+    more();
+    content.onscroll = oneList ? more : null;
     if (sheet) {
       for (const t of $$('.tiles', content)) {
         const on = t.querySelector<HTMLElement>('.tile.on');
@@ -599,6 +609,14 @@ export function mountUi(host: UiHost): Ui {
     }
   }
 
+  /**
+   * The row under the fold of a phone's sheet (decision (1545), 2: the Size row; ui.css takes it out of the flow), or
+   * null. The fitting of the sheet does not count it, so the sheet over it is as it was before the row came.
+   */
+  function underFold(): HTMLElement | null {
+    return layout.layout === 'sheet' ? ($$('.grp.tab-ok', content).find((g) => getComputedStyle(g).position === 'absolute') ?? null) : null;
+  }
+
   function fitSheet(): void {
     // A sheet that comes up with its fit still on it keeps it. The content is the one that stood there when the
     // sheet went down (anything drawn or fitted since took the factor off: the rows of a lowered sheet have no
@@ -608,7 +626,8 @@ export function mountUi(host: UiHost): Ui {
     if (raised && content.style.getPropertyValue('--k')) return;
     content.style.removeProperty('--k');
     if (layout.layout !== 'sheet') return;
-    const flat = (el: Element): Element[] => [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? flat(c) : [c])).filter((c) => c.getClientRects().length);
+    const under = underFold();
+    const flat = (el: Element): Element[] => [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? flat(c) : [c])).filter((c) => c !== under && c.getClientRects().length);
     const rows = $$('.tiles', content).filter((t) => !t.classList.contains('mini') && t.getClientRects().length && getComputedStyle(t).display !== 'grid');
     if (!rows.length) return;
     content.scrollTop = 0;

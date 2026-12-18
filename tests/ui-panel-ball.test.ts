@@ -339,6 +339,54 @@ describe('the brush holds (decision (1528), 6.iv)', () => {
   });
 });
 
+describe('the size is the brush\'s as the colour is (decision (1545), 2: the phone\'s sheet has the Size row now)', () => {
+  it('press Small, three taps: three Small; press Large, two taps: two Large; the three Small are Small still', () => {
+    const p = page(NOW);
+    expect(p.brush().size).toBe('Medium');
+    p.press('size', 'Small');
+    const small = [p.tap(300), p.tap(340), p.tap(380)];
+    expect(small.map((at) => p.kindAt(at).size)).toEqual(['Small', 'Small', 'Small']);
+    expect(p.marks().size).toBe('Small');
+    p.press('size', 'Large');
+    const large = [p.tap(420), p.tap(460)];
+    expect(large.map((at) => p.kindAt(at).size)).toEqual(['Large', 'Large']);
+    expect(small.map((at) => p.kindAt(at).size)).toEqual(['Small', 'Small', 'Small']);
+    expect(p.brush().size).toBe('Large');
+    expect(p.marks().size).toBe('Large');
+  });
+
+  it('a pressed old ball takes the press: it is Small, the rest of it as it was; the brush is Small and so is the next ball', () => {
+    const p = page(NOW);
+    const old = p.pick(p.old((k) => k.size === 'Medium'));
+    const kind = p.kindAt(old);
+    const brush = p.brush();
+    p.press('size', 'Small');
+    expect(same(p.kindAt(old), { ...kind, size: 'Small' })).toBe(true);
+    expect(same(p.brush(), { ...brush, size: 'Small' })).toBe(true);
+    const next = p.tap(300);
+    expect(same(p.kindAt(next), { ...brush, size: 'Small' })).toBe(true);
+    expect(same(p.kindAt(old), { ...kind, size: 'Small' })).toBe(true);
+  });
+
+  it('the ball just hung takes nothing; pressed, it takes the press', () => {
+    const p = page(NOW);
+    const was = p.brush();
+    const first = p.tap(300);
+    p.press('size', 'Small');
+    // Just hung, not pressed: it is as it was hung, and the brush alone took the size.
+    expect(same(p.kindAt(first), was)).toBe(true);
+    expect(p.brush().size).toBe('Small');
+    const second = p.tap(first + 40);
+    expect(p.kindAt(second).size).toBe('Small');
+    // Pressed by the visitor it is the panel's: the same press now changes it.
+    p.pick(first);
+    expect(p.kindAt(first).size).toBe('Medium');
+    p.press('size', 'Small');
+    expect(same(p.kindAt(first), { ...was, size: 'Small' })).toBe(true);
+    expect(p.brush().size).toBe('Small');
+  });
+});
+
 describe('the rules, one by one', () => {
   it('ball or brush from three facts: the ball\'s only where one is chosen, the visitor pressed it, and it has a place in the window', () => {
     expect(panelBall(true, true, true, false)).toBe(true);

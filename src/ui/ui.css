@@ -698,6 +698,12 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"][data-size="phone"] .tiles.looks .cp{padding:1.4rem .5rem .45rem}
 [data-layout="sheet"][data-size="phone"] .tiles.looks .cp b{white-space:normal;line-height:1.15;font-size:.78rem}
 [data-layout="sheet"][data-size="tablet"] .no-sheet.tab-ok{display:flex !important}
+/* The phone's sheet holds the Size row too, under its fold (decision (1545), 2). The row is out of the flow, so the
+   sheet over it is fitted and laid out as it was, to the pixel, and neither the sheet's height nor the scene's frame
+   moves. It starts where the list ends (src/ui/mount.ts, fit) and is found by a push of the list; the fade at the
+   sheet's foot (#content.more) says that more lies below. Never in the film's panel. */
+#app:not(.film)[data-layout="sheet"][data-size="phone"] #content{position:relative}
+#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important}}
 
