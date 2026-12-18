@@ -29,7 +29,7 @@ afterEach(() => {
   restLiftGuard.ceiling = null;
   restLiftGuard.slow = 0;
   restLiftGuard.halved = 0;
-  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'liftunguarded', 'liftlow', 'needlelow'] as const) setLook(word, false);
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'liftunguarded', 'liftlow', 'needlelow', 'liftsmall'] as const) setLook(word, false);
 });
 
 /**
@@ -37,13 +37,17 @@ afterEach(() => {
  * by 844 at ratio 1.25 (or the rows given), the lens at the page's closest view. A frame is one sample, marked as
  * the page's loop marks it (or kept, or not marked); `counted` is what the renderer counted at its end (null: none).
  */
-const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguarded = false, low = true) => {
+const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguarded = false, low = true, small = true) => {
   for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, word !== 'restlift' || lift);
   setLook('liftunguarded', unguarded);
   // Restated for the on state of the trial word liftlow (decision (1240), points C 1 and C 2): under High the thin
   // make as it rides and the lift at rest stand with that word alone. Every fir of the first block is drawn with it,
   // so every line there stands as it stood, at every level. The levels without the word: the last block of this file.
   setLook('liftlow', low);
+  // Restated for the on state of the trial word liftsmall (decisions (1240), point C 7, and (1251), point C): in a
+  // picture under the lift's least measure the lift stands with that word alone. Every fir of the blocks above the
+  // last is drawn with it, so every line there stands as it stood. Pictures without the word: the last block.
+  setLook('liftsmall', small);
   const tree = growTree('fraser', 7.5, config.seed);
   const built = buildFraserTwigs(tree, config.seed);
   built.mesh.updateMatrixWorld(true);
@@ -685,5 +689,101 @@ describe('the thin make at High alone: the trial word liftlow', () => {
       expect(on.filter((l) => l === LEVEL_THIN).length).toBe(Math.round(F.thinMost * keep(detail)));
     }
     expect([...levelsOf(1, false)]).toEqual([...levelsOf(1, true)]);
+  }, 240000);
+});
+
+describe('the lift in a small picture: the trial word liftsmall', () => {
+  /** The lens of a phone's picture 390 by 844 at the nearest view, as drawn Dec 18: 654 dots to a metre at one metre. */
+  const PHONE_FOV = (2 * Math.atan(844 / (2 * 654)) * 180) / Math.PI;
+  /** The desk's lens: 1,449 dots to a metre at one metre in a picture of 900 rows. */
+  const DESK_FOV = 34.508;
+  const measure = (camera: THREE.PerspectiveCamera, rows: number): number => (rows * camera.projectionMatrix.elements[5]!) / 2;
+  const drawnBy = (rows: number, width: number, fov: number, small: boolean): { px: number; moving: number; rest: number; lifted: boolean; rode: string; rested: string; kept: string } => {
+    const t = clock();
+    const h = harness(true, 1, rows, width, false, false, small);
+    h.camera.fov = fov;
+    h.camera.updateProjectionMatrix();
+    const px = measure(h.camera, rows);
+    const moving = h.frame('move', 554266);
+    const rode = h.drawn();
+    t.at(1000);
+    h.frame('rest', 554266);
+    t.at(9000);
+    const rest = h.frame('rest', 554266);
+    const rested = h.drawn();
+    const lifted = h.scene.userData.frameLifted === true;
+    const kept = `${h.frame('kept', null)} ${h.drawn()}`;
+    h.dispose();
+    return { px, moving, rest, lifted, rode, rested, kept };
+  };
+
+  it('is a trial, off and outside the word all; the bound stands above every picture the lift could stand in', () => {
+    expect(LOOK_TRIALS).toContain('liftsmall');
+    expect(LOOK_WITH_ALL).not.toContain('liftsmall');
+    expect(LOOK_KEPT).not.toContain('liftsmall');
+    lookFromAddress('?look=all');
+    expect(lookOn('liftsmall')).toBe(false);
+    lookFromAddress('?look=all,liftsmall');
+    expect(lookOn('liftsmall')).toBe(true);
+    expect(F.liftFromPx).toBe(1000000);
+    const lens = new THREE.PerspectiveCamera(PHONE_FOV, 390 / 844, 0.05, 60);
+    expect(Math.round(measure(lens, 844))).toBe(654);
+    expect(Math.round(measure(lens, 1688))).toBe(1308);
+    expect(measure(lens, 1688)).toBeLessThan(F.liftFromPx);
+    const desk = new THREE.PerspectiveCamera(DESK_FOV, 1440 / 900, 0.05, 60);
+    expect(Math.round(measure(desk, 900))).toBe(1449);
+    expect(Math.round(measure(desk, 1080))).toBe(1739);
+    // The tallest picture the lift could stand in: one row under the study's own bound.
+    expect(Math.round(measure(desk, F.needlesFar.rows - 1))).toBe(2896);
+    expect(measure(desk, F.needlesFar.rows - 1)).toBeLessThan(F.liftFromPx);
+  });
+
+  it('lifts nothing at High in a phone\'s picture at ratio 1 and at ratio 2: the rest is the move; the word gives the lift back', () => {
+    for (const ratio of [1, 2]) {
+      const off = drawnBy(844 * ratio, 390 * ratio, PHONE_FOV, false);
+      expect(off.px).toBeLessThan(F.liftFromPx);
+      expect(off.moving).toBeGreaterThan(0);
+      expect(off.rest).toBe(off.moving);
+      expect(off.rested).toBe(off.rode);
+      expect(off.lifted).toBe(false);
+      const on = drawnBy(844 * ratio, 390 * ratio, PHONE_FOV, true);
+      expect(on.moving).toBe(off.moving);
+      expect(on.rode).toBe(off.rode);
+      expect(on.rest).toBeGreaterThan(on.moving);
+      expect(on.lifted).toBe(true);
+      // A kept frame has no lift either way: no film frame takes the word.
+      expect(on.kept).toBe(off.kept);
+    }
+  }, 480000);
+
+  it('lifts nothing at High at a desk either, 1440 by 900 and 1920 by 1080: the rest is the move; the word gives the lift back', () => {
+    for (const [rows, width] of [[900, 1440], [1080, 1920]] as const) {
+      const off = drawnBy(rows, width, DESK_FOV, false);
+      expect(off.px).toBeLessThan(F.liftFromPx);
+      expect(off.moving).toBeGreaterThan(0);
+      expect(off.rest).toBe(off.moving);
+      expect(off.rested).toBe(off.rode);
+      expect(off.lifted).toBe(false);
+      const on = drawnBy(rows, width, DESK_FOV, true);
+      expect(on.moving).toBe(off.moving);
+      expect(on.rode).toBe(off.rode);
+      expect(on.rest).toBeGreaterThan(on.moving);
+      expect(on.lifted).toBe(true);
+      expect(on.kept).toBe(off.kept);
+    }
+  }, 480000);
+
+  it('takes the lift from the setting\'s measure on: one number turns it on', () => {
+    const stood = F.liftFromPx;
+    try {
+      (F as { liftFromPx: number }).liftFromPx = 1440;
+      const from = drawnBy(900, 1440, DESK_FOV, false);
+      expect(from.px).toBeGreaterThan(F.liftFromPx);
+      expect(from.rest).toBeGreaterThan(from.moving);
+      expect(from.lifted).toBe(true);
+      expect(drawnBy(900, 1440, DESK_FOV, true)).toEqual(from);
+    } finally {
+      (F as { liftFromPx: number }).liftFromPx = stood;
+    }
   }, 240000);
 });
