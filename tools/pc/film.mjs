@@ -162,6 +162,11 @@ function soft(name, text, facts = null) {
   if (WALK || PASSED.has(name) || PASSED.has('all')) { warn(name, `${text} PASSED ${WALK && !PASSED.has(name) ? 'by the walk-away run' : `by the word --pass ${name}`}: the tool goes on.`); return; }
   die(`${text} THE WAY ROUND, yours to take without asking anyone: the same command with --pass ${name} (it is logged as a warning and the tool goes on).`, facts);
 }
+/** A guard of THE PICTURE ITSELF (the pinned commit's built site): the walk-away run does not pass it by itself, and neither does --pass all. Its own word alone does, and the text says what that word gives up. */
+function hard(name, text, facts = null) {
+  if (PASSED.has(name)) { warn(name, `${text} PASSED by the word --pass ${name}: the tool goes on, and what it draws is NOT the pinned commit's picture.`); return; }
+  die(`${text} This guard holds the picture itself, so the walk-away run does not pass it. Yours to mend without asking anyone. (The word --pass ${name} goes on with this site all the same: the film is then NOT the pinned commit's picture, and must say so.)`, facts);
+}
 const sum = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const frameFile = (n) => path.join(W, 'frames', `f${String(n).padStart(5, '0')}.png`);
 const freeGb = () => { fs.mkdirSync(home, { recursive: true }); const s = fs.statfsSync(home); return Math.floor((Number(s.bavail) * Number(s.bsize)) / 107374182.4) / 10; };
@@ -216,11 +221,15 @@ function sleepLeft() {
   if (fs.existsSync(file)) say(`THE PC'S SLEEP ON MAINS STAYS SET TO NEVER (its old value, ${fs.readFileSync(file, 'utf8').trim()} s, is kept in ${file}). The same command sets nothing twice. If the film is not to go on now, put it back: node tools/pc/film.mjs asleep`);
 }
 
-/** Ends the browsers of this run alone, by the word they carry. */
-function endBrowser() {
-  if (WIN) run('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${MARK}*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'pwsh*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`]);
-  else run('pkill', ['-9', '-f', MARK]);
+/** Ends the browsers of this run alone, by the word they carry; `all`: those of any run of this tool (a run that was killed leaves its own behind). */
+function endBrowser(all = false) {
+  const mark = all ? 'ctb-film-pass=p' : MARK;
+  if (WIN) run('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${mark}*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'pwsh*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`]);
+  else run('pkill', ['-9', '-f', mark]);
 }
+/** The step clear: the browsers a killed run of this tool left behind are ended, by the tool's own word alone. Only for a moment when no run is alive (walk.mjs sees to that). */
+function clear() { endBrowser(true); say('the browsers a killed run of this tool may have left behind are ended (those carrying the word --ctb-film-pass alone; no other program)'); }
+
 
 /** The shots of the cut on the film's frames, each with the bound the cut puts on its focus blur (null: none); null when the cut could not be read so. */
 function boundsOfCut() {
@@ -515,7 +524,7 @@ function build() {
   // whatever HEAD says (a mend of tools/pc on this PC moves HEAD and not the picture).
   const key = createHash('sha256').update(Object.keys(mine).sort().map((n) => `${n} ${mine[n]}`).join('\n')).digest('hex').slice(0, 16);
   const facts = { files: Object.keys(mine).length, same, differ: differ.slice(0, 20), way, site: site ? site.commit : null, hereDiffer, key };
-  if (same === false) soft('site', `${site ? 'THE KEPT SITE TAKEN OUT OF GIT' : 'THE SITE BUILT ON THIS PC'} IS NOT THE LIST'S (${differ.length} names differ; all of them with both sums: report/build-differ${site ? '-fetched' : ''}.txt). The film's picture is the pinned commit's build. ${site ? 'Another way: --site here builds it on this PC.' : 'Another way, which cannot differ: --site remote takes the kept site out of git byte for byte.'}`, facts);
+  if (same === false) hard('site', `${site ? 'THE KEPT SITE TAKEN OUT OF GIT' : 'THE SITE BUILT ON THIS PC'} IS NOT THE LIST'S (${differ.length} names differ; all of them with both sums: report/build-differ${site ? '-fetched' : ''}.txt). The film's picture is the pinned commit's build. ${site ? 'Another way: --site here builds it on this PC.' : 'Another way, which cannot differ: --site remote takes the kept site out of git byte for byte.'}`, facts);
   keep('build', { ok: true, ...facts });
   say(`THE SITE: ${way}${site ? ` (commit ${site.commit} of the branch ${site.branch})` : ''}${hereDiffer ? `. BUILT ON THIS PC IT DIFFERED: ${hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   say('=== BUILD PASSED ===');
@@ -1023,7 +1032,18 @@ const lumaOf = (file) => { const r = run('ffmpeg', ['-v', 'error', '-i', file, '
 const BLACK_UNDER = 4; // of 255, the mean of the whole frame
 const screenFile = () => path.join(W, 'screen.json');
 const readScreen = () => { try { return JSON.parse(fs.readFileSync(screenFile(), 'utf8')); } catch { return { black: {}, broken: [], again: [] }; } };
-function darkList() { try { return new Set(JSON.parse(fs.readFileSync(path.join(repo, 'tools', 'pc', 'dark-frames.json'), 'utf8')).frames.map(Number)); } catch { return new Set(); } }
+/** The frames the cut itself makes black (tools/pc/dark-frames.json: ranges of first and last, and single frames). */
+function darkList() {
+  const out = new Set();
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(repo, 'tools', 'pc', 'dark-frames.json'), 'utf8'));
+    for (const k of d.frames || []) out.add(Number(k));
+    for (const [a, b] of d.ranges || []) for (let k = Number(a); k <= Number(b); k += 1) out.add(k);
+  } catch { /* no list: a black frame is then drawn a second time alone, three a pass at most */ }
+  return out;
+}
+/** A black frame that needs no eye: the cut makes it so, or a second drawing alone was black as well (it, or three others of its pass). */
+const blackFine = (r) => /by the cut|black twice|were black again/.test(r?.why || '');
 function screen(label, list, words) {
   const rec = readScreen(); const taken = []; const fine = []; let notPng = 0;
   const aside = (k, why) => {
@@ -1042,7 +1062,8 @@ function screen(label, list, words) {
   const floor = S.mb * 1048576 * 0.02; const dark = darkList();
   let again = 0; let twice = 0; const fresh = [];
   for (const [k, size] of fine) {
-    if (!(size < 0.25 * median || size < floor) || rec.black[k]) continue;
+    // Only a frame far smaller than its pass's others is opened (a black frame packs to a small file): under six tenths of the median.
+    if (!(size < 0.6 * median || size < floor) || rec.black[k]) continue;
     const y = lumaOf(frameFile(k));
     if (y === null || y >= BLACK_UNDER) continue;
     if (dark.has(k)) { rec.black[k] = { y: Number(y.toFixed(2)), why: 'black by the cut (tools/pc/dark-frames.json)' }; continue; }
@@ -1167,7 +1188,16 @@ function proof() {
   const cut = []; let notPng = 0;
   for (let k = 0; k < FRAMES; k += rate === 60 ? 1 : 2) { if (!fs.existsSync(frameFile(k))) continue; const s = pngState(frameFile(k)); if (s === 'not a png') notPng += 1; else if (s !== 'whole') cut.push(k); }
   const scr = readScreen(); const black = Object.keys(scr.black).map(Number).sort((a, b) => a - b);
-  const blackOurs = black.filter((k) => /by the cut/.test(scr.black[k].why)); const blackOther = black.filter((k) => !blackOurs.includes(k));
+  const blackOurs = black.filter((k) => blackFine(scr.black[k])); const blackOther = black.filter((k) => !blackOurs.includes(k));
+  // THE FILM ITSELF, every frame of it in one reading: a black frame the draw's own look never opened is named here.
+  let unseen = null;
+  if (target && fs.existsSync(target)) {
+    const raw = run('ffmpeg', ['-v', 'error', '-i', target, '-vf', 'scale=64:36:flags=area,format=gray', '-f', 'rawvideo', '-'], { raw: true });
+    if (raw.code === 0 && raw.out && raw.out.length >= 2304) {
+      const dark = darkList(); unseen = []; const stepOf = rate === 60 ? 1 : 2;
+      for (let i = 0; i * 2304 + 2304 <= raw.out.length; i += 1) { if (meanOf(raw.out.subarray(i * 2304, i * 2304 + 2304)) < BLACK_UNDER && !dark.has(i * stepOf) && !scr.black[i * stepOf]) unseen.push(i * stepOf); }
+    }
+  }
   fs.mkdirSync(path.join(report, 'proof'), { recursive: true });
   const filmSheet = sheetOf(PROOF_FRAMES.map((k) => frameFile(k)), path.join(report, 'proof', `film-sheet-${sizeAsked}.jpg`), 4);
   const trialDir = path.join(report, `trial-${sizeAsked}`);
@@ -1181,7 +1211,7 @@ function proof() {
     [`the film is ${want.seconds} seconds long`, !!got && Math.abs(got.seconds - want.seconds) < 0.02, got ? `${got.seconds} s` : 'not read'],
     ['no frame is missing', missing.length === 0, missing.length ? `${missing.length} missing: ${runsOf(missing).slice(0, 10).join('; ')}` : `${all} of ${all} saved`],
     ['no frame is empty or cut short', cut.length === 0, cut.length ? runsOf(cut).slice(0, 10).join('; ') : `every frame is a PNG written to its end${notPng ? ` (${notPng} files do not begin as a PNG does: not judged)` : ''}`],
-    ['no frame is black but those the cut makes black', blackOther.length === 0, `${blackOurs.length} black by the cut${blackOurs.length ? ` (${runsOf(blackOurs).slice(0, 6).join('; ')})` : ''}; ${blackOther.length} black with no word of the cut${blackOther.length ? ` (${runsOf(blackOther).slice(0, 10).join('; ')}): ${[...new Set(blackOther.map((k) => scr.black[k].why))].join('; ')}` : ''}`],
+    ['no black frame is left unexplained', blackOther.length === 0 && unseen !== null && unseen.length === 0, `${black.filter((k) => /by the cut/.test(scr.black[k].why)).length} black frames of the draw are on the list of the cut's own (tools/pc/dark-frames.json); ${blackOurs.length - black.filter((k) => /by the cut/.test(scr.black[k].why)).length} more were black in a second drawing alone as well, so they are the film's own${blackOurs.length ? ` (all: ${runsOf(blackOurs).slice(0, 8).join('; ')})` : ''}; ${blackOther.length} black with no second drawing${blackOther.length ? ` (${runsOf(blackOther).slice(0, 10).join('; ')})` : ''}; the film itself read whole: ${unseen === null ? 'NOT READ' : `${unseen.length} black frames that are neither on the list nor in the draw's record${unseen.length ? ` (${runsOf(unseen).slice(0, 10).join('; ')}): look at one; if the film is not black there, move those frames out of ${path.join(W, 'frames')} and run the one command again` : ''}`}`],
     ['the sheet of twelve frames is made, under 3 MB', !!filmSheet && filmSheet.mb < 3, filmSheet ? `${filmSheet.pictures} frames, ${filmSheet.mb} MB` : 'not made'],
   ];
   const ok = tests.every((x) => x[1]);
@@ -1263,7 +1293,7 @@ function drawByShots(rate, words) {
   const scratch = path.join(W, 'run');
   const inScratch = (k) => path.join(scratch, `f${String(k).padStart(5, '0')}.png`);
   say(`THE DRAW BY SHOTS: ${units.length} units (${units.filter((u) => u.kind === 'even').length} even${rate === 60 ? `, ${units.filter((u) => u.kind === 'odd').length} odd, ${units.filter((u) => u.kind === 'both').length} in steps of 1` : ''}), each a fresh browser begun at its shot's first frame; a unit's frames enter ${path.join(W, 'frames')} only when it was drawn whole in one run. The scratch folder: ${scratch}`);
-  say(DRAW_BY === 'shots' && !argv.includes('--by-shots') ? 'It stands without a word (DRAW_BY in this tool).' : 'It was asked by the word --by-shots; without a word this tool draws by spans (ruled Dec 17, 2026). The draw by shots is NOT RUN with the real recorder: only on the remote team\'s word or Brandon\'s. Say in your report that the film was drawn by shots.');
+  say(DRAW_BY === 'shots' && !argv.includes('--by-shots') ? 'It stands without a word (DRAW_BY in this tool).' : 'It was asked by the word --by-shots; without a word this tool draws by spans (ruled Dec 17, 2026). The draw by shots is NOT RUN with the real recorder; it is there to take, by your own choice, where the draw by spans stands in the way. Say in your report that the film was drawn by shots.');
   const aside = [];
   let told30 = false;
   const film30 = () => {
@@ -1301,7 +1331,7 @@ function drawByShots(rate, words) {
   }
   film30();
   status();
-  if (aside.length) die(`${aside.length} UNITS WERE SET ASIDE AND ARE NOT DRAWN: ${aside.join(', ')}. No film is joined while a unit is missing. Run the same command once more: it draws only the units that do not stand whole, each from its shot's first frame. If they are set aside again, read their logs' last 40 lines: they are yours to mend.`);
+  if (aside.length) die(`${aside.length} UNITS WERE SET ASIDE AND ARE NOT DRAWN: ${aside.join(', ')}. What stands can be joined as it is, under a name that says INCOMPLETE (the step join). Run the same command once more: it draws only the units that do not stand whole, each from its shot's first frame. If they are set aside again, read their logs' last 40 lines: they are yours to mend.`);
   keep('draw', { ok: true, rate, way: 'by shots', units: units.length });
 }
 
@@ -1323,7 +1353,7 @@ function draw() {
   say(focusLine());
   if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
   say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
-  say(DRAW_BY === 'spans' && !argv.includes('--by-spans') ? 'It stands without a word (DRAW_BY in this tool, ruled Dec 17, 2026). The other way is the draw by shots, by the word --by-shots: NOT RUN with the real recorder; only on the remote team\'s word or Brandon\'s.' : 'It was asked by the word --by-spans.');
+  say(DRAW_BY === 'spans' && !argv.includes('--by-spans') ? 'It stands without a word (DRAW_BY in this tool, ruled Dec 17, 2026). The other way is the draw by shots, by the word --by-shots: NOT RUN with the real recorder; it is there to take, by your own choice, where the draw by spans stands in the way.' : 'It was asked by the word --by-spans.');
   // A shot named in SHOTS_IN_STEPS_OF_1, at 60 a second: ONE pass from its first frame to its end in steps of 1, before
   // any span. A shot whose frames all stand is passed by; one that stands in part is cleared and drawn again whole.
   // The spans' loop below is as it was: it counts only frames not saved, and the recorder passes by a saved frame.
@@ -1457,7 +1487,7 @@ function writeReport() {
   fs.writeFileSync(path.join(report, 'REPORT.md'), lines.join('\n'));
 }
 
-const STEPS = { awake, preflight, build, check, detail, look, pages: pagesTrial, draw, join, proof, status, asleep, block };
+const STEPS = { clear, awake, preflight, build, check, detail, look, pages: pagesTrial, draw, join, proof, status, asleep, block };
 const FILM_ORDER = ['preflight', 'build', 'check', 'detail', 'look', 'pages', 'draw', 'join', 'proof', 'asleep'];
 const order = stepAsked === 'film' ? FILM_ORDER : stepAsked === 'ready' ? ['preflight', 'build', 'check', 'detail', 'look'] : stepAsked === 'render' ? ['draw', 'join', 'asleep'] : [stepAsked];
 if (stepAsked === 'sums') {

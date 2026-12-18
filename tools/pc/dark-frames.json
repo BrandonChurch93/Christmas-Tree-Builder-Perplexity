@@ -1,0 +1,5 @@
+{
+ "said": "The frames of the film (of 4,080, at 60 a second) that the cut itself makes black: the fade in, the lights-out beat, the cut into shot 15 and the fade out. A frame named here that is drawn black is right and is not drawn again. A frame named here that is NOT black is right too: the list judges black frames alone.",
+ "from": "MEASURED Dec 17, 2026 on a whole film of ours drawn on a card at 60 a second from an earlier build of this cut (Preview 07, 1920 by 1080): every frame scaled to 64 by 36, its mean under 4 of 255 in the frames 0 to 33, 1890 to 1919, 2880 to 2885 and 4006 to 4079, and in no other. Each run is widened here by 6 frames either way (a STATED margin of ours, for a cut that may have moved a few frames since). NOT MEASURED on the pinned commit at 3840 by 2160.",
+ "ranges": [[0, 39], [1884, 1925], [2874, 2891], [4000, 4079]]
+}

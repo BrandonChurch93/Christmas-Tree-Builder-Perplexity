@@ -51,6 +51,8 @@ const logFile = path.join(report, 'logs', 'walk.txt');
 const RENDER_BRANCH = word('render-branch', 'pc/render-dec18');
 const ANSWERS_BRANCH = word('answers-branch', 'pc/answers-dec18');
 const HOUR = Number(word('channel-every-s', '3600')) * 1000;
+const PAUSE = Number(word('pause-s', '20')); // the seconds waited before a step that stopped is tried again
+const REMOTE = word('channel-remote', 'origin'); // a rehearsal's word: another remote than origin for the two branches
 const FRAMES = 4080;
 const ONE = `node tools/pc/walk.mjs${rest.length ? ' ' + rest.join(' ') : ''}`;
 
@@ -171,13 +173,14 @@ function writeStatus() {
   const each = FRAMES / 2;
   const L = [];
   L.push('# THE FILM ON THIS PC: STATUS', '');
+  // A film with gaps: the list of gaps stands FIRST (decision (1175), 6c).
+  if (st && st.missing && (me.done.includes('draw') || me.state !== 'RUNNING')) L.push(`GAPS: ${st.missing} FRAMES ARE MISSING after every try, and the film is joined under a name that says INCOMPLETE: ${(st.gaps || []).join('; ')}. The one command below draws the gaps alone and joins under the final name.`, '');
   L.push(`Written ${local()} (${clock()}) by tools/pc/walk.mjs, process ${process.pid}. It is written anew every half minute while the run is alive.`, '');
   L.push(`STATE: ${me.state}${me.state === 'RUNNING' ? `, the step ${me.stage} since ${me.since}` : ''}`);
   if (me.hands) L.push('', `NEEDS HANDS: ${me.hands}`, '', `Mend what stands in the way (anything of tools/pc and of the recorder may be changed; write it into ${path.join(report, 'CHANGES.md')}), then THE ONE COMMAND again: ${ONE}`);
   L.push('', `EXPECTED FINISH: ${me.state.startsWith('DONE') ? `done, ${local()}` : st ? `${st.finishSaid}${st.finish ? '' : ''}` : 'NOT KNOWN YET: it is told after the first trial frames'}`);
   if (st && !me.state.startsWith('DONE')) L.push(`  from: ${st.basis} (reckoned ${st.written})`);
   L.push('', `FRAMES SAVED at ${st ? st.size : size}: even ${f.even} of ${each}, odd ${f.odd} of ${each}`);
-  if (st && me.done.includes('draw') && st.missing) L.push('', `GAPS: ${st.missing} frames are missing after every try: ${st.gaps.join('; ')}`);
   if (st) L.push(`browsers at once: ${st.browsers}; focus ${st.focus}; head ${st.head}`);
   const pg = state('pages');
   if (pg?.rows) L.push(`the browsers' trial: ${pg.rows.map((r) => `${r.n}: ${r.wall} s${r.n > 1 ? (r.fine && !r.differ && r.files === 24 ? ', the same to the bit' : ', NOT counted') : ''}`).join('; ')}; chosen ${pg.chosen}`);
@@ -245,9 +248,9 @@ function channel(why) {
   lastChannel = Date.now();
   try {
     // The answers first: fetched, never waited for.
-    const fa = git(['fetch', '-q', 'origin', `+refs/heads/${ANSWERS_BRANCH}:refs/remotes/origin/${ANSWERS_BRANCH}`], undefined, 90000);
+    const fa = git(['fetch', '-q', REMOTE, `+refs/heads/${ANSWERS_BRANCH}:refs/remotes/${REMOTE}/${ANSWERS_BRANCH}`], undefined, 90000);
     if (fa.code === 0) {
-      const a = git(['show', `refs/remotes/origin/${ANSWERS_BRANCH}:ANSWERS.md`]);
+      const a = git(['show', `refs/remotes/${REMOTE}/${ANSWERS_BRANCH}:ANSWERS.md`]);
       const file = path.join(report, 'ANSWERS.md');
       const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : null;
       if (a.code === 0 && a.out !== before) {
@@ -262,8 +265,8 @@ function channel(why) {
     } else me.answers = `NOT FETCHED at ${local()} (${(fa.err.split('\n')[0] || 'no word').slice(0, 160)})`;
     writeStatus();
     const tree = treeOf(collect());
-    git(['fetch', '-q', 'origin', `+refs/heads/${RENDER_BRANCH}:refs/remotes/origin/${RENDER_BRANCH}`], undefined, 90000);
-    const remote = git(['rev-parse', '-q', '--verify', `refs/remotes/origin/${RENDER_BRANCH}^{commit}`]);
+    git(['fetch', '-q', REMOTE, `+refs/heads/${RENDER_BRANCH}:refs/remotes/${REMOTE}/${RENDER_BRANCH}`], undefined, 90000);
+    const remote = git(['rev-parse', '-q', '--verify', `refs/remotes/${REMOTE}/${RENDER_BRANCH}^{commit}`]);
     const mine = git(['rev-parse', '-q', '--verify', 'refs/ctb/pc-render^{commit}']);
     // On top of the branch as it lies remotely; where it is not there yet, on top of this PC's own last report.
     let parent = remote.code === 0 ? remote.out : mine.code === 0 ? mine.out : null;
@@ -272,7 +275,7 @@ function channel(why) {
     const made = parent && git(['rev-parse', `${parent}^{tree}`]).out === tree ? { code: 0, out: parent } : git(['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', `the film on the PC: ${why}, ${clock()}`]);
     if (made.code !== 0) throw new Error(`git commit-tree: ${made.err}`);
     git(['update-ref', 'refs/ctb/pc-render', made.out]);
-    const pushed = git(['push', '-q', 'origin', `${made.out}:refs/heads/${RENDER_BRANCH}`], undefined, 180000);
+    const pushed = git(['push', '-q', REMOTE, `${made.out}:refs/heads/${RENDER_BRANCH}`], undefined, 180000);
     me.pushed = pushed.code === 0 ? `pushed ${local()} (${why}; commit ${made.out.slice(0, 8)})` : `NOT PUSHED at ${local()} (${(pushed.err.split('\n').find((l) => l.trim()) || 'no word').slice(0, 200)}); the run goes on, and the report stays on this PC in ${report}`;
     say(`the channel: ${me.pushed}`);
   } catch (e) { me.pushed = `NOT PUSHED at ${local()} (${String(e.message || e).slice(0, 200)}); the run goes on`; say(`the channel: ${me.pushed}`); }
@@ -304,7 +307,7 @@ timer.unref?.();
 async function must(name, tries, extra = []) {
   for (let n = 1; n <= tries; n += 1) {
     if ((await step(name, extra)) === 0) { me.done.push(name); return; }
-    if (n < tries) { note(`the step ${name} stopped (${why(name).slice(0, 200)}); it is tried again (${n + 1} of ${tries})`); await pause(15); }
+    if (n < tries) { note(`the step ${name} stopped (${why(name).slice(0, 200)}); it is tried again (${n + 1} of ${tries})`); await pause(PAUSE); }
   }
   await needsHands(name);
 }
@@ -315,6 +318,7 @@ async function main() {
   me.state = 'RUNNING';
   say(`THE RUN BEGINS, ${local()}: ${ONE}; home ${home}; size ${size}, rate ${rate}, focus ${focus}; head ${head()}`);
   writeStatus();
+  await step('clear'); // no run is alive (seen above): what a killed run left behind is ended
   await step('awake');
   await must('preflight', 2);
   await must('build', 3);
@@ -348,7 +352,7 @@ async function main() {
     note(`the draw stopped (${why('draw').slice(0, 240)}); ${idle ? `no new frame since the stop before (${idle} of 3)` : 'it brought new frames'}; it is taken up again`);
     if (idle >= 3) break;
     channel('the draw stopped and is taken up');
-    await pause(20);
+    await pause(PAUSE);
   }
   channel('the draw');
   await must('join', 2);
