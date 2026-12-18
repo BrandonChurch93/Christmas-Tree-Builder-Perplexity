@@ -20,7 +20,7 @@ describe("by touch, a finger's size", () => {
     expect(from).toBeGreaterThan(0);
     expect(block).toContain('@media (pointer:coarse){');
     const rules = block.slice(block.indexOf('@media (pointer:coarse){') + '@media (pointer:coarse){'.length).split('}').map((r) => r.trim()).filter(Boolean);
-    expect(rules.length).toBe(8);
+    expect(rules.length).toBe(9);
     for (const rule of rules) for (const selector of rule.slice(0, rule.indexOf('{')).split(',')) expect(selector.trim().startsWith('#app:not(.film)')).toBe(true);
   });
 
@@ -38,8 +38,11 @@ describe("by touch, a finger's size", () => {
     expect(css).toContain('[data-layout="sheet"] .fin button{width:2.125rem;height:2.125rem}');
     expect(block).toContain('#app:not(.film)[data-layout="sheet"] .sw{gap:calc(var(--touch,2.75rem) - 1.75rem + 1px)}');
     expect(block).toContain('#app:not(.film)[data-layout="sheet"] .fin{gap:calc(var(--touch,2.75rem) - 2.125rem + 1px)}');
-    // The papers are wider than they are near: they keep their own gap.
-    expect(block).toContain('#app:not(.film)[data-layout="sheet"] .sw.paper{gap:.6rem}');
+    // The papers are 2.375rem across: their own gap, or what is left of a finger's size where the page is drawn small.
+    expect(css).toContain('.sw.paper button{width:2.375rem;height:2.375rem;');
+    expect(block).toContain('#app:not(.film)[data-layout="sheet"] .sw.paper{gap:max(.6rem,calc(var(--touch,2.75rem) - 2.375rem + 1px))}');
+    // A switch with its word is a finger's size high (MEASURED at 360 by 640: 43 before).
+    expect(block).toContain('#app:not(.film)[data-layout="sheet"] .tg{height:var(--touch,2.75rem)}');
   });
 
   it("stands the press beside a step's name and the two rows of the motions a finger from what is under them", () => {

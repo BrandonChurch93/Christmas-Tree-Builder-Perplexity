@@ -258,7 +258,8 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 @media (pointer:coarse){#app:not(.film) .pill:not(.zoom) .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
   #app:not(.film) .pill:not(.zoom):not(.review):not(.stats){height:calc(var(--touch,2.75rem) + .25rem)}
   #app:not(.film)[data-layout="sheet"] .sw{gap:calc(var(--touch,2.75rem) - 1.75rem + 1px)}
-  #app:not(.film)[data-layout="sheet"] .sw.paper{gap:.6rem}
+  #app:not(.film)[data-layout="sheet"] .sw.paper{gap:max(.6rem,calc(var(--touch,2.75rem) - 2.375rem + 1px))}
+  #app:not(.film)[data-layout="sheet"] .tg{height:var(--touch,2.75rem)}
   #app:not(.film)[data-layout="sheet"] .fin{gap:calc(var(--touch,2.75rem) - 2.125rem + 1px)}
   #app:not(.film)[data-layout="sheet"] .sec-h{margin-bottom:.5rem}
   #app:not(.film)[data-layout="sheet"] .seg.rows{row-gap:calc(var(--touch,2.75rem) - 2.125rem + 1px)}
