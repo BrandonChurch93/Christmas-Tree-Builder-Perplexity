@@ -4097,7 +4097,7 @@ async function touchWalk(page, cdp, size, half = null) {
       const g = document.getElementById('grab');
       const at = { x: innerWidth / 2, y: r.top + 12 };
       const tiles = document.querySelector('#content .tiles');
-      return { top: r.top, height: r.height, state: document.getElementById('app').dataset.sheet, at, hit: document.elementFromPoint(at.x, at.y)?.id === 'grab', label: g?.getAttribute('aria-label'), open: g?.getAttribute('aria-expanded'), tilesSeen: !!tiles && getComputedStyle(tiles).visibility === 'visible' };
+      return { top: r.top, height: r.height, state: document.getElementById('app').dataset.sheet, at, hit: document.elementFromPoint(at.x, at.y)?.id === 'grab', label: g?.getAttribute('aria-label'), open: g?.getAttribute('aria-expanded'), rail: document.getElementById('rail')?.getBoundingClientRect().height ?? 0, tilesSeen: !!tiles && getComputedStyle(tiles).visibility === 'visible' };
     });
   const s0 = await sheet();
   const tree0 = await page.evaluate(() => window.__CTB.place(0) ?? null);
@@ -4111,10 +4111,16 @@ async function touchWalk(page, cdp, size, half = null) {
   await tap(s3.at);
   const s4 = await sheet();
   const h = await page.evaluate(() => innerHeight);
+  // Lowered, the sheet is the low bar and no more (decisions (1185), A.4 and (1186), R2; this clause by (1256), 2):
+  // a grip of 44 px over the row of steps, which stays. The row is measured where it stands (3.9 rem: 62.4 px at
+  // 390 by 844, with the sheet's own line of 1 px: 107 px in all, where the old sheet's handle alone had 60); 5 px
+  // to spare. And what the bar is for: at the phone's size the picture has at least 85 % of the window's height.
+  const lowBar = 44 + s1.rail + 5;
+  const pictureShare = s1.top / h;
   line(
     'the sheet goes down by a drag of its handle and comes up again, and a tap on the handle does the same',
-    s0.hit && s0.state === 'up' && s1.state === 'down' && s1.top > s0.top + 100 && h - s1.top <= 60 && !s1.tilesSeen && s2.state === 'up' && Math.abs(s2.top - s0.top) < 1 && s2.tilesSeen && s3.state === 'down' && s4.state === 'up' && turned(afterPinch.view.turn, turnDown) <= SWAY,
-    `the handle at ${s0.at.x.toFixed(0)}, ${s0.at.y.toFixed(0)} ${s0.hit ? 'takes the touch' : 'is covered'}; sheet top ${s0.top.toFixed(0)} of ${h} px, dragged down 220 px: ${s1.top.toFixed(0)} (${s1.state}, the picture has ${((s1.top / h) * 100).toFixed(0)}% of the window where it had ${((s0.top / h) * 100).toFixed(0)}%, handle says "${s1.label}"); dragged up: ${s2.top.toFixed(0)} (${s2.state}); a tap: ${s3.state}; a tap: ${s4.state}; turn ${afterPinch.view.turn.toFixed(1)} before and ${turnDown.toFixed(1)} with the sheet down (the tree's own sway is 2 degrees to each side)`,
+    s0.hit && s0.state === 'up' && s1.state === 'down' && s1.top > s0.top + 100 && h - s1.top <= lowBar && (size !== 'phone' || pictureShare >= 0.85) && !s1.tilesSeen && s2.state === 'up' && Math.abs(s2.top - s0.top) < 1 && s2.tilesSeen && s3.state === 'down' && s4.state === 'up' && turned(afterPinch.view.turn, turnDown) <= SWAY,
+    `the handle at ${s0.at.x.toFixed(0)}, ${s0.at.y.toFixed(0)} ${s0.hit ? 'takes the touch' : 'is covered'}; sheet top ${s0.top.toFixed(0)} of ${h} px, dragged down 220 px: ${s1.top.toFixed(0)} (${s1.state}, the sheet ${(h - s1.top).toFixed(1)} px tall where a grip of 44 px and the row of steps of ${s1.rail.toFixed(1)} px may have ${lowBar.toFixed(1)}; the picture has ${(pictureShare * 100).toFixed(0)}% of the window where it had ${((s0.top / h) * 100).toFixed(0)}%${size === 'phone' ? ', at least 85% asked' : ''}, handle says "${s1.label}"); dragged up: ${s2.top.toFixed(0)} (${s2.state}); a tap: ${s3.state}; a tap: ${s4.state}; turn ${afterPinch.view.turn.toFixed(1)} before and ${turnDown.toFixed(1)} with the sheet down (the tree's own sway is 2 degrees to each side)`,
   );
   await note('the drags of the handle');
 
