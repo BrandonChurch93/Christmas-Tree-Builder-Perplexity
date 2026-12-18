@@ -27,6 +27,7 @@ fs.writeFileSync(planFile, JSON.stringify(plan));
 fs.mkdirSync(path.join(W, 'frames'), { recursive: true }); fs.mkdirSync(path.join(home, 'report'), { recursive: true });
 if (now.frames) for (let n = now.frames[0]; n < now.frames[1]; n += 1) fs.writeFileSync(path.join(W, 'frames', 'f' + String(n).padStart(5, '0') + '.png'), 'x');
 if (now.ms) spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, ' + now.ms + ')']);
+if (now.deaf) { process.on('SIGTERM', () => {}); fs.writeFileSync(path.join(ctl, 'deaf-pid.txt'), String(process.pid)); for (let i = 0; i < 60; i += 1) spawnSync(process.execPath, ['-e', 'process.on("SIGTERM", () => {}); setTimeout(() => {}, 500)']); }
 const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const stFile = path.join(home, 'report', 'state.json'); let st = {}; try { st = JSON.parse(fs.readFileSync(stFile, 'utf8')); } catch { /* the first */ }
 st[step + '-' + size] = { ok: !now.code, head, ...(Number(word('focus', '1')) !== 1 ? { focus: Number(word('focus', '1')) } : {}), why: now.why || null, ...(now.state || {}) };
@@ -184,6 +185,23 @@ test('the start apart from the window: the command comes back at once, a second 
     assert.equal(third.code, 0, third.out);
     assert.match(s.status(), /^STATE: DONE: A TRIAL IS WHOLE AND PROVEN AT ITS OWN SIZE: 960 by 540, 60 a second, 4,080 frames\. NOT THE DELIVERY, /m /* restated Dec 18 (decision (1253)): this stand-in runs at the rehearsal's size, which is no delivery */);
   } finally { s.end(); }
+});
+
+test('--stop ends the WHOLE run and not its first process alone: a step that does not hear the signal is ended with it (the rehearsal at 5d1025eb, Dec 18: the draw went on after the stop)', { skip }, () => {
+  const s = standIn({ draw: [{ deaf: true }] });
+  let deaf = 0;
+  try {
+    const first = s.walk();
+    assert.equal(first.code, 0, first.out);
+    const pidFile = path.join(s.ctl, 'deaf-pid.txt');
+    for (let i = 0; i < 300 && !fs.existsSync(pidFile); i += 1) spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 100)']);
+    deaf = Number(fs.readFileSync(pidFile, 'utf8'));
+    assert.doesNotThrow(() => process.kill(deaf, 0), 'the step that does not hear is alive before the stop');
+    const stop = s.walk('--stop');
+    assert.match(stop.out, /the run \(process \d+\) is ended\. Nothing is lost/);
+    assert.throws(() => process.kill(deaf, 0), 'the step lives on after --stop');
+    assert.ok(!fs.existsSync(path.join(s.home, 'run.json')));
+  } finally { if (deaf) { try { process.kill(deaf, 'SIGKILL'); } catch { /* gone, as it should be */ } } s.end(); }
 });
 
 test('a remote that cannot be reached: nothing is pushed and nothing fetched, the status file says both, and the run goes on to the proven film', { skip }, () => {

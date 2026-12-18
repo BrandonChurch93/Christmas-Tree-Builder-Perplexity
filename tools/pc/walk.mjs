@@ -134,8 +134,12 @@ if (argv.includes('--stop')) {
   if (!r) { console.log(`no run is alive at ${home} (a run started with another --home is ended with that same --home)`); } else {
     if (WIN) spawnSync('taskkill', ['/PID', String(r.pid), '/T', '/F'], { windowsHide: true });
     else { try { process.kill(-r.pid, 'SIGTERM'); } catch { try { process.kill(r.pid, 'SIGTERM'); } catch { /* gone */ } } }
-    for (let i = 0; i < 20 && alive(r.pid); i += 1) spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 500)']);
-    if (!WIN && alive(r.pid)) { try { process.kill(-r.pid, 'SIGKILL'); } catch { /* gone */ } }
+    // THE WHOLE RUN, not its first process alone. Seen in the rehearsal at 5d1025eb (Dec 18): the step that was drawing
+    // does not hear the signal while it waits in its child, the first process was gone, and the draw went on after
+    // the stop. So where there are groups the GROUP is asked, and what is left of it after ten seconds is ended by force.
+    const left = () => { if (WIN) return alive(r.pid); try { process.kill(-r.pid, 0); return true; } catch (e) { return e.code === 'EPERM' || alive(r.pid); } };
+    for (let i = 0; i < 20 && left(); i += 1) spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 500)']);
+    if (!WIN && left()) { try { process.kill(-r.pid, 'SIGKILL'); } catch { /* gone */ } for (let i = 0; i < 10 && left(); i += 1) spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 200)']); }
     console.log(`the run (process ${r.pid}) is ended. Nothing is lost: the same command goes on at the first missing frame: ${ONE}`);
   }
   fs.rmSync(runFile, { force: true });
