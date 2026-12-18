@@ -259,6 +259,8 @@ export function mountUi(host: UiHost): Ui {
   let armed: { kind: 'move'; from: number } | { kind: 'copy'; like: Kind } | null = null;
   /** The sheet is lowered to its low bar (the handle and the row of steps), so the picture has the window. Only a sheet layout lowers it. */
   let sheetDown = false;
+  /** True while a lowered sheet is being raised: its content was fitted before it went down (see fitSheet). */
+  let raised = false;
   /** Where the visitor left the sheet, kept over a turn of the phone and to the next visit (src/ui/sheet.ts). Never in the film. */
   let sheetWish = !host.film && sheetKeptDown();
   /** The kind of pointer that last went down anywhere on the page: a finger carries a ball by another rule than a mouse (src/ui/first.ts). */
@@ -446,7 +448,15 @@ export function mountUi(host: UiHost): Ui {
     sheetWish = down;
     keepSheet(down);
     drawSheet();
-    if (!down) fit();
+    if (!down) {
+      // The sheet comes up with what stood in it when it went down, so the fit it had still holds (see fitSheet).
+      raised = true;
+      try {
+        fit();
+      } finally {
+        raised = false;
+      }
+    }
   }
   /** How far, in CSS pixels, the handle is dragged before the sheet goes down or comes up. */
   const SHEET_PULL = 24;
@@ -544,6 +554,12 @@ export function mountUi(host: UiHost): Ui {
   }
 
   function fitSheet(): void {
+    // A sheet that comes up with its fit still on it keeps it. The content is the one that stood there when the
+    // sheet went down (anything drawn or fitted since took the factor off: the rows of a lowered sheet have no
+    // boxes), and fitted again in that moment the boxes are still read as the old factor left them (MEASURED by
+    // touch at 390 by 844 on Ornaments: 81.81 px read with the factor off, where 92 px was then drawn), so the
+    // four tiles came up 92 px wide and the fourth was cut at the edge until the next press.
+    if (raised && content.style.getPropertyValue('--k')) return;
     content.style.removeProperty('--k');
     if (layout.layout !== 'sheet') return;
     const flat = (el: Element): Element[] => [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? flat(c) : [c])).filter((c) => c.getClientRects().length);
