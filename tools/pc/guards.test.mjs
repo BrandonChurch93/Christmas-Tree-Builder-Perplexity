@@ -52,7 +52,7 @@ exit 0
   // withSite: the stand-in can build. Its fonts and type check do nothing; its vite writes a site of three files
   // that carries the commit's short hash and a script with a hashed name, as the true build does, and one file of
   // bytes that no text would keep (a CR, a LF, a 255). With the file site-spoiled beside it, one byte more is built.
-  const fakes = path.join(root, 'fakes'); const spoiled = path.join(root, 'site-spoiled');
+  const fakes = path.join(root, 'fakes'); const spoiled = path.join(root, 'site-spoiled'); const counters = path.join(root, 'site-counters');
   if (withSite) {
     fs.mkdirSync(path.join(fakes, 'typescript', 'bin'), { recursive: true }); fs.mkdirSync(path.join(fakes, 'vite', 'bin'), { recursive: true });
     fs.writeFileSync(path.join(repo, 'tools', 'fonts.mjs'), '// the stand-in fonts: nothing to fetch\n');
@@ -62,7 +62,10 @@ exit 0
 const c = process.env.VITE_CTB_COMMIT;
 fs.rmSync('dist', { recursive: true, force: true }); fs.mkdirSync('dist/assets', { recursive: true });
 fs.writeFileSync('dist/index.html', '<script src="assets/app-AbCd1234.js"></script><!-- ' + c + ' -->\\n');
-fs.writeFileSync('dist/assets/app-AbCd1234.js', 'console.log("built at ' + c + '")\\n');
+// The script carries the two counters of config/showcase.json and one other number, as the true script does. With
+// the file site-counters beside it, its three numbers are built in their place.
+const k = fs.existsSync(${JSON.stringify(counters)}) ? JSON.parse(fs.readFileSync(${JSON.stringify(counters)}, 'utf8')) : { preview: 4, shot: 641, size: 3 };
+fs.writeFileSync('dist/assets/app-AbCd1234.js', 'console.log("built at ' + c + '");const raw={export:{nextPreview:' + k.preview + ',nextScreenshot:' + k.shot + '},defaults:{size:' + k.size + '}}\\n');
 fs.writeFileSync('dist/picture.bin', Buffer.from([0, 1, 2, 255, 13, 10]));
 if (fs.existsSync(${JSON.stringify(spoiled)})) fs.appendFileSync('dist/picture.bin', 'x');
 `);
@@ -88,7 +91,7 @@ if (fs.existsSync(${JSON.stringify(spoiled)})) fs.appendFileSync('dist/picture.b
     fs.writeFileSync(path.join(W, 'args.txt'), 'none\n');
   };
   const asks = () => (fs.existsSync(asked) ? fs.readFileSync(asked, 'utf8').split('\n').filter(Boolean) : []);
-  return { bin, spoiled, sleep, refuse, key, root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
+  return { bin, spoiled, counters, sleep, refuse, key, root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
 test('guard a: the long draw records its head beside the frames, and stops at frames of another head or of none', { skip }, () => {
@@ -393,6 +396,29 @@ test('the site by the second way (decision (1052), B): a built site that differs
     assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY/); assert.doesNotMatch(r.out, /THE SECOND WAY/);
     r = s.film('build', '--site', 'remote');
     assert.match(r.out, /the second way is not open/);
+  } finally { s.end(); }
+});
+
+test('the built site\'s sums are blind to the two counters (decision (1147), 6): a build that differs only in nextScreenshot and nextPreview is the list\'s; another number of the same script is not', { skip }, () => {
+  const s = standIn(false, true);
+  try {
+    const app = path.join(s.repo, 'dist', 'assets', 'app-AbCd1234.js');
+    let r = s.film('build');
+    assert.match(r.out, /not compared/);
+    assert.match(fs.readFileSync(app, 'utf8'), /nextPreview:4,nextScreenshot:641\},defaults:\{size:3\}/);
+    r = s.film('sums', '--write', path.join(s.repo, 'tools', 'pc', 'dist-sums.json'));
+    assert.match(r.out, /3 files' sums written/);
+    s.git('add', 'tools/pc/dist-sums.json'); s.git('commit', '-q', '-m', 'the list');
+    // Pictures were kept since the list was made: both counters rose, nothing else. The build is the list's.
+    fs.writeFileSync(s.counters, JSON.stringify({ preview: 5, shot: 643, size: 3 }));
+    r = s.film('build');
+    assert.equal(r.code, 0, r.out); assert.match(r.out, /3 files here, 3 there, 0 differ/);
+    assert.match(fs.readFileSync(app, 'utf8'), /nextPreview:5,nextScreenshot:643\}/); // the build did carry the new numbers
+    // Another number of the same script: the stop as before, by the script's name.
+    fs.writeFileSync(s.counters, JSON.stringify({ preview: 5, shot: 643, size: 4 }));
+    r = s.film('build');
+    assert.equal(r.code, 1); assert.match(r.out, /3 files here, 3 there, 1 differ/); assert.match(r.out, /the first that differ: assets\/app\.js/);
+    assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY\. Draw nothing with it\./);
   } finally { s.end(); }
 });
 

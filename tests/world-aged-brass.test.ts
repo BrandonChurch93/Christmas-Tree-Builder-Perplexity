@@ -12,7 +12,7 @@ import { agedBrass, agedBrassFromAddress, agedBrassOn, capCures, ornamentSetting
 
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head bed92f25, before a line of the aged brass was written: the standing cap's with the hook's glint. */
-const HEAD = ['d2e116f95e396561', 66929] as const;
+const HEAD = ['8133778f9e915ddb', 67367] as const;
 const LOOP = "if (!steel && !(abs(fract(vWhat.x + 0.5) - 0.75) < 0.125)) {";
 
 // The cap as metal is on without being named since decision (1000), point 4, of Dec 17. This file's numbers are of
