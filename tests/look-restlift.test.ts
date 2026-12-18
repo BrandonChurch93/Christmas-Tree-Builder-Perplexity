@@ -302,8 +302,10 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
       restLiftTook(L.pause + 1, 6000, 4000);
       expect(restLiftGuard.slow).toBe(1);
       // The second slow one in a row: half of the least of the ceiling, the cap that stood and the shoots drawn.
-      restLiftTook(41, 6000, 4000);
+      expect(restLiftTook(41, 6000, 4000)).toBe(true);
       expect(restLiftGuard).toEqual({ ceiling: 2000, slow: 0, halved: 1 });
+      expect(restLiftTook(41, 2000, 4000)).toBe(false);
+      expect(restLiftTook(20, 2000, 4000)).toBe(false);
       // Again and again, down to none, and it stays there.
       const seen: number[] = [];
       for (let k = 0; k < 12; k += 1) {
@@ -329,42 +331,47 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
         expect(quick.frame('rest', 554266)).toBe(whole);
       }
       expect(restLiftGuard).toEqual({ ceiling: null, slow: 0, halved: 0 });
-      // Twenty frames a second: it halves, and again, down to the fir as it rides.
-      const from = F.needlesEase.ms + 1 + 60 * 33.4;
-      const counts: number[] = [];
-      let frames = 0;
-      for (let k = 1; k <= 60 && counts[counts.length - 1] !== moving; k += 1) {
-        t.at(from + k * 50);
-        const n = quick.frame('rest', 554266);
-        if (n !== (counts[counts.length - 1] ?? whole)) counts.push(n);
-        frames = k;
-      }
-      expect(counts[counts.length - 1]).toBe(moving);
-      for (let k = 1; k < counts.length; k += 1) expect(counts[k]).toBeLessThan(counts[k - 1]!);
-      expect(counts[0]).toBeLessThan(whole);
-      // A ceiling under the level's own cap of a move (144 at Low) is the fir as it rides already; slow frames after it take the rest.
-      expect(restLiftGuard.ceiling).toBeLessThanOrEqual(144);
-      for (let k = 1; k <= 12; k += 1) {
-        t.at(from + frames * 50 + k * 50);
+      // Twenty frames a second: the guard halves the ceiling at the second slow frame, once a rest, and the fir
+      // keeps what it draws until the view moves (decision (1189), point C 3 c): no needle goes while the view stands.
+      let at = F.needlesEase.ms + 1 + 60 * 33.4;
+      const rests: number[] = [whole];
+      for (let round = 0; round < 12 && rests[rests.length - 1] !== moving; round += 1) {
+        const before = rests[rests.length - 1]!;
+        const halved = restLiftGuard.halved;
+        for (let k = 0; k < 20; k += 1) {
+          t.at((at += 50));
+          expect(quick.frame('rest', 554266), `round ${round}, frame ${k}`).toBe(before);
+        }
+        // Judged once in the rest, however long it stands.
+        expect(restLiftGuard.halved).toBe(halved + 1);
+        // The move is the fir as it rides; the rest after it is under the lower ceiling, eased in as any.
+        t.at((at += 50));
+        expect(quick.frame('move', 554266)).toBe(moving);
+        t.at((at += 50));
         expect(quick.frame('rest', 554266)).toBe(moving);
+        t.at((at += F.needlesEase.ms + 1));
+        rests.push(quick.frame('rest', 554266));
       }
-      expect(restLiftGuard.ceiling).toBe(0);
-      expect(restLiftGuard.halved).toBeLessThanOrEqual(9);
-      // Under two seconds of slow frames in all.
-      expect(frames).toBeLessThan(40);
+      expect(rests[rests.length - 1]).toBe(moving);
+      for (let k = 1; k < rests.length; k += 1) expect(rests[k]).toBeLessThan(rests[k - 1]!);
+      // A ceiling under the level's own cap of a move (144 at Low) is the fir as it rides already.
+      expect(restLiftGuard.ceiling).toBeLessThanOrEqual(144);
+      expect(rests.length).toBeLessThanOrEqual(8);
       // It stays for the visit: after a move, and for a fir made anew.
+      const ceiling = restLiftGuard.ceiling;
       quick.frame('move', 554266);
-      t.at(from + 10000);
+      t.at((at += 10000));
       quick.frame('rest', 554266);
-      t.at(from + 11000);
+      t.at((at += 1000));
       expect(quick.frame('rest', 554266)).toBe(moving);
       quick.dispose();
       const anew = harness(true, LOW);
       anew.frame('move', 554266);
-      t.at(from + 20000);
+      t.at((at += 10000));
       anew.frame('rest', 554266);
-      t.at(from + 21000);
+      t.at((at += 1000));
       expect(anew.frame('rest', 554266)).toBe(moving);
+      expect(restLiftGuard.ceiling).toBe(ceiling);
       anew.dispose();
     });
 

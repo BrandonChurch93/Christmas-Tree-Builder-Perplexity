@@ -1794,21 +1794,24 @@ export function restLiftGuarded(): boolean {
  * The guard is told a lifted resting frame whose lists stood: it took `took` milliseconds with a cap of `stood`
  * and `drawn` thin shoots. Over `pause` it is a page set aside and says nothing. Not over `bar` it ends the row.
  * Over `bar` it is slow: the second slow one in a row halves the ceiling, from what stood or was drawn, whichever
- * is less, in whole steps, down to none; the row begins anew.
+ * is less, in whole steps, down to none; the row begins anew. It says whether it halved.
+ * The fir takes the lower ceiling only at the rest after its next move, and is judged once a rest (decision
+ * (1189), point C 3 c): needles are never taken from under a visitor's eye while the view stands.
  */
-export function restLiftTook(took: number, stood: number, drawn: number): void {
+export function restLiftTook(took: number, stood: number, drawn: number): boolean {
   const L = lookSettings.fraser.restLift;
   const G = restLiftGuard;
-  if (!(took <= L.pause)) return;
+  if (!(took <= L.pause)) return false;
   if (took <= L.bar) {
     G.slow = 0;
-    return;
+    return false;
   }
   G.slow += 1;
-  if (G.slow < 2) return;
+  if (G.slow < 2) return false;
   G.slow = 0;
   G.ceiling = Math.max(0, Math.floor(Math.min(G.ceiling ?? L.most, stood, drawn) / 2 / L.step) * L.step);
   G.halved += 1;
+  return true;
 }
 /**
  * The body by the pixel of the word `needlesfar` (lookSettings.fraser.needlesFar.byDots; decision (730), point 3
@@ -2851,7 +2854,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   let liftStanding: number | null = null;
   // The guard by time: what the frame before was to it (0 none of its own, 1 lifted with its lists sorted anew,
   // 2 lifted with its lists as they stood), when that frame began, and the thin shoots it drew.
+  // A rest keeps the ceiling it began under, and is judged once: the lower one is taken at the rest after a move.
   const guards = lifts && restLiftGuarded();
+  let liftCeiling: number | null = guards ? restLiftGuard.ceiling : null;
+  let liftJudged = false;
   let liftKind: 0 | 1 | 2 = 0;
   let liftAt = 0;
   let liftThin = 0;
@@ -2944,7 +2950,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const addedDrawn = !(slim && !slimAt(ask) && !twigletAsked);
     let lift: number | null = null;
     if (lifts && farMarked && told && !study) {
-      lift = !first && liftStanding !== null ? liftStanding : restLiftMost({ page: told.page, extra: liftExtra, standing: told.page === null ? null : liftStanding }, addedDrawn && added[0] < added[1], guards ? (restLiftGuard.ceiling ?? undefined) : undefined);
+      lift = !first && liftStanding !== null ? liftStanding : restLiftMost({ page: told.page, extra: liftExtra, standing: told.page === null ? null : liftStanding }, addedDrawn && added[0] < added[1], liftCeiling ?? undefined);
       liftStanding = lift;
     }
     // The eased stop: a resting frame's share, where the needles stand in the frame's own picture.
@@ -3132,7 +3138,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         // The guard by time: the frame before, where it was a lifted one whose lists stood, took until now.
         if (guards) {
           const at = needlesEaseClock.now();
-          if (liftKind === 2 && liftStanding !== null) restLiftTook(at - liftAt, liftStanding, liftThin);
+          if (liftKind === 2 && liftStanding !== null && !liftJudged) liftJudged = restLiftTook(at - liftAt, liftStanding, liftThin);
           else if (liftKind === 0) restLiftGuard.slow = 0;
           liftKind = 0;
           liftAt = at;
@@ -3151,6 +3157,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         if (farFrame === 'move') {
           farStanding = null;
           liftStanding = null;
+          liftCeiling = guards ? restLiftGuard.ceiling : null;
+          liftJudged = false;
           easeFrom = null;
         } else if (eases && farFrame === 'rest') {
           // A marked rest is known at its first sample: the eased stop begins in the first frame after a move.

@@ -2217,6 +2217,8 @@ export const lookSettings = {
      * own. Each time two lifted resting frames in a row take over `bar` milliseconds by the page's clock, the
      * lift's ceiling falls to half of what stood, down to none, and stays there for the visit. A frame that sorted
      * its lists anew is not counted (it pays for the sort), nor one over `pause` milliseconds (a page set aside).
+     * The fir takes the lower ceiling at the rest after its next move and is judged once a rest (decision (1189),
+     * point C 3 c): no needle is taken away while the view stands, so the guard makes no pop under the eye.
      * 40 ms: on a screen of 60 a second a frame lands on 16.7, 33.3 or 50, so 30 a second passes and 20 does not.
      * The trial word `liftunguarded` holds the guard off.
      */
