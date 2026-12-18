@@ -47,6 +47,7 @@ const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguar
   const info = { autoReset: false, render: { triangles: 0 } };
   let needled = 0;
   let drawn: string[] = [];
+  let grown: number[] = [];
   const renderer = {
     info,
     getRenderTarget: () => null,
@@ -57,6 +58,8 @@ const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguar
     renderBufferDirect: (_c: unknown, _s: unknown, geometry: THREE.InstancedBufferGeometry, material: THREE.ShaderMaterial) => {
       if (geometry.instanceCount === 0) return;
       if (material.defines?.CARD === undefined) needled += geometry.instanceCount;
+      const bodyIn = material.uniforms.uBodyIn as { value: number } | undefined;
+      if (bodyIn && material.defines?.CARD === undefined) grown.push(bodyIn.value);
       drawn.push(`${geometry.instanceCount}:${geometry.drawRange.count}:${Object.keys(material.defines ?? {}).join('+')}`);
     },
   } as unknown as THREE.WebGLRenderer;
@@ -70,6 +73,7 @@ const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguar
     sampleShare.value = 0;
     needled = 0;
     drawn = [];
+    grown = [];
     if (mark === 'kept') scene.userData.frameKept = true;
     else if (mark !== null) scene.userData.frameRest = mark;
     built.mesh.onBeforeRender(renderer, scene, camera, built.mesh.geometry, built.mesh.material as THREE.Material, null as never);
@@ -79,7 +83,7 @@ const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguar
     }
     return needled;
   };
-  return { frame, drawn: (): string => drawn.join(' '), camera, scene, dispose: (): void => built.dispose() };
+  return { frame, drawn: (): string => drawn.join(' '), grown: (): number[] => [...new Set(grown)], camera, scene, dispose: (): void => built.dispose() };
 };
 /** The clock the eased stop reads, by hand. */
 const clock = (): { at: (ms: number) => void; now: () => number } => {
@@ -297,15 +301,25 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
     const ranges = (): Set<string> => new Set(h.drawn().split(' ').filter((d) => !d.includes('CARD')).map((d) => d.split(':')[1]!));
     const rode = ranges();
     expect([...rode].some((r) => r !== 'Infinity')).toBe(true);
+    // The body's growth (uBodyIn) is whole wherever no lift is coming.
+    expect(h.grown()).toEqual([1]);
     h.frame('rest', 100000);
     // The rest's first frame is the fir of the move, range for range.
     expect(ranges()).toEqual(rode);
+    expect(h.grown()).toEqual([1]);
+    // The body grows out of the needles' feet by the coming's share: no shoot that stood through the move takes
+    // its body in one frame.
+    t.at(1);
+    h.frame('rest', 100000);
+    expect(h.grown()).toEqual([1 / F.needlesEase.ms]);
     t.at(F.needlesEase.ms / 5);
     h.frame('rest', 100000);
     const coming = ranges();
+    expect(h.grown()).toEqual([0.2]);
     t.at(F.needlesEase.ms + 1);
     h.frame('rest', 100000);
     const whole = ranges();
+    expect(h.grown()).toEqual([1]);
     // From the first shoot that comes in, each make that has a body draws it whole.
     expect(coming).toEqual(whole);
     expect(whole.has('Infinity')).toBe(true);
@@ -313,7 +327,20 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
     // And the move after it is the fir as it rides again.
     h.frame('move', 100000);
     expect(ranges()).toEqual(rode);
+    expect(h.grown()).toEqual([1]);
     h.dispose();
+    // A study's body is whole in every frame of its own coming: the word moves nothing of it.
+    const high = harness(true, 1, 2160, 3840);
+    high.camera.fov = 34.508;
+    high.camera.aspect = 3840 / 2160;
+    high.camera.updateProjectionMatrix();
+    t.at(10000);
+    high.frame('move', 1000000);
+    high.frame('rest', 1000000);
+    t.at(10000 + F.needlesEase.ms / 2);
+    high.frame('rest', 1000000);
+    expect(high.grown()).toEqual([1]);
+    high.dispose();
   });
 
   it('lifts nothing with no count, nor on a page at the lift\'s bound; a page over Low\'s own count is lifted', () => {

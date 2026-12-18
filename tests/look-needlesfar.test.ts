@@ -526,7 +526,9 @@ describe('the body by the pixel of the word needlesfar (decision (730), point 3 
     expect(text).toContain('float bodyDots = uBodyDots.x / max(distance(cameraPosition, (modelMatrix * vec4(a.xyz, 1.0)).xyz), 1e-3);');
     expect(text).toContain('float bodyWiden = clamp(uBodyDots.z * uBodyDots.y / max(bodyDots, 1e-3), 1.0, uBodyDots.z);');
     expect(text).toContain('float bodyLong = mix(uBodyDots.w, 1.0, (uBodyDots.z - bodyWiden) / max(uBodyDots.z - 1.0, 1e-4)) / uBodyDots.w;');
-    expect(text).toContain('placed += aBody * (1.0 - mix(bodyWide, bodyLong, aNeedle.y));');
+    // Restated by decision (1190), point B 3: the same line times the body's growth (uBodyIn), which is 1 wherever
+    // no lift is coming in (tests/look-restlift.test.ts holds that); the rule by the dots is as it stood.
+    expect(text).toContain('placed += aBody * (1.0 - mix(bodyWide, bodyLong, aNeedle.y) * uBodyIn);');
     // Every line of the rule in the drawing stands behind its own switch.
     expect(text.match(/#ifdef BODY_BY_DOTS/g)).toHaveLength(3);
     expect(text.match(/aBody|uBodyDots|bodyWide\b|bodyLong|bodyWiden/g)!.length).toBeGreaterThan(8);
