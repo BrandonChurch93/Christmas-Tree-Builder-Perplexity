@@ -287,6 +287,17 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 
 The hours are the check's estimate; say it to Brandon before you start if it is over 12.
 
+WHY SOME SHOTS TAKE MUCH LONGER, so that a slow unit is not taken for a fault. At the final tier a frame is drawn
+from 32 samples, or from as many as its lens blur needs, at most 256 (eight times the work). REASONED by a read of
+the film's cameras remotely, not measured on a card: 256 samples a frame in S01 (frames 0 to 239), S04 (720 to
+839), S06 (960 to 1199), S15 (2880 to 2999), S16 (3000 to 3119) and S21 from frame 3886; 133 to 256 in S10 (1680
+to 1919); 32 to 140 in S19 (3360 to 3599); 32 in the other 13 shots. Over the film that is 3.2 times the work of 32
+samples on every frame. The check's estimate counts this already: it measures a pair of frames of S01, S06, S10,
+S15, S16 and S21 on THIS card and counts each of those shots at its own seconds, and the 13 plain shots at theirs.
+Two places it counts by another shot's seconds: S04 (at the mean of S15 and S16) and the first 68 frames of S19 (at
+S10's, which is too high). It does NOT count what the draw by shots adds: one frame drawn and thrown away for each
+of the 21 odd units, and 42 starts of the browser. The line the draw prints for each unit tells the true pace.
+
 ## 7. Look at what was made
 
 - The tool prints each film's frames, size, rate, colour tags and sha256. At 60: 4,080 frames, 68.0 s. At 30: 2,040.
