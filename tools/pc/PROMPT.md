@@ -120,6 +120,9 @@ browsers on one card. Expect faults there first.
   `--home <folder>` names another drive). The tool's step preflight reads all of them and says what it found.
 - After winget a terminal that was open before does not know ffmpeg yet, and yours is such a one: find where
   `ffmpeg.exe` landed and put that folder on the PATH of the very command that starts the run.
+- An install may ask for a click (Windows asking whether it may change the PC) and nobody is there to give it.
+  Do not wait at it: take a way that needs no click (an install for this user alone, a portable zip unpacked
+  into the HOME, another source).
 - `npm` may warn `EBADENGINE` about vitest and Node. It does not touch the run: change no Node for it.
 - The browser may draw by software instead of the card: the tool tries several sets of words and refuses
   software. If none draws, find the words that do on this card and give them with `--words`.
