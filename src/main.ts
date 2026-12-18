@@ -23,7 +23,7 @@ import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
-import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
+import { FILM_RELEASE, filmPanelWhole, heightFall, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
 import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, createDoor, doorFromAddress, finestFromAddress, finestOpen, pageLifted, pageMoved, pageSteady, restFloor, restFrame, restReport, stillMark, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
@@ -151,7 +151,9 @@ function start(): void {
     store = createDesignStore(firstDesign, {
       catalogue: cat,
       codes: whole,
-      before: cat === whole ? undefined : (raw) => releaseFall(raw, whole, cat),
+      // A design at a height the page no longer offers opens at the page's height, its balls fitted as a switch of
+      // the height fitted them (decision (1528), 5.c; src/app/release.ts, heightFall), before the fall of the rest.
+      before: cat === whole ? undefined : (raw) => releaseFall(heightFall(raw, whole, cat, config.defaults, config.seed, hang), whole, cat),
       defaults: config.defaults,
       hang,
       storage,
@@ -188,7 +190,8 @@ function start(): void {
     // The film's panel holds the release list always (decision (791); src/app/release.ts, filmPanelWhole): the
     // scene above keeps the whole catalogue. A step the whole catalogue has and the list has not draws no panel.
     const show = createFilmInterface({
-      config: filmPanelWhole(location.search) ? config : { ...config, catalogue: releaseCatalogue(config.catalogue, config.defaults) },
+      // By the film's own list (decision (1528), 5.e): the visitor's list has lost a height and the Tree step.
+      config: filmPanelWhole(location.search) ? config : { ...config, catalogue: releaseCatalogue(config.catalogue, config.defaults, FILM_RELEASE) },
       wholeSteps: config.catalogue.steps,
       place: (at) => scene.place?.(at) ?? null,
       selected: () => scene.view?.selected ?? null,
@@ -301,7 +304,7 @@ function start(): void {
     const e = easer;
     const s = store;
     // The scene opens its view on the first step of the whole catalogue. Where that step has left the row (Themes,
-    // under the release list) the page opens on the first step of the row it was handed: Tree.
+    // under the release list) the page opens on the first step of the row it was handed: Lights (Tree has left too, decision (1528), 5).
     if (!cat.steps.includes(scene.view.step)) api.setView({ ...scene.view, step: cat.steps[0]! });
     const start = scene.view;
     ui = mountUi({

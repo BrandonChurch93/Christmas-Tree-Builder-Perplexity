@@ -53,6 +53,8 @@ export const STEP_ICONS: readonly IconName[] = Object.values(STEP_ICON);
  * compact and the sheet layouts have it nowhere else. Shown on those layouts alone, as the row of Themes is.
  */
 const START_OVER_FIRST = START_OVER_ROW.replace('class="over-row"', 'class="over-row first"');
+/** That row for step `step`: drawn in the first step of a row that Themes has left, whichever step that is (Tree; Lights where Tree has left too, decision (1528), 5.b). */
+const overFirst = (step: string, cat: Catalogue): string => (cat.steps.includes(THEMES_STEP) || step !== cat.steps[0] ? '' : START_OVER_FIRST);
 
 /**
  * A chooser is drawn where there is something to choose: a row of one entry is not drawn (decision (273), B.3). The
@@ -274,7 +276,7 @@ export function stepHtml(
             (several(cat.heightsFt) ? `<div class="grp">${sub(copy.tree.height)}${seg('heightFt', copy.tree.height, cat.heightsFt.map((h) => ({ v: h, name: copy.panel.height(h) })), d.heightFt)}</div>` : '') +
             (several(cat.snow) ? `<div class="grp">${sub(copy.tree.snow, cat.snow.find((x) => x.id === d.snow)?.name ?? '')}${tiles(cat.snow.map((x) => tile(x.name, x.id === d.snow, { a: 'snow', v: x.id, cap: true, pic: snowArt(x.id) })).join(''), 'mini', 3)}</div>` : '') +
             (several(cat.heightsFt) && several(cat.snow) ? '</div>' : '') +
-            (cat.steps.includes(THEMES_STEP) || s.step !== cat.steps[0] ? '' : START_OVER_FIRST),
+            overFirst(s.step, cat),
           '',
           acts(SURPRISE.label, SURPRISE.a, next),
         )
@@ -298,7 +300,9 @@ export function stepHtml(
                   : ''),
               'strip',
               2,
-            )}</div>`,
+            )}</div>` +
+            // Start over, where Lights is the first step of the row: the last row of the list, reached by scrolling it.
+            overFirst(s.step, cat),
           `<div class="grp">${sub(copy.lights.amount, amountText(d), '', 'lights')}${slider('lights', copy.lights.amount, stopOf(lightStops(cat, d.bulb), d.lights), 0, lightStops(cat, d.bulb).length - 1, 1, copy.lights.amountLow, copy.lights.amountHigh, amountText(d))}</div>` +
             `<div class="grp">${sub(copy.lights.motion)}${seg('motion', copy.lights.motion, cat.lightMotions.map((m) => ({ v: m.id, name: m.name })), d.motion, motionSeats(cat.lightMotions.length))}</div>`,
           acts(SURPRISE.label, SURPRISE.a, next),
