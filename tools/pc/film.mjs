@@ -71,6 +71,18 @@ const DRAW_BY = 'spans';
 if (DRAW_BY !== 'shots' && DRAW_BY !== 'spans') throw new Error(`DRAW_BY is ${DRAW_BY}: it is shots or spans`);
 if (argv.includes('--by-spans') && argv.includes('--by-shots')) { console.error('STOPPED: --by-spans and --by-shots are both given: give one'); process.exit(1); }
 const BY_SPANS = argv.includes('--by-spans') || (DRAW_BY === 'spans' && !argv.includes('--by-shots'));
+// THE FOCUS (decision (1158), Dec 17, 2026): ONE number from 0 to 1 by the word --focus, for the shots whose focus blur
+// the cut bounds (cut/shots.json, lens.blur: S01 and S06 at 0.0167; S04, S10, S15 and S16 at 0.03). 1, or no word:
+// NOTHING is added, and every address is the one of the commit b6bc1780, character for character. Any other number:
+// each pass of the final tier that lies in those shots gets the address's word blur= the shot's own bound times the
+// number (0: no focus blur at all), which the page reads in place of the cut's (src/film/lens.ts,
+// filmLensFromAddress). The app, its build, the list of sums and the pins are untouched; a shot with no bound in the
+// cut (S19 and S21 blur by their own lens) gets no word. The check, the close frames and the frames of the long draw
+// each keep the number they were drawn with, and the draw stops at another. Its test, without a card:
+// node --test tools/pc/guards.test.mjs. NOT RUN with the real recorder on a card, on Windows or at 3840x2160.
+const focusSaid = argv.includes('--focus') ? String(word('focus', '')) : null;
+const FOCUS = focusSaid === null ? 1 : /^(?:1(?:\.0{1,3})?|0(?:\.\d{1,3})?)$/.test(focusSaid) ? Number(focusSaid) : NaN;
+const focusFault = () => (Number.isNaN(FOCUS) ? `--focus takes ONE number from 0 to 1, with at most three places after the point: 1 (the focus blur of the close shots as it stands, the same as no word), 0.5 (half of it), 0 (none). It was given "${focusSaid}". Nothing is done.` : null);
 // The trial: a name, the first frame, the first not drawn, the step, a T4 card's seconds a frame at 1920 by 1080.
 const TRIAL = 'shot1:60:121:60:13.0 S06:1050:1141:90:13.0 L3:2924:2941:16:12.3 L4twinkle:3014:3017:2:42.4 S10:1830:1833:2:7.6 S21:4000:4003:2:16.7 wide:2664:2667:2:1.19'.split(' ').map((s) => s.split(':')).map(([name, a, b, c, card]) => ({ name, a: Number(a), b: Number(b), c: Number(c), card: Number(card) }));
 const NAME = 'Christmas Tree Builder';
@@ -161,7 +173,7 @@ const keptNow = {};
 function keep(step, facts) {
   keptNow[step] = facts;
   const s = readState();
-  s[`${step}${S ? '-' + sizeAsked : ''}`] = { at: clock(), head: fullHead(), ...facts };
+  s[`${step}${S ? '-' + sizeAsked : ''}`] = { at: clock(), head: fullHead(), ...(FOCUS !== 1 ? { focus: FOCUS } : {}), ...facts };
   fs.mkdirSync(report, { recursive: true });
   fs.writeFileSync(stateFile, JSON.stringify(s, null, 1) + '\n');
 }
@@ -188,12 +200,41 @@ function endBrowser() {
   else run('pkill', ['-9', '-f', MARK]);
 }
 
+/** The shots of the cut on the film's frames, each with the bound the cut puts on its focus blur (null: none); null when the cut could not be read so. */
+function boundsOfCut() {
+  try {
+    const file = JSON.parse(fs.readFileSync(path.join(repo, 'cut', 'shots.json'), 'utf8'));
+    const by = FRAMES / Number(file.frames);
+    const shots = file.shots.map((x) => ({ code: String(x.code), a: Number(x.f0) * by, b: Number(x.f1) * by, blur: x.lens && x.lens.blur !== undefined ? Number(x.lens.blur) : null }));
+    if (!shots.length || shots.some((x) => !Number.isInteger(x.a) || !Number.isInteger(x.b) || x.b <= x.a || (x.blur !== null && !(x.blur > 0 && x.blur <= 0.25)))) return null;
+    return shots;
+  } catch { return null; }
+}
+const boundAt = (blur, f) => Number((blur * f).toFixed(6));
+/** What a pass of the film's own address gains by the FOCUS: nothing at 1 and nothing in shots with no bound; else the word blur. */
+function focusWord(from, to) {
+  if (FOCUS === 1) return '';
+  const shots = boundsOfCut();
+  if (!shots) die(`THE FOCUS ${FOCUS}: cut/shots.json could not be read with its shots and their bounds, so no pass can be given its focus. Draw nothing; report.`);
+  const inPass = shots.filter((x) => x.a < to && x.b > from);
+  const bounds = [...new Set(inPass.map((x) => x.blur))];
+  if (bounds.every((b) => b === null)) return '';
+  if (bounds.length !== 1) die(`THE FOCUS ${FOCUS}: the pass from ${from} to ${to} crosses shots whose focus blur has different bounds (${inPass.map((x) => `${x.code} ${x.blur ?? 'none'}`).join(', ')}), and a pass has one address. Draw nothing; report.`);
+  return `&blur=${boundAt(bounds[0], FOCUS)}`;
+}
+/** One line: the focus in force and the bound each bounded shot is drawn with. */
+function focusLine(f = FOCUS) {
+  const shots = boundsOfCut();
+  const each = shots ? shots.filter((x) => x.blur !== null).map((x) => `${x.code} ${boundAt(x.blur, f)}`).join(', ') : 'NOT READ (cut/shots.json could not be read)';
+  return `focus ${f}${f === 1 ? ' (as the cut has it: no word is added to any address)' : f === 0 ? ' (NO focus blur in these shots)' : ` (the cut's bound times ${f}, by the address's word blur)`}; the most focus blur each of these shots is drawn with, a share of the frame's width: ${each}; every other shot as it was`;
+}
+
 /** One pass of the recorder: what its record says. */
 function pass(label, from, to, step, outDir, words, more = {}) {
   fs.mkdirSync(path.join(W, 'rec'), { recursive: true });
   fs.mkdirSync(path.join(W, 'log'), { recursive: true });
   const rec = path.join(W, 'rec', `${label}-${Date.now()}.json`);
-  const env = { CTB_DIST: path.join(repo, 'dist'), CTB_OUT: outDir, CTB_REC: rec, CTB_TIER: more.tier || 'final', CTB_QUERY: more.query || `format=${S.format}&scene=blockout&look=${LOOK}&fps=60`, CTB_FROM: String(from), CTB_TO: String(to), CTB_STEP: String(step), CTB_PAGES: '1', CTB_BLOCK: '8', CTB_ARGS: `${words} --${MARK}`.trim(), CTB_LABEL: label, CTB_EXPECT_FRAMES: String(more.expect || FRAMES), DEBUG: 'pw:browser' };
+  const env = { CTB_DIST: path.join(repo, 'dist'), CTB_OUT: outDir, CTB_REC: rec, CTB_TIER: more.tier || 'final', CTB_QUERY: more.query || `format=${S.format}&scene=blockout&look=${LOOK}&fps=60${focusWord(from, to)}`, CTB_FROM: String(from), CTB_TO: String(to), CTB_STEP: String(step), CTB_PAGES: '1', CTB_BLOCK: '8', CTB_ARGS: `${words} --${MARK}`.trim(), CTB_LABEL: label, CTB_EXPECT_FRAMES: String(more.expect || FRAMES), DEBUG: 'pw:browser' };
   const r = run(process.execPath, [RECORDER], { env, log: path.join(W, 'log', `${label}.log`) });
   endBrowser();
   let record = null;
@@ -454,6 +495,7 @@ function check() {
   const rate = needRate();
   if (!fs.existsSync(path.join(repo, 'dist', 'index.html'))) die('no build at dist/: run the step build first');
   say(`=== THE CHECK AT ${S.res}, ${clock()}: 14 trial frames, no film ===`);
+  say(focusLine());
   const dir = path.join(W, 'check');
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   let kept = null; let firstPass = null;
@@ -509,6 +551,7 @@ function detail() {
   if (!fs.existsSync(path.join(W, 'args.txt'))) die('no check has passed at this size on this machine: run the step check first');
   const words = fs.readFileSync(path.join(W, 'args.txt'), 'utf8').trim();
   say(`=== FINE DETAIL AT ${S.res}, ${clock()}: ${DETAIL.length} close frames ===`);
+  say(focusLine());
   const dir = path.join(W, 'check');
   const shown = path.join(report, `trial-${sizeAsked}`);
   fs.mkdirSync(shown, { recursive: true });
@@ -700,7 +743,10 @@ function look() {
 function count(parity) { let n = 0; for (let k = parity; k < FRAMES; k += 2) if (fs.existsSync(frameFile(k))) n += 1; return n; }
 /** The head the frames of this size were begun at: a small file beside the frames folder (GUARD a, decision (1040)). */
 const headFile = () => path.join(W, 'frames-head.txt');
-const framesHead = () => { try { return fs.readFileSync(headFile(), 'utf8').trim() || null; } catch { return null; } };
+const framesRecord = () => { try { return fs.readFileSync(headFile(), 'utf8').trim() || null; } catch { return null; } };
+/** The head the frames were begun at, and the focus (1 when the record names none, as every record of before the focus). */
+const framesFocus = () => { const m = /\sfocus=(\S+)$/.exec(framesRecord() || ''); return m ? Number(m[1]) : 1; };
+const framesHead = () => { const r = framesRecord(); return r ? r.split(/\s+/)[0] : null; };
 const framesLying = () => { try { return fs.readdirSync(path.join(W, 'frames')).filter((f) => /^f\d{5}\.png$/.test(f)).length; } catch { return 0; } };
 
 /**
@@ -717,18 +763,23 @@ function guards() {
     if (!s?.ok) die(`${name} has not passed at this size on this machine: run ready first, with the same size`);
     if (s.head !== head) die(`${name.toUpperCase()} PASSED AT ANOTHER COMMIT, so it does not count. It passed at ${s.head || 'no recorded head'}; HEAD here is ${head}. Run ready again with the same size and rate (node tools/pc/film.mjs ready --size ${sizeAsked} --rate ${rateAsked}), give Brandon its block, and wait for his go.`);
   }
+  for (const [step, name] of [['check', 'THE 14 TRIAL FRAMES OF THE CHECK'], ['detail', 'THE 7 CLOSE FRAMES']]) {
+    const s = st[`${step}-${sizeAsked}`] ?? st[step];
+    if (s && (s.focus ?? 1) !== FOCUS) die(`${name} WERE DRAWN AT THE FOCUS ${s.focus ?? 1}, and this draw is asked at the focus ${FOCUS}. The film is drawn with the focus Brandon judged in the trial frames, and with no other. Either give the draw that number (--focus ${s.focus ?? 1}), or run ready again with the new one (node tools/pc/film.mjs ready --size ${sizeAsked} --rate ${rateAsked} --focus ${FOCUS}), give Brandon its block, and wait for his go.`);
+  }
   const lying = framesLying(); const then = framesHead();
   const where = path.join(W, 'frames');
   if (lying && !then) die(`${lying} frames lie in ${where} and no record says which commit drew them (${headFile()} is missing). HEAD here is ${head}; the frames' head is not known. Frames of two commits are never mixed, and this tool deletes nothing. Report these lines; the remote team says whether the frames are moved away.`);
   if (lying && then !== head) die(`${lying} frames lie in ${where}, begun at the commit ${then}. HEAD here is ${head}. Frames of two commits are never mixed, and this tool deletes nothing. Report these lines; the remote team says whether the frames are moved away or the old commit is checked out again.`);
-  if (!lying) fs.writeFileSync(headFile(), `${head}\n`);
+  if (lying && framesFocus() !== FOCUS) die(`${lying} frames lie in ${where}, begun at the focus ${framesFocus()}. This draw is asked at the focus ${FOCUS}. Frames of two focuses are never mixed, and this tool deletes nothing. Report these lines; the remote team says whether the frames are moved away or the draw goes on with --focus ${framesFocus()}.`);
+  if (!lying) fs.writeFileSync(headFile(), `${head}${FOCUS !== 1 ? ` focus=${FOCUS}` : ''}\n`);
   say(`the guards: the build, the check and the look gate passed at this head; the frames' head is recorded in ${headFile()}: ${head}${lying ? ` (${lying} frames lie there, begun at the same head)` : ''}`);
 }
 
 function status() {
   needSize();
   const then = framesHead(); const head = fullHead();
-  say(`the head recorded for the frames of this size: ${then || 'none (no long draw has begun here)'}; HEAD here: ${head}${then ? (then === head ? '; the same' : '; NOT THE SAME: the long draw will stop') : ''}`);
+  say(`the head recorded for the frames of this size: ${then || 'none (no long draw has begun here)'}${then && framesFocus() !== 1 ? ` (begun at the focus ${framesFocus()})` : ''}; HEAD here: ${head}${then ? (then === head ? '; the same' : '; NOT THE SAME: the long draw will stop') : ''}`);
   say(`frames saved at ${S.res}: even ${count(0)} of ${FRAMES / 2}, odd ${count(1)} of ${FRAMES / 2}, in ${path.join(W, 'frames')}; free disk ${freeGb()} GB`);
 }
 
@@ -892,6 +943,7 @@ function draw() {
   say(`the site drawn from: ${bu?.way || 'not recorded'}${bu?.site ? ` (commit ${bu.site})` : ''}`);
   status();
   awake();
+  say(focusLine());
   if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
   say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
   say(DRAW_BY === 'spans' && !argv.includes('--by-spans') ? 'It stands without a word (DRAW_BY in this tool, ruled Dec 17, 2026). The other way is the draw by shots, by the word --by-shots: NOT RUN with the real recorder; only on the remote team\'s word or Brandon\'s.' : 'It was asked by the word --by-spans.');
@@ -968,6 +1020,7 @@ function block() {
   L.push(`free disk: ${pre?.freeGb ?? '?'} GB at the start (needed ${pre?.needGb ?? '?'} GB), ${freeGb()} GB now`);
   L.push(`the site: ${bu?.way ? `${bu.way}${bu.site ? ` (commit ${bu.site})` : ''}` : 'not known'}${bu?.hereDiffer ? `. BUILT ON THIS PC IT DIFFERED, the first names: ${bu.hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   L.push(`drawn by: ${ch?.renderer || 'not known'}`);
+  L.push(`${focusLine(ch?.focus ?? 1)}${de && (de.focus ?? 1) !== (ch?.focus ?? 1) ? `. THE CLOSE FRAMES WERE DRAWN AT ANOTHER FOCUS, ${de.focus ?? 1}: run ready again` : ''}`);
   L.push(`the browser's added words that drew: ${ch?.words || 'not known'}`);
   L.push(`steps: preflight ${mark(pre)} | build ${mark(bu)}${bu?.files ? ` (${bu.files} files, ${bu.same === true ? '0 differ' : bu.same === false ? 'DIFFER' : 'not compared'})` : ''} | check ${mark(ch)} | detail ${mark(de)} | look ${mark(lo)}`);
   if (ch?.table) {
@@ -1117,10 +1170,11 @@ if (stepAsked === 'looksums') {
   process.exit(0);
 }
 if (!order.every((s) => STEPS[s])) {
-  console.log('usage: node tools/pc/film.mjs ready | render | preflight | build | check | detail | look | draw | join | status | asleep | block | send | publish, with --size 1080|2160 and --rate 60|30 (PC-RENDER.md)');
+  console.log('usage: node tools/pc/film.mjs ready | render | preflight | build | check | detail | look | draw | join | status | asleep | block | send | publish, with --size 1080|2160 and --rate 60|30 (and, only when the pasted text gives one, --focus 0 to 1) (PC-RENDER.md)');
   process.exit(1);
 }
 if (homeFault()) { console.log(`STOPPED: ${homeFault()}`); process.exit(1); }
+if (focusFault()) { console.log(`STOPPED: ${focusFault()}`); process.exit(1); }
 if (ownFault()) { console.log(`STOPPED: ${ownFault()}`); process.exit(1); }
 fs.mkdirSync(path.join(report, 'logs'), { recursive: true });
 process.on('SIGINT', stopped); process.on('SIGTERM', stopped);

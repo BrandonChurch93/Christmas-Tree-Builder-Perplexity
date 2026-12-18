@@ -10,6 +10,11 @@ choose none yourself.
 - `COMMIT`: the commit to draw (a hash of 40 letters).
 - `SIZE`: `2160` (3840 by 2160) or `1080` (1920 by 1080).
 - `RATE`: `60` or `30` frames a second.
+- `FOCUS`: ONLY when Brandon's pasted text gives one. A number from 0 to 1 for the focus blur of the six close shots
+  (shots 1, 4, 6, 10, 15 and 16): `1` as it stands, `0.5` half of it, `0` none. When the text gives none, add nothing
+  to any command and pass this by. When it gives one, add `--focus FOCUS` to EVERY command of this file that names
+  `--size` (ready, render, and any step run alone), the same number each time. NOT RUN with the real recorder, on a
+  card, on Windows or at 3840 by 2160: only with a stand-in recorder (section 10).
 
 Every line of this file that speaks of Windows is UNKNOWN: nothing here has run on Windows. What was MEASURED on Linux
 is named in section 10.
@@ -123,6 +128,11 @@ by its sum. Nothing is fetched from anywhere else. (`--look-from <folder>` names
 ```
 node tools/pc/film.mjs ready --size SIZE --rate RATE
 ```
+
+With a `FOCUS` in the pasted text: the same line with `--focus FOCUS` at its end. The check, the close frames and the
+block then each say one line that begins `focus`, with the number and the most focus blur each of the six shots is
+drawn with; that line goes to Brandon with the block. A `ready` that passed at another commit or with another number
+does not count: it runs again.
 
 If Brandon gave a With Prompt text or a music file, add `--prompt "<text>"` (or `--prompt-file <file>`) and
 `--music <file>`. They are written into the report and used by no step: the picture made here is silent.
@@ -243,6 +253,11 @@ Only when Brandon has said go, after the report of step 1 was read:
 ```
 node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 ```
+
+With a `FOCUS` in the pasted text: the same line with `--focus FOCUS` at its end, the number `ready` ran with. The
+film is drawn with the focus Brandon judged in the trial frames and with no other: at another number the tool stops
+before a frame (`WERE DRAWN AT THE FOCUS`), and frames begun at one number are never joined by frames of another
+(`Frames of two focuses are never mixed`). At either stop: change nothing, report its lines (section 9).
 
 - Without that last word the tool draws nothing.
 - The build, the check and the look gate must have passed at the very commit that is checked out: a pass at another
@@ -412,6 +427,14 @@ When none of these fits: send back to the chat with the remote team the tool's l
 `node tools/pc/film.mjs status --size SIZE` prints. Change nothing more.
 
 ## 10. What is known and not known
+
+THE FOCUS (the word `--focus`), Dec 17, 2026. NOT RUN with the real recorder, on a card, on Windows or at 3840 by
+2160. What is known of it: with a stand-in recorder (`node --test tools/pc/guards.test.mjs`, on Linux) the word reaches
+every pass of the six bounded shots as the page's address word `blur` (the shot's own bound times the number) and no
+other pass; with no word, or at 1, every address is the one of the commit b6bc1780, character for character. The page
+reads `blur` in place of the cut's bound (READ in `src/film/lens.ts`); the app, its build, the list of sums and the
+pinned pictures are those of b6bc1780, unchanged. So the trial frames of `ready` at the number asked are the first
+pictures of it by this tool: Brandon judges them before his go.
 
 MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth cut):
 

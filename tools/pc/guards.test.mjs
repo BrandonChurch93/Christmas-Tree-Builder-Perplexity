@@ -893,3 +893,127 @@ test('the list of shots in steps of 1: a shot named there is one unit, even and 
   const u = unitsStandIn(named(['S99']));
   try { const r = u.draw(60, '--by-shots'); assert.equal(r.code, 1, r.out); assert.match(r.out, /STOPPED: the list of shots in steps of 1 names S99: no shot of cut\/shots\.json\. Draw nothing; report\./); assert.equal(u.calls().length, 0); } finally { u.end(); }
 });
+
+// THE FOCUS (decision (1158)): one number, by the word --focus, for the six shots whose focus blur the cut bounds.
+// The stand-in's cut carries the film's own bounds; its recorder writes down the address of every pass.
+const BOUNDS = { S01: 0.0167, S04: 0.03, S06: 0.0167, S10: 0.03, S15: 0.03, S16: 0.03 };
+const B6 = 'b6bc17803b9d12329aae01bc29da927ecb6cba22';
+const AS_IT_WAS = 'format=hd&scene=blockout&look=all,nearneedle,quietbud,twigbrown,farfresh&fps=60';
+function focusStandIn(change) {
+  const s = unitsStandIn(change);
+  fs.writeFileSync(path.join(s.repo, 'cut', 'shots.json'), JSON.stringify({ fps: 30, frames: 2040, shots: SHOTS_30.map((x) => (BOUNDS[x.code] ? { ...x, lens: { blur: BOUNDS[x.code] } } : { ...x, lens: {} })) }));
+  fs.mkdirSync(path.join(s.repo, 'dist'), { recursive: true }); fs.writeFileSync(path.join(s.repo, 'dist', 'index.html'), 'a built site');
+  s.git('add', '-A'); s.git('commit', '-q', '-m', 'the cut with its bounds');
+  const head = s.git('rev-parse', 'HEAD');
+  s.passedAt(head);
+  const addresses = () => s.calls().map((c) => [c.label, c.from, c.to, c.step, c.query]);
+  /** The trial frames, the close frames, the block and the whole draw at 60 a second, each with the same words. */
+  const all = (...more) => {
+    const out = [];
+    for (const step of ['check', 'detail', 'block']) { const r = s.film(step, '--size', '1080', '--rate', '60', ...more); assert.equal(r.code, 0, r.out); out.push(r.out); }
+    const r = s.draw(60, ...more); assert.equal(r.code, 0, r.out); out.push(r.out);
+    return out.join('\n');
+  };
+  const state = () => JSON.parse(fs.readFileSync(path.join(s.home, 'report', 'state.json'), 'utf8'));
+  return { ...s, head, addresses, all, state };
+}
+const wordOf = (c) => { const x = shotOf60(c[1]); return BOUNDS[x.code] ? x.code : null; };
+
+test('the focus at 1, or with no word, adds NOTHING (decision (1158), 2a): every address of the trial frames, the close frames and the draw is the one the tool of b6bc1780 gives, character for character; no record names a focus', { skip }, () => {
+  const old = spawnSync('git', ['show', `${B6}:tools/pc/film.mjs`], { cwd: here, encoding: 'utf8', maxBuffer: 1 << 26 });
+  const lowered = (text) => { const o = text.replace('const LEAST_GB = 10;', 'const LEAST_GB = 0;').replace('if (gb < 10) die(', 'if (gb < 0) die('); assert.notEqual(o, text); return o; };
+  const runs = [['no word', undefined, []], ['--focus 1', undefined, ['--focus', '1']]];
+  // The tool of b6bc1780 itself, where git has that commit (a clone of this line has it: it is this line's parent).
+  if (old.status === 0 && old.stdout.length > 1000) runs.unshift(['the tool of b6bc1780', () => lowered(old.stdout), []]);
+  const seen = [];
+  for (const [name, change, more] of runs) {
+    const s = focusStandIn(change);
+    try {
+      const out = s.all(...more);
+      const a = s.addresses();
+      assert.ok(a.length >= 7 + 7 + 13, `${name}: ${a.length} passes`);
+      for (const c of a) assert.equal(c[4], AS_IT_WAS, `${name}: ${c[0]}`);
+      assert.equal(fs.readFileSync(s.headFile, 'utf8'), `${s.head}\n`, name);
+      assert.doesNotMatch(JSON.stringify(s.state()), /focus/, name);
+      assert.equal(s.saved().length, 4080, name);
+      if (name !== 'the tool of b6bc1780') assert.match(out, /focus 1 \(as the cut has it: no word is added to any address\); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 0\.0167, S04 0\.03, S06 0\.0167, S10 0\.03, S15 0\.03, S16 0\.03; every other shot as it was/);
+      seen.push(a);
+    } finally { s.end(); }
+  }
+  for (const a of seen) assert.deepEqual(a, seen[0]);
+  // The proof is by the old tool itself here: say so if git could not give it.
+  assert.equal(runs.length, 3, 'git could not show tools/pc/film.mjs of b6bc1780, so the addresses were held against the written one alone');
+});
+
+test('the focus at 0.5 and at 0: every pass in the six bounded shots carries blur= its own shot\'s bound times the number, no other pass carries a word, and the check, the block and the draw say the number and the six bounds (decision (1158), 2d)', { skip }, () => {
+  for (const [f, low, high] of [['0.5', '0.00835', '0.015'], ['0', '0', '0']]) {
+    const s = focusStandIn();
+    try {
+      const out = s.all('--focus', f);
+      const a = s.addresses();
+      for (const c of a) {
+        const code = wordOf(c);
+        assert.equal(c[4], `${AS_IT_WAS}${code ? `&blur=${BOUNDS[code] === 0.0167 ? low : high}` : ''}`, `${c[0]} from ${c[1]}`);
+        // A pass lies in shots of one bound: the word of its first frame is the word of its last.
+        assert.equal(BOUNDS[shotOf60(c[2] - 1).code] ?? null, code ? BOUNDS[code] : null, `${c[0]} to ${c[2]}`);
+      }
+      const by = Object.fromEntries(a.map((c) => [c[0], c[4]]));
+      assert.ok(by['detail-1198'].endsWith(`&blur=${low}`)); assert.ok(by['detail-780'].endsWith(`&blur=${high}`)); assert.ok(by['detail-1884'].endsWith(`&blur=${high}`));
+      for (const label of ['detail-3394', 'detail-2280', 'check-S21', 'check-wide']) assert.equal(by[label], AS_IT_WAS, label);
+      assert.equal(a.filter((c) => /blur=/.test(c[4])).length, 5 + 3 + 2 * 5, 'five kinds of the check, three close frames, five spans even and odd');
+      const line = `focus ${f} (${f === '0' ? 'NO focus blur in these shots' : "the cut's bound times 0.5, by the address's word blur"}); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 ${low}, S04 ${high}, S06 ${low}, S10 ${high}, S15 ${high}, S16 ${high}; every other shot as it was`;
+      assert.equal(out.split(line).length - 1, 4, 'said by the check, the close frames, the block and the draw');
+      const block = out.slice(out.indexOf('===== CTB PC READY REPORT: BEGIN'), out.indexOf('===== CTB PC READY REPORT: END'));
+      assert.ok(block.includes(line)); assert.ok(block.split('\n').length < 60);
+      assert.equal(fs.readFileSync(s.headFile, 'utf8'), `${s.head} focus=${Number(f)}\n`);
+      assert.equal(s.state()['check-1080'].focus, Number(f)); assert.equal(s.state()['detail-1080'].focus, Number(f));
+      assert.equal(s.saved().length, 4080);
+    } finally { s.end(); }
+  }
+});
+
+test('the focus Brandon judged in the trial frames is the focus of the draw: another number stops it before a frame; frames of two focuses are never mixed; a word that is no number from 0 to 1 stops before anything (decision (1158), 2b)', { skip }, () => {
+  const s = focusStandIn();
+  try {
+    const one = { ok: true, head: s.head };
+    const judgedAt = (focus) => fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': one, 'check-1080': focus === 1 ? one : { ...one, focus }, 'detail-1080': focus === 1 ? one : { ...one, focus }, 'look-1080': one }));
+    // The trial frames were drawn with no word (focus 1); the draw is asked at half.
+    let r = s.draw(30, '--focus', '0.5');
+    assert.notEqual(r.code, 0); assert.match(r.out, /THE 14 TRIAL FRAMES OF THE CHECK WERE DRAWN AT THE FOCUS 1, and this draw is asked at the focus 0\.5\. .*Either give the draw that number \(--focus 1\), or run ready again with the new one \(node tools\/pc\/film\.mjs ready --size 1080 --rate 30 --focus 0\.5\)/);
+    assert.equal(s.calls().length, 0); assert.ok(!fs.existsSync(s.headFile));
+    // Judged at half, and the word forgotten on the draw.
+    judgedAt(0.5);
+    r = s.draw(30);
+    assert.notEqual(r.code, 0); assert.match(r.out, /WERE DRAWN AT THE FOCUS 0\.5, and this draw is asked at the focus 1\. .*\(--focus 0\.5\)/); assert.equal(s.calls().length, 0);
+    // The close frames alone at another number.
+    fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': one, 'check-1080': { ...one, focus: 0.5 }, 'detail-1080': one, 'look-1080': one }));
+    r = s.draw(30, '--focus', '0.5');
+    assert.notEqual(r.code, 0); assert.match(r.out, /THE 7 CLOSE FRAMES WERE DRAWN AT THE FOCUS 1, and this draw is asked at the focus 0\.5/); assert.equal(s.calls().length, 0);
+    // Judged at half and drawn at half: the even frames stand, begun at the focus 0.5.
+    judgedAt(0.5);
+    r = s.draw(30, '--focus', '0.5');
+    assert.equal(r.code, 0, r.out); assert.equal(s.saved().length, 2040); assert.equal(fs.readFileSync(s.headFile, 'utf8'), `${s.head} focus=0.5\n`);
+    const passes = s.calls().length;
+    // Then ready is run again at another number: the frames lying there stop the draw, and nothing is deleted.
+    for (const [focus, more] of [[0, ['--focus', '0']], [1, []]]) {
+      judgedAt(focus);
+      r = s.draw(60, ...more);
+      assert.notEqual(r.code, 0); assert.match(r.out, new RegExp(`2040 frames lie in .*, begun at the focus 0\\.5\\. This draw is asked at the focus ${focus}\\. Frames of two focuses are never mixed, and this tool deletes nothing`));
+      assert.equal(s.calls().length, passes); assert.equal(s.saved().length, 2040);
+    }
+    const st = s.film('status', '--size', '1080');
+    assert.match(st.out, /\(begun at the focus 0\.5\)/);
+    // No number from 0 to 1: a plain sentence, and nothing is done.
+    for (const bad of [['--focus', '2'], ['--focus', '-1'], ['--focus', 'half'], ['--focus', '1.5'], ['--focus', '0.55555'], ['--focus', '50%'], ['--focus']]) {
+      for (const step of ['ready', 'render', 'draw', 'check']) {
+        const q = s.film(step, '--size', '1080', '--rate', '60', '--brandon-said', 'go', ...bad);
+        assert.notEqual(q.code, 0, bad.join(' ')); assert.match(q.out, /^STOPPED: --focus takes ONE number from 0 to 1, with at most three places after the point: 1 \(the focus blur of the close shots as it stands, the same as no word\), 0\.5 \(half of it\), 0 \(none\)\. It was given ".*"\. Nothing is done\.\n$/, bad.join(' '));
+      }
+    }
+    assert.equal(s.calls().length, passes); assert.equal(s.saved().length, 2040);
+    // Any number from 0 to 1 is taken: a quarter is stopped by the frames of half lying there, not by its form.
+    judgedAt(0.25);
+    r = s.draw(60, '--focus', '0.25');
+    assert.match(r.out, /begun at the focus 0\.5\. This draw is asked at the focus 0\.25\./);
+  } finally { s.end(); }
+});
