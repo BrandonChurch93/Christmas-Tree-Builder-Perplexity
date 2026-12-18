@@ -122,7 +122,7 @@ const report = path.join(home, 'report');
 // THE WORD --own-picture (decision (1061), 4): rows of the look gate, each by the name the gate prints for it
 // (f599-all-preview), with commas between. A row so named is set beside THIS PC'S OWN SOFTWARE PICTURE instead of
 // the picture drawn remotely, under the same floors. It is another reference, never a skipped check, and there is
-// no word for all rows. It is Brandon's alone to give. Without it nothing here acts.
+// no word for all rows. Whoever runs the tool may give it and writes down why. Without it nothing here acts.
 const ownGiven = argv.includes('--own-picture');
 const ownAsked = ownGiven ? String(word('own-picture', '')).split(',').map((t) => t.trim()).filter((t) => t && !t.startsWith('--')) : [];
 const tagOf = (p) => `f${p.frame}${p.look ? '-' + p.look.replace(/[^a-z0-9]+/gi, '-') : ''}-${p.tier}`;
@@ -1256,7 +1256,7 @@ function asleep() {
   run('powercfg', ['/setacvalueindex', 'SCHEME_CURRENT', 'SUB_SLEEP', 'STANDBYIDLE', old]);
   run('powercfg', ['/setactive', 'SCHEME_CURRENT']);
   const now = sleepRead();
-  if (String(now) !== old) { say(`THE SLEEP ON MAINS COULD NOT BE PUT BACK to ${old} s (it reads ${now === null ? 'nothing' : `${now} s`}). Its old value stays in ${sleepFile}. Tell Brandon: Settings, System, Power, the sleep when plugged in.`); return; }
+  if (String(now) !== old) { say(`THE SLEEP ON MAINS COULD NOT BE PUT BACK to ${old} s (it reads ${now === null ? 'nothing' : `${now} s`}). Its old value stays in ${sleepFile}. Nothing waits on it; it is noted for whoever comes back to the PC: Settings, System, Power, the sleep when plugged in.`); return; }
   fs.rmSync(sleepFile, { force: true });
   say(`the sleep on mains is put back to ${old} s`);
 }
