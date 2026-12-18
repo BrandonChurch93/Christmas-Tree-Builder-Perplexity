@@ -29,6 +29,11 @@ export interface PanelState {
   brush: Kind;
   /** The hang point of the selected ornament, or null. */
   selected: number | null;
+  /**
+   * True where an ornament is selected and is not the panel's (panelBall): it was just hung and the visitor has not
+   * pressed it, or it has no place in the window. The panel then marks the ornament to hang next. Never in the film.
+   */
+  apart?: boolean;
 }
 
 /**
@@ -166,12 +171,51 @@ export function liveText(s: PanelState, ctx: Ctx): Record<string, string> {
   return { head: headRight(s, ctx), lights: amountText(d), rows: copy.garland.rowsCount(d.rows), lamps: lampName(d.lamps) };
 }
 
-/** The ornament the Ornaments step shows as chosen: the selected one on the tree, or the one to hang next. */
+/**
+ * Whether the selected ornament is the panel's: the panel marks its kind and a press on a design, a finish, a colour
+ * or a size changes it (decisions (1514), 5 and (1519), 3 to 5). Three facts: an ornament is `chosen`; the visitor
+ * `pressed` it (a press of its own on the hung ball, which also brings its bar: a ball just hung, or just put down
+ * by a Move, is selected and wears its ring, but is not yet pressed); it has a place `inWindow` (it is not turned
+ * behind the tree nor out of the window, so its ring shows). Else the panel is the brush's: it marks the ornament to
+ * hang next and a press sets that.
+ *
+ * Why a ball just hung is not the panel's: three red, press Gold, three gold. Were it the panel's, the third red
+ * turned gold at the press. In the film as it always was: the selected ornament is the panel's.
+ */
+export function panelBall(chosen: boolean, pressed: boolean, inWindow: boolean, film: boolean): boolean {
+  return chosen && (film || (pressed && inWindow));
+}
+
+/**
+ * The ornament the Ornaments step shows as chosen: the selected one on the tree where it is the panel's (`apart`
+ * not set), else the one to hang next.
+ */
 export function shownKind(s: PanelState): Kind {
-  const o = s.selected === null ? undefined : s.design.ornaments.find((x) => x.at === s.selected);
+  const o = s.selected === null || s.apart ? undefined : s.design.ornaments.find((x) => x.at === s.selected);
   if (!o) return s.brush;
   const { at: _at, ...kind } = o;
   return kind;
+}
+
+/**
+ * The kind a tap hangs (decision (1514), 5.a): the size, the finish, the colour and the design the panel marks at
+ * that moment. The fault this mends ("the panel and the brush part", older than the 68th): with a ball selected
+ * the panel marked that ball's kind, a press changed that ball and left the kind to hang next as it was, and the tap
+ * hung the kind to hang next: the panel marked Large and the next tap hung Medium. Fill tree always hung what the
+ * panel marks; the tap joins it. In the film the tap hangs the kind to hang next, as it always did.
+ */
+export function hangKind(s: PanelState, film: boolean): Kind {
+  return film ? s.brush : shownKind(s);
+}
+
+/**
+ * The hang point of the ornament a press on a design, a finish, a colour or a size changes, or null where the press
+ * sets the kind to hang next (decision (1519), 4): a press changes a ball only when the visitor pressed that ball
+ * and it has a place in the window. In the film as it always was: the selected one where it hangs.
+ */
+export function restyles(s: PanelState, film: boolean): number | null {
+  if (s.selected === null || (!film && s.apart)) return null;
+  return s.design.ornaments.some((o) => o.at === s.selected) ? s.selected : null;
 }
 
 /**

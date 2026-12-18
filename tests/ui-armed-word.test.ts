@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { armedWordAt } from '../src/ui/first';
-import { markerPlace, TAG_GAP_REM, WORD_EDGE_REM, wordPlace, type Box } from '../src/ui/marker';
+import { markerPlace, TAG_GAP_REM, WORD_EDGE_REM, WORD_FOOT_REM, wordFoot, wordPlace, type Box } from '../src/ui/marker';
 
 const css = readFileSync(new URL('../src/ui/ui.css', import.meta.url), 'utf8');
 const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
@@ -136,6 +136,86 @@ describe('where the armed word stands', () => {
   });
 });
 
+describe('the armed word on a sheet (decisions (1499), 3 and (1505), 4)', () => {
+  // A phone held upright, in round numbers (not measured): 390 wide, the sheet's head at 462, the zoom pill standing
+  // on the sheet at the right, the word of an armed Move 210 by 24 px.
+  const rem = 16;
+  const word = { width: 210, height: 24 };
+  const room: Box = { left: 0, top: 0, right: 390, bottom: 462 };
+  const zoom: Box = { left: 330, top: 315, right: 376, bottom: 450 };
+  const top: Box = { left: 12, top: 12, right: 378, bottom: 56 };
+  const boxOf = (at: { x: number; top: number }): Box => ({ left: at.x - word.width / 2, top: at.top, right: at.x + word.width / 2, bottom: at.top + word.height });
+
+  it('stands at the foot of the picture, a rem over the sheet, in the middle of what the zoom pill leaves', () => {
+    const [x, y, r] = [200, 250, 9];
+    const place = markerPlace(x, y, r, rem, BAR, [top, zoom], room);
+    const at = wordFoot(x, y, r, rem, place, BAR, word, room, [top, zoom])!;
+    expect(at).not.toBeNull();
+    expect(at.top).toBe(room.bottom - WORD_FOOT_REM * rem - word.height);
+    expect(at.x).toBe((room.left + zoom.left) / 2);
+    const box = boxOf(at);
+    expect(meets(box, zoom)).toBe(false);
+    expect(box.left).toBeGreaterThanOrEqual(room.left + WORD_EDGE_REM * rem);
+    expect(box.bottom).toBeLessThanOrEqual(room.bottom);
+    // It is not where the name stands: the word under the ring lay at the ball's own height, across the boughs.
+    const under = wordPlace(x, y, r, rem, place, BAR, word, room, [top, zoom]);
+    expect(at.top - (under.top + word.height)).toBeGreaterThan(100);
+  });
+
+  it('stands there wherever on the tree the armed ball hangs, and does not follow it', () => {
+    const places = [[120, 150], [200, 250], [280, 330], [60, 380]].map(([x, y]) => wordFoot(x!, y!, 9, rem, markerPlace(x!, y!, 9, rem, BAR, [top, zoom], room), BAR, word, room, [top, zoom]));
+    for (const at of places) expect(at).toEqual(places[0]);
+    expect(places[0]).not.toBeNull();
+  });
+
+  it('with no control in its row it stands in the middle of the room', () => {
+    const at = wordFoot(200, 250, 9, rem, markerPlace(200, 250, 9, rem, BAR, [top], room), BAR, word, room, [top])!;
+    expect(at.x).toBe(195);
+  });
+
+  it('gives way where the armed ball\'s ring comes nearer than the name\'s gap: the ring is not covered, the word stands by it as before', () => {
+    const r = 9;
+    const footTop = room.bottom - WORD_FOOT_REM * rem - word.height;
+    const gap = TAG_GAP_REM * rem;
+    // The ring's foot one pixel nearer than the gap: no place at the foot.
+    const yNear = footTop - gap - r + 1;
+    expect(wordFoot(165, yNear, r, rem, markerPlace(165, yNear, r, rem, BAR, [top, zoom], room), BAR, word, room, [top, zoom])).toBeNull();
+    // And one pixel farther: the foot holds it.
+    const yFar = footTop - gap - r - 1;
+    expect(wordFoot(165, yFar, r, rem, markerPlace(165, yFar, r, rem, BAR, [top, zoom], room), BAR, word, room, [top, zoom])).not.toBeNull();
+    // A ring on the word itself.
+    expect(wordFoot(165, footTop + 12, r, rem, markerPlace(165, footTop + 12, r, rem, BAR, [top, zoom], room), BAR, word, room, [top, zoom])).toBeNull();
+    // A ball as low, but beside the word (under the zoom pill's column): the foot holds it.
+    expect(wordFoot(350, footTop + 12, r, rem, { under: false, barY: 300, tagY: footTop + 30, barX: 250 }, BAR, word, room, [top, zoom])).not.toBeNull();
+  });
+
+  it('gives way to the bar of the armed ball where that is turned under it and reaches the foot', () => {
+    const footTop = room.bottom - WORD_FOOT_REM * rem - word.height;
+    const turned = { under: true, barY: footTop - BAR.height + 2, tagY: footTop + 40, barX: 165 };
+    expect(wordFoot(165, footTop - 80, 9, rem, turned, BAR, word, room, [top, zoom])).toBeNull();
+    const clear = { under: true, barY: footTop - BAR.height - TAG_GAP_REM * rem - 1, tagY: footTop + 40, barX: 165 };
+    expect(wordFoot(165, footTop - 80, 9, rem, clear, BAR, word, room, [top, zoom])).not.toBeNull();
+  });
+
+  it('gives way where the foot does not hold it whole', () => {
+    const place = markerPlace(100, 100, 9, rem, BAR, [], room);
+    // Too little between the room's left and the zoom pill.
+    const narrow: Box = { left: 0, top: 0, right: 250, bottom: 462 };
+    const pill: Box = { left: 200, top: 315, right: 246, bottom: 450 };
+    expect(wordFoot(100, 100, 9, rem, place, BAR, word, narrow, [pill])).toBeNull();
+    // A room lower than the word and its rem.
+    const low: Box = { left: 0, top: 0, right: 390, bottom: 40 };
+    expect(wordFoot(100, 10, 9, rem, place, BAR, word, low, [])).toBeNull();
+  });
+
+  it('is asked on a sheet only: beside a panel and in a low window the word stands by the ring as it did', () => {
+    expect(mount).toContain("const foot = layout.layout === 'sheet' ? wordFoot(p.x, p.y, r, rem, where, barSize, wordSize, room, controlBoxes()) : null;");
+    expect(mount).toContain('word.style.left = `${(foot ?? at).x}px`;');
+    expect(mount).toContain('word.style.top = `${(foot ?? at).top}px`;');
+    expect(mount.split('wordFoot(').length).toBe(2);
+  });
+});
+
 describe('the armed word on the page', () => {
   it('has an element of its own in the marker, not shown until it is called: the name\'s tag holds the name and nothing else', () => {
     expect(mount).toContain('<div class="mk-tag"></div><div class="mk-word" hidden></div></div>');
@@ -155,7 +235,9 @@ describe('the armed word on the page', () => {
     expect(away).toContain("$('.mk-word').hidden = true;");
     expect(away).toContain("$('#hint').removeAttribute('data-ring');");
     expect(mount).toMatch(/marker\.hidden = true;\n\s+\/\/ No ring is drawn: an armed word goes back to the hint\.\n\s+wordAway\(\);/);
-    expect(mount).toContain("if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring') wordAway();");
+    // Decision (1466), 4: the line that teaches the press stands in the same element under the first ball hung;
+    // while it stands the drawing of the bars leaves it (tests/ui-bar-away.test.ts). With none, as before.
+    expect(mount).toContain("if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring' && teachAt === null) wordAway();");
     expect(mount).toContain('if (says === null) wordAway();');
   });
 
@@ -172,6 +254,17 @@ describe('the armed word on the page', () => {
     expect(css).not.toMatch(/\[data-layout="sheet"\][^{]*\.mk-word[^{]*\{[^}]*display:none/);
   });
 
+  it('eats no tap (decision (1499), 2): the interface takes no pointer but where a row gives it back, and no such row names the word', () => {
+    // A tap or a click on the word lands on the bough under it, and the armed Move puts the ball there.
+    expect(css).toMatch(/(^|\})\s*#app\{pointer-events:none\}/m);
+    const live = [...css.matchAll(/([^{}]+)\{[^{}]*pointer-events:auto[^{}]*\}/g)].flatMap((m) => m[1]!.split(',').map((x) => x.trim()));
+    expect(live).toContain('#marker .mk-bar');
+    for (const sel of live) {
+      expect(sel).not.toMatch(/\.mk-word|\.mk-tag/);
+      expect(sel).not.toMatch(/#marker$/);
+      expect(sel).not.toMatch(/#marker\s*(>\s*)?(\*|div|span)$/);
+    }
+  });
   it('has no row of its own under the film: there it is never called', () => {
     expect(css).not.toMatch(/#app\.film[^{]*\.mk-word/);
     expect(css).not.toMatch(/#app\.film[^{]*#hint\[data-(ring|hang)\]/);

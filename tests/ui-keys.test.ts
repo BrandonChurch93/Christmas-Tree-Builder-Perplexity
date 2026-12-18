@@ -174,7 +174,7 @@ describe('the picture of the tree as one stop for the keys', () => {
     for (const before of opens.slice(0, 2)) expect(before.trimEnd().endsWith('letGo();')).toBe(true);
     // The move itself and the copy itself let go before they change the design, so neither is said to be off.
     const onPoint = body('function onPoint(at: number)');
-    for (const made of ['applyMove(d, armed.from, at, ctx);', 'applyHang(d, at, armed ? armed.like : brush, ctx);']) {
+    for (const made of ['applyMove(d, armed.from, at, ctx);', 'applyHang(d, at, kind, ctx);']) {
       const at = onPoint.indexOf(made);
       expect(at).toBeGreaterThan(0);
       expect(onPoint.slice(at, onPoint.indexOf('commit(o)', at))).toContain('armed = null;');
