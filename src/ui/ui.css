@@ -495,7 +495,7 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"] .pill.zoom{flex-direction:column-reverse;height:auto;padding:.125rem;border-radius:calc(var(--touch,2.75rem) / 2 + .125rem)}
 [data-layout="sheet"] .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
 [data-layout="sheet"] .pill.zoom .zv{display:none}
-[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,var(--sheet-h)) + 1rem);left:calc((100% - var(--touch,2.75rem) - var(--inset)) / 2);max-width:calc(100% - var(--touch,2.75rem) - var(--inset) * 4);
+[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,var(--sheet-h)) + 1rem);left:var(--inset);right:calc(var(--touch,2.75rem) + var(--inset) * 2);transform:none;justify-content:center;
   white-space:normal;text-align:center;font-size:.75rem;letter-spacing:.08em;line-height:1.35;transition:bottom .22s ease}
 [data-layout="sheet"] #hint[data-first] .c{display:none}
 [data-layout="sheet"] #hint[data-first] .t{padding:.5rem .9rem;border-radius:1.25rem;background:rgba(18,15,12,.6);border:1px solid var(--line);text-shadow:none}
