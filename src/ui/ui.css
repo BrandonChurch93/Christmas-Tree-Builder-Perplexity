@@ -249,6 +249,20 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
   #app:not(.film) .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
   /* The wider pill reached the hint's last word on the desk's layout at 1194 by 834 (a walk): by touch the hint stands over the pill's row. */
   #app:not(.film)[data-layout="compact"] #hint{bottom:calc(var(--touch,2.75rem) + 2rem)}}
+/* By touch what a visitor presses is a finger's size (decisions (1186), R5 and (1191), B.6). A control drawn smaller
+   already takes touches over that size round its middle (controlAt in mount.ts), but neighbours share what lies
+   between them, so two that stood nearer than a finger's size each had less. By touch they stand a finger apart:
+   the marks in the pills on every layout; the colours, the finishes, the press beside a step's name, the two
+   rows of the motions and the photo's frames in a sheet. The rows of
+   the desk's layout by touch (a tablet on its side) wait for its list to scroll as one (R10). Never in the film. */
+@media (pointer:coarse){#app:not(.film) .pill:not(.zoom) .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
+  #app:not(.film) .pill:not(.zoom):not(.review):not(.stats){height:calc(var(--touch,2.75rem) + .25rem)}
+  #app:not(.film)[data-layout="sheet"] .sw{gap:calc(var(--touch,2.75rem) - 1.75rem + 1px)}
+  #app:not(.film)[data-layout="sheet"] .sw.paper{gap:.6rem}
+  #app:not(.film)[data-layout="sheet"] .fin{gap:calc(var(--touch,2.75rem) - 2.125rem + 1px)}
+  #app:not(.film)[data-layout="sheet"] .sec-h{margin-bottom:.5rem}
+  #app:not(.film)[data-layout="sheet"] .seg.rows{row-gap:calc(var(--touch,2.75rem) - 2.125rem + 1px)}
+  #app:not(.film)[data-layout="sheet"][data-size="phone"] #photo .seg.frame button{width:var(--touch,2.75rem)}}
 
 #hint{position:absolute;z-index:12;bottom:2.1rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;white-space:nowrap;
   font-size:.9375rem;font-weight:400;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);text-shadow:0 1px .6rem rgba(0,0,0,.75)}
