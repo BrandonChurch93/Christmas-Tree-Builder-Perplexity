@@ -88,6 +88,11 @@ export interface AppScene extends FrameSource {
   setFree?(free: { left: number; top: number; right: number; bottom: number; between?: readonly [number, number] } | null, at?: number): void;
   /** The box of the whole tree in the window as the camera sees it now, in CSS pixels of the window; null without a window. */
   treeBox?(): { left: number; top: number; right: number; bottom: number } | null;
+  /**
+   * Where a height on the trunk line (metres above the floor) is drawn for a stance that need not be the one shown:
+   * the y in the window, in CSS pixels from its top. Sums only; it draws and changes nothing. Null without a frame.
+   */
+  lineAt?(stance: Pick<View, 'tilt' | 'closer'>, height: number): number | null;
   /** The rectangle of photo mode's guide the tree is framed for, in CSS pixels of the window; null outside photo mode. */
   readonly photoFrame?: { x: number; y: number; width: number; height: number; standing?: { width: number; height: number } } | null;
   /**
