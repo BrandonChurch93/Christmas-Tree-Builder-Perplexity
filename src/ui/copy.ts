@@ -167,6 +167,11 @@ export const copy = {
   added: {
     hangTouch: 'Tap a branch to hang',
     zoomTouch: 'Pinch to zoom',
+    /** The hint until the visitor's first gesture on the tree (decision (1171), C.2): what a drag and two fingers, or the wheel, do. */
+    firstTouch: 'Drag to rotate, pinch to zoom',
+    firstMouse: 'Drag to rotate, scroll to zoom',
+    /** The press that brings the first view back: turn, tilt and closeness together. */
+    firstView: 'Back to the first view',
     /** The accessible name of the picture of the tree, which takes the drag, the wheel and the keys. */
     treeLabel: 'Your tree',
     /** What the picture of the tree says once when it takes the focus: its keys. */
@@ -235,6 +240,7 @@ export const copy = {
     noStrand: 'This tree carries no strand. The color wheel lights it.',
     sheetLower: 'Lower the options',
     sheetRaise: 'Raise the options',
+    sheetWord: 'Options',
     noGarland: 'None',
     lightsOutSwitch: 'Room lights out',
     /** Said aloud when a card chosen for the first time starts to load, and when it is there: "Loading Noble Fir". */

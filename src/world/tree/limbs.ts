@@ -207,14 +207,16 @@ export interface BarkLimbs {
 export function limbBarkDefines(): Record<string, string> {
   const { TWIG_BARK: _twig, TB_TINT: _tint, TB_PX_FROM: _from, TB_PX_WHOLE: _whole, TB_ROUND: _round, ...twig } = twigBarkDefines();
   const B = lookSettings.fraser.limbBark;
+  // The look word limbout: the round set again for the wall that faces out (lookSettings.fraser.limbOut).
+  const round = lookOn('limbout') ? lookSettings.fraser.limbOut.round : B.round;
   return {
     ...twig,
     LIMB_BARK: '',
     LB_ALONG: B.cells[0].toFixed(1),
     LB_ROUND: B.cells[1].toFixed(1),
     LB_TINT: `vec3(${B.tint.map((v) => v.toFixed(3)).join(', ')})`,
-    LB_UP: B.round[0].toFixed(3),
-    LB_UNDER: B.round[1].toFixed(3),
+    LB_UP: round[0].toFixed(3),
+    LB_UNDER: round[1].toFixed(3),
     LB_EDGE: B.edge[0].toFixed(3),
     LB_EDGE_POW: B.edge[1].toFixed(3),
   };

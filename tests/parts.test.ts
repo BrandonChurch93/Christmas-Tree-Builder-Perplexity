@@ -166,6 +166,25 @@ describe('the parts check', () => {
     fallback.parts[2]!.tried = 'The planned panel three times; plain controls in the same layout kept.';
     expect(checkRegister(fallback, io)).toMatchObject({ problems: [], counts: { fallback: 1 } });
   });
+
+  it('passes a part that was built once and is a stand-in again, with the hash of its changed files', () => {
+    // The earlier registers: the part as a stand-in, then as built, with the one hash on record in both.
+    const now = world();
+    const first = clone(now.register);
+    const once = clone(now.register);
+    once.parts[2]!.state = 'built';
+    // Today it is a stand-in again: its file flags it, the file has changed, and the record holds the file's hash.
+    now.files.set('src/panel.ts', `// the panel\n${FLAG(['panel'])}export const panel = 3;\n`);
+    const stale = clone(now.register);
+    now.register.parts[2]!.standInHash = hashFiles(['src/panel.ts'], (f) => now.files.get(f)!);
+    expect(now.register.parts[2]!.standInHash).not.toBe(once.parts[2]!.standInHash);
+    const io = ioOf(now.files, { earlier: [first, once] });
+    const told = checkRegister(now.register, io);
+    expect(told.problems.join('\n')).not.toMatch(/its stand-in hash was changed after it left the stand-in state/);
+    expect(told).toMatchObject({ problems: [], counts: { 'stand-in': 3 } });
+    // The rule above it still holds the row to its files: the old hash left on record is a problem.
+    expect(checkRegister(stale, io).problems.join('\n')).toMatch(/part panel: the hash on record is not the hash of its stand-in files/);
+  });
 });
 
 describe('the parts register', () => {

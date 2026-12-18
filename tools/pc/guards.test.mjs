@@ -15,8 +15,9 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 // What the draw says once the guards have let it begin, and what it says when frames of another commit lie there.
 // (After the guards the stand-in's draw ends on its own: too little disk here, or a recorder that draws nothing.)
-const PASSED = /the guards: the build, the check and the look gate passed at this head/;
-const MIXED = /Frames of two commits are never mixed, and this tool deletes nothing/;
+const PASSED = /the guards: the frames' record in /;
+const MIXED = /Frames of two pictures are never joined into one film\./;
+const NOBODY = /NOBODY IS ASKED AND NOTHING WAITS/;
 const skip = process.platform === 'win32' ? 'not run on Windows' : false;
 
 function standIn(asWindows = false, withSite = false) {
@@ -82,7 +83,7 @@ if (fs.existsSync(${JSON.stringify(spoiled)})) fs.appendFileSync('dist/picture.b
   if (withSite) { const origin = path.join(root, 'origin.git'); git('init', '-q', '--bare', origin); git('remote', 'add', 'origin', origin); }
   const W = path.join(home, '1080');
   const film = (...a) => { const r = spawnSync(process.execPath, [path.join(repo, 'tools', 'pc', 'film.mjs'), ...a, '--home', home], { cwd: repo, env, encoding: 'utf8' }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
-  const render = () => film('render', '--size', '1080', '--rate', '30', '--brandon-said', 'go');
+  const render = (...more) => film('draw', '--size', '1080', '--rate', '30', ...more);
   /** ready's record as it stands after a pass at the head named (null: a record of before the guards, with no head). */
   const passedAt = (head) => {
     fs.mkdirSync(path.join(home, 'report'), { recursive: true }); fs.mkdirSync(W, { recursive: true });
@@ -94,11 +95,12 @@ if (fs.existsSync(${JSON.stringify(spoiled)})) fs.appendFileSync('dist/picture.b
   return { bin, spoiled, counters, sleep, refuse, key, root, repo, home, W, git, film, render, passedAt, asks, headFile: path.join(W, 'frames-head.txt'), frame: path.join(W, 'frames', 'f00000.png'), end: () => fs.rmSync(root, { recursive: true, force: true }) };
 }
 
-test('guard a: the long draw records its head beside the frames, and stops at frames of another head or of none', { skip }, () => {
+test('guard a: the long draw records its head beside the frames; frames of another picture stop it with the word that goes round, and that word, or the walk-away run, moves them aside whole', { skip }, () => {
   const s = standIn();
   try {
     const first = s.git('rev-parse', 'HEAD');
     s.passedAt(first);
+    const asides = () => fs.readdirSync(s.W).filter((f) => f.startsWith('aside-')).sort();
     // No frame lies there: the head is written when the draw starts; the stand-in recorder then draws nothing.
     let r = s.render();
     assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), first);
@@ -107,58 +109,101 @@ test('guard a: the long draw records its head beside the frames, and stops at fr
     // Frames of the same head: the draw goes on.
     fs.writeFileSync(s.frame, 'a frame');
     r = s.render();
-    assert.match(r.out, /1 frames lie there, begun at the same head/); assert.doesNotMatch(r.out, MIXED);
+    assert.match(r.out, /1 frames lie there, of this same picture/); assert.doesNotMatch(r.out, MIXED);
     // A head record with a Windows line ending (CR LF) is the same head still.
     fs.writeFileSync(s.headFile, `${first}\r\n`);
     r = s.render();
-    assert.match(r.out, /1 frames lie there, begun at the same head/); assert.doesNotMatch(r.out, MIXED);
-    // Another commit, ready passed anew at it: frames of the old head lie there. It stops and names both heads.
+    assert.match(r.out, /1 frames lie there, of this same picture/); assert.doesNotMatch(r.out, MIXED);
+    // Another commit, ready passed anew at it, and no key of a built site in the record: frames of the old head lie
+    // there. It stops, names both heads and the word that goes round, and asks nobody.
     s.git('commit', '-q', '--allow-empty', '-m', 'another commit');
     const second = s.git('rev-parse', 'HEAD');
     assert.notEqual(second, first);
     s.passedAt(second);
     r = s.render();
     assert.equal(r.code, 1);
-    assert.match(r.out, new RegExp(`1 frames lie in .*begun at the commit ${first}\\. HEAD here is ${second}\\.`));
-    assert.match(r.out, MIXED); assert.doesNotMatch(r.out, PASSED);
+    assert.match(r.out, new RegExp(`1 frames lie in .*begun at the commit ${first}, and HEAD here is ${second}\\.`));
+    assert.match(r.out, MIXED); assert.match(r.out, /--pass old-frames MOVES THEM ASIDE WHOLE/); assert.match(r.out, NOBODY); assert.doesNotMatch(r.out, PASSED);
     assert.equal(fs.readFileSync(s.frame, 'utf8'), 'a frame'); // nothing is deleted
     assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), first); // and the record is not written over
+    assert.deepEqual(asides(), []);
     assert.match(s.film('status', '--size', '1080').out, new RegExp(`${first}; HEAD here: ${second}; NOT THE SAME`));
-    // Frames with no head record at all: it stops too.
-    fs.rmSync(s.headFile);
+    // The word: the old frames are moved aside whole, with their record, and the draw begins anew at this head.
+    r = s.render('--pass', 'old-frames');
+    assert.match(r.out, /MOVED ASIDE WHOLE/); assert.match(r.out, PASSED);
+    assert.equal(asides().length, 1); assert.match(asides()[0], new RegExp(`^aside-${first.slice(0, 8)}-\\d+$`));
+    assert.equal(fs.readFileSync(path.join(s.W, asides()[0], 'frames', 'f00000.png'), 'utf8'), 'a frame');
+    assert.equal(fs.readFileSync(path.join(s.W, asides()[0], 'frames-head.txt'), 'utf8').trim(), first);
+    assert.ok(!fs.existsSync(s.frame)); assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), second);
+    // Frames with no head record at all: it stops too; the walk-away run moves them aside by itself.
+    fs.writeFileSync(s.frame, 'a frame of no record'); fs.rmSync(s.headFile);
     r = s.render();
     assert.equal(r.code, 1);
-    assert.match(r.out, new RegExp(`1 frames lie in .*no record says which commit drew them.*HEAD here is ${second}`));
+    assert.match(r.out, /1 frames lie in .*no record says which commit drew them/);
     assert.match(r.out, MIXED); assert.doesNotMatch(r.out, PASSED);
     assert.ok(fs.existsSync(s.frame)); assert.ok(!fs.existsSync(s.headFile));
+    r = s.render('--walk');
+    assert.match(r.out, /MOVED ASIDE WHOLE/); assert.match(r.out, PASSED);
+    assert.equal(asides().length, 2); assert.ok(asides().some((a) => /^aside-unknown-\d+$/.test(a)));
+    assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), second);
+    // THE BUILT SITE'S KEY rules where it is recorded: the same site at a moved HEAD is the same picture (a mend of
+    // tools/pc on the PC must not throw hours of frames away); another site is another picture.
+    const withKey = (head, key) => fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': { ok: true, head, key }, 'check-1080': { ok: true, head }, 'look-1080': { ok: true, head } }));
+    withKey(second, 'aaaaaaaaaaaaaaaa');
+    r = s.render();
+    assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), `${second} site=aaaaaaaaaaaaaaaa`);
+    fs.writeFileSync(s.frame, 'a frame of the site a');
+    s.git('commit', '-q', '--allow-empty', '-m', 'a mend of the tool on the PC');
+    const third = s.git('rev-parse', 'HEAD');
+    withKey(third, 'aaaaaaaaaaaaaaaa');
+    r = s.render();
+    assert.match(r.out, /HEAD has moved since the frames were begun .*the built site is the same to the byte/); assert.match(r.out, PASSED); assert.doesNotMatch(r.out, MIXED);
+    assert.equal(fs.readFileSync(s.frame, 'utf8'), 'a frame of the site a'); assert.equal(asides().length, 2);
+    withKey(third, 'bbbbbbbbbbbbbbbb');
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, /drawn from another built site \(its key aaaaaaaaaaaaaaaa; the site here has bbbbbbbbbbbbbbbb\)/); assert.match(r.out, MIXED);
   } finally { s.end(); }
 });
 
-test('guard b: a pass of ready recorded at another head, or at none, does not count', { skip }, () => {
+test('guard b: a pass of ready recorded at another head, or at none, stops the draw with the word that goes round; that word and the walk-away run make it a logged warning', { skip }, () => {
   const s = standIn();
   try {
     const first = s.git('rev-parse', 'HEAD');
     s.passedAt(first);
     s.git('commit', '-q', '--allow-empty', '-m', 'another commit');
     const second = s.git('rev-parse', 'HEAD');
+    const warnings = () => (fs.existsSync(path.join(s.home, 'warnings.txt')) ? fs.readFileSync(path.join(s.home, 'warnings.txt'), 'utf8').split('\n').filter(Boolean) : []);
     let r = s.render();
     assert.equal(r.code, 1);
-    assert.match(r.out, new RegExp(`PASSED AT ANOTHER COMMIT, so it does not count\\. It passed at ${first}; HEAD here is ${second}\\. Run ready again`));
-    assert.ok(!fs.existsSync(s.headFile)); assert.doesNotMatch(r.out, PASSED);
-    // A record of before the guards (this afternoon's trial): no head in it.
+    assert.match(r.out, new RegExp(`THE BUILD PASSED AT ANOTHER COMMIT \\(${first}; HEAD here is ${second}\\)`));
+    assert.match(r.out, /the same command with --pass build-head/); assert.match(r.out, NOBODY);
+    assert.ok(!fs.existsSync(s.headFile)); assert.doesNotMatch(r.out, PASSED); assert.equal(warnings().length, 0);
+    // A record of before the guards: no head in it.
     s.passedAt(null);
     r = s.render();
     assert.equal(r.code, 1);
-    assert.match(r.out, new RegExp(`It passed at no recorded head; HEAD here is ${second}\\. Run ready again`));
+    assert.match(r.out, new RegExp(`PASSED AT ANOTHER COMMIT \\(no recorded head; HEAD here is ${second}\\)`));
     // The check at this head, the look gate still at the old one: the look gate is named.
     fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': { ok: true, head: second }, 'check-1080': { ok: true, head: second }, 'look-1080': { ok: true, head: first } }));
     r = s.render();
     assert.equal(r.code, 1);
-    assert.match(r.out, /THE LOOK GATE PASSED AT ANOTHER COMMIT/);
-    // All three at this head: the guards let the draw begin.
+    assert.match(r.out, /THE LOOK GATE PASSED AT ANOTHER COMMIT/); assert.match(r.out, /--pass look-head/);
+    // The word: a warning in the log and in warnings.txt, and the guards let the draw begin.
+    r = s.render('--pass', 'look-head');
+    assert.match(r.out, /WARNING \(look-head\): THE LOOK GATE PASSED AT ANOTHER COMMIT.*PASSED by the word --pass look-head/); assert.match(r.out, PASSED);
+    assert.equal(warnings().filter((l) => /\| look-head \|/.test(l)).length, 1);
+    // A step that has not passed at all: the same, by its own word; the walk-away run passes every such guard itself.
+    fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': { ok: true, head: second }, 'check-1080': { ok: true, head: second }, 'look-1080': { ok: false, head: second, why: 'the card\'s pictures were under a floor' } }));
+    r = s.render();
+    assert.equal(r.code, 1);
+    assert.match(r.out, /THE LOOK GATE HAS NOT PASSED at this size on this machine \(its stop: the card's pictures were under a floor\)/); assert.match(r.out, /--pass look-not-passed/);
+    r = s.render('--walk');
+    assert.match(r.out, /WARNING \(look-not-passed\).*PASSED by the walk-away run/); assert.match(r.out, PASSED);
+    // All three at this head: the guards let the draw begin with no warning.
     s.passedAt(second);
     r = s.render();
-    assert.match(r.out, PASSED);
+    assert.match(r.out, PASSED); assert.doesNotMatch(r.out, /WARNING \((build|check|look)-/);
     assert.equal(fs.readFileSync(s.headFile, 'utf8').trim(), second);
     // And every step the tool itself records carries the head it ran at.
     const kept = JSON.parse(fs.readFileSync(path.join(s.home, 'report', 'state.json'), 'utf8'));
@@ -216,34 +261,37 @@ test('preflight: tracked files that are only missing get the long-path line; an 
     fs.rmSync(path.join(s.repo, 'out', 'status', 'a status picture with a long name.jpg'));
     let r = s.film('preflight', '--size', '1080', '--rate', '30');
     assert.equal(r.code, 1);
-    assert.match(r.out, /1 tracked files are missing from the folder .*git config core\.longpaths true, then git restore out/);
+    assert.match(r.out, /1 tracked files are missing from the folder .*Discard nothing here: clone anew into a second folder/); // restated Dec 18, decision (1311) 4a: the stop names no git command that discards
     s.git('restore', 'out');
     fs.writeFileSync(path.join(s.repo, 'package-lock.json'), '{"lock": "edited"}\n');
     r = s.film('preflight', '--size', '1080', '--rate', '30');
     assert.equal(r.code, 1);
-    assert.match(r.out, /tracked files are changed \(.*package-lock\.json\): nothing of the app is edited on this PC/);
-    assert.doesNotMatch(r.out, /longpaths true, then/);
-    // A clone whose checkout failed: git knows no file in the folder. Its own line, with the reset.
+    assert.match(r.out, /TRACKED FILES ARE CHANGED ON THIS PC \(.*package-lock\.json\)/); assert.match(r.out, /--pass changed-files/); assert.match(r.out, NOBODY);
+    assert.doesNotMatch(r.out, /clone anew into a second folder/);
+    // The word, and the walk-away run: a logged warning, and the preflight goes on.
+    r = s.film('preflight', '--size', '1080', '--rate', '30', '--pass', 'changed-files');
+    assert.match(r.out, /WARNING \(changed-files\): TRACKED FILES ARE CHANGED ON THIS PC/); assert.doesNotMatch(r.out, /STOPPED: TRACKED FILES/);
+    // A clone whose checkout failed: git knows no file in the folder. Its own line, with the new clone (the reset below is the stand-in's own way back).
     s.git('restore', '.');
     s.git('rm', '-r', '-q', '--cached', '.');
     r = s.film('preflight', '--size', '1080', '--rate', '30');
     assert.equal(r.code, 1);
-    assert.match(r.out, /git knows no file in this folder .*git config core\.longpaths true, then git reset --hard HEAD/);
+    assert.match(r.out, /git knows no file in this folder .*Discard nothing here: clone anew into a second folder/); assert.doesNotMatch(r.out, /reset --hard|git restore/); // restated Dec 18, decision (1311) 4a
     s.git('reset', '-q', '--hard', 'HEAD');
     assert.equal(s.git('status', '--porcelain', '--untracked-files=no'), '');
-    // The tool itself, mended on the PC as section 2 allows: said, and no stop for it.
+    // The tool itself, mended on the PC as the prompt allows: said, and no stop for it.
     fs.appendFileSync(path.join(s.repo, 'tools', 'pc', 'film.mjs'), '\n// a mend of a Windows fault\n');
     r = s.film('preflight', '--size', '1080', '--rate', '30');
     assert.match(r.out, /tools\/pc\/film\.mjs IS CHANGED ON THIS PC/);
     assert.match(r.out, /tracked files changed: 0;/);
-    assert.doesNotMatch(r.out, /tracked files are changed/);
+    assert.doesNotMatch(r.out, /TRACKED FILES ARE CHANGED/);
   } finally { s.end(); }
 });
 
 test('preflight (decision (1052), A): a sparse checkout without out/status is said in one line and is no stop; an old git is said', { skip }, () => {
   const s = standIn();
   try {
-    // The clone whose checkout failed, then the fallback's lines as PC-RENDER.md gives them (the stand-in's folders).
+    // A sparse checkout as the fallback of PC-RENDER.md leaves it (the stand-in's folders; it gets there by a reset of its own, in one folder).
     s.git('rm', '-r', '-q', '--cached', '.');
     fs.rmSync(path.join(s.repo, 'out'), { recursive: true });
     assert.equal(s.git('ls-files'), '');
@@ -267,7 +315,7 @@ test('preflight (decision (1052), A): a sparse checkout without out/status is sa
   try {
     fs.writeFileSync(path.join(o.bin, 'git'), `#!/bin/sh\nif [ "$1" = --version ]; then echo "git version 2.34.1.windows.1"; exit 0; fi\nexec "${spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()}" "$@"\n`, { mode: 0o755 });
     const r = o.film('preflight', '--size', '1080', '--rate', '30');
-    assert.match(r.out, /THIS GIT IS OLDER THAN 2\.35 \(git version 2\.34\.1\.windows\.1\): the fallback of PC-RENDER\.md, section 3/);
+    assert.match(r.out, /THIS GIT IS OLDER THAN 2\.35 \(git version 2\.34\.1\.windows\.1\): the fallback of PC-RENDER\.md, section 6/); // restated Dec 17: PC-RENDER.md is a reference now and Windows is its section 6
   } finally { o.end(); }
 });
 
@@ -292,9 +340,9 @@ test('the sparse line of PC-RENDER.md names every tracked folder of this reposit
   if (!folders || !under) return; // not in the repository (a copy of tools/pc alone): nothing to hold the line against
   assert.ok(under.includes('status'));
   const want = [...folders.filter((f) => f !== 'out'), ...under.filter((f) => f !== 'status').map((f) => `out/${f}`)].sort();
-  const text = fs.readFileSync(path.join(here, 'PC-RENDER.md'), 'utf8') + fs.readFileSync(path.join(here, 'PASTE-THIS.md'), 'utf8');
+  const text = fs.readFileSync(path.join(here, 'PC-RENDER.md'), 'utf8') + fs.readFileSync(path.join(here, 'PROMPT.md'), 'utf8');
   const lines = [...text.matchAll(/git sparse-checkout set --cone ([^\n`|]+)/g)].map((m) => m[1].trim());
-  assert.equal(lines.length, 3, 'the line stands in PC-RENDER.md for a new clone and for a folder that is there, and in PASTE-THIS.md');
+  assert.equal(lines.length, 2, 'the line stands once in PC-RENDER.md (section 6) and once in PROMPT.md'); // restated Dec 18: the two PASTE files are gone, the prompt carries the line
   for (const line of lines) {
     assert.deepEqual(line.split(' ').sort(), want, 'a tracked folder the line does not name would be missing on the PC');
     assert.doesNotMatch(line, /^\/| \/|[*'"!\\]/); // no word begins with a slash, no star, no quote: the same in Git Bash and PowerShell
@@ -346,7 +394,7 @@ test('the site by the second way (decision (1052), B): a built site that differs
     assert.match(r.out, /not compared/); assert.match(r.out, /THE SITE: BUILT ON THIS PC/);
     r = s.film('sums', '--write', path.join(s.repo, 'tools', 'pc', 'dist-sums.json'));
     assert.match(r.out, /3 files' sums written/);
-    // In a sparse checkout (the fallback of section 3) the commit beside the clone is made all the same.
+    // In a sparse checkout (the fallback of section 6) the commit beside the clone is made all the same.
     s.git('sparse-checkout', 'set', '--cone', 'tools');
     assert.ok(!fs.existsSync(path.join(s.repo, 'out')));
     r = s.film('site', '--push');
@@ -364,8 +412,8 @@ test('the site by the second way (decision (1052), B): a built site that differs
     r = s.film('build');
     assert.equal(r.code, 1);
     assert.match(r.out, /3 files here, 3 there, 1 differ/); assert.match(r.out, /the first that differ: picture\.bin/);
-    assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY\. Draw nothing with it\./);
-    assert.match(r.out, /THE SECOND WAY.*the same command once more with --site remote added/);
+    assert.match(r.out, /THE SITE BUILT ON THIS PC IS NOT THE LIST'S \(1 names differ/);
+    assert.match(r.out, /--site remote takes the kept site out of git byte for byte/); assert.match(r.out, /so the tool does not pass it by itself/); assert.match(r.out, NOBODY);
     assert.equal(state().ok, false); assert.deepEqual(state().differ, ['picture.bin']);
     assert.match(fs.readFileSync(path.join(s.home, 'report', 'build-differ.txt'), 'utf8'), /picture\.bin\n {2}here {2}[0-9a-f]{64}\n {2}list {2}[0-9a-f]{64}/);
     // A spoiled site is never committed as the list's.
@@ -385,6 +433,9 @@ test('the site by the second way (decision (1052), B): a built site that differs
     assert.deepEqual(state().hereDiffer, ['picture.bin']);
     assert.match(fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8'), /THE SITE \(build\): FETCHED: THE REMOTE BUILD'S OWN FILES, commit [0-9a-f]{40}\. BUILT ON THIS PC IT DIFFERED, the first names: picture\.bin/);
     assert.ok(!s.asks().slice(-1)[0].startsWith('npm run')); // the second way builds nothing
+    // The walk-away run takes the kept site FIRST and builds nothing, though the build of this PC would differ.
+    r = s.film('build', '--walk');
+    assert.equal(r.code, 0, r.out); assert.match(r.out, /THE SITE: FETCHED: THE REMOTE BUILD'S OWN FILES/); assert.match(r.out, /0 differ/);
     // A site.json that names a commit which is nowhere: a stop in the tool's words, and no site is left to draw from.
     fs.writeFileSync(path.join(s.repo, 'tools', 'pc', 'site.json'), JSON.stringify({ ...pin, commit: 'f'.repeat(40) }));
     r = s.film('build', '--site', 'remote');
@@ -393,7 +444,10 @@ test('the site by the second way (decision (1052), B): a built site that differs
     // No site.json at all: the first way's stop names no second way.
     fs.rmSync(path.join(s.repo, 'tools', 'pc', 'site.json'));
     r = s.film('build');
-    assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY/); assert.doesNotMatch(r.out, /THE SECOND WAY/);
+    assert.equal(r.code, 1); assert.match(r.out, /THE SITE BUILT ON THIS PC IS NOT THE LIST'S/);
+    // The walk-away run takes the kept site first; with none to take it builds here, and the picture's guard still stops it.
+    r = s.film('build', '--walk');
+    assert.equal(r.code, 1); assert.match(r.out, /WARNING \(site-kept\): THE KEPT SITE COULD NOT BE TAKEN OUT OF GIT/); assert.match(r.out, /THE SITE BUILT ON THIS PC IS NOT THE LIST'S/);
     r = s.film('build', '--site', 'remote');
     assert.match(r.out, /the second way is not open/);
   } finally { s.end(); }
@@ -418,7 +472,8 @@ test('the built site\'s sums are blind to the two counters (decision (1147), 6):
     fs.writeFileSync(s.counters, JSON.stringify({ preview: 5, shot: 643, size: 4 }));
     r = s.film('build');
     assert.equal(r.code, 1); assert.match(r.out, /3 files here, 3 there, 1 differ/); assert.match(r.out, /the first that differ: assets\/app\.js/);
-    assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY\. Draw nothing with it\./);
+    assert.match(r.out, /STOPPED: THE SITE BUILT ON THIS PC IS NOT THE LIST'S \(1 names differ; all of them with both sums: report\/build-differ\.txt\)/); // the same stop in the walk-away handoff's words (restated Dec 17: the old words sent the reader to wait)
+    assert.match(r.out, NOBODY);
   } finally { s.end(); }
 });
 
@@ -429,6 +484,8 @@ test('the built site\'s sums are blind to the two counters (decision (1147), 6):
 // levels off (far over both floors beside PATCH); SOFT, the same pixel off in GREY (far over both floors beside GREY).
 // Rows: f599-all-preview, f990-preview, f1100-preview.
 const noFfmpeg = spawnSync('ffmpeg', ['-version']).status !== 0 || spawnSync('ffprobe', ['-version']).status !== 0;
+// The look gate's stop: rows under a floor (its word: --pass look), or a card's picture plainly broken (--pass look-broken).
+const LOOK_STOP = /STOPPED: (THE LOOK'S NUMBERS: \d+ of \d+ rows are under a floor or were not judged|THE CARD'S PICTURE IS PLAINLY BROKEN in \d+ of \d+ rows)/;
 const skipLook = skip || (noFfmpeg ? 'ffmpeg and ffprobe are not on the PATH here' : false);
 function lookStandIn(card, own) {
   const s = standIn();
@@ -481,7 +538,7 @@ test('the look gate WITHOUT the word --own-picture (decision (1061), 4a and 4e):
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /f599-all-preview: whole [\d.]+ dB, worst square of 16 px [\d.]+ dB at 0,0: UNDER A FLOOR/);
     assert.match(r.out, /f990-preview: whole .*over the floors/);
-    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    assert.match(r.out, LOOK_STOP);
     // 4e: the card's picture and the remote picture of the failing row, by their places on this machine.
     const line = r.out.split('\n').find((l) => /^\s+f599-all-preview: the card's picture: /.test(l));
     assert.ok(line, r.out);
@@ -496,7 +553,7 @@ test('the look gate WITHOUT the word --own-picture (decision (1061), 4a and 4e):
     const kept = s.state().rows;
     assert.deepEqual(kept.map((x) => [x.tag, x.ok]), [['f599-all-preview', false], ['f990-preview', true], ['f1100-preview', true]]);
     assert.ok(kept.every((x) => typeof x.whole === 'number' && typeof x.square === 'number'));
-    assert.match(s.state().why, /THE LOOK'S NUMBERS DID NOT PASS/);
+    assert.match(s.state().why, /THE LOOK'S NUMBERS: \d+ of \d+ rows|PLAINLY BROKEN/);
     assert.match(fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8'), /## look-1080: the frames\n\n- f599-all-preview: UNDER A FLOOR OR NOT DRAWN /);
   } finally { s.end(); }
   // A gate that passes without the word: its record holds what it always held, and no trace of the word.
@@ -507,7 +564,7 @@ test('the look gate WITHOUT the word --own-picture (decision (1061), 4a and 4e):
     assert.match(before.out, /THE LOOK'S NUMBERS PASSED/);
     assert.doesNotMatch(before.out, /own-picture/);
     const st = p.state();
-    assert.deepEqual(Object.keys(st).sort(), ['at', 'head', 'ok', 'remoteFrames', 'rows', 'softwareAsItWas', 'softwareLines']);
+    assert.deepEqual(Object.keys(st).sort(), ['at', 'broken', 'head', 'ok', 'remoteFrames', 'rows', 'softwareAsItWas', 'softwareLines']);
     for (const row of st.rows) { assert.deepEqual(Object.keys(row).sort(), ['at', 'beside', 'ok', 'square', 'tag', 'whole']); assert.equal(row.beside, 'drawn remotely'); }
     assert.deepEqual(fs.readdirSync(p.lookDir).filter((f) => /own/.test(f)), []);
   } finally { p.end(); }
@@ -545,7 +602,7 @@ test('--own-picture: a named row passes by this PC\'s own software picture under
     const r = t.look('--own-picture', 'f599-all-preview');
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /f1100-preview: whole [\d.]+ dB, worst square of 16 px [\d.]+ dB at 0,0: UNDER A FLOOR/);
-    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    assert.match(r.out, LOOK_STOP);
     assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
   } finally { t.end(); }
 });
@@ -557,7 +614,7 @@ test('--own-picture is never a skipped check: a named row whose own picture is u
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /f599-all-preview: BY THE WORD.*Beside this PC's own software picture: .*: over the floors/);
     assert.match(r.out, /f1100-preview: BY THE WORD.*Beside this PC's own software picture: .*: UNDER A FLOOR/);
-    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    assert.match(r.out, LOOK_STOP);
     assert.equal(s.state().ok, false);
   } finally { s.end(); }
   const own = { ...ALL_GREY }; delete own['f599-all-preview'];
@@ -566,7 +623,7 @@ test('--own-picture is never a skipped check: a named row whose own picture is u
     const r = t.look('--own-picture', 'f599-all-preview');
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /f599-all-preview: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN/);
-    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    assert.match(r.out, LOOK_STOP);
   } finally { t.end(); }
 });
 
@@ -618,7 +675,7 @@ process.exit(1);
       assert.match(r.out, /FAIL {2}pin-f599-all-preview\.png/);
       assert.match(r.out, /f599-all-preview: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN/);
       assert.doesNotMatch(r.out, /f599-all-preview: BY THE WORD/);
-      assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+      assert.match(r.out, LOOK_STOP);
       assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
       const st = s.state(); assert.equal(st.ok, false);
       return r.out;
@@ -655,11 +712,11 @@ process.exit(1);
     assert.match(r.out, /f599-all-preview: NAMED BY --own-picture, BUT THIS PC'S OWN SOFTWARE PICTURE COULD NOT BE DRAWN \(the software step's own line in this run: FAIL frame 599, look all, preview: the page said/);
     assert.doesNotMatch(r.out, /f599-all-preview: BY THE WORD/);
     assert.doesNotMatch(r.out, /PASSED BY THE WORD/);
-    assert.match(r.out, /THE LOOK'S NUMBERS DID NOT PASS\. Draw no film\./);
+    assert.match(r.out, LOOK_STOP);
     // The record of a stopped gate keeps the stop, the word typed, and the rows (decision (1109), 2).
     const st = s.state(); assert.equal(st.ok, false);
     assert.deepEqual(st.ownPicture, ['f599-all-preview']);
-    assert.match(st.why, /THE LOOK'S NUMBERS DID NOT PASS/);
+    assert.match(st.why, /THE LOOK'S NUMBERS: \d+ of \d+ rows|PLAINLY BROKEN/);
     const row = st.rows.find((x) => x.tag === 'f599-all-preview');
     assert.equal(row.ok, false); assert.equal(row.word, true); assert.match(row.why, /FAIL frame 599, look all, preview/);
     assert.equal(st.rows.find((x) => x.tag === 'f990-preview').ok, true);
@@ -681,11 +738,9 @@ function unitsStandIn(change = (text) => text) {
   const tool = path.join(s.repo, 'tools', 'pc', 'film.mjs');
   // The stand-in's disk is small: the floor of 10 GB free is taken off in the copy, and nothing else.
   const source = fs.readFileSync(tool, 'utf8');
-  const low = source.replace('const LEAST_GB = 10;', 'const LEAST_GB = 0;');
+  const low = source.replace("const LEAST_GB = Number(word('least-gb', 10));", 'const LEAST_GB = 0;');
   assert.notEqual(low, source);
-  const lower = low.replace('if (gb < 10) die(', 'if (gb < 0) die('); // the same floor in the old draw by spans
-  assert.notEqual(lower, low);
-  fs.writeFileSync(tool, change(lower));
+  fs.writeFileSync(tool, change(low));
   const ctl = path.join(s.root, 'recorder'); fs.mkdirSync(ctl);
   fs.mkdirSync(path.join(s.repo, 'cut'), { recursive: true });
   fs.writeFileSync(path.join(s.repo, 'cut', 'shots.json'), JSON.stringify({ fps: 30, frames: 2040, shots: SHOTS_30 }));
@@ -695,16 +750,19 @@ const from = Number(E.CTB_FROM); const to = Number(E.CTB_TO); const step = Numbe
 const name = (n) => path.join(E.CTB_OUT, 'f' + String(n).padStart(5, '0') + '.png');
 fs.mkdirSync(E.CTB_OUT, { recursive: true });
 const todo = []; for (let n = from; n < to; n += step) if (!fs.existsSync(name(n))) todo.push(n);
-fs.appendFileSync(path.join(ctl, 'calls.txt'), JSON.stringify({ label, from, to, step, out: path.basename(E.CTB_OUT), first: todo[0] ?? null, count: todo.length, query: E.CTB_QUERY || '' }) + '\\n');
+fs.appendFileSync(path.join(ctl, 'calls.txt'), JSON.stringify({ label, from, to, step, out: path.basename(E.CTB_OUT), first: todo[0] ?? null, count: todo.length, query: E.CTB_QUERY || '', bound: E.CTB_CALL_MS ?? null, tries: E.CTB_FRAME_TRIES ?? null }) + '\\n');
 const loseFile = path.join(ctl, 'lose-' + label); let lose = 0;
 if (fs.existsSync(loseFile)) { lose = Number(fs.readFileSync(loseFile, 'utf8')); if (lose > 1) fs.writeFileSync(loseFile, String(lose - 1)); else fs.rmSync(loseFile); }
 const killFile = path.join(ctl, 'killtool-' + label);
 const rec = { renderer: 'a stand-in card', rows: [], errors: [], reopened: 0, lostContexts: 0 };
+const counts = fs.existsSync(path.join(ctl, 'counts')) ? JSON.parse(fs.readFileSync(path.join(ctl, 'counts'), 'utf8')) : null;
 todo.forEach((n, i) => {
   if (i === 3 && fs.existsSync(killFile)) { fs.rmSync(killFile); process.kill(process.ppid, 'SIGKILL'); process.exit(9); }
+  const slow = path.join(ctl, 'slow-' + n);
+  if (fs.existsSync(slow) && Number(E.CTB_CALL_MS) < Number(fs.readFileSync(slow, 'utf8'))) { rec.reopened += 1; rec.errors.push('worker 0, frame ' + n + ', attempt 1: Error: frame ' + n + ' did not end in ' + E.CTB_CALL_MS + ' ms'); return; }
   fs.writeFileSync(name(n), label + '|' + todo[0]);
   fs.appendFileSync(path.join(ctl, 'drawn.txt'), label + ' ' + n + '\\n');
-  rec.rows.push({ n, drawMs: 10, saveMs: 5, samples: 1 });
+  rec.rows.push(counts ? { n, drawMs: counts[Math.floor(n / 2)] * 10, saveMs: 0, samples: counts[Math.floor(n / 2)] } : { n, drawMs: 10, saveMs: 5, samples: 1 });
   if (lose > 0 && i === 2) { rec.lostContexts = 1; rec.reopened = 1; rec.errors.push('the drawing context was lost at frame ' + n); }
 });
 fs.writeFileSync(E.CTB_REC, JSON.stringify(rec));
@@ -719,7 +777,7 @@ fs.writeFileSync(E.CTB_REC, JSON.stringify(rec));
   const drawn = () => (fs.existsSync(path.join(ctl, 'drawn.txt')) ? fs.readFileSync(path.join(ctl, 'drawn.txt'), 'utf8').split('\n').filter(Boolean).map((l) => { const [label, n] = l.split(' '); return { label, n: Number(n) }; }) : []);
   const saved = () => (fs.existsSync(frames) ? fs.readdirSync(frames).filter((f) => /^f\d{5}\.png$/.test(f)).sort() : []);
   const frameOf = (k) => { const [label, first] = fs.readFileSync(path.join(frames, `f${String(k).padStart(5, '0')}.png`), 'utf8').split('|'); return { label, first: Number(first) }; };
-  const draw = (rate, ...more) => s.film('draw', '--size', '1080', '--rate', String(rate), '--brandon-said', 'go', ...more);
+  const draw = (rate, ...more) => s.film('draw', '--size', '1080', '--rate', String(rate), ...more);
   const fault = (name, text = '') => fs.writeFileSync(path.join(ctl, name), text);
   /** Every frame of the film at this rate lies in the frames folder, written by its own unit in a pass begun at its shot's first frame. */
   const wholeFilm = (rate, both = []) => {
@@ -799,7 +857,7 @@ test('the draw by shots: after 3 draws that were not whole a unit is set aside, 
     assert.equal(s.calls().filter((c) => c.label === 'even-S02').length, 3); assert.equal(s.calls().filter((c) => c.label === 'odd-S14').length, 3);
     assert.equal(s.calls().at(-1).label, 'odd-S21');
     const lines = r.out.split('\n').filter(Boolean);
-    const stop = lines.findIndex((l) => /^STOPPED: 2 UNITS WERE SET ASIDE AND ARE NOT DRAWN: even-S02, odd-S14\. No film is joined while a unit is missing\./.test(l));
+    const stop = lines.findIndex((l) => /^STOPPED: 2 UNITS WERE SET ASIDE AND ARE NOT DRAWN: even-S02, odd-S14\. What stands can be joined as it is, under a name that says INCOMPLETE/.test(l));
     assert.ok(stop > 0, r.out.slice(-600));
     assert.ok(lines.slice(stop + 1).every((l) => !/^(even|odd|both)-S\d\d/.test(l)), 'no unit is told after the stop');
     assert.match(lines.at(-1), /^the report: /);
@@ -809,7 +867,11 @@ test('the draw by shots: after 3 draws that were not whole a unit is set aside, 
     for (let k = 2641; k < 2880; k += 2) assert.ok(!s.saved().includes(`f${String(k).padStart(5, '0')}.png`));
     assert.equal(s.frameOf(2640).label, 'even-S14');
     const j = s.film('join', '--size', '1080', '--rate', '60');
-    assert.equal(j.code, 1, j.out); assert.match(j.out, /240 frames are not saved, so no film is joined/);
+    // A film with gaps is joined all the same, never under the final name (decision (1175), 6c).
+    assert.equal(j.code, 0, j.out); assert.match(j.out, /THE JOIN OF A FILM WITH GAPS, .*: 240 of 4080 frames are not saved; the nearest drawn frame is held in each gap\. It does NOT get the final name\./);
+    const films = fs.readdirSync(path.join(s.W, 'out'));
+    assert.ok(films.some((f) => /INCOMPLETE 240 of 4080 frames missing\.mp4$/.test(f)), films.join(' | ')); assert.ok(!films.some((f) => /Silent Picture 60 fps - 1920x1080\.mp4$/.test(f)), films.join(' | '));
+    assert.match(fs.readFileSync(path.join(s.home, 'report', 'GAPS-1080.txt'), 'utf8'), /240/);
     // The same command once more: only the two units, each from its shot's first frame.
     const before = s.calls().length;
     r = s.draw(60, '--by-shots');
@@ -874,6 +936,64 @@ test('the word --by-spans: the draw as it was, by the 13 spans straight into the
   } finally { s.end(); }
 });
 
+// THE BOUND OF ONE FRAME (decisions (1244), (1248), (1249), Dec 18, 2026). The stand-in recorder takes a file
+// slow-<frame> holding the least bound, in ms, under which that frame ends: under a shorter bound the frame is not
+// drawn and the record carries the true recorder's own error. Each pass writes down the bound and the tries it was given.
+test('the bound of one frame: 4 minutes at a span\'s first try, 12 at the second, 36 at the third and in the sweep, with one try at the long bounds; a frame past its bound is named with its shot and its bound; a slow frame is drawn in the end; every frame\'s seconds are logged and the pace is said once', { skip }, () => {
+  const s = unitsStandIn();
+  try {
+    // Frame 100 (S01) needs 30 minutes: it fails at 4 and at 12 and is drawn at 36. Frame 1000 (S06) never ends.
+    s.fault('slow-100', String(30 * 60000)); s.fault('slow-1000', String(1e12));
+    const r = s.draw(30);
+    const of = (label) => s.calls().filter((c) => c.label === label).map((c) => [c.bound, c.tries, c.count]);
+    assert.deepEqual(of('even-01'), [['240000', null, 120], ['720000', '1', 1], ['2160000', '1', 1]], 'the span of frame 100: its three tries, the second and third for the one missing frame alone');
+    assert.deepEqual(of('even-05'), [['240000', null, 120], ['720000', '1', 1], ['2160000', '1', 1]], 'the span of frame 1000');
+    assert.deepEqual(of('sweep-even-05'), [['2160000', '1', 1]], 'the sweep: 36 minutes, one try');
+    assert.ok(s.calls().filter((c) => !/^(even-01|even-05|sweep-even-05)$/.test(c.label)).every((c) => c.bound === '240000' && c.tries === null), 'every other pass: 4 minutes, and the word of the tries is left out');
+    // The slow frame stands; the one that never ends is the film's one gap, and the film is not called whole.
+    assert.ok(fs.existsSync(path.join(s.frames, 'f00100.png'))); assert.ok(!fs.existsSync(path.join(s.frames, 'f01000.png')));
+    assert.equal(s.saved().length, 2039);
+    assert.match(r.out, /THE DRAW ENDED WITH 1 OF 2040 FRAMES MISSING/); assert.doesNotMatch(r.out, /THE DRAW IS WHOLE/);
+    // The head of the draw's log: the bounds and the worst case of one frame that never ends.
+    assert.match(r.out, /THE BOUND OF ONE FRAME: 4 minutes at a pass's first try \(3 tries and one more in a fresh browser\), 12 at the second and 36 at the third and in the sweep \(one try each\)\. THE WORST CASE of one frame that never ends: 16 \+ 12 \+ 36 \+ 36 = 100 minutes/);
+    // A frame past its bound is named: its number, its shot, its bound.
+    for (const line of ['FRAME 100 (S01) DID NOT END WITHIN ITS BOUND of 4 minutes, 1 time, in the pass even-01', 'FRAME 100 (S01) DID NOT END WITHIN ITS BOUND of 12 minutes', 'FRAME 1000 (S06) DID NOT END WITHIN ITS BOUND of 4 minutes', 'FRAME 1000 (S06) DID NOT END WITHIN ITS BOUND of 12 minutes', 'FRAME 1000 (S06) DID NOT END WITHIN ITS BOUND of 36 minutes, 1 time, in the pass sweep-even-05']) assert.ok(r.out.includes(line), line);
+    assert.doesNotMatch(r.out, /FRAME 100 \(S01\) DID NOT END WITHIN ITS BOUND of 36/);
+    // Every frame's seconds, one line a frame; the slow frame's line says the bound it was drawn under.
+    const secs = fs.readFileSync(path.join(s.W, 'log', 'frame-seconds.txt'), 'utf8').split('\n').filter((l) => / \| frame \d+ \| /.test(l));
+    assert.equal(secs.length, 2039);
+    assert.ok(secs.some((l) => / \| even-01 \| frame 100 \| S01 \| draw 0\.0 s \| save 0\.0 s \| bound 36 min$/.test(l)));
+    // The pace: one line, after the pass in which the thirtieth frame was drawn, and kept for the status.
+    assert.equal(r.out.split('\n').filter((l) => /^THE PACE AFTER THE FIRST/.test(l)).length, 1);
+    assert.match(r.out, /THE PACE AFTER THE FIRST 119 FRAMES OF THE DRAW, 1920x1080: the mean 0\.0 s a frame \(draw and save[^)]*\), the slowest 0\.0 s \(frame \d+, S01\); 119 drawings, 0\.015 s a drawing\. These are frames of the film's first shots, which are drawn the most times over: the mean times the film's frames would say far too much, and is not said\. BY WHAT IS STILL TO DRAW: .*; EXPECTED FINISH .* An ESTIMATE\./);
+    assert.doesNotMatch(r.out, /at that pace the whole film/);
+    assert.match(JSON.parse(fs.readFileSync(path.join(s.W, 'status.json'), 'utf8')).pace, /^THE PACE AFTER THE FIRST 119 FRAMES/);
+    // The status counts the frames of the draw ended by their bound and names the newest (decision (1282), 2).
+    assert.equal(JSON.parse(fs.readFileSync(path.join(s.W, 'status.json'), 'utf8')).bound, '6 times a frame of the draw was ended by its bound; the newest: frame 1000 (S06), bound 36 minutes, in the pass sweep-even-05; no try has drawn it yet');
+  } finally { s.end(); }
+  // A bound set by hand stands at every try, and the head of the log says so with its own worst case.
+  const t = unitsStandIn();
+  try {
+    t.fault('slow-1000', String(1e12));
+    const r = t.draw(30, '--frame-min', '2');
+    assert.ok(t.calls().every((c) => c.bound === '120000'), 'two minutes at every try');
+    assert.match(r.out, /THE BOUND OF ONE FRAME \(SET BY HAND, the same at every try\): 2 minutes[^]*8 \+ 2 \+ 2 \+ 2 = 14 minutes/);
+  } finally { t.end(); }
+});
+
+test('the recorder\'s tries: without the word CTB_FRAME_TRIES a frame has 3 tries and the last round, as it always had; at 1 it has one try and no last round; and the tool pins the recorder as it stands', () => {
+  const rec = fs.readFileSync(path.join(here, '..', 'mac', 'render.mjs'), 'utf8');
+  assert.match(rec, /^const frameTries = Math\.max\(1, Math\.floor\(Number\(process\.env\.CTB_FRAME_TRIES \|\| '3'\)\) \|\| 3\);$/m);
+  assert.match(rec, /for \(let attempt = 1; attempt <= frameTries && !row; attempt \+= 1\) \{/);
+  assert.match(rec, /^if \(missing\.length && frameTries > 1\) \{$/m);
+  assert.equal(rec.match(/frameTries/g).length, 3, 'the word is read in these three lines and nowhere else');
+  const tries = (v) => Math.max(1, Math.floor(Number(v || '3')) || 3); // the recorder's own line
+  assert.deepEqual([undefined, '', '3', '1', '0', 'x', '2.9'].map(tries), [3, 3, 3, 1, 3, 3, 2]);
+  const sum = createHash('sha256').update(rec.replace(/\r\n/g, '\n')).digest('hex'); // over LF ends, as the tool takes it (a clone with CRLF holds the same file)
+  assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /const got = createHash\('sha256'\)\.update\(fs\.readFileSync\(RECORDER, 'utf8'\)\.replace\(\/\\r\\n\/g, '\\n'\)\)\.digest\('hex'\);/);
+  assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), new RegExp(`^const RECORDER_SUM = '${sum}';$`, 'm'));
+});
+
 test('the list of shots in steps of 1: a shot named there is one unit, even and odd together, drawn with the even units; a name that is no shot stops the draw', { skip }, () => {
   const named = (list) => (text) => { const out = text.replace('const SHOTS_IN_STEPS_OF_1 = [];', `const SHOTS_IN_STEPS_OF_1 = ${JSON.stringify(list)};`); assert.notEqual(out, text); return out; };
   // Tonight the list is empty.
@@ -917,5 +1037,231 @@ test('the list of shots in steps of 1: a shot named there is one unit, even and 
     assert.equal(again.code, 0, again.out); assert.match(again.out, /both-S07 \(1200 to 1440\): whole already/); assert.equal(v.calls().length, 27);
   } finally { v.end(); }
   const u = unitsStandIn(named(['S99']));
-  try { const r = u.draw(60, '--by-shots'); assert.equal(r.code, 1, r.out); assert.match(r.out, /STOPPED: the list of shots in steps of 1 names S99: no shot of cut\/shots\.json\. Draw nothing; report\./); assert.equal(u.calls().length, 0); } finally { u.end(); }
+  try { const r = u.draw(60, '--by-shots'); assert.equal(r.code, 1, r.out); assert.match(r.out, /STOPPED: the list of shots in steps of 1 names S99: no shot of cut\/shots\.json\. Yours to mend\./); assert.equal(u.calls().length, 0); } finally { u.end(); }
+});
+
+// THE FOCUS (decision (1158)): one number, by the word --focus, for the six shots whose focus blur the cut bounds.
+// The stand-in's cut carries the film's own bounds; its recorder writes down the address of every pass.
+const BOUNDS = { S01: 0.0167, S04: 0.03, S06: 0.0167, S10: 0.03, S15: 0.03, S16: 0.03 };
+const B6 = 'b6bc17803b9d12329aae01bc29da927ecb6cba22';
+const AS_IT_WAS = 'format=hd&scene=blockout&look=all,nearneedle,quietbud,twigbrown,farfresh&fps=60';
+function focusStandIn(change) {
+  const s = unitsStandIn(change);
+  fs.writeFileSync(path.join(s.repo, 'cut', 'shots.json'), JSON.stringify({ fps: 30, frames: 2040, shots: SHOTS_30.map((x) => (BOUNDS[x.code] ? { ...x, lens: { blur: BOUNDS[x.code] } } : { ...x, lens: {} })) }));
+  fs.mkdirSync(path.join(s.repo, 'dist'), { recursive: true }); fs.writeFileSync(path.join(s.repo, 'dist', 'index.html'), 'a built site');
+  s.git('add', '-A'); s.git('commit', '-q', '-m', 'the cut with its bounds');
+  const head = s.git('rev-parse', 'HEAD');
+  s.passedAt(head);
+  const addresses = () => s.calls().map((c) => [c.label, c.from, c.to, c.step, c.query]);
+  /** The trial frames, the close frames, the block and the whole draw at 60 a second, each with the same words. */
+  const all = (...more) => {
+    const out = [];
+    for (const step of ['check', 'detail', 'block']) { const r = s.film(step, '--size', '1080', '--rate', '60', ...more); assert.equal(r.code, 0, r.out); out.push(r.out); }
+    const r = s.draw(60, ...more); assert.equal(r.code, 0, r.out); out.push(r.out);
+    return out.join('\n');
+  };
+  const state = () => JSON.parse(fs.readFileSync(path.join(s.home, 'report', 'state.json'), 'utf8'));
+  return { ...s, head, addresses, all, state };
+}
+const wordOf = (c) => { const x = shotOf60(c[1]); return BOUNDS[x.code] ? x.code : null; };
+
+test('the focus at 1, or with no word, adds NOTHING (decision (1158), 2a): every address of the trial frames, the close frames and the draw is the one the tool of b6bc1780 gives, character for character; no record names a focus', { skip }, () => {
+  const old = spawnSync('git', ['show', `${B6}:tools/pc/film.mjs`], { cwd: here, encoding: 'utf8', maxBuffer: 1 << 26 });
+  const lowered = (text) => { const o = text.replace('const LEAST_GB = 10;', 'const LEAST_GB = 0;').replace('if (gb < 10) die(', 'if (gb < 0) die('); assert.notEqual(o, text); return o; };
+  const runs = [['no word', undefined, []], ['--focus 1', undefined, ['--focus', '1']]];
+  // The tool of b6bc1780 itself, where git has that commit (a clone of this line has it: it is this line's parent).
+  if (old.status === 0 && old.stdout.length > 1000) runs.unshift(['the tool of b6bc1780', () => lowered(old.stdout), ['--brandon-said', 'go']]); // the old tool began its draw on that word alone; the tool of today has no such word
+  const seen = [];
+  for (const [name, change, more] of runs) {
+    const s = focusStandIn(change);
+    try {
+      const out = s.all(...more);
+      const a = s.addresses();
+      assert.ok(a.length >= 7 + 7 + 13, `${name}: ${a.length} passes`);
+      for (const c of a) assert.equal(c[4], AS_IT_WAS, `${name}: ${c[0]}`);
+      assert.equal(fs.readFileSync(s.headFile, 'utf8'), `${s.head}\n`, name);
+      assert.doesNotMatch(JSON.stringify(s.state()), /focus/, name);
+      assert.equal(s.saved().length, 4080, name);
+      if (name !== 'the tool of b6bc1780') assert.match(out, /focus 1 \(as the cut has it: no word is added to any address\); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 0\.0167, S04 0\.03, S06 0\.0167, S10 0\.03, S15 0\.03, S16 0\.03; every other shot as it was/);
+      seen.push(a);
+    } finally { s.end(); }
+  }
+  for (const a of seen) assert.deepEqual(a, seen[0]);
+  // The proof is by the old tool itself here: say so if git could not give it.
+  assert.equal(runs.length, 3, 'git could not show tools/pc/film.mjs of b6bc1780, so the addresses were held against the written one alone');
+});
+
+test('the focus at 0.5 and at 0: every pass in the six bounded shots carries blur= its own shot\'s bound times the number, no other pass carries a word, and the check, the block and the draw say the number and the six bounds (decision (1158), 2d)', { skip }, () => {
+  for (const [f, low, high] of [['0.5', '0.00835', '0.015'], ['0', '0', '0']]) {
+    const s = focusStandIn();
+    try {
+      const out = s.all('--focus', f);
+      const a = s.addresses();
+      for (const c of a) {
+        const code = wordOf(c);
+        assert.equal(c[4], `${AS_IT_WAS}${code ? `&blur=${BOUNDS[code] === 0.0167 ? low : high}` : ''}`, `${c[0]} from ${c[1]}`);
+        // A pass lies in shots of one bound: the word of its first frame is the word of its last.
+        assert.equal(BOUNDS[shotOf60(c[2] - 1).code] ?? null, code ? BOUNDS[code] : null, `${c[0]} to ${c[2]}`);
+      }
+      const by = Object.fromEntries(a.map((c) => [c[0], c[4]]));
+      assert.ok(by['detail-1198'].endsWith(`&blur=${low}`)); assert.ok(by['detail-780'].endsWith(`&blur=${high}`)); assert.ok(by['detail-1884'].endsWith(`&blur=${high}`));
+      for (const label of ['detail-3394', 'detail-2280', 'check-S21', 'check-wide']) assert.equal(by[label], AS_IT_WAS, label);
+      assert.equal(a.filter((c) => /blur=/.test(c[4])).length, 5 + 3 + 2 * 5, 'five kinds of the check, three close frames, five spans even and odd');
+      const line = `focus ${f} (${f === '0' ? 'NO focus blur in these shots' : "the cut's bound times 0.5, by the address's word blur"}); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 ${low}, S04 ${high}, S06 ${low}, S10 ${high}, S15 ${high}, S16 ${high}; every other shot as it was`;
+      assert.equal(out.split(line).length - 1, 4, 'said by the check, the close frames, the block and the draw');
+      const block = out.slice(out.indexOf('===== CTB PC READY REPORT: BEGIN'), out.indexOf('===== CTB PC READY REPORT: END'));
+      assert.ok(block.includes(line)); assert.ok(block.split('\n').length < 60);
+      assert.equal(fs.readFileSync(s.headFile, 'utf8'), `${s.head} focus=${Number(f)}\n`);
+      assert.equal(s.state()['check-1080'].focus, Number(f)); assert.equal(s.state()['detail-1080'].focus, Number(f));
+      assert.equal(s.saved().length, 4080);
+    } finally { s.end(); }
+  }
+});
+
+test('the focus Brandon judged in the trial frames is the focus of the draw: another number stops it before a frame; frames of two focuses are never mixed; a word that is no number from 0 to 1 stops before anything (decision (1158), 2b)', { skip }, () => {
+  const s = focusStandIn();
+  try {
+    const one = { ok: true, head: s.head };
+    const judgedAt = (focus) => fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': one, 'check-1080': focus === 1 ? one : { ...one, focus }, 'detail-1080': focus === 1 ? one : { ...one, focus }, 'look-1080': one }));
+    // The trial frames were drawn with no word (focus 1); the draw is asked at half.
+    let r = s.draw(30, '--focus', '0.5');
+    assert.notEqual(r.code, 0); assert.match(r.out, /THE 14 TRIAL FRAMES OF THE CHECK WERE DRAWN AT THE FOCUS 1, and this draw is asked at the focus 0\.5\. The draw's own number rules.*--pass trial-focus/);
+    assert.equal(s.calls().length, 0); assert.ok(!fs.existsSync(s.headFile));
+    // Judged at half, and the word forgotten on the draw.
+    judgedAt(0.5);
+    r = s.draw(30);
+    assert.notEqual(r.code, 0); assert.match(r.out, /WERE DRAWN AT THE FOCUS 0\.5, and this draw is asked at the focus 1\./); assert.equal(s.calls().length, 0);
+    // The close frames alone at another number.
+    fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': one, 'check-1080': { ...one, focus: 0.5 }, 'detail-1080': one, 'look-1080': one }));
+    r = s.draw(30, '--focus', '0.5');
+    assert.notEqual(r.code, 0); assert.match(r.out, /THE 7 CLOSE FRAMES WERE DRAWN AT THE FOCUS 1, and this draw is asked at the focus 0\.5/); assert.equal(s.calls().length, 0);
+    // Judged at half and drawn at half: the even frames stand, begun at the focus 0.5.
+    judgedAt(0.5);
+    r = s.draw(30, '--focus', '0.5');
+    assert.equal(r.code, 0, r.out); assert.equal(s.saved().length, 2040); assert.equal(fs.readFileSync(s.headFile, 'utf8'), `${s.head} focus=0.5\n`);
+    const passes = s.calls().length;
+    // Then ready is run again at another number: the frames lying there stop the draw, and nothing is deleted.
+    for (const [focus, more] of [[0, ['--focus', '0']], [1, []]]) {
+      judgedAt(focus);
+      r = s.draw(60, ...more);
+      assert.notEqual(r.code, 0); assert.match(r.out, new RegExp(`2040 frames lie in .*, begun at the focus 0\\.5, and this draw is asked at the focus ${focus}\\. Frames of two pictures are never joined into one film\\.`));
+      assert.equal(s.calls().length, passes); assert.equal(s.saved().length, 2040);
+    }
+    const st = s.film('status', '--size', '1080');
+    assert.match(st.out, /\(begun at the focus 0\.5\)/);
+    // No number from 0 to 1: a plain sentence, and nothing is done.
+    for (const bad of [['--focus', '2'], ['--focus', '-1'], ['--focus', 'half'], ['--focus', '1.5'], ['--focus', '0.55555'], ['--focus', '50%'], ['--focus']]) {
+      for (const step of ['ready', 'render', 'draw', 'check']) {
+        const q = s.film(step, '--size', '1080', '--rate', '60', ...bad);
+        assert.notEqual(q.code, 0, bad.join(' ')); assert.match(q.out, /^STOPPED: --focus takes ONE number from 0 to 1, with at most three places after the point: 1 \(the focus blur of the close shots as it stands, the same as no word\), 0\.5 \(half of it\), 0 \(none\)\. It was given ".*"\. Nothing is done\.\n/, bad.join(' '));
+      }
+    }
+    assert.equal(s.calls().length, passes); assert.equal(s.saved().length, 2040);
+    // Any number from 0 to 1 is taken: a quarter is stopped by the frames of half lying there, not by its form.
+    judgedAt(0.25);
+    r = s.draw(60, '--focus', '0.25');
+    assert.match(r.out, /begun at the focus 0\.5, and this draw is asked at the focus 0\.25\./);
+    // The word that goes round: the frames of half are moved aside whole, and the film is drawn anew at a quarter.
+    r = s.draw(60, '--focus', '0.25', '--pass', 'old-frames');
+    assert.equal(r.code, 0, r.out.slice(-1500)); assert.match(r.out, /MOVED ASIDE WHOLE/);
+    assert.equal(s.saved().length, 4080); assert.equal(fs.readFileSync(s.headFile, 'utf8'), `${s.head} focus=0.25\n`);
+    const aside = fs.readdirSync(s.W).filter((f) => f.startsWith('aside-'));
+    assert.equal(aside.length, 1); assert.equal(fs.readdirSync(path.join(s.W, aside[0], 'frames')).length, 2040);
+    // The trial frames at another focus than the draw: the word makes it a warning.
+    judgedAt(1);
+    r = s.draw(60, '--focus', '0.25', '--pass', 'trial-focus');
+    assert.equal(r.code, 0, r.out.slice(-1500)); assert.match(r.out, /WARNING \(trial-focus\)/);
+  } finally { s.end(); }
+});
+
+// (1205) R1: the browsers' trial has no frames of its own in the report; its rows are read as what they are.
+test('the report: the rows of the browsers\' trial are written as the trial\'s own lines, and no line reads "undefined"', () => {
+  const s = standIn();
+  try {
+    fs.mkdirSync(path.join(s.home, 'report'), { recursive: true });
+    fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'pages-1080': { ok: true, at: '2026-12-18 07:19:00 UTC', chosen: 1, rows: [{ n: 1, wall: 2.7, fine: true, files: 24 }, { n: 2, wall: 2.6, fine: true, differ: 0, files: 24 }, { n: 3, wall: 2.9, fine: false, differ: 0, files: 20 }] } }));
+    s.film('status', '--size', '1080');
+    const text = fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8');
+    assert.doesNotMatch(text, /undefined/);
+    assert.doesNotMatch(text, /pages-1080: the frames/);
+    assert.match(text, /## pages-1080: the browsers' trial\n\n- 1 at once: 2\.7 s\n- 2 at once: 2\.6 s, the same picture to the bit\n- 3 at once: 2\.9 s, NOT counted \(it failed or its picture differed\)\n- chosen: 1/);
+  } finally { s.end(); }
+});
+
+// (1205) R3: the proof names the warnings passed on the way, and says so in its first line when one of them asks for an eye.
+test('the proof names warnings.txt: a warning of black frames that no list explains stands in the proof\'s first line and in a line of its own', () => {
+  const s = standIn();
+  try {
+    fs.mkdirSync(s.home, { recursive: true });
+    fs.writeFileSync(path.join(s.home, 'warnings.txt'), '2026-12-18 07:20:00 UTC | frames-black | the draw: 1 frames are black and no list of ours says the cut makes them so (3000); kept. Look at one: if the film is not black there, the card\'s drawing is at fault.\n2026-12-18 07:20:01 UTC | frames-black | the draw: 1 frames are black and no list of ours says the cut makes them so (3000); kept. Look at one: if the film is not black there, the card\'s drawing is at fault.\n2026-12-18 07:21:00 UTC | disk | a line of another kind\n');
+    const ran = s.film('proof', '--size', '1080', '--rate', '60');
+    assert.ok(fs.existsSync(path.join(s.home, 'report', 'PROOF-1080.md')), ran.out.slice(-1500));
+    const text = fs.readFileSync(path.join(s.home, 'report', 'PROOF-1080.md'), 'utf8');
+    assert.match(text, /- warnings passed on the way: 3 lines in .*warnings\.txt; 1 warning among them of black frames that no list of the cut explains, with the words "Look at one"/);
+    assert.doesNotMatch(text, /^DONE: every line below is true\.$/m);
+  } finally { s.end(); }
+});
+
+// THE FINISH BY THE DRAWINGS TO COME (decisions (1259) 3, (1261) 3, (1264) 5). The stand-in recorder, with the file
+// `counts` beside it, draws each frame as many times as the table has it, at 10 ms a drawing, and says so in its record.
+test('the expected finish goes by the drawings still to come, at the focus in use: the seconds of one drawing from the trial times the table\'s counts; the same film at 1, 0.5 and 0 beside it; a drawn frame of another count, or a focus the table does not know, gives the cruder figure by frames and says why; the pace is said without the mean times the frames', { skip }, () => {
+  const table = JSON.parse(fs.readFileSync(path.join(here, 'counts.json'), 'utf8'));
+  assert.deepEqual(table.drawingsAt60, { 0: 177820, 1: 417428, 0.5: 301650 });
+  const kinds = { shot1: [60, 120], S06: [1050, 1140], L3: [2924, 2940], L4twinkle: [3014, 3016], S10: [1830, 1832], S21: [4000, 4002], wide: [2664, 2666] };
+  // The trial as the check keeps it: each kind's two frames, at 0.02 s a drawing, with the counts they drew.
+  const trial = (focus) => Object.entries(kinds).map(([name, fr]) => { const c = fr.map((k) => table.counts[String(focus)][Math.floor(k / 2)]); return { name, draw: (0.02 * (c[0] + c[1])) / 2, save: 0, samples: c.join(',') }; });
+  const s = unitsStandIn();
+  try {
+    fs.copyFileSync(path.join(here, 'counts.json'), path.join(s.repo, 'tools', 'pc', 'counts.json'));
+    const head = s.git('rev-parse', 'HEAD');
+    const state = (focus) => fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': { ok: true, head }, 'check-1080': { ok: true, head, ...(focus === 1 ? {} : { focus }), table: trial(table.counts[String(focus)] ? focus : 1) }, 'look-1080': { ok: true, head } }));
+    const status = (...more) => { const r = s.film('status', '--size', '1080', ...more); assert.equal(r.code, 0, r.out); return JSON.parse(fs.readFileSync(path.join(s.W, 'status.json'), 'utf8')); };
+    // At the focus 1: 417,428 drawings at 0.02 s, and the joining's 420 s at this size.
+    state(1);
+    let st = status();
+    assert.equal(st.secondsLeft, Math.round(0.02 * 417428 + 420));
+    assert.equal(st.drawingsLeft, 417428); assert.equal(st.cruder, null);
+    assert.match(st.basis, /^4080 frames to draw, which are 417428 drawings \(a frame is drawn 32 to 256 times over; the table tools\/pc\/counts\.json at the focus 1\): 0 of the drawings by their own span's measured seconds a drawing, 417428 by the trial's seconds a drawing\. It rests on 14 trial frames \(\d+ drawings\) and 0 frames of the draw \(0 drawings\) drawn on this card, and it can still move: the seconds of one drawing differ from shot to shot; the joining 420 s/);
+    assert.match(st.otherFocus, /^THE WHOLE FILM DRAWN ANEW, by the same seconds a drawing, each an ESTIMATE of the drawing alone \(the trial, which a restart runs again, is not in it\): at the focus 1: 2\.3 hours \(417428 drawings\), the number in use; at the focus 0\.5: 1\.7 hours \(301650 drawings\); at the focus 0: 1\.0 hours \(177820 drawings\)\./);
+    // The even frames alone, a film at 30 a second: half of them.
+    assert.equal(status('--rate', '30').secondsLeft, Math.round(0.02 * 208714 + 420));
+    // At the focus 0.5 and 0 the table of that number is taken, for the trial's frames and for the frames to come.
+    state(0.5); st = status('--focus', '0.5');
+    assert.equal(st.secondsLeft, Math.round(0.02 * 301650 + 420)); assert.match(st.otherFocus, /at the focus 0\.5: 1\.7 hours \(301650 drawings\), the number in use/);
+    state(0); st = status('--focus', '0');
+    assert.equal(st.secondsLeft, Math.round(0.02 * 177820 + 420));
+    // A focus the table does not know: the cruder figure, named so, with its reason; nothing is refused.
+    state(0.3); st = status('--focus', '0.3');
+    assert.match(st.basis, /^4080 frames to draw: 0 of them by their own span's measured passes, 4080 by the trial's seconds\. THE CRUDER FIGURE, by frames alike within a span and not by the drawings to come: the table of counts knows the focus 1, 0\.5 and 0, and this is 0\.3; the joining/);
+    assert.equal(st.drawingsLeft, null); assert.equal(st.otherFocus, null); assert.ok(st.secondsLeft > 420);
+    // A drawn frame that took another count than the table has: the line says so and falls back.
+    state(1);
+    fs.writeFileSync(path.join(s.W, 'counts-held.json'), JSON.stringify({ frames: 3, drawings: 712, differ: [{ frame: 60, drew: 200, table: 256 }] }));
+    st = status();
+    assert.match(st.basis, /THE CRUDER FIGURE, by frames alike within a span and not by the drawings to come: 1 of the 3 frames drawn so far took another count than the table has \(the first: frame 60 drew 200 times, the table has 256\)/);
+    assert.equal(st.otherFocus, null); assert.notEqual(st.secondsLeft, Math.round(0.02 * 417428 + 420));
+    fs.rmSync(path.join(s.W, 'counts-held.json'));
+    // THE DRAW: every drawn frame's own count is held against the table, each pass keeps its drawings, and the pace
+    // is said once, with the finish by what is still to draw and without the mean times the frames.
+    s.fault('counts', JSON.stringify(table.counts['1']));
+    const r = s.draw(30);
+    assert.match(r.out, /THE DRAW IS WHOLE/);
+    const held = JSON.parse(fs.readFileSync(path.join(s.W, 'counts-held.json'), 'utf8'));
+    assert.equal(held.frames, 2040); assert.equal(held.drawings, 208714); assert.deepEqual(held.differ, []);
+    const passes = JSON.parse(fs.readFileSync(path.join(s.W, 'passes.json'), 'utf8'));
+    assert.equal(passes.reduce((a, p) => a + p.drawings, 0), 208714); assert.equal(passes[0].drawings, 120 * 256);
+    const pace = r.out.split('\n').filter((l) => /^THE PACE AFTER THE FIRST/.test(l));
+    assert.equal(pace.length, 1);
+    assert.match(pace[0], /^THE PACE AFTER THE FIRST 120 FRAMES OF THE DRAW, 1920x1080: the mean 2\.6 s a frame \(draw and save\), the slowest 2\.6 s \(frame \d+, S01\); 30720 drawings, 0\.010 s a drawing\. These are frames of the film's first shots, which are drawn the most times over: the mean times the film's frames would say far too much, and is not said\. BY WHAT IS STILL TO DRAW: \d+\.\d hours of drawing still to come; EXPECTED FINISH .* An ESTIMATE\./);
+    assert.doesNotMatch(r.out, /at that pace the whole film/);
+    assert.doesNotMatch(r.out, /THE CRUDER FIGURE/);
+  } finally { s.end(); }
+  // The stand-in's own frames are drawn once each: with the table there, every pass's finish is the cruder figure and says why.
+  const t = unitsStandIn();
+  try {
+    fs.copyFileSync(path.join(here, 'counts.json'), path.join(t.repo, 'tools', 'pc', 'counts.json'));
+    const r = t.draw(30);
+    assert.match(r.out, /THE DRAW IS WHOLE/);
+    assert.match(r.out, /EXPECTED FINISH: .*THE CRUDER FIGURE, by frames alike within a span and not by the drawings to come: \d+ or more of the \d+ frames drawn so far took another count than the table has \(the first: frame 0 drew 1 times, the table has 256\)/);
+  } finally { t.end(); }
 });

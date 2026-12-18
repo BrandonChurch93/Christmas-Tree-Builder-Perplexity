@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'liftsmall' | 'needlelow';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'liftsmall', 'needlelow'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -168,8 +168,52 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The fifty-second, by decisions (1041), point 7, and (1047), point 5: `limbbark`, the limb's bark from near
  * (lookSettings.fraser.limbBark): the twig's specks on a near limb, its own tint and round, by paint alone, with no
  * triangle and no draw more. A page is asked without it by ?look=all,-limbbark.
+ * The fifty-third, by decisions (1179), point 2, and (1182), point A: `restlift`, the nearer needles lifted at rest
+ * (lookSettings.fraser.restLift): in a resting frame of the live page where no study of real needles stands (a
+ * level under High, or a picture of fewer rows than the study asks), the thin make's cap is lifted as far as the
+ * page's own count leaves room under the bound of High, the same at every level (decision (1187), point A 1), and
+ * comes in by the eased stop. A moving frame and a kept frame (a film's, a capture's) are drawn as without it, to
+ * the dot. A page is asked without it by ?look=all,-restlift. A guard by time stands over it (decision (1187),
+ * point A 2): the trial word `liftunguarded`, off and outside the word all, holds that guard off, for a proof on a
+ * card where every frame is slow.
+ * THE THIN MAKE AT HIGH ALONE (decisions (1228), point B 2, (1239), point C 5, and (1240), points C 1 and C 2; the
+ * fault of decision (1227)). Drawn Dec 18 at the nearest view of a picture 390 by 844 at Low, turned a quarter to
+ * the side: the 144 shoots nearest the lens rode in the thin make and stood as bare brown stems in the middle of
+ * the view, since a picture of one sample a dot cuts away needles under a dot wide; the 8,849 far cards round them
+ * showed their needles. In the first picture at rest the lift's 1,681 shoots with their body stood as a flat green
+ * over the upper third. With every shoot a far card the view is whole, moving and at rest, for 7,632 triangles
+ * fewer. So at a level that asks less detail than fraser.thinFromDetail (Medium and Low, the levels of one sample
+ * a dot) no shoot rides in the thin make and none is lifted at rest; High keeps both. The trial word `liftlow`, off
+ * and outside the word all, gives both back to Medium and Low as they were: ?look=all,liftlow.
+ * NO NEEDLE MAKE AT LOW (decisions (1265), point 5, and (1267), point 3). Drawn Dec 18 at the same view at Low
+ * in the pictures a phone draws (ratio 1.25 and 2; the pictures above were at ratio 1, where no shoot is near
+ * enough in dots for the lighter make): 4 to 10 shoots at 1.25 and 38 at 2 rode in the lighter make and stood as
+ * bright stems over a flat dark patch, each with its needles, a fine dark herringbone at their true breadth, among
+ * far cards that paint broad pale needles over their stems. With those shoots far cards too the view is whole at
+ * 1, 1.25 and 2, moving and at rest, for 1,556 to 14,828 triangles fewer. So at a level that asks less detail than
+ * fraser.needleFromDetail (Low alone, the level of a touch page on a phone; decision (1274), point 4) no shoot
+ * rides in the full or the lighter make either: at Low every shoot is a far card. Medium keeps the two makes. The
+ * trial word `needlelow`, off and outside the word all, gives those two makes back to Low: ?look=all,needlelow.
+ * THE LIFT IN A SMALL PICTURE (decisions (1240), points C 6 and C 7, and (1251), point C). Drawn Dec 18 at High at
+ * the nearest view: in a picture 390 by 844 at ratio 1 the lift's 3,286 shoots with their body ran together to a
+ * flat green over the upper part, and at ratio 2 its 3,000 stood darker than the fir as it rides, with no less
+ * wood. The needle's breadth in dots does not part these from a picture where the lift is a gain (the phone's
+ * nearest thin shoots are 2.6 to 3.3 dots wide, 0.45 m from the lens), nor do the picture's rows (1,688 at the
+ * phone's ratio 2, 1,600 in a desk window 1440 by 800 at ratio 2 where the needles hold). The fir's own measure
+ * of a picture does: its dots to a metre at one metre from the lens (half the rows times the lens's own scale,
+ * so it holds rows, ratio and the lens's angle at once): 654 and 1,308 in the phone's two pictures, 1,449 at
+ * 1440 by 900 at ratio 1, 1,739 at 1920 by 1080, 2,576 in the desk window at ratio 2. So the lift stands only in
+ * a picture of at least fraser.liftFromPx by that measure; under it a resting frame is the moving frame, as
+ * before the word restlift. The trial word `liftsmall`, off and outside the word all, holds this off:
+ * ?look=all,liftsmall.
+ * NO LIFT AT HIGH BY DEFAULT (decision (1287), point 2). At their own dots the lifted rests at 1,449 and at 1,739
+ * stood darker in the middle ground, with more fine wood, than their own moves: no still has yet shown the lifted
+ * rest the better. So fraser.liftFromPx stands above every picture and a resting frame at High is its moving
+ * frame until a still proves a measure; the setting and the word liftsmall stay for that.
+ * THE BODY AT REST ALONE (decision (1300), point 3): but for the measures 1,738 to 2,319, where at rest the thin
+ * shoots of a move take their body and no card becomes a shoot (lookSettings.fraser.restBody).
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2191,6 +2235,49 @@ export const lookSettings = {
       ms: 250,
     },
     /**
+     * The nearer needles lifted at rest (the look word `restlift`, kept under the word all: decisions (1179),
+     * point 2, and (1182), point A). At the closest view the page's rule asks needles of thousands of shoots and
+     * the caps of a move (fullMost, midMost, thinMost by the level's keep) leave all but a few hundred as far
+     * cards, with needles on them several screen dots broad: 4,822 shoots on a phone at Low, 8,497 on a desk of
+     * 1,080 rows at High (tools/look-makes.mjs). The caps keep a move light; a rest need not be.
+     * In a RESTING frame of the live page (the loop's mark rest or finest) where no study of real needles stands,
+     * the thin make's cap, of the tree's own shoots and of the added ones, is the room the page's own count leaves
+     * under `bound`, High's own at every level (decision (1187), point A 1: the page as it rides is over Low's
+     * count at the closest view, 554,266 against 450,000, so the level's own leaves no room), less `spare`, less the triangles of the
+     * frame before with every thin shoot counted a far card, over what a thin shoot costs more than a far card (over
+     * twice that where the added shoots are drawn). In whole steps of `step`, `most` at most, never under the
+     * level's own cap; it falls at once and rises only by two steps or more; with no count it is the level's own
+     * cap. It comes in by the eased stop (needlesEase). thinMost is not changed: a moving frame, a kept frame (a
+     * film's, a capture's), a mirror's picture and a room's greens read it as before, to the dot.
+     * THE GUARD BY TIME (decision (1187), point A 2): no phone's frame time is measured, so the page measures its
+     * own. Each time two lifted resting frames in a row take over `bar` milliseconds by the page's clock, the
+     * lift's ceiling falls to half of what stood, down to none, and stays there for the visit. A frame that sorted
+     * its lists anew is not counted (it pays for the sort), nor one over `pause` milliseconds (a page set aside).
+     * The fir takes the lower ceiling at the rest after its next move and is judged once a rest (decision (1189),
+     * point C 3 c): no needle is taken away while the view stands, so the guard makes no pop under the eye.
+     * 40 ms: on a screen of 60 a second a frame lands on 16.7, 33.3 or 50, so 30 a second passes and 20 does not.
+     * The trial word `liftunguarded` holds the guard off.
+     */
+    restLift: { most: 6000, bound: 2600000, spare: 20000, step: 50, bar: 40, pause: 1000, pale: 1.6 },
+    /**
+     * THE BODY AT REST ALONE (decision (1300), point 3, and (1306), points 2 and 3). With the whole lift off at High
+     * (fraser.liftFromPx), a resting frame at High was its moving frame, and at the nearest view a move's thin
+     * shoots ride without their body: long bare stems in the lit top. Drawn Dec 18 at 2560 by 1440 (measure
+     * 2,318) and at 1920 by 1080 (1,739): with the body on and few cards turned to shoots the top is clothed and
+     * the middle ground keeps its soft green; the whole lift's dark middle ground came of the cards it turned to
+     * narrow needles (1,230 of them), not of the body. So in a resting frame at High, in a picture whose measure
+     * is from `fromPx` to `toPx` (the measures a pair was drawn and seen at, and those between; none
+     * above the highest drawn), every thin shoot of the level's own count takes its body and no card becomes a
+     * shoot: `most` 0. (A number over 0 there: the thin make's cap at such a rest, of the tree's own shoots
+     * and of the added ones; 400 is the cap of the first pair drawn, 230 cards more than a move.) It stands only
+     * where the lift's own reckoning leaves room under its bound (restLift.bound) for that count, it comes in by the eased stop, the
+     * guard by time judges it, and the frame is marked lifted for the page's meter. Low and Medium have none of
+     * it; a moving frame, a kept frame (a film's, a capture's) and a mirror's picture have none. The word
+     * restlift holds it as it holds the lift: ?look=all,-restlift is a page without it. One line turns it off:
+     * fromPx above toPx.
+     */
+    restBody: { fromPx: 1738, toPx: 2319, most: 0 },
+    /**
      * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each
      * cell dark or not: at the nearest view of a picture 2160 rows high a cell is 6.9 to 12.4 screen dots round the
@@ -2433,6 +2520,19 @@ export const lookSettings = {
       edge: [0.45, 2] as readonly [number, number],
     },
     /**
+     * THE LIMB'S BARK ON THE WALL THAT FACES OUT (the look word `limbout`, a trial that is off and outside the word
+     * all: decisions (1063), point 5, and (1068), point 4). With the word a limb's tube is wound to face outward, so
+     * the lens sees the wall turned to it and no longer the far wall from within. The limb's round by the world's up
+     * (limbBark.round) was set on that far wall: a limb the lens looks up at showed its upper side, lit, and with the
+     * word shows its true under side, far darker. `round` is limbBark.round set again for the wall that is seen:
+     * the two numbers change places and sign, so each wall is painted as the lens has seen it (the upper wall darker by
+     * 0.75), and the under wall is lighter by 0.5 where the plain exchange gives 0.3, since the wall that faces out
+     * takes less of the room's light. Film frame 120 of 4080, 3840 by 2160, the big limb's luma on its own pixels:
+     * 83.7 without the word; with it 47.1 at [0.3, 0.75], 69.4 at [0.3, 0], 78.3 at [-0.75, -0.3], 84.2 as set.
+     * Read with the word alone; without it nothing here is read.
+     */
+    limbOut: { round: [-0.75, -0.5] as readonly [number, number] },
+    /**
      * THE BLADE'S BODY (the look word `bladebody`, a trial that is off by itself and on under the word all, its
      * forty-ninth, by decision (1017), point 2; first: decision (965), point 9, the second step, and (998),
      * point 5). On the word nearblade, and where its paint stands. A near
@@ -2487,6 +2587,31 @@ export const lookSettings = {
     thinMost: 380,
     /** The share of those three counts kept when a quality level asks for no detail at all. */
     detailLeast: 0.25,
+    /**
+     * The least ask of a level (its detail, 0 to 1) at which a shoot takes the thin make as the fir rides and the
+     * lift at rest (THE THIN MAKE AT HIGH ALONE, above): High asks 1, Medium 0.462 (1,200,000 of 2,600,000
+     * triangles), Low 0.173 (450,000). Under it a shoot whose needles would be thin is a far card. The trial word
+     * `liftlow` holds it off.
+     */
+    thinFromDetail: 1,
+    /**
+     * The least ask of a level at which a shoot takes the full or the lighter make (NO NEEDLE MAKE AT LOW,
+     * above): between Low's 0.173 and Medium's 0.462, so Low alone is under it. Under it a shoot near enough for
+     * one of those makes is a far card (or thin, where the trial word liftlow lets the thin make ride). The trial
+     * word `needlelow` holds it off.
+     */
+    needleFromDetail: 0.3,
+    /**
+     * The least measure of a picture, in dots to a metre at one metre from the lens, at which the lift stands at
+     * rest (THE LIFT IN A SMALL PICTURE, above). 1,000,000: above every measure a picture can have, so by default
+     * no window is lifted at High (decision (1287), point 2): the lift stands only from a measure at which a still
+     * at its own dots has shown the lifted rest better than its own move, and none has yet. Drawn Dec 18 at the
+     * nearest view, the lifted rest stood darker in the middle ground with more fine wood than the move at 1,449
+     * (1440 by 900) and at 1,739 (1920 by 1080); the phone's two pictures (654, 1,308) are above. The lift could
+     * stand up to about 2,896 at the desk's lens (1,799 rows; from needlesFar.rows the study stands in its
+     * place). One line turns the lift on from a measure: this number. The trial word `liftsmall` holds it off.
+     */
+    liftFromPx: 1000000,
     /** A twig is not drawn when it is outside the picture by more than its own length and this many metres. */
     viewMargin: 0.04,
     /**

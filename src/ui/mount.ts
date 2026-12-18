@@ -7,7 +7,7 @@ import './ui.css';
 import { defaultOrnament, familyOf, type Design } from '../app/design';
 import { THEMES_STEP, fitKind } from '../app/release';
 import { shareAddress } from '../app/link';
-import { PINCH_DOUBLINGS, keyed } from '../app/gestures';
+import { CLICK_SLOP, PINCH_DOUBLINGS, keyed, spent } from '../app/gestures';
 import type { DesignStore } from '../app/history';
 import type { View } from '../app/view';
 import type { Config } from '../core/config';
@@ -35,15 +35,17 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
+import { firstWords, gesturedBefore, mayCarry, mouseOver, rememberGesture } from './first';
+import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
+import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { markerPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, markerPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -133,7 +135,7 @@ export interface Ui {
    */
   key(key: string, shift: boolean): boolean;
   /** A click or a tap on the picture, in CSS pixels: hangs, selects, moves or hangs a copy, or lets the selection go. */
-  click(x: number, y: number): void;
+  click(x: number, y: number): boolean;
   /** A pointer went down on the picture. True when an ornament hangs there: the drag then moves it. */
   grab(x: number, y: number): boolean;
   /** The ornament taken hold of is carried to the hang point under this point. Nothing is kept until it is dropped. */
@@ -157,7 +159,7 @@ function shell(withLoader: boolean): string {
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.move)}" title="${esc(copy.ornaments.move)}" data-a="sel-move">${icon('move')}</button>` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
     `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div></div>` +
-    `<aside id="panel" aria-label="${esc(copy.panel.label)}"><button class="grab" id="grab" type="button" aria-expanded="true" aria-controls="content" aria-label="${esc(copy.added.sheetLower)}" title="${esc(copy.added.sheetLower)}" data-a="sheet"></button><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
+    `<aside id="panel" aria-label="${esc(copy.panel.label)}"><button class="grab" id="grab" type="button" aria-expanded="true" aria-controls="content" aria-label="${esc(copy.added.sheetLower)}" title="${esc(copy.added.sheetLower)}" data-word="${esc(copy.added.sheetWord)}" data-a="sheet"></button><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
     `<nav id="rail" aria-label="${esc(copy.panel.railLabel)}"></nav><section id="content"></section></aside>` +
     `<div class="hud" id="hud-tl">${undo}</div>` +
     `<div class="hud" id="hud-tr">${undo.replace('class="pill"', 'class="pill only-land"')}${lo('btn-out', copy.bar.lightsOutTurnOff, false)}` +
@@ -166,7 +168,8 @@ function shell(withLoader: boolean): string {
     `<button class="ib only-wide" type="button" aria-label="${esc(copy.bar.fullScreen)}" title="${esc(copy.bar.fullScreen)}" data-a="full">${icon('maximize')}</button></div></div>` +
     `<div id="hint" aria-hidden="true"><span class="c"></span><span class="t" id="hint-t"></span></div>` +
     `<div class="hud" id="hud-bl"><div class="pill stats" id="stats" role="status"></div></div>` +
-    `<div class="hud" id="hud-br"><div class="pill zoom"><button class="ib" type="button" aria-label="${esc(copy.bar.zoomOut)}" title="${esc(copy.bar.zoomOut)}" data-a="zoom" data-v="-">${icon('minus')}</button>` +
+    `<div class="hud" id="hud-br"><div class="pill zoom"><button class="ib first" type="button" aria-label="${esc(copy.added.firstView)}" title="${esc(copy.added.firstView)}" data-a="zoom" data-v="0">${icon('first')}</button>` +
+    `<button class="ib" type="button" aria-label="${esc(copy.bar.zoomOut)}" title="${esc(copy.bar.zoomOut)}" data-a="zoom" data-v="-">${icon('minus')}</button>` +
     `<span class="zv" id="zv"></span><button class="ib" type="button" aria-label="${esc(copy.bar.zoomIn)}" title="${esc(copy.bar.zoomIn)}" data-a="zoom" data-v="+">${icon('plus')}</button></div></div>` +
     `<div id="photo"><div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>` +
     `<button class="pill back" id="btn-back" type="button" aria-label="${esc(copy.photo.backLabel)}" data-a="back"><span class="ib">${icon('back')}</span><span class="txt">${esc(copy.photo.back)}</span></button>` +
@@ -254,8 +257,16 @@ export function mountUi(host: UiHost): Ui {
   let turn = 0;
   // Move or Copy pressed on the tag: the next click on the tree moves that ornament there, or hangs one like it.
   let armed: { kind: 'move'; from: number } | { kind: 'copy'; like: Kind } | null = null;
-  /** The sheet is lowered to its handle, so the picture has the whole window. Only a sheet layout lowers it. */
+  /** The sheet is lowered to its low bar (the handle and the row of steps), so the picture has the window. Only a sheet layout lowers it. */
   let sheetDown = false;
+  /** Where the visitor left the sheet, kept over a turn of the phone and to the next visit (src/ui/sheet.ts). Never in the film. */
+  let sheetWish = !host.film && sheetKeptDown();
+  /** The kind of pointer that last went down anywhere on the page: a finger carries a ball by another rule than a mouse (src/ui/first.ts). */
+  let lastPointer = 'mouse';
+  /** A gesture has been made on the tree, in this visit or one before: the first visit's hint is gone. Never in the film. */
+  let gestured = !!host.film || gesturedBefore();
+  /** A pointer that went down on the picture before the first gesture, and where: past the click slop it is a gesture. */
+  let pressed: { id: number; x: number; y: number } | null = null;
   // The ornament a pointer has taken hold of, and where the drag has carried it so far (not kept until it is dropped).
   let carried: { from: number; to: number; design: Design } | null = null;
   // The ornament to hang next is always one the catalogue in hand offers: a finish its design does not stand in
@@ -290,9 +301,98 @@ export function mountUi(host: UiHost): Ui {
     document.documentElement.style.setProperty('--touch', `${config.screens.minTouchPx}px`);
     app.dataset.layout = layout.layout;
     app.dataset.size = layout.size;
-    if (layout.layout !== 'sheet') sheetDown = false;
+    sheetDown = layout.layout === 'sheet' && sheetWish;
     drawSheet();
   }
+
+  // ---------- the first gesture ----------
+  // The first visit's hint goes at the first gesture on the picture: a drag past the click slop, two fingers, the
+  // wheel, a key that moves the view, or a press of the zoom pill. A tap is no gesture. The page listens on the window,
+  // before the picture's own listeners, and takes nothing from them.
+  const onPicture = (e: Event): boolean => e.target instanceof HTMLCanvasElement && !e.target.closest('#app');
+  function firstGesture(): void {
+    if (gestured) return;
+    gestured = true;
+    pressed = null;
+    rememberGesture();
+    drawBars();
+  }
+  // The pointer's shape over the picture (decision (1191), B.2): a hand where a drag turns the tree, the arrows of a
+  // move over a ball the drag would carry. One look a frame at most, in the Ornaments step alone, no button down.
+  let shapeAt: { el: HTMLCanvasElement; x: number; y: number } | null = null;
+  let shapeTick = 0;
+  const shapeNow = (): void => {
+    shapeTick = 0;
+    const w = shapeAt;
+    shapeAt = null;
+    if (!w) return;
+    const v = host.view();
+    let over = '';
+    if (clear() && v.step === 'Ornaments') {
+      const at = host.pick?.(w.x, w.y) ?? null;
+      over = mouseOver(v.step, at, at !== null && store.get().ornaments.some((o) => o.at === at), v.selected);
+    }
+    if (over) w.el.dataset.over = over;
+    else delete w.el.dataset.over;
+  };
+  const onAnyDown = (e: PointerEvent): void => {
+    lastPointer = e.pointerType || 'mouse';
+    if (e.pointerType === 'mouse' && e.button === 0 && onPicture(e)) (e.target as HTMLCanvasElement).dataset.hold = '1';
+    if (gestured || !onPicture(e)) return;
+    // A second finger on the picture is a pinch at once.
+    if (pressed && pressed.id !== e.pointerId) firstGesture();
+    else pressed = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  };
+  const onAnyMove = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && e.buttons === 0 && onPicture(e)) {
+      shapeAt = { el: e.target as HTMLCanvasElement, x: e.clientX, y: e.clientY };
+      if (!shapeTick) shapeTick = requestAnimationFrame(shapeNow);
+    }
+    if (!pressed || e.pointerId !== pressed.id) return;
+    const dx = e.clientX - pressed.x;
+    const dy = e.clientY - pressed.y;
+    if (dx * dx + dy * dy > CLICK_SLOP * CLICK_SLOP) firstGesture();
+  };
+  const onAnyUp = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && e.target instanceof HTMLCanvasElement) delete e.target.dataset.hold;
+    if (pressed && e.pointerId === pressed.id) pressed = null;
+  };
+  const onAnyWheel = (e: WheelEvent): void => {
+    if (onPicture(e)) firstGesture();
+  };
+
+  // What stands just above the sheet (the first visit's hint, the zoom pill) is told how tall the sheet is now.
+  let aboveAt = '';
+  let abovePx = 0;
+  let aboveUntil = 0;
+  function placeAbove(): void {
+    if (host.film) return;
+    const h = win().height;
+    const box = $('#panel').getBoundingClientRect();
+    // A sheet with no box (the page still loads) says nothing: the style's own height stands until it has one.
+    if (layout.layout === 'sheet' && box.height <= 0) return;
+    const px = layout.layout === 'sheet' ? Math.max(0, h - box.top) : 0;
+    const told = `${px.toFixed(1)}px`;
+    if (told === aboveAt) return;
+    aboveAt = told;
+    abovePx = px;
+    // The zoom pill glides to its new place (0.22 s, src/ui/ui.css): its box is read anew until it stands.
+    aboveUntil = performance.now() + ABOVE_GLIDE_MS;
+    app.style.setProperty('--sheet-now', told);
+  }
+  function placeAboveSoon(): void {
+    placeAbove();
+    if (host.film) return;
+    requestAnimationFrame(placeAbove);
+    window.setTimeout(placeAbove, 400);
+  }
+  // The sheet is not at its place while the page loads, and its height goes by what it holds and by the window: the
+  // sheet's own box says when it has changed (a walk at 390 by 844: told at the mount alone, the pill stood off the window).
+  const sheetWatch = !host.film && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+        placeAbove();
+        handFree();
+        railShow();
+      }) : null;
 
   // ---------- the sheet's handle ----------
   // The sheet is lowered by its handle so the picture has the whole window, and raised again: by a drag of the
@@ -300,6 +400,7 @@ export function mountUi(host: UiHost): Ui {
   function drawSheet(): void {
     app.dataset.sheet = sheetDown ? 'down' : 'up';
     handFreeSoon();
+    placeAboveSoon();
     const grab = app.querySelector<HTMLElement>('#grab');
     if (!grab) return;
     const label = sheetDown ? copy.added.sheetRaise : copy.added.sheetLower;
@@ -307,18 +408,25 @@ export function mountUi(host: UiHost): Ui {
     grab.setAttribute('aria-label', label);
     grab.title = label;
   }
-  // The scene frames the tree in what the interface leaves free. With the sheet down that is the window down to the
-  // handle's top; with it up, or in a layout with no sheet, the layout's own area, which the scene works out itself
-  // (null). The handle is read again once the sheet has come to rest.
+  // The scene frames the tree in what the interface leaves free. With a sheet that is the window down to the sheet's
+  // own top, at whatever height it stands: raised it is as tall as its step needs, lowered it is the low bar
+  // (decision (1185), A.4; src/ui/sheet.ts). In a layout with no sheet, or before the sheet has a box, the layout's
+  // own area, which the scene works out itself (null). The sheet is read again once it has come to rest, and
+  // whenever its box changes; a top that fell by less than a line of words leaves the tree where it is.
   let handed = 'null';
+  let handedTop: number | null = null;
   function handFree(): void {
     if (!host.setFree || host.film) return;
-    let free: (FreeArea & { bottom: number }) | null = null;
-    if (layout.layout === 'sheet' && sheetDown) {
+    let free: FreeArea | null = null;
+    if (layout.layout === 'sheet') {
       const w = win();
-      const top = app.querySelector<HTMLElement>('#grab')?.getBoundingClientRect().top ?? w.height;
-      free = { ...freeArea(w.width, w.height), bottom: Math.min(1, Math.max(0, top / w.height)) };
-    }
+      const box = $('#panel').getBoundingClientRect();
+      if (box.height > 0 && !pull) {
+        if (!sheetMoved(handedTop, box.top)) return;
+        handedTop = box.top;
+        free = sheetFree(freeArea(w.width, w.height), box.top, w.height);
+      } else if (handed !== 'null') return;
+    } else handedTop = null;
     const mark = JSON.stringify(free);
     if (mark === handed) return;
     handed = mark;
@@ -333,6 +441,8 @@ export function mountUi(host: UiHost): Ui {
   function setSheet(down: boolean): void {
     if (sheetDown === down) return;
     sheetDown = down;
+    sheetWish = down;
+    keepSheet(down);
     drawSheet();
     if (!down) fit();
   }
@@ -344,7 +454,12 @@ export function mountUi(host: UiHost): Ui {
     if (!(e.target as HTMLElement | null)?.closest('#grab') || layout.layout !== 'sheet' || pull) return;
     pull = { id: e.pointerId, y: e.clientY, moved: false };
     pulled = false;
-    (e.target as HTMLElement).closest<HTMLElement>('#grab')?.setPointerCapture?.(e.pointerId);
+    // The pointer stays with the handle until it lifts. One the browser has already let go of cannot be held, and that is no fault.
+    try {
+      (e.target as HTMLElement).closest<HTMLElement>('#grab')?.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* not held */
+    }
   };
   const onGrabMove = (e: PointerEvent): void => {
     if (!pull || e.pointerId !== pull.id) return;
@@ -381,7 +496,13 @@ export function mountUi(host: UiHost): Ui {
     for (const w of $$('.scroll-wrap', content)) {
       const s = w.querySelector<HTMLElement>('.scroll');
       if (!s) continue;
-      const over = !sheet && s.scrollHeight > s.clientHeight + 6;
+      // Several families that do not fit whole: the chosen one alone (decision (1191), B, R10). Measured with all
+      // of them laid out, so the answer does not flip with its own effect. Never in the film's panel.
+      if (!sheet && !host.film && s.querySelector(':scope > .fam.no-sheet')) {
+        w.classList.remove('one');
+        w.classList.toggle('one', familyAlone(s.scrollHeight, s.clientHeight));
+      }
+      const over = !sheet && s.scrollHeight > s.clientHeight + LIST_FIT_PX;
       w.classList.toggle('fade', over);
       if (!over) w.classList.remove('end');
       const th = w.querySelector<HTMLElement>('.sb i');
@@ -528,6 +649,28 @@ export function mountUi(host: UiHost): Ui {
       b.classList.toggle('on', on);
       b.setAttribute('aria-current', on ? 'page' : 'false');
     }
+    railShow();
+  }
+  // A row of steps too long for a narrow sheet (seven steps at 390 wide): the chosen step is brought to its middle,
+  // and the row fades at the edge where more of it waits (decision (1186), R4; src/ui/sheet.ts).
+  function railFade(): void {
+    const e = layout.layout === 'sheet' ? railEdges(rail.scrollLeft, rail.clientWidth, rail.scrollWidth) : { left: false, right: false };
+    rail.classList.toggle('more-l', e.left);
+    rail.classList.toggle('more-r', e.right);
+  }
+  // Only when the chosen step or the row's own width has changed: a row the visitor has scrolled stays where it was left.
+  let railFor = '';
+  function railShow(): void {
+    if (layout.layout === 'sheet') {
+      const on = rail.querySelector<HTMLElement>('button.on');
+      const mark = `${on?.dataset.v ?? ''} ${rail.clientWidth}`;
+      if (on && rail.clientWidth > 0 && mark !== railFor) {
+        railFor = mark;
+        const box = on.getBoundingClientRect();
+        rail.scrollLeft = railAim(box.left - rail.getBoundingClientRect().left + rail.scrollLeft, box.width, rail.clientWidth, rail.scrollWidth);
+      }
+    }
+    railFade();
   }
 
   function drawBars(): void {
@@ -546,12 +689,20 @@ export function mountUi(host: UiHost): Ui {
       b.querySelector('.switch')?.classList.toggle('on', v.lightsOut);
     }
     $('#zv').textContent = copy.bar.zoom(pow(2, v.closer * PINCH_DOUBLINGS));
+    // "Zoom in" at the nearest view and "Zoom out" at the farthest are not to be had: said and dimmed, never in the film.
+    for (const b of $$('.pill.zoom [data-a="zoom"]')) {
+      if (!host.film && spent(v, b.dataset.v ?? '')) b.setAttribute('aria-disabled', 'true');
+      else b.removeAttribute('aria-disabled');
+    }
     const hang = v.step === 'Ornaments' || armed !== null;
     const waits = armed?.kind === 'move' ? (coarse ? copy.added.moveArmedTouch : copy.added.moveArmed) : armed ? (coarse ? copy.added.copyArmedTouch : copy.added.copyArmed) : null;
     // With the picture in the keyboard's focus the hint is the keys': what the arrows and Enter do now.
     const keys = keysOn();
     const byKeys = !keys ? null : armed?.kind === 'move' ? copy.added.keysHint.carry : hang ? copy.added.keysHint.hang : copy.added.keysHint.select;
-    $('#hint-t').textContent = byKeys ?? waits ?? (hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate);
+    // Until the visitor's first gesture the hint says what a drag and two fingers, or the wheel, do, in every layout.
+    const first = !gestured && !keys && !waits && !hang ? firstWords(coarse, copy.added) : null;
+    $('#hint-t').textContent = byKeys ?? waits ?? first ?? (hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate);
+    $('#hint').toggleAttribute('data-first', first !== null);
     $('#hint .c').innerHTML = icon(keys ? 'keys' : hang ? 'click' : 'rotate');
     $('#hint').toggleAttribute('data-keys', keys);
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
@@ -596,9 +747,10 @@ export function mountUi(host: UiHost): Ui {
       barRem = rem;
       barSize = { width: bar.offsetWidth, height: bar.offsetHeight };
     }
-    const where = markerPlace(p.x, p.y, r, rem, barSize, controlBoxes());
+    // The film's bar is where it always was; a visitor's is moved sideways where a control covers it both ways.
+    const where = markerPlace(p.x, p.y, r, rem, barSize, controlBoxes(), host.film ? undefined : barRoom());
     marker.classList.toggle('under', where.under);
-    bar.style.left = `${p.x}px`;
+    bar.style.left = `${where.barX}px`;
     bar.style.top = `${where.barY}px`;
     const tag = $('.mk-tag');
     tag.style.left = `${p.x}px`;
@@ -608,14 +760,22 @@ export function mountUi(host: UiHost): Ui {
     marker.classList.add('show');
   }
 
+  /** Where the bar of a chosen ornament may stand: the window, and on a sheet the picture above the sheet. */
+  function barRoom(): ControlBox {
+    const w = win();
+    return { left: 0, top: 0, right: w.width, bottom: layout.layout === 'sheet' ? w.height - abovePx : w.height };
+  }
+
   /**
    * The boxes of the corner controls that are shown: they lie above the marker. Read again only when the window, the
    * layout or what the page shows has changed, not on every frame.
    */
   function controlBoxes(): ControlBox[] {
-    const key = `${window.innerWidth}|${window.innerHeight}|${app.dataset.layout}|${app.dataset.state}|${app.dataset.film}|${app.dataset.ui}`;
+    // The sheet's height is in the key: the zoom pill stands on the sheet and moves with it. While it glides there
+    // the boxes are kept for no later frame.
+    const key = `${window.innerWidth}|${window.innerHeight}|${app.dataset.layout}|${app.dataset.state}|${app.dataset.film}|${app.dataset.ui}|${aboveAt}`;
     if (key === boxesFor) return boxes;
-    boxesFor = key;
+    boxesFor = performance.now() < aboveUntil ? '' : key;
     boxes = [];
     for (const el of app.querySelectorAll<HTMLElement>('.hud > *')) {
       const b = el.getBoundingClientRect();
@@ -628,23 +788,28 @@ export function mountUi(host: UiHost): Ui {
   const clear = (): boolean => !loading && !host.view().photo && ask.hidden === true;
   const outcomeOfMove = (design: Design): Outcome => ({ design, cause: 'edit', moved: 0, left: 0, shrunk: 0, added: 0, at: -1 });
 
-  /** A click or a tap on the picture of the tree. Every change it makes is one undo step. */
-  function onTree(x: number, y: number): void {
+  /**
+   * A click or a tap on the picture of the tree. Every change it makes is one undo step. True when it did something
+   * (it let go, picked, moved or hung, or said there is no room): such a tap is no half of a double tap, which
+   * comes closer (src/app/input.ts).
+   */
+  function onTree(x: number, y: number): boolean {
     treeInput = 'pointer';
-    if (!clear()) return;
+    if (!clear()) return false;
     const view = host.view();
     const at = host.pick?.(x, y) ?? null;
     if (at === null) {
       // Beside the tree: Move or Copy lets go first, then the selection.
+      const did = armed !== null || view.selected !== null;
       if (armed) armed = null;
       else if (view.selected !== null) host.changeView({ selected: null });
       drawBars();
-      return;
+      return did;
     }
     // A pointer on the tree ends the stepping by keys: the marker goes.
     keyAt = null;
     keyCarry = null;
-    onPoint(at);
+    return onPoint(at) !== 'idle';
   }
 
   /** What a click on a hang point does, and Enter with the keys' marker on it. Says what came of it. */
@@ -785,6 +950,8 @@ export function mountUi(host: UiHost): Ui {
     // A key on the picture: from here the hint is the keys', also where the focus came by a click.
     treeInput = 'keys';
     if (!$('#hint').hasAttribute('data-keys')) drawBars();
+    // A key that moves the view is a gesture: the first visit's hint has done its work.
+    if (keyed({ turn: 0, tilt: 0, closer: 0 }, key) !== null) firstGesture();
     if (!clear() || !host.place) return false;
     const k = copy.added.keys;
     const way = shift ? undefined : WAYS[key];
@@ -1279,6 +1446,8 @@ export function mountUi(host: UiHost): Ui {
     }
     switch (a) {
       case 'step':
+        // A press on a step in the low bar brings the sheet up with that step (decision (1185), A.4).
+        if (sheetDown) setSheet(false);
         setStep(v);
         break;
       case 'sheet':
@@ -1398,6 +1567,7 @@ export function mountUi(host: UiHost): Ui {
         else void document.documentElement.requestFullscreen?.().catch(() => undefined);
         break;
       case 'zoom': {
+        firstGesture();
         const next = keyed(view, v);
         if (next) host.changeView(next);
         drawView();
@@ -1519,6 +1689,11 @@ export function mountUi(host: UiHost): Ui {
   }
   (app as HTMLElement & { controlAt?: typeof controlAt }).controlAt = controlAt;
 
+  /** A zoom button shown as not to be had: a press on it does nothing and moves no focus. */
+  const dimmed = (el: Element | null): boolean => !!el?.closest('.pill.zoom [aria-disabled="true"]');
+  const onDimDown = (e: MouseEvent): void => {
+    if (dimmed(e.target as Element | null)) e.preventDefault();
+  };
   const onClick = (e: MouseEvent): void => {
     const target = e.target as HTMLElement | null;
     if (!target || !app.contains(target)) return;
@@ -1532,10 +1707,12 @@ export function mountUi(host: UiHost): Ui {
         return;
       }
       el = near?.closest<HTMLElement>('[data-a]') ?? null;
-      if (el && !(el as HTMLButtonElement).disabled) el.focus({ preventScroll: true });
+      if (el && !(el as HTMLButtonElement).disabled && !dimmed(el)) el.focus({ preventScroll: true });
     }
     if (!el || el instanceof HTMLInputElement) return;
     if ((el as HTMLButtonElement).disabled) return;
+    // A zoom button shown as not to be had does nothing.
+    if (dimmed(el)) return;
     host.touch();
     act(el);
   };
@@ -1613,6 +1790,8 @@ export function mountUi(host: UiHost): Ui {
   document.addEventListener('focusin', onAnyFocus);
   document.addEventListener('focusout', onAnyFocus);
   app.addEventListener('pointerdown', onPressIn);
+  app.addEventListener('mousedown', onDimDown);
+  rail.addEventListener('scroll', railFade, { passive: true });
   app.addEventListener('pointerdown', onGrabDown);
   app.addEventListener('pointermove', onGrabMove);
   app.addEventListener('pointerup', onGrabUp);
@@ -1624,10 +1803,18 @@ export function mountUi(host: UiHost): Ui {
     app.querySelector('[data-a="full"]')?.setAttribute('aria-pressed', String(!!document.fullscreenElement));
   };
   if (!host.film) {
+    window.addEventListener('pointerdown', onAnyDown, { capture: true, passive: true });
+    window.addEventListener('pointermove', onAnyMove, { capture: true, passive: true });
+    window.addEventListener('pointerup', onAnyUp, { capture: true, passive: true });
+    window.addEventListener('pointercancel', onAnyUp, { capture: true, passive: true });
+    window.addEventListener('wheel', onAnyWheel, { capture: true, passive: true });
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
+    sheetWatch?.observe($('#panel'));
     document.addEventListener('fullscreenchange', onFull);
     onFull();
+    // A browser that says it cannot fill the screen (a phone's) shows no press for it.
+    if (document.fullscreenEnabled === false) app.querySelector<HTMLElement>('[data-a="full"]')?.setAttribute('hidden', '');
   }
 
   setLayout();
@@ -1707,6 +1894,8 @@ export function mountUi(host: UiHost): Ui {
       if (!clear()) return false;
       const at = host.pick?.(x, y) ?? null;
       if (at === null || !store.get().ornaments.some((o) => o.at === at)) return false;
+      // Decision (1185), A.1: outside the Ornaments step a drag turns the tree; in it a finger carries the selected ball alone.
+      if (!mayCarry(host.view().step, lastPointer, host.view().selected, at)) return false;
       carried = { from: at, to: at, design: store.get() };
       return true;
     },
@@ -1751,14 +1940,22 @@ export function mountUi(host: UiHost): Ui {
       document.removeEventListener('focusin', onAnyFocus);
       document.removeEventListener('focusout', onAnyFocus);
       app.removeEventListener('pointerdown', onPressIn);
+      app.removeEventListener('mousedown', onDimDown);
       app.removeEventListener('pointerdown', onGrabDown);
       app.removeEventListener('pointermove', onGrabMove);
       app.removeEventListener('pointerup', onGrabUp);
       app.removeEventListener('pointercancel', onGrabUp);
+      rail.removeEventListener('scroll', railFade);
       app.removeEventListener('input', onInput);
       app.removeEventListener('change', onChange);
+      window.removeEventListener('pointerdown', onAnyDown, { capture: true });
+      window.removeEventListener('pointermove', onAnyMove, { capture: true });
+      window.removeEventListener('pointerup', onAnyUp, { capture: true });
+      window.removeEventListener('pointercancel', onAnyUp, { capture: true });
+      window.removeEventListener('wheel', onAnyWheel, { capture: true });
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
+      sheetWatch?.disconnect();
       document.removeEventListener('fullscreenchange', onFull);
       app.remove();
     },

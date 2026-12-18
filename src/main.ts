@@ -25,7 +25,7 @@ import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { filmPanelWhole, listHeld, releaseCatalogue, releaseFall } from './app/release';
 import { REVIEW_BUILD } from './app/review';
-import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, createDoor, doorFromAddress, finestFromAddress, finestOpen, pageMoved, pageSteady, restFloor, restFrame, restReport, stillSamples } from './app/rest';
+import { DOOR_WAITS_FINEST, FINEST_WAITS_READY, createDoor, doorFromAddress, finestFromAddress, finestOpen, pageLifted, pageMoved, pageSteady, restFloor, restFrame, restReport, stillMark, stillSamples } from './app/rest';
 import { followScreen, sharpFromAddress } from './app/sharp';
 import { hangLookup } from './scenes/trees';
 import { createFilmInterface, type FilmShow } from './ui/film';
@@ -271,6 +271,10 @@ function start(): void {
         grab: (x, y) => ui?.grab(x, y) ?? false,
         carry: (x, y) => ui?.carry(x, y),
         drop: (x, y) => ui?.drop(x, y),
+        // Mend B: where a height on the trunk line is drawn for a stance, for a pinch, a wheel or a double tap that
+        // comes closer at the place under the fingers. Spread in, so that this line stands with and without the
+        // member lineAt?() of GestureHost, which is the interface builder's to add (src/app/input.ts).
+        ...{ lineAt: (s: { tilt: number; closer: number }, h: number): number | null => scene.lineAt?.(s, h) ?? null },
       },
       copy.added.treeLabel,
       // What the keys do is said once when the picture takes the focus (the words stand in the interface's shell).
@@ -459,7 +463,7 @@ function start(): void {
     if (first < 0) first = now;
     if (meter && lastFrame >= 0) {
       // The meter counts moving frames only (point 4): a resting frame, however slow, never steps a visitor down.
-      const next = meter.push(now - lastFrame, pageSteady() && pageMoved());
+      const next = meter.push(now - lastFrame, !pageLifted(scene.scene.userData.frameLifted) && pageSteady() && pageMoved());
       if (next !== null) {
         level = next;
         sharp = meter.sharp;
@@ -485,7 +489,7 @@ function start(): void {
     if (to.level !== drawnAt.level || to.sharp !== drawnAt.sharp) drawAs(to);
     const samples = rest ? rest.samples : stillSamples(now, level, scene, config.levels, canvas, drawnRatio);
     // The mark (point 3): one word a frame, set before the render; the word kept is the capture's own.
-    if (mode === 'live') scene.scene.userData.frameRest = rest ? rest.make.mark : samples > 1 ? 'rest' : 'move';
+    if (mode === 'live') scene.scene.userData.frameRest = rest ? rest.make.mark : stillMark();
     renderer.render(scene, { time: t, shutter: 0, samples, frameIndex: frames });
     frames++;
     budget?.frame(t, scene.ornaments?.frame);

@@ -11,6 +11,7 @@ import type { Config, LevelName } from '../core/config';
 import { colourHex, designFromTheme, familyOf, type Design, type Ornament } from '../app/design';
 import { TILT_MAX, TILT_MIN, openingView, type View } from '../app/view';
 import { verticalFovDeg } from '../film/lens';
+import { placeInFilmFrame } from '../film/cameras';
 import type { GrownTree } from '../world/tree/grow';
 import { buildStandInSnow, type StandInSnow } from '../world/tree/snow-standin';
 import { buildTree, topperSeat, type BuiltTree } from '../world/tree/build';
@@ -386,6 +387,16 @@ export interface BlockoutScene extends AppScene {
    * film it is counted in the film camera's picture. It may reach past the window; null without a window.
    */
   treeBox(): ScreenBox | null;
+  /**
+   * Where a height on the trunk line is drawn for a stance: the y in the window, in CSS pixels from the window's top,
+   * of the point `height` metres above the floor on the trunk line, as the scene's own camera would draw it at that
+   * tilt and closeness with the frame as it stands now (the window, the free area, the photo guide, the lens and its
+   * shift, the step inside the left wall). The stance need not be the one shown: it is asked for views not yet
+   * drawn. It is sums only: it draws nothing, walks no scene and changes neither the view nor a glide. It may lie
+   * past the window. Null without a window, in a frame of the film or under a fixed camera (there the stance does
+   * not rule the picture), for a number that is not finite, and for a point behind the lens.
+   */
+  lineAt(stance: Pick<View, 'tilt' | 'closer'>, height: number): number | null;
   /**
    * Row 72: where each hang point of the tree that stands sits on it, in the order of `at`: its height as a share of
    * the tree and its bearing round the trunk in the degrees of `view.turn` (src/scenes/pointing.ts). It needs no
@@ -1361,6 +1372,19 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       freeFor = next;
       // A time ahead of the frame drawn last is taken as that frame's: the scene's clock never stands before a glide's start.
       freeGlide = from ? { from, at: Number.isFinite(at) ? Math.min(at, time) : time } : null;
+    },
+    lineAt(stance: Pick<View, 'tilt' | 'closer'>, height: number) {
+      if (!frameFor || api.fixedCamera || (api.film && filmFrame)) return null;
+      if (!Number.isFinite(stance.tilt) || !Number.isFinite(stance.closer) || !Number.isFinite(height)) return null;
+      // The frame the views start from now, READ and not set: a glide on its way is read where it stands and is
+      // neither begun nor ended here (firstNow does both, for the frame that is drawn).
+      const to = firstFrame(tree.height, frameFor, photoFor, wholeNow(), freeFor);
+      const share = freeGlide ? (time < freeGlide.at ? 1 : glideShare(time - freeGlide.at)) : 1;
+      const first = freeGlide && share < 1 ? frameBetween(freeGlide.from, to, share) : to;
+      const aspect = frameFor.width / frameFor.height;
+      const seen = stepInsideLeftWall(roomPlan(moment.room.room), viewFrom(first, tree.height, stance, topKept), aspect);
+      const at = placeInFilmFrame(seen, aspect, [0, height, 0]);
+      return at ? at.y * frameFor.height : null;
     },
     treeBox() {
       if (!frameFor) return null;
