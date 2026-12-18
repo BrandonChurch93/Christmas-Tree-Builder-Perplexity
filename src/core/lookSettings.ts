@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'liftsmall' | 'needlelow';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'liftsmall' | 'needlelow' | 'cardedge';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'liftsmall', 'needlelow'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'liftsmall', 'needlelow', 'cardedge'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -219,6 +219,15 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * frame until a still proves a measure; the setting and the word liftsmall stay for that.
  * THE BODY AT REST ALONE (decision (1300), point 3): but for the measures 1,738 to 2,319, where at rest the thin
  * shoots of a move take their body and no card becomes a shoot (lookSettings.fraser.restBody).
+ * THE CARD ON ITS EDGE (decisions (1469) and (1484); the trial word `cardedge`, off and outside the word all). A
+ * far shoot is two flat cards crossed along the shoot, a flat one and an upright one. A card that turns its edge
+ * to the lens has its whole picture squeezed into a line: one dot high on a tablet at ratio 1, a striped ribbon
+ * at the nearest view at ratio 2; most lie level, as a bough's flat cards do. Seen Dec 18 at Medium on the 67th
+ * and on the 66th, moving and at rest, with the smoothing on and off. With the word a card's cover falls to
+ * nothing as it turns its edge to the lens (fraser.card.edge): the other card of the same shoot then faces the
+ * lens and stands whole, so no stem is bared. The rows are behind the shader's define CARD_ON_EDGE: without the
+ * word no row of the shader differs, so High, a kept frame and the film are as they were. No triangle, no pass.
+ * ?look=all,cardedge.
  */
 export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift'];
 /**
@@ -2068,6 +2077,18 @@ export const lookSettings = {
       shine: [1, 0.24, 0.47, 0.21],
       /** How much the cover of each of a far shoot's two cards follows how squarely the card is seen (0 not at all, 1 fully). */
       squarely: 0.25,
+      /**
+       * THE CARD ON ITS EDGE (above; the trial word `cardedge`). How squarely a card is seen is 1 face on and 0 on
+       * its edge (the cosine of its turn about the shoot away from the lens). `from`: at and under this the card
+       * is not drawn; `full`: at and over this it is drawn as without the word; between them its cover rises.
+       * `endFrom`, `endFull`: the same for a shoot seen along itself (the sine of the angle between shoot and
+       * sight), where both cards stand on edge; 0 and 0: not asked. DRAWN Dec 18 at 1440 by 900, Medium, ratio 2,
+       * nearest view, level runs counted in one crop and the red-brown share of its dots, in 100: without the word
+       * 138 runs, 4.89; with 0.1, 0.3, 0, 0: 90, 5.24; with 0.25, 0.55, 0, 0: 54, 5.77; with these: 24, 5.92. So
+       * the second pair cuts the most runs for the least wood shown. NOT MET as ruled that day ((1484) 7: runs cut
+       * by two thirds and the share within half a point); the word stays off.
+       */
+      edge: { from: 0.25, full: 0.55, endFrom: 0.25, endFull: 0.5 },
       /**
        * The needles sweep up off their shoot, so a lens near the shoot's own plane sees upper sides and under sides
        * together: how far over or under the shoot the lens must stand (the sine of the angle) before a far shoot

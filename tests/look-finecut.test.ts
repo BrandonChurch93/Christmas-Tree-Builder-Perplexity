@@ -108,7 +108,8 @@ const withoutTheBlade = (text: string): string => {
     // The word bladebody (decision (998), point 5) lays its lines under a mark of its own, NEAR_BODY, handed only
     // with the word nearblade: the lamps' lines stand outside the near blade's own place, so its mark is named here.
     // The word twigbark (decision (1020), point 3) lays its lines under a mark of its own, TWIG_BARK: named here too.
-    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL' || word === '#ifdef FAR_PAINT' || word === '#ifdef NEAR_BODY' || word === '#ifdef TWIG_BARK')) deep = 1;
+    // The trial word cardedge (decision (1484)) lays its lines under a mark of its own, CARD_ON_EDGE: named here too.
+    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL' || word === '#ifdef FAR_PAINT' || word === '#ifdef NEAR_BODY' || word === '#ifdef TWIG_BARK' || word === '#ifdef CARD_ON_EDGE')) deep = 1;
     else if (deep > 0 && /^#if/.test(word)) deep += 1;
     else if (deep > 0 && word === '#endif') deep -= 1;
     else if (deep === 0) out.push(line);

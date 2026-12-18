@@ -252,6 +252,9 @@ uniform sampler2D tLean; // which way its needles face at each place
 uniform float uCut;
 uniform float uSample; // which of the frame's samples this is, from 0 toward 1
 uniform vec2 uSquarely;
+#ifdef CARD_ON_EDGE
+uniform vec4 uCardOnEdge; // the look word cardedge: a card's cover by how squarely it is seen (from, full) and a shoot's by how far it is seen along itself (from, full; 0 0 not asked)
+#endif
 uniform float uSweep; // how far over or under a far shoot the lens must stand before it sees upper or under sides alone
 uniform vec3 uSideUpper; // a far shoot seen from its side: the mean facing of the upper sides seen (side, along, up)
 uniform vec3 uSideUnder; // and of the under sides seen
@@ -382,7 +385,17 @@ void main() {
     // picture, so the brush is as much denser as it is shorter, down to a least length.
     vec3 off = V - dot(V, Tc) * Tc;
     float seen = length(off);
+#ifdef CARD_ON_EDGE
+    // The look word cardedge: a card that turns its edge to the lens is its whole picture squeezed into a line.
+    // Its cover falls to nothing as it turns; the shoot's other card faces the lens then and stands whole.
+    float onEdgeKeep = smoothstep(uCardOnEdge.x, uCardOnEdge.y, abs(dot(Nc, off)) / max(seen, 1e-3));
+    if (uCardOnEdge.w > 0.0) onEdgeKeep *= smoothstep(uCardOnEdge.z, uCardOnEdge.w, seen);
+    if (onEdgeKeep <= 0.0) discard;
+#endif
     float cover = clamp(px.a * mix(1.0, abs(dot(Nc, off)) / max(seen, 1e-3), uSquarely.x) / max(seen, uSquarely.y), 0.0, 1.0);
+#ifdef CARD_ON_EDGE
+    cover *= onEdgeKeep;
+#endif
     // The leader's needles are sparse, so its card covers less.
     cover *= mix(1.0, uLeaderKeeps, step(0.5, vLeader));
     // The cut is on a fixed pattern of the pixel, sixteen steps over four pixels by four, begun at another step
@@ -401,6 +414,9 @@ void main() {
       vec2 stepX = dFdx(vNeedle.xy);
       vec2 stepY = dFdy(vNeedle.xy);
       vec2 thin = vec2(mix(1.0, abs(dot(Nc, off)) / max(seen, 1e-3), uSquarely.x) / max(seen, uSquarely.y), mix(1.0, uLeaderKeeps, step(0.5, vLeader)));
+#ifdef CARD_ON_EDGE
+      thin.x *= onEdgeKeep;
+#endif
       float base = floor(vTwig.y * 16.0) / 16.0 + (upright ? 0.4375 : 0.0);
       float far = 1.0;
 #ifdef CARD_COMB
@@ -2718,6 +2734,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     tLean: { value: leanTex },
     uSample: sampleShare,
     uSquarely: { value: new THREE.Vector2(F.card.squarely, F.card.endOn) },
+    uCardOnEdge: { value: new THREE.Vector4(F.card.edge.from, F.card.edge.full, F.card.edge.endFrom, F.card.edge.endFull) },
     uSweep: { value: F.card.sweep },
     uSideUpper: { value: new THREE.Vector3(...shootSideFacings(seed, combed).upper) },
     uSideUnder: { value: new THREE.Vector3(...shootSideFacings(seed, combed).under) },
@@ -2799,7 +2816,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, ...(dots ? { uBodyDots: { value: bodyDots }, uBodyIn: bodyIn } : {}), ...(pale ? { uPale: { value: pale } } : {}), ...(near && nearOn ? { uNearStudy: { value: near } } : {}), ...(eased ? { uNearEase: nearEase } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('roundblade') ? roundBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('bladegreen') ? bladeGreenDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') ? paleLineDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') && lookOn('stipple') ? stippleDefines() : {}), ...(lookOn('nearblade') && lookOn('bladetip') ? bladeTipDefines() : {}), ...(lookOn('nearblade') && lookOn('bladebody') ? bladeBodyDefines() : {}), ...(lookOn('nearblade') && lookOn('bladeslim') ? bladeSlimDefines() : {}), ...(lookOn('twigbark') ? twigBarkDefines() : {}), ...(crown && lookOn('nearfill') ? nearFillDefines() : {}), ...(crown && lookOn('farpaint') ? farPaintDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '', ...(lookOn('cardedge') ? { CARD_ON_EDGE: '' } : {}) } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('roundblade') ? roundBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('bladegreen') ? bladeGreenDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') ? paleLineDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') && lookOn('stipple') ? stippleDefines() : {}), ...(lookOn('nearblade') && lookOn('bladetip') ? bladeTipDefines() : {}), ...(lookOn('nearblade') && lookOn('bladebody') ? bladeBodyDefines() : {}), ...(lookOn('nearblade') && lookOn('bladeslim') ? bladeSlimDefines() : {}), ...(lookOn('twigbark') ? twigBarkDefines() : {}), ...(crown && lookOn('nearfill') ? nearFillDefines() : {}), ...(crown && lookOn('farpaint') ? farPaintDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
