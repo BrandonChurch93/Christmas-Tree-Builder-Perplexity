@@ -76,8 +76,8 @@ describe('the seen place: the visitor\'s pick and hang on the fir as the page op
     setDealLook(null);
   });
 
-  it('reads its two numbers from the config, and no rule from a catalogue without them', () => {
-    expect(rule).toEqual({ shootsMost: 24, withinM: 0.3 });
+  it('reads its numbers from the config, and no rule from a catalogue without them', () => {
+    expect(rule).toEqual({ shootsMost: 24, withinM: 0.3, lensClear: 9 });
     expect(seenPlace.seenRule({ ...cat, seenPlace: undefined })).toBeNull();
     expect(seenPlace.seenRule({ seenPlace: { shootsMost: '24', withinM: 0.3 } })).toBeNull();
     expect(seenPlace.seenRule({ seenPlace: { shootsMost: 24, withinM: -1 } })).toBeNull();

@@ -6,7 +6,7 @@
 // design, no tree, nothing kept from one asking to the next.
 
 import type { Catalogue, Design } from '../app/design';
-import { type Kind, moveOrnament, placeOrnament } from './placing';
+import { type Kind, moveOrnament, nearestFit, placeOrnament } from './placing';
 import { aroundFor, treeOf } from './trees';
 
 /**
@@ -29,4 +29,27 @@ export function landingOf(design: Design, at: number | null, kind: Kind | null, 
   const around = aroundFor(design, seed);
   const placed = from >= 0 ? moveOrnament(design, tree, around, cat, from, at) : placeOrnament(design, tree, around, cat, at, kind!, true);
   return placed.at >= 0 ? placed.at : null;
+}
+
+/**
+ * Whether the tree has a place for this piece at all, in sight or out of it. It follows no tap and takes none.
+ *
+ * The page asks it after a click hung or moved nothing, to say the true line (decision (1509), point 7). False: the
+ * tree has no room left for a piece of this size, or carries all it may. True: room is left, yet none in sight
+ * within reach of that tap, so the visitor may tap elsewhere or turn the tree.
+ *
+ * With `from` at -1 it is asked for a hang of `kind`; with `from` the hang point of the ornament a Move carries it
+ * is asked for that move, `kind` is not read, and the ball's own place counts as room.
+ */
+export function roomLeft(design: Design, kind: Kind | null, from: number, cat: Catalogue, seed: number): boolean {
+  const tree = treeOf(design.species, design.heightFt, seed);
+  const around = aroundFor(design, seed);
+  if (from >= 0) {
+    const o = design.ornaments.find((x) => x.at === from);
+    if (!o) return false;
+    const { at: _was, ...carried } = o;
+    return nearestFit(tree, around, cat, design.ornaments, from, carried, from) >= 0;
+  }
+  if (kind === null || design.ornaments.length >= cat.ornamentMax) return false;
+  return nearestFit(tree, around, cat, design.ornaments, 0, kind) >= 0;
 }
