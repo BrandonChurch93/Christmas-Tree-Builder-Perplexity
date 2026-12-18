@@ -1,0 +1,120 @@
+// The first visit's hint, the zoom pill on every layout, the guards of the picture and who may carry a ball
+// (decisions (1171), C and (1185), A.1 and A.3).
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { GUARDED_EVENTS } from '../src/app/input';
+import { keyed } from '../src/app/gestures';
+import { copy } from '../src/ui/copy';
+import { FIRST_KEY, firstWords, gesturedBefore, mayCarry, rememberGesture } from '../src/ui/first';
+
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+const mount = read('../src/ui/mount.ts');
+const css = read('../src/ui/ui.css');
+const input = read('../src/app/input.ts');
+
+describe('who may carry a ball (decision (1185), A.1)', () => {
+  const others = ['Themes', 'Tree', 'Lights', 'Garland', 'Topper', 'Base', 'Room'];
+  it('(a) outside the Ornaments step a drag never carries a ball, by touch or by mouse', () => {
+    for (const step of others) {
+      for (const pointer of ['touch', 'mouse', 'pen']) {
+        expect(mayCarry(step, pointer, null, 7)).toBe(false);
+        expect(mayCarry(step, pointer, 7, 7)).toBe(false);
+      }
+    }
+  });
+  it('(b) in the Ornaments step a finger carries a ball only when that ball is the selected one', () => {
+    expect(mayCarry('Ornaments', 'touch', null, 7)).toBe(false);
+    expect(mayCarry('Ornaments', 'touch', 8, 7)).toBe(false);
+    expect(mayCarry('Ornaments', 'touch', 7, 7)).toBe(true);
+  });
+  it('(c) in the Ornaments step a mouse carries the ball its drag began on, as before', () => {
+    expect(mayCarry('Ornaments', 'mouse', null, 7)).toBe(true);
+    expect(mayCarry('Ornaments', 'mouse', 8, 7)).toBe(true);
+    expect(mayCarry('Ornaments', 'pen', null, 7)).toBe(true);
+  });
+  it('the page asks the rule before it takes hold, with the kind of the pointer that last went down', () => {
+    const from = mount.indexOf('    grab(x, y) {');
+    const grab = mount.slice(from, mount.indexOf('\n    },', from));
+    expect(grab).toContain('if (!mayCarry(host.view().step, lastPointer, host.view().selected, at)) return false;');
+    expect(grab.indexOf('mayCarry(')).toBeLessThan(grab.indexOf('carried = {'));
+    expect(mount).toContain("lastPointer = e.pointerType || 'mouse';");
+    expect(mount).toContain("window.addEventListener('pointerdown', onAnyDown, { capture: true, passive: true });");
+  });
+});
+
+describe("the first visit's hint (decision (1171), C.2)", () => {
+  it('says what a drag and two fingers do by touch, and what a drag and the wheel do by mouse: only what is true now', () => {
+    expect(firstWords(true, copy.added)).toBe('Drag to rotate, pinch to zoom');
+    expect(firstWords(false, copy.added)).toBe('Drag to rotate, scroll to zoom');
+    for (const words of [copy.added.firstTouch, copy.added.firstMouse]) {
+      expect(words.length).toBeLessThanOrEqual(35);
+      // No word of a double tap until it is built (decision (1185), A.3).
+      expect(words).not.toMatch(/double|twice/i);
+    }
+  });
+  it('is remembered under one short key, and a browser that keeps nothing is no fault', () => {
+    const kept = new Map<string, string>();
+    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+    expect(gesturedBefore(store)).toBe(false);
+    rememberGesture(store);
+    expect(kept.get(FIRST_KEY)).toBe('1');
+    expect(gesturedBefore(store)).toBe(true);
+    const refused = {
+      getItem: (): string => {
+        throw new Error('refused');
+      },
+      setItem: (): void => {
+        throw new Error('refused');
+      },
+    };
+    expect(gesturedBefore(refused)).toBe(false);
+    expect(() => rememberGesture(refused)).not.toThrow();
+    expect(gesturedBefore(null)).toBe(false);
+    expect(() => rememberGesture(null)).not.toThrow();
+  });
+  it('never shows in the film, and goes at the first gesture: a drag past the slop, a second finger, the wheel, a key, the pill', () => {
+    expect(mount).toContain('let gestured = !!host.film || gesturedBefore();');
+    expect(css).toMatch(/#app\.film \.pill\.zoom \.first,#app\.film #hint,[^{]*\{display:none !important\}/);
+    expect(mount).toContain("const first = !gestured && !keys && !waits && !hang ? firstWords(coarse, copy.added) : null;");
+    expect(mount).toContain("$('#hint').toggleAttribute('data-first', first !== null);");
+    expect(mount).toContain('if (dx * dx + dy * dy > CLICK_SLOP * CLICK_SLOP) firstGesture();');
+    expect(mount).toContain('if (pressed && pressed.id !== e.pointerId) firstGesture();');
+    expect(mount).toContain('if (onPicture(e)) firstGesture();');
+    expect(mount).toContain('if (keyed({ turn: 0, tilt: 0, closer: 0 }, key) !== null) firstGesture();');
+    expect(mount).toMatch(/case 'zoom': \{\n\s+firstGesture\(\);/);
+  });
+  it('shows on the sheet too, above the sheet, and only there until the first gesture', () => {
+    expect(css).toContain('[data-layout="sheet"] #hint:not([data-first])');
+    expect(css).toContain('[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-h,0px) + 1rem)');
+    expect(mount).toContain("app.style.setProperty('--sheet-h', told);");
+  });
+});
+
+describe('minus, plus and the first view on the page, in every layout (decisions (1171), C.2 and (1185), A.3)', () => {
+  it('the pill has the three presses, and the first-view press brings turn, tilt and closeness back together', () => {
+    expect(mount).toContain('data-a="zoom" data-v="0">${icon(\'first\')}</button>');
+    expect(mount).toContain('data-a="zoom" data-v="-">${icon(\'minus\')}</button>');
+    expect(mount).toContain('data-a="zoom" data-v="+">${icon(\'plus\')}</button>');
+    expect(keyed({ turn: 123, tilt: -7, closer: 0.6 }, '0')).toEqual({ turn: 0, tilt: 0, closer: 0 });
+    expect(copy.added.firstView).toBe('Back to the first view');
+  });
+  it('no layout hides the pill; on the sheet it stands above the sheet and each press is a whole touch target', () => {
+    expect(css).not.toMatch(/\[data-layout="compact"\] \.pill\.zoom[,{]/);
+    expect(css).not.toMatch(/\[data-layout="sheet"\] #hud-br[,{][^}]*display:none/);
+    expect(css).toContain('[data-layout="sheet"] #hud-br{bottom:calc(var(--sheet-h,0px) + .75rem)');
+    expect(css).toContain('[data-layout="sheet"] .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}');
+  });
+});
+
+describe('the picture keeps its touches (decision (1171), C.2)', () => {
+  it('by the sheet of styles: no scroll, zoom, selection or callout begins on the canvas', () => {
+    expect(css).toMatch(/canvas#view\{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none/);
+  });
+  it("by script: Safari's pinch of the page and a finger's scroll are called off, and a finger's long press opens no menu", () => {
+    expect([...GUARDED_EVENTS]).toEqual(['gesturestart', 'gesturechange', 'gestureend', 'touchmove']);
+    expect(input).toContain('for (const name of GUARDED_EVENTS) canvas.addEventListener(name, guard, { passive: false });');
+    expect(input).toContain('for (const name of GUARDED_EVENTS) canvas.removeEventListener(name, guard);');
+    expect(input).toContain('if (finger && e.cancelable) e.preventDefault();');
+    expect(input).toContain("canvas.style.touchAction = 'none';");
+  });
+});

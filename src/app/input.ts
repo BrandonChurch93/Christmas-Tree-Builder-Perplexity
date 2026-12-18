@@ -31,6 +31,9 @@ export interface GestureHost {
   key?(key: string, shift: boolean): boolean;
 }
 
+/** The browser's own answers to fingers on the picture that the page calls off: Safari's pinch of the page, and the scroll a finger's move begins. */
+export const GUARDED_EVENTS = ['gesturestart', 'gesturechange', 'gestureend', 'touchmove'] as const;
+
 /** Listens on the canvas for pointers, the wheel and the keys. What comes back takes the listeners off again. */
 export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, label: string, describedBy?: string): () => void {
   let gesture: Gesture = NO_GESTURE;
@@ -123,6 +126,21 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
     show(s);
   };
 
+  // What the browser would do of its own with fingers on the picture is called off here too, for a browser or a frame
+  // that does not go by touch-action alone (decision (1171), C.2): Safari's two-finger gesture, which zooms the page
+  // or the page that holds this one in a frame, and a finger's move, which scrolls it. A long press by a finger
+  // opens no menu on the picture; the mouse keeps its own.
+  let finger = false;
+  const guard = (e: Event): void => {
+    if (e.cancelable) e.preventDefault();
+  };
+  const menu = (e: Event): void => {
+    if (finger && e.cancelable) e.preventDefault();
+  };
+  const kind = (e: PointerEvent): void => {
+    finger = e.pointerType === 'touch';
+  };
+
   // A finger on the tree turns the tree: the browser does not scroll or zoom the page with it.
   canvas.style.touchAction = 'none';
   canvas.tabIndex = 0;
@@ -135,8 +153,14 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', wheel, { passive: false });
+  canvas.addEventListener('pointerdown', kind, { passive: true });
+  for (const name of GUARDED_EVENTS) canvas.addEventListener(name, guard, { passive: false });
+  canvas.addEventListener('contextmenu', menu);
   window.addEventListener('keydown', key);
   return () => {
+    canvas.removeEventListener('pointerdown', kind);
+    for (const name of GUARDED_EVENTS) canvas.removeEventListener(name, guard);
+    canvas.removeEventListener('contextmenu', menu);
     canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointermove', move);
     canvas.removeEventListener('pointerup', up);
