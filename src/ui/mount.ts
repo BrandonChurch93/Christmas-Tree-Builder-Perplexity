@@ -41,6 +41,7 @@ import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
+import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
@@ -158,7 +159,7 @@ function shell(withLoader: boolean): string {
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.move)}" title="${esc(copy.ornaments.move)}" data-a="sel-move">${icon('move')}</button>` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
     `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div></div>` +
-    `<aside id="panel" aria-label="${esc(copy.panel.label)}"><button class="grab" id="grab" type="button" aria-expanded="true" aria-controls="content" aria-label="${esc(copy.added.sheetLower)}" title="${esc(copy.added.sheetLower)}" data-a="sheet"></button><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
+    `<aside id="panel" aria-label="${esc(copy.panel.label)}"><button class="grab" id="grab" type="button" aria-expanded="true" aria-controls="content" aria-label="${esc(copy.added.sheetLower)}" title="${esc(copy.added.sheetLower)}" data-word="${esc(copy.added.sheetWord)}" data-a="sheet"></button><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
     `<nav id="rail" aria-label="${esc(copy.panel.railLabel)}"></nav><section id="content"></section></aside>` +
     `<div class="hud" id="hud-tl">${undo}</div>` +
     `<div class="hud" id="hud-tr">${undo.replace('class="pill"', 'class="pill only-land"')}${lo('btn-out', copy.bar.lightsOutTurnOff, false)}` +
@@ -256,8 +257,10 @@ export function mountUi(host: UiHost): Ui {
   let turn = 0;
   // Move or Copy pressed on the tag: the next click on the tree moves that ornament there, or hangs one like it.
   let armed: { kind: 'move'; from: number } | { kind: 'copy'; like: Kind } | null = null;
-  /** The sheet is lowered to its handle, so the picture has the whole window. Only a sheet layout lowers it. */
+  /** The sheet is lowered to its low bar (the handle and the row of steps), so the picture has the window. Only a sheet layout lowers it. */
   let sheetDown = false;
+  /** Where the visitor left the sheet, kept over a turn of the phone and to the next visit (src/ui/sheet.ts). Never in the film. */
+  let sheetWish = !host.film && sheetKeptDown();
   /** The kind of pointer that last went down anywhere on the page: a finger carries a ball by another rule than a mouse (src/ui/first.ts). */
   let lastPointer = 'mouse';
   /** A gesture has been made on the tree, in this visit or one before: the first visit's hint is gone. Never in the film. */
@@ -298,7 +301,7 @@ export function mountUi(host: UiHost): Ui {
     document.documentElement.style.setProperty('--touch', `${config.screens.minTouchPx}px`);
     app.dataset.layout = layout.layout;
     app.dataset.size = layout.size;
-    if (layout.layout !== 'sheet') sheetDown = false;
+    sheetDown = layout.layout === 'sheet' && sheetWish;
     drawSheet();
   }
 
@@ -380,7 +383,11 @@ export function mountUi(host: UiHost): Ui {
   }
   // The sheet is not at its place while the page loads, and its height goes by what it holds and by the window: the
   // sheet's own box says when it has changed (a walk at 390 by 844: told at the mount alone, the pill stood off the window).
-  const sheetWatch = !host.film && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => placeAbove()) : null;
+  const sheetWatch = !host.film && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+        placeAbove();
+        handFree();
+        railShow();
+      }) : null;
 
   // ---------- the sheet's handle ----------
   // The sheet is lowered by its handle so the picture has the whole window, and raised again: by a drag of the
@@ -396,18 +403,25 @@ export function mountUi(host: UiHost): Ui {
     grab.setAttribute('aria-label', label);
     grab.title = label;
   }
-  // The scene frames the tree in what the interface leaves free. With the sheet down that is the window down to the
-  // handle's top; with it up, or in a layout with no sheet, the layout's own area, which the scene works out itself
-  // (null). The handle is read again once the sheet has come to rest.
+  // The scene frames the tree in what the interface leaves free. With a sheet that is the window down to the sheet's
+  // own top, at whatever height it stands: raised it is as tall as its step needs, lowered it is the low bar
+  // (decision (1185), A.4; src/ui/sheet.ts). In a layout with no sheet, or before the sheet has a box, the layout's
+  // own area, which the scene works out itself (null). The sheet is read again once it has come to rest, and
+  // whenever its box changes; a top that moved by less than a line of words leaves the tree where it is.
   let handed = 'null';
+  let handedTop: number | null = null;
   function handFree(): void {
     if (!host.setFree || host.film) return;
-    let free: (FreeArea & { bottom: number }) | null = null;
-    if (layout.layout === 'sheet' && sheetDown) {
+    let free: FreeArea | null = null;
+    if (layout.layout === 'sheet') {
       const w = win();
-      const top = app.querySelector<HTMLElement>('#grab')?.getBoundingClientRect().top ?? w.height;
-      free = { ...freeArea(w.width, w.height), bottom: Math.min(1, Math.max(0, top / w.height)) };
-    }
+      const box = $('#panel').getBoundingClientRect();
+      if (box.height > 0 && !pull) {
+        if (!sheetMoved(handedTop, box.top)) return;
+        handedTop = box.top;
+        free = sheetFree(freeArea(w.width, w.height), box.top, w.height);
+      } else if (handed !== 'null') return;
+    } else handedTop = null;
     const mark = JSON.stringify(free);
     if (mark === handed) return;
     handed = mark;
@@ -422,6 +436,8 @@ export function mountUi(host: UiHost): Ui {
   function setSheet(down: boolean): void {
     if (sheetDown === down) return;
     sheetDown = down;
+    sheetWish = down;
+    keepSheet(down);
     drawSheet();
     if (!down) fit();
   }
@@ -617,6 +633,28 @@ export function mountUi(host: UiHost): Ui {
       b.classList.toggle('on', on);
       b.setAttribute('aria-current', on ? 'page' : 'false');
     }
+    railShow();
+  }
+  // A row of steps too long for a narrow sheet (seven steps at 390 wide): the chosen step is brought to its middle,
+  // and the row fades at the edge where more of it waits (decision (1186), R4; src/ui/sheet.ts).
+  function railFade(): void {
+    const e = layout.layout === 'sheet' ? railEdges(rail.scrollLeft, rail.clientWidth, rail.scrollWidth) : { left: false, right: false };
+    rail.classList.toggle('more-l', e.left);
+    rail.classList.toggle('more-r', e.right);
+  }
+  // Only when the chosen step or the row's own width has changed: a row the visitor has scrolled stays where it was left.
+  let railFor = '';
+  function railShow(): void {
+    if (layout.layout === 'sheet') {
+      const on = rail.querySelector<HTMLElement>('button.on');
+      const mark = `${on?.dataset.v ?? ''} ${rail.clientWidth}`;
+      if (on && rail.clientWidth > 0 && mark !== railFor) {
+        railFor = mark;
+        const box = on.getBoundingClientRect();
+        rail.scrollLeft = railAim(box.left - rail.getBoundingClientRect().left + rail.scrollLeft, box.width, rail.clientWidth, rail.scrollWidth);
+      }
+    }
+    railFade();
   }
 
   function drawBars(): void {
@@ -1373,6 +1411,8 @@ export function mountUi(host: UiHost): Ui {
     }
     switch (a) {
       case 'step':
+        // A press on a step in the low bar brings the sheet up with that step (decision (1185), A.4).
+        if (sheetDown) setSheet(false);
         setStep(v);
         break;
       case 'sheet':
@@ -1708,6 +1748,7 @@ export function mountUi(host: UiHost): Ui {
   document.addEventListener('focusin', onAnyFocus);
   document.addEventListener('focusout', onAnyFocus);
   app.addEventListener('pointerdown', onPressIn);
+  rail.addEventListener('scroll', railFade, { passive: true });
   app.addEventListener('pointerdown', onGrabDown);
   app.addEventListener('pointermove', onGrabMove);
   app.addEventListener('pointerup', onGrabUp);
@@ -1860,6 +1901,7 @@ export function mountUi(host: UiHost): Ui {
       app.removeEventListener('pointermove', onGrabMove);
       app.removeEventListener('pointerup', onGrabUp);
       app.removeEventListener('pointercancel', onGrabUp);
+      rail.removeEventListener('scroll', railFade);
       app.removeEventListener('input', onInput);
       app.removeEventListener('change', onChange);
       window.removeEventListener('pointerdown', onAnyDown, { capture: true });

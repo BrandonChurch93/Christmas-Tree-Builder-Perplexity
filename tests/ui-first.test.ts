@@ -94,12 +94,12 @@ describe("the first visit's hint (decision (1171), C.2)", () => {
     expect(css).toContain('[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,var(--sheet-h)) + 1rem)');
     expect(mount).toContain("app.style.setProperty('--sheet-now', told);");
   });
-  it('tells the height the sheet stands at under a name of its own: the sheet takes its height from --sheet-h', () => {
+  it('tells the height the sheet stands at under a name of its own: the sheet takes its most from --sheet-h', () => {
     // Told under the sheet's own name, the sheet grew to what it was told and covered the window (a walk, 390 by 844).
-    expect(css).toContain('[data-layout="sheet"] #panel{left:0;right:0;top:auto;bottom:0;width:auto;height:var(--sheet-h)');
+    expect(css).toContain('[data-layout="sheet"] #panel{left:0;right:0;top:auto;bottom:0;width:auto;height:auto;max-height:min(var(--sheet-h),50%)');
     expect(mount).not.toContain("setProperty('--sheet-h'");
     // And it is told when the sheet's own box changes: at the mount the page still loads and the sheet has no box.
-    expect(mount).toContain('new ResizeObserver(() => placeAbove())');
+    expect(mount).toMatch(/new ResizeObserver\(\(\) => \{\n\s+placeAbove\(\);/);
     expect(mount).toContain("sheetWatch?.observe($('#panel'));");
     expect(mount).toContain('sheetWatch?.disconnect();');
     expect(mount).toContain("if (layout.layout === 'sheet' && box.height <= 0) return;");

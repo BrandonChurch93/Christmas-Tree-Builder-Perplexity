@@ -240,6 +240,7 @@ export const copy = {
     noStrand: 'This tree carries no strand. The color wheel lights it.',
     sheetLower: 'Lower the options',
     sheetRaise: 'Raise the options',
+    sheetWord: 'Options',
     noGarland: 'None',
     lightsOutSwitch: 'Room lights out',
     /** Said aloud when a card chosen for the first time starts to load, and when it is there: "Loading Noble Fir". */
