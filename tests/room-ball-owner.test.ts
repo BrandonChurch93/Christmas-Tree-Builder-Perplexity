@@ -2,12 +2,15 @@
 // The film's push to the gold ball, frame 942 of 2,040, as the page printed it: the ball beside the lens is the
 // widest of all (3,868 pixels of a frame 2,160 high) and stands inside each side of the frame taken alone, by
 // 0.0437 m at the top and 0.0275 m at the right against a radius of 0.045 m, yet 0.0504 m from the corner where
-// the two meet: none of its glass is in the frame. The picture of its own then goes to the gold ball in the middle
-// of the frame. Thirty frames earlier the same ball still has glass in the frame, and it keeps the picture.
+// the two meet: none of its glass is in the frame. It keeps the picture of its own all the same, as it always did.
+// Two ways lead past it, both off until they are asked. The door (askOwner): the film names the ball a shot means,
+// and that ball has the picture on every frame. The second rule (ownerInFrameOnly): a ball that shows no glass is
+// never the owner, so the picture goes to the gold ball in the middle of the frame; thirty frames earlier the ball
+// beside the lens still has glass in the frame, and keeps it.
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sampleShare } from '../src/core/samplePattern';
-import { buildRealBalls, disposePictures, outsideSight, type PlacedBall } from '../src/world/ornaments/balls';
+import { askOwner, buildRealBalls, disposePictures, outsideSight, ownerInFrameOnly, type PlacedBall } from '../src/world/ornaments/balls';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
 
@@ -65,7 +68,8 @@ function pastOneSide(lens: THREE.PerspectiveCamera, at: [number, number, number]
 }
 /** The ball that took the picture of its own in one whole frame through a lens: 0 the ball beside the lens, 1 the gold ball. */
 function owner(lens: THREE.PerspectiveCamera): number {
-  const real = buildRealBalls([ball(BESIDE, 1), ball(GOLD, 2)], { crown: null, pictureAt: [0, 1, 0], space: boxSpace('test', [-3, 0, -3], [3, 3, 3]) });
+  // Each carries as its seed the hang point it is named by: here 9 and 17, their places in the film's list.
+  const real = buildRealBalls([ball(BESIDE, 9), ball(GOLD, 17)], { crown: null, pictureAt: [0, 1, 0], space: boxSpace('test', [-3, 0, -3], [3, 3, 3]) });
   real.setWhole(true);
   const scene = new THREE.Scene();
   scene.add(real.group);
@@ -75,8 +79,9 @@ function owner(lens: THREE.PerspectiveCamera): number {
   return real.stats.own;
 }
 
-describe('the owner of the balls\' own picture', () => {
+describe('the owner of the balls\' own picture under the second rule', () => {
   afterEach(() => {
+    ownerInFrameOnly(false);
     sampleShare.value = 0;
     disposePictures();
   });
@@ -105,6 +110,10 @@ describe('the owner of the balls\' own picture', () => {
     expect(wide(BESIDE)).toBeCloseTo(3867.9, 0);
     expect(wide(GOLD)).toBeCloseTo(1858.0, 0);
     expect(wide(GOLD)).toBeGreaterThan(ornamentSettings.picture.ownFrom);
+    // Without the second rule it keeps the picture, as it always did; with it the gold ball has it.
+    expect(owner(AT_942)).toBe(0);
+    disposePictures();
+    ownerInFrameOnly(true);
     expect(owner(AT_942)).toBe(1);
   });
 
@@ -112,6 +121,72 @@ describe('the owner of the balls\' own picture', () => {
     const out = outsideSight(sightOf(AT_900), new THREE.Vector3(...BESIDE));
     expect(out).toBeGreaterThan(0.03);
     expect(out).toBeLessThan(RADIUS);
+    ownerInFrameOnly(true);
     expect(owner(AT_900)).toBe(0);
+  });
+});
+
+describe('the door for the film: a ball named as the owner', () => {
+  afterEach(() => {
+    askOwner(null);
+    ownerInFrameOnly(false);
+    sampleShare.value = 0;
+    disposePictures();
+  });
+  /** Frame 840, the first of the push: both balls are in the frame and the ball beside the lens is the wider (648 px against 534). */
+  const AT_840 = lensOf((lens) => {
+    lens.position.set(-1.6135013256382134, 0.33461850139618243, 0.2658386079040372);
+    lens.quaternion.set(0.0026919341759369317, -0.6653924296707286, 0.002399502378665292, 0.7464850369669921);
+  });
+
+  it('with none asked leaves the owner as it always was: the ball beside the lens at 840 and at 942', () => {
+    expect(outsideSight(sightOf(AT_840), new THREE.Vector3(...BESIDE))).toBe(0);
+    expect(owner(AT_840)).toBe(0);
+    disposePictures();
+    expect(owner(AT_900)).toBe(0);
+    disposePictures();
+    expect(owner(AT_942)).toBe(0);
+  });
+
+  it('with none asked and the second rule: the ball beside the lens at 840, the gold ball at 942', () => {
+    ownerInFrameOnly(true);
+    expect(owner(AT_840)).toBe(0);
+    disposePictures();
+    expect(owner(AT_942)).toBe(1);
+  });
+
+  it('gives the asked ball the picture on every frame, first to last', () => {
+    // The gold ball is asked by the hang point it hangs at, which a placed ball carries as its seed.
+    askOwner(17);
+    expect(owner(AT_840)).toBe(1);
+    disposePictures();
+    expect(owner(AT_900)).toBe(1);
+    disposePictures();
+    expect(owner(AT_942)).toBe(1);
+  });
+
+  it('gives it the picture over the second rule, out of the frame as well, and however narrow', () => {
+    // The ball beside the lens at 942: none of its glass is in the frame, the second rule would pass it over, and it is asked.
+    ownerInFrameOnly(true);
+    askOwner(9);
+    expect(owner(AT_942)).toBe(0);
+    disposePictures();
+    // From 40 m away the gold ball is 4 px wide, far under the width a ball must have where none is asked.
+    askOwner(17);
+    const far = lensOf((lens) => { lens.position.set(GOLD[0] - 40, GOLD[1], GOLD[2]); lens.lookAt(new THREE.Vector3(...GOLD)); });
+    expect(owner(far)).toBe(1);
+    disposePictures();
+    askOwner(null);
+    expect(owner(far)).toBe(-1);
+  });
+
+  it('asks none where no ball of the scene hangs at the place asked', () => {
+    askOwner(404);
+    expect(owner(AT_840)).toBe(0);
+    disposePictures();
+    expect(owner(AT_942)).toBe(0);
+    disposePictures();
+    ownerInFrameOnly(true);
+    expect(owner(AT_942)).toBe(1);
   });
 });

@@ -695,6 +695,34 @@ export function outsideSight(sight: THREE.Matrix4, at: THREE.Vector3): number {
   return inside ? 0 : least;
 }
 
+// The ball asked as the owner of the own picture (askOwner): the hang point it hangs at, or null for none asked.
+let askedOwner: number | null = null;
+// Whether the owner must have glass in the frame (ownerInFrameOnly). Off unless it is asked.
+let inFrameOnly = false;
+
+/**
+ * The door for the film at the owner's loop. The film names the ball a shot means by the hang point it hangs at
+ * (`Ornament.at`, which a placed ball carries as its `seed`), once for each frame, and that ball takes the picture
+ * of its own on that frame whatever the rule would say: in the frame or out of it, wide or narrow. Null asks none,
+ * and so does a hang point at which no ball of the scene hangs: the owner is then the widest ball in sight that is
+ * wide enough, as it was before there was a door. It is a matter of the one frame: nothing is kept of the frames
+ * drawn before. The live app's levels that take no own picture still take none.
+ */
+export function askOwner(at: number | null): void {
+  askedOwner = at;
+}
+
+/**
+ * A second rule for the owner where none is asked, off unless this is called with true: a ball none of whose glass
+ * is in the frame is never the owner (outsideSight), and the picture goes to the widest ball that shows. Without it
+ * a ball beside the lens, past a corner of the frame, keeps the picture though nobody sees it. With it the owner
+ * changes on the frame that ball leaves, and the two balls' pictures change with it in view: so it stays off until
+ * every shot and the visitor's page are proved against that.
+ */
+export function ownerInFrameOnly(on: boolean): void {
+  inFrameOnly = on;
+}
+
 /** How many times a picture of this width halves down to one pixel. */
 function halvings(size: number): number {
   let n = 0;
@@ -2543,14 +2571,19 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       inSight[i] = frustum.intersectsSphere(round) ? 1 : 0;
       if (!inSight[i]) stats.out += 1;
     }
-    // The widest ball takes the picture of its own. A ball near the lens can stand past a corner of the picture and
-    // yet inside each of its sides taken alone (the test above): its glass is asked against the picture as one solid.
-    for (let i = 0; i < count; i += 1) {
+    // The ball asked for the frame (askOwner) takes the picture of its own, where it hangs in this scene.
+    let named = -1;
+    if (askedOwner !== null) for (let i = 0; i < count && named < 0; i += 1) if (balls[i]!.seed === askedOwner) named = i;
+    if (named >= 0) widest = named;
+    // With none asked the widest ball takes it. A ball near the lens can stand past a corner of the picture and
+    // yet inside each of its sides taken alone (the test above), and it keeps the picture. Under the second rule
+    // (ownerInFrameOnly) its glass is asked against the picture as one solid, and a ball that shows none is passed over.
+    for (let i = 0; i < count && named < 0; i += 1) {
       if (!inSight[i]) continue;
       const w = wide(i);
       if (w < most) continue;
       const c = balls[i]!.centre;
-      if (outsideSight(sight, round.center.set(c[0], c[1], c[2]).applyMatrix4(drawer.matrixWorld)) >= balls[i]!.radius) continue;
+      if (inFrameOnly && outsideSight(sight, round.center.set(c[0], c[1], c[2]).applyMatrix4(drawer.matrixWorld)) >= balls[i]!.radius) continue;
       most = w;
       widest = i;
     }
