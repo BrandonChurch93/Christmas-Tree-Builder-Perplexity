@@ -2863,6 +2863,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // Whether the frame's own picture stands lifted, and the thin make's cap of a move at this draw's ask: the word
   // scene.userData.frameLifted is written from them (decision (1190), point B 2).
   let liftedNow = false;
+  // The share a resting frame's lift has come in by, for the look word restmild (decision (1199), point 4): 0 in a
+  // move, in a kept frame, in a frame no loop marked and where the lift is off.
+  let restShareNow = 0;
   let liftOwn = 0;
   let liftShare = 1;
   // The guard by time: what the frame before was to it (0 none of its own, 1 lifted with its lists sorted anew,
@@ -2975,6 +2978,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const lifted = lift !== null && lift > ownMost && share > 0;
     if (own) {
       liftedNow = lifted;
+      restShareNow = lift !== null && farFrame === 'rest' ? share : 0;
       liftOwn = ownMost;
       liftShare = share;
     }
@@ -3212,7 +3216,11 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // needle on; a move (from its first frame), a kept frame and a fir without the lift say no. It is written in
     // every frame the fir draws, false too, never left standing (decision (1192), point B 1).
     // The fir alone writes it: a room's greens, made by this maker too and drawn after the fir, leave the word be.
-    if (crown && camera.userData.frameOwn === true) scene.userData.frameLifted = false;
+    if (crown && camera.userData.frameOwn === true) {
+      scene.userData.frameLifted = false;
+      // The smoothing's word restmild reads this in the same frame (src/core/renderer.ts): written on every frame too.
+      scene.userData.frameRestShare = restShareNow;
+    }
     // A kept frame neither reads the page's count nor leaves one.
     if (farCounts && camera.userData.frameOwn === true && farFrame !== 'kept') {
       // What this frame's needled shoots cost more than far cards of their own make would: taken off the count.
