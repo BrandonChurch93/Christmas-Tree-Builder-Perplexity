@@ -52,7 +52,7 @@ afterEach(() => {
   sampleShare.value = 0;
   needlesEaseClock.now = pageClock;
   needlesSort.every = false;
-  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'thinall', 'thinfront', 'needlesfar', 'needlespair', 'needlesease', 'nearlamp'] as const) setLook(word, false);
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'thinall', 'thinfront', 'needlesfar', 'needlespair', 'needlesease', 'nearlamp', 'liftlow'] as const) setLook(word, false);
 });
 
 interface Makes { full: number; mid: number; thin: number; card: number }
@@ -1121,7 +1121,10 @@ describe("the loop's mark on the scene: a frame is at rest or in a move by the p
     for (const lifted of [true, false]) restAndFinest(lifted);
   }, 240000);
   const restAndFinest = (lifted: boolean): void => {
-    const h = harness(['needlesfar'], 2160, lifted ? [] : ['restlift']);
+    // Restated for the on state of the trial word liftlow (decision (1240), points C 1 and C 2): under High the thin
+    // make as it rides and the lift at rest stand with that word alone, so the word is named and every line below
+    // stands as it stood. The level without the word: the block named for that word in tests/look-restlift.test.ts.
+    const h = harness(['needlesfar', 'liftlow'], 2160, lifted ? [] : ['restlift']);
     const levels = config.levels;
     const mark = (word: string): void => {
       h.scene.userData.frameRest = word;
