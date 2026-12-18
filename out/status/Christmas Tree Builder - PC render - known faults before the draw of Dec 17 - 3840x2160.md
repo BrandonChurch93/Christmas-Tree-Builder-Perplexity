@@ -2,6 +2,8 @@
 
 For Brandon, before the draw at 9:00 PM MT on Dec 17. Renewed by the look builder at 6:46 PM MT.
 
+Three entries were added at 8:27 PM MT, Dec 17 (29 to 31, at the end, with what the lead adds under them): the focus blur of the close shots, and two small grain faults in the blurred parts of the picture.
+
 ## What this list rests on
 
 - One eye, mine. Not two fresh reviewers, as the quality bar asks.
@@ -17,6 +19,7 @@ For Brandon, before the draw at 9:00 PM MT on Dec 17. Renewed by the look builde
 - Major: 20.
 - Minor: 6.
 - Cured today, not in tonight's draw: 2 (both were severe).
+- Added at 8:27 PM MT (entries 29 to 31, at the end): 1 that is major only if you want the wood near the lens sharp, and 2 minor.
 
 ## How to read a line
 
@@ -102,3 +105,23 @@ Twinkle, chase and fade outside shots 13 and 14. Shimmer of fine patterns as the
 - That one frame took 813 seconds at 32 samples against 43 seconds at 1 sample on the look team's machine. How long your card takes is NOT KNOWN until the check on your PC prints its hours.
 - Two near frames (120 and 1198 of 4080) are being drawn the same way now. The look team's read of needles and blur on them is due by 7:50 PM MT and is passed on in the chat.
 - Yours alone: whether any fault on this list holds the long draw.
+
+## Added by the lead of the remote team at 8:27 PM MT, Dec 17 (entries 29 to 31 are the look team's own words; the lines under "What the lead adds" are not)
+
+What arrived since 6:55 PM MT: the look team drew two close frames the way the long draw makes them, small, at 960 by 540, each beside the same frame at 1 sample: frame 1198 of 4,080 (shot 6, the red ball; Screenshot 644 in the chat) and frame 1884 of 4,080 (shot 10, the gold ball; Screenshot 646 in the chat). The three entries below come from those two frames.
+
+29. The focus blur of the close shots. The look team's words, written 8:06 PM MT: "Shots 1, 4, 6, 10, 15 and 16, the whole of each shot. Seen at shot 6, second 20.0, frame 1198. In the full quality draw the lens has a shallow focus. What lies on the plane of focus is sharp and smooth: in shot 6 the ball's cap, its hook, its rim, and the sprays at the ball's depth across the top right. Everything nearer or farther is soft. In frame 1198 that is about half the picture: the left half and the lower left, where the twigs are soft bars and the nearest needles melt into one green field in which no needle can be told. The blur is even: no streaks, no doubled copies. It is the lens as designed, not a fault of the draw, and it does not show in a quick 1 sample draw. One number a shot rules it in cut/shots.json: how far a far point may spread, as a share of the frame's width. It is 0.0167 in shots 1 and 6 (a disc of 64 pixels radius at 3840 wide) and 0.03 in shots 4, 10, 15 and 16 (115 pixels). MAJOR if you want the wood near the lens sharp; no fault if the shallow focus is wanted. In tonight's draw: yes. Cure: a smaller number for the shot (0 takes the blur away); a study of shot 6 at half the number is being drawn for you to choose by eye."
+
+30. A weave of dots on blurred twigs. The look team's words, written 8:06 PM MT: "Shot 6, second 20.0, frame 1198. Left of centre, on the pale twigs that are out of focus. Enlarged three times, a fine weave of dots lies on them. I do not see it at the picture's own size at 960 by 540; at 3840 by 2160 it is not checked. MINOR. In tonight's draw: likely. Cure: none planned."
+
+31. A grain in the soft discs behind the gold ball. Shot 10, second 31.4, frame 1884, seen at 960 by 540. The look team's words, written 8:21 PM MT: "THE NEW FAULT, MINOR by my eye at this size: the pale and green discs carry a grain of fine dots and strokes (left, x 95 to 240, y 210 to 260; right, x 730 to 790, y 190 to 260, and x 915 to 960, y 265 to 315). I see it at own pixels, plainly when enlarged. Its cause, read from the code, not measured: at bound 0.03 a smooth blur wants about 850 lens points; the frame takes 256, the most. So the copies stand 6.4 px of 1920 apart, where the rule asks 3.5. It holds for shots 4, 10, 15 and 16. At 0.0167 (shots 1, 6) 256 is enough." In tonight's draw: yes. Cure: see below.
+
+### What the lead adds
+
+- The count as it stands now: severe, none. Major, 20, and entry 29 too if you want the wood near the lens sharp. Minor, 8.
+- NOT KNOWN: how entries 30 and 31 look at 3840 by 2160. Both were seen at 960 by 540 in a software draw. Nobody has drawn a frame the way the long draw makes it at the film's full size.
+- NOT KNOWN: whether entries 30 and 31 are one fault. The look team reads from the code that 256 lens points are enough in shots 1 and 6, yet it saw a fine weave in shot 6 when the picture was enlarged three times.
+- A cure for entries 29 to 31 is ready, but not proven: one number, FOCUS, for the blur of the six close shots. 1 keeps tonight's blur, 0.5 halves it, 0 takes it away; any number between is taken. STATED by the film team: it stands on a side line of the repository, not in the commit your PC draws tonight; it was NOT RUN on Windows, on a graphics card or at 3840 by 2160; its first proof is the trial on your PC, before your go. MEASURED by the lead by git: it changes four files of the PC program and no file of the app or the film.
+- REASONED, not measured: at half the blur the grain of entry 31 should go. By the film team's reading of the code, the frames of shots 10, 15 and 16 then want at most 213 lens points, inside the 256 a frame takes. The look team has been asked to draw frame 1884 at half the blur to measure it; that picture is not in yet. The red ball of shot 6 at half the blur is being drawn now (the look team's ESTIMATE: in by 8:47 to 9:12 PM MT).
+- What the number costs: your PC prepares at the new commit, 40 to 100 minutes by the film team's ESTIMATE. If it has prepared at tonight's commit already, it prepares again.
+- Yours alone: keep, half or none. If you say nothing, the draw goes as it stands, with the blur of entry 29 and the grain of entries 30 and 31.
