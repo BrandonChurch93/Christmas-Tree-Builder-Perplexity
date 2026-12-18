@@ -15,9 +15,9 @@ const shapes = (): string[][] => ([0, 1, 2] as const).map((l) => { const s = bal
 
 /** The cap as it was: read on 86d3ce86 before a line of the cures was written. */
 const HEAD = {
-  fragment: ['f978be8f52ce460f', 65325] as const,
+  fragment: ['e5e382935a82c0b2', 65763] as const,
   /** The same with the hook's glint, on without being named since decision (947), point 2: what a visitor gets. */
-  glint: ['0b70f41d5f4bc189', 66319] as const,
+  glint: ['209b5922abdb8832', 66757] as const,
   vertex: ['b2caac0eb40cc26f', 6400] as const,
   shapes: [
     ['f9900ead03a23c2c', 'f39599b5362ed75d', '729976f7a41daddd', '08b6993ac4b97fdd'],
@@ -31,9 +31,9 @@ const HEAD = {
 
 /** The standing cap's own, kept: the glass's text (the vertex text is the head's) and the three levels' shapes. */
 const STANDING = {
-  fragment: ['d2e116f95e396561', 66929] as const,
+  fragment: ['8133778f9e915ddb', 67367] as const,
   /** The standing cap's text before the hook's glint (decision (947), point 3): the word -hookglint gives it back. */
-  noGlint: ['4778acbb1f3590f8', 65935] as const,
+  noGlint: ['ed6fcdb7c7c7f66b', 66373] as const,
   /** The nearest make before the rounder ring went on (decision (957), point 5): the word -roundring gives it back. */
   noRing: ['21ecea0621c5a55a', 'f39599b5362ed75d', '88b11c00efcb6a93', '08b6993ac4b97fdd'],
   shapes: [

@@ -13,9 +13,9 @@ import { capMetal, capMetalFromAddress, capMetalOn, ornamentSettings, setCapMeta
 
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head 123672da, before a line of the cap as metal was written. */
-const HEAD = ['d2e116f95e396561', 66929] as const;
+const HEAD = ['8133778f9e915ddb', 67367] as const;
 /** The glass's text as it stands, the cap as metal on without being named (decision (1000), point 4, of Dec 17). */
-const STANDING = ['1279415700583562', 68233] as const;
+const STANDING = ['ab5cf644746d5b9d', 68671] as const;
 
 // The near pits are on without being named too (the word nearpits): these sums stand before them.
 beforeEach(() => setNearPitsLook(false));
