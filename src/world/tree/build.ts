@@ -2,7 +2,7 @@
 // part taking its stand-in's place as the look settings switch it on (src/core/lookSettings.ts).
 // Today the real parts are the Fraser fir's twigs (./fraser.ts) and the bark of its limbs (./limbs.ts), off by default.
 import type * as THREE from 'three';
-import { lookSettings, setLookDetail } from '../../core/lookSettings';
+import { lookOn, lookSettings, setLookDetail } from '../../core/lookSettings';
 import { buildFraserTwigs, nearTwigged, sleeveFoot, type NeedleLight } from './fraser';
 import type { GrownTree } from './grow';
 import { barkFor } from './limbs';
@@ -71,7 +71,7 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
   // The trial word neartwig (lookSettings.ts, THE CARD UNDER AND THE TWIG PAINTED): where it acts the limbs are
   // drawn as two meshes, the tubes a shoot lies along in their paint, and the whole mesh is not drawn; elsewhere
   // the whole mesh alone, as without the word.
-  const parts = limbs && bark.nearTwig ? splitLimbs(tree, limbs, bark.nearTwig.material) : null;
+  const parts = limbs && bark.nearTwig ? splitLimbs(tree, limbs, bark.nearTwig.material, lookOn('twigslim') ? lookSettings.fraser.twigSlim.widest : null) : null;
   if (parts && limbs) {
     const pool = poolOf(tree);
     const paint = bark.nearTwig!.paint;
