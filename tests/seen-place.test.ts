@@ -417,6 +417,163 @@ describe('the disc\'s count off the tap (the lead\'s decision (1453))', () => {
   });
 });
 
+describe('the disc\'s law: no move for no gain, and the place nearest the tap (the lead\'s decision (1460))', () => {
+  let pointing: typeof import('../src/scenes/pointing');
+  let placing: typeof import('../src/scenes/placing');
+  let seenPlace: typeof import('../src/scenes/seenPlace');
+  let seenTap: typeof import('../src/scenes/seenTap');
+  let grow: typeof import('../src/world/tree/grow');
+  let design: Design;
+  let tree: GrownTree;
+  let around: Around;
+  let sight: Sight;
+  let kind: Omit<Ornament, 'at'>;
+  let taken: Set<number>;
+  const held = (cat as unknown as { seenPlace: object }).seenPlace;
+  const byDisc = { ...cat, seenPlace: { ...held, reading: 'disc' } } as unknown as Catalogue;
+  const byShoots = { ...cat, seenPlace: { ...held, reading: 'shoots' } } as unknown as Catalogue;
+  const far = (a: number, b: number): number => {
+    const p = grow.hangPoint(tree, a), q = grow.hangPoint(tree, b);
+    return Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+  };
+
+  beforeAll(async () => {
+    for (const word of words) setLook(word, true);
+    setTrimLook(true);
+    setDealLook(true);
+    const { familyOf } = await import('../src/app/design');
+    const { frameTree } = await import('../src/scenes/framing');
+    const { firstView } = await import('../src/scenes/themes');
+    const { aroundFor, treeOf } = await import('../src/scenes/trees');
+    pointing = await import('../src/scenes/pointing');
+    placing = await import('../src/scenes/placing');
+    seenPlace = await import('../src/scenes/seenPlace');
+    seenTap = await import('../src/scenes/seenTap');
+    grow = await import('../src/world/tree/grow');
+    design = firstView(cat, config.defaults, config.seed);
+    tree = treeOf(design.species, design.heightFt, config.seed);
+    around = aroundFor(design, config.seed);
+    taken = new Set(design.ornaments.map((o) => o.at));
+    const { at: _at, ...first } = design.ornaments[0]!;
+    kind = { ...first, size: cat.ornamentSizes[SIZE]! };
+    sight = {
+      tree,
+      ornaments: design.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
+      turn: 0,
+      camera: frameTree(win.width, win.height, tree.height).camera,
+      window: win,
+    };
+    expect((await import('../src/scenes/seenDisc')).discCount(tree, Infinity)).toBe(true);
+  }, 120_000);
+
+  afterAll(() => {
+    for (const word of words) setLook(word, false);
+    setTrimLook(null);
+    setDealLook(null);
+  });
+
+  it('keeps a tap for one pick, gives it once, and lets it go when the pick\'s own turn ends', async () => {
+    const tap = pointing.tapOf(sight, 700, 450, 5);
+    expect(tap.tree).toBe(tree);
+    expect(tap.at).toBe(5);
+    // The far side and a place that is not the tree's stand nowhere in the window.
+    expect(tap.by(-1)).toBeNull();
+    const shown = [...Array(tree.hangCount).keys()].filter((i) => tap.by(i) !== null);
+    expect(shown.length).toBeGreaterThan(100);
+    expect(shown.length).toBeLessThan(tree.hangCount);
+    const p = pointing.placeOf({ ...sight, ornaments: [] }, shown[0]!)!;
+    expect(tap.by(shown[0]!)).toBe(Math.hypot(p.x - 700, p.y - 450));
+    // Given once.
+    seenTap.keepTap(tap);
+    expect(seenTap.takeTap(tree, 5)).toBe(tap);
+    expect(seenTap.takeTap(tree, 5)).toBeNull();
+    // Another place's or another tree's hang takes it away and gets none.
+    seenTap.keepTap(tap);
+    expect(seenTap.takeTap(tree, 6)).toBeNull();
+    expect(seenTap.takeTap(tree, 5)).toBeNull();
+    seenTap.keepTap(tap);
+    expect(seenTap.takeTap({ ...tree }, 5)).toBeNull();
+    expect(seenTap.takeTap(tree, 5)).toBeNull();
+    // The next pick's tap stands in its place.
+    const next = pointing.tapOf(sight, 710, 450, 5);
+    seenTap.keepTap(tap);
+    seenTap.keepTap(next);
+    expect(seenTap.takeTap(tree, 5)).toBe(next);
+    // A hang in a later turn finds none: the keys, Duplicate, Fill tree.
+    seenTap.keepTap(tap);
+    await new Promise((done) => setTimeout(done, 0));
+    expect(seenTap.takeTap(tree, 5)).toBeNull();
+  });
+
+  it('keeps today\'s place wherever it is open, and of the open places takes the one nearest the tap in the window', () => {
+    const rule = seenPlace.seenRule(byDisc)!;
+    const bare = { ...sight, ornaments: [] };
+    let taps = 0, kept = 0, byTap = 0, otherThanSpace = 0, asToday = 0;
+    for (let y = 10; y < win.height; y += 30) for (let x = 10; x < win.width; x += 30) {
+      // The pick under the disc is today's pick.
+      const picked = pointing.pickAt(sight, x, y, REACH);
+      if (picked === null || taken.has(picked)) continue;
+      taps += 1;
+      const today = placing.nearestFit(tree, around, cat, design.ornaments, picked, kind);
+      const noTap = placing.nearestSeenFit(tree, around, byDisc, design.ornaments, picked, kind, -1, false);
+      seenTap.keepTap(pointing.tapOf(sight, x, y, picked));
+      const to = placing.nearestSeenFit(tree, around, byDisc, design.ornaments, picked, kind, -1, false);
+      // The tap was used: the same hang asked again follows no tap.
+      expect(placing.nearestSeenFit(tree, around, byDisc, design.ornaments, picked, kind, -1, false)).toBe(noTap);
+      // A tap of another place is not this hang's.
+      seenTap.keepTap(pointing.tapOf(sight, x, y, (picked + 1) % tree.hangCount));
+      expect(placing.nearestSeenFit(tree, around, byDisc, design.ornaments, picked, kind, -1, false)).toBe(noTap);
+      if (!seenPlace.buriedAt(tree, today, SIZE, rule)) {
+        // No move for no gain.
+        expect(to, `tap ${x},${y}`).toBe(today);
+        expect(noTap).toBe(today);
+        kept += 1;
+        continue;
+      }
+      const open: number[] = [];
+      for (let i = 0; i < tree.hangCount; i += 1) {
+        if (far(picked, i) <= rule.withinM && !seenPlace.buriedAt(tree, i, SIZE, rule) && placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: i })) open.push(i);
+      }
+      const seenOpen = open.map((i) => ({ i, p: pointing.placeOf(bare, i) })).filter((o) => o.p !== null).map((o) => ({ i: o.i, by: Math.hypot(o.p!.x - x, o.p!.y - y) }));
+      if (open.length === 0) {
+        expect(to, `tap ${x},${y}`).toBe(today);
+        asToday += 1;
+      } else if (seenOpen.length === 0) {
+        expect(to, `tap ${x},${y}`).toBe(noTap);
+      } else {
+        const got = seenOpen.find((o) => o.i === to);
+        expect(got, `tap ${x},${y}`).toBeDefined();
+        expect(got!.by).toBe(Math.min(...seenOpen.map((o) => o.by)));
+        byTap += 1;
+        if (to !== noTap) otherThanSpace += 1;
+      }
+      expect(open.length === 0 || open.includes(noTap)).toBe(true);
+    }
+    console.log(`the disc's law: ${taps} taps; today's place kept (it is open) ${kept}; to the open place nearest the tap ${byTap} (another than the nearest in space: ${otherThanSpace}); as today for want of an open place ${asToday}`);
+    expect(kept).toBeGreaterThan(20);
+    expect(byTap).toBeGreaterThan(20);
+    expect(otherThanSpace).toBeGreaterThan(0);
+  });
+
+  it('reads no tap under the shoots\' reading, and none in the edit\'s keep', () => {
+    for (let y = 10; y < win.height; y += 90) for (let x = 10; x < win.width; x += 90) {
+      const picked = pointing.pickAt(sight, x, y, REACH);
+      if (picked === null || taken.has(picked)) continue;
+      const plain = placing.nearestSeenFit(tree, around, byShoots, design.ornaments, picked, kind, -1, false);
+      const tap = pointing.tapOf(sight, x, y, picked);
+      seenTap.keepTap(tap);
+      expect(placing.nearestSeenFit(tree, around, byShoots, design.ornaments, picked, kind, -1, false)).toBe(plain);
+      // The shoots' hang left the tap where it was.
+      expect(seenTap.takeTap(tree, picked)).toBe(tap);
+      // The edit keeps the picked place wherever the ball fits there, tap or no tap.
+      if (placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: picked })) {
+        seenTap.keepTap(tap);
+        expect(placing.nearestSeenFit(tree, around, byDisc, design.ornaments, picked, kind)).toBe(picked);
+      }
+    }
+  });
+});
+
 /** The least count of taps of this file's grid that the pick passes over (measured Dec 18, 2026; the bar is set under it). */
 const OVER_LEAST = 20;
 /** The least count of this file's places where the hang goes elsewhere than nearestFit (measured Dec 18, 2026; the bar is set under it). */

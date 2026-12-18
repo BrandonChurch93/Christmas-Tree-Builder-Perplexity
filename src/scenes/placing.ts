@@ -16,6 +16,7 @@ import { HANG_BEFORE_FLOATS, hangPoint, reachAt, trunkNear, type GrownTree } fro
 import { dealOn } from '../world/ornaments/ornamentSettings';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
 import { buriedAt, seenRule } from './seenPlace';
+import { takeTap } from './seenTap';
 import type { laidAsked } from '../world/trim/beadRest';
 import { garlandNearOf } from '../world/trim/build';
 import { baseSwept, giftsSwept, type BaseProfile, type GarlandPiece, type Gift } from '../world/trim/standin';
@@ -510,6 +511,11 @@ export interface Placed {
  * where it hangs); without it the picked place earns no privilege (the lead's decision (1439), point 4). Without a
  * rule in the catalogue, on a tree that keeps no hangBefore or for a size the tree has no word of, it is
  * nearestFit's answer whole. -1 when the ball fits nowhere.
+ *
+ * Under the disc's reading (the lead's decision (1460)): no move for no gain, so nearestFit's place is the answer
+ * wherever it is open; and where it is buried and the hang follows a tap of the pointer (./seenTap.ts), the answer
+ * is, of the open places where the ball fits within the distance, the one nearest the tap in the window on the near
+ * side. A hang that follows no tap takes the nearest in space, as above.
  */
 export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1, keep = true): number {
   const rule = seenRule(cat);
@@ -517,6 +523,8 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
   if (!rule || !tree.hangBefore || tree.hangCount === 0 || size < 0 || (size + 1) * 2 > HANG_BEFORE_FLOATS) return nearestFit(tree, around, cat, ornaments, at, kind, skip);
   const picked = Math.min(Math.max(0, Math.round(at)), tree.hangCount - 1);
   if (keep && fitsAt(tree, around, cat, ornaments, { ...kind, at: picked }, skip)) return picked;
+  // The tap of the pick this hang follows, if it follows one: taken here, so it is used once.
+  const tap = rule.reading === 'disc' ? takeTap(tree, picked) : null;
   const from = hangPoint(tree, picked);
   const order: { i: number; d: number }[] = [];
   for (let i = 0; i < tree.hangCount; i += 1) {
@@ -524,14 +532,23 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
     order.push({ i, d: exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z) });
   }
   order.sort((a, b) => a.d - b.d || a.i - b.i);
-  let first = -1;
+  let first = -1, open = -1, best = -1, bestBy = Infinity;
   for (const { i, d } of order) {
     if (first >= 0 && d > rule.withinM) break;
     if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip)) continue;
-    if (first < 0) first = i;
-    if (d <= rule.withinM && !buriedAt(tree, i, size, rule)) return i;
+    const firstFit = first < 0;
+    if (firstFit) first = i;
+    if (d > rule.withinM || buriedAt(tree, i, size, rule)) continue;
+    // The nearest in space, where no tap is kept; and nearestFit's own place wherever it is open.
+    if (!tap || firstFit) return i;
+    if (open < 0) open = i;
+    const by = tap.by(i);
+    if (by !== null && by < bestBy) {
+      best = i;
+      bestBy = by;
+    }
   }
-  return first;
+  return best >= 0 ? best : open >= 0 ? open : first;
 }
 
 /**

@@ -39,9 +39,10 @@ import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { pickAt, placeOf, seatsOf, type HangSeat, type Sight } from './pointing';
+import { pickAt, tapOf, placeOf, seatsOf, type HangSeat, type Sight } from './pointing';
 import { seenCount } from './seenCount';
 import { seenRule } from './seenPlace';
+import { keepTap } from './seenTap';
 import { hiddenFor, stepInsideLeftWall, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
@@ -1342,11 +1343,17 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       const sight = sightNow();
       return sight ? placeOf(sight, at) : null;
     },
-    // The seen place (./seenPlace.ts): a buried free place is passed over while an open one is in reach. The size to
-    // be hung is read where the caller says it; where it does not, the smallest is read, which buries the fewest.
+    // The seen place (./seenPlace.ts). By the shoots: a buried free place is passed over while an open one is in
+    // reach; the size to be hung is read where the caller says it, and where it does not the smallest is read, which
+    // buries the fewest. By the disc (the lead's decision (1460)): the pick is the old pick always, and its tap is
+    // kept for the hang that follows it in the same call (./seenTap.ts).
     pick(x: number, y: number, size?: string) {
       const sight = sightNow();
-      return sight ? pickAt(sight, x, y, pickReach, pickRule, Math.max(0, cat.ornamentSizes.indexOf(size ?? ''))) : null;
+      if (!sight) return null;
+      if (pickRule?.reading !== 'disc') return pickAt(sight, x, y, pickReach, pickRule, Math.max(0, cat.ornamentSizes.indexOf(size ?? '')));
+      const at = pickAt(sight, x, y, pickReach);
+      if (at !== null) keepTap(tapOf(sight, x, y, at));
+      return at;
     },
     seats() {
       // Worked out once for a tree and kept while it stands.

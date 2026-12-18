@@ -15,6 +15,10 @@
 // - The hang and the move (./placing.ts, placeOrnament with its word `seen`, and moveOrnament): the nearest place in
 //   space where the ball fits and that is open, within `withinM` of the picked place (the picked place itself where
 //   it is one); else the nearest where it fits, as before.
+// - Under the disc's reading the law is another in two points (the lead's decision (1460)): NO MOVE FOR NO GAIN, so
+//   the pick is the old pick always and the hang keeps nearestFit's place wherever it is open; and where that place
+//   is buried and the hang follows a tap, it takes, of the open places where the ball fits within the distance, the
+//   one NEAREST THE TAP in the window on the near side (./seenTap.ts keeps the tap for it).
 // - The edit (placeOrnament without the word): the picked place where the ball fits there, buried or not, so an
 //   edited ball stays where it hangs; else as the hang.
 // The film's own hangs, the deal and the fill ask none of this (nearestFit, dealTree and fillTree are as they were).

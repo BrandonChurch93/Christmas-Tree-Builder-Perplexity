@@ -1,0 +1,37 @@
+// The tap of a pick, kept for the hang that follows it (the lead's decision (1460) of Dec 18, 2026, points 2 and 3;
+// ./seenPlace.ts holds the rule). Under the disc's reading the hang takes, of the places where the ball fits and
+// that pass, the one nearest the TAP in the window, and the hang is never told the tap: the scene keeps it here when
+// it picks (src/scenes/blockout.ts), and the hang takes it (./placing.ts, nearestSeenFit).
+// - It belongs to one pick: the next pick puts its own in its place.
+// - It is used once: the first hang that asks takes it away, whether or not it was that hang's.
+// - It does not outlive the pick's own turn: the interface hangs in the same call that picked (a tap, a carried
+//   ball), so the tap is let go as soon as that call has run to its end. A hang that follows no tap (the keys,
+//   Duplicate, Fill tree, Surprise me, a design from a link, the film's own hangs) finds none, however lately the
+//   pointer picked.
+import type { GrownTree } from '../world/tree/grow';
+
+export interface KeptTap {
+  /** The tree the pick was made on. */
+  readonly tree: GrownTree;
+  /** The place the pick answered. */
+  readonly at: number;
+  /** How far a place stands from the tap in the window, in CSS pixels; null where the window does not show it (the far side, outside). */
+  by(place: number): number | null;
+}
+
+let kept: KeptTap | null = null;
+
+/** Keeps the tap of the pick just made, until a hang takes it or this turn ends. */
+export function keepTap(tap: KeptTap): void {
+  kept = tap;
+  queueMicrotask(() => {
+    if (kept === tap) kept = null;
+  });
+}
+
+/** The kept tap if it is the pick's of this place on this tree, else null. Either way none is kept after. */
+export function takeTap(tree: GrownTree, at: number): KeptTap | null {
+  const tap = kept;
+  kept = null;
+  return tap && tap.tree === tree && tap.at === at ? tap : null;
+}
