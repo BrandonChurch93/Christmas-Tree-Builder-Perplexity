@@ -1,2 +1,4 @@
 the sleep on mains is put back to 0 s
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+the sleep on mains is put back to 0 s
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
