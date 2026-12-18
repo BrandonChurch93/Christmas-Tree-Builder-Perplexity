@@ -1,0 +1,239 @@
+// THE LANDING READS THE LENS (the lead's decision (1490) of Dec 18, 2026). A hang that follows a tap of the pointer
+// takes, of the free places in reach of the pick, the one nearest the tap in the window that the lens of that moment
+// sees; where the lens sees none, the one with the most lines clear. The mark that shows where a click would hang
+// asks the same function, so it names the same place. All of it through the scene's own pick, wide and narrow, on
+// the first view and on a turned one.
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import raw from '../config/showcase.json';
+import type { Catalogue, Design, Ornament } from '../src/app/design';
+import type { Config } from '../src/core/config';
+import { lookAsked, setLook } from '../src/core/lookSettings';
+import { setDealLook } from '../src/world/ornaments/ornamentSettings';
+import { setTrimLook } from '../src/world/trim/trimSettings';
+import type { GrownTree } from '../src/world/tree/grow';
+import type { Around } from '../src/scenes/placing';
+import type { KeptTap } from '../src/scenes/seenTap';
+import type { BlockoutScene } from '../src/scenes/blockout';
+
+const config = raw as unknown as Config;
+const cat = config.catalogue;
+const ctx = { cat, defaults: config.defaults, seed: config.seed };
+const words = lookAsked(['all']);
+const held = (cat as unknown as { seenPlace: Record<string, unknown> }).seenPlace;
+const { lensClear: _bar, ...heldShoots } = held;
+/** The catalogue as the 68th had it: the rule of the shoots, and no word of the lens. */
+const catShoots = { ...cat, seenPlace: heldShoots } as Catalogue;
+/** The views: a window, the step of its grid in CSS pixels, and the tree's turn in degrees. */
+const VIEWS = [
+  { width: 1440, height: 900, step: 16, turn: 0 },
+  { width: 1440, height: 900, step: 16, turn: 120 },
+  { width: 390, height: 844, step: 12, turn: 0 },
+  { width: 390, height: 844, step: 12, turn: 120 },
+];
+
+describe('the landing reads the lens, on the fir as the page opens it', () => {
+  let placing: typeof import('../src/scenes/placing');
+  let pointing: typeof import('../src/scenes/pointing');
+  let lens: typeof import('../src/scenes/seenLens');
+  let taps: typeof import('../src/scenes/seenTap');
+  let actions: typeof import('../src/ui/actions');
+  let landingOf: typeof import('../src/scenes/landing').landingOf;
+  let hangPoint: typeof import('../src/world/tree/grow').hangPoint;
+  let openingView: typeof import('../src/app/view').openingView;
+  let scene: BlockoutScene;
+  let design: Design;
+  let tree: GrownTree;
+  let around: Around;
+  let taken: Set<number>;
+  let kind: Omit<Ornament, 'at'>;
+  let bar = 0, within = 0;
+  const SIZE = cat.ornamentSizes.indexOf('Medium');
+
+  /** The scene's pick with the tap it kept, or null where the pick answers nothing or a hung ball. */
+  const tapAt = (x: number, y: number): KeptTap | null => {
+    const at = scene.pick!(x, y);
+    const tap = at === null ? null : taps.takeTap(tree, at);
+    return tap && !taken.has(tap.at) ? tap : null;
+  };
+  /** The free places in reach of a pick that the window shows and where the ball fits: each with its way from the tap and its lines clear. */
+  const inReach = (tap: KeptTap): { i: number; by: number; clear: number }[] => {
+    const from = hangPoint(tree, tap.at);
+    const list: { i: number; by: number; clear: number }[] = [];
+    for (let i = 0; i < tree.hangCount; i += 1) {
+      const p = hangPoint(tree, i);
+      const by = tap.by(i);
+      if (by === null || Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) > within) continue;
+      if (!placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: i })) continue;
+      list.push({ i, by, clear: lens.lensClear(tree, i, SIZE, tap.lens)! });
+    }
+    return list;
+  };
+  const show = (v: (typeof VIEWS)[number]): void => {
+    scene.setWindow({ width: v.width, height: v.height });
+    scene.setView({ ...openingView(cat), turn: v.turn });
+  };
+  const grid = (v: (typeof VIEWS)[number]): [number, number][] => {
+    const g: [number, number][] = [];
+    for (let y = v.step / 2; y < v.height; y += v.step) for (let x = v.step / 2; x < v.width; x += v.step) g.push([x, y]);
+    return g;
+  };
+
+  beforeAll(async () => {
+    for (const word of words) setLook(word, true);
+    setTrimLook(true);
+    setDealLook(true);
+    const { createBlockout } = await import('../src/scenes/blockout');
+    const { firstView } = await import('../src/scenes/themes');
+    const { aroundFor, treeOf } = await import('../src/scenes/trees');
+    const { seenRule } = await import('../src/scenes/seenPlace');
+    placing = await import('../src/scenes/placing');
+    pointing = await import('../src/scenes/pointing');
+    lens = await import('../src/scenes/seenLens');
+    taps = await import('../src/scenes/seenTap');
+    actions = await import('../src/ui/actions');
+    landingOf = (await import('../src/scenes/landing')).landingOf;
+    hangPoint = (await import('../src/world/tree/grow')).hangPoint;
+    openingView = (await import('../src/app/view')).openingView;
+    design = firstView(cat, config.defaults, config.seed);
+    tree = treeOf(design.species, design.heightFt, config.seed);
+    around = aroundFor(design, config.seed);
+    taken = new Set(design.ornaments.map((o) => o.at));
+    const { at: _at, ...first } = design.ornaments[0]!;
+    kind = { ...first, size: 'Medium' };
+    const rule = seenRule(cat)!;
+    bar = rule.lensClear ?? -1;
+    within = rule.withinM;
+    scene = createBlockout(config, design);
+  }, 120_000);
+
+  afterAll(() => {
+    scene?.dispose();
+    for (const word of words) setLook(word, false);
+    setTrimLook(null);
+    setDealLook(null);
+  });
+
+  it('holds the bar in the catalogue: 9 of the 17 lines, and the tree keeps the marks the rule stands on', () => {
+    expect(bar).toBe(9);
+    expect(lens.LENS_LINES).toBe(17);
+    expect(tree.hangBefore).toBeTruthy();
+  });
+
+  it('counts by the cells what the slow way counts over every piece of the tree, for every size and from two lenses', () => {
+    const lenses: [number, number, number][] = [[0.4, 1.3, 4.2], [-3.1, 2.4, -1.7]];
+    let read = 0, hidden = 0, plain = 0;
+    for (const eye of lenses) {
+      for (let at = 0; at < tree.hangCount; at += 7) {
+        for (let size = 0; size < cat.ornamentSizes.length; size += 1) {
+          const quick = lens.lensClear(tree, at, size, eye);
+          expect(quick, `place ${at}, size ${size}`).toBe(lens.lensClear(tree, at, size, eye, true));
+          read += 1;
+          if (quick! < bar) hidden += 1;
+          else plain += 1;
+        }
+      }
+    }
+    // Both answers are met: a count that said one thing of every place would pass the line above for nothing.
+    expect(read).toBeGreaterThan(400);
+    expect(hidden).toBeGreaterThan(40);
+    expect(plain).toBeGreaterThan(40);
+    expect(lens.lensClear(tree, tree.hangCount, 0, lenses[0]!)).toBeNull();
+    expect(lens.lensClear(tree, 0, 3, lenses[0]!)).toBeNull();
+  }, 120_000);
+
+  it('turns the lens with the tree: a place is as far from the lens by the tree as it is from the camera in the room', () => {
+    const turn = 2.1;
+    const camera = { position: [0.3, 1.4, 3.9] as [number, number, number], target: [0, 1, 0] as [number, number, number], fov: 30, shift: [0, 0] as [number, number] };
+    const tap = pointing.tapOf({ tree, ornaments: [], turn, camera, window: { width: 1440, height: 900 } }, 700, 400, 0);
+    const co = Math.cos(turn), si = Math.sin(turn);
+    for (let at = 0; at < tree.hangCount; at += 37) {
+      const h = hangPoint(tree, at);
+      // The point as the scene turns it (src/scenes/pointing.ts, seen).
+      const room = [h.x * co + h.z * si, h.y, h.z * co - h.x * si] as const;
+      const fromCamera = Math.hypot(room[0] - camera.position[0], room[1] - camera.position[1], room[2] - camera.position[2]);
+      expect(Math.hypot(h.x - tap.lens[0], h.y - tap.lens[1], h.z - tap.lens[2])).toBeCloseTo(fromCamera, 9);
+    }
+    expect(Math.hypot(tap.lens[0] - camera.position[0], tap.lens[2] - camera.position[2])).toBeGreaterThan(1);
+  });
+
+  it('hangs on the place nearest the tap that the lens sees, else on the one with the most lines clear, and the mark names the same place, at every point of the grid in every view', () => {
+    const wrong: string[] = [];
+    const told: string[] = [];
+    for (const v of VIEWS) {
+      show(v);
+      const name = `${v.width} turned ${v.turn}`;
+      let hangs = 0, seen = 0, seenShoots = 0, none = 0, differ = 0, refused = 0, farShoots = 0;
+      for (const [x, y] of grid(v)) {
+        const tap = tapAt(x, y);
+        if (!tap) continue;
+        // The mark, as the page asks it: the pick, then the landing in the same call.
+        const says = landingOf(design, scene.pick!(x, y), kind, -1, cat, config.seed);
+        // The click: the pick, then the hang in the same call.
+        const hung = actions.applyHang(design, scene.pick!(x, y)!, kind, ctx).at;
+        if (says !== (hung >= 0 ? hung : null)) wrong.push(`${name} at ${x},${y}: the mark ${says}, the hang ${hung}`);
+        // The 68th's place for the same click: no tap is kept for it.
+        const shoots = placing.placeOrnament(design, tree, around, catShoots, tap.at, kind, true).at;
+        const reach = inReach(tap);
+        if (hung < 0) {
+          // Nothing is hung only where no place in reach that the window shows takes the ball.
+          refused += 1;
+          if (reach.length) wrong.push(`${name} at ${x},${y}: nothing hung while ${reach.length} places in reach take the ball`);
+          continue;
+        }
+        hangs += 1;
+        if (shoots !== hung) differ += 1;
+        if (tap.by(shoots) === null) farShoots += 1;
+        else if (lens.lensClear(tree, shoots, SIZE, tap.lens)! >= bar) seenShoots += 1;
+        const mine = reach.find((p) => p.i === hung);
+        if (!mine) { wrong.push(`${name} at ${x},${y}: the hang took ${hung}, which is no free place in reach that the window shows`); continue; }
+        const plain = reach.filter((p) => p.clear >= bar);
+        if (plain.length) {
+          seen += 1;
+          if (mine.clear < bar) wrong.push(`${name} at ${x},${y}: ${hung} has ${mine.clear} lines clear while ${plain.length} places in reach are seen`);
+          else if (plain.some((p) => p.by < mine.by)) wrong.push(`${name} at ${x},${y}: ${hung} is seen, and a seen place stands nearer the tap`);
+        } else {
+          none += 1;
+          const most = Math.max(...reach.map((p) => p.clear));
+          if (mine.clear !== most) wrong.push(`${name} at ${x},${y}: none is seen, ${hung} has ${mine.clear} lines clear and another has ${most}`);
+          else if (reach.some((p) => p.clear === most && p.by < mine.by)) wrong.push(`${name} at ${x},${y}: none is seen, and a place with as many lines clear stands nearer the tap`);
+        }
+      }
+      // The grid hangs balls, the lens sees more of them than under the rule of the shoots, and the two rules part.
+      expect(hangs, name).toBeGreaterThan(150);
+      expect(seen + none, name).toBe(hangs);
+      expect(seen, name).toBeGreaterThan(seenShoots);
+      expect(differ, name).toBeGreaterThan(20);
+      // Few taps hang nothing; and the rule of the shoots puts balls where the window does not show them, on the turned views at least.
+      expect(refused, name).toBeLessThan(hangs / 20);
+      told.push(`${name}: ${hangs} hung, ${seen} seen, ${none} with none seen in reach, ${refused} hung nothing; the shoots' rule: ${seenShoots} seen, ${farShoots} out of the window's sight`);
+    }
+    console.log(told.join('\n'));
+    expect(wrong).toEqual([]);
+  }, 300_000);
+
+  it('keeps the rule of the shoots for a hang that follows no tap, and lets a tap go when its own turn has run out', async () => {
+    show(VIEWS[0]!);
+    let parted = 0;
+    for (const [x, y] of grid({ ...VIEWS[0]!, step: 48 })) {
+      const tap = tapAt(x, y);
+      if (!tap) continue;
+      const shoots = placing.placeOrnament(design, tree, around, catShoots, tap.at, kind, true).at;
+      const at = scene.pick!(x, y)!;
+      const withTap = placing.nearestSeenFit(tree, around, cat, design.ornaments, at, kind, -1, false);
+      // The tap was used once: the same hang asked again finds none.
+      expect(placing.nearestSeenFit(tree, around, cat, design.ornaments, at, kind, -1, false)).toBe(shoots);
+      if (withTap === shoots) continue;
+      parted += 1;
+      // A pick whose turn has run out leaves no tap behind for a later hang on the same place.
+      scene.pick!(x, y);
+      await Promise.resolve();
+      expect(landingOf(design, at, kind, -1, cat, config.seed)).toBe(shoots);
+      // A catalogue with no word of the lens keeps the rule of the shoots, for a tap too.
+      taps.keepTap(tap);
+      expect(placing.nearestSeenFit(tree, around, catShoots, design.ornaments, at, kind, -1, false)).toBe(shoots);
+      taps.takeTap(tree, at);
+    }
+    expect(parted).toBeGreaterThan(10);
+  }, 120_000);
+});
