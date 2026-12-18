@@ -29,6 +29,7 @@ import { ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../world/ornament
 import type { FramedCamera } from './framing';
 import type { WindowSize } from './scene';
 import { buriedAt, type SeenRule } from './seenPlace';
+import type { KeptTap } from './seenTap';
 
 /** An ornament as pointing needs it: where it hangs, its family and its size by name. */
 export interface PointedOrnament {
@@ -116,6 +117,30 @@ export function pickAt(sight: Sight, x: number, y: number, reach: number, rule: 
   if (near < 0) return null;
   // The seen place: where the old pick's answer is a free place that is buried, the nearest open free place in reach.
   return nearFree && open >= 0 && buriedAt(sight.tree, near, size, rule) ? open : near;
+}
+
+/**
+ * The tap of a pick, for the landing that follows it (./seenTap.ts): the tree, the place the pick answered, how far
+ * each place stands from the tap in the window as this sight shows the tree, and where the lens stands by the tree.
+ */
+export function tapOf(sight: Sight, x: number, y: number, at: number): KeptTap {
+  const bare: Sight = { ...sight, ornaments: [] };
+  // The scene turns the tree, so by the tree the lens goes round the other way.
+  const co = exact.cos(sight.turn), si = exact.sin(sight.turn);
+  const [lx, ly, lz] = sight.camera.position;
+  return {
+    tree: sight.tree,
+    at,
+    by(place: number): number | null {
+      const p = placeOf(bare, place);
+      return p ? exact.hypot(p.x - x, p.y - y) : null;
+    },
+    pxPerM(place: number): number | null {
+      const p = placeOf(bare, place);
+      return p ? p.r / FREE_RADIUS : null;
+    },
+    lens: [lx * co - lz * si, ly, lz * co + lx * si],
+  };
 }
 
 /** Where a hang point sits on the tree, whatever the view shows. */
