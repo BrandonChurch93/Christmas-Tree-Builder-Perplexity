@@ -43,7 +43,8 @@ export function justHung(fresh: number | null, step: string, selected: number | 
  * the next tap on the tree is the gesture, and the bar stands over the tree just above the armed ball: a tap meant
  * for a branch there landed on Remove and the ball was gone (a phone, Dec 18). So while one is armed the two other
  * buttons rest: they take no tap, the tap goes through to the tree, and they are drawn dimmed. The armed button
- * stays live, to let go. `action` is the button's own (sel-move, sel-copy, sel-remove). Never in the film.
+ * stays live, to let go. By keys all three stay reachable and do what they did (decision (1447), 3): a resting
+ * button is marked, not disabled. `action` is the button's own (sel-move, sel-copy, sel-remove). Never in the film.
  */
 export function barRests(armed: 'move' | 'copy' | null, action: string, film: boolean): boolean {
   if (film || armed === null) return false;

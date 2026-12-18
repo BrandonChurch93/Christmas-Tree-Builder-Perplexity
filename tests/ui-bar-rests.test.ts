@@ -29,20 +29,22 @@ describe('the bar of the selected ornament while Move or Copy is armed', () => {
 
   it('is told to the page wherever the bars are drawn: the resting buttons are not to be had, and the marker says one is armed', () => {
     const bars = mount.slice(mount.indexOf('function drawBars(): void {'), mount.indexOf('function drawMarker(): void {'));
-    expect(bars).toContain("for (const b of $$<HTMLButtonElement>('#marker .mk-bar .ib')) b.disabled = barRests(armed?.kind ?? null, b.dataset.a ?? '', !!host.film);");
+    expect(bars).toContain("for (const b of $$('#marker .mk-bar .ib')) b.toggleAttribute('data-rest', barRests(armed?.kind ?? null, b.dataset.a ?? '', !!host.film));");
+    // Decision (1447), 3: the walk by keys stays as it was. No button of the bar is ever disabled.
+    expect(bars).not.toMatch(/mk-bar \.ib'\)\) b\.disabled/);
     expect(bars).toContain("marker.toggleAttribute('data-armed', armed !== null && !host.film);");
   });
 
   it('lets a tap on the bar and on a resting button through to the tree, and keeps the armed button live', () => {
-    expect(css).toContain('#marker[data-armed] .mk-bar,#marker[data-armed] .mk-bar .ib:disabled{pointer-events:none}');
-    expect(css).toContain('#marker[data-armed] .mk-bar .ib:not(:disabled){pointer-events:auto}');
+    expect(css).toContain('#marker[data-armed] .mk-bar,#marker[data-armed] .mk-bar .ib[data-rest]{pointer-events:none}');
+    expect(css).toContain('#marker[data-armed] .mk-bar .ib:not([data-rest]){pointer-events:auto}');
     // The row that makes the bar take taps at all is weaker than the armed row, wherever the two stand.
     expect(css).toMatch(/#marker \.mk-bar,[^{]*\{pointer-events:auto\}/);
   });
 
   it('gives the armed button the whole gap to a resting neighbour: a tap between two buttons is never the tree\'s', () => {
-    expect(css).toContain('#marker[data-armed] .mk-bar .ib:not(:disabled)::after{right:-.125rem}');
-    expect(css).toContain('#marker[data-armed] .mk-bar .ib:not(:disabled):not(:first-child)::after{left:-.125rem}');
+    expect(css).toContain('#marker[data-armed] .mk-bar .ib:not([data-rest])::after{right:-.125rem}');
+    expect(css).toContain('#marker[data-armed] .mk-bar .ib:not([data-rest]):not(:first-child)::after{left:-.125rem}');
     // The gap between two buttons of the bar is what the armed button reaches across.
     expect(css).toMatch(/#marker \.mk-bar\{[^}]*gap:\.125rem/);
     // Under a finger the gap is 8 px and each field reaches 4 px into it: the armed one reaches all 8, by rows
@@ -50,12 +52,16 @@ describe('the bar of the selected ornament while Move or Copy is armed', () => {
     const finger = css.slice(css.indexOf('@media (pointer:coarse){#app:not(.film) #marker .mk-bar{gap:8px;'));
     const block = finger.slice(0, finger.indexOf('}}') + 2);
     expect(block).toContain('#app:not(.film) #marker .mk-bar .ib::after{top:0;bottom:0;left:-4px;right:-4px}');
-    expect(block).toContain('#app:not(.film) #marker[data-armed] .mk-bar .ib:not(:disabled):not(:last-child)::after{right:-8px}');
-    expect(block).toContain('#app:not(.film) #marker[data-armed] .mk-bar .ib:not(:disabled):not(:first-child)::after{left:-8px}');
+    expect(block).toContain('#app:not(.film) #marker[data-armed] .mk-bar .ib:not([data-rest]):not(:last-child)::after{right:-8px}');
+    expect(block).toContain('#app:not(.film) #marker[data-armed] .mk-bar .ib:not([data-rest]):not(:first-child)::after{left:-8px}');
   });
 
-  it('draws a resting button dimmed by the page\'s own row for a button that is not to be had', () => {
+  it('draws a resting button faint, as the page draws a button that is not to be had, and leaves it to the keys', () => {
+    expect(css).toContain('#marker[data-armed] .mk-bar .ib[data-rest]{opacity:.38}');
     expect(css).toContain('button:disabled,button[aria-disabled="true"]{opacity:.38;cursor:default}');
+    // Nothing takes the focus or the keys from it: no row hides it, and none of the armed rows names :disabled.
+    expect(css).not.toMatch(/#marker\[data-armed\][^{]*:disabled/);
+    expect(css).not.toMatch(/#marker\[data-armed\][^{]*\{[^}]*(display:none|visibility:hidden)/);
   });
 
   it('adds no row under the film', () => {

@@ -741,7 +741,8 @@ export function mountUi(host: UiHost): Ui {
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     // FAULT f, decision (1426), 2: while one is armed the two other buttons rest, and a tap on them is the tree's.
-    for (const b of $$<HTMLButtonElement>('#marker .mk-bar .ib')) b.disabled = barRests(armed?.kind ?? null, b.dataset.a ?? '', !!host.film);
+    // By keys they stay reachable and do what they did (decision (1447), 3): they are marked, not disabled.
+    for (const b of $$('#marker .mk-bar .ib')) b.toggleAttribute('data-rest', barRests(armed?.kind ?? null, b.dataset.a ?? '', !!host.film));
     marker.toggleAttribute('data-armed', armed !== null && !host.film);
     placeHint();
     // Photo mode.
