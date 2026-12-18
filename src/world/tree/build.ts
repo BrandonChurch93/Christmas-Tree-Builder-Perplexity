@@ -2,13 +2,13 @@
 // part taking its stand-in's place as the look settings switch it on (src/core/lookSettings.ts).
 // Today the real parts are the Fraser fir's twigs (./fraser.ts) and the bark of its limbs (./limbs.ts), off by default.
 import type * as THREE from 'three';
-import { lookSettings, setLookDetail } from '../../core/lookSettings';
-import { buildFraserTwigs, sleeveFoot, type NeedleLight } from './fraser';
+import { lookOn, lookSettings, setLookDetail } from '../../core/lookSettings';
+import { buildFraserTwigs, nearTwigged, sleeveFoot, type NeedleLight } from './fraser';
 import type { GrownTree } from './grow';
 import { barkFor } from './limbs';
 import { poolOf } from '../lights/pool';
 import type { RoomLight } from './roomLight';
-import { buildStandInTree, type StandInTree } from './standin';
+import { buildStandInTree, splitLimbs, type StandInTree } from './standin';
 
 /** The tree a scene holds: the stand-in's shape, and the detail a quality level asks of it. */
 export interface BuiltTree extends StandInTree {
@@ -68,6 +68,20 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
     const pool = poolOf(tree);
     limbs.onBeforeRender = () => pool.sync();
   }
+  // The trial word neartwig (lookSettings.ts, THE CARD UNDER AND THE TWIG PAINTED): where it acts the limbs are
+  // drawn as two meshes, the tubes a shoot lies along in their paint, and the whole mesh is not drawn; elsewhere
+  // the whole mesh alone, as without the word.
+  const parts = limbs && bark.nearTwig ? splitLimbs(tree, limbs, bark.nearTwig.material, lookOn('twigslim') ? lookSettings.fraser.twigSlim.widest : null) : null;
+  if (parts && limbs) {
+    const pool = poolOf(tree);
+    const paint = bark.nearTwig!.paint;
+    parts.old.onBeforeRender = () => pool.sync();
+    parts.shoot.onBeforeRender = () => {
+      pool.sync();
+      paint();
+    };
+    standIn.group.add(parts.old, parts.shoot);
+  }
   return {
     group: standIn.group,
     triangles: standIn.triangles - bladeTriangles + real.trianglesFar,
@@ -83,6 +97,12 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
       // The look is told the level's detail too: the word mildsmooth under all acts at High alone (decision (723)).
       setLookDetail(detail);
       real.setDetail(detail);
+      if (parts && limbs) {
+        const acts = nearTwigged(detail);
+        limbs.visible = !acts;
+        parts.old.visible = acts;
+        parts.shoot.visible = acts;
+      }
     },
     setTopperFoot(height) {
       const foot = height === undefined || height === null || !Number.isFinite(height) ? null : height;
@@ -91,6 +111,8 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
     },
     dispose() {
       standIn.dispose();
+      parts?.old.geometry.dispose();
+      parts?.shoot.geometry.dispose();
       bark.dispose();
       real.dispose();
     },

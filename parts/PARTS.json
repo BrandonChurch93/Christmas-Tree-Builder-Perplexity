@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208",
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -163,7 +163,7 @@
    "files": [
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "4f305139853771651344cf9fbe0ae9fba064f7590fa2b9e5dc550cbe195479cd",
+   "standInHash": "c2fd2c5f8ff93758a7ac0db53c2ceaede3eb189824dee0702738a92b9fa55561",
    "note": "Not drawn by default: the blades stand in for them. The real needles (src/world/tree/twig.ts, fraser.ts) sit behind the switch ?look=fraser, off by default; first version, not judged."
   },
   {
@@ -175,7 +175,7 @@
    "files": [
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "4f305139853771651344cf9fbe0ae9fba064f7590fa2b9e5dc550cbe195479cd",
+   "standInHash": "c2fd2c5f8ff93758a7ac0db53c2ceaede3eb189824dee0702738a92b9fa55561",
    "note": "Not drawn: limbs are one flat colour."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208",
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7",
    "note": "A plain tapered tube."
   },
   {
@@ -457,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208"
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7"
   },
   {
    "id": "tree-spruce",
@@ -469,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208"
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7"
   },
   {
    "id": "tree-aluminum",
@@ -481,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208"
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7"
   },
   {
    "id": "tree-heights",
@@ -493,7 +493,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208"
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7"
   },
   {
    "id": "tree-snow",

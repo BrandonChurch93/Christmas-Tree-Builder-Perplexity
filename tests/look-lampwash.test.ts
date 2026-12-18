@@ -34,7 +34,7 @@ describe('the look word lampwash: the glow\'s wash in a burning glass', () => {
     expect(LOOK_KEPT).not.toContain('lampwash');
     expect(LOOK_WITH_ALL[46]).toBe('lampwash');
     // The pin was 51; limbbark is the fifty-second (decision (1047), point 5). The wash keeps its place, the forty-seventh.
-    expect(LOOK_WITH_ALL.length).toBe(53);
+    expect(LOOK_WITH_ALL.length).toBe(56);
     expect(lookOn('lampwash')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('lampwash')).toBe(true);
