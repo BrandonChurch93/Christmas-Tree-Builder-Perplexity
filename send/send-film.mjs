@@ -5,7 +5,8 @@
 //   1. makes a VIEWING COPY of the silent picture with ffmpeg: 1920 by 1080, 60 frames a second, no sound;
 //   2. cuts that copy, and then the 4K Share film as it stands, into parts of 40 MiB (bytes only: nothing is
 //      packed anew, the parts laid end to end ARE the file);
-//   3. pushes each as one commit of its own to a ref under refs/film/ of the repository. A ref there is no
+//   3. pushes each to a ref of its own under refs/film/ of the repository, one part a commit and one push a
+//      part, the manifest last. A ref there is no
 //      branch: no builder's fetch pulls it, and the build chat's machine fetches it by its name.
 //
 // What it never does: it writes nothing into the folder of the films and nothing into the checkout; the two
@@ -42,6 +43,8 @@ const SHARE = path.join(OUT, 'Christmas Tree Builder - Silent Picture 60 fps Sha
 const VIEW = path.join(WORK, 'Christmas Tree Builder - Silent Picture 60 fps Viewing Copy - 1920x1080.mp4');
 const STAMP = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-');
 const WHO = ['-c', 'user.name=Brandon Church', '-c', 'user.email=200545962+BrandonChurch93@users.noreply.github.com'];
+// A push that would ask for a name or a password ends at once instead of waiting on a window nobody sees.
+const QUIET = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
 const rows = [];
 const row = (t) => { rows.push(t); say(t); };
 
@@ -104,25 +107,38 @@ function send(file, tag, what, url) {
   };
   fs.writeFileSync(path.join(repo, 'MANIFEST.json'), JSON.stringify(manifest, null, 2) + '\n');
   fs.writeFileSync(path.join(repo, '.gitattributes'), 'part-* -delta -diff -text\n');
-  const base = ['-C', repo, '-c', 'core.compression=0', '-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', '-c', 'gc.auto=0'];
-  const steps = [
-    ['init', '-q'],
-    ['add', '-A'],
-    [...WHO, 'commit', '-q', '-m', `The film for the build chat: ${what} (${c.parts.length} parts, ${c.bytes} bytes)\n\nsha256 ${c.sha256}\n\nCo-authored-by: Perplexity <noreply@perplexity.ai>`],
-  ];
-  for (const s of steps) {
-    const r = run('git', [...base, ...s]);
-    if (r.code !== 0) { row(`NOT SENT (${tag}): git ${s.find((w) => !w.startsWith('-') && !w.includes('=')) || s[0]} ended ${r.code}: ${(r.err || r.out).slice(0, 300)}`); return false; }
+  const base = ['-C', repo, '-c', 'core.compression=0', '-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', '-c', 'gc.auto=0', '-c', 'commit.gpgsign=false'];
+  const fail = (s, r) => { row(`NOT SENT (${tag}): git ${s.find((w) => !w.startsWith('-') && !w.includes('=')) || s[0]} ended ${r.code}: ${(r.err || r.out).slice(0, 300)}. The scratch folder stays: ${repo}`); return false; };
+  const ref = `refs/film/dec18-${tag}-${STAMP}`;
+  // One part, one commit, one push: no push carries more than one part, so a line that drops loses one part and
+  // not the film. The manifest goes last: a ref that holds MANIFEST.json holds every part.
+  const loads = [...c.parts.map((p, i) => ({ files: i === 0 ? ['.gitattributes', p.name] : [p.name], text: `The film for the build chat: ${what}, part ${i + 1} of ${c.parts.length}` })),
+    { files: ['MANIFEST.json'], text: `The film for the build chat: ${what} (${c.parts.length} parts, ${c.bytes} bytes)\n\nsha256 ${c.sha256}` }];
+  const init = run('git', [...base, 'init', '-q']);
+  if (init.code !== 0) return fail(['init'], init);
+  say(`pushing ${c.parts.length} parts to ${ref}, one push a part ... (git writes its own progress below; ${(c.bytes / 1048576).toFixed(0)} MiB go up the line)`);
+  for (let i = 0; i < loads.length; i++) {
+    for (const s of [['add', '--', ...loads[i].files], [...WHO, 'commit', '-q', '-m', `${loads[i].text}\n\nCo-authored-by: Perplexity <noreply@perplexity.ai>`]]) {
+      const r = run('git', [...base, ...s]);
+      if (r.code !== 0) return fail(s, r);
+    }
+    let status = -1;
+    for (let go = 1; go <= 3 && status !== 0; go++) {
+      if (go > 1) { say(`push ${i + 1} of ${loads.length} ended ${status}: once more in 10 seconds (try ${go} of 3)`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10000); }
+      const p = spawnSync('git', [...base, '-c', 'pack.compression=0', '-c', 'pack.window=0', 'push', '--progress', url, `HEAD:${ref}`], { stdio: 'inherit', env: QUIET });
+      status = p.status === null ? -1 : p.status;
+    }
+    if (status !== 0) { row(`NOT SENT (${tag}): push ${i + 1} of ${loads.length} ended ${status} three times. The scratch folder stays: ${repo}`); return false; }
+    say(`push ${i + 1} of ${loads.length} landed`);
   }
   const head = run('git', [...base, 'rev-parse', 'HEAD']).out;
-  const ref = `refs/film/dec18-${tag}-${STAMP}`;
-  say(`pushing ${c.parts.length} parts to ${ref} ... (git writes its own progress below; ${(c.bytes / 1048576).toFixed(0)} MiB go up the line)`);
-  const p = spawnSync('git', [...base, '-c', 'pack.compression=0', '-c', 'pack.window=0', 'push', '--progress', url, `HEAD:${ref}`], { stdio: 'inherit' });
-  if (p.status !== 0) { row(`NOT SENT (${tag}): the push ended ${p.status}. The scratch folder stays: ${repo}`); return false; }
-  const seen = run('git', ['ls-remote', url, ref]).out.split(/\s+/)[0];
+  const seen = run('git', ['ls-remote', url, ref], { env: QUIET }).out.split(/\s+/)[0];
   if (seen !== head) { row(`NOT PROVEN (${tag}): the remote names ${seen || 'nothing'} at ${ref}, this PC made ${head}. The scratch folder stays: ${repo}`); return false; }
   row(`SENT (${tag}): ${path.basename(file)} | ${c.bytes} bytes | sha256 ${c.sha256} | ${c.parts.length} parts | ${ref} | commit ${head}`);
-  if (!has('keep') && path.dirname(repo) === WORK && path.basename(repo).startsWith('repo-')) fs.rmSync(repo, { recursive: true, force: true });
+  // The film is up: a scratch folder that will not go (a file still held by another program) must not end the run.
+  if (!has('keep') && path.dirname(repo) === WORK && path.basename(repo).startsWith('repo-')) {
+    try { fs.rmSync(repo, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (e) { say(`the scratch folder stays (${String(e && e.code)}): ${repo}`); }
+  }
   return true;
 }
 
@@ -148,10 +164,12 @@ const git = run('git', ['--version']);
 if (git.code !== 0) { say('git is not found: nothing is sent.'); process.exit(2); }
 fs.mkdirSync(WORK, { recursive: true });
 const url = remoteUrl();
-say(`the films: ${OUT}\nthe scratch folder: ${WORK}\nthe remote: ${url}`);
+say(`the films: ${OUT}\nthe scratch folder: ${WORK}\nthe remote: ${url.replace(/\/\/[^@/]+@/, '//')}`);
 let asked = 0, landed = 0;
-if (!has('no-viewing')) { asked++; if (viewingCopy() && send(VIEW, 'viewing', 'the viewing copy, 1920 by 1080, made on the PC from the silent picture', url)) landed++; }
-if (!has('no-4k')) { asked++; if (send(SHARE, 'share4k', 'the 4K Share film as it stands on the PC, byte for byte', url)) landed++; }
+// One film that fails, by whatever fault, never stops the other.
+const tried = (tag, f) => { try { return f(); } catch (e) { row(`NOT SENT (${tag}): ${String(e && e.message).slice(0, 300)}`); return false; } };
+if (!has('no-viewing')) { asked++; if (tried('viewing', () => viewingCopy() && send(VIEW, 'viewing', 'the viewing copy, 1920 by 1080, made on the PC from the silent picture', url))) landed++; }
+if (!has('no-4k')) { asked++; if (tried('share4k', () => send(SHARE, 'share4k', 'the 4K Share film as it stands on the PC, byte for byte', url))) landed++; }
 const text = [`# THE FILM SENT TO THE BUILD CHAT`, '', `Run of ${new Date().toISOString()} (UTC): ${landed} of ${asked} landed.`, '', ...rows.map((t) => `- ${t}`), ''].join('\n');
 try { fs.writeFileSync(path.join(WORK, 'FILM-SENT.md'), text); } catch { /* the console has said it */ }
 try { const notes = path.join(HOME, 'ctb-film', 'report', 'notes'); if (fs.existsSync(notes)) fs.writeFileSync(path.join(notes, 'FILM-SENT.md'), text); } catch { /* the notes are a courtesy */ }
