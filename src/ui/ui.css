@@ -101,6 +101,9 @@ svg{display:block}
 /* The fixed part straight under a short list, the free space at the foot over the buttons (decision (798), point 4; the Lights and the Ornaments steps). A list too long for the panel still scrolls above a fixed part that keeps its place. In the sheet both are laid out by the sheet's own rules. */
 .scroll-wrap.stack{flex:0 1 auto}
 .scroll-wrap.stack + .fixed{flex:1 0 auto}
+/* Several families that do not fit whole in the panel: the chosen family alone, its rows whole; the row of names
+   over the list chooses (decision (1191), B, R10; the page sets `one`, src/ui/mount.ts, fit). */
+.scroll-wrap.one > .scroll > .no-sheet{display:none}
 
 .sub{margin:1.15rem 0 .6rem;font-size:.75rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3);display:flex;justify-content:space-between;align-items:baseline}
 .sub:first-child{margin-top:0}
@@ -789,6 +792,9 @@ label.tile{display:block;position:relative}
 .tg:active .switch{background:rgba(244,236,221,.34)}
 .tg:active .switch.on{background:var(--gold-hi)}
 button.ib:active:not(:disabled){background:rgba(244,236,221,.2)}
+/* A zoom button at its end (decision (1228), D.2): dimmed by the rule for what is not to be had, the same size in the same
+   place, and no answer under the pointer or the finger. */
+.pill.zoom button.ib[aria-disabled="true"]{background:none !important}
 button.ib[aria-pressed="true"]{background:rgba(217,174,106,.22);color:var(--gold-hi)}
 button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.34)}
 .sec-act:active{background:rgba(217,174,106,.2)}

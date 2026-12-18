@@ -128,3 +128,20 @@ export function listAtEnd(scrollTop: number, clientHeight: number, scrollHeight:
   if (![scrollTop, clientHeight, scrollHeight].every(Number.isFinite)) return false;
   return scrollTop + clientHeight >= scrollHeight - LIST_FOOT_PX - LIST_END_PX;
 }
+
+/** How far a list may stand over its box and still count as fitting: the empty foot under its last row. */
+export const LIST_FIT_PX = 6;
+
+/**
+ * A list of several families that does not fit whole shows the chosen family alone (decision (1191), B, R10: at
+ * 1440 by 900 and at 1194 by 834 the Ornaments step showed the Glass rows and, under them, the Shaped row cut to a
+ * sliver over Finish). The row of family names over the list chooses the family, as it does in a sheet, where the
+ * same rule has stood from the first: so the row in sight is whole. Where every family fits (a tall panel, the
+ * film's), the list stands as it stood. A family too long for the box by itself still scrolls, and that is then
+ * the one clear scroll: its foot fades and the bar at its side says how far.
+ * `scrollHeight` is the list's height with every family laid out; `clientHeight` the box it has.
+ */
+export function familyAlone(scrollHeight: number, clientHeight: number): boolean {
+  if (![scrollHeight, clientHeight].every(Number.isFinite) || clientHeight <= 0) return false;
+  return scrollHeight > clientHeight + LIST_FIT_PX;
+}

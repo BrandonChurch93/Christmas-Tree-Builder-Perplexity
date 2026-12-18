@@ -7,7 +7,7 @@ import './ui.css';
 import { defaultOrnament, familyOf, type Design } from '../app/design';
 import { THEMES_STEP, fitKind } from '../app/release';
 import { shareAddress } from '../app/link';
-import { CLICK_SLOP, PINCH_DOUBLINGS, keyed } from '../app/gestures';
+import { CLICK_SLOP, PINCH_DOUBLINGS, keyed, spent } from '../app/gestures';
 import type { DesignStore } from '../app/history';
 import type { View } from '../app/view';
 import type { Config } from '../core/config';
@@ -36,7 +36,7 @@ import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
 import { firstWords, gesturedBefore, mayCarry, mouseOver, rememberGesture } from './first';
-import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
@@ -496,7 +496,13 @@ export function mountUi(host: UiHost): Ui {
     for (const w of $$('.scroll-wrap', content)) {
       const s = w.querySelector<HTMLElement>('.scroll');
       if (!s) continue;
-      const over = !sheet && s.scrollHeight > s.clientHeight + 6;
+      // Several families that do not fit whole: the chosen one alone (decision (1191), B, R10). Measured with all
+      // of them laid out, so the answer does not flip with its own effect. Never in the film's panel.
+      if (!sheet && !host.film && s.querySelector(':scope > .fam.no-sheet')) {
+        w.classList.remove('one');
+        w.classList.toggle('one', familyAlone(s.scrollHeight, s.clientHeight));
+      }
+      const over = !sheet && s.scrollHeight > s.clientHeight + LIST_FIT_PX;
       w.classList.toggle('fade', over);
       if (!over) w.classList.remove('end');
       const th = w.querySelector<HTMLElement>('.sb i');
@@ -683,6 +689,11 @@ export function mountUi(host: UiHost): Ui {
       b.querySelector('.switch')?.classList.toggle('on', v.lightsOut);
     }
     $('#zv').textContent = copy.bar.zoom(pow(2, v.closer * PINCH_DOUBLINGS));
+    // "Zoom in" at the nearest view and "Zoom out" at the farthest are not to be had: said and dimmed, never in the film.
+    for (const b of $$('.pill.zoom [data-a="zoom"]')) {
+      if (!host.film && spent(v, b.dataset.v ?? '')) b.setAttribute('aria-disabled', 'true');
+      else b.removeAttribute('aria-disabled');
+    }
     const hang = v.step === 'Ornaments' || armed !== null;
     const waits = armed?.kind === 'move' ? (coarse ? copy.added.moveArmedTouch : copy.added.moveArmed) : armed ? (coarse ? copy.added.copyArmedTouch : copy.added.copyArmed) : null;
     // With the picture in the keyboard's focus the hint is the keys': what the arrows and Enter do now.
@@ -1678,6 +1689,11 @@ export function mountUi(host: UiHost): Ui {
   }
   (app as HTMLElement & { controlAt?: typeof controlAt }).controlAt = controlAt;
 
+  /** A zoom button shown as not to be had: a press on it does nothing and moves no focus. */
+  const dimmed = (el: Element | null): boolean => !!el?.closest('.pill.zoom [aria-disabled="true"]');
+  const onDimDown = (e: MouseEvent): void => {
+    if (dimmed(e.target as Element | null)) e.preventDefault();
+  };
   const onClick = (e: MouseEvent): void => {
     const target = e.target as HTMLElement | null;
     if (!target || !app.contains(target)) return;
@@ -1691,10 +1707,12 @@ export function mountUi(host: UiHost): Ui {
         return;
       }
       el = near?.closest<HTMLElement>('[data-a]') ?? null;
-      if (el && !(el as HTMLButtonElement).disabled) el.focus({ preventScroll: true });
+      if (el && !(el as HTMLButtonElement).disabled && !dimmed(el)) el.focus({ preventScroll: true });
     }
     if (!el || el instanceof HTMLInputElement) return;
     if ((el as HTMLButtonElement).disabled) return;
+    // A zoom button shown as not to be had does nothing.
+    if (dimmed(el)) return;
     host.touch();
     act(el);
   };
@@ -1772,6 +1790,7 @@ export function mountUi(host: UiHost): Ui {
   document.addEventListener('focusin', onAnyFocus);
   document.addEventListener('focusout', onAnyFocus);
   app.addEventListener('pointerdown', onPressIn);
+  app.addEventListener('mousedown', onDimDown);
   rail.addEventListener('scroll', railFade, { passive: true });
   app.addEventListener('pointerdown', onGrabDown);
   app.addEventListener('pointermove', onGrabMove);
@@ -1921,6 +1940,7 @@ export function mountUi(host: UiHost): Ui {
       document.removeEventListener('focusin', onAnyFocus);
       document.removeEventListener('focusout', onAnyFocus);
       app.removeEventListener('pointerdown', onPressIn);
+      app.removeEventListener('mousedown', onDimDown);
       app.removeEventListener('pointerdown', onGrabDown);
       app.removeEventListener('pointermove', onGrabMove);
       app.removeEventListener('pointerup', onGrabUp);
