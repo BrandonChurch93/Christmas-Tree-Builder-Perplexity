@@ -139,6 +139,10 @@ export function tapOf(sight: Sight, x: number, y: number, at: number): KeptTap {
       const p = placeOf(bare, place);
       return p ? p.r / FREE_RADIUS : null;
     },
+    ball(place: number, family: string, size: string): Placed | null {
+      const s = seen(bare, place, { at: place, family, size });
+      return s ? { x: s.x, y: s.y, r: s.r } : null;
+    },
     lens: [lx * co - lz * si, ly, lz * co + lx * si],
   };
 }

@@ -41,6 +41,7 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
   let landingOf: typeof import('../src/scenes/landing').landingOf;
   let hangPoint: typeof import('../src/world/tree/grow').hangPoint;
   let openingView: typeof import('../src/app/view').openingView;
+  let familyOf: typeof import('../src/app/design').familyOf;
   let scene: BlockoutScene;
   let design: Design;
   let tree: GrownTree;
@@ -56,7 +57,15 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
     const tap = at === null ? null : taps.takeTap(tree, at);
     return tap && !taken.has(tap.at) ? tap : null;
   };
-  /** The free places in reach of a pick that the window shows and where the ball fits: each with its way from the tap and its lines clear. */
+  /** Whether a ball of kind `k` on place `i` and a ball hung on design `d` would read as one in the window at this tap: their middles nearer than the larger of their two radii there. */
+  const coveredAt = (tap: KeptTap, i: number, d: Design = design, k: Omit<Ornament, 'at'> = kind): boolean => {
+    const c = tap.ball(i, familyOf(k.design, cat), k.size);
+    return c !== null && d.ornaments.some((o) => {
+      const h = tap.ball(o.at, familyOf(o.design, cat), o.size);
+      return h !== null && Math.hypot(c.x - h.x, c.y - h.y) < Math.max(c.r, h.r);
+    });
+  };
+  /** The free places in reach of a pick that the window shows, where the ball fits and reads as a ball of its own: each with its way from the tap and its lines clear. */
   const inReach = (tap: KeptTap): { i: number; by: number; clear: number }[] => {
     const from = hangPoint(tree, tap.at);
     const list: { i: number; by: number; clear: number }[] = [];
@@ -65,6 +74,7 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
       const by = tap.by(i);
       if (by === null || Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) > within) continue;
       if (!placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: i })) continue;
+      if (coveredAt(tap, i)) continue;
       list.push({ i, by, clear: lens.lensClear(tree, i, SIZE, tap.lens)! });
     }
     return list;
@@ -95,6 +105,7 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
     landingOf = (await import('../src/scenes/landing')).landingOf;
     hangPoint = (await import('../src/world/tree/grow')).hangPoint;
     openingView = (await import('../src/app/view')).openingView;
+    familyOf = (await import('../src/app/design')).familyOf;
     design = firstView(cat, config.defaults, config.seed);
     tree = treeOf(design.species, design.heightFt, config.seed);
     around = aroundFor(design, config.seed);
@@ -210,6 +221,82 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
     }
     console.log(told.join('\n'));
     expect(wrong).toEqual([]);
+  }, 300_000);
+
+  it('hangs no ball where it and a hung ball would read as one in the window: the new ball stands off every hung ball the window shows by the larger of their two radii there (decision (1513), point 4)', () => {
+    expect(placing.OWN_BALL).toBe(1);
+    const told: string[] = [];
+    let coveredShoots = 0;
+    for (const v of VIEWS) {
+      show(v);
+      const name = `${v.width} turned ${v.turn}`;
+      let hangs = 0, nothing = 0, old = 0;
+      for (const [x, y] of grid(v)) {
+        const tap = tapAt(x, y);
+        if (!tap) continue;
+        // The 68th's place for the same click, which asks no window.
+        const shoots = placing.placeOrnament(design, tree, around, catShoots, tap.at, kind, true).at;
+        if (shoots >= 0 && coveredAt(tap, shoots)) old += 1;
+        taps.keepTap(tap);
+        const hung = actions.applyHang(design, tap.at, kind, ctx).at;
+        if (hung < 0) { nothing += 1; continue; }
+        hangs += 1;
+        expect(coveredAt(tap, hung), `${name} at ${x},${y}: the ball on ${hung}`).toBe(false);
+      }
+      coveredShoots += old;
+      expect(hangs, name).toBeGreaterThan(150);
+      expect(nothing, name).toBeLessThan(hangs / 20);
+      told.push(`${name}: ${hangs} hung, none covered, ${nothing} hung nothing; the shoots' rule covers ${old}`);
+    }
+    // The rule of the shoots does hang such balls on these views: the row above can fail.
+    expect(coveredShoots).toBeGreaterThan(10);
+
+    // The field of the decision: a Mercury Large ball on 795, and the second tap round it.
+    const merc = { ...kind, design: 'Mercury', size: 'Large' } as Omit<Ornament, 'at'>;
+    const with795 = { ...design, ornaments: [...design.ornaments, { ...merc, at: 795 }] } as Design;
+    try {
+      scene.setDesign(with795);
+      show(VIEWS[0]!);
+      let taps2 = 0, nothing = 0, old = 0;
+      for (let y = 250; y <= 550; y += 12) for (let x = 780; x <= 1040; x += 12) {
+        const at = scene.pick!(x, y);
+        if (at === null || with795.ornaments.some((o) => o.at === at)) continue;
+        const tap = taps.takeTap(tree, at)!;
+        taps2 += 1;
+        const shoots = placing.placeOrnament(with795, tree, around, catShoots, at, merc, true).at;
+        if (shoots >= 0 && coveredAt(tap, shoots, with795, merc)) old += 1;
+        taps.keepTap(tap);
+        const hung = actions.applyHang(with795, at, merc, ctx).at;
+        if (hung < 0) { nothing += 1; continue; }
+        expect(coveredAt(tap, hung, with795, merc), `beside 795 at ${x},${y}: the ball on ${hung}`).toBe(false);
+      }
+      expect(taps2).toBeGreaterThan(300);
+      expect(old).toBeGreaterThan(50);
+      // A visitor still hangs beside a hung ball: no tap of the field hangs nothing.
+      expect(nothing).toBe(0);
+      told.push(`beside a Large ball on 795: ${taps2} taps, none covered, ${nothing} hung nothing; the shoots' rule covers ${old}`);
+
+      // Two real clicks, 956,310 then 920,370, each a pick and a hang in the same call: by the scene's own places
+      // the two balls stand apart in the window by the larger radius at least.
+      let d = design;
+      const two: number[] = [];
+      scene.setDesign(d);
+      for (const [x, y] of [[956, 310], [920, 370]] as const) {
+        const done = actions.applyHang(d, scene.pick!(x, y)!, merc, ctx);
+        expect(done.at).toBeGreaterThanOrEqual(0);
+        two.push(done.at);
+        d = done.design;
+        scene.setDesign(d);
+      }
+      const [a, b] = two.map((at) => scene.place!(at)!);
+      const apart = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      expect(apart).toBeGreaterThanOrEqual(Math.max(a!.r, b!.r));
+      told.push(`two clicks: ${two.join(' and ')}, ${apart.toFixed(1)} px apart, radii ${a!.r.toFixed(1)} and ${b!.r.toFixed(1)} px`);
+    } finally {
+      scene.setDesign(design);
+      show(VIEWS[0]!);
+    }
+    console.log(told.join('\n'));
   }, 300_000);
 
   it('keeps the rule of the shoots for a hang that follows no tap, and lets a tap go when its own turn has run out', async () => {

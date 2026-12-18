@@ -20,6 +20,11 @@ export interface KeptTap {
   by(place: number): number | null;
   /** How many CSS pixels a metre takes at a place, as the window shows it; null where `by` is null. */
   pxPerM(place: number): number | null;
+  /**
+   * A ball of that family and size hung on a place, as the window shows it: its middle in CSS pixels from the left
+   * and from the top, and the radius it is drawn at. Null where `by` is null.
+   */
+  ball(place: number, family: string, size: string): { x: number; y: number; r: number } | null;
   /** Where the lens stands, in the tree's own frame (the tree unturned), in metres. */
   readonly lens: readonly [number, number, number];
 }

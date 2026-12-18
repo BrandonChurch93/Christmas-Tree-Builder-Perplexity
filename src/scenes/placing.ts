@@ -506,6 +506,12 @@ export interface Placed {
 }
 
 /**
+ * How far apart two balls must stand in the window to read as two, as a share of the larger of their two radii
+ * there, middle to middle. At 1 two equal balls show about six tenths of the one behind (the lead's floor).
+ */
+export const OWN_BALL = 1;
+
+/**
  * The visitor's place for a ball (./seenPlace.ts): the nearest place in space where it fits and that is open for its
  * size, within the rule's distance of the picked place; else the nearest where it fits, which is nearestFit's
  * answer. With `keep` the picked place is taken wherever the ball fits there, buried or not (an edited ball stays
@@ -542,9 +548,22 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
       if (by !== null) shown.push({ i, by, d });
     }
     shown.sort((a, b) => a.by - b.by || a.d - b.d || a.i - b.i);
+    // The hung balls as the window shows them at this tap. A place is free at a tap only where the ball to be hung
+    // and every ball that hangs each read as a ball of its own, whichever is in front (decision (1513), point 4).
+    const family = familyOf(kind.design, cat);
+    const hung: { x: number; y: number; r: number }[] = [];
+    for (const o of ornaments) {
+      const b = o.at === skip ? null : tap.ball(o.at, familyOf(o.design, cat), o.size);
+      if (b) hung.push(b);
+    }
+    const covered = (i: number): boolean => {
+      const c = tap.ball(i, family, kind.size);
+      return c !== null && hung.some((h) => exact.hypot(c.x - h.x, c.y - h.y) < OWN_BALL * Math.max(c.r, h.r));
+    };
     let best = -1, bestClear = -1;
     for (const { i } of shown) {
       if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip)) continue;
+      if (covered(i)) continue;
       const clear = lensClear(tree, i, size, tap.lens) ?? 0;
       if (clear >= lensRule) return i;
       if (clear > bestClear) { best = i; bestClear = clear; }
