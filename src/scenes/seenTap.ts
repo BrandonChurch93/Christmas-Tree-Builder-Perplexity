@@ -16,8 +16,12 @@ export interface KeptTap {
   readonly tree: GrownTree;
   /** The place the pick answered. */
   readonly at: number;
-  /** How far a place stands from the tap in the window, in CSS pixels; null where the window does not show it (the far side, outside). */
-  by(place: number): number | null;
+  /**
+   * How far a place stands from the tap in the window, in CSS pixels; null where the window does not show it (the far
+   * side, outside). With a family and a size it is the way to the middle of that ball hung there, which is what the
+   * visitor sees; with none, the way to the hang point.
+   */
+  by(place: number, family?: string, size?: string): number | null;
   /** How many CSS pixels a metre takes at a place, as the window shows it; null where `by` is null. */
   pxPerM(place: number): number | null;
   /**

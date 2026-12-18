@@ -131,8 +131,8 @@ export function tapOf(sight: Sight, x: number, y: number, at: number): KeptTap {
   return {
     tree: sight.tree,
     at,
-    by(place: number): number | null {
-      const p = placeOf(bare, place);
+    by(place: number, family?: string, size?: string): number | null {
+      const p = family !== undefined && size !== undefined ? seen(bare, place, { at: place, family, size }) : placeOf(bare, place);
       return p ? exact.hypot(p.x - x, p.y - y) : null;
     },
     pxPerM(place: number): number | null {
