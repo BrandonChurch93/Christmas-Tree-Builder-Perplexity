@@ -864,6 +864,29 @@ test('the list of shots in steps of 1: a shot named there is one unit, even and 
   // At 30 a second the odd frames are not drawn at all, so the shot is an even unit like the others.
   const t = unitsStandIn(named(['S14']));
   try { const r = t.draw(30); assert.equal(r.code, 0, r.out); assert.ok(t.calls().some((c) => c.label === 'even-S14')); t.wholeFilm(30); } finally { t.end(); }
+  // Under the draw by spans (decision (1117)): the named shot is ONE pass in steps of 1 before any span, and the spans
+  // then draw only what is not saved, each frame of the 4,080 once.
+  const v = unitsStandIn(named(['S07']));
+  try {
+    const r = v.draw(60, '--by-spans');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /both-S07 \(1200 to 1440\): 240 frames in ONE pass in steps of 1, before any span/);
+    const calls = v.calls();
+    assert.deepEqual([calls[0].label, calls[0].from, calls[0].to, calls[0].step, calls[0].first, calls[0].count, calls[0].out], ['both-S07', 1200, 1440, 1, 1200, 240, 'frames']);
+    assert.equal(calls.length, 1 + 13 + 13);
+    const span = (label) => { const c = calls.find((x) => x.label === label); return [c.from, c.to, c.step, c.first, c.count]; };
+    assert.deepEqual(span('even-06'), [1200, 1680, 2, 1440, 120]);
+    assert.deepEqual(span('odd-06'), [1201, 1680, 2, 1441, 120]);
+    assert.deepEqual(span('even-05'), [960, 1200, 2, 960, 120]);
+    assert.equal(v.saved().length, 4080);
+    const drawn = v.drawn().map((d) => d.n).sort((x, y) => x - y);
+    assert.deepEqual(drawn, Array.from({ length: 4080 }, (_, k) => k), 'each of the 4,080 frames is drawn once');
+    for (const k of [1200, 1201, 1320, 1439]) assert.equal(v.frameOf(k).label, 'both-S07', `frame ${k}`);
+    assert.equal(v.frameOf(1440).label, 'even-06'); assert.equal(v.frameOf(1441).label, 'odd-06');
+    // The same command once more: the shot stands whole and is passed by; nothing is drawn again.
+    const again = v.draw(60, '--by-spans');
+    assert.equal(again.code, 0, again.out); assert.match(again.out, /both-S07 \(1200 to 1440\): whole already/); assert.equal(v.calls().length, 27);
+  } finally { v.end(); }
   const u = unitsStandIn(named(['S99']));
   try { const r = u.draw(60); assert.equal(r.code, 1, r.out); assert.match(r.out, /STOPPED: the list of shots in steps of 1 names S99: no shot of cut\/shots\.json\. Draw nothing; report\./); assert.equal(u.calls().length, 0); } finally { u.end(); }
 });

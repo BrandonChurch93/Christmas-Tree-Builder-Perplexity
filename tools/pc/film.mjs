@@ -54,6 +54,8 @@ const SPANS = 'n:0:240 w:240:720 n:720:840 w:840:960 n:960:1200 w:1200:1680 n:16
 // unit was drawn whole in one run. The shots are read from cut/shots.json.
 // SHOTS_IN_STEPS_OF_1: shots drawn as ONE unit, even and odd frames together in steps of 1, by their codes as in
 // cut/shots.json (as ['S14']). Set by the lead. Empty: every shot is an even unit and an odd unit.
+// Under the draw by spans (decision (1117)) a shot named here is ONE pass in steps of 1 too, straight into the frames
+// folder before any span; the spans then draw only what is not saved. Empty: the spans draw exactly as before.
 const SHOTS_IN_STEPS_OF_1 = [];
 // How often a unit is drawn before it is set aside, and the free disk under which nothing more is drawn.
 const UNIT_TRIES = 3;
@@ -888,6 +890,27 @@ function draw() {
   awake();
   if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
   say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
+  // A shot named in SHOTS_IN_STEPS_OF_1, at 60 a second: ONE pass from its first frame to its end in steps of 1, before
+  // any span. A shot whose frames all stand is passed by; one that stands in part is cleared and drawn again whole.
+  // The spans' loop below is as it was: it counts only frames not saved, and the recorder passes by a saved frame.
+  if (rate === 60 && SHOTS_IN_STEPS_OF_1.length) {
+    for (const x of shotsOfFilm().filter((y) => SHOTS_IN_STEPS_OF_1.includes(y.code))) {
+      const label = `both-${x.code}`;
+      const want = []; for (let k = x.a; k < x.b; k += 1) want.push(k);
+      if (want.every((k) => fs.existsSync(frameFile(k)))) { say(`${label} (${x.a} to ${x.b}): whole already`); continue; }
+      const gb = freeGb();
+      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}): nothing more is drawn. Report.`);
+      for (const k of want) fs.rmSync(frameFile(k), { force: true });
+      say(`${label} (${x.a} to ${x.b}): ${want.length} frames in ONE pass in steps of 1, before any span; began ${clock()}, free disk ${gb} GB`);
+      const out = pass(label, x.a, x.b, 1, path.join(W, 'frames'), words === 'none' ? '' : words);
+      const got = want.filter((k) => fs.existsSync(frameFile(k))).length;
+      say(`  code ${out.code} | ${out.renderer} | drawn ${out.drawn} | saved ${got} of ${want.length} | draw ${out.draw.toFixed(2)} s | save ${out.save.toFixed(2)} s | lost ${out.lost} | reopened ${out.reopened} | errors ${out.errors} ${out.firstError}`);
+      if (!(out.lost === 0 && out.reopened === 0 && out.errors === 0 && got === want.length)) {
+        for (const k of want) fs.rmSync(frameFile(k), { force: true });
+        die(`${label} WAS NOT DRAWN WHOLE IN ONE PASS, so none of its frames is kept. Its log: ${path.join(W, 'log', label + '.log')}. Run the same command once more: it is drawn again from its shot's first frame. If it stops here again, report the log's last 40 lines; fix nothing.`);
+      }
+    }
+  }
   for (const parity of rate === 60 ? [0, 1] : [0]) {
     const pname = parity ? 'odd' : 'even';
     SPANS.forEach((s, i) => {

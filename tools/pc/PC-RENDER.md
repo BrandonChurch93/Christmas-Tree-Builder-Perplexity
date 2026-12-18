@@ -270,6 +270,14 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 - WHICH WAY STANDS WITHOUT A WORD is set in the tool (`DRAW_BY`), and the draw's first lines say which it is:
   `THE DRAW BY SHOTS` or `THE DRAW BY SPANS`. The other way is one word on the same command: `--by-spans` or
   `--by-shots`. Give never both.
+- A SHOT IN STEPS OF 1 UNDER THE DRAW BY SPANS. The tool holds a list of shots that are drawn even and odd frames
+  together, in steps of 1 (`SHOTS_IN_STEPS_OF_1`; whether it is empty tonight: section 10). Under the draw by spans
+  a shot of that list is drawn FIRST, as ONE pass from its first frame to its end, straight into `SIZE\frames`; its
+  line begins `both-S..`. The spans then draw only what is not saved. If that pass is not whole (a lost context, a
+  reopened browser, an error, a frame not saved) NONE of its frames is kept and the tool stops with `WAS NOT DRAWN
+  WHOLE IN ONE PASS`: run the same command once more. NOT RUN, on any machine: the real recorder passing by the
+  saved frames inside a span; a named shot that lies across two spans (S19, S21); a stop inside the named pass.
+  There are no 3 tries and no set aside there, as under the spans. Never run on Windows or on a card.
 - THE OLD WAY, ONLY IF THE DRAW BY SHOTS FAILS ON THIS PC (units set aside twice over, or a stop it does not name):
   report first; then, on the remote team's word or Brandon's, the same command with `--by-spans` added. It draws by
   13 spans as before Dec 17. WHAT IT RISKS, said plainly: a draw begun again by it begins at the first missing
