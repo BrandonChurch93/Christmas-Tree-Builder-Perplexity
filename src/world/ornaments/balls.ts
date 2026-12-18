@@ -25,6 +25,7 @@ import { sampleShare } from '../../core/samplePattern';
 // The look unit's word for the fir as far shoots in a picture (row 80): a ball's own picture is taken with it.
 import { takeWithFarFir } from '../tree/fraser';
 // The look unit's pool of the strand's bulbs (row 95): cap, loop and hook read it by its own names.
+import { lookSearch } from '../../core/lookSettings';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
@@ -400,7 +401,7 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn());
 }
 
 /** What the ring's aged brass hands to the glass: nothing without the word agedbrass; its colour, its shares and the ring's place with it. */
@@ -948,10 +949,59 @@ void main() {
 }
 `;
 
+/**
+ * Three trials for the ball with a picture of its own, set beside the approved mirror ball M2 (the lead's decision
+ * (1142), point 6). Each is a word of the address's look and is off unless that word is there by name: the word
+ * all names none of them, and with none named the glass's text is the same to the letter. Each touches the ball
+ * that reads its own picture and no other. A number may follow a word (owngold:0.5); without one it takes its own.
+ * gold (owngold): how many times over the lacquer colours what the mirror gives back (1: as it is). The film's
+ * ball is a Champagne mirror, whose lacquer is pale and takes little of a fir's green away; and a share of the
+ * colour of what is read is drawn to its brightness first where it is green (OWN_GOLD_DRAW), so that a fir reads
+ * as fir in gilt glass. lamps
+ * (ownlamps): the lit bulbs near the ball are drawn into its mirror as points, each this share of the bulb's own
+ * width, through the fir that covers them in the picture. fire (ownfire): where the mirror begins to bend
+ * a bright thing down, at half of this number; under it nothing changes, over it the brightness is bent toward the number
+ * with its colour kept, and the mirror's way of showing a bright thing paler is left out, so that a fire keeps the
+ * colour of fire and burns out only at its heart.
+ */
+export interface OwnTrials { gold: number; lamps: number; fire: number }
+export const OWN_TRIALS: Readonly<OwnTrials> = { gold: 3, lamps: 0.25, fire: 1 };
+/** How much of a logarithm's growth the word ownfire leaves a bright thing past its bend. */
+export const OWN_FIRE_HEART = 0.25;
+/** How bright the glow about a point of the word ownlamps is, against the point. */
+export const OWN_LAMP_GLOW = 0.3;
+/** The share of the colour of what the mirror reads that the word owngold draws to its brightness. */
+export const OWN_GOLD_DRAW = 0.6;
+const NO_OWN_TRIALS: Readonly<OwnTrials> = { gold: 0, lamps: 0, fire: 0 };
+
+/** The trials an address asks for: each word of its look by name, with its number if one follows it. */
+export function ownTrialsFromAddress(search: string): OwnTrials {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  const of = (word: 'gold' | 'lamps' | 'fire'): number => {
+    const found = names.map((name) => new RegExp(`^own${word}(?::(\\d+(?:\\.\\d+)?))?$`).exec(name)).find((f) => f !== null);
+    if (!found) return 0;
+    return found[1] === undefined ? OWN_TRIALS[word] : Math.max(0, Number(found[1]));
+  };
+  return { gold: of('gold'), lamps: of('lamps'), fire: of('fire') };
+}
+
+// The trials asked by a call (setOwnTrials); null: the address decides.
+let ownTrialsAsked: OwnTrials | null = null;
+
+/** Asks the trials by a call, as a test does; null gives the word back to the address. */
+export function setOwnTrials(trials: OwnTrials | null): void {
+  ownTrialsAsked = trials;
+}
+
+/** The trials that are on: 0 for one that is off. */
+export function ownTrialsOn(): OwnTrials {
+  return ownTrialsAsked ?? ownTrialsFromAddress(lookSearch());
+}
+
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, finep: boolean = false): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, finep: boolean = false, trial: Readonly<OwnTrials> = NO_OWN_TRIALS): string => /* glsl */ `
 uniform samplerCube tRoom;
 ${finep ? `uniform samplerCube tRoomFine; // the word fineroom: the shared picture taken a second time, finer
 uniform float uFineMore;      // how many halvings finer it is than the shared one; 0: this frame has none
@@ -1269,7 +1319,31 @@ vec3 bulbs(vec3 way) {
     if (spot > 0.0) sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * spot;
   }
   return sum * uLights.y;
-}${gleam && ornamentSettings.satin.points.on ? `
+}${trial.lamps > 0 ? `
+
+// The word ownlamps: the same bulbs in the mirror of the ball with a picture of its own, each drawn at a share of
+// its own width, so that a lamp near the glass is a point and not a round. The picture holds the bulbs as well,
+// behind the fir that covers them; these are laid over it.
+vec3 ownBulbs(vec3 way) {
+  if (uLights.x < 0.5 || uOwn < 0.5) return vec3(0.0);
+  vec3 r = normalize(mat3(uToTree) * way);
+  float px = uLights.z * length(fwidth(r));
+  int row = int(vId + 0.5);
+  vec3 sum = vec3(0.0);
+  for (int j = 0; j < ${most}; j += 1) {
+    vec4 a = texelFetch(tLights, ivec2(2 * j, row), 0);
+    if (a.w <= 0.0) continue;
+    vec3 to = a.xyz - vLocal;
+    float far = length(to);
+    float size = ${glsl(trial.lamps)} * a.w / far;
+    float wide = max(size, px);
+    float off = sqrt(max(0.0, 2.0 - 2.0 * dot(r, to / far)));
+    // A point and a faint glow about it, as a small lamp has in glass.
+    float spot = ((1.0 - smoothstep(0.6 * wide, wide, off)) + ${glsl(OWN_LAMP_GLOW)} * exp(-off * off / (6.0 * wide * wide))) * (size * size) / (wide * wide);
+    if (spot > 0.0) sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * spot;
+  }
+  return sum * uLights.y;
+}` : ''}${gleam && ornamentSettings.satin.points.on ? `
 
 // The lit bulbs in a satin ball: each a small round point of the bulb's own light where the line it is given
 // passes it (no mirrored line: the points are placed by a rule of the look, satin.points), the lacquer's colour not in it. A bulb the picture shows wider than satin.points.wide pixels is drawn as
@@ -1647,12 +1721,27 @@ void main() {
     // The soft copy is kept by itself: silver with its lacquer worn off reads the room from it alone.
     vec3 dim = old ? room(vWorld, way, uOldMilk.y) : seen;`}
     if (old) seen = mix(seen, dim, uOldMilk.x);
-    seen += bulbs(way);${ornamentSettings.mirror.pale.on ? `
+    seen += bulbs(way);${trial.fire > 0 ? `
+    // The word ownfire: the ball with a picture of its own keeps what it reads as it was read (below).
+    vec3 fireSeen = seen;` : ''}${ornamentSettings.mirror.pale.on ? `
     // The mirror shows a bright light paler (mirror.pale): a share of what it reads is drawn to its own greatest
     // part before the lacquer colours it, the body's share where it is dim and the sheen's where it is bright.
     float paleTop = max(seen.r, max(seen.g, seen.b));
     seen = mix(seen, vec3(paleTop), mix(${glsl(ornamentSettings.mirror.pale.body)}, ${glsl(ornamentSettings.mirror.pale.sheen)}, smoothstep(${glsl(ornamentSettings.mirror.pale.from)}, ${glsl(ornamentSettings.mirror.pale.to)}, paleTop)));` : ''}
-    vec3 soft = room(vWorld, n, uLods - 2.0);
+${trial.fire > 0 ? `    // The word ownfire: the ball with a picture of its own does not show a bright thing paler. What it reads is
+    // bent down with its colour kept, so that a fire stays the colour of fire and the lacquer colours it. Under
+    // half of the word's number nothing is bent; over it the brightness is bent toward the number, and past that
+    // it grows very slowly (OWN_FIRE_HEART), so that the heart of a fire is brighter than its bricks.
+    if (uOwn > 0.5) {
+      float fireTop = max(fireSeen.r, max(fireSeen.g, fireSeen.b));
+      float fireHalf = ${glsl(trial.fire / 2)};
+      float fireOver = max(0.0, fireTop - fireHalf) / fireHalf;
+      seen = fireTop > fireHalf ? fireSeen * (fireHalf + fireHalf * (1.0 - exp(-fireOver)) + ${glsl(OWN_FIRE_HEART)} * fireHalf * log(1.0 + fireOver)) / fireTop : fireSeen;
+    }
+` : ''}${trial.lamps > 0 ? `    // The word ownlamps: the bulbs near the ball as points in its own picture, laid on after what it reads has
+    // been bent, so that a lamp burns as bright as it is.
+    seen += ownBulbs(way);
+` : ''}    vec3 soft = room(vWorld, n, uLods - 2.0);
     // Toward the rim the ball is seen through more of its lacquer.
     vec3 rimIs = old ? uOldRim : uRim;
     float rim = 1.0 - smoothstep(0.0, rimIs.x, facing);
@@ -1662,7 +1751,16 @@ void main() {
     // (finishNumber), so a deep colour of a bright hue (Forest, a deep teal) lies thick.
     float light = smoothstep(uOldThin.x, uOldThin.y, dot(vLacquer, vec3(0.2126, 0.7152, 0.0722))) * clamp(1.0 - (vWhat.z - 3.0) / ${THICK_SPAN}, 0.0, 1.0);
     vec3 lac = old ? mix(pow(vLacquer, vec3(uOldDeep.x)) * uOldDeep.y, mix(vLacquer, vec3(1.0), uOldThin.z), light) : vLacquer;
-    vec3 tint = pow(lac, vec3(1.0 + rimIs.y * rim)) * mix(1.0, rimIs.z, rim);
+${trial.gold > 0 ? `    // The word owngold: in the ball with a picture of its own the lacquer colours the light so many times over
+    // (twice: once on its way to the silver and once on its way back), so that a pale lacquer tells on a green fir.
+    // And a share of the colour of what it reads is drawn to its brightness first (OWN_GOLD_DRAW), the whole
+    // share where it is as green as it is red or greener and none where it is red by far: a fir loses its green
+    // and a fire, a brick and a board keep their colour.
+    if (uOwn > 0.5) {
+      lac = pow(lac, vec3(${glsl(trial.gold)}));
+      seen = mix(seen, vec3(dot(seen, vec3(0.2126, 0.7152, 0.0722))), ${glsl(OWN_GOLD_DRAW)} * smoothstep(0.7, 1.0, seen.g / max(seen.r, 1e-4)));
+    }
+` : ''}    vec3 tint = pow(lac, vec3(1.0 + rimIs.y * rim)) * mix(1.0, rimIs.z, rim);
     // The silvering is not even: slow clouds where it is thin.
     vec3 thin = old ? uOldWorn : uMottle;
     float m = 0.65 * cloud(b * thin.x + vWhat.y) + 0.35 * cloud(b * thin.x * 2.7 + vWhat.y * 1.3);
@@ -2259,7 +2357,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
