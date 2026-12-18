@@ -175,7 +175,7 @@ describe('the rest: the page, as the loop of src/main.ts drives it', () => {
    * the milliseconds the frame takes on this machine.
    */
   const visit = async (cost: (m: RestMake, samples: number) => number, devicePixelRatio = 1) => {
-    const { restFrame, pageMoved, pageSteady } = await import('../src/app/rest');
+    const { restFrame, pageLifted, pageMoved, pageSteady } = await import('../src/app/rest');
     const p = pageOf();
     const meter = createLevelMeter(levels, 'high', { sharp: true, fine: true, devicePixelRatio: () => devicePixelRatio });
     const moving: Rung = { level: 'high', sharp: false };
@@ -187,7 +187,7 @@ describe('the rest: the page, as the loop of src/main.ts drives it', () => {
     const seen: { make: RestMake; samples: number; ms: number }[] = [];
     const frame = (): RestMake => {
       if (last >= 0) {
-        const next = meter.push(now - last, pageSteady() && pageMoved());
+        const next = meter.push(now - last, !pageLifted(undefined) && pageSteady() && pageMoved());
         if (next !== null) {
           moving.level = next;
           moving.sharp = meter.sharp;
@@ -313,7 +313,8 @@ describe('the rest: the loop\'s lines in src/main.ts', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
   const loop = main.slice(main.indexOf('const loop = (now: number)'));
   it('point 3: the mark is one word a live frame, written before the render, and the word kept is never written here', () => {
-    const mark = "if (mode === 'live') scene.scene.userData.frameRest = rest ? rest.make.mark : samples > 1 ? 'rest' : 'move';";
+    // Decision (1182), B.1: a phone's word is the still's rule's own (stillMark, src/app/rest.ts), not its samples alone.
+    const mark = "if (mode === 'live') scene.scene.userData.frameRest = rest ? rest.make.mark : stillMark();";
     expect(main.split('userData.frameRest').length - 1).toBe(1);
     expect(loop.indexOf(mark)).toBeGreaterThan(0);
     expect(loop.indexOf(mark)).toBeLessThan(loop.indexOf('renderer.render(scene,'));
@@ -322,7 +323,10 @@ describe('the rest: the loop\'s lines in src/main.ts', () => {
   });
   it('point 4: the meter is fed a frame only where the page was steady and that frame a moving one', () => {
     expect(main.split('meter.push(').length - 1).toBe(1);
-    expect(loop).toContain('const next = meter.push(now - lastFrame, pageSteady() && pageMoved());');
+    // Decision (1190), A.2: nor a frame the fir drew with the phone's lift (its word of the frame before, read here alone).
+    expect(loop).toContain('const next = meter.push(now - lastFrame, !pageLifted(scene.scene.userData.frameLifted) && pageSteady() && pageMoved());');
+    expect(main.split('userData.frameLifted').length - 1).toBe(1);
+    expect(loop.indexOf('userData.frameLifted')).toBeLessThan(loop.indexOf('renderer.render(scene,'));
   });
   it('point 6 (c): the make is picked and the scene and the canvas are set to it before the frame is drawn', () => {
     const picked = loop.indexOf('restFrame(now, scene, config.levels, canvas,');

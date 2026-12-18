@@ -101,7 +101,7 @@ export function heroFrame(treeHeight: number, whole?: PhotoWhole): FramedCamera 
 }
 
 /** The nearest the camera comes to the trunk line, in metres, when it looks at the height the first view looks at or above it. */
-export const VIEW_NEAREST = 0.8;
+export const VIEW_NEAREST = 0.9;
 /** The lowest height a close view looks at, in metres above the floor: the foot of the tree, where the base and the gifts are. */
 export const VIEW_AIM_LOW = 0;
 

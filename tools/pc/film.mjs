@@ -1,30 +1,28 @@
 #!/usr/bin/env node
 // THE FILM DRAWN ON BRANDON'S PC (decisions (1027) and (1028) of Dec 17, 2026): one tool for every step, read with
 // tools/pc/PC-RENDER.md. It runs with node, git and ffmpeg alone, the same file on Windows, Linux and a Mac.
-//   node tools/pc/film.mjs ready  --size 2160 --rate 60    preflight, build, check, detail, look: draws no film
-//   node tools/pc/film.mjs render --size 2160 --rate 60 --brandon-said go   the even frames (a film at 30 a second),
-//        the odd, the join. It begins only with that word: the long draw is Brandon's to start. It draws by
-//        the 13 spans (ruled in decision (1130), Dec 17); with --by-shots beside it, by shots (decision (1100)).
-//   node tools/pc/film.mjs <step> --size .. --rate ..      one step by its name: preflight build check detail look draw join
-//   node tools/pc/film.mjs status --size ..                how many frames are saved
-//   node tools/pc/film.mjs asleep                          puts the PC's sleep back as it was (Windows)
-//   node tools/pc/film.mjs block --size ..                 the block Brandon copies to the remote team, once more
-//   node tools/pc/film.mjs send --size .. --brandon-said yes      after ready: the report to the branch pc-render,
-//        the 21 trial and detail frames to a draft release. publish --size .. --brandon-said yes: the films alone.
-//        Without the word both say what would go and where, and send nothing.
+//   node tools/pc/walk.mjs [--focus N]                      THE ONE COMMAND of the walk-away run (decision (1172)):
+//        every step below in one run apart from the window, with a status file and the expected finish as a clock time
+//   node tools/pc/film.mjs film [--focus N]                 the same steps in this very window
+//   node tools/pc/film.mjs <step> --size .. --rate ..       one step by its name: awake preflight build check detail
+//        look pages draw join proof asleep; ready: preflight to look; render: draw, join, asleep
+//   node tools/pc/film.mjs status --size ..                 how many frames are saved, and the expected finish
+//   --walk: no guard stops (each is a warning); --pass name[,name]: the guards named are warnings; --words "<words>":
+//        the browser's added words; --pages N: browsers at once; --site remote|here; --software-pictures
 //   node tools/pc/film.mjs sums --write <file> [--dist <folder> --commit <short hash>]   the list of the built
 //        site's sums; looksums --from <folder> --write <file>: the list of the look's pictures (the remote team's)
-// THE SIZE (1080: 1920 by 1080; 2160: 3840 by 2160) AND THE RATE (60 or 30 a second) ARE BRANDON'S: they are words
-// of every command and have no value of their own here.
+// THE SIZE AND THE RATE: 3840 by 2160 at 60 a second are Brandon's words for this film, and stand without a word in
+// the walk-away run; any other step names them (--size 1080|2160, --rate 60|30; 540 is a rehearsal's size alone).
 // It draws by the lead's recorder, tools/mac/render.mjs, unedited (its sum is checked), one browser at a time, and
 // ends no program but its own browser: each browser it opens carries the word --ctb-film-pass=p<number>p and is
 // ended by that word alone. It edits no tracked file. All it writes lies under ~/ctb-film (or --home) and, for the
 // look's software pictures, in the repo's own ignored folder out/work/pins; one more small file in node_modules
 // keeps the sum of the package-lock.json it was made from.
-// THE GUARDS (decision (1040)): the long draw begins only when the build, the check and the look gate passed at
-// the very commit checked out, and never beside frames begun at another commit (their head is kept in
-// <home>/<size>/frames-head.txt); it deletes nothing. Their test, without a card: node --test tools/pc/guards.test.mjs
-// NOT RUN ON WINDOWS: UNKNOWN there until the PC's agent runs it. MEASURED on Linux: see PC-RENDER.md, section 10.
+// THE GUARDS (decision (1040), made anew by (1172)): none waits for a person. Each is a warning in the walk-away run
+// or under its word --pass, else a stop that names that word. Frames lying here from another picture (another built
+// site or focus) are moved aside whole, never deleted and never joined. Their test, without a card:
+// node --test tools/pc/guards.test.mjs
+// NOT RUN ON WINDOWS: UNKNOWN there until the PC's agent runs it. MEASURED on Linux: see PC-RENDER.md, section 7.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -37,6 +35,16 @@ const WIN = process.platform === 'win32';
 const argv = process.argv.slice(2);
 const stepAsked = argv[0] || '';
 const word = (name, fallback = null) => { const i = argv.indexOf(`--${name}`); return i > 0 && argv[i + 1] ? argv[i + 1] : fallback; };
+// THE WALK-AWAY RUN (decisions (1172) and (1175), Dec 17, 2026, on Brandon's word of 9:34 PM MST that day: the PC's
+// agent must be able to unblock itself, and nobody is asked on the way). NO STOP OF THIS TOOL WAITS FOR A PERSON.
+// Every guard is one of two things:
+//   soft(name, ...): a WARNING, written to the log and to <home>/warnings.txt, and the tool goes on, whenever the
+//     run is the walk-away run (--walk, which tools/pc/walk.mjs gives) or the guard is named by --pass name[,name]
+//     (--pass all: every one). Without either it is a stop that names that very word as its way round.
+//   die(...): a stop where nothing can be drawn as things are (no ffmpeg, no browser that draws). Its text says
+//     what is known; the one who runs this may mend, replace or go round anything of tools/pc or the recorder.
+const WALK = argv.includes('--walk') || stepAsked === 'film'; // film: every step in this very window, as the walk-away run does them
+const PASSED = new Set(String(word('pass', '') || '').split(',').map((t) => t.trim()).filter(Boolean));
 
 // THE FILM'S WORDS: one line, set by the lead. Decision (832)'s: all, nearneedle, quietbud, twigbrown. At the
 // fifty-eighth cut nearneedle alone stands outside the word all; the others are named beside it and change nothing.
@@ -59,7 +67,7 @@ const SPANS = 'n:0:240 w:240:720 n:720:840 w:840:960 n:960:1200 w:1200:1680 n:16
 const SHOTS_IN_STEPS_OF_1 = [];
 // How often a unit is drawn before it is set aside, and the free disk under which nothing more is drawn.
 const UNIT_TRIES = 3;
-const LEAST_GB = 10;
+const LEAST_GB = Number(word('least-gb', 10)); // --least-gb N: the free disk kept, in GB (10)
 // THE DRAW BY SPANS: the draw as it was before decision (1100), by the 13 spans above, left whole. Its risk: a
 // draw begun again by it begins at the first missing frame, in the middle of a shot.
 // WHICH DRAW STANDS WITHOUT A WORD: one word here, 'shots' or 'spans', set by the lead (decision (1103), point 4).
@@ -71,20 +79,35 @@ const DRAW_BY = 'spans';
 if (DRAW_BY !== 'shots' && DRAW_BY !== 'spans') throw new Error(`DRAW_BY is ${DRAW_BY}: it is shots or spans`);
 if (argv.includes('--by-spans') && argv.includes('--by-shots')) { console.error('STOPPED: --by-spans and --by-shots are both given: give one'); process.exit(1); }
 const BY_SPANS = argv.includes('--by-spans') || (DRAW_BY === 'spans' && !argv.includes('--by-shots'));
+// THE FOCUS (decision (1158), Dec 17, 2026): ONE number from 0 to 1 by the word --focus, for the shots whose focus blur
+// the cut bounds (cut/shots.json, lens.blur: S01 and S06 at 0.0167; S04, S10, S15 and S16 at 0.03). 1, or no word:
+// NOTHING is added, and every address is the one of the commit b6bc1780, character for character. Any other number:
+// each pass of the final tier that lies in those shots gets the address's word blur= the shot's own bound times the
+// number (0: no focus blur at all), which the page reads in place of the cut's (src/film/lens.ts,
+// filmLensFromAddress). The app, its build, the list of sums and the pins are untouched; a shot with no bound in the
+// cut (S19 and S21 blur by their own lens) gets no word. The check, the close frames and the frames of the long draw
+// each keep the number they were drawn with, and the draw stops at another. Its test, without a card:
+// node --test tools/pc/guards.test.mjs. NOT RUN with the real recorder on a card, on Windows or at 3840x2160.
+const focusSaid = argv.includes('--focus') ? String(word('focus', '')) : null;
+const FOCUS = focusSaid === null ? 1 : /^(?:1(?:\.0{1,3})?|0(?:\.\d{1,3})?)$/.test(focusSaid) ? Number(focusSaid) : NaN;
+const focusFault = () => (Number.isNaN(FOCUS) ? `--focus takes ONE number from 0 to 1, with at most three places after the point: 1 (the focus blur of the close shots as it stands, the same as no word), 0.5 (half of it), 0 (none). It was given "${focusSaid}". Nothing is done.` : null);
 // The trial: a name, the first frame, the first not drawn, the step, a T4 card's seconds a frame at 1920 by 1080.
 const TRIAL = 'shot1:60:121:60:13.0 S06:1050:1141:90:13.0 L3:2924:2941:16:12.3 L4twinkle:3014:3017:2:42.4 S10:1830:1833:2:7.6 S21:4000:4003:2:16.7 wide:2664:2667:2:1.19'.split(' ').map((s) => s.split(':')).map(([name, a, b, c, card]) => ({ name, a: Number(a), b: Number(b), c: Number(c), card: Number(card) }));
 const NAME = 'Christmas Tree Builder';
-const RECORDER = path.join(repo, 'tools', 'mac', 'render.mjs');
+const RECORDER = path.resolve(word('recorder', path.join(repo, 'tools', 'mac', 'render.mjs'))); // --recorder <file>: another recorder (a mended copy, a rehearsal's)
 const RECORDER_SUM = '5c3e34059a27bdff98c8616eed4da9b12049e4e624b04c7d87571b08b8e0c5cc';
-const SIZES = { 1080: { format: 'hd', res: '1920x1080', mb: 3.8, said: 'MEASURED on a card\'s frames of Dec 16: 3.74 to 3.96 MB' }, 2160: { format: 'uhd', res: '3840x2160', mb: 15, said: 'an ESTIMATE, four times the pixels; the check measures it' } };
+const SIZES = { 540: { format: 'preview', res: '960x540', mb: 0.05, said: 'A REHEARSAL\'S SIZE ALONE: no film of ours is this size' }, 1080: { format: 'hd', res: '1920x1080', mb: 3.8, said: 'MEASURED on a card\'s frames of Dec 16: 3.74 to 3.96 MB' }, 2160: { format: 'uhd', res: '3840x2160', mb: 15, said: 'an ESTIMATE, four times the pixels; the check measures it' } };
 // The look gate's floors: a STATED guide, never measured on a graphics card.
 const FLOOR_WHOLE = 30;
 const FLOOR_SQUARE = 20;
+// Under this as a whole a picture counts as PLAINLY BROKEN (a floor STATED by us, never measured on a card).
+const FLOOR_BROKEN = 15;
+const meanOf = (data) => { let t = 0; for (let i = 0; i < data.length; i += 1) t += data[i]; return data.length ? t / data.length : 0; };
 // The browser's added words that are tried, in this order; the first that draws by the card is kept.
 const TRIES = WIN ? ['--use-angle=d3d11', '--use-angle=gl', 'none'] : process.platform === 'darwin' ? ['--use-angle=metal', '--use-angle=gl', 'none'] : ['none', '--use-angle=vulkan'];
 
-const sizeAsked = word('size');
-const rateAsked = word('rate');
+const sizeAsked = word('size') || (WALK ? '2160' : null);
+const rateAsked = word('rate') || (WALK ? '60' : null);
 const home = path.resolve(word('home', path.join(os.homedir(), 'ctb-film')));
 // --home AS IT WAS READ. Two faults of the typing are known by their marks and stopped before a folder is made:
 // a double quote inside it (PowerShell: a backslash before the closing quote ate the words after it), and a drive
@@ -99,7 +122,7 @@ const report = path.join(home, 'report');
 // THE WORD --own-picture (decision (1061), 4): rows of the look gate, each by the name the gate prints for it
 // (f599-all-preview), with commas between. A row so named is set beside THIS PC'S OWN SOFTWARE PICTURE instead of
 // the picture drawn remotely, under the same floors. It is another reference, never a skipped check, and there is
-// no word for all rows. It is Brandon's alone to give. Without it nothing here acts.
+// no word for all rows. Whoever runs the tool may give it and writes down why. Without it nothing here acts.
 const ownGiven = argv.includes('--own-picture');
 const ownAsked = ownGiven ? String(word('own-picture', '')).split(',').map((t) => t.trim()).filter((t) => t && !t.startsWith('--')) : [];
 const tagOf = (p) => `f${p.frame}${p.look ? '-' + p.look.replace(/[^a-z0-9]+/gi, '-') : ''}-${p.tier}`;
@@ -129,11 +152,31 @@ const clock = () => new Date().toISOString().replace('T', ' ').slice(0, 19) + ' 
 const say = (...a) => { const line = a.join(' '); console.log(line); if (logFile) fs.appendFileSync(logFile, line + '\n'); };
 class Stop extends Error {}
 const die = (text, facts = null) => { const e = new Stop(text); e.facts = facts; throw e; }; // facts: what the step's record keeps beside the stop
+/** A warning: said, and kept one line each in <home>/warnings.txt, which the status file shows. */
+function warn(name, text) {
+  say(`WARNING (${name}): ${text}`);
+  try { fs.mkdirSync(home, { recursive: true }); fs.appendFileSync(path.join(home, 'warnings.txt'), `${clock()} | ${name} | ${tilde(String(text)).replace(/\s+/g, ' ').slice(0, 600)}\n`); } catch { /* the warning is in the log all the same */ }
+}
+/** A guard that never waits for a person: passed with a warning in the walk-away run or by its word; else a stop that names the word. */
+function soft(name, text, facts = null) {
+  if (WALK || PASSED.has(name) || PASSED.has('all')) { warn(name, `${text} PASSED ${WALK && !PASSED.has(name) ? 'by the walk-away run' : `by the word --pass ${name}`}: the tool goes on.`); return; }
+  die(`${text} THE WAY ROUND, yours to take without asking anyone: the same command with --pass ${name} (it is logged as a warning and the tool goes on).`, facts);
+}
+/** A guard of THE PICTURE ITSELF (the pinned commit's built site): the walk-away run does not pass it by itself, and neither does --pass all. Its own word alone does, and the text says what that word gives up. */
+function hard(name, text, facts = null) {
+  if (PASSED.has(name)) { warn(name, `${text} PASSED by the word --pass ${name}: the tool goes on, and what it draws is NOT the pinned commit's picture.`); return; }
+  die(`${text} This guard holds the picture itself, so the tool does not pass it by itself. WHAT YOU MAY DO, alone and without asking anyone, in this order: (1) the other way named above; the walk-away run has tried it by itself already. (2) See whether a newer kept site is named: git fetch origin, then read tools/pc/site.json of the commit you were given; fetch its one branch alone and shallow. (3) Read the file of the names that differ: where you can say why they differ (line endings, a counter, a file of this PC), mend that and run the build again; or take the sums anew from the site built here (node tools/pc/film.mjs sums --write tools/pc/dist-sums.json) and write into CHANGES.md which names differed and why. (4) Go on as it is: the same command with --pass ${name}. The film is then drawn from this site, and its report says it is not proven to be the pinned commit's picture.`, facts);
+}
 const sum = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const frameFile = (n) => path.join(W, 'frames', `f${String(n).padStart(5, '0')}.png`);
 const freeGb = () => { fs.mkdirSync(home, { recursive: true }); const s = fs.statfsSync(home); return Math.floor((Number(s.bavail) * Number(s.bsize)) / 107374182.4) / 10; };
 const framesOf = (rate) => (rate === 60 ? FRAMES : FRAMES / 2);
-const needGb = (rate) => Math.ceil((framesOf(rate) * S.mb) / 1024 + 12);
+const FILMS_GB = sizeAsked === '540' ? 0.1 : 2;
+// THE TWO STOPS THAT NO WORD PASSES (the disk under its floor; a card that draws under no set of words): each names
+// the ways we know, and whoever runs this mends it by their own wits. No stop of these waits for a person.
+const diskWays = () => `WAYS TO MEND IT, yours to choose (write the one taken into CHANGES.md): (1) another drive: the same command with --home <a folder on a drive with room>; what is drawn already (${S ? path.join(home, sizeAsked) : home}) may be moved there whole first, and the run goes on at the first missing frame; (2) the run's own files it needs no longer: ${S ? path.join(home, sizeAsked, 'check') : 'check'} and ${S ? path.join(home, sizeAsked, 'pages') : 'pages'} once the check, the look gate and the browsers' trial have passed (trial frames only), the folders broken and again beside them, and any folder aside-* of older frames; (3) a lower floor with --least-gb N, where what is still to draw fits (a frame is about ${S ? S.mb : '?'} MB). Nothing outside this folder and the repository's folder is deleted to make room. Then the same command. IF NONE SERVES: the run ends here; write into CHANGES.md what was tried and the one step that is left, in words read in a minute. Nobody is asked and nobody is waited for.`;
+const cardWays = () => `WAYS TO MEND IT, yours to choose (write the one taken into CHANGES.md): (1) other words for the browser: --words "--use-angle=d3d11 --disable-gpu-watchdog", or any set of your own; (2) another installed browser: a copy of the recorder whose one line chromium.launch says channel: 'chrome' or channel: 'msedge', named with --recorder <the copy>; (3) fewer pages: --pages 1; (4) a restart of the browser: end every chrome and chromium process, then the same command; (5) the card's driver, Windows' graphics setting for the browser (high performance), and a remote-desktop session, which hides the card: leave it; (6) the recorder itself. Then the same command. IF NONE SERVES: the run ends here; write into CHANGES.md what was tried and the one step that is left, in words read in a minute. Nobody is asked and nobody is waited for.`;
+const needGb = (rate) => Math.ceil(((framesOf(rate) * S.mb) / 1024 + LEAST_GB + FILMS_GB) * 10) / 10;
 
 /** One program run to its end: its exit code and what it said. A .cmd of Windows (npm, npx) needs the shell. */
 function run(cmd, args, opts = {}) {
@@ -161,7 +204,7 @@ const keptNow = {};
 function keep(step, facts) {
   keptNow[step] = facts;
   const s = readState();
-  s[`${step}${S ? '-' + sizeAsked : ''}`] = { at: clock(), head: fullHead(), ...facts };
+  s[`${step}${S ? '-' + sizeAsked : ''}`] = { at: clock(), head: fullHead(), ...(FOCUS !== 1 ? { focus: FOCUS } : {}), ...facts };
   fs.mkdirSync(report, { recursive: true });
   fs.writeFileSync(stateFile, JSON.stringify(s, null, 1) + '\n');
 }
@@ -182,10 +225,43 @@ function sleepLeft() {
   if (fs.existsSync(file)) say(`THE PC'S SLEEP ON MAINS STAYS SET TO NEVER (its old value, ${fs.readFileSync(file, 'utf8').trim()} s, is kept in ${file}). The same command sets nothing twice. If the film is not to go on now, put it back: node tools/pc/film.mjs asleep`);
 }
 
-/** Ends the browsers of this run alone, by the word they carry. */
-function endBrowser() {
-  if (WIN) run('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${MARK}*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'pwsh*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`]);
-  else run('pkill', ['-9', '-f', MARK]);
+/** Ends the browsers of this run alone, by the word they carry; `all`: those of any run of this tool (a run that was killed leaves its own behind). */
+function endBrowser(all = false) {
+  const mark = all ? 'ctb-film-pass=p' : MARK;
+  if (WIN) run('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${mark}*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'pwsh*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`]);
+  else run('pkill', ['-9', '-f', mark]);
+}
+/** The step clear: the browsers a killed run of this tool left behind are ended, by the tool's own word alone. Only for a moment when no run is alive (walk.mjs sees to that). */
+function clear() { endBrowser(true); say('the browsers a killed run of this tool may have left behind are ended (those carrying the word --ctb-film-pass alone; no other program)'); }
+
+
+/** The shots of the cut on the film's frames, each with the bound the cut puts on its focus blur (null: none); null when the cut could not be read so. */
+function boundsOfCut() {
+  try {
+    const file = JSON.parse(fs.readFileSync(path.join(repo, 'cut', 'shots.json'), 'utf8'));
+    const by = FRAMES / Number(file.frames);
+    const shots = file.shots.map((x) => ({ code: String(x.code), a: Number(x.f0) * by, b: Number(x.f1) * by, blur: x.lens && x.lens.blur !== undefined ? Number(x.lens.blur) : null }));
+    if (!shots.length || shots.some((x) => !Number.isInteger(x.a) || !Number.isInteger(x.b) || x.b <= x.a || (x.blur !== null && !(x.blur > 0 && x.blur <= 0.25)))) return null;
+    return shots;
+  } catch { return null; }
+}
+const boundAt = (blur, f) => Number((blur * f).toFixed(6));
+/** What a pass of the film's own address gains by the FOCUS: nothing at 1 and nothing in shots with no bound; else the word blur. */
+function focusWord(from, to) {
+  if (FOCUS === 1) return '';
+  const shots = boundsOfCut();
+  if (!shots) die(`THE FOCUS ${FOCUS}: cut/shots.json could not be read with its shots and their bounds, so no pass can be given its focus. Yours to mend.`);
+  const inPass = shots.filter((x) => x.a < to && x.b > from);
+  const bounds = [...new Set(inPass.map((x) => x.blur))];
+  if (bounds.every((b) => b === null)) return '';
+  if (bounds.length !== 1) die(`THE FOCUS ${FOCUS}: the pass from ${from} to ${to} crosses shots whose focus blur has different bounds (${inPass.map((x) => `${x.code} ${x.blur ?? 'none'}`).join(', ')}), and a pass has one address. Yours to mend.`);
+  return `&blur=${boundAt(bounds[0], FOCUS)}`;
+}
+/** One line: the focus in force and the bound each bounded shot is drawn with. */
+function focusLine(f = FOCUS) {
+  const shots = boundsOfCut();
+  const each = shots ? shots.filter((x) => x.blur !== null).map((x) => `${x.code} ${boundAt(x.blur, f)}`).join(', ') : 'NOT READ (cut/shots.json could not be read)';
+  return `focus ${f}${f === 1 ? ' (as the cut has it: no word is added to any address)' : f === 0 ? ' (NO focus blur in these shots)' : ` (the cut's bound times ${f}, by the address's word blur)`}; the most focus blur each of these shots is drawn with, a share of the frame's width: ${each}; every other shot as it was`;
 }
 
 /** One pass of the recorder: what its record says. */
@@ -193,7 +269,8 @@ function pass(label, from, to, step, outDir, words, more = {}) {
   fs.mkdirSync(path.join(W, 'rec'), { recursive: true });
   fs.mkdirSync(path.join(W, 'log'), { recursive: true });
   const rec = path.join(W, 'rec', `${label}-${Date.now()}.json`);
-  const env = { CTB_DIST: path.join(repo, 'dist'), CTB_OUT: outDir, CTB_REC: rec, CTB_TIER: more.tier || 'final', CTB_QUERY: more.query || `format=${S.format}&scene=blockout&look=${LOOK}&fps=60`, CTB_FROM: String(from), CTB_TO: String(to), CTB_STEP: String(step), CTB_PAGES: '1', CTB_BLOCK: '8', CTB_ARGS: `${words} --${MARK}`.trim(), CTB_LABEL: label, CTB_EXPECT_FRAMES: String(more.expect || FRAMES), DEBUG: 'pw:browser' };
+  const env = { CTB_DIST: path.resolve(word('dist', path.join(repo, 'dist'))), // --dist <folder>: a rehearsal's word (another site than the one built)
+     CTB_OUT: outDir, CTB_REC: rec, CTB_TIER: more.tier || 'final', CTB_QUERY: more.query || `format=${S.format}&scene=blockout&look=${LOOK}&fps=60${focusWord(from, to)}`, CTB_FROM: String(from), CTB_TO: String(to), CTB_STEP: String(step), CTB_PAGES: String(more.pages || 1), CTB_BLOCK: (more.pages || 1) > 1 ? '4' : '8', CTB_ARGS: `${words} --${MARK}`.trim(), CTB_LABEL: label, CTB_EXPECT_FRAMES: String(more.expect || FRAMES), DEBUG: 'pw:browser' };
   const r = run(process.execPath, [RECORDER], { env, log: path.join(W, 'log', `${label}.log`) });
   endBrowser();
   let record = null;
@@ -204,11 +281,11 @@ function pass(label, from, to, step, outDir, words, more = {}) {
 }
 
 function needSize() {
-  if (!S) die('name the size: --size 1080 (1920 by 1080) or --size 2160 (3840 by 2160). It is Brandon\'s to choose.');
+  if (!S) die('name the size: --size 1080 (1920 by 1080) or --size 2160 (3840 by 2160). Brandon\'s word for this film: 3840 by 2160.');
   for (const d of ['frames', 'rec', 'log', 'out', 'check']) fs.mkdirSync(path.join(W, d), { recursive: true });
 }
 function needRate() {
-  if (rateAsked !== '60' && rateAsked !== '30') die('name the rate: --rate 60 or --rate 30. It is Brandon\'s to choose.');
+  if (rateAsked !== '60' && rateAsked !== '30') die('name the rate: --rate 60 or --rate 30. Brandon\'s word for this film: 60 a second.');
   return Number(rateAsked);
 }
 
@@ -233,18 +310,18 @@ function preflight() {
   if (major < 20) die('node must be 20 or newer');
   const git = run('git', ['--version']);
   if (git.code !== 0) die('git is not installed');
-  // The fallback of PC-RENDER.md, section 3 (git sparse-checkout set --cone) is in Git's own page from 2.35.0 on.
+  // The fallback of PC-RENDER.md, section 6 (git sparse-checkout set --cone) is in Git's own page from 2.35.0 on.
   const gv = /(\d+)\.(\d+)/.exec(git.out); const gitOld = gv ? Number(gv[1]) < 2 || (Number(gv[1]) === 2 && Number(gv[2]) < 35) : false;
-  if (gitOld) say(`THIS GIT IS OLDER THAN 2.35 (${first(git.out)}): the fallback of PC-RENDER.md, section 3 (a checkout without out/status) is not open with it; the first way, core.longpaths, is`);
+  if (gitOld) say(`THIS GIT IS OLDER THAN 2.35 (${first(git.out)}): the fallback of PC-RENDER.md, section 6 (a checkout without out/status) is not open with it; the first way, core.longpaths, is`);
   const head = run('git', ['rev-parse', 'HEAD']).out.trim();
   const all = run('git', ['status', '--porcelain', '--untracked-files=no']).out.split(/\r?\n/).filter(Boolean);
-  // This tool alone may be mended on the PC, for a Windows fault (PC-RENDER.md, section 2): that is said, not stopped.
+  // This tool alone may be mended on the PC, for a Windows fault (the prompt, tools/pc/PROMPT.md): that is said, not stopped.
   const mended = all.filter((l) => /^ M "?tools\/pc\/film\.mjs"?$/.test(l));
   const changed = all.filter((l) => !mended.includes(l));
-  if (mended.length) say('tools/pc/film.mjs IS CHANGED ON THIS PC (a mend of a Windows fault, section 2): say so in your report, with the lines changed (report/NOTES.md)');
+  if (mended.length) say('tools/pc/film.mjs IS CHANGED ON THIS PC (yours to change): write into CHANGES.md which lines and why (report/NOTES.md)');
   const crlf = run('git', ['config', '--get', 'core.autocrlf']).out.trim() || 'not set';
   say(`${first(git.out)}; repo head: ${head}; tracked files changed: ${changed.length}; core.autocrlf: ${crlf}; core.longpaths: ${run('git', ['config', '--get', 'core.longpaths']).out.trim() || 'not set'}`);
-  // A SPARSE CHECKOUT (the fallback of PC-RENDER.md, section 3, where the long names cannot be written): said in one
+  // A SPARSE CHECKOUT (the fallback of PC-RENDER.md, section 6, where the long names cannot be written): said in one
   // line, never a stop. This tool opens no file of out/status; the build's list and the recorder's sum judge the rest.
   if (run('git', ['config', '--get', 'core.sparseCheckout']).out.trim() === 'true') {
     const left = run('git', ['ls-files', '-t']).out.split(/\r?\n/).filter((l) => l.startsWith('S ')).map((l) => l.slice(2).replace(/^"/, ''));
@@ -254,14 +331,14 @@ function preflight() {
   // Windows allows 260 letters for a whole path and Git for Windows keeps longer ones off by default
   // (core.longpaths): the status pictures in out/ have longer names, and a clone without that word leaves them out.
   const gone = changed.filter((l) => /^.D /.test(l) || /^D. /.test(l));
-  if (changed.length && !run('git', ['ls-files']).out.trim()) die('git knows no file in this folder (git ls-files prints nothing): the clone\'s checkout failed, on Windows most likely with the words Filename too long. Run git config core.longpaths true, then git reset --hard HEAD, then git status, which must name nothing; then this step again. If it names a file still: report.');
-  if (changed.length && gone.length === changed.length) die(`${changed.length} tracked files are missing from the folder (the first: ${changed[0].slice(3, 90)}). If they are the pictures in out/ with long names, Windows could not write them: run git config core.longpaths true, then git restore out, then this step again. If git status still names a file after that: report.`);
-  if (changed.length) die(`tracked files are changed (${changed.slice(0, 5).join('; ')}): nothing of the app is edited on this PC. Report.`);
-  if (crlf === 'true') die('the clone converts line endings (core.autocrlf=true): clone again as PC-RENDER.md says, with -c core.autocrlf=false');
+  if (changed.length && !run('git', ['ls-files']).out.trim()) die('git knows no file in this folder (git ls-files prints nothing): the clone\'s checkout failed, on Windows most likely with the words Filename too long. Run git config core.longpaths true, then git reset --hard HEAD, then git status, which must name nothing; then this step again. If it names a file still, it is yours to mend.');
+  if (changed.length && gone.length === changed.length) die(`${changed.length} tracked files are missing from the folder (the first: ${changed[0].slice(3, 90)}). If they are the pictures in out/ with long names, Windows could not write them: run git config core.longpaths true, then git restore out, then this step again. If git status still names a file after that, it is yours to mend.`);
+  if (changed.length) soft('changed-files', `TRACKED FILES ARE CHANGED ON THIS PC (${changed.slice(0, 5).join('; ')}${changed.length > 5 ? `; ${changed.length} in all` : ''}). The picture is held by the built site's list of sums, not by this line; a change of the app's own source (src/, cut/) changes the picture and is not ours to pass.`);
+  if (crlf === 'true') soft('autocrlf', 'THE CLONE CONVERTS LINE ENDINGS (core.autocrlf=true), so the site built here will not be the list\'s to the byte. The kept site (--site remote) is taken out of git byte for byte and does not mind; or: git config core.autocrlf false, then git rm -r -q --cached . and git reset -q --hard HEAD.');
   if (!fs.existsSync(RECORDER)) die(`the recorder is not at ${RECORDER}`);
   const got = sum(RECORDER);
   say(`recorder sha256: ${got}`);
-  if (got !== RECORDER_SUM) die(`the recorder is not the lead's file (its sum should be ${RECORDER_SUM}). It is never edited. Report.`);
+  if (got !== RECORDER_SUM) soft('recorder', `THE RECORDER IS NOT THE FILE OF THE PINNED COMMIT (its sum there is ${RECORDER_SUM}; this one is ${RECORDER}). A recorder mended on this PC is allowed; write what was changed and why into CHANGES.md.`);
   const ff = run('ffmpeg', ['-version']);
   if (ff.code !== 0) die(`ffmpeg is not on the PATH${WIN ? ' (winget install Gyan.FFmpeg, then open a new terminal)' : ''}`);
   say(`ffmpeg: ${first(ff.out)}`);
@@ -270,8 +347,8 @@ function preflight() {
   const gb = freeGb();
   const need = needGb(rate);
   say(`the size: ${S.res} (the address word format=${S.format}); the rate: ${rate} a second, ${framesOf(rate)} frames`);
-  say(`free disk at ${home}: ${gb} GB. The plan: ${framesOf(rate)} frames of about ${S.mb} MB (${S.said}) = ${Math.round((framesOf(rate) * S.mb) / 1024)} GB, the films about 2 GB, 10 GB kept free: ${need} GB needed`);
-  if (gb < need) die(`under ${need} GB free at ${home}: free some, or name another folder with --home`);
+  say(`free disk at ${home}: ${gb} GB. The plan: ${framesOf(rate)} frames of about ${S.mb} MB (${S.said}) = ${Math.round((framesOf(rate) * S.mb) / 1024)} GB, the films about ${FILMS_GB} GB, ${LEAST_GB} GB kept free: ${need} GB needed`);
+  if (gb < need) die(`under ${need} GB free at ${home} (${gb} GB are free; the plan is the line above). ${diskWays()}`);
   say(`the film's words: format=${S.format}&scene=blockout&look=${LOOK}&fps=60`);
   // Brandon's other two words: taken and written down. This tool makes the silent picture alone (sound is off until
   // he approves take 1), so neither is used by a step here; the remote team reads them from the report.
@@ -319,10 +396,10 @@ const fullHead = () => run('git', ['rev-parse', 'HEAD']).out.trim();
 const PLAIN = ['-c', 'core.sparseCheckout=false', '-c', 'core.sparseCheckoutCone=false', '-c', 'index.sparse=false'];
 /** tools/pc/site.json: the branch, the commit by its 40 letters, and the short hash that build carries in its pages. */
 function readSite() {
-  if (!fs.existsSync(SITE_FILE)) die('no fetched site is named at this commit (tools/pc/site.json is not there): the second way is not open. Report.');
+  if (!fs.existsSync(SITE_FILE)) die('no fetched site is named at this commit (tools/pc/site.json is not there): the second way is not open. The site can be built on this PC instead: --site here.');
   let site = null;
   try { site = JSON.parse(fs.readFileSync(SITE_FILE, 'utf8')); } catch { /* judged below */ }
-  if (!site || !/^[0-9a-f]{40}$/.test(site.commit || '') || !/^[\w./-]+$/.test(site.branch || '') || !/^[0-9a-f]{4,40}$/.test(site.built || '')) die('tools/pc/site.json does not name a branch, a commit of 40 letters and the build\'s short hash. Report; mend nothing.');
+  if (!site || !/^[0-9a-f]{40}$/.test(site.commit || '') || !/^[\w./-]+$/.test(site.branch || '') || !/^[0-9a-f]{4,40}$/.test(site.built || '')) die('tools/pc/site.json does not name a branch, a commit of 40 letters and the build\'s short hash. Yours to mend; or build the site on this PC: --site here.');
   return site;
 }
 /** The second way: the remote build's files out of git into dist/, byte for byte (git cat-file converts nothing). */
@@ -330,18 +407,20 @@ function fetchSite() {
   const site = readSite();
   const has = () => run('git', ['cat-file', '-e', `${site.commit}^{commit}`]).code === 0;
   if (!has()) {
-    say(`git fetch origin ${site.branch}`);
-    const f = run('git', ['fetch', 'origin', site.branch]);
-    if (f.code !== 0 || !has()) die(`the site's commit ${site.commit} is not in this clone and could not be fetched (git fetch origin ${site.branch}): ${first(f.out).slice(0, 200)}. The same command once more (the network); if it stops again, report.`);
+    // The one site branch alone, and shallow: a clone need not hold every older site (decision (1189), B 2).
+    say(`git fetch origin ${site.branch} (that one branch alone, shallow)`);
+    let f = run('git', ['fetch', '--depth', '1', 'origin', site.branch]);
+    if (f.code !== 0 || !has()) { say('  the shallow fetch did not bring the commit: the branch is fetched whole'); f = run('git', ['fetch', 'origin', site.branch]); }
+    if (f.code !== 0 || !has()) die(`the site's commit ${site.commit} is not in this clone and could not be fetched (git fetch origin ${site.branch}): ${first(f.out).slice(0, 200)}. The same command once more (the network); if it stops again, it is yours to mend; or build the site on this PC: --site here.`);
   }
   const names = run('git', ['ls-tree', '-r', '-z', '--name-only', site.commit, '--', 'dist']).out.split('\0').filter((n) => n.startsWith('dist/'));
-  if (!names.length) die(`the commit ${site.commit} holds no file under dist/. Report.`);
+  if (!names.length) die(`the commit ${site.commit} holds no file under dist/. Yours to mend; or build the site on this PC: --site here.`);
   const dist = path.join(repo, 'dist');
   fs.rmSync(dist, { recursive: true, force: true });
   let bytes = 0;
   for (const name of names) {
     const blob = run('git', ['cat-file', 'blob', `${site.commit}:${name}`], { raw: true });
-    if (blob.code !== 0) { fs.rmSync(dist, { recursive: true, force: true }); die(`git could not read ${name} of the commit ${site.commit}. The same command once more (the network); if it stops again, report.`); }
+    if (blob.code !== 0) { fs.rmSync(dist, { recursive: true, force: true }); die(`git could not read ${name} of the commit ${site.commit}. The same command once more (the network); if it stops again, it is yours to mend; or build the site on this PC: --site here.`); }
     const to = path.join(repo, ...name.split('/'));
     fs.mkdirSync(path.dirname(to), { recursive: true });
     fs.writeFileSync(to, blob.out);
@@ -398,21 +477,27 @@ function build() {
     if (!fs.existsSync(path.join(repo, 'node_modules'))) say('npm ci');
     else if (!lockThen) say('node_modules is there, but no record says which package-lock.json it was made from: npm ci again');
     else say(`package-lock.json is not the one node_modules was made from (sum ${lockThen.slice(0, 12)} then, ${lockNow.slice(0, 12)} now): npm ci again`);
-    if (run('npm', ['ci'], { log }).code !== 0) die(`npm ci failed: its whole text is in ${log}. Fix nothing; report.`);
+    if (run('npm', ['ci'], { log }).code !== 0) die(`npm ci failed: its whole text is in ${log}. Yours to mend (the network, a proxy, a locked file of an earlier run in node_modules: end the node and browser processes of this repository and run it again; npm install is allowed where npm ci will not go). The recorder needs the package playwright; the kept site needs no other package.`);
     fs.writeFileSync(lockMark, `${lockNow}\n`);
   }
   say('npx playwright install chromium');
-  if (run('npx', ['playwright', 'install', 'chromium'], { log }).code !== 0) die(`the browser's install failed: its whole text is in ${log}. Report.`);
-  if (siteAsked && siteAsked !== 'remote') die(`--site knows one word, remote; it was given ${siteAsked}`);
+  if (run('npx', ['playwright', 'install', 'chromium'], { log }).code !== 0) die(`the browser's install failed: its whole text is in ${log}. Yours to mend (the network; npx playwright install chromium by hand; any Chromium of the same kind the recorder can start).`);
+  if (siteAsked && siteAsked !== 'remote' && siteAsked !== 'here') die(`--site knows two words, remote (the kept site out of git) and here (built on this PC); it was given ${siteAsked}`);
+  // The walk-away run takes the kept site FIRST: it is our own build byte for byte, and no build of this PC can differ from it.
+  let siteWay = siteAsked || (WALK ? 'remote' : 'here');
   const stateKey = `build${S ? '-' + sizeAsked : ''}`;
   const before = readState()[stateKey];
   // The names that differed when the site was built on this PC are kept through a later run by the second way.
   const hereDiffer = before?.way === BUILT_HERE && before.differ?.length ? before.differ : before?.hereDiffer || null;
   let short = shortHead(); let way = BUILT_HERE; let site = null;
-  if (siteAsked === 'remote') {
-    try { site = fetchSite(); } catch (e) { if (e instanceof Stop) e.facts = { way: FETCHED, hereDiffer }; throw e; }
-    short = site.built; way = FETCHED;
-  } else {
+  if (siteWay === 'remote') {
+    try { site = fetchSite(); short = site.built; way = FETCHED; } catch (e) {
+      if (!(e instanceof Stop) || siteAsked || !WALK) { if (e instanceof Stop) e.facts = { way: FETCHED, hereDiffer }; throw e; }
+      warn('site-kept', `THE KEPT SITE COULD NOT BE TAKEN OUT OF GIT (${e.message}). The site is built on this PC instead and set beside the list of sums.`);
+      siteWay = 'here';
+    }
+  }
+  if (siteWay !== 'remote') {
     // THE REVIEW BUILD (the only kind that has drawn the film), by node itself. "npm run build" is
     // "node tools/fonts.mjs && node tools/build.mjs", and tools/build.mjs starts node_modules/.bin/tsc and .bin/vite
     // as programs: on Windows those are a shell script, a .cmd and a .ps1, which Node cannot start so (its page on
@@ -425,7 +510,7 @@ function build() {
       ['the site', [path.join(repo, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'warn']],
     ];
     say('the review build (VITE_CTB_REVIEW=1), by node itself: tools/fonts.mjs, then tsc --noEmit, then vite build');
-    for (const [name, args] of parts) if (run(process.execPath, args, { log, env }).code !== 0) die(`the build failed at ${name}: its whole text is in ${log}. Fix nothing; report.`);
+    for (const [name, args] of parts) if (run(process.execPath, args, { log, env }).code !== 0) die(`the build failed at ${name}: its whole text is in ${log}. Yours to mend; or take the kept site instead, which needs no build: the same command with --site remote.`);
   }
   if (!fs.existsSync(path.join(repo, 'dist', 'index.html'))) die('the build left no dist/index.html');
   const mine = distSums(path.join(repo, 'dist'), short);
@@ -444,11 +529,13 @@ function build() {
       fs.writeFileSync(file, `${clock()}, head ${fullHead()}, the site ${way}: ${differ.length} of ${names.length} names differ from the list of ${list.commit}\n${differ.map((n) => `${n}\n  here  ${mine[n] || 'not there'}\n  list  ${list.files[n] || 'not there'}`).join('\n')}\n`);
       say(`  all ${differ.length} of them, with both sums: ${file}`);
     }
-  } else if (site) die('no list of sums lies in tools/pc/dist-sums.json, so the fetched site cannot be checked. Draw nothing with it. Report.');
+  } else if (site) soft('site-list', 'NO LIST OF SUMS lies in tools/pc/dist-sums.json, so the kept site cannot be checked against it. It was taken out of the commit named in tools/pc/site.json byte for byte.');
   else say('no list of the remote build lies in tools/pc/dist-sums.json: the build is not compared (UNKNOWN whether it is the same)');
-  const facts = { files: Object.keys(mine).length, same, differ: differ.slice(0, 20), way, site: site ? site.commit : null, hereDiffer };
-  if (same === false && site) die('THE FETCHED SITE IS NOT THE LIST\'S EITHER. Draw nothing with it. Report the lines above; the remote team decides.', facts);
-  if (same === false) die(`THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY. Draw nothing with it. Report the lines above; the remote team decides.${fs.existsSync(SITE_FILE) ? ' THE SECOND WAY, which does not wait for them: the same command once more with --site remote added. It takes the remote build\'s own files out of git, holds each against the same list, and draws from them. Say in your report that you took it.' : ''}`, facts);
+  // THE PICTURE'S KEY: one sum over the built site's own sums. Frames drawn from the same site are the same picture,
+  // whatever HEAD says (a mend of tools/pc on this PC moves HEAD and not the picture).
+  const key = createHash('sha256').update(Object.keys(mine).sort().map((n) => `${n} ${mine[n]}`).join('\n')).digest('hex').slice(0, 16);
+  const facts = { files: Object.keys(mine).length, same, differ: differ.slice(0, 20), way, site: site ? site.commit : null, hereDiffer, key };
+  if (same === false) hard('site', `${site ? 'THE KEPT SITE TAKEN OUT OF GIT' : 'THE SITE BUILT ON THIS PC'} IS NOT THE LIST'S (${differ.length} names differ; all of them with both sums: report/build-differ${site ? '-fetched' : ''}.txt). The film's picture is the pinned commit's build. ${site ? 'Another way: --site here builds it on this PC.' : 'Another way, which cannot differ: --site remote takes the kept site out of git byte for byte.'}`, facts);
   keep('build', { ok: true, ...facts });
   say(`THE SITE: ${way}${site ? ` (commit ${site.commit} of the branch ${site.branch})` : ''}${hereDiffer ? `. BUILT ON THIS PC IT DIFFERED: ${hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   say('=== BUILD PASSED ===');
@@ -459,17 +546,21 @@ function check() {
   const rate = needRate();
   if (!fs.existsSync(path.join(repo, 'dist', 'index.html'))) die('no build at dist/: run the step build first');
   say(`=== THE CHECK AT ${S.res}, ${clock()}: 14 trial frames, no film ===`);
+  say(focusLine());
   const dir = path.join(W, 'check');
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   let kept = null; let firstPass = null;
-  for (const words of TRIES) {
+  // --words "<words>": one set of the browser's added words of your own; --skip-words a|b: sets not tried again.
+  const skipWords = String(word('skip-words', '') || '').split('|').filter(Boolean);
+  const sets = word('words') ? [word('words')] : TRIES.filter((w) => !skipWords.includes(w));
+  for (const words of sets) {
     say(`trying the browser's added words: ${words}`);
     const t = TRIAL[0];
     const out = pass('check-shot1', t.a, t.b, t.c, dir, words === 'none' ? '' : words);
     say(`  shot1: renderer ${out.renderer}; drawn ${out.drawn}; errors ${out.errors} ${out.firstError}`);
     if (out.drawn >= 1) { kept = words; firstPass = out; break; }
   }
-  if (!kept) die('NO DRAWING BY THE CARD under any of the sets of words. The lines above hold the browser\'s own word for what draws. Report them whole; try nothing else.');
+  if (!kept) die(`NO DRAWING BY THE CARD under any of the sets of words tried (${sets.join(' | ') || 'none left to try'}). The lines above and ${path.join(W, 'log', 'check-shot1.log')} hold the browser's own word for what draws. WHAT IS KNOWN: the recorder refuses a software drawer (SwiftShader, llvmpipe, Microsoft Basic Render) on purpose, since a film drawn so takes days. ${cardWays()}`);
   fs.writeFileSync(path.join(W, 'args.txt'), kept + '\n');
   say(`WHAT DRAWS: ${firstPass.renderer}`);
   say(`the browser's added words kept for the draw: ${kept}`);
@@ -483,7 +574,10 @@ function check() {
   say('kind | frames | draw s a frame here | a T4 card\'s at 1920x1080 | save s | samples | lost contexts | reopened | errors');
   for (const r of table) say(`${r.name} | ${r.a}, ${r.a + r.c} | ${r.draw.toFixed(2)} | ${r.card} | ${r.save.toFixed(2)} | ${r.samples} | ${r.lost} | ${r.reopened} | ${r.errors} ${r.firstError}`);
   const t = Object.fromEntries(table.map((r) => [r.name, r.draw + r.save]));
-  const near = 240 * t.shot1 + (120 * (t.L3 + t.L4twinkle)) / 2 + 240 * t.S06 + 240 * t.S10 + 120 * t.L3 + 120 * t.L4twinkle + 68 * t.S10 + 195 * t.S21;
+  // S19's 68 frames by the lens blur by their own lens, with no bound of the cut, as S21 does: they are counted at
+  // S21's seconds (at S10's they read low under a focus below 1, since S10 is bounded and S19 is not). The close
+  // frame 3394 gives S19 its own seconds once it is drawn (the expected finish, below).
+  const near = 240 * t.shot1 + (120 * (t.L3 + t.L4twinkle)) / 2 + 240 * t.S06 + 240 * t.S10 + 120 * t.L3 + 120 * t.L4twinkle + 68 * t.S21 + 195 * t.S21;
   const wide = 2737 * t.wide;
   const hours = (near + wide) / 3600;
   say(`ESTIMATE for the whole film at 60 a second, one browser: ${hours.toFixed(1)} hours (near frames ${(near / 3600).toFixed(1)}, wide frames ${(wide / 3600).toFixed(1)}); the even frames alone, a film at 30 a second: ${(hours / 2).toFixed(1)} hours.`);
@@ -499,8 +593,12 @@ function check() {
   for (const f of files) run('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(dir, f), '-q:v', '2', path.join(shown, f.replace('.png', '.jpg'))]);
   say(`the trial frames: ${dir}; copies to look at: ${shown}`);
   const ok = files.length === 14 && !short.length && table.every((r) => r.lost === 0 && r.errors === 0);
-  keep('check', { ok, renderer: firstPass.renderer, words: kept, rate, table: table.map((r) => ({ name: r.name, draw: Number(r.draw.toFixed(2)), save: Number(r.save.toFixed(2)), samples: r.samples, lost: r.lost, errors: r.errors })), filmGb: Math.round((mb * framesOf(rate)) / 1024), hours: Number(hours.toFixed(1)), frameMb: Number(mb.toFixed(1)), saved: files.length, lost: table.reduce((a, r) => a + r.lost, 0), errors: table.reduce((a, r) => a + r.errors, 0) });
-  if (!ok) die('THE CHECK DID NOT PASS WHOLE (fewer than 14 frames, a lost context or an error). Draw no film. Report the table above.');
+  const checkFacts = { renderer: firstPass.renderer, words: kept, rate, table: table.map((r) => ({ name: r.name, draw: Number(r.draw.toFixed(2)), save: Number(r.save.toFixed(2)), samples: r.samples, lost: r.lost, errors: r.errors })), filmGb: Math.round((mb * framesOf(rate)) / 1024), hours: Number(hours.toFixed(1)), frameMb: Number(mb.toFixed(1)), saved: files.length, lost: table.reduce((a, r) => a + r.lost, 0), errors: table.reduce((a, r) => a + r.errors, 0) };
+  keep('check', { ok, ...checkFacts });
+  if (!ok) {
+    soft('check', `THE CHECK DID NOT PASS WHOLE (${files.length} of 14 frames${short.length ? `; fewer than 2 frames of ${short.join(', ')}` : ''}; lost contexts ${table.reduce((a, r) => a + r.lost, 0)}; errors ${table.reduce((a, r) => a + r.errors, 0)}). The card draws (${firstPass.renderer}); the long draw draws each pass up to three times and notes what stays missing.`);
+    keep('check', { ok: true, whole: false, ...checkFacts });
+  }
   say('=== THE CHECK PASSED. No film is drawn yet. ===');
 }
 
@@ -514,6 +612,7 @@ function detail() {
   if (!fs.existsSync(path.join(W, 'args.txt'))) die('no check has passed at this size on this machine: run the step check first');
   const words = fs.readFileSync(path.join(W, 'args.txt'), 'utf8').trim();
   say(`=== FINE DETAIL AT ${S.res}, ${clock()}: ${DETAIL.length} close frames ===`);
+  say(focusLine());
   const dir = path.join(W, 'check');
   const shown = path.join(report, `trial-${sizeAsked}`);
   fs.mkdirSync(shown, { recursive: true });
@@ -523,11 +622,15 @@ function detail() {
     const file = path.join(dir, `f${String(n).padStart(5, '0')}.png`);
     const ok = out.drawn === 1 && fs.existsSync(file) && out.lost === 0 && out.errors === 0;
     if (ok) run('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-q:v', '2', path.join(shown, `f${String(n).padStart(5, '0')}.jpg`)]);
-    rows.push({ n, ok });
+    rows.push({ n, ok, s: ok ? Number((out.draw + out.save).toFixed(2)) : null });
     say(`  frame ${n} of ${FRAMES} (${n / 2} of ${FRAMES / 2}): ${ok ? `drawn in ${out.draw.toFixed(1)} s, ${(fs.statSync(file).size / 1048576).toFixed(1)} MB` : `NOT DRAWN ${out.firstError}`}`);
   }
-  keep('detail', { ok: rows.every((r) => r.ok), frames: DETAIL });
-  if (!rows.every((r) => r.ok)) die('a close frame was not drawn. Draw no film. Report.');
+  const secs = Object.fromEntries(rows.filter((r) => r.ok).map((r) => [r.n, r.s]));
+  keep('detail', { ok: rows.every((r) => r.ok), frames: DETAIL, secs });
+  if (!rows.every((r) => r.ok)) {
+    soft('detail', `CLOSE FRAMES NOT DRAWN: ${rows.filter((r) => !r.ok).map((r) => r.n).join(', ')} of ${DETAIL.join(', ')}. They are for the eye alone; the long draw draws each pass up to three times.`);
+    keep('detail', { ok: true, whole: false, frames: DETAIL, secs });
+  }
   say(`=== FINE DETAIL DRAWN: look at them in ${shown} (PC-RENDER.md, section 5) ===`);
 }
 
@@ -616,9 +719,15 @@ function look() {
   }
   if (Object.keys(olderOwn).length) say(`the word --own-picture: ${Object.keys(olderOwn).length} older software picture(s) of the named rows lay in out/work/pins (${Object.entries(olderOwn).map(([t, v]) => `${t}: ${v === 'removed' ? 'removed' : 'COULD NOT BE REMOVED'}`).join('; ')}); a named row counts only by a picture drawn in this run`);
   // 2. The same frames in software on this PC, by the repo's own tool, unedited: each hash beside the pin.
-  say(`in software here (tools/film-pins.mjs --keep; no lock is asked for): ${pins.length} pictures`);
-  const soft = run(process.execPath, [path.join(repo, 'tools', 'film-pins.mjs'), '--keep'], { env: { CTB_BROWSER_LOCK: '' }, log: path.join(report, 'logs', 'look-software.txt') });
-  const lines = soft.out.split(/\r?\n/).filter((l) => /^(PIN|SAME|DIFF|FAIL|MOVED)/.test(l.trim()));
+  // THE SOFTWARE PICTURES OF THIS PC are drawn only when asked (--software-pictures, or a row named by --own-picture):
+  // 18 pictures took 53 min 45 s on the remote machine (MEASURED), and they judge nothing the remote pictures do not.
+  const softwareAsked = argv.includes('--software-pictures') || ownAsked.length > 0;
+  let sw = { code: 0, out: '' };
+  if (softwareAsked) {
+    say(`in software here (tools/film-pins.mjs --keep; no lock is asked for): ${pins.length} pictures`);
+    sw = run(process.execPath, [path.join(repo, 'tools', 'film-pins.mjs'), '--keep'], { env: { CTB_BROWSER_LOCK: '' }, log: path.join(report, 'logs', 'look-software.txt') });
+  } else say('in software here: NOT DRAWN (about an hour, and they judge nothing the remote pictures do not; the word --software-pictures draws them)');
+  const lines = sw.out.split(/\r?\n/).filter((l) => /^(PIN|SAME|DIFF|FAIL|MOVED)/.test(l.trim()));
   const asItWas = lines.filter((l) => /as it was|^SAME/.test(l)).length;
   for (const l of lines) say(`  ${l.trim().slice(0, 150)}`);
   // A row whose software line in this run is FAIL (decision (1072), 2): this PC's own picture of it could not be
@@ -629,11 +738,11 @@ function look() {
     const line = lines.map((l) => l.trim().replace(/^FAIL\s+/, 'FAIL ')).find((l) => l.startsWith(what));
     if (line) softFail[tagOf(p)] = line.slice(0, 150);
   }
-  say(`software here beside the pins: ${asItWas} of ${lines.length} lines say the same to the bit; the tool's exit code ${soft.code} (0: every pin as it was)`);
+  say(`software here beside the pins: ${asItWas} of ${lines.length} lines say the same to the bit; the tool's exit code ${sw.code} (0: every pin as it was)`);
   if (!whole) {
     say('THE FRAMES DRAWN REMOTELY ARE NOT ALL HERE. The card is set beside this PC\'s own software pictures instead:');
     say('that is the same build drawn twice on one machine, NOT the gate the remote team asked for. Say so in your report.');
-    if (soft.code !== 0 && !lines.length) die('no software picture could be taken either: its text is in report/logs/look-software.txt. Report.');
+    if (softwareAsked && sw.code !== 0 && !lines.length) soft('look-software', 'no software picture could be taken on this PC either: its text is in report/logs/look-software.txt. The rows with no picture of ours to stand beside are not judged.');
   }
   // 3. By the card, by the recorder, the same frames at the same tier; 4. the two set side by side.
   const dir = path.join(report, 'look');
@@ -664,7 +773,8 @@ function look() {
       continue;
     }
     if (notAnew) { rows.push({ tag, ok: false, word: true, why: 'not drawn by the card; its own software picture was not drawn in this run either' }); say(`  ${tag}: NOT DRAWN ${out.firstError}`); continue; }
-    if (out.drawn < 1 || !fs.existsSync(cardFile) || !fs.existsSync(refFile)) { rows.push({ tag, ok: false, why: `not drawn (${out.firstError || 'no picture'})` }); say(`  ${tag}: NOT DRAWN ${out.firstError}`); continue; }
+    if (out.drawn < 1 || !fs.existsSync(cardFile)) { rows.push({ tag, ok: false, broken: true, why: `not drawn (${out.firstError || 'no picture'})` }); say(`  ${tag}: NOT DRAWN ${out.firstError}`); continue; }
+    if (!fs.existsSync(refFile)) { rows.push({ tag, ok: false, why: 'no picture of ours lies here to stand beside the card\'s' }); say(`  ${tag}: NOT JUDGED: no picture of ours lies here to stand beside the card's (${cardFile})`); continue; }
     if (named) {
       // The same floors, another reference. Beside the remote picture too, for the record alone.
       const a = pixels(ownFile); const b = pixels(cardFile, a); const c = compare(a, b);
@@ -681,13 +791,18 @@ function look() {
     const c = compare(a, b);
     sideBySide(dir, tag, a, b, c, '');
     const ok = c.whole >= FLOOR_WHOLE && c.square >= FLOOR_SQUARE;
-    rows.push({ tag, ok, whole: Number(c.whole.toFixed(1)), square: Number(c.square.toFixed(1)), at: c.at, beside: remote[`pin-${tag}.png`] ? 'drawn remotely' : 'this PC\'s software', ...(b.fit ? { fitted: `the card's picture was ${b.was}` } : {}) });
+    // PLAINLY BROKEN: the card's picture black where ours is not, or the two far apart as a whole.
+    const ours = meanOf(a.data); const cards = meanOf(b.data);
+    const broken = c.whole < FLOOR_BROKEN || (cards < 3 && ours > 10);
+    rows.push({ tag, ok, ...(broken ? { broken: true, why: `plainly broken: whole ${c.whole.toFixed(1)} dB, the card's mean ${cards.toFixed(1)} of 255 beside ours ${ours.toFixed(1)}` } : {}), whole: Number(c.whole.toFixed(1)), square: Number(c.square.toFixed(1)), at: c.at, beside: remote[`pin-${tag}.png`] ? 'drawn remotely' : 'this PC\'s software', ...(b.fit ? { fitted: `the card's picture was ${b.was}` } : {}) });
     say(`  ${tag}: whole ${c.whole.toFixed(1)} dB, worst square of ${c.side} px ${c.square.toFixed(1)} dB at ${c.at.join(',')}: ${ok ? 'over the floors' : 'UNDER A FLOOR'}${b.fit ? ` (the card's picture, ${b.was}, was fitted to ${a.w}x${a.h})` : ''} (renderer ${out.renderer})`);
   }
   const bad = rows.filter((r) => !r.ok);
   say(`THE NUMBERS: ${rows.length - bad.length} of ${rows.length} frames at or over ${FLOOR_WHOLE} dB whole and ${FLOOR_SQUARE} dB in the worst square (floors STATED, never measured on a card)`);
   say(`the pictures for your own eye: ${dir}`);
-  keep('look', { ok: bad.length === 0, remoteFrames: Object.keys(remote).length, softwareAsItWas: asItWas, softwareLines: lines.length, rows, ...(ownAsked.length ? { ownPicture: ownAsked } : {}) });
+  const brokenRows = rows.filter((r) => r.broken).map((r) => r.tag);
+  const lookFacts = { remoteFrames: Object.keys(remote).length, softwareAsItWas: asItWas, softwareLines: lines.length, rows, ...(ownAsked.length ? { ownPicture: ownAsked } : {}) , broken: brokenRows };
+  keep('look', { ok: bad.length === 0, ...lookFacts });
   if (bad.length) {
     // Decision (1061), 4e: where the pictures of each failing row lie, so that Brandon can open them.
     say('the rows that did not pass, and where their pictures lie on this PC:');
@@ -695,8 +810,13 @@ function look() {
       const l = lie[r.tag] || {};
       say(`  ${r.tag}: the card's picture: ${l.card && fs.existsSync(l.card) ? l.card : 'not drawn'}; the picture drawn remotely: ${l.remote || 'none lies here'}; this PC's own software picture: ${l.own && fs.existsSync(l.own) ? l.own : 'not there'}`);
     }
-    say('The word --own-picture is Brandon\'s alone (PC-RENDER.md, section 5): show him these rows and their pictures, and wait.');
-    die('THE LOOK\'S NUMBERS DID NOT PASS. Draw no film. Report the lines above with the pictures.', ownAsked.length ? { ownPicture: ownAsked } : null);
+    // A PLAINLY BROKEN PICTURE is the one thing the walk-away run does not pass by itself: tools/pc/walk.mjs tries the
+    // browser's other sets of words, and then says NEEDS HANDS. Its word passes it when your own eye says the pictures are right.
+    if (brokenRows.length && !PASSED.has('look-broken') && !PASSED.has('all')) die(`THE CARD'S PICTURE IS PLAINLY BROKEN in ${brokenRows.length} of ${rows.length} rows (${brokenRows.join(', ')}): not drawn, black where ours is not, or under ${FLOOR_BROKEN} dB as a whole (a floor STATED by us, never measured on a card). Both pictures of each row lie in ${dir}. Look at them yourself. Yours to mend: another set of the browser's words (check --skip-words "<the set kept now>", or --words "<your own>"), the driver, the recorder. THE WAY ROUND, if your own eye says the card's pictures are right: the same command with --pass look-broken.`, { broken: brokenRows, ...(ownAsked.length ? { ownPicture: ownAsked } : {}) });
+    soft('look', `THE LOOK'S NUMBERS: ${bad.length} of ${rows.length} rows are under a floor or were not judged (${bad.map((r) => r.tag).join(', ')}). The floors (${FLOOR_WHOLE} dB whole, ${FLOOR_SQUARE} dB in the worst square) are STATED by us and were never measured on a card. Both pictures of every row lie in ${dir}: look at them yourself; if the card's are plainly wrong, stop the run, mend, and start it again.`, ownAsked.length ? { ownPicture: ownAsked } : null);
+    keep('look', { ok: true, whole: false, ...lookFacts });
+    say('=== THE LOOK GATE IS PASSED WITH A WARNING. The pictures are yours to look at. ===');
+    return;
   }
   if (ownAsked.length) say(`PASSED BY THE WORD --own-picture: ${ownAsked.length} rows (${ownAsked.join(', ')}) were judged beside this PC's own software picture, not the one drawn remotely. Say so in your report.`);
   say('=== THE LOOK\'S NUMBERS PASSED. Now your own eye: PC-RENDER.md, section 5. ===');
@@ -705,7 +825,12 @@ function look() {
 function count(parity) { let n = 0; for (let k = parity; k < FRAMES; k += 2) if (fs.existsSync(frameFile(k))) n += 1; return n; }
 /** The head the frames of this size were begun at: a small file beside the frames folder (GUARD a, decision (1040)). */
 const headFile = () => path.join(W, 'frames-head.txt');
-const framesHead = () => { try { return fs.readFileSync(headFile(), 'utf8').trim() || null; } catch { return null; } };
+const framesRecord = () => { try { return fs.readFileSync(headFile(), 'utf8').trim() || null; } catch { return null; } };
+/** The head the frames were begun at, and the focus (1 when the record names none, as every record of before the focus). */
+const framesFocus = () => { const m = /\sfocus=(\S+)/.exec(framesRecord() || ''); return m ? Number(m[1]) : 1; };
+/** The key of the built site the frames were drawn from (the step build's), where the record names one. */
+const framesKey = () => { const m = /\ssite=(\S+)/.exec(framesRecord() || ''); return m ? m[1] : null; };
+const framesHead = () => { const r = framesRecord(); return r ? r.split(/\s+/)[0] : null; };
 const framesLying = () => { try { return fs.readdirSync(path.join(W, 'frames')).filter((f) => /^f\d{5}\.png$/.test(f)).length; } catch { return 0; } };
 
 /**
@@ -715,26 +840,51 @@ const framesLying = () => { try { return fs.readdirSync(path.join(W, 'frames')).
  */
 function guards() {
   const head = fullHead();
-  if (!/^[0-9a-f]{40}$/.test(head)) die('git names no commit here (git rev-parse HEAD), so the frames could not be tied to one. Draw nothing; report.');
+  if (!/^[0-9a-f]{40}$/.test(head)) soft('head', 'git names no commit here (git rev-parse HEAD), so the frames cannot be tied to a commit; they are tied to the built site\'s sums alone.');
   const st = readState();
+  const of = (step) => st[`${step}-${sizeAsked}`] ?? st[step];
   for (const [step, name] of [['build', 'the build'], ['check', 'the check'], ['look', 'the look gate']]) {
-    const s = st[`${step}-${sizeAsked}`] ?? st[step];
-    if (!s?.ok) die(`${name} has not passed at this size on this machine: run ready first, with the same size`);
-    if (s.head !== head) die(`${name.toUpperCase()} PASSED AT ANOTHER COMMIT, so it does not count. It passed at ${s.head || 'no recorded head'}; HEAD here is ${head}. Run ready again with the same size and rate (node tools/pc/film.mjs ready --size ${sizeAsked} --rate ${rateAsked}), give Brandon its block, and wait for his go.`);
+    const s = of(step);
+    if (!s?.ok) { soft(`${step}-not-passed`, `${name.toUpperCase()} HAS NOT PASSED at this size on this machine (${s?.why ? `its stop: ${String(s.why).slice(0, 240)}` : 'it has not run'}).`); continue; }
+    if (s.head !== head) soft(`${step}-head`, `${name.toUpperCase()} PASSED AT ANOTHER COMMIT (${s.head || 'no recorded head'}; HEAD here is ${head}). Where only tools/pc or the recorder changed since, the picture is the same; where src/ or cut/ changed, it is not.`);
   }
-  const lying = framesLying(); const then = framesHead();
+  for (const [step, name] of [['check', 'THE 14 TRIAL FRAMES OF THE CHECK'], ['detail', 'THE 7 CLOSE FRAMES']]) {
+    const s = of(step);
+    if (s && (s.focus ?? 1) !== FOCUS) soft('trial-focus', `${name} WERE DRAWN AT THE FOCUS ${s.focus ?? 1}, and this draw is asked at the focus ${FOCUS}. The draw's own number rules; those trial frames show another focus.`);
+  }
+  // THE FRAMES ALREADY LYING HERE belong to this draw when they were drawn from the same built site (the build's key)
+  // at the same focus; where no key is recorded, when they were begun at this very head. Frames of another picture
+  // are MOVED ASIDE WHOLE, never deleted and never joined: by the walk-away run itself, else by the word --pass old-frames.
+  const key = of('build')?.key || null;
+  const lying = framesLying(); const then = framesHead(); const thenKey = framesKey();
   const where = path.join(W, 'frames');
-  if (lying && !then) die(`${lying} frames lie in ${where} and no record says which commit drew them (${headFile()} is missing). HEAD here is ${head}; the frames' head is not known. Frames of two commits are never mixed, and this tool deletes nothing. Report these lines; the remote team says whether the frames are moved away.`);
-  if (lying && then !== head) die(`${lying} frames lie in ${where}, begun at the commit ${then}. HEAD here is ${head}. Frames of two commits are never mixed, and this tool deletes nothing. Report these lines; the remote team says whether the frames are moved away or the old commit is checked out again.`);
-  if (!lying) fs.writeFileSync(headFile(), `${head}\n`);
-  say(`the guards: the build, the check and the look gate passed at this head; the frames' head is recorded in ${headFile()}: ${head}${lying ? ` (${lying} frames lie there, begun at the same head)` : ''}`);
+  const line = `${head}${FOCUS !== 1 ? ` focus=${FOCUS}` : ''}${key ? ` site=${key}` : ''}`;
+  let why = null;
+  if (lying && then && framesFocus() !== FOCUS) why = `begun at the focus ${framesFocus()}, and this draw is asked at the focus ${FOCUS}`;
+  else if (lying && key && thenKey && thenKey !== key) why = `drawn from another built site (its key ${thenKey}; the site here has ${key})`;
+  else if (lying && !then) why = `and no record says which commit drew them (${headFile()} is missing)`;
+  else if (lying && !(key && thenKey) && then !== head) why = `begun at the commit ${then}, and HEAD here is ${head}`;
+  if (why) {
+    const text = `${lying} frames lie in ${where}, ${why}. Frames of two pictures are never joined into one film.`;
+    if (!(WALK || PASSED.has('old-frames') || PASSED.has('all'))) die(`${text} THE WAY ROUND, yours to take without asking anyone: the same command with --pass old-frames MOVES THEM ASIDE WHOLE (into a folder beside them, named after their head; nothing is deleted) and draws anew. If you KNOW they are this very picture's and only the record was lost, write the record back instead: ${headFile()} holds one line, ${line}`);
+    const aside = path.join(W, `aside-${(then || 'unknown').slice(0, 8)}-${Date.now()}`);
+    fs.mkdirSync(aside, { recursive: true });
+    for (const name of ['frames', 'out', 'frames-head.txt', 'passes.json', 'screen.json', 'status.json']) { const f = path.join(W, name); if (fs.existsSync(f)) fs.renameSync(f, path.join(aside, name)); }
+    for (const d of ['frames', 'out']) fs.mkdirSync(path.join(W, d), { recursive: true });
+    warn('old-frames', `${text} MOVED ASIDE WHOLE, with the films joined from them; nothing is deleted: ${aside}. The draw begins anew.`);
+  } else if (lying && then && then !== head) warn('head-moved', `HEAD has moved since the frames were begun (${then} then, ${head} now) and the built site is the same to the byte (key ${key}): the ${lying} frames are this picture's, and the draw goes on.`);
+  const kept = framesLying();
+  if (!kept || (then && key && !thenKey && then === head && framesFocus() === FOCUS)) fs.writeFileSync(headFile(), `${line}\n`);
+  say(`the guards: the frames' record in ${headFile()}: ${framesRecord()}${kept ? ` (${kept} frames lie there, of this same picture)` : ''}`);
 }
 
 function status() {
   needSize();
   const then = framesHead(); const head = fullHead();
-  say(`the head recorded for the frames of this size: ${then || 'none (no long draw has begun here)'}; HEAD here: ${head}${then ? (then === head ? '; the same' : '; NOT THE SAME: the long draw will stop') : ''}`);
+  say(`the head recorded for the frames of this size: ${then || 'none (no long draw has begun here)'}${then && framesFocus() !== 1 ? ` (begun at the focus ${framesFocus()})` : ''}; HEAD here: ${head}${then ? (then === head ? '; the same' : '; NOT THE SAME: the long draw will stop') : ''}`);
   say(`frames saved at ${S.res}: even ${count(0)} of ${FRAMES / 2}, odd ${count(1)} of ${FRAMES / 2}, in ${path.join(W, 'frames')}; free disk ${freeGb()} GB`);
+  const now = writeStatus();
+  say(`EXPECTED FINISH: ${now.finishSaid} (${now.basis})`);
 }
 
 /** One silent film from a pattern of frames, by the recipe that made the card's films. */
@@ -765,16 +915,333 @@ function checkpoint() { // the even frames as a whole film at 30 a second
 function join() {
   needSize();
   const rate = needRate();
-  if (rate === 30) { if (count(0) !== FRAMES / 2) die(`${FRAMES / 2 - count(0)} even frames are not saved: run the draw again`); checkpoint(); say(`=== THE FILM AT 30 A SECOND IS JOINED, ${clock()}: ${filmName('30 fps')} ===`); keep('join', { ok: true, rate }); return; }
-  const missing = [];
-  for (let k = 0; k < FRAMES; k += 1) if (!fs.existsSync(frameFile(k))) missing.push(k);
-  if (missing.length) die(`${missing.length} frames are not saved, so no film is joined. The first of them: ${missing.slice(0, 40).join(' ')}. Run the draw again.`);
+  const missing = missingFrames(rate);
+  // A FILM WITH A FRAME MISSING NEVER GETS THE FINAL NAME (decision (1175), 6c). It is joined all the same, under a
+  // name that says INCOMPLETE and the count, so that there is a film to come back to.
+  if (missing.length) { joinIncomplete(missing, rate); return; }
+  if (rate === 30) { checkpoint(); say(`=== THE FILM AT 30 A SECOND IS JOINED, ${clock()}: ${filmName('30 fps')} ===`); keep('join', { ok: true, rate }); writeStatus({ stage: 'join' }); return; }
   say(`THE JOIN, ${clock()}: ${FRAMES} frames at 60 a second, no sound`);
   film(path.join(W, 'frames', 'f%05d.png'), 60, FRAMES, 16, filmName('60 fps'), []);
   film(path.join(W, 'frames', 'f%05d.png'), 60, FRAMES, 20, filmName('60 fps Share'), ['-maxrate', S.res === '3840x2160' ? '45M' : '20M', '-bufsize', S.res === '3840x2160' ? '90M' : '40M']);
-  say(`free disk: ${freeGb()} GB. The frames stay in ${path.join(W, 'frames')} until the remote team says they may go.`);
+  say(`free disk: ${freeGb()} GB. The frames stay in ${path.join(W, 'frames')}: this tool deletes none.`);
   keep('join', { ok: true, rate });
+  writeStatus({ stage: 'join' });
   say(`=== THE FILM IS JOINED, ${clock()}: ${path.join(W, 'out')} ===`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// THE WALK-AWAY DRAW (decisions (1172) and (1175)): the passes' record, the expected finish as a clock time, the
+// status file, the frames looked over, several browsers on one card, the film with gaps, the proof.
+// ---------------------------------------------------------------------------------------------------------------
+const pad5 = (k) => String(k).padStart(5, '0');
+const passesFile = () => path.join(W, 'passes.json');
+const readPasses = () => { try { return JSON.parse(fs.readFileSync(passesFile(), 'utf8')); } catch { return []; } };
+function notePass(row) { const all = readPasses(); all.push(row); fs.writeFileSync(passesFile(), JSON.stringify(all) + '\n'); }
+const rateNow = () => (rateAsked === '30' ? 30 : 60);
+/** The frames of the film at this rate that are not saved. */
+function missingFrames(rate = rateNow()) { const out = []; for (let k = 0; k < FRAMES; k += rate === 60 ? 1 : 2) if (!fs.existsSync(frameFile(k))) out.push(k); return out; }
+/** A list of frame numbers as runs: 1201 to 1439 by 2 (120 frames). */
+function runsOf(list) {
+  const runs = [];
+  for (const k of list) {
+    const r = runs[runs.length - 1];
+    if (r && (r.step === null ? k - r.b <= 2 : k - r.b === r.step)) { r.step = k - r.b; r.b = k; r.n += 1; } else runs.push({ a: k, b: k, step: null, n: 1 });
+  }
+  return runs.map((r) => (r.n === 1 ? `${r.a}` : `${r.a} to ${r.b}${r.step === 2 ? ' by 2' : ''} (${r.n} frames)`));
+}
+
+// HOW MANY BROWSERS DRAW AT ONCE. In this order: <home>/pages.txt (one number, written by hand or from ANSWERS.md;
+// read before every pass, so it rules from the next pass on), the word --pages, the trial's own choice, 1.
+function pagesChosen() {
+  try { const f = Number(fs.readFileSync(path.join(home, 'pages.txt'), 'utf8').trim()); if (Number.isInteger(f) && f >= 1 && f <= 6) return f; } catch { /* no file */ }
+  const w = Number(word('pages', 0));
+  if (Number.isInteger(w) && w >= 1 && w <= 6) return w;
+  const c = S ? readState()[`pages-${sizeAsked}`]?.chosen : null;
+  return Number.isInteger(c) && c >= 1 ? c : 1;
+}
+
+// THE EXPECTED FINISH. Each of the 13 spans has its seconds a frame with ONE browser from the trial: the near spans
+// by their own trial kind (S04 and S19 by their own close frames 780 and 3394 once those are drawn; before that S04
+// by the lamps' mean and S19 by S21, which blurs by its own lens as S19 does), the wide spans by the wide pair. A span
+// that has been drawn in part counts by its own passes' seconds; a span not yet begun by the trial's, corrected by
+// what the passes of its kind (near, wide) have taken beside the trial. The joining is an ESTIMATE of ours.
+const JOIN_S = { 540: 30, 1080: 420, 2160: 1500 };
+function trialSecs() {
+  const st = readState(); const c = st[`check-${sizeAsked}`]; const d = st[`detail-${sizeAsked}`]?.secs || {};
+  if (!c?.table) return null;
+  const t = Object.fromEntries(c.table.map((r) => [r.name, (r.draw || 0) + (r.save || 0)]));
+  const good = (v) => (Number.isFinite(v) && v > 0 ? v : null);
+  const lamps = good(t.L3) && good(t.L4twinkle) ? (t.L3 + t.L4twinkle) / 2 : good(t.L3) || good(t.L4twinkle);
+  const by = { 0: good(t.shot1), 720: good(d[780]) ?? lamps, 960: good(t.S06), 1680: good(t.S10), 2880: lamps, 3360: good(d[3394]) ?? good(t.S21), 3885: good(t.S21) };
+  const near = Object.values(by).filter((v) => v); const nearMean = near.length ? near.reduce((a, v) => a + v, 0) / near.length : null;
+  return SPANS.map((s) => (s.kind === 'n' ? by[s.a] ?? nearMean : good(t.wide)));
+}
+function expected(rate = rateNow()) {
+  const base = trialSecs(); const passes = readPasses().filter((p) => p.frames >= 1 && p.wall > 0 && SPANS[p.span]);
+  const speed = readState()[`pages-${sizeAsked}`]?.speedup || 1;
+  const fac = {};
+  for (const k of ['n', 'w']) {
+    const rows = passes.filter((p) => SPANS[p.span].kind === k && base && base[p.span] > 0);
+    const est = rows.reduce((a, p) => a + p.frames * base[p.span], 0);
+    if (est > 0 && rows.reduce((a, p) => a + p.frames, 0) >= 8) fac[k] = rows.reduce((a, p) => a + p.wall, 0) / est;
+  }
+  let left = 0; let unknown = 0; let frames = 0; let own = 0;
+  for (const parity of rate === 60 ? [0, 1] : [0]) SPANS.forEach((s, i) => {
+    let todo = 0;
+    for (let k = (s.a - parity) % 2 !== 0 ? s.a + 1 : s.a; k < s.b; k += 2) if (!fs.existsSync(frameFile(k))) todo += 1;
+    if (!todo) return;
+    frames += todo;
+    const mine = passes.filter((p) => p.span === i); const f = mine.reduce((a, p) => a + p.frames, 0);
+    const sec = f >= 4 ? mine.reduce((a, p) => a + p.wall, 0) / f : base && base[i] > 0 ? base[i] * (fac[s.kind] ?? 1 / speed) : null;
+    if (f >= 4) own += todo;
+    if (sec === null) unknown += todo; else left += todo * sec;
+  });
+  const basis = !frames ? 'every frame is saved' : `${frames} frames to draw: ${own} of them by their own span's measured passes, ${frames - own - unknown} by the trial's seconds${fac.n || fac.w ? ` corrected by the passes so far (near x${(fac.n ?? 1).toFixed(2)}, wide x${(fac.w ?? 1).toFixed(2)})` : speed !== 1 ? ` over the browsers' trial (x${speed.toFixed(2)})` : ''}${unknown ? `, ${unknown} with no seconds known yet (NOT COUNTED)` : ''}; ${readPasses().length} passes measured`;
+  return { left, unknown, frames, basis };
+}
+const localClock = (d) => `${d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} by this PC's clock (${d.toISOString().slice(0, 16).replace('T', ' ')} UTC)`;
+/** The status of the draw at this size, as one small file beside the frames: <home>/<size>/status.json. */
+function writeStatus(more = {}) {
+  if (!S) return null;
+  const rate = rateNow(); const e = expected(rate); const gaps = missingFrames(rate);
+  const joined = fs.existsSync(filmName(rate === 60 ? '60 fps' : '30 fps')) && !gaps.length;
+  const joinS = joined ? 0 : JOIN_S[sizeAsked] || 600;
+  const known = e.frames === 0 || e.left > 0;
+  const finish = known ? new Date(Date.now() + (e.left + joinS) * 1000) : null;
+  const scr = readScreen();
+  const data = {
+    written: new Date().toISOString(), size: S.res, rate, head: fullHead(), focus: FOCUS, browsers: pagesChosen(),
+    frames: { even: count(0), odd: count(1), ofEach: FRAMES / 2 }, missing: gaps.length, gaps: runsOf(gaps).slice(0, 60),
+    secondsLeft: finish ? Math.round(e.left + joinS) : null, finish: finish ? finish.toISOString() : null, finishSaid: finish ? localClock(finish) : 'NOT KNOWN YET: no trial seconds and no pass measured',
+    basis: `${e.basis}; the joining ${joinS} s (an ESTIMATE of ours)`, black: Object.keys(scr.black).map(Number), broken: scr.broken.length, ...more,
+  };
+  fs.writeFileSync(path.join(W, 'status.json'), JSON.stringify(data, null, 1) + '\n');
+  return data;
+}
+
+// THE FRAMES OF A PASS, LOOKED OVER. An empty file, or a PNG not written to its end, is moved to <size>/broken and
+// drawn again. A frame much smaller than its neighbours is measured; a black one that the cut makes black
+// (tools/pc/dark-frames.json, when the commit holds one) is right. Any other black frame is drawn ONCE more, alone:
+// black again, it is the film's own frame and is kept; not black, the first drawing was a fault and the second
+// takes its place. At most three are drawn again in a pass: when those three are black twice, the rest of that
+// pass's black frames are taken as the film's own. Nothing is deleted.
+const PNG_HEAD = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const PNG_END = Buffer.from([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+function pngState(file) {
+  let fd = null;
+  try {
+    fd = fs.openSync(file, 'r'); const size = fs.fstatSync(fd).size;
+    if (size === 0) return 'empty';
+    const a = Buffer.alloc(8); fs.readSync(fd, a, 0, 8, 0);
+    if (!a.equals(PNG_HEAD)) return 'not a png';
+    if (size < 57) return 'cut short';
+    const b = Buffer.alloc(8); fs.readSync(fd, b, 0, 8, size - 8);
+    return b.equals(PNG_END) ? 'whole' : 'cut short';
+  } catch { return 'unread'; } finally { if (fd !== null) try { fs.closeSync(fd); } catch { /* closed */ } }
+}
+const lumaOf = (file) => { const r = run('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'scale=64:36:flags=area,format=gray', '-f', 'rawvideo', '-'], { raw: true }); return r.code === 0 && r.out && r.out.length ? meanOf(r.out) : null; };
+const BLACK_UNDER = 4; // of 255, the mean of the whole frame
+const screenFile = () => path.join(W, 'screen.json');
+const readScreen = () => { try { return JSON.parse(fs.readFileSync(screenFile(), 'utf8')); } catch { return { black: {}, broken: [], again: [] }; } };
+/** The frames the cut itself makes black (tools/pc/dark-frames.json: ranges of first and last, and single frames). */
+function darkList() {
+  const out = new Set();
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(repo, 'tools', 'pc', 'dark-frames.json'), 'utf8'));
+    for (const k of d.frames || []) out.add(Number(k));
+    for (const [a, b] of d.ranges || []) for (let k = Number(a); k <= Number(b); k += 1) out.add(k);
+  } catch { /* no list: a black frame is then drawn a second time alone, three a pass at most */ }
+  return out;
+}
+/** A black frame that needs no eye: the cut makes it so, or a second drawing alone was black as well (it, or three others of its pass). */
+const blackFine = (r) => /by the cut|black twice|were black again/.test(r?.why || '');
+function screen(label, list, words) {
+  const rec = readScreen(); const taken = []; const fine = []; let notPng = 0;
+  const aside = (k, why) => {
+    const dir = path.join(W, 'broken'); fs.mkdirSync(dir, { recursive: true });
+    fs.renameSync(frameFile(k), path.join(dir, `f${pad5(k)}-${Date.now()}.png`));
+    rec.broken.push({ k, why, pass: label, at: clock() });
+  };
+  for (const k of list) {
+    const f = frameFile(k); if (!fs.existsSync(f)) continue;
+    const state = pngState(f);
+    if (state === 'not a png') { notPng += 1; continue; }
+    if (state !== 'whole') { aside(k, state); taken.push(k); continue; }
+    fine.push([k, fs.statSync(f).size]);
+  }
+  const sizes = fine.map((x) => x[1]).sort((a, b) => a - b); const median = sizes.length ? sizes[sizes.length >> 1] : 0;
+  const floor = S.mb * 1048576 * 0.02; const dark = darkList();
+  let again = 0; let twice = 0; const fresh = [];
+  for (const [k, size] of fine) {
+    // Only a frame far smaller than its pass's others is opened (a black frame packs to a small file): under six tenths of the median.
+    if (!(size < 0.6 * median || size < floor) || rec.black[k]) continue;
+    const y = lumaOf(frameFile(k));
+    if (y === null || y >= BLACK_UNDER) continue;
+    if (dark.has(k)) { rec.black[k] = { y: Number(y.toFixed(2)), why: 'black by the cut (tools/pc/dark-frames.json)' }; continue; }
+    if (again >= 3) { rec.black[k] = { y: Number(y.toFixed(2)), why: twice === again ? 'black; three of this pass were drawn again and were black again, so this one was not' : 'black; NOT drawn again (three of this pass were already)' }; fresh.push(k); continue; }
+    again += 1;
+    const dir = path.join(W, 'again'); const g = path.join(dir, `f${pad5(k)}.png`);
+    fs.rmSync(g, { force: true });
+    const out = pass(`again-${k}`, k, k + 1, 1, dir, words, { pages: 1 });
+    const y2 = out.drawn === 1 && pngState(g) === 'whole' ? lumaOf(g) : null;
+    if (y2 !== null && y2 >= BLACK_UNDER) {
+      aside(k, `black (mean ${y.toFixed(2)} of 255); drawn again alone it is not (${y2.toFixed(2)}): the second drawing took its place`);
+      fs.renameSync(g, frameFile(k)); rec.again.push({ k, y: Number(y.toFixed(2)), y2: Number(y2.toFixed(2)), pass: label });
+    } else { if (y2 !== null) twice += 1; rec.black[k] = { y: Number(y.toFixed(2)), why: y2 === null ? 'black; a second drawing alone failed' : 'black twice: the film\'s own frame' }; fresh.push(k); }
+  }
+  fs.writeFileSync(screenFile(), JSON.stringify(rec) + '\n');
+  if (notPng) say(`  ${notPng} files of this pass do not begin as a PNG does: not looked over`);
+  if (taken.length) warn('frames-broken', `${label}: ${taken.length} frames were empty or not written to their end (${runsOf(taken).slice(0, 8).join(', ')}); moved to ${path.join(W, 'broken')} and drawn again.`);
+  if (fresh.length) warn('frames-black', `${label}: ${fresh.length} frames are black and no list of ours says the cut makes them so (${runsOf(fresh).slice(0, 8).join(', ')}); kept. ${twice ? `${twice} of them were drawn a second time alone and were black again. ` : ''}Look at one: if the film is not black there, the card's drawing is at fault.`);
+  return taken;
+}
+
+// SEVERAL BROWSERS ON ONE CARD (decision (1175), 8): the same 24 frames (16 wide of S14 from its first frame, 8 near
+// of S06) are drawn with 1, 2 and 3 browsers into a folder of their own. A number of browsers counts only when every
+// frame is the same to the bit as with one, with no lost context, no error and no browser opened again; the fastest
+// that counts is taken when it saves a tenth or more. NOT RUN on a card: UNKNOWN whether two browsers at 3840 by
+// 2160 fit the card's memory; when they do not, the trial says so and the draw goes with one.
+const PAGES_SETS = [['wide', 2640, 2672, 2], ['S06', 1050, 1066, 2]];
+function pagesTrial() {
+  needSize();
+  if (!fs.existsSync(path.join(W, 'args.txt'))) die('no check has passed at this size on this machine: run the step check first (it finds the browser\'s words that draw by the card)');
+  const words = fs.readFileSync(path.join(W, 'args.txt'), 'utf8').trim();
+  const given = Number(word('pages', 0));
+  if (Number.isInteger(given) && given >= 1 && given <= 6) { keep('pages', { ok: true, chosen: given, speedup: 1, why: 'named by the word --pages: no trial' }); say(`=== BROWSERS AT ONCE: ${given}, named by the word --pages; no trial ===`); return; }
+  const c = readState()[`check-${sizeAsked}`];
+  const t = c?.table ? Object.fromEntries(c.table.map((r) => [r.name, (r.draw || 0) + (r.save || 0)])) : null;
+  const one = t && t.wide > 0 && t.S06 > 0 ? 16 * t.wide + 8 * t.S06 : null;
+  const est = one === null ? null : one * (1 + 1 / 2 + 1 / 3) + 180;
+  say(`=== SEVERAL BROWSERS ON ONE CARD: A TRIAL, ${clock()}: 24 frames drawn with 1, 2 and 3 browsers. ${est === null ? 'Its length is NOT KNOWN (the check kept no seconds)' : `It should take about ${Math.ceil(est / 60)} minutes (an ESTIMATE from the check's own seconds)`} ===`);
+  if (est !== null && est > 30 * 60) { keep('pages', { ok: true, chosen: 1, speedup: 1, why: `the trial would take about ${Math.ceil(est / 60)} minutes: not run` }); warn('pages-trial', `the browsers' trial would take about ${Math.ceil(est / 60)} minutes, so it is not run: the draw goes with one browser. The word --pages 2 names another number without a trial.`); return; }
+  const rows = []; let firstSums = null;
+  for (const n of [1, 2, 3]) {
+    const dir = path.join(W, 'pages', `p${n}`);
+    fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    const t0 = Date.now(); let fine = true; let note = '';
+    for (const [name, a, b, step] of PAGES_SETS) {
+      const out = pass(`pages${n}-${name}`, a, b, step, dir, words === 'none' ? '' : words, { pages: n });
+      if (!(out.code === 0 && out.lost === 0 && out.errors === 0 && out.reopened === 0)) { fine = false; note = `${name}: code ${out.code}, lost ${out.lost}, reopened ${out.reopened}, errors ${out.errors} ${out.firstError}`.slice(0, 200); }
+    }
+    const wall = (Date.now() - t0) / 1000;
+    const sums = Object.fromEntries(fs.readdirSync(dir).filter((f) => /^f\d+\.png$/.test(f)).sort().map((f) => [f, sum(path.join(dir, f))]));
+    if (n === 1) firstSums = sums;
+    const differ = Object.keys(firstSums).filter((f) => sums[f] !== firstSums[f]);
+    const row = { n, wall: Number(wall.toFixed(1)), fine, files: Object.keys(sums).length, differ: differ.length, note };
+    rows.push(row);
+    say(`  ${n} browser${n > 1 ? 's' : ''}: ${row.wall} s for ${row.files} of 24 frames; ${fine ? 'no loss, no error' : `NOT CLEAN (${note})`}; ${n === 1 ? 'the measure' : differ.length ? `${differ.length} FRAMES DIFFER from one browser's (the first: ${differ.slice(0, 4).join(', ')})` : 'every frame the same to the bit as with one browser'}`);
+    if (n === 1 && !(fine && row.files === 24)) break;
+  }
+  const counts = rows.filter((r) => r.fine && r.files === 24 && r.differ === 0);
+  const base = rows[0]; let best = counts.find((r) => r.n === 1) || null;
+  for (const r of counts) if (best && r.wall < best.wall) best = r;
+  const chosen = best && base.fine && best.wall <= 0.9 * base.wall ? best.n : 1;
+  const speedup = chosen > 1 ? base.wall / best.wall : 1;
+  keep('pages', { ok: true, chosen, speedup: Number(speedup.toFixed(2)), rows });
+  say(`=== BROWSERS AT ONCE FOR THE DRAW: ${chosen}${chosen > 1 ? ` (${base.wall} s with one, ${best.wall} s with ${chosen}: x${speedup.toFixed(2)}; every frame the same to the bit)` : ' (no greater number was both the same to the bit and a tenth faster)'}. A pass that fails with more than one is drawn again with one. ===`);
+}
+
+/** The film with gaps: never under the final name. The nearest drawn frame is held in each gap; the gaps are listed. */
+function joinIncomplete(missing, rate) {
+  const all = framesOf(rate); const stepF = rate === 60 ? 1 : 2;
+  if (missing.length >= all) die('no frame is saved at this size: there is no film to join. Run the draw (the same command).');
+  const held = path.join(W, 'held');
+  fs.rmSync(held, { recursive: true, force: true }); fs.mkdirSync(held, { recursive: true });
+  const gone = new Set(missing);
+  for (let i = 0; i < all; i += 1) {
+    const k = i * stepF; let src = k;
+    if (gone.has(k)) { for (let d = stepF; ; d += stepF) { if (k - d >= 0 && !gone.has(k - d)) { src = k - d; break; } if (k + d < FRAMES && !gone.has(k + d)) { src = k + d; break; } } }
+    const to = path.join(held, `f${pad5(i)}.png`);
+    try { fs.linkSync(frameFile(src), to); } catch { fs.copyFileSync(frameFile(src), to); }
+  }
+  const target = path.join(W, 'out', `${NAME} - Silent Picture ${rate} fps - ${S.res} - INCOMPLETE ${missing.length} of ${all} frames missing.mp4`);
+  say(`THE JOIN OF A FILM WITH GAPS, ${clock()}: ${missing.length} of ${all} frames are not saved; the nearest drawn frame is held in each gap. It does NOT get the final name.`);
+  film(path.join(held, 'f%05d.png'), rate, all, rate === 60 ? 16 : 18, target, []);
+  fs.rmSync(held, { recursive: true, force: true });
+  const gaps = runsOf(missing);
+  fs.writeFileSync(path.join(report, `GAPS-${sizeAsked}.txt`), `${clock()}: ${missing.length} of ${all} frames are missing from ${path.basename(target)}\n${gaps.join('\n')}\n`);
+  keep('join', { ok: true, rate, incomplete: missing.length, film: path.basename(target) });
+  warn('incomplete', `THE FILM IS JOINED WITH ${missing.length} OF ${all} FRAMES MISSING, under a name that says so: ${path.basename(target)}. The gaps: ${gaps.slice(0, 12).join('; ')}${gaps.length > 12 ? `; and ${gaps.length - 12} more runs (report/GAPS-${sizeAsked}.txt)` : ''}. The same one command draws the gaps alone and joins under the final name.`);
+  writeStatus({ stage: 'join' });
+}
+
+// THE PROOF (decision (1172), B 2): the file, its size, rate, frame count and length as ffprobe reads them; no frame
+// missing, none cut short; the black frames named; a sheet of twelve frames under 3 MB, and one of the trial frames.
+const PROOF_FRAMES = [60, 780, 1050, 1320, 1884, 1900, 2280, 2664, 2940, 3394, 3700, 4000];
+function sheetOf(files, target, cols) {
+  const dir = path.join(report, 'proof', 'small');
+  fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+  let n = 0;
+  for (const f of files) { if (!fs.existsSync(f)) continue; if (run('ffmpeg', ['-y', '-v', 'error', '-i', f, '-vf', 'scale=640:360:flags=area', '-q:v', '4', path.join(dir, `s${String(n).padStart(2, '0')}.jpg`)]).code === 0) n += 1; }
+  if (!n) return null;
+  for (const q of ['4', '8', '14']) {
+    run('ffmpeg', ['-y', '-v', 'error', '-framerate', '1', '-start_number', '0', '-i', path.join(dir, 's%02d.jpg'), '-vf', `tile=${cols}x${Math.ceil(n / cols)}`, '-frames:v', '1', '-q:v', q, target]);
+    if (fs.existsSync(target) && fs.statSync(target).size < 3 * 1048576) break;
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+  return fs.existsSync(target) ? { file: target, pictures: n, mb: Number((fs.statSync(target).size / 1048576).toFixed(2)) } : null;
+}
+function proof() {
+  needSize(); const rate = needRate();
+  say(`=== THE PROOF, ${clock()} ===`);
+  const all = framesOf(rate); const missing = missingFrames(rate);
+  const j = readState()[`join-${sizeAsked}`];
+  const target = missing.length || j?.incomplete ? (j?.film ? path.join(W, 'out', j.film) : null) : filmName(rate === 60 ? '60 fps' : '30 fps');
+  const [w, h] = S.res.split('x').map(Number);
+  let got = null;
+  if (target && fs.existsSync(target)) {
+    try {
+      const p = JSON.parse(run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height,r_frame_rate,nb_frames,pix_fmt:format=duration,size', '-of', 'json', target]).out);
+      const v = p.streams[0];
+      got = { width: v.width, height: v.height, rate: v.r_frame_rate, frames: Number(v.nb_frames), seconds: Number(Number(p.format.duration).toFixed(3)), bytes: Number(p.format.size), codec: v.codec_name, pix: v.pix_fmt };
+    } catch { got = null; }
+  }
+  const cut = []; let notPng = 0;
+  for (let k = 0; k < FRAMES; k += rate === 60 ? 1 : 2) { if (!fs.existsSync(frameFile(k))) continue; const s = pngState(frameFile(k)); if (s === 'not a png') notPng += 1; else if (s !== 'whole') cut.push(k); }
+  const scr = readScreen(); const black = Object.keys(scr.black).map(Number).sort((a, b) => a - b);
+  const blackOurs = black.filter((k) => blackFine(scr.black[k])); const blackOther = black.filter((k) => !blackOurs.includes(k));
+  // THE FILM ITSELF, every frame of it in one reading: a black frame the draw's own look never opened is named here.
+  let unseen = null;
+  if (target && fs.existsSync(target)) {
+    const raw = run('ffmpeg', ['-v', 'error', '-i', target, '-vf', 'scale=64:36:flags=area,format=gray', '-f', 'rawvideo', '-'], { raw: true });
+    if (raw.code === 0 && raw.out && raw.out.length >= 2304) {
+      const dark = darkList(); unseen = []; const stepOf = rate === 60 ? 1 : 2;
+      for (let i = 0; i * 2304 + 2304 <= raw.out.length; i += 1) { if (meanOf(raw.out.subarray(i * 2304, i * 2304 + 2304)) < BLACK_UNDER && !dark.has(i * stepOf) && !scr.black[i * stepOf]) unseen.push(i * stepOf); }
+    }
+  }
+  fs.mkdirSync(path.join(report, 'proof'), { recursive: true });
+  const filmSheet = sheetOf(PROOF_FRAMES.map((k) => frameFile(k)), path.join(report, 'proof', `film-sheet-${sizeAsked}.jpg`), 4);
+  const trialDir = path.join(report, `trial-${sizeAsked}`);
+  const trialSheet = fs.existsSync(trialDir) ? sheetOf(fs.readdirSync(trialDir).filter((f) => /\.jpg$/.test(f)).sort().map((f) => path.join(trialDir, f)), path.join(report, 'proof', `trial-sheet-${sizeAsked}.jpg`), 7) : null;
+  const want = { width: w, height: h, rate: `${rate}/1`, frames: all, seconds: all / rate };
+  const tests = [
+    ['the film is there under its final name', !!got && !missing.length && !j?.incomplete, target ? path.basename(target) : 'no film is joined'],
+    [`the picture is ${w} by ${h}`, !!got && got.width === w && got.height === h, got ? `${got.width} by ${got.height}` : 'not read'],
+    [`the rate is ${rate} a second`, !!got && got.rate === want.rate, got ? got.rate : 'not read'],
+    [`the film has ${all} frames`, !!got && got.frames === all, got ? String(got.frames) : 'not read'],
+    [`the film is ${want.seconds} seconds long`, !!got && Math.abs(got.seconds - want.seconds) < 0.02, got ? `${got.seconds} s` : 'not read'],
+    ['no frame is missing', missing.length === 0, missing.length ? `${missing.length} missing: ${runsOf(missing).slice(0, 10).join('; ')}` : `${all} of ${all} saved`],
+    ['no frame is empty or cut short', cut.length === 0, cut.length ? runsOf(cut).slice(0, 10).join('; ') : `every frame is a PNG written to its end${notPng ? ` (${notPng} files do not begin as a PNG does: not judged)` : ''}`],
+    ['no black frame is left unexplained', blackOther.length === 0 && unseen !== null && unseen.length === 0, `${black.filter((k) => /by the cut/.test(scr.black[k].why)).length} black frames of the draw are on the list of the cut's own (tools/pc/dark-frames.json); ${blackOurs.length - black.filter((k) => /by the cut/.test(scr.black[k].why)).length} more were black in a second drawing alone as well, so they are the film's own${blackOurs.length ? ` (all: ${runsOf(blackOurs).slice(0, 8).join('; ')})` : ''}; ${blackOther.length} black with no second drawing${blackOther.length ? ` (${runsOf(blackOther).slice(0, 10).join('; ')})` : ''}; the film itself read whole: ${unseen === null ? 'NOT READ' : `${unseen.length} black frames that are neither on the list nor in the draw's record${unseen.length ? ` (${runsOf(unseen).slice(0, 10).join('; ')}): look at one; if the film is not black there, move those frames out of ${path.join(W, 'frames')} and run the one command again` : ''}`}`],
+    ['the sheet of twelve frames is made, under 3 MB', !!filmSheet && filmSheet.mb < 3, filmSheet ? `${filmSheet.pictures} frames, ${filmSheet.mb} MB` : 'not made'],
+  ];
+  const ok = tests.every((x) => x[1]);
+  // The warnings passed on the way are named in the proof, so that no reader takes "every line true" for "nothing to look at".
+  const warned = (() => { try { return fs.readFileSync(path.join(home, 'warnings.txt'), 'utf8').split(/\r?\n/).filter(Boolean); } catch { return []; } })();
+  const toLook = new Set(warned.filter((l) => / \| frames-black \| /.test(l)).map((l) => l.replace(/^[^|]*\| /, ''))).size; // a warning written twice is one
+  const lines = [`# THE PROOF OF THE FILM, ${clock()}`, '', ok ? `DONE: every line below is true.${toLook ? ` YET ${toLook} WARNING${toLook > 1 ? 'S' : ''} OF BLACK FRAMES ASK FOR YOUR EYE (the last line below): look before the film is called done.` : ''}` : `NOT DONE: ${tests.filter((x) => !x[1]).length} of ${tests.length} lines below are not true.`, '',
+    ...tests.map(([name, yes, what]) => `- ${yes ? 'TRUE' : 'NOT TRUE'}: ${name}. ${what}`), '',
+    `- the film: ${target || 'none'}${got ? `, ${(got.bytes / 1048576).toFixed(1)} MB, ${got.codec}, ${got.pix}` : ''}`,
+    `- its sha256: ${target && fs.existsSync(target) ? sum(target) : 'none'}`,
+    `- head ${fullHead()}; focus ${FOCUS}; frames drawn again after a black first drawing: ${scr.again.length}; frames moved to broken and drawn again: ${scr.broken.length}`,
+    `- the sheets: ${filmSheet ? path.basename(filmSheet.file) : 'none'} (frames ${PROOF_FRAMES.join(', ')} of ${FRAMES}), ${trialSheet ? `${path.basename(trialSheet.file)} (${trialSheet.pictures} trial frames, ${trialSheet.mb} MB)` : 'no trial sheet'}`,
+    `- warnings passed on the way: ${warned.length} line${warned.length === 1 ? '' : 's'} in ${path.join(home, 'warnings.txt')}${toLook ? `; ${toLook} warning${toLook === 1 ? '' : 's'} among them of black frames that no list of the cut explains, with the words "Look at one": open such a frame; if the film should not be black there, the drawing is at fault and the film is not done` : '; none of them names an unexplained black frame'}`, ''];
+  fs.writeFileSync(path.join(report, `PROOF-${sizeAsked}.md`), tilde(lines.join('\n')));
+  for (const l of lines) if (l) say(l);
+  keep('proof', { ok, rate, tests: tests.map(([name, yes, what]) => ({ name, yes, what: tilde(String(what)).slice(0, 300) })) });
+  if (!ok) warn('proof', `THE PROOF IS NOT WHOLE: ${tests.filter((x) => !x[1]).map((x) => x[0]).join('; ')}. See ${path.join(report, `PROOF-${sizeAsked}.md`)}.`);
+  writeStatus({ stage: 'proof', proof: ok });
+  say(`=== THE PROOF: ${ok ? 'DONE, every line true' : 'NOT DONE'} ===`);
 }
 
 // THE PC KEPT AWAKE (Windows): the sleep on mains is read, kept in a file, set to never, and put back at the end.
@@ -799,7 +1266,7 @@ function asleep() {
   run('powercfg', ['/setacvalueindex', 'SCHEME_CURRENT', 'SUB_SLEEP', 'STANDBYIDLE', old]);
   run('powercfg', ['/setactive', 'SCHEME_CURRENT']);
   const now = sleepRead();
-  if (String(now) !== old) { say(`THE SLEEP ON MAINS COULD NOT BE PUT BACK to ${old} s (it reads ${now === null ? 'nothing' : `${now} s`}). Its old value stays in ${sleepFile}. Tell Brandon: Settings, System, Power, the sleep when plugged in.`); return; }
+  if (String(now) !== old) { say(`THE SLEEP ON MAINS COULD NOT BE PUT BACK to ${old} s (it reads ${now === null ? 'nothing' : `${now} s`}). Its old value stays in ${sleepFile}. Nothing waits on it; it is noted for whoever comes back to the PC: Settings, System, Power, the sleep when plugged in.`); return; }
   fs.rmSync(sleepFile, { force: true });
   say(`the sleep on mains is put back to ${old} s`);
 }
@@ -807,14 +1274,14 @@ function asleep() {
 /** The film's shots on the grid of 60, from cut/shots.json: each a code, its first frame and the first not its own. */
 function shotsOfFilm() {
   let file;
-  try { file = JSON.parse(fs.readFileSync(path.join(repo, 'cut', 'shots.json'), 'utf8')); } catch (e) { die(`cut/shots.json could not be read (${first(String(e))}), so the draw by shots has no shots. Draw nothing; report.`); }
+  try { file = JSON.parse(fs.readFileSync(path.join(repo, 'cut', 'shots.json'), 'utf8')); } catch (e) { die(`cut/shots.json could not be read (${first(String(e))}), so the draw by shots has no shots. Yours to mend.`); }
   const by = FRAMES / Number(file.frames);
   const shots = (Array.isArray(file.shots) ? file.shots : []).map((x) => ({ code: String(x.code), a: Number(x.f0) * by, b: Number(x.f1) * by }));
   let at = 0;
-  for (const x of shots) { if (!Number.isInteger(x.a) || !Number.isInteger(x.b) || x.a !== at || x.b <= x.a || x.a % 2 !== 0) die(`cut/shots.json: the shot ${x.code} (${x.a} to ${x.b} of ${FRAMES}) does not follow the shot before it at ${at}, so the shots do not cover the film once. Draw nothing; report.`); at = x.b; }
-  if (!shots.length || at !== FRAMES) die(`cut/shots.json: its shots end at ${at}, not at ${FRAMES}. Draw nothing; report.`);
+  for (const x of shots) { if (!Number.isInteger(x.a) || !Number.isInteger(x.b) || x.a !== at || x.b <= x.a || x.a % 2 !== 0) die(`cut/shots.json: the shot ${x.code} (${x.a} to ${x.b} of ${FRAMES}) does not follow the shot before it at ${at}, so the shots do not cover the film once. Yours to mend.`); at = x.b; }
+  if (!shots.length || at !== FRAMES) die(`cut/shots.json: its shots end at ${at}, not at ${FRAMES}. Yours to mend.`);
   const strange = SHOTS_IN_STEPS_OF_1.filter((c) => !shots.some((x) => x.code === c));
-  if (strange.length) die(`the list of shots in steps of 1 names ${strange.join(', ')}: no shot of cut/shots.json. Draw nothing; report.`);
+  if (strange.length) die(`the list of shots in steps of 1 names ${strange.join(', ')}: no shot of cut/shots.json. Yours to mend.`);
   return shots;
 }
 /**
@@ -841,7 +1308,7 @@ function drawByShots(rate, words) {
   const scratch = path.join(W, 'run');
   const inScratch = (k) => path.join(scratch, `f${String(k).padStart(5, '0')}.png`);
   say(`THE DRAW BY SHOTS: ${units.length} units (${units.filter((u) => u.kind === 'even').length} even${rate === 60 ? `, ${units.filter((u) => u.kind === 'odd').length} odd, ${units.filter((u) => u.kind === 'both').length} in steps of 1` : ''}), each a fresh browser begun at its shot's first frame; a unit's frames enter ${path.join(W, 'frames')} only when it was drawn whole in one run. The scratch folder: ${scratch}`);
-  say(DRAW_BY === 'shots' && !argv.includes('--by-shots') ? 'It stands without a word (DRAW_BY in this tool).' : 'It was asked by the word --by-shots; without a word this tool draws by spans (ruled Dec 17, 2026). The draw by shots is NOT RUN with the real recorder: only on the remote team\'s word or Brandon\'s. Say in your report that the film was drawn by shots.');
+  say(DRAW_BY === 'shots' && !argv.includes('--by-shots') ? 'It stands without a word (DRAW_BY in this tool).' : 'It was asked by the word --by-shots; without a word this tool draws by spans (ruled Dec 17, 2026). The draw by shots is NOT RUN with the real recorder; it is there to take, by your own choice, where the draw by spans stands in the way. Say in your report that the film was drawn by shots.');
   const aside = [];
   let told30 = false;
   const film30 = () => {
@@ -856,7 +1323,7 @@ function drawByShots(rate, words) {
     let whole = false;
     for (let attempt = 1; attempt <= UNIT_TRIES && !whole; attempt += 1) {
       const gb = freeGb();
-      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}): nothing more is drawn. Report.`);
+      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}) at ${home}: nothing more is drawn; what is drawn stays. ${diskWays()}`);
       // The scratch folder is the tool's own and is emptied when a unit begins: what lies there is of a unit that did not end whole.
       fs.rmSync(scratch, { recursive: true, force: true }); fs.mkdirSync(scratch, { recursive: true });
       for (const k of u.stand) fs.writeFileSync(inScratch(k), '');
@@ -879,27 +1346,29 @@ function drawByShots(rate, words) {
   }
   film30();
   status();
-  if (aside.length) die(`${aside.length} UNITS WERE SET ASIDE AND ARE NOT DRAWN: ${aside.join(', ')}. No film is joined while a unit is missing. Run the same command once more: it draws only the units that do not stand whole, each from its shot's first frame. If they are set aside again, report their logs' last 40 lines; fix nothing.`);
+  if (aside.length) die(`${aside.length} UNITS WERE SET ASIDE AND ARE NOT DRAWN: ${aside.join(', ')}. What stands can be joined as it is, under a name that says INCOMPLETE (the step join). Run the same command once more: it draws only the units that do not stand whole, each from its shot's first frame. If they are set aside again, read their logs' last 40 lines: they are yours to mend.`);
   keep('draw', { ok: true, rate, way: 'by shots', units: units.length });
 }
 
 function draw() {
   needSize();
   const rate = needRate();
-  if (word('brandon-said') !== 'go') die('THE LONG DRAW BEGINS ONLY ON BRANDON\'S WORD. When he has read the report of ready and says go, add: --brandon-said go');
   const st = readState();
-  if (!fs.existsSync(path.join(W, 'args.txt')) || !st[`check-${sizeAsked}`]?.ok) die('no check has passed at this size on this machine: run ready first, with the same size');
-  if (!st[`look-${sizeAsked}`]?.ok) die('the look gate has not passed at this size: run ready first, and judge the pictures (PC-RENDER.md, section 5)');
+  // No stop for a check or a look gate that has not passed: guards() says each as a warning in the walk-away run, or stops
+  // with the word that goes round it. With no words found by a check, the recorder's own words stand alone.
+  const argsFile = path.join(W, 'args.txt');
   guards();
-  const words = fs.readFileSync(path.join(W, 'args.txt'), 'utf8').trim();
+  if (!fs.existsSync(argsFile)) warn('words', `no check has found the browser's added words at this size (${argsFile} is missing): the draw goes with none added, the recorder's own alone.`);
+  const words = fs.existsSync(argsFile) ? fs.readFileSync(argsFile, 'utf8').trim() : 'none';
   say(`=== THE DRAW AT ${S.res}, ${rate} a second, ${clock()}; head ${run('git', ['rev-parse', 'HEAD']).out.trim()}; words: look=${LOOK}; the browser's added words: ${words} ===`);
   const bu = st[`build-${sizeAsked}`] ?? st.build;
   say(`the site drawn from: ${bu?.way || 'not recorded'}${bu?.site ? ` (commit ${bu.site})` : ''}`);
   status();
   awake();
+  say(focusLine());
   if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
-  say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
-  say(DRAW_BY === 'spans' && !argv.includes('--by-spans') ? 'It stands without a word (DRAW_BY in this tool, ruled Dec 17, 2026). The other way is the draw by shots, by the word --by-shots: NOT RUN with the real recorder; only on the remote team\'s word or Brandon\'s.' : 'It was asked by the word --by-spans.');
+  say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run. Write into CHANGES.md that the film was drawn by spans.');
+  say(DRAW_BY === 'spans' && !argv.includes('--by-spans') ? 'It stands without a word (DRAW_BY in this tool, ruled Dec 17, 2026). The other way is the draw by shots, by the word --by-shots: NOT RUN with the real recorder; it is there to take, by your own choice, where the draw by spans stands in the way.' : 'It was asked by the word --by-spans.');
   // A shot named in SHOTS_IN_STEPS_OF_1, at 60 a second: ONE pass from its first frame to its end in steps of 1, before
   // any span. A shot whose frames all stand is passed by; one that stands in part is cleared and drawn again whole.
   // The spans' loop below is as it was: it counts only frames not saved, and the recorder passes by a saved frame.
@@ -909,7 +1378,7 @@ function draw() {
       const want = []; for (let k = x.a; k < x.b; k += 1) want.push(k);
       if (want.every((k) => fs.existsSync(frameFile(k)))) { say(`${label} (${x.a} to ${x.b}): whole already`); continue; }
       const gb = freeGb();
-      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}): nothing more is drawn. Report.`);
+      if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}) at ${home}: nothing more is drawn; what is drawn stays. ${diskWays()}`);
       for (const k of want) fs.rmSync(frameFile(k), { force: true });
       say(`${label} (${x.a} to ${x.b}): ${want.length} frames in ONE pass in steps of 1, before any span; began ${clock()}, free disk ${gb} GB`);
       const out = pass(label, x.a, x.b, 1, path.join(W, 'frames'), words === 'none' ? '' : words);
@@ -917,31 +1386,58 @@ function draw() {
       say(`  code ${out.code} | ${out.renderer} | drawn ${out.drawn} | saved ${got} of ${want.length} | draw ${out.draw.toFixed(2)} s | save ${out.save.toFixed(2)} s | lost ${out.lost} | reopened ${out.reopened} | errors ${out.errors} ${out.firstError}`);
       if (!(out.lost === 0 && out.reopened === 0 && out.errors === 0 && got === want.length)) {
         for (const k of want) fs.rmSync(frameFile(k), { force: true });
-        die(`${label} WAS NOT DRAWN WHOLE IN ONE PASS, so none of its frames is kept. Its log: ${path.join(W, 'log', label + '.log')}. Run the same command once more: it is drawn again from its shot's first frame. If it stops here again, report the log's last 40 lines; fix nothing.`);
+        die(`${label} WAS NOT DRAWN WHOLE IN ONE PASS, so none of its frames is kept. Its log: ${path.join(W, 'log', label + '.log')}. Run the same command once more: it is drawn again from its shot's first frame. If it stops here again, read the log's last 40 lines: it is yours to mend.`);
       }
     }
   }
+  const framesDir = path.join(W, 'frames');
+  const added = words === 'none' ? '' : words;
+  const startOf = (s, parity) => ((s.a - parity) % 2 !== 0 ? s.a + 1 : s.a);
+  const todoOf = (s, parity) => { let n = 0; for (let k = startOf(s, parity); k < s.b; k += 2) if (!fs.existsSync(frameFile(k))) n += 1; return n; };
+  // ONE PASS of a span's even or odd frames: drawn, looked over, measured, and the finish told anew.
+  const drawOnce = (label, s, i, parity, pages, trySaid) => {
+    const gb = freeGb();
+    if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}) at ${home}: nothing more is drawn, since a frame half written is worse than none; what is drawn stays. ${diskWays()}`);
+    const before = todoOf(s, parity);
+    say(`${label} (${s.kind}, ${s.a} to ${s.b}): ${before} frames to draw, ${trySaid}, ${pages} browser${pages > 1 ? 's' : ''}; began ${clock()}, free disk ${gb} GB`);
+    const t0 = Date.now();
+    const out = pass(label, startOf(s, parity), s.b, 2, framesDir, added, { pages });
+    const wall = (Date.now() - t0) / 1000;
+    say(`  code ${out.code} | ${out.renderer} | drawn ${out.drawn} | draw ${out.draw.toFixed(2)} s | save ${out.save.toFixed(2)} s | lost ${out.lost} | reopened ${out.reopened} | errors ${out.errors} ${out.firstError}`);
+    const list = []; for (let k = startOf(s, parity); k < s.b; k += 2) list.push(k);
+    screen(label, list, added);
+    const after = todoOf(s, parity);
+    if (before - after > 0) notePass({ label, span: i, parity, frames: before - after, wall: Number(wall.toFixed(1)), pages, at: clock() });
+    const now = writeStatus({ stage: 'draw', pass: label });
+    say(`  ${before - after} frames in ${wall.toFixed(0)} s. EXPECTED FINISH: ${now.finishSaid} (${now.basis})`);
+    return after;
+  };
+  writeStatus({ stage: 'draw' });
   for (const parity of rate === 60 ? [0, 1] : [0]) {
     const pname = parity ? 'odd' : 'even';
     SPANS.forEach((s, i) => {
-      const start = (s.a - parity) % 2 !== 0 ? s.a + 1 : s.a;
-      let todo = 0;
-      for (let k = start; k < s.b; k += 2) if (!fs.existsSync(frameFile(k))) todo += 1;
       const label = `${pname}-${String(i + 1).padStart(2, '0')}`;
-      if (!todo) { say(`${label} (${s.kind}, ${s.a} to ${s.b}): whole already`); return; }
-      const gb = freeGb();
-      if (gb < 10) die(`under 10 GB free (${gb}): nothing more is drawn. Report.`);
-      say(`${label} (${s.kind}, ${s.a} to ${s.b}): ${todo} frames to draw, began ${clock()}, free disk ${gb} GB`);
-      const out = pass(label, start, s.b, 2, path.join(W, 'frames'), words === 'none' ? '' : words);
-      say(`  code ${out.code} | ${out.renderer} | drawn ${out.drawn} | draw ${out.draw.toFixed(2)} s | save ${out.save.toFixed(2)} s | lost ${out.lost} | reopened ${out.reopened} | errors ${out.errors} ${out.firstError}`);
-      if (out.drawn < 1) die(`${label} drew no frame. Its log: ${path.join(W, 'log', label + '.log')}. Report its last 40 lines; fix nothing.`);
+      let left = todoOf(s, parity);
+      if (!left) { say(`${label} (${s.kind}, ${s.a} to ${s.b}): whole already`); return; }
+      // A pass is drawn up to three times; the second and third with ONE browser, whatever the first had.
+      for (let n = 1; left && n <= UNIT_TRIES; n += 1) left = drawOnce(label, s, i, parity, n === 1 ? pagesChosen() : 1, `try ${n} of ${UNIT_TRIES}`);
+      if (left) warn('frames-missing', `${label}: ${left} frames are not saved after ${UNIT_TRIES} tries (its log: ${path.join(W, 'log', label + '.log')}). The draw goes on; the sweep at the end tries them once more.`);
     });
-    const left = FRAMES / 2 - count(parity);
-    if (left) die(`${left} ${pname} frames are still not saved after their passes. Run the same command once more; if they stay missing, report.`);
-    if (parity === 0) checkpoint();
+    if (parity === 0) {
+      if (count(0) === FRAMES / 2) { try { checkpoint(); } catch (e) { if (!(e instanceof Stop)) throw e; warn('film-30', `the film at 30 a second could not be joined (${e.message}). The draw goes on.`); } }
+      else say(`the even frames are not whole (${FRAMES / 2 - count(0)} missing): no film at 30 a second is joined at this point`);
+    }
   }
+  // ONE SWEEP over every frame still missing (decision (1175), 6b), each span's with one browser.
+  if (missingFrames(rate).length) {
+    say(`THE SWEEP, ${clock()}: ${missingFrames(rate).length} frames are still missing after their passes; each span's are tried once more, with one browser`);
+    for (const parity of rate === 60 ? [0, 1] : [0]) SPANS.forEach((s, i) => { if (todoOf(s, parity)) drawOnce(`sweep-${parity ? 'odd' : 'even'}-${String(i + 1).padStart(2, '0')}`, s, i, parity, 1, 'the sweep'); });
+  }
+  const still = missingFrames(rate);
   status();
-  keep('draw', { ok: true, rate });
+  keep('draw', { ok: true, rate, missing: still.length, browsers: pagesChosen() });
+  if (still.length) warn('frames-missing', `THE DRAW ENDED WITH ${still.length} OF ${framesOf(rate)} FRAMES MISSING: ${runsOf(still).slice(0, 12).join('; ')}. The film is joined under a name that says INCOMPLETE; the same one command draws the gaps alone and joins under the final name.`);
+  else say(`=== THE DRAW IS WHOLE, ${clock()}: ${framesOf(rate)} of ${framesOf(rate)} frames ===`);
 }
 
 // HIS HOME FOLDER IS WRITTEN AS ~ in everything that may leave the PC: the repository is public.
@@ -973,6 +1469,7 @@ function block() {
   L.push(`free disk: ${pre?.freeGb ?? '?'} GB at the start (needed ${pre?.needGb ?? '?'} GB), ${freeGb()} GB now`);
   L.push(`the site: ${bu?.way ? `${bu.way}${bu.site ? ` (commit ${bu.site})` : ''}` : 'not known'}${bu?.hereDiffer ? `. BUILT ON THIS PC IT DIFFERED, the first names: ${bu.hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   L.push(`drawn by: ${ch?.renderer || 'not known'}`);
+  L.push(`${focusLine(ch?.focus ?? 1)}${de && (de.focus ?? 1) !== (ch?.focus ?? 1) ? `. THE CLOSE FRAMES WERE DRAWN AT ANOTHER FOCUS, ${de.focus ?? 1}: run ready again` : ''}`);
   L.push(`the browser's added words that drew: ${ch?.words || 'not known'}`);
   L.push(`steps: preflight ${mark(pre)} | build ${mark(bu)}${bu?.files ? ` (${bu.files} files, ${bu.same === true ? '0 differ' : bu.same === false ? 'DIFFER' : 'not compared'})` : ''} | check ${mark(ch)} | detail ${mark(de)} | look ${mark(lo)}`);
   if (ch?.table) {
@@ -993,113 +1490,22 @@ function block() {
   console.log('\n' + text + '\n');
 }
 
-// WHAT LEAVES THE PC, AND ONLY ON BRANDON'S YES. Two steps: `send` after ready (the report, and the 21 trial and
-// detail frames whole as the card drew them) and `publish` after the render (the films alone). The report goes to
-// the branch pc-render, alone on it: anyone can read it. Frames and films go to a DRAFT release: only those who may
-// push to the repository see a draft, and it makes no tag. Making anything public stays Brandon's own click.
-// Nothing goes to main; the working folder and its branch stay as they are.
-function needYes(what) {
-  if (word('brandon-said') === 'yes') return;
-  say(`NOTHING IS SENT. What would go, and where:`);
-  for (const l of what) say(`  ${l}`);
-  die('this step runs only on Brandon\'s yes. Ask him once, in plain words, with the lines above. On a yes add: --brandon-said yes. On a no, or on no answer, send nothing.');
-}
-
-/**
- * The report folder to the branch pc-render: texts with ~ for his home folder; no film, no PNG, no trial copies.
- * The commit is made beside the clone, by an index of its own: nothing is checked out, no branch is made here, and
- * the working folder and its branch stay as they are. The branch holds the report alone.
- */
-function sendReportFolder(head) {
-  writeReport();
-  const pub = path.join(home, 'publish');
-  fs.rmSync(pub, { recursive: true, force: true });
-  const dest = path.join(pub, 'pc-report');
-  fs.cpSync(report, dest, { recursive: true, filter: (f) => !/\.(mp4|wav|mp3|png)$/i.test(f) && !/[\\/]trial-\d+$/.test(f) });
-  let texts = 0;
-  for (const f of walk(dest)) if (/\.(txt|md|json|log)$/i.test(f)) { const file = path.join(dest, f); const t = fs.readFileSync(file, 'utf8'); const u = tilde(t); if (u !== t) fs.writeFileSync(file, u); texts += 1; }
-  say(`the report's copy: ${walk(dest).length} files, ${texts} texts read through for the home folder's name`);
-  const env = { GIT_INDEX_FILE: path.join(home, 'publish.index'), GIT_WORK_TREE: pub };
-  fs.rmSync(env.GIT_INDEX_FILE, { force: true });
-  const g = (args) => run('git', args, { env });
-  const stop = (what, r) => { fs.rmSync(pub, { recursive: true, force: true }); fs.rmSync(env.GIT_INDEX_FILE, { force: true }); die(`THE REPORT WAS NOT SENT (${what}): ${tilde(r.out).slice(0, 400)}`); };
-  let r = g([...PLAIN, 'add', '-A', '--force', '.']); if (r.code !== 0) stop('git add', r);
-  r = g(['write-tree']); if (r.code !== 0) stop('git write-tree', r);
-  const tree = r.out.trim().split(/\r?\n/).pop();
-  const before = run('git', ['fetch', 'origin', 'pc-render']).code === 0 ? run('git', ['rev-parse', 'FETCH_HEAD']).out.trim() : null;
-  r = g(['-c', 'user.name=PC render', '-c', 'user.email=pc-render@users.noreply.github.com', 'commit-tree', tree, ...(before ? ['-p', before] : []), '-m', `The film on the PC: report of ${clock()} (${head.slice(0, 8)}, ${S.res})`]);
-  if (r.code !== 0) stop('git commit-tree', r);
-  const commit = r.out.trim().split(/\r?\n/).pop();
-  r = run('git', ['push', 'origin', `${commit}:refs/heads/pc-render`]);
-  if (r.code !== 0) stop('git push', r);
-  fs.rmSync(pub, { recursive: true, force: true }); fs.rmSync(env.GIT_INDEX_FILE, { force: true });
-  say(`the report is pushed to the branch pc-render (${commit.slice(0, 8)})`);
-}
-
-/** The draft release of this commit and size, made if it is not there. A draft has no tag: it is found by the list. */
-function draftRelease(head) {
-  const tag = `film-pc-${head.slice(0, 8)}-${sizeAsked}`;
-  const list = run('gh', ['release', 'list', '--limit', '100', '--json', 'tagName,isDraft']);
-  let found = null;
-  if (list.code === 0) { try { found = JSON.parse(list.out.slice(list.out.indexOf('['))).find((r) => r.tagName === tag) || null; } catch { found = null; } } else if (run('gh', ['release', 'view', tag]).code === 0) found = { tagName: tag, isDraft: null };
-  if (found && found.isDraft === false) die(`a release ${tag} is there already and it is NOT a draft. Nothing is sent to it. Report.`);
-  if (!found) {
-    const made = run('gh', ['release', 'create', tag, '--draft', '--target', head, '--title', `${NAME}: drawn on the PC, ${S.res} (draft)`, '--notes', `Drawn by tools/pc/film.mjs at ${head}. A DRAFT: seen only by those who may push to the repository, and it makes no tag. Trial frames as the card drew them, and later the silent films. The report is on the branch pc-render. Making this public is Brandon's own click.`]);
-    if (made.code !== 0) die(`gh could not make the draft release ${tag}: ${tilde(made.out).slice(0, 400)}`);
-    say(`the draft release ${tag} is made`);
-  } else say(`the draft release ${tag} is there already`);
-  return tag;
-}
-function upload(tag, files) {
-  for (const f of files) {
-    const up = run('gh', ['release', 'upload', tag, f, '--clobber']);
-    if (up.code !== 0) die(`NOT SENT: ${path.basename(f)}: ${tilde(up.out).slice(0, 400)}. Report; the files stay where they are.`);
-    say(`sent to the draft release ${tag}: ${path.basename(f)} (${(fs.statSync(f).size / 1048576).toFixed(1)} MB)`);
-  }
-}
-
-function send() {
-  needSize();
-  const dir = path.join(W, 'check');
-  const frames = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^f\d+\.png$/.test(f)).sort() : [];
-  if (!frames.length) die('no trial frame is drawn at this size: run ready first');
-  const mb = frames.reduce((a, f) => a + fs.statSync(path.join(dir, f)).size, 0) / 1048576;
-  const head = run('git', ['rev-parse', 'HEAD']).out.trim();
-  needYes([`the report folder (logs, the block, the look gate's pictures; no film) to the branch pc-render of the repository, which anyone can read; your home folder's name is written as ~ in it and the list of running programs is not in it`, `${frames.length} trial and detail frames as your card drew them at ${S.res} (PNG, ${mb.toFixed(0)} MB in all) to a draft release, which only those who may push to the repository can see`]);
-  sendReportFolder(head);
-  const tag = draftRelease(head);
-  // The frames carry their size in their names, so two sizes never share a name.
-  const named = path.join(home, 'send'); fs.rmSync(named, { recursive: true, force: true }); fs.mkdirSync(named, { recursive: true });
-  const files = frames.map((f) => { const to = path.join(named, `trial-${S.res}-${f}`); try { fs.linkSync(path.join(dir, f), to); } catch { fs.copyFileSync(path.join(dir, f), to); } return to; });
-  upload(tag, files);
-  fs.rmSync(named, { recursive: true, force: true });
-  keep('send', { ok: true, release: tag, frames: frames.length });
-}
-
-function publish() {
-  needSize();
-  const films = fs.existsSync(path.join(W, 'out')) ? fs.readdirSync(path.join(W, 'out')).filter((f) => f.endsWith('.mp4')) : [];
-  if (!films.length) die('no film is joined at this size: nothing to send');
-  const head = run('git', ['rev-parse', 'HEAD']).out.trim();
-  needYes(films.map((f) => `${f} (${Math.round(fs.statSync(path.join(W, 'out', f)).size / 1048576)} MB) to a draft release, which only those who may push to the repository can see`));
-  const tag = draftRelease(head);
-  upload(tag, films.map((f) => path.join(W, 'out', f)));
-  keep('publish', { ok: true, release: tag, films });
-}
-
+// NOTHING LEAVES THE PC BY THIS TOOL. The small proofs go to the PC's own branch by tools/pc/walk.mjs (decision (1172), B 7 and 8).
 function writeReport() {
   const st = readState();
   const notes = path.join(report, 'NOTES.md');
   const lines = ['# Christmas Tree Builder: the film on the PC, report', '', `Written ${clock()} by tools/pc/film.mjs on ${os.type()} ${os.release()}.`, '', '## Steps', ''];
   for (const [k, v] of Object.entries(st)) if (k.startsWith('build') && v.way) lines.push(`- THE SITE (${k}): ${v.way}${v.site ? `, commit ${v.site}` : ''}${v.hereDiffer ? `. BUILT ON THIS PC IT DIFFERED, the first names: ${v.hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   for (const [k, v] of Object.entries(st)) lines.push(`- ${k}: ${v.ok ? 'passed' : 'NOT PASSED'}, ${v.at}; ${JSON.stringify(Object.fromEntries(Object.entries(v).filter(([n]) => !['ok', 'at', 'rows', 'differ'].includes(n))))}`);
-  for (const [k, v] of Object.entries(st)) if (v.rows) { lines.push('', `## ${k}: the frames`, ''); for (const r of v.rows) lines.push(`- ${r.tag}: ${r.ok ? '' : 'UNDER A FLOOR OR NOT DRAWN '}${r.whole != null ? `whole ${r.whole} dB, worst square ${r.square} dB at ${r.at}` : r.why}${r.word && r.whole != null ? `; BESIDE THIS PC'S OWN SOFTWARE PICTURE BY THE WORD --own-picture, typed on the command; beside the picture drawn remotely: ${r.remoteWhole != null ? `whole ${r.remoteWhole} dB, worst square ${r.remoteSquare} dB` : 'not measured'}` : ''}`); }
+  for (const [k, v] of Object.entries(st)) if (v.rows && v.rows.length && v.rows.every((r) => r.tag === undefined && r.n !== undefined)) { lines.push('', `## ${k}: the browsers' trial`, '', ...v.rows.map((r) => `- ${r.n} at once: ${r.wall} s${r.n > 1 ? (r.fine && !r.differ ? ', the same picture to the bit' : ', NOT counted (it failed or its picture differed)') : ''}`), `- chosen: ${v.chosen ?? 1}`); }
+  for (const [k, v] of Object.entries(st)) if (v.rows && v.rows.some((r) => r.tag !== undefined)) { lines.push('', `## ${k}: the frames`, ''); for (const r of v.rows) lines.push(`- ${r.tag}: ${r.ok ? '' : 'UNDER A FLOOR OR NOT DRAWN '}${r.whole != null ? `whole ${r.whole} dB, worst square ${r.square} dB at ${r.at}` : r.why}${r.word && r.whole != null ? `; BESIDE THIS PC'S OWN SOFTWARE PICTURE BY THE WORD --own-picture, typed on the command; beside the picture drawn remotely: ${r.remoteWhole != null ? `whole ${r.remoteWhole} dB, worst square ${r.remoteSquare} dB` : 'not measured'}` : ''}`); }
   lines.push('', '## The agent\'s notes', '', fs.existsSync(notes) ? fs.readFileSync(notes, 'utf8') : '(none: report/NOTES.md is not written)', '');
   fs.writeFileSync(path.join(report, 'REPORT.md'), lines.join('\n'));
 }
 
-const STEPS = { preflight, build, check, detail, look, draw, join, status, asleep, send, publish, block };
-const order = stepAsked === 'ready' ? ['preflight', 'build', 'check', 'detail', 'look'] : stepAsked === 'render' ? ['draw', 'join', 'asleep'] : [stepAsked];
+const STEPS = { clear, awake, preflight, build, check, detail, look, pages: pagesTrial, draw, join, proof, status, asleep, block };
+const FILM_ORDER = ['preflight', 'build', 'check', 'detail', 'look', 'pages', 'draw', 'join', 'proof', 'asleep'];
+const order = stepAsked === 'film' ? FILM_ORDER : stepAsked === 'ready' ? ['preflight', 'build', 'check', 'detail', 'look'] : stepAsked === 'render' ? ['draw', 'join', 'asleep'] : [stepAsked];
 if (stepAsked === 'sums') {
   const target = word('write');
   if (!target) { console.log('usage: node tools/pc/film.mjs sums --write <file>'); process.exit(1); }
@@ -1122,10 +1528,11 @@ if (stepAsked === 'looksums') {
   process.exit(0);
 }
 if (!order.every((s) => STEPS[s])) {
-  console.log('usage: node tools/pc/film.mjs ready | render | preflight | build | check | detail | look | draw | join | status | asleep | block | send | publish, with --size 1080|2160 and --rate 60|30 (PC-RENDER.md)');
+  console.log('usage: node tools/pc/walk.mjs (the whole film in one run, apart from this window) | node tools/pc/film.mjs film (the same steps in this window) | ready | render | preflight | build | check | detail | look | pages | draw | join | proof | status | asleep | block | send | publish, with --size 1080|2160 and --rate 60|30 (and, only when the pasted text gives one, --focus 0 to 1) (PC-RENDER.md)');
   process.exit(1);
 }
 if (homeFault()) { console.log(`STOPPED: ${homeFault()}`); process.exit(1); }
+if (focusFault()) { console.log(`STOPPED: ${focusFault()}`); process.exit(1); }
 if (ownFault()) { console.log(`STOPPED: ${ownFault()}`); process.exit(1); }
 fs.mkdirSync(path.join(report, 'logs'), { recursive: true });
 process.on('SIGINT', stopped); process.on('SIGTERM', stopped);
@@ -1133,7 +1540,8 @@ let code = 0;
 for (const s of order) {
   logFile = path.join(report, 'logs', `${s}${S ? '-' + sizeAsked : ''}.txt`);
   try { STEPS[s](); } catch (e) {
-    if (!(e instanceof Stop)) { say(`THE TOOL ITSELF FAILED in the step ${s}: ${e.stack || e}`); say('If this is a Windows path, quoting or shell fault of tools/pc/film.mjs, you may mend that alone (PC-RENDER.md, section 2).'); } else say(`STOPPED: ${e.message}`);
+    if (!(e instanceof Stop)) say(`THE TOOL ITSELF FAILED in the step ${s}: ${e.stack || e}`); else say(`STOPPED: ${e.message}`);
+    say('NOBODY IS ASKED AND NOTHING WAITS: whoever runs this may mend, replace or go round anything of tools/pc and of the recorder that stands in the way (the picture alone is held: the size, the rate, the 4,080 frames, the pinned commit\'s site, the focus number), writes what was changed and why into CHANGES.md in the report folder, and runs the same command again.');
     if (!['status', 'asleep', 'block'].includes(s)) keep(s, { ...(keptNow[s] || {}), ok: false, why: String(e.message).slice(0, 400), ...(e.facts || {}) });
     if (s !== 'asleep') sleepLeft();
     code = 1;
