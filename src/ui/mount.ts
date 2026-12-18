@@ -44,7 +44,7 @@ import { watchPictures } from './tiles';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { markerPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, markerPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -360,6 +360,8 @@ export function mountUi(host: UiHost): Ui {
 
   // What stands just above the sheet (the first visit's hint, the zoom pill) is told how tall the sheet is now.
   let aboveAt = '';
+  let abovePx = 0;
+  let aboveUntil = 0;
   function placeAbove(): void {
     if (host.film) return;
     const h = win().height;
@@ -370,6 +372,9 @@ export function mountUi(host: UiHost): Ui {
     const told = `${px.toFixed(1)}px`;
     if (told === aboveAt) return;
     aboveAt = told;
+    abovePx = px;
+    // The zoom pill glides to its new place (0.22 s, src/ui/ui.css): its box is read anew until it stands.
+    aboveUntil = performance.now() + ABOVE_GLIDE_MS;
     app.style.setProperty('--sheet-now', told);
   }
   function placeAboveSoon(): void {
@@ -688,9 +693,10 @@ export function mountUi(host: UiHost): Ui {
       barRem = rem;
       barSize = { width: bar.offsetWidth, height: bar.offsetHeight };
     }
-    const where = markerPlace(p.x, p.y, r, rem, barSize, controlBoxes());
+    // The film's bar is where it always was; a visitor's is moved sideways where a control covers it both ways.
+    const where = markerPlace(p.x, p.y, r, rem, barSize, controlBoxes(), host.film ? undefined : barRoom());
     marker.classList.toggle('under', where.under);
-    bar.style.left = `${p.x}px`;
+    bar.style.left = `${where.barX}px`;
     bar.style.top = `${where.barY}px`;
     const tag = $('.mk-tag');
     tag.style.left = `${p.x}px`;
@@ -700,14 +706,22 @@ export function mountUi(host: UiHost): Ui {
     marker.classList.add('show');
   }
 
+  /** Where the bar of a chosen ornament may stand: the window, and on a sheet the picture above the sheet. */
+  function barRoom(): ControlBox {
+    const w = win();
+    return { left: 0, top: 0, right: w.width, bottom: layout.layout === 'sheet' ? w.height - abovePx : w.height };
+  }
+
   /**
    * The boxes of the corner controls that are shown: they lie above the marker. Read again only when the window, the
    * layout or what the page shows has changed, not on every frame.
    */
   function controlBoxes(): ControlBox[] {
-    const key = `${window.innerWidth}|${window.innerHeight}|${app.dataset.layout}|${app.dataset.state}|${app.dataset.film}|${app.dataset.ui}`;
+    // The sheet's height is in the key: the zoom pill stands on the sheet and moves with it. While it glides there
+    // the boxes are kept for no later frame.
+    const key = `${window.innerWidth}|${window.innerHeight}|${app.dataset.layout}|${app.dataset.state}|${app.dataset.film}|${app.dataset.ui}|${aboveAt}`;
     if (key === boxesFor) return boxes;
-    boxesFor = key;
+    boxesFor = performance.now() < aboveUntil ? '' : key;
     boxes = [];
     for (const el of app.querySelectorAll<HTMLElement>('.hud > *')) {
       const b = el.getBoundingClientRect();
