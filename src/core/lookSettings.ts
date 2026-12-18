@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -168,8 +168,14 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * The fifty-second, by decisions (1041), point 7, and (1047), point 5: `limbbark`, the limb's bark from near
  * (lookSettings.fraser.limbBark): the twig's specks on a near limb, its own tint and round, by paint alone, with no
  * triangle and no draw more. A page is asked without it by ?look=all,-limbbark.
+ * The fifty-third, by decisions (1179), point 2, and (1182), point A: `restlift`, the nearer needles lifted at rest
+ * (lookSettings.fraser.restLift): in a resting frame of the live page where no study of real needles stands (a
+ * level under High, or a picture of fewer rows than the study asks), the thin make's cap is lifted as far as the
+ * page's own count leaves room under the level's bound, and comes in by the eased stop. A moving frame and a kept
+ * frame (a film's, a capture's) are drawn as without it, to the dot. A page is asked without it by
+ * ?look=all,-restlift.
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2190,6 +2196,22 @@ export const lookSettings = {
     needlesEase: {
       ms: 250,
     },
+    /**
+     * The nearer needles lifted at rest (the look word `restlift`, kept under the word all: decisions (1179),
+     * point 2, and (1182), point A). At the closest view the page's rule asks needles of thousands of shoots and
+     * the caps of a move (fullMost, midMost, thinMost by the level's keep) leave all but a few hundred as far
+     * cards, with needles on them several screen dots broad: 4,822 shoots on a phone at Low, 8,497 on a desk of
+     * 1,080 rows at High (tools/look-makes.mjs). The caps keep a move light; a rest need not be.
+     * In a RESTING frame of the live page (the loop's mark rest or finest) where no study of real needles stands,
+     * the thin make's cap, of the tree's own shoots and of the added ones, is the room the page's own count leaves
+     * under the level's bound: the level's detail times needlesFar.bound, less `spare`, less the triangles of the
+     * frame before with every thin shoot counted a far card, over what a thin shoot costs more than a far card (over
+     * twice that where the added shoots are drawn). In whole steps of `step`, `most` at most, never under the
+     * level's own cap; it falls at once and rises only by two steps or more; with no count it is the level's own
+     * cap. It comes in by the eased stop (needlesEase). thinMost is not changed: a moving frame, a kept frame (a
+     * film's, a capture's), a mirror's picture and a room's greens read it as before, to the dot.
+     */
+    restLift: { most: 20000, spare: 20000, step: 50 },
     /**
      * The wood from near (the look word `finewood`, kept under the word all: decisions (629), point 4 (c), and (630),
      * point 3 (c)). A shoot's stem carries its scars on a grid of 120 cells a shoot's length by 9 round it, each

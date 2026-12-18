@@ -70,8 +70,9 @@ const count = (word: string, ...more: string[]): View => {
  * scene's draw is not ended) and answering the needled shoots of each; `frame` the same, answering its first
  * sample's; `move` a frame of one sample; `kept` a frame the capture marks, of one sample or two.
  */
-const harness = (words: readonly string[], rows = 2160) => {
+const harness = (words: readonly string[], rows = 2160, without: readonly string[] = []) => {
   for (const word of ['fraser', 'room', 'lights', ...BEFORE, ...words] as const) setLook(word as never, true);
+  for (const word of without) setLook(word as never, false);
   const tree = growTree('fraser', 7.5, config.seed);
   const built = buildFraserTwigs(tree, config.seed);
   built.mesh.updateMatrixWorld(true);
@@ -1113,7 +1114,12 @@ describe("the loop's mark on the scene: a frame is at rest or in a move by the p
   }, 120000);
 
   it("the mark finest is a rest in High's make whatever the level asks; the mark rest is a rest in the level's own make (decision (835), point 10)", () => {
-    const h = harness(['needlesfar']);
+    // Restated for the word restlift (decision (1182)), the fifty-third under all: with it a level under High lifts
+    // its rest (more thin needles than its move, never High's study); without it every line stands as it stood.
+    for (const lifted of [true, false]) restAndFinest(lifted);
+  }, 240000);
+  const restAndFinest = (lifted: boolean): void => {
+    const h = harness(['needlesfar'], 2160, lifted ? [] : ['restlift']);
     const levels = config.levels;
     const mark = (word: string): void => {
       h.scene.userData.frameRest = word;
@@ -1148,7 +1154,12 @@ describe("the loop's mark on the scene: a frame is at rest or in a move by the p
         // The mark rest: the level's own make, which takes no needles where far cards stand.
         mark('rest');
         h.move(FIRST);
-        expect(h.drawn()).toBe(moving);
+        // The lift goes by the page's count: Medium's bound holds room over this page, Low's holds none.
+        if (lifted && levels[level].maxTriangles > FIRST + lookSettings.fraser.restLift.spare) {
+          expect(h.drawn()).not.toBe(moving);
+          expect(h.drawn()).not.toBe(high);
+          expect(Number(h.drawn().split(':')[0])).toBeGreaterThan(Number(moving.split(':')[0]));
+        } else expect(h.drawn()).toBe(moving);
         // The mark finest: High's rest, to the shoot, in a frame of one sample and in both samples of two.
         moved();
         mark('finest');
@@ -1181,7 +1192,7 @@ describe("the loop's mark on the scene: a frame is at rest or in a move by the p
     } finally {
       h.dispose();
     }
-  }, 240000);
+  };
 
   it('a frame of one sample marked at rest takes the needles at once, and a marked move keeps the fir as it rides through every sample', () => {
     const h = harness(['needlesfar']);

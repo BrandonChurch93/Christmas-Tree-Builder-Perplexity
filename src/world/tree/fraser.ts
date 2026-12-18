@@ -1757,6 +1757,28 @@ export function needlesFarMost(count: FarCount): number {
   if (stood !== null && cap > stood && cap < N.most && cap < stood + 2 * N.step) return stood;
   return cap;
 }
+/** Whether the nearer needles are lifted at rest (the look word `restlift`, lookSettings.fraser.restLift). */
+export function restLiftOn(): boolean {
+  return lookOn('restlift') && lookSettings.fraser.restLift.most > 0;
+}
+/**
+ * The cap of the word `restlift` by the page's count (lookSettings.fraser.restLift): how many of the tree's own
+ * shoots (and, with `both`, as many of the added ones) may be thin needles in a resting frame so that the page
+ * stays under the level's bound, `detail` times High's (needlesFar.bound). `count.extra` is what a thin shoot as
+ * it rides costs more than a far card. In whole steps, `most` at most, none under nothing; it falls at once and
+ * rises only by two steps or more, or back to `most`. With no count it is 0: the sort takes the level's own cap
+ * where this one is under it, so a frame with no count is drawn as it rides.
+ */
+export function restLiftMost(count: FarCount, detail: number, both: boolean): number {
+  const L = lookSettings.fraser.restLift;
+  if (count.page === null) return 0;
+  const bound = Math.min(1, Math.max(0, detail)) * lookSettings.fraser.needlesFar.bound;
+  const room = (bound - L.spare - count.page) / Math.max(1, count.extra) / (both ? 2 : 1);
+  const cap = Math.max(0, Math.min(L.most, Math.floor(room / L.step) * L.step));
+  const stood = count.standing;
+  if (stood !== null && cap > stood && cap < L.most && cap < stood + 2 * L.step) return stood;
+  return cap;
+}
 /**
  * The body by the pixel of the word `needlesfar` (lookSettings.fraser.needlesFar.byDots; decision (730), point 3
  * (b)): what a body's needle is widened and lengthened by where its own breadth is `dots` screen dots. The whole
@@ -1924,8 +1946,10 @@ export function drawnTwigs(tree: GrownTree, forked = fraserForks()): Float32Arra
  * shoot is thin needles (thinFromPx): the settings' cardBelowPx where nothing is said. `study` is the study of real
  * needles on a large picture (thinStudyOf): where it is given its `from` and its cap stand for the thin make, of
  * the tree's own shoots and of the added ones, and with a `view` a shoot behind more crown than it allows is a card.
+ * `lift` is the thin make's cap in a resting frame where no study stands (the look word `restlift`, restLiftMost):
+ * the level's own cap where that is more, of the tree's own shoots and of the added ones; the ask is not moved.
  */
-export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true, thinFrom: number = lookSettings.fraser.cardBelowPx, study: ThinStudy | null = null): Uint8Array {
+export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true, thinFrom: number = lookSettings.fraser.cardBelowPx, study: ThinStudy | null = null, lift: number | null = null): Uint8Array {
   const F = lookSettings.fraser;
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
@@ -1937,7 +1961,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   const nearer = lookOn('nearneedle') && detail >= 1 ? nearNeedleCaps() : rest;
   const fullMost = nearer ? nearer.full : Math.round(F.fullMost * keep);
   const midMost = nearer ? nearer.mid : Math.round(F.midMost * keep);
-  const thinMost = study ? study.most : Math.round(F.thinMost * keep);
+  const thinMost = study ? study.most : Math.max(Math.round(F.thinMost * keep), lift ?? 0);
   const thinAt = study ? study.from : thinFrom;
   const m = view?.clip;
   const depthOf = view?.depthOf;
@@ -2021,7 +2045,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   // The added shoots, nearest first, against their own caps: they take no place of the tree's own.
   if (nearAdded.length > 0) {
     const caps = F.twiglet.caps;
-    const most = [nearer ? nearer.added[0] : Math.round(caps[0] * keep), nearer ? nearer.added[1] : Math.round(caps[1] * keep), study ? study.most : Math.round(caps[2] * keep)] as const;
+    const most = [nearer ? nearer.added[0] : Math.round(caps[0] * keep), nearer ? nearer.added[1] : Math.round(caps[1] * keep), study ? study.most : Math.max(Math.round(caps[2] * keep), lift ?? 0)] as const;
     nearAdded.sort((a, b) => a.d - b.d || a.i - b.i);
     let fullAdded = 0;
     let midAdded = 0;
@@ -2789,6 +2813,11 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // Where the lens stood at the frame's own draw, in the tree's own space: a mirror's draw after it moves `eye`.
   const farEye = new THREE.Vector3();
   let farStanding: number | null = null;
+  // The nearer needles lifted at rest (the look word restlift): what a thin shoot as it rides costs more than a far
+  // card, and the cap of the frame before (null where there was none: a move ends it).
+  const lifts = farCounts && restLiftOn();
+  const liftExtra = perShootThin - perShoot[LEVEL_CARD];
+  let liftStanding: number | null = null;
   // What the frame is to the word (FarFrame), said at the frame's own draw, first sample: kept where the capture
   // marked the scene (the mark is taken off as it is read); else resting where the frame before had a sample past
   // its first, moving where it had none. A frame's later sample makes a moving frame a resting one.
@@ -2872,9 +2901,18 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     study = farCounts && !own ? null : thinStudyOf(crown, ask, height, told, farCounts ? farFrame : 'rest');
     if (told && study && !first && farStanding !== null) study.most = farStanding;
     else if (told) farStanding = study ? study.most : null;
+    // The lift (the look word restlift): a resting frame's own picture where no study stands, on a page whose loop
+    // marks its frames. Its cap goes by the page's count as the study's does; a frame of several samples is one
+    // cap. A moving frame, a kept one, a mirror's picture and a frame no loop marked have none.
+    const addedDrawn = !(slim && !slimAt(ask) && !twigletAsked);
+    let lift: number | null = null;
+    if (lifts && farMarked && told && !study) {
+      lift = !first && liftStanding !== null ? liftStanding : restLiftMost({ page: told.page, extra: liftExtra, standing: told.page === null ? null : liftStanding }, ask, addedDrawn && added[0] < added[1]);
+      liftStanding = lift;
+    }
     // The eased stop: a resting frame's share, where the needles stand in the frame's own picture.
-    const share = eases && study && own && farFrame === 'rest' ? easeShare : 1;
-    const by = `${px},${ask},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}`;
+    const share = eases && (study || lift !== null) && own && farFrame === 'rest' ? easeShare : 1;
+    const by = `${px},${ask},${everyFar},${everyNear},${allMake},${shown},${study ? study.most : -1}${eases ? `,${share}` : ''}${lift !== null ? `,lift ${lift}` : ''}`;
     // The sort once a resting frame: a later sample of the frame's own picture keeps the lists where the lens stands
     // as it stood and nothing else the lists go by has moved.
     // (Where the lens stands and faces against the fir, and how wide it sees: all of the picture but a sample's shift.)
@@ -2892,7 +2930,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, ask, view, added, !(slim && !slimAt(ask) && !twigletAsked), thinFromPx(crown), study);
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, ask, view, added, addedDrawn, thinFromPx(crown), study, lift);
     // The eased stop: a shoot whose number is not yet under the share is drawn as the fir rides, where that is a far card.
     if (rides && share < 1) {
       rides.fill(LEVEL_NONE, shown);
@@ -3065,6 +3103,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         // A moving frame ends the cap that stood: the rest after it is told the count anew.
         if (farFrame === 'move') {
           farStanding = null;
+          liftStanding = null;
           easeFrom = null;
         } else if (eases && farFrame === 'rest') {
           // A marked rest is known at its first sample: the eased stop begins in the first frame after a move.
