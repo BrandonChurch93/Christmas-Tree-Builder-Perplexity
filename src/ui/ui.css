@@ -240,6 +240,10 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .ib svg{width:1.1875rem;height:1.1875rem;stroke-width:1.5}
 .pill .txt{font-size:.75rem;font-weight:500;letter-spacing:.17em;text-transform:uppercase;padding:0 .7rem 0 .1rem;white-space:nowrap}
 .pill.lo .switch{margin-right:.45rem}
+/* The Lights out switch shows its state in the frame its class lands (decision (1417), 5). A walk at 1440 by 900 read
+   the class there at once and the glide of 0.18 s still at its start three slow frames later: the room dark, the
+   switch looking lit. No glide on these two (the bar's and photo mode's). The film's shots keep what they had. */
+#app:not(.film) .pill.lo .switch,#app:not(.film) .pill.lo .switch::after{transition:none}
 .pill.stats{padding:0 1rem 0 .85rem;gap:.55rem;font-size:.75rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
 .pill.stats svg{width:1.0625rem;height:1.0625rem;stroke-width:1.5;color:var(--gold-hi)}
 .pill.stats b{font-weight:500}
