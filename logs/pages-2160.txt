@@ -1,0 +1,6 @@
+=== SEVERAL BROWSERS ON ONE CARD: A TRIAL, 2026-12-18 18:39:19 UTC: 24 frames drawn with 1, 2 and 3 browsers. It should take about 6 minutes (an ESTIMATE from the check's own seconds) ===
+  1 browser: 74.5 s for 24 of 24 frames; no loss, no error; the measure
+  2 browsers: 46.6 s for 24 of 24 frames; no loss, no error; every frame the same to the bit as with one browser
+  3 browsers: 46.1 s for 24 of 24 frames; no loss, no error; every frame the same to the bit as with one browser
+=== BROWSERS AT ONCE FOR THE DRAW: 3 (74.5 s with one, 46.1 s with 3: x1.62; every frame the same to the bit). A pass that fails with more than one is drawn again with one. ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs

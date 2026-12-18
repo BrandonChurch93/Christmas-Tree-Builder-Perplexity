@@ -333,5 +333,39 @@
    }
   ],
   "broken": []
+ },
+ "pages-2160": {
+  "at": "2026-12-18 18:42:07 UTC",
+  "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
+  "focus": 0.5,
+  "ok": true,
+  "chosen": 3,
+  "speedup": 1.62,
+  "rows": [
+   {
+    "n": 1,
+    "wall": 74.5,
+    "fine": true,
+    "files": 24,
+    "differ": 0,
+    "note": ""
+   },
+   {
+    "n": 2,
+    "wall": 46.6,
+    "fine": true,
+    "files": 24,
+    "differ": 0,
+    "note": ""
+   },
+   {
+    "n": 3,
+    "wall": 46.1,
+    "fine": true,
+    "files": 24,
+    "differ": 0,
+    "note": ""
+   }
+  ]
  }
 }

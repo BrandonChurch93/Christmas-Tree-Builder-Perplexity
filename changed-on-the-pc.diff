@@ -1,8 +1,28 @@
 diff --git a/tools/mac/render.mjs b/tools/mac/render.mjs
-index ecd77d4f..7c74942b 100644
+index ecd77d4f..4eaafb1b 100644
 --- a/tools/mac/render.mjs
 +++ b/tools/mac/render.mjs
-@@ -147,7 +147,7 @@ const site = await serveDist();
+@@ -65,10 +65,15 @@ const ARGS = ['--ignore-gpu-blocklist', '--disable-gpu-vsync', '--hide-scrollbar
+ const EXTRA = (process.env.CTB_ARGS || '').split(/\s+/).filter(Boolean);
+ const SOFT = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+ 
+-const within = (promise, ms, what) => Promise.race([
+-  promise,
+-  new Promise((_, no) => setTimeout(() => no(new Error(`${what} did not end in ${ms} ms`)), ms)),
+-]);
++const within = (promise, ms, what) => {
++  // The timer is ended with the race: left standing, it held each frame's picture text (about 20 MB) in memory
++  // until the bound ran out, and Node stopped at its 4 GB (Dec 18, 2026, on Brandon's PC: even-02, exit 134).
++  let timer;
++  return Promise.race([
++    promise,
++    new Promise((_, no) => { timer = setTimeout(() => no(new Error(`${what} did not end in ${ms} ms`)), ms); }),
++  ]).finally(() => clearTimeout(timer));
++};
+ 
+ const readRenderer = () => {
+   const c = document.createElement('canvas');
+@@ -147,7 +152,7 @@ const site = await serveDist();
  async function openPage(w) {
    const t = Date.now();
    const browser = await chromium.launch({ channel: 'chromium', args: [...ARGS, ...EXTRA] });

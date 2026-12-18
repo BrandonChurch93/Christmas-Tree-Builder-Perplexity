@@ -1,6 +1,6 @@
 # Christmas Tree Builder: the film on the PC, report
 
-Written 2026-12-18 18:39:15 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
+Written 2026-12-18 18:42:07 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
 
 ## Steps
 
@@ -10,6 +10,14 @@ Written 2026-12-18 18:39:15 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
 - check-2160: passed, 2026-12-18 18:35:34 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"renderer":"ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)","words":"--use-angle=vulkan --enable-features=Vulkan","rate":60,"table":[{"name":"shot1","draw":3.81,"save":0.41,"samples":"66,66","lost":0,"errors":0},{"name":"S06","draw":3.95,"save":0.41,"samples":"66,66","lost":0,"errors":0},{"name":"L3","draw":11.75,"save":0.37,"samples":"213,213","lost":0,"errors":0},{"name":"L4twinkle","draw":11.2,"save":0.37,"samples":"213,213","lost":0,"errors":0},{"name":"S10","draw":10.87,"save":0.38,"samples":"213,213","lost":0,"errors":0},{"name":"S21","draw":19.07,"save":0.32,"samples":"256,256","lost":0,"errors":0},{"name":"wide","draw":2.5,"save":0.4,"samples":"32,32","lost":0,"errors":0}],"filmGb":58,"hours":6.1,"frameMb":14.5,"saved":14,"lost":0,"errors":0}
 - detail-2160: passed, 2026-12-18 18:36:42 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"frames":[780,1198,1884,2280,2684,2850,3394],"secs":{"780":11.72,"1198":4.95,"1884":11.96,"2280":3.65,"2684":3.63,"2850":3.49,"3394":7.21}}
 - look-2160: passed, 2026-12-18 18:39:04 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"whole":false,"remoteFrames":18,"softwareAsItWas":0,"softwareLines":0,"broken":[]}
+- pages-2160: passed, 2026-12-18 18:42:07 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"chosen":3,"speedup":1.62}
+
+## pages-2160: the browsers' trial
+
+- 1 at once: 74.5 s
+- 2 at once: 46.6 s, the same picture to the bit
+- 3 at once: 46.1 s, the same picture to the bit
+- chosen: 3
 
 ## look-2160: the frames
 
