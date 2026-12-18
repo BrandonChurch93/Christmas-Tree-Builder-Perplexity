@@ -236,4 +236,48 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
     }
     expect(parted).toBeGreaterThan(10);
   }, 120_000);
+
+  it('tells a tree with no room left from a tap with no place in sight within its reach (decision (1509), point 7)', async () => {
+    const { roomLeft } = await import('../src/scenes/landing');
+    const { editDesign } = await import('../src/scenes/edits');
+    const { treeOf, aroundFor } = await import('../src/scenes/trees');
+    // Room on the tree as the page opens it, for a hang and for the move of a ball that hangs.
+    expect(roomLeft(design, kind, -1, cat, config.seed)).toBe(true);
+    expect(roomLeft(design, null, design.ornaments[0]!.at, cat, config.seed)).toBe(true);
+    // No room: no kind, a ball that does not hang, a tree that carries all it may.
+    expect(roomLeft(design, null, -1, cat, config.seed)).toBe(false);
+    expect(roomLeft(design, null, [...Array(tree.hangCount).keys()].find((i) => !taken.has(i))!, cat, config.seed)).toBe(false);
+    const most = { ...design, ornaments: Array.from({ length: cat.ornamentMax }, (_, i) => ({ ...kind, at: i })) } as Design;
+    expect(roomLeft(most, kind, -1, cat, config.seed)).toBe(false);
+    // No room for a Large ball once every place that takes one holds one; the count is below the most the tree may carry.
+    const wide = { ...cat, ornamentMax: tree.hangCount + 1 } as Catalogue;
+    const large = { ...kind, size: 'Large' };
+    const hung: Ornament[] = [...design.ornaments];
+    for (let i = 0; i < tree.hangCount; i += 1) if (placing.fitsAt(tree, around, wide, hung, { ...large, at: i })) hung.push({ ...large, at: i });
+    const filled = { ...design, ornaments: hung } as Design;
+    expect(hung.length).toBeGreaterThan(design.ornaments.length);
+    expect(hung.length).toBeLessThan(wide.ornamentMax);
+    expect(roomLeft(filled, large, -1, wide, config.seed)).toBe(false);
+    expect(roomLeft(filled, null, hung[hung.length - 1]!.at, wide, config.seed)).toBe(true);
+    // A tap that hangs nothing though the tree has room: the fir at 7.5 ft turned 120 degrees, near its top.
+    const tall = editDesign(design, { heightFt: 7.5 } as never, cat, config.defaults as never, config.seed).design as Design;
+    const tallTree = treeOf(tall.species, tall.heightFt, config.seed);
+    scene.setDesign(tall);
+    show(VIEWS[1]!);
+    try {
+      const at = scene.pick!(1020, 168)!;
+      const tap = taps.takeTap(tallTree, at)!;
+      expect(tap).not.toBeNull();
+      taps.keepTap(tap);
+      expect(landingOf(tall, at, kind, -1, cat, config.seed)).toBeNull();
+      expect(roomLeft(tall, kind, -1, cat, config.seed)).toBe(true);
+      // The rule of the shoots hangs a ball for the same tap, on a place the window does not show.
+      const far = placing.placeOrnament(tall, tallTree, aroundFor(tall, config.seed), catShoots, at, kind, true).at;
+      expect(far).toBeGreaterThanOrEqual(0);
+      expect(tap.by(far)).toBeNull();
+    } finally {
+      scene.setDesign(design);
+      show(VIEWS[0]!);
+    }
+  }, 120_000);
 });
