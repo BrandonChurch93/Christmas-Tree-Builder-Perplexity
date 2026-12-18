@@ -64,7 +64,6 @@ const GLASSES: { name: string; glass: Paint; text: string[] }[] = [
   { name: 'a pill', glass: ground('.pill'), text: ['ink', 'ink-2'] },
   { name: "photo mode's bar", glass: ground('#photo .bar'), text: ['ink', 'ink-2'] },
   { name: "the ornament's tag", glass: ground('#marker .mk-tag'), text: ['ink', 'ink-2'] },
-  { name: 'the armed word under the ring', glass: ground('#marker .mk-word'), text: ['ink'] },
   { name: 'the short line said once', glass: ground('#toast'), text: ['ink'] },
 ];
 

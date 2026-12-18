@@ -35,7 +35,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { armedWordAt, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
+import { barRests, firstWords, gesturedBefore, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -45,7 +45,7 @@ import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } f
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, markerPlace, wordPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, markerPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -158,7 +158,7 @@ function shell(withLoader: boolean): string {
     `<span id="tree-keys" hidden>${esc(copy.added.treeKeys)}</span><div id="cursor" aria-hidden="true" hidden></div><div id="marker" hidden><div class="ring"></div><div class="mk-bar" role="toolbar" aria-label="${esc(copy.ornaments.selected)}">` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.move)}" title="${esc(copy.ornaments.move)}" data-a="sel-move">${icon('move')}</button>` +
     `<button class="ib" type="button" aria-pressed="false" aria-label="${esc(copy.ornaments.duplicate)}" title="${esc(copy.ornaments.duplicate)}" data-a="sel-copy">${icon('copy')}</button>` +
-    `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div><div class="mk-word" hidden></div></div>` +
+    `<button class="ib" type="button" aria-label="${esc(copy.ornaments.remove)}" title="${esc(copy.ornaments.remove)}" data-a="sel-remove">${icon('trash')}</button></div><div class="mk-tag"></div></div>` +
     `<aside id="panel" aria-label="${esc(copy.panel.label)}"><button class="grab" id="grab" type="button" aria-expanded="true" aria-controls="content" aria-label="${esc(copy.added.sheetLower)}" title="${esc(copy.added.sheetLower)}" data-word="${esc(copy.added.sheetWord)}" data-a="sheet"></button><header class="p-head"><h1>${esc(copy.panel.heading)}</h1><p class="meta" id="meta"></p></header>` +
     `<nav id="rail" aria-label="${esc(copy.panel.railLabel)}"></nav><section id="content"></section></aside>` +
     `<div class="hud" id="hud-tl">${undo}</div>` +
@@ -721,7 +721,7 @@ export function mountUi(host: UiHost): Ui {
       else b.removeAttribute('aria-disabled');
     }
     const hang = v.step === 'Ornaments' || armed !== null;
-    const waits = armedWords();
+    const waits = armed?.kind === 'move' ? (coarse ? copy.added.moveArmedTouch : copy.added.moveArmed) : armed ? (coarse ? copy.added.copyArmedTouch : copy.added.copyArmed) : null;
     // With the picture in the keyboard's focus the hint is the keys': what the arrows and Enter do now.
     const keys = keysOn();
     const byKeys = !keys ? null : armed?.kind === 'move' ? copy.added.keysHint.carry : hang ? copy.added.keysHint.hang : copy.added.keysHint.select;
@@ -729,15 +729,11 @@ export function mountUi(host: UiHost): Ui {
     const first = !gestured && !keys && !waits && !hang ? firstWords(coarse, copy.added) : null;
     $('#hint-t').textContent = byKeys ?? waits ?? first ?? (hang ? (coarse ? copy.added.hangTouch : copy.hint.hang) : copy.hint.rotate);
     $('#hint').toggleAttribute('data-first', first !== null);
-    // On the sheet the first word shows, and the word of hanging: what a tap on a branch does now.
-    $('#hint').toggleAttribute('data-hang', hangWord(hang, keys));
     $('#hint .c').innerHTML = icon(keys ? 'keys' : hang ? 'click' : 'rotate');
     $('#hint').toggleAttribute('data-keys', keys);
     // No hint on the page while a hung ornament is selected and nothing is armed: the bar and the name speak then.
     const chosen = !v.photo && v.selected !== null && d.ornaments.some((x) => x.at === v.selected);
     $('#hint').toggleAttribute('data-away', !host.film && !hintShows(chosen, armed !== null, keys));
-    // The armed word under the ring (drawMarker) goes with what armed it, and with the keys' taking of the hint.
-    if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring') wordAway();
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     // FAULT f, decision (1426), 2: while one is armed the two other buttons rest, and a tap on them is the tree's.
@@ -771,8 +767,6 @@ export function mountUi(host: UiHost): Ui {
     if (!o || !p) {
       marker.classList.remove('show');
       marker.hidden = true;
-      // No ring is drawn: an armed word goes back to the hint.
-      wordAway();
       return;
     }
     const rem = layout.remPx;
@@ -796,46 +790,9 @@ export function mountUi(host: UiHost): Ui {
     tag.style.top = `${where.tagY}px`;
     // The ornament's own name, in the film as for a visitor: no other words are ever written here.
     tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
-    // While Move or Copy is armed the name gives way on the page: the armed word takes its place (below).
+    // While Move or Copy is armed the hint has the word, and on the page the name gives way to it.
     tag.style.visibility = nameShows(armed !== null, !!host.film) ? '' : 'hidden';
-    // Decision (1423), 5: where the ring is drawn the word of an armed Move or Copy stands under it, in the name's
-    // place and clear of the ring, and the hint gives way to it. Never in the film, and not while the keys hold the hint.
-    const says = armedWordAt(armed !== null, true, keysOn(), !!host.film) === 'ring' ? armedWords() : null;
-    if (says === null) wordAway();
-    else {
-      const word = $('.mk-word');
-      const key = `${says}|${rem}`;
-      if (wordFor !== key) {
-        word.textContent = says;
-        word.hidden = false;
-        wordFor = key;
-        wordSize = { width: word.offsetWidth, height: word.offsetHeight };
-        $('#hint').toggleAttribute('data-ring', true);
-      }
-      const w = win();
-      const free = freeArea(w.width, w.height);
-      const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
-      const at = wordPlace(p.x, p.y, r, rem, where, barSize, wordSize, room, controlBoxes());
-      word.style.left = `${at.x}px`;
-      word.style.top = `${at.top}px`;
-    }
     marker.classList.add('show');
-  }
-
-  /** The word of an armed Move or Copy, for the pointer that is in use; null with nothing armed. */
-  function armedWords(): string | null {
-    return armed?.kind === 'move' ? (coarse ? copy.added.moveArmedTouch : copy.added.moveArmed) : armed ? (coarse ? copy.added.copyArmedTouch : copy.added.copyArmed) : null;
-  }
-
-  // The armed word under the ring: what it says at which size of the rem, and its size, read once for each.
-  let wordFor = '';
-  let wordSize = { width: 0, height: 0 };
-  /** The armed word leaves the ring, and the hint is the hint again. */
-  function wordAway(): void {
-    if (wordFor === '') return;
-    wordFor = '';
-    $('.mk-word').hidden = true;
-    $('#hint').removeAttribute('data-ring');
   }
 
   /** Where the bar of a chosen ornament may stand: the window, and on a sheet the picture above the sheet. */
@@ -1158,17 +1115,7 @@ export function mountUi(host: UiHost): Ui {
   // scene gives a box, and else in the middle of what the panel leaves free. It is kept whole inside that part.
   let hintAt = '';
   function placeHint(): void {
-    if (layout.layout === 'sheet') {
-      // The sheet's own rows place the hint. What another layout wrote on it must not stay when a phone is turned
-      // upright: a left of the wide page, or "not drawn" for want of room there, would move or hide the sheet's word.
-      const hint = $('#hint');
-      if (hint.style.left !== '' || hint.style.visibility !== '') {
-        hint.style.left = '';
-        hint.style.visibility = '';
-        hintAt = '';
-      }
-      return;
-    }
+    if (layout.layout === 'sheet') return;
     const w = win().width;
     const free = freeArea(w, win().height);
     const box = host.treeBox?.() ?? null;
