@@ -143,12 +143,13 @@ export function checkRegister(register, io) {
   }
   for (const [id, files] of flaggedBy) if (!seen.has(id)) say(`${files.join(', ')} flags ${id}, which is not in the register`);
 
-  // Nothing is ever removed, and a stand-in hash is not rewritten once the part has left that state.
+  // Nothing is ever removed, and a stand-in hash is not rewritten while the part is out of that state.
+  // A part that is a stand-in again today carries the hash of its files (checked above).
   for (const old of io.earlier ?? []) {
     for (const p of old?.parts ?? []) {
       const now = parts.find((x) => x.id === p.id);
       if (!now) { if (!problems.includes(`part ${p.id} was in the register and has been removed`)) say(`part ${p.id} was in the register and has been removed`); continue; }
-      if (p.state !== 'stand-in' && now.standInHash !== p.standInHash) {
+      if (p.state !== 'stand-in' && now.state !== 'stand-in' && now.standInHash !== p.standInHash) {
         const text = `part ${p.id}: its stand-in hash was changed after it left the stand-in state`;
         if (!problems.includes(text)) say(text);
       }
