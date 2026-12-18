@@ -91,8 +91,10 @@ describe('the interface in the film', () => {
     expect(share(603)).toBeCloseTo(0.5, 9);
     for (let f = 600; f < 606; f += 1) expect(share(f + 1)).toBeGreaterThan(share(f));
     // Whole from there to the shot's end: it does not go out and come in again at the second cue or the third.
-    expect(share(606)).toBeCloseTo(1, 9);
-    for (let f = 607; f < 720; f += 1) expect(share(f)).toBe(1);
+    // Frame 606 is whole itself, not a hair short of it (it came to 0.9999999999999964 before the guard).
+    for (let f = 606; f < 720; f += 1) expect(share(f), `frame ${f}`).toBe(1);
+    // The guard is a hair wide and no wider: the frame before is not whole.
+    expect(share(605)).toBeLessThan(0.9);
     // By the rule alone: a later cue of the shot is whole from its own frame, a first cue comes up.
     const later = (index: number, ageSeconds: number): number => filmShown(state({ shot: 'S07', step: 'ornament', picked: { index, id: null, words: 'x', ageSeconds, at: 3 } }), steps).tag!.share;
     expect(later(1, 0)).toBe(1);

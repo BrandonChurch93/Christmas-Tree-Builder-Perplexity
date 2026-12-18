@@ -70,7 +70,11 @@ export interface FilmShown {
 }
 
 const NOTHING: FilmShown = { shows: 'nothing', step: null, lightsOut: false, tag: null };
-const share = (seconds: number, over: number): number => (seconds <= 0 ? 0 : seconds >= over ? 1 : seconds / over);
+// The age comes from frame times taken from one another, so the frame that ends a coming in can fall a hair short of
+// it (frame 606 of shot 7: 0.19999999999999929 s of 0.2). A share a hair short of whole is a marker a hair short of
+// whole, which the browser draws by another path than a whole one; within a billionth of a second it is whole.
+const WHOLE_WITHIN = 1e-9;
+const share = (seconds: number, over: number): number => (seconds <= 0 ? 0 : seconds >= over - WHOLE_WITHIN ? 1 : seconds / over);
 
 /** The catalogue's step a word names: the same name, the same letters in another case, or a name that holds the word. */
 export function stepNamed(word: string, steps: readonly string[]): string | null {
