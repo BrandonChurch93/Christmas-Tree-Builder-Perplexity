@@ -83,6 +83,10 @@ describe("the first visit's hint (decision (1171), C.2)", () => {
     expect(mount).toContain('if (keyed({ turn: 0, tilt: 0, closer: 0 }, key) !== null) firstGesture();');
     expect(mount).toMatch(/case 'zoom': \{\n\s+firstGesture\(\);/);
   });
+  it('gives the three presses of the zoom pill a finger\'s size by touch on every layout, and not in the film', () => {
+    expect(css).toContain('@media (pointer:coarse){#app:not(.film) .pill.zoom{height:calc(var(--touch,2.75rem) + .25rem)}');
+    expect(css).toContain('#app:not(.film) .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}}');
+  });
   it('shows on the sheet too, above the sheet, and only there until the first gesture', () => {
     expect(css).toContain('[data-layout="sheet"] #hint:not([data-first])');
     expect(css).toContain('[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,var(--sheet-h)) + 1rem)');
