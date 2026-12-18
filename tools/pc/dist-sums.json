@@ -1,9 +1,9 @@
 {
- "commit": "99d63a8c",
+ "commit": "7259581f",
  "said": "the sums of the built site (VITE_CTB_REVIEW=1 npm run build), the commit's short hash and the scripts' hashed names taken out",
  "files": {
   "assets/index.css": "747dd864b2614c047d3681c51fa1f96a7769abeb69a5dc545fb591d6a6e722ff",
-  "assets/index.js": "a47f272cb64ce8884ba31169d375929cdcf7e5c13698f253f59c6a747c1a76e7",
+  "assets/index.js": "977674a2ffe9047ed2c71d4b3b3ad88995a763630492466903fbbf35d8fbd7b1",
   "assets/rooms/living-bark-colour-1024.webp": "a046b558ef333346af224b7489bc7e3149696ed2c4a421b85bf2ad7a53aba40f",
   "assets/rooms/living-bark-colour-512.webp": "013776714145f32dd86961bb2428c6c1e585ababf17ad38ca1f5d24213999205",
   "assets/rooms/living-bark-form-1024.webp": "32d6b0185762fbf0a71a320d66ef563bcea3b78fb4b9d6cfe7359dffd627b886",
