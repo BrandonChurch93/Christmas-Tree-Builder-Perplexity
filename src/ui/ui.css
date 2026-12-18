@@ -319,6 +319,10 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 #marker[data-armed] .mk-bar .ib[data-rest]{opacity:.38}
 #marker[data-armed] .mk-bar .ib:not([data-rest])::after{right:-.125rem}
 #marker[data-armed] .mk-bar .ib:not([data-rest]):not(:first-child)::after{left:-.125rem}
+/* Decision (1466), 3. The bar of a ball just hung stood over the branches where the next ball of a row goes and
+   took the next tap. Until the ball itself is pressed its bar is not drawn and takes no pointer: the tap is the
+   tree's. By keys the bar shows as before (src/ui/first.ts, barAway). */
+#marker[data-bare] .mk-bar{visibility:hidden;pointer-events:none}
 /* Under a finger each of the three is a finger's size itself, 8 px from its neighbour (decisions (1307), 4 and
    (1314), 4.a): the middle one took a touch over 34 px only. A touch in the gap goes to the nearer button, so the
    fields still meet and never overlap, and the two at the ends reach 6 px out. Never in the film. */

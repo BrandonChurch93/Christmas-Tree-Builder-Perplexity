@@ -63,6 +63,28 @@ export function staysArmed(kind: 'move' | 'copy', placedAt: number, full: boolea
   return !(kind === 'copy' && full);
 }
 
+/**
+ * Whether the bar of three is away from the selected ornament (decision (1466), 3, which changes (1413) by one
+ * clause). A ball just hung keeps its ring and its name; its bar stood over the tree just above it, where the next
+ * ball of a row goes, and took the next tap: Remove took off the ball just hung. So the bar does not show until the
+ * ball itself is pressed, which is what ends "just hung". By keys nothing changes: a ball hung by keys, or reached
+ * by them (`keys`: the keys hold the picture), shows its bar as before. Never in the film.
+ */
+export function barAway(justHung: boolean, hungByKeys: boolean, keys: boolean, film: boolean): boolean {
+  return justHung && !hungByKeys && !keys && !film;
+}
+
+/**
+ * The press is taught once a visit (decision (1466), 4): under the ring of the first ball that is hung with its bar
+ * away stands one line that says a press on an ornament brings Move, Duplicate and Remove. `teachAt` is that ball
+ * while the line stands, `taught` whether it has stood. It stands while that ball is selected with its bar away,
+ * and never comes back: the next hang, a press on the ball or any other selection ends it.
+ */
+export function teachNext(teachAt: number | null, taught: boolean, away: boolean, selected: number | null): { teachAt: number | null; taught: boolean } {
+  if (teachAt !== null) return away && selected === teachAt ? { teachAt, taught } : { teachAt: null, taught: true };
+  return !taught && away && selected !== null ? { teachAt: selected, taught: true } : { teachAt: null, taught };
+}
+
 /** The words of the hint until the visitor's first gesture: what a drag and two fingers, or the wheel, do. */
 export function firstWords(coarse: boolean, words: { firstTouch: string; firstMouse: string }): string {
   return coarse ? words.firstTouch : words.firstMouse;

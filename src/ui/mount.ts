@@ -35,7 +35,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { armedWordAt, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed } from './first';
+import { armedWordAt, barAway, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed, teachNext } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -45,7 +45,7 @@ import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } f
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, markerPlace, wordPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -273,6 +273,11 @@ export function mountUi(host: UiHost): Ui {
   let carried: { from: number; to: number; design: Design } | null = null;
   /** The ball just hung, until a press of its own, another selection or another step (src/ui/first.ts, justHung). */
   let fresh: number | null = null;
+  /** That ball where it was hung by keys, or reached by them since: its bar shows as before (src/ui/first.ts, barAway). */
+  let keyHung: number | null = null;
+  /** The first ball hung in this visit with its bar away, while the line that teaches the press stands under its ring. */
+  let teachAt: number | null = null;
+  let taught = false;
   // The ornament to hang next is always one the catalogue in hand offers: a finish its design does not stand in
   // falls to that design's first (src/app/release.ts). Under the whole catalogue every finish goes with every design.
   let brush: Kind = fitKind(defaultOrnament(cat), cat);
@@ -736,8 +741,15 @@ export function mountUi(host: UiHost): Ui {
     // No hint on the page while a hung ornament is selected and nothing is armed: the bar and the name speak then.
     const chosen = !v.photo && v.selected !== null && d.ornaments.some((x) => x.at === v.selected);
     $('#hint').toggleAttribute('data-away', !host.film && !hintShows(chosen, armed !== null, keys));
+    // Decision (1466), 3: the bar of a ball just hung by the pointer is away until the ball itself is pressed; by
+    // keys it shows as before. Under the first such ball of a visit stands the line that teaches the press, once.
+    const just = justHung(fresh, v.step, v.selected);
+    if (keys && just !== null) keyHung = just;
+    const away = barAway(just !== null, just !== null && keyHung === just, keys, !!host.film);
+    marker.toggleAttribute('data-bare', away);
+    ({ teachAt, taught } = teachNext(teachAt, taught, away, v.selected));
     // The armed word under the ring (drawMarker) goes with what armed it, and with the keys' taking of the hint.
-    if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring') wordAway();
+    if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring' && teachAt === null) wordAway();
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     // FAULT f, decision (1426), 2: while one is armed the two other buttons rest, and a tap on them is the tree's.
@@ -801,7 +813,26 @@ export function mountUi(host: UiHost): Ui {
     // Decision (1423), 5: where the ring is drawn the word of an armed Move or Copy stands under it, in the name's
     // place and clear of the ring, and the hint gives way to it. Never in the film, and not while the keys hold the hint.
     const says = armedWordAt(armed !== null, true, keysOn(), !!host.film) === 'ring' ? armedWords() : null;
-    if (says === null) wordAway();
+    // Decision (1466), 4: with nothing armed, the line that teaches the press, under the first ball hung with its
+    // bar away. The name stays: the line stands under it where the name is drawn, and in its place on a sheet.
+    const teach = says === null && teachAt === o.at && marker.hasAttribute('data-bare') ? (coarse ? copy.added.pressHungTouch : copy.added.pressHung) : null;
+    if (teach !== null) {
+      const word = $('.mk-word');
+      const key = `${teach}|${rem}|${layout.layout}`;
+      if (wordFor !== key) {
+        word.textContent = teach;
+        word.hidden = false;
+        wordFor = key;
+        wordSize = { width: word.offsetWidth, height: word.offsetHeight };
+        wordDrop = tag.offsetHeight > 0 ? tag.offsetHeight + CLEAR_REM * rem : 0;
+      }
+      const w = win();
+      const free = freeArea(w.width, w.height);
+      const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
+      const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());
+      word.style.left = `${at.x}px`;
+      word.style.top = `${at.top}px`;
+    } else if (says === null) wordAway();
     else {
       const word = $('.mk-word');
       const key = `${says}|${rem}`;
@@ -830,6 +861,8 @@ export function mountUi(host: UiHost): Ui {
   // The armed word under the ring: what it says at which size of the rem, and its size, read once for each.
   let wordFor = '';
   let wordSize = { width: 0, height: 0 };
+  /** How far under the name's head the teaching line stands: the name's height and a breath, nothing on a sheet. */
+  let wordDrop = 0;
   /** The armed word leaves the ring, and the hint is the hint again. */
   function wordAway(): void {
     if (wordFor === '') return;

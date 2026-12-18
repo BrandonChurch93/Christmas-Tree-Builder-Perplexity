@@ -155,7 +155,9 @@ describe('the armed word on the page', () => {
     expect(away).toContain("$('.mk-word').hidden = true;");
     expect(away).toContain("$('#hint').removeAttribute('data-ring');");
     expect(mount).toMatch(/marker\.hidden = true;\n\s+\/\/ No ring is drawn: an armed word goes back to the hint\.\n\s+wordAway\(\);/);
-    expect(mount).toContain("if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring') wordAway();");
+    // Decision (1466), 4: the line that teaches the press stands in the same element under the first ball hung;
+    // while it stands the drawing of the bars leaves it (tests/ui-bar-away.test.ts). With none, as before.
+    expect(mount).toContain("if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring' && teachAt === null) wordAway();");
     expect(mount).toContain('if (says === null) wordAway();');
   });
 
