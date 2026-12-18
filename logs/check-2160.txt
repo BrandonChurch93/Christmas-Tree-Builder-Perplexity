@@ -4,3 +4,24 @@ trying the browser's added words: --use-angle=d3d11
   shot1: renderer ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11); drawn 2; errors 0 
 WHAT DRAWS: ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)
 the browser's added words kept for the draw: --use-angle=d3d11
+=== THE CHECK AT 3840x2160, 2026-12-18 18:32:59 UTC: 14 trial frames, no film ===
+focus 0.5 (the cut's bound times 0.5, by the address's word blur); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 0.00835, S04 0.015, S06 0.00835, S10 0.015, S15 0.015, S16 0.015; every other shot as it was
+trying the browser's added words: --use-angle=vulkan --enable-features=Vulkan
+  shot1: renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA); drawn 2; errors 0 
+WHAT DRAWS: ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)
+the browser's added words kept for the draw: --use-angle=vulkan --enable-features=Vulkan
+
+SECONDS A FRAME, 3840x2160, final tier, one browser (each pair's first frame counted in):
+kind | frames | draw s a frame here | a T4 card's at 1920x1080 | save s | samples | lost contexts | reopened | errors
+shot1 | 60, 120 | 3.81 | 13 | 0.41 | 66,66 | 0 | 0 | 0 
+S06 | 1050, 1140 | 3.95 | 13 | 0.41 | 66,66 | 0 | 0 | 0 
+L3 | 2924, 2940 | 11.75 | 12.3 | 0.37 | 213,213 | 0 | 0 | 0 
+L4twinkle | 3014, 3016 | 11.20 | 42.4 | 0.37 | 213,213 | 0 | 0 | 0 
+S10 | 1830, 1832 | 10.87 | 7.6 | 0.38 | 213,213 | 0 | 0 | 0 
+S21 | 4000, 4002 | 19.07 | 16.7 | 0.32 | 256,256 | 0 | 0 | 0 
+wide | 2664, 2666 | 2.50 | 1.19 | 0.40 | 32,32 | 0 | 0 | 0 
+ESTIMATE for the whole film at 60 a second, one browser: 6.1 hours (near frames 3.9, wide frames 2.2); the even frames alone, a film at 30 a second: 3.1 hours. (By frames alike within a kind of shot. The EXPECTED FINISH of the status goes by the drawings each frame takes, and is the finer figure.)
+THE FRAMES AT 3840x2160, MEASURED on this trial: 14 of 14 saved, 14.5 MB each by the mean; the 4080 frames of the film by that: 58 GB. Free disk now: 1177.3 GB.
+the trial frames: ~\ctb-film\2160\check; copies to look at: ~\ctb-film\report\trial-2160
+=== THE CHECK PASSED. No film is drawn yet. ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs

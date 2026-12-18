@@ -25,5 +25,335 @@
   "site": "a3501d10a4dd98ce086dff559e7395c53db1fdef",
   "hereDiffer": null,
   "key": "7c2936f3d6b65019"
+ },
+ "check-2160": {
+  "at": "2026-12-18 18:35:34 UTC",
+  "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
+  "focus": 0.5,
+  "ok": true,
+  "renderer": "ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+  "words": "--use-angle=vulkan --enable-features=Vulkan",
+  "rate": 60,
+  "table": [
+   {
+    "name": "shot1",
+    "draw": 3.81,
+    "save": 0.41,
+    "samples": "66,66",
+    "lost": 0,
+    "errors": 0
+   },
+   {
+    "name": "S06",
+    "draw": 3.95,
+    "save": 0.41,
+    "samples": "66,66",
+    "lost": 0,
+    "errors": 0
+   },
+   {
+    "name": "L3",
+    "draw": 11.75,
+    "save": 0.37,
+    "samples": "213,213",
+    "lost": 0,
+    "errors": 0
+   },
+   {
+    "name": "L4twinkle",
+    "draw": 11.2,
+    "save": 0.37,
+    "samples": "213,213",
+    "lost": 0,
+    "errors": 0
+   },
+   {
+    "name": "S10",
+    "draw": 10.87,
+    "save": 0.38,
+    "samples": "213,213",
+    "lost": 0,
+    "errors": 0
+   },
+   {
+    "name": "S21",
+    "draw": 19.07,
+    "save": 0.32,
+    "samples": "256,256",
+    "lost": 0,
+    "errors": 0
+   },
+   {
+    "name": "wide",
+    "draw": 2.5,
+    "save": 0.4,
+    "samples": "32,32",
+    "lost": 0,
+    "errors": 0
+   }
+  ],
+  "filmGb": 58,
+  "hours": 6.1,
+  "frameMb": 14.5,
+  "saved": 14,
+  "lost": 0,
+  "errors": 0
+ },
+ "detail-2160": {
+  "at": "2026-12-18 18:36:42 UTC",
+  "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
+  "focus": 0.5,
+  "ok": true,
+  "frames": [
+   780,
+   1198,
+   1884,
+   2280,
+   2684,
+   2850,
+   3394
+  ],
+  "secs": {
+   "780": 11.72,
+   "1198": 4.95,
+   "1884": 11.96,
+   "2280": 3.65,
+   "2684": 3.63,
+   "2850": 3.49,
+   "3394": 7.21
+  }
+ },
+ "look-2160": {
+  "at": "2026-12-18 18:37:29 UTC",
+  "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
+  "focus": 0.5,
+  "ok": false,
+  "remoteFrames": 18,
+  "softwareAsItWas": 0,
+  "softwareLines": 0,
+  "rows": [
+   {
+    "tag": "f270-preview",
+    "ok": true,
+    "whole": 46.2,
+    "square": 33.8,
+    "at": [
+     420,
+     300
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f599-all-preview",
+    "ok": true,
+    "whole": 31.7,
+    "square": 27.5,
+    "at": [
+     0,
+     0
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f878-all-preview",
+    "ok": true,
+    "whole": 37.6,
+    "square": 31.5,
+    "at": [
+     180,
+     0
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f990-preview",
+    "ok": true,
+    "whole": 41.2,
+    "square": 30.9,
+    "at": [
+     480,
+     300
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f990-all-preview",
+    "ok": true,
+    "whole": 30.3,
+    "square": 21,
+    "at": [
+     180,
+     300
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f1100-preview",
+    "ok": true,
+    "whole": 42.3,
+    "square": 32.4,
+    "at": [
+     360,
+     300
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f1100-all-preview",
+    "ok": false,
+    "whole": 29.8,
+    "square": 17.3,
+    "at": [
+     0,
+     300
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f1770-preview",
+    "ok": false,
+    "broken": true,
+    "why": "plainly broken: whole 13.6 dB, the card's mean 14.1 of 255 beside ours 29.6",
+    "whole": 13.6,
+    "square": 4.2,
+    "at": [
+     180,
+     420
+    ],
+    "beside": "drawn remotely",
+    "fitted": "the card's picture was 1920x1080"
+   },
+   {
+    "tag": "f1830-preview",
+    "ok": false,
+    "whole": 16.1,
+    "square": 6.9,
+    "at": [
+     300,
+     300
+    ],
+    "beside": "drawn remotely",
+    "fitted": "the card's picture was 1920x1080"
+   },
+   {
+    "tag": "f1830-all-preview",
+    "ok": false,
+    "broken": true,
+    "why": "plainly broken: whole 12.0 dB, the card's mean 20.0 of 255 beside ours 53.0",
+    "whole": 12,
+    "square": 6.9,
+    "at": [
+     600,
+     0
+    ],
+    "beside": "drawn remotely",
+    "fitted": "the card's picture was 1920x1080"
+   },
+   {
+    "tag": "f1890-preview",
+    "ok": false,
+    "broken": true,
+    "why": "plainly broken: whole 2.4 dB, the card's mean 65.1 of 255 beside ours 233.5",
+    "whole": 2.4,
+    "square": 1,
+    "at": [
+     540,
+     420
+    ],
+    "beside": "drawn remotely",
+    "fitted": "the card's picture was 1920x1080"
+   },
+   {
+    "tag": "f1896-preview",
+    "ok": false,
+    "broken": true,
+    "why": "plainly broken: whole 10.1 dB, the card's mean 21.3 of 255 beside ours 58.1",
+    "whole": 10.1,
+    "square": 6.1,
+    "at": [
+     60,
+     420
+    ],
+    "beside": "drawn remotely",
+    "fitted": "the card's picture was 1920x1080"
+   },
+   {
+    "tag": "f1919-preview",
+    "ok": false,
+    "broken": true,
+    "why": "plainly broken: whole 9.9 dB, the card's mean 16.8 of 255 beside ours 40.4",
+    "whole": 9.9,
+    "square": 6,
+    "at": [
+     780,
+     420
+    ],
+    "beside": "drawn remotely",
+    "fitted": "the card's picture was 1920x1080"
+   },
+   {
+    "tag": "f1925-preview",
+    "ok": true,
+    "whole": 40,
+    "square": 29.5,
+    "at": [
+     540,
+     240
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f1938-preview",
+    "ok": true,
+    "whole": 41.6,
+    "square": 31,
+    "at": [
+     540,
+     240
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f1942-preview",
+    "ok": true,
+    "whole": 42.4,
+    "square": 32.5,
+    "at": [
+     240,
+     180
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f1943-preview",
+    "ok": true,
+    "whole": 42.4,
+    "square": 32.4,
+    "at": [
+     240,
+     180
+    ],
+    "beside": "drawn remotely"
+   },
+   {
+    "tag": "f1980-preview",
+    "ok": true,
+    "whole": 42.8,
+    "square": 32.5,
+    "at": [
+     480,
+     240
+    ],
+    "beside": "drawn remotely"
+   }
+  ],
+  "broken": [
+   "f1770-preview",
+   "f1830-all-preview",
+   "f1890-preview",
+   "f1896-preview",
+   "f1919-preview"
+  ],
+  "why": "THE CARD'S PICTURE IS PLAINLY BROKEN in 5 of 18 rows (f1770-preview, f1830-all-preview, f1890-preview, f1896-preview, f1919-preview): not drawn, black where ours is not, or under 15 dB as a whole (a floor STATED by us, never measured on a card). Both pictures of each row lie in ~\\ctb-film\\report\\look. Look at them yourself. Yours to mend: another set of the browser's words (check --"
  }
 }

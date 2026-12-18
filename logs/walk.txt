@@ -102,3 +102,89 @@ THE SITE: FETCHED: THE REMOTE BUILD'S OWN FILES (commit a3501d10a4dd98ce086dff55
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
 [walk 2026-12-18 18:32:56 UTC] the step build ended: 0
 [walk 2026-12-18 18:32:56 UTC] ANSWERS.md of pc/answers-dec18 has changed: ~\ctb-film\report\ANSWERS.md
+[walk 2026-12-18 18:32:59 UTC] the channel: pushed Fri, Dec 18, 11:32 AM by this PC's clock (the build; commit fdb5ebb1)
+[walk 2026-12-18 18:32:59 UTC] the step check
+=== THE CHECK AT 3840x2160, 2026-12-18 18:32:59 UTC: 14 trial frames, no film ===
+focus 0.5 (the cut's bound times 0.5, by the address's word blur); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 0.00835, S04 0.015, S06 0.00835, S10 0.015, S15 0.015, S16 0.015; every other shot as it was
+trying the browser's added words: --use-angle=vulkan --enable-features=Vulkan
+  shot1: renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA); drawn 2; errors 0 
+WHAT DRAWS: ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)
+the browser's added words kept for the draw: --use-angle=vulkan --enable-features=Vulkan
+
+SECONDS A FRAME, 3840x2160, final tier, one browser (each pair's first frame counted in):
+kind | frames | draw s a frame here | a T4 card's at 1920x1080 | save s | samples | lost contexts | reopened | errors
+shot1 | 60, 120 | 3.81 | 13 | 0.41 | 66,66 | 0 | 0 | 0 
+S06 | 1050, 1140 | 3.95 | 13 | 0.41 | 66,66 | 0 | 0 | 0 
+L3 | 2924, 2940 | 11.75 | 12.3 | 0.37 | 213,213 | 0 | 0 | 0 
+L4twinkle | 3014, 3016 | 11.20 | 42.4 | 0.37 | 213,213 | 0 | 0 | 0 
+S10 | 1830, 1832 | 10.87 | 7.6 | 0.38 | 213,213 | 0 | 0 | 0 
+S21 | 4000, 4002 | 19.07 | 16.7 | 0.32 | 256,256 | 0 | 0 | 0 
+wide | 2664, 2666 | 2.50 | 1.19 | 0.40 | 32,32 | 0 | 0 | 0 
+ESTIMATE for the whole film at 60 a second, one browser: 6.1 hours (near frames 3.9, wide frames 2.2); the even frames alone, a film at 30 a second: 3.1 hours. (By frames alike within a kind of shot. The EXPECTED FINISH of the status goes by the drawings each frame takes, and is the finer figure.)
+THE FRAMES AT 3840x2160, MEASURED on this trial: 14 of 14 saved, 14.5 MB each by the mean; the 4080 frames of the film by that: 58 GB. Free disk now: 1177.3 GB.
+the trial frames: ~\ctb-film\2160\check; copies to look at: ~\ctb-film\report\trial-2160
+=== THE CHECK PASSED. No film is drawn yet. ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 18:35:34 UTC] the step check ended: 0
+[walk 2026-12-18 18:35:34 UTC] the step status
+the head recorded for the frames of this size: none (no long draw has begun here); HEAD here: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d
+frames saved at 3840x2160: even 0 of 2040, odd 0 of 2040, in ~\ctb-film\2160\frames; free disk 1177.3 GB
+EXPECTED FINISH: Fri, Dec 18, 5:52 PM by this PC's clock (2026-12-19 00:52 UTC) (4080 frames to draw, which are 301650 drawings (a frame is drawn 32 to 256 times over; the table tools/pc/counts.json at the focus 0.5): 0 of the drawings by their own span's measured seconds a drawing, 301650 by the trial's seconds a drawing. It rests on 14 trial frames (2118 drawings) and 0 frames of the draw (0 drawings) drawn on this card, and it can still move: the seconds of one drawing differ from shot to shot; the joining 1500 s (an ESTIMATE of ours))
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 18:35:34 UTC] the step status ended: 0
+[walk 2026-12-18 18:35:34 UTC] the step detail
+=== FINE DETAIL AT 3840x2160, 2026-12-18 18:35:34 UTC: 7 close frames ===
+focus 0.5 (the cut's bound times 0.5, by the address's word blur); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 0.00835, S04 0.015, S06 0.00835, S10 0.015, S15 0.015, S16 0.015; every other shot as it was
+  frame 780 of 4080 (390 of 2040): drawn in 11.3 s, 13.9 MB
+  frame 1198 of 4080 (599 of 2040): drawn in 4.5 s, 16.1 MB
+  frame 1884 of 4080 (942 of 2040): drawn in 11.5 s, 14.6 MB
+  frame 2280 of 4080 (1140 of 2040): drawn in 3.2 s, 16.6 MB
+  frame 2684 of 4080 (1342 of 2040): drawn in 3.2 s, 16.4 MB
+  frame 2850 of 4080 (1425 of 2040): drawn in 3.1 s, 15.9 MB
+  frame 3394 of 4080 (1697 of 2040): drawn in 5.6 s, 13.2 MB
+=== FINE DETAIL DRAWN: look at them in ~\ctb-film\report\trial-2160 (PC-RENDER.md, section 5) ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 18:36:42 UTC] the step detail ended: 0
+[walk 2026-12-18 18:36:42 UTC] the step look
+=== THE LOOK GATE, 2026-12-18 18:36:42 UTC: the film's pinned frames drawn by this card, beside the same frames drawn remotely ===
+the frames drawn remotely: 18 of 18 lie in C:\ctb\tools\pc\look with the sums of tools/pc/look/look-sums.json (drawn at 456e9281)
+in software here: NOT DRAWN (about an hour, and they judge nothing the remote pictures do not; the word --software-pictures draws them)
+software here beside the pins: 0 of 0 lines say the same to the bit; the tool's exit code 0 (0: every pin as it was)
+  f270-preview: whole 46.2 dB, worst square of 120 px 33.8 dB at 420,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f599-all-preview: whole 31.7 dB, worst square of 120 px 27.5 dB at 0,0: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f878-all-preview: whole 37.6 dB, worst square of 120 px 31.5 dB at 180,0: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f990-preview: whole 41.2 dB, worst square of 120 px 30.9 dB at 480,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f990-all-preview: whole 30.3 dB, worst square of 120 px 21.0 dB at 180,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1100-preview: whole 42.3 dB, worst square of 120 px 32.4 dB at 360,300: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1100-all-preview: whole 29.8 dB, worst square of 120 px 17.3 dB at 0,300: UNDER A FLOOR (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1770-preview: whole 13.6 dB, worst square of 120 px 4.2 dB at 180,420: UNDER A FLOOR (the card's picture, 1920x1080, was fitted to 960x540) (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1830-preview: whole 16.1 dB, worst square of 120 px 6.9 dB at 300,300: UNDER A FLOOR (the card's picture, 1920x1080, was fitted to 960x540) (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1830-all-preview: whole 12.0 dB, worst square of 120 px 6.9 dB at 600,0: UNDER A FLOOR (the card's picture, 1920x1080, was fitted to 960x540) (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1890-preview: whole 2.4 dB, worst square of 120 px 1.0 dB at 540,420: UNDER A FLOOR (the card's picture, 1920x1080, was fitted to 960x540) (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1896-preview: whole 10.1 dB, worst square of 120 px 6.1 dB at 60,420: UNDER A FLOOR (the card's picture, 1920x1080, was fitted to 960x540) (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1919-preview: whole 9.9 dB, worst square of 120 px 6.0 dB at 780,420: UNDER A FLOOR (the card's picture, 1920x1080, was fitted to 960x540) (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1925-preview: whole 40.0 dB, worst square of 120 px 29.5 dB at 540,240: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1938-preview: whole 41.6 dB, worst square of 120 px 31.0 dB at 540,240: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1942-preview: whole 42.4 dB, worst square of 120 px 32.5 dB at 240,180: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1943-preview: whole 42.4 dB, worst square of 120 px 32.4 dB at 240,180: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+  f1980-preview: whole 42.8 dB, worst square of 120 px 32.5 dB at 480,240: over the floors (renderer ANGLE (NVIDIA, Vulkan 1.4.351 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA))
+THE NUMBERS: 11 of 18 frames at or over 30 dB whole and 20 dB in the worst square (floors STATED, never measured on a card)
+the pictures for your own eye: ~\ctb-film\report\look
+the rows that did not pass, and where their pictures lie on this PC:
+  f1100-all-preview: the card's picture: ~\ctb-film\report\look\card-f1100-all-preview\f01100.png; the picture drawn remotely: C:\ctb\tools\pc\look\pin-f1100-all-preview.png; this PC's own software picture: not there
+  f1770-preview: the card's picture: ~\ctb-film\report\look\card-f1770-preview\f01770.png; the picture drawn remotely: C:\ctb\tools\pc\look\pin-f1770-preview.png; this PC's own software picture: not there
+  f1830-preview: the card's picture: ~\ctb-film\report\look\card-f1830-preview\f01830.png; the picture drawn remotely: C:\ctb\tools\pc\look\pin-f1830-preview.png; this PC's own software picture: not there
+  f1830-all-preview: the card's picture: ~\ctb-film\report\look\card-f1830-all-preview\f01830.png; the picture drawn remotely: C:\ctb\tools\pc\look\pin-f1830-all-preview.png; this PC's own software picture: not there
+  f1890-preview: the card's picture: ~\ctb-film\report\look\card-f1890-preview\f01890.png; the picture drawn remotely: C:\ctb\tools\pc\look\pin-f1890-preview.png; this PC's own software picture: not there
+  f1896-preview: the card's picture: ~\ctb-film\report\look\card-f1896-preview\f01896.png; the picture drawn remotely: C:\ctb\tools\pc\look\pin-f1896-preview.png; this PC's own software picture: not there
+  f1919-preview: the card's picture: ~\ctb-film\report\look\card-f1919-preview\f01919.png; the picture drawn remotely: C:\ctb\tools\pc\look\pin-f1919-preview.png; this PC's own software picture: not there
+STOPPED: THE CARD'S PICTURE IS PLAINLY BROKEN in 5 of 18 rows (f1770-preview, f1830-all-preview, f1890-preview, f1896-preview, f1919-preview): not drawn, black where ours is not, or under 15 dB as a whole (a floor STATED by us, never measured on a card). Both pictures of each row lie in ~\ctb-film\report\look. Look at them yourself. Yours to mend: another set of the browser's words (check --skip-words "<the set kept now>", or --words "<your own>"), the driver, the recorder. THE WAY ROUND, if your own eye says the card's pictures are right: the same command with --pass look-broken.
+NOBODY IS ASKED AND NOTHING WAITS: whoever runs this may mend, replace or go round anything of tools/pc and of the recorder that stands in the way (the picture alone is held: the size, the rate, the 4,080 frames, the pinned commit's site, the focus number), writes what was changed and why into CHANGES.md in the report folder, and runs the same command again.
+THE PC'S SLEEP ON MAINS STAYS SET TO NEVER (its old value, 0 s, is kept in ~\ctb-film\sleep-before.txt). The same command sets nothing twice. If the film is not to go on now, put it back: node tools/pc/film.mjs asleep
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 18:37:30 UTC] the step look ended: 1
+[walk 2026-12-18 18:37:30 UTC] NEEDS HANDS: the step look stopped: THE CARD'S PICTURE IS PLAINLY BROKEN in 5 of 18 rows (f1770-preview, f1830-all-preview, f1890-preview, f1896-preview, f1919-preview): not drawn, black where ours is not, or under 15 dB as a whole (a floor STATED by us, never measured on a card). Both pictures of each row lie in ~\ctb-film\report\look. Look at them yourself. Yours to mend: another set of the browser's words (check -- (its log: ~\ctb-film\report\logs\look-2160.txt)
+[walk 2026-12-18 18:37:30 UTC] the step asleep
+the sleep on mains is put back to 0 s
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 18:37:30 UTC] the step asleep ended: 0

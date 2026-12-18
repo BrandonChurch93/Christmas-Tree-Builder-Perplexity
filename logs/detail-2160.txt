@@ -1,0 +1,11 @@
+=== FINE DETAIL AT 3840x2160, 2026-12-18 18:35:34 UTC: 7 close frames ===
+focus 0.5 (the cut's bound times 0.5, by the address's word blur); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 0.00835, S04 0.015, S06 0.00835, S10 0.015, S15 0.015, S16 0.015; every other shot as it was
+  frame 780 of 4080 (390 of 2040): drawn in 11.3 s, 13.9 MB
+  frame 1198 of 4080 (599 of 2040): drawn in 4.5 s, 16.1 MB
+  frame 1884 of 4080 (942 of 2040): drawn in 11.5 s, 14.6 MB
+  frame 2280 of 4080 (1140 of 2040): drawn in 3.2 s, 16.6 MB
+  frame 2684 of 4080 (1342 of 2040): drawn in 3.2 s, 16.4 MB
+  frame 2850 of 4080 (1425 of 2040): drawn in 3.1 s, 15.9 MB
+  frame 3394 of 4080 (1697 of 2040): drawn in 5.6 s, 13.2 MB
+=== FINE DETAIL DRAWN: look at them in ~\ctb-film\report\trial-2160 (PC-RENDER.md, section 5) ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
