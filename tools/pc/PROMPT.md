@@ -25,6 +25,10 @@ of 68 seconds.
 folder you give with forward slashes (`D:/ctb-film`), never with backslashes.
 If the line COMMIT above still reads NOT-YET-SET, take the tip of `main` as it is when you clone (`git rev-parse
 HEAD` right after the clone), go on, and write that commit into `CHANGES.md`. Never stop there.
+YOUR FIRST ACT, before the clone: run `claude -v` and write the row it prints into `report/AGENT.txt` under the
+folder of the line HOME (make the folders). The status carries it near its head, and says so if the version is
+under 2.1.319, where the setting that keeps a refused command from waiting for Brandon is not in force. If
+the command fails, write that in its place and go on.
 
 THE LINE TIME is Brandon's alone. It is his leave to you beforehand, so that you never ask him about time.
 - `TIME: however long it takes`, or no line TIME, or a line that is neither of the two forms here: you never

@@ -79,6 +79,9 @@ const quoted = (w) => (/[\s&|<>^()]/.test(String(w)) ? `"${String(w)}"` : String
 const OWN_ONE = `node tools/pc/walk.mjs${rest.length ? ' ' + rest.map(quoted).join(' ') : ''}`;
 // --status, --wait and --stop name the RUN'S OWN command, as its start wrote it down, not their own few words.
 const ONE = READS && memo && typeof memo.one === 'string' && path.resolve(memo.home) === home ? memo.one : OWN_ONE;
+// THE ROW TO TYPE (decision (1320) 5d): the same command with the tool's place in full, so that it is typed in any terminal
+// from any folder (PowerShell and cmd alike). It is the LAST ROW of STATUS.md from its first writing on.
+const ROW = ONE.replace('node tools/pc/walk.mjs', () => `node "${path.join(repo, 'tools', 'pc', 'walk.mjs')}"`);
 const HOME_WORD = homeAsked ? ` --home ${quoted(homeAsked)}` : ''; // --status, --stop and --wait read the same folder as the run
 
 const clock = () => new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
@@ -137,7 +140,7 @@ if (argv.includes('--stop')) {
   }
   fs.rmSync(runFile, { force: true });
   spawnSync(process.execPath, [FILM, 'asleep', '--home', home], { cwd: repo, stdio: 'inherit', windowsHide: true });
-  try { fs.writeFileSync(statusFile, `# THE FILM ON THIS PC: STATUS\n\nSTATE: STOPPED by the word --stop, ${local()} (${clock()}).\n\nTHE ONE COMMAND takes it up at the first missing frame: ${ONE}\n`); } catch { /* no folder yet */ }
+  try { fs.writeFileSync(statusFile, `# THE FILM ON THIS PC: STATUS\n\nSTATE: STOPPED by the word --stop, ${local()} (${clock()}).\n\nTHE ONE COMMAND takes it up at the first missing frame, typed in the repository's folder ${repo}: ${ONE}\n\nTHE SAME, to type in any terminal from any folder (the last row of this file):\n${ROW}\n`); } catch { /* no folder yet */ }
   process.exit(0);
 }
 if (!argv.includes('--here')) {
@@ -219,6 +222,8 @@ function writeStatus() {
   // A film with gaps: the list of gaps stands FIRST (decision (1175), 6c).
   if (st && st.missing && (me.done.includes('draw') || me.state !== 'RUNNING')) L.push(`GAPS: ${st.missing} FRAMES ARE MISSING after every try, and the film is joined under a name that says INCOMPLETE: ${(st.gaps || []).join('; ')}. The one command below draws the gaps alone and joins under the final name.`, '');
   L.push(`Written ${local()} (${clock()}) by tools/pc/walk.mjs, process ${process.pid}. It is written anew every half minute while the run is alive.`, '');
+  // The agent's own version, as it wrote it at its first act (report/AGENT.txt; decision (1320) 5h). It names a result and stops nothing.
+  try { const a = fs.readFileSync(path.join(report, 'AGENT.txt'), 'utf8').trim().split(/\r?\n/)[0].slice(0, 120); const v = /(\d+)\.(\d+)\.(\d+)/.exec(a); if (a) L.push(`THE AGENT ON THIS PC, by its own word (${path.join(report, 'AGENT.txt')}): ${a}${v && Number(v[1]) * 1e6 + Number(v[2]) * 1e3 + Number(v[3]) < 2001319 ? '. THE SETTING IS NOT IN FORCE: denyInsteadOfPrompting needs 2.1.319 or newer, so a question of the agent may stand unanswered until somebody is back' : ''}`, ''); } catch { /* none written */ }
   L.push(`STATE: ${me.state}${me.state === 'RUNNING' ? `, the step ${me.stage} since ${me.since}` : ''}`);
   if (me.hands) L.push('', `NEEDS HANDS: ${me.hands}`, '', `Mend what stands in the way (anything of tools/pc and of the recorder may be changed; write it into ${path.join(report, 'CHANGES.md')}), then THE ONE COMMAND again: ${ONE}`);
   L.push('', `EXPECTED FINISH: ${me.state.startsWith('DONE') ? `done, ${local()}` : st ? `${st.finishSaid}${st.finish ? '' : ''}` : 'NOT KNOWN YET: it is told after the first trial frames'}`);
@@ -245,7 +250,8 @@ function writeStatus() {
   for (const w of warnings.slice(-12)) L.push(`- ${w.slice(0, 420)}`);
   if (me.notes.length) { L.push('', 'THE RUN\'S OWN NOTES:'); for (const n of me.notes.slice(-12)) L.push(`- ${n.slice(0, 420)}`); }
   L.push('', 'THE LOG\'S LAST LINES:', '```', ...tail(logFile, 10).map((l) => l.slice(0, 300)), '```');
-  L.push('', `THE ONE COMMAND (it starts nothing twice; after a stop, a crash or a restart of the PC it goes on at the first missing frame): ${ONE}`, '');
+  L.push('', `THE ONE COMMAND (it starts nothing twice; after a stop, a crash or a restart of the PC it goes on at the first missing frame), typed in the repository's folder ${repo}: ${ONE}`);
+  L.push('', 'THE SAME, to type in any terminal from any folder (the last row of this file):', ROW, '');
   const text = L.join('\n');
   try { fs.writeFileSync(statusFile, text); } catch { /* the next half minute */ }
   return text;
