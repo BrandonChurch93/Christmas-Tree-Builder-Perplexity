@@ -85,6 +85,26 @@ export function landBall(free: { x: number; y: number; r: number }, freeRadius: 
   return { x: free.x, y: free.y + drop * perMetre, r: (width / 2) * perMetre };
 }
 
+/**
+ * Try 2 of the ring on the ball (decisions (1566) and (1579), row 167 of kit/REQUESTS.md): the scene itself places
+ * the ball that would hang on a free point (src/scenes/pointing.ts, placeOf asked with the ball), and that answer
+ * knows the lens: it is the ring's place under every tilt and at every zoom. `free` is the scene's place of the
+ * point asked bare, `would` its place asked with the ball, `rule` the ring by landBall (try 1).
+ *
+ * The rule of try 1 stands in two cases, so that no place is worse than it was:
+ * - `would` is null on a point the scene still places bare: the ball's middle would lie under the window's edge
+ *   (ruling (1578), the first null); the click still hangs there, and the ring still says where.
+ * - `would` is `free` again, number for number: a host that does not read the ball (the scene's place took one
+ *   argument until its owner passes the second on). A hung ball's middle lies below its point by its hook and half
+ *   its height, so a place that was read with the ball is never the bare one.
+ * Nothing here decides where a ball goes.
+ */
+export function landRing(free: { x: number; y: number; r: number }, would: { x: number; y: number; r: number } | null, rule: { x: number; y: number; r: number }): { x: number; y: number; r: number } {
+  if (!would || !(would.r > 0) || !Number.isFinite(would.x) || !Number.isFinite(would.y)) return rule;
+  if (would.x === free.x && would.y === free.y && would.r === free.r) return rule;
+  return would;
+}
+
 /** A few hang points spread over the tree: every turn and every zoom moves the window place of at least one of them. */
 export const LAND_PROBES: readonly number[] = [0, 40, 90, 150, 220];
 

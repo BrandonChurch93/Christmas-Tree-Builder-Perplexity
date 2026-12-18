@@ -8,6 +8,7 @@ import type { ChangeCause } from './transitions';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 import type { BallStats } from '../world/ornaments/balls';
 import type { DoorAnswer } from '../world/ornaments/door';
+import type { WouldHang } from './pointing';
 
 /** A camera for a still: where it stands, what it looks at, its lens. */
 export interface StillCamera {
@@ -151,9 +152,10 @@ export interface AppScene extends FrameSource {
   setLevel?(level: LevelName): void;
   /**
    * Where hang point `at` is in the window, in CSS pixels, with the radius its ornament is drawn at; null when it is
-   * on the far side of the tree, outside the window, or no window is set (src/scenes/pointing.ts).
+   * on the far side of the tree, outside the window, or no window is set (src/scenes/pointing.ts). Row 168: asked with
+   * the ball that `would` hang, a free point answers where that ball would hang and how wide (row 167, placeOf).
    */
-  place?(at: number): { x: number; y: number; r: number } | null;
+  place?(at: number, would?: WouldHang): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree (src/scenes/pointing.ts). */
   pick?(x: number, y: number): number | null;
   /**

@@ -154,6 +154,27 @@ export function wordPlace(
 export const WORD_FOOT_REM = 1;
 
 /**
+ * The place at the foot of `room` for a word of this size, whatever is chosen: its head `top`, WORD_FOOT_REM over
+ * the room's foot, and its middle `mid`, the middle of what the controls in its row leave of the room. null where
+ * the room is too low for it or that part too narrow to hold it whole with its edge on both sides.
+ */
+export function footRow(rem: number, word: { width: number; height: number }, room: Box, controls: readonly Box[] = []): { mid: number; top: number } | null {
+  const edge = WORD_EDGE_REM * rem;
+  const top = room.bottom - WORD_FOOT_REM * rem - word.height;
+  if (top < room.top + edge) return null;
+  let left = room.left;
+  let right = room.right;
+  const middle = (room.left + room.right) / 2;
+  for (const c of controls) {
+    if (c.bottom <= top || c.top >= top + word.height || c.right <= room.left || c.left >= room.right) continue;
+    if ((c.left + c.right) / 2 >= middle) right = Math.min(right, c.left);
+    else left = Math.max(left, c.right);
+  }
+  if (right - left < word.width + 2 * edge) return null;
+  return { mid: (left + right) / 2, top };
+}
+
+/**
  * Where the word of an armed Move or Copy stands on a sheet (decisions (1499), 3 and (1505), 4): at the foot of the
  * picture, just over the sheet, where the word of hanging stands in the Ornaments step. Under the ring it lay across
  * the fir's whole breadth on a phone and hid the very boughs the next tap aims at; it took no tap, but the visitor
@@ -175,23 +196,28 @@ export function wordFoot(
   room: Box,
   controls: readonly Box[] = [],
 ): { x: number; top: number } | null {
-  const edge = WORD_EDGE_REM * rem;
   const gap = TAG_GAP_REM * rem;
-  const top = room.bottom - WORD_FOOT_REM * rem - word.height;
-  if (top < room.top + edge) return null;
-  let left = room.left;
-  let right = room.right;
-  const middle = (room.left + room.right) / 2;
-  for (const c of controls) {
-    if (c.bottom <= top || c.top >= top + word.height || c.right <= room.left || c.left >= room.right) continue;
-    if ((c.left + c.right) / 2 >= middle) right = Math.min(right, c.left);
-    else left = Math.max(left, c.right);
-  }
-  if (right - left < word.width + 2 * edge) return null;
-  const mid = (left + right) / 2;
+  const row = footRow(rem, word, room, controls);
+  if (row === null) return null;
+  const { mid, top } = row;
   const near = (b: Box): boolean => b.bottom + gap > top && b.top - gap < top + word.height && b.right + gap > mid - word.width / 2 && b.left - gap < mid + word.width / 2;
   const barTop = place.under ? place.barY : place.barY - bar.height;
   if (near({ left: x - r, top: y - r, right: x + r, bottom: y + r })) return null;
   if (near({ left: place.barX - bar.width / 2, top: barTop, right: place.barX + bar.width / 2, bottom: barTop + bar.height })) return null;
   return { x: mid, top };
+}
+
+/**
+ * Where the line that teaches the press stands on a sheet (decision (1574), 4.d): at the foot of the picture, just
+ * over the sheet, in the place the hint left when the ball was hung (the hint is away while a ball is chosen) and
+ * where the armed word stands (wordFoot). Under the ring it lay across the fir on a phone for as long as the ball
+ * stayed chosen. It stands still; nothing glides and no clock takes it away: the next hang or a press ends it as
+ * before (teachNext).
+ *
+ * The bar is away while the line stands (decision (1466), 3), so only the ring can be in its way: null where the
+ * ring comes nearer than the name's gap (a ball low in the picture), or where the foot does not hold the line whole;
+ * there it stands by the ring as before (wordPlace).
+ */
+export function teachFoot(x: number, y: number, r: number, rem: number, word: { width: number; height: number }, room: Box, controls: readonly Box[] = []): { x: number; top: number } | null {
+  return wordFoot(x, y, r, rem, { under: false, barX: x, barY: y, tagY: y }, { width: 0, height: 0 }, word, room, controls);
 }

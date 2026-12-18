@@ -76,6 +76,14 @@ export function hangDrop(design: Design, at: number, kind: Pick<Kind, 'design' |
 }
 
 /**
+ * The ball a click would hang, as the scene's place takes it (row 167 of kit/REQUESTS.md): its family and its size
+ * by name. The ring under the mouse asks the scene with it (src/ui/land.ts, landRing).
+ */
+export function wouldHang(kind: Pick<Kind, 'design' | 'size'>, ctx: Ctx): { family: string; size: string } {
+  return { family: familyOf(kind.design, ctx.cat), size: kind.size };
+}
+
+/**
  * The words for a hang, a move or a copy that found no place: the tree carries all it may, or no free hang point is
  * left where this piece fits. Nothing was hung either way.
  */

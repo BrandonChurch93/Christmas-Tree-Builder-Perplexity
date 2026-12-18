@@ -39,7 +39,7 @@ import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { pickAt, placeOf, seatsOf, tapOf, type HangSeat, type Sight } from './pointing';
+import { pickAt, placeOf, seatsOf, tapOf, type HangSeat, type Sight, type WouldHang } from './pointing';
 import { lensLaid, lensLay } from './seenLens';
 import { seenRule } from './seenPlace';
 import { keepTap } from './seenTap';
@@ -1336,9 +1336,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     get window() {
       return frameFor;
     },
-    place(at: number) {
+    place(at: number, would?: WouldHang) {
       const sight = sightNow();
-      return sight ? placeOf(sight, at) : null;
+      return sight ? placeOf(sight, at, would) : null;
     },
     // The seen place (./seenPlace.ts): a buried free place is passed over while an open one is in reach. The size to
     // be hung is read where the caller says it; where it does not, the smallest is read, which buries the fewest.

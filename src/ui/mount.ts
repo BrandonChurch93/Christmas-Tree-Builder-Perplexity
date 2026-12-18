@@ -34,6 +34,7 @@ import {
   type Cause,
   type Ctx,
   type Outcome,
+  wouldHang,
 } from './actions';
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
@@ -46,10 +47,10 @@ import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
 import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
-import { LAND_PROBES, landAsks, landBall, landKey, landLook } from './land';
+import { LAND_PROBES, landAsks, landBall, landKey, landLook, landRing } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordFits, wordFoot, wordPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, markerPlace, teachFoot, wordFits, wordFoot, wordPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -78,8 +79,12 @@ export interface UiHost {
   focusTree?(): void;
   /** Whether the picture of the tree has the keyboard's focus now. */
   treeFocused?(): boolean;
-  /** Where the selected ornament is in the window, in CSS pixels, or null when the scene cannot say. */
-  place?(at: number): { x: number; y: number; r: number } | null;
+  /**
+   * Where the selected ornament is in the window, in CSS pixels, or null when the scene cannot say. Asked with the
+   * ball that `would` hang on a free point (row 167 of kit/REQUESTS.md), a host that reads it answers that ball's
+   * middle and radius; a host that does not answers as if it were not there.
+   */
+  place?(at: number, would?: { family: string; size: string }): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, taken or free, or null when the point is not on the tree. */
   pick?(x: number, y: number): number | null;
   /**
@@ -926,13 +931,18 @@ export function mountUi(host: UiHost): Ui {
         // Decision (1520), 2: where the room is too narrow to hold the line whole, the line as it stood before; the
         // type is not made smaller.
         if (!wordFits(word.offsetWidth, room, rem)) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;
+        // Decision (1574), 4.d: on a sheet the foot of the picture must hold the line too, beside the zoom pill.
+        if (layout.layout === 'sheet' && footRow(rem, { width: word.offsetWidth, height: word.offsetHeight }, room, controlBoxes()) === null) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;
         wordFor = key;
         wordSize = { width: word.offsetWidth, height: word.offsetHeight };
         wordDrop = tag.offsetHeight > 0 ? tag.offsetHeight + CLEAR_REM * rem : 0;
       }
       const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());
-      word.style.left = `${at.x}px`;
-      word.style.top = `${at.top}px`;
+      // Decision (1574), 4.d: on a sheet the line stands at the foot of the picture, in the place the hint left, clear
+      // of the fir it lay across under the ring; by the ring as before only where the ball itself is that low.
+      const low = layout.layout === 'sheet' ? teachFoot(p.x, p.y, r, rem, wordSize, room, controlBoxes()) : null;
+      word.style.left = `${(low ?? at).x}px`;
+      word.style.top = `${(low ?? at).top}px`;
     } else if (says === null) wordAway();
     else {
       const word = $('.mk-word');
@@ -1184,6 +1194,9 @@ export function mountUi(host: UiHost): Ui {
       if (free && will && landAt !== null && !d.ornaments.some((o) => o.at === landAt)) {
         const ball = hangDrop(d, landAt, will, ctx);
         p = landBall(free, FREE_RADIUS, ball.drop, ball.width);
+        // Try 2 (decision (1579), row 167): the scene's own place of that ball where the host gives it, which holds
+        // under every tilt; the rule above where it gives none or does not read the ball (land.ts, landRing).
+        p = landRing(free, host.place(landAt, wouldHang(will, ctx)), p);
       } else p = free;
     } else landSeen = '';
     if (!p) {
