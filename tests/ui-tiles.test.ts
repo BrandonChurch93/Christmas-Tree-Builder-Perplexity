@@ -12,7 +12,7 @@ import { firstView } from '../src/scenes/themes';
 import type { Ctx } from '../src/ui/actions';
 import { RELEASE } from '../src/app/release';
 import { stepHtml, type PanelState } from '../src/ui/steps';
-import { SWATCH_PX, TILE_FILE, TILE_FOLDER, TILE_PX, lookPicture, tilePicture, tileRow } from '../src/ui/tiles';
+import { PICTURE_AGAIN_MS, SWATCH_PX, TILE_FILE, TILE_FOLDER, TILE_PX, fileFailed, lookPicture, tilePicture, tileRow } from '../src/ui/tiles';
 import { GARLAND_TILES, LOOK_TILES, TILES, type LookRow, type TileRow } from '../src/ui/tiles-list';
 import { TILE_FILE as TOOL_FILE, checkList, hash8, lookName, slug, tileName, webpSize } from '../tools/ui-tiles-lib.mjs';
 
@@ -124,6 +124,27 @@ describe('the pictures on the tiles', () => {
     expect(mount).toContain('content.innerHTML = html;\n    pictures.drawn();');
     // No picture is asked for before the step's markup is written: nothing of the folder stands in the page's first file.
     expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).not.toContain('assets/tiles');
+  });
+
+  it('asks once more for a file that failed, after a short wait, and takes it out only when it fails again (R11)', () => {
+    // The first failure starts the wait; a failure while it runs changes nothing; a failure after the second asking takes it out.
+    expect(fileFailed(undefined)).toBe('wait');
+    expect(fileFailed('waiting')).toBe('hold');
+    expect(fileFailed('again')).toBe('out');
+    // A short wait: long enough for a line that dropped to come back, short enough that the visitor is still on the step.
+    expect(PICTURE_AGAIN_MS).toBeGreaterThanOrEqual(1000);
+    expect(PICTURE_AGAIN_MS).toBeLessThanOrEqual(5000);
+    const tiles = readFileSync(new URL('../src/ui/tiles.ts', import.meta.url), 'utf8');
+    const watch = tiles.slice(tiles.indexOf('export function watchPictures('));
+    // Only the second failure puts the file on the list that drawn() takes out; the first leaves the picture in place, unseen.
+    expect(watch.match(/failed\.add\(/g)?.length).toBe(1);
+    expect(watch).toContain("if (act === 'out') {\n      failed.add(src);\n      img.remove();");
+    expect(watch).toContain("tries.set(src, 'waiting');");
+    expect(watch).toContain('}, PICTURE_AGAIN_MS);');
+    // The second asking: the same file, set again on each picture of it that stands in the page and has not come whole.
+    expect(watch).toContain("if (again.getAttribute('src') === src && !again.classList.contains('in')) again.src = src;");
+    // A file that came whole meanwhile is not asked for again, and nothing is asked after the watch has stopped.
+    expect(watch).toContain('if (!watching || stood.has(src)) return;');
   });
 });
 
