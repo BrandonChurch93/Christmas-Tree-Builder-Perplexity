@@ -35,13 +35,69 @@ describe('the interface in the film', () => {
     expect(stepNamed('', steps)).toBeNull();
   });
 
-  it('puts the tag on the picked ornament on the Ornaments step only, with the words of the pick', () => {
+  it('puts the tag on the picked ornament on the Ornaments step only, and hands the page no words for it', () => {
     const s07 = filmShown(state({ shot: 'S07', step: 'ornament', picked: pick(1, 44) }), steps);
-    expect(s07.tag).toEqual({ words: 'Mercury, red, mirror finish', at: 44, share: 1 });
+    expect(s07.tag).toEqual({ at: 44, share: 1 });
     // No hang point named by the film: the scene's selection is asked.
     expect(filmShown(state({ shot: 'S07', step: 'ornament', picked: pick(1) }), steps).tag?.at).toBeNull();
     expect(filmShown(state({ shot: 'S07', step: 'ornament' }), steps).tag).toBeNull();
     expect(filmShown(state({ step: 'light', picked: pick(1, 44) }), steps).tag).toBeNull();
+  });
+
+  // Decision (1118), point 2: the label under the picked ornament read the cue sheet's line ("Ornaments start popping
+  // on, one group per eighth", frame 1300 of 4080 of Preview 07). The label is the ornament's own name, as a visitor's.
+  it('writes no cue\'s words on the label of any frame of the film: the rule holds no words and the page takes none', () => {
+    const timeline = buildTimeline(shots as never, config);
+    const fps = timeline.grid.fps;
+    const said = new Set<string>();
+    for (const shot of timeline.shots) for (const cue of shot.cues) said.add(cue.do);
+    expect(said.has('Pops double to sixteenths')).toBe(true);
+    let tagged = 0;
+    for (let f = 0; f < timeline.frames; f += 1) {
+      const ui = filmInterfaceAt(timeline, f / fps, config.catalogue) as FilmUiState | null;
+      const shown = filmShown(ui, steps, steps);
+      if (!shown.tag) continue;
+      tagged += 1;
+      // The cue's line is in what the film gives, and nowhere in what is shown.
+      expect(said.has(ui!.picked!.words)).toBe(true);
+      expect(Object.keys(shown.tag).sort()).toEqual(['at', 'share']);
+      for (const value of Object.values(shown)) expect(typeof value === 'string' && said.has(value)).toBe(false);
+      expect(JSON.stringify(shown).includes(ui!.picked!.words)).toBe(false);
+    }
+    // Every frame of S07, 600 to 719, bears the tag, and no other frame of the film.
+    expect(tagged).toBe(120);
+    // The page: the film's call hands nothing over, and the label is written from the ornament alone.
+    const read = (file: string): string => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    const film = read('src/ui/film.ts');
+    const mount = read('src/ui/mount.ts');
+    expect(film.split('ui.redraw();').length).toBe(2);
+    expect(film.includes('ui.redraw(')).toBe(true);
+    expect(/\.words\b/.test(film.replace(/^\s*(\/\/|\*|\/\*).*$/gm, ''))).toBe(false);
+    expect(mount.includes('filmTag')).toBe(false);
+    expect(mount).toContain('  redraw(): void;');
+    expect(mount.split('tag.innerHTML = ').length).toBe(2);
+    expect(mount).toContain("tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;");
+  });
+
+  it('brings the tag up when the pick changes, at the first cue of S07, and keeps it whole through the later cues of the same ornament', () => {
+    const timeline = buildTimeline(shots as never, config);
+    const fps = timeline.grid.fps;
+    const share = (f: number): number => filmShown(filmInterfaceAt(timeline, f / fps, config.catalogue) as FilmUiState | null, steps).tag!.share;
+    const s07 = timeline.shots.find((s) => s.code === 'S07')!;
+    expect(s07.cues.map((c) => c.frame).slice(0, 2)).toEqual([600, 660]);
+    expect(s07.cues.length).toBe(3);
+    // In over TAG_IN from the first cue: 0 on its frame, whole six frames on (0.2 s at 30 a second).
+    expect(share(600)).toBe(0);
+    expect(share(603)).toBeCloseTo(0.5, 9);
+    for (let f = 600; f < 606; f += 1) expect(share(f + 1)).toBeGreaterThan(share(f));
+    // Whole from there to the shot's end: it does not go out and come in again at the second cue or the third.
+    expect(share(606)).toBeCloseTo(1, 9);
+    for (let f = 607; f < 720; f += 1) expect(share(f)).toBe(1);
+    // By the rule alone: a later cue of the shot is whole from its own frame, a first cue comes up.
+    const later = (index: number, ageSeconds: number): number => filmShown(state({ shot: 'S07', step: 'ornament', picked: { index, id: null, words: 'x', ageSeconds, at: 3 } }), steps).tag!.share;
+    expect(later(1, 0)).toBe(1);
+    expect(later(2, 0.05)).toBe(1);
+    expect(later(0, 0.05)).toBeCloseTo(0.25, 12);
   });
 
   it('works out what moves from the numbers of the frame alone', () => {

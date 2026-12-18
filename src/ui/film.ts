@@ -27,7 +27,11 @@ export interface FilmUiState {
   shot: string;
   /** The open step: the catalogue's name for it, or a word of that name ("light" for Lights). Null: no panel. */
   step: string | null;
-  /** The choice the newest cue picked. `at` is the hang point of the ornament it picked, when the film names one. */
+  /**
+   * The choice the newest cue picked. `at` is the hang point of the ornament it picked, when the film names one.
+   * `words` is the cue sheet's own line for that cue: a note for the makers of the film, never drawn on the page.
+   * `index` is the cue's place among the cues of its shot.
+   */
   picked: { index: number; id: string | null; words: string; ageSeconds: number; at?: number | null } | null;
   /** The catalogue id the pick before the newest named: the card that is left. Null or absent: no card is left. */
   pickedBefore?: string | null;
@@ -58,8 +62,11 @@ export interface FilmShown {
   /** The open step by the catalogue's name, with `panel`. */
   step: string | null;
   lightsOut: boolean;
-  /** The tag on the picked ornament: its words, the hang point when the film names it, and how far it has come up (0 to 1). */
-  tag: { words: string; at: number | null; share: number } | null;
+  /**
+   * The tag on the picked ornament: the hang point when the film names it, and how far it has come up (0 to 1). It
+   * holds no words: the page writes the ornament's own name on it, as it does for a visitor (src/ui/mount.ts).
+   */
+  tag: { at: number | null; share: number } | null;
 }
 
 const NOTHING: FilmShown = { shows: 'nothing', step: null, lightsOut: false, tag: null };
@@ -90,7 +97,10 @@ export function filmShown(ui: FilmUiState | null, steps: readonly string[], whol
     if (!step && wholeSteps && stepNamed(ui.step, wholeSteps)) return NOTHING;
     if (!step) throw new Error(`film interface: shot ${ui.shot} opens the step "${ui.step}", which the catalogue does not have`);
     const tagged = ui.picked !== null && step.toLowerCase().includes('ornament');
-    const tag = tagged && ui.picked ? { words: ui.picked.words, at: typeof ui.picked.at === 'number' ? ui.picked.at : null, share: share(ui.picked.ageSeconds, TAG_IN) } : null;
+    // The tag comes up when the pick changes, as on a visitor's page, and then stands. The film picks one ornament in
+    // a shot (PICKING_SHOT, src/scenes/filmDriver.ts), so the pick changes at the shot's first cue alone: a later cue
+    // of the shot keeps the same ornament, and the tag stands whole through it.
+    const tag = tagged && ui.picked ? { at: typeof ui.picked.at === 'number' ? ui.picked.at : null, share: ui.picked.index > 0 ? 1 : share(ui.picked.ageSeconds, TAG_IN) } : null;
     return { shows: 'panel', step, lightsOut: ui.lightsOut, tag };
   }
   if (PHOTO_SHOTS.includes(ui.shot) || ui.pressedFor !== null) return { shows: 'photoButton', step: null, lightsOut: ui.lightsOut, tag: null };
@@ -279,7 +289,7 @@ export function createFilmInterface(host: FilmHost): FilmShow {
     root.style.transform = `scale(${fit.scale})`;
     root.dataset.film = shown.shows;
     root.style.setProperty('--film-tag', String(shown.tag ? shown.tag.share : 0));
-    ui.redraw(shown.tag ? shown.tag.words : null);
+    ui.redraw();
     // The picked card's ring, set from the frame. No card is marked from RING_IN on, so the frame is the one with no landing.
     const ring = filmRing(frame.ui, cat.steps);
     for (const el of root.querySelectorAll('[data-land]')) el.removeAttribute('data-land');

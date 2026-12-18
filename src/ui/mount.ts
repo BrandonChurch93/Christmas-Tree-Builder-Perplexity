@@ -118,8 +118,8 @@ export interface Ui {
   open(rest?: number): void;
   /** Once a frame: what the view changed without a control (a gesture, a fade) is drawn. */
   frame(): void;
-  /** Everything drawn again from the host's design and view, at once. `tag`: the words on the selection tag, for the film. */
-  redraw(tag?: string | null): void;
+  /** Everything drawn again from the host's design and view, at once: the film's call, once a frame (src/ui/film.ts). */
+  redraw(): void;
   /**
    * A card chosen for the first time waits on a load: the card named by its action and its value (species and noble,
    * room and cabin, family and vintage) shows the share loaded, from 0 to 1. `unmeasured`: a load that cannot say how
@@ -250,8 +250,6 @@ export function mountUi(host: UiHost): Ui {
     const d = store.get();
     return { species: d.species, room: d.room, garland: d.garland, topper: d.topper, base: d.base };
   };
-  // The words the film puts on the selection tag in place of the ornament's own.
-  let filmTag: string | null = null;
   let cause: Cause = 'edit';
   let turn = 0;
   // Move or Copy pressed on the tag: the next click on the tree moves that ornament there, or hangs one like it.
@@ -605,7 +603,8 @@ export function mountUi(host: UiHost): Ui {
     const tag = $('.mk-tag');
     tag.style.left = `${p.x}px`;
     tag.style.top = `${where.tagY}px`;
-    tag.innerHTML = filmTag !== null ? esc(filmTag) : `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
+    // The ornament's own name, in the film as for a visitor: no other words are ever written here.
+    tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
     marker.classList.add('show');
   }
 
@@ -1684,8 +1683,7 @@ export function mountUi(host: UiHost): Ui {
       if (!loading) drawView();
       if (!menu.hidden) drawMenu();
     },
-    redraw(tag = null) {
-      filmTag = tag;
+    redraw() {
       drawn = '';
       drawView(true);
     },

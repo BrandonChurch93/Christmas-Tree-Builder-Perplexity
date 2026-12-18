@@ -73,7 +73,8 @@ async function run(viewport, format, save) {
       const from = performance.now();
       await window.__CTB_FILM_UI({ ui, design, seconds: 1 });
       const showMs = Math.round(performance.now() - from);
-      return { ui, showMs };
+      // The picked ornament's own design name, for the label's check: the label is the ornament's name, never the pick's words.
+      return { ui, showMs, own: ui.picked && typeof ui.picked.at === 'number' ? (design.ornaments.find((o) => o.at === ui.picked.at)?.design ?? null) : null };
     }, { shot, viewport });
     // Counted in the page by the one helper, straight after the show has answered and before the page is pictured.
     const pictures = { ...(await page.evaluate(picturesWaiting)), showMs };
@@ -120,7 +121,7 @@ async function run(viewport, format, save) {
         const rest = facts.seen.filter((s) => !only.includes(s) && !/^pill/.test(String(s)));
         check(`${name}: only the control the shot is about is drawn, no panel`, facts.panel === null && only.every((s) => facts.seen.includes(s)) && rest.length === 0 && (shot.ui.shot === 'S20' || facts.out === 'true'), `drawn: ${facts.seen.join(', ')}; lights out switch ${facts.out}`);
       }
-      if (shot.tag) check(`${name}: the tag sits on the picked ornament with the words of the pick`, facts.tag === shot.ui.picked.words && facts.tagBox && got.ui.picked.at !== null, `tag "${facts.tag}" on hang point ${got.ui.picked.at}; ring ${JSON.stringify(facts.tagBox)}`);
+      if (shot.tag) check(`${name}: the tag sits on the picked ornament with the ornament's own name, not the words of the pick (decision (1118))`, typeof got.own === 'string' && got.own !== '' && facts.tag.startsWith(`${got.own} `) && !facts.tag.includes(shot.ui.picked.words) && facts.tagBox && got.ui.picked.at !== null, `tag "${facts.tag}" on hang point ${got.ui.picked.at}, whose design is "${got.own}"; the pick's words "${shot.ui.picked.words}"; ring ${JSON.stringify(facts.tagBox)}`);
       check(`${name}: nothing is left moving`, facts.moving === 0 && facts.anims === 0, `${facts.moving} elements with a transition or an animation; ${facts.anims} animations running`);
       check(`${name}: every face it uses is loaded`, facts.faces.every((f) => facts.fonts.some((l) => l.startsWith(f))), `faces used: ${facts.faces.join(', ')}; loaded: ${facts.fonts.join(', ')}`);
     }
