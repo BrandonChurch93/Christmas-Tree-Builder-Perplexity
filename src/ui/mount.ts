@@ -339,7 +339,10 @@ export function mountUi(host: UiHost): Ui {
   function placeAbove(): void {
     if (host.film) return;
     const h = win().height;
-    const px = layout.layout === 'sheet' ? Math.max(0, h - $('#panel').getBoundingClientRect().top) : 0;
+    const box = $('#panel').getBoundingClientRect();
+    // A sheet with no box (the page still loads) says nothing: the style's own height stands until it has one.
+    if (layout.layout === 'sheet' && box.height <= 0) return;
+    const px = layout.layout === 'sheet' ? Math.max(0, h - box.top) : 0;
     const told = `${px.toFixed(1)}px`;
     if (told === aboveAt) return;
     aboveAt = told;
@@ -351,6 +354,9 @@ export function mountUi(host: UiHost): Ui {
     requestAnimationFrame(placeAbove);
     window.setTimeout(placeAbove, 400);
   }
+  // The sheet is not at its place while the page loads, and its height goes by what it holds and by the window: the
+  // sheet's own box says when it has changed (a walk at 390 by 844: told at the mount alone, the pill stood off the window).
+  const sheetWatch = !host.film && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => placeAbove()) : null;
 
   // ---------- the sheet's handle ----------
   // The sheet is lowered by its handle so the picture has the whole window, and raised again: by a drag of the
@@ -1696,6 +1702,7 @@ export function mountUi(host: UiHost): Ui {
     window.addEventListener('wheel', onAnyWheel, { capture: true, passive: true });
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
+    sheetWatch?.observe($('#panel'));
     document.addEventListener('fullscreenchange', onFull);
     onFull();
   }
@@ -1836,6 +1843,7 @@ export function mountUi(host: UiHost): Ui {
       window.removeEventListener('wheel', onAnyWheel, { capture: true });
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
+      sheetWatch?.disconnect();
       document.removeEventListener('fullscreenchange', onFull);
       app.remove();
     },

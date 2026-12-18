@@ -85,13 +85,18 @@ describe("the first visit's hint (decision (1171), C.2)", () => {
   });
   it('shows on the sheet too, above the sheet, and only there until the first gesture', () => {
     expect(css).toContain('[data-layout="sheet"] #hint:not([data-first])');
-    expect(css).toContain('[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,0px) + 1rem)');
+    expect(css).toContain('[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,var(--sheet-h)) + 1rem)');
     expect(mount).toContain("app.style.setProperty('--sheet-now', told);");
   });
   it('tells the height the sheet stands at under a name of its own: the sheet takes its height from --sheet-h', () => {
     // Told under the sheet's own name, the sheet grew to what it was told and covered the window (a walk, 390 by 844).
     expect(css).toContain('[data-layout="sheet"] #panel{left:0;right:0;top:auto;bottom:0;width:auto;height:var(--sheet-h)');
     expect(mount).not.toContain("setProperty('--sheet-h'");
+    // And it is told when the sheet's own box changes: at the mount the page still loads and the sheet has no box.
+    expect(mount).toContain('new ResizeObserver(() => placeAbove())');
+    expect(mount).toContain("sheetWatch?.observe($('#panel'));");
+    expect(mount).toContain('sheetWatch?.disconnect();');
+    expect(mount).toContain("if (layout.layout === 'sheet' && box.height <= 0) return;");
   });
 });
 
@@ -106,7 +111,7 @@ describe('minus, plus and the first view on the page, in every layout (decisions
   it('no layout hides the pill; on the sheet it stands above the sheet and each press is a whole touch target', () => {
     expect(css).not.toMatch(/\[data-layout="compact"\] \.pill\.zoom[,{]/);
     expect(css).not.toMatch(/\[data-layout="sheet"\] #hud-br[,{][^}]*display:none/);
-    expect(css).toContain('[data-layout="sheet"] #hud-br{bottom:calc(var(--sheet-now,0px) + .75rem)');
+    expect(css).toContain('[data-layout="sheet"] #hud-br{bottom:calc(var(--sheet-now,var(--sheet-h)) + .75rem)');
     expect(css).toContain('[data-layout="sheet"] .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}');
   });
 });
