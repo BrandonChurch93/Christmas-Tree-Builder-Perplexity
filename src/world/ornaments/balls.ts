@@ -618,6 +618,83 @@ export function pictureBytes(faces: number): number {
   return pixels * 6 * 4 * 2;
 }
 
+// The six sides of the lens's picture as a solid, by its eight corners: corner x + 2 y + 4 z, each 0 or 1.
+const SIGHT_SIDES: readonly (readonly [number, number, number, number])[] = [[0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6], [0, 1, 3, 2], [4, 5, 7, 6]];
+const sightBack = new THREE.Matrix4();
+const sightCorner = new THREE.Vector3();
+const sightCorners = new Float64Array(24);
+
+/**
+ * How far a place stands outside the lens's picture taken as one solid, in metres; 0 inside it. sight: the lens's
+ * projection times the inverse of its place, as the picture's sides are read from it. A thing near the lens can
+ * stand past a corner of the picture and yet inside each of its sides taken alone: the way here is the way to the
+ * nearest place of the solid, on a side, an edge or a corner of it.
+ */
+export function outsideSight(sight: THREE.Matrix4, at: THREE.Vector3): number {
+  sightBack.copy(sight).invert();
+  const c = sightCorners;
+  let mx = 0;
+  let my = 0;
+  let mz = 0;
+  for (let k = 0; k < 8; k += 1) {
+    sightCorner.set(k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1).applyMatrix4(sightBack);
+    c[k * 3] = sightCorner.x;
+    c[k * 3 + 1] = sightCorner.y;
+    c[k * 3 + 2] = sightCorner.z;
+    mx += sightCorner.x / 8;
+    my += sightCorner.y / 8;
+    mz += sightCorner.z / 8;
+  }
+  let inside = true;
+  let least = Infinity;
+  for (const side of SIGHT_SIDES) {
+    const a = side[0] * 3;
+    const b = side[1] * 3;
+    const d = side[3] * 3;
+    // The side's own way out of the solid, of length 1.
+    const ux = c[b]! - c[a]!;
+    const uy = c[b + 1]! - c[a + 1]!;
+    const uz = c[b + 2]! - c[a + 2]!;
+    const vx = c[d]! - c[a]!;
+    const vy = c[d + 1]! - c[a + 1]!;
+    const vz = c[d + 2]! - c[a + 2]!;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const long = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    const turn = (mx - c[a]!) * nx + (my - c[a + 1]!) * ny + (mz - c[a + 2]!) * nz > 0 ? -1 / long : 1 / long;
+    nx *= turn;
+    ny *= turn;
+    nz *= turn;
+    const out = (at.x - c[a]!) * nx + (at.y - c[a + 1]!) * ny + (at.z - c[a + 2]!) * nz;
+    if (out > 0) inside = false;
+    // The place set down on the side's plane: within the side's four edges the way to the side is the way to its plane.
+    const px = at.x - out * nx;
+    const py = at.y - out * ny;
+    const pz = at.z - out * nz;
+    let within = 0;
+    let edge = Infinity;
+    for (let k = 0; k < 4; k += 1) {
+      const from = side[k]! * 3;
+      const to = side[(k + 1) % 4]! * 3;
+      const ex = c[to]! - c[from]!;
+      const ey = c[to + 1]! - c[from + 1]!;
+      const ez = c[to + 2]! - c[from + 2]!;
+      const qx = px - c[from]!;
+      const qy = py - c[from + 1]!;
+      const qz = pz - c[from + 2]!;
+      within += (ey * qz - ez * qy) * nx + (ez * qx - ex * qz) * ny + (ex * qy - ey * qx) * nz >= 0 ? 1 : -1;
+      const along = Math.min(1, Math.max(0, ((at.x - c[from]!) * ex + (at.y - c[from + 1]!) * ey + (at.z - c[from + 2]!) * ez) / Math.max(ex * ex + ey * ey + ez * ez, 1e-12)));
+      const fx = at.x - c[from]! - ex * along;
+      const fy = at.y - c[from + 1]! - ey * along;
+      const fz = at.z - c[from + 2]! - ez * along;
+      edge = Math.min(edge, Math.sqrt(fx * fx + fy * fy + fz * fz));
+    }
+    least = Math.min(least, Math.abs(within) === 4 ? Math.abs(out) : edge);
+  }
+  return inside ? 0 : least;
+}
+
 /** How many times a picture of this width halves down to one pixel. */
 function halvings(size: number): number {
   let n = 0;
@@ -2460,13 +2537,16 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       inSight[i] = frustum.intersectsSphere(round) ? 1 : 0;
       if (!inSight[i]) stats.out += 1;
     }
+    // The widest ball takes the picture of its own. A ball near the lens can stand past a corner of the picture and
+    // yet inside each of its sides taken alone (the test above): its glass is asked against the picture as one solid.
     for (let i = 0; i < count; i += 1) {
       if (!inSight[i]) continue;
       const w = wide(i);
-      if (w >= most) {
-        most = w;
-        widest = i;
-      }
+      if (w < most) continue;
+      const c = balls[i]!.centre;
+      if (outsideSight(sight, round.center.set(c[0], c[1], c[2]).applyMatrix4(drawer.matrixWorld)) >= balls[i]!.radius) continue;
+      most = w;
+      widest = i;
     }
     // The live app takes an own picture only at the levels the settings name.
     if (!whole && !P.ownAt.includes(quality)) widest = -1;
