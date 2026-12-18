@@ -35,10 +35,10 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { firstWords, gesturedBefore, mayCarry, mouseOver, rememberGesture } from './first';
-import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
+import { firstWords, gesturedBefore, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
+import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
-import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
+import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
 import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
@@ -259,6 +259,8 @@ export function mountUi(host: UiHost): Ui {
   let armed: { kind: 'move'; from: number } | { kind: 'copy'; like: Kind } | null = null;
   /** The sheet is lowered to its low bar (the handle and the row of steps), so the picture has the window. Only a sheet layout lowers it. */
   let sheetDown = false;
+  /** True while a lowered sheet is being raised: its content was fitted before it went down (see fitSheet). */
+  let raised = false;
   /** Where the visitor left the sheet, kept over a turn of the phone and to the next visit (src/ui/sheet.ts). Never in the film. */
   let sheetWish = !host.film && sheetKeptDown();
   /** The kind of pointer that last went down anywhere on the page: a finger carries a ball by another rule than a mouse (src/ui/first.ts). */
@@ -269,6 +271,8 @@ export function mountUi(host: UiHost): Ui {
   let pressed: { id: number; x: number; y: number } | null = null;
   // The ornament a pointer has taken hold of, and where the drag has carried it so far (not kept until it is dropped).
   let carried: { from: number; to: number; design: Design } | null = null;
+  /** The ball just hung, until a press of its own, another selection or another step (src/ui/first.ts, justHung). */
+  let fresh: number | null = null;
   // The ornament to hang next is always one the catalogue in hand offers: a finish its design does not stand in
   // falls to that design's first (src/app/release.ts). Under the whole catalogue every finish goes with every design.
   let brush: Kind = fitKind(defaultOrnament(cat), cat);
@@ -301,6 +305,8 @@ export function mountUi(host: UiHost): Ui {
     document.documentElement.style.setProperty('--touch', `${config.screens.minTouchPx}px`);
     app.dataset.layout = layout.layout;
     app.dataset.size = layout.size;
+    // A phone on its side (src/ui/layout.ts, low): the panel without its heading, its parts scrolling. Never in the film.
+    app.toggleAttribute('data-low', layout.low === true && !host.film);
     sheetDown = layout.layout === 'sheet' && sheetWish;
     drawSheet();
   }
@@ -331,6 +337,8 @@ export function mountUi(host: UiHost): Ui {
     if (clear() && v.step === 'Ornaments') {
       const at = host.pick?.(w.x, w.y) ?? null;
       over = mouseOver(v.step, at, at !== null && store.get().ornaments.some((o) => o.at === at), v.selected);
+      // A drag begun on the ball just hung turns the tree: the hand there, not the arrows (decision (1413), 3).
+      if (at !== null && at === justHung(fresh, v.step, v.selected)) over = '';
     }
     if (over) w.el.dataset.over = over;
     else delete w.el.dataset.over;
@@ -444,7 +452,15 @@ export function mountUi(host: UiHost): Ui {
     sheetWish = down;
     keepSheet(down);
     drawSheet();
-    if (!down) fit();
+    if (!down) {
+      // The sheet comes up with what stood in it when it went down, so the fit it had still holds (see fitSheet).
+      raised = true;
+      try {
+        fit();
+      } finally {
+        raised = false;
+      }
+    }
   }
   /** How far, in CSS pixels, the handle is dragged before the sheet goes down or comes up. */
   const SHEET_PULL = 24;
@@ -502,6 +518,8 @@ export function mountUi(host: UiHost): Ui {
         w.classList.remove('one');
         w.classList.toggle('one', familyAlone(s.scrollHeight, s.clientHeight));
       }
+      // A phone on its side: the content is one list, as a sheet's, so there the chosen family stands alone always.
+      if (layout.low && !host.film && s.querySelector(':scope > .fam.no-sheet')) w.classList.add('one');
       const over = !sheet && s.scrollHeight > s.clientHeight + LIST_FIT_PX;
       w.classList.toggle('fade', over);
       if (!over) w.classList.remove('end');
@@ -518,7 +536,9 @@ export function mountUi(host: UiHost): Ui {
       }
     }
     fitSheet();
-    content.classList.toggle('more', sheet && content.scrollHeight > content.clientHeight + 4);
+    // More below the fold: in the sheet, and in the panel of a phone on its side, whose content is one list.
+    const oneList = sheet || app.hasAttribute('data-low');
+    content.classList.toggle('more', oneList && content.scrollHeight > content.clientHeight + 4);
     if (sheet) {
       for (const t of $$('.tiles', content)) {
         const on = t.querySelector<HTMLElement>('.tile.on');
@@ -538,6 +558,12 @@ export function mountUi(host: UiHost): Ui {
   }
 
   function fitSheet(): void {
+    // A sheet that comes up with its fit still on it keeps it. The content is the one that stood there when the
+    // sheet went down (anything drawn or fitted since took the factor off: the rows of a lowered sheet have no
+    // boxes), and fitted again in that moment the boxes are still read as the old factor left them (MEASURED by
+    // touch at 390 by 844 on Ornaments: 81.81 px read with the factor off, where 92 px was then drawn), so the
+    // four tiles came up 92 px wide and the fourth was cut at the edge until the next press.
+    if (raised && content.style.getPropertyValue('--k')) return;
     content.style.removeProperty('--k');
     if (layout.layout !== 'sheet') return;
     const flat = (el: Element): Element[] => [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? flat(c) : [c])).filter((c) => c.getClientRects().length);
@@ -654,14 +680,14 @@ export function mountUi(host: UiHost): Ui {
   // A row of steps too long for a narrow sheet (seven steps at 390 wide): the chosen step is brought to its middle,
   // and the row fades at the edge where more of it waits (decision (1186), R4; src/ui/sheet.ts).
   function railFade(): void {
-    const e = layout.layout === 'sheet' ? railEdges(rail.scrollLeft, rail.clientWidth, rail.scrollWidth) : { left: false, right: false };
+    const e = layout.layout === 'sheet' || layout.low ? railEdges(rail.scrollLeft, rail.clientWidth, rail.scrollWidth) : { left: false, right: false };
     rail.classList.toggle('more-l', e.left);
     rail.classList.toggle('more-r', e.right);
   }
   // Only when the chosen step or the row's own width has changed: a row the visitor has scrolled stays where it was left.
   let railFor = '';
   function railShow(): void {
-    if (layout.layout === 'sheet') {
+    if (layout.layout === 'sheet' || layout.low) {
       const on = rail.querySelector<HTMLElement>('button.on');
       const mark = `${on?.dataset.v ?? ''} ${rail.clientWidth}`;
       if (on && rail.clientWidth > 0 && mark !== railFor) {
@@ -705,6 +731,9 @@ export function mountUi(host: UiHost): Ui {
     $('#hint').toggleAttribute('data-first', first !== null);
     $('#hint .c').innerHTML = icon(keys ? 'keys' : hang ? 'click' : 'rotate');
     $('#hint').toggleAttribute('data-keys', keys);
+    // No hint on the page while a hung ornament is selected and nothing is armed: the bar and the name speak then.
+    const chosen = !v.photo && v.selected !== null && d.ornaments.some((x) => x.at === v.selected);
+    $('#hint').toggleAttribute('data-away', !host.film && !hintShows(chosen, armed !== null, keys));
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     placeHint();
@@ -757,6 +786,8 @@ export function mountUi(host: UiHost): Ui {
     tag.style.top = `${where.tagY}px`;
     // The ornament's own name, in the film as for a visitor: no other words are ever written here.
     tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
+    // While Move or Copy is armed the hint has the word, and on the page the name gives way to it.
+    tag.style.visibility = nameShows(armed !== null, !!host.film) ? '' : 'hidden';
     marker.classList.add('show');
   }
 
@@ -812,6 +843,17 @@ export function mountUi(host: UiHost): Ui {
     return onPoint(at) !== 'idle';
   }
 
+  /**
+   * The selection goes to the ornament hung on `at`, from the picture: by a tap or a click on it, by the keys'
+   * marker, or as it is hung, moved or copied. The family in sight becomes that ornament's, so its marked tile is
+   * seen (decision (1314), 4.b). Only here, at the selection's change: a press on a family's name afterwards
+   * stands, and nothing in the list calls this. Never in the film's panel.
+   */
+  function selectHung(at: number): void {
+    if (!host.film) family = familyInSight(store.get(), at, family, cat);
+    host.changeView({ selected: at });
+  }
+
   /** What a click on a hang point does, and Enter with the keys' marker on it. Says what came of it. */
   function onPoint(at: number): 'selected' | 'moved' | 'hung' | 'none' | 'idle' {
     const view = host.view();
@@ -819,9 +861,10 @@ export function mountUi(host: UiHost): Ui {
     let did: 'selected' | 'moved' | 'hung' | 'none' | 'idle' = 'idle';
     const taken = d.ornaments.some((o) => o.at === at);
     if (taken) {
-      // On an ornament: it is selected, and its tag sits on it.
+      // On an ornament: it is selected, and its tag sits on it. A press of its own: it is just hung no longer.
       armed = null;
-      host.changeView({ selected: at });
+      fresh = null;
+      selectHung(at);
       drawBars();
       return 'selected';
     }
@@ -829,7 +872,7 @@ export function mountUi(host: UiHost): Ui {
       const o = applyMove(d, armed.from, at, ctx);
       armed = null;
       if (o.at >= 0 && commit(o)) {
-        host.changeView({ selected: o.at });
+        selectHung(o.at);
         did = 'moved';
       } else if (o.at < 0) {
         say(copy.added.noRoom);
@@ -839,7 +882,8 @@ export function mountUi(host: UiHost): Ui {
       const o = applyHang(d, at, armed ? armed.like : brush, ctx);
       armed = null;
       if (o.at >= 0 && commit(o)) {
-        host.changeView({ selected: o.at });
+        selectHung(o.at);
+        fresh = o.at;
         did = 'hung';
       } else if (o.at < 0) {
         say(noRoomWords(d, cat));
@@ -909,7 +953,7 @@ export function mountUi(host: UiHost): Ui {
     keyCarry = null;
     armed = null;
     host.play(store.get(), 'edit');
-    host.changeView({ selected: from });
+    selectHung(from);
     keyAt = from;
     drawBars();
     speak(copy.added.keys.putBack);
@@ -1040,7 +1084,7 @@ export function mountUi(host: UiHost): Ui {
       keyCarry = null;
       armed = null;
       if (c.to !== c.from) commit(outcomeOfMove(c.design));
-      host.changeView({ selected: c.to });
+      selectHung(c.to);
       keyAt = c.to;
       drawBars();
       speak(k.dropped);
@@ -1075,6 +1119,19 @@ export function mountUi(host: UiHost): Ui {
       const half = $('#hint').offsetWidth / 2 + layout.remPx;
       x = Math.max(free.left * w + half, Math.min(free.right * w - half, (box.left + box.right) / 2));
     }
+    if (!host.film) {
+      // On the page the hint stands clear of the pills of the two lower corners where they stand in its row, and is
+      // not drawn where that leaves it no room: closer in, the trunk took it under the zoom buttons (decision (1366)).
+      const hint = $('#hint');
+      const row = hint.getBoundingClientRect();
+      const edge = (id: string): DOMRect | null => {
+        const r = app.querySelector(`#${id}`)?.getBoundingClientRect();
+        return r && r.width > 0 && r.bottom > row.top && r.top < row.bottom ? r : null;
+      };
+      const at = hintMiddle(x, hint.offsetWidth / 2, free.left * w + layout.remPx, free.right * w - layout.remPx, edge('hud-bl')?.right ?? null, edge('hud-br')?.left ?? null, layout.remPx);
+      hint.style.visibility = at === null ? 'hidden' : '';
+      if (at !== null) x = at;
+    }
     const left = `${x.toFixed(1)}px`;
     if (left === hintAt) return;
     hintAt = left;
@@ -1090,6 +1147,7 @@ export function mountUi(host: UiHost): Ui {
     if (keyAt !== null || !cursor.hidden) drawCursor();
     if (!force && mark === seen) return;
     seen = mark;
+    fresh = justHung(fresh, v.step, v.selected);
     if (!loading) app.dataset.state = v.photo ? 'photo' : v.step.toLowerCase();
     drawRail();
     drawBars();
@@ -1895,6 +1953,8 @@ export function mountUi(host: UiHost): Ui {
       const at = host.pick?.(x, y) ?? null;
       if (at === null || !store.get().ornaments.some((o) => o.at === at)) return false;
       // Decision (1185), A.1: outside the Ornaments step a drag turns the tree; in it a finger carries the selected ball alone.
+      // Decision (1413): the ball just hung is not carried until a press of its own has chosen it. The drag turns the tree.
+      if (at === justHung(fresh, host.view().step, host.view().selected)) return false;
       if (!mayCarry(host.view().step, lastPointer, host.view().selected, at)) return false;
       carried = { from: at, to: at, design: store.get() };
       return true;
@@ -1919,12 +1979,12 @@ export function mountUi(host: UiHost): Ui {
       if (x === null || y === null || c.to === c.from) {
         // Lost, or back where it began: nothing is kept, and the tree is shown as it is.
         host.play(store.get(), 'edit');
-        host.changeView({ selected: c.from });
+        selectHung(c.from);
         return;
       }
       armed = null;
       commit(outcomeOfMove(c.design));
-      host.changeView({ selected: c.to });
+      selectHung(c.to);
       drawBars();
     },
     dispose() {

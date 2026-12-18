@@ -191,9 +191,16 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * bright stems over a flat dark patch, each with its needles, a fine dark herringbone at their true breadth, among
  * far cards that paint broad pale needles over their stems. With those shoots far cards too the view is whole at
  * 1, 1.25 and 2, moving and at rest, for 1,556 to 14,828 triangles fewer. So at a level that asks less detail than
- * fraser.needleFromDetail (Low alone, the level of a touch page on a phone; decision (1274), point 4) no shoot
- * rides in the full or the lighter make either: at Low every shoot is a far card. Medium keeps the two makes. The
- * trial word `needlelow`, off and outside the word all, gives those two makes back to Low: ?look=all,needlelow.
+ * fraser.needleFromDetail (Low, the level of a touch page on a phone; decision (1274), point 4) no shoot
+ * rides in the full or the lighter make either: at Low every shoot is a far card. The
+ * trial word `needlelow`, off and outside the word all, gives those two makes back: ?look=all,needlelow.
+ * AND NONE AT MEDIUM (decisions (1355) and (1367), point 2). Drawn Dec 18 at Medium at the nearest view, moving,
+ * in a tablet's picture (834 by 1194 at ratio 2) and a laptop's (1366 by 768 at ratio 1), at two turns each: some
+ * 90 shoots rode in the full or the lighter make and stood as bare red-brown stems before the cards. With those shoots far
+ * cards the stems are clothed, for 35,088 to 48,848 triangles fewer; the near shoots stand broader, paler and
+ * softer. At the first view nothing changes (every shoot is a card there already: 0 of 3,983,184 dots differ).
+ * So every Medium is under the setting, by any pointer; High keeps the makes, and with it every kept frame.
+ * KNOWN AND NOT CURED: a far card seen on its edge draws as a hairline one row of dots high; it stood before this.
  * THE LIFT IN A SMALL PICTURE (decisions (1240), points C 6 and C 7, and (1251), point C). Drawn Dec 18 at High at
  * the nearest view: in a picture 390 by 844 at ratio 1 the lift's 3,286 shoots with their body ran together to a
  * flat green over the upper part, and at ratio 2 its 3,000 stood darker than the fir as it rides, with no less
@@ -2067,6 +2074,16 @@ export const lookSettings = {
        * shows upper sides or under sides alone.
        */
       sweep: 0.6,
+      /**
+       * THE NEAR CARD'S UPPER FACE (decision (1394)). Under fraser.needleFromDetail (Medium and Low) no shoot rides
+       * in a needle make, so the shoots nearest the lens are far cards; a lens level with such a shoot or under it
+       * saw the card's silver-green under side where the real needle is painted by its deep green upper face (the
+       * word nearblade). How far a card within the near blade's reach (fraser.nearBlade.near and .under) is painted
+       * by its upper face: 0 not at all, 1 as the near needle. At High it is 0 always: no pixel of High changes.
+       * The half was taken of three drawn (whole, three quarters, half), as the one whose mean colour stands nearest
+       * High's at the same place (a laptop's 1366 by 768 at the nearest view; drawn Dec 18).
+       */
+      nearTop: 0.5,
       /** Seen along its length a far shoot is denser by as much as it is shorter in the picture, down to this share of its length. */
       endOn: 0.25,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
@@ -2596,11 +2613,11 @@ export const lookSettings = {
     thinFromDetail: 1,
     /**
      * The least ask of a level at which a shoot takes the full or the lighter make (NO NEEDLE MAKE AT LOW,
-     * above): between Low's 0.173 and Medium's 0.462, so Low alone is under it. Under it a shoot near enough for
+     * above): between Medium's 0.462 and High's 1, so Low and Medium are under it and High is not. Under it a shoot near enough for
      * one of those makes is a far card (or thin, where the trial word liftlow lets the thin make ride). The trial
      * word `needlelow` holds it off.
      */
-    needleFromDetail: 0.3,
+    needleFromDetail: 0.5,
     /**
      * The least measure of a picture, in dots to a metre at one metre from the lens, at which the lift stands at
      * rest (THE LIFT IN A SMALL PICTURE, above). 1,000,000: above every measure a picture can have, so by default

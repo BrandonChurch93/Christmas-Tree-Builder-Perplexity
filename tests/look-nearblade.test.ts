@@ -150,16 +150,23 @@ describe('the near blade stands behind the word nearblade', () => {
     }
   });
 
-  it('paints real needles alone, by their distance from the lens: a far card has no share of it', () => {
+  it('paints real needles alone, by their distance from the lens: a far card has no share of it but its upper face, by a number that is 0 at High', () => {
     lookFromAddress('?look=all,nearblade');
     for (const m of drawn()) {
       // A card's share is 0, and each line of the paint is under the mark and asks that the place is no card.
       expect(m.fragment).toContain('float nbNear = card ? 0.0 : 1.0 - smoothstep(float(NB_FROM), float(NB_TO), distance(cameraPosition, vWorld));');
       expect(m.fragment).toContain('isTop = mix(isTop, 1.0, nbNear * (1.0 - smoothstep(float(NB_UNDER_FROM), float(NB_UNDER_TO), -V.y)));');
+      // THE NEAR CARD'S UPPER FACE (decision (1394)): one line more, for a card alone, by a number of its own that
+      // every frame gives and that is 0 at High (tests/look-nearcard.test.ts); the number is told under a fourth
+      // mark of the word and stands in that one line alone.
+      const cardTop = 'if (card) isTop = mix(isTop, 1.0, uCardTop * (1.0 - smoothstep(float(NB_FROM), float(NB_TO), distance(cameraPosition, vWorld))) * (1.0 - smoothstep(float(NB_UNDER_FROM), float(NB_UNDER_TO), -V.y)));';
+      expect(m.fragment.split(cardTop).length - 1).toBe(1);
+      expect(m.fragment).toContain('#ifdef NEAR_BLADE\nuniform float uCardTop;');
+      expect(m.fragment.split('\n').filter((line) => !line.trim().startsWith('//') && /\buCardTop\b/.test(line)).length).toBe(2);
       const marked = m.fragment.split('#ifdef NEAR_BLADE').length - 1;
-      expect(marked).toBe(3);
+      expect(marked).toBe(4);
       for (const line of m.fragment.split('\n')) {
-        if (!line.trim().startsWith('//') && /\bNB_[A-Z_]+\b/.test(line) && !/nbNear/.test(line)) throw new Error(`a line of the near blade without its share: ${line}`);
+        if (!line.trim().startsWith('//') && line.trim() !== cardTop && /\bNB_[A-Z_]+\b/.test(line) && !/nbNear/.test(line)) throw new Error(`a line of the near blade without its share: ${line}`);
       }
     }
   });

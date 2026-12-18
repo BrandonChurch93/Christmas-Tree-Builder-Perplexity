@@ -2,7 +2,7 @@
 // (references/drafts/mock/mock.js, VIEW), so its style sheet lays them out as on the approved screens; the names come
 // from the catalogue and the words from ./copy. A control says what it does in `data-a` (the action) and `data-v` (the
 // value); ./mount hands those to ./actions. Pure: nothing here reads the page, and tests/ui-steps.test.ts reads the markup.
-import { colourHex, defaultCustomLight, lampName, type Catalogue, type Design } from '../app/design';
+import { colourHex, defaultCustomLight, familyOf, lampName, type Catalogue, type Design } from '../app/design';
 import { THEMES_STEP, finishesFor, fitKind } from '../app/release';
 import type { Kind } from '../scenes/placing';
 import { countsOf, noStrand, themeOf, type Ctx } from './actions';
@@ -172,6 +172,16 @@ export function shownKind(s: PanelState): Kind {
   if (!o) return s.brush;
   const { at: _at, ...kind } = o;
   return kind;
+}
+
+/**
+ * The family the Ornaments step has in sight once the selection has gone to the hang point `at`: the family of the
+ * ornament hung there, so its marked tile is seen and not behind the other family's name (decision (1314), 4.b).
+ * With nothing hung there, the family that was in sight. The ornament to hang next is not touched by this.
+ */
+export function familyInSight(d: Design, at: number | null, was: string, cat: Catalogue): string {
+  const o = at === null ? undefined : d.ornaments.find((x) => x.at === at);
+  return o ? familyOf(o.design, cat) : was;
 }
 
 /** The label of the main button at the foot of a step: the next step, or the photo after the last. */

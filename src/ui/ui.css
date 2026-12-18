@@ -270,6 +270,7 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 
 #hint{position:absolute;z-index:12;bottom:2.1rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;white-space:nowrap;
   font-size:.9375rem;font-weight:400;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);text-shadow:0 1px .6rem rgba(0,0,0,.75)}
+#hint[data-away]{visibility:hidden}
 #hint .c{width:2.625rem;height:2.625rem;border-radius:50%;background:rgba(18,15,12,.52);border:1px solid var(--line);display:grid;place-items:center;-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
 #hint .c svg{width:1.25rem;height:1.25rem;stroke-width:1.5}
 
@@ -295,6 +296,14 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 #marker .mk-bar .ib:first-child::after{left:calc(2rem + .0625rem - var(--touch,2.75rem))}
 #marker .mk-bar .ib:last-child::after{right:calc(2rem + .0625rem - var(--touch,2.75rem))}
 #marker .mk-bar .ib svg{width:1.0625rem;height:1.0625rem}
+/* Under a finger each of the three is a finger's size itself, 8 px from its neighbour (decisions (1307), 4 and
+   (1314), 4.a): the middle one took a touch over 34 px only. A touch in the gap goes to the nearer button, so the
+   fields still meet and never overlap, and the two at the ends reach 6 px out. Never in the film. */
+@media (pointer:coarse){#app:not(.film) #marker .mk-bar{gap:8px;height:calc(var(--touch,2.75rem) + .25rem)}
+  #app:not(.film) #marker .mk-bar .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
+  #app:not(.film) #marker .mk-bar .ib::after{top:0;bottom:0;left:-4px;right:-4px}
+  #app:not(.film) #marker .mk-bar .ib:first-child::after{left:-6px}
+  #app:not(.film) #marker .mk-bar .ib:last-child::after{right:-6px}}
 #marker .mk-tag{position:absolute;transform:translate(-50%,0);white-space:nowrap;font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--ink);padding:.3rem .65rem;border-radius:999px;background:rgba(18,15,12,.66);border:1px solid var(--line);-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
 #marker .mk-tag span{color:var(--ink-2);font-weight:400;margin-left:.35rem}
 
@@ -434,6 +443,35 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="compact"] .pill.stats .lb{display:none}
 [data-layout="compact"] .pill.stats{padding:0 .9rem 0 .8rem;gap:.45rem;font-size:.8125rem;letter-spacing:.06em}
 [data-layout="compact"] .grp{margin-top:.85rem}
+/* A phone on its side (src/ui/layout.ts, low; decision (1237), B): a landscape window too low for the panel as the
+   mock draws it. The panel is narrower in rem (at most 40 % of the width with its inset, layout.ts),
+   its heading goes, the steps are a row along its top that scrolls sideways, as the sheet's, and the step's
+   content under it is one list that scrolls. */
+[data-low]{--panel-w:min(22.5rem,calc(40vw - var(--inset)))}
+[data-low] #panel{grid-template-columns:minmax(0,1fr)}
+[data-low] .p-head{display:none}
+[data-low] #rail{grid-row:1;flex-direction:row;height:3.9rem;padding:0 .25rem;border-right:0;border-bottom:1px solid var(--line-2);overflow:auto hidden;scrollbar-width:none;overscroll-behavior:contain}
+[data-low] #rail::-webkit-scrollbar{display:none}
+[data-low] #rail.more-r{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 3rem),rgba(0,0,0,.15));mask-image:linear-gradient(90deg,#000 calc(100% - 3rem),rgba(0,0,0,.15))}
+[data-low] #rail.more-l{-webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 3rem),rgba(0,0,0,.15));mask-image:linear-gradient(270deg,#000 calc(100% - 3rem),rgba(0,0,0,.15))}
+[data-low] #rail.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 3rem,#000 calc(100% - 3rem),rgba(0,0,0,.15));mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 3rem,#000 calc(100% - 3rem),rgba(0,0,0,.15))}
+[data-low] #rail button{flex:none;width:4.4rem;height:100%}
+[data-low] #rail button.on{background:none;color:var(--gold-hi)}
+[data-low] #rail button.on::before{left:50%;right:auto;top:auto;bottom:0;width:2.25rem;margin-left:-1.125rem;height:2px;border-radius:2px 2px 0 0}
+[data-low] #rail .sp{display:none}
+[data-low] #content{grid-row:2;padding:.8rem .8rem 1rem;overflow:hidden auto;scrollbar-width:none;overscroll-behavior:contain}
+[data-low] #content::-webkit-scrollbar{display:none}
+[data-low] #content.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0));mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0))}
+[data-low] .scroll-wrap,[data-low] .scroll,[data-low] .fixed{display:contents}
+[data-low] .scroll > *,[data-low] .fam > *,[data-low] .fixed > *,[data-low] #content > *{flex-shrink:0}
+[data-low] .sb{display:none !important}
+/* A phone on its side is pressed by a finger: what stands in a row stands a finger apart, as in a sheet (decision
+   (1186), R5), and a row too long for the panel goes on under itself. Never in the film. */
+@media (pointer:coarse){#app:not(.film)[data-low] .sw{flex-wrap:wrap;gap:calc(var(--touch,2.75rem) - 1.6rem + 1px)}
+  #app:not(.film)[data-low] .sw.paper{gap:max(.6rem,calc(var(--touch,2.75rem) - 2.375rem + 1px))}
+  #app:not(.film)[data-low] .fin{flex-wrap:wrap;gap:calc(var(--touch,2.75rem) - 2.15rem + 1px)}
+  #app:not(.film)[data-low] .tg{height:var(--touch,2.75rem)}
+  #app:not(.film)[data-low] .seg.rows{row-gap:calc(var(--touch,2.75rem) - 2.125rem + 1px)}}
 [data-layout="compact"] #photo .pill.lo .txt{display:block}
 [data-layout="compact"] #photo .cap{left:calc(var(--gx,4rem) + 1.25rem)}
 [data-layout="compact"] #photo .cap b{font-size:min(1.625rem,max(1rem,calc(var(--gw,100vw) * .052)))}

@@ -24,9 +24,39 @@ export function mouseOver(step: string, at: number | null, hung: boolean, select
   return at !== null && hung && mayCarry(step, 'mouse', selected, at) ? 'ball' : '';
 }
 
+/**
+ * The ball just hung and not yet chosen by a press of its own, or none (decision (1413), which changes (1185), A.1
+ * by this one clause). A hang selects the new ball and leaves the pointer or the finger on it, so the visitor's
+ * next drag begins there: it turns the tree, as it would beside the ball, and carries nothing, by mouse or by
+ * finger. The ball stays selected, with its ring and its bar, and the bar's Move moves it at once. "Just hung" ends
+ * with a press of its own on a hung ball (a click or a tap: the page forgets it then), with the selection passing
+ * to another ball or to none, and with leaving the Ornaments step.
+ */
+export function justHung(fresh: number | null, step: string, selected: number | null): number | null {
+  return fresh !== null && step === 'Ornaments' && selected === fresh ? fresh : null;
+}
+
 /** The words of the hint until the visitor's first gesture: what a drag and two fingers, or the wheel, do. */
 export function firstWords(coarse: boolean, words: { firstTouch: string; firstMouse: string }): string {
   return coarse ? words.firstTouch : words.firstMouse;
+}
+
+/**
+ * Whether the hint is drawn on the page (decision (1409)). While a hung ornament is selected, nothing is armed and
+ * the hint is the pointer's, it is not: the bar of three and the name say then what can be done, and the name would
+ * lie over the hint's words low on the tree. While Move or Copy is armed, or the keys hold the hint, it stays: its
+ * words are the one place that says what the next tap or key does.
+ */
+export function hintShows(selected: boolean, armed: boolean, keys: boolean): boolean {
+  return !selected || armed || keys;
+}
+
+/**
+ * Whether the name under the ring of a selected ornament is drawn (decision (1409)): on the page not while Move or
+ * Copy is armed, when the hint has the word and the visitor has read the name before the press. In the film always.
+ */
+export function nameShows(armed: boolean, film: boolean): boolean {
+  return film || !armed;
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
