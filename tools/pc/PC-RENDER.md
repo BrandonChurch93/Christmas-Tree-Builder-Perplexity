@@ -1,5 +1,17 @@
 # Christmas Tree Builder: render the film on the gaming PC
 
+> READ THIS FIRST (Dec 18, 2026). This file is a REFERENCE now, not an order of steps. The prompt
+> (`tools/pc/PROMPT.md`) rules. THE ONE COMMAND is `node tools/pc/walk.mjs`: it runs every step below by itself,
+> apart from the terminal, and goes on at the first missing frame when it is run again. Where this file still
+> says STOP, report, ask Brandon, Brandon's go, or choose nothing yourself, those are the words of the handoff of
+> Dec 17 and hold no longer: decide alone, go on, and write what you did and why into
+> `~/ctb-film/report/CHANGES.md`. Held is the picture alone: 3840 by 2160, 60 a second, 4,080 frames, the pinned
+> commit's built site, the focus number.
+>
+> THE KEPT SITE. The built site lies in git on one branch of its own, named with its commit in
+> `tools/pc/site.json`. The tool fetches that ONE branch alone and shallow (`git fetch --depth 1 origin <branch>`),
+> so the PC does not pull every older site. A clone need not hold any other site branch.
+
 You are an agent (Claude Code) on Brandon's Windows PC, the one with a graphics card. This file is all you need. One
 tool beside it, `tools/pc/film.mjs`, runs every step, logs it and writes a report. Run the commands as they stand, in
 order. Where a step says STOP, stop and report (section 9).

@@ -403,8 +403,10 @@ function fetchSite() {
   const site = readSite();
   const has = () => run('git', ['cat-file', '-e', `${site.commit}^{commit}`]).code === 0;
   if (!has()) {
-    say(`git fetch origin ${site.branch}`);
-    const f = run('git', ['fetch', 'origin', site.branch]);
+    // The one site branch alone, and shallow: a clone need not hold every older site (decision (1189), B 2).
+    say(`git fetch origin ${site.branch} (that one branch alone, shallow)`);
+    let f = run('git', ['fetch', '--depth', '1', 'origin', site.branch]);
+    if (f.code !== 0 || !has()) { say('  the shallow fetch did not bring the commit: the branch is fetched whole'); f = run('git', ['fetch', 'origin', site.branch]); }
     if (f.code !== 0 || !has()) die(`the site's commit ${site.commit} is not in this clone and could not be fetched (git fetch origin ${site.branch}): ${first(f.out).slice(0, 200)}. The same command once more (the network); if it stops again, it is yours to mend; or build the site on this PC: --site here.`);
   }
   const names = run('git', ['ls-tree', '-r', '-z', '--name-only', site.commit, '--', 'dist']).out.split('\0').filter((n) => n.startsWith('dist/'));
