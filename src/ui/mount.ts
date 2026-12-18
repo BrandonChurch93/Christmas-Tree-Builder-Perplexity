@@ -49,7 +49,7 @@ import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHe
 import { LAND_PROBES, landAsks, landBall, landKey, landLook } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordFits, wordFoot, wordPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, markerPlace, teachFoot, wordFits, wordFoot, wordPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -926,13 +926,18 @@ export function mountUi(host: UiHost): Ui {
         // Decision (1520), 2: where the room is too narrow to hold the line whole, the line as it stood before; the
         // type is not made smaller.
         if (!wordFits(word.offsetWidth, room, rem)) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;
+        // Decision (1574), 4.d: on a sheet the foot of the picture must hold the line too, beside the zoom pill.
+        if (layout.layout === 'sheet' && footRow(rem, { width: word.offsetWidth, height: word.offsetHeight }, room, controlBoxes()) === null) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;
         wordFor = key;
         wordSize = { width: word.offsetWidth, height: word.offsetHeight };
         wordDrop = tag.offsetHeight > 0 ? tag.offsetHeight + CLEAR_REM * rem : 0;
       }
       const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());
-      word.style.left = `${at.x}px`;
-      word.style.top = `${at.top}px`;
+      // Decision (1574), 4.d: on a sheet the line stands at the foot of the picture, in the place the hint left, clear
+      // of the fir it lay across under the ring; by the ring as before only where the ball itself is that low.
+      const low = layout.layout === 'sheet' ? teachFoot(p.x, p.y, r, rem, wordSize, room, controlBoxes()) : null;
+      word.style.left = `${(low ?? at).x}px`;
+      word.style.top = `${(low ?? at).top}px`;
     } else if (says === null) wordAway();
     else {
       const word = $('.mk-word');

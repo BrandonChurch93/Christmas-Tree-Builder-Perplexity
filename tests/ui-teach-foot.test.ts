@@ -1,0 +1,131 @@
+// The line that teaches the press ("Tap an ornament to move or remove it") stood under the ring of the first ball
+// hung. On a phone that is across the fir, for as long as the ball stays chosen (56 s and more, as the rooms builder
+// saw it). Decision (1574), 4.d: on a sheet it stands at the foot of the picture, in the place the hint left when the
+// ball was hung and where the armed word stands, clear of the fir; it stands still and no clock takes it away.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { teachNext } from '../src/ui/first';
+import { footRow, markerPlace, TAG_GAP_REM, teachFoot, WORD_EDGE_REM, WORD_FOOT_REM, wordFits, wordFoot, wordPlace, type Box } from '../src/ui/marker';
+
+const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
+const draw = mount.slice(mount.indexOf('  function drawMarker(): void {'), mount.indexOf('  function armedWords(): string | null {'));
+
+// A phone held upright, in round numbers (not measured): 390 wide, the sheet's head at 462, the zoom pill standing on
+// the sheet at the right, the short line 284 by 26 px, the long one 345 px.
+const rem = 16;
+const BAR = { width: 157, height: 47.5 };
+const short = { width: 284, height: 26 };
+const long = { width: 345, height: 26 };
+const room: Box = { left: 0, top: 0, right: 390, bottom: 462 };
+const zoom: Box = { left: 330, top: 315, right: 376, bottom: 450 };
+const top: Box = { left: 12, top: 12, right: 378, bottom: 56 };
+const meets = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const boxOf = (at: { x: number; top: number }, word = short): Box => ({ left: at.x - word.width / 2, top: at.top, right: at.x + word.width / 2, bottom: at.top + word.height });
+
+describe('where the line that teaches the press stands on a sheet', () => {
+  it('stands at the foot of the picture, a rem over the sheet, whole, beside the zoom pill', () => {
+    const at = teachFoot(200, 250, 11.2, rem, short, room, [top, zoom])!;
+    expect(at).not.toBeNull();
+    expect(at.top).toBe(room.bottom - WORD_FOOT_REM * rem - short.height);
+    expect(at.x).toBe((room.left + zoom.left) / 2);
+    const box = boxOf(at);
+    expect(meets(box, zoom)).toBe(false);
+    expect(meets(box, top)).toBe(false);
+    expect(box.left).toBeGreaterThanOrEqual(room.left + WORD_EDGE_REM * rem);
+    expect(box.right).toBeLessThanOrEqual(zoom.left - WORD_EDGE_REM * rem);
+    expect(box.bottom).toBe(room.bottom - WORD_FOOT_REM * rem);
+  });
+
+  it('is not where it was: under the ring it lay at the ball\'s height, across the boughs', () => {
+    const [x, y, r] = [200, 250, 11.2];
+    const place = markerPlace(x, y, r, rem, BAR, [top, zoom], room);
+    const was = wordPlace(x, y, r, rem, place, BAR, short, room, [top, zoom]);
+    const at = teachFoot(x, y, r, rem, short, room, [top, zoom])!;
+    // The old place began within a ring and a bar of the ball; the new one is more than 100 px under it.
+    expect(was.top - y).toBeLessThan(80);
+    expect(at.top - (was.top + short.height)).toBeGreaterThan(100);
+  });
+
+  it('stands there wherever on the tree the first ball was hung, and does not follow it', () => {
+    const places = [[120, 150], [200, 250], [280, 330], [60, 380], [195, 130]].map(([x, y]) => teachFoot(x!, y!, 11.2, rem, short, room, [top, zoom]));
+    for (const at of places) expect(at).toEqual(places[0]);
+    expect(places[0]).not.toBeNull();
+  });
+
+  it('is the place of the armed word: the same row and the same middle for a word of the same size', () => {
+    const [x, y, r] = [200, 250, 11.2];
+    const armed = wordFoot(x, y, r, rem, markerPlace(x, y, r, rem, BAR, [top, zoom], room), BAR, short, room, [top, zoom]);
+    expect(teachFoot(x, y, r, rem, short, room, [top, zoom])).toEqual(armed);
+  });
+
+  it('gives way only to the ring of the ball itself, where that hangs so low: there it stands by the ring as before', () => {
+    const r = 11.2;
+    const footTop = room.bottom - WORD_FOOT_REM * rem - short.height;
+    const gap = TAG_GAP_REM * rem;
+    expect(teachFoot(165, footTop - gap - r + 1, r, rem, short, room, [top, zoom])).toBeNull();
+    expect(teachFoot(165, footTop - gap - r - 1, r, rem, short, room, [top, zoom])).not.toBeNull();
+    expect(teachFoot(165, footTop + 12, r, rem, short, room, [top, zoom])).toBeNull();
+    // As low, but beside the line (in the zoom pill's column): the foot holds it.
+    expect(teachFoot(360, footTop + 12, r, rem, short, room, [top, zoom])).not.toBeNull();
+  });
+
+  it('is not turned away by a bar: the bar is away while the line stands', () => {
+    // A ball whose bar, were it shown, would be turned under it and reach the foot: the armed word gives way there.
+    const footTop = room.bottom - WORD_FOOT_REM * rem - short.height;
+    const y = footTop - 80;
+    const turned = { under: true, barY: footTop - BAR.height + 2, tagY: footTop + 40, barX: 165 };
+    expect(wordFoot(165, y, 11.2, rem, turned, BAR, short, room, [top, zoom])).toBeNull();
+    expect(teachFoot(165, y, 11.2, rem, short, room, [top, zoom])).not.toBeNull();
+  });
+
+  it('gives way where the foot does not hold it whole', () => {
+    const narrow: Box = { left: 0, top: 0, right: 320, bottom: 462 };
+    const pill: Box = { left: 262, top: 315, right: 308, bottom: 450 };
+    expect(teachFoot(100, 100, 9, rem, short, narrow, [pill])).toBeNull();
+    const low: Box = { left: 0, top: 0, right: 390, bottom: 40 };
+    expect(teachFoot(100, 10, 9, rem, short, low, [])).toBeNull();
+  });
+});
+
+describe('which form of the line a sheet takes', () => {
+  it('the long form may fit the picture and not the foot beside the zoom pill: then the short form is taken', () => {
+    // A wider phone in round numbers: the picture holds the long line, the row beside the pill does not.
+    const wide: Box = { left: 0, top: 0, right: 430, bottom: 500 };
+    const pill: Box = { left: 356, top: 350, right: 406, bottom: 488 };
+    expect(wordFits(long.width, wide, rem)).toBe(true);
+    expect(footRow(rem, long, wide, [pill])).toBeNull();
+    expect(footRow(rem, short, wide, [pill])).not.toBeNull();
+    expect(teachFoot(200, 250, 11.2, rem, short, wide, [pill])).not.toBeNull();
+  });
+
+  it('footRow is the row wordFoot stands in: head a rem over the foot, middle of what the controls leave', () => {
+    expect(footRow(rem, short, room, [top, zoom])).toEqual({ mid: 165, top: 462 - 16 - 26 });
+    expect(footRow(rem, short, room, [top])).toEqual({ mid: 195, top: 462 - 16 - 26 });
+    // A control at the left of the row takes from the left.
+    expect(footRow(rem, { width: 200, height: 26 }, room, [{ left: 8, top: 400, right: 60, bottom: 450 }, zoom])).toEqual({ mid: 195, top: 420 });
+  });
+
+  it('the page asks the foot on a sheet only, and keeps the rows of (1466) and (1520) as they were', () => {
+    expect(draw).toContain("if (layout.layout === 'sheet' && footRow(rem, { width: word.offsetWidth, height: word.offsetHeight }, room, controlBoxes()) === null) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;");
+    expect(draw).toContain("const low = layout.layout === 'sheet' ? teachFoot(p.x, p.y, r, rem, wordSize, room, controlBoxes()) : null;");
+    expect(draw).toContain('word.style.left = `${(low ?? at).x}px`;');
+    expect(draw).toContain('word.style.top = `${(low ?? at).top}px`;');
+    expect(draw.split('teachFoot(').length).toBe(2);
+    // Beside a panel, in a low window and by mouse on a wide page: by the ring, as before.
+    expect(draw).toContain('const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());');
+    expect(draw).toContain('if (!wordFits(word.offsetWidth, room, rem)) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;');
+  });
+
+  it('no clock: the line stands until the next hang or a press, as before, and comes once a visit', () => {
+    expect(teachNext(null, false, true, 7)).toEqual({ teachAt: 7, taught: true });
+    expect(teachNext(7, true, true, 7)).toEqual({ teachAt: 7, taught: true });
+    expect(teachNext(7, true, true, 9)).toEqual({ teachAt: null, taught: true });
+    expect(teachNext(7, true, false, 7)).toEqual({ teachAt: null, taught: true });
+    expect(draw).not.toContain('setTimeout');
+  });
+
+  it('never in the film: the film has no sheet word of this kind (the bar is never away there)', () => {
+    expect(mount).toContain("const away = barAway(just !== null, just !== null && keyHung === just, keys, !!host.film);");
+    expect(draw).toContain("teachAt === o.at && marker.hasAttribute('data-bare')");
+  });
+});
