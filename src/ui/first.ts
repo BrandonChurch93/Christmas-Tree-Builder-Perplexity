@@ -30,7 +30,9 @@ export function mouseOver(step: string, at: number | null, hung: boolean, select
  * next drag begins there: it turns the tree, as it would beside the ball, and carries nothing, by mouse or by
  * finger. The ball stays selected, with its ring and its bar, and the bar's Move moves it at once. "Just hung" ends
  * with a press of its own on a hung ball (a click or a tap: the page forgets it then), with the selection passing
- * to another ball or to none, and with leaving the Ornaments step.
+ * to another ball or to none, and with leaving the Ornaments step. Decision (1426), 3: the ball that the placing tap
+ * of the bar's Move has put down is just hung too, where it stands now: the finger is on it as after a hang, and the
+ * first drag begun there turns the tree. A ball carried by a drag and let go is not.
  */
 export function justHung(fresh: number | null, step: string, selected: number | null): number | null {
   return fresh !== null && step === 'Ornaments' && selected === fresh ? fresh : null;

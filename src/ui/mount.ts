@@ -919,6 +919,7 @@ export function mountUi(host: UiHost): Ui {
       armed = null;
       if (o.at >= 0 && commit(o)) {
         selectHung(o.at);
+        fresh = o.at;
         did = 'moved';
       } else if (o.at < 0) {
         say(copy.added.noRoom);
@@ -2010,6 +2011,7 @@ export function mountUi(host: UiHost): Ui {
       if (at === null || !store.get().ornaments.some((o) => o.at === at)) return false;
       // Decision (1185), A.1: outside the Ornaments step a drag turns the tree; in it a finger carries the selected ball alone.
       // Decision (1413): the ball just hung is not carried until a press of its own has chosen it. The drag turns the tree.
+      // Decision (1426), 3: so with the ball Move's placing tap has just put down.
       if (at === justHung(fresh, host.view().step, host.view().selected)) return false;
       if (!mayCarry(host.view().step, lastPointer, host.view().selected, at)) return false;
       carried = { from: at, to: at, design: store.get() };

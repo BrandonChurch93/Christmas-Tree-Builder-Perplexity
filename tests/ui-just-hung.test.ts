@@ -34,11 +34,23 @@ describe('the page keeps the rule (decision (1413))', () => {
     expect(grab.indexOf('justHung(')).toBeLessThan(grab.indexOf('mayCarry('));
     expect(grab.indexOf('justHung(')).toBeLessThan(grab.indexOf('carried = {'));
   });
-  it('a hang names the new ball after it has selected it, and a move by the bar names none', () => {
+  it('a hang names the new ball after it has selected it, and so does a move by the bar (decision (1426), 3)', () => {
     const point = between('  function onPoint(at: number)', '\n  }\n');
     expect(point).toContain("        selectHung(o.at);\n        fresh = o.at;\n        did = 'hung';");
-    expect(point).toContain("        selectHung(o.at);\n        did = 'moved';");
-    expect(point.split('fresh = o.at;').length).toBe(2);
+    // Move's placing tap leaves the finger on the moved ball as a hang does: the first drag begun there turns the tree.
+    expect(point).toContain("        selectHung(o.at);\n        fresh = o.at;\n        did = 'moved';");
+    expect(point.split('fresh = o.at;').length).toBe(3);
+  });
+  it('a ball carried by a drag is not just hung: its drop names none, and a press on a hung ball still ends it', () => {
+    const drop = between('    drop(x, y) {', '\n    },\n');
+    expect(drop).not.toContain('fresh =');
+    const point = between('  function onPoint(at: number)', '\n  }\n');
+    expect(point).toContain("      armed = null;\n      fresh = null;\n      selectHung(at);");
+  });
+  it('the ball a move has placed is just hung where it stands now, not where it hung before', () => {
+    // Moved from 12 to 40: the page names 40, and the selection is 40.
+    expect(justHung(40, 'Ornaments', 40)).toBe(40);
+    expect(justHung(40, 'Ornaments', 12)).toBeNull();
   });
   it('a press of its own on a hung ball ends it; so do another selection and another step, when the view is drawn', () => {
     const point = between('  function onPoint(at: number)', '\n  }\n');
