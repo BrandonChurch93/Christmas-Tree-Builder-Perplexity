@@ -29,6 +29,24 @@ export function firstWords(coarse: boolean, words: { firstTouch: string; firstMo
   return coarse ? words.firstTouch : words.firstMouse;
 }
 
+/**
+ * Whether the hint is drawn on the page (decision (1409)). While a hung ornament is selected, nothing is armed and
+ * the hint is the pointer's, it is not: the bar of three and the name say then what can be done, and the name would
+ * lie over the hint's words low on the tree. While Move or Copy is armed, or the keys hold the hint, it stays: its
+ * words are the one place that says what the next tap or key does.
+ */
+export function hintShows(selected: boolean, armed: boolean, keys: boolean): boolean {
+  return !selected || armed || keys;
+}
+
+/**
+ * Whether the name under the ring of a selected ornament is drawn (decision (1409)): on the page not while Move or
+ * Copy is armed, when the hint has the word and the visitor has read the name before the press. In the film always.
+ */
+export function nameShows(armed: boolean, film: boolean): boolean {
+  return film || !armed;
+}
+
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const storeOf = (): Store | null => {

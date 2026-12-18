@@ -35,7 +35,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { firstWords, gesturedBefore, mayCarry, mouseOver, rememberGesture } from './first';
+import { firstWords, gesturedBefore, hintShows, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -727,6 +727,9 @@ export function mountUi(host: UiHost): Ui {
     $('#hint').toggleAttribute('data-first', first !== null);
     $('#hint .c').innerHTML = icon(keys ? 'keys' : hang ? 'click' : 'rotate');
     $('#hint').toggleAttribute('data-keys', keys);
+    // No hint on the page while a hung ornament is selected and nothing is armed: the bar and the name speak then.
+    const chosen = !v.photo && v.selected !== null && d.ornaments.some((x) => x.at === v.selected);
+    $('#hint').toggleAttribute('data-away', !host.film && !hintShows(chosen, armed !== null, keys));
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
     placeHint();
@@ -779,6 +782,8 @@ export function mountUi(host: UiHost): Ui {
     tag.style.top = `${where.tagY}px`;
     // The ornament's own name, in the film as for a visitor: no other words are ever written here.
     tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
+    // While Move or Copy is armed the hint has the word, and on the page the name gives way to it.
+    tag.style.visibility = nameShows(armed !== null, !!host.film) ? '' : 'hidden';
     marker.classList.add('show');
   }
 

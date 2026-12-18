@@ -270,6 +270,7 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 
 #hint{position:absolute;z-index:12;bottom:2.1rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;white-space:nowrap;
   font-size:.9375rem;font-weight:400;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);text-shadow:0 1px .6rem rgba(0,0,0,.75)}
+#hint[data-away]{visibility:hidden}
 #hint .c{width:2.625rem;height:2.625rem;border-radius:50%;background:rgba(18,15,12,.52);border:1px solid var(--line);display:grid;place-items:center;-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
 #hint .c svg{width:1.25rem;height:1.25rem;stroke-width:1.5}
 
