@@ -77,21 +77,3 @@ export const LAND_PROBES: readonly number[] = [0, 40, 90, 150, 220];
 export function landKey(probes: readonly ({ x: number; y: number } | null)[], changes: number, step: string, armed: string): string {
   return `${probes.map((p) => (p ? `${p.x.toFixed(1)},${p.y.toFixed(1)}` : '-')).join(';')}|${changes}|${step}|${armed}`;
 }
-
-/** A kind to hang, as far as two are told apart. */
-export interface LandKind {
-  readonly design: string;
-  readonly finish: string;
-  readonly colour: string;
-  readonly size: string;
-}
-
-/**
- * Whether two kinds to hang say the same. Where a ball is chosen its kind is read anew at each asking, so the two
- * are told apart by what they say; told apart by which they are, the scene would be asked on every frame under a
- * resting mouse. null is the kind of an armed Move, which reads none.
- */
-export function sameKind(a: LandKind | null, b: LandKind | null): boolean {
-  if (a === null || b === null) return a === b;
-  return a.design === b.design && a.finish === b.finish && a.colour === b.colour && a.size === b.size;
-}
