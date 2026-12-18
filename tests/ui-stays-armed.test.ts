@@ -51,7 +51,8 @@ describe('the page keeps the rule', () => {
     expect(mount).toContain("      else if (armed) {\n        armed = null;\n        drawBars();\n      } else if (host.view().selected !== null) host.changeView({ selected: null });");
   });
   it('the visitor is told in the page\'s own words why nothing was placed', () => {
-    expect(onPoint).toContain('        say(copy.added.noRoom);');
-    expect(onPoint).toContain('        say(noRoomWords(d, cat));');
+    // Since decision (1509), 7 the words say which it is: room elsewhere on the tree, or none (tests/ui-none-here.test.ts).
+    expect(onPoint).toContain('        say(noPlaceWords(d, null, from, ctx));');
+    expect(onPoint).toContain('        say(noPlaceWords(d, kind, -1, ctx));');
   });
 });

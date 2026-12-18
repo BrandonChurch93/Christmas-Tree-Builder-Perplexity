@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../src/ui/copy';
 import { barAway, justHung, teachNext } from '../src/ui/first';
+import { wordFits } from '../src/ui/marker';
 
 // The sheet without its comments: a comment before a row is no part of the row's selector.
 const css = readFileSync(new URL('../src/ui/ui.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -104,10 +105,42 @@ describe('the press is taught once a visit (decision (1466), 4, third condition)
     expect(teachNext(null, false, false, 7)).toEqual({ teachAt: null, taught: false });
     expect(teachNext(null, false, false, null)).toEqual({ teachAt: null, taught: false });
   });
-  it('says the press in the words of the pointer in use, short enough for a narrow phone', () => {
-    expect(copy.added.pressHungTouch).toBe('Tap an ornament to move or remove it');
-    expect(copy.added.pressHung).toBe('Click an ornament to move or remove it');
-    expect(copy.added.pressHungTouch.length).toBeLessThanOrEqual(copy.added.moveArmedTouch.length + 8);
+  it('says the press in the words of the pointer in use, and names the change too (decision (1520), 2)', () => {
+    expect(copy.added.pressHungTouch).toBe('Tap an ornament to change, move or remove it');
+    expect(copy.added.pressHung).toBe('Click an ornament to change, move or remove it');
+  });
+  it('keeps the line as it stood for a window too narrow for the longer one, short enough for a narrow phone', () => {
+    expect(copy.added.pressHungTouchShort).toBe('Tap an ornament to move or remove it');
+    expect(copy.added.pressHungShort).toBe('Click an ornament to move or remove it');
+    expect(copy.added.pressHungTouchShort.length).toBeLessThanOrEqual(copy.added.moveArmedTouch.length + 8);
+    // The longer line differs from it by the one word, and by nothing else.
+    expect(copy.added.pressHungTouch.replace('change, ', '')).toBe(copy.added.pressHungTouchShort);
+    expect(copy.added.pressHung.replace('change, ', '')).toBe(copy.added.pressHungShort);
+  });
+  it('holds a word whole in the room with its edge on both sides, or says it does not fit', () => {
+    // The rule (src/ui/marker.ts, wordFits): the room is at least the word and half a rem on each side.
+    expect(wordFits(320, { left: 0, right: 336 }, 16)).toBe(true);
+    expect(wordFits(320, { left: 0, right: 335.9 }, 16)).toBe(false);
+    expect(wordFits(320, { left: 492, right: 1440 }, 16)).toBe(true);
+    // RECKONED, not measured in a page: by the advances of public/fonts/Satoshi-500.woff2 at 12 px with the .08em
+    // spacing, the pill's padding and border, the longer line by touch is 320.3 px wide and the shorter 265.7 px;
+    // by mouse 328.9 px. So the longer one stands whole at 390 and at 360, and a 320 px window keeps the shorter.
+    for (const [window, long] of [[390, true], [375, true], [360, true], [320, false]] as const) {
+      expect(wordFits(320.3, { left: 0, right: window }, 16), `${window}`).toBe(long);
+      expect(wordFits(265.7, { left: 0, right: window }, 16), `${window}, the shorter`).toBe(true);
+    }
+  });
+  it('the page measures the longer line in its own type and falls to the shorter where it does not fit', () => {
+    const draw = body('  function drawMarker(): void {');
+    expect(draw).toContain('if (!wordFits(word.offsetWidth, room, rem)) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;');
+    // Measured again when the room's width changes (a turned phone), and the size read after the fall.
+    expect(draw).toContain('const key = `${teach}|${rem}|${layout.layout}|${Math.round(room.right - room.left)}`;');
+    const fall = draw.indexOf('if (!wordFits(word.offsetWidth, room, rem))');
+    expect(draw.indexOf('wordSize = { width: word.offsetWidth, height: word.offsetHeight };', fall)).toBeGreaterThan(fall);
+    // No smaller type for it: the word's type is one row of the style sheet, and the page sets no size on it.
+    expect(draw).not.toMatch(/word\.style\.(fontSize|font|letterSpacing|transform)/);
+    // wordPlace keeps the word in the room by the same rule.
+    expect(readFileSync(new URL('../src/ui/marker.ts', import.meta.url), 'utf8')).toContain('const fits = wordFits(word.width, room, rem);');
   });
   it('is drawn under the ring, under the name where the name is drawn, and only with nothing armed', () => {
     const draw = body('  function drawMarker(): void {');

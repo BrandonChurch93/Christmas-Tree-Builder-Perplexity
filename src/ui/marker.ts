@@ -97,6 +97,15 @@ export const WORD_EDGE_REM = 0.5;
  * in its row leave it too little between them, it stands over the bar instead, or over the ring where the bar is
  * turned under. `x` is the word's middle and `top` its head.
  */
+/**
+ * Whether a word of `width` pixels stands whole in `room` with its edge kept on both sides: the rule by which
+ * wordPlace keeps it in the room, and by which the line that teaches the press falls back to its shorter form
+ * (decision (1520), 2).
+ */
+export function wordFits(width: number, room: Pick<Box, 'left' | 'right'>, rem: number): boolean {
+  return room.right - room.left >= width + 2 * WORD_EDGE_REM * rem;
+}
+
 export function wordPlace(
   x: number,
   y: number,
@@ -111,7 +120,7 @@ export function wordPlace(
   const edge = WORD_EDGE_REM * rem;
   const gap = TAG_GAP_REM * rem;
   const half = word.width / 2 + edge;
-  const fits = room.right - room.left >= 2 * half;
+  const fits = wordFits(word.width, room, rem);
   const inRoom = (mid: number): number => (fits ? Math.min(Math.max(mid, room.left + half), room.right - half) : (room.left + room.right) / 2);
   const over = place.under ? y - r - gap - word.height : place.barY - bar.height - gap - word.height;
   // An ornament turned or zoomed out of the window takes its ring with it, not the word: that stays in the room.

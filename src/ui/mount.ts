@@ -13,6 +13,7 @@ import type { View } from '../app/view';
 import type { Config } from '../core/config';
 import { pow } from '../core/exact';
 import { landingOf } from '../scenes/landing';
+import { FREE_RADIUS } from '../scenes/pointing';
 import type { Kind } from '../scenes/placing';
 import {
   applyHang,
@@ -26,8 +27,9 @@ import {
   applySurprise,
   applyTheme,
   countsOf,
+  hangDrop,
   noStrand,
-  noRoomWords,
+  noPlaceWords,
   themeOf,
   type Cause,
   type Ctx,
@@ -37,17 +39,17 @@ import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
 import { armedWordAt, barAway, barPress, barRests, type BarDown, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed, teachNext } from './first';
-import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, moreBelow, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, brushTakes, panelBall, railHtml, restyles, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
 import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
-import { LAND_PROBES, landAsks, landKey, landLook } from './land';
+import { LAND_PROBES, landAsks, landBall, landKey, landLook } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordFoot, wordPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordFits, wordFoot, wordPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -443,6 +445,21 @@ export function mountUi(host: UiHost): Ui {
         handFree();
         railShow();
       }) : null;
+  // The row under the fold follows the list's end whenever a row of the list, or the list's own window, changes its
+  // box (decision (1553), 2). MEASURED at 390 by 844 by finger under reduced motion (hold pA, 15118607): the fit's
+  // factor reaches the tiles two frames late there (ui.css, the .01 ms row), so the row placed at the fit and one
+  // frame later stood 10 px under the list's end (313 for 302.87) on the first drawing and on the third, and a
+  // list pushed to its end lost 9 px at the next press. A row's own box says when it has changed. Never in the film.
+  let moreNow: () => void = () => undefined;
+  const underWatch = !host.film && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+        const row = underFold();
+        if (!row) return;
+        placeUnder(row);
+        moreNow();
+      }) : null;
+  /** The rows of the sheet's list that have a box of their own, without the row under the fold. */
+  const listRows = (el: Element, under: Element): Element[] =>
+    [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? listRows(c, under) : [c])).filter((c) => c !== under);
 
   // ---------- the sheet's handle ----------
   // The sheet is lowered by its handle so the picture has the whole window, and raised again: by a drag of the
@@ -578,9 +595,31 @@ export function mountUi(host: UiHost): Ui {
       }
     }
     fitSheet();
-    // More below the fold: in the sheet, and in the panel of a phone on its side, whose content is one list.
+    // The row under the fold starts where the list ends: at the fold, or lower where the list is longer than the
+    // sheet (placeUnder).
+    const under = underFold();
+    if (under) placeUnder(under);
+    // Where a row lies under the fold, the sign that more lies below is the small arrow, not the fade (ui.css).
+    content.classList.toggle('fold', under !== null);
+    // More below the fold: in the sheet, and in the panel of a phone on its side, whose content is one list. The
+    // fade is lifted where the list has been pushed to its end, so the last row reads whole (src/ui/layout.ts, moreBelow).
     const oneList = sheet || app.hasAttribute('data-low');
-    content.classList.toggle('more', oneList && content.scrollHeight > content.clientHeight + 4);
+    const more = (): void => void content.classList.toggle('more', moreBelow(oneList, content.scrollTop, content.clientHeight, content.scrollHeight));
+    more();
+    content.onscroll = oneList ? more : null;
+    // Under reduced motion every box is read one frame late (ui.css, the .01 ms row), the list's own rows as the
+    // fit has just left them too: the row is placed once more when that frame has been drawn, and the sign with it.
+    if (under)
+      requestAnimationFrame(() => {
+        if (!under.isConnected) return;
+        placeUnder(under);
+        more();
+      });
+    // And whenever a row of the list or the list's window changes its box after that (underWatch): the rows of
+    // this drawing are watched, those of the last one let go.
+    moreNow = more;
+    underWatch?.disconnect();
+    if (under && underWatch) for (const row of [content, ...listRows(content, under)]) underWatch.observe(row);
     if (sheet) {
       for (const t of $$('.tiles', content)) {
         const on = t.querySelector<HTMLElement>('.tile.on');
@@ -599,6 +638,26 @@ export function mountUi(host: UiHost): Ui {
     }
   }
 
+  /**
+   * The row under the fold of a phone's sheet (decision (1545), 2: the Size row; ui.css takes it out of the flow), or
+   * null. The fitting of the sheet does not count it, so the sheet over it is as it was before the row came.
+   */
+  function underFold(): HTMLElement | null {
+    return layout.layout === 'sheet' ? ($$('.grp.tab-ok', content).find((g) => getComputedStyle(g).position === 'absolute') ?? null) : null;
+  }
+
+  /**
+   * The row under the fold is put where the list ends. The list's length is read with the row laid over the list's
+   * head, where it adds nothing to it; the row takes no glide (ui.css), so it is read there at once and never at
+   * its own old place. The list keeps the place it was pushed to: a list read shorter for that moment lets go of it.
+   */
+  function placeUnder(under: HTMLElement): void {
+    const at = content.scrollTop;
+    under.style.top = '0';
+    under.style.top = `${content.scrollHeight}px`;
+    if (content.scrollTop !== at) content.scrollTop = at;
+  }
+
   function fitSheet(): void {
     // A sheet that comes up with its fit still on it keeps it. The content is the one that stood there when the
     // sheet went down (anything drawn or fitted since took the factor off: the rows of a lowered sheet have no
@@ -608,7 +667,8 @@ export function mountUi(host: UiHost): Ui {
     if (raised && content.style.getPropertyValue('--k')) return;
     content.style.removeProperty('--k');
     if (layout.layout !== 'sheet') return;
-    const flat = (el: Element): Element[] => [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? flat(c) : [c])).filter((c) => c.getClientRects().length);
+    const under = underFold();
+    const flat = (el: Element): Element[] => [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? flat(c) : [c])).filter((c) => c !== under && c.getClientRects().length);
     const rows = $$('.tiles', content).filter((t) => !t.classList.contains('mini') && t.getClientRects().length && getComputedStyle(t).display !== 'grid');
     if (!rows.length) return;
     content.scrollTop = 0;
@@ -856,17 +916,20 @@ export function mountUi(host: UiHost): Ui {
     const teach = says === null && teachAt === o.at && marker.hasAttribute('data-bare') ? (coarse ? copy.added.pressHungTouch : copy.added.pressHung) : null;
     if (teach !== null) {
       const word = $('.mk-word');
-      const key = `${teach}|${rem}|${layout.layout}`;
+      const w = win();
+      const free = freeArea(w.width, w.height);
+      const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
+      const key = `${teach}|${rem}|${layout.layout}|${Math.round(room.right - room.left)}`;
       if (wordFor !== key) {
         word.textContent = teach;
         word.hidden = false;
+        // Decision (1520), 2: where the room is too narrow to hold the line whole, the line as it stood before; the
+        // type is not made smaller.
+        if (!wordFits(word.offsetWidth, room, rem)) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;
         wordFor = key;
         wordSize = { width: word.offsetWidth, height: word.offsetHeight };
         wordDrop = tag.offsetHeight > 0 ? tag.offsetHeight + CLEAR_REM * rem : 0;
       }
-      const w = win();
-      const free = freeArea(w.width, w.height);
-      const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
       const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());
       word.style.left = `${at.x}px`;
       word.style.top = `${at.top}px`;
@@ -992,6 +1055,8 @@ export function mountUi(host: UiHost): Ui {
       return 'selected';
     }
     if (armed?.kind === 'move') {
+      // Kept for the words below: the tool may be let go before they are said.
+      const from = armed.from;
       const o = applyMove(d, armed.from, at, ctx);
       // No room there: the tool stays armed for a tap beside it (src/ui/first.ts, staysArmed).
       if (!staysArmed('move', o.at, false)) armed = null;
@@ -1000,12 +1065,14 @@ export function mountUi(host: UiHost): Ui {
         fresh = o.at;
         did = 'moved';
       } else if (o.at < 0) {
-        say(copy.added.noRoom);
+        // The true line: room elsewhere on the tree, or none at all (actions.ts, noPlaceWords; decision (1509), 7).
+        say(noPlaceWords(d, null, from, ctx));
         did = 'none';
       }
     } else if (armed || view.step === 'Ornaments') {
       // Decision (1528), 3.a: every tap that hangs, hangs the brush. The brush is the visitor's own: what was last
       // pressed on the panel, part by part, and nothing else moves it (not a hang, not a press on a hung ball).
+      const kind = armed ? armed.like : brush;
       const o = applyHang(d, at, armed ? armed.like : brush, ctx);
       if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;
       if (o.at >= 0 && commit(o)) {
@@ -1013,7 +1080,7 @@ export function mountUi(host: UiHost): Ui {
         fresh = o.at;
         did = 'hung';
       } else if (o.at < 0) {
-        say(noRoomWords(d, cat));
+        say(noPlaceWords(d, kind, -1, ctx));
         did = 'none';
       }
     } else if (view.selected !== null) host.changeView({ selected: null });
@@ -1108,7 +1175,16 @@ export function mountUi(host: UiHost): Ui {
         const at = host.pick(landPointer.x, landPointer.y);
         landAt = at === null ? null : landingOf(d, at, kind, armed?.kind === 'move' ? armed.from : -1, cat, config.seed);
       }
-      p = landAt === null ? null : host.place(landAt);
+      const free = landAt === null ? null : host.place(landAt);
+      // The ring lies on the ball that will hang, not on the twig: down by the ball's own drop and as wide as it
+      // (land.ts, landBall; decision (1566)). A carried ball is the one that moves. A point that is taken is the
+      // carried ball's own, when a move would leave it where it hangs: the scene gives its middle already.
+      const from = armed?.kind === 'move' ? armed.from : -1;
+      const will = kind ?? d.ornaments.find((o) => o.at === from) ?? null;
+      if (free && will && landAt !== null && !d.ornaments.some((o) => o.at === landAt)) {
+        const ball = hangDrop(d, landAt, will, ctx);
+        p = landBall(free, FREE_RADIUS, ball.drop, ball.width);
+      } else p = free;
     } else landSeen = '';
     if (!p) {
       if (land) land.ring.hidden = land.line.hidden = true;

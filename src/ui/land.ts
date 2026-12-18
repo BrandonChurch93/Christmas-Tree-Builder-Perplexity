@@ -65,6 +65,26 @@ export function landLook(place: { x: number; y: number; r: number }, pointer: { 
   return { left: place.x - r, top: place.y - r, size: 2 * r, far, line };
 }
 
+/**
+ * The ring lies on the ball that will hang, not on the twig it hangs from (decision (1566), Dec 18: at 1440 by 900
+ * the ring's middle stood 17.4 to 17.7 px above the middle of the ball that then hung, 0.8 of a ball's width). The
+ * scene gives a free hang point as the point itself, drawn at the smallest ball's radius (src/scenes/pointing.ts,
+ * FREE_RADIUS); a ball hangs straight below its point, by its hook and half its own height
+ * (src/world/ornaments/standin.ts, ornamentCentre). So the ring goes down by that drop and takes that ball's own
+ * radius, both at the scale the scene drew the free point at. `drop` and `width` are metres of the world, read by
+ * the caller from the world's own rules; nothing here decides where a ball goes, only where the ring is drawn.
+ * With the lens level (no tilt) this is the scene's own answer for the ball once hung, at every zoom. With the lens
+ * tilted it is near, not exact: the ball's depth from the lens changes as it drops, and this rule does not know the
+ * lens. Measured against the scene (tests/ui-land-ball.test.ts): at the whole tree and after one notch of the
+ * wheel, tilted all the way, a round ball of any size within 3 px and the tallest shape at Large within 4 px; at
+ * the nearest view tilted all the way up it is off by 9 to 17 px. The exact answer there is the scene's to give.
+ */
+export function landBall(free: { x: number; y: number; r: number }, freeRadius: number, drop: number, width: number): { x: number; y: number; r: number } {
+  if (!(free.r > 0 && freeRadius > 0 && drop >= 0 && width > 0)) return free;
+  const perMetre = free.r / freeRadius;
+  return { x: free.x, y: free.y + drop * perMetre, r: (width / 2) * perMetre };
+}
+
 /** A few hang points spread over the tree: every turn and every zoom moves the window place of at least one of them. */
 export const LAND_PROBES: readonly number[] = [0, 40, 90, 150, 220];
 
