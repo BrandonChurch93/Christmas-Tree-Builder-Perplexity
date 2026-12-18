@@ -704,6 +704,12 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
    sheet's foot (#content.more) says that more lies below. Never in the film's panel. */
 #app:not(.film)[data-layout="sheet"][data-size="phone"] #content{position:relative}
 #app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem}
+/* A TRIAL, not the page's form (decision (1547), 2): the sign that more lies below as a small arrow in the sheet's
+   empty foot, with no fade, so the last row at rest reads whole. It shows only where the page carries the word
+   data-sign="arrow", which nothing in the page sets: a walk sets it, for a still beside the fade. The arrow is the
+   content's own background, so it stays at the sheet's foot while the list is pushed, moves no row, and goes with
+   the class (at the list's end). 12 by 6 px, 2.5 px over the foot; the foot under the last row is 11.2 px. */
+#app:not(.film)[data-sign="arrow"][data-layout="sheet"][data-size="phone"] #content.more{-webkit-mask-image:none;mask-image:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 6'%3E%3Cpath d='M1 1l5 4 5-4' fill='none' stroke='%23F4ECDD' stroke-opacity='.7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center bottom .15625rem;background-size:.75rem .375rem}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important}}
 
