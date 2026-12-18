@@ -306,6 +306,10 @@ Two places it counts by another shot's seconds: S04 (at the mean of S15 and S16)
 S10's, which is too high). It does NOT count what the draw by shots adds: one frame drawn and thrown away for each
 of the 21 odd units, and 42 starts of the browser. The line the draw prints for each unit tells the true pace.
 
+FOR BRANDON, in one sentence (REASONED): the shots with the open lens take up to eight times a plain frame's
+draws, about 3.2 times a plain film in all, and the hours of the long draw are known only once the trial has
+measured his own card.
+
 ## 7. Look at what was made
 
 - The tool prints each film's frames, size, rate, colour tags and sha256. At 60: 4,080 frames, 68.0 s. At 30: 2,040.
