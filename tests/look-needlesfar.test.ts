@@ -1123,7 +1123,7 @@ describe("the loop's mark on the scene: a frame is at rest or in a move by the p
   const restAndFinest = (lifted: boolean): void => {
     // Restated for the on state of the trial word liftlow (decision (1240), points C 1 and C 2): under High the thin
     // make as it rides and the lift at rest stand with that word alone, so the word is named and every line below
-    // stands as it stood. The level without the word: tests/look-liftlow.test.ts.
+    // stands as it stood. The level without the word: the block named for that word in tests/look-restlift.test.ts.
     const h = harness(['needlesfar', 'liftlow'], 2160, lifted ? [] : ['restlift']);
     const levels = config.levels;
     const mark = (word: string): void => {
