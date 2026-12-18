@@ -36,7 +36,7 @@ import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
 import { firstWords, gesturedBefore, mayCarry, mouseOver, rememberGesture } from './first';
-import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
+import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
@@ -496,7 +496,13 @@ export function mountUi(host: UiHost): Ui {
     for (const w of $$('.scroll-wrap', content)) {
       const s = w.querySelector<HTMLElement>('.scroll');
       if (!s) continue;
-      const over = !sheet && s.scrollHeight > s.clientHeight + 6;
+      // Several families that do not fit whole: the chosen one alone (decision (1191), B, R10). Measured with all
+      // of them laid out, so the answer does not flip with its own effect. Never in the film's panel.
+      if (!sheet && !host.film && s.querySelector(':scope > .fam.no-sheet')) {
+        w.classList.remove('one');
+        w.classList.toggle('one', familyAlone(s.scrollHeight, s.clientHeight));
+      }
+      const over = !sheet && s.scrollHeight > s.clientHeight + LIST_FIT_PX;
       w.classList.toggle('fade', over);
       if (!over) w.classList.remove('end');
       const th = w.querySelector<HTMLElement>('.sb i');
