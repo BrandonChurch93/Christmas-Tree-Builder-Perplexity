@@ -582,6 +582,8 @@ export function mountUi(host: UiHost): Ui {
     // sheet (placeUnder).
     const under = underFold();
     if (under) placeUnder(under);
+    // Where a row lies under the fold, the sign that more lies below is the small arrow, not the fade (ui.css).
+    content.classList.toggle('fold', under !== null);
     // More below the fold: in the sheet, and in the panel of a phone on its side, whose content is one list. The
     // fade is lifted where the list has been pushed to its end, so the last row reads whole (src/ui/layout.ts, moreBelow).
     const oneList = sheet || app.hasAttribute('data-low');

@@ -9,11 +9,13 @@
 // How it is built. The row is drawn as it always was (src/ui/steps.ts is not touched: one row for every window and
 // for the film). On a phone's sheet the style sheet shows it and takes it OUT OF THE FLOW, under the fold: the sheet
 // over it is fitted (the tiles' factor) and laid out as if it were not there. The page puts it where the list ends
-// (src/ui/mount.ts, fit). The sign is the fade the sheet's foot always had where its list is longer than the sheet
-// (#content.more); with the list pushed to its end the fade is lifted, so the row reads whole (moreBelow).
+// (src/ui/mount.ts, fit). The sign was the fade the sheet's foot always had where its list is longer than the sheet
+// (#content.more); with the list pushed to its end the sign is lifted, so the row reads whole (moreBelow).
+// Decision (1553), 1, from a still of both forms at 390 by 844: where the row lies under the fold the sign is a small
+// ARROW and no fade (with the fade the Color row's dots went dark at their foot). The class is the same one.
 //
-// What Node cannot tell: where the row stands in a real page, and how the fade reads over the Color row. Those are
-// for a still at 390 by 844 ((1545), 4).
+// What Node cannot tell: where the row stands in a real page, and whether a finger pushes the list. Those are for a
+// hold at 390 by 844 ((1553), 2).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
@@ -204,5 +206,40 @@ describe('the sign that more lies below (moreBelow)', () => {
     expect(moreBelow(true, Number.NaN, H, ALL)).toBe(false);
     expect(moreBelow(true, 0, Number.NaN, ALL)).toBe(false);
     expect(moreBelow(true, 0, H, Number.POSITIVE_INFINITY)).toBe(false);
+  });
+});
+
+describe('the sign where a row lies under the fold: a small arrow and no fade (decision (1553), 1)', () => {
+  const ARROW =
+    '#app:not(.film)[data-layout="sheet"][data-size="phone"] #content.more.fold{-webkit-mask-image:none;mask-image:none;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 12 6\'%3E%3Cpath d=\'M1 1l5 4 5-4\' fill=\'none\' stroke=\'%23F4ECDD\' stroke-opacity=\'.7\' stroke-width=\'1.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center bottom .15625rem;background-size:.75rem .375rem}';
+
+  it('every rule on the sign: the two fades of before, word for word, and the phone\'s arrow after them', () => {
+    expect(lines(css, '#content.more')).toEqual([
+      '[data-low] #content.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0));mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0))}',
+      '[data-layout="sheet"] #content.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0));mask-image:linear-gradient(#000 calc(100% - 2.75rem),rgba(0,0,0,0))}',
+      ARROW,
+    ]);
+  });
+
+  it('the arrow takes the fade off, moves no row and is never in the film\'s panel', () => {
+    expect(ARROW.startsWith('#app:not(.film)[data-layout="sheet"][data-size="phone"] ')).toBe(true);
+    expect(ARROW).toContain('-webkit-mask-image:none;mask-image:none;');
+    // A background alone: no padding, no height, no margin, no element of its own.
+    const body = ARROW.slice(ARROW.indexOf('{') + 1, -1).replace(/url\("[^"]*"\)/, 'url()');
+    expect(body.split(';').map((d) => d.split(':')[0])).toEqual(['-webkit-mask-image', 'mask-image', 'background-image', 'background-repeat', 'background-position', 'background-size']);
+    // 12 by 6 px at 16 px a rem, 2.5 px over the foot: inside the 11.2 px (.7rem) under the last row.
+    expect(ARROW).toContain('background-position:center bottom .15625rem;background-size:.75rem .375rem');
+    expect(0.15625 * 16 + 0.375 * 16).toBeLessThan(0.7 * 16);
+  });
+
+  it('the page names the sheet whose row lies under the fold, at every fit; a sheet with no such row keeps its fade', () => {
+    expect(mount).toContain("if (under) placeUnder(under);\n    // Where a row lies under the fold, the sign that more lies below is the small arrow, not the fade (ui.css).\n    content.classList.toggle('fold', under !== null);");
+    expect(mount.split("'fold'").length - 1).toBe(1);
+  });
+
+  it('the sign is lifted at the list\'s end as the fade was: the class is the same one', () => {
+    expect(ARROW).toContain('#content.more.fold{');
+    expect(moreBelow(true, 0, 303, 359)).toBe(true);
+    expect(moreBelow(true, 56, 303, 359)).toBe(false);
   });
 });
