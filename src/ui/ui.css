@@ -275,6 +275,15 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 #hint{position:absolute;z-index:12;bottom:2.1rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;white-space:nowrap;
   font-size:.9375rem;font-weight:400;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);text-shadow:0 1px .6rem rgba(0,0,0,.75)}
 #hint[data-away]{visibility:hidden}
+/* The hint shows and goes in the frame its state changes. Under reduced motion every element has a transition of .01 ms
+   on every property (below), and visibility is inherited: sent away, the hint left a level at a time, itself, then its
+   ground and words, then the sign, each step waiting on drawn frames; on slow frames the whole hint, and then the sign
+   alone, stood under a selected ball (a reading and two pictures, 1440 by 900, Dec 18). As the sheet's handle.
+   The row stands outside the query of reduced motion: no row gives the hint a glide of its own but one, so there is
+   nothing here for a visitor without that wish to lose, and a glide given to all the page later cannot reach it.
+   That one, the sheet's glide of the first word's bottom, is a more exact row and stays. The hint has no ::before
+   and no ::after; a row that gives it one names it here too. */
+#hint,#hint *{transition:none}
 #hint .c{width:2.625rem;height:2.625rem;border-radius:50%;background:rgba(18,15,12,.52);border:1px solid var(--line);display:grid;place-items:center;-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
 #hint .c svg{width:1.25rem;height:1.25rem;stroke-width:1.5}
 
