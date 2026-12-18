@@ -293,14 +293,19 @@ function walk(dir, base = dir, out = []) {
  * The built site's sums, made free of the commit: the build writes its commit's short hash into the page and names its
  * scripts by their content, so both are taken out before a file is summed. Two builds of the same source then agree
  * whatever commit each was built at.
+ * THE TWO COUNTERS are taken out as well (decision (1147), 6): config/showcase.json holds export.nextScreenshot and
+ * export.nextPreview, which rise with every picture the lead keeps, and src/core/config.ts takes that file whole into
+ * the built script. Each counter's number is summed as N, and its name stays: a build that differs in nothing but
+ * those two numbers agrees with the list; any other number of that file still tells two builds apart.
  */
+const COUNTERS = /\b(nextScreenshot|nextPreview)(\\?["']?\s*:\s*)\d+/g;
 function distSums(dir, short) {
   const names = walk(dir);
   const plain = (t) => t.replace(/-[A-Za-z0-9_-]{8}\.(js|css)\b/g, '.$1');
   const out = {};
   for (const f of names) {
     let data = fs.readFileSync(path.join(dir, f));
-    if (/\.(js|css|html)$/.test(f)) { let t = data.toString('latin1'); if (short) t = t.split(short).join('COMMIT'); data = Buffer.from(plain(t), 'latin1'); }
+    if (/\.(js|css|html)$/.test(f)) { let t = data.toString('latin1'); if (short) t = t.split(short).join('COMMIT'); data = Buffer.from(plain(t).replace(COUNTERS, '$1$2N'), 'latin1'); }
     out[plain(f)] = createHash('sha256').update(data).digest('hex');
   }
   return out;
@@ -1100,7 +1105,7 @@ if (stepAsked === 'sums') {
   if (!target) { console.log('usage: node tools/pc/film.mjs sums --write <file>'); process.exit(1); }
   const commit = word('commit', shortHead());
   const files = distSums(path.resolve(word('dist', path.join(repo, 'dist'))), commit);
-  fs.writeFileSync(target, JSON.stringify({ commit, said: 'the sums of the built site (VITE_CTB_REVIEW=1 npm run build), the commit\'s short hash and the scripts\' hashed names taken out', files }, null, 1) + '\n');
+  fs.writeFileSync(target, JSON.stringify({ commit, said: 'the sums of the built site (VITE_CTB_REVIEW=1 npm run build), the commit\'s short hash, the scripts\' hashed names and the numbers of the two counters (nextScreenshot, nextPreview) taken out', files }, null, 1) + '\n');
   console.log(`${Object.keys(files).length} files' sums written to ${target}`);
   process.exit(0);
 }
