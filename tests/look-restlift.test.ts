@@ -756,8 +756,10 @@ describe('the lift in a small picture: the trial word liftsmall', () => {
     }
   }, 480000);
 
-  it('lifts nothing at High at a desk either, 1440 by 900 and 1920 by 1080: the rest is the move; the word gives the lift back', () => {
-    for (const [rows, width] of [[900, 1440], [1080, 1920]] as const) {
+  // Restated by decision (1300), point 3: 1920 by 1080 (measure 1,739) left this test for the next one, where the
+  // rest takes the body alone; every line stands as it stood for 1440 by 900, which is under the body's measures.
+  it('lifts nothing at High at a desk of 1440 by 900 either: the rest is the move; the word gives the lift back', () => {
+    for (const [rows, width] of [[900, 1440]] as const) {
       const off = drawnBy(rows, width, DESK_FOV, false);
       expect(off.px).toBeLessThan(F.liftFromPx);
       expect(off.moving).toBeGreaterThan(0);
@@ -771,6 +773,90 @@ describe('the lift in a small picture: the trial word liftsmall', () => {
       expect(on.lifted).toBe(true);
       expect(on.kept).toBe(off.kept);
     }
+  }, 480000);
+
+  it('the body at rest alone (decisions (1300), point 3, and (1306), points 2 and 3): at High from 1,739 to 2,318 the rest draws the shoots of the move, each thin one with its body; no card becomes a shoot', () => {
+    const B = F.restBody;
+    expect(B).toEqual({ fromPx: 1738, toPx: 2319, most: 0 });
+    // The whole lift stays off by default, its number and its word as they were.
+    expect(F.liftFromPx).toBe(1000000);
+    expect(lookOn('liftsmall')).toBe(false);
+    /** The shoots of each batch drawn, in the order drawn; and what each batch draws of its geometry. */
+    const shoots = (drawn: string): string => drawn.split(' ').map((d) => d.split(':')[0]).join(' ');
+    const reach = (drawn: string): string => drawn.split(' ').map((d) => d.split(':')[1]).join(' ');
+    for (const [rows, width] of [[1080, 1920], [1440, 2560]] as const) {
+      const body = drawnBy(rows, width, DESK_FOV, false);
+      expect(body.px).toBeGreaterThan(B.fromPx);
+      expect(body.px).toBeLessThan(B.toPx);
+      expect(body.moving).toBeGreaterThan(0);
+      // Thin at rest equals thin in the move: the same shoots in the same makes, batch for batch.
+      expect(body.rest).toBe(body.moving);
+      expect(shoots(body.rested)).toBe(shoots(body.rode));
+      // Bodied: the thin batches draw past their needles as they ride, and the frame is marked for the meter.
+      expect(reach(body.rested)).not.toBe(reach(body.rode));
+      expect(body.lifted).toBe(true);
+      // Without it (fromPx above toPx: the one line that turns it off) the rest is the move, as at 2b2358d7.
+      const stood = B.fromPx;
+      try {
+        (B as { fromPx: number }).fromPx = B.toPx + 1;
+        const none = drawnBy(rows, width, DESK_FOV, false);
+        expect(none.moving).toBe(body.moving);
+        expect(none.rode).toBe(body.rode);
+        expect(none.rest).toBe(none.moving);
+        expect(none.rested).toBe(none.rode);
+        expect(none.lifted).toBe(false);
+        // A move and a kept frame (a film's, a capture's) have none of it: the same with it and without.
+        expect(none.kept).toBe(body.kept);
+      } finally {
+        (B as { fromPx: number }).fromPx = stood;
+      }
+      // The word liftsmall still gives the whole lift: more needled shoots than the move.
+      const whole = drawnBy(rows, width, DESK_FOV, true);
+      expect(whole.moving).toBe(body.moving);
+      expect(whole.rode).toBe(body.rode);
+      expect(whole.rest).toBeGreaterThan(whole.moving);
+      expect(whole.lifted).toBe(true);
+      expect(whole.kept).toBe(body.kept);
+    }
+  }, 480000);
+
+  it('the body at rest alone stands at High only, between its two measures only, and under the bound only', () => {
+    const B = F.restBody;
+    // One row under and one over: 1440 by 900 (1,449) is the test above; 1,799 rows (2,896) is over the range.
+    const over = drawnBy(F.needlesFar.rows - 1, 2560, DESK_FOV, false);
+    expect(over.px).toBeGreaterThan(B.toPx);
+    expect(over.rested).toBe(over.rode);
+    expect(over.lifted).toBe(false);
+    // Medium and Low inside the range: the rest is the move (1e874a4d as it stands).
+    for (const level of ['medium', 'low'] as const) {
+      const t = clock();
+      const h = harness(true, config.levels[level].maxTriangles / config.levels.high.maxTriangles, 1440, 2560, false, false, false);
+      h.camera.fov = DESK_FOV;
+      h.camera.updateProjectionMatrix();
+      h.frame('move', 554266);
+      const rode = h.drawn();
+      t.at(1000);
+      h.frame('rest', 554266);
+      t.at(9000);
+      h.frame('rest', 554266);
+      expect(h.drawn()).toBe(rode);
+      expect(h.scene.userData.frameLifted).toBe(false);
+      h.dispose();
+    }
+    // A page whose count leaves no room under the bound of 2,600,000 for the level's own count with its body: none.
+    const t = clock();
+    const h = harness(true, 1, 1440, 2560, false, false, false);
+    h.camera.fov = DESK_FOV;
+    h.camera.updateProjectionMatrix();
+    h.frame('move', F.restLift.bound - F.restLift.spare);
+    const rode = h.drawn();
+    t.at(1000);
+    h.frame('rest', F.restLift.bound - F.restLift.spare);
+    t.at(9000);
+    h.frame('rest', F.restLift.bound - F.restLift.spare);
+    expect(h.drawn()).toBe(rode);
+    expect(h.scene.userData.frameLifted).toBe(false);
+    h.dispose();
   }, 480000);
 
   it('takes the lift from the setting\'s measure on: one number turns it on', () => {

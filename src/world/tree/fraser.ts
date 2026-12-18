@@ -2871,6 +2871,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // Whether the frame's own picture stands lifted, and the thin make's cap of a move at this draw's ask: the word
   // scene.userData.frameLifted is written from them (decision (1190), point B 2).
   let liftedNow = false;
+  /** Whether the frame's own picture stands in the body at rest alone (no shoot over a move's count). */
+  let bodyAloneNow = false;
   let liftOwn = 0;
   let liftShare = 1;
   // The guard by time: what the frame before was to it (0 none of its own, 1 lifted with its lists sorted anew,
@@ -2973,7 +2975,13 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // Under High the lift stands only with the trial word liftlow (lookSettings.ts, THE THIN MAKE AT HIGH ALONE).
     // In a picture under the lift's least measure it stands only with the trial word liftsmall (THE LIFT IN A
     // SMALL PICTURE): there its shoots run together, so the resting frame is the moving one.
-    if (lifts && farMarked && told && !study && (detail >= F.thinFromDetail || lookOn('liftlow')) && (px >= F.liftFromPx || lookOn('liftsmall'))) {
+    const liftWhole = px >= F.liftFromPx || lookOn('liftsmall');
+    // THE BODY AT REST ALONE (lookSettings.ts; decision (1300), point 3): at High, in a picture from the body's
+    // measure on where the whole lift does not stand, the cap is reckoned as the lift's (the bound, the guard by
+    // time) but is not given to the sort: no card becomes a shoot, and the thin shoots of a move take their body.
+    // (restBody.most over 0: that cap is given to the sort in its place, where the bound leaves room for it.)
+    const bodyAlone = !liftWhole && detail >= F.thinFromDetail && px >= F.restBody.fromPx && px <= F.restBody.toPx;
+    if (lifts && farMarked && told && !study && (detail >= F.thinFromDetail || lookOn('liftlow')) && (liftWhole || bodyAlone)) {
       lift = !first && liftStanding !== null ? liftStanding : restLiftMost({ page: told.page, extra: liftExtra, standing: told.page === null ? null : liftStanding }, addedDrawn && added[0] < added[1], liftCeiling ?? undefined);
       liftStanding = lift;
     }
@@ -2983,9 +2991,11 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // that the fir at rest is the fir of the move grown finer, not a thinner one: from the first shoot that comes
     // in, the body growing out of each needle's foot by the coming's share (uBodyIn).
     const ownMost = Math.round(F.thinMost * (F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, ask))));
-    const lifted = lift !== null && lift > ownMost && share > 0;
+    // The body alone stands where the bound leaves room for the level's own count with its body, and no less.
+    const lifted = lift !== null && (bodyAlone ? lift >= Math.max(ownMost, F.restBody.most) : lift > ownMost) && share > 0;
     if (own) {
       liftedNow = lifted;
+      bodyAloneNow = lifted && bodyAlone;
       liftOwn = ownMost;
       liftShare = share;
     }
@@ -3010,7 +3020,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, ask, view, added, addedDrawn, thinFromPx(crown), study, lift);
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, ask, view, added, addedDrawn, thinFromPx(crown), study, bodyAlone ? (lifted && F.restBody.most > 0 ? F.restBody.most : null) : lift);
     // The eased stop: a shoot whose number is not yet under the share is drawn as the fir rides, where that is a far card.
     if (rides && share < 1) {
       rides.fill(LEVEL_NONE, shown);
@@ -3234,7 +3244,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         if (b.bodyFrom !== null) farMore += b.n * (b.triangles + (bodied ? b.body : 0) - cardBatch(k % models).triangles);
         if (Math.floor(k / models) === placeOf[LEVEL_THIN]) liftThin += b.n;
       }
-      scene.userData.frameLifted = liftedNow && liftThin > liftOwn;
+      // The body alone: every thin shoot drawn carries more than a move's, so one such shoot marks the frame.
+      scene.userData.frameLifted = liftedNow && (bodyAloneNow ? liftThin > 0 : liftThin > liftOwn);
       farEye.copy(eye);
       farDrew = true;
       if (farHooked !== scene) farHook(scene);
