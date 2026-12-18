@@ -5,7 +5,9 @@
 // sort that every frame's makes come from: the word is a trial; the setting parts Low from Medium; at a phone's
 // three pictures (the fir's measure 654 at ratio 1, 817 at 1.25, 1,307 at 2) at Low no shoot is ranked in a
 // needle make; the word gives back Low's own share of the caps and moves nothing else; with the word liftlow
-// alone a shoot that would be lighter is thin, within the thin cap; Medium and High are not moved by the word.
+// alone a shoot that would be lighter is thin, within the thin cap; High is not moved by the word.
+// AND NONE AT MEDIUM (decisions (1355) and (1367), point 2): the setting stands between Medium and High, so at every
+// Medium too each shoot is a far card, and the word gives Medium its two makes back as they were.
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
@@ -18,6 +20,9 @@ const MEDIUM = config.levels.medium.maxTriangles / config.levels.high.maxTriangl
 const keep = (detail: number): number => F.detailLeast + (1 - F.detailLeast) * detail;
 // The fir's measure of a phone's picture 390 by 844 at ratio 1, 1.25 and 2, as drawn Dec 18.
 const MEASURES = [654, 817, 1307] as const;
+// Medium's pictures as drawn Dec 18: a laptop's 768 rows and a tablet's 2,388 (1.61 a row: reasoned, not read from
+// the page), and the phone's sharp one.
+const MEDIUM_MEASURES = [1236, 1307, 3845] as const;
 
 afterEach(() => {
   for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'liftlow', 'needlelow'] as const) setLook(word, false);
@@ -44,13 +49,34 @@ describe('no needle make under High: the trial word needlelow', () => {
     expect(lookOn('needlelow')).toBe(false);
     lookFromAddress('?look=all,needlelow');
     expect(lookOn('needlelow')).toBe(true);
-    expect(F.needleFromDetail).toBe(0.3);
+    expect(F.needleFromDetail).toBe(0.5);
     expect(LOW).toBeLessThan(F.needleFromDetail);
-    expect(MEDIUM).toBeGreaterThan(F.needleFromDetail);
+    expect(MEDIUM).toBeLessThan(F.needleFromDetail);
+    expect(1).toBeGreaterThan(F.needleFromDetail);
   });
 
   it('ranks every shoot a far card at Low, at the phone\'s three pictures', () => {
     for (const px of MEASURES) expect(number(levelsOf(LOW, px, false), LEVEL_CARD)).toBe(count);
+  }, 240000);
+
+  it('ranks every shoot a far card at Medium, at a laptop\'s, a phone\'s and a tablet\'s picture', () => {
+    for (const px of MEDIUM_MEASURES) expect(number(levelsOf(MEDIUM, px, false), LEVEL_CARD)).toBe(count);
+  }, 240000);
+
+  it('gives the full and the lighter make back to Medium with the word, by its share of the caps, and moves no other shoot', () => {
+    for (const px of MEDIUM_MEASURES) {
+      const off = levelsOf(MEDIUM, px, false);
+      const on = levelsOf(MEDIUM, px, true);
+      const full = number(on, LEVEL_FULL);
+      const mid = number(on, LEVEL_MID);
+      expect(full <= Math.round(F.fullMost * keep(MEDIUM))).toBe(true);
+      expect(full + mid <= Math.round(F.midMost * keep(MEDIUM))).toBe(true);
+      expect(number(on, LEVEL_THIN)).toBe(0);
+      for (let i = 0; i < count; i += 1) if (on[i] !== off[i]) expect(on[i] === LEVEL_FULL || on[i] === LEVEL_MID).toBe(true);
+    }
+    // With the word Medium is as it was before the setting rose: at the sharp picture the lighter make stands at its cap.
+    const sharp = levelsOf(MEDIUM, 1307, true);
+    expect(number(sharp, LEVEL_MID) + number(sharp, LEVEL_FULL)).toBe(Math.round(F.midMost * keep(MEDIUM)));
   }, 240000);
 
   it('gives the full and the lighter make back to Low with the word, by its share of the caps, and moves no other shoot', () => {
@@ -76,8 +102,8 @@ describe('no needle make under High: the trial word needlelow', () => {
     expect(number(low, LEVEL_THIN)).toBe(Math.round(F.thinMost * keep(LOW)));
   }, 240000);
 
-  it('leaves Medium and High as they were', () => {
-    for (const detail of [MEDIUM, 1]) {
+  it('leaves High as it was', () => {
+    for (const detail of [1]) {
       for (const px of MEASURES) {
         const plain = [...levelsOf(detail, px, false)];
         expect(plain).toEqual([...levelsOf(detail, px, true)]);
