@@ -40,7 +40,15 @@ const argv = process.argv.slice(2);
 const word = (name, fallback = null) => { const i = argv.indexOf(`--${name}`); return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback; };
 const OWN = ['--here', '--stop', '--status', '--again', '--wait'];
 const rest = argv.filter((a, i) => !OWN.includes(a) && a !== '--wait-min' && argv[i - 1] !== '--wait-min');
-const home = path.resolve(word('home', path.join(os.homedir(), 'ctb-film')));
+// The tool remembers its home: a start writes the folder into a small file of the repository's own (not in git), and
+// --status, --stop and --wait given without --home read that folder, not the default one. A start never reads it.
+const MEMO = path.join(repo, 'out', 'work', 'pc-walk-home.txt');
+const READS = ['--status', '--stop', '--wait'].some((a) => argv.includes(a));
+const memo = (() => { try { const m = JSON.parse(fs.readFileSync(MEMO, 'utf8')); return m && typeof m.home === 'string' && m.home ? m : null; } catch { return null; } })();
+const remembered = !word('home') && READS && memo ? memo.home : null;
+const homeAsked = word('home') ?? remembered;
+const home = path.resolve(homeAsked ?? path.join(os.homedir(), 'ctb-film'));
+const remember = () => { try { fs.mkdirSync(path.dirname(MEMO), { recursive: true }); fs.writeFileSync(MEMO, `${JSON.stringify({ home, one: OWN_ONE })}\n`); } catch { /* the printed lines carry --home all the same */ } };
 const size = word('size', '2160');
 const rate = word('rate', '60');
 const focus = Number(word('focus', '1'));
@@ -55,7 +63,12 @@ const HOUR = Number(word('channel-every-s', '3600')) * 1000;
 const PAUSE = Number(word('pause-s', '20')); // the seconds waited before a step that stopped is tried again
 const REMOTE = word('channel-remote', 'origin'); // a rehearsal's word: another remote than origin for the two branches
 const FRAMES = 4080;
-const ONE = `node tools/pc/walk.mjs${rest.length ? ' ' + rest.join(' ') : ''}`;
+// A word with a space (a user folder of two words) is printed in double quotes, so that the line can be copied whole.
+const quoted = (w) => (/[\s&|<>^()]/.test(String(w)) ? `"${String(w)}"` : String(w));
+const OWN_ONE = `node tools/pc/walk.mjs${rest.length ? ' ' + rest.map(quoted).join(' ') : ''}`;
+// --status, --wait and --stop name the RUN'S OWN command, as its start wrote it down, not their own few words.
+const ONE = READS && memo && typeof memo.one === 'string' && path.resolve(memo.home) === home ? memo.one : OWN_ONE;
+const HOME_WORD = homeAsked ? ` --home ${quoted(homeAsked)}` : ''; // --status, --stop and --wait read the same folder as the run
 
 const clock = () => new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 const local = (d = new Date()) => `${d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} by this PC's clock`;
@@ -83,8 +96,9 @@ function running() {
 // ---------------------------------------------------------------------------------------------------------------
 // The words that end here: --status, --stop, and the start apart from this window.
 // ---------------------------------------------------------------------------------------------------------------
+if (remembered) console.log(`(no --home was given: this reads the home of the last start from this folder, ${home}; another one: --home <folder>)`);
 if (argv.includes('--status')) {
-  console.log(fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8') : `no status is written yet at ${statusFile}`);
+  console.log(fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8') : `no status is written yet at ${statusFile} (a run started with --home <folder> has its status in that folder: give the same --home here)`);
   process.exit(0);
 }
 // --wait: waits until no run is alive (it is done, it needs hands, it was stopped, it died) or until the minutes are
@@ -95,15 +109,15 @@ if (argv.includes('--wait')) {
   const nap = new Int32Array(new SharedArrayBuffer(4));
   while (running() && Date.now() < until) Atomics.wait(nap, 0, 0, 2000);
   const r = running();
-  console.log(fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8') : `no status is written yet at ${statusFile}`);
+  console.log(fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8') : `no status is written yet at ${statusFile} (a run started with --home <folder> has its status in that folder: give the same --home here)`);
   console.log(r
-    ? `THE RUN IS ALIVE after ${mins} minutes of waiting (process ${r.pid}). Wait again with the same words.`
+    ? `THE RUN IS ALIVE after ${mins} minutes of waiting (process ${r.pid}). Wait again with the same words. FRAMES SAVED the same in three readings: read the log the status names, mend, then --stop and the one command.`
     : `NO RUN IS ALIVE (no process, or none that wrote in the last five minutes). The status above says how it ended: DONE, NEEDS HANDS or STOPPED. If it says none of these the run died without a word, and the one command takes it up at the first missing frame: ${ONE}`);
   process.exit(0);
 }
 if (argv.includes('--stop')) {
   const r = running();
-  if (!r) { console.log('no run is alive'); } else {
+  if (!r) { console.log(`no run is alive at ${home} (a run started with another --home is ended with that same --home)`); } else {
     if (WIN) spawnSync('taskkill', ['/PID', String(r.pid), '/T', '/F'], { windowsHide: true });
     else { try { process.kill(-r.pid, 'SIGTERM'); } catch { try { process.kill(r.pid, 'SIGTERM'); } catch { /* gone */ } } }
     for (let i = 0; i < 20 && alive(r.pid); i += 1) spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 500)']);
@@ -123,6 +137,7 @@ if (!argv.includes('--here')) {
     console.log(fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8') : '(no status yet)');
     process.exit(0);
   }
+  remember();
   const out = fs.openSync(logFile, 'a');
   const child = spawn(process.execPath, [self, ...rest, '--here'], { cwd: repo, detached: true, stdio: ['ignore', out, out], windowsHide: true });
   child.unref();
@@ -134,10 +149,11 @@ if (!argv.includes('--here')) {
     console.log(`The way round: the run in a window of its own that stays open: ${ONE} --here`);
     process.exit(1);
   }
-  console.log(`THE RUN IS STARTED apart from this window (process ${seen.pid}). This window may be closed.`);
-  console.log(`  the status, written every half minute:  ${statusFile}     (or: node tools/pc/walk.mjs --status)`);
+  console.log(`THE RUN IS STARTED apart from this window (process ${seen.pid}). STARTING IT IS NOT THE TASK: stay with it until the status says DONE or NEEDS HANDS.`);
+  console.log(`  to wait and then read the status:       node tools/pc/walk.mjs --wait${HOME_WORD}     (until no run is alive or 9 minutes are up; then again)`);
+  console.log(`  the status, written every half minute:  ${statusFile}     (or: node tools/pc/walk.mjs --status${HOME_WORD})`);
   console.log(`  the log:                                ${logFile}`);
-  console.log(`  to end it:                              node tools/pc/walk.mjs --stop${word('home') ? ` --home ${word('home')}` : ''}`);
+  console.log(`  to end it:                              node tools/pc/walk.mjs --stop${HOME_WORD}`);
   console.log(`  after a stop, a crash or a restart:     the same command again; it goes on at the first missing frame`);
   process.exit(0);
 }
@@ -147,6 +163,7 @@ if (!argv.includes('--here')) {
 // ---------------------------------------------------------------------------------------------------------------
 fs.mkdirSync(path.join(report, 'logs'), { recursive: true });
 fs.mkdirSync(path.join(report, 'notes'), { recursive: true });
+remember();
 const already = running();
 if (already && already.pid !== process.pid) { console.log(`a run is alive already (process ${already.pid}): nothing is started twice`); process.exit(0); }
 const started = clock();
@@ -201,7 +218,7 @@ function writeStatus() {
   if (pg?.rows) L.push(`the browsers' trial: ${pg.rows.map((r) => `${r.n}: ${r.wall} s${r.n > 1 ? (r.fine && !r.differ && r.files === 24 ? ', the same to the bit' : ', NOT counted') : ''}`).join('; ')}; chosen ${pg.chosen}`);
   else if (pg?.why) L.push(`browsers: ${pg.chosen} (${pg.why})`);
   if (st && (st.black?.length || st.broken)) L.push(`black frames kept: ${st.black.length}; frames moved to broken and drawn again: ${st.broken}`);
-  L.push('', `STEPS DONE in this run: ${me.done.join(', ') || 'none yet'}`);
+  L.push('', `STEPS DONE (in this run, or passed in a run before at this head and focus and not run again): ${me.done.join(', ') || 'none yet'}`);
   L.push(`THE CHANNEL: branch ${RENDER_BRANCH}: ${me.pushed}. ANSWERS (${ANSWERS_BRANCH}): ${me.answers}`);
   L.push('', `WARNINGS (${warnings.length}; each was passed and the run went on; the whole list: ${path.join(home, 'warnings.txt')}):`);
   for (const w of warnings.slice(-12)) L.push(`- ${w.slice(0, 420)}`);

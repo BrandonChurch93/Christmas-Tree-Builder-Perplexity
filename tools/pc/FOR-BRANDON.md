@@ -2,9 +2,9 @@
 
 ## What you do
 
-1. On the gaming PC, plugged in, open Claude Code in any folder.
+1. On the gaming PC, plugged in, open Claude Code in any folder (the prompt clones into `C:/ctb` by itself).
 2. Paste the prompt: everything below the line in `tools/pc/PROMPT.md`. It is one paste.
-3. Walk away.
+3. Walk away, and leave the Claude Code window open: it stays at the run to the end and mends what stops.
 
 Claude Code asks nobody on the way. It may mend, replace or go round anything of ours that fails on your PC, and
 it writes down each thing it changed and why. It holds only the picture: 3840 by 2160, 60 frames a second, 4,080
@@ -23,7 +23,8 @@ frames, the pinned commit, the focus number.
   nothing and shows a warning the first time. Anthropic says to use it only on an isolated machine.
   Neither is our advice.
 - Disk. About 72 GB free on the drive of your user folder (an estimate; the tool reads the disk and says). If
-  that drive is small, change the line HOME in the prompt, as `- HOME: D:/ctb-film` (any drive with the room).
+  that drive is small, change the line HOME in the prompt, as `- HOME: D:/ctb-film` (any drive with the room;
+  forward slashes, and no space in the name).
 - Focus. The line FOCUS in the prompt says "as the cut has it". To change the focus blur of the six close
   shots, write a number there from 0 to 1 (1 is the same as now, 0.5 half, 0 none). A lower number changes the
   picture and draws faster. It is the one number of the picture that is yours to change at the paste.

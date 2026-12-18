@@ -37,7 +37,7 @@ command goes on at the first missing frame, and the trial is not drawn again at 
 | `--words "<flags>"` | the browser's added words, when you know which draw on this card |
 | `--site here` or `--site remote` | build the site on this PC, or take the kept site out of git (the run's first way) |
 | `--software-pictures` | also draws the 18 look frames in software on this PC (54 minutes on our machine; for the report only) |
-| `--recorder <file>` | another recorder than `tools/mac/render.mjs` (a mended copy) |
+| `--recorder <file>` | another recorder than `tools/mac/render.mjs` (a mended copy); started by hand, the recorder wants `CTB_OUT` and `CTB_REC` set, else it writes under `/tmp/ctb`, which Windows has not) |
 | `--least-gb N` | the free disk kept, in GB (10) |
 | `--size 1080`, `--rate 30` | a smaller film; not what is wanted, of use for a trial of your own |
 
