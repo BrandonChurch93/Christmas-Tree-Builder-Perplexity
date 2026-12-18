@@ -1,4 +1,4 @@
-# The prompt for Claude Code on the Windows PC
+# The prompt for the agent on the Windows PC
 
 Brandon: paste everything below the line, once. To name another focus number, change the one line FOCUS; to
 put the frames on another drive, the one line HOME; to bound the time, the one line TIME. The page for you,
@@ -25,6 +25,10 @@ of 68 seconds.
 folder you give with forward slashes (`D:/ctb-film`), never with backslashes.
 If the line COMMIT above still reads NOT-YET-SET, take the tip of `main` as it is when you clone (`git rev-parse
 HEAD` right after the clone), go on, and write that commit into `CHANGES.md`. Never stop there.
+YOUR FIRST ACT, before the clone: run `claude -v` and write the row it prints into `report/AGENT.txt` under the
+folder of the line HOME (make the folders). The status carries it near its head, and says so if the version is
+under 2.1.319, where the setting that keeps a refused command from waiting for Brandon is not in force. If
+the command fails, write that in its place and go on.
 
 THE LINE TIME is Brandon's alone. It is his leave to you beforehand, so that you never ask him about time.
 - `TIME: however long it takes`, or no line TIME, or a line that is neither of the two forms here: you never
@@ -86,6 +90,8 @@ on this PC.
   made there: `~/ctb`):
   `git clone -c core.autocrlf=false -c core.longpaths=true <the repository above> C:/ctb`, then in that folder
   `git checkout <COMMIT>`. Run everything from that folder.
+  If a command or an edit in `C:/ctb` is refused, clone into `~/ctb`, which lies inside the folder you were
+  started in; STATED by your tool's page: local file work inside that folder is allowed by default.
   If the folder is there from an earlier start of this very task, clone nothing: go into it, `git fetch origin`,
   `git checkout <COMMIT>`, and give the one command; it starts nothing twice.
   If `git` itself is missing: section 4 names two ways to it.
@@ -132,12 +138,12 @@ on this PC.
   an ESTIMATE. Write the lines as they stand into `CHANGES.md` for Brandon, ask him nothing, and do not end
   your turn for it: whether and how to go on (as it is, more browsers, a longer bound) is yours to decide. A
   restart for time alone is made only by the line TIME.
-- THE WAIT AND YOUR OWN TIME LIMIT. Claude Code gives a command of yours two minutes unless you ask for
+- THE WAIT AND YOUR OWN TIME LIMIT. Your tool gives a command of yours two minutes unless you ask for
   more, and ten minutes at most (its `timeout` of 600000 ms). So give `--wait` a timeout of ten minutes,
   or give `--wait-min 1` and no timeout. A wait that is cut short is no fault and does no harm: `--wait` only
   reads, and the run goes on untouched. Give it again.
-- YOUR OWN CHECKER. STATED by Claude Code's page https://code.claude.com/docs/en/permission-modes, NOT RUN by
-  us: in some of its modes Claude Code may refuse an action of yours. One refusal costs nothing. After three in
+- YOUR OWN CHECKER. STATED by your tool's page https://code.claude.com/docs/en/permission-modes, NOT RUN by
+  us: in some of its modes your tool may refuse an action of yours. One refusal costs nothing. After three in
   a row it can ask Brandon and wait for his answer, and nobody is there: the run would have no hands left.
   (With the setting we advised him to start you with, it denies in place of asking, and ends your turn after
   20 refusals in a row.)
@@ -148,12 +154,20 @@ on this PC.
   chain of `cd`. To remove, name one folder by its full path, inside the HOME or the repository's folder.
   Never use the tool that puts a question to the user. Write one line into `CHANGES.md`: what was refused,
   and the way you took.
+  If the clone or the one command itself is refused and no other way passes, write ONE PLAIN LINE into the
+  window, by itself:
+  BRANDON: MY START WAS REFUSED BY MY CHECKER. CLOSE THIS WINDOW, OPEN A NEW ONE, TYPE THE SECOND FORM OF THE
+  FOURTH ROW OF YOUR PAGE, AND PASTE AGAIN.
+  Then go on trying; never wait for him.
 - PROVE ONCE THAT THE RUN LIVES APART FROM YOU. Right after the start, from a second command of its own:
   `node tools/pc/walk.mjs --wait --wait-min 1`. It must say THE RUN IS ALIVE with the process number of the
   start; a second reading must show the same number, a later "Written" time and, once the draw has begun,
   more FRAMES SAVED. If the run died with the command that started it, start it in a way that outlives your
   commands and your session, your own choice (`Start-Process`, a scheduled task, or
   `node tools/pc/walk.mjs --here` in a window of its own that stays open), and write which into `CHANGES.md`.
+  When that proof stands, write ONE PLAIN LINE into the window, by itself:
+  BRANDON: THE RUN IS ALIVE AND GOES ON WITHOUT ME. YOU CAN WALK AWAY.
+  It is a telling, not a question: go on at once, in the same turn.
 - Two stops have no word that passes them: the disk under its floor, and a card that draws under no set of the
   browser's words. Each names the ways we know (another drive by `--home`, a lower floor by `--least-gb N`,
   the run's own trial files; another installed browser, other words, fewer pages, a restart of the browser,

@@ -281,6 +281,8 @@ test('a home of two words (a user folder with a space): the one command in the s
     const status = fs.readFileSync(path.join(home, 'STATUS.md'), 'utf8');
     assert.match(status, /^STATE: DONE: A TRIAL IS WHOLE AND PROVEN AT ITS OWN SIZE: 960 by 540, 60 a second, 4,080 frames\. NOT THE DELIVERY, /m /* restated Dec 18 (decision (1253)): this stand-in runs at the rehearsal's size, which is no delivery */);
     assert.ok(status.includes(`node tools/pc/walk.mjs --home "${home}" --size 540`), status.split('\n').filter((l) => /THE ONE COMMAND/.test(l)).join('\n'));
+    // (1320) 5d: the LAST ROW is the row to type from any folder: the tool's place in full, in quotes, and it is there.
+    { const last = status.trimEnd().split('\n').pop(); const m = /^node "([^"]+walk\.mjs)" --home "([^"]+)" --size 540/.exec(last); assert.ok(m && path.isAbsolute(m[1]) && fs.existsSync(m[1]) && m[2] === home, last); }
     const waited = go('--wait');
     assert.ok(waited.out.includes(`the one command takes it up at the first missing frame: node tools/pc/walk.mjs --home "${home}" --size 540`), waited.out.slice(-400));
   } finally { s.end(); }
@@ -298,6 +300,11 @@ test('PROMPT.md: the line COMMIT stands once and is NOT-YET-SET or 40 hex letter
   assert.match(text, /NOT-YET-SET[^.]*tip of `main`/);
   assert.match(text, /git clone -c core\.autocrlf=false -c core\.longpaths=true/);
   assert.match(text, /the same `--home`/);
+  // (1338) C2: two plain lines to the window, a telling each: the run is alive (he can walk away); the start was refused.
+  assert.match(text, /^  BRANDON: THE RUN IS ALIVE AND GOES ON WITHOUT ME\. YOU CAN WALK AWAY\.$/m);
+  assert.match(text, /^  BRANDON: MY START WAS REFUSED BY MY CHECKER\. [^]*?AND PASTE AGAIN\.\n  Then go on trying; never wait for him\.$/m);
+  // (1338) C1: the tool and its maker are named in no row but a command or an address.
+  assert.doesNotMatch(text, /Claude Code|Anthropic/i);
   assert.match(text, /warnings\.txt/);
   assert.doesNotMatch(text, /may be closed|whenever you like/);
 });
@@ -311,6 +318,8 @@ test('an install that asks for a click: PROMPT.md tells its reader not to wait a
   const part = page.slice(page.indexOf('## Four things only you can settle'), page.indexOf('## When you come back'));
   assert.equal((part.match(/^- /gm) || []).length, 4, 'four things, as the heading says');
   for (const line of ['`node -v`', '`git --version`', '`ffmpeg -version`', 'OpenJS.NodeJS.LTS', 'Git.Git', 'Gyan.FFmpeg']) assert.ok(part.includes(line), line);
+  assert.doesNotMatch(page, /Claude Code|Anthropic/i); // (1338) C1
+  assert.match(page, /Stay until the agent writes BRANDON: THE RUN IS ALIVE/); // (1338) C2 (c)
   assert.ok(!/Neither is our advice/.test(page) && /lives apart from that session[^]*NOT RUN on Windows/.test(part), 'the draw apart from the session is said with what is not run');
 });
 
@@ -346,10 +355,11 @@ test('a step counts as passed only at the same head AND the same focus (decision
 });
 
 // THE DELIVERY IS ONE FILM (decision (1253), Dec 18, 2026). These two name a result; they stop nothing.
-const endAt = (size, rate, time = null, more = {}) => {
+const endAt = (size, rate, time = null, more = {}, agent = null) => {
   const s = standIn({ draw: [{ frames: ALL }], ...more });
   try {
     if (time) { fs.mkdirSync(path.join(s.home, 'report'), { recursive: true }); fs.writeFileSync(path.join(s.home, 'report', 'TIME.txt'), `${time}\n`); }
+    if (agent) { fs.mkdirSync(path.join(s.home, 'report'), { recursive: true }); fs.writeFileSync(path.join(s.home, 'report', 'AGENT.txt'), `${agent}\n`); }
     const r = spawnSync(process.execPath, [path.join(s.repo, 'tools', 'pc', 'walk.mjs'), '--home', s.home, '--size', size, ...(rate ? ['--rate', rate] : []), '--pause-s', '0', '--here'], { cwd: s.repo, encoding: 'utf8', timeout: 120000, env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@b.c', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@b.c' } });
     const report = s.remoteGit('show', 'pc/render-dec18:STATUS.md').stdout;
     return { code: r.status, out: `${r.stdout}${r.stderr}`, status: s.status(), report, names: s.names() };
@@ -389,12 +399,16 @@ test('the rate: at 30 a second the film of 3840 by 2160 is not the delivery eith
   assert.ok(half.report.split('\n').includes(`STATE: ${line}`));
   assert.doesNotMatch(half.status + half.out + half.report, /THE FILM IS WHOLE AND PROVEN|needle study/);
   assert.ok(half.status.split('\n').includes(`THE DRAW: [${'#'.repeat(40)}] 2040 of 2040 frames, 100 in 100. Every frame counted here is safe on the disk.`), 'the bar at 30 a second counts the 2,040 frames of that film');
-  const small = endAt('1080', '30');
+  const small = endAt('1080', '30', null, {}, '2.1.352 (Claude Code)');
   assert.ok(small.status.split('\n').includes(`STATE: ${trial('1920 by 1080, 30 a second, 2,040 frames', true)}`), small.status.slice(0, 600));
   // 60 a second, said by its word: the delivery.
   // The line TIME of the prompt: what the PC's agent wrote of it stands in the status and on the channel, as it stands (decision (1264) 3d, 4).
   const BOUND = '2 times a frame of the draw was ended by its bound; the newest: frame 1000 (S06), bound 12 minutes, in the pass sweep-even-05; a later try drew it: it was slow, not stuck';
-  const timed = endAt('2160', '60', 'the finish lies past 12 hours; the run draws on by the line TIME', { status: [{ status: { bound: BOUND } }] });
+  const timed = endAt('2160', '60', 'the finish lies past 12 hours; the run draws on by the line TIME', { status: [{ status: { bound: BOUND } }] }, '2.1.311 (Claude Code)');
+  // (1320) 5h: the agent's own version stands in the status; under 2.1.319 the status says the setting is not in force.
+  assert.match(small.status, /^THE AGENT ON THIS PC, by its own word \([^)]*AGENT\.txt\): 2\.1\.352 \(Claude Code\)$/m);
+  assert.match(timed.status, /^THE AGENT ON THIS PC, by its own word \([^)]*AGENT\.txt\): 2\.1\.311 \(Claude Code\)\. THE SETTING IS NOT IN FORCE: /m);
+  assert.doesNotMatch(half.status, /THE AGENT ON THIS PC, by its own word/);
   assert.ok(timed.status.split('\n').some((l) => l.startsWith(`ENDED BY THE BOUND: ${BOUND}. Every such frame stands in `) && l.endsWith('frame-seconds.txt.')), timed.status.slice(0, 900)); // decision (1282), 2
   assert.doesNotMatch(half.status, /ENDED BY THE BOUND/);
   assert.ok(timed.status.split('\n').includes(`STATE: DONE: THE FILM IS WHOLE AND PROVEN${FROM}`), timed.status.slice(0, 600)); // restated Dec 18 (decision (1259) 5)
