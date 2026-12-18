@@ -1185,8 +1185,14 @@ vec3 room(vec3 from, vec3 way, float blur) {
   float at = 0.02;
   for (int i = 0; i < 8; i += 1) {
     vec3 s = q + e * at;
-    float r = uCone.y * (uCone.x - s.y);
-    float within = s.y > uCone.z && s.y < uCone.x ? 1.0 - smoothstep(r * 0.85, r, length(s.xz)) : 0.0;
+    float r = max(uCone.y * (uCone.x - s.y), 1e-4);
+    // A step counts by the share of its own stride that runs between the cone's lower end and its point, so no
+    // step falls out whole at either end: the soft band is the step's own length along the line.
+    float stepEnd = s.y + e.y * stride;
+    float stepTop = max(s.y, stepEnd);
+    float stepLow = min(s.y, stepEnd);
+    float stepShare = clamp((min(stepTop, uCone.x) - max(stepLow, uCone.z) + 1e-4) / (stepTop - stepLow + 1e-4), 0.0, 1.0);
+    float within = stepShare * (1.0 - smoothstep(r * 0.85, r, length(s.xz)));
     inside += within * stride;
     at += stride;
     stride *= 1.45;
