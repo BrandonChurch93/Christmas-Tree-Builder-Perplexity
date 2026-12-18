@@ -872,7 +872,7 @@ export const trimSettings = {
       /**
        * The cloth with the lamps out (decision (1066), point 4 (1)), toward the approved S1-out. Three trials of
        * decision (1145), point 6, Dec 17 (sat at 3840 by 2400, software drawing, the living room's first view):
-       * S1-out's cloth stays warm on the left (188 122 67) and is cool only right of the trunk and at the near rim
+       * S1-out's cloth stays warm on the left (188 122 65) and is cool only right of the trunk and at the near rim
        * (169 134 111, 135 101 73). So the night comes from one side: `side` is the way it comes from on the floor in
        * the room's frame (x to the right of the first view, z toward it), `across` from where to where it comes on,
        * in metres from the trunk along that way. By that share the bulbs' light on the cloth falls to `keep` of what
