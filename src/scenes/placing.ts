@@ -14,8 +14,8 @@ import { hash01 } from '../core/random';
 import { wireNear, WIRE_WIDTH, type Strand } from '../world/lights/strand';
 import { HANG_BEFORE_FLOATS, hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
 import { dealOn } from '../world/ornaments/ornamentSettings';
-import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
-import { buriedAt, seenRule } from './seenPlace';
+import { ornamentSpace, ornamentWidth, type OrnamentSpace } from '../world/ornaments/standin';
+import { buriedAt, seenRule, type SeenRule } from './seenPlace';
 import { takeTap } from './seenTap';
 import type { laidAsked } from '../world/trim/beadRest';
 import { garlandNearOf } from '../world/trim/build';
@@ -515,7 +515,8 @@ export interface Placed {
  * Under the disc's reading (the lead's decision (1460)): no move for no gain, so nearestFit's place is the answer
  * wherever it is open; and where it is buried and the hang follows a tap of the pointer (./seenTap.ts), the answer
  * is, of the open places where the ball fits within the distance, the one nearest the tap in the window on the near
- * side. A hang that follows no tap takes the nearest in space, as above.
+ * side. A hang that follows no tap takes the nearest in space, as above. The rule's three points of a move (the
+ * lead's decision (1467): discMove, discNear, discCapWidths) are read by a hang that follows a tap and by no other.
  */
 export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1, keep = true): number {
   const rule = seenRule(cat);
@@ -532,15 +533,18 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
     order.push({ i, d: exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z) });
   }
   order.sort((a, b) => a.d - b.d || a.i - b.i);
+  // A move goes to a place with discMove lines clear: the same reading with a higher bar.
+  const moveRule: SeenRule = tap && rule.discMove > rule.discClear ? { ...rule, discClear: rule.discMove } : rule;
   let first = -1, open = -1, best = -1, bestBy = Infinity;
   for (const { i, d } of order) {
     if (first >= 0 && d > rule.withinM) break;
     if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip)) continue;
     const firstFit = first < 0;
     if (firstFit) first = i;
-    if (d > rule.withinM || buriedAt(tree, i, size, rule)) continue;
+    if (d > rule.withinM) continue;
     // The nearest in space, where no tap is kept; and nearestFit's own place wherever it is open.
-    if (!tap || firstFit) return i;
+    if ((!tap || firstFit) && !buriedAt(tree, i, size, rule)) return i;
+    if (!tap || firstFit || buriedAt(tree, i, size, moveRule)) continue;
     if (open < 0) open = i;
     const by = tap.by(i);
     if (by !== null && by < bestBy) {
@@ -548,7 +552,13 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
       bestBy = by;
     }
   }
-  return best >= 0 ? best : open >= 0 ? open : first;
+  if (best < 0) return open >= 0 && !(tap && rule.discNear) ? open : first;
+  if (tap && Number.isFinite(rule.discCapWidths)) {
+    // No farther from the tap than nearestFit's place by more than so many widths of the ball, as the window shows it there.
+    const was = tap.by(first), scale = tap.pxPerM(best);
+    if (was !== null && scale !== null && bestBy - was > rule.discCapWidths * ornamentWidth(kind.size) * scale) return first;
+  }
+  return best;
 }
 
 /**

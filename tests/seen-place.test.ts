@@ -83,9 +83,11 @@ describe.each(['shoots', 'disc'] as const)('the seen place read by the %s: the v
   });
 
   it('reads its numbers from the config, and no rule from a catalogue without them', () => {
-    expect(rule).toEqual({ reading, shootsMost: 24, discClear: BAR, withinM: 0.3 });
+    // The three points of a move (the lead's decision (1467)) are off where the config names none: the disc as it was.
+    const plain = { discNear: false, discCapWidths: Infinity };
+    expect(rule).toEqual({ reading, shootsMost: 24, discClear: BAR, withinM: 0.3, discMove: BAR, ...plain });
     // A block without the word is read by the shoots; the disc needs its bar, a whole number from 0 to 17.
-    expect(seenPlace.seenRule({ seenPlace: { shootsMost: 24, withinM: 0.3 } })).toEqual({ reading: 'shoots', shootsMost: 24, discClear: 0, withinM: 0.3 });
+    expect(seenPlace.seenRule({ seenPlace: { shootsMost: 24, withinM: 0.3 } })).toEqual({ reading: 'shoots', shootsMost: 24, discClear: 0, withinM: 0.3, discMove: 0, ...plain });
     expect(seenPlace.seenRule({ seenPlace: { reading: 'disc', shootsMost: 24, withinM: 0.3 } })).toBeNull();
     expect(seenPlace.seenRule({ seenPlace: { reading: 'disc', discClear: 18, shootsMost: 24, withinM: 0.3 } })).toBeNull();
     expect(seenPlace.seenRule({ seenPlace: { reading: 'disc', discClear: 8.5, shootsMost: 24, withinM: 0.3 } })).toBeNull();
@@ -94,9 +96,19 @@ describe.each(['shoots', 'disc'] as const)('the seen place read by the %s: the v
     expect(seenPlace.seenRule(cat)!.reading).toBe('shoots');
     try {
       seenPlace.setSeenTrial('disc12');
-      expect(seenPlace.seenRule(cat)).toEqual({ reading: 'disc', shootsMost: 24, discClear: 12, withinM: 0.3 });
+      expect(seenPlace.seenRule(cat)).toEqual({ reading: 'disc', shootsMost: 24, discClear: 12, withinM: 0.3, discMove: 12, ...plain });
       seenPlace.setSeenTrial('disc9');
-      expect(seenPlace.seenRule(cat)).toEqual({ reading: 'disc', shootsMost: 24, discClear: 9, withinM: 0.3 });
+      expect(seenPlace.seenRule(cat)).toEqual({ reading: 'disc', shootsMost: 24, discClear: 9, withinM: 0.3, discMove: 9, ...plain });
+      // The third word: 9 to keep, 12 to move to, the near side alone, 3 widths at most beyond today's place.
+      seenPlace.setSeenTrial('disc9to12');
+      const third = { reading: 'disc', shootsMost: 24, discClear: 9, withinM: 0.3, discMove: 12, discNear: true, discCapWidths: 3 };
+      expect(seenPlace.seenRule(cat)).toEqual(third);
+      seenPlace.setSeenTrial(null);
+      // The same from a config that names the three; a bar to move to that is no higher than the bar to keep is not read.
+      const block = { reading: 'disc', shootsMost: 24, discClear: 9, withinM: 0.3 };
+      expect(seenPlace.seenRule({ seenPlace: { ...block, discMove: 12, discNear: true, discCapWidths: 3 } })).toEqual(third);
+      expect(seenPlace.seenRule({ seenPlace: { ...block, discMove: 8, discNear: 'yes', discCapWidths: -1 } })).toEqual({ ...block, discMove: 9, ...plain });
+      expect(seenPlace.seenRule({ seenPlace: { ...block, discMove: 18 } })).toEqual({ ...block, discMove: 9, ...plain });
       // A trial word makes no rule where the catalogue holds none, and a word that is no trial changes nothing.
       expect(seenPlace.seenRule({ ...cat, seenPlace: undefined })).toBeNull();
       seenPlace.setSeenTrial('disc10');
@@ -422,6 +434,7 @@ describe('the disc\'s law: no move for no gain, and the place nearest the tap (t
   let placing: typeof import('../src/scenes/placing');
   let seenPlace: typeof import('../src/scenes/seenPlace');
   let seenTap: typeof import('../src/scenes/seenTap');
+  let seenDisc: typeof import('../src/scenes/seenDisc');
   let grow: typeof import('../src/world/tree/grow');
   let design: Design;
   let tree: GrownTree;
@@ -463,7 +476,8 @@ describe('the disc\'s law: no move for no gain, and the place nearest the tap (t
       camera: frameTree(win.width, win.height, tree.height).camera,
       window: win,
     };
-    expect((await import('../src/scenes/seenDisc')).discCount(tree, Infinity)).toBe(true);
+    seenDisc = await import('../src/scenes/seenDisc');
+    expect(seenDisc.discCount(tree, Infinity)).toBe(true);
   }, 120_000);
 
   afterAll(() => {
@@ -553,6 +567,60 @@ describe('the disc\'s law: no move for no gain, and the place nearest the tap (t
     expect(kept).toBeGreaterThan(20);
     expect(byTap).toBeGreaterThan(20);
     expect(otherThanSpace).toBeGreaterThan(0);
+  });
+
+  it('under the third trial word moves a ball only to a place with 12 lines clear that the window shows, 3 widths at most beyond today\'s place', () => {
+    const byThird = { ...cat, seenPlace: { ...held, reading: 'disc', discClear: 9, discMove: 12, discNear: true, discCapWidths: 3 } } as unknown as Catalogue;
+    const nine = { ...cat, seenPlace: { ...held, reading: 'disc', discClear: 9 } } as unknown as Catalogue;
+    const rule = seenPlace.seenRule(byThird)!;
+    const bare = { ...sight, ornaments: [] };
+    const widthM = 0.067;
+    expect(kind.size).toBe('Medium');
+    let taps = 0, kept = 0, moved = 0, none = 0, capped = 0, otherThanNine = 0;
+    for (let y = 10; y < win.height; y += 30) for (let x = 10; x < win.width; x += 30) {
+      const picked = pointing.pickAt(sight, x, y, REACH);
+      if (picked === null || taken.has(picked)) continue;
+      taps += 1;
+      const today = placing.nearestFit(tree, around, cat, design.ornaments, picked, kind);
+      // A hang that follows no tap reads none of the three.
+      expect(placing.nearestSeenFit(tree, around, byThird, design.ornaments, picked, kind, -1, false)).toBe(placing.nearestSeenFit(tree, around, nine, design.ornaments, picked, kind, -1, false));
+      seenTap.keepTap(pointing.tapOf(sight, x, y, picked));
+      const asNine = placing.nearestSeenFit(tree, around, nine, design.ornaments, picked, kind, -1, false);
+      const tap = pointing.tapOf(sight, x, y, picked);
+      seenTap.keepTap(tap);
+      const to = placing.nearestSeenFit(tree, around, byThird, design.ornaments, picked, kind, -1, false);
+      if (to !== asNine) otherThanNine += 1;
+      if (!seenPlace.buriedAt(tree, today, SIZE, rule)) {
+        expect(to, `tap ${x},${y}`).toBe(today);
+        kept += 1;
+        continue;
+      }
+      // The places a move may go to, read apart from the code under test.
+      let best = -1, bestBy = Infinity;
+      for (let i = 0; i < tree.hangCount; i += 1) {
+        if (far(picked, i) > rule.withinM || i === today || (seenDisc.discKept(tree, i, SIZE) ?? 0) < 12) continue;
+        const p = pointing.placeOf(bare, i);
+        if (!p || !placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: i })) continue;
+        const by = Math.hypot(p.x - x, p.y - y);
+        if (by < bestBy) { best = i; bestBy = by; }
+      }
+      const was = pointing.placeOf(bare, today);
+      if (best < 0) {
+        expect(to, `tap ${x},${y}`).toBe(today);
+        none += 1;
+      } else if (was && bestBy - Math.hypot(was.x - x, was.y - y) > 3 * widthM * tap.pxPerM(best)!) {
+        expect(to, `tap ${x},${y}`).toBe(today);
+        capped += 1;
+      } else {
+        expect(to, `tap ${x},${y}`).toBe(best);
+        moved += 1;
+      }
+    }
+    console.log(`the third word: ${taps} taps; today's place kept (9 clear) ${kept}; moved to a place with 12 clear ${moved}; today's place for want of one ${none}; today's place by the 3 widths ${capped}; another answer than disc 9's ${otherThanNine}`);
+    expect(kept).toBeGreaterThan(20);
+    expect(moved).toBeGreaterThan(20);
+    expect(none + capped).toBeGreaterThan(0);
+    expect(otherThanNine).toBeGreaterThan(0);
   });
 
   it('reads no tap under the shoots\' reading, and none in the edit\'s keep', () => {

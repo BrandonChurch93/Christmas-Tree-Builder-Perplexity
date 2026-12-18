@@ -17,6 +17,8 @@ export interface KeptTap {
   readonly at: number;
   /** How far a place stands from the tap in the window, in CSS pixels; null where the window does not show it (the far side, outside). */
   by(place: number): number | null;
+  /** How many CSS pixels a metre takes at a place, as the window shows it; null where `by` is null. */
+  pxPerM(place: number): number | null;
 }
 
 let kept: KeptTap | null = null;

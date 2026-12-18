@@ -132,6 +132,10 @@ export function tapOf(sight: Sight, x: number, y: number, at: number): KeptTap {
       const p = placeOf(bare, place);
       return p ? exact.hypot(p.x - x, p.y - y) : null;
     },
+    pxPerM(place: number): number | null {
+      const p = placeOf(bare, place);
+      return p ? p.r / FREE_RADIUS : null;
+    },
   };
 }
 

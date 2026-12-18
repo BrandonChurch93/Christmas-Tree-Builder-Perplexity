@@ -25,10 +25,17 @@
 // Only the Fraser fir keeps hangBefore, at both heights, and only under the real look: the Noble fir, the spruce and
 // the aluminum tree have no buried place under either reading and keep the old rule whole.
 //
+// - A third trial word, ?pick=disc9to12 (the lead's decision (1467), the one round): the disc with THREE points
+//   more. The hang keeps nearestFit's place where 9 lines are clear, as disc 9 does; a MOVE goes only to a place
+//   with 12 clear (`discMove`), so a ball that is moved is moved to where it shows; a move never goes to the far
+//   side or out of the window, it keeps nearestFit's place instead (`discNear`); and a move that would land farther
+//   from the tap than nearestFit's place by over 3 widths of the ball keeps that place instead (`discCapWidths`).
+//   Only a hang that follows a tap reads the three.
+//
 // The numbers and the reading live in config/showcase.json (catalogue.seenPlace), so a later walk moves them
 // without a change of code. A catalogue without them keeps the old rule whole. The config's reading is the shoots'
 // (the lead's decision (1455) 3); the disc stands behind two trial words of the address, for a page to be judged by
-// eye: ?pick=disc9 and ?pick=disc12 read the disc with that bar in the config's place. The word is the scene's own
+// eye: ?pick=disc9 and ?pick=disc12 read the disc with that bar in the config's place, ?pick=disc9to12 as above. The word is the scene's own
 // and no look word (src/core/lookSettings.ts is not touched).
 import { hangBeforeAt, type GrownTree } from '../world/tree/grow';
 import { DISC_LINES, discKept } from './seenDisc';
@@ -43,10 +50,20 @@ export interface SeenRule {
   readonly discClear: number;
   /** How far from the picked place an open place may be and still be taken before the nearest of all, in metres. */
   readonly withinM: number;
+  /** `disc`, a hang that follows a tap: the least lines clear at a place a ball is MOVED to; never under discClear. */
+  readonly discMove: number;
+  /** `disc`, a hang that follows a tap: a move goes only to a place the window shows on the near side, else none. */
+  readonly discNear: boolean;
+  /** `disc`, a hang that follows a tap: the most a move may land farther from the tap than nearestFit's place, in widths of the ball; Infinity for no bound. */
+  readonly discCapWidths: number;
 }
 
 /** The trial words: the reading and the bar each one puts in the config's place. */
-const TRIALS: ReadonlyMap<string, number> = new Map([['disc9', 9], ['disc12', 12]]);
+const TRIALS: ReadonlyMap<string, { clear: number; move: number; near: boolean; cap: number }> = new Map([
+  ['disc9', { clear: 9, move: 9, near: false, cap: Infinity }],
+  ['disc12', { clear: 12, move: 12, near: false, cap: Infinity }],
+  ['disc9to12', { clear: 9, move: 12, near: true, cap: 3 }],
+]);
 /** The trial word in force: undefined until the address is read, null for none. */
 let trial: string | null | undefined;
 
@@ -55,7 +72,7 @@ export function setSeenTrial(word: string | null | undefined): void {
   trial = word;
 }
 
-function trialBar(): number | null {
+function trialBar(): { clear: number; move: number; near: boolean; cap: number } | null {
   if (trial === undefined) {
     const search = (globalThis as { location?: { search?: unknown } }).location?.search;
     trial = null;
@@ -77,16 +94,27 @@ function trialBar(): number | null {
  * catalogue holds none.
  */
 export function seenRule(cat: unknown): SeenRule | null {
-  const held = (cat as { seenPlace?: { reading?: unknown; shootsMost?: unknown; discClear?: unknown; withinM?: unknown } } | null | undefined)?.seenPlace;
+  const held = (cat as { seenPlace?: { reading?: unknown; shootsMost?: unknown; discClear?: unknown; withinM?: unknown; discMove?: unknown; discNear?: unknown; discCapWidths?: unknown } } | null | undefined)?.seenPlace;
   if (!held || typeof held.shootsMost !== 'number' || typeof held.withinM !== 'number') return null;
   if (!(held.shootsMost >= 0) || !(held.withinM >= 0)) return null;
   const tried = trialBar();
-  if (tried !== null) return { reading: 'disc', shootsMost: held.shootsMost, discClear: tried, withinM: held.withinM };
+  if (tried !== null) return { reading: 'disc', shootsMost: held.shootsMost, discClear: tried.clear, withinM: held.withinM, discMove: tried.move, discNear: tried.near, discCapWidths: tried.cap };
   const reading = held.reading ?? 'shoots';
   if (reading !== 'shoots' && reading !== 'disc') return null;
   const bar = held.discClear;
   if (reading === 'disc' && !(typeof bar === 'number' && Number.isInteger(bar) && bar >= 0 && bar <= DISC_LINES)) return null;
-  return { reading, shootsMost: held.shootsMost, discClear: typeof bar === 'number' ? bar : 0, withinM: held.withinM };
+  const clear = typeof bar === 'number' ? bar : 0;
+  // The three points of a move: a config without them is the disc as it was.
+  const move = held.discMove, cap = held.discCapWidths;
+  return {
+    reading,
+    shootsMost: held.shootsMost,
+    discClear: clear,
+    withinM: held.withinM,
+    discMove: typeof move === 'number' && Number.isInteger(move) && move > clear && move <= DISC_LINES ? move : clear,
+    discNear: held.discNear === true,
+    discCapWidths: typeof cap === 'number' && cap >= 0 ? cap : Infinity,
+  };
 }
 
 /**
