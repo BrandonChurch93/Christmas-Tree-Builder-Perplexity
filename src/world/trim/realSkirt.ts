@@ -52,9 +52,12 @@ const STREAK_TIMES = ' * streaks(vCloth.xy)';
 // cloth's text only for a cloth drawn out before the gifts (seat=cloth): without it the text is the same to the letter.
 const NIGHT_UNIFORMS = /* glsl */ `
 uniform vec4 uNight; // how far the lamps are out, 0 to 1; from where to where the bulbs' light falls, in metres from the trunk; what it keeps
-uniform vec3 uNightCool; // the cool light laid on the cloth with the lamps out`;
-const NIGHT_BULBS = ' * mix(1.0, mix(1.0, uNight.w, smoothstep(uNight.y, uNight.z, length((uToTree * vec4(vWorld, 1.0)).xz))), uNight.x)';
-const NIGHT_COOL = ' + uNightCool * (uNight.x * shaded)';
+uniform vec3 uNightCool; // the cool light laid on the cloth with the lamps out
+uniform vec4 uNightSide; // the way the night's light comes from on the floor in the room's frame (x, z), and from where to where it comes on, in metres from the trunk that way`;
+// How much of the night a place on the cloth takes: none on the side away from where it comes, whole on the side toward it.
+const NIGHT_SIDE = 'smoothstep(uNightSide.z, uNightSide.w, dot((transpose(mat3(uToTree)) * (uToTree * vec4(vWorld, 1.0)).xyz).xz, uNightSide.xy))';
+const NIGHT_BULBS = ' * mix(1.0, mix(1.0, uNight.w, smoothstep(uNight.y, uNight.z, length((uToTree * vec4(vWorld, 1.0)).xz))), uNight.x * ' + NIGHT_SIDE + ')';
+const NIGHT_COOL = ' + uNightCool * (uNight.x * shaded * ' + NIGHT_SIDE + ')';
 
 // The yarn told from afar (decision (1066), point 4 (2); trimSettings.skirt.seat.yarn): where a thread is too narrow
 // to be told the yarn's unevenness is drawn in runs of threads, each run at least uYarn.x pixels wide and a power of
@@ -143,6 +146,11 @@ export function yarnRuns(perPixel: number): { threads: [number, number]; larger:
   const a = exact.pow(2, low);
   const b = 2 * a;
   return { threads: [a, b], larger: level - low, keeps: [exact.pow(a, -Y.fall), exact.pow(b, -Y.fall)] };
+}
+
+/** How much of the night the cloth takes at this share of the room's lamps: none from `under` up, whole at none. */
+export function nightShare(lamps: number): number {
+  return 1 - Math.min(1, Math.max(0, lamps / trimSettings.skirt.seat.night.under));
 }
 
 /**
@@ -280,6 +288,8 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
   if (night) {
     numbers.uNight = { value: night };
     numbers.uNightCool = { value: new THREE.Vector3(...N.cool) };
+    const way = Math.sqrt(N.side[0] * N.side[0] + N.side[1] * N.side[1]) || 1;
+    numbers.uNightSide = { value: new THREE.Vector4(N.side[0] / way, N.side[1] / way, N.across[0], N.across[1]) };
     // The yarn from afar: its drift along a thread is the near yarn's own (0.035 of a thread, in the text above).
     const Y = S.seat.yarn;
     numbers.uYarn = { value: new THREE.Vector4(Y.cell, Y.strength, Y.fall, 0.035) };
@@ -366,7 +376,7 @@ export function buildRealSkirt(tree: object, base: string, profile: BaseProfile)
     },
     setRoomLight(room) {
       light.setRoomLight(room);
-      if (night) night.x = 1 - Math.min(1, Math.max(0, room.lamps));
+      if (night) night.x = nightShare(room.lamps);
     },
     setQuality(level) {
       nearest = nearestShape(level);

@@ -870,14 +870,18 @@ export const trimSettings = {
        */
       room: { bearings: 720, from: 0.5, far: 1.7, step: 0.005, off: 0.03, wide: 8 },
       /**
-       * The cloth with the lamps out (decision (1066), point 4 (1)), toward the approved S1-out: from `from` metres
-       * from the trunk to `to` the bulbs' light on the cloth falls to `keep` of what it is, and a cool light `cool`
-       * (the window's night) is laid on the whole cloth. Both come with the lamps' going; while the lamps burn there
-       * is nothing of either. Only on a cloth drawn out before the gifts (seat=cloth). RECKONED from stills of
-       * Dec 17 with the page's finish turned back, its glow and vignette left out: by the reckoning the cloth
-       * before the gifts goes from 187 126 71 to 152 104 81, where S1-out has 147 104 81. Not yet sat.
+       * The cloth with the lamps out (decision (1066), point 4 (1)), toward the approved S1-out. Three trials of
+       * decision (1145), point 6, Dec 17 (sat at 3840 by 2400, software drawing, the living room's first view):
+       * S1-out's cloth stays warm on the left (188 122 67) and is cool only right of the trunk and at the near rim
+       * (169 134 111, 135 101 73). So the night comes from one side: `side` is the way it comes from on the floor in
+       * the room's frame (x to the right of the first view, z toward it), `across` from where to where it comes on,
+       * in metres from the trunk along that way. By that share the bulbs' light on the cloth falls to `keep` of what
+       * it is from `from` metres from the trunk to `to`, and a cool light `cool` is laid on. `under` is the share of
+       * the room's lamps under which the night comes on (0.08 is the lowest named level, Dark): at any level a
+       * visitor names there is none of it, and it comes whole with lights out. Only on a cloth drawn out before the
+       * gifts (seat=cloth). The way is the living room's by eye; the cabin and the studio are NOT SEEN.
        */
-      night: { from: 0.4, to: 0.8, keep: 0.55, cool: [0, 0.09, 0.36] as Rgb },
+      night: { from: 0.4, to: 0.8, keep: 0.8, cool: [0.02, 0.15, 0.42] as Rgb, under: 0.08, side: [0.94, 0.34] as [number, number], across: [-0.15, 0.55] as [number, number] },
       /**
        * The yarn told from afar (decision (1066), point 4 (2): a weave that holds at 4K own pixels). Where a
        * thread is too narrow in the picture to be told, the yarn's unevenness is drawn in runs of threads: a run

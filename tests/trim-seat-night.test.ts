@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { growTree } from '../src/world/tree/grow';
 import { buildBase } from '../src/world/trim/build';
-import { SEAT_PIECES, clothNight, clothText, yarnRuns } from '../src/world/trim/realSkirt';
+import { SEAT_PIECES, clothNight, clothText, nightShare, yarnRuns } from '../src/world/trim/realSkirt';
 import { setLinenDeep, setSeatCloth, setTrimLook, trimSettings } from '../src/world/trim/trimSettings';
 
 afterEach(() => {
@@ -198,8 +198,24 @@ describe('the cloth as it is built', () => {
     expect((u.uYarnAlong!.value as THREE.Vector2).toArray()).toEqual([...Y.along]);
     tell(c.part, { lamps: 0, fire: 0 });
     expect(night.x).toBe(1);
-    tell(c.part, { lamps: 0.25, fire: 1 });
-    expect(night.x).toBe(0.75);
+    // The night comes on only under the lowest named level of the lamps (Dark, 8 in 100): none of it at any level a visitor names.
+    expect(N.under).toBe(0.08);
+    tell(c.part, { lamps: 0.04, fire: 1 });
+    expect(night.x).toBe(0.5);
+    for (const lamps of [0.08, 0.25, 0.62]) {
+      tell(c.part, { lamps, fire: 1 });
+      expect(night.x).toBe(0);
+      expect(nightShare(lamps)).toBe(0);
+    }
+    // The side the night comes from: a way of length 1 on the floor, and from where to where it comes on.
+    const side = (u.uNightSide!.value as THREE.Vector4).toArray();
+    expect(Math.abs(side[0]! * side[0]! + side[1]! * side[1]! - 1)).toBeLessThan(1e-12);
+    expect(side[0]! * N.side[1]).toBeCloseTo(side[1]! * N.side[0], 12);
+    expect(side.slice(2)).toEqual([...N.across]);
+    expect(N.across[1]).toBeGreaterThan(N.across[0]);
+    expect(c.material.fragmentShader).toContain('uniform vec4 uNightSide;');
+    // Both the bulbs' fall and the cool light go by the side.
+    expect(c.material.fragmentShader.split('smoothstep(uNightSide.z, uNightSide.w,').length - 1).toBe(2);
     tell(c.part, { lamps: 1, fire: 0 });
     expect(night.x).toBe(0);
     tell(c.part, { lamps: 3, fire: 0 });
