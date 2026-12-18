@@ -401,7 +401,7 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn(), ownCapOn());
 }
 
 /** What the ring's aged brass hands to the glass: nothing without the word agedbrass; its colour, its shares and the ring's place with it. */
@@ -998,10 +998,41 @@ export function ownTrialsOn(): OwnTrials {
   return ownTrialsAsked ?? ownTrialsFromAddress(lookSearch());
 }
 
+/**
+ * An upper end for the word ownlamps (the lead's decision (1174), A.3): the word owncap of the address's look. It
+ * is off unless it is there by name, the word all does not name it, and without the word ownlamps it writes
+ * nothing. With it the points' light, summed, is bent as the word ownfire bends a bright thing: under half of the
+ * number nothing changes; over it the brightest of the three colours is bent toward the number and the colour is
+ * kept, so that a lamp close to the glass, or several lamps in one place, do not burn to a white core. A number
+ * may follow the word (owncap:0.6); without one it takes OWN_LAMPS_CAP.
+ */
+export const OWN_LAMPS_CAP = 1;
+
+/** The upper end an address asks for the points of the word ownlamps: 0 for none. */
+export function ownCapFromAddress(search: string): number {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  const found = names.map((name) => /^owncap(?::(\d+(?:\.\d+)?))?$/.exec(name)).find((f) => f !== null);
+  if (!found) return 0;
+  return found[1] === undefined ? OWN_LAMPS_CAP : Math.max(0, Number(found[1]));
+}
+
+// The upper end asked by a call (setOwnCap); null: the address decides.
+let ownCapAsked: number | null = null;
+
+/** Asks the upper end by a call, as a test does; null gives the word back to the address. */
+export function setOwnCap(cap: number | null): void {
+  ownCapAsked = cap;
+}
+
+/** The upper end that is on: 0 for none. */
+export function ownCapOn(): number {
+  return ownCapAsked ?? ownCapFromAddress(lookSearch());
+}
+
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, finep: boolean = false, trial: Readonly<OwnTrials> = NO_OWN_TRIALS): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, finep: boolean = false, trial: Readonly<OwnTrials> = NO_OWN_TRIALS, lampCap: number = 0): string => /* glsl */ `
 uniform samplerCube tRoom;
 ${finep ? `uniform samplerCube tRoomFine; // the word fineroom: the shared picture taken a second time, finer
 uniform float uFineMore;      // how many halvings finer it is than the shared one; 0: this frame has none
@@ -1342,8 +1373,15 @@ vec3 ownBulbs(vec3 way) {
     float spot = ((1.0 - smoothstep(0.6 * wide, wide, off)) + ${glsl(OWN_LAMP_GLOW)} * exp(-off * off / (6.0 * wide * wide))) * (size * size) / (wide * wide);
     if (spot > 0.0) sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * spot;
   }
-  return sum * uLights.y;
-}` : ''}${gleam && ornamentSettings.satin.points.on ? `
+${lampCap > 0 ? `  // The word owncap: the points' light has an upper end. Under half of it nothing changes; over it the brightest
+  // of the three colours is bent toward it and the colour is kept.
+  sum *= uLights.y;
+  float capTop = max(sum.r, max(sum.g, sum.b));
+  float capHalf = ${glsl(lampCap / 2)};
+  if (capTop > capHalf) sum *= (capHalf + capHalf * (1.0 - exp(-(capTop - capHalf) / capHalf))) / capTop;
+  return sum;
+` : `  return sum * uLights.y;
+`}}` : ''}${gleam && ornamentSettings.satin.points.on ? `
 
 // The lit bulbs in a satin ball: each a small round point of the bulb's own light where the line it is given
 // passes it (no mirrored line: the points are placed by a rule of the look, satin.points), the lacquer's colour not in it. A bulb the picture shows wider than satin.points.wide pixels is drawn as
@@ -2357,7 +2395,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn(), ownCapOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
