@@ -15,6 +15,7 @@ import { wireNear, WIRE_WIDTH, type Strand } from '../world/lights/strand';
 import { HANG_BEFORE_FLOATS, hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
 import { dealOn } from '../world/ornaments/ornamentSettings';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
+import { buriedAt, seenRule } from './seenPlace';
 import type { laidAsked } from '../world/trim/beadRest';
 import { garlandNearOf } from '../world/trim/build';
 import { baseSwept, giftsSwept, type BaseProfile, type GarlandPiece, type Gift } from '../world/trim/standin';
@@ -502,19 +503,57 @@ export interface Placed {
   at: number;
 }
 
-/** Hangs one ornament on the hang point nearest to `at` where it fits. */
-export function placeOrnament(design: Design, tree: GrownTree, around: Around, cat: Catalogue, at: number, kind: Kind): Placed {
+/**
+ * The visitor's place for a ball (./seenPlace.ts): the nearest place in space where it fits and that is open for its
+ * size, within the rule's distance of the picked place; else the nearest where it fits, which is nearestFit's
+ * answer. With `keep` the picked place is taken wherever the ball fits there, buried or not (an edited ball stays
+ * where it hangs); without it the picked place earns no privilege (the lead's decision (1439), point 4). Without a
+ * rule in the catalogue, on a tree that keeps no hangBefore or for a size the tree has no word of, it is
+ * nearestFit's answer whole. -1 when the ball fits nowhere.
+ */
+export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1, keep = true): number {
+  const rule = seenRule(cat);
+  const size = cat.ornamentSizes.indexOf(kind.size);
+  if (!rule || !tree.hangBefore || tree.hangCount === 0 || size < 0 || (size + 1) * 2 > HANG_BEFORE_FLOATS) return nearestFit(tree, around, cat, ornaments, at, kind, skip);
+  const picked = Math.min(Math.max(0, Math.round(at)), tree.hangCount - 1);
+  if (keep && fitsAt(tree, around, cat, ornaments, { ...kind, at: picked }, skip)) return picked;
+  const from = hangPoint(tree, picked);
+  const order: { i: number; d: number }[] = [];
+  for (let i = 0; i < tree.hangCount; i += 1) {
+    const p = hangPoint(tree, i);
+    order.push({ i, d: exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z) });
+  }
+  order.sort((a, b) => a.d - b.d || a.i - b.i);
+  let first = -1;
+  for (const { i, d } of order) {
+    if (first >= 0 && d > rule.withinM) break;
+    if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip)) continue;
+    if (first < 0) first = i;
+    if (d <= rule.withinM && !buriedAt(tree, i, size, rule)) return i;
+  }
+  return first;
+}
+
+/**
+ * Hangs one ornament on the picked hang point `at` where it fits there, else on the visitor's place for it near `at`
+ * (nearestSeenFit). With `seen` the picked place earns no privilege: a ball picked onto a buried place goes to an
+ * open one within the rule's distance. A hang says it; an edit, which hangs a ball again on its own place, does not.
+ */
+export function placeOrnament(design: Design, tree: GrownTree, around: Around, cat: Catalogue, at: number, kind: Kind, seen = false): Placed {
   if (design.ornaments.length >= cat.ornamentMax) return { design, at: -1 };
-  const to = nearestFit(tree, around, cat, design.ornaments, at, kind);
+  const to = nearestSeenFit(tree, around, cat, design.ornaments, at, kind, -1, !seen);
   return to < 0 ? { design, at: -1 } : { design: hangOrnament(design, { ...kind, at: to }, cat), at: to };
 }
 
-/** Moves the ornament on `from` to the hang point nearest to `to` where it fits. Its own place counts as free. */
+/**
+ * Moves the ornament on `from` to the visitor's place for it near the picked hang point `to` (nearestSeenFit; the
+ * picked place earns no privilege). Its own place counts as free, and a ball set down on its own place stays there.
+ */
 export function moveOrnament(design: Design, tree: GrownTree, around: Around, cat: Catalogue, from: number, to: number): Placed {
   const o = design.ornaments.find((x) => x.at === from);
   if (!o) return { design, at: -1 };
   const { at: _was, ...kind } = o;
-  const where = nearestFit(tree, around, cat, design.ornaments, to, kind, from);
+  const where = nearestSeenFit(tree, around, cat, design.ornaments, to, kind, from, to === from);
   if (where < 0) return { design, at: -1 };
   if (where === from) return { design, at: from };
   return { design: hangOrnament(removeOrnament(design, from), { ...kind, at: where }, cat), at: where };

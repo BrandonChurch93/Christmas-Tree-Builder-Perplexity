@@ -40,6 +40,7 @@ import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
 import { pickAt, placeOf, seatsOf, type HangSeat, type Sight } from './pointing';
+import { seenRule } from './seenPlace';
 import { hiddenFor, stepInsideLeftWall, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
@@ -1287,6 +1288,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   };
   // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
   const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
+  const pickRule = seenRule(cat);
   // Row 72: the seats of the hang points of the tree that stands, and the tree they were worked out for.
   let seatsOn: GrownTree | null = null;
   let seatsNow: readonly HangSeat[] = [];
@@ -1336,9 +1338,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       const sight = sightNow();
       return sight ? placeOf(sight, at) : null;
     },
-    pick(x: number, y: number) {
+    // The seen place (./seenPlace.ts): a buried free place is passed over while an open one is in reach. The size to
+    // be hung is read where the caller says it; where it does not, the smallest is read, which buries the fewest.
+    pick(x: number, y: number, size?: string) {
       const sight = sightNow();
-      return sight ? pickAt(sight, x, y, pickReach) : null;
+      return sight ? pickAt(sight, x, y, pickReach, pickRule, Math.max(0, cat.ornamentSizes.indexOf(size ?? ''))) : null;
     },
     seats() {
       // Worked out once for a tree and kept while it stands.
