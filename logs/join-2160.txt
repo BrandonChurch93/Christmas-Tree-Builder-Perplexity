@@ -10,3 +10,15 @@ sha256 af12308b946204399ce5a75bf33d9337a4f14679a5106107008a1d38daf7f116  ~\ctb-f
 free disk: 1114.2 GB. The frames stay in ~\ctb-film\2160\frames: this tool deletes none.
 === THE FILM IS JOINED, 2026-12-18 20:48:36 UTC: ~\ctb-film\2160\out ===
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+THE JOIN, 2026-12-18 20:54:42 UTC: 4080 frames at 60 a second, no sound
+ffmpeg -y -loglevel error -framerate 60 -start_number 0 -i ~\ctb-film\2160\frames\f%05d.png -frames:v 4080 -an -r 60 -c:v libx264 -preset medium -crf 16 -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709:range=tv -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 -color_range tv -movflags +faststart ~\ctb-film\2160\out\Christmas Tree Builder - Silent Picture 60 fps - 3840x2160.mp4
+stream|codec_name=h264|width=3840|height=2160|pix_fmt=yuv420p|color_range=tv|color_space=bt709|color_transfer=iec61966-2-1|color_primaries=bt709|r_frame_rate=60/1|nb_frames=4080
+format|duration=68.000000|size=739573265
+sha256 810f73b69359137792108c2098a8b75629d3be8f4d0663bc772b81e152b09a6f  ~\ctb-film\2160\out\Christmas Tree Builder - Silent Picture 60 fps - 3840x2160.mp4
+ffmpeg -y -loglevel error -framerate 60 -start_number 0 -i ~\ctb-film\2160\frames\f%05d.png -frames:v 4080 -an -r 60 -c:v libx264 -preset medium -crf 20 -maxrate 45M -bufsize 90M -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709:range=tv -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 -color_range tv -movflags +faststart ~\ctb-film\2160\out\Christmas Tree Builder - Silent Picture 60 fps Share - 3840x2160.mp4
+stream|codec_name=h264|width=3840|height=2160|pix_fmt=yuv420p|color_range=tv|color_space=bt709|color_transfer=iec61966-2-1|color_primaries=bt709|r_frame_rate=60/1|nb_frames=4080
+format|duration=68.000000|size=321615664
+sha256 968f36666275b7060b6296f10892e2eb7046c0832d8cd6a6cf13e2fb1f6d1e58  ~\ctb-film\2160\out\Christmas Tree Builder - Silent Picture 60 fps Share - 3840x2160.mp4
+free disk: 1114 GB. The frames stay in ~\ctb-film\2160\frames: this tool deletes none.
+=== THE FILM IS JOINED, 2026-12-18 21:01:50 UTC: ~\ctb-film\2160\out ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs

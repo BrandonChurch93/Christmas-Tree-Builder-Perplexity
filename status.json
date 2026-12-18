@@ -1,5 +1,5 @@
 {
- "written": "2026-12-18T20:54:38.532Z",
+ "written": "2026-12-18T21:02:13.253Z",
  "size": "3840x2160",
  "rate": 60,
  "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
@@ -13,8 +13,8 @@
  "missing": 0,
  "gaps": [],
  "secondsLeft": 0,
- "finish": "2026-12-18T20:54:38.531Z",
- "finishSaid": "Fri, Dec 18, 1:54 PM by this PC's clock (2026-12-18 20:54 UTC)",
+ "finish": "2026-12-18T21:02:13.253Z",
+ "finishSaid": "Fri, Dec 18, 2:02 PM by this PC's clock (2026-12-18 21:02 UTC)",
  "basis": "every frame is saved; the joining 0 s (an ESTIMATE of ours)",
  "black": [
   0,
@@ -71,6 +71,8 @@
   4079
  ],
  "broken": 1,
+ "stage": "proof",
+ "proof": true,
  "pace": "THE PACE AFTER THE FIRST 120 FRAMES OF THE DRAW, 3840x2160: the mean 1.4 s a frame (draw and save, 3 browsers at once), the slowest 5.2 s (frame 8, S01); 7920 drawings, 0.021 s a drawing. These are frames of the film's first shots, which are drawn the most times over: the mean times the film's frames would say far too much, and is not said. BY WHAT IS STILL TO DRAW: 2.6 hours of drawing still to come; EXPECTED FINISH Fri, Dec 18, 2:44 PM by this PC's clock (2026-12-18 21:44 UTC). An ESTIMATE. (Written 2026-12-18 18:45:02 UTC.)",
  "bound": null,
  "drawingsLeft": null,

@@ -378,17 +378,17 @@
   "browsers": 3
  },
  "join-2160": {
-  "at": "2026-12-18 20:48:36 UTC",
+  "at": "2026-12-18 21:01:50 UTC",
   "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
   "focus": 0.5,
   "ok": true,
   "rate": 60
  },
  "proof-2160": {
-  "at": "2026-12-18 20:48:59 UTC",
+  "at": "2026-12-18 21:02:13 UTC",
   "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
   "focus": 0.5,
-  "ok": false,
+  "ok": true,
   "rate": 60,
   "tests": [
    {
@@ -428,7 +428,7 @@
    },
    {
     "name": "no black frame is left unexplained",
-    "yes": false,
+    "yes": true,
     "what": "52 black frames of the draw are on the list of the cut's own (tools/pc/dark-frames.json); 0 more were black in a second drawing alone as well, so they are the film's own (all: 0 to 4 (5 frames); 1890 to 1919 (30 frames); 4063 to 4079 (17 frames)); 0 black with no second drawing; the film itself read"
    },
    {
