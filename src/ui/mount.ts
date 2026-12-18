@@ -135,7 +135,7 @@ export interface Ui {
    */
   key(key: string, shift: boolean): boolean;
   /** A click or a tap on the picture, in CSS pixels: hangs, selects, moves or hangs a copy, or lets the selection go. */
-  click(x: number, y: number): void;
+  click(x: number, y: number): boolean;
   /** A pointer went down on the picture. True when an ornament hangs there: the drag then moves it. */
   grab(x: number, y: number): boolean;
   /** The ornament taken hold of is carried to the hang point under this point. Nothing is kept until it is dropped. */
@@ -763,23 +763,28 @@ export function mountUi(host: UiHost): Ui {
   const clear = (): boolean => !loading && !host.view().photo && ask.hidden === true;
   const outcomeOfMove = (design: Design): Outcome => ({ design, cause: 'edit', moved: 0, left: 0, shrunk: 0, added: 0, at: -1 });
 
-  /** A click or a tap on the picture of the tree. Every change it makes is one undo step. */
-  function onTree(x: number, y: number): void {
+  /**
+   * A click or a tap on the picture of the tree. Every change it makes is one undo step. True when it did something
+   * (it let go, picked, moved or hung, or said there is no room): such a tap is no half of a double tap, which
+   * comes closer (src/app/input.ts).
+   */
+  function onTree(x: number, y: number): boolean {
     treeInput = 'pointer';
-    if (!clear()) return;
+    if (!clear()) return false;
     const view = host.view();
     const at = host.pick?.(x, y) ?? null;
     if (at === null) {
       // Beside the tree: Move or Copy lets go first, then the selection.
+      const did = armed !== null || view.selected !== null;
       if (armed) armed = null;
       else if (view.selected !== null) host.changeView({ selected: null });
       drawBars();
-      return;
+      return did;
     }
     // A pointer on the tree ends the stepping by keys: the marker goes.
     keyAt = null;
     keyCarry = null;
-    onPoint(at);
+    return onPoint(at) !== 'idle';
   }
 
   /** What a click on a hang point does, and Enter with the keys' marker on it. Says what came of it. */

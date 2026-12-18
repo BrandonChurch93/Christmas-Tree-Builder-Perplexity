@@ -4,7 +4,7 @@
 // the glide and the drift (src/app/easing.ts), and every event is told to them as a hand on the tree.
 // A click on the picture, and a drag that starts on something the host can take hold of (an ornament), are told to
 // the host; what they do is the interface's (src/ui/mount.ts).
-import { CLICK_SLOP, NO_GESTURE, isClick, keyed, pointerDown, pointerMoved, pointerUp, wheeled, type Gesture, type Span, type Stance } from './gestures';
+import { CLICK_SLOP, NO_GESTURE, doubleTapped, isClick, isDoubleTap, keyed, pointerDown, pointerMoved, pointerUp, wheeled, type Gesture, type LineAt, type Span, type Stance, type Tap } from './gestures';
 import type { View } from './view';
 
 export interface GestureHost {
@@ -16,8 +16,17 @@ export interface GestureHost {
   size(): Span;
   /** A hand moved on the tree, whether or not the view changed: the drift waits for it to rest (src/app/easing.ts). */
   touch?(): void;
-  /** A pointer lifted where it went down, at a point of the window in CSS pixels: a click or a tap on the picture. */
-  click?(x: number, y: number): void;
+  /**
+   * A pointer lifted where it went down, at a point of the window in CSS pixels: a click or a tap on the picture.
+   * True when the host did something with it (it hung, picked or let go of something): such a tap is no half of a
+   * double tap, so two quick taps that hang two ornaments do not move the camera as well.
+   */
+  click?(x: number, y: number): boolean | void;
+  /**
+   * The scene's sum for coming closer at the place under the fingers (src/app/gestures.ts, closerAt): the y in the
+   * window at which a height on the trunk line is drawn for a stance. Without it the view comes closer at the middle.
+   */
+  lineAt?(stance: { tilt: number; closer: number }, height: number): number | null;
   /** A pointer went down at a point. True when it took hold of something there: its drag then carries that, not the tree. */
   grab?(x: number, y: number): boolean;
   /** The pointer that took hold has moved past the click slop and is at this point. */
@@ -39,9 +48,26 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
   let gesture: Gesture = NO_GESTURE;
   // The pointer that took hold of something on the tree, where it went down and whether it has carried it yet.
   let held: { id: number; x: number; y: number; carried: boolean } | null = null;
+  // The last tap that the host did nothing with: a second one soon after and near it is a double tap.
+  let tapped: Tap | null = null;
   const show = (s: Stance | null): void => {
     const v = host.view();
     if (s && v) host.show({ ...v, ...s });
+  };
+  const lineAt: LineAt | null = host.lineAt ? (stance, height) => host.lineAt?.(stance, height) ?? null : null;
+  // A click or a tap on the picture: the host's first; one it leaves alone may be the second of a double tap, which
+  // comes closer at the place tapped, or goes back to the whole tree (gestures.ts, doubleTapped).
+  const tap = (e: PointerEvent): void => {
+    if (host.click?.(e.clientX, e.clientY) === true) {
+      tapped = null;
+      return;
+    }
+    const now: Tap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+    const v = host.view();
+    if (v && isDoubleTap(tapped, now)) {
+      tapped = null;
+      show(doubleTapped(v, e.clientY, lineAt));
+    } else tapped = now;
   };
   const down = (e: PointerEvent): void => {
     host.touch?.();
@@ -61,10 +87,10 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
     // let go where it hangs (decision (354), point 2). The first finger becomes a finger of the gesture from where
     // it came down. A thing already carried stays with its finger, as before.
     if (held && !held.carried && e.pointerId !== held.id && gesture.fingers.length === 0) {
-      gesture = pointerDown(gesture, v, held.id, held.x, held.y);
+      gesture = pointerDown(gesture, v, held.id, held.x, held.y, lineAt);
       held = null;
     }
-    gesture = pointerDown(gesture, v, e.pointerId, e.clientX, e.clientY);
+    gesture = pointerDown(gesture, v, e.pointerId, e.clientX, e.clientY, lineAt);
     // The pointer stays with the tree until it lifts, also when it leaves the window. A pointer the browser has
     // already let go of cannot be held, and that is no fault.
     try {
@@ -84,7 +110,7 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
     }
     const v = host.view();
     if (!v) return;
-    const moved = pointerMoved(gesture, v, e.pointerId, e.clientX, e.clientY, host.size());
+    const moved = pointerMoved(gesture, v, e.pointerId, e.clientX, e.clientY, host.size(), lineAt);
     gesture = moved.gesture;
     show(moved.view);
   };
@@ -95,12 +121,13 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
       const h = held;
       held = null;
       if (h.carried) host.drop?.(lost ? null : e.clientX, lost ? null : e.clientY);
-      else if (!lost) host.click?.(e.clientX, e.clientY);
+      else if (!lost) tap(e);
       return;
     }
     const click = !lost && isClick(gesture, e.pointerId);
     gesture = pointerUp(gesture, e.pointerId);
-    if (click) host.click?.(e.clientX, e.clientY);
+    if (click) tap(e);
+    else tapped = null;
   };
   const wheel = (e: WheelEvent): void => {
     host.touch?.();
@@ -108,7 +135,8 @@ export function installGestures(canvas: HTMLCanvasElement, host: GestureHost, la
     if (!v) return;
     // The wheel over the tree moves the camera, never the page; with the control key down it is a trackpad pinch.
     e.preventDefault();
-    show(wheeled(v, e.deltaY, e.deltaMode, e.ctrlKey));
+    // It comes closer at the place under the pointer (gestures.ts, closerAt).
+    show(wheeled(v, e.deltaY, e.deltaMode, e.ctrlKey, e.clientY, lineAt));
   };
   const key = (e: KeyboardEvent): void => {
     // Keys held with control, command or alt are the browser's own, and a key pressed inside a control is that control's.
