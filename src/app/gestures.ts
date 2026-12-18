@@ -55,8 +55,12 @@ export const DOUBLE_TAP_MS = 300;
 export const DOUBLE_TAP_PX = 24;
 /** A double tap on the whole tree comes this close; a double tap on a view closer than half of it goes back to the whole tree. */
 export const DOUBLE_TAP_CLOSER = 0.6;
-/** The heights on the trunk line, in metres above the floor, between which the place under a pointer is looked for. */
-export const LINE_LOW = -0.5;
+/**
+ * The heights on the trunk line, in metres above the floor, between which the place under a pointer is looked for.
+ * The low end lies under the floor: the gifts and the lowest boughs stand nearer the eye than the trunk line, so a
+ * finger on them is under a point of the line that the floor hides.
+ */
+export const LINE_LOW = -2;
 export const LINE_HIGH = 4;
 /** A tilt that cannot bring the place under the pointer is changed only when it brings it nearer by more than this, in CSS pixels. */
 export const PLACE_GAIN_PX = 0.5;
@@ -121,18 +125,25 @@ export function heightUnder(lineAt: LineAt, view: Pick<Stance, 'tilt' | 'closer'
  * that is drawn at `y` now (or `height`, where the gesture has kept it since it began) is drawn at `y` still. The view
  * model has no move sideways: the trunk line keeps its place and the tree turns, so only the height is kept. Where no
  * tilt inside its limits does it, the limit that brings the place nearest is taken, and the tilt is left as it is
- * where a limit would gain less than PLACE_GAIN_PX. With no sum from the scene, and at the whole tree (closeness 0,
- * where the tilt does not carry the point looked at), the tilt stays: the view comes closer at the middle as before.
+ * where a limit would gain less than PLACE_GAIN_PX. A view that comes back to the whole tree is level again: the tilt
+ * that keeps a place goes to none as the whole tree comes, so the way in and the way out are one way. A pointer
+ * beyond an end of the trunk line holds that end where it is drawn. With no sum from the scene the tilt stays: the
+ * view comes closer at the middle as before.
  */
 export function closerAt(view: Stance, closer: number, y: number, lineAt?: LineAt | null, height?: number | null): Stance {
   const plain: Stance = { turn: view.turn, tilt: view.tilt, closer: clamp(finite(closer), 0, 1) + 0 };
-  if (!lineAt || !Number.isFinite(y) || plain.closer === 0) return plain;
+  if (!lineAt || !Number.isFinite(y)) return plain;
   const h = height ?? heightUnder(lineAt, view, y);
   if (h === null || h === undefined || !Number.isFinite(h)) return plain;
-  // How far under `y` the height is drawn for a tilt share: 0 is the tilt looked for.
+  // Back at the whole tree from a closer view: level, as the way there from the whole tree began.
+  if (plain.closer === 0) return view.closer > 0 ? { turn: view.turn, tilt: 0, closer: 0 } : plain;
+  // A pointer beyond an end of the line has that end over or under it, not under it: the end keeps the place it has.
+  const held = h <= LINE_LOW || h >= LINE_HIGH ? lineAt(view, h) : null;
+  const to = held !== null && Number.isFinite(held) ? held : y;
+  // How far under that place the height is drawn for a tilt share: 0 is the tilt looked for.
   const off = (share: number): number | null => {
     const at = lineAt({ tilt: tiltOf(share), closer: plain.closer }, h);
-    return at === null || !Number.isFinite(at) ? null : at - y;
+    return at === null || !Number.isFinite(at) ? null : at - to;
   };
   const now = tiltShare(view.tilt);
   const shares: number[] = [];

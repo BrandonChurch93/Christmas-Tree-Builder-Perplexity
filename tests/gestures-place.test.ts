@@ -64,6 +64,27 @@ describe('closer at a place', () => {
       }
     }
   });
+  it('goes one way in and out: in ten steps or in one the same tilt, and level again at the whole tree', () => {
+    for (const h of [0.6, 1.03, 1.5, 2.0]) {
+      const y = yOf(far, h);
+      let v = far;
+      for (let i = 1; i <= 10; i++) v = closerAt(v, i / 20, y, lineAt);
+      expect(v.tilt).toBeCloseTo(closerAt(far, 0.5, y, lineAt).tilt, 2);
+      const out = closerAt(v, 0.1, y, lineAt);
+      expect(out.tilt).toBeCloseTo(closerAt(far, 0.1, y, lineAt).tilt, 2);
+      // The tilt that keeps the place grows less as the whole tree comes: the last step out is a small one.
+      expect(Math.abs(closerAt(out, 0.01, y, lineAt).tilt)).toBeLessThan(Math.abs(out.tilt) + 1e-9);
+      // Back at the whole tree the view is level again.
+      expect(closerAt(out, 0, y, lineAt)).toEqual({ turn: far.turn, tilt: 0, closer: 0 });
+    }
+  });
+  it('holds the end of the line where it is for a pointer beyond it, and does not look away from the pointer', () => {
+    // Under the low end (the floor before the gifts): the view looks down or stays, never up.
+    const under = yOf(far, LINE_LOW) + 40;
+    for (const closer of [0.05, 0.1, 0.3, 0.6]) expect(closerAt(far, closer, under, lineAt).tilt).toBeGreaterThanOrEqual(0);
+    const v = closerAt(far, 0.5, under, lineAt);
+    expect(Math.abs(yOf(v, LINE_LOW) - yOf(far, LINE_LOW))).toBeLessThan(Math.abs(yOf({ ...v, tilt: 0 }, LINE_LOW) - yOf(far, LINE_LOW)) + 0.1);
+  });
   it('looks up for a place above the middle and down for one under it', () => {
     expect(closerAt(far, 0.5, yOf(far, 2.0), lineAt).tilt).toBeLessThan(0);
     expect(closerAt(far, 0.5, yOf(far, 0.4), lineAt).tilt).toBeGreaterThan(0);
@@ -93,8 +114,10 @@ describe('closer at a place', () => {
     expect(closerAt(tilted, 0.6, 300, null)).toEqual({ turn: 5, tilt: 4, closer: 0.6 });
     expect(closerAt(tilted, 0.6, 300, () => null)).toEqual({ turn: 5, tilt: 4, closer: 0.6 });
     expect(closerAt(tilted, 0.6, Number.NaN, lineAt)).toEqual({ turn: 5, tilt: 4, closer: 0.6 });
-    // Back at the whole tree the tilt carries no point along the tree: it stays as it is.
-    expect(closerAt(tilted, 0, 300, lineAt)).toEqual({ turn: 5, tilt: 4, closer: 0 });
+    // Back at the whole tree with the scene's sum the view is level; a view that was at the whole tree stays as it is.
+    expect(closerAt(tilted, 0, 300, lineAt)).toEqual({ turn: 5, tilt: 0, closer: 0 });
+    expect(closerAt({ turn: 5, tilt: 4, closer: 0 }, 0, 300, lineAt)).toEqual({ turn: 5, tilt: 4, closer: 0 });
+    expect(closerAt(tilted, 0, 300)).toEqual({ turn: 5, tilt: 4, closer: 0 });
     expect(closerAt(tilted, 7, 300).closer).toBe(1);
     expect(Object.is(closerAt(tilted, -7, 300).closer, 0)).toBe(true);
   });
