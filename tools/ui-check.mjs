@@ -4083,6 +4083,44 @@ async function touchWalk(page, cdp, size, half = null) {
   );
   await note('the pinch on the tree');
 
+  // 4b. Outside the Ornaments step an ornament is no handle (decisions (1185), A.1 and (1279), 6): a drag begun ON a
+  // hung ornament turns the tree, and the count of ornaments and the undo arrow stand still. Then back to Ornaments,
+  // and the view is read anew for the lines after this one.
+  const away = await page.evaluate(() => [...document.querySelectorAll('#rail [data-a="step"]')].map((b) => b.dataset.v).find((v) => v !== 'Ornaments' && v !== 'Themes') ?? null);
+  if (away) {
+    await page.locator(`#rail [data-a="step"][data-v="${away}"]`).tap();
+    await settle(400);
+    await calm();
+    const arrow = () => page.evaluate(() => [...document.querySelectorAll('[data-a="undo"]')].map((b) => b.disabled).join(','));
+    const ball = await page.evaluate(() => {
+      const c = window.__CTB;
+      for (const o of c.info().design.ornaments) {
+        const p = c.place(o.at);
+        if (!p || p.x < 130 || p.x > innerWidth - 40) continue;
+        if (document.elementFromPoint(p.x, p.y)?.id === 'view' && c.pick(p.x, p.y) === o.at) return { at: o.at, x: p.x, y: p.y };
+      }
+      return null;
+    });
+    const b0 = await info();
+    const a0 = await arrow();
+    if (ball) await drag(ball, { x: ball.x - 90, y: ball.y });
+    await calm();
+    const b1 = await info();
+    const a1 = await arrow();
+    line(
+      'outside the Ornaments step a drag begun on a hung ornament turns the tree, and the count of ornaments and the undo arrow stand still',
+      !!ball && b0.view.step === away && turned(b0.view.turn, b1.view.turn) > 3 * SWAY && JSON.stringify(b1.design.ornaments) === JSON.stringify(b0.design.ornaments) && b1.view.selected === null && a1 === a0,
+      ball
+        ? `on ${away}, one finger from the ornament on hang point ${ball.at} at ${ball.x.toFixed(0)}, ${ball.y.toFixed(0)}, 90 px to the left; turn ${b0.view.turn.toFixed(1)} to ${b1.view.turn.toFixed(1)} degrees; ornaments ${b0.design.ornaments.length} then ${b1.design.ornaments.length}, ${JSON.stringify(b1.design.ornaments) === JSON.stringify(b0.design.ornaments) ? 'the same list' : 'NOT the same list'}; selected ${b1.view.selected}; the undo arrow not to be had "${a0}" before and "${a1}" after`
+        : `on ${away}: no hung ornament in sight that the scene picks at its own place`,
+    );
+    await note('the drag begun on a hung ornament');
+    await page.locator('#rail [data-a="step"][data-v="Ornaments"]').tap();
+    await settle(400);
+    await calm();
+    afterPinch = await info();
+  }
+
   }
   if (half === 'tree') return;
   if (!afterPinch) {
