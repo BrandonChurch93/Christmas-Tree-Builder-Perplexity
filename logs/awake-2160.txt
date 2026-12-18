@@ -1,2 +1,4 @@
 keeping awake: the sleep on mains was 0 s (kept in ~\ctb-film\sleep-before.txt); it is set to never until the film is joined
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+keeping awake: the sleep on mains was 0 s (kept in ~\ctb-film\sleep-before.txt); it is set to never until the film is joined
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs

@@ -1,0 +1,6 @@
+=== THE CHECK AT 3840x2160, 2026-12-18 18:20:35 UTC: 14 trial frames, no film ===
+focus 0.5 (the cut's bound times 0.5, by the address's word blur); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 0.00835, S04 0.015, S06 0.00835, S10 0.015, S15 0.015, S16 0.015; every other shot as it was
+trying the browser's added words: --use-angle=d3d11
+  shot1: renderer ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11); drawn 2; errors 0 
+WHAT DRAWS: ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 (0x00002C02) Direct3D11 vs_5_0 ps_5_0, D3D11)
+the browser's added words kept for the draw: --use-angle=d3d11
