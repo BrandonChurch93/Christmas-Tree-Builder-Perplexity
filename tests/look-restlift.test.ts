@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { sampleShare } from '../src/core/samplePattern';
-import { buildFraserTwigs, LEVEL_CARD, LEVEL_THIN, needlesEaseClock, needlesSort, restLiftGuard, restLiftGuarded, restLiftMost, restLiftOn, restLiftTook, sortTwigs } from '../src/world/tree/fraser';
+import { buildFirShoots, buildFraserTwigs, LEVEL_CARD, LEVEL_THIN, needlesEaseClock, needlesSort, restLiftGuard, restLiftGuarded, restLiftMost, restLiftOn, restLiftTook, sortTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
 const F = lookSettings.fraser;
@@ -83,7 +83,7 @@ const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguar
     }
     return needled;
   };
-  return { frame, drawn: (): string => drawn.join(' '), grown: (): number[] => [...new Set(grown)], camera, scene, dispose: (): void => built.dispose() };
+  return { frame, renderer, drawn: (): string => drawn.join(' '), grown: (): number[] => [...new Set(grown)], camera, scene, dispose: (): void => built.dispose() };
 };
 /** The clock the eased stop reads, by hand. */
 const clock = (): { at: (ms: number) => void; now: () => number } => {
@@ -291,6 +291,34 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
       expect(off.scene.userData.frameLifted === true, mark).toBe(false);
     }
     off.dispose();
+  });
+
+  it('keeps the word as the fir wrote it when a room\'s greens, made by the same maker, are drawn after the fir in the frame', () => {
+    const t = clock();
+    const h = harness(true, LOW);
+    // A bough of a mantel: three shoots in the fir's frame, drawn after the fir as the room draws its greens.
+    const list = new Float32Array(3 * TWIG_FLOATS);
+    for (let k = 0; k < 3; k += 1) list.set([0.4 + 0.05 * k, 1.2, 0.2, 1, 0, 0, 0.12], k * TWIG_FLOATS);
+    const greens = buildFirShoots(list)!;
+    greens.mesh.updateMatrixWorld(true);
+    const after = (): unknown => {
+      greens.mesh.onBeforeRender(h.renderer, h.scene, h.camera, greens.mesh.geometry, greens.mesh.material as THREE.Material, null as never);
+      return h.scene.userData.frameLifted;
+    };
+    h.frame('move', 100000);
+    expect(after()).toBe(false);
+    h.frame('rest', 100000);
+    expect(after()).toBe(false);
+    t.at(F.needlesEase.ms + 1);
+    h.frame('rest', 100000);
+    expect(h.scene.userData.frameLifted).toBe(true);
+    // The greens write nothing: the lifted frame still says yes at the frame's end.
+    expect(after()).toBe(true);
+    t.at(F.needlesEase.ms + 20);
+    h.frame('move', 100000);
+    expect(after()).toBe(false);
+    greens.dispose();
+    h.dispose();
   });
 
   it('draws the lifted shoots with their body, in the paint of the move: the same fir grown finer (decision (1190), point B 3)', () => {

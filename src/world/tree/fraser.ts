@@ -3211,7 +3211,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // drawn with thin needles above the count of a move. The frames of the coming say so from the first such
     // needle on; a move (from its first frame), a kept frame and a fir without the lift say no. It is written in
     // every frame the fir draws, false too, never left standing (decision (1192), point B 1).
-    if (camera.userData.frameOwn === true) scene.userData.frameLifted = false;
+    // The fir alone writes it: a room's greens, made by this maker too and drawn after the fir, leave the word be.
+    if (crown && camera.userData.frameOwn === true) scene.userData.frameLifted = false;
     // A kept frame neither reads the page's count nor leaves one.
     if (farCounts && camera.userData.frameOwn === true && farFrame !== 'kept') {
       // What this frame's needled shoots cost more than far cards of their own make would: taken off the count.
