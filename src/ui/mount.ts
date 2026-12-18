@@ -1860,7 +1860,8 @@ export function mountUi(host: UiHost): Ui {
       case 'askYes':
         closeAsk();
         commit(applyStartOver(ctx));
-        // Start over lands on Tree: the second step of the whole row, the first where Themes has left it.
+        // Start over lands on the second step of the whole row (Tree), the first where Themes has left it (Lights
+        // where Tree has left too, decision (1528), 5.b).
         setStep(cat.steps.includes(THEMES_STEP) ? (cat.steps[1] ?? cat.steps[0]!) : cat.steps[0]!);
         break;
       case 'sel-remove':

@@ -9,7 +9,7 @@ import { SAVE_KEY, decodeDesign, defaultOrnament, encodeDesign, familyOf, firstD
 import { createDesignStore, type DesignStore } from '../src/app/history';
 import { shareAddress } from '../src/app/link';
 import { backAddress, probeAddress } from '../src/app/realUnits';
-import { LIST_WHOLE, LIST_WORD, RELEASE, THEMES_STEP, finishesFor, fitKind, listHeld, releaseCatalogue, releaseFall, themeWhole, type ReleaseList } from '../src/app/release';
+import { FILM_RELEASE, LIST_WHOLE, LIST_WORD, RELEASE, THEMES_STEP, finishesFor, fitKind, listHeld, releaseCatalogue, releaseFall, themeWhole, type ReleaseList } from '../src/app/release';
 import { REVIEW_BUILD, REVIEW_WORD } from '../src/app/review';
 import { firstView, visitorsFirstView, themeDesign, themeKinds } from '../src/scenes/themes';
 import { applyEdit, applyFill, applyHang, applyRestyle, applyStartOver, applySurprise, applyTheme, type Ctx } from '../src/ui/actions';
@@ -23,6 +23,11 @@ const whole = config.catalogue;
 const defaults = config.defaults;
 const cut = releaseCatalogue(whole, defaults);
 const ctx: Ctx = { cat: cut, defaults, seed: config.seed };
+// ONE HEIGHT (decisions (1528), 5 and (1534), 5): the visitor's list holds 7.5 ft alone and has no Tree step. The
+// film's list is the release list as it stood (both heights, seven steps): each row below that pinned two heights,
+// seven steps or Tree first now pins the visitor's numbers AND, of the film's list, the numbers it had.
+const filmCut = releaseCatalogue(whole, defaults, FILM_RELEASE);
+const filmCtx: Ctx = { cat: filmCut, defaults, seed: config.seed };
 const root = new URL('..', import.meta.url);
 const text = (path: string): string => readFileSync(new URL(path, root), 'utf8');
 
@@ -134,7 +139,8 @@ describe('the release list', () => {
   it('cuts the catalogue to the list in the catalogue\'s own order and leaves the whole one as it was', () => {
     const before = JSON.stringify(whole);
     expect(cut.species.map((s) => s.id)).toEqual(['fraser']);
-    expect(cut.heightsFt).toEqual([6, 7.5]);
+    expect(cut.heightsFt).toEqual([7.5]);
+    expect(filmCut.heightsFt).toEqual([6, 7.5]);
     expect(cut.snow.map((s) => s.id)).toEqual(['none']);
     expect(cut.bulbs.map((b) => b.id)).toEqual(['micro']);
     expect(cut.lightColours.map((c) => c.id)).toEqual(['warm', 'cool', 'multi', 'candy', 'frost', 'custom']);
@@ -156,8 +162,10 @@ describe('the release list', () => {
     expect(cut.papers.map((p) => p[0])).toEqual(['Kraft and red', 'Ivory and gold', 'Forest and champagne', 'Crimson and ivory']);
     expect(cut.rooms.map((r) => r.id)).toEqual(['living']);
     expect(cut.themes.map((t) => t.id)).toEqual(['classic']);
-    // One theme whole: its chooser is not drawn, and Themes leaves the row. The page opens on Tree.
-    expect(cut.steps).toEqual(['Tree', 'Lights', 'Ornaments', 'Garland', 'Topper', 'Base', 'Room']);
+    // One theme whole: its chooser is not drawn, and Themes leaves the row. One tree at one height: Tree leaves it
+    // too. The page opens on Lights. The film's list keeps Tree, and opens on it.
+    expect(cut.steps).toEqual(['Lights', 'Ornaments', 'Garland', 'Topper', 'Base', 'Room']);
+    expect(filmCut.steps).toEqual(['Tree', 'Lights', 'Ornaments', 'Garland', 'Topper', 'Base', 'Room']);
     expect(releaseCatalogue(whole, defaults)).toBe(cut);
     expect(JSON.stringify(whole)).toBe(before);
     // With a design chosen, only its own finishes.
@@ -226,10 +234,16 @@ describe('door (a), the panels', () => {
   const unesc = (s: string): string => s.replace(/&amp;/g, '&');
 
   it('draws the step row without Themes, each step with its own icon', () => {
-    const rail = railHtml(cut, 'Tree');
-    expect(controls(rail, 'step')).toEqual(['Tree', 'Lights', 'Ornaments', 'Garland', 'Topper', 'Base', 'Room']);
+    const rail = railHtml(cut, 'Lights');
+    expect(controls(rail, 'step')).toEqual(['Lights', 'Ornaments', 'Garland', 'Topper', 'Base', 'Room']);
     expect(rail).not.toContain(THEMES_STEP);
-    for (const [name, art] of [['Tree', 'tree'], ['Lights', 'lights'], ['Room', 'room']] as const) expect(rail).toContain(`data-v="${name}" aria-current="${name === 'Tree' ? 'page' : 'false'}">${icon(art)}`);
+    expect(rail).not.toContain('data-v="Tree"');
+    for (const [name, art] of [['Lights', 'lights'], ['Ornaments', 'ornaments'], ['Room', 'room']] as const) expect(rail).toContain(`data-v="${name}" aria-current="${name === 'Lights' ? 'page' : 'false'}">${icon(art)}`);
+    // The film's row, as this row was: seven, Tree first.
+    const filmRail = railHtml(filmCut, 'Tree');
+    expect(controls(filmRail, 'step')).toEqual(['Tree', 'Lights', 'Ornaments', 'Garland', 'Topper', 'Base', 'Room']);
+    expect(filmRail).not.toContain(THEMES_STEP);
+    for (const [name, art] of [['Tree', 'tree'], ['Lights', 'lights'], ['Room', 'room']] as const) expect(filmRail).toContain(`data-v="${name}" aria-current="${name === 'Tree' ? 'page' : 'false'}">${icon(art)}`);
     // The whole row is as it was.
     expect(controls(railHtml(whole, 'Themes'), 'step')).toEqual([...whole.steps]);
     expect(railHtml(whole, 'Themes')).toContain(`data-v="Tree" aria-current="false">${icon('tree')}`);
@@ -250,7 +264,8 @@ describe('door (a), the panels', () => {
       topperSize: RELEASE.topperSizes,
       paper: RELEASE.papers,
     };
-    const none = ['theme', 'species', 'snow', 'bulb', 'topper', 'base', 'room'];
+    // The height is a row of one entry now, and is not drawn in any step.
+    const none = ['theme', 'species', 'snow', 'bulb', 'topper', 'base', 'room', 'heightFt'];
     for (const step of cut.steps) {
       for (const brush of step === 'Ornaments' ? brushes : [brushes[0]!]) {
         const html = stepHtml(at(step, brush), { ...ctx });
@@ -266,9 +281,12 @@ describe('door (a), the panels', () => {
         }
       }
     }
-    // What stays, as ruled: Tree has Height alone; Lights the six colours, the amount and the four motions.
-    const tree = stepHtml(at('Tree'), ctx);
+    // What stays, as ruled: Lights the six colours, the amount and the four motions. Tree has Height alone, and
+    // that on the film's list alone: asked for on a visitor's page, the Tree step draws no chooser at all.
+    const tree = stepHtml(at('Tree'), filmCtx);
     expect(controls(tree, 'heightFt')).toEqual(['6', '7.5']);
+    for (const a of ['species', 'snow']) expect(controls(tree, a), `the film's Tree step: a chooser of ${a}`).toEqual([]);
+    for (const a of ['heightFt', 'species', 'snow']) expect(controls(stepHtml(at('Tree'), ctx), a), `a visitor's page: a chooser of ${a}`).toEqual([]);
     const lights = stepHtml(at('Lights'), ctx);
     expect(controls(lights, 'lightColour')).toEqual(['warm', 'cool', 'multi', 'candy', 'frost']);
     expect(controls(lights, 'customLight').length).toBe(1);
@@ -320,10 +338,15 @@ describe('door (a), the panels', () => {
 
   it('keeps Start over within reach on the small layouts, and the one garland\'s tile as on and off', () => {
     // Start over stood in the Themes step on the compact and sheet layouts; with Themes gone it is the first step's last row.
-    const tree = stepHtml(at('Tree'), ctx);
+    // With Tree gone too the first step is Lights; on the film's list it is Tree, as it was.
+    const lightsStep = stepHtml(at('Lights'), ctx);
+    expect(lightsStep).toContain('class="over-row first"');
+    expect(controls(lightsStep, 'startOver').length).toBe(1);
+    for (const step of cut.steps.slice(1)) expect(controls(stepHtml(at(step), ctx), 'startOver'), step).toEqual([]);
+    const tree = stepHtml(at('Tree'), filmCtx);
     expect(tree).toContain('class="over-row first"');
     expect(controls(tree, 'startOver').length).toBe(1);
-    for (const step of cut.steps.slice(1)) expect(controls(stepHtml(at(step), ctx), 'startOver'), step).toEqual([]);
+    for (const step of filmCut.steps.slice(1)) expect(controls(stepHtml(at(step), filmCtx), 'startOver'), step).toEqual([]);
     expect(stepHtml({ ...at('Tree'), family: 'glass', brush: defaultOrnament(whole) }, { ...ctx, cat: whole })).not.toContain('over-row');
     expect(text('src/ui/ui.css')).toContain('.over-row.first');
     // A chooser of one entry is not drawn unless the visitor may have none of that thing ((310), point 4). The garland
@@ -534,12 +557,14 @@ describe('the hand-over and the build word', () => {
     expect(main).toContain('createBlockout(config, firstDesign)');
     expect(main).toContain('installApi({ config, canvas, renderer, scene, mode, level })');
     expect(main).toContain('runProbe({ config, canvas,');
-    expect(main).toContain('config: filmPanelWhole(location.search) ? config : { ...config, catalogue: releaseCatalogue(config.catalogue, config.defaults) },');
+    // By the film's own list (decision (1528), 5.e): the visitor's list has lost a height and the Tree step, the film's has not.
+    expect(main).toContain('config: filmPanelWhole(location.search) ? config : { ...config, catalogue: releaseCatalogue(config.catalogue, config.defaults, FILM_RELEASE) },');
     expect(main).toContain('wholeSteps: config.catalogue.steps,');
     for (const file of ['src/ui/film.ts', 'src/app/probe.ts', 'src/capture/api.ts']) expect(text(file), file).not.toContain('/release');
     // The link and the saved copy are read against the whole catalogue, and the store falls them on the list.
     expect(main).toContain('startingDesign({ hash: location.hash, storage }, whole, config.defaults, hang)');
-    expect(main).toContain('before: cat === whole ? undefined : (raw) => releaseFall(raw, whole, cat),');
+    // A design at a height off the list is switched to the page's height first (heightFall; tests/ui-one-height.test.ts).
+    expect(main).toContain('before: cat === whole ? undefined : (raw) => releaseFall(heightFall(raw, whole, cat, config.defaults, config.seed, hang), whole, cat),');
     expect(main).toContain('codes: whole,');
   });
 
