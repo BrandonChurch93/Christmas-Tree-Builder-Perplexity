@@ -30,6 +30,8 @@ describe("the sheet's height", () => {
 describe('the low bar', () => {
   it('keeps the row of steps and hides only what the step holds', () => {
     expect(css).toContain('[data-layout="sheet"][data-sheet="down"] #content{display:none}');
+    // Not seen, said the second way too: a reader that asks for a tile's visibility hears "hidden" (the touch walk does).
+    expect(css).toContain('[data-layout="sheet"][data-sheet="down"] #content{visibility:hidden}');
     expect(css).not.toMatch(/\[data-sheet="down"\] #rail\{[^}]*(visibility:hidden|display:none)/);
   });
   it('has a handle a finger high and the sheet wide, with a mark and a word', () => {

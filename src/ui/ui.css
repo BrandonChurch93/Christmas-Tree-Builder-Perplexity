@@ -454,6 +454,10 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 /* Lowered, the sheet is a low bar: the handle as a row of its own, a finger high and the sheet wide, with a mark and
    a word, over the row of steps, which stays (decisions (1185), A.4 and (1186), R2). A press on a step raises it. */
 [data-layout="sheet"][data-sheet="down"] #content{display:none}
+/* And said the second way as well: what is within is not to be seen. A lowered sheet's tiles take no room (the rule
+   above); a tool or a reader that asks whether a tile is visible must hear no, and visibility is what it asks
+   (tools/ui-check.mjs, the touch walk: "the tiles not seen when lowered"). */
+[data-layout="sheet"][data-sheet="down"] #content{visibility:hidden}
 [data-layout="sheet"][data-sheet="down"] .grab{display:flex;flex:none;align-items:center;justify-content:center;gap:.6rem;width:100%;height:var(--touch,2.75rem);margin:0;border-radius:0;background:none;
   color:var(--ink-2);font-size:max(12px,.75rem);font-weight:500;letter-spacing:.16em;text-transform:uppercase}
 [data-layout="sheet"][data-sheet="down"] .grab::before{content:attr(data-word)}
