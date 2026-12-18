@@ -16,7 +16,7 @@ Draw the film of the Christmas Tree Builder on this PC's card, frame by frame, a
 of 68 seconds.
 
 - Repository: https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity.git
-- COMMIT: NOT-YET-SET
+- COMMIT: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d
 - FOCUS: as the cut has it (add nothing to the command)
 - HOME: `~/ctb-film` (add nothing to the command)
 - TIME: however long it takes
