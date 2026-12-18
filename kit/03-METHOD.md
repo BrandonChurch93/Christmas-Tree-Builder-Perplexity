@@ -139,7 +139,7 @@ A part finished via fallback is marked `fallback` with what was tried, logged as
 ## The live picture
 
 - The app draws the same scene and shaders as computed frames.
-- Performance budgets: `levels` in the config (triangles, draw calls, texture memory, pixel ratio per level), set from Phase 0's `npm run budget` and corrected by Brandon's probe results. Cloud sandboxes have no graphics card (`PERPLEXITY-FACTS.md`), so the app is built to budgets and a probe page reports real frame rates on Brandon's machines.
+- Performance budgets: `levels` in the config (triangles, draw calls, texture memory, pixel ratio per level), set from Phase 0's `npm run budget` and corrected by Brandon's probe results. Cloud sandboxes have no graphics card (`PERPLEXITY-FACTS.md`), so the app is built to budgets and a probe page reports real frame rates on Brandon's machines. (Set right Dec 18, 2026: the sandbox itself still has none; a managed cloud graphics card can be had for a job by the `gpu-jobs` skill, see `AGENTS.md`.)
 - Progressive loading: the preloader loads what the first view needs; the rest loads on first use; the frame never stalls while it does.
 - Deployment: the repo builds and deploys cleanly to Vercel (`npm run build` to static `dist/`). During the build the live preview is hosted from the build chat. See `kit/shared/HOUSE-RULES.md`, Repos.
 

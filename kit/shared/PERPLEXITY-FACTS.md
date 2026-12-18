@@ -29,6 +29,7 @@ Last updated: December 2, 2026 (Mountain Time).
 - Cloud build machines have no graphics card; three.js pages are recorded in software, frame by frame. MEASURED (Drawn Frame Recorder notes).
 - Builders can run several helper agents in parallel on separate machines. MEASURED across builds.
 - A 4K final can take many hours in the cloud. One film's 4K render was costed at 38 to 48 hours. STATED in that chat.
+- Set right in this project's copy, Dec 18, 2026, 3:57 PM MT, on Partner's mail of that minute (quoting Brandon, 3:55 PM MT: "Hey, we now have access to GPU again." and "We can now render 4K 60 FPS here on perplexity"): the first and third lines above are out of date as limits. The build machine itself still has no graphics card (MEASURED), but a managed cloud graphics card can be had for a job by the `gpu-jobs` skill. STATED by Partner: one T4 allocated in his test chat at 3:51 PM MT, Dec 18; The Carcass at 4K and 60 frames a second in 28 min 41 s on one L40S (Dec 14 to 16). In this chat a card for a job is not yet tried again (UNKNOWN).
 
 ## Hosting limits that affect deliverables
 
