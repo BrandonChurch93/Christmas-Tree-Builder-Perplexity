@@ -1,0 +1,55 @@
+{
+  "source": "https://www.fontshare.com",
+  "licence": "ITF Free Font License, version 2.0 of 17 Aug 2026, https://www.fontshare.com/licenses/itf-ffl",
+  "note": "The font files are not kept in the repository. node tools/fonts.mjs fetches each from its address and checks it against the sha256 here.",
+  "files": [
+    {
+      "file": "Satoshi-300.woff2",
+      "family": "Satoshi",
+      "weight": 300,
+      "url": "https://cdn.fontshare.com/wf/D7WD5OXZFWQ5T76HSPWAC7MNKAJXE2YG/LUGNSPO5YC34ABNB2O6K7AFDSOJZT56V/WNDVG7O66ENLOD43GS7FBUCC4KMT5OM2.woff2",
+      "bytes": 22800,
+      "sha256": "8a24f395b65048dea9dece6444525fa3adf180057d82c3f831095bff3feda5a0"
+    },
+    {
+      "file": "Satoshi-400.woff2",
+      "family": "Satoshi",
+      "weight": 400,
+      "url": "https://cdn.fontshare.com/wf/TTX2Z3BF3P6Y5BQT3IV2VNOK6FL22KUT/7QYRJOI3JIMYHGY6CH7SOIFRQLZOLNJ6/KFIAZD4RUMEZIYV6FQ3T3GP5PDBDB6JY.woff2",
+      "bytes": 25516,
+      "sha256": "50dca57f0b77918e0fb7dac998c3f5ef6b0c2a29657da97658a04f98ac532fc5"
+    },
+    {
+      "file": "Satoshi-500.woff2",
+      "family": "Satoshi",
+      "weight": 500,
+      "url": "https://cdn.fontshare.com/wf/P2LQKHE6KA6ZP4AAGN72KDWMHH6ZH3TA/ZC32TK2P7FPS5GFTL46EU6KQJA24ZYDB/7AHDUZ4A7LFLVFUIFSARGIWCRQJHISQP.woff2",
+      "bytes": 25596,
+      "sha256": "af02a72246f53ad49c44a591921edbd39ec8258a03d8cc2e0532aa1e497e85b4"
+    },
+    {
+      "file": "Satoshi-700.woff2",
+      "family": "Satoshi",
+      "weight": 700,
+      "url": "https://cdn.fontshare.com/wf/LAFFD4SDUCDVQEXFPDC7C53EQ4ZELWQI/PXCT3G6LO6ICM5I3NTYENYPWJAECAWDD/GHM6WVH6MILNYOOCXHXB5GTSGNTMGXZR.woff2",
+      "bytes": 25328,
+      "sha256": "353a7fbfb4475f0c31470a7449226006cb64211c71055ca9db860a8acdaa9f68"
+    },
+    {
+      "file": "Boska-300.woff2",
+      "family": "Boska",
+      "weight": 300,
+      "url": "https://cdn.fontshare.com/wf/5J23VPO67CYAVKL5JXL3PVMBK3JIEADF/HMDWP7U2EUXV4RFRP4OKEPQI3GYRUOUU/I44HAUJWZ2AFLHF37WQ5WCWKAHTVJ5A7.woff2",
+      "bytes": 30376,
+      "sha256": "7d9ee39ff9e8af75bdf86c651d5e1fa39d2e6c5a369c1c65623f1d410db1be4e"
+    },
+    {
+      "file": "Boska-400.woff2",
+      "family": "Boska",
+      "weight": 400,
+      "url": "https://cdn.fontshare.com/wf/XWA5B7QYO35APXAF3YE3ZGLUEKXM5AUE/OM4E67LNKOMULZHKAOYI4D5ITKBZEHPB/2WOBSOJLL4JK7IHX3NLDIY3DAIT52O4K.woff2",
+      "bytes": 30372,
+      "sha256": "8280c0c81af93105e82bcb3562c85740f8bb925c7d7399a9320e91d81ebb098c"
+    }
+  ]
+}
