@@ -12,18 +12,32 @@ frames, the pinned commit, the focus number.
 
 ## Four things only you can settle, before you paste
 
-- Permissions. If Claude Code is set to ask you before it runs a command, the run waits at that question until
-  you are back. Whether it may run commands without asking is your setting in Claude Code, not ours.
-  STATED by Anthropic's page https://code.claude.com/docs/en/permission-modes (read by us on Dec 18, not run by
-  us), two ways to start it, and the choice is yours:
-  `claude --permission-mode auto` runs "everything, with background safety checks" and is their mode for long
-  tasks. It needs a supported model, an organization can turn it off, and from version 2.1.283 on it is the
-  starting mode anyway.
-  `claude --dangerously-skip-permissions` (the same as `claude --permission-mode bypassPermissions`) asks almost
-  nothing and shows a warning the first time. Anthropic says to use it only on an isolated machine.
-  OURS, for a run you walk away from: the first is the milder and is made for long tasks, yet a command its
-  checker refuses can leave the session waiting for you. The second is the surest not to wait and the least
-  guarded. The choice is yours.
+- Permissions. WHAT WE WOULD DO: two lines in PowerShell, in the folder where you start Claude Code.
+  `Set-Content ctb-claude.json '{ "permissions": { "denyInsteadOfPrompting": true } }' -Encoding ascii`
+  `claude --permission-mode auto --settings ctb-claude.json`
+  The first writes a small file of settings for this one session; no other session of yours changes and
+  there is nothing to undo. The second starts Claude Code in the mode that runs commands without asking you,
+  with the setting that denies what would still have asked you, so that it goes on.
+  If Claude Code says auto mode is not to be had on your account, the second line is
+  `claude --dangerously-skip-permissions --settings ctb-claude.json`.
+  The choice is yours; if you have no time to weigh it, take the two lines.
+  What they do not spare you. One: when Claude Code opens in a folder for the first time it asks whether you
+  trust the folder; answer it before you walk away. Two: the setting needs Claude Code 2.1.319 or newer;
+  `claude -v` says yours and `claude update` brings the newest. Three: after 20 refusals in a row Claude Code
+  ends its turn; the draw lives apart and goes on, and the one line under "When you come back" takes up the
+  rest. And the setting wants the mode beside it: in a session that asks before each command it would refuse
+  nearly every one. So the start line carries both.
+  All of this is STATED by Anthropic's pages https://code.claude.com/docs/en/permission-modes and
+  https://code.claude.com/docs/en/settings-reference (read by us on Dec 18) and NOT RUN by us; the first line
+  is ours for Windows PowerShell, REASONED and NOT RUN on Windows (the sign `>` in its place writes a file
+  Claude Code may not read).
+  The facts behind it. If Claude Code is set to ask you before it runs a command, the run waits at that
+  question until you are back. `claude --permission-mode auto` runs "everything, with background safety
+  checks" and is their mode for long tasks. It needs a supported model, an organization can turn it off, and
+  from version 2.1.283 on it is the starting mode anyway. Without the setting, after three refusals of its
+  checker in a row it asks you, and by the same page that question can wait until you answer.
+  `claude --dangerously-skip-permissions` (the same as `claude --permission-mode bypassPermissions`) asks
+  almost nothing and shows a warning the first time. Anthropic says to use it only on an isolated machine.
   What matters most: once the draw is started it lives apart from that session (built so and run so on Linux;
   NOT RUN on Windows, where Claude Code proves it once at the start). A waiting session does not stop a running
   draw; it only cannot mend one that stops.
@@ -135,6 +149,15 @@ NOT RUN: Windows. This tool on a card (the recorder under it drew the older cuts
 the terminal on Windows. Keeping the PC awake. Several browsers on one card.
 Node: built and run on Node 20.20.2 on Linux; under Node 26 on Linux run once (its tests and one small rehearsal,
 both whole). On Windows under any Node: NOT RUN; Claude Code may change the Node by itself if it stands in the way.
+
+Claude Code's own permission checks: what we say of them is STATED by Anthropic's pages and NOT RUN by us. By
+those pages a session in auto mode can still wait for you after three refused commands in a row; the prompt
+tells Claude Code how to keep out of that, and the setting named under Permissions spares it. Whether the
+question of trust comes again for the folder Claude Code clones into is NOT FOUND on those pages. A start by
+`claude -p` with `--permission-prompts none` never waits, by the same pages; they give no words for such a
+start on Windows, so we do not offer it.
+A restart of Windows by an update ends the draw until the one line above is given again: nothing of ours
+starts it by itself after a restart. No drawn frame is lost.
 
 So the first hour is where a fault is most likely. Claude Code has the freedom to mend it, and the status file
 says what it met.

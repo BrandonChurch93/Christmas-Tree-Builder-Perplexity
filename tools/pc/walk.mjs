@@ -122,7 +122,7 @@ if (argv.includes('--wait')) {
   const r = running();
   console.log(fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8') : `no status is written yet at ${statusFile} (a run started with --home <folder> has its status in that folder: give the same --home here)`);
   console.log(r
-    ? `THE RUN IS ALIVE after ${mins} minutes of waiting (process ${r.pid}). Wait again with the same words. FRAMES SAVED the same in three readings: read the log the status names, mend, then --stop and the one command.`
+    ? `THE RUN IS ALIVE after ${mins} minutes of waiting (process ${r.pid}). Wait again with the same words. FRAMES SAVED standing still is no fault by itself: each frame may take its whole bound (36 minutes at a third try and in the sweep, or your --frame-min), and a --stop begins its tries anew. Never --stop before a frame's whole bound has run out. Only after that, with nothing new in the log the status names: read that log, mend, then --stop and the one command.`
     : `NO RUN IS ALIVE (no process, or none that wrote in the last five minutes). The status above says how it ended: DONE, NEEDS HANDS or STOPPED. If it says none of these the run died without a word, and the one command takes it up at the first missing frame: ${ONE}`);
   process.exit(0);
 }

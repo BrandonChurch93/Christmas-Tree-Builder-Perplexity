@@ -261,22 +261,22 @@ test('preflight: tracked files that are only missing get the long-path line; an 
     fs.rmSync(path.join(s.repo, 'out', 'status', 'a status picture with a long name.jpg'));
     let r = s.film('preflight', '--size', '1080', '--rate', '30');
     assert.equal(r.code, 1);
-    assert.match(r.out, /1 tracked files are missing from the folder .*git config core\.longpaths true, then git restore out/);
+    assert.match(r.out, /1 tracked files are missing from the folder .*Discard nothing here: clone anew into a second folder/); // restated Dec 18, decision (1311) 4a: the stop names no git command that discards
     s.git('restore', 'out');
     fs.writeFileSync(path.join(s.repo, 'package-lock.json'), '{"lock": "edited"}\n');
     r = s.film('preflight', '--size', '1080', '--rate', '30');
     assert.equal(r.code, 1);
     assert.match(r.out, /TRACKED FILES ARE CHANGED ON THIS PC \(.*package-lock\.json\)/); assert.match(r.out, /--pass changed-files/); assert.match(r.out, NOBODY);
-    assert.doesNotMatch(r.out, /longpaths true, then/);
+    assert.doesNotMatch(r.out, /clone anew into a second folder/);
     // The word, and the walk-away run: a logged warning, and the preflight goes on.
     r = s.film('preflight', '--size', '1080', '--rate', '30', '--pass', 'changed-files');
     assert.match(r.out, /WARNING \(changed-files\): TRACKED FILES ARE CHANGED ON THIS PC/); assert.doesNotMatch(r.out, /STOPPED: TRACKED FILES/);
-    // A clone whose checkout failed: git knows no file in the folder. Its own line, with the reset.
+    // A clone whose checkout failed: git knows no file in the folder. Its own line, with the new clone (the reset below is the stand-in's own way back).
     s.git('restore', '.');
     s.git('rm', '-r', '-q', '--cached', '.');
     r = s.film('preflight', '--size', '1080', '--rate', '30');
     assert.equal(r.code, 1);
-    assert.match(r.out, /git knows no file in this folder .*git config core\.longpaths true, then git reset --hard HEAD/);
+    assert.match(r.out, /git knows no file in this folder .*Discard nothing here: clone anew into a second folder/); assert.doesNotMatch(r.out, /reset --hard|git restore/); // restated Dec 18, decision (1311) 4a
     s.git('reset', '-q', '--hard', 'HEAD');
     assert.equal(s.git('status', '--porcelain', '--untracked-files=no'), '');
     // The tool itself, mended on the PC as the prompt allows: said, and no stop for it.
@@ -291,7 +291,7 @@ test('preflight: tracked files that are only missing get the long-path line; an 
 test('preflight (decision (1052), A): a sparse checkout without out/status is said in one line and is no stop; an old git is said', { skip }, () => {
   const s = standIn();
   try {
-    // The clone whose checkout failed, then the fallback's lines as PC-RENDER.md gives them (the stand-in's folders).
+    // A sparse checkout as the fallback of PC-RENDER.md leaves it (the stand-in's folders; it gets there by a reset of its own, in one folder).
     s.git('rm', '-r', '-q', '--cached', '.');
     fs.rmSync(path.join(s.repo, 'out'), { recursive: true });
     assert.equal(s.git('ls-files'), '');

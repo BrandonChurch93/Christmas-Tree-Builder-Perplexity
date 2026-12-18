@@ -207,6 +207,14 @@ test('no text of the two tools sends anyone to Brandon for a word, a go or a loo
   }
 });
 
+// Decision (1311) 4a: Claude Code's own checker may refuse a git command that discards; three refusals in a row can leave the PC's agent waiting.
+test('no text of the two tools names a git command that discards (reset --hard, restore, clean, checkout -- .)', () => {
+  for (const f of ['film.mjs', 'walk.mjs']) {
+    const text = fs.readFileSync(path.join(here, f), 'utf8');
+    for (const bad of [/reset (-q )?--hard/, /git restore/, /git clean/, /checkout -- /, /three readings/]) assert.doesNotMatch(text, bad, `${f}: ${bad}`);
+  }
+});
+
 // A Node the tool cannot run under (decision (1288), 4). The old Node is a stand-in: this Node, told that it is 18.
 test('a Node under 20: walk.mjs and film.mjs each say in one plain line which Node the tool wants and how to get it, and end without doing a thing', () => {
   const old = 'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"18.19.1"})';

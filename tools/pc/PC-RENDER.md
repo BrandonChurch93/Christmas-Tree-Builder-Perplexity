@@ -242,8 +242,8 @@ whole; lamps round with a smooth glow; no stair-steps on edges; no square blocks
 KNOWN ON DEC 17, and not looked at by us on a card: at 3840 by 2160 the metal cap of the red ball (frame 1198) and
 of the gold ball (frame 1884) stood in rounded blocks of about 8 pixels in software. Whether the pinned commit
 still shows them on a card is NOT KNOWN. They do not hold the draw, unless Brandon says otherwise: whether a known
-fault holds the long draw is his alone, and with no word from him it draws as it stands. That is no judgement of
-ours that they are good. Write what you see in frames 1198 and 1884 at 100 percent into `report/notes/`, so that
+fault holds the long draw is his alone, and with no word from him it draws as it stands. He is not there to give
+one: draw on and ask nobody. That is no judgement of ours that they are good. Write what you see in frames 1198 and 1884 at 100 percent into `report/notes/`, so that
 we read it.
 
 ## 6. Windows: what is known to go wrong
@@ -251,8 +251,11 @@ we read it.
 - THE CLONE. `git clone -c core.autocrlf=false -c core.longpaths=true <address>`, then `git checkout <commit>`.
   Some pictures in `out/status` have names over Windows' 260 letters; git writes them only with `core.longpaths`.
   If git still says `Filename too long` (git 2.35 or newer is needed for this line), leave those pictures out; no
-  step opens one: `git sparse-checkout set --cone assets-src audio config cut docs kit out/compare parts pipeline public references src tests tools`
-  then `git reset --hard HEAD`. Preflight then says in one line that the checkout is sparse; it is no stop.
+  step opens one. Clone anew into a second folder with `git clone --no-checkout` and the same two `-c` words,
+  and give there: `git sparse-checkout set --cone assets-src audio config cut docs kit out/compare parts pipeline public references src tests tools`
+  then `git checkout <commit>`. Preflight then says in one line that the checkout is sparse; it is no stop.
+  (Run by us on Linux with git 2.53.0, not on Windows. No `git reset --hard` in the first folder: Claude Code's
+  own checker may refuse it, STATED by its page on permission modes, NOT RUN by us.)
 - THE SHELL. Git Bash turns a word that begins with a slash into a Windows path, and loses an unquoted backslash;
   PowerShell lets a backslash before a closing quote eat the words after it. So: forward slashes in `--home`.
 - STARTING PROGRAMS. Node cannot start `.cmd` files such as `node_modules/.bin/tsc` without a shell. The tool

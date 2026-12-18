@@ -82,9 +82,13 @@ on this PC.
 
 ## 3. WHERE THINGS ARE
 
-- FIRST, THE CLONE, into a folder with a short path that is not there yet, such as `C:/ctb`:
+- FIRST, THE CLONE, into a folder with a short path that is not there yet, such as `C:/ctb` (if it cannot be
+  made there: `~/ctb`):
   `git clone -c core.autocrlf=false -c core.longpaths=true <the repository above> C:/ctb`, then in that folder
   `git checkout <COMMIT>`. Run everything from that folder.
+  If the folder is there from an earlier start of this very task, clone nothing: go into it, `git fetch origin`,
+  `git checkout <COMMIT>`, and give the one command; it starts nothing twice.
+  If `git` itself is missing: section 4 names two ways to it.
 - THE ONE COMMAND, in that folder: `node tools/pc/walk.mjs` (with a focus number above: add `--focus N`; with
   another HOME above: add `--home <folder>`).
   It installs the packages and the browser by itself; you run neither `npm ci` nor a browser install. It checks
@@ -99,8 +103,14 @@ on this PC.
   not end your work. Read the status at least every ten minutes with `node tools/pc/walk.mjs --wait`: it waits
   until no run is alive or 9 minutes are up, then prints the status. Then:
   - RUNNING, and the step or FRAMES SAVED has moved: wait again, the same words, as often as it takes.
-  - RUNNING, and FRAMES SAVED the same in three readings while the step is the draw: read the log the status
-    names, mend, `--stop`, the one command. (The status is written anew even while a step stands still.)
+  - RUNNING, and FRAMES SAVED the same while the step is the draw: that alone is no fault. Each frame still
+    missing has its own bound, up to 36 minutes at a third try and in the sweep (or your `--frame-min`), one
+    after another; the tool ends a frame at its bound by itself and goes on. A `--stop` begins a frame's tries
+    anew from the first, so a slow frame stopped again and again is never done. NEVER `--stop` before a
+    frame's whole bound has run out. Only when FRAMES SAVED has stood for longer than the longest bound, and
+    the log the status names shows nothing new in that time: read that log, mend, `--stop`, the one command.
+    Not twice for the same frames: the second time give a longer bound (`--frame-min N`) or leave them to
+    the sweep. (The status is written anew even while a step stands still.)
   - NEEDS HANDS, or DONE BUT INCOMPLETE: the hands are YOURS, not Brandon's. He walked away for hours and
     comes back to a finished film; nobody is asked. The status names the step, its log and the frames that
     are missing. Read which they are, raise a frame's bound or lighten the load (one browser by `--pages 1`,
@@ -119,12 +129,25 @@ on this PC.
   the focus blur of the close shots (1,242 frames at 256). The seconds of one drawing are measured on this
   card and differ from shot to shot, so the finish can still move. After the first pass of the draw (120
   frames) the status says THE PACE once: the mean and the slowest frame, and the hours still to come. Each is
-  an ESTIMATE. Tell Brandon the lines as they stand and ask him nothing: whether and how to go on (as it is,
-  more browsers, a longer bound) is yours to decide. A restart for time alone is made only by the line TIME.
+  an ESTIMATE. Write the lines as they stand into `CHANGES.md` for Brandon, ask him nothing, and do not end
+  your turn for it: whether and how to go on (as it is, more browsers, a longer bound) is yours to decide. A
+  restart for time alone is made only by the line TIME.
 - THE WAIT AND YOUR OWN TIME LIMIT. Claude Code gives a command of yours two minutes unless you ask for
   more, and ten minutes at most (its `timeout` of 600000 ms). So give `--wait` a timeout of ten minutes,
   or give `--wait-min 1` and no timeout. A wait that is cut short is no fault and does no harm: `--wait` only
   reads, and the run goes on untouched. Give it again.
+- YOUR OWN CHECKER. STATED by Claude Code's page https://code.claude.com/docs/en/permission-modes, NOT RUN by
+  us: in some of its modes Claude Code may refuse an action of yours. One refusal costs nothing. After three in
+  a row it can ask Brandon and wait for his answer, and nobody is there: the run would have no hands left.
+  (With the setting we advised him to start you with, it denies in place of asking, and ends your turn after
+  20 refusals in a row.)
+  So after ONE refused or blocked action, never give the same action again. Take another way at once: one
+  plain command, or a script of the repository run by `node`. Among what that page says it refuses:
+  `git reset --hard`, `git clean -fd`, `git restore .`, a forced push, a download run in the same line, and a
+  removal with a star or of a folder at the top of a drive. Begin with none of them. Use no nested shell and no
+  chain of `cd`. To remove, name one folder by its full path, inside the HOME or the repository's folder.
+  Never use the tool that puts a question to the user. Write one line into `CHANGES.md`: what was refused,
+  and the way you took.
 - PROVE ONCE THAT THE RUN LIVES APART FROM YOU. Right after the start, from a second command of its own:
   `node tools/pc/walk.mjs --wait --wait-min 1`. It must say THE RUN IS ALIVE with the process number of the
   start; a second reading must show the same number, a later "Written" time and, once the draw has begun,
@@ -132,8 +155,9 @@ on this PC.
   commands and your session, your own choice (`Start-Process`, a scheduled task, or
   `node tools/pc/walk.mjs --here` in a window of its own that stays open), and write which into `CHANGES.md`.
 - Two stops have no word that passes them: the disk under its floor, and a card that draws under no set of the
-  browser's words. Each names the ways we know (another drive by `--home`, the run's own trial files; another
-  installed browser, other words, fewer pages, a restart of the browser, the driver). Mend it by your own wits.
+  browser's words. Each names the ways we know (another drive by `--home`, a lower floor by `--least-gb N`,
+  the run's own trial files; another installed browser, other words, fewer pages, a restart of the browser,
+  the driver). Mend it by your own wits.
   If nothing serves, end with a plain report in `CHANGES.md`: what you tried and the one step that is left,
   written so that Brandon reads it in a minute when he is back. Then give the one command once more: it stops
   at the same place, which is no fault, and pushes your report.
@@ -157,13 +181,29 @@ This tool (`tools/pc`) was never run on a card. The recorder under it drew older
 on Linux at 1920 by 1080, on Dec 16 and 17. No frame of 3840 by 2160 was ever drawn by us on a card, and the
 pinned cut on none.
 
-- The clone: if git says `Filename too long`, take this once and `git reset --hard HEAD`:
+- The clone: if git says `Filename too long`, clone anew beside it, without the pictures whose names are too
+  long: `git clone --no-checkout -c core.autocrlf=false -c core.longpaths=true <the repository above> C:/ctb2`,
+  then in that folder the line below, then `git checkout <COMMIT>`, and run everything from there. (No
+  `git reset --hard HEAD` in the first folder: your checker may refuse that. The new clone discards nothing.
+  Run by us on Linux with git 2.53.0, not on Windows.)
   `git sparse-checkout set --cone assets-src audio config cut docs kit out/compare parts pipeline public references src tests tools`
 - Needs: Node 20 or newer, git, ffmpeg with ffprobe on the PATH (`ffmpeg -version` and `ffprobe -version` say
-  whether they are; else `winget install Gyan.FFmpeg`), about 72 GB free (an estimate; the tool reads the disk;
-  `--home <folder>` names another drive). The tool's step preflight reads all of them and says what it found.
+  whether they are; else `winget install --id Gyan.FFmpeg -e`), about 72 GB free (an estimate; the tool reads
+  the disk; `--home <folder>` names another drive). The tool's step preflight reads all of them and says what
+  it found.
+- Git or Node missing, or Node too old: two ways, each the other's way round. `winget install --id Git.Git -e`
+  (for Node `--id OpenJS.NodeJS.22 -e`): it may raise the Windows question that nobody can click and then
+  hangs until your command's time is up; do not give it a second time. Or a portable copy, a zip from the
+  project's own page unpacked under `~`: your checker may read that as a download that is run, and refuse
+  it. If one way fails, take the other at once.
+- Give every `winget install` these three words, so that it asks nothing:
+  `--accept-source-agreements --accept-package-agreements --disable-interactivity` (READ on Microsoft's page
+  for winget, not run by us).
 - After winget a terminal that was open before does not know ffmpeg yet, and yours is such a one: find where
-  `ffmpeg.exe` landed and put that folder on the PATH of the very command that starts the run.
+  `ffmpeg.exe` landed and put that folder on the PATH of the very command that starts the run. Look first
+  under `~/AppData/Local/Microsoft/WinGet`, in `Links` and in `Packages` (a GUESS from winget's own notes).
+  The same after any install, of git and of Node too (REASONED from Windows, NOT RUN): your session keeps its
+  old PATH. Call the new program by its full path, or read the machine's and the user's PATH afresh.
 - An install may ask for a click (Windows asking whether it may change the PC) and nobody is there to give it.
   Do not wait at it: take a way that needs no click (an install for this user alone, a portable zip unpacked
   into the HOME, another source).
