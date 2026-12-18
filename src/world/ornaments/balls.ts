@@ -25,6 +25,7 @@ import { sampleShare } from '../../core/samplePattern';
 // The look unit's word for the fir as far shoots in a picture (row 80): a ball's own picture is taken with it.
 import { takeWithFarFir } from '../tree/fraser';
 // The look unit's pool of the strand's bulbs (row 95): cap, loop and hook read it by its own names.
+import { lookSearch } from '../../core/lookSettings';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
@@ -400,7 +401,7 @@ export function pointsFor(centre: V3, radius: number, all: readonly ToldBulb[], 
 
 /** The glass's own drawing, as text: what the tests read to see that no clock is in it. */
 export function ballFragment(): string {
-  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn());
+  return frag(bulbsMost(), ballGleamOn(), flakeHueOn(), bulbsRow(), capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn());
 }
 
 /** What the ring's aged brass hands to the glass: nothing without the word agedbrass; its colour, its shares and the ring's place with it. */
@@ -616,6 +617,111 @@ export function pictureBytes(faces: number): number {
   let pixels = 0;
   for (let s = faces; s >= 1; s = Math.floor(s / 2)) pixels += s * s;
   return pixels * 6 * 4 * 2;
+}
+
+// The six sides of the lens's picture as a solid, by its eight corners: corner x + 2 y + 4 z, each 0 or 1.
+const SIGHT_SIDES: readonly (readonly [number, number, number, number])[] = [[0, 2, 6, 4], [1, 3, 7, 5], [0, 1, 5, 4], [2, 3, 7, 6], [0, 1, 3, 2], [4, 5, 7, 6]];
+const sightBack = new THREE.Matrix4();
+const sightCorner = new THREE.Vector3();
+const sightCorners = new Float64Array(24);
+
+/**
+ * How far a place stands outside the lens's picture taken as one solid, in metres; 0 inside it. sight: the lens's
+ * projection times the inverse of its place, as the picture's sides are read from it. A thing near the lens can
+ * stand past a corner of the picture and yet inside each of its sides taken alone: the way here is the way to the
+ * nearest place of the solid, on a side, an edge or a corner of it.
+ */
+export function outsideSight(sight: THREE.Matrix4, at: THREE.Vector3): number {
+  sightBack.copy(sight).invert();
+  const c = sightCorners;
+  let mx = 0;
+  let my = 0;
+  let mz = 0;
+  for (let k = 0; k < 8; k += 1) {
+    sightCorner.set(k & 1 ? 1 : -1, k & 2 ? 1 : -1, k & 4 ? 1 : -1).applyMatrix4(sightBack);
+    c[k * 3] = sightCorner.x;
+    c[k * 3 + 1] = sightCorner.y;
+    c[k * 3 + 2] = sightCorner.z;
+    mx += sightCorner.x / 8;
+    my += sightCorner.y / 8;
+    mz += sightCorner.z / 8;
+  }
+  let inside = true;
+  let least = Infinity;
+  for (const side of SIGHT_SIDES) {
+    const a = side[0] * 3;
+    const b = side[1] * 3;
+    const d = side[3] * 3;
+    // The side's own way out of the solid, of length 1.
+    const ux = c[b]! - c[a]!;
+    const uy = c[b + 1]! - c[a + 1]!;
+    const uz = c[b + 2]! - c[a + 2]!;
+    const vx = c[d]! - c[a]!;
+    const vy = c[d + 1]! - c[a + 1]!;
+    const vz = c[d + 2]! - c[a + 2]!;
+    let nx = uy * vz - uz * vy;
+    let ny = uz * vx - ux * vz;
+    let nz = ux * vy - uy * vx;
+    const long = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    const turn = (mx - c[a]!) * nx + (my - c[a + 1]!) * ny + (mz - c[a + 2]!) * nz > 0 ? -1 / long : 1 / long;
+    nx *= turn;
+    ny *= turn;
+    nz *= turn;
+    const out = (at.x - c[a]!) * nx + (at.y - c[a + 1]!) * ny + (at.z - c[a + 2]!) * nz;
+    if (out > 0) inside = false;
+    // The place set down on the side's plane: within the side's four edges the way to the side is the way to its plane.
+    const px = at.x - out * nx;
+    const py = at.y - out * ny;
+    const pz = at.z - out * nz;
+    let within = 0;
+    let edge = Infinity;
+    for (let k = 0; k < 4; k += 1) {
+      const from = side[k]! * 3;
+      const to = side[(k + 1) % 4]! * 3;
+      const ex = c[to]! - c[from]!;
+      const ey = c[to + 1]! - c[from + 1]!;
+      const ez = c[to + 2]! - c[from + 2]!;
+      const qx = px - c[from]!;
+      const qy = py - c[from + 1]!;
+      const qz = pz - c[from + 2]!;
+      within += (ey * qz - ez * qy) * nx + (ez * qx - ex * qz) * ny + (ex * qy - ey * qx) * nz >= 0 ? 1 : -1;
+      const along = Math.min(1, Math.max(0, ((at.x - c[from]!) * ex + (at.y - c[from + 1]!) * ey + (at.z - c[from + 2]!) * ez) / Math.max(ex * ex + ey * ey + ez * ez, 1e-12)));
+      const fx = at.x - c[from]! - ex * along;
+      const fy = at.y - c[from + 1]! - ey * along;
+      const fz = at.z - c[from + 2]! - ez * along;
+      edge = Math.min(edge, Math.sqrt(fx * fx + fy * fy + fz * fz));
+    }
+    least = Math.min(least, Math.abs(within) === 4 ? Math.abs(out) : edge);
+  }
+  return inside ? 0 : least;
+}
+
+// The ball asked as the owner of the own picture (askOwner): the hang point it hangs at, or null for none asked.
+let askedOwner: number | null = null;
+// Whether the owner must have glass in the frame (ownerInFrameOnly). Off unless it is asked.
+let inFrameOnly = false;
+
+/**
+ * The door for the film at the owner's loop. The film names the ball a shot means by the hang point it hangs at
+ * (`Ornament.at`, which a placed ball carries as its `seed`), once for each frame, and that ball takes the picture
+ * of its own on that frame whatever the rule would say: in the frame or out of it, wide or narrow. Null asks none,
+ * and so does a hang point at which no ball of the scene hangs: the owner is then the widest ball in sight that is
+ * wide enough, as it was before there was a door. It is a matter of the one frame: nothing is kept of the frames
+ * drawn before. The live app's levels that take no own picture still take none.
+ */
+export function askOwner(at: number | null): void {
+  askedOwner = at;
+}
+
+/**
+ * A second rule for the owner where none is asked, off unless this is called with true: a ball none of whose glass
+ * is in the frame is never the owner (outsideSight), and the picture goes to the widest ball that shows. Without it
+ * a ball beside the lens, past a corner of the frame, keeps the picture though nobody sees it. With it the owner
+ * changes on the frame that ball leaves, and the two balls' pictures change with it in view: so it stays off until
+ * every shot and the visitor's page are proved against that.
+ */
+export function ownerInFrameOnly(on: boolean): void {
+  inFrameOnly = on;
 }
 
 /** How many times a picture of this width halves down to one pixel. */
@@ -843,10 +949,59 @@ void main() {
 }
 `;
 
+/**
+ * Three trials for the ball with a picture of its own, set beside the approved mirror ball M2 (the lead's decision
+ * (1142), point 6). Each is a word of the address's look and is off unless that word is there by name: the word
+ * all names none of them, and with none named the glass's text is the same to the letter. Each touches the ball
+ * that reads its own picture and no other. A number may follow a word (owngold:0.5); without one it takes its own.
+ * gold (owngold): how many times over the lacquer colours what the mirror gives back (1: as it is). The film's
+ * ball is a Champagne mirror, whose lacquer is pale and takes little of a fir's green away; and a share of the
+ * colour of what is read is drawn to its brightness first where it is green (OWN_GOLD_DRAW), so that a fir reads
+ * as fir in gilt glass. lamps
+ * (ownlamps): the lit bulbs near the ball are drawn into its mirror as points, each this share of the bulb's own
+ * width, through the fir that covers them in the picture. fire (ownfire): where the mirror begins to bend
+ * a bright thing down, at half of this number; under it nothing changes, over it the brightness is bent toward the number
+ * with its colour kept, and the mirror's way of showing a bright thing paler is left out, so that a fire keeps the
+ * colour of fire and burns out only at its heart.
+ */
+export interface OwnTrials { gold: number; lamps: number; fire: number }
+export const OWN_TRIALS: Readonly<OwnTrials> = { gold: 3, lamps: 0.25, fire: 1 };
+/** How much of a logarithm's growth the word ownfire leaves a bright thing past its bend. */
+export const OWN_FIRE_HEART = 0.25;
+/** How bright the glow about a point of the word ownlamps is, against the point. */
+export const OWN_LAMP_GLOW = 0.3;
+/** The share of the colour of what the mirror reads that the word owngold draws to its brightness. */
+export const OWN_GOLD_DRAW = 0.6;
+const NO_OWN_TRIALS: Readonly<OwnTrials> = { gold: 0, lamps: 0, fire: 0 };
+
+/** The trials an address asks for: each word of its look by name, with its number if one follows it. */
+export function ownTrialsFromAddress(search: string): OwnTrials {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  const of = (word: 'gold' | 'lamps' | 'fire'): number => {
+    const found = names.map((name) => new RegExp(`^own${word}(?::(\\d+(?:\\.\\d+)?))?$`).exec(name)).find((f) => f !== null);
+    if (!found) return 0;
+    return found[1] === undefined ? OWN_TRIALS[word] : Math.max(0, Number(found[1]));
+  };
+  return { gold: of('gold'), lamps: of('lamps'), fire: of('fire') };
+}
+
+// The trials asked by a call (setOwnTrials); null: the address decides.
+let ownTrialsAsked: OwnTrials | null = null;
+
+/** Asks the trials by a call, as a test does; null gives the word back to the address. */
+export function setOwnTrials(trials: OwnTrials | null): void {
+  ownTrialsAsked = trials;
+}
+
+/** The trials that are on: 0 for one that is off. */
+export function ownTrialsOn(): OwnTrials {
+  return ownTrialsAsked ?? ownTrialsFromAddress(lookSearch());
+}
+
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, finep: boolean = false): string => /* glsl */ `
+const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, finep: boolean = false, trial: Readonly<OwnTrials> = NO_OWN_TRIALS): string => /* glsl */ `
 uniform samplerCube tRoom;
 ${finep ? `uniform samplerCube tRoomFine; // the word fineroom: the shared picture taken a second time, finer
 uniform float uFineMore;      // how many halvings finer it is than the shared one; 0: this frame has none
@@ -1108,8 +1263,14 @@ vec3 room(vec3 from, vec3 way, float blur) {
   float at = 0.02;
   for (int i = 0; i < 8; i += 1) {
     vec3 s = q + e * at;
-    float r = uCone.y * (uCone.x - s.y);
-    float within = s.y > uCone.z && s.y < uCone.x ? 1.0 - smoothstep(r * 0.85, r, length(s.xz)) : 0.0;
+    float r = max(uCone.y * (uCone.x - s.y), 1e-4);
+    // A step counts by the share of its own stride that runs between the cone's lower end and its point, so no
+    // step falls out whole at either end: the soft band is the step's own length along the line.
+    float stepEnd = s.y + e.y * stride;
+    float stepTop = max(s.y, stepEnd);
+    float stepLow = min(s.y, stepEnd);
+    float stepShare = clamp((min(stepTop, uCone.x) - max(stepLow, uCone.z) + 1e-4) / (stepTop - stepLow + 1e-4), 0.0, 1.0);
+    float within = stepShare * (1.0 - smoothstep(r * 0.85, r, length(s.xz)));
     inside += within * stride;
     at += stride;
     stride *= 1.45;
@@ -1158,7 +1319,31 @@ vec3 bulbs(vec3 way) {
     if (spot > 0.0) sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * spot;
   }
   return sum * uLights.y;
-}${gleam && ornamentSettings.satin.points.on ? `
+}${trial.lamps > 0 ? `
+
+// The word ownlamps: the same bulbs in the mirror of the ball with a picture of its own, each drawn at a share of
+// its own width, so that a lamp near the glass is a point and not a round. The picture holds the bulbs as well,
+// behind the fir that covers them; these are laid over it.
+vec3 ownBulbs(vec3 way) {
+  if (uLights.x < 0.5 || uOwn < 0.5) return vec3(0.0);
+  vec3 r = normalize(mat3(uToTree) * way);
+  float px = uLights.z * length(fwidth(r));
+  int row = int(vId + 0.5);
+  vec3 sum = vec3(0.0);
+  for (int j = 0; j < ${most}; j += 1) {
+    vec4 a = texelFetch(tLights, ivec2(2 * j, row), 0);
+    if (a.w <= 0.0) continue;
+    vec3 to = a.xyz - vLocal;
+    float far = length(to);
+    float size = ${glsl(trial.lamps)} * a.w / far;
+    float wide = max(size, px);
+    float off = sqrt(max(0.0, 2.0 - 2.0 * dot(r, to / far)));
+    // A point and a faint glow about it, as a small lamp has in glass.
+    float spot = ((1.0 - smoothstep(0.6 * wide, wide, off)) + ${glsl(OWN_LAMP_GLOW)} * exp(-off * off / (6.0 * wide * wide))) * (size * size) / (wide * wide);
+    if (spot > 0.0) sum += texelFetch(tLights, ivec2(2 * j + 1, row), 0).rgb * spot;
+  }
+  return sum * uLights.y;
+}` : ''}${gleam && ornamentSettings.satin.points.on ? `
 
 // The lit bulbs in a satin ball: each a small round point of the bulb's own light where the line it is given
 // passes it (no mirrored line: the points are placed by a rule of the look, satin.points), the lacquer's colour not in it. A bulb the picture shows wider than satin.points.wide pixels is drawn as
@@ -1536,12 +1721,27 @@ void main() {
     // The soft copy is kept by itself: silver with its lacquer worn off reads the room from it alone.
     vec3 dim = old ? room(vWorld, way, uOldMilk.y) : seen;`}
     if (old) seen = mix(seen, dim, uOldMilk.x);
-    seen += bulbs(way);${ornamentSettings.mirror.pale.on ? `
+    seen += bulbs(way);${trial.fire > 0 ? `
+    // The word ownfire: the ball with a picture of its own keeps what it reads as it was read (below).
+    vec3 fireSeen = seen;` : ''}${ornamentSettings.mirror.pale.on ? `
     // The mirror shows a bright light paler (mirror.pale): a share of what it reads is drawn to its own greatest
     // part before the lacquer colours it, the body's share where it is dim and the sheen's where it is bright.
     float paleTop = max(seen.r, max(seen.g, seen.b));
     seen = mix(seen, vec3(paleTop), mix(${glsl(ornamentSettings.mirror.pale.body)}, ${glsl(ornamentSettings.mirror.pale.sheen)}, smoothstep(${glsl(ornamentSettings.mirror.pale.from)}, ${glsl(ornamentSettings.mirror.pale.to)}, paleTop)));` : ''}
-    vec3 soft = room(vWorld, n, uLods - 2.0);
+${trial.fire > 0 ? `    // The word ownfire: the ball with a picture of its own does not show a bright thing paler. What it reads is
+    // bent down with its colour kept, so that a fire stays the colour of fire and the lacquer colours it. Under
+    // half of the word's number nothing is bent; over it the brightness is bent toward the number, and past that
+    // it grows very slowly (OWN_FIRE_HEART), so that the heart of a fire is brighter than its bricks.
+    if (uOwn > 0.5) {
+      float fireTop = max(fireSeen.r, max(fireSeen.g, fireSeen.b));
+      float fireHalf = ${glsl(trial.fire / 2)};
+      float fireOver = max(0.0, fireTop - fireHalf) / fireHalf;
+      seen = fireTop > fireHalf ? fireSeen * (fireHalf + fireHalf * (1.0 - exp(-fireOver)) + ${glsl(OWN_FIRE_HEART)} * fireHalf * log(1.0 + fireOver)) / fireTop : fireSeen;
+    }
+` : ''}${trial.lamps > 0 ? `    // The word ownlamps: the bulbs near the ball as points in its own picture, laid on after what it reads has
+    // been bent, so that a lamp burns as bright as it is.
+    seen += ownBulbs(way);
+` : ''}    vec3 soft = room(vWorld, n, uLods - 2.0);
     // Toward the rim the ball is seen through more of its lacquer.
     vec3 rimIs = old ? uOldRim : uRim;
     float rim = 1.0 - smoothstep(0.0, rimIs.x, facing);
@@ -1551,7 +1751,16 @@ void main() {
     // (finishNumber), so a deep colour of a bright hue (Forest, a deep teal) lies thick.
     float light = smoothstep(uOldThin.x, uOldThin.y, dot(vLacquer, vec3(0.2126, 0.7152, 0.0722))) * clamp(1.0 - (vWhat.z - 3.0) / ${THICK_SPAN}, 0.0, 1.0);
     vec3 lac = old ? mix(pow(vLacquer, vec3(uOldDeep.x)) * uOldDeep.y, mix(vLacquer, vec3(1.0), uOldThin.z), light) : vLacquer;
-    vec3 tint = pow(lac, vec3(1.0 + rimIs.y * rim)) * mix(1.0, rimIs.z, rim);
+${trial.gold > 0 ? `    // The word owngold: in the ball with a picture of its own the lacquer colours the light so many times over
+    // (twice: once on its way to the silver and once on its way back), so that a pale lacquer tells on a green fir.
+    // And a share of the colour of what it reads is drawn to its brightness first (OWN_GOLD_DRAW), the whole
+    // share where it is as green as it is red or greener and none where it is red by far: a fir loses its green
+    // and a fire, a brick and a board keep their colour.
+    if (uOwn > 0.5) {
+      lac = pow(lac, vec3(${glsl(trial.gold)}));
+      seen = mix(seen, vec3(dot(seen, vec3(0.2126, 0.7152, 0.0722))), ${glsl(OWN_GOLD_DRAW)} * smoothstep(0.7, 1.0, seen.g / max(seen.r, 1e-4)));
+    }
+` : ''}    vec3 tint = pow(lac, vec3(1.0 + rimIs.y * rim)) * mix(1.0, rimIs.z, rim);
     // The silvering is not even: slow clouds where it is thin.
     vec3 thin = old ? uOldWorn : uMottle;
     float m = 0.65 * cloud(b * thin.x + vWhat.y) + 0.35 * cloud(b * thin.x * 2.7 + vWhat.y * 1.3);
@@ -2148,7 +2357,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn());
+  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn());
   const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
@@ -2460,13 +2669,21 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       inSight[i] = frustum.intersectsSphere(round) ? 1 : 0;
       if (!inSight[i]) stats.out += 1;
     }
-    for (let i = 0; i < count; i += 1) {
+    // The ball asked for the frame (askOwner) takes the picture of its own, where it hangs in this scene.
+    let named = -1;
+    if (askedOwner !== null) for (let i = 0; i < count && named < 0; i += 1) if (balls[i]!.seed === askedOwner) named = i;
+    if (named >= 0) widest = named;
+    // With none asked the widest ball takes it. A ball near the lens can stand past a corner of the picture and
+    // yet inside each of its sides taken alone (the test above), and it keeps the picture. Under the second rule
+    // (ownerInFrameOnly) its glass is asked against the picture as one solid, and a ball that shows none is passed over.
+    for (let i = 0; i < count && named < 0; i += 1) {
       if (!inSight[i]) continue;
       const w = wide(i);
-      if (w >= most) {
-        most = w;
-        widest = i;
-      }
+      if (w < most) continue;
+      const c = balls[i]!.centre;
+      if (inFrameOnly && outsideSight(sight, round.center.set(c[0], c[1], c[2]).applyMatrix4(drawer.matrixWorld)) >= balls[i]!.radius) continue;
+      most = w;
+      widest = i;
     }
     // The live app takes an own picture only at the levels the settings name.
     if (!whole && !P.ownAt.includes(quality)) widest = -1;

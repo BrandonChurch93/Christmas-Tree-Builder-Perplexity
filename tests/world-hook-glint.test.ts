@@ -11,7 +11,7 @@ import { hookGlint, hookGlintFromAddress, hookGlintOn, setHookGlintLook, setCapM
 
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head d4c99de0, before a line of the glint was written: the standing cap's. */
-const HEAD = ['4778acbb1f3590f8', 65935] as const;
+const HEAD = ['ed6fcdb7c7c7f66b', 66373] as const;
 const OFF_LINE = 'light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);';
 
 // The cap as metal is on without being named since decision (1000), point 4, of Dec 17. This file's numbers are of

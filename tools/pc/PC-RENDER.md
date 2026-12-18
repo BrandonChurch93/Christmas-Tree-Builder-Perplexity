@@ -172,6 +172,8 @@ prints it again.
    that no tracked file is changed, the recorder's sum, ffmpeg, and the free disk against the table above.
 2. `build`: `npm ci`, the browser, the review build (by node itself: `tools/fonts.mjs`, `tsc`, `vite build`), then the built site's files against `tools/pc/dist-sums.json`,
    the list of the build drawn remotely. A file that differs: STOP. Draw nothing with another build.
+   The compare is blind to three things and no more: the commit's short hash in the pages, the scripts' hashed
+   names, and the numbers of the two picture counters (`nextScreenshot`, `nextPreview`) in the built script.
    THE SECOND WAY, when the stop names it: the same command once more with `--site remote` added
    (`node tools/pc/film.mjs ready --size SIZE --rate RATE --site remote`). Nothing is built then: the tool takes the
    remote build's own files out of git (one commit, named by its 40 letters in `tools/pc/site.json`), holds each
@@ -474,7 +476,7 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
 - The look gate's picture code, with a stand-in for the card (each remote frame enlarged, with noise): 18 of 18
   frames read from `tools/pc/look/` by their sums, set side by side and measured. The block, and the refusals of
   `send` and `render` without Brandon's word (`publish` asks by the same lines; it was not run).
-- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 24 tests in all; these
+- The guards, by `node --test tools/pc/guards.test.mjs` (a stand-in repository, no card, no browser, 25 tests in all; these
   are six of them): the
   draw's head record (also one ending in CR LF) and its two stops, the stop on a pass of another commit, `npm ci`
   anew on a changed lock, the stop by the key (a child ended by SIGINT ends the tool), the line on the PC's sleep,
@@ -486,10 +488,19 @@ MEASURED on Linux, Dec 17, 2026, in a fresh clone at 99d63a8c (the fifty-eighth 
   same lines give a clean folder without the long names. A test holds the line against the repository's folders
   and fails when a tracked folder is added that the line does not name.
 - The second way (`--site remote`): the site's commit was made from a build that is the list's, 102 files, 10.4 MB,
-  none over 1.8 MB. By the stand-in (24 tests in all): one byte spoiled in the built site stops as before and names
+  none over 1.8 MB. By the stand-in (25 tests in all): one byte spoiled in the built site stops as before and names
   the second way; with the word the files are fetched, taken out byte for byte, and are 0 differ of the list; a
   commit that is nowhere, or a site that is not the list's, is a stop.
-- The word `--own-picture`, by the stand-in alone (6 of the 24 tests; small grey pictures stand for the card's, the
+- The sums blind to the two picture counters (after the draw of Dec 17, which is at b6bc1780 and does not have
+  this): `config/showcase.json` holds `nextScreenshot` and `nextPreview`, the built script carries both, and they
+  rise with each picture kept on `main`. Their numbers are now taken out before a file is summed, as the commit's
+  short hash is. By the stand-in (1 of the 25 tests): a build that differs in those two numbers alone is 0 differ
+  of the list; another number of the same script is a stop; with the change taken out of the tool that test fails.
+  MEASURED on Linux, Dec 17: the list made anew from the site's own 102 files (ff2532f3, where the script reads
+  641) differs from the list before in one name, `assets/index.js`; the review build at main's 04cc901e, where the
+  script reads 644, is 0 differ of 102 against it, and so is the site fetched by the second way. A frame drawn from
+  each of the two builds was not compared.
+- The word `--own-picture`, by the stand-in alone (6 of the 25 tests; small grey pictures stand for the card's, the
   remote and this PC's own; no card, no browser): without the word the gate judges as before; a named row passes by
   this PC's own picture and its line is in the record; a named row whose own picture is under a floor, or is not
   drawn, fails; so does one with an older own picture lying there and a failed software still in this run,
