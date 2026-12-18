@@ -134,7 +134,8 @@ describe('the page', () => {
     const draw = body('function drawLand(');
     expect(draw).toMatch(/host\.pick\(landPointer\.x, landPointer\.y\)/);
     expect(draw).toMatch(/landingOf\(d, at, kind, armed\?\.kind === 'move' \? armed\.from : -1, cat, config\.seed\)/);
-    expect(draw).toMatch(/const kind = armed\?\.kind === 'move' \? null : armed \? armed\.like : brush;/);
+    // The kind the click would hang: what the panel marks (decision (1519), 2), tests/ui-panel-ball.test.ts.
+    expect(draw).toMatch(/const kind = armed\?\.kind === 'move' \? null : armed \? armed\.like : hangKind\(state\(\), false\);/);
     expect(draw).toMatch(/landAsks\(\{ pointer: 'mouse', buttons: 0, onPicture: true, clear: clear\(\), film: !!host\.film, step: v\.step, armed: armed\?\.kind \?\? null \}\)/);
   });
   it('asks the scene again only when the mouse moved or the key changed: one answer a frame at most', () => {

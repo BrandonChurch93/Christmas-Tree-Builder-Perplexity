@@ -32,11 +32,11 @@ describe('whether Move or Duplicate stays armed after its placing tap', () => {
 describe('the page keeps the rule', () => {
   it('neither tool is let go before its outcome is known', () => {
     expect(onPoint).toContain("      const o = applyMove(d, armed.from, at, ctx);\n      // No room there: the tool stays armed for a tap beside it (src/ui/first.ts, staysArmed).\n      if (!staysArmed('move', o.at, false)) armed = null;");
-    expect(onPoint).toContain("      const o = applyHang(d, at, armed ? armed.like : brush, ctx);\n      if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;");
+    expect(onPoint).toContain("      const o = applyHang(d, at, kind, ctx);\n      if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;");
     expect(onPoint).not.toContain('ctx);\n      armed = null;');
   });
   it('a placed ball is still let go of before the design changes, so the tool is not said to be off', () => {
-    for (const made of ['applyMove(d, armed.from, at, ctx);', 'applyHang(d, at, armed ? armed.like : brush, ctx);']) {
+    for (const made of ['applyMove(d, armed.from, at, ctx);', 'applyHang(d, at, kind, ctx);']) {
       const at = onPoint.indexOf(made);
       expect(at).toBeGreaterThan(0);
       expect(onPoint.slice(at, onPoint.indexOf('commit(o)', at))).toContain('armed = null;');

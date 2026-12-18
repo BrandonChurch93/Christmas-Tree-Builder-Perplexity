@@ -39,12 +39,12 @@ import { icon } from './icons';
 import { armedWordAt, barAway, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed, teachNext } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
-import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
+import { amountText, colourName, esc, familyInSight, hangKind, liveText, panelBall, railHtml, restyles, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
 import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
-import { LAND_PROBES, landAsks, landKey, landLook } from './land';
+import { LAND_PROBES, landAsks, landKey, landLook, sameKind } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
 import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordFoot, wordPlace, type Box as ControlBox } from './marker';
@@ -302,8 +302,16 @@ export function mountUi(host: UiHost): Ui {
 
   const state = (): PanelState => {
     const v = host.view();
-    return { design: store.get(), step: v.step, family, brush, selected: v.selected };
+    return { design: store.get(), step: v.step, family, brush, selected: v.selected, apart: ballApart(v) };
   };
+  /** Whether the selected ornament has no place in the window (drawMarker): no ring shows that it is chosen. */
+  let chosenUnseen = false;
+  /**
+   * Whether an ornament is selected and is not the panel's (src/ui/steps.ts, panelBall): just hung and not pressed,
+   * or out of the window. The panel then marks the kind to hang next and a press sets that kind.
+   */
+  const ballApart = (v: { step: string; selected: number | null }): boolean =>
+    v.selected !== null && !panelBall(true, justHung(fresh, v.step, v.selected) === null, !chosenUnseen, !!host.film);
 
   // ---------- layout ----------
   function setLayout(): void {
@@ -796,6 +804,7 @@ export function mountUi(host: UiHost): Ui {
     const v = host.view();
     const o = v.selected === null || v.photo ? undefined : store.get().ornaments.find((x) => x.at === v.selected);
     const p = o && host.place ? host.place(o.at) : null;
+    chosenUnseen = !host.film && !!o && !!host.place && !p;
     if (!o || !p) {
       marker.classList.remove('show');
       marker.hidden = true;
@@ -965,6 +974,8 @@ export function mountUi(host: UiHost): Ui {
       fresh = null;
       selectHung(at);
       drawBars();
+      // Pressed, it is the panel's ball from now: the panel marks its kind (decision (1519), 3). Not in the film.
+      if (!host.film) drawContent();
       return 'selected';
     }
     if (armed?.kind === 'move') {
@@ -980,9 +991,13 @@ export function mountUi(host: UiHost): Ui {
         did = 'none';
       }
     } else if (armed || view.step === 'Ornaments') {
-      const o = applyHang(d, at, armed ? armed.like : brush, ctx);
+      // Decision (1514), 5.a: the ball hung has the kind the panel marks at this moment, and the kind to hang next
+      // becomes that kind, so the panel still marks it when the choice is dropped. Not in the film.
+      const kind = armed ? armed.like : hangKind(state(), !!host.film);
+      const o = applyHang(d, at, kind, ctx);
       if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;
       if (o.at >= 0 && commit(o)) {
+        if (!host.film) brush = kind;
         selectHung(o.at);
         fresh = o.at;
         did = 'hung';
@@ -1074,8 +1089,10 @@ export function mountUi(host: UiHost): Ui {
     let p: { x: number; y: number; r: number } | null = null;
     if (host.place && host.pick && landAsks({ pointer: 'mouse', buttons: 0, onPicture: true, clear: clear(), film: !!host.film, step: v.step, armed: armed?.kind ?? null })) {
       const d = store.get();
-      const kind = armed?.kind === 'move' ? null : armed ? armed.like : brush;
-      if (!landOf || landOf.design !== d || landOf.kind !== kind) landOf = { design: d, kind, n: (landOf?.n ?? 0) + 1 };
+      // The kind the click would hang: the very one onPoint hands over. It is made anew at each asking where a ball
+      // is chosen, so the two are told apart by what they say, not by which they are.
+      const kind = armed?.kind === 'move' ? null : armed ? armed.like : hangKind(state(), false);
+      if (!landOf || landOf.design !== d || !sameKind(landOf.kind, kind)) landOf = { design: d, kind, n: (landOf?.n ?? 0) + 1 };
       const key = landKey(LAND_PROBES.map((at) => host.place?.(at) ?? null), landOf.n, v.step, armed ? `${armed.kind}${armed.kind === 'move' ? armed.from : ''}` : '');
       if (moved || key !== landSeen) {
         landSeen = key;
@@ -1313,8 +1330,10 @@ export function mountUi(host: UiHost): Ui {
   function drawView(force = false): void {
     const v = host.view();
     if (host.treeBox) placeHint();
-    const mark = `${v.step}|${v.selected}|${v.lightsOut}|${v.photo}|${v.photoFrame}|${v.closer.toFixed(3)}`;
     if (v.selected !== null && host.place) drawMarker();
+    // Whether the selected ball is the panel's is in the mark: pressed, or gone out of sight or come back, the
+    // panel marks another kind.
+    const mark = `${v.step}|${v.selected}|${v.lightsOut}|${v.photo}|${v.photoFrame}|${v.closer.toFixed(3)}|${ballApart(v)}`;
     if (keyAt !== null || !cursor.hidden) drawCursor();
     if (landPointer) drawLand();
     if (!force && mark === seen) return;
@@ -1727,7 +1746,10 @@ export function mountUi(host: UiHost): Ui {
         // Another design brings its own finishes: the finish is kept where the design stands in it, else it falls to the design's first.
         const fitted = fitKind({ ...shownKind(state()), [field]: v } as Kind, cat);
         const change = { [field]: v, finish: fitted.finish } as Partial<Kind>;
-        if (view.selected !== null && d.ornaments.some((o) => o.at === view.selected)) commit(applyRestyle(d, view.selected, change, ctx));
+        // Decision (1519), 4: a press changes a ball only when the visitor pressed that ball and it has a place in
+        // the window; else it sets the kind to hang next (src/ui/steps.ts, restyles).
+        const on = restyles(state(), !!host.film);
+        if (on !== null) commit(applyRestyle(d, on, change, ctx));
         else {
           brush = { ...brush, ...change };
           if (field === 'design') family = familyOf(brush.design, cat);
@@ -1962,8 +1984,8 @@ export function mountUi(host: UiHost): Ui {
     else if (a === 'customLight') commit(applyEdit(d, { lightColour: 'custom', customLight: el.value.toUpperCase() }, ctx), a);
     else if (a === 'brush-custom') {
       const colour = el.value.toUpperCase();
-      const view = host.view();
-      if (view.selected !== null && d.ornaments.some((o) => o.at === view.selected)) commit(applyRestyle(d, view.selected, { colour }, ctx), a);
+      const on = restyles(state(), !!host.film);
+      if (on !== null) commit(applyRestyle(d, on, { colour }, ctx), a);
       else brush = { ...brush, colour };
     }
   };
