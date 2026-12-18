@@ -108,7 +108,9 @@ const withoutTheBlade = (text: string): string => {
     // The word bladebody (decision (998), point 5) lays its lines under a mark of its own, NEAR_BODY, handed only
     // with the word nearblade: the lamps' lines stand outside the near blade's own place, so its mark is named here.
     // The word twigbark (decision (1020), point 3) lays its lines under a mark of its own, TWIG_BARK: named here too.
-    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL' || word === '#ifdef FAR_PAINT' || word === '#ifdef NEAR_BODY' || word === '#ifdef TWIG_BARK')) deep = 1;
+    // The clothed stem under a lamp (decision (1563), point 4 (b)) lays its lines under a mark of its own, STEM_LAMP:
+    // named here too. The pinned text itself stands as it stood.
+    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL' || word === '#ifdef FAR_PAINT' || word === '#ifdef NEAR_BODY' || word === '#ifdef TWIG_BARK' || word === '#ifdef STEM_LAMP')) deep = 1;
     else if (deep > 0 && /^#if/.test(word)) deep += 1;
     else if (deep > 0 && word === '#endif') deep -= 1;
     else if (deep === 0) out.push(line);

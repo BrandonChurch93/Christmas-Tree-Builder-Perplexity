@@ -2648,8 +2648,11 @@ export const lookSettings = {
      * green as a share of the needle's upper face (fraser.colour.top), the stem standing under its needles.
      * Drawn Dec 18 on the tablet at Medium: at 0.75 and 1.6 the stem stood olive and pale, a painted stick; at 0.9
      * and 0.5 dark with a brown cast; at 1 and 0.5 dark, the red-brown share of the box within 0.2 of the cards.
+     * `lamp`: the share of a lamp's own near light a clothed stem takes (decision (1563), point 4 (b)): its needles
+     * stand between it and the lamp. 1 all of it, as before; 0 none. The lamps' light together and the room's it
+     * keeps. Drawn Dec 18 in a phone's window at Medium: at 1, three stems by the lamps stood lit olive and bare.
      */
-    nearClothe: { fromDetail: 0.3, paint: 1, shade: 0.5 },
+    nearClothe: { fromDetail: 0.3, paint: 1, shade: 0.5, lamp: 0 },
     /**
      * THE TWIG PAINTED (above; the trial word `neartwig`). `paint`: how far the two bark colours of a limb tube
      * that a shoot lies along go toward the needle's green, 0 not at all, 1 wholly. `shade`: that green as a share
