@@ -293,9 +293,12 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
    eases nowhere, with reduced motion or without. */
 #cursor{position:absolute;z-index:11;border-radius:50%;border:2px dashed var(--gold-hi);box-shadow:0 0 0 2px rgba(13,11,9,.62),inset 0 0 0 2px rgba(13,11,9,.62);pointer-events:none}
 #cursor[hidden]{display:none}
-#land{position:absolute;z-index:11;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(255,250,240,.95);background:rgba(255,250,240,.2);box-shadow:0 0 0 1.5px rgba(13,11,9,.6);pointer-events:none}
+/* Where a click of the mouse would hang (src/ui/land.ts). Placed frame by frame; it eases nowhere. Under reduced
+   motion every element is given a transition of .01 ms on all it has, which holds a moved ring at its old place for
+   one frame: these two are taken out of it. */
+#land{position:absolute;z-index:11;transition:none;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(255,250,240,.95);background:rgba(255,250,240,.2);box-shadow:0 0 0 1.5px rgba(13,11,9,.6);pointer-events:none}
 #land::before{content:"";position:absolute;left:50%;bottom:100%;width:1.5px;height:.45rem;margin-left:-.75px;background:rgba(255,250,240,.95);box-shadow:0 0 0 1px rgba(13,11,9,.5)}
-#land-line{position:absolute;z-index:11;height:0;border-top:1.5px dotted rgba(255,250,240,.9);filter:drop-shadow(0 0 1px rgba(13,11,9,.9));transform-origin:0 0;pointer-events:none}
+#land-line{position:absolute;z-index:11;transition:none;height:0;border-top:1.5px dotted rgba(255,250,240,.9);filter:drop-shadow(0 0 1px rgba(13,11,9,.9));transform-origin:0 0;pointer-events:none}
 #land[hidden],#land-line[hidden]{display:none}
 #marker.show{opacity:1}
 #marker .ring{position:absolute;border-radius:50%;border:2px solid var(--gold-hi);box-shadow:0 0 0 1px rgba(0,0,0,.4),0 0 1.1rem rgba(240,206,147,.75),inset 0 0 .6rem rgba(240,206,147,.4)}

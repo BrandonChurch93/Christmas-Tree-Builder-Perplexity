@@ -178,8 +178,13 @@ describe('the page', () => {
     expect(rules('#land[hidden]')[0]).toMatch(/display:none/);
     expect(rules('#land-line[hidden]')[0]).toMatch(/display:none/);
   });
-  it('eases nowhere: no transition and no animation on the ring or its line', () => {
-    for (const sel of ['#land', '#land::before', '#land-line']) for (const r of rules(sel)) expect(r).not.toMatch(/transition|animation/);
+  it('eases nowhere, with reduced motion or without: the ring and its line are out of the .01 ms transition every element has there', () => {
+    // MEASURED at 1440 by 900 with reduced motion: after a move of 240 px the ring's style named the new place and
+    // its box was still the old one at the first reading. The sheet's own row for reduced motion gives every
+    // element a transition of .01 ms on all its properties.
+    expect(css).toMatch(/@media \(prefers-reduced-motion:reduce\)\{\*,\*::before,\*::after\{transition-duration:\.01ms !important/);
+    for (const sel of ['#land', '#land-line']) expect(rules(sel)[0]).toMatch(/(^|;)transition:none(;|$)/);
+    for (const sel of ['#land', '#land::before', '#land-line']) for (const r of rules(sel)) expect(r.replace('transition:none', '')).not.toMatch(/transition|animation/);
   });
   it('has no row under the film', () => {
     expect(css).not.toMatch(/\.film[^{]*#land/);
