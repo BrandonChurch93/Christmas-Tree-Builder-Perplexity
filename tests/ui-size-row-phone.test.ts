@@ -16,6 +16,8 @@
 //
 // What Node cannot tell: where the row stands in a real page, and whether a finger pushes the list. Those are for a
 // hold at 390 by 844 ((1553), 2).
+// Hold pA (15118607, 390 by 844, finger): the finger pushes the list (65 px by touch events), the row is found whole,
+// Large pressed and one Large ball hung; the row's top right without reduced motion, 10 px low with it (mended here).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
@@ -150,9 +152,32 @@ describe('the page: the fitting does not count the row, and puts it where the li
     expect(mount.slice(at, at + 700)).toContain('if (under)\n      requestAnimationFrame(() => {\n        if (!under.isConnected) return;\n        placeUnder(under);\n        more();\n      });');
   });
 
-  it('the row is placed from the fit alone: at once and a frame later', () => {
+  it('the row is placed from the fit (at once and a frame later) and from the watch of the list\'s rows, nowhere else', () => {
     expect(mount.split('placeUnder(under)').length - 1).toBe(2);
+    expect(mount.split('placeUnder(row)').length - 1).toBe(1);
+    // The rule itself and its three calls.
+    expect(mount.split('placeUnder(').length - 1).toBe(4);
     expect(mount.split('under.style.top = ').length - 1).toBe(2);
+  });
+
+  // MEASURED at 390 by 844 by finger under reduced motion (hold pA, 15118607): the row stood at 313 px where the
+  // list ended at 302.87, on the first drawing and on the third, and a list pushed 65 px stood at 56 after a press
+  // on Large. Without reduced motion: 303 for 302.87 both times. The fit's factor reaches the tiles two frames late
+  // under the .01 ms row, and the row was placed one frame late. No count of frames now: a row's own box says so.
+  it('the row follows the list\'s end whenever a row of the list or the list\'s window changes its box; never in the film', () => {
+    expect(mount).toContain(
+      "const underWatch = !host.film && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {\n        const row = underFold();\n        if (!row) return;\n        placeUnder(row);\n        moreNow();\n      }) : null;",
+    );
+    expect(mount.split('new ResizeObserver(').length - 1).toBe(2);
+  });
+
+  it('the rows watched are those of this drawing: the last drawing\'s are let go, the row under the fold is not among them', () => {
+    const at = mount.indexOf('    moreNow = more;');
+    expect(at).toBeGreaterThan(mount.indexOf('    content.onscroll = oneList ? more : null;'));
+    expect(mount.slice(at, at + 220)).toContain('moreNow = more;\n    underWatch?.disconnect();\n    if (under && underWatch) for (const row of [content, ...listRows(content, under)]) underWatch.observe(row);');
+    expect(mount).toContain("const listRows = (el: Element, under: Element): Element[] =>\n    [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? listRows(c, under) : [c])).filter((c) => c !== under);");
+    // The watch is named where it is made and in the fit alone (once in the fit's own note).
+    expect(mount.split('underWatch').length - 1).toBe(5);
   });
 
   it('the fade follows the list as it is pushed', () => {

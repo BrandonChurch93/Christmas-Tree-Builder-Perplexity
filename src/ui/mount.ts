@@ -443,6 +443,21 @@ export function mountUi(host: UiHost): Ui {
         handFree();
         railShow();
       }) : null;
+  // The row under the fold follows the list's end whenever a row of the list, or the list's own window, changes its
+  // box (decision (1553), 2). MEASURED at 390 by 844 by finger under reduced motion (hold pA, 15118607): the fit's
+  // factor reaches the tiles two frames late there (ui.css, the .01 ms row), so the row placed at the fit and one
+  // frame later stood 10 px under the list's end (313 for 302.87) on the first drawing and on the third, and a
+  // list pushed to its end lost 9 px at the next press. A row's own box says when it has changed. Never in the film.
+  let moreNow: () => void = () => undefined;
+  const underWatch = !host.film && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+        const row = underFold();
+        if (!row) return;
+        placeUnder(row);
+        moreNow();
+      }) : null;
+  /** The rows of the sheet's list that have a box of their own, without the row under the fold. */
+  const listRows = (el: Element, under: Element): Element[] =>
+    [...el.children].flatMap((c) => (getComputedStyle(c).display === 'contents' ? listRows(c, under) : [c])).filter((c) => c !== under);
 
   // ---------- the sheet's handle ----------
   // The sheet is lowered by its handle so the picture has the whole window, and raised again: by a drag of the
@@ -598,6 +613,11 @@ export function mountUi(host: UiHost): Ui {
         placeUnder(under);
         more();
       });
+    // And whenever a row of the list or the list's window changes its box after that (underWatch): the rows of
+    // this drawing are watched, those of the last one let go.
+    moreNow = more;
+    underWatch?.disconnect();
+    if (under && underWatch) for (const row of [content, ...listRows(content, under)]) underWatch.observe(row);
     if (sheet) {
       for (const t of $$('.tiles', content)) {
         const on = t.querySelector<HTMLElement>('.tile.on');
