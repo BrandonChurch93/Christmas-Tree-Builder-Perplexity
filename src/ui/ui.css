@@ -298,7 +298,10 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
    one frame: these two are taken out of it. */
 #land{position:absolute;z-index:11;transition:none;box-sizing:border-box;border-radius:50%;border:1.5px solid rgba(255,250,240,.95);background:rgba(255,250,240,.2);box-shadow:0 0 0 1.5px rgba(13,11,9,.6);pointer-events:none}
 #land::before{content:"";position:absolute;left:50%;bottom:100%;width:1.5px;height:.45rem;margin-left:-.75px;background:rgba(255,250,240,.95);box-shadow:0 0 0 1px rgba(13,11,9,.5)}
-#land-line{position:absolute;z-index:11;transition:none;height:0;border-top:1.5px dotted rgba(255,250,240,.9);filter:drop-shadow(0 0 1px rgba(13,11,9,.9));transform-origin:0 0;pointer-events:none}
+/* The line from the pointer to a far ring: the ring's own stroke, cut into dashes. White 1.5 px as the ring's
+   border, on a dark thread and with a dark hairline of .75 px on each side: 3 px in all, as the ring's 1.5 and 1.5
+   (decision (1505), 2: the dotted line of the 69th was nearly unseen on the pale wall and lost on the fir). */
+#land-line{position:absolute;z-index:11;transition:none;height:1.5px;margin-top:-.75px;background:repeating-linear-gradient(90deg,rgba(255,250,240,.95) 0 4px,rgba(13,11,9,.6) 4px 7px);box-shadow:0 0 0 .75px rgba(13,11,9,.6);transform-origin:0 50%;pointer-events:none}
 #land[hidden],#land-line[hidden]{display:none}
 #marker.show{opacity:1}
 #marker .ring{position:absolute;border-radius:50%;border:2px solid var(--gold-hi);box-shadow:0 0 0 1px rgba(0,0,0,.4),0 0 1.1rem rgba(240,206,147,.75),inset 0 0 .6rem rgba(240,206,147,.4)}

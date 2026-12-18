@@ -178,6 +178,28 @@ describe('the page', () => {
     expect(rules('#land[hidden]')[0]).toMatch(/display:none/);
     expect(rules('#land-line[hidden]')[0]).toMatch(/display:none/);
   });
+  it('draws the line to a far ring as the ring\'s own stroke in dashes: white on dark, and no thicker than the ring (decision (1505), 2)', () => {
+    const [ring] = rules('#land');
+    const [line] = rules('#land-line');
+    const white = /border:([\d.]+)px solid (rgba\(255,250,240,[\d.]+\))/.exec(ring)!;
+    const dark = /box-shadow:0 0 0 ([\d.]+)px (rgba\(13,11,9,[\d.]+\))/.exec(ring)!;
+    // The white is the ring's, as wide as the ring's border; the line lies on its own middle.
+    const high = /(^|;)height:([\d.]+)px/.exec(line)!;
+    expect(Number(high[2])).toBe(Number(white[1]));
+    expect(line).toContain(`margin-top:-${String(Number(high[2]) / 2).replace(/^0/, '')}px`);
+    expect(line).toMatch(/transform-origin:0 50%/);
+    // Dashes of the ring's white with the ring's dark between them: seen on the pale wall and on the fir alike.
+    const dashes = /background:repeating-linear-gradient\(90deg,(rgba\([^)]+\)) 0 (\d+)px,(rgba\([^)]+\)) \2px (\d+)px\)/.exec(line)!;
+    expect(dashes[1]).toBe(white[2]);
+    expect(dashes[3]).toBe(dark[2]);
+    expect(Number(dashes[2])).toBeGreaterThanOrEqual(3);
+    expect(Number(dashes[4]) - Number(dashes[2])).toBeLessThan(Number(dashes[2]));
+    // The dark hairline round it is the ring's dark; the whole is no thicker than the ring's stroke.
+    const hair = /box-shadow:0 0 0 ([\d.]+)px (rgba\(13,11,9,[\d.]+\))/.exec(line)!;
+    expect(hair[2]).toBe(dark[2]);
+    expect(Number(high[2]) + 2 * Number(hair[1])).toBeLessThanOrEqual(Number(white[1]) + Number(dark[1]));
+    expect(line).not.toMatch(/dotted|filter:/);
+  });
   it('eases nowhere, with reduced motion or without: the ring and its line are out of the .01 ms transition every element has there', () => {
     // MEASURED at 1440 by 900 with reduced motion: after a move of 240 px the ring's style named the new place and
     // its box was still the old one at the first reading. The sheet's own row for reduced motion gives every
