@@ -47,7 +47,7 @@ import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHe
 import { LAND_PROBES, landAsks, landKey, landLook } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, markerPlace, wordFoot, wordPlace, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -863,8 +863,11 @@ export function mountUi(host: UiHost): Ui {
       const free = freeArea(w.width, w.height);
       const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
       const at = wordPlace(p.x, p.y, r, rem, where, barSize, wordSize, room, controlBoxes());
-      word.style.left = `${at.x}px`;
-      word.style.top = `${at.top}px`;
+      // Decisions (1499), 3 and (1505), 4: on a sheet the word stands at the foot of the picture, clear of the boughs
+      // the next tap aims at; by the ring as before only where the armed ball itself is that low.
+      const foot = layout.layout === 'sheet' ? wordFoot(p.x, p.y, r, rem, where, barSize, wordSize, room, controlBoxes()) : null;
+      word.style.left = `${(foot ?? at).x}px`;
+      word.style.top = `${(foot ?? at).top}px`;
     }
     marker.classList.add('show');
   }

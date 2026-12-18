@@ -140,3 +140,49 @@ export function wordPlace(
   }
   return { x: mid, top };
 }
+
+/** How far over the foot of its room the armed word stands on a sheet, in rem: the hint's own distance over the sheet. */
+export const WORD_FOOT_REM = 1;
+
+/**
+ * Where the word of an armed Move or Copy stands on a sheet (decisions (1499), 3 and (1505), 4): at the foot of the
+ * picture, just over the sheet, where the word of hanging stands in the Ornaments step. Under the ring it lay across
+ * the fir's whole breadth on a phone and hid the very boughs the next tap aims at; it took no tap, but the visitor
+ * could not see where he tapped. The word stands in the middle of what the controls in its row leave of the room
+ * (the zoom pill of a sheet stands on the sheet at the right). `top` is its head and `x` its middle.
+ *
+ * null where that place does not hold it whole, or where the ring or the bar of the armed ornament comes nearer to it
+ * than the name's gap (an ornament low in the picture): there the word stands by the ring as before (wordPlace), and
+ * the ring is not covered, which decision (1423), 5 forbade the hint's words at the foot.
+ */
+export function wordFoot(
+  x: number,
+  y: number,
+  r: number,
+  rem: number,
+  place: MarkerPlace,
+  bar: { width: number; height: number },
+  word: { width: number; height: number },
+  room: Box,
+  controls: readonly Box[] = [],
+): { x: number; top: number } | null {
+  const edge = WORD_EDGE_REM * rem;
+  const gap = TAG_GAP_REM * rem;
+  const top = room.bottom - WORD_FOOT_REM * rem - word.height;
+  if (top < room.top + edge) return null;
+  let left = room.left;
+  let right = room.right;
+  const middle = (room.left + room.right) / 2;
+  for (const c of controls) {
+    if (c.bottom <= top || c.top >= top + word.height || c.right <= room.left || c.left >= room.right) continue;
+    if ((c.left + c.right) / 2 >= middle) right = Math.min(right, c.left);
+    else left = Math.max(left, c.right);
+  }
+  if (right - left < word.width + 2 * edge) return null;
+  const mid = (left + right) / 2;
+  const near = (b: Box): boolean => b.bottom + gap > top && b.top - gap < top + word.height && b.right + gap > mid - word.width / 2 && b.left - gap < mid + word.width / 2;
+  const barTop = place.under ? place.barY : place.barY - bar.height;
+  if (near({ left: x - r, top: y - r, right: x + r, bottom: y + r })) return null;
+  if (near({ left: place.barX - bar.width / 2, top: barTop, right: place.barX + bar.width / 2, bottom: barTop + bar.height })) return null;
+  return { x: mid, top };
+}
