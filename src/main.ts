@@ -193,7 +193,7 @@ function start(): void {
       // By the film's own list (decision (1528), 5.e): the visitor's list has lost a height and the Tree step.
       config: filmPanelWhole(location.search) ? config : { ...config, catalogue: releaseCatalogue(config.catalogue, config.defaults, FILM_RELEASE) },
       wholeSteps: config.catalogue.steps,
-      place: (at) => scene.place?.(at) ?? null,
+      place: (at: number, would?: { family: string; size: string }) => scene.place?.(at, would) ?? null,
       selected: () => scene.view?.selected ?? null,
       page: () => canvas.getBoundingClientRect(),
     });
@@ -330,7 +330,7 @@ function start(): void {
       photoFrame: (rect) => api.setPhotoFrame(rect),
       stats: () => ({ fps, level, triangles: scene.counts.triangles }),
       // Where a hang point is in the window, and which one is under a point of it (src/scenes/pointing.ts).
-      place: (at) => scene.place?.(at) ?? null,
+      place: (at: number, would?: { family: string; size: string }) => scene.place?.(at, would) ?? null,
       pick: (x, y) => scene.pick?.(x, y) ?? null,
       // Three hand-offs to the scene and the film, each by its call on the scene or on the page's own entry
       // (window.__CTB). Where a call is not there yet the interface does without: the tree keeps the framing of the
