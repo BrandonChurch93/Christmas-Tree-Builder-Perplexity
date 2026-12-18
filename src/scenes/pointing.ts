@@ -9,6 +9,7 @@
 //   the far side of the tree is never placed and never picked; turn the tree and it comes round.
 // - A taken hang point is pointed at where its ornament hangs (the middle of the ornament, below the point), and is
 //   as wide as the ornament is drawn. A free one is pointed at where the point is.
+// - Row 167: a free one asked with the ball that would hang is pointed at where that ball would hang, as wide as it.
 // - The pick: an ornament whose drawn disc holds the pointer wins, the one nearest the lens when discs overlap.
 //   Otherwise the hang point nearest the pointer in the window wins, taken or free, if it is within the reach
 //   (half the least touch size of the config, or the ornament's own radius when that is more). Nothing in reach is
@@ -85,9 +86,25 @@ function seen(sight: Sight, at: number, hung: PointedOrnament | undefined): Seen
   return { x: at3.x * win.width, y: at3.y * win.height, r: (radius / (2 * at3.away * at3.half)) * win.height, away: at3.away, taken: !!hung };
 }
 
-/** Where hang point `at` is in the window, with the radius its ornament is drawn at; null when the scene cannot show it. */
-export function placeOf(sight: Sight, at: number): Placed | null {
-  const s = seen(sight, at, sight.ornaments.find((o) => o.at === at));
+/** The ball that would hang at a free hang point: its family and its size by name (row 167). */
+export interface WouldHang {
+  family: string;
+  size: string;
+}
+
+/**
+ * Where hang point `at` is in the window, with the radius its ornament is drawn at; null when the scene cannot show it.
+ *
+ * Row 167 (kit/REQUESTS.md): asked with the ball that `would` hang, a FREE point answers the middle and the radius
+ * of that ball on screen, which is the very answer it gives once the ball hangs there. It stays null wherever the
+ * free point itself has no place (no such point, far side, behind the lens, outside the window). On a taken point
+ * the ball that hangs there answers and `would` is not read. With no `would` the answer is the old one, bit for bit.
+ * Nothing is decided by asking: no place is chosen, no tap kept, nothing hung.
+ */
+export function placeOf(sight: Sight, at: number, would?: WouldHang): Placed | null {
+  const hung = sight.ornaments.find((o) => o.at === at);
+  let s = seen(sight, at, hung);
+  if (s && !hung && would) s = seen(sight, at, { at, family: would.family, size: would.size });
   return s ? { x: s.x, y: s.y, r: s.r } : null;
 }
 
