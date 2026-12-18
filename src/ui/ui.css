@@ -246,7 +246,9 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
    tablet on its side has the desk's layout, where they were 36 px. The sheet's pill is a column and keeps its own height.
    Never in the film, which is drawn by no finger. */
 @media (pointer:coarse){#app:not(.film):not([data-layout="sheet"]) .pill.zoom{height:calc(var(--touch,2.75rem) + .25rem)}
-  #app:not(.film) .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}}
+  #app:not(.film) .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
+  /* The wider pill reached the hint's last word on the desk's layout at 1194 by 834 (a walk): by touch the hint stands over the pill's row. */
+  #app:not(.film)[data-layout="compact"] #hint{bottom:calc(var(--touch,2.75rem) + 2rem)}}
 
 #hint{position:absolute;z-index:12;bottom:2.1rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;white-space:nowrap;
   font-size:.9375rem;font-weight:400;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);text-shadow:0 1px .6rem rgba(0,0,0,.75)}

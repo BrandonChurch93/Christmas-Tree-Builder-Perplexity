@@ -85,7 +85,9 @@ describe("the first visit's hint (decision (1171), C.2)", () => {
   });
   it('gives the three presses of the zoom pill a finger\'s size by touch on every layout, and not in the film', () => {
     expect(css).toContain('@media (pointer:coarse){#app:not(.film):not([data-layout="sheet"]) .pill.zoom{height:calc(var(--touch,2.75rem) + .25rem)}');
-    expect(css).toContain('#app:not(.film) .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}}');
+    expect(css).toContain('#app:not(.film) .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}');
+    // The wider pill must not cover the hint: by touch on the desk's layout the hint stands over the pill's row.
+    expect(css).toContain('#app:not(.film)[data-layout="compact"] #hint{bottom:calc(var(--touch,2.75rem) + 2rem)}}');
   });
   it('shows on the sheet too, above the sheet, and only there until the first gesture', () => {
     expect(css).toContain('[data-layout="sheet"] #hint:not([data-first])');
