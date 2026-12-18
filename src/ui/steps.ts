@@ -188,7 +188,7 @@ export function panelBall(chosen: boolean, pressed: boolean, inWindow: boolean, 
 
 /**
  * The ornament the Ornaments step shows as chosen: the selected one on the tree where it is the panel's (`apart`
- * not set), else the one to hang next.
+ * not set), else the one to hang next. Fill tree hangs what is shown here.
  */
 export function shownKind(s: PanelState): Kind {
   const o = s.selected === null || s.apart ? undefined : s.design.ornaments.find((x) => x.at === s.selected);
@@ -198,14 +198,15 @@ export function shownKind(s: PanelState): Kind {
 }
 
 /**
- * The kind a tap hangs (decision (1514), 5.a): the size, the finish, the colour and the design the panel marks at
- * that moment. The fault this mends ("the panel and the brush part", older than the 68th): with a ball selected
- * the panel marked that ball's kind, a press changed that ball and left the kind to hang next as it was, and the tap
- * hung the kind to hang next: the panel marked Large and the next tap hung Medium. Fill tree always hung what the
- * panel marks; the tap joins it. In the film the tap hangs the kind to hang next, as it always did.
+ * Whether a press on a design, a finish, a colour or a size sets that part of the ornament to hang next (decision
+ * (1528), 3). THE BRUSH IS THE VISITOR'S OWN: it is what the visitor last pressed on the panel, part by part, and
+ * nothing else moves it. Every tap that hangs, hangs it; a press on a hung ball does not move it; a press on the
+ * panel always sets its part, also where that press changes a ball (`restyled`). So a colour chosen once is the
+ * colour of every ball hung after, until another is pressed. In the film as it always was: a press with an ornament
+ * selected changes that ornament alone.
  */
-export function hangKind(s: PanelState, film: boolean): Kind {
-  return film ? s.brush : shownKind(s);
+export function brushTakes(restyled: boolean, film: boolean): boolean {
+  return !restyled || !film;
 }
 
 /**
