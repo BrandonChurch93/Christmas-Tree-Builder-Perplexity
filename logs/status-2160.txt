@@ -10,3 +10,7 @@ the head recorded for the frames of this size: none (no long draw has begun here
 frames saved at 3840x2160: even 0 of 2040, odd 0 of 2040, in ~\ctb-film\2160\frames; free disk 1173.7 GB
 EXPECTED FINISH: Fri, Dec 18, 3:44 PM by this PC's clock (2026-12-18 22:44 UTC) (4080 frames to draw, which are 301650 drawings (a frame is drawn 32 to 256 times over; the table tools/pc/counts.json at the focus 0.5): 0 of the drawings by their own span's measured seconds a drawing, 301650 by the trial's seconds a drawing over the browsers' trial (x1.62). It rests on 14 trial frames (2118 drawings) and 0 frames of the draw (0 drawings) drawn on this card, and it can still move: the seconds of one drawing differ from shot to shot; the joining 1500 s (an ESTIMATE of ours))
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+the head recorded for the frames of this size: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d (begun at the focus 0.5); HEAD here: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d; the same
+frames saved at 3840x2160: even 2040 of 2040, odd 2040 of 2040, in ~\ctb-film\2160\frames; free disk 1114 GB
+EXPECTED FINISH: Fri, Dec 18, 1:54 PM by this PC's clock (2026-12-18 20:54 UTC) (every frame is saved; the joining 0 s (an ESTIMATE of ours))
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs

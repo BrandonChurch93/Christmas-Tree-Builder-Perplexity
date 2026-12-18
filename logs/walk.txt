@@ -466,3 +466,11 @@ THE SITE: FETCHED: THE REMOTE BUILD'S OWN FILES (commit a3501d10a4dd98ce086dff55
 === BUILD PASSED ===
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
 [walk 2026-12-18 20:54:28 UTC] the step build ended: 0
+[walk 2026-12-18 20:54:32 UTC] the channel: pushed Fri, Dec 18, 1:54 PM by this PC's clock (the build; commit aa63e273)
+[walk 2026-12-18 20:54:32 UTC] the check, the close frames and the look gate passed at this head and focus already: not run again (--again runs them)
+[walk 2026-12-18 20:54:32 UTC] the step status
+the head recorded for the frames of this size: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d (begun at the focus 0.5); HEAD here: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d; the same
+frames saved at 3840x2160: even 2040 of 2040, odd 2040 of 2040, in ~\ctb-film\2160\frames; free disk 1114 GB
+EXPECTED FINISH: Fri, Dec 18, 1:54 PM by this PC's clock (2026-12-18 20:54 UTC) (every frame is saved; the joining 0 s (an ESTIMATE of ours))
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+[walk 2026-12-18 20:54:32 UTC] the step status ended: 0
