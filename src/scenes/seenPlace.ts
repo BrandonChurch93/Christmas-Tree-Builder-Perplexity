@@ -13,6 +13,17 @@
 //   it is one); else the nearest where it fits, as before.
 // - The edit (placeOrnament without the word): the picked place where the ball fits there, buried or not, so an
 //   edited ball stays where it hangs; else as the hang.
+// - THE LANDING READS THE LENS (the lead's decision (1490) of Dec 18, 2026). The tree's marks are read level,
+//   straight out from the trunk, and no lens stands there: of the places they call open some are hidden from the
+//   visitor, and of those they call buried some are in plain sight. So a hang or a move that follows a tap of the
+//   pointer (./seenTap.ts) asks the lens the visitor has turned and zoomed to (./seenLens.ts): of the places where
+//   the ball fits within `withinM` of the picked place, on the near side and in the window, it takes the one
+//   nearest the TAP in the window from whose face `lensClear` lines of the 17 run clear to the lens; where none
+//   does, the one with the most lines clear, the nearer the tap on a tie. Where no place in that reach that the
+//   window shows takes the ball, the tap hangs nothing and the count stays (decision (1495), point 5): the nearest
+//   fit of all may stand on the far side of the tree. A hang that follows no tap (the keys)
+//   keeps the rule of the shoots above. The catalogue holds `lensClear`; without it the rule of the shoots stands
+//   whole, for a tap too.
 // The film's own hangs, the deal and the fill ask none of this (nearestFit, dealTree and fillTree are as they were).
 // Only the Fraser fir keeps hangBefore, at both heights, and only under the real look: the Noble fir, the spruce and
 // the aluminum tree have no buried place and keep the old rule whole.
@@ -27,14 +38,20 @@ export interface SeenRule {
   readonly shootsMost: number;
   /** How far from the picked place an open place may be and still be taken before the nearest of all, in metres. */
   readonly withinM: number;
+  /**
+   * How many of the 17 lines from the ball's face must run clear to the lens at a place a tap's landing takes
+   * (./seenLens.ts); absent where the catalogue holds none, and then no landing reads the lens.
+   */
+  readonly lensClear?: number;
 }
 
 /** The rule as the catalogue holds it, or null where it holds none (or holds one that is no pair of numbers). */
 export function seenRule(cat: unknown): SeenRule | null {
-  const held = (cat as { seenPlace?: { shootsMost?: unknown; withinM?: unknown } } | null | undefined)?.seenPlace;
+  const held = (cat as { seenPlace?: { shootsMost?: unknown; withinM?: unknown; lensClear?: unknown } } | null | undefined)?.seenPlace;
   if (!held || typeof held.shootsMost !== 'number' || typeof held.withinM !== 'number') return null;
   if (!(held.shootsMost >= 0) || !(held.withinM >= 0)) return null;
-  return { shootsMost: held.shootsMost, withinM: held.withinM };
+  const lens = typeof held.lensClear === 'number' && held.lensClear >= 0 ? { lensClear: held.lensClear } : {};
+  return { shootsMost: held.shootsMost, withinM: held.withinM, ...lens };
 }
 
 /** True where a ball of the size (0 the smallest) is buried at the place. Never true without a rule, or on a tree that keeps no hangBefore. */

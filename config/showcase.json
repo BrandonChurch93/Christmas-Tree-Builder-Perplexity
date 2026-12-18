@@ -513,9 +513,10 @@
     ],
     "ornamentMax": 160,
     "seenPlace": {
-      "note": "The visitor's pick and hang on the Fraser fir (src/scenes/seenPlace.ts; the lead's decisions 1432 and 1437). A place is buried for a size when wood stands before a ball there or more than shootsMost shoots do; a ball that does not fit where it is picked goes to the nearest open place where it fits within withinM metres, else to the nearest where it fits. Both numbers are GUESSES of Dec 18, 2026 on seven points of the 7.5 ft fir (561, 717, 637, 885 hidden; 558, 478, 370 seen); 104 and 385 are their two known misses. Take the block out and the old rule holds whole.",
+      "note": "The visitor's pick and hang on the Fraser fir (src/scenes/seenPlace.ts; the lead's decisions 1432 and 1437). A place is buried for a size when wood stands before a ball there or more than shootsMost shoots do; a ball that does not fit where it is picked goes to the nearest open place where it fits within withinM metres, else to the nearest where it fits. Both numbers are GUESSES of Dec 18, 2026 on seven points of the 7.5 ft fir (561, 717, 637, 885 hidden; 558, 478, 370 seen); 104 and 385 are their two known misses. Take the block out and the old rule holds whole. lensClear (decision 1490): a hang or a move that follows a tap of the pointer takes, in the same reach, the place nearest the tap in the window from whose face that many of 17 lines run clear to the lens of that moment (src/scenes/seenLens.ts), else the one with the most clear; take the number out and the rule of the shoots stands whole.",
       "shootsMost": 24,
-      "withinM": 0.3
+      "withinM": 0.3,
+      "lensClear": 9
     },
     "garlands": [
       "Wood Beads",

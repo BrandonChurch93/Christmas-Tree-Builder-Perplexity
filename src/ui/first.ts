@@ -51,6 +51,62 @@ export function barRests(armed: 'move' | 'copy' | null, action: string, film: bo
   return action !== (armed === 'move' ? 'sel-move' : 'sel-copy');
 }
 
+/** What the last press of a pointer fell on, for the bar of three: one of its buttons by name, or null; and whether the bar was to be seen then. */
+export interface BarDown {
+  on: string | null;
+  seen: boolean;
+}
+
+/**
+ * Whether a click on a button of the selected ornament's bar presses it (decision (1524), 3). A tap on a hung ball
+ * chooses it when the finger lifts, and the bar comes into sight where it last stood; the browser gives the click
+ * of that same tap to what stands under the point by then. So one tap chose a ball and pressed Remove on it, with
+ * no bar seen beforehand. The rule: a click made by a pointer presses a button of the bar only if the press that
+ * began it fell on that very button while the bar was in sight. A tap that began on the picture never presses the
+ * bar, whatever stands under it at its click. The same for Move and Duplicate; by finger, mouse and pen.
+ *
+ * A click made by no pointer (Enter or Space on the button, a reader's own activation) presses as before.
+ * `down` is null where no press was ever heard: then as before too. Never asked in the film.
+ */
+export function barPress(byPointer: boolean, button: string, down: BarDown | null): boolean {
+  if (!byPointer || down === null) return true;
+  return down.seen && down.on === button;
+}
+
+/**
+ * Whether Move or Copy stays armed after its placing tap (decision (1466), 2). A tap that placed the ball lets the
+ * tool go: it has done its work. A tap that found no room there does not: the page says so, and the visitor tries
+ * a finger's width away without going back to the bar to arm it again. A copy on a tree that carries all it may
+ * lets go: no tap could place it. `placedAt` is the hang point the ball took, or below 0 where it found none. To
+ * let go without placing: Escape, a tap on the armed button or beside the tree, as before.
+ */
+export function staysArmed(kind: 'move' | 'copy', placedAt: number, full: boolean): boolean {
+  if (placedAt >= 0) return false;
+  return !(kind === 'copy' && full);
+}
+
+/**
+ * Whether the bar of three is away from the selected ornament (decision (1466), 3, which changes (1413) by one
+ * clause). A ball just hung keeps its ring and its name; its bar stood over the tree just above it, where the next
+ * ball of a row goes, and took the next tap: Remove took off the ball just hung. So the bar does not show until the
+ * ball itself is pressed, which is what ends "just hung". By keys nothing changes: a ball hung by keys, or reached
+ * by them (`keys`: the keys hold the picture), shows its bar as before. Never in the film.
+ */
+export function barAway(justHung: boolean, hungByKeys: boolean, keys: boolean, film: boolean): boolean {
+  return justHung && !hungByKeys && !keys && !film;
+}
+
+/**
+ * The press is taught once a visit (decision (1466), 4): under the ring of the first ball that is hung with its bar
+ * away stands one line that says a press on an ornament brings Move, Duplicate and Remove. `teachAt` is that ball
+ * while the line stands, `taught` whether it has stood. It stands while that ball is selected with its bar away,
+ * and never comes back: the next hang, a press on the ball or any other selection ends it.
+ */
+export function teachNext(teachAt: number | null, taught: boolean, away: boolean, selected: number | null): { teachAt: number | null; taught: boolean } {
+  if (teachAt !== null) return away && selected === teachAt ? { teachAt, taught } : { teachAt: null, taught: true };
+  return !taught && away && selected !== null ? { teachAt: selected, taught: true } : { teachAt: null, taught };
+}
+
 /** The words of the hint until the visitor's first gesture: what a drag and two fingers, or the wheel, do. */
 export function firstWords(coarse: boolean, words: { firstTouch: string; firstMouse: string }): string {
   return coarse ? words.firstTouch : words.firstMouse;

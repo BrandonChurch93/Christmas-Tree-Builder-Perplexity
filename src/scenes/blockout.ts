@@ -39,8 +39,10 @@ import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { pickAt, placeOf, seatsOf, type HangSeat, type Sight } from './pointing';
+import { pickAt, placeOf, seatsOf, tapOf, type HangSeat, type Sight } from './pointing';
+import { lensLaid, lensLay } from './seenLens';
 import { seenRule } from './seenPlace';
+import { keepTap } from './seenTap';
 import { hiddenFor, stepInsideLeftWall, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
@@ -1340,9 +1342,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     },
     // The seen place (./seenPlace.ts): a buried free place is passed over while an open one is in reach. The size to
     // be hung is read where the caller says it; where it does not, the smallest is read, which buries the fewest.
+    // Where the landing reads the lens (the lead's decision (1490)), the tap and the lens of this pick are kept for
+    // the landing that follows it in the same call (./seenTap.ts).
     pick(x: number, y: number, size?: string) {
       const sight = sightNow();
-      return sight ? pickAt(sight, x, y, pickReach, pickRule, Math.max(0, cat.ornamentSizes.indexOf(size ?? ''))) : null;
+      if (!sight) return null;
+      const at = pickAt(sight, x, y, pickReach, pickRule, Math.max(0, cat.ornamentSizes.indexOf(size ?? '')));
+      if (at !== null && pickRule?.lensClear !== undefined) keepTap(tapOf(sight, x, y, at));
+      return at;
     },
     seats() {
       // Worked out once for a tree and kept while it stands.
@@ -1526,6 +1533,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         const own = ownCamera();
         fc = own;
         shift = own.shift;
+        // The visitor's own view: the tree's pieces are laid for the lens' reading before a tap asks (./seenLens.ts),
+        // once for a tree, never in a frame of the film or under a still's camera.
+        if (pickRule?.lensClear !== undefined && tree.hangBefore && !lensLaid(tree)) lensLay(tree);
       }
       camera.position.set(...fc.position);
       target.set(...fc.target);

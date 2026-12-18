@@ -191,6 +191,7 @@ const DRAWING_ONLY = [
   'src/scenes/blockout.ts', // the first view's camera and the room's brightness
   'src/scenes/framing.ts', // where the camera stands and what its lens is in a window of a size
   'src/scenes/testScene.ts', // the Phase 0 test scene
+  'src/ui/land.ts', // how the ring under the mouse and the line to it are drawn; the scene names the place (listed by the lead at the seventieth cut, Dec 18)
   'src/ui/tiles.ts', // what a tile's picture is multiplied by to show a colour (listed by the lead at the fifty-first cut, Dec 16)
   'src/world/lights/standin.ts', // how bright a bulb is at a moment
   'src/world/ornaments/glints.ts', // how bright a ball's flash stands at a moment (listed by the lead at the fifty-first cut, Dec 16)

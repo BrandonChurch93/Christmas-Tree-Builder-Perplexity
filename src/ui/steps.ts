@@ -29,6 +29,11 @@ export interface PanelState {
   brush: Kind;
   /** The hang point of the selected ornament, or null. */
   selected: number | null;
+  /**
+   * True where an ornament is selected and is not the panel's (panelBall): it was just hung and the visitor has not
+   * pressed it, or it has no place in the window. The panel then marks the ornament to hang next. Never in the film.
+   */
+  apart?: boolean;
 }
 
 /**
@@ -48,6 +53,8 @@ export const STEP_ICONS: readonly IconName[] = Object.values(STEP_ICON);
  * compact and the sheet layouts have it nowhere else. Shown on those layouts alone, as the row of Themes is.
  */
 const START_OVER_FIRST = START_OVER_ROW.replace('class="over-row"', 'class="over-row first"');
+/** That row for step `step`: drawn in the first step of a row that Themes has left, whichever step that is (Tree; Lights where Tree has left too, decision (1528), 5.b). */
+const overFirst = (step: string, cat: Catalogue): string => (cat.steps.includes(THEMES_STEP) || step !== cat.steps[0] ? '' : START_OVER_FIRST);
 
 /**
  * A chooser is drawn where there is something to choose: a row of one entry is not drawn (decision (273), B.3). The
@@ -166,12 +173,52 @@ export function liveText(s: PanelState, ctx: Ctx): Record<string, string> {
   return { head: headRight(s, ctx), lights: amountText(d), rows: copy.garland.rowsCount(d.rows), lamps: lampName(d.lamps) };
 }
 
-/** The ornament the Ornaments step shows as chosen: the selected one on the tree, or the one to hang next. */
+/**
+ * Whether the selected ornament is the panel's: the panel marks its kind and a press on a design, a finish, a colour
+ * or a size changes it (decisions (1514), 5 and (1519), 3 to 5). Three facts: an ornament is `chosen`; the visitor
+ * `pressed` it (a press of its own on the hung ball, which also brings its bar: a ball just hung, or just put down
+ * by a Move, is selected and wears its ring, but is not yet pressed); it has a place `inWindow` (it is not turned
+ * behind the tree nor out of the window, so its ring shows). Else the panel is the brush's: it marks the ornament to
+ * hang next and a press sets that.
+ *
+ * Why a ball just hung is not the panel's: three red, press Gold, three gold. Were it the panel's, the third red
+ * turned gold at the press. In the film as it always was: the selected ornament is the panel's.
+ */
+export function panelBall(chosen: boolean, pressed: boolean, inWindow: boolean, film: boolean): boolean {
+  return chosen && (film || (pressed && inWindow));
+}
+
+/**
+ * The ornament the Ornaments step shows as chosen: the selected one on the tree where it is the panel's (`apart`
+ * not set), else the one to hang next. Fill tree hangs what is shown here.
+ */
 export function shownKind(s: PanelState): Kind {
-  const o = s.selected === null ? undefined : s.design.ornaments.find((x) => x.at === s.selected);
+  const o = s.selected === null || s.apart ? undefined : s.design.ornaments.find((x) => x.at === s.selected);
   if (!o) return s.brush;
   const { at: _at, ...kind } = o;
   return kind;
+}
+
+/**
+ * Whether a press on a design, a finish, a colour or a size sets that part of the ornament to hang next (decision
+ * (1528), 3). THE BRUSH IS THE VISITOR'S OWN: it is what the visitor last pressed on the panel, part by part, and
+ * nothing else moves it. Every tap that hangs, hangs it; a press on a hung ball does not move it; a press on the
+ * panel always sets its part, also where that press changes a ball (`restyled`). So a colour chosen once is the
+ * colour of every ball hung after, until another is pressed. In the film as it always was: a press with an ornament
+ * selected changes that ornament alone.
+ */
+export function brushTakes(restyled: boolean, film: boolean): boolean {
+  return !restyled || !film;
+}
+
+/**
+ * The hang point of the ornament a press on a design, a finish, a colour or a size changes, or null where the press
+ * sets the kind to hang next (decision (1519), 4): a press changes a ball only when the visitor pressed that ball
+ * and it has a place in the window. In the film as it always was: the selected one where it hangs.
+ */
+export function restyles(s: PanelState, film: boolean): number | null {
+  if (s.selected === null || (!film && s.apart)) return null;
+  return s.design.ornaments.some((o) => o.at === s.selected) ? s.selected : null;
 }
 
 /**
@@ -229,7 +276,7 @@ export function stepHtml(
             (several(cat.heightsFt) ? `<div class="grp">${sub(copy.tree.height)}${seg('heightFt', copy.tree.height, cat.heightsFt.map((h) => ({ v: h, name: copy.panel.height(h) })), d.heightFt)}</div>` : '') +
             (several(cat.snow) ? `<div class="grp">${sub(copy.tree.snow, cat.snow.find((x) => x.id === d.snow)?.name ?? '')}${tiles(cat.snow.map((x) => tile(x.name, x.id === d.snow, { a: 'snow', v: x.id, cap: true, pic: snowArt(x.id) })).join(''), 'mini', 3)}</div>` : '') +
             (several(cat.heightsFt) && several(cat.snow) ? '</div>' : '') +
-            (cat.steps.includes(THEMES_STEP) || s.step !== cat.steps[0] ? '' : START_OVER_FIRST),
+            overFirst(s.step, cat),
           '',
           acts(SURPRISE.label, SURPRISE.a, next),
         )
@@ -253,7 +300,9 @@ export function stepHtml(
                   : ''),
               'strip',
               2,
-            )}</div>`,
+            )}</div>` +
+            // Start over, where Lights is the first step of the row: the last row of the list, reached by scrolling it.
+            overFirst(s.step, cat),
           `<div class="grp">${sub(copy.lights.amount, amountText(d), '', 'lights')}${slider('lights', copy.lights.amount, stopOf(lightStops(cat, d.bulb), d.lights), 0, lightStops(cat, d.bulb).length - 1, 1, copy.lights.amountLow, copy.lights.amountHigh, amountText(d))}</div>` +
             `<div class="grp">${sub(copy.lights.motion)}${seg('motion', copy.lights.motion, cat.lightMotions.map((m) => ({ v: m.id, name: m.name })), d.motion, motionSeats(cat.lightMotions.length))}</div>`,
           acts(SURPRISE.label, SURPRISE.a, next),
