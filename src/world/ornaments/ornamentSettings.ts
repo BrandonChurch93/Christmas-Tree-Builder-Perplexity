@@ -127,6 +127,270 @@ export function flakeValueOn(): boolean {
   return flakeValueFromAddress(lookSearch());
 }
 
+// THE HOOK'S GLINT (decision (923), point 3, of Dec 16; on without being named since decision (937), point 2: the
+// search the page reads its look from takes it off by -hookglint, as -flakevalue does; it stands outside the word all). The hook's steel wire is drawn by the room's soft light where it is thin in the picture, so that it
+// does not glitter in single pixels; by that it had no bright side at all and read as chalk beside M1's wire, whose
+// strands each carry a glint along them. With the word a part of that soft light is taken from the room along the
+// MIRRORED ray at a broad blur (`hookGlint` below): the wire has a light side toward the window and the fire, and
+// one broad look-up spans too wide a cone to glitter. Taken off, the glass's text and what is handed to it
+// are the head's of before it to the byte (tests/world-hook-glint.test.ts). A test or a tool sets it by setHookGlintLook; null
+// hands the choice back to the page's search. The word is read when the glass's drawing is made.
+let hookGlintAsked: boolean | null = null;
+
+/** Switches the hook's glint on or off by hand; null hands the choice back to the page's search. */
+export function setHookGlintLook(on: boolean | null): void {
+  hookGlintAsked = on;
+}
+
+/** Whether an address leaves the hook's glint on: every address but one whose look word holds -hookglint. */
+export function hookGlintFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-hookglint');
+}
+
+/** True while the hook's steel is drawn with its broad glint. */
+export function hookGlintOn(): boolean {
+  if (hookGlintAsked !== null) return hookGlintAsked;
+  return hookGlintFromAddress(lookSearch());
+}
+
+// THE ROUNDER RING (decision (937), point 3, of Dec 16): a trial behind the look word `roundring`, off and outside
+// the word all. Near, the brass ring on the cap stood as a polygon of 20 straight steps beside M1's round ring. With
+// the word the ring of the nearest make alone is built of `ringRound.loop` steps round by sides (200 triangles
+// become 640); the far makes are not touched. Without the word every shape is the head's to the number
+// (tests/world-ring-round.test.ts). A test or a tool sets it by setRingRoundLook; null hands the choice back to the
+// page's search. The word is read when a ball's shape is made.
+// ITS SECOND DRAWING (decision (957), point 4, of Dec 17), behind the value roundring:2, off: the crown's wire on
+// the nearest make is `ringRound.wire` of the cap's radius where it is 0.028, 14 wires across the ring where 17.5
+// stood (M1's ring is 14 across at the least, MEASURED on its picture). The ring's inner edge stays, since the
+// hook rests on it and neither the hook's seat nor the ball may move (decision (958), point 4): its outer edge and
+// its top take the growth, twice 0.007 of the cap's radius, 0.13 mm on a Medium ball. The plain cup's ring and the
+// far makes are not touched.
+// ON WITHOUT BEING NAMED since decision (957), point 5, of Dec 17, with the thicker wire: the search the page reads
+// its look from takes it off by -roundring, as -hookglint does, and asks the round ring of the old wire by
+// roundring:1; it stands outside the word all. Taken off, every shape is the head's of before it to the number.
+let ringRoundAsked: 0 | 1 | 2 | null = null;
+
+/** Sets the rounder ring by hand: 0 off, 1 the round ring, 2 the round ring of the thicker wire; null hands the choice back to the page's search. */
+export function setRingRoundLook(drawing: boolean | 0 | 1 | 2 | null): void {
+  ringRoundAsked = drawing === true ? 1 : drawing === false ? 0 : drawing;
+}
+
+/** Which drawing of the rounder ring an address leaves on: 2, the round ring of the thicker wire, for every address
+ * but one whose look word holds -roundring (0, the ring of before) or roundring:1 (1, the round ring of the old wire). */
+export function ringRoundFromAddress(search: string): 0 | 1 | 2 {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('-roundring') ? 0 : names.includes('roundring:1') ? 1 : 2;
+}
+
+/** Which drawing of the rounder ring is built: 0 none. */
+export function ringRoundDrawing(): 0 | 1 | 2 {
+  if (ringRoundAsked !== null) return ringRoundAsked;
+  return ringRoundFromAddress(lookSearch());
+}
+
+/** True while the nearest make's ring is built rounder. */
+export function ringRoundOn(): boolean {
+  return ringRoundDrawing() > 0;
+}
+
+// THE AGED BRASS OF THE RING (decision (957), point 6, and (960), point 6b, of Dec 17): a trial behind the look word
+// `agedbrass`, off and outside the word all. Near, the crown's ring stood a pale straw with a dark line round its
+// inner side where M1's ring is an aged brown brass with a warm line of light and darker hollows (MEASURED on M1:
+// the ring's median (114,86,61), in linear light about 1 : 0.55 : 0.28; ours (131,120,94)). The crown's wire was
+// the tiles' brass turned toward its own grey beside O1 and, seen wide, a mirror of the room alone. With the word
+// (`agedBrass` below) it wears a brown brass taken beside M1, a share of its light is the room's soft light however
+// wide it stands, its mirror is narrower so that the window and the fire lie on it as a line, and its inner side,
+// turned into the ring, holds a dark. Without the word the glass's text and what is handed to it are the head's to
+// the byte (tests/world-aged-brass.test.ts). No shape moves; the plain cup's loop, the hook and the glass are not
+// touched. A test or a tool sets it by setAgedBrassLook; null hands the choice back to the page's search. The
+// word is read when the glass's drawing is made.
+let agedBrassAsked: boolean | null = null;
+
+/** Switches the ring's aged brass on or off by hand; null hands the choice back to the page's search. */
+export function setAgedBrassLook(on: boolean | null): void {
+  agedBrassAsked = on;
+}
+
+/** Whether an address asks the ring's aged brass: its look word holds agedbrass. */
+export function agedBrassFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return names.includes('agedbrass');
+}
+
+/** True while the crown's ring is drawn in aged brass. */
+export function agedBrassOn(): boolean {
+  if (agedBrassAsked !== null) return agedBrassAsked;
+  return agedBrassFromAddress(lookSearch());
+}
+
+/**
+ * The ring's aged brass, the word agedbrass. colour: the wire's colour as a mirror, M1's ratio. rough: what the
+ * wire's mirror keeps of its roughness where the wire stands wide, for a line of light; a thin wire has no mirror
+ * part, as before. soft: the least share of the wire's light that is the room's soft light, however wide it
+ * stands (a thin wire is all soft light, as before); softKeeps: what the wire gives of that soft light. hollow:
+ * what the soft light keeps on the wire's inner side, turned into the ring.
+ * Drawing 2 (the last): the colour. The first, (0.32, 0.176, 0.09), M1's own ratio as a mirror colour, stood copper
+ * in the studio, whose soft light is warm: the ring's median (90,56,31) where M1's is (114,86,61). The colour is
+ * taken so that the ring in the studio's light, not the metal by itself, stands at M1's.
+ * Drawing 3 (the third and last, decision (967) of Dec 17): the metal's answer to light. Drawings 1 and 2 were each
+ * one flat tone. The body is the colour between, (0.45, 0.32, 0.22). sides: the share of the wire's soft light that is
+ * the room along the mirrored ray at a broad blur (`blur` halvings sharper than the broadest), as the hook's glint:
+ * a bright side toward the lamp, a dark one turned from it; dies: the turns of the wire in a pixel between which
+ * that dies out (whole at some five pixels of wire, gone at some three), so the far wire is as it was. With it the
+ * soft share falls 0.6 -> 0.3, the mirror 0.5 -> 0.45 of the wire's roughness, the inner side keeps 0.5 -> 0.35,
+ * and the soft light is given at 1 -> 1.1.
+ */
+export const agedBrass = { colour: [0.45, 0.32, 0.22] as Rgb, rough: 0.45, soft: 0.3, softKeeps: 1.1, hollow: 0.35, sides: 0.7, blur: 2, dies: [0.8, 1.2] as const } as const;
+
+// THE CAP AS METAL (decisions (978), points 4 to 6, and (985), point 5, of Dec 17): a trial behind the look word
+// `capmetal`, outside the word all (off until decision (1000); see the foot of this note). In the app's nearest view at a 4K frame's pixels the crown's sheet read as
+// brown clay: an even matte tone, pale boss blobs with no shaded side, black broad bars, a faint line on its rim, no
+// grain. Its outline is sharp there, so no line of its shape is touched. Under the word half the sheet's light is a
+// mirror's; the round its top turns over into its side with is rubbed smooth, so the lamp it leans to stands in it
+// as a line of light; the bosses turn the sheet further, so each has a side toward the lamps and a side from them;
+// the slits are narrower and the grain's cells wider, so they stand in the picture. THE LINE AND THE SIDES ARE THE
+// LEAN OF THE SHEET UNDER THE ROOM'S OWN LIGHT, NO PAINT: no light is added or multiplied, so with the lamps out the
+// line goes out and under a strand of one colour it takes that colour. A test or a tool sets it by setCapMetalLook;
+// null hands the choice back to the page's search. Read when the glass's drawing is made.
+// ON WITHOUT BEING NAMED since decision (1000), point 4, of Dec 17, with its fourth drawing's values: the search the
+// page reads its look from takes it off by -capmetal, as -roundring and -hookglint do; it stands outside the word
+// all. Taken off, the glass's text and what is handed to it are the head's of before it to the byte
+// (tests/world-cap-metal.test.ts).
+let capMetalAsked: boolean | null = null;
+
+/** Switches the cap's metal on or off by hand; null hands the choice back to the page's search. */
+export function setCapMetalLook(on: boolean | null): void {
+  capMetalAsked = on;
+}
+
+/** Whether an address leaves the cap's metal on: every address but one whose look word holds -capmetal. */
+export function capMetalFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-capmetal');
+}
+
+/** True while the crown's sheet is drawn as metal. */
+export function capMetalOn(): boolean {
+  if (capMetalAsked !== null) return capMetalAsked;
+  return capMetalFromAddress(lookSearch());
+}
+
+// THE PITS, NEAR (decision (1021), points 3 and 4, of Dec 17): a trial behind the look word `nearpits`, off and
+// outside the word all. Where a new mirror's pits stand broad in the picture they are read beside M2 at the same
+// size: there M2's large pits are darker and greyer at the core and the pits cover more of the glass. With the word, and only
+// where a pixel spans under nearPits.to of a cell, the values of the pits' own rule are others: the colour the core
+// keeps, how wide a pit is drawn about its own middle, how deep a small pit is and the cores' shares. No pit is
+// added, moved or taken away, and from nearPits.to on (where the far fade of the pits begins) a pit is as it was.
+// A test or a tool sets it by setNearPitsLook; null hands the choice back to the page's search. Read when the
+// glass's drawing is made. ON WITHOUT BEING NAMED: the search the page reads its look from takes it off by
+// -nearpits, as -capmetal does the cap's metal; it stands outside the word all. Taken off, the glass's text and what
+// is handed to it are the head's of before it to the byte (tests/world-near-pits.test.ts).
+let nearPitsAsked: boolean | null = null;
+
+/** Switches the near pits on or off by hand; null hands the choice back to the page's search. */
+export function setNearPitsLook(on: boolean | null): void {
+  nearPitsAsked = on;
+}
+
+/** Whether an address leaves the near pits on: every address but one whose look word holds -nearpits. */
+export function nearPitsFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return !names.includes('-nearpits');
+}
+
+/** True while a new mirror's pits take their near values where they stand broad. */
+export function nearPitsOn(): boolean {
+  if (nearPitsAsked !== null) return nearPitsAsked;
+  return nearPitsFromAddress(lookSearch());
+}
+
+// The room read finely (the word fineroom). CAUSE: every ball but the one with a picture of its own mirrors the
+// picture all balls share, 256 pixels a face (picture.size). In a frame of 540 lines a pixel of the film's nearest
+// mirror ball (S10's, at the end of its push) sees one square of it; in a frame of 2160 lines a square stands four
+// pixels wide and the mirrored room is drawn in blocks. CURE: a frame drawn whole that is over fineRoom.over lines
+// high takes the shared picture a second time, fineRoom.faces a face, from the same place and with the tree left out
+// in the same way, and a mirror's own sharp read (the mirror and the old silvering's clear share) is of that one, as
+// many halvings up as it is wider, so that a line that fell on one square of the shared picture falls on the same
+// width of the fine one. Every soft read stays with the shared picture. A frame of fineRoom.over lines or under, and
+// the live app at every level, take no second picture and read as they did, to the byte. The choice hangs on the
+// frame's height alone, so no frame of a shot differs from the next. On under the word all and by its own name; a
+// search with -fineroom takes it off; a search with no look (a test's) leaves it off. A test or a tool sets it by
+// setFineRoomLook; null hands the choice back to the page's search. Read when the glass's drawing is made.
+let fineRoomAsked: boolean | null = null;
+
+/** Switches the fine room on or off by hand; null hands the choice back to the page's search. */
+export function setFineRoomLook(on: boolean | null): void {
+  fineRoomAsked = on;
+}
+
+/** Whether an address asks for the fine room: the word all or fineroom in its look, and no -fineroom. */
+export function fineRoomFromAddress(search: string): boolean {
+  const names = (new URLSearchParams(search).get('look') ?? '').split(',').map((n) => n.trim());
+  return (names.includes('all') || names.includes('fineroom')) && !names.includes('-fineroom');
+}
+
+/** True while a frame drawn whole, over fineRoom.over lines high, reads its mirrors from a finer picture of the room. */
+export function fineRoomOn(): boolean {
+  if (fineRoomAsked !== null) return fineRoomAsked;
+  return fineRoomFromAddress(lookSearch());
+}
+
+/** The fine room's values (the word fineroom): over how many lines of a frame it is taken, and how wide a face of it is. */
+export const fineRoom = { over: 1080, faces: 1024 } as const;
+
+/**
+ * The near pits' values (the word nearpits). from, to: the cells one pixel spans under which a pit is wholly near
+ * and from which on it is as it was (the pits' own far fade begins at pits.far[0], so a far pit is untouched).
+ * keeps: what a pit's core keeps of the mirror's light, near (pits.keeps far): the same hue, darker, as M2's large
+ * pits read at the same size. grow: how much wider a pit is drawn about its own middle, near. pale: how deep a
+ * small pit is, near (pits.pale.least far). small, core: the cores' shares of the half width, near (pits.small.core
+ * and pits.core far). Drawing 1 (decision (1023), points 2 to 4): the core a dark grey with a third of the red brown
+ * left in it, [0.42, 0.3, 0.28] to [0.11, 0.098, 0.096]; the pit 1.15 times as wide; a small pit 0.38 deep for 0.5,
+ * so that under the darker core it reads as deep as it did; the cores' shares stand at the far values.
+ * Drawing 2 (decision (1040), part 1): the core eased, about half way back to the far core's light, the same grey:
+ * [0.22, 0.196, 0.192] for [0.11, 0.098, 0.096] (at 470 px drawing 1's cores read near black, twice as dark as
+ * M2's); a small pit 0.42 deep for 0.38 by the same rule, so that it reads as deep as it did. Width, count and
+ * edge are drawing 1's. Read on Dec 17, the largest tenth of the pits, darkest over surround: at 470 px 0.45 off,
+ * 0.17 drawing 1, 0.31 drawing 2 (M2 0.36 to 0.38); on film frame 942 of 2040 (1884 of 4080), ball 940 px, 0.61,
+ * 0.41, 0.51 (M2 0.34).
+ */
+export const nearPits = { from: 0.22, to: 0.3, keeps: [0.22, 0.196, 0.192] as Rgb, grow: 1.15, pale: 0.42, small: 0.6, core: 0.25 };
+
+/**
+ * The cap as metal, the word capmetal; the crown's sheet alone. soft: the share of its light that is the room's soft
+ * light (0.85 without the word). rough: its mirror's roughness (0.8 without). roundSoft, roundRough: the same two on
+ * the round of its top, rubbed smooth. round: how far the sheet there faces up, from where the smoother metal
+ * begins, is full, ends and is gone. far: it dies out between these breadths of a pixel in cap radii, so a small cap
+ * does not glitter. turn: how far a boss turns the sheet (0.2 without). slit: a slit's half width in cap radii (0.03
+ * without): the dark bar is 2.8 per cent of the radius. grain, cells: how far the pebble grain turns the sheet and
+ * its cells to the radius (0.22 and 40 without). Drawing 1 held 0.3 and 24: the cells stood 4.4 pixels broad in the
+ * app's nearest view at a 4K frame's pixels and read as a checker of squares; drawing 2 holds 0.2 and 30.
+ * Drawings 1 and 2 held soft 0.5, rough 0.5, roundSoft 0.1, roundRough 0.25: the cap's brightest hundredth over its
+ * median came to 1.60 (2.51 asked); drawing 3 gives the soft light a smaller share and rubs the round smoother.
+ * Drawing 3 held soft 0.35, rough 0.42, grain 0.2: at film frame 599 of 2040 (1198 of 4080) the grain read as
+ * hard-edged blotches, its turn swinging the smoother sheet between that room's bright and dark; drawing 4 holds
+ * soft 0.45, rough 0.55 and grain 0.06, the round as in drawing 3.
+ */
+export const capMetal = { soft: 0.45, rough: 0.55, roundSoft: 0.05, roundRough: 0.16, round: [0.1, 0.3, 0.85, 0.97] as const, far: [0.04, 0.12] as const, turn: 0.4, slit: 0.014, grain: 0.06, cells: 30 } as const;
+
+/** The rounder ring (above): the steps round the ring and the sides of its wire on the nearest make; the second drawing's wire, in radii of the cap. */
+export const ringRound = { loop: [40, 8] as const, wire: 0.035 } as const;
+
+/**
+ * The hook's glint (above). share: how much of the steel's soft light is the room along the mirrored ray. blur: how
+ * many steps under the room's softest picture that look-up is taken (0 would be the soft light itself turned about;
+ * a small picture of the room, in which a window is a patch and a bulb is nothing).
+ * Drawing 2 (the last): dies: the broad glint is whole on a wire that turns `dies[0]` from one pixel to the next
+ * (some six pixels wide) and gone at `dies[1]` (some four), so the far wire is as it was. rough: what the steel's
+ * mirror part keeps of its roughness with the word, for a narrower bright line along a wide strand; the thin wire
+ * has no mirror part. soft: what the wide steel keeps of its share of soft light (steel.soft) with the word, so the
+ * room's dark stands in the wire's body between the lights, as in M1 (the lead's eye, (932) 2b). thin: what the
+ * soft light of the thin wire keeps, whole on a wide wire and this on a thin one: an even steel grey, the mean of
+ * the near wire, where the thin wire was chalk white ((932) 2c).
+ */
+export const hookGlint = { share: 0.5, blur: 2, dies: [0.5, 0.75] as const, rough: 0.5, soft: 0.3, thin: 0.5 } as const;
+
 // THE STANDING CAP (decision (759), point 2, of Dec 16): the cap's three cures are on for every visitor, with no
 // word given. They were tried behind a look word each ((745), point 5) and ruled in by the lead's eye on the fir and
 // at the door: capfir (the crown's share of the bulbs' pool on a ball with its own picture, raised), capcrown (a
@@ -948,3 +1212,14 @@ export const ornamentSettings = {
 } as const;
 
 export type OrnamentSettings = typeof ornamentSettings;
+
+/**
+ * The crown's ring on the nearest make as the shape builds it (ballShape, the loop), in cap radii: its middle's
+ * height over the ball's top, its radius, its wire's. The aged brass reads it for the ring's inner side.
+ */
+export function crownRing(): readonly [number, number, number] {
+  const S = ornamentSettings;
+  const cure = capCureOn('caploop') ? capCures.loop : null;
+  const thick = ringRoundDrawing() === 2;
+  return [S.cap.tall + (cure ? cure.over : S.loop.over), (cure ? cure.ring : S.loop.ring) + (thick ? ringRound.wire - S.loop.wire : 0), thick ? ringRound.wire : S.loop.wire];
+}

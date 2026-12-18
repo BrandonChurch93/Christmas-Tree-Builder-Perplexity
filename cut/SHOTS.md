@@ -95,7 +95,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Light: Each state stands whole as its cut lands, with a flare, and moves as its motion says.
 - Cues:
   - 7.1 (kick): Warm White on Steady: the strand as it was lit, flaring on
-  - 7.2 (any): Multicolor on Twinkle: many colours, sparkling
+  - 7.2 (any): Multicolor on Twinkle, half as fast: many colours, sparkling, the near bulb lit through the beat
   - 7.3 (kick): Candy Cane on Chase: red and white, the band crossing the bulbs half as fast, from 0.4 of the strand
   - 7.4 (any): Frost on Fade: ice blue and white, breathing
 
@@ -278,7 +278,7 @@ Rules that hold in every shot (`kit/01-BRIEF.md`, The camera; `kit/02-SUBJECT.md
 - Light: The near bulb lights the needles round it. The colour changes on the half bar and again on the last beat.
 - Cues:
   - 26.1 (kick): Frost on Twinkle: the near bulb sparkles ice blue and white
-  - 26.3 (kick): Custom #FF2D9A on Twinkle: the colour changes on the half bar, from the cool to magenta, in the bulb and on the needles
+  - 26.3 (kick): Custom #FF2D9A on Twinkle, half as fast: the colour changes on the half bar, from the cool to magenta, in the bulb and on the needles
 
 ## S17 · Light show, from the floor
 

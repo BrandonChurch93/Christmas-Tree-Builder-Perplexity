@@ -1,0 +1,7 @@
+{
+ "said": "the commit that holds the built site of tools/pc/dist-sums.json, file for file, under dist/ (node tools/pc/film.mjs ready ... --site remote)",
+ "branch": "agent/film-pc-site",
+ "commit": "ff2532f31a18c3ccde42b23f6da5e6310f9b788d",
+ "built": "7259581f",
+ "files": 102
+}

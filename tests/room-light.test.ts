@@ -369,16 +369,25 @@ describe('the living room light sheet', () => {
     };
     let noPanel: ReturnType<typeof cloth>;
     let rings: ReturnType<typeof cloth>;
+    let paint: ReturnType<typeof cloth>;
     const set = H as unknown as { on: boolean; panel: { on: boolean } };
+    // Restated when the rod's iron went on by default (Decision (948) point 6): the way back to 1679afe is the
+    // head off and the iron off, both by their words, so the rod of that commit is asked for with the iron off,
+    // and its rings are counted against the rod in its paint (tests/room-rod-iron.test.ts holds the iron).
+    const iron = roomSettings.living.curtain.iron as { on: boolean };
+    const ironWas = iron.on;
     try {
       set.panel.on = false;
       noPanel = cloth();
       set.panel.on = true;
+      iron.on = false;
+      paint = cloth();
       set.on = false;
       rings = cloth();
     } finally {
       set.panel.on = true;
       set.on = true;
+      iron.on = ironWas;
     }
     // The panel touches nothing under where the pleats begin: the folds of the body are as they were.
     expect(noPanel.at.length).toBe(first.at.length);
@@ -394,7 +403,7 @@ describe('the living room light sheet', () => {
     expect(sha(rings.iron)).toBe('45be8fd7b7a148ff');
     never(rings.says, 1);
     // With the rings each drape has so many, each a round of eight short rods of five sides; the head has none.
-    expect((rings.iron.length - first.iron.length) / 9).toBe(hung.length * c.rings * 8 * 20);
+    expect((rings.iron.length - paint.iron.length) / 9).toBe(hung.length * c.rings * 8 * 20);
     // The head moves nothing from the middle of the cloth down (the old gathers began at folds.gather): the
     // foot is where it was.
     expect(below(first, F.gather)).toEqual(below(rings, F.gather));

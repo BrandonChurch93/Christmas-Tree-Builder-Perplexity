@@ -122,6 +122,7 @@ describe('the tools of the interface and the wait at an address (decision (429),
         expect(line, `${tool}: ${line.trim()}`).toContain("waitUntil: 'load', timeout: 180000 }");
       }
     }
-    expect(seen).toBe(13);
+    // 14 since tools/ui-rest-make.mjs (decision (850)): its one load anew, with the three minutes.
+    expect(seen).toBe(14);
   });
 });

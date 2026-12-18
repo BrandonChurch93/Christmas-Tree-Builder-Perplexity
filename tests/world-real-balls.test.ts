@@ -12,7 +12,7 @@ import { ageSeedOf, BALL_FINISHES, ballFragment, ballRows, buildRealBalls, bulbs
 import { ballShape, hookShape, MAT_SHEET, MAT_WIRE, slitTop } from '../src/world/ornaments/ballShape';
 import { buildOrnaments, drawnCentre, isReal, placeBall } from '../src/world/ornaments/build';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
-import { ornamentSettings, setBallGleamLook, setFlakeHueLook, setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
+import { hookGlintFromAddress, ornamentSettings, ringRound, setBallGleamLook, setFlakeHueLook, setHookGlintLook, setOrnamentLook, setRingRoundLook } from '../src/world/ornaments/ornamentSettings';
 import { ORNAMENT_HOOK, ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../src/world/ornaments/standin';
 import { themeKinds } from '../src/scenes/themes';
 import { fillTree } from '../src/scenes/placing';
@@ -120,14 +120,27 @@ describe('the real glass balls', () => {
     // The glass's drawing is handed these and nothing else from outside: no time is among them. The strand's pool
     // (row 95) brings its own, by its own names, which cap and wire read: they are the look unit's and are told apart.
     // uCapCure is the standing cap's (decision (759), point 2): the crown's dark and the grey of its wire.
+    // uCapFar, uCapMetal and uCapRound are the cap as metal's, on without being named (decision (1000), point 4): 94
+    // names where 91 stood.
+    // uPitNear, uPitNearCore and uPitNearKeeps are the near pits', on without being named (the word nearpits): 97
+    // names where those 94 stood.
     const text = ballFragment();
     const named = (glsl: string): string[] => [...glsl.matchAll(/^uniform\s+\w+\s+(\w+);/gm)].map((m) => m[1]!).sort();
     const pool = named(BULB_POOL_GLSL);
     expect(pool.length).toBeGreaterThan(0);
     expect(named(text).filter((name) => !pool.includes(name))).toEqual([
-      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCapCure', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterDrift', 'uGlitterHue', 'uGlitterIs', 'uGlitterLoose', 'uGlitterOf', 'uGlitterRim',
-      'uHair', 'uHairIs', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPitShare', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRibsEnds', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
+      'tLights', 'tRoom', 'uBoxMax', 'uBoxMin', 'uBrass', 'uBrassIs', 'uCapCure', 'uCapFar', 'uCapMetal', 'uCapRound', 'uCone', 'uCrown', 'uCup', 'uCupIs', 'uDull', 'uDust', 'uDustAt', 'uFromBox', 'uGlass', 'uGlitter', 'uGlitterDrift', 'uGlitterHue', 'uGlitterIs', 'uGlitterLoose', 'uGlitterOf', 'uGlitterRim',
+      'uHair', 'uHairIs', 'uHookGlint', 'uHookLine', 'uLights', 'uLods', 'uLoopKeeps', 'uMatte', 'uMottle', 'uOldBare', 'uOldBareIs', 'uOldCells', 'uOldChips', 'uOldDeep', 'uOldEdge', 'uOldFleck', 'uOldGone', 'uOldGrain', 'uOldIsles', 'uOldLeft', 'uOldLesser', 'uOldMilk', 'uOldPitShare', 'uOldPits', 'uOldRagged', 'uOldRim', 'uOldShare', 'uOldSilver', 'uOldSize', 'uOldTarnish', 'uOldTears', 'uOldThin', 'uOldWall', 'uOldWarm', 'uOldWorn', 'uOwn', 'uPitCore', 'uPitFar', 'uPitFields', 'uPitForm', 'uPitKeeps', 'uPitLaw', 'uPitLay', 'uPitNear', 'uPitNearCore', 'uPitNearKeeps', 'uPitPale', 'uPitRag', 'uPits', 'uPoolMetal', 'uPress', 'uQuilt', 'uQuiltFine', 'uRibs', 'uRibsEnds', 'uRim', 'uSatin', 'uSatinIs', 'uScratch', 'uScratchIs', 'uScuff', 'uScuffIs', 'uSteel', 'uSteelIs', 'uTabs', 'uTabsIs', 'uTakenAt', 'uThin', 'uToBox', 'uToTree', 'uWave',
     ]);
+    // The hook's glint is on without being named (decision (947), point 2) and hands in two of these 97 (94 before
+    // the near pits, 91 before the cap as metal). Taken off by its word, what is handed in is 95 (92 before the near
+    // pits, 89 before the cap as metal).
+    setHookGlintLook(hookGlintFromAddress('?look=all,-hookglint'));
+    const before = named(ballFragment()).filter((name) => !pool.includes(name));
+    setHookGlintLook(null);
+    expect(named(text).filter((name) => !pool.includes(name)).length).toBe(97);
+    expect(before.length).toBe(95);
+    expect(before).toEqual(named(text).filter((name) => !pool.includes(name) && name !== 'uHookGlint' && name !== 'uHookLine'));
     // Each line that lays a pit, a cloud of mottling, a speck or a hair reads the ball's own field place (b, vField,
     // lay) and its own number (vWhat.y as it comes for a soft cloud; own, the whole number taken back out of it, for
     // the seed of a hash): never the place in the room, the lens or a frame's number.
@@ -285,7 +298,8 @@ describe('the real glass balls', () => {
     const oldPit = old.split('\n').filter((line) => /pit = pitFine \* speck\(/.test(line));
     expect(oldPit).toEqual(['      pit = pitFine * speck(bp * uPits.x, uOldPitShare * smoothstep(0.3, 0.75, cloud(b * 2.5 + vWhat.y * 0.7)), uOldPits.w, own);']);
     expect(oldPit[0]).not.toMatch(/uPits\.[yz]/);
-    expect(old).toContain('mix(vec3(1.0), old ? uOldPits.rgb : uPitKeeps, pit)');
+    // A new mirror's pit keeps the near pits' colour where it stands broad (the word nearpits, on without being named); the old silvering's pits keep their own.
+    expect(old).toContain('mix(vec3(1.0), old ? uOldPits.rgb : mix(uPitKeeps, uPitNearKeeps, 1.0 - smoothstep(uPitNear.x, uPitNear.y, pitStep)), pit)');
     const aged = old.slice(old.indexOf('if (old) {'));
     for (const name of ['uOldMilk.z', 'uOldCells', 'uOldShare', 'uOldSize', 'uOldGone', 'uOldChips', 'uOldDeep.z', 'uOldWall', 'uOldEdge']) expect(aged, name).toContain(name);
     // A light lacquer lies thin and a deep one thick, by the lacquer's own brightness: one rule for O2's gold and
@@ -782,7 +796,14 @@ describe('the real glass balls', () => {
     expect(lines).toContain('float thin = smoothstep(uThin.x, uThin.y, turns);');
     // The steel never gives less soft light than its own share; the loop's brass is a mirror when near.
     expect(lines).toContain('float share = steel ? max(uSteelIs.x, thin) : thin;');
-    expect(lines).toContain('light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);');
+    // With the hook's glint (on without being named, decision (947)) the soft light is made in a line of its own;
+    // taken off by its word the line is the one of before it.
+    expect(lines).toContain('light = mix(light, softly, share);');
+    setHookGlintLook(hookGlintFromAddress('?look=all,-hookglint'));
+    const before = ballFragment().split('\n').map((l) => l.trim());
+    setHookGlintLook(null);
+    expect(before).toContain('light = mix(light, room(vWorld, n, uLods - 1.0) * (steel ? uSteelIs.y : 1.0), share);');
+    expect(before).not.toContain('light = mix(light, softly, share);');
     expect(lines).toContain('face *= 1.0 - share;');
     // A round wire W pixels wide turns about pi / W a pixel: wholly soft at 6 pixels and thinner (the hook beside
     // M1 is 3), a mirror as before at 26 and wider.
@@ -801,7 +822,12 @@ describe('the real glass balls', () => {
     expect(cap('Large')).toBe(false);
     // The two caps share their corners: the plain cup differs from the crown at corners of the sheet and of the
     // loop's wire (the crown's is the thinner) and nowhere else.
-    for (const level of [0, 1, 2] as const) {
+    // The round ring of the thicker wire is on without being named (decision (957), point 5): on the nearest make the
+    // crown's top stands over the plain cup's by the wire's growth, twice 0.007 of the cap's radius (decision (958),
+    // point 4). The old value, both tops at one height on every make, is kept as the case under the off word.
+    for (const [ringOn, level] of [[false, 0], [false, 1], [false, 2], [true, 0], [true, 1], [true, 2]] as const) {
+      setRingRoundLook(ringOn ? null : false);
+      const grows = ringOn && level === 0 ? 2 * (ringRound.wire - ornamentSettings.loop.wire) : 0;
       const shape = ballShape(level);
       expect(shape.capPlain.length).toBe(shape.cap.length);
       let differs = 0;
@@ -815,15 +841,17 @@ describe('the real glass balls', () => {
           wire += 1;
           // Either loop's top is at one height: no corner of either stands over it.
           const top = ornamentSettings.cap.tall + ornamentSettings.loop.over + ornamentSettings.loop.ring + ornamentSettings.loop.wire;
-          expect(shape.cap[k * 3 + 1]!).toBeLessThanOrEqual(top + 1e-6);
+          expect(shape.cap[k * 3 + 1]!).toBeLessThanOrEqual(top + grows + 1e-6);
           expect(shape.capPlain[k * 3 + 1]!).toBeLessThanOrEqual(top + 1e-6);
           [tops[0], tops[1]] = [Math.max(tops[0]!, shape.cap[k * 3 + 1]!), Math.max(tops[1]!, shape.capPlain[k * 3 + 1]!)];
         }
       }
       expect(differs).toBeGreaterThan(0);
       expect(wire).toBeGreaterThan(0);
-      expect(tops[0]! - tops[1]!).toBeCloseTo(0, 6);
+      expect(tops[0]! - tops[1]!).toBeCloseTo(grows, 6);
     }
+    setRingRoundLook(null);
+    expect(2 * (ringRound.wire - ornamentSettings.loop.wire)).toBeCloseTo(0.014, 9);
   });
 
   it('wears two brasses: the crown a matte sheet lit from all its side of the room, the plain cup the brass it was taken in', () => {
@@ -934,7 +962,7 @@ describe('the real glass balls', () => {
     expect(rule).not.toMatch(/uTime|cameraPosition|gl_FragCoord|hash3|texture|vWorld/);
   });
 
-  it('keeps one ball with its hardware at 5,800, 1,062 and 438 triangles at the three levels', () => {
+  it('keeps one ball with its hardware at 6,944, 1,062 and 438 triangles at the three levels (6,504 the nearest under -roundring)', () => {
     // Worked out from the levels' numbers (ornamentSettings.levels.shapes), not read from the shapes:
     //   the glass, turned from top to foot: round x (2 x rings - 2);
     //   the neck inside the cap (near and middle only): 2 x the greater of 8 and round(cap / 3);
@@ -954,11 +982,20 @@ describe('the real glass balls', () => {
       return [glass + neck + cap + loop, hook];
     });
     expect(sums).toEqual([[5096, 1408], [990, 72], [408, 30]]);
+    // The old values, kept as the case under the off word: the levels' own loop of 20 by 5 on the nearest make.
+    setRingRoundLook(false);
     ([0, 1, 2] as const).forEach((level) => {
       expect(ballShape(level).triangles).toBe(sums[level]![0]);
       expect(hookShape(level).triangles).toBe(sums[level]![1]);
     });
     expect(sums.map(([ball, hook]) => ball! + hook!)).toEqual([6504, 1062, 438]);
+    // With no word (decision (957), point 5) the nearest make's ring is 2 x 40 x 8 = 640 for 200: 5,096 becomes 5,536
+    // and the ball with its hardware 6,944 for 6,504. The far makes are as they were.
+    setRingRoundLook(null);
+    const round = 2 * ringRound.loop[0] * ringRound.loop[1] - 2 * ornamentSettings.levels.shapes[0].loop[0] * ornamentSettings.levels.shapes[0].loop[1];
+    expect(round).toBe(440);
+    expect(([0, 1, 2] as const).map((level) => ballShape(level).triangles)).toEqual([5536, 990, 408]);
+    expect(([0, 1, 2] as const).map((level) => ballShape(level).triangles + hookShape(level).triangles)).toEqual([6944, 1062, 438]);
   });
 
   it('takes a wider own picture only for a frame drawn whole that asks one, and says what a picture weighs', () => {

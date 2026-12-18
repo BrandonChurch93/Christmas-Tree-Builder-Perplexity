@@ -13,9 +13,9 @@
 // (bowOf) gives it, so a gift keeps its bow; it stands inside the same measures (the box's top, BOW_RISE).
 import * as exact from '../../core/exact';
 import { hash01 } from '../../core/random';
-import { ribbonWidth, type RibbonShape } from './giftRibbon';
+import { BOW_MARK, ribbonWidth, type RibbonShape } from './giftRibbon';
 import type { Gift } from './standin';
-import { bowsBroad, trimSettings } from './trimSettings';
+import { bowsBroad, loopRound, trimSettings } from './trimSettings';
 
 const G = trimSettings.gifts;
 
@@ -122,6 +122,71 @@ interface Run {
 }
 
 /**
+ * Where the corners of a line of `steps` steps stand so that each step takes an even share of the line's turning:
+ * steps + 1 shares of its length as `point` counts it, the first 0 and the last 1, each over the one before. A
+ * share `even` of the steps stays evenly set, so a straight run is not left bare; the line is read in `fine`
+ * parts a step. The turning between two parts is the square root of twice (1 less the cosine between them), which
+ * is the angle itself while it is small, by a root and plain sums alone: the same on every machine. A line that
+ * turns nowhere keeps its steps even.
+ */
+export function evenTurns(point: (u: number) => P3, steps: number, even: number, fine: number): number[] {
+  const n = steps * fine;
+  const P: P3[] = [];
+  for (let j = 0; j <= n; j += 1) P.push(point(j / n));
+  // The turning at each inner place: the length of the step between the two unit ways, in and out. An end takes
+  // its neighbour's, so that a ring stays evenly set.
+  const turn: number[] = new Array<number>(n + 1).fill(0);
+  for (let j = 1; j < n; j += 1) {
+    const a: P3 = [P[j]![0] - P[j - 1]![0], P[j]![1] - P[j - 1]![1], P[j]![2] - P[j - 1]![2]];
+    const b: P3 = [P[j + 1]![0] - P[j]![0], P[j + 1]![1] - P[j]![1], P[j + 1]![2] - P[j]![2]];
+    const la = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+    const lb = Math.sqrt(b[0] * b[0] + b[1] * b[1] + b[2] * b[2]);
+    if (la > 0 && lb > 0) {
+      const d: P3 = [b[0] / lb - a[0] / la, b[1] / lb - a[1] / la, b[2] / lb - a[2] / la];
+      turn[j] = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    }
+  }
+  turn[0] = turn[1]!;
+  turn[n] = turn[n - 1]!;
+  // A part's turning is the mean of its two ends'. A whole too small to be a turning is the dust of the sums.
+  const part: number[] = [0];
+  let whole = 0;
+  for (let j = 1; j <= n; j += 1) {
+    part.push((turn[j - 1]! + turn[j]!) / 2);
+    whole += part[j]!;
+  }
+  const places: number[] = [0];
+  if (whole > 1e-9) {
+    // How much of the measure lies before the end of part j: its share of the turning and of the even length.
+    const measure: number[] = [0];
+    let sum = 0;
+    for (let j = 1; j <= n; j += 1) {
+      sum += part[j]!;
+      measure.push(j === n ? 1 : (1 - even) * (sum / whole) + even * (j / n));
+    }
+    let j = 0;
+    for (let i = 1; i < steps; i += 1) {
+      const want = i / steps;
+      while (j < n - 1 && measure[j + 1]! < want) j += 1;
+      const span = measure[j + 1]! - measure[j]!;
+      places.push((j + (span > 0 ? (want - measure[j]!) / span : 0)) / n);
+    }
+  } else {
+    for (let i = 1; i < steps; i += 1) places.push(i / steps);
+  }
+  places.push(1);
+  return places;
+}
+
+/** The place on a line at a share `t` of its steps, where the corners stand at `places` (evenTurns): straight between two of them. */
+export function placeAt(places: readonly number[], t: number): number {
+  const steps = places.length - 1;
+  const x = Math.min(Math.max(t, 0), 1) * steps;
+  const i = Math.min(steps - 1, Math.floor(x));
+  return places[i]! + (places[i + 1]! - places[i]!) * (x - i);
+}
+
+/**
  * The bow of a gift at one of the three shapes (0 the nearest), in the numbers the ribbon is drawn with. `foot` is
  * how high the box's foot stands over the floor.
  */
@@ -176,10 +241,25 @@ export function bowShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0):
       const wideHere = full * (pinch + (1 - pinch) * Math.min(1, 2.2 * open));
       // The band is flat at the knot and rolls on its way out; it is lifted by what its lower edge would drop.
       const roll = rolled * open;
-      const y = from + rise * out + up + wideHere * Math.abs(exact.sin(roll));
+      const y = from + (rise + (broad ? broad.rise : 0)) * out + up + wideHere * Math.abs(exact.sin(roll));
       // A broad loop's lower run lies on the paper, not in it.
       return { out, y: broad ? Math.max(y, top) : y, wideHere, roll };
     };
+    // THE ROUNDER LOOP (decision (1014), point 5, way A; ON by decision (1034), point 4): the same steps, set so
+    // that each takes an even share of the middle line's turning. Where loop=even is said the steps stand evenly,
+    // as before; so do the loops of the bow that is not broad, which a hand alone makes.
+    const places = loopRound() && broad
+      ? evenTurns(
+          (u) => {
+            const here = line(u * 2 * Math.PI);
+            const aside = L > 0 ? lean * L * (here.out / L) * (here.out / L) : 0;
+            return [dx * here.out - dz * aside, here.y, dz * here.out + dx * aside];
+          },
+          S.loop,
+          G.loopRound.even,
+          G.loopRound.fine,
+        )
+      : null;
     runs.push({
       steps: S.loop,
       wide: [-dz, 0, dx],
@@ -187,7 +267,7 @@ export function bowShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0):
       bulge: B.bulge,
       ...(across ? { across: across[0] } : {}),
       at(t) {
-        const f = t * 2 * Math.PI;
+        const f = (places ? placeAt(places, t) : t) * 2 * Math.PI;
         const here = line(f);
         const aside = L > 0 ? lean * L * (here.out / L) * (here.out / L) : 0;
         const p: P3 = [dx * here.out - dz * aside, here.y, dz * here.out + dx * aside];
@@ -341,7 +421,9 @@ export function bowShape(gift: Gift, index: number, level: 0 | 1 | 2, foot = 0):
         band[c * 4] = v;
         band[c * 4 + 1] = along;
         band[c * 4 + 2] = here.half;
-        band[c * 4 + 3] = y - foot;
+        // The broad bow carries the bow's mark over its height (./giftRibbon.ts): by it the satin knows a bow. The
+        // bow as it was carries none and stays as it was, to the byte.
+        band[c * 4 + 3] = y - foot + (broad ? BOW_MARK : 0);
         c += 1;
       }
     }

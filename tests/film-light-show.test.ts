@@ -120,13 +120,15 @@ describe('the strand in the light show', () => {
           const age = (f - c.frame) / fps;
           const clock = lookAt(f).lightClock;
           if (whole !== null) expect(clock, `frame ${f}`).toBeCloseTo((whole * said.pace * age) / (2 * beat), 9);
-          else if (said.motion === 'twinkle') expect(clock, `frame ${f}`).toBeCloseTo((SHOW.twinkle * f) / fps, 9);
+          else if (said.motion === 'twinkle') expect(clock, `frame ${f}`).toBeCloseTo((SHOW.twinkle * said.pace * f) / fps, 9);
           else expect(clock, `frame ${f}`).toBeCloseTo(f / fps, 9);
         }
       });
     }
     // L5's second cue runs the strand twice as fast.
     expect(showCue(shot('S17').cues[1]!.do, cat).pace).toBe(2);
+    // The one bulb's second state runs its Twinkle at half the pace (decision (845), point 8): the cue says so.
+    expect(showCue(shot('S16').cues[1]!.do, cat).pace).toBe(0.5);
   });
 });
 

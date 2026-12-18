@@ -67,7 +67,7 @@
     },
     {
      "at": "7.2",
-     "do": "Multicolor on Twinkle: many colours, sparkling",
+     "do": "Multicolor on Twinkle, half as fast: many colours, sparkling, the near bulb lit through the beat",
      "expect": "any"
     },
     {
@@ -324,7 +324,7 @@
     },
     {
      "at": "26.3",
-     "do": "Custom #FF2D9A on Twinkle: the colour changes on the half bar, from the cool to magenta, in the bulb and on the needles",
+     "do": "Custom #FF2D9A on Twinkle, half as fast: the colour changes on the half bar, from the cool to magenta, in the bulb and on the needles",
      "expect": "kick"
     }
    ]

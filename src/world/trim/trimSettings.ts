@@ -159,6 +159,181 @@ export function edgesCrisp(): boolean {
   return edgesAsked ?? edgesCrispFromAddress(lookSearch());
 }
 
+// The star's holes seen through (`star.through` below, read in ./starMetal.ts): a trial by the lead's decisions
+// (886), point 4, and (892), behind the word star=deep, and by decision (941), point 3, TAKEN: it is ON with no
+// word. STAR_DEEP_ON is the one line that turns it off again; while it is on, the word star=plain in the address
+// gives the star as it was, and star=deep is still read and changes nothing. A test or a tool sets it by hand;
+// null hands the choice back to the rule. It is read when the star's metal is made.
+/** The star's holes are seen through with no word (decision (941), point 3). This one line turns that off again. */
+export const STAR_DEEP_ON = true;
+
+let starDeepAsked: boolean | null = null;
+
+/** Turns the star's holes seen through on (true) or off (false) by hand; null hands the choice back to the rule. */
+export function setStarDeep(on: boolean | null): void {
+  starDeepAsked = on;
+}
+
+/** Whether an address says star=deep. */
+export function starDeepFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('star') === 'deep';
+}
+
+/** Whether an address says star=plain: the star as it was before decision (941). */
+export function starPlainFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('star') === 'plain';
+}
+
+/** True while the star's metal is made with its holes seen through: the hand, else the rule (on, unless the address says star=plain). */
+export function starDeep(): boolean {
+  if (starDeepAsked !== null) return starDeepAsked;
+  return STAR_DEEP_ON ? !starPlainFromAddress(lookSearch()) : starDeepFromAddress(lookSearch());
+}
+
+// The ribbon's weave (`gifts.ribbonWoven` below, read in ./giftRibbon.ts): a trial by the lead's decisions (934)
+// and (952) behind the word ribbon=woven, and by decision (963), points 3 and 4, TAKEN: it is ON with no word.
+// RIBBON_WOVEN_ON is the one line that turns it off again; while it is on, the word ribbon=plain in the address
+// gives the ribbon as it was, and ribbon=woven is still read and changes nothing. A test or a tool sets it by
+// hand; null hands the choice back to the rule. It is read when a ribbon's numbers are made.
+/** The ribbon is woven with no word (decision (963), point 4). This one line turns that off again. */
+export const RIBBON_WOVEN_ON = true;
+
+let ribbonWovenAsked: boolean | null = null;
+
+/** Turns the ribbon's weave on (true) or off (false) by hand; null hands the choice back to the rule. */
+export function setRibbonWoven(on: boolean | null): void {
+  ribbonWovenAsked = on;
+}
+
+/** Whether an address says ribbon=woven. */
+export function ribbonWovenFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('ribbon') === 'woven';
+}
+
+/** Whether an address says ribbon=plain: the ribbon as it was before decision (963). */
+export function ribbonPlainFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('ribbon') === 'plain';
+}
+
+/** True while a ribbon is made woven: the hand, else the rule (on, unless the address says ribbon=plain). */
+export function ribbonWoven(): boolean {
+  if (ribbonWovenAsked !== null) return ribbonWovenAsked;
+  return RIBBON_WOVEN_ON ? !ribbonPlainFromAddress(lookSearch()) : ribbonWovenFromAddress(lookSearch());
+}
+
+// The bow's soft side (`gifts.bowSoft` below, read in ./giftRibbon.ts): a trial by the lead's decision (963),
+// point 6, behind the word bow=soft, and by decisions (990), point 5, and (991), point 6, TAKEN at share 0.8: it is
+// ON with no word. BOW_SOFT_ON is the one line that turns it off again; while it is on, the word bow=plain in the
+// address gives the bow as it was, and bow=soft is still read and changes nothing. A test or a tool sets it by
+// hand; null hands the choice back to the rule. It is read when a ribbon's numbers are made.
+/** The bow has its soft side with no word (decision (990), point 5). This one line turns that off again. */
+export const BOW_SOFT_ON = true;
+
+let bowSoftAsked: boolean | null = null;
+
+/** Turns the bow's soft side on (true) or off (false) by hand; null hands the choice back to the rule. */
+export function setBowSoft(on: boolean | null): void {
+  bowSoftAsked = on;
+}
+
+/** Whether an address says bow=soft. */
+export function bowSoftFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('bow') === 'soft';
+}
+
+/** Whether an address says bow=plain: the bow as it was before decision (990). */
+export function bowPlainFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('bow') === 'plain';
+}
+
+/** True while a bow is made with its soft side: the hand, else the rule (on, unless the address says bow=plain). */
+export function bowSoft(): boolean {
+  if (bowSoftAsked !== null) return bowSoftAsked;
+  return BOW_SOFT_ON ? !bowPlainFromAddress(lookSearch()) : bowSoftFromAddress(lookSearch());
+}
+
+// THE SHEEN OF A GIFT'S RIBBON (`gifts.sheenBroad` and `gifts.sheenLoops` below, read in ./giftRibbon.ts). By the
+// lead's decision (1034), point 1, it is ON BY DEFAULT, band and loops together: what the word sheen=loops drew
+// as a trial of (1014), point 4, is drawn with no word. Two words stay for comparisons: sheen=off draws a ribbon
+// as it was before the sheen, and sheen=broad draws the band's sheen alone and leaves the bows out, the trial of
+// (963), point 7. A test or a tool sets either by hand; null hands the choice back to the address. They are read
+// when a ribbon's numbers are made.
+export const SHEEN_LOOPS_ON = true;
+let sheenBroadAsked: boolean | null = null;
+
+/** Turns the band's sheen alone on (true) or the whole sheen off (false) by hand; null hands the choice back to the address. */
+export function setSheenBroad(on: boolean | null): void {
+  sheenBroadAsked = on;
+}
+
+/** Whether an address says sheen=broad. */
+export function sheenBroadFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('sheen') === 'broad';
+}
+
+/** Whether an address says sheen=off. */
+export function sheenOffFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('sheen') === 'off';
+}
+
+/** True while the band's sheen alone is asked for: the hand, else the address. Off where neither says it. */
+export function sheenBroad(): boolean {
+  return sheenBroadAsked ?? sheenBroadFromAddress(lookSearch());
+}
+
+let sheenLoopsAsked: boolean | null = null;
+
+/** Turns the sheen on band and bow together on (true) or off (false) by hand; null hands the choice back to the address. */
+export function setSheenLoops(on: boolean | null): void {
+  sheenLoopsAsked = on;
+}
+
+/** Whether an address says sheen=loops. */
+export function sheenLoopsFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('sheen') === 'loops';
+}
+
+/**
+ * True while band and bow are made with the sheen together: its own hand; else off where a hand has spoken for the
+ * band alone; else the address, where only sheen=off and sheen=broad turn it off.
+ */
+export function sheenLoops(): boolean {
+  if (sheenLoopsAsked !== null) return sheenLoopsAsked;
+  if (sheenBroadAsked !== null) return false;
+  const search = lookSearch();
+  if (!SHEEN_LOOPS_ON) return sheenLoopsFromAddress(search);
+  return !sheenOffFromAddress(search) && !sheenBroadFromAddress(search);
+}
+
+// THE ROUNDER LOOP (`gifts.loopRound` below, read in ./giftBow.ts): way A of the lead's decision (1014), point 5,
+// ON BY DEFAULT by decision (1034), point 4, after its three reads. A broad loop's steps are as many as before and
+// are set closer where its line turns most. The word loop=even stays for comparisons and sets them evenly, as they
+// stood. A test or a tool sets it by hand; null hands the choice back to the address. It is read when a bow's
+// shape is made.
+export const LOOP_ROUND_ON = true;
+let loopRoundAsked: boolean | null = null;
+
+/** Turns the rounder loop on (true) or off (false) by hand; null hands the choice back to the address. */
+export function setLoopRound(on: boolean | null): void {
+  loopRoundAsked = on;
+}
+
+/** Whether an address says loop=round. */
+export function loopRoundFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('loop') === 'round';
+}
+
+/** Whether an address says loop=even. */
+export function loopEvenFromAddress(search: string): boolean {
+  return new URLSearchParams(search).get('loop') === 'even';
+}
+
+/** True while a bow's loops are made with their steps set by the turning: the hand, else the address, where only loop=even turns it off. */
+export function loopRound(): boolean {
+  if (loopRoundAsked !== null) return loopRoundAsked;
+  return LOOP_ROUND_ON ? !loopEvenFromAddress(lookSearch()) : loopRoundFromAddress(lookSearch());
+}
+
 // The middle box in a warmer paper (`gifts.paperWarm` below, read in ./realGifts.ts and ./giftPaper.ts): a trial
 // by the lead's decision (773), point 3 (b), behind the word box=warm, and by decision (838), point 2, TAKEN AS THE
 // PAPER: it is on with no word. The word in the address is still read and changes nothing. A test or a tool turns
@@ -341,6 +516,9 @@ export const trimSettings = {
    * streakLong: the satin lies in soft streaks along its threads; how far its face turns aside in one (as a share
    * of its own facing), and a streak's width and length in metres. wide: the share of the room's and the bulbs'
    * one-sided light the satin gives back as sheen (the lamps' own sheen is `sheen`).
+   * camber: a drawn band stands a little round from edge to edge; how far its face turns aside at the woven edge,
+   * as a share of its own facing, so a soft light runs along its length. Decision (838), point 4: body 0.6 where
+   * 0.3 stood and wide 1.5 where 1.1 stood, so a band on a box's side is red and no flat dark band.
    * bow: loop is a loop's length as a share of the box top's longer side, held between the two lengths of `span`;
    * turn: how far the bow is turned off the box's long side; tall: a loop's height as a share of its length;
    * rise: how far its far end stands up, as a share range of its length; lean: how far a loop leans aside;
@@ -357,9 +535,16 @@ export const trimSettings = {
    * share range of the bow's, off how far they are turned off the long ones (radians), rise how far their far ends
    * stand up, as a share range of their length, and lift how far over the long loops' roots they leave the knot,
    * as a share of the ribbon's width.
+   * satin: the bow's own satin (decision (886), points 2 and 3: the bows read as a hot red, too bright lit and as
+   * if lit from within with the lamps out, where S1e's are a deep crimson). A loop stands free and open to the
+   * tree's bulbs, where a band lies on a box's side; so on a bow, and on a bow alone, body stands in place of the
+   * ribbon's `body`, through in place of its `through`, and wide is the share of the ribbon's `wide` it keeps.
+   * The lamps' own sheen is the ribbon's, so the satin still glints.
    * broad: the broad bow, the bow of every page (bowsBroad above): the two long loops alone. full: how
    * much wider than the ribbon a loop lies open, where the box's top leaves it the room; long: the most a loop is
-   * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; roll: the
+   * long, in widths of the ribbon; tall: a loop's height as a share of its length, in place of `tall`; rise: how
+   * far a loop's far end stands up over `rise`, as a share of its length (decision (838), point 4: the loops stand
+   * up from the knot, long 2.4, tall 1.3 and rise 0.16 where 2, 1.1 and none stood); roll: the
    * share of a loop's roll it keeps; cup: how far a loop's two edges are tucked in toward its inside, as a share
    * of half its width, and gap: the most of it, as a share of the room between its upper and lower run. tailFull:
    * in place of `tailFull`; tailCup: how far a tail's edges stand up, as a share of half its width; knotCup: how
@@ -459,7 +644,64 @@ export const trimSettings = {
      * Where no gift carries another, none is warmer. No box and no triangle is moved by it.
      */
     paperWarm: { colour: [1.14, 0.97, 0.8] as readonly [number, number, number], told: 0.00001 },
-    ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.3, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.1 },
+    /**
+     * The ribbon woven (the word ribbon=woven, ON by (963); decisions (934) and (952)). MEASURED on the low near frame at
+     * 3840 by 2160, lit: the band on a box's top read red 249 of 255 at its median, 91 in 100 of its pixels over
+     * 235, where S1e's ribbons read 116 and 2 in 100: one flat signal red with no sheen left along it.
+     * hold: the band's lit colour is kept whole up to the first number and bends under the second, which it never
+     * reaches, its hue kept. deep: how much deeper the band is at its woven edges than along its middle, so a
+     * lighter stripe runs down it. rib: the width of one rib across the band, in metres; lean: how far a rib
+     * turns the face along the thread, which breaks the sheen rib by rib; valley: how much deeper the hollow
+     * between two ribs is. told: a rib is drawn whole where a pixel is under the first share of a rib and not at
+     * all over the second. The first numbers (hold 0.3 and 0.55, deep 0.3, valley 0.14) MEASURED on that frame:
+     * the band's red median 217, 0.3 in 100 over 235; by the builder's eye still a bright red and its stripe
+     * faint. These numbers are the second, by reason from the first: MEASURED median 188, none over 235, and
+     * judged by the lead's eye on the sheet (decision (963), point 3).
+     */
+    /**
+     * The bow's soft side (the word bow=soft, ON by (990); decision (963), point 6). At the low near frame a black line
+     * stood where a bow's loop meets the band beneath: MEASURED red 2 to 4 of 255 there, beside a band at 188. It
+     * is no gap: a bow's satin gives back `bow.satin.body` of a plain light and its sheen only from the side the
+     * light comes from, so a face of the loop turned from the tree had nothing. share: of the one-sided light that
+     * falls on the face's far side, this much comes through the thin satin as a soft light, on a bow alone.
+     * The second number, by the lead's decisions (990) and (991), point 3: at 0.3 the join stood too dark with
+     * the lamps out. At 0.8, MEASURED at 4K near: the join's darkest red at 0.34 of the loop's face above it lit
+     * and 0.29 with the lamps out (the bar: a quarter to a half). No share over 0.8 without the lead's word.
+     */
+    bowSoft: { share: 0.8 },
+    /**
+     * The broad sheen along a band (decision (963), point 7; on with the loops' by (1034), point 1). The woven ribbon
+     * holds its lit colour under a ceiling and deepens to its edges, so the soft light that runs along a satin
+     * band's length (S1e) was held flat with the rest. share: by this much more the held colour stands along the
+     * band's middle; wide: how far across the band the light reaches, in half widths of the band (at this far from
+     * the middle about a third of it is left). On a band alone: a bow keeps its own numbers.
+     * The first numbers, by reckoning. MEASURED at 4K near, lit: the band's red median 216, 3.7 in 100 over 235;
+     * taken by the lead's eye (1014).
+     */
+    sheenBroad: { share: 0.55, wide: 1 },
+    /**
+     * The loops take the light (decision (1014), point 4; ON by default by (1034), point 1). The broad sheen was
+     * held to the band, and a bow keeps numbers of its own from before the weave's hold (body 0.09 against the
+     * band's 0.6), so with the sheen on a bow stood darker than the band it is tied from. lift: a bow's lit colour
+     * is taken this many times over BEFORE the hold, which then keeps it from a hot red as it keeps the band;
+     * share: by this much more the held colour stands along the middle of a loop's or a tail's width, as on the
+     * band; lit: the lit colour (its greatest part, before the hold) from which the lift is whole; under it the
+     * lift falls off evenly to none in the dark, so the hollows keep their dark.
+     * The first numbers, by reckoning; not yet judged by the lead's eye.
+     */
+    sheenLoops: { lift: 2.5, share: 0.55, lit: 0.12 },
+    /**
+     * The rounder loop (decision (1014), point 5, way A; ON by default by (1034), point 4). A loop's steps were set
+     * evenly round it, so where its line turns hardest (its tip, its upper hump, and where its lower run meets
+     * the paper) the outline ran in straight pieces. The same steps are set so that each takes an even share of
+     * the line's turning. even: the share of the steps that stays evenly set, so a flat run is not left bare;
+     * fine: in how many parts a step is read to find the turning. No triangle more.
+     * The first numbers. RECKONED, the largest turn at a corner of the middle line, evenly and by the rule: 28 steps
+     * 19.9 and 11.1 degrees, 14 steps 38.8 and 22.5, 8 steps 61.9 and 40.1. Taken by the lead's eye (1034).
+     */
+    loopRound: { even: 0.35, fine: 8 },
+    ribbonWoven: { hold: [0.2, 0.37] as readonly [number, number], deep: 0.4, rib: 0.0014, lean: 0.3, valley: 0.22, told: [0.25, 0.5] as readonly [number, number] },
+    ribbon: { width: [0.2, 0.26] as readonly [number, number], least: 0.026, most: 0.046, proud: 0.002, tight: 9, sheen: 2.0, pale: 0.2, edge: 0.25, body: 0.6, through: 0.6, across: 2, streak: 0.3, streakWide: 0.006, streakLong: 0.12, wide: 1.5, camber: 0.5 },
     bow: {
       loop: [0.36, 0.44] as readonly [number, number],
       span: [0.05, 0.12] as readonly [number, number],
@@ -477,11 +719,13 @@ export const trimSettings = {
       upper: { size: [0.55, 0.75] as readonly [number, number], off: [0.5, 0.9] as readonly [number, number], rise: [0.1, 0.16] as readonly [number, number], lift: 0.08 },
       uneven: [0.72, 1] as readonly [number, number],
       bulge: 0.7,
+      satin: { body: 0.09, through: 0.15, wide: 0.25, glint: 0.8 },
       knot: { lift: 0.25, wide: 0.6, across: 0.8, tall: 0.6 },
       broad: {
         full: 1.9,
-        long: 2,
-        tall: 1.1,
+        long: 2.4,
+        tall: 1.3,
+        rise: 0.16,
         roll: 0.5,
         cup: 0.35,
         gap: 0.4,
@@ -701,6 +945,18 @@ export const trimSettings = {
      * about 0.01 of the wall darker at the hero.
      */
     glow: { colour: [1.0, 0.5, 0.17] as Rgb, faces: 0.1, kept: 0.08, tint: 1, even: 0.01, ridges: 0.07, from: [-0.5, -0.65, 0.57] as Rgb, turned: [0.7, 0.92] as readonly [number, number], over: 1, burn: { ridges: 1.2, wide: 1.8, core: 1.0, reach: 0.12, white: 0.45 } },
+    /**
+     * THE HOLES SEEN THROUGH (decisions (886) point 4, (892); the word star=deep, ON by (941)). Close, where the holes are
+     * told one by one, a hole is drawn as a hole in metal that has a thickness: `thick` of a step of the punch.
+     * The eye that looks straight into a hole sees the lit inside, `inside` of the glow through it at the most,
+     * rising from nothing to whole as the face turns to the eye between the two numbers of `straight` (the
+     * cosine of the turn), whichever way the face is turned to where the glow falls from. Where the eye's line
+     * through the front of a hole meets the metal before the back, the hole's wall shows as a crescent: the brass
+     * with `wall` of the room's light on it and `wallGlow` of the glow. And the pressed rim shades the metal
+     * round a hole by `rim` of its light. Far off, where the holes are drawn as their mean, none of this is drawn.
+     * Judged by the lead's eye on drawing two (decision (941), point 2).
+     */
+    through: { thick: 0.35, inside: 0.6, straight: [0.25, 0.8] as readonly [number, number], wall: 0.45, wallGlow: 0.35, rim: 0.25 },
   },
   /**
    * The crystal beads (G1's second cell, S1-G): round beads of clear cut glass on a pale thread, a big one and a
