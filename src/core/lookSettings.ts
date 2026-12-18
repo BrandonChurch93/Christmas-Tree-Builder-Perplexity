@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'needlelow';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'needlelow'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -185,15 +185,6 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * fewer. So at a level that asks less detail than fraser.thinFromDetail (Medium and Low, the levels of one sample
  * a dot) no shoot rides in the thin make and none is lifted at rest; High keeps both. The trial word `liftlow`, off
  * and outside the word all, gives both back to Medium and Low as they were: ?look=all,liftlow.
- * NO NEEDLE MAKE AT LOW (decisions (1265), point 5, and (1267), point 3). Drawn Dec 18 at the same view at Low
- * in the pictures a phone draws (ratio 1.25 and 2; the pictures above were at ratio 1, where no shoot is near
- * enough in dots for the lighter make): 4 to 10 shoots at 1.25 and 38 at 2 rode in the lighter make and stood as
- * bright stems over a flat dark patch, each with its needles, a fine dark herringbone at their true breadth, among
- * far cards that paint broad pale needles over their stems. With those shoots far cards too the view is whole at
- * 1, 1.25 and 2, moving and at rest, for 1,556 to 14,828 triangles fewer. So at a level that asks less detail than
- * fraser.needleFromDetail (Low alone, the level of a touch page on a phone; decision (1274), point 4) no shoot
- * rides in the full or the lighter make either: at Low every shoot is a far card. Medium keeps the two makes. The
- * trial word `needlelow`, off and outside the word all, gives those two makes back to Low: ?look=all,needlelow.
  */
 export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift'];
 /**
@@ -2558,13 +2549,6 @@ export const lookSettings = {
      * `liftlow` holds it off.
      */
     thinFromDetail: 1,
-    /**
-     * The least ask of a level at which a shoot takes the full or the lighter make (NO NEEDLE MAKE AT LOW,
-     * above): between Low's 0.173 and Medium's 0.462, so Low alone is under it. Under it a shoot near enough for
-     * one of those makes is a far card (or thin, where the trial word liftlow lets the thin make ride). The trial
-     * word `needlelow` holds it off.
-     */
-    needleFromDetail: 0.3,
     /** A twig is not drawn when it is outside the picture by more than its own length and this many metres. */
     viewMargin: 0.04,
     /**

@@ -29,7 +29,7 @@ afterEach(() => {
   restLiftGuard.ceiling = null;
   restLiftGuard.slow = 0;
   restLiftGuard.halved = 0;
-  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'liftunguarded', 'liftlow', 'needlelow'] as const) setLook(word, false);
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'liftunguarded', 'liftlow'] as const) setLook(word, false);
 });
 
 /**
@@ -190,9 +190,6 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
   it('draws every asked shoot as needles in a marked rest with a count, eased in from the fir as it rides', () => {
     const t = clock();
     const h = harness(true, LOW);
-    // Restated for the on state of the trial word needlelow (decision (1274), point 4): at Low the lighter make
-    // rides with that word alone, so the word is named and every line below stands as it stood.
-    setLook('needlelow', true);
     const moving = h.frame('move', 100000);
     const rode = h.drawn();
     expect(moving).toBe(182);
