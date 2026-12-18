@@ -35,7 +35,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { firstWords, gesturedBefore, hintShows, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
+import { firstWords, gesturedBefore, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -271,6 +271,8 @@ export function mountUi(host: UiHost): Ui {
   let pressed: { id: number; x: number; y: number } | null = null;
   // The ornament a pointer has taken hold of, and where the drag has carried it so far (not kept until it is dropped).
   let carried: { from: number; to: number; design: Design } | null = null;
+  /** The ball just hung, until a press of its own, another selection or another step (src/ui/first.ts, justHung). */
+  let fresh: number | null = null;
   // The ornament to hang next is always one the catalogue in hand offers: a finish its design does not stand in
   // falls to that design's first (src/app/release.ts). Under the whole catalogue every finish goes with every design.
   let brush: Kind = fitKind(defaultOrnament(cat), cat);
@@ -335,6 +337,8 @@ export function mountUi(host: UiHost): Ui {
     if (clear() && v.step === 'Ornaments') {
       const at = host.pick?.(w.x, w.y) ?? null;
       over = mouseOver(v.step, at, at !== null && store.get().ornaments.some((o) => o.at === at), v.selected);
+      // A drag begun on the ball just hung turns the tree: the hand there, not the arrows (decision (1413), 3).
+      if (at !== null && at === justHung(fresh, v.step, v.selected)) over = '';
     }
     if (over) w.el.dataset.over = over;
     else delete w.el.dataset.over;
@@ -857,8 +861,9 @@ export function mountUi(host: UiHost): Ui {
     let did: 'selected' | 'moved' | 'hung' | 'none' | 'idle' = 'idle';
     const taken = d.ornaments.some((o) => o.at === at);
     if (taken) {
-      // On an ornament: it is selected, and its tag sits on it.
+      // On an ornament: it is selected, and its tag sits on it. A press of its own: it is just hung no longer.
       armed = null;
+      fresh = null;
       selectHung(at);
       drawBars();
       return 'selected';
@@ -878,6 +883,7 @@ export function mountUi(host: UiHost): Ui {
       armed = null;
       if (o.at >= 0 && commit(o)) {
         selectHung(o.at);
+        fresh = o.at;
         did = 'hung';
       } else if (o.at < 0) {
         say(noRoomWords(d, cat));
@@ -1141,6 +1147,7 @@ export function mountUi(host: UiHost): Ui {
     if (keyAt !== null || !cursor.hidden) drawCursor();
     if (!force && mark === seen) return;
     seen = mark;
+    fresh = justHung(fresh, v.step, v.selected);
     if (!loading) app.dataset.state = v.photo ? 'photo' : v.step.toLowerCase();
     drawRail();
     drawBars();
@@ -1946,6 +1953,8 @@ export function mountUi(host: UiHost): Ui {
       const at = host.pick?.(x, y) ?? null;
       if (at === null || !store.get().ornaments.some((o) => o.at === at)) return false;
       // Decision (1185), A.1: outside the Ornaments step a drag turns the tree; in it a finger carries the selected ball alone.
+      // Decision (1413): the ball just hung is not carried until a press of its own has chosen it. The drag turns the tree.
+      if (at === justHung(fresh, host.view().step, host.view().selected)) return false;
       if (!mayCarry(host.view().step, lastPointer, host.view().selected, at)) return false;
       carried = { from: at, to: at, design: store.get() };
       return true;
