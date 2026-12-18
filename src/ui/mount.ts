@@ -38,7 +38,7 @@ import { icon } from './icons';
 import { firstWords, gesturedBefore, mayCarry, mouseOver, rememberGesture } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
-import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
+import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
 import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
@@ -812,6 +812,17 @@ export function mountUi(host: UiHost): Ui {
     return onPoint(at) !== 'idle';
   }
 
+  /**
+   * The selection goes to the ornament hung on `at`, from the picture: by a tap or a click on it, by the keys'
+   * marker, or as it is hung, moved or copied. The family in sight becomes that ornament's, so its marked tile is
+   * seen (decision (1314), 4.b). Only here, at the selection's change: a press on a family's name afterwards
+   * stands, and nothing in the list calls this. Never in the film's panel.
+   */
+  function selectHung(at: number): void {
+    if (!host.film) family = familyInSight(store.get(), at, family, cat);
+    host.changeView({ selected: at });
+  }
+
   /** What a click on a hang point does, and Enter with the keys' marker on it. Says what came of it. */
   function onPoint(at: number): 'selected' | 'moved' | 'hung' | 'none' | 'idle' {
     const view = host.view();
@@ -821,7 +832,7 @@ export function mountUi(host: UiHost): Ui {
     if (taken) {
       // On an ornament: it is selected, and its tag sits on it.
       armed = null;
-      host.changeView({ selected: at });
+      selectHung(at);
       drawBars();
       return 'selected';
     }
@@ -829,7 +840,7 @@ export function mountUi(host: UiHost): Ui {
       const o = applyMove(d, armed.from, at, ctx);
       armed = null;
       if (o.at >= 0 && commit(o)) {
-        host.changeView({ selected: o.at });
+        selectHung(o.at);
         did = 'moved';
       } else if (o.at < 0) {
         say(copy.added.noRoom);
@@ -839,7 +850,7 @@ export function mountUi(host: UiHost): Ui {
       const o = applyHang(d, at, armed ? armed.like : brush, ctx);
       armed = null;
       if (o.at >= 0 && commit(o)) {
-        host.changeView({ selected: o.at });
+        selectHung(o.at);
         did = 'hung';
       } else if (o.at < 0) {
         say(noRoomWords(d, cat));
@@ -909,7 +920,7 @@ export function mountUi(host: UiHost): Ui {
     keyCarry = null;
     armed = null;
     host.play(store.get(), 'edit');
-    host.changeView({ selected: from });
+    selectHung(from);
     keyAt = from;
     drawBars();
     speak(copy.added.keys.putBack);
@@ -1040,7 +1051,7 @@ export function mountUi(host: UiHost): Ui {
       keyCarry = null;
       armed = null;
       if (c.to !== c.from) commit(outcomeOfMove(c.design));
-      host.changeView({ selected: c.to });
+      selectHung(c.to);
       keyAt = c.to;
       drawBars();
       speak(k.dropped);
@@ -1919,12 +1930,12 @@ export function mountUi(host: UiHost): Ui {
       if (x === null || y === null || c.to === c.from) {
         // Lost, or back where it began: nothing is kept, and the tree is shown as it is.
         host.play(store.get(), 'edit');
-        host.changeView({ selected: c.from });
+        selectHung(c.from);
         return;
       }
       armed = null;
       commit(outcomeOfMove(c.design));
-      host.changeView({ selected: c.to });
+      selectHung(c.to);
       drawBars();
     },
     dispose() {
