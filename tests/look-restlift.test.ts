@@ -29,7 +29,7 @@ afterEach(() => {
   restLiftGuard.ceiling = null;
   restLiftGuard.slow = 0;
   restLiftGuard.halved = 0;
-  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'liftunguarded'] as const) setLook(word, false);
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'liftunguarded', 'liftlow'] as const) setLook(word, false);
 });
 
 /**
@@ -37,9 +37,13 @@ afterEach(() => {
  * by 844 at ratio 1.25 (or the rows given), the lens at the page's closest view. A frame is one sample, marked as
  * the page's loop marks it (or kept, or not marked); `counted` is what the renderer counted at its end (null: none).
  */
-const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguarded = false) => {
+const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguarded = false, low = true) => {
   for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, word !== 'restlift' || lift);
   setLook('liftunguarded', unguarded);
+  // Restated for the on state of the trial word liftlow (decision (1240), points C 1 and C 2): under High the thin
+  // make as it rides and the lift at rest stand with that word alone. Every fir of the first block is drawn with it,
+  // so every line there stands as it stood, at every level. The levels without the word: the last block of this file.
+  setLook('liftlow', low);
   const tree = growTree('fraser', 7.5, config.seed);
   const built = buildFraserTwigs(tree, config.seed);
   built.mesh.updateMatrixWorld(true);
@@ -139,6 +143,9 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
   });
 
   it('lifts the thin make alone in the sort, never under the level\'s own cap, and does not move the ask', () => {
+    // Restated for the on state of the trial word liftlow (decision (1240), points C 1 and C 2): the sort is called
+    // here by hand at Low, where the level's own thin cap stands with that word alone. Every line stands as it stood.
+    setLook('liftlow', true);
     const tree = growTree('fraser', 7.5, config.seed);
     const n = tree.twigs.length / TWIG_FLOATS;
     const px = 905.4;
@@ -578,4 +585,102 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
       h.dispose();
     });
   });
+});
+
+// THE THIN MAKE AT HIGH ALONE (decisions (1228), point B 2, (1239), point C 5, and (1240), points C 1 and C 2): the
+// fir as the page draws it by default, the trial word liftlow off.
+describe('the thin make at High alone: the trial word liftlow', () => {
+  const MEDIUM = config.levels.medium.maxTriangles / config.levels.high.maxTriangles;
+  const keep = (detail: number): number => F.detailLeast + (1 - F.detailLeast) * detail;
+
+  it('is a trial, off and outside the word all; the levels under High ask less than the setting, High asks it', () => {
+    expect(LOOK_TRIALS).toContain('liftlow');
+    expect(LOOK_WITH_ALL).not.toContain('liftlow');
+    expect(LOOK_KEPT).not.toContain('liftlow');
+    lookFromAddress('?look=all');
+    expect(lookOn('liftlow')).toBe(false);
+    lookFromAddress('?look=all,liftlow');
+    expect(lookOn('liftlow')).toBe(true);
+    expect(F.thinFromDetail).toBe(1);
+    expect(LOW).toBeLessThan(F.thinFromDetail);
+    expect(MEDIUM).toBeLessThan(F.thinFromDetail);
+    expect(config.levels.high.maxTriangles / config.levels.high.maxTriangles).toBe(F.thinFromDetail);
+  });
+
+  it('draws no shoot in the thin make as it rides and lifts none at rest at Low and at Medium; the word gives both back', () => {
+    for (const detail of [LOW, MEDIUM]) {
+      const t = clock();
+      const off = harness(true, detail, 1055, 488, false, false);
+      const moving = off.frame('move', 554266);
+      const rode = off.drawn();
+      expect(off.scene.userData.frameLifted).toBe(false);
+      t.at(1000);
+      expect(off.frame('rest', 554266)).toBe(moving);
+      expect(off.scene.userData.frameLifted).toBe(false);
+      t.at(9000);
+      expect(off.frame('rest', 554266)).toBe(moving);
+      expect(off.drawn()).toBe(rode);
+      expect(off.scene.userData.frameLifted).toBe(false);
+      off.dispose();
+      // With the word: the level's own thin cap rides again, to the shoot, and the rest is lifted.
+      const on = harness(true, detail, 1055, 488, false, true);
+      // (Its own shoots by thinMost, and at Medium the added ones by their third cap; Low draws no added shoot.)
+      const added = detail === LOW ? 0 : Math.round(F.twiglet.caps[2] * keep(detail));
+      expect(on.frame('move', 554266) - moving).toBe(Math.round(F.thinMost * keep(detail)) + added);
+      t.at(10000);
+      on.frame('rest', 554266);
+      t.at(19000);
+      expect(on.frame('rest', 554266)).toBeGreaterThan(20 * Math.max(1, moving));
+      expect(on.scene.userData.frameLifted).toBe(true);
+      on.dispose();
+    }
+  }, 240000);
+
+  it('leaves High as it was, moving, at rest and in a kept frame: no film frame takes it and no pin moves', () => {
+    const drawnBy = (low: boolean): string[] => {
+      const t = clock();
+      const h = harness(true, 1, 1080, 1920, false, low);
+      h.camera.fov = 34.508;
+      h.camera.updateProjectionMatrix();
+      const out: string[] = [];
+      out.push(`${h.frame('move', 554266)} ${h.drawn()}`);
+      t.at(1000);
+      h.frame('rest', 554266);
+      t.at(9000);
+      out.push(`${h.frame('rest', 554266)} ${h.drawn()} ${String(h.scene.userData.frameLifted)}`);
+      out.push(`${h.frame('kept', null)} ${h.drawn()}`);
+      h.dispose();
+      return out;
+    };
+    const without = drawnBy(false);
+    expect(Number(without[0]!.split(' ')[0])).toBeGreaterThan(0);
+    expect(without).toEqual(drawnBy(true));
+  }, 240000);
+
+  it('ranks no shoot thin in the sort under High, and every shoot the word ranks thin is a far card without it', () => {
+    const tree = growTree('fraser', 7.5, config.seed);
+    const count = tree.twigs.length / TWIG_FLOATS;
+    const eye = [0, 1.25, 0.9] as const;
+    const levelsOf = (detail: number, word: boolean, lift: number | null = null): Uint8Array => {
+      setLook('liftlow', word);
+      const out = new Uint8Array(count);
+      sortTwigs(tree.twigs, count, eye, 905.4, out, detail, undefined, [1e9, 1e9], true, F.cardBelowPx, null, lift);
+      return out;
+    };
+    for (const detail of [LOW, MEDIUM]) {
+      const off = levelsOf(detail, false);
+      const on = levelsOf(detail, true);
+      let thin = 0;
+      let other = 0;
+      for (let i = 0; i < count; i += 1) {
+        if (off[i] === LEVEL_THIN) thin += 1;
+        if (on[i] === LEVEL_THIN) expect(off[i]).toBe(LEVEL_CARD);
+        else if (on[i] !== off[i]) other += 1;
+      }
+      expect(thin).toBe(0);
+      expect(other).toBe(0);
+      expect(on.filter((l) => l === LEVEL_THIN).length).toBe(Math.round(F.thinMost * keep(detail)));
+    }
+    expect([...levelsOf(1, false)]).toEqual([...levelsOf(1, true)]);
+  }, 240000);
 });

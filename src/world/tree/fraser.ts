@@ -1998,7 +1998,11 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   const nearer = lookOn('nearneedle') && detail >= 1 ? nearNeedleCaps() : rest;
   const fullMost = nearer ? nearer.full : Math.round(F.fullMost * keep);
   const midMost = nearer ? nearer.mid : Math.round(F.midMost * keep);
-  const thinMost = study ? study.most : Math.max(Math.round(F.thinMost * keep), lift ?? 0);
+  // Under High a shoot rides in no thin make (lookSettings.ts, THE THIN MAKE AT HIGH ALONE; fraser.thinFromDetail):
+  // where a picture has one sample a dot, thin needles under a dot wide are cut away and leave the stem bare, where
+  // its far card shows it whole.
+  const thinRides = detail >= F.thinFromDetail || lookOn('liftlow');
+  const thinMost = study ? study.most : Math.max(thinRides ? Math.round(F.thinMost * keep) : 0, lift ?? 0);
   const thinAt = study ? study.from : thinFrom;
   const m = view?.clip;
   const depthOf = view?.depthOf;
@@ -2082,7 +2086,7 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   // The added shoots, nearest first, against their own caps: they take no place of the tree's own.
   if (nearAdded.length > 0) {
     const caps = F.twiglet.caps;
-    const most = [nearer ? nearer.added[0] : Math.round(caps[0] * keep), nearer ? nearer.added[1] : Math.round(caps[1] * keep), study ? study.most : Math.max(Math.round(caps[2] * keep), lift ?? 0)] as const;
+    const most = [nearer ? nearer.added[0] : Math.round(caps[0] * keep), nearer ? nearer.added[1] : Math.round(caps[1] * keep), study ? study.most : Math.max(thinRides ? Math.round(caps[2] * keep) : 0, lift ?? 0)] as const;
     nearAdded.sort((a, b) => a.d - b.d || a.i - b.i);
     let fullAdded = 0;
     let midAdded = 0;
@@ -2962,7 +2966,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // cap. A moving frame, a kept one, a mirror's picture and a frame no loop marked have none.
     const addedDrawn = !(slim && !slimAt(ask) && !twigletAsked);
     let lift: number | null = null;
-    if (lifts && farMarked && told && !study) {
+    // Under High the lift stands only with the trial word liftlow (lookSettings.ts, THE THIN MAKE AT HIGH ALONE).
+    if (lifts && farMarked && told && !study && (detail >= F.thinFromDetail || lookOn('liftlow'))) {
       lift = !first && liftStanding !== null ? liftStanding : restLiftMost({ page: told.page, extra: liftExtra, standing: told.page === null ? null : liftStanding }, addedDrawn && added[0] < added[1], liftCeiling ?? undefined);
       liftStanding = lift;
     }
