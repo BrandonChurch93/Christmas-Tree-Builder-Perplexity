@@ -1,6 +1,6 @@
 # Christmas Tree Builder: the film on the PC, report
 
-Written 2026-12-18 20:54:32 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
+Written 2026-12-18 20:54:38 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
 
 ## Steps
 
@@ -11,7 +11,7 @@ Written 2026-12-18 20:54:32 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
 - detail-2160: passed, 2026-12-18 18:36:42 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"frames":[780,1198,1884,2280,2684,2850,3394],"secs":{"780":11.72,"1198":4.95,"1884":11.96,"2280":3.65,"2684":3.63,"2850":3.49,"3394":7.21}}
 - look-2160: passed, 2026-12-18 18:39:04 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"whole":false,"remoteFrames":18,"softwareAsItWas":0,"softwareLines":0,"broken":[]}
 - pages-2160: passed, 2026-12-18 18:42:07 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"chosen":3,"speedup":1.62}
-- draw-2160: passed, 2026-12-18 20:41:19 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"rate":60,"missing":0,"browsers":3}
+- draw-2160: passed, 2026-12-18 20:54:38 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"rate":60,"missing":0,"browsers":3}
 - join-2160: passed, 2026-12-18 20:48:36 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"rate":60}
 - proof-2160: NOT PASSED, 2026-12-18 20:48:59 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"rate":60,"tests":[{"name":"the film is there under its final name","yes":true,"what":"Christmas Tree Builder - Silent Picture 60 fps - 3840x2160.mp4"},{"name":"the picture is 3840 by 2160","yes":true,"what":"3840 by 2160"},{"name":"the rate is 60 a second","yes":true,"what":"60/1"},{"name":"the film has 4080 frames","yes":true,"what":"4080"},{"name":"the film is 68 seconds long","yes":true,"what":"68 s"},{"name":"no frame is missing","yes":true,"what":"4080 of 4080 saved"},{"name":"no frame is empty or cut short","yes":true,"what":"every frame is a PNG written to its end"},{"name":"no black frame is left unexplained","yes":false,"what":"52 black frames of the draw are on the list of the cut's own (tools/pc/dark-frames.json); 0 more were black in a second drawing alone as well, so they are the film's own (all: 0 to 4 (5 frames); 1890 to 1919 (30 frames); 4063 to 4079 (17 frames)); 0 black with no second drawing; the film itself read"},{"name":"the sheet of twelve frames is made, under 3 MB","yes":true,"what":"12 frames, 0.54 MB"}]}
 

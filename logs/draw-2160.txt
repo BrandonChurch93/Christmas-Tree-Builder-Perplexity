@@ -102,3 +102,45 @@ frames saved at 3840x2160: even 2040 of 2040, odd 2040 of 2040, in ~\ctb-film\21
 EXPECTED FINISH: Fri, Dec 18, 2:06 PM by this PC's clock (2026-12-18 21:06 UTC) (every frame is saved; the joining 1500 s (an ESTIMATE of ours))
 === THE DRAW IS WHOLE, 2026-12-18 20:41:19 UTC: 4080 of 4080 frames ===
 the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs
+the guards: the frames' record in ~\ctb-film\2160\frames-head.txt: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d focus=0.5 site=7c2936f3d6b65019 (4080 frames lie there, of this same picture)
+=== THE DRAW AT 3840x2160, 60 a second, 2026-12-18 20:54:37 UTC; head 5d1025ebd62c573c1a18d10401b2787c6bec9e8d; words: look=all,nearneedle,quietbud,twigbrown,farfresh; the browser's added words: --use-angle=vulkan --enable-features=Vulkan ===
+the site drawn from: FETCHED: THE REMOTE BUILD'S OWN FILES (commit a3501d10a4dd98ce086dff559e7395c53db1fdef)
+the head recorded for the frames of this size: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d (begun at the focus 0.5); HEAD here: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d; the same
+frames saved at 3840x2160: even 2040 of 2040, odd 2040 of 2040, in ~\ctb-film\2160\frames; free disk 1114 GB
+EXPECTED FINISH: Fri, Dec 18, 1:54 PM by this PC's clock (2026-12-18 20:54 UTC) (every frame is saved; the joining 0 s (an ESTIMATE of ours))
+keeping awake: the sleep on mains was 0 s (kept in ~\ctb-film\sleep-before.txt); it is set to never until the film is joined
+focus 0.5 (the cut's bound times 0.5, by the address's word blur); the most focus blur each of these shots is drawn with, a share of the frame's width: S01 0.00835, S04 0.015, S06 0.00835, S10 0.015, S15 0.015, S16 0.015; every other shot as it was
+THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run. Write into CHANGES.md that the film was drawn by spans.
+It stands without a word (DRAW_BY in this tool, ruled Dec 17, 2026). The other way is the draw by shots, by the word --by-shots: NOT RUN with the real recorder; it is there to take, by your own choice, where the draw by spans stands in the way.
+THE BOUND OF ONE FRAME: 4 minutes at a pass's first try (3 tries and one more in a fresh browser), 12 at the second and 36 at the third and in the sweep (one try each). THE WORST CASE of one frame that never ends: 16 + 12 + 36 + 36 = 100 minutes; the draw then goes on without it and the film is joined under a name that says INCOMPLETE. The bounds are yours to change: --frame-min N gives every try N minutes. Each frame's seconds, and each frame that did not end within its bound: ~\ctb-film\2160\log\frame-seconds.txt
+even-01 (n, 0 to 240): whole already
+even-02 (w, 240 to 720): whole already
+even-03 (n, 720 to 840): whole already
+even-04 (w, 840 to 960): whole already
+even-05 (n, 960 to 1200): whole already
+even-06 (w, 1200 to 1680): whole already
+even-07 (n, 1680 to 1920): whole already
+even-08 (w, 1920 to 2880): whole already
+even-09 (n, 2880 to 3120): whole already
+even-10 (w, 3120 to 3360): whole already
+even-11 (n, 3360 to 3428): whole already
+even-12 (w, 3428 to 3885): whole already
+even-13 (n, 3885 to 4080): whole already
+odd-01 (n, 0 to 240): whole already
+odd-02 (w, 240 to 720): whole already
+odd-03 (n, 720 to 840): whole already
+odd-04 (w, 840 to 960): whole already
+odd-05 (n, 960 to 1200): whole already
+odd-06 (w, 1200 to 1680): whole already
+odd-07 (n, 1680 to 1920): whole already
+odd-08 (w, 1920 to 2880): whole already
+odd-09 (n, 2880 to 3120): whole already
+odd-10 (w, 3120 to 3360): whole already
+odd-11 (n, 3360 to 3428): whole already
+odd-12 (w, 3428 to 3885): whole already
+odd-13 (n, 3885 to 4080): whole already
+the head recorded for the frames of this size: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d (begun at the focus 0.5); HEAD here: 5d1025ebd62c573c1a18d10401b2787c6bec9e8d; the same
+frames saved at 3840x2160: even 2040 of 2040, odd 2040 of 2040, in ~\ctb-film\2160\frames; free disk 1114 GB
+EXPECTED FINISH: Fri, Dec 18, 1:54 PM by this PC's clock (2026-12-18 20:54 UTC) (every frame is saved; the joining 0 s (an ESTIMATE of ours))
+=== THE DRAW IS WHOLE, 2026-12-18 20:54:38 UTC: 4080 of 4080 frames ===
+the report: ~\ctb-film\report\REPORT.md; each step's log: ~\ctb-film\report\logs

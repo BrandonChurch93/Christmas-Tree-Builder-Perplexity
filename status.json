@@ -1,5 +1,5 @@
 {
- "written": "2026-12-18T20:54:32.417Z",
+ "written": "2026-12-18T20:54:38.532Z",
  "size": "3840x2160",
  "rate": 60,
  "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
@@ -13,7 +13,7 @@
  "missing": 0,
  "gaps": [],
  "secondsLeft": 0,
- "finish": "2026-12-18T20:54:32.417Z",
+ "finish": "2026-12-18T20:54:38.531Z",
  "finishSaid": "Fri, Dec 18, 1:54 PM by this PC's clock (2026-12-18 20:54 UTC)",
  "basis": "every frame is saved; the joining 0 s (an ESTIMATE of ours)",
  "black": [
