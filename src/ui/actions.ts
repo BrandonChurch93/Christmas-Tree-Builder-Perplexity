@@ -56,7 +56,7 @@ export function applyFill(design: Design, kind: Kind, ctx: Ctx): Outcome {
 /** One ornament hung on the hang point nearest to `at` where it fits. */
 export function applyHang(design: Design, at: number, kind: Kind, ctx: Ctx): Outcome {
   const tree = treeOf(design.species, design.heightFt, ctx.seed);
-  const placed = placeOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, at, kind);
+  const placed = placeOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, at, kind, true);
   return outcome(placed.design, 'edit', { added: placed.at >= 0 ? 1 : 0, at: placed.at });
 }
 

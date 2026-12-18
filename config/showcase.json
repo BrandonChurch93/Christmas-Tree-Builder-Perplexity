@@ -512,6 +512,11 @@
       "Large"
     ],
     "ornamentMax": 160,
+    "seenPlace": {
+      "note": "The visitor's pick and hang on the Fraser fir (src/scenes/seenPlace.ts; the lead's decisions 1432 and 1437). A place is buried for a size when wood stands before a ball there or more than shootsMost shoots do; a ball that does not fit where it is picked goes to the nearest open place where it fits within withinM metres, else to the nearest where it fits. Both numbers are GUESSES of Dec 18, 2026 on seven points of the 7.5 ft fir (561, 717, 637, 885 hidden; 558, 478, 370 seen); 104 and 385 are their two known misses. Take the block out and the old rule holds whole.",
+      "shootsMost": 24,
+      "withinM": 0.3
+    },
     "garlands": [
       "Wood Beads",
       "Crystal Beads",

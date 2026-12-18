@@ -240,6 +240,10 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 .ib svg{width:1.1875rem;height:1.1875rem;stroke-width:1.5}
 .pill .txt{font-size:.75rem;font-weight:500;letter-spacing:.17em;text-transform:uppercase;padding:0 .7rem 0 .1rem;white-space:nowrap}
 .pill.lo .switch{margin-right:.45rem}
+/* The Lights out switch shows its state in the frame its class lands (decision (1417), 5). A walk at 1440 by 900 read
+   the class there at once and the glide of 0.18 s still at its start three slow frames later: the room dark, the
+   switch looking lit. No glide on these two (the bar's and photo mode's). The film's shots keep what they had. */
+#app:not(.film) .pill.lo .switch,#app:not(.film) .pill.lo .switch::after{transition:none}
 .pill.stats{padding:0 1rem 0 .85rem;gap:.55rem;font-size:.75rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
 .pill.stats svg{width:1.0625rem;height:1.0625rem;stroke-width:1.5;color:var(--gold-hi)}
 .pill.stats b{font-weight:500}
@@ -271,6 +275,15 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 #hint{position:absolute;z-index:12;bottom:2.1rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.8rem;white-space:nowrap;
   font-size:.9375rem;font-weight:400;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);text-shadow:0 1px .6rem rgba(0,0,0,.75)}
 #hint[data-away]{visibility:hidden}
+/* The hint shows and goes in the frame its state changes. Under reduced motion every element has a transition of .01 ms
+   on every property (below), and visibility is inherited: sent away, the hint left a level at a time, itself, then its
+   ground and words, then the sign, each step waiting on drawn frames; on slow frames the whole hint, and then the sign
+   alone, stood under a selected ball (a reading and two pictures, 1440 by 900, Dec 18). As the sheet's handle.
+   The row stands outside the query of reduced motion: no row gives the hint a glide of its own but one, so there is
+   nothing here for a visitor without that wish to lose, and a glide given to all the page later cannot reach it.
+   That one, the sheet's glide of the first word's bottom, is a more exact row and stays. The hint has no ::before
+   and no ::after; a row that gives it one names it here too. */
+#hint,#hint *{transition:none}
 #hint .c{width:2.625rem;height:2.625rem;border-radius:50%;background:rgba(18,15,12,.52);border:1px solid var(--line);display:grid;place-items:center;-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
 #hint .c svg{width:1.25rem;height:1.25rem;stroke-width:1.5}
 
@@ -296,6 +309,16 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 #marker .mk-bar .ib:first-child::after{left:calc(2rem + .0625rem - var(--touch,2.75rem))}
 #marker .mk-bar .ib:last-child::after{right:calc(2rem + .0625rem - var(--touch,2.75rem))}
 #marker .mk-bar .ib svg{width:1.0625rem;height:1.0625rem}
+/* FAULT f, decisions (1426), 2 and (1447). While Move or Copy is armed the bar stands over the very branches the
+   next tap may mean. Then the bar itself and its two resting buttons take no pointer: the tap or the click goes
+   through to the tree. They are drawn faint, as a button that is not to be had; by keys they stay reachable and do
+   what they did. The armed button stays live to let go, and takes the whole gap to its resting neighbours, so a
+   tap between two buttons is never the tree's. */
+#marker[data-armed] .mk-bar,#marker[data-armed] .mk-bar .ib[data-rest]{pointer-events:none}
+#marker[data-armed] .mk-bar .ib:not([data-rest]){pointer-events:auto}
+#marker[data-armed] .mk-bar .ib[data-rest]{opacity:.38}
+#marker[data-armed] .mk-bar .ib:not([data-rest])::after{right:-.125rem}
+#marker[data-armed] .mk-bar .ib:not([data-rest]):not(:first-child)::after{left:-.125rem}
 /* Under a finger each of the three is a finger's size itself, 8 px from its neighbour (decisions (1307), 4 and
    (1314), 4.a): the middle one took a touch over 34 px only. A touch in the gap goes to the nearer button, so the
    fields still meet and never overlap, and the two at the ends reach 6 px out. Never in the film. */
@@ -303,9 +326,17 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
   #app:not(.film) #marker .mk-bar .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
   #app:not(.film) #marker .mk-bar .ib::after{top:0;bottom:0;left:-4px;right:-4px}
   #app:not(.film) #marker .mk-bar .ib:first-child::after{left:-6px}
-  #app:not(.film) #marker .mk-bar .ib:last-child::after{right:-6px}}
+  #app:not(.film) #marker .mk-bar .ib:last-child::after{right:-6px}
+  /* FAULT f: under a finger too the armed button takes the whole 8 px to a resting neighbour. */
+  #app:not(.film) #marker[data-armed] .mk-bar .ib:not([data-rest]):not(:last-child)::after{right:-8px}
+  #app:not(.film) #marker[data-armed] .mk-bar .ib:not([data-rest]):not(:first-child)::after{left:-8px}}
 #marker .mk-tag{position:absolute;transform:translate(-50%,0);white-space:nowrap;font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--ink);padding:.3rem .65rem;border-radius:999px;background:rgba(18,15,12,.66);border:1px solid var(--line);-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
 #marker .mk-tag span{color:var(--ink-2);font-weight:400;margin-left:.35rem}
+/* The word of an armed Move or Copy, in the name's place under the ring and in the name's dress (decision (1423), 5):
+   it says what the next tap does where the eye is, clear of the ring, in every layout; the hint gives way to it. */
+#marker .mk-word{position:absolute;transform:translate(-50%,0);white-space:nowrap;font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--ink);padding:.3rem .65rem;border-radius:999px;background:rgba(18,15,12,.66);border:1px solid var(--line);-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
+#marker .mk-word[hidden]{display:none}
+#hint[data-ring]{visibility:hidden}
 
 /* ---------- photo mode ---------- */
 #photo{position:absolute;inset:0;z-index:30;display:none}
@@ -574,18 +605,19 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"] .tg{width:auto;gap:.6rem;height:2.25rem}
 [data-layout="sheet"] .tg + .tg{border-top:0}
 [data-layout="sheet"] #hud-tl{display:flex}
-[data-layout="sheet"] .only-land,[data-layout="sheet"] .only-wide,[data-layout="sheet"] .pill.lo .txt,[data-layout="sheet"] #hint:not([data-first]),[data-layout="sheet"] #hud-bl{display:none}
+[data-layout="sheet"] .only-land,[data-layout="sheet"] .only-wide,[data-layout="sheet"] .pill.lo .txt,[data-layout="sheet"] #hint:not([data-first]):not([data-hang]),[data-layout="sheet"] #hud-bl{display:none}
 /* Above the sheet, at whatever height it stands (--sheet-now, src/ui/mount.ts): the zoom pill at the right, upright, each
-   press a whole touch target; and, until the first gesture, the hint beside it. */
+   press a whole touch target; and beside it the hint, where its word is the first visit's (until the first gesture)
+   or a word of hanging (the Ornaments step, Move or Copy armed: decision (1420), 3.a). No other hint on the sheet. */
 [data-layout="sheet"] #hud-br{bottom:calc(var(--sheet-now,var(--sheet-h)) + .75rem);right:var(--inset);transition:bottom .22s ease}
 [data-layout="sheet"] .pill.zoom{flex-direction:column-reverse;height:auto;padding:.125rem;border-radius:calc(var(--touch,2.75rem) / 2 + .125rem)}
 [data-layout="sheet"] .pill.zoom .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
 [data-layout="sheet"] .pill.zoom .zv{display:none}
-[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,var(--sheet-h)) + 1rem);left:var(--inset);right:calc(var(--touch,2.75rem) + var(--inset) * 2);transform:none;justify-content:center;
+[data-layout="sheet"] #hint[data-hang],[data-layout="sheet"] #hint[data-first]{bottom:calc(var(--sheet-now,var(--sheet-h)) + 1rem);left:var(--inset);right:calc(var(--touch,2.75rem) + var(--inset) * 2);transform:none;justify-content:center;
   white-space:normal;text-align:center;font-size:.75rem;letter-spacing:.08em;line-height:1.35;transition:bottom .22s ease}
-[data-layout="sheet"] #hint[data-first] .c{display:none}
-[data-layout="sheet"] #hint[data-first] .t{padding:.5rem .9rem;border-radius:1.25rem;background:rgba(18,15,12,.6);border:1px solid var(--line);text-shadow:none}
-@media (prefers-reduced-motion:reduce){[data-layout="sheet"] #hud-br,[data-layout="sheet"] #hint[data-first]{transition:none}}
+[data-layout="sheet"] #hint[data-hang] .c,[data-layout="sheet"] #hint[data-first] .c{display:none}
+[data-layout="sheet"] #hint[data-hang] .t,[data-layout="sheet"] #hint[data-first] .t{padding:.5rem .9rem;border-radius:1.25rem;background:rgba(18,15,12,.6);border:1px solid var(--line);text-shadow:none}
+@media (prefers-reduced-motion:reduce){[data-layout="sheet"] #hud-br,[data-layout="sheet"] #hint[data-hang],[data-layout="sheet"] #hint[data-first]{transition:none}}
 [data-layout="sheet"] .pill{height:2.75rem}
 [data-layout="sheet"] .pill.lo .switch{margin-left:.15rem}
 [data-layout="sheet"] #marker .mk-tag{display:none}
