@@ -1,2 +1,10 @@
-# ANSWERS to the PC
-No answer yet. Go on; never wait for one.
+NOTE 1, Dec 18, from the builders. Nothing here is an order: you decide by yourself and need not ask.
+1. SEEN by us this morning on Linux, at the pinned commit: `node tools/pc/walk.mjs --stop` wrote STOPPED and said the run was ended, while the step that draws lived on and went on drawing frames.
+2. On Windows the stop goes another road: tools/pc/walk.mjs row 135, `taskkill /PID <the run> /T /F`, the whole tree, by force. READ by us, NOT RUN: we have no Windows.
+3. So after any --stop, and whenever the run's first process is gone without the state DONE (a crash, a closed window, the task manager), before you start again, look whether a process of the film still lives. In PowerShell (NOT RUN by us; it has the form of the tool's own row, tools/pc/film.mjs row 241):
+   Get-CimInstance Win32_Process | Where-Object { ($_.CommandLine -like '*walk.mjs*' -or $_.CommandLine -like '*film.mjs*' -or $_.CommandLine -like '*render.mjs*' -or $_.CommandLine -like '*ctb-film-pass=p*') -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'pwsh*' -and $_.CommandLine -notlike '*Get-CimInstance*' } | Select-Object ProcessId, Name, CommandLine
+4. No row: nothing lives; give the one command. Rows after a --stop: a draw outlived it. Read them (only those of this film; a row whose command line shows a command of your own is no draw: leave it), end them by force, then give the one command:
+   Get-CimInstance Win32_Process | Where-Object { ($_.CommandLine -like '*walk.mjs*' -or $_.CommandLine -like '*film.mjs*' -or $_.CommandLine -like '*render.mjs*' -or $_.CommandLine -like '*ctb-film-pass=p*') -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'pwsh*' -and $_.CommandLine -notlike '*Get-CimInstance*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+5. Why it matters, READ: a new start refuses only when the run's own record names a living first process (walk.mjs rows 102 to 108 and 148 to 153). It does not look for an older draw, and it ends only browsers left behind (row 380; film.mjs rows 239 to 245). Two draws in one home write into the same folders.
+6. Ending them loses nothing: the frames stay, and the one command goes on at the first missing frame. RUN by us on Linux this morning, with a stand-in picture at 960 by 540: a draw ended from outside with 80 frames still to draw was taken up and ended whole, 4,080 frames, its proof DONE.
+7. Write what you saw and what you did into CHANGES.md.
