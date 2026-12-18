@@ -35,6 +35,10 @@ input[type="text"],textarea{-webkit-user-select:text;user-select:text}
 /* The picture takes every touch for itself, by the sheet of styles and not by script alone (decision (1171), C.2): no
    page scroll, page zoom, selection or callout begins on it, in a frame of another page too. */
 canvas#view{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+/* The pointer's shape says what a drag begun there does: a hand turns the tree, the arrows carry the ball under them. */
+canvas#view{cursor:grab}
+canvas#view[data-hold]{cursor:grabbing}
+canvas#view[data-over="ball"]{cursor:move}
 body{font-family:var(--font-ui);font-size:1rem;line-height:1.3;color:var(--ink);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 img{display:block}
@@ -398,7 +402,8 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="compact"] .fin button{width:2.15rem;height:2.15rem}
 [data-layout="compact"] .sw{gap:.26rem}
 [data-layout="compact"] .sw button{width:1.6rem;height:1.6rem}
-[data-layout="compact"] .only-wide,[data-layout="compact"] .pill.lo .txt{display:none}
+/* The full screen press stands on the laptop too (decision (1191), B.1); the words of lights out do not fit there. */
+[data-layout="compact"] .pill.lo .txt{display:none}
 [data-layout="compact"] .pill.lo .switch{margin-left:.2rem}
 [data-layout="compact"] #hint{font-size:.8125rem;bottom:1.5rem}
 [data-layout="compact"] .pill.stats .lb{display:none}

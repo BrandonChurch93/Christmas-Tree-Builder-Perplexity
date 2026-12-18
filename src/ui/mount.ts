@@ -35,7 +35,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { firstWords, gesturedBefore, mayCarry, rememberGesture } from './first';
+import { firstWords, gesturedBefore, mayCarry, mouseOver, rememberGesture } from './first';
 import { LANDSCAPE_MIN_ASPECT, freeArea, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -314,20 +314,44 @@ export function mountUi(host: UiHost): Ui {
     rememberGesture();
     drawBars();
   }
+  // The pointer's shape over the picture (decision (1191), B.2): a hand where a drag turns the tree, the arrows of a
+  // move over a ball the drag would carry. One look a frame at most, in the Ornaments step alone, no button down.
+  let shapeAt: { el: HTMLCanvasElement; x: number; y: number } | null = null;
+  let shapeTick = 0;
+  const shapeNow = (): void => {
+    shapeTick = 0;
+    const w = shapeAt;
+    shapeAt = null;
+    if (!w) return;
+    const v = host.view();
+    let over = '';
+    if (clear() && v.step === 'Ornaments') {
+      const at = host.pick?.(w.x, w.y) ?? null;
+      over = mouseOver(v.step, at, at !== null && store.get().ornaments.some((o) => o.at === at), v.selected);
+    }
+    if (over) w.el.dataset.over = over;
+    else delete w.el.dataset.over;
+  };
   const onAnyDown = (e: PointerEvent): void => {
     lastPointer = e.pointerType || 'mouse';
+    if (e.pointerType === 'mouse' && e.button === 0 && onPicture(e)) (e.target as HTMLCanvasElement).dataset.hold = '1';
     if (gestured || !onPicture(e)) return;
     // A second finger on the picture is a pinch at once.
     if (pressed && pressed.id !== e.pointerId) firstGesture();
     else pressed = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   const onAnyMove = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && e.buttons === 0 && onPicture(e)) {
+      shapeAt = { el: e.target as HTMLCanvasElement, x: e.clientX, y: e.clientY };
+      if (!shapeTick) shapeTick = requestAnimationFrame(shapeNow);
+    }
     if (!pressed || e.pointerId !== pressed.id) return;
     const dx = e.clientX - pressed.x;
     const dy = e.clientY - pressed.y;
     if (dx * dx + dy * dy > CLICK_SLOP * CLICK_SLOP) firstGesture();
   };
   const onAnyUp = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && e.target instanceof HTMLCanvasElement) delete e.target.dataset.hold;
     if (pressed && e.pointerId === pressed.id) pressed = null;
   };
   const onAnyWheel = (e: WheelEvent): void => {
@@ -1705,6 +1729,8 @@ export function mountUi(host: UiHost): Ui {
     sheetWatch?.observe($('#panel'));
     document.addEventListener('fullscreenchange', onFull);
     onFull();
+    // A browser that says it cannot fill the screen (a phone's) shows no press for it.
+    if (document.fullscreenEnabled === false) app.querySelector<HTMLElement>('[data-a="full"]')?.setAttribute('hidden', '');
   }
 
   setLayout();

@@ -16,6 +16,14 @@ export function mayCarry(step: string, pointer: string, selected: number | null,
   return true;
 }
 
+/**
+ * What a mouse stands over on the picture (decision (1191), B.2): `ball` where a drag begun there would carry a hung
+ * ornament, nothing where it would turn the tree. The pointer's shape tells the visitor which it will be.
+ */
+export function mouseOver(step: string, at: number | null, hung: boolean, selected: number | null): 'ball' | '' {
+  return at !== null && hung && mayCarry(step, 'mouse', selected, at) ? 'ball' : '';
+}
+
 /** The words of the hint until the visitor's first gesture: what a drag and two fingers, or the wheel, do. */
 export function firstWords(coarse: boolean, words: { firstTouch: string; firstMouse: string }): string {
   return coarse ? words.firstTouch : words.firstMouse;
