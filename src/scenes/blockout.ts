@@ -40,6 +40,7 @@ import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
 import { pickAt, placeOf, seatsOf, type HangSeat, type Sight } from './pointing';
+import { seenCount } from './seenCount';
 import { seenRule } from './seenPlace';
 import { hiddenFor, stepInsideLeftWall, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
@@ -1289,6 +1290,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
   const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
   const pickRule = seenRule(cat);
+  // The disc's count, off the tap: a little in each picture of the scene's own (./seenCount.ts).
+  const pickCount = seenCount(pickRule);
+  pickCount.warm(tree);
   // Row 72: the seats of the hang points of the tree that stands, and the tree they were worked out for.
   let seatsOn: GrownTree | null = null;
   let seatsNow: readonly HangSeat[] = [];
@@ -1526,6 +1530,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
         const own = ownCamera();
         fc = own;
         shift = own.shift;
+        // The visitor's own view: the seen place's count goes on, never in a frame of the film or under a still's camera.
+        pickCount.frame(tree);
       }
       camera.position.set(...fc.position);
       target.set(...fc.target);
@@ -1570,6 +1576,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     dispose() {
       // Nothing is told once the scene is gone.
       loads = null;
+      pickCount.dispose();
       loading = null;
       endBallsWait?.('balls');
       treeMesh?.dispose();

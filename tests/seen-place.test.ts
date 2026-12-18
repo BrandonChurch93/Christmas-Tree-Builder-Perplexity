@@ -2,7 +2,9 @@
 // src/scenes/seenPlace.ts). On the first view as the page opens it (the 7.5 ft Fraser fir under the real look, 72
 // hung by the deal): the pick passes over a buried place, the hang and the move go to an open one, the edit and the
 // film's own nearestFit stay as they were, and a tree or a catalogue without the marks keeps the old rule whole.
-// The look is switched on before the scene's files are read.
+// Every test of the rule runs twice, once under each reading the config may name (the shoots before a place, the
+// lead's decision (1437); the clear share of the ball's disc, (1448)), and the disc's count off the tap has tests of
+// its own below ((1453)). The look is switched on before the scene's files are read.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Catalogue, Design, Ornament } from '../src/app/design';
@@ -23,7 +25,9 @@ const REACH = 22;
 /** Medium: the size the visitor's brush opens on, and the size of the stills the rule was set on. */
 const SIZE = 1;
 
-describe('the seen place: the visitor\'s pick and hang on the fir as the page opens it', () => {
+describe.each(['shoots', 'disc'] as const)('the seen place read by the %s: the visitor\'s pick and hang on the fir as the page opens it', (reading) => {
+  /** The catalogue as the config holds it, with the reading named. */
+  const rcat = { ...cat, seenPlace: { ...(cat as unknown as { seenPlace: object }).seenPlace, reading } } as unknown as Catalogue;
   let pointing: typeof import('../src/scenes/pointing');
   let placing: typeof import('../src/scenes/placing');
   let seenPlace: typeof import('../src/scenes/seenPlace');
@@ -53,16 +57,18 @@ describe('the seen place: the visitor\'s pick and hang on the fir as the page op
     placing = await import('../src/scenes/placing');
     seenPlace = await import('../src/scenes/seenPlace');
     grow = await import('../src/world/tree/grow');
-    design = firstView(cat, config.defaults, config.seed);
+    design = firstView(rcat, config.defaults, config.seed);
     tree = treeOf(design.species, design.heightFt, config.seed);
     around = aroundFor(design, config.seed);
-    rule = seenPlace.seenRule(cat)!;
+    rule = seenPlace.seenRule(rcat)!;
+    // The disc is counted off the tap (the scene's own pictures do it on the page): here, all of it before a tap.
+    if (reading === 'disc') expect((await import('../src/scenes/seenDisc')).discCount(tree, Infinity)).toBe(true);
     taken = new Set(design.ornaments.map((o) => o.at));
     const { at: _at, ...first } = design.ornaments[0]!;
-    kind = { ...first, size: cat.ornamentSizes[SIZE]! };
+    kind = { ...first, size: rcat.ornamentSizes[SIZE]! };
     sight = {
       tree,
-      ornaments: design.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
+      ornaments: design.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, rcat), size: o.size })),
       turn: 0,
       camera: frameTree(win.width, win.height, tree.height).camera,
       window: win,
@@ -76,8 +82,29 @@ describe('the seen place: the visitor\'s pick and hang on the fir as the page op
     setDealLook(null);
   });
 
-  it('reads its two numbers from the config, and no rule from a catalogue without them', () => {
-    expect(rule).toEqual({ shootsMost: 24, withinM: 0.3 });
+  it('reads its numbers from the config, and no rule from a catalogue without them', () => {
+    expect(rule).toEqual({ reading, shootsMost: 24, discClear: BAR, withinM: 0.3 });
+    // A block without the word is read by the shoots; the disc needs its bar, a whole number from 0 to 17.
+    expect(seenPlace.seenRule({ seenPlace: { shootsMost: 24, withinM: 0.3 } })).toEqual({ reading: 'shoots', shootsMost: 24, discClear: 0, withinM: 0.3 });
+    expect(seenPlace.seenRule({ seenPlace: { reading: 'disc', shootsMost: 24, withinM: 0.3 } })).toBeNull();
+    expect(seenPlace.seenRule({ seenPlace: { reading: 'disc', discClear: 18, shootsMost: 24, withinM: 0.3 } })).toBeNull();
+    expect(seenPlace.seenRule({ seenPlace: { reading: 'disc', discClear: 8.5, shootsMost: 24, withinM: 0.3 } })).toBeNull();
+    expect(seenPlace.seenRule({ seenPlace: { reading: 'eye', shootsMost: 24, withinM: 0.3 } })).toBeNull();
+    // The config's own reading is the shoots' (the lead's decision (1455) 3): the disc stands behind a trial word.
+    expect(seenPlace.seenRule(cat)!.reading).toBe('shoots');
+    try {
+      seenPlace.setSeenTrial('disc12');
+      expect(seenPlace.seenRule(cat)).toEqual({ reading: 'disc', shootsMost: 24, discClear: 12, withinM: 0.3 });
+      seenPlace.setSeenTrial('disc9');
+      expect(seenPlace.seenRule(cat)).toEqual({ reading: 'disc', shootsMost: 24, discClear: 9, withinM: 0.3 });
+      // A trial word makes no rule where the catalogue holds none, and a word that is no trial changes nothing.
+      expect(seenPlace.seenRule({ ...cat, seenPlace: undefined })).toBeNull();
+      seenPlace.setSeenTrial('disc10');
+      expect(seenPlace.seenRule(cat)!.reading).toBe('shoots');
+    } finally {
+      seenPlace.setSeenTrial(null);
+    }
+    expect(seenPlace.seenRule(rcat)).toEqual(rule);
     expect(seenPlace.seenRule({ ...cat, seenPlace: undefined })).toBeNull();
     expect(seenPlace.seenRule({ seenPlace: { shootsMost: '24', withinM: 0.3 } })).toBeNull();
     expect(seenPlace.seenRule({ seenPlace: { shootsMost: 24, withinM: -1 } })).toBeNull();
@@ -137,14 +164,14 @@ describe('the seen place: the visitor\'s pick and hang on the fir as the page op
     let toOpen = 0, asBefore = 0, moved = 0;
     for (let at = 0; at < tree.hangCount; at += 4) {
       if (taken.has(at)) continue;
-      const old = placing.nearestFit(tree, around, cat, design.ornaments, at, kind);
-      const to = placing.nearestSeenFit(tree, around, cat, design.ornaments, at, kind, -1, false);
-      expect(placing.nearestSeenFit(tree, around, cat, design.ornaments, at, kind, -1, false)).toBe(to);
+      const old = placing.nearestFit(tree, around, rcat, design.ornaments, at, kind);
+      const to = placing.nearestSeenFit(tree, around, rcat, design.ornaments, at, kind, -1, false);
+      expect(placing.nearestSeenFit(tree, around, rcat, design.ornaments, at, kind, -1, false)).toBe(to);
       expect(to).toBeGreaterThanOrEqual(0);
-      expect(placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: to })).toBe(true);
+      expect(placing.fitsAt(tree, around, rcat, design.ornaments, { ...kind, at: to })).toBe(true);
       const openFits: number[] = [];
       for (let i = 0; i < tree.hangCount; i += 1) {
-        if (far(at, i) <= rule.withinM && !seenPlace.buriedAt(tree, i, SIZE, rule) && placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: i })) openFits.push(i);
+        if (far(at, i) <= rule.withinM && !seenPlace.buriedAt(tree, i, SIZE, rule) && placing.fitsAt(tree, around, rcat, design.ornaments, { ...kind, at: i })) openFits.push(i);
       }
       if (openFits.length === 0) {
         // The fallback: the old rule's place, whatever stands before it.
@@ -157,12 +184,12 @@ describe('the seen place: the visitor\'s pick and hang on the fir as the page op
         if (to !== old) moved += 1;
       }
       // The edit keeps the picked place wherever the ball fits there; a hang with the word does not where it is buried.
-      const kept = placing.nearestSeenFit(tree, around, cat, design.ornaments, at, kind);
-      if (placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at })) expect(kept).toBe(at);
+      const kept = placing.nearestSeenFit(tree, around, rcat, design.ornaments, at, kind);
+      if (placing.fitsAt(tree, around, rcat, design.ornaments, { ...kind, at })) expect(kept).toBe(at);
       else expect(kept).toBe(to);
       // The hang through placeOrnament: the word drops the privilege; without it the edit's keep.
-      expect(placing.placeOrnament(design, tree, around, cat, at, kind, true).at).toBe(to);
-      expect(placing.placeOrnament(design, tree, around, cat, at, kind).at).toBe(kept);
+      expect(placing.placeOrnament(design, tree, around, rcat, at, kind, true).at).toBe(to);
+      expect(placing.placeOrnament(design, tree, around, rcat, at, kind).at).toBe(kept);
     }
     console.log(`seen place, the hang: to an open place ${toOpen} (another than nearestFit's: ${moved}); as nearestFit for want of one ${asBefore}`);
     expect(moved).toBeGreaterThan(MOVED_LEAST);
@@ -175,20 +202,20 @@ describe('the seen place: the visitor\'s pick and hang on the fir as the page op
     let open = 0;
     for (let to = 1; to < tree.hangCount && open < 12; to += 7) {
       if (taken.has(to)) continue;
-      const want = placing.nearestSeenFit(tree, around, cat, design.ornaments, to, own, o.at, false);
-      const got = placing.moveOrnament(design, tree, around, cat, o.at, to);
+      const want = placing.nearestSeenFit(tree, around, rcat, design.ornaments, to, own, o.at, false);
+      const got = placing.moveOrnament(design, tree, around, rcat, o.at, to);
       expect(got.at).toBe(want);
       if (want !== o.at) {
         expect(got.design.ornaments.length).toBe(design.ornaments.length);
         expect(got.design.ornaments.some((x) => x.at === want)).toBe(true);
         expect(got.design.ornaments.some((x) => x.at === o.at)).toBe(false);
       }
-      const k = cat.ornamentSizes.indexOf(o.size);
+      const k = rcat.ornamentSizes.indexOf(o.size);
       if (seenPlace.buriedAt(tree, to, k, rule) && !seenPlace.buriedAt(tree, want, k, rule)) open += 1;
     }
     expect(open).toBeGreaterThan(0);
     for (const x of design.ornaments) {
-      const stay = placing.moveOrnament(design, tree, around, cat, x.at, x.at);
+      const stay = placing.moveOrnament(design, tree, around, rcat, x.at, x.at);
       expect(stay.at).toBe(x.at);
       expect(stay.design).toBe(design);
     }
@@ -204,11 +231,189 @@ describe('the seen place: the visitor\'s pick and hang on the fir as the page op
       expect(pointing.pickAt(sight, x, y, REACH, seenPlace.seenRule(bare), SIZE)).toBe(old);
     }
     for (let at = 2; at < tree.hangCount; at += 40) {
-      const old = placing.nearestFit(tree, around, cat, design.ornaments, at, kind);
+      const old = placing.nearestFit(tree, around, rcat, design.ornaments, at, kind);
       expect(placing.nearestSeenFit(tree, around, bare, design.ornaments, at, kind, -1, false)).toBe(old);
-      expect(placing.nearestSeenFit(plain, around, cat, design.ornaments, at, kind, -1, false)).toBe(placing.nearestFit(plain, around, cat, design.ornaments, at, kind));
-      expect(placing.nearestSeenFit(tree, around, cat, design.ornaments, at, { ...kind, size: 'No such size' }, -1, false)).toBe(placing.nearestFit(tree, around, cat, design.ornaments, at, { ...kind, size: 'No such size' }));
+      expect(placing.nearestSeenFit(plain, around, rcat, design.ornaments, at, kind, -1, false)).toBe(placing.nearestFit(plain, around, rcat, design.ornaments, at, kind));
+      expect(placing.nearestSeenFit(tree, around, rcat, design.ornaments, at, { ...kind, size: 'No such size' }, -1, false)).toBe(placing.nearestFit(tree, around, rcat, design.ornaments, at, { ...kind, size: 'No such size' }));
     }
+  });
+});
+
+/** The bar of the disc's reading as the config holds it: the least lines of the 17 clear at an open place. */
+const BAR = (cat as unknown as { seenPlace: { discClear: number } }).seenPlace.discClear;
+
+describe('the disc\'s count off the tap (the lead\'s decision (1453))', () => {
+  let pointing: typeof import('../src/scenes/pointing');
+  let placing: typeof import('../src/scenes/placing');
+  let seenPlace: typeof import('../src/scenes/seenPlace');
+  let seenDisc: typeof import('../src/scenes/seenDisc');
+  let seenCount: typeof import('../src/scenes/seenCount');
+  let design: Design;
+  let tree: GrownTree;
+  let around: Around;
+  let sight: Sight;
+  let kind: Omit<Ornament, 'at'>;
+  const held = (cat as unknown as { seenPlace: object }).seenPlace;
+  const byDisc = { ...cat, seenPlace: { ...held, reading: 'disc' } } as unknown as Catalogue;
+  const byShoots = { ...cat, seenPlace: { ...held, reading: 'shoots' } } as unknown as Catalogue;
+  /** A tree the scene has kept nothing for: the same tree, another object. */
+  const fresh = (): GrownTree => ({ ...tree });
+  /** A clock that reads one millisecond later each time it is read. */
+  const ticking = (): (() => number) => {
+    let t = 0;
+    return () => (t += 1);
+  };
+
+  beforeAll(async () => {
+    for (const word of words) setLook(word, true);
+    setTrimLook(true);
+    setDealLook(true);
+    const { familyOf } = await import('../src/app/design');
+    const { frameTree } = await import('../src/scenes/framing');
+    const { firstView } = await import('../src/scenes/themes');
+    const { aroundFor, treeOf } = await import('../src/scenes/trees');
+    pointing = await import('../src/scenes/pointing');
+    placing = await import('../src/scenes/placing');
+    seenPlace = await import('../src/scenes/seenPlace');
+    seenDisc = await import('../src/scenes/seenDisc');
+    seenCount = await import('../src/scenes/seenCount');
+    design = firstView(cat, config.defaults, config.seed);
+    tree = treeOf(design.species, design.heightFt, config.seed);
+    around = aroundFor(design, config.seed);
+    const { at: _at, ...first } = design.ornaments[0]!;
+    kind = { ...first, size: cat.ornamentSizes[SIZE]! };
+    sight = {
+      tree,
+      ornaments: design.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
+      turn: 0,
+      camera: frameTree(win.width, win.height, tree.height).camera,
+      window: win,
+    };
+  }, 120_000);
+
+  afterAll(() => {
+    for (const word of words) setLook(word, false);
+    setTrimLook(null);
+    setDealLook(null);
+  });
+
+  it('gives a tap with nothing kept the place of the shoots\' rule, and counts nothing in it', () => {
+    const bare = fresh();
+    const whole = bare.hangCount * cat.ornamentSizes.length;
+    const disc = seenPlace.seenRule(byDisc)!, shoots = seenPlace.seenRule(byShoots)!;
+    expect(seenDisc.discLeft(bare)).toBe(whole);
+    let taps = 0;
+    for (let y = 10; y < win.height; y += 40) for (let x = 10; x < win.width; x += 40) {
+      const want = pointing.pickAt({ ...sight, tree }, x, y, REACH, shoots, SIZE);
+      const got = pointing.pickAt({ ...sight, tree: bare }, x, y, REACH, disc, SIZE);
+      expect(got, `tap ${x},${y}`).toBe(want);
+      if (got === null) continue;
+      taps += 1;
+      expect(placing.nearestSeenFit(bare, around, byDisc, design.ornaments, got, kind, -1, false)).toBe(placing.nearestSeenFit(tree, around, byShoots, design.ornaments, got, kind, -1, false));
+      expect(placing.placeOrnament(design, bare, around, byDisc, got, kind, true).at).toBe(placing.placeOrnament(design, tree, around, byShoots, got, kind, true).at);
+    }
+    expect(taps).toBeGreaterThan(50);
+    for (let at = 0; at < bare.hangCount; at += 1) for (let k = 0; k < cat.ornamentSizes.length; k += 1) {
+      expect(seenPlace.buriedAt(bare, at, k, disc)).toBe(seenPlace.buriedAt(tree, at, k, shoots));
+      expect(seenDisc.discKept(bare, at, k)).toBeNull();
+    }
+    // Not one answer was counted by all those taps.
+    expect(seenDisc.discLeft(bare)).toBe(whole);
+  });
+
+  it('counts by a budget of time, one place at least in a call, the wanted size first, and ends with every answer kept', () => {
+    const a = fresh();
+    const whole = a.hangCount * cat.ornamentSizes.length;
+    // The call that lays the tree's pieces, then one place: the clock reads 1 ms later at each reading, the budget is 2.
+    expect(seenDisc.discCount(a, 2, ticking())).toBe(false);
+    expect(seenDisc.discLeft(a)).toBe(whole - 1);
+    expect(seenDisc.discCount(a, 2, ticking())).toBe(false);
+    expect(seenDisc.discLeft(a)).toBe(whole - 3);
+    // No budget at all still counts one place.
+    expect(seenDisc.discCount(a, 0, ticking())).toBe(false);
+    expect(seenDisc.discLeft(a)).toBe(whole - 4);
+    // The smallest size goes first while no other was asked for.
+    expect(seenDisc.discKept(a, 0, 0)).not.toBeNull();
+    expect(seenDisc.discKept(a, 3, 0)).not.toBeNull();
+    // An ask that finds nothing kept names the size to count next.
+    expect(seenDisc.discKept(a, 0, 2)).toBeNull();
+    expect(seenDisc.discCount(a, 0, ticking())).toBe(false);
+    expect(seenDisc.discKept(a, 0, 2)).not.toBeNull();
+    expect(seenDisc.discLeft(a)).toBe(whole - 5);
+    let calls = 0;
+    while (!seenDisc.discCount(a, 2, ticking())) calls += 1;
+    expect(calls).toBeLessThan(whole);
+    expect(seenDisc.discLeft(a)).toBe(0);
+    expect(seenDisc.discCount(a, 2, ticking())).toBe(true);
+    // The kept answer is the count itself, whatever the order it was counted in.
+    const b = fresh();
+    for (let at = 0; at < a.hangCount; at += 37) for (let k = 0; k < cat.ornamentSizes.length; k += 1) {
+      const clear = seenDisc.discClear(b, at, k)!;
+      expect(clear).toBeGreaterThanOrEqual(0);
+      expect(clear).toBeLessThanOrEqual(seenDisc.DISC_LINES);
+      expect(seenDisc.discKept(a, at, k), `place ${at}, size ${k}`).toBe(clear);
+    }
+    // Dropped, the count starts again.
+    seenDisc.discDrop(a);
+    expect(seenDisc.discLeft(a)).toBe(whole);
+    expect(seenDisc.discKept(a, 0, 0)).toBeNull();
+  });
+
+  it('goes on in the scene\'s pictures after the first, rests while a pointer is down, and starts again on another tree', () => {
+    const heard = new Map<string, (e: { pointerId?: number }) => void>();
+    const pointers = {
+      addEventListener: (type: string, f: (e: { pointerId?: number }) => void) => void heard.set(type, f),
+      removeEventListener: (type: string, f: (e: { pointerId?: number }) => void) => void (heard.get(type) === f && heard.delete(type)),
+    };
+    const a = fresh(), b = fresh();
+    const whole = a.hangCount * cat.ornamentSizes.length;
+    const count = seenCount.seenCount(seenPlace.seenRule(byDisc), pointers, ticking());
+    expect([...heard.keys()].sort()).toEqual(['blur', 'pointercancel', 'pointerdown', 'pointerup']);
+    // Before the first picture, when the scene is made: the first places, whatever time they take, and no more.
+    const warmed = fresh();
+    count.warm(warmed);
+    expect(seenDisc.discLeft(warmed)).toBe(whole - seenCount.SEEN_WARM_PLACES);
+    // The first picture of a tree counts nothing.
+    expect(count.frame(a)).toBe(false);
+    expect(seenDisc.discLeft(a)).toBe(whole);
+    count.frame(a);
+    count.frame(a);
+    const left = seenDisc.discLeft(a);
+    expect(left).toBeLessThan(whole);
+    // A pointer down: nothing is counted until every pointer is up.
+    heard.get('pointerdown')!({ pointerId: 1 });
+    heard.get('pointerdown')!({ pointerId: 2 });
+    expect(count.frame(a)).toBe(false);
+    heard.get('pointerup')!({ pointerId: 1 });
+    expect(count.frame(a)).toBe(false);
+    expect(seenDisc.discLeft(a)).toBe(left);
+    heard.get('pointercancel')!({ pointerId: 2 });
+    count.frame(a);
+    expect(seenDisc.discLeft(a)).toBeLessThan(left);
+    heard.get('pointerdown')!({ pointerId: 3 });
+    heard.get('blur')!({});
+    const before = seenDisc.discLeft(a);
+    count.frame(a);
+    expect(seenDisc.discLeft(a)).toBeLessThan(before);
+    // Another tree stands: the old tree's answers are dropped, and the new tree's first picture counts nothing.
+    expect(count.frame(b)).toBe(false);
+    expect(seenDisc.discLeft(a)).toBe(whole);
+    expect(seenDisc.discLeft(b)).toBe(whole);
+    count.frame(b);
+    expect(seenDisc.discLeft(b)).toBeLessThan(whole);
+    // A tree without the marks has nothing to count; under the shoots' reading nothing is counted or heard.
+    expect(count.frame({ ...tree, hangBefore: undefined } as GrownTree)).toBe(true);
+    count.dispose();
+    expect(heard.size).toBe(0);
+    const c = fresh();
+    const none = seenCount.seenCount(seenPlace.seenRule(byShoots), pointers, ticking());
+    expect(heard.size).toBe(0);
+    none.warm(c);
+    expect(none.frame(c)).toBe(true);
+    expect(none.frame(c)).toBe(true);
+    expect(seenDisc.discLeft(c)).toBe(whole);
+    expect(seenCount.seenCount(null, pointers).frame(c)).toBe(true);
+    expect(seenCount.SEEN_COUNT_MS).toBe(2);
   });
 });
 

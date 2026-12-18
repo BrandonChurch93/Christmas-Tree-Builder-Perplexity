@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "8e3c2ae4af7f044d301f031c9e794681f3b95f3ac95bcb25a412f91009b4cb93",
+   "standInHash": "291d329cd0966741bc848e2d50c49c5ba1032e44be3f5bbda7eec63f86c871a8",
    "note": "One level that scales the unlit room and tree."
   },
   {

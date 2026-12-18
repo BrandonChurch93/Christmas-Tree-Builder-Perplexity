@@ -513,7 +513,9 @@
     ],
     "ornamentMax": 160,
     "seenPlace": {
-      "note": "The visitor's pick and hang on the Fraser fir (src/scenes/seenPlace.ts; the lead's decisions 1432 and 1437). A place is buried for a size when wood stands before a ball there or more than shootsMost shoots do; a ball that does not fit where it is picked goes to the nearest open place where it fits within withinM metres, else to the nearest where it fits. Both numbers are GUESSES of Dec 18, 2026 on seven points of the 7.5 ft fir (561, 717, 637, 885 hidden; 558, 478, 370 seen); 104 and 385 are their two known misses. Take the block out and the old rule holds whole.",
+      "note": "The visitor's pick and hang on the Fraser fir (src/scenes/seenPlace.ts; the lead's decisions 1432 and 1437). A place is buried for a size when wood stands before a ball there or more than shootsMost shoots do; a ball that does not fit where it is picked goes to the nearest open place where it fits within withinM metres, else to the nearest where it fits. Both numbers are GUESSES of Dec 18, 2026 on seven points of the 7.5 ft fir (561, 717, 637, 885 hidden; 558, 478, 370 seen); 104 and 385 are their two known misses. Take the block out and the old rule holds whole. reading picks how a place is read as buried: shoots (the tree's count, as above) or disc (fewer than discClear of the 17 lines to the ball's disc clear; src/scenes/seenDisc.ts, the lead's decision 1448). discClear 9 is a GUESS of Dec 18 too: of the stills the hidden four read 0 to 3, the seen three 12 to 16, and 104 reads 10. The reading here is shoots (the lead's decision 1455): the disc is tried on a page by the address words ?pick=disc9 and ?pick=disc12, and is counted off the tap (src/scenes/seenCount.ts).",
+      "reading": "shoots",
+      "discClear": 9,
       "shootsMost": 24,
       "withinM": 0.3
     },
