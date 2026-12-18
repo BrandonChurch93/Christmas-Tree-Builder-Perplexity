@@ -413,7 +413,7 @@ test('the site by the second way (decision (1052), B): a built site that differs
     assert.equal(r.code, 1);
     assert.match(r.out, /3 files here, 3 there, 1 differ/); assert.match(r.out, /the first that differ: picture\.bin/);
     assert.match(r.out, /THE SITE BUILT ON THIS PC IS NOT THE LIST'S \(1 names differ/);
-    assert.match(r.out, /--site remote takes the kept site out of git byte for byte/); assert.match(r.out, /the walk-away run does not pass it/); assert.match(r.out, NOBODY);
+    assert.match(r.out, /--site remote takes the kept site out of git byte for byte/); assert.match(r.out, /so the tool does not pass it by itself/); assert.match(r.out, NOBODY);
     assert.equal(state().ok, false); assert.deepEqual(state().differ, ['picture.bin']);
     assert.match(fs.readFileSync(path.join(s.home, 'report', 'build-differ.txt'), 'utf8'), /picture\.bin\n {2}here {2}[0-9a-f]{64}\n {2}list {2}[0-9a-f]{64}/);
     // A spoiled site is never committed as the list's.
@@ -472,7 +472,8 @@ test('the built site\'s sums are blind to the two counters (decision (1147), 6):
     fs.writeFileSync(s.counters, JSON.stringify({ preview: 5, shot: 643, size: 4 }));
     r = s.film('build');
     assert.equal(r.code, 1); assert.match(r.out, /3 files here, 3 there, 1 differ/); assert.match(r.out, /the first that differ: assets\/app\.js/);
-    assert.match(r.out, /THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY\. Draw nothing with it\./);
+    assert.match(r.out, /STOPPED: THE SITE BUILT ON THIS PC IS NOT THE LIST'S \(1 names differ; all of them with both sums: report\/build-differ\.txt\)/); // the same stop in the walk-away handoff's words (restated Dec 17: the old words sent the reader to wait)
+    assert.match(r.out, NOBODY);
   } finally { s.end(); }
 });
 

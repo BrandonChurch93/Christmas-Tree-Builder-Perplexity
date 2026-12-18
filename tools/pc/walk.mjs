@@ -321,7 +321,14 @@ async function main() {
   await step('clear'); // no run is alive (seen above): what a killed run left behind is ended
   await step('awake');
   await must('preflight', 2);
-  await must('build', 3);
+  // THE SITE: the kept site first (film.mjs does that in this run). A site that is not the list's sends the run to
+  // the other way by itself, once; only when both ways differ does the run need hands.
+  if ((await step('build')) === 0) me.done.push('build');
+  else if (/IS NOT THE LIST'S/.test(why('build')) && !word('site')) {
+    const other = /KEPT SITE/.test(why('build')) ? 'here' : 'remote';
+    note(`the site is not the list's (${why('build').slice(0, 200)}); the other way is tried by itself: --site ${other}`);
+    await must('build', 2, ['--site', other]);
+  } else await must('build', 2);
   channel('the build');
   // THE CARD: the check finds the browser's words that draw; the look gate sets the card's pictures beside ours. A
   // PLAINLY BROKEN picture sends the check to the browser's next set of words, until none is left.
