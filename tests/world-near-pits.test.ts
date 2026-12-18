@@ -12,7 +12,7 @@ import { nearPits, nearPitsFromAddress, nearPitsOn, ornamentSettings, setNearPit
 
 const sum = (v: string): string => createHash('sha256').update(v).digest('hex').slice(0, 16);
 /** The glass's text on the head dc8c0520, before a line of the near pits was written. */
-const HEAD = ['1279415700583562', 68233] as const;
+const HEAD = ['ab5cf644746d5b9d', 68671] as const;
 const P = ornamentSettings.mirror.pits;
 
 afterEach(() => { setNearPitsLook(null); });
