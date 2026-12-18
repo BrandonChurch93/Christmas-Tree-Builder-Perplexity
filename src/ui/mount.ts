@@ -301,6 +301,8 @@ export function mountUi(host: UiHost): Ui {
     document.documentElement.style.setProperty('--touch', `${config.screens.minTouchPx}px`);
     app.dataset.layout = layout.layout;
     app.dataset.size = layout.size;
+    // A phone on its side (src/ui/layout.ts, low): the panel without its heading, its parts scrolling. Never in the film.
+    app.toggleAttribute('data-low', layout.low === true && !host.film);
     sheetDown = layout.layout === 'sheet' && sheetWish;
     drawSheet();
   }
@@ -502,6 +504,8 @@ export function mountUi(host: UiHost): Ui {
         w.classList.remove('one');
         w.classList.toggle('one', familyAlone(s.scrollHeight, s.clientHeight));
       }
+      // A phone on its side: the content is one list, as a sheet's, so there the chosen family stands alone always.
+      if (layout.low && !host.film && s.querySelector(':scope > .fam.no-sheet')) w.classList.add('one');
       const over = !sheet && s.scrollHeight > s.clientHeight + LIST_FIT_PX;
       w.classList.toggle('fade', over);
       if (!over) w.classList.remove('end');
@@ -518,7 +522,9 @@ export function mountUi(host: UiHost): Ui {
       }
     }
     fitSheet();
-    content.classList.toggle('more', sheet && content.scrollHeight > content.clientHeight + 4);
+    // More below the fold: in the sheet, and in the panel of a phone on its side, whose content is one list.
+    const oneList = sheet || app.hasAttribute('data-low');
+    content.classList.toggle('more', oneList && content.scrollHeight > content.clientHeight + 4);
     if (sheet) {
       for (const t of $$('.tiles', content)) {
         const on = t.querySelector<HTMLElement>('.tile.on');
@@ -654,14 +660,14 @@ export function mountUi(host: UiHost): Ui {
   // A row of steps too long for a narrow sheet (seven steps at 390 wide): the chosen step is brought to its middle,
   // and the row fades at the edge where more of it waits (decision (1186), R4; src/ui/sheet.ts).
   function railFade(): void {
-    const e = layout.layout === 'sheet' ? railEdges(rail.scrollLeft, rail.clientWidth, rail.scrollWidth) : { left: false, right: false };
+    const e = layout.layout === 'sheet' || layout.low ? railEdges(rail.scrollLeft, rail.clientWidth, rail.scrollWidth) : { left: false, right: false };
     rail.classList.toggle('more-l', e.left);
     rail.classList.toggle('more-r', e.right);
   }
   // Only when the chosen step or the row's own width has changed: a row the visitor has scrolled stays where it was left.
   let railFor = '';
   function railShow(): void {
-    if (layout.layout === 'sheet') {
+    if (layout.layout === 'sheet' || layout.low) {
       const on = rail.querySelector<HTMLElement>('button.on');
       const mark = `${on?.dataset.v ?? ''} ${rail.clientWidth}`;
       if (on && rail.clientWidth > 0 && mark !== railFor) {

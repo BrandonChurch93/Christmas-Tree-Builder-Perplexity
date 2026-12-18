@@ -13,6 +13,12 @@ export interface Layout {
   /** What the interface is scaled by: one rem is BASE_REM_PX times this. */
   scale: number;
   remPx: number;
+  /**
+   * A landscape window too low for the panel as the mock draws it: a phone held on its side. The panel keeps words
+   * that can be read, and for that it is narrower, gives up its heading and scrolls: the steps as a row along its
+   * top, the step's content as one list under it (LOW_MAX_HEIGHT). Left out or false: the panel as the mock has it.
+   */
+  low?: boolean;
 }
 
 export const BASE_REM_PX = 16;
@@ -22,9 +28,21 @@ export const WIDE_MIN_WIDTH = 1600;
 export const WIDE_MIN_HEIGHT = 820;
 /** A sheet at least this wide is a tablet. */
 export const TABLET_MIN_WIDTH = 600;
+/**
+ * A landscape window lower than this is a phone on its side (decision (1237), B: a layout of its own). Not from the
+ * mock, which has no such screen: there the panel was scaled to half its size, with words of 6 px. Now one rem is the
+ * window's height by LOW_REM_HEIGHT, between LOW_SCALE_MIN and LOW_SCALE_MAX: 14 px in a window 390 px high.
+ */
+export const LOW_MAX_HEIGHT = 500;
+export const LOW_REM_HEIGHT = 445;
+export const LOW_SCALE_MIN = 0.75;
+export const LOW_SCALE_MAX = 0.875;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const px = (v: number): number => (Number.isFinite(v) && v >= 1 ? v : 1);
+
+/** The scale the mock's rule gives a landscape window that is not wide. */
+const mockCompactScale = (w: number, h: number): number => clamp(Math.min(w / 1194, h / 834), 0.5, 1.3);
 
 export function pickLayout(width: number, height: number): Layout {
   const w = px(width);
@@ -32,13 +50,15 @@ export function pickLayout(width: number, height: number): Layout {
   let layout: LayoutName;
   let size: SheetSize = '';
   let scale: number;
+  let low = false;
   if (w / h >= LANDSCAPE_MIN_ASPECT) {
     if (w >= WIDE_MIN_WIDTH && h >= WIDE_MIN_HEIGHT) {
       layout = 'wide';
       scale = clamp(Math.min(w / 1920, h / 1080), 0.86, 1.5);
     } else {
       layout = 'compact';
-      scale = clamp(Math.min(w / 1194, h / 834), 0.5, 1.3);
+      low = h < LOW_MAX_HEIGHT;
+      scale = low ? clamp(h / LOW_REM_HEIGHT, LOW_SCALE_MIN, LOW_SCALE_MAX) : mockCompactScale(w, h);
     }
   } else {
     layout = 'sheet';
@@ -50,7 +70,7 @@ export function pickLayout(width: number, height: number): Layout {
       scale = clamp(w / 390, 0.8, 1.15);
     }
   }
-  return { layout, size, scale, remPx: BASE_REM_PX * scale };
+  return low ? { layout, size, scale, remPx: BASE_REM_PX * scale, low } : { layout, size, scale, remPx: BASE_REM_PX * scale };
 }
 
 /**
@@ -75,6 +95,13 @@ export const SHEET_PILLS_REM: Readonly<Record<'left' | 'right', number>> = { lef
  */
 export const PANEL_MAX_SHARE = 0.5;
 export const SHEET_MAX_SHARE = 0.6;
+/**
+ * The panel of a phone on its side (low): narrower than the mock's in rem, and never more than this share of the
+ * width with its inset. The tree keeps the frame it had before this layout (freeArea): beside the wider panel it
+ * stands a little left of the middle of what is free, clear of the panel.
+ */
+export const PANEL_LOW_REM = 22.5;
+export const PANEL_LOW_MAX_SHARE = 0.4;
 
 /** A part of the window, as shares of its width and height from the top left. */
 export interface FreeArea {
@@ -104,7 +131,11 @@ export function freeArea(width: number, height: number): FreeArea {
     const between: [number, number] = [(inset + SHEET_PILLS_REM.left * l.remPx) / w, 1 - (inset + SHEET_PILLS_REM.right * l.remPx) / w];
     return { left: 0, top, right: 1, bottom: 1 - sheet, between };
   }
-  const left = Math.min(PANEL_MAX_SHARE, ((INSET_REM[l.layout] + PANEL_REM[l.layout]) * l.remPx) / w);
+  // A phone on its side: the scene's frame stays the one it was proven with (tests/scene-lens-inside.test.ts: in so
+  // wide and low a window a tree framed beside a wider panel puts the lens too near the room's left wall), the
+  // mock's panel at the mock's scale. The panel itself is wider than that (PANEL_LOW_REM); the tree stands clear of it.
+  const rem = l.low ? BASE_REM_PX * mockCompactScale(w, h) : l.remPx;
+  const left = Math.min(PANEL_MAX_SHARE, ((INSET_REM[l.layout] + PANEL_REM[l.layout]) * rem) / w);
   return { left, top: 0, right: 1, bottom: 1 };
 }
 
