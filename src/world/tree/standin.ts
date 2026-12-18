@@ -86,6 +86,46 @@ export function limbGeometry(tree: GrownTree): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * The limbs' mesh as two that draw the same triangles between them (lookSettings.ts, THE CARD UNDER AND THE TWIG
+ * PAINTED; the trial word neartwig): `shoot`, the tubes a shoot lies along (a twig begins where the tube begins:
+ * one year's wood, grow.ts), drawn with `paint`, and `old`, every other tube, drawn with the whole mesh's own
+ * material. Both read the whole mesh's corners: no corner more, only the two lists of triangles.
+ */
+export function splitLimbs(tree: GrownTree, whole: THREE.Mesh, paint: THREE.Material): { old: THREE.Mesh; shoot: THREE.Mesh } {
+  const begins = new Set<string>();
+  for (let i = 0; i < tree.twigCount; i += 1) {
+    const o = i * TWIG_FLOATS;
+    begins.add(`${tree.twigs[o]},${tree.twigs[o + 1]},${tree.twigs[o + 2]}`);
+  }
+  const index = whole.geometry.index!.array;
+  const each = LIMB_SIDES * 6;
+  const lists: [number[], number[]] = [[], []];
+  for (let i = 0; i < tree.limbCount; i += 1) {
+    const o = i * LIMB_FLOATS;
+    const list = lists[begins.has(`${tree.limbs[o]},${tree.limbs[o + 1]},${tree.limbs[o + 2]}`) ? 1 : 0];
+    for (let k = 0; k < each; k += 1) list.push(index[i * each + k]!);
+  }
+  const part = (list: number[], material: THREE.Material | THREE.Material[], name: string): THREE.Mesh => {
+    const g = new THREE.BufferGeometry();
+    for (const attribute of ['position', 'normal', 'color']) g.setAttribute(attribute, whole.geometry.getAttribute(attribute));
+    g.setIndex(list);
+    const mesh = new THREE.Mesh(g, material);
+    mesh.name = name;
+    mesh.castShadow = whole.castShadow;
+    mesh.receiveShadow = whole.receiveShadow;
+    mesh.frustumCulled = whole.frustumCulled;
+    mesh.renderOrder = whole.renderOrder;
+    mesh.layers.mask = whole.layers.mask;
+    mesh.position.copy(whole.position);
+    mesh.quaternion.copy(whole.quaternion);
+    mesh.scale.copy(whole.scale);
+    mesh.visible = false;
+    return mesh;
+  };
+  return { old: part(lists[0], whole.material, 'tree limbs (old wood)'), shoot: part(lists[1], paint, 'tree limbs (shoot wood)') };
+}
+
 /** The fixed shade of a point of the crown: 1 at the outline, darker toward the trunk. */
 function crownShade(tree: GrownTree, x: number, y: number, z: number): number {
   const depth = Math.min(1, Math.hypot(x, z) / Math.max(0.08, reachAt(tree, y)));

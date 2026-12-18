@@ -1406,6 +1406,25 @@ export function nearCardTop(detail: number): number {
   return detail >= lookSettings.fraser.needleFromDetail || lookOn('needlelow') ? 0 : lookSettings.fraser.card.nearTop;
 }
 
+/**
+ * Whether the nearest shoots ride in a needle make with their stem clothed at a level's ask (lookSettings.ts, THE
+ * NEAR SHOOT CLOTHED; the trial word nearclothe): on the fir alone (`fir`; never a room's greens), at an ask from
+ * fraser.nearClothe.fromDetail and under fraser.needleFromDetail (Medium), and only with the word.
+ */
+export function nearClothed(detail: number, fir: boolean): boolean {
+  const F = lookSettings.fraser;
+  return fir && lookOn('nearclothe') && detail >= F.nearClothe.fromDetail && detail < F.needleFromDetail;
+}
+
+/**
+ * Whether the limb tubes a shoot lies along are painted at a level's ask (lookSettings.ts, THE CARD UNDER AND THE
+ * TWIG PAINTED; the trial word neartwig): at the asks nearClothed acts at, and only with its own word.
+ */
+export function nearTwigged(detail: number): boolean {
+  const F = lookSettings.fraser;
+  return lookOn('neartwig') && detail >= F.nearClothe.fromDetail && detail < F.needleFromDetail;
+}
+
 /** The look word `nearblade` in the needles' shader (lookSettings.fraser.nearBlade): the paint of a real needle near the lens. */
 export function nearBladeDefines(): Record<string, string> {
   const B = lookSettings.fraser.nearBlade;
@@ -2001,7 +2020,7 @@ export function drawnTwigs(tree: GrownTree, forked = fraserForks()): Float32Arra
  * `lift` is the thin make's cap in a resting frame where no study stands (the look word `restlift`, restLiftMost):
  * the level's own cap where that is more, of the tree's own shoots and of the added ones; the ask is not moved.
  */
-export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true, thinFrom: number = lookSettings.fraser.cardBelowPx, study: ThinStudy | null = null, lift: number | null = null): Uint8Array {
+export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [number, number, number], pxPerMetreAtOne: number, out: Uint8Array, detail = 1, view?: TwigView, added: readonly [number, number] = [1e9, 1e9], addedDrawn = true, thinFrom: number = lookSettings.fraser.cardBelowPx, study: ThinStudy | null = null, lift: number | null = null, clothed = false): Uint8Array {
   const F = lookSettings.fraser;
   // The level asked (src/scenes/levels.ts, detail from 0 to 1) sheds close twigs: fewer are full, lighter or thin.
   const keep = F.detailLeast + (1 - F.detailLeast) * Math.min(1, Math.max(0, detail));
@@ -2014,7 +2033,8 @@ export function sortTwigs(twigs: Float32Array, count: number, eye: readonly [num
   // At Low a shoot rides in no needle make at all (lookSettings.ts, NO NEEDLE MAKE AT LOW;
   // fraser.needleFromDetail): its lighter make's thin dark needles and open bright stem read as a bare stem among
   // the far cards' broad pale needles. The trial word needlelow gives the full and the lighter make back to Low.
-  const needleRides = detail >= F.needleFromDetail || lookOn('needlelow');
+  // The trial word nearclothe gives both back to the fir at Medium, their stems clothed (`clothed`, nearClothed).
+  const needleRides = detail >= F.needleFromDetail || lookOn('needlelow') || clothed;
   const fullMost = nearer ? nearer.full : needleRides ? Math.round(F.fullMost * keep) : 0;
   const midMost = nearer ? nearer.mid : needleRides ? Math.round(F.midMost * keep) : 0;
   // Under High a shoot rides in no thin make (lookSettings.ts, THE THIN MAKE AT HIGH ALONE; fraser.thinFromDetail):
@@ -2887,6 +2907,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   // Whether the frame's own picture stands lifted, and the thin make's cap of a move at this draw's ask: the word
   // scene.userData.frameLifted is written from them (decision (1190), point B 2).
   let liftedNow = false;
+  let woodKept: THREE.Vector3[] | null = null;
+  let woodStood = '';
   /** Whether the frame's own picture stands in the body at rest alone (no shoot over a move's count). */
   let bodyAloneNow = false;
   let liftOwn = 0;
@@ -2981,6 +3003,21 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // the level asks, so a desk page that moves on a lower rung rests in High's make. A mirror's picture, a move
     // and the fir as it rides keep the level's ask.
     const ask = farCounts && own && farFinest && farFrame === 'rest' ? 1 : detail;
+    // THE NEAR SHOOT CLOTHED (the trial word nearclothe): the stem's wood colours go toward the needle's green
+    // where the word acts, and are the make's own again where it does not. Given only where that changes.
+    const clothed = nearClothed(ask, crown);
+    const under = clothed && lookOn('nearunder');
+    const woodBy = clothed ? `${F.nearClothe.paint},${F.nearClothe.shade}` : '';
+    if (woodBy !== woodStood) {
+      const wood = [shared.uStem.value, shared.uStemDark.value, shared.uYoungWood.value];
+      if (woodKept) wood.forEach((c, i) => c.copy(woodKept![i]!));
+      woodKept = clothed ? wood.map((c) => c.clone()) : null;
+      if (clothed) {
+        const green = v3(F.colour.top).multiplyScalar(F.nearClothe.shade);
+        for (const c of wood) c.lerp(green, F.nearClothe.paint);
+      }
+      woodStood = woodBy;
+    }
     study = farCounts && !own ? null : thinStudyOf(crown, ask, height, told, farCounts ? farFrame : 'rest');
     if (told && study && !first && farStanding !== null) study.most = farStanding;
     else if (told) farStanding = study ? study.most : null;
@@ -3037,11 +3074,11 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The added shoots are ranked apart from the tree's own (decision (542), point 4). The look word `slim` without
     // `twiglet`: a level that asks little detail (Low) draws none of them, so it is the level without the word, to
     // the pixel (decision (541), point 2).
-    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, ask, view, added, addedDrawn, thinFromPx(crown), study, bodyAlone ? (lifted && F.restBody.most > 0 ? F.restBody.most : null) : lift);
+    sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, levels, ask, view, added, addedDrawn, thinFromPx(crown), study, bodyAlone ? (lifted && F.restBody.most > 0 ? F.restBody.most : null) : lift, clothed);
     // The eased stop: a shoot whose number is not yet under the share is drawn as the fir rides, where that is a far card.
     if (rides && share < 1) {
       rides.fill(LEVEL_NONE, shown);
-      sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, rides, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), null);
+      sortTwigs(twigs, shown, [eye.x, eye.y, eye.z], px, rides, detail, view, added, !(slim && !slimAt(detail) && !twigletAsked), thinFromPx(crown), null, null, nearClothed(detail, crown));
       easeLevels(levels, rides, shown, share);
     }
     // The study's body: a thin twig draws its needles more where the study stands, and is the twig as it rides elsewhere.
@@ -3082,6 +3119,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
       const b = batches[placeOf[levels[i]!]! * models + variantOf[i]!]!;
       b.list[b.n] = i;
       b.n += 1;
+      // The trial word nearunder: a clothed shoot in the full or the lighter make is its far card too, under its needles.
+      if (under && (levels[i] === LEVEL_FULL || levels[i] === LEVEL_MID)) {
+        const c = batches[placeOf[LEVEL_CARD]! * models + variantOf[i]!]!;
+        c.list[c.n] = i;
+        c.n += 1;
+      }
     }
     for (const b of batches) {
       b.geometry.instanceCount = b.n;

@@ -200,6 +200,12 @@ export interface BarkLimbs {
   setRoomLight(room: RoomLight): void;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the leader's wood ends there. Nothing: the leader is whole. */
   setTopperFoot(height: number | null): void;
+  /**
+   * The trial word neartwig (lookSettings.ts, THE CARD UNDER AND THE TWIG PAINTED): the bark's own program with two
+   * bark colours of its own, for the tubes a shoot lies along, and `paint`, which turns those two toward the
+   * needle's green by fraser.nearTwig where its numbers have changed. Nothing without the word.
+   */
+  nearTwig: { material: THREE.ShaderMaterial; paint(): void } | null;
   dispose(): void;
 }
 
@@ -264,8 +270,27 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
     },
   });
   const fire = fireLamp(light, material.uniforms.uLightColour!.value as THREE.Vector3[]);
+  // The trial word neartwig: the same rows and the same uniforms, each the bark's own but the two bark colours.
+  const twigMaterial = lookOn('neartwig') ? material.clone() : null;
+  if (twigMaterial) twigMaterial.uniforms = { ...material.uniforms, uBark: { value: v3(B.colour) }, uBarkDark: { value: v3(B.dark) } };
+  let twigStood = '';
+  const nearTwig = twigMaterial
+    ? {
+        material: twigMaterial,
+        paint(): void {
+          const T = lookSettings.fraser.nearTwig;
+          const by = `${T.paint},${T.shade}`;
+          if (by === twigStood) return;
+          twigStood = by;
+          const green = v3(lookSettings.fraser.colour.top).multiplyScalar(T.shade);
+          (twigMaterial.uniforms.uBark!.value as THREE.Vector3).copy(v3(B.colour)).lerp(green, T.paint);
+          (twigMaterial.uniforms.uBarkDark!.value as THREE.Vector3).copy(v3(B.dark)).lerp(green, T.paint);
+        },
+      }
+    : null;
   return {
     material,
+    nearTwig,
     setLevel(level) {
       material.uniforms.uLevel!.value = level;
       fire.setLevel(level);
@@ -280,6 +305,7 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
       own?.lit.dispose();
       own?.sky.dispose();
       material.dispose();
+      twigMaterial?.dispose();
     },
   };
 }
