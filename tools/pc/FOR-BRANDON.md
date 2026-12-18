@@ -10,7 +10,7 @@ Claude Code asks nobody on the way. It may mend, replace or go round anything of
 it writes down each thing it changed and why. It holds only the picture: 3840 by 2160, 60 frames a second, 4,080
 frames, the pinned commit, the focus number.
 
-## Three things only you can settle, before you paste
+## Four things only you can settle, before you paste
 
 - Permissions. If Claude Code is set to ask you before it runs a command, the run waits at that question until
   you are back. Whether it may run commands without asking is your setting in Claude Code, not ours.
@@ -21,13 +21,27 @@ frames, the pinned commit, the focus number.
   starting mode anyway.
   `claude --dangerously-skip-permissions` (the same as `claude --permission-mode bypassPermissions`) asks almost
   nothing and shows a warning the first time. Anthropic says to use it only on an isolated machine.
-  Neither is our advice.
+  OURS, for a run you walk away from: the first is the milder and is made for long tasks, yet a command its
+  checker refuses can leave the session waiting for you. The second is the surest not to wait and the least
+  guarded. The choice is yours.
+  What matters most: once the draw is started it lives apart from that session (built so and run so on Linux;
+  NOT RUN on Windows, where Claude Code proves it once at the start). A waiting session does not stop a running
+  draw; it only cannot mend one that stops.
 - Disk. About 72 GB free on the drive of your user folder (an estimate; the tool reads the disk and says). If
   that drive is small, change the line HOME in the prompt, as `- HOME: D:/ctb-film` (any drive with the room;
   forward slashes, and no space in the name).
 - Focus. The line FOCUS in the prompt says "as the cut has it". To change the focus blur of the six close
   shots, write a number there from 0 to 1 (1 is the same as now, 0.5 half, 0 none). A lower number changes the
   picture and draws faster. It is the one number of the picture that is yours to change at the paste.
+- Windows' own question. If Node, git or ffmpeg is missing, Claude Code installs it, and Windows may then ask
+  whether the installer may change the PC: a click only you can give (NOT RUN by us, so "may"). To spare it,
+  try these three in a terminal before you paste: `node -v` (20 or newer), `git --version`, `ffmpeg -version`.
+  For one that is missing, its line (the names READ on other projects' install pages, not run by us):
+  `winget install --id OpenJS.NodeJS.LTS -e`, `winget install --id Git.Git -e`, `winget install --id Gyan.FFmpeg -e`.
+  Then open a new terminal, so that it knows them.
+  If you can spare ten minutes or so, stay until `STATUS.md` (its place stands below) shows the first trial
+  frames drawn. As far as we know nothing of Windows asks after that (NOT RUN; how long it takes on your PC is
+  NOT KNOWN).
 
 ## When you come back
 
@@ -46,9 +60,9 @@ frames, the pinned commit, the focus number.
 
 NOT KNOWN for your card. REASONED from a smaller card (a T4, measured at 1920 by 1080): about 28 hours at 3840 by
 2160 with one browser. A stronger card is faster, and the tool tries by itself whether two or three browsers at
-once draw the same picture faster. It may run through the night and longer. We promise no hours. The first real
-figure stands in STATUS.md once the first trial frames are drawn on your card; how many minutes that takes is
-NOT KNOWN either. You need not stay for it.
+once draw the same picture faster. It may run through the day, the night and longer. We promise no hours. The
+first real figure stands in STATUS.md once the first trial frames are drawn on your card; how many minutes that
+takes is NOT KNOWN either. You need not stay for it.
 
 ## Known faults that ride into the draw
 

@@ -278,6 +278,17 @@ test('PROMPT.md: the line COMMIT stands once and is NOT-YET-SET or 40 hex letter
 });
 
 // (1203) 5: the answers' branch as the lead made it on Dec 18: one commit with no parent, ANSWERS.md alone, 62 bytes.
+test('an install that asks for a click: PROMPT.md tells its reader not to wait at it; FOR-BRANDON.md names four things and the three lines to try', () => {
+  const prompt = fs.readFileSync(path.join(here, 'PROMPT.md'), 'utf8');
+  const four = prompt.slice(prompt.indexOf('## 4. WHAT GOES WRONG ON WINDOWS'), prompt.indexOf('## 5. THE FOUR LIMITS'));
+  assert.match(four, /asks? for a click[^]*Do not wait at it[^]*needs no click/, 'section 4 says it, in this order');
+  const page = fs.readFileSync(path.join(here, 'FOR-BRANDON.md'), 'utf8');
+  const part = page.slice(page.indexOf('## Four things only you can settle'), page.indexOf('## When you come back'));
+  assert.equal((part.match(/^- /gm) || []).length, 4, 'four things, as the heading says');
+  for (const line of ['`node -v`', '`git --version`', '`ffmpeg -version`', 'OpenJS.NodeJS.LTS', 'Git.Git', 'Gyan.FFmpeg']) assert.ok(part.includes(line), line);
+  assert.ok(!/Neither is our advice/.test(page) && /lives apart from that session[^]*NOT RUN on Windows/.test(part), 'the draw apart from the session is said with what is not run');
+});
+
 test('the answers as the lead set them (no parent, two lines, no TOOL line): kept word for word, said CHANGED once and "nothing new" after, and no number of pages is written', { skip }, () => {
   const first = '# ANSWERS to the PC\nNo answer yet. Go on; never wait for one.\n';
   assert.equal(Buffer.byteLength(first), 62);

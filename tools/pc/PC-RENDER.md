@@ -228,6 +228,8 @@ we read it.
 - A DISK without hard links (exFAT, FAT32): the 30 a second film is then made from copies, about 30 GB more.
 - A picture of `~/ctb-film` open in a viewer while the trial runs again: the folder cannot be cleared (`EBUSY`).
 - Ctrl+C: the tool stops when a child ends with the code 0xC000013A; whether Node reports just that is unread.
+- A WARNING WRITTEN TWICE (any system, seen on Linux). One warning may stand twice in `~/ctb-film/warnings.txt`,
+  word for word. It is one warning, and the proof counts it once. Why it is written twice is not known.
 
 ## 7. What is measured, and where
 
