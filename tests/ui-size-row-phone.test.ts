@@ -73,13 +73,13 @@ describe('the style sheet: the phone\'s sheet shows the row under its fold; the 
       '.scroll-wrap.one > .scroll > .no-sheet{display:none}',
       '[data-layout="sheet"] .acts,[data-layout="sheet"] .no-sheet{display:none !important}',
       '[data-layout="sheet"][data-size="tablet"] .no-sheet.tab-ok{display:flex !important}',
-      '#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem}',
+      '#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem;transition:none}',
       '.fam.no-sheet{display:contents}',
       '[data-layout="sheet"] .fam.no-sheet{display:none !important}',
     ]);
     expect(lines(css, 'tab-ok')).toEqual([
       '[data-layout="sheet"][data-size="tablet"] .no-sheet.tab-ok{display:flex !important}',
-      '#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem}',
+      '#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem;transition:none}',
     ]);
   });
 
@@ -100,7 +100,7 @@ describe('the style sheet: the phone\'s sheet shows the row under its fold; the 
     const phone = lines(css, 'data-size="phone"').filter((l) => l.includes('tab-ok') || l.includes('#content{position'));
     expect(phone).toEqual([
       '#app:not(.film)[data-layout="sheet"][data-size="phone"] #content{position:relative}',
-      '#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem}',
+      '#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem;transition:none}',
     ]);
     for (const l of phone) expect(l.startsWith('#app:not(.film)')).toBe(true);
   });
@@ -124,7 +124,33 @@ describe('the page: the fitting does not count the row, and puts it where the li
   it('after the fit the row is put at the list\'s end, read with the row laid where it adds nothing to the list', () => {
     const at = mount.indexOf("    fitSheet();\n    // The row under the fold starts where the list ends");
     expect(at).toBeGreaterThan(0);
-    expect(mount.slice(at, at + 700)).toContain("if (under) {\n      under.style.top = '0';\n      under.style.top = `${content.scrollHeight}px`;\n    }");
+    expect(mount.slice(at, at + 400)).toContain('const under = underFold();\n    if (under) placeUnder(under);');
+    expect(mount).toContain("under.style.top = '0';\n    under.style.top = `${content.scrollHeight}px`;");
+  });
+
+  // MEASURED at 390 by 844 by finger under reduced motion (hold sA, fb4f6195): the row stood at 369 px where the
+  // list ended at 303. The page's .01 ms row gives every element a glide there, so a box is read one frame late:
+  // the row's own old place was read and added.
+  it('the row takes no glide, so its place is read at once and never its own old one', () => {
+    const row = lines(css, 'data-size="phone"').find((l) => l.includes('tab-ok'))!;
+    expect(row.endsWith(';transition:none}')).toBe(true);
+    // The row that gives every element its .01 ms under reduced motion sets the length alone: no glide stays none.
+    expect(css).toContain('@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important}}');
+  });
+
+  it('the list keeps the place it was pushed to while the row is placed', () => {
+    expect(mount).toContain("function placeUnder(under: HTMLElement): void {\n    const at = content.scrollTop;\n    under.style.top = '0';\n    under.style.top = `${content.scrollHeight}px`;\n    if (content.scrollTop !== at) content.scrollTop = at;\n  }");
+  });
+
+  it('the row is placed once more a frame later, with the sign, and only while it is still in the page', () => {
+    const at = mount.indexOf('    content.onscroll = oneList ? more : null;');
+    expect(at).toBeGreaterThan(0);
+    expect(mount.slice(at, at + 700)).toContain('if (under)\n      requestAnimationFrame(() => {\n        if (!under.isConnected) return;\n        placeUnder(under);\n        more();\n      });');
+  });
+
+  it('the row is placed from the fit alone: at once and a frame later', () => {
+    expect(mount.split('placeUnder(under)').length - 1).toBe(2);
+    expect(mount.split('under.style.top = ').length - 1).toBe(2);
   });
 
   it('the fade follows the list as it is pushed', () => {

@@ -703,7 +703,7 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
    moves. It starts where the list ends (src/ui/mount.ts, fit) and is found by a push of the list; the fade at the
    sheet's foot (#content.more) says that more lies below. Never in the film's panel. */
 #app:not(.film)[data-layout="sheet"][data-size="phone"] #content{position:relative}
-#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem}
+#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem;transition:none}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important}}
 

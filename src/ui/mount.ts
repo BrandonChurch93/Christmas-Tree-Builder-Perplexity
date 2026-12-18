@@ -579,18 +579,23 @@ export function mountUi(host: UiHost): Ui {
     }
     fitSheet();
     // The row under the fold starts where the list ends: at the fold, or lower where the list is longer than the
-    // sheet. Read with the row laid over the list's head, where it adds nothing to the list's length.
+    // sheet (placeUnder).
     const under = underFold();
-    if (under) {
-      under.style.top = '0';
-      under.style.top = `${content.scrollHeight}px`;
-    }
+    if (under) placeUnder(under);
     // More below the fold: in the sheet, and in the panel of a phone on its side, whose content is one list. The
     // fade is lifted where the list has been pushed to its end, so the last row reads whole (src/ui/layout.ts, moreBelow).
     const oneList = sheet || app.hasAttribute('data-low');
     const more = (): void => void content.classList.toggle('more', moreBelow(oneList, content.scrollTop, content.clientHeight, content.scrollHeight));
     more();
     content.onscroll = oneList ? more : null;
+    // Under reduced motion every box is read one frame late (ui.css, the .01 ms row), the list's own rows as the
+    // fit has just left them too: the row is placed once more when that frame has been drawn, and the sign with it.
+    if (under)
+      requestAnimationFrame(() => {
+        if (!under.isConnected) return;
+        placeUnder(under);
+        more();
+      });
     if (sheet) {
       for (const t of $$('.tiles', content)) {
         const on = t.querySelector<HTMLElement>('.tile.on');
@@ -615,6 +620,18 @@ export function mountUi(host: UiHost): Ui {
    */
   function underFold(): HTMLElement | null {
     return layout.layout === 'sheet' ? ($$('.grp.tab-ok', content).find((g) => getComputedStyle(g).position === 'absolute') ?? null) : null;
+  }
+
+  /**
+   * The row under the fold is put where the list ends. The list's length is read with the row laid over the list's
+   * head, where it adds nothing to it; the row takes no glide (ui.css), so it is read there at once and never at
+   * its own old place. The list keeps the place it was pushed to: a list read shorter for that moment lets go of it.
+   */
+  function placeUnder(under: HTMLElement): void {
+    const at = content.scrollTop;
+    under.style.top = '0';
+    under.style.top = `${content.scrollHeight}px`;
+    if (content.scrollTop !== at) content.scrollTop = at;
   }
 
   function fitSheet(): void {
