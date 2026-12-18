@@ -9,8 +9,10 @@ The rest is ours, and all of it is yours to mend, replace or go round: every fil
 (`tools/mac/render.mjs`). Write each change, with its reason, into `~/ctb-film/report/CHANGES.md`. Nobody is asked
 and nothing waits.
 
-NOT RUN by us, anywhere: Windows. A card. The start apart from the terminal on Windows. Keeping the PC awake.
-Several browsers on one card. Every line of this file about those five is REASONED or READ, never measured.
+NOT RUN by us, anywhere: Windows. This tool on a card. The start apart from the terminal on Windows. Keeping the
+PC awake. Several browsers on one card. Every line of this file about those five is REASONED or READ, never
+measured. The recorder under this tool drew older cuts of the film on a T4 card on Linux at 1920 by 1080, on Dec 16
+and 17. No frame of 3840 by 2160 was ever drawn by us on a card, and the pinned cut on none.
 
 ## 1. The one command
 
@@ -35,6 +37,7 @@ command goes on at the first missing frame, and the trial is not drawn again at 
 | `--pages N` | N browsers at once, with no trial (1 forbids more than one) |
 | `--pass <name>[,<name>]` | passes the named guard as a logged warning (section 4) |
 | `--words "<flags>"` | the browser's added words, when you know which draw on this card |
+| `--frame-min <N>` | gives one frame N minutes at every try of a pass, in place of 4, 12 and 36 (section 3, step 9) |
 | `--site here` or `--site remote` | build the site on this PC, or take the kept site out of git (the run's first way) |
 | `--software-pictures` | also draws the 18 look frames in software on this PC (54 minutes on our machine; for the report only) |
 | `--recorder <file>` | another recorder than `tools/mac/render.mjs` (a mended copy); started by hand, the recorder wants `CTB_OUT` and `CTB_REC` set, else it writes under `/tmp/ctb`, which Windows has not) |
@@ -68,7 +71,9 @@ there. The steps: clear, awake, preflight, build, check, detail, look, pages, dr
    and one browser draws. Its expected length is said before it starts.
 9. draw: 13 spans of the film, the even frames first and then the odd, each pass a fresh browser. Frames already
    saved are passed by. A pass that fails is drawn up to three times, the second and third with one browser; then
-   it is noted and the draw goes on. One sweep at the end tries what is still missing once more.
+   it is noted and the draw goes on. One sweep at the end tries what is still missing once more. One frame is
+   given 4 minutes at the first try, 12 at the second, 36 at the third and in the sweep; from the second try on
+   a frame is tried once, in a fresh browser. Each frame's seconds stand in `log/frame-seconds.txt`.
 10. join: ffmpeg makes the films. With a frame missing, the film is joined under a name that says INCOMPLETE and
     the count, the nearest drawn frame held in each gap. The same command later draws the gaps alone and joins
     under the final name.
@@ -77,8 +82,45 @@ there. The steps: clear, awake, preflight, build, check, detail, look, pages, dr
 
 THE TIME. `STATUS.md` gives the expected finish as a clock time of this PC. It is reckoned from the trial's seconds
 a frame, and corrected after every pass by what the passes took. The join is added as an estimate of ours
-(25 minutes at 2160). REASONED from a T4 card at 1920 by 1080 (6.9 hours measured there): about 28 hours at 3840 by
-2160 with one browser on such a card. A faster card is faster; nobody has measured one.
+(25 minutes at 2160). REASONED from a T4 card at 1920 by 1080 (the seconds a frame measured there shot by shot on
+Dec 16 at the tier final, summed over the film: 6.9 hours; not one run by the clock): times 4 for the pixels, an
+ESTIMATE (3 to 6), about 28 hours at 3840 by 2160 with one browser on such a card, 21 to 42. Brandon's card is an
+RTX 5080 by his word; nothing of ours was ever drawn on it, and no hours are promised for it (FOR-BRANDON.md gives
+one figure by a general benchmark, REASONED, not measured: about 7 and a half hours with one browser, 6 to 11 and a half).
+THE FINISH GOES BY THE DRAWINGS TO COME: a frame is drawn 32 to 256 times over (`tools/pc/counts.json`, at the
+focus 1, 0.5 and 0; held to the page's own rule by `tests/film-pc-counts.test.ts`), at the seconds of one drawing
+measured on this card. Three quarters of all drawings are the focus blur of the close shots (1,242 frames at
+256). Where a drawn frame took another count than the table, or the focus is none of the three, the status says
+so and gives the cruder figure by frames. After the browsers' trial the status also gives the whole film at the
+focus 1, 0.5 and 0 by the same seconds a drawing, each an ESTIMATE.
+
+BY SHOT, at the focus 1 (counted on the pinned cut's page rule, `tools/pc/counts.json`; shares of drawings: the time
+follows them roughly, not exactly):
+
+| Shot | Frames | Drawings a frame | Drawings | Share of all |
+| --- | ---: | ---: | ---: | ---: |
+| S01 | 240 | 256 | 61,440 | 14.7% |
+| S02 | 240 | 32 | 7,680 | 1.8% |
+| S03 | 240 | 32 | 7,680 | 1.8% |
+| S04 | 120 | 256 | 30,720 | 7.4% |
+| S05 | 120 | 32 | 3,840 | 0.9% |
+| S06 | 240 | 256 | 61,440 | 14.7% |
+| S07 | 240 | 32 | 7,680 | 1.8% |
+| S08 | 120 | 32 | 3,840 | 0.9% |
+| S09 | 120 | 32 | 3,840 | 0.9% |
+| S10 | 240 | 132 to 256 | 59,128 | 14.2% |
+| S11 | 240 | 32 | 7,680 | 1.8% |
+| S12 | 240 | 32 | 7,680 | 1.8% |
+| S13 | 240 | 32 | 7,680 | 1.8% |
+| S14 | 240 | 32 | 7,680 | 1.8% |
+| S15 | 120 | 256 | 30,720 | 7.4% |
+| S16 | 120 | 256 | 30,720 | 7.4% |
+| S17 | 120 | 32 | 3,840 | 0.9% |
+| S18 | 120 | 32 | 3,840 | 0.9% |
+| S19 | 240 | 32 to 140 | 11,484 | 2.8% |
+| S20 | 240 | 32 | 7,680 | 1.8% |
+| S21 | 240 | 32 to 256 | 51,136 | 12.3% |
+| all | 4,080 | 32 to 256 | 417,428 | 100% |
 
 WHAT SHORTENS THE DRAW WITHOUT CHANGING THE PICTURE: several browsers at once (step 8, or `TOOL pages=N` in
 ANSWERS.md, or `--pages N`), where the card has the memory for it. Nothing else of ours does. A lower focus number
@@ -88,7 +130,12 @@ BLACK FRAMES. The cut is black in four places: frames 0 to 39, 1884 to 1925, 287
 (`tools/pc/dark-frames.json`; MEASURED on an earlier film drawn on a card, with 6 frames of margin, not on the pinned
 commit). A black frame there is right. A black frame elsewhere is drawn once more, alone: black again, it is kept
 and a warning names it; not black, the second drawing takes its place. The proof reads the whole joined film and
-names every black frame that neither the list nor the draw's record explains.
+names every black frame that neither the list nor the draw's record explains. A WARNING OF BLACK FRAMES (a line
+`frames-black` in `warnings.txt`, with the words "Look at one") means: frames that are black, lie in none of the
+four places and were black again when drawn alone. Open one: if the film should not be black there, the card's
+drawing is wrong, and the frame is yours to draw again.
+In the rehearsal alone, frames 3000 and 3001 are black on purpose (its stand-in page makes them so, to try this
+warning): two such warnings there, of 3000 and of 3001, are right and say nothing of the film.
 
 ## 3. Where things lie
 
@@ -244,8 +291,9 @@ its word; the kept site taken out byte for byte and held against the list; the d
 frames' record; the run's order of steps, its ends, the start apart from the terminal on Linux, `--stop`, a remote
 that cannot be reached. The tests are not run on Windows.
 
-MEASURED on a T4 card on Linux, by the recorder under an earlier tool: the whole film at 1920 by 1080 (6.9 hours,
-3.8 MB a frame). No frame of 3840 by 2160 from a card is known to us.
+MEASURED on a T4 card on Linux, by the recorder under an earlier tool: frames of every kind of shot at 1920 by
+1080 (their seconds summed over the film: 6.9 hours; 3.8 MB a frame). No frame of 3840 by 2160 from a card is
+known to us.
 
 NOT KNOWN: which words let this card draw; the seconds a frame; a frame's size at 3840 by 2160; whether a card's
 picture sits over the gate's floors beside a software picture; whether a site built on Windows is the list's;

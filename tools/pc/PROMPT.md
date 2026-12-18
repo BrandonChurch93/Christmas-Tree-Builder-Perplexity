@@ -1,11 +1,13 @@
 # The prompt for Claude Code on the Windows PC
 
 Brandon: paste everything below the line, once. To name another focus number, change the one line FOCUS; to
-put the frames on another drive, the one line HOME. The page for you: `tools/pc/FOR-BRANDON.md`.
+put the frames on another drive, the one line HOME; to bound the time, the one line TIME. The page for you,
+with what each focus number costs and what the line TIME does: `tools/pc/FOR-BRANDON.md`.
 
 ---
 
-You are on Brandon's Windows PC, the one with the graphics card. He has pasted this and walked away for hours.
+You are on Brandon's Windows PC, the one with the graphics card (an NVIDIA RTX 5080 by his word; nothing of
+ours was ever drawn on it). He has pasted this and walked away for hours.
 Do not ask him anything and do not wait for anyone. Decide alone, go on, and write down what you did and why.
 
 ## 1. THE GOAL
@@ -17,17 +19,37 @@ of 68 seconds.
 - COMMIT: NOT-YET-SET
 - FOCUS: as the cut has it (add nothing to the command)
 - HOME: `~/ctb-film` (add nothing to the command)
+- TIME: however long it takes
 
 `~` is your user folder (`C:/Users/<name>`). The tool finds it and makes the folders by itself. Write every
 folder you give with forward slashes (`D:/ctb-film`), never with backslashes.
 If the line COMMIT above still reads NOT-YET-SET, take the tip of `main` as it is when you clone (`git rev-parse
 HEAD` right after the clone), go on, and write that commit into `CHANGES.md`. Never stop there.
 
+THE LINE TIME is Brandon's alone. It is his leave to you beforehand, so that you never ask him about time.
+- `TIME: however long it takes`, or no line TIME, or a line that is neither of the two forms here: you never
+  stop, never start anew and never ask because of time. You draw on. (A line you could not read: say so in one
+  sentence in `~/ctb-film/report/TIME.txt`; the status carries that file as it stands.)
+- `TIME: N hours, then FOCUS x`: read the EXPECTED FINISH in `STATUS.md` AFTER the browsers' trial, just before
+  the draw begins. (The finish given earlier, after the first trial frames, is for one browser and may be too
+  long.) If it lies more than N hours after the run began, do this ONCE, the two commands whole:
+  `node tools/pc/walk.mjs --stop` and then `node tools/pc/walk.mjs --focus x` (with your other words, such as
+  `--home`). After `--stop` the status still names the old command, without `--focus x`: add it by hand.
+  THE PRICE: the restart runs the step build and the whole trial a second time; how long that takes on this
+  card is NOT KNOWN. Frames of the draw already begun are moved aside whole, never deleted. Before you do it,
+  read in `STATUS.md` what the whole film takes at the focus 1, 0.5 and 0 by the same seconds a drawing; each
+  is an ESTIMATE. The restart is made all the same, since x is Brandon's number.
+  AFTER THAT ONE RESTART you draw on however long it takes, also where the new finish still lies past N hours.
+  Write into `report/TIME.txt` both finishes, what you did, and, where it is so, that the finish lies past N
+  hours and that you draw on by the line TIME. Write the same into `CHANGES.md`.
+- Never a smaller size, a lower rate or a shorter film for time.
+
 HELD, and yours to hold: 3840 by 2160; 60 frames a second; 4,080 frames; the picture of the commit above (its
 built site, kept in git); the focus number above. The size, the rate and this PC as the host are Brandon's
 words. The commit, the focus number and everything else here are ours, the remote team's.
 
-EVERYTHING ELSE IS YOURS TO CHANGE. Nothing here is proven on Windows or on a card. Change any file of
+EVERYTHING ELSE IS YOURS TO CHANGE. Nothing here is proven on Windows, and this tool was never run on a card
+(section 4 says what was). Change any file of
 `tools/pc` or of the recorder (`tools/mac/render.mjs`) that stands in the way: mend it, replace it or go round
 it. Hold only the picture (3840 by 2160, 60 a second, 4,080 frames, the pinned commit, the focus number). Write
 each change in the changes file. Do not ask Brandon and do not wait for us.
@@ -50,6 +72,9 @@ the same command later draws the gaps alone.
   cut's own). A black run anywhere else is yours to look at.
 - `~/ctb-film/warnings.txt` holds what the run passed on its way. The proof names it. A line there that says
   "Look at one" is yours to look at before you call the film done, even where the proof says every line is true.
+  Frames 1884 and 1900 of the film sheet stand about the beat where the lamps go out (the cue is frame 1890). No
+  software picture of ours stands beside them: look at both yourself. READ from the cut, never seen by us on a
+  card: 1884 is the gold ball with the room mirrored in it, the lights surging; 1900 is black.
 
 Your last act comes only after the status says DONE, or after your plain report of a stop that no way passes:
 the state, the proof and what you changed, in `report/`, pushed as section 3 says. The film and the frames stay
@@ -76,10 +101,26 @@ on this PC.
   - RUNNING, and the step or FRAMES SAVED has moved: wait again, the same words, as often as it takes.
   - RUNNING, and FRAMES SAVED the same in three readings while the step is the draw: read the log the status
     names, mend, `--stop`, the one command. (The status is written anew even while a step stands still.)
-  - NEEDS HANDS: the hands are yours. It names the step and its log. Mend, then the one command.
+  - NEEDS HANDS, or DONE BUT INCOMPLETE: the hands are YOURS, not Brandon's. He walked away for hours and
+    comes back to a finished film; nobody is asked. The status names the step, its log and the frames that
+    are missing. Read which they are, raise a frame's bound or lighten the load (one browser by `--pages 1`,
+    other words of the browser), then the one command: it draws the missing frames alone and joins anew.
+    Go on until the film is whole. Only the four limits of section 5 bind you.
   - No living run and no DONE: the one command.
   You end only when the status says DONE and you have checked `PROOF-2160.md` line by line and looked at the
   two sheets, or when one of the two stops below is written into `CHANGES.md`.
+- A FRAME'S BOUND IS YOURS TO CHANGE. The tool gives one frame 4 minutes at a pass's first try, 12 at the
+  second, 36 at the third and in the sweep at the end. A frame that never ends costs 100 minutes in all;
+  the draw goes on without it. `--frame-min N` beside the one command gives every try N minutes, for
+  example `node tools/pc/walk.mjs --frame-min 60`. Each frame's seconds, and each frame that did not end
+  within its bound, with its shot: `~/ctb-film/2160/log/frame-seconds.txt`. NOT RUN on a card.
+- THE ESTIMATE. After the trial frames the status says the EXPECTED FINISH and what it rests on. It goes by
+  the DRAWINGS still to come: a frame is drawn 32 to 256 times over, and three quarters of all drawings are
+  the focus blur of the close shots (1,242 frames at 256). The seconds of one drawing are measured on this
+  card and differ from shot to shot, so the finish can still move. After the first pass of the draw (120
+  frames) the status says THE PACE once: the mean and the slowest frame, and the hours still to come. Each is
+  an ESTIMATE. Tell Brandon the lines as they stand and ask him nothing: whether and how to go on (as it is,
+  more browsers, a longer bound) is yours to decide. A restart for time alone is made only by the line TIME.
 - THE WAIT AND YOUR OWN TIME LIMIT. Claude Code gives a command of yours two minutes unless you ask for
   more, and ten minutes at most (its `timeout` of 600000 ms). So give `--wait` a timeout of ten minutes,
   or give `--wait-min 1` and no timeout. A wait that is cut short is no fault and does no harm: `--wait` only
@@ -110,8 +151,11 @@ on this PC.
 
 ## 4. WHAT GOES WRONG ON WINDOWS
 
-NOT RUN by us: Windows. A card. The start apart from the terminal on Windows. Keeping the PC awake. Several
-browsers on one card. Expect faults there first.
+NOT RUN by us: Windows. This tool on a card. The start apart from the terminal on Windows. Keeping the PC awake.
+Several browsers on one card. Expect faults there first.
+This tool (`tools/pc`) was never run on a card. The recorder under it drew older cuts of the film on a T4 card
+on Linux at 1920 by 1080, on Dec 16 and 17. No frame of 3840 by 2160 was ever drawn by us on a card, and the
+pinned cut on none.
 
 - The clone: if git says `Filename too long`, take this once and `git reset --hard HEAD`:
   `git sparse-checkout set --cone assets-src audio config cut docs kit out/compare parts pipeline public references src tests tools`
@@ -124,6 +168,14 @@ browsers on one card. Expect faults there first.
   Do not wait at it: take a way that needs no click (an install for this user alone, a portable zip unpacked
   into the HOME, another source).
 - `npm` may warn `EBADENGINE` about vitest and Node. It does not touch the run: change no Node for it.
+- NODE. The tool was built and run on Node 20.20.2 on Linux. Under Node 26 on Linux (26.15.1) it was run once,
+  on Dec 18: its two test files passed whole, and one rehearsal at 960 by 540 with a stand-in page went from the
+  first step to the proven film; nothing went otherwise than under Node 20. On Windows, under any Node: NOT RUN.
+  Under a Node below 20 the tool stops with one line that says which Node it wants. If a step fails in a way
+  that reads as Node's own (a warning made an error, a built-in
+  that changed), the Node is yours to change without asking anyone: `winget install --id OpenJS.NodeJS.22 -e`,
+  or `OpenJS.NodeJS.20`, or a portable zip unpacked into the HOME; then the one command again. Write it into
+  `CHANGES.md`.
 - The browser may draw by software instead of the card: the tool tries several sets of words and refuses
   software. If none draws, find the words that do on this card and give them with `--words`.
 - The PC may sleep: the tool sets the sleep on mains off and puts it back at the end. Check that it did:

@@ -750,16 +750,19 @@ const from = Number(E.CTB_FROM); const to = Number(E.CTB_TO); const step = Numbe
 const name = (n) => path.join(E.CTB_OUT, 'f' + String(n).padStart(5, '0') + '.png');
 fs.mkdirSync(E.CTB_OUT, { recursive: true });
 const todo = []; for (let n = from; n < to; n += step) if (!fs.existsSync(name(n))) todo.push(n);
-fs.appendFileSync(path.join(ctl, 'calls.txt'), JSON.stringify({ label, from, to, step, out: path.basename(E.CTB_OUT), first: todo[0] ?? null, count: todo.length, query: E.CTB_QUERY || '' }) + '\\n');
+fs.appendFileSync(path.join(ctl, 'calls.txt'), JSON.stringify({ label, from, to, step, out: path.basename(E.CTB_OUT), first: todo[0] ?? null, count: todo.length, query: E.CTB_QUERY || '', bound: E.CTB_CALL_MS ?? null, tries: E.CTB_FRAME_TRIES ?? null }) + '\\n');
 const loseFile = path.join(ctl, 'lose-' + label); let lose = 0;
 if (fs.existsSync(loseFile)) { lose = Number(fs.readFileSync(loseFile, 'utf8')); if (lose > 1) fs.writeFileSync(loseFile, String(lose - 1)); else fs.rmSync(loseFile); }
 const killFile = path.join(ctl, 'killtool-' + label);
 const rec = { renderer: 'a stand-in card', rows: [], errors: [], reopened: 0, lostContexts: 0 };
+const counts = fs.existsSync(path.join(ctl, 'counts')) ? JSON.parse(fs.readFileSync(path.join(ctl, 'counts'), 'utf8')) : null;
 todo.forEach((n, i) => {
   if (i === 3 && fs.existsSync(killFile)) { fs.rmSync(killFile); process.kill(process.ppid, 'SIGKILL'); process.exit(9); }
+  const slow = path.join(ctl, 'slow-' + n);
+  if (fs.existsSync(slow) && Number(E.CTB_CALL_MS) < Number(fs.readFileSync(slow, 'utf8'))) { rec.reopened += 1; rec.errors.push('worker 0, frame ' + n + ', attempt 1: Error: frame ' + n + ' did not end in ' + E.CTB_CALL_MS + ' ms'); return; }
   fs.writeFileSync(name(n), label + '|' + todo[0]);
   fs.appendFileSync(path.join(ctl, 'drawn.txt'), label + ' ' + n + '\\n');
-  rec.rows.push({ n, drawMs: 10, saveMs: 5, samples: 1 });
+  rec.rows.push(counts ? { n, drawMs: counts[Math.floor(n / 2)] * 10, saveMs: 0, samples: counts[Math.floor(n / 2)] } : { n, drawMs: 10, saveMs: 5, samples: 1 });
   if (lose > 0 && i === 2) { rec.lostContexts = 1; rec.reopened = 1; rec.errors.push('the drawing context was lost at frame ' + n); }
 });
 fs.writeFileSync(E.CTB_REC, JSON.stringify(rec));
@@ -931,6 +934,64 @@ test('the word --by-spans: the draw as it was, by the 13 spans straight into the
     const w = unitsStandIn(flip);
     try { const q = w.draw(30); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SHOTS: 21 units/); assert.doesNotMatch(q.out, /THE DRAW BY SPANS/); assert.equal(w.calls().length, 21); } finally { w.end(); }
   } finally { s.end(); }
+});
+
+// THE BOUND OF ONE FRAME (decisions (1244), (1248), (1249), Dec 18, 2026). The stand-in recorder takes a file
+// slow-<frame> holding the least bound, in ms, under which that frame ends: under a shorter bound the frame is not
+// drawn and the record carries the true recorder's own error. Each pass writes down the bound and the tries it was given.
+test('the bound of one frame: 4 minutes at a span\'s first try, 12 at the second, 36 at the third and in the sweep, with one try at the long bounds; a frame past its bound is named with its shot and its bound; a slow frame is drawn in the end; every frame\'s seconds are logged and the pace is said once', { skip }, () => {
+  const s = unitsStandIn();
+  try {
+    // Frame 100 (S01) needs 30 minutes: it fails at 4 and at 12 and is drawn at 36. Frame 1000 (S06) never ends.
+    s.fault('slow-100', String(30 * 60000)); s.fault('slow-1000', String(1e12));
+    const r = s.draw(30);
+    const of = (label) => s.calls().filter((c) => c.label === label).map((c) => [c.bound, c.tries, c.count]);
+    assert.deepEqual(of('even-01'), [['240000', null, 120], ['720000', '1', 1], ['2160000', '1', 1]], 'the span of frame 100: its three tries, the second and third for the one missing frame alone');
+    assert.deepEqual(of('even-05'), [['240000', null, 120], ['720000', '1', 1], ['2160000', '1', 1]], 'the span of frame 1000');
+    assert.deepEqual(of('sweep-even-05'), [['2160000', '1', 1]], 'the sweep: 36 minutes, one try');
+    assert.ok(s.calls().filter((c) => !/^(even-01|even-05|sweep-even-05)$/.test(c.label)).every((c) => c.bound === '240000' && c.tries === null), 'every other pass: 4 minutes, and the word of the tries is left out');
+    // The slow frame stands; the one that never ends is the film's one gap, and the film is not called whole.
+    assert.ok(fs.existsSync(path.join(s.frames, 'f00100.png'))); assert.ok(!fs.existsSync(path.join(s.frames, 'f01000.png')));
+    assert.equal(s.saved().length, 2039);
+    assert.match(r.out, /THE DRAW ENDED WITH 1 OF 2040 FRAMES MISSING/); assert.doesNotMatch(r.out, /THE DRAW IS WHOLE/);
+    // The head of the draw's log: the bounds and the worst case of one frame that never ends.
+    assert.match(r.out, /THE BOUND OF ONE FRAME: 4 minutes at a pass's first try \(3 tries and one more in a fresh browser\), 12 at the second and 36 at the third and in the sweep \(one try each\)\. THE WORST CASE of one frame that never ends: 16 \+ 12 \+ 36 \+ 36 = 100 minutes/);
+    // A frame past its bound is named: its number, its shot, its bound.
+    for (const line of ['FRAME 100 (S01) DID NOT END WITHIN ITS BOUND of 4 minutes, 1 time, in the pass even-01', 'FRAME 100 (S01) DID NOT END WITHIN ITS BOUND of 12 minutes', 'FRAME 1000 (S06) DID NOT END WITHIN ITS BOUND of 4 minutes', 'FRAME 1000 (S06) DID NOT END WITHIN ITS BOUND of 12 minutes', 'FRAME 1000 (S06) DID NOT END WITHIN ITS BOUND of 36 minutes, 1 time, in the pass sweep-even-05']) assert.ok(r.out.includes(line), line);
+    assert.doesNotMatch(r.out, /FRAME 100 \(S01\) DID NOT END WITHIN ITS BOUND of 36/);
+    // Every frame's seconds, one line a frame; the slow frame's line says the bound it was drawn under.
+    const secs = fs.readFileSync(path.join(s.W, 'log', 'frame-seconds.txt'), 'utf8').split('\n').filter((l) => / \| frame \d+ \| /.test(l));
+    assert.equal(secs.length, 2039);
+    assert.ok(secs.some((l) => / \| even-01 \| frame 100 \| S01 \| draw 0\.0 s \| save 0\.0 s \| bound 36 min$/.test(l)));
+    // The pace: one line, after the pass in which the thirtieth frame was drawn, and kept for the status.
+    assert.equal(r.out.split('\n').filter((l) => /^THE PACE AFTER THE FIRST/.test(l)).length, 1);
+    assert.match(r.out, /THE PACE AFTER THE FIRST 119 FRAMES OF THE DRAW, 1920x1080: the mean 0\.0 s a frame \(draw and save[^)]*\), the slowest 0\.0 s \(frame \d+, S01\); 119 drawings, 0\.015 s a drawing\. These are frames of the film's first shots, which are drawn the most times over: the mean times the film's frames would say far too much, and is not said\. BY WHAT IS STILL TO DRAW: .*; EXPECTED FINISH .* An ESTIMATE\./);
+    assert.doesNotMatch(r.out, /at that pace the whole film/);
+    assert.match(JSON.parse(fs.readFileSync(path.join(s.W, 'status.json'), 'utf8')).pace, /^THE PACE AFTER THE FIRST 119 FRAMES/);
+    // The status counts the frames of the draw ended by their bound and names the newest (decision (1282), 2).
+    assert.equal(JSON.parse(fs.readFileSync(path.join(s.W, 'status.json'), 'utf8')).bound, '6 times a frame of the draw was ended by its bound; the newest: frame 1000 (S06), bound 36 minutes, in the pass sweep-even-05; no try has drawn it yet');
+  } finally { s.end(); }
+  // A bound set by hand stands at every try, and the head of the log says so with its own worst case.
+  const t = unitsStandIn();
+  try {
+    t.fault('slow-1000', String(1e12));
+    const r = t.draw(30, '--frame-min', '2');
+    assert.ok(t.calls().every((c) => c.bound === '120000'), 'two minutes at every try');
+    assert.match(r.out, /THE BOUND OF ONE FRAME \(SET BY HAND, the same at every try\): 2 minutes[^]*8 \+ 2 \+ 2 \+ 2 = 14 minutes/);
+  } finally { t.end(); }
+});
+
+test('the recorder\'s tries: without the word CTB_FRAME_TRIES a frame has 3 tries and the last round, as it always had; at 1 it has one try and no last round; and the tool pins the recorder as it stands', () => {
+  const rec = fs.readFileSync(path.join(here, '..', 'mac', 'render.mjs'), 'utf8');
+  assert.match(rec, /^const frameTries = Math\.max\(1, Math\.floor\(Number\(process\.env\.CTB_FRAME_TRIES \|\| '3'\)\) \|\| 3\);$/m);
+  assert.match(rec, /for \(let attempt = 1; attempt <= frameTries && !row; attempt \+= 1\) \{/);
+  assert.match(rec, /^if \(missing\.length && frameTries > 1\) \{$/m);
+  assert.equal(rec.match(/frameTries/g).length, 3, 'the word is read in these three lines and nowhere else');
+  const tries = (v) => Math.max(1, Math.floor(Number(v || '3')) || 3); // the recorder's own line
+  assert.deepEqual([undefined, '', '3', '1', '0', 'x', '2.9'].map(tries), [3, 3, 3, 1, 3, 3, 2]);
+  const sum = createHash('sha256').update(rec.replace(/\r\n/g, '\n')).digest('hex'); // over LF ends, as the tool takes it (a clone with CRLF holds the same file)
+  assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /const got = createHash\('sha256'\)\.update\(fs\.readFileSync\(RECORDER, 'utf8'\)\.replace\(\/\\r\\n\/g, '\\n'\)\)\.digest\('hex'\);/);
+  assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), new RegExp(`^const RECORDER_SUM = '${sum}';$`, 'm'));
 });
 
 test('the list of shots in steps of 1: a shot named there is one unit, even and odd together, drawn with the even units; a name that is no shot stops the draw', { skip }, () => {
@@ -1141,3 +1202,66 @@ test('the proof names warnings.txt: a warning of black frames that no list expla
   } finally { s.end(); }
 });
 
+// THE FINISH BY THE DRAWINGS TO COME (decisions (1259) 3, (1261) 3, (1264) 5). The stand-in recorder, with the file
+// `counts` beside it, draws each frame as many times as the table has it, at 10 ms a drawing, and says so in its record.
+test('the expected finish goes by the drawings still to come, at the focus in use: the seconds of one drawing from the trial times the table\'s counts; the same film at 1, 0.5 and 0 beside it; a drawn frame of another count, or a focus the table does not know, gives the cruder figure by frames and says why; the pace is said without the mean times the frames', { skip }, () => {
+  const table = JSON.parse(fs.readFileSync(path.join(here, 'counts.json'), 'utf8'));
+  assert.deepEqual(table.drawingsAt60, { 0: 177820, 1: 417428, 0.5: 301650 });
+  const kinds = { shot1: [60, 120], S06: [1050, 1140], L3: [2924, 2940], L4twinkle: [3014, 3016], S10: [1830, 1832], S21: [4000, 4002], wide: [2664, 2666] };
+  // The trial as the check keeps it: each kind's two frames, at 0.02 s a drawing, with the counts they drew.
+  const trial = (focus) => Object.entries(kinds).map(([name, fr]) => { const c = fr.map((k) => table.counts[String(focus)][Math.floor(k / 2)]); return { name, draw: (0.02 * (c[0] + c[1])) / 2, save: 0, samples: c.join(',') }; });
+  const s = unitsStandIn();
+  try {
+    fs.copyFileSync(path.join(here, 'counts.json'), path.join(s.repo, 'tools', 'pc', 'counts.json'));
+    const head = s.git('rev-parse', 'HEAD');
+    const state = (focus) => fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'build-1080': { ok: true, head }, 'check-1080': { ok: true, head, ...(focus === 1 ? {} : { focus }), table: trial(table.counts[String(focus)] ? focus : 1) }, 'look-1080': { ok: true, head } }));
+    const status = (...more) => { const r = s.film('status', '--size', '1080', ...more); assert.equal(r.code, 0, r.out); return JSON.parse(fs.readFileSync(path.join(s.W, 'status.json'), 'utf8')); };
+    // At the focus 1: 417,428 drawings at 0.02 s, and the joining's 420 s at this size.
+    state(1);
+    let st = status();
+    assert.equal(st.secondsLeft, Math.round(0.02 * 417428 + 420));
+    assert.equal(st.drawingsLeft, 417428); assert.equal(st.cruder, null);
+    assert.match(st.basis, /^4080 frames to draw, which are 417428 drawings \(a frame is drawn 32 to 256 times over; the table tools\/pc\/counts\.json at the focus 1\): 0 of the drawings by their own span's measured seconds a drawing, 417428 by the trial's seconds a drawing\. It rests on 14 trial frames \(\d+ drawings\) and 0 frames of the draw \(0 drawings\) drawn on this card, and it can still move: the seconds of one drawing differ from shot to shot; the joining 420 s/);
+    assert.match(st.otherFocus, /^THE WHOLE FILM DRAWN ANEW, by the same seconds a drawing, each an ESTIMATE of the drawing alone \(the trial, which a restart runs again, is not in it\): at the focus 1: 2\.3 hours \(417428 drawings\), the number in use; at the focus 0\.5: 1\.7 hours \(301650 drawings\); at the focus 0: 1\.0 hours \(177820 drawings\)\./);
+    // The even frames alone, a film at 30 a second: half of them.
+    assert.equal(status('--rate', '30').secondsLeft, Math.round(0.02 * 208714 + 420));
+    // At the focus 0.5 and 0 the table of that number is taken, for the trial's frames and for the frames to come.
+    state(0.5); st = status('--focus', '0.5');
+    assert.equal(st.secondsLeft, Math.round(0.02 * 301650 + 420)); assert.match(st.otherFocus, /at the focus 0\.5: 1\.7 hours \(301650 drawings\), the number in use/);
+    state(0); st = status('--focus', '0');
+    assert.equal(st.secondsLeft, Math.round(0.02 * 177820 + 420));
+    // A focus the table does not know: the cruder figure, named so, with its reason; nothing is refused.
+    state(0.3); st = status('--focus', '0.3');
+    assert.match(st.basis, /^4080 frames to draw: 0 of them by their own span's measured passes, 4080 by the trial's seconds\. THE CRUDER FIGURE, by frames alike within a span and not by the drawings to come: the table of counts knows the focus 1, 0\.5 and 0, and this is 0\.3; the joining/);
+    assert.equal(st.drawingsLeft, null); assert.equal(st.otherFocus, null); assert.ok(st.secondsLeft > 420);
+    // A drawn frame that took another count than the table has: the line says so and falls back.
+    state(1);
+    fs.writeFileSync(path.join(s.W, 'counts-held.json'), JSON.stringify({ frames: 3, drawings: 712, differ: [{ frame: 60, drew: 200, table: 256 }] }));
+    st = status();
+    assert.match(st.basis, /THE CRUDER FIGURE, by frames alike within a span and not by the drawings to come: 1 of the 3 frames drawn so far took another count than the table has \(the first: frame 60 drew 200 times, the table has 256\)/);
+    assert.equal(st.otherFocus, null); assert.notEqual(st.secondsLeft, Math.round(0.02 * 417428 + 420));
+    fs.rmSync(path.join(s.W, 'counts-held.json'));
+    // THE DRAW: every drawn frame's own count is held against the table, each pass keeps its drawings, and the pace
+    // is said once, with the finish by what is still to draw and without the mean times the frames.
+    s.fault('counts', JSON.stringify(table.counts['1']));
+    const r = s.draw(30);
+    assert.match(r.out, /THE DRAW IS WHOLE/);
+    const held = JSON.parse(fs.readFileSync(path.join(s.W, 'counts-held.json'), 'utf8'));
+    assert.equal(held.frames, 2040); assert.equal(held.drawings, 208714); assert.deepEqual(held.differ, []);
+    const passes = JSON.parse(fs.readFileSync(path.join(s.W, 'passes.json'), 'utf8'));
+    assert.equal(passes.reduce((a, p) => a + p.drawings, 0), 208714); assert.equal(passes[0].drawings, 120 * 256);
+    const pace = r.out.split('\n').filter((l) => /^THE PACE AFTER THE FIRST/.test(l));
+    assert.equal(pace.length, 1);
+    assert.match(pace[0], /^THE PACE AFTER THE FIRST 120 FRAMES OF THE DRAW, 1920x1080: the mean 2\.6 s a frame \(draw and save\), the slowest 2\.6 s \(frame \d+, S01\); 30720 drawings, 0\.010 s a drawing\. These are frames of the film's first shots, which are drawn the most times over: the mean times the film's frames would say far too much, and is not said\. BY WHAT IS STILL TO DRAW: \d+\.\d hours of drawing still to come; EXPECTED FINISH .* An ESTIMATE\./);
+    assert.doesNotMatch(r.out, /at that pace the whole film/);
+    assert.doesNotMatch(r.out, /THE CRUDER FIGURE/);
+  } finally { s.end(); }
+  // The stand-in's own frames are drawn once each: with the table there, every pass's finish is the cruder figure and says why.
+  const t = unitsStandIn();
+  try {
+    fs.copyFileSync(path.join(here, 'counts.json'), path.join(t.repo, 'tools', 'pc', 'counts.json'));
+    const r = t.draw(30);
+    assert.match(r.out, /THE DRAW IS WHOLE/);
+    assert.match(r.out, /EXPECTED FINISH: .*THE CRUDER FIGURE, by frames alike within a span and not by the drawings to come: \d+ or more of the \d+ frames drawn so far took another count than the table has \(the first: frame 0 drew 1 times, the table has 256\)/);
+  } finally { t.end(); }
+});

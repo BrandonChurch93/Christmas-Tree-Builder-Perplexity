@@ -26,6 +26,9 @@ const step = Number(process.env.CTB_STEP || '1');
 const pages = Number(process.env.CTB_PAGES || '6');
 const block = Number(process.env.CTB_BLOCK || '24');
 const perCallMs = Number(process.env.CTB_CALL_MS || '240000');
+// How often one frame is tried (decision (1249), Dec 18, 2026). Not given: 3 tries and the last round, as it always
+// was. At 1: one try, and the last round is left out, so a frame that hangs costs its bound once and no more.
+const frameTries = Math.max(1, Math.floor(Number(process.env.CTB_FRAME_TRIES || '3')) || 3);
 const expectFrames = Number(process.env.CTB_EXPECT_FRAMES || '0'); // the film's own count of frames, when it tells one
 const label = process.env.CTB_LABEL || 'pass';
 
@@ -211,7 +214,7 @@ async function worker(w) {
     while (i < b.length) {
       const n = b[i];
       let row = null;
-      for (let attempt = 1; attempt <= 3 && !row; attempt += 1) {
+      for (let attempt = 1; attempt <= frameTries && !row; attempt += 1) {
         try {
           row = await drawOne(ctx.page, n, w);
         } catch (e) {
@@ -277,7 +280,7 @@ await Promise.all(Array.from({ length: pages }, (_, w) => worker(w)));
 // What is left (a browser that could not reopen, a frame that failed twice) is tried once more by one fresh browser.
 const missing = [];
 for (const n of all) if (!(await exists(name(n)))) missing.push(n);
-if (missing.length) {
+if (missing.length && frameTries > 1) {
   console.log(`[${label}] ${missing.length} frames are missing after the first round; one fresh browser tries them once more`);
   rec.failed = [];
   try {

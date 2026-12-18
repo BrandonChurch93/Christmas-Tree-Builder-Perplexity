@@ -1,5 +1,5 @@
 #!/bin/sh
-# THE FILM DRAWN ON A MAC, by the lead's own recorder (render.mjs beside this file, unedited), one browser at a time.
+# THE FILM DRAWN ON A MAC, by the lead's own recorder (render.mjs beside this file, unedited but for the word CTB_FRAME_TRIES), one browser at a time.
 # Decision (852) of Dec 16, 2026. Run from the repo's root, after npm ci, npx playwright install chromium and
 # VITE_CTB_REVIEW=1 npm run build (the review build, the only kind that has drawn the film; decision (853)):
 #   sh tools/mac/film.sh check    draws 14 trial frames, reports, draws no film
