@@ -1112,3 +1112,32 @@ test('the focus Brandon judged in the trial frames is the focus of the draw: ano
     assert.equal(r.code, 0, r.out.slice(-1500)); assert.match(r.out, /WARNING \(trial-focus\)/);
   } finally { s.end(); }
 });
+
+// (1205) R1: the browsers' trial has no frames of its own in the report; its rows are read as what they are.
+test('the report: the rows of the browsers\' trial are written as the trial\'s own lines, and no line reads "undefined"', () => {
+  const s = standIn();
+  try {
+    fs.mkdirSync(path.join(s.home, 'report'), { recursive: true });
+    fs.writeFileSync(path.join(s.home, 'report', 'state.json'), JSON.stringify({ 'pages-1080': { ok: true, at: '2026-12-18 07:19:00 UTC', chosen: 1, rows: [{ n: 1, wall: 2.7, fine: true, files: 24 }, { n: 2, wall: 2.6, fine: true, differ: 0, files: 24 }, { n: 3, wall: 2.9, fine: false, differ: 0, files: 20 }] } }));
+    s.film('status', '--size', '1080');
+    const text = fs.readFileSync(path.join(s.home, 'report', 'REPORT.md'), 'utf8');
+    assert.doesNotMatch(text, /undefined/);
+    assert.doesNotMatch(text, /pages-1080: the frames/);
+    assert.match(text, /## pages-1080: the browsers' trial\n\n- 1 at once: 2\.7 s\n- 2 at once: 2\.6 s, the same picture to the bit\n- 3 at once: 2\.9 s, NOT counted \(it failed or its picture differed\)\n- chosen: 1/);
+  } finally { s.end(); }
+});
+
+// (1205) R3: the proof names the warnings passed on the way, and says so in its first line when one of them asks for an eye.
+test('the proof names warnings.txt: a warning of black frames that no list explains stands in the proof\'s first line and in a line of its own', () => {
+  const s = standIn();
+  try {
+    fs.mkdirSync(s.home, { recursive: true });
+    fs.writeFileSync(path.join(s.home, 'warnings.txt'), '2026-12-18 07:20:00 UTC | frames-black | the draw: 1 frames are black and no list of ours says the cut makes them so (3000); kept. Look at one: if the film is not black there, the card\'s drawing is at fault.\n2026-12-18 07:20:01 UTC | frames-black | the draw: 1 frames are black and no list of ours says the cut makes them so (3000); kept. Look at one: if the film is not black there, the card\'s drawing is at fault.\n2026-12-18 07:21:00 UTC | disk | a line of another kind\n');
+    const ran = s.film('proof', '--size', '1080', '--rate', '60');
+    assert.ok(fs.existsSync(path.join(s.home, 'report', 'PROOF-1080.md')), ran.out.slice(-1500));
+    const text = fs.readFileSync(path.join(s.home, 'report', 'PROOF-1080.md'), 'utf8');
+    assert.match(text, /- warnings passed on the way: 3 lines in .*warnings\.txt; 1 warning among them of black frames that no list of the cut explains, with the words "Look at one"/);
+    assert.doesNotMatch(text, /^DONE: every line below is true\.$/m);
+  } finally { s.end(); }
+});
+

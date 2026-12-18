@@ -1226,12 +1226,16 @@ function proof() {
     ['the sheet of twelve frames is made, under 3 MB', !!filmSheet && filmSheet.mb < 3, filmSheet ? `${filmSheet.pictures} frames, ${filmSheet.mb} MB` : 'not made'],
   ];
   const ok = tests.every((x) => x[1]);
-  const lines = [`# THE PROOF OF THE FILM, ${clock()}`, '', ok ? 'DONE: every line below is true.' : `NOT DONE: ${tests.filter((x) => !x[1]).length} of ${tests.length} lines below are not true.`, '',
+  // The warnings passed on the way are named in the proof, so that no reader takes "every line true" for "nothing to look at".
+  const warned = (() => { try { return fs.readFileSync(path.join(home, 'warnings.txt'), 'utf8').split(/\r?\n/).filter(Boolean); } catch { return []; } })();
+  const toLook = new Set(warned.filter((l) => / \| frames-black \| /.test(l)).map((l) => l.replace(/^[^|]*\| /, ''))).size; // a warning written twice is one
+  const lines = [`# THE PROOF OF THE FILM, ${clock()}`, '', ok ? `DONE: every line below is true.${toLook ? ` YET ${toLook} WARNING${toLook > 1 ? 'S' : ''} OF BLACK FRAMES ASK FOR YOUR EYE (the last line below): look before the film is called done.` : ''}` : `NOT DONE: ${tests.filter((x) => !x[1]).length} of ${tests.length} lines below are not true.`, '',
     ...tests.map(([name, yes, what]) => `- ${yes ? 'TRUE' : 'NOT TRUE'}: ${name}. ${what}`), '',
     `- the film: ${target || 'none'}${got ? `, ${(got.bytes / 1048576).toFixed(1)} MB, ${got.codec}, ${got.pix}` : ''}`,
     `- its sha256: ${target && fs.existsSync(target) ? sum(target) : 'none'}`,
     `- head ${fullHead()}; focus ${FOCUS}; frames drawn again after a black first drawing: ${scr.again.length}; frames moved to broken and drawn again: ${scr.broken.length}`,
-    `- the sheets: ${filmSheet ? path.basename(filmSheet.file) : 'none'} (frames ${PROOF_FRAMES.join(', ')} of ${FRAMES}), ${trialSheet ? `${path.basename(trialSheet.file)} (${trialSheet.pictures} trial frames, ${trialSheet.mb} MB)` : 'no trial sheet'}`, ''];
+    `- the sheets: ${filmSheet ? path.basename(filmSheet.file) : 'none'} (frames ${PROOF_FRAMES.join(', ')} of ${FRAMES}), ${trialSheet ? `${path.basename(trialSheet.file)} (${trialSheet.pictures} trial frames, ${trialSheet.mb} MB)` : 'no trial sheet'}`,
+    `- warnings passed on the way: ${warned.length} line${warned.length === 1 ? '' : 's'} in ${path.join(home, 'warnings.txt')}${toLook ? `; ${toLook} warning${toLook === 1 ? '' : 's'} among them of black frames that no list of the cut explains, with the words "Look at one": open such a frame; if the film should not be black there, the drawing is at fault and the film is not done` : '; none of them names an unexplained black frame'}`, ''];
   fs.writeFileSync(path.join(report, `PROOF-${sizeAsked}.md`), tilde(lines.join('\n')));
   for (const l of lines) if (l) say(l);
   keep('proof', { ok, rate, tests: tests.map(([name, yes, what]) => ({ name, yes, what: tilde(String(what)).slice(0, 300) })) });
@@ -1493,7 +1497,8 @@ function writeReport() {
   const lines = ['# Christmas Tree Builder: the film on the PC, report', '', `Written ${clock()} by tools/pc/film.mjs on ${os.type()} ${os.release()}.`, '', '## Steps', ''];
   for (const [k, v] of Object.entries(st)) if (k.startsWith('build') && v.way) lines.push(`- THE SITE (${k}): ${v.way}${v.site ? `, commit ${v.site}` : ''}${v.hereDiffer ? `. BUILT ON THIS PC IT DIFFERED, the first names: ${v.hereDiffer.slice(0, 10).join(', ')}` : ''}`);
   for (const [k, v] of Object.entries(st)) lines.push(`- ${k}: ${v.ok ? 'passed' : 'NOT PASSED'}, ${v.at}; ${JSON.stringify(Object.fromEntries(Object.entries(v).filter(([n]) => !['ok', 'at', 'rows', 'differ'].includes(n))))}`);
-  for (const [k, v] of Object.entries(st)) if (v.rows) { lines.push('', `## ${k}: the frames`, ''); for (const r of v.rows) lines.push(`- ${r.tag}: ${r.ok ? '' : 'UNDER A FLOOR OR NOT DRAWN '}${r.whole != null ? `whole ${r.whole} dB, worst square ${r.square} dB at ${r.at}` : r.why}${r.word && r.whole != null ? `; BESIDE THIS PC'S OWN SOFTWARE PICTURE BY THE WORD --own-picture, typed on the command; beside the picture drawn remotely: ${r.remoteWhole != null ? `whole ${r.remoteWhole} dB, worst square ${r.remoteSquare} dB` : 'not measured'}` : ''}`); }
+  for (const [k, v] of Object.entries(st)) if (v.rows && v.rows.length && v.rows.every((r) => r.tag === undefined && r.n !== undefined)) { lines.push('', `## ${k}: the browsers' trial`, '', ...v.rows.map((r) => `- ${r.n} at once: ${r.wall} s${r.n > 1 ? (r.fine && !r.differ ? ', the same picture to the bit' : ', NOT counted (it failed or its picture differed)') : ''}`), `- chosen: ${v.chosen ?? 1}`); }
+  for (const [k, v] of Object.entries(st)) if (v.rows && v.rows.some((r) => r.tag !== undefined)) { lines.push('', `## ${k}: the frames`, ''); for (const r of v.rows) lines.push(`- ${r.tag}: ${r.ok ? '' : 'UNDER A FLOOR OR NOT DRAWN '}${r.whole != null ? `whole ${r.whole} dB, worst square ${r.square} dB at ${r.at}` : r.why}${r.word && r.whole != null ? `; BESIDE THIS PC'S OWN SOFTWARE PICTURE BY THE WORD --own-picture, typed on the command; beside the picture drawn remotely: ${r.remoteWhole != null ? `whole ${r.remoteWhole} dB, worst square ${r.remoteSquare} dB` : 'not measured'}` : ''}`); }
   lines.push('', '## The agent\'s notes', '', fs.existsSync(notes) ? fs.readFileSync(notes, 'utf8') : '(none: report/NOTES.md is not written)', '');
   fs.writeFileSync(path.join(report, 'REPORT.md'), lines.join('\n'));
 }

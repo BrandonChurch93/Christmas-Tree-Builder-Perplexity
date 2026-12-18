@@ -156,7 +156,17 @@ test('the start apart from the window: the command comes back at once, a second 
   try {
     const first = s.walk();
     assert.equal(first.code, 0, first.out);
-    assert.match(first.out, /THE RUN IS STARTED apart from this window \(process \d+\)\. This window may be closed\./);
+    // (1205) 5c: the start's words keep the reader at the run, and each line to copy carries the run's own --home.
+    assert.match(first.out, /THE RUN IS STARTED apart from this window \(process \d+\)\. STARTING IT IS NOT THE TASK: stay with it until the status says DONE or NEEDS HANDS\./);
+    assert.doesNotMatch(first.out, /may be closed/);
+    for (const w of ['--wait', '--status', '--stop']) assert.ok(first.out.includes(`node tools/pc/walk.mjs ${w} --home ${s.home}`), `${w} without the home: ${first.out}`);
+    // (1205) c: --status, --wait and --stop given WITHOUT --home read the home of the last start, not the default folder.
+    const bare = (...w) => { const r = spawnSync(process.execPath, [path.join(s.repo, 'tools', 'pc', 'walk.mjs'), ...w], { cwd: s.repo, encoding: 'utf8', timeout: 60000 }); return `${r.stdout}${r.stderr}`; };
+    const read = bare('--status');
+    assert.ok(read.includes(`this reads the home of the last start from this folder, ${s.home}`), read);
+    assert.match(read, /# THE FILM ON THIS PC: STATUS/);
+    // The words that read the run name the run's own command, as its start wrote it, though they were given without its words.
+    assert.match(bare('--wait', '--wait-min', '0.02'), new RegExp(`THE RUN IS ALIVE after 0\\.02 minutes of waiting \\(process ${Number(/process (\d+)/.exec(first.out)[1])}\\)`));
     const pid = Number(/process (\d+)/.exec(first.out)[1]);
     const second = s.walk();
     assert.equal(second.code, 0, second.out);
@@ -166,6 +176,7 @@ test('the start apart from the window: the command comes back at once, a second 
     assert.match(stop.out, new RegExp(`the run \\(process ${pid}\\) is ended\\. Nothing is lost`));
     assert.throws(() => process.kill(pid, 0));
     assert.ok(!fs.existsSync(path.join(s.home, 'run.json')));
+    assert.ok(bare('--wait').includes(`the one command takes it up at the first missing frame: node tools/pc/walk.mjs --home ${s.home} --size 540 --pause-s 0`), 'a bare --wait names the run\'s own command');
     const third = s.walk('--here');
     assert.equal(third.code, 0, third.out);
     assert.match(s.status(), /^STATE: DONE: THE FILM IS WHOLE AND PROVEN$/m);
@@ -235,13 +246,35 @@ test('--wait: with no run alive it comes back at once with the status and the on
 });
 
 // The line COMMIT of the prompt: not yet set, or the 40 letters of the pinned commit; it stands once.
+test('a home of two words (a user folder with a space): the one command in the status, and the lines to copy at the start, keep it in quotes', { skip }, () => {
+  const s = standIn({});
+  try {
+    const home = path.join(s.root, 'two words', 'film');
+    const go = (...w) => { const r = spawnSync(process.execPath, [path.join(s.repo, 'tools', 'pc', 'walk.mjs'), '--home', home, '--size', '540', '--pause-s', '0', ...w], { cwd: s.repo, encoding: 'utf8', timeout: 120000 }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
+    const r = go('--here');
+    assert.equal(r.code, 0, r.out);
+    const status = fs.readFileSync(path.join(home, 'STATUS.md'), 'utf8');
+    assert.match(status, /^STATE: DONE: THE FILM IS WHOLE AND PROVEN$/m);
+    assert.ok(status.includes(`node tools/pc/walk.mjs --home "${home}" --size 540`), status.split('\n').filter((l) => /THE ONE COMMAND/.test(l)).join('\n'));
+    const waited = go('--wait');
+    assert.ok(waited.out.includes(`the one command takes it up at the first missing frame: node tools/pc/walk.mjs --home "${home}" --size 540`), waited.out.slice(-400));
+  } finally { s.end(); }
+});
+
 test('PROMPT.md: the line COMMIT stands once and is NOT-YET-SET or 40 hex letters; the prompt keeps its reader at the run', () => {
   const text = fs.readFileSync(path.join(here, 'PROMPT.md'), 'utf8');
   const lines = text.split(/\r?\n/).filter((l) => /^- COMMIT:/.test(l));
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^- COMMIT: (NOT-YET-SET|[0-9a-f]{40})$/);
   assert.match(text, /node tools\/pc\/walk\.mjs --wait/);
-  assert.match(text, /Stay at the run/);
+  assert.match(text, /STAY UNTIL THE END/);
+  // (1205): a COMMIT not set sends the reader to the tip of main and never stops him; the clone is the first step; the
+  // words to read the run take the run's --home; no line sends the reader away.
+  assert.match(text, /NOT-YET-SET[^.]*tip of `main`/);
+  assert.match(text, /git clone -c core\.autocrlf=false -c core\.longpaths=true/);
+  assert.match(text, /the same `--home`/);
+  assert.match(text, /warnings\.txt/);
+  assert.doesNotMatch(text, /may be closed|whenever you like/);
 });
 
 // (1203) 5: the answers' branch as the lead made it on Dec 18: one commit with no parent, ANSWERS.md alone, 62 bytes.
