@@ -206,6 +206,10 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * a picture of at least fraser.liftFromPx by that measure; under it a resting frame is the moving frame, as
  * before the word restlift. The trial word `liftsmall`, off and outside the word all, holds this off:
  * ?look=all,liftsmall.
+ * NO LIFT AT HIGH BY DEFAULT (decision (1287), point 2). At their own dots the lifted rests at 1,449 and at 1,739
+ * stood darker in the middle ground, with more fine wood, than their own moves: no still has yet shown the lifted
+ * rest the better. So fraser.liftFromPx stands above every picture and a resting frame at High is its moving
+ * frame until a still proves a measure; the setting and the word liftsmall stay for that.
  */
 export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift'];
 /**
@@ -2579,13 +2583,15 @@ export const lookSettings = {
     needleFromDetail: 0.3,
     /**
      * The least measure of a picture, in dots to a metre at one metre from the lens, at which the lift stands at
-     * rest (THE LIFT IN A SMALL PICTURE, above). 1,440: just under the lowest measure drawn whole with the lift
-     * (decision (1258), point 4), which is 1,449, a picture 1440 by 900 at ratio 1, where the lifted fir at the
-     * nearest view is fuller and shows less wood than the fir as it rides. The phone's picture at ratio 2 (1,308)
-     * stood darker; nothing is drawn between the two. A picture under it loses nothing against a page without the
-     * word restlift. The trial word `liftsmall` holds it off.
+     * rest (THE LIFT IN A SMALL PICTURE, above). 1,000,000: above every measure a picture can have, so by default
+     * no window is lifted at High (decision (1287), point 2): the lift stands only from a measure at which a still
+     * at its own dots has shown the lifted rest better than its own move, and none has yet. Drawn Dec 18 at the
+     * nearest view, the lifted rest stood darker in the middle ground with more fine wood than the move at 1,449
+     * (1440 by 900) and at 1,739 (1920 by 1080); the phone's two pictures (654, 1,308) are above. The lift could
+     * stand up to about 2,896 at the desk's lens (1,799 rows; from needlesFar.rows the study stands in its
+     * place). One line turns the lift on from a measure: this number. The trial word `liftsmall` holds it off.
      */
-    liftFromPx: 1440,
+    liftFromPx: 1000000,
     /** A twig is not drawn when it is outside the picture by more than its own length and this many metres. */
     viewMargin: 0.04,
     /**
