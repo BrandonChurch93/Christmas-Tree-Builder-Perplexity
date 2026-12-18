@@ -51,7 +51,7 @@ const drawn = (of?: ReturnType<typeof buildFraserTwigs>): Drawn[] => {
 };
 
 describe('the far shoot\'s paint stands behind the trial word farpaint', () => {
-  it('is a trial that is off by itself and outside the word all, which keeps its fifty-two; a page asks for it by name', () => {
+  it('is a trial that is off by itself and outside the word all, which keeps its fifty-three; a page asks for it by name', () => {
     expect(LOOK_TRIALS).toContain('farpaint');
     expect(LOOK_KEPT).not.toContain('farpaint');
     expect(LOOK_WITH_ALL).not.toContain('farpaint');
@@ -60,7 +60,7 @@ describe('the far shoot\'s paint stands behind the trial word farpaint', () => {
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
     // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
     // The pin was 51; limbbark is the fifty-second (decision (1047), point 5).
-    expect(LOOK_WITH_ALL).toHaveLength(52);
+    expect(LOOK_WITH_ALL).toHaveLength(53);
     expect(lookOn('farpaint')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('farpaint')).toBe(false);
