@@ -4,7 +4,7 @@
 //   node tools/pc/film.mjs ready  --size 2160 --rate 60    preflight, build, check, detail, look: draws no film
 //   node tools/pc/film.mjs render --size 2160 --rate 60 --brandon-said go   the even frames (a film at 30 a second),
 //        the odd, the join. It begins only with that word: the long draw is Brandon's to start. It draws by
-//        shots (decision (1100)); with --by-spans beside it, by the 13 spans as before, the safety valve.
+//        the 13 spans (ruled in decision (1130), Dec 17); with --by-shots beside it, by shots (decision (1100)).
 //   node tools/pc/film.mjs <step> --size .. --rate ..      one step by its name: preflight build check detail look draw join
 //   node tools/pc/film.mjs status --size ..                how many frames are saved
 //   node tools/pc/film.mjs asleep                          puts the PC's sleep back as it was (Windows)
@@ -60,11 +60,14 @@ const SHOTS_IN_STEPS_OF_1 = [];
 // How often a unit is drawn before it is set aside, and the free disk under which nothing more is drawn.
 const UNIT_TRIES = 3;
 const LEAST_GB = 10;
-// THE WORD --by-spans: the draw as it was before decision (1100), by the 13 spans above, left whole. It is the
-// safety valve of the night: a draw begun again by it begins at the first missing frame, in the middle of a shot.
+// THE DRAW BY SPANS: the draw as it was before decision (1100), by the 13 spans above, left whole. Its risk: a
+// draw begun again by it begins at the first missing frame, in the middle of a shot.
 // WHICH DRAW STANDS WITHOUT A WORD: one word here, 'shots' or 'spans', set by the lead (decision (1103), point 4).
 // Either way the other is one word on the command line: --by-spans or --by-shots.
-const DRAW_BY = 'shots';
+// RULED in decision (1130), Dec 17, 2026: 'spans', and the list above EMPTY. Why: the real recorder has never run
+// under the draw by shots, and the move of a unit's files on Windows is unread; by spans a frame goes straight into
+// the frames folder. The draw by shots stays whole, one word away (--by-shots).
+const DRAW_BY = 'spans';
 if (DRAW_BY !== 'shots' && DRAW_BY !== 'spans') throw new Error(`DRAW_BY is ${DRAW_BY}: it is shots or spans`);
 if (argv.includes('--by-spans') && argv.includes('--by-shots')) { console.error('STOPPED: --by-spans and --by-shots are both given: give one'); process.exit(1); }
 const BY_SPANS = argv.includes('--by-spans') || (DRAW_BY === 'spans' && !argv.includes('--by-shots'));
@@ -833,6 +836,7 @@ function drawByShots(rate, words) {
   const scratch = path.join(W, 'run');
   const inScratch = (k) => path.join(scratch, `f${String(k).padStart(5, '0')}.png`);
   say(`THE DRAW BY SHOTS: ${units.length} units (${units.filter((u) => u.kind === 'even').length} even${rate === 60 ? `, ${units.filter((u) => u.kind === 'odd').length} odd, ${units.filter((u) => u.kind === 'both').length} in steps of 1` : ''}), each a fresh browser begun at its shot's first frame; a unit's frames enter ${path.join(W, 'frames')} only when it was drawn whole in one run. The scratch folder: ${scratch}`);
+  say(DRAW_BY === 'shots' && !argv.includes('--by-shots') ? 'It stands without a word (DRAW_BY in this tool).' : 'It was asked by the word --by-shots; without a word this tool draws by spans (ruled Dec 17, 2026). The draw by shots is NOT RUN with the real recorder: only on the remote team\'s word or Brandon\'s. Say in your report that the film was drawn by shots.');
   const aside = [];
   let told30 = false;
   const film30 = () => {
@@ -890,6 +894,7 @@ function draw() {
   awake();
   if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
   say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run (PC-RENDER.md, section 6). Say in your report that the film was drawn by spans.');
+  say(DRAW_BY === 'spans' && !argv.includes('--by-spans') ? 'It stands without a word (DRAW_BY in this tool, ruled Dec 17, 2026). The other way is the draw by shots, by the word --by-shots: NOT RUN with the real recorder; only on the remote team\'s word or Brandon\'s.' : 'It was asked by the word --by-spans.');
   // A shot named in SHOTS_IN_STEPS_OF_1, at 60 a second: ONE pass from its first frame to its end in steps of 1, before
   // any span. A shot whose frames all stand is passed by; one that stands in part is cleared and drawn again whole.
   // The spans' loop below is as it was: it counts only frames not saved, and the recorder passes by a saved frame.

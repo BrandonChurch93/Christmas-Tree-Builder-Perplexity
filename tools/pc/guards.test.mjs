@@ -713,7 +713,7 @@ test('the draw by shots: 42 units cover each of the 4,080 frames exactly once, t
   try {
     // A frame of the check, drawn alone, lies in SIZE/check: the draw takes nothing from there.
     fs.mkdirSync(path.join(s.W, 'check'), { recursive: true }); fs.writeFileSync(path.join(s.W, 'check', 'f02664.png'), 'drawn alone');
-    const r = s.draw(60);
+    const r = s.draw(60, '--by-shots');
     // The film's words hold farfresh (decision (1103), point 4 (i)): in the tool's one line and in every pass's address.
     assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /^const LOOK = 'all,nearneedle,quietbud,twigbrown,farfresh';$/m);
     assert.ok(s.calls().length > 0 && s.calls().every((c) => /(^|&)look=all,nearneedle,quietbud,twigbrown,farfresh(&|$)/.test(c.query)), 'every pass is drawn with the word farfresh');
@@ -737,7 +737,7 @@ test('the draw by shots: 42 units cover each of the 4,080 frames exactly once, t
     assert.match(r.out, /odd-S01 \(0 to 240\): 120 frames in .*; frame 0 drawn first and thrown away; try 1;/);
     assert.ok(r.out.indexOf('THE EVEN FRAMES ARE WHOLE') > r.out.indexOf('even-S21 (3840 to 4080)') && r.out.indexOf('THE EVEN FRAMES ARE WHOLE') < r.out.indexOf('odd-S01 (0 to 240)'));
     // The same command once more draws nothing.
-    const again = s.draw(60);
+    const again = s.draw(60, '--by-shots');
     assert.equal(again.code, 0, again.out); assert.equal(s.calls().length, 42);
     assert.equal((again.out.match(/: whole already$/gm) || []).length, 42);
     // The trial's seven frames of fine detail hold the three of decision (1099).
@@ -749,7 +749,7 @@ test('the draw by shots: a unit with one lost frame is not kept and is drawn aga
   const s = unitsStandIn();
   try {
     s.fault('lose-even-S03', '1');
-    const r = s.draw(30);
+    const r = s.draw(30, '--by-shots');
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /even-S03 \(480 to 720\): NOT WHOLE at try 1 of 3, .* drawn 120 of 120 \| saved 120 of 120 \| lost 1 \| reopened 1 \| errors 1 .*None of its frames is kept; it is drawn again from its shot's first frame/);
     assert.match(r.out, /even-S03 \(480 to 720\): 120 frames in .* try 2;/);
@@ -764,7 +764,7 @@ test('the draw by shots: after 3 draws that were not whole a unit is set aside, 
   const s = unitsStandIn();
   try {
     s.fault('lose-even-S02', '3'); s.fault('lose-odd-S14', '3');
-    let r = s.draw(60);
+    let r = s.draw(60, '--by-shots');
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /even-S02: SET ASIDE after 3 draws that were not whole/); assert.match(r.out, /odd-S14: SET ASIDE after 3 draws that were not whole/);
     assert.match(r.out, /the film at 30 a second is NOT joined: 120 even frames are not saved/);
@@ -786,7 +786,7 @@ test('the draw by shots: after 3 draws that were not whole a unit is set aside, 
     assert.equal(j.code, 1, j.out); assert.match(j.out, /240 frames are not saved, so no film is joined/);
     // The same command once more: only the two units, each from its shot's first frame.
     const before = s.calls().length;
-    r = s.draw(60);
+    r = s.draw(60, '--by-shots');
     assert.equal(r.code, 0, r.out);
     assert.deepEqual(s.calls().slice(before).map((c) => [c.label, c.from, c.first]), [['even-S02', 240, 240], ['odd-S14', 2640, 2640]]);
     assert.match(r.out, /THE EVEN FRAMES ARE WHOLE/);
@@ -798,13 +798,13 @@ test('the draw by shots: a draw killed inside a unit begins again at that unit\'
   const s = unitsStandIn();
   try {
     s.fault('killtool-even-S05');
-    let r = s.draw(30);
+    let r = s.draw(30, '--by-shots');
     assert.notEqual(r.code, 0);
     // The units before it stand whole; of the unit that was being drawn, three frames lie in the scratch folder and none in the frames folder.
     assert.equal(s.saved().length, 420);
     assert.deepEqual(fs.readdirSync(s.scratch).sort(), ['f00840.png', 'f00842.png', 'f00844.png']);
     const before = s.calls().length;
-    r = s.draw(30);
+    r = s.draw(30, '--by-shots');
     assert.equal(r.code, 0, r.out);
     assert.equal((r.out.match(/: whole already$/gm) || []).length, 4);
     const next = s.calls()[before];
@@ -814,14 +814,14 @@ test('the draw by shots: a draw killed inside a unit begins again at that unit\'
     for (let k = 2700; k < 2880; k += 2) fs.rmSync(path.join(s.frames, `f${String(k).padStart(5, '0')}.png`));
     fs.writeFileSync(path.join(s.frames, 'f02640.png'), 'of a pass begun elsewhere|2660');
     const at = s.calls().length;
-    r = s.draw(30);
+    r = s.draw(30, '--by-shots');
     assert.equal(r.code, 0, r.out);
     assert.deepEqual(s.calls().slice(at).map((c) => [c.label, c.from, c.first, c.count]), [['even-S14', 2640, 2640, 120]]);
     s.wholeFilm(30);
   } finally { s.end(); }
 });
 
-test('the word --by-spans: the draw as it was, by the 13 spans straight into the frames folder, with its risk said; without the word no span is drawn', { skip }, () => {
+test('the word --by-spans: the draw as it was, by the 13 spans straight into the frames folder, with its risk said; it stands without a word (ruled Dec 17), and the draw by shots is one word typed, or one word in the tool', { skip }, () => {
   const s = unitsStandIn();
   try {
     const r = s.draw(30, '--by-spans');
@@ -831,17 +831,20 @@ test('the word --by-spans: the draw as it was, by the 13 spans straight into the
     assert.equal(r.code, 0, r.out); assert.equal(s.saved().length, 2040);
     assert.ok(!fs.existsSync(s.scratch));
     const t = unitsStandIn();
-    try { const q = t.draw(30); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SHOTS: 21 units/); assert.ok(t.calls().every((c) => /^even-S\d\d$/.test(c.label) && c.out === 'run')); } finally { t.end(); }
+    try { const q = t.draw(30, '--by-shots'); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SHOTS: 21 units/); assert.ok(t.calls().every((c) => /^even-S\d\d$/.test(c.label) && c.out === 'run')); } finally { t.end(); }
     // Which draw stands without a word is one word in the tool (decision (1103), point 4 (iii)); the other is one word typed.
-    assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /^const DRAW_BY = 'shots';$/m);
-    const flip = (text) => { const o = text.replace("const DRAW_BY = 'shots';", "const DRAW_BY = 'spans';"); assert.notEqual(o, text); return o; };
-    const u = unitsStandIn(flip);
+    assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /^const DRAW_BY = 'spans';$/m);
+    const flip = (text) => { const o = text.replace("const DRAW_BY = 'spans';", "const DRAW_BY = 'shots';"); assert.notEqual(o, text); return o; };
+    const u = unitsStandIn();
     try { const q = u.draw(30); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SPANS/); assert.doesNotMatch(q.out, /THE DRAW BY SHOTS/); assert.equal(u.calls().length, 13); } finally { u.end(); }
-    const v = unitsStandIn(flip);
+    const v = unitsStandIn();
     try {
       const q = v.draw(30, '--by-shots'); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SHOTS: 21 units/); assert.equal(v.calls().length, 21);
       const both = v.draw(30, '--by-shots', '--by-spans'); assert.notEqual(both.code, 0); assert.match(both.out, /--by-spans and --by-shots are both given/); assert.equal(v.calls().length, 21);
     } finally { v.end(); }
+    // The one word in the tool turned to 'shots': the draw by shots stands without a word.
+    const w = unitsStandIn(flip);
+    try { const q = w.draw(30); assert.equal(q.code, 0, q.out); assert.match(q.out, /THE DRAW BY SHOTS: 21 units/); assert.doesNotMatch(q.out, /THE DRAW BY SPANS/); assert.equal(w.calls().length, 21); } finally { w.end(); }
   } finally { s.end(); }
 });
 
@@ -851,7 +854,7 @@ test('the list of shots in steps of 1: a shot named there is one unit, even and 
   assert.match(fs.readFileSync(path.join(here, 'film.mjs'), 'utf8'), /^const SHOTS_IN_STEPS_OF_1 = \[\];$/m);
   const s = unitsStandIn(named(['S14']));
   try {
-    const r = s.draw(60);
+    const r = s.draw(60, '--by-shots');
     assert.equal(r.code, 0, r.out);
     const labels = s.calls().map((c) => c.label);
     assert.deepEqual(labels, [...SHOTS_60.map((x) => (x.code === 'S14' ? 'both-S14' : `even-${x.code}`)), ...SHOTS_60.filter((x) => x.code !== 'S14').map((x) => `odd-${x.code}`)]);
@@ -863,7 +866,7 @@ test('the list of shots in steps of 1: a shot named there is one unit, even and 
   } finally { s.end(); }
   // At 30 a second the odd frames are not drawn at all, so the shot is an even unit like the others.
   const t = unitsStandIn(named(['S14']));
-  try { const r = t.draw(30); assert.equal(r.code, 0, r.out); assert.ok(t.calls().some((c) => c.label === 'even-S14')); t.wholeFilm(30); } finally { t.end(); }
+  try { const r = t.draw(30, '--by-shots'); assert.equal(r.code, 0, r.out); assert.ok(t.calls().some((c) => c.label === 'even-S14')); t.wholeFilm(30); } finally { t.end(); }
   // Under the draw by spans (decision (1117)): the named shot is ONE pass in steps of 1 before any span, and the spans
   // then draw only what is not saved, each frame of the 4,080 once.
   const v = unitsStandIn(named(['S07']));
@@ -888,5 +891,5 @@ test('the list of shots in steps of 1: a shot named there is one unit, even and 
     assert.equal(again.code, 0, again.out); assert.match(again.out, /both-S07 \(1200 to 1440\): whole already/); assert.equal(v.calls().length, 27);
   } finally { v.end(); }
   const u = unitsStandIn(named(['S99']));
-  try { const r = u.draw(60); assert.equal(r.code, 1, r.out); assert.match(r.out, /STOPPED: the list of shots in steps of 1 names S99: no shot of cut\/shots\.json\. Draw nothing; report\./); assert.equal(u.calls().length, 0); } finally { u.end(); }
+  try { const r = u.draw(60, '--by-shots'); assert.equal(r.code, 1, r.out); assert.match(r.out, /STOPPED: the list of shots in steps of 1 names S99: no shot of cut\/shots\.json\. Draw nothing; report\./); assert.equal(u.calls().length, 0); } finally { u.end(); }
 });
