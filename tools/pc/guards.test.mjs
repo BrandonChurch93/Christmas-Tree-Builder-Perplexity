@@ -1132,11 +1132,11 @@ test('the proof names warnings.txt: a warning of black frames that no list expla
   const s = standIn();
   try {
     fs.mkdirSync(s.home, { recursive: true });
-    fs.writeFileSync(path.join(s.home, 'warnings.txt'), '2026-12-18 07:20:00 UTC | frames-black | the draw: 1 frames are black and no list of ours says the cut makes them so (3000); kept. Look at one: if the film is not black there, the card\'s drawing is at fault.\n2026-12-18 07:21:00 UTC | disk | a line of another kind\n');
+    fs.writeFileSync(path.join(s.home, 'warnings.txt'), '2026-12-18 07:20:00 UTC | frames-black | the draw: 1 frames are black and no list of ours says the cut makes them so (3000); kept. Look at one: if the film is not black there, the card\'s drawing is at fault.\n2026-12-18 07:20:01 UTC | frames-black | the draw: 1 frames are black and no list of ours says the cut makes them so (3000); kept. Look at one: if the film is not black there, the card\'s drawing is at fault.\n2026-12-18 07:21:00 UTC | disk | a line of another kind\n');
     const ran = s.film('proof', '--size', '1080', '--rate', '60');
     assert.ok(fs.existsSync(path.join(s.home, 'report', 'PROOF-1080.md')), ran.out.slice(-1500));
     const text = fs.readFileSync(path.join(s.home, 'report', 'PROOF-1080.md'), 'utf8');
-    assert.match(text, /- warnings passed on the way: 2 lines in .*warnings\.txt; 1 of them names black frames that no list of the cut explains and say "Look at one"/);
+    assert.match(text, /- warnings passed on the way: 3 lines in .*warnings\.txt; 1 warning among them of black frames that no list of the cut explains, with the words "Look at one"/);
     assert.doesNotMatch(text, /^DONE: every line below is true\.$/m);
   } finally { s.end(); }
 });
