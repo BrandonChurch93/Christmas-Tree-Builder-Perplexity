@@ -739,6 +739,16 @@ button.pill:active{background:rgba(18,15,12,.78);border-color:rgba(244,236,221,.
 #app.film #panel{border-color:transparent}
 #app.film #panel::after{content:"";position:absolute;inset:0;z-index:5;pointer-events:none;border:1px solid var(--line);border-radius:calc(.875rem - 1px)}
 #app.film #marker.show{opacity:var(--film-tag,1)}
+/* The marker's two pills in a film frame (decision (1118), point 4 (b)). Each stood on a blurred ground of its own,
+   and a pill on a blurred ground is a layer the browser draws apart and keeps: in shot 7 the label's rim and words
+   came out a part of a pixel apart in every frame of a run from the same frame drawn alone, and the bar's rim and
+   signs in some (241 to 705 pixels of 640 by 360, at most 61 of 255). In a film frame the two pills stand on a plain
+   ground with no blur. The ground is set by eye beside the blurred pill in frame 650 (1300 of 4,080): the page's own
+   dark at any share came out mottled or near black, since the blur had lifted it with the glow of the tree's lights,
+   so each pill takes the colour its blurred ground came to there, nearly whole. A visitor's pills are as they were. */
+#app.film #marker .mk-bar,#app.film #marker .mk-tag{-webkit-backdrop-filter:none;backdrop-filter:none}
+#app.film #marker .mk-bar{background:rgba(36,36,22,.94)}
+#app.film #marker .mk-tag{background:rgba(44,43,27,.94)}
 /* The picked card's ring lands over the page's own .16 s, worked out from the frame: the width and the colour are set
    by src/ui/film.ts on the pick's frame and the four after it, and the card is marked on those frames only. */
 /* A review control (row 94): the Real units switch, under the bar of the top right corner. It leaves with the last

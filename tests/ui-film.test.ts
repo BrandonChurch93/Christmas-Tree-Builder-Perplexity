@@ -192,6 +192,19 @@ describe('the panel in a film frame', () => {
     expect(ui).toMatch(/#app\.film #panel::after\{[^}]*border:1px solid var\(--line\)/);
     expect(ui).toMatch(/#app\.film,#app\.film \*[^{]*\{transition:none !important;animation:none !important/);
   });
+
+  it('stands the marker\'s two pills on a plain ground with no blur, in a film frame alone (decision (1118))', () => {
+    const ui = readFileSync(new URL('../src/ui/ui.css', import.meta.url), 'utf8');
+    expect(ui).toContain('#app.film #marker .mk-bar,#app.film #marker .mk-tag{-webkit-backdrop-filter:none;backdrop-filter:none}');
+    // The ground, set by eye beside the blurred pill of frame 650 (1300): the colour the blur came to, nearly whole.
+    expect(ui).toContain('#app.film #marker .mk-bar{background:rgba(36,36,22,.94)}');
+    expect(ui).toContain('#app.film #marker .mk-tag{background:rgba(44,43,27,.94)}');
+    // A visitor's pills keep their blurred ground: the two rules of the page are as they were.
+    expect(ui).toContain('background:rgba(18,15,12,.72);border:1px solid rgba(240,206,147,.5);\n  -webkit-backdrop-filter:blur(1rem);backdrop-filter:blur(1rem)');
+    expect(ui).toContain('background:rgba(18,15,12,.66);border:1px solid var(--line);-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}');
+    // The film's own rules of the marker: its share, and the three of the pills' plain ground.
+    expect((ui.match(/#app\.film #marker/g) ?? []).length).toBe(5);
+  });
 });
 
 describe('the picked card\'s ring in the film', () => {
