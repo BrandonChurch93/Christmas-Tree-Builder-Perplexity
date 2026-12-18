@@ -50,7 +50,7 @@ async function run(viewport, format, save) {
   // place on the page. A frame taken while one in sight still waits shows the drawn shape in the picture's place.
   const asked = [];
   const draw = async (shot) => {
-    const { ui, showMs } = await page.evaluate(async ({ shot, viewport }) => {
+    const { ui, showMs, own } = await page.evaluate(async ({ shot, viewport }) => {
       const api = window.__CTB;
       api.setWindow(viewport);
       api.setTheme(shot.theme);
@@ -84,7 +84,7 @@ async function run(viewport, format, save) {
     // interface. Nothing on the page is touched between frames: no layer is hidden to picture the other alone.
     const picture = await page.evaluate(() => window.__CTB.png());
     const sha = (v) => createHash('sha256').update(v).digest('hex');
-    return { ui, png, hash: sha(png), picture: sha(picture), pictures };
+    return { ui, own, png, hash: sha(png), picture: sha(picture), pictures };
   };
   try {
     for (const shot of SHOTS.filter((s) => save || ['S05', 'S07', 'S20', 'S20-after'].includes(s.code))) {
