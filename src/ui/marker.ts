@@ -85,3 +85,58 @@ export function markerPlace(
   }
   return best ?? place(x0, covered(x0, false));
 }
+
+/** How near the sides and the foot of its room the armed word may come, in rem. */
+export const WORD_EDGE_REM = 0.5;
+
+/**
+ * Where the word of an armed Move or Copy stands (decision (1423), 5): in the name's place, under the ring or under
+ * a bar turned under it (`place`), its middle the ornament's. It is kept whole in `room`, the part of the picture
+ * that the panel or the sheet leaves free: moved sideways by as little as that takes, clear of the controls that lie
+ * above it (`controls`) where one stands in its row, and where it would reach under the room's foot, or two controls
+ * in its row leave it too little between them, it stands over the bar instead, or over the ring where the bar is
+ * turned under. `x` is the word's middle and `top` its head.
+ */
+export function wordPlace(
+  x: number,
+  y: number,
+  r: number,
+  rem: number,
+  place: MarkerPlace,
+  bar: { height: number },
+  word: { width: number; height: number },
+  room: Box,
+  controls: readonly Box[] = [],
+): { x: number; top: number } {
+  const edge = WORD_EDGE_REM * rem;
+  const gap = TAG_GAP_REM * rem;
+  const half = word.width / 2 + edge;
+  const fits = room.right - room.left >= 2 * half;
+  const inRoom = (mid: number): number => (fits ? Math.min(Math.max(mid, room.left + half), room.right - half) : (room.left + room.right) / 2);
+  const over = place.under ? y - r - gap - word.height : place.barY - bar.height - gap - word.height;
+  // An ornament turned or zoomed out of the window takes its ring with it, not the word: that stays in the room.
+  const inside = (t: number): number => Math.max(room.top + edge, Math.min(t, room.bottom - edge - word.height));
+  const meets = (c: Box, mid: number, top: number): boolean => c.bottom > top && c.top < top + word.height && c.right > mid - half && c.left < mid + half;
+  const beside = (top: number): number => {
+    let mid = inRoom(x);
+    for (const c of controls) {
+      if (!meets(c, mid, top)) continue;
+      // A control in the word's row: the word goes to the side of it that is nearer, where that side holds it whole.
+      const left = c.left - half;
+      const right = c.right + half;
+      const sides = [left, right].filter((m) => fits && m - half >= room.left && m + half <= room.right).sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
+      if (sides.length) mid = sides[0]!;
+    }
+    return mid;
+  };
+  const top = inside(place.tagY + word.height + edge <= room.bottom ? place.tagY : over);
+  const mid = beside(top);
+  if (controls.some((c) => meets(c, mid, top))) {
+    // Two controls in its row and too little between them (a low ornament in a low window, between the counts and
+    // the zoom pill): the word stands over the bar, or over the ring, where that place is clear of them all.
+    const top2 = inside(over);
+    const mid2 = beside(top2);
+    if (!controls.some((c) => meets(c, mid2, top2))) return { x: mid2, top: top2 };
+  }
+  return { x: mid, top };
+}
