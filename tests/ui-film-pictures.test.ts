@@ -200,8 +200,8 @@ describe('the pictures of the interface in the film', () => {
     const call = "await picturesStand(Array.from(root.querySelectorAll<HTMLImageElement>('img.pic')), givenUp);";
     expect(film.split(call).length).toBe(2);
     // After the markup is written and the rings are set, and before the last look at the styles and the faces.
-    expect(film.indexOf('ui.redraw(shown.tag ? shown.tag.words : null);')).toBeGreaterThan(0);
-    expect(film.indexOf(call)).toBeGreaterThan(film.indexOf('ui.redraw(shown.tag ? shown.tag.words : null);'));
+    expect(film.indexOf('ui.redraw();')).toBeGreaterThan(0);
+    expect(film.indexOf(call)).toBeGreaterThan(film.indexOf('ui.redraw();'));
     expect(film.indexOf(call)).toBeLessThan(film.indexOf('void root.offsetHeight;'));
     // The cap's clock is not in the film's own file, which keeps no time (tests/ui-film.test.ts).
     expect(film.includes('setTimeout')).toBe(false);
