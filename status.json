@@ -1,5 +1,5 @@
 {
- "written": "2026-12-18T20:30:48.208Z",
+ "written": "2026-12-18T20:41:19.798Z",
  "size": "3840x2160",
  "rate": 60,
  "head": "5d1025ebd62c573c1a18d10401b2787c6bec9e8d",
@@ -7,17 +7,15 @@
  "browsers": 3,
  "frames": {
   "even": 2040,
-  "odd": 1942,
+  "odd": 2040,
   "ofEach": 2040
  },
- "missing": 98,
- "gaps": [
-  "3885 to 4079 by 2 (98 frames)"
- ],
- "secondsLeft": 2149,
- "finish": "2026-12-18T21:06:37.634Z",
+ "missing": 0,
+ "gaps": [],
+ "secondsLeft": 1500,
+ "finish": "2026-12-18T21:06:19.798Z",
  "finishSaid": "Fri, Dec 18, 2:06 PM by this PC's clock (2026-12-18 21:06 UTC)",
- "basis": "98 frames to draw: 98 of them by their own span's measured passes, 0 by the trial's seconds corrected by the passes so far (near x0.33, wide x0.32). THE CRUDER FIGURE, by frames alike within a span and not by the drawings to come: 40 or more of the 3885 frames drawn so far took another count than the table has (the first: frame 1680 drew 133 times, the table has 132); the joining 1500 s (an ESTIMATE of ours)",
+ "basis": "every frame is saved; the joining 1500 s (an ESTIMATE of ours)",
  "black": [
   0,
   1,
@@ -54,22 +52,29 @@
   1917,
   1918,
   1919,
+  4063,
   4064,
+  4065,
   4066,
+  4067,
   4068,
+  4069,
   4070,
+  4071,
   4072,
+  4073,
   4074,
+  4075,
   4076,
-  4078
+  4077,
+  4078,
+  4079
  ],
  "broken": 1,
- "stage": "draw",
- "pass": "odd-12",
  "pace": "THE PACE AFTER THE FIRST 120 FRAMES OF THE DRAW, 3840x2160: the mean 1.4 s a frame (draw and save, 3 browsers at once), the slowest 5.2 s (frame 8, S01); 7920 drawings, 0.021 s a drawing. These are frames of the film's first shots, which are drawn the most times over: the mean times the film's frames would say far too much, and is not said. BY WHAT IS STILL TO DRAW: 2.6 hours of drawing still to come; EXPECTED FINISH Fri, Dec 18, 2:44 PM by this PC's clock (2026-12-18 21:44 UTC). An ESTIMATE. (Written 2026-12-18 18:45:02 UTC.)",
  "bound": null,
  "drawingsLeft": null,
- "cruder": "40 or more of the 3885 frames drawn so far took another count than the table has (the first: frame 1680 drew 133 times, the table has 132)",
+ "cruder": "40 or more of the 3983 frames drawn so far took another count than the table has (the first: frame 1680 drew 133 times, the table has 132)",
  "from": "the site of the sum 7c2936f3d6b65019, PINNED (every file is the list's); the recorder of the sum e33a9786218da255e149a31f835d2398a83674a0a49bf41deba8bcc3f9afd498, CHANGED; the focus 0.5, BRANDON'S NUMBER",
  "otherFocus": null
 }

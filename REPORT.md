@@ -1,6 +1,6 @@
 # Christmas Tree Builder: the film on the PC, report
 
-Written 2026-12-18 18:42:07 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
+Written 2026-12-18 20:41:19 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
 
 ## Steps
 
@@ -11,6 +11,7 @@ Written 2026-12-18 18:42:07 UTC by tools/pc/film.mjs on Windows_NT 10.0.26300.
 - detail-2160: passed, 2026-12-18 18:36:42 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"frames":[780,1198,1884,2280,2684,2850,3394],"secs":{"780":11.72,"1198":4.95,"1884":11.96,"2280":3.65,"2684":3.63,"2850":3.49,"3394":7.21}}
 - look-2160: passed, 2026-12-18 18:39:04 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"whole":false,"remoteFrames":18,"softwareAsItWas":0,"softwareLines":0,"broken":[]}
 - pages-2160: passed, 2026-12-18 18:42:07 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"chosen":3,"speedup":1.62}
+- draw-2160: passed, 2026-12-18 20:41:19 UTC; {"head":"5d1025ebd62c573c1a18d10401b2787c6bec9e8d","focus":0.5,"rate":60,"missing":0,"browsers":3}
 
 ## pages-2160: the browsers' trial
 
