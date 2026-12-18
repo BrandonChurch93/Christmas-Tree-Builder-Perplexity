@@ -300,11 +300,11 @@ describe('the view in the blockout', () => {
           const from = Math.hypot(c.position[0], c.position[2]);
           // Clear of the tree's own outline at the camera's height, and of the cone from the floor disc's edge to the tip.
           least = Math.min(least, from - reachAt(tree, c.position[1]));
-          expect(from - FLOOR_RADIUS * Math.max(0, 1 - c.position[1] / tree.height)).toBeGreaterThan(0.25);
+          expect(from - FLOOR_RADIUS * Math.max(0, 1 - c.position[1] / tree.height)).toBeGreaterThan(0.3);
         }
       }
     }
-    expect(least).toBeGreaterThan(0.25);
+    expect(least).toBeGreaterThan(0.3);
     expect(least).toBeLessThan(VIEW_NEAREST);
   });
 
