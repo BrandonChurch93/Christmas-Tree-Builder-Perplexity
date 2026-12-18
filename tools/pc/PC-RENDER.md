@@ -280,7 +280,7 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
   line begins `both-S..`. The spans then draw only what is not saved. If that pass is not whole (a lost context, a
   reopened browser, an error, a frame not saved) NONE of its frames is kept and the tool stops with `WAS NOT DRAWN
   WHOLE IN ONE PASS`: run the same command once more. NOT RUN, on any machine: the real recorder passing by the
-  saved frames inside a span; a named shot that lies across two spans (S19, S21); a stop inside the named pass.
+  saved frames inside a span (a scratch copy did so once by hand, section 10); a named shot that lies across two spans (S19, S21); a stop inside the named pass.
   There are no 3 tries and no set aside there, as under the spans. Never run on Windows or on a card.
 - THE DRAW BY SPANS, WHICH STANDS TONIGHT: it draws by 13 spans as before Dec 17. Stopped (Ctrl+C) and started
   again with the same command, it draws only the frames that are not saved. If it fails on this PC (a stop it does
@@ -291,10 +291,18 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
   (2400 to 2879), with `farfresh` in the film's words (it is, section 10), a frame drawn alone equals the frame of
   a run; frames 3428 and 3885, each first in a fresh browser, equal the run; in S05 (840 to 959) a frame begun
   after the race of the lamps has begun (frame 900) differs from the run on single lamps of the tree, up to 15 px
-  of 230,400, by at most 21 levels of 255. The other shots: not known, or being measured tonight. REASONED, not
-  measured: a draw never begun again begins S05 before frame 900 in both passes (840 and 841).
+  of 230,400, by at most 21 levels of 255. The other shots: not known, or being measured tonight. S05 has
+  its own paragraph below.
   Do not mix the two ways in one draw without saying so: a unit whose frames the draw by spans left whole is
   passed by the draw by shots. Say in your report which way drew the film.
+- S05 (840 to 959) UNDER THE DRAW BY SPANS. MEASURED remotely in software (640 by 360, 1 sample, tonight's words
+  with `farfresh`): this tool's own two passes in S05, the even from 840 and the odd from 841, each a fresh browser
+  in steps of 2, against a run in steps of 1 from 840: 0 px unlike in each of 39 even frames (840 to 916) and 38
+  odd frames (841 to 915). At 3840 by 2160 and on a card: NOT KNOWN. A frame of S05 begun alone differs only
+  inside a race of the lamps (904: 2 px; 908: 13; 912: 15; 940: 3, of 230,400) and equals the run at 870, 900,
+  926 and 956. IF A PASS WAS BEGUN AGAIN INSIDE S05 (the line of `even-04` or `odd-04`, the span 840 to 960, shows
+  fewer than 60 frames to draw, or a browser opened again): say so in your report and do no more. Delete nothing
+  and draw nothing again by your own judgment. The remote team patches S05 after the draw, with S07.
 - It reads the PC's sleep on mains (`powercfg`), keeps the old value in `ctb-film\sleep-before.txt`, sets sleep to
   never, and puts the old value back after the join. If you stop for good before the end, put it back yourself:
   `node tools/pc/film.mjs asleep`. Leave the screen on or off as it is; do not lock the card to another program.
@@ -457,6 +465,11 @@ UNKNOWN until you run it:
 - WHICH WAY DRAWS TONIGHT (ruled Dec 17): BY SPANS, without a word. The draw by shots is the other way, by
   `--by-shots`: NOT RUN with the real recorder. The list of shots in steps of 1 is EMPTY, so the named pass of
   section 6 is in the tool, inert, NOT RUN.
+- A pass that finds frames saved was RUN ONCE, remotely, by hand, on Dec 17: a scratch copy of the recorder
+  (one line changed, so that it takes a software drawer), the preview tier, 1920 by 1080, in software. A pass over
+  frames 1436 to 1443 in steps of 2 found 1436 and 1438 saved, left both files untouched, and drew 1440 first in
+  a fresh browser, then 1442. It shows the pass by saved frames; it shows neither the named pass, nor a card, nor
+  Windows.
 - The report's log of the draw (in its folder `logs`) names which way drew the film and, for each pass, how many
   frames it had to draw, how many contexts were lost and how often the browser was opened again. It does NOT name
   the frame at which a pass began again in the middle of a shot.
@@ -468,6 +481,10 @@ UNKNOWN until you run it:
   gate's 18 pinned frames and the 18 pictures in `tools/pc/look/` are drawn without it too (their own words are
   none or `all`): the gate sets like beside like, and does not judge the far light made again. The 21 frames of the
   trial and of fine detail are drawn WITH the film's words: judge them by eye (section 5, B).
+- The look gate's 18 rows as pinned tonight: drawn remotely on the build of 7259581f (the sixty-first cut), each
+  by its own words. The 13 rows with no word came out as they were pinned before, 0 px unlike. The 5 rows with
+  `all` moved and are pinned anew with their pictures (rows 599, 878, 990, 1100 and 1830 of `cut/pins.json`). No
+  row is drawn with `nearneedle`, `quietbud`, `twigbrown` or `farfresh`: a passed gate says nothing of those four.
 - Frame 1884 (942) with the cure for the blocks in the gold ball: seen remotely in software at a lower tier only.
   At the final tier it was never drawn (a remote try was ended unfinished after 84 minutes). Your card is the first.
 - The two caps (section 5, B): KNOWN, the blocks are in tonight's film at 3840 by 2160. Not known: how they look
