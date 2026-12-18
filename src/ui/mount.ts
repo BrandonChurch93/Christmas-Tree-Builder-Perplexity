@@ -35,7 +35,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { armedWordAt, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
+import { armedWordAt, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -740,6 +740,9 @@ export function mountUi(host: UiHost): Ui {
     if (armedWordAt(armed !== null, true, keys, !!host.film) !== 'ring') wordAway();
     for (const b of $$('#marker [data-a="sel-move"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'move'));
     for (const b of $$('#marker [data-a="sel-copy"]')) b.setAttribute('aria-pressed', String(armed?.kind === 'copy'));
+    // FAULT f, decision (1426), 2: while one is armed the two other buttons rest, and a tap on them is the tree's.
+    for (const b of $$<HTMLButtonElement>('#marker .mk-bar .ib')) b.disabled = barRests(armed?.kind ?? null, b.dataset.a ?? '', !!host.film);
+    marker.toggleAttribute('data-armed', armed !== null && !host.film);
     placeHint();
     // Photo mode.
     const theme = themeOf(d, ctx);

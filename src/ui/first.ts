@@ -36,6 +36,18 @@ export function justHung(fresh: number | null, step: string, selected: number | 
   return fresh !== null && step === 'Ornaments' && selected === fresh ? fresh : null;
 }
 
+/**
+ * Whether a button of the selected ornament's bar rests (decision (1426), 2, FAULT f). While Move or Copy is armed
+ * the next tap on the tree is the gesture, and the bar stands over the tree just above the armed ball: a tap meant
+ * for a branch there landed on Remove and the ball was gone (a phone, Dec 18). So while one is armed the two other
+ * buttons rest: they take no tap, the tap goes through to the tree, and they are drawn dimmed. The armed button
+ * stays live, to let go. `action` is the button's own (sel-move, sel-copy, sel-remove). Never in the film.
+ */
+export function barRests(armed: 'move' | 'copy' | null, action: string, film: boolean): boolean {
+  if (film || armed === null) return false;
+  return action !== (armed === 'move' ? 'sel-move' : 'sel-copy');
+}
+
 /** The words of the hint until the visitor's first gesture: what a drag and two fingers, or the wheel, do. */
 export function firstWords(coarse: boolean, words: { firstTouch: string; firstMouse: string }): string {
   return coarse ? words.firstTouch : words.firstMouse;

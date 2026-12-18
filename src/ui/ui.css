@@ -309,6 +309,14 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 #marker .mk-bar .ib:first-child::after{left:calc(2rem + .0625rem - var(--touch,2.75rem))}
 #marker .mk-bar .ib:last-child::after{right:calc(2rem + .0625rem - var(--touch,2.75rem))}
 #marker .mk-bar .ib svg{width:1.0625rem;height:1.0625rem}
+/* FAULT f, decision (1426), 2. While Move or Copy is armed the bar stands over the very branches the next tap may
+   mean. Then the bar itself and its two resting buttons take no tap: it goes through to the tree. They are drawn
+   dimmed by the page's own row for a button that is not to be had (button:disabled). The armed button stays live
+   to let go, and takes the whole gap to its resting neighbours, so a tap between two buttons is never the tree's. */
+#marker[data-armed] .mk-bar,#marker[data-armed] .mk-bar .ib:disabled{pointer-events:none}
+#marker[data-armed] .mk-bar .ib:not(:disabled){pointer-events:auto}
+#marker[data-armed] .mk-bar .ib:not(:disabled)::after{right:-.125rem}
+#marker[data-armed] .mk-bar .ib:not(:disabled):not(:first-child)::after{left:-.125rem}
 /* Under a finger each of the three is a finger's size itself, 8 px from its neighbour (decisions (1307), 4 and
    (1314), 4.a): the middle one took a touch over 34 px only. A touch in the gap goes to the nearer button, so the
    fields still meet and never overlap, and the two at the ends reach 6 px out. Never in the film. */
@@ -316,7 +324,10 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
   #app:not(.film) #marker .mk-bar .ib{width:var(--touch,2.75rem);height:var(--touch,2.75rem)}
   #app:not(.film) #marker .mk-bar .ib::after{top:0;bottom:0;left:-4px;right:-4px}
   #app:not(.film) #marker .mk-bar .ib:first-child::after{left:-6px}
-  #app:not(.film) #marker .mk-bar .ib:last-child::after{right:-6px}}
+  #app:not(.film) #marker .mk-bar .ib:last-child::after{right:-6px}
+  /* FAULT f: under a finger too the armed button takes the whole 8 px to a resting neighbour. */
+  #app:not(.film) #marker[data-armed] .mk-bar .ib:not(:disabled):not(:last-child)::after{right:-8px}
+  #app:not(.film) #marker[data-armed] .mk-bar .ib:not(:disabled):not(:first-child)::after{left:-8px}}
 #marker .mk-tag{position:absolute;transform:translate(-50%,0);white-space:nowrap;font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--ink);padding:.3rem .65rem;border-radius:999px;background:rgba(18,15,12,.66);border:1px solid var(--line);-webkit-backdrop-filter:blur(.75rem);backdrop-filter:blur(.75rem)}
 #marker .mk-tag span{color:var(--ink-2);font-weight:400;margin-left:.35rem}
 /* The word of an armed Move or Copy, in the name's place under the ring and in the name's dress (decision (1423), 5):
