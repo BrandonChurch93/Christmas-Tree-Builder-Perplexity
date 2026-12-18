@@ -1154,8 +1154,8 @@ describe("the loop's mark on the scene: a frame is at rest or in a move by the p
         // The mark rest: the level's own make, which takes no needles where far cards stand.
         mark('rest');
         h.move(FIRST);
-        // The lift goes by the page's count: Medium's bound holds room over this page, Low's holds none.
-        if (lifted && levels[level].maxTriangles > FIRST + lookSettings.fraser.restLift.spare) {
+        // The lift goes by the page's count against High's bound at every level (decision (1187), point A 1).
+        if (lifted) {
           expect(h.drawn()).not.toBe(moving);
           expect(h.drawn()).not.toBe(high);
           expect(Number(h.drawn().split(':')[0])).toBeGreaterThan(Number(moving.split(':')[0]));

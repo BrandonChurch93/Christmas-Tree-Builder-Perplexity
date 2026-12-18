@@ -1764,20 +1764,51 @@ export function restLiftOn(): boolean {
 /**
  * The cap of the word `restlift` by the page's count (lookSettings.fraser.restLift): how many of the tree's own
  * shoots (and, with `both`, as many of the added ones) may be thin needles in a resting frame so that the page
- * stays under the level's bound, `detail` times High's (needlesFar.bound). `count.extra` is what a thin shoot as
- * it rides costs more than a far card. In whole steps, `most` at most, none under nothing; it falls at once and
- * rises only by two steps or more, or back to `most`. With no count it is 0: the sort takes the level's own cap
- * where this one is under it, so a frame with no count is drawn as it rides.
+ * stays under the lift's bound, High's own at every level (decision (1187), point A 1). `count.extra` is what a
+ * thin shoot as it rides costs more than a far card. In whole steps, `ceiling` at most (the setting's `most`, or
+ * what the guard by time has left of it), none under nothing; it falls at once and rises only by two steps or
+ * more, or back to the ceiling. With no count it is 0: the sort takes the level's own cap where this one is under
+ * it, so a frame with no count is drawn as it rides.
  */
-export function restLiftMost(count: FarCount, detail: number, both: boolean): number {
+export function restLiftMost(count: FarCount, both: boolean, ceiling: number = lookSettings.fraser.restLift.most): number {
   const L = lookSettings.fraser.restLift;
   if (count.page === null) return 0;
-  const bound = Math.min(1, Math.max(0, detail)) * lookSettings.fraser.needlesFar.bound;
-  const room = (bound - L.spare - count.page) / Math.max(1, count.extra) / (both ? 2 : 1);
-  const cap = Math.max(0, Math.min(L.most, Math.floor(room / L.step) * L.step));
+  const most = Math.max(0, Math.min(L.most, ceiling));
+  const room = (L.bound - L.spare - count.page) / Math.max(1, count.extra) / (both ? 2 : 1);
+  const cap = Math.max(0, Math.min(most, Math.floor(room / L.step) * L.step));
   const stood = count.standing;
-  if (stood !== null && cap > stood && cap < L.most && cap < stood + 2 * L.step) return stood;
+  if (stood !== null && cap > stood && cap < most && cap < stood + 2 * L.step) return stood;
   return cap;
+}
+/**
+ * The guard by time over the lift (decision (1187), point A 2; lookSettings.fraser.restLift.bar): what is left of
+ * the lift's ceiling for this visit (null: all of it), how many counted frames in a row were slow, and how often
+ * it has halved. The page's own, not a fir's: a tree made anew in the same visit keeps what the guard learned.
+ */
+export const restLiftGuard: { ceiling: number | null; slow: number; halved: number } = { ceiling: null, slow: 0, halved: 0 };
+/** Whether the guard by time stands: always, but for the trial word `liftunguarded` (a proof on a slow card). */
+export function restLiftGuarded(): boolean {
+  return !lookOn('liftunguarded');
+}
+/**
+ * The guard is told a lifted resting frame whose lists stood: it took `took` milliseconds with a cap of `stood`
+ * and `drawn` thin shoots. Over `pause` it is a page set aside and says nothing. Not over `bar` it ends the row.
+ * Over `bar` it is slow: the second slow one in a row halves the ceiling, from what stood or was drawn, whichever
+ * is less, in whole steps, down to none; the row begins anew.
+ */
+export function restLiftTook(took: number, stood: number, drawn: number): void {
+  const L = lookSettings.fraser.restLift;
+  const G = restLiftGuard;
+  if (!(took <= L.pause)) return;
+  if (took <= L.bar) {
+    G.slow = 0;
+    return;
+  }
+  G.slow += 1;
+  if (G.slow < 2) return;
+  G.slow = 0;
+  G.ceiling = Math.max(0, Math.floor(Math.min(G.ceiling ?? L.most, stood, drawn) / 2 / L.step) * L.step);
+  G.halved += 1;
 }
 /**
  * The body by the pixel of the word `needlesfar` (lookSettings.fraser.needlesFar.byDots; decision (730), point 3
@@ -2818,6 +2849,12 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   const lifts = farCounts && restLiftOn();
   const liftExtra = perShootThin - perShoot[LEVEL_CARD];
   let liftStanding: number | null = null;
+  // The guard by time: what the frame before was to it (0 none of its own, 1 lifted with its lists sorted anew,
+  // 2 lifted with its lists as they stood), when that frame began, and the thin shoots it drew.
+  const guards = lifts && restLiftGuarded();
+  let liftKind: 0 | 1 | 2 = 0;
+  let liftAt = 0;
+  let liftThin = 0;
   // What the frame is to the word (FarFrame), said at the frame's own draw, first sample: kept where the capture
   // marked the scene (the mark is taken off as it is read); else resting where the frame before had a sample past
   // its first, moving where it had none. A frame's later sample makes a moving frame a resting one.
@@ -2907,7 +2944,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const addedDrawn = !(slim && !slimAt(ask) && !twigletAsked);
     let lift: number | null = null;
     if (lifts && farMarked && told && !study) {
-      lift = !first && liftStanding !== null ? liftStanding : restLiftMost({ page: told.page, extra: liftExtra, standing: told.page === null ? null : liftStanding }, ask, addedDrawn && added[0] < added[1]);
+      lift = !first && liftStanding !== null ? liftStanding : restLiftMost({ page: told.page, extra: liftExtra, standing: told.page === null ? null : liftStanding }, addedDrawn && added[0] < added[1], guards ? (restLiftGuard.ceiling ?? undefined) : undefined);
       liftStanding = lift;
     }
     // The eased stop: a resting frame's share, where the needles stand in the frame's own picture.
@@ -2922,6 +2959,8 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         : null;
     if (stands !== null && !first && !needlesSort.every && stands === stood) return;
     const now = `${clip.elements.join(',')},${by}`;
+    // The guard by time counts a lifted resting frame whose lists stood; one that sorts them anew pays for the sort.
+    if (guards && own && first) liftKind = lift !== null && lift > 0 ? (now === key ? 2 : 1) : 0;
     if (now === key) return;
     key = now;
     stood = stands;
@@ -3090,6 +3129,14 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     }
     if (farCounts && camera.userData.frameOwn === true) {
       if (sampleShare.value === 0) {
+        // The guard by time: the frame before, where it was a lifted one whose lists stood, took until now.
+        if (guards) {
+          const at = needlesEaseClock.now();
+          if (liftKind === 2 && liftStanding !== null) restLiftTook(at - liftAt, liftStanding, liftThin);
+          else if (liftKind === 0) restLiftGuard.slow = 0;
+          liftKind = 0;
+          liftAt = at;
+        }
         const said = restMarkOf(scene.userData.frameRest);
         // The fourth word is a rest to all that follows; what it adds is the ask the lists are sorted by.
         const mark = said === 'finest' ? 'rest' : said;
@@ -3131,9 +3178,11 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     if (farCounts && camera.userData.frameOwn === true && farFrame !== 'kept') {
       // What this frame's needled shoots cost more than far cards of their own make would: taken off the count.
       farMore = 0;
+      liftThin = 0;
       for (let k = 0; k < batches.length; k += 1) {
         const b = batches[k]!;
         if (b.bodyFrom !== null) farMore += b.n * (b.triangles + (study ? b.body : 0) - cardBatch(k % models).triangles);
+        if (Math.floor(k / models) === placeOf[LEVEL_THIN]) liftThin += b.n;
       }
       farEye.copy(eye);
       farDrew = true;

@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { sampleShare } from '../src/core/samplePattern';
-import { buildFraserTwigs, LEVEL_CARD, LEVEL_THIN, needlesEaseClock, needlesSort, restLiftMost, restLiftOn, sortTwigs } from '../src/world/tree/fraser';
+import { buildFraserTwigs, LEVEL_CARD, LEVEL_THIN, needlesEaseClock, needlesSort, restLiftGuard, restLiftGuarded, restLiftMost, restLiftOn, restLiftTook, sortTwigs } from '../src/world/tree/fraser';
 import { growTree, TWIG_FLOATS } from '../src/world/tree/grow';
 
 const F = lookSettings.fraser;
@@ -26,7 +26,10 @@ afterEach(() => {
   needlesEaseClock.now = pageClock;
   needlesSort.every = false;
   (F as { thinMost: number }).thinMost = thinMost;
-  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, false);
+  restLiftGuard.ceiling = null;
+  restLiftGuard.slow = 0;
+  restLiftGuard.halved = 0;
+  for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL, 'liftunguarded'] as const) setLook(word, false);
 });
 
 /**
@@ -34,8 +37,9 @@ afterEach(() => {
  * by 844 at ratio 1.25 (or the rows given), the lens at the page's closest view. A frame is one sample, marked as
  * the page's loop marks it (or kept, or not marked); `counted` is what the renderer counted at its end (null: none).
  */
-const harness = (lift: boolean, detail: number, rows = 1055, width = 488) => {
+const harness = (lift: boolean, detail: number, rows = 1055, width = 488, unguarded = false) => {
   for (const word of ['fraser', 'room', 'lights', ...LOOK_WITH_ALL] as const) setLook(word, word !== 'restlift' || lift);
+  setLook('liftunguarded', unguarded);
   const tree = growTree('fraser', 7.5, config.seed);
   const built = buildFraserTwigs(tree, config.seed);
   built.mesh.updateMatrixWorld(true);
@@ -101,27 +105,33 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
     expect(lookOn('restlift')).toBe(true);
   });
 
-  it('caps by the page\'s count against the level\'s bound: in whole steps, falling at once, rising by two steps', () => {
-    expect(L).toEqual({ most: 20000, spare: 20000, step: 50 });
-    // Low's bound is its own in config/showcase.json: its detail times High's.
-    expect(LOW * F.needlesFar.bound).toBeCloseTo(config.levels.low.maxTriangles, 6);
+  it('caps by the page\'s count against the lift\'s own bound, High\'s at every level: in whole steps, falling at once, rising by two steps', () => {
+    // Restated by decision (1187), point A 1: the bound was the level's own (Low's 450,000), and the page as it
+    // rides is over it at the closest view (554,266, drawn), so the lift stood at none there.
+    expect(L).toEqual({ most: 6000, bound: 2600000, spare: 20000, step: 50, bar: 40, pause: 1000 });
+    expect(L.bound).toBe(F.needlesFar.bound);
+    expect(L.bound).toBe(config.levels.high.maxTriangles);
     // No count: no lift (the sort keeps the level's own cap).
-    expect(restLiftMost({ page: null, extra: 53.5, standing: null }, LOW, false)).toBe(0);
-    // A phone's page of 300,000 triangles at Low: (450,000 - 20,000 - 300,000) / 53.5 = 2,429 shoots, 2,400 in steps.
-    expect(restLiftMost({ page: 300000, extra: 53.5, standing: null }, LOW, false)).toBe(2400);
+    expect(restLiftMost({ page: null, extra: 53.5, standing: null }, false)).toBe(0);
+    // A page of 2,450,000 triangles: (2,600,000 - 20,000 - 2,450,000) / 53.5 = 2,429 shoots, 2,400 in steps.
+    expect(restLiftMost({ page: 2450000, extra: 53.5, standing: null }, false)).toBe(2400);
     // With the added shoots drawn each make takes half the room.
-    expect(restLiftMost({ page: 300000, extra: 53.5, standing: null }, LOW, true)).toBe(1200);
-    // A page at its bound or over it: none.
-    expect(restLiftMost({ page: 430000, extra: 53.5, standing: null }, LOW, false)).toBe(0);
-    expect(restLiftMost({ page: 900000, extra: 53.5, standing: null }, LOW, false)).toBe(0);
-    // An empty page: no more than `most`.
-    expect(restLiftMost({ page: 0, extra: 1, standing: null }, 1, false)).toBe(L.most);
+    expect(restLiftMost({ page: 2450000, extra: 53.5, standing: null }, true)).toBe(1200);
+    // A page at the bound or over it: none.
+    expect(restLiftMost({ page: 2580000, extra: 53.5, standing: null }, false)).toBe(0);
+    expect(restLiftMost({ page: 3000000, extra: 53.5, standing: null }, false)).toBe(0);
+    // A phone's page at Low at the closest view, as drawn (554,266; 1,798,166 with a mirror ball near): the whole ceiling.
+    expect(restLiftMost({ page: 554266, extra: 53.5, standing: null }, true)).toBe(L.most);
+    expect(restLiftMost({ page: 1798166, extra: 53.5, standing: null }, true)).toBe(L.most);
+    // An empty page: no more than `most`; and no more than the ceiling the guard has left, down to none.
+    expect(restLiftMost({ page: 0, extra: 1, standing: null }, false)).toBe(L.most);
+    expect(restLiftMost({ page: 0, extra: 1, standing: null }, false, 1500)).toBe(1500);
+    expect(restLiftMost({ page: 0, extra: 1, standing: null }, false, 0)).toBe(0);
+    expect(restLiftMost({ page: 0, extra: 1, standing: null }, false, 1e9)).toBe(L.most);
     // It falls at once, and rises only by two steps or more.
-    expect(restLiftMost({ page: 300000, extra: 53.5, standing: 3000 }, LOW, false)).toBe(2400);
-    expect(restLiftMost({ page: 300000, extra: 53.5, standing: 2350 }, LOW, false)).toBe(2350);
-    expect(restLiftMost({ page: 300000, extra: 53.5, standing: 2300 }, LOW, false)).toBe(2400);
-    // High's bound at High, and the level's share of it under High.
-    expect(restLiftMost({ page: 1000000, extra: 53.5, standing: null }, 1, false)).toBe(Math.min(L.most, Math.floor((F.needlesFar.bound - 20000 - 1000000) / 53.5 / 50) * 50));
+    expect(restLiftMost({ page: 2450000, extra: 53.5, standing: 3000 }, false)).toBe(2400);
+    expect(restLiftMost({ page: 2450000, extra: 53.5, standing: 2350 }, false)).toBe(2350);
+    expect(restLiftMost({ page: 2450000, extra: 53.5, standing: 2300 }, false)).toBe(2400);
   });
 
   it('lifts the thin make alone in the sort, never under the level\'s own cap, and does not move the ask', () => {
@@ -216,7 +226,7 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
     off.dispose();
   });
 
-  it('lifts nothing with no count, nor on a page at its bound', () => {
+  it('lifts nothing with no count, nor on a page at the lift\'s bound; a page over Low\'s own count is lifted', () => {
     const t = clock();
     const h = harness(true, LOW);
     // No count: the renderer told nothing at the frame's end.
@@ -225,13 +235,20 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
     t.at(1000);
     expect(h.frame('rest', null)).toBe(moving);
     expect(h.drawn()).toBe(rode);
-    // A page at Low's bound: no room.
-    h.frame('move', config.levels.low.maxTriangles);
+    // A page at the lift's bound: no room.
+    h.frame('move', L.bound);
     t.at(2000);
-    h.frame('rest', config.levels.low.maxTriangles);
+    h.frame('rest', L.bound);
     t.at(3000);
-    expect(h.frame('rest', config.levels.low.maxTriangles)).toBe(moving);
+    expect(h.frame('rest', L.bound)).toBe(moving);
     expect(h.drawn()).toBe(rode);
+    // A page over Low's own count, as the phone's closest view is drawn (554,266): lifted (decision (1187), point A 1).
+    expect(554266).toBeGreaterThan(config.levels.low.maxTriangles);
+    h.frame('move', 554266);
+    t.at(4000);
+    h.frame('rest', 554266);
+    t.at(5000);
+    expect(h.frame('rest', 554266)).toBeGreaterThan(20 * moving);
     h.dispose();
   });
 
@@ -265,5 +282,145 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
       return told;
     };
     expect(drawnAt(true)).toBe(drawnAt(false));
+  });
+
+  describe('the guard by time (decision (1187), point A 2)', () => {
+    it('halves the ceiling at the second slow frame in a row, from what stood or was drawn, down to none', () => {
+      expect(restLiftGuarded()).toBe(true);
+      expect(restLiftGuard).toEqual({ ceiling: null, slow: 0, halved: 0 });
+      // One slow frame: not yet. A frame in time ends the row.
+      restLiftTook(50, 6000, 4000);
+      expect(restLiftGuard).toEqual({ ceiling: null, slow: 1, halved: 0 });
+      restLiftTook(33.4, 6000, 4000);
+      expect(restLiftGuard).toEqual({ ceiling: null, slow: 0, halved: 0 });
+      // 40 ms is the bar: 30 frames a second pass, 20 do not.
+      restLiftTook(40, 6000, 4000);
+      restLiftTook(40, 6000, 4000);
+      expect(restLiftGuard.halved).toBe(0);
+      // A page set aside says nothing, and does not end the row.
+      restLiftTook(50, 6000, 4000);
+      restLiftTook(L.pause + 1, 6000, 4000);
+      expect(restLiftGuard.slow).toBe(1);
+      // The second slow one in a row: half of the least of the ceiling, the cap that stood and the shoots drawn.
+      restLiftTook(41, 6000, 4000);
+      expect(restLiftGuard).toEqual({ ceiling: 2000, slow: 0, halved: 1 });
+      // Again and again, down to none, and it stays there.
+      const seen: number[] = [];
+      for (let k = 0; k < 12; k += 1) {
+        restLiftTook(50, restLiftGuard.ceiling!, 2 * restLiftGuard.ceiling!);
+        restLiftTook(50, restLiftGuard.ceiling!, 2 * restLiftGuard.ceiling!);
+        seen.push(restLiftGuard.ceiling!);
+      }
+      expect(seen.slice(0, 6)).toEqual([1000, 500, 250, 100, 50, 0]);
+      expect(seen.slice(6).every((c) => c === 0)).toBe(true);
+    });
+
+    it('lets a fir that draws its lifted rest in time keep the lift, and takes it from one that does not, for the visit', () => {
+      const t = clock();
+      const quick = harness(true, LOW);
+      const moving = quick.frame('move', 554266);
+      quick.frame('rest', 554266);
+      t.at(F.needlesEase.ms + 1);
+      const whole = quick.frame('rest', 554266);
+      expect(whole).toBeGreaterThan(20 * moving);
+      // Thirty frames a second for two seconds: all of it stays.
+      for (let k = 1; k <= 60; k += 1) {
+        t.at(F.needlesEase.ms + 1 + k * 33.4);
+        expect(quick.frame('rest', 554266)).toBe(whole);
+      }
+      expect(restLiftGuard).toEqual({ ceiling: null, slow: 0, halved: 0 });
+      // Twenty frames a second: it halves, and again, down to the fir as it rides.
+      const from = F.needlesEase.ms + 1 + 60 * 33.4;
+      const counts: number[] = [];
+      let frames = 0;
+      for (let k = 1; k <= 60 && counts[counts.length - 1] !== moving; k += 1) {
+        t.at(from + k * 50);
+        const n = quick.frame('rest', 554266);
+        if (n !== (counts[counts.length - 1] ?? whole)) counts.push(n);
+        frames = k;
+      }
+      expect(counts[counts.length - 1]).toBe(moving);
+      for (let k = 1; k < counts.length; k += 1) expect(counts[k]).toBeLessThan(counts[k - 1]!);
+      expect(counts[0]).toBeLessThan(whole);
+      // A ceiling under the level's own cap of a move (144 at Low) is the fir as it rides already; slow frames after it take the rest.
+      expect(restLiftGuard.ceiling).toBeLessThanOrEqual(144);
+      for (let k = 1; k <= 12; k += 1) {
+        t.at(from + frames * 50 + k * 50);
+        expect(quick.frame('rest', 554266)).toBe(moving);
+      }
+      expect(restLiftGuard.ceiling).toBe(0);
+      expect(restLiftGuard.halved).toBeLessThanOrEqual(9);
+      // Under two seconds of slow frames in all.
+      expect(frames).toBeLessThan(40);
+      // It stays for the visit: after a move, and for a fir made anew.
+      quick.frame('move', 554266);
+      t.at(from + 10000);
+      quick.frame('rest', 554266);
+      t.at(from + 11000);
+      expect(quick.frame('rest', 554266)).toBe(moving);
+      quick.dispose();
+      const anew = harness(true, LOW);
+      anew.frame('move', 554266);
+      t.at(from + 20000);
+      anew.frame('rest', 554266);
+      t.at(from + 21000);
+      expect(anew.frame('rest', 554266)).toBe(moving);
+      anew.dispose();
+    });
+
+    it('does not count the frames that sort the lists anew (the eased stop), nor a move between two slow frames', () => {
+      const t = clock();
+      const h = harness(true, LOW);
+      const moving = h.frame('move', 554266);
+      // The eased stop, 60 ms a frame: every frame sorts anew, none is counted.
+      for (let k = 0; k * 60 <= F.needlesEase.ms + 60; k += 1) {
+        t.at(k * 60);
+        h.frame('rest', 554266);
+      }
+      expect(restLiftGuard).toEqual({ ceiling: null, slow: 0, halved: 0 });
+      // One slow standing frame, then a move, then the same again: never two in a row.
+      let at = F.needlesEase.ms + 120;
+      for (let round = 0; round < 4; round += 1) {
+        t.at((at += 60));
+        const whole = h.frame('rest', 554266);
+        expect(whole).toBeGreaterThan(20 * moving);
+        expect(restLiftGuard.slow).toBe(0);
+        t.at((at += 60));
+        expect(h.frame('move', 554266)).toBe(moving);
+        expect(restLiftGuard.slow).toBe(1);
+        t.at((at += 60));
+        h.frame('move', 554266);
+        expect(restLiftGuard.slow).toBe(0);
+        h.frame('rest', 554266);
+        t.at((at += F.needlesEase.ms + 1));
+        h.frame('rest', 554266);
+      }
+      expect(restLiftGuard.halved).toBe(0);
+      h.dispose();
+    });
+
+    it('is held off by the trial word liftunguarded, off and outside the word all: a proof on a slow card keeps the lift', () => {
+      expect(LOOK_TRIALS).toContain('liftunguarded');
+      expect(LOOK_WITH_ALL).not.toContain('liftunguarded');
+      expect(LOOK_KEPT).not.toContain('liftunguarded');
+      lookFromAddress('?look=all');
+      expect(lookOn('liftunguarded')).toBe(false);
+      expect(restLiftGuarded()).toBe(true);
+      lookFromAddress('?look=all,liftunguarded');
+      expect(restLiftGuarded()).toBe(false);
+      const t = clock();
+      const h = harness(true, LOW, 1055, 488, true);
+      const moving = h.frame('move', 554266);
+      h.frame('rest', 554266);
+      t.at(F.needlesEase.ms + 1);
+      const whole = h.frame('rest', 554266);
+      expect(whole).toBeGreaterThan(20 * moving);
+      for (let k = 1; k <= 30; k += 1) {
+        t.at(F.needlesEase.ms + 1 + k * 900);
+        expect(h.frame('rest', 554266)).toBe(whole);
+      }
+      expect(restLiftGuard).toEqual({ ceiling: null, slow: 0, halved: 0 });
+      h.dispose();
+    });
   });
 });
