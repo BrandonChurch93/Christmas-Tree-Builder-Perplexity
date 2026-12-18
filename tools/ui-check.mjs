@@ -2897,8 +2897,9 @@ if (process.argv.includes('--labels')) {
 
 // node tools/ui-check.mjs --release runs only this: THE VISITOR'S SITTING (the lead's decision (284), point 4 (c)).
 // The live page is opened with NO word, as a visitor meets it, at laptop and at phone size, and must say it holds the
-// release list (data-list on its body). Read at each size: the step row is the list's and has no Themes; the page
-// opens on Tree; on every step the panel offers the listed entries alone, each row read against the release
+// release list (data-list on its body). Read at each size: the step row is the list's and has no Themes and no Tree
+// (ONE HEIGHT, decisions (1528), 5 and (1534), 4: six steps named here, Lights first, and no height choice drawn in
+// any step); the page opens on Lights; on every step the panel offers the listed entries alone, each row read against the release
 // catalogue cut in Node (src/app/release.ts), and no tile of a row with one entry is drawn; with Ribbed chosen the
 // panel offers Mirror and Satin alone. A picture of every step at both sizes goes to out/work/ui/release/.
 async function releaseSeen() {
@@ -2931,8 +2932,10 @@ async function releaseSeen() {
     };
   });
   // The rows each step's panel holds, and the rows of one entry that are not drawn on the release list.
-  const PANEL = { Tree: ['heightFt'], Lights: ['lightColour', 'motion'], Ornaments: ['family', 'brush-design', 'brush-finish', 'brush-colour', 'brush-size'], Garland: ['garland', 'drape'], Topper: ['topperSize'], Base: ['paper'], Room: [] };
-  const NOT_DRAWN = ['theme', 'species', 'snow', 'bulb', 'topper', 'base', 'room'];
+  const PANEL = { Lights: ['lightColour', 'motion'], Ornaments: ['family', 'brush-design', 'brush-finish', 'brush-colour', 'brush-size'], Garland: ['garland', 'drape'], Topper: ['topperSize'], Base: ['paper'], Room: [] };
+  const NOT_DRAWN = ['theme', 'species', 'snow', 'bulb', 'topper', 'base', 'room', 'heightFt'];
+  // The visitor's row, by name ((1534), 4): held here in letters, not read from the list, so a list that grew a step back would show.
+  const SIX_STEPS = ['Lights', 'Ornaments', 'Garland', 'Topper', 'Base', 'Room'];
   const dir = 'out/work/ui/release';
   mkdirSync(dir, { recursive: true });
   const panel = (page) => page.evaluate(() => {
@@ -2947,6 +2950,11 @@ async function releaseSeen() {
       finish: document.querySelector('#content [data-a="brush-finish"][aria-pressed="true"]')?.dataset.v ?? null,
       over: [...document.querySelectorAll('[data-a="startOver"]')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => (e.closest('#rail') ? 'the step row' : e.closest('.over-row') ? 'the panel' : 'elsewhere')),
       layout: app?.dataset.layout ?? null,
+      // A height choice in the open step, in words, or '' (decision (1528), 5): any control of the height, shown or not, and any heading that says Height.
+      height: [
+        ...[...document.querySelectorAll('#content [data-a="heightFt"]')].map((e) => `a control of the height${e.dataset.v ? ` (${e.dataset.v})` : ''}`),
+        ...[...document.querySelectorAll('#content *')].filter((e) => e.children.length === 0 && /^height$/i.test(e.textContent.trim())).map(() => 'a heading that says Height'),
+      ].join(', '),
     };
   });
   for (const size of ['laptop', 'phone']) {
@@ -2974,6 +2982,7 @@ async function releaseSeen() {
       }));
       check(`release, ${size}: the page opened with no word says it holds the release list`, first.list === 'release', `data-list=${first.list}`);
       check(`release, ${size}: the step row is the list's and has no ${want.themesStep}`, first.steps.join(',') === want.steps.join(',') && !first.steps.includes(want.themesStep), first.steps.join(', '));
+      check(`release, ${size}: the step row holds six steps, Lights first, no Tree and no Themes`, first.steps.join(',') === SIX_STEPS.join(',') && want.steps.join(',') === SIX_STEPS.join(','), `the page: ${first.steps.join(', ')}; the list cut in Node: ${want.steps.join(', ')}`);
       check(`release, ${size}: the page opens on ${want.steps[0]}`, first.on.join(',') === want.steps[0], `the step row marks ${first.on.join(', ') || 'none'}${first.scene ? `; the scene says ${first.scene}` : ''}`);
       const pictured = Date.now();
       await page.screenshot({ path: `${dir}/${size}-first.jpg`, type: 'jpeg', quality: 86 });
@@ -2991,6 +3000,8 @@ async function releaseSeen() {
           if (drawn.join('|') !== listed.join('|')) wrong.push(`${a}: drawn ${drawn.join(', ') || 'nothing'}; listed ${listed.join(', ')}`);
         }
         for (const a of NOT_DRAWN) if (got.rows[a]) wrong.push(`${a}: ${got.rows[a].join(', ')} drawn, a row of one entry`);
+        // No height choice stands in any step ((1528), 5): no button of the height, and no group headed Height.
+        if (got.height) wrong.push(`a height choice is drawn: ${got.height}`);
         if (step === 'Lights' && (got.sliders.lights?.[1] !== want.stops.length - 1 || got.sliders.lights?.[0] !== 0)) wrong.push(`the amount's slider runs ${got.sliders.lights?.slice(0, 2).join(' to ')}, the list's stops are ${want.stops.length}`);
         if (step === 'Garland' && (got.sliders.rows?.[0] !== want.garlandRows[0] || got.sliders.rows?.[1] !== want.garlandRows[1])) wrong.push(`the rows' slider runs ${got.sliders.rows?.slice(0, 2).join(' to ')}, the list says ${want.garlandRows.join(' to ')}`);
         const held = (PANEL[step] ?? []).map((a) => `${a} ${(got.rows[a] ?? []).length}`).join(', ');
