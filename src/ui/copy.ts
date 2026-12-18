@@ -237,6 +237,11 @@ export const copy = {
     copyOff: 'Duplicate is off.',
     /** No free hang point is left where this piece fits, anywhere on the tree. */
     noRoom: 'No room left for this one. Take one off, or pick a smaller size.',
+    /**
+     * Room is left on the tree for this piece, yet none in sight within reach of this tap (decision (1509), point 7;
+     * src/scenes/landing.ts, roomLeft). Nothing need come off: another branch, or another side of the tree, has it.
+     */
+    noneHere: 'No free spot here. Try another branch, or turn the tree.',
     startOverTitle: 'Start over',
     startOverBody: 'This clears your tree. Undo brings it back.',
     startOverConfirm: 'Start over',

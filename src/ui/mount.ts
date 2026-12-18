@@ -29,7 +29,7 @@ import {
   countsOf,
   hangDrop,
   noStrand,
-  noRoomWords,
+  noPlaceWords,
   themeOf,
   type Cause,
   type Ctx,
@@ -1055,6 +1055,8 @@ export function mountUi(host: UiHost): Ui {
       return 'selected';
     }
     if (armed?.kind === 'move') {
+      // Kept for the words below: the tool may be let go before they are said.
+      const from = armed.from;
       const o = applyMove(d, armed.from, at, ctx);
       // No room there: the tool stays armed for a tap beside it (src/ui/first.ts, staysArmed).
       if (!staysArmed('move', o.at, false)) armed = null;
@@ -1063,12 +1065,14 @@ export function mountUi(host: UiHost): Ui {
         fresh = o.at;
         did = 'moved';
       } else if (o.at < 0) {
-        say(copy.added.noRoom);
+        // The true line: room elsewhere on the tree, or none at all (actions.ts, noPlaceWords; decision (1509), 7).
+        say(noPlaceWords(d, null, from, ctx));
         did = 'none';
       }
     } else if (armed || view.step === 'Ornaments') {
       // Decision (1528), 3.a: every tap that hangs, hangs the brush. The brush is the visitor's own: what was last
       // pressed on the panel, part by part, and nothing else moves it (not a hang, not a press on a hung ball).
+      const kind = armed ? armed.like : brush;
       const o = applyHang(d, at, armed ? armed.like : brush, ctx);
       if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;
       if (o.at >= 0 && commit(o)) {
@@ -1076,7 +1080,7 @@ export function mountUi(host: UiHost): Ui {
         fresh = o.at;
         did = 'hung';
       } else if (o.at < 0) {
-        say(noRoomWords(d, cat));
+        say(noPlaceWords(d, kind, -1, ctx));
         did = 'none';
       }
     } else if (view.selected !== null) host.changeView({ selected: null });

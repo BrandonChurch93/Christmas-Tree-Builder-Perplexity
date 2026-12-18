@@ -7,6 +7,7 @@ import { copy } from './copy';
 import { LAMP_LEVELS, designFromTheme, familyOf, lampLevel, lampName, openingDesign, removeOrnament, sameDesign, type Catalogue, type Defaults, type Design } from '../app/design';
 import { hash01 } from '../core/random';
 import { editDesign, type Edit } from '../scenes/edits';
+import { roomLeft } from '../scenes/landing';
 import { copyOrnament, fillDesign, moveOrnament, placeOrnament, type Kind } from '../scenes/placing';
 import { themeDesign } from '../scenes/themes';
 import { aroundFor, strandBulbs, treeOf } from '../scenes/trees';
@@ -80,6 +81,18 @@ export function hangDrop(design: Design, at: number, kind: Pick<Kind, 'design' |
  */
 export function noRoomWords(design: Design, cat: Catalogue): string {
   return design.ornaments.length >= cat.ornamentMax ? copy.added.treeFull : copy.added.noRoom;
+}
+
+/**
+ * The true line after a tap that hung or moved nothing (decision (1509), point 7). The scene says whether the tree
+ * has a place for this piece at all, in sight or out of it (src/scenes/landing.ts, roomLeft). It has: "No free spot
+ * here", so the visitor taps elsewhere or turns the tree and takes nothing off. It has not: the old lines, the tree
+ * is full or no room is left for this one. `from` is the hang point of the ball a Move carries, -1 for a hang or a
+ * copy of `kind`.
+ */
+export function noPlaceWords(design: Design, kind: Kind | null, from: number, ctx: Ctx): string {
+  if (roomLeft(design, kind, from, ctx.cat, ctx.seed)) return copy.added.noneHere;
+  return from >= 0 ? copy.added.noRoom : noRoomWords(design, ctx.cat);
 }
 
 /** The ornament on a hang point given another design, finish, colour or size. One that no longer fits there is left as it was. */
