@@ -29,10 +29,10 @@ if (now.frames) for (let n = now.frames[0]; n < now.frames[1]; n += 1) fs.writeF
 if (now.ms) spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, ' + now.ms + ')']);
 const head = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const stFile = path.join(home, 'report', 'state.json'); let st = {}; try { st = JSON.parse(fs.readFileSync(stFile, 'utf8')); } catch { /* the first */ }
-st[step + '-' + size] = { ok: !now.code, head, why: now.why || null, ...(now.state || {}) };
+st[step + '-' + size] = { ok: !now.code, head, ...(Number(word('focus', '1')) !== 1 ? { focus: Number(word('focus', '1')) } : {}), why: now.why || null, ...(now.state || {}) };
 fs.writeFileSync(stFile, JSON.stringify(st));
 if (!now.code && (step === 'check' || step === 'look')) fs.writeFileSync(path.join(W, 'args.txt'), now.words || '--the-words-that-drew');
-if (step === 'status' || now.status) fs.writeFileSync(path.join(W, 'status.json'), JSON.stringify({ size, finishSaid: 'Fri 3:10 PM by this PC\\'s clock', basis: 'a stand-in', written: 'now', missing: 0, gaps: [], browsers: 1, focus: 1, head, black: [], broken: 0, ...(now.status || {}) }));
+if (step === 'status' || now.status) fs.writeFileSync(path.join(W, 'status.json'), JSON.stringify({ size, finishSaid: 'Fri 3:10 PM by this PC\\'s clock', basis: 'a stand-in', from: 'a stand-in site, PINNED; a stand-in recorder, PINNED; the focus 1', written: 'now', missing: 0, gaps: [], browsers: 1, focus: 1, head, black: [], broken: 0, ...(now.status || {}) }));
 process.exit(now.code || 0);
 `;
 
@@ -69,8 +69,11 @@ test('one run from the first step to the proven film: a draw that stops and brou
     assert.deepEqual(s.names(), ['clear', 'awake', 'preflight', 'build', 'check', 'status', 'detail', 'look', 'status', 'pages', 'status', 'draw', 'draw', 'join', 'proof', 'asleep']);
     for (const l of s.steps()) assert.match(l, / --walk /, l);
     assert.match(r.out, /the draw stopped \(the card was lost\); it brought new frames; it is taken up again/);
-    assert.match(s.status(), /^STATE: DONE: THE FILM IS WHOLE AND PROVEN$/m);
+    assert.match(s.status(), /^STATE: DONE: A TRIAL IS WHOLE AND PROVEN AT ITS OWN SIZE: 960 by 540, 60 a second, 4,080 frames\. NOT THE DELIVERY, /m /* restated Dec 18 (decision (1253)): this stand-in runs at the rehearsal's size, which is no delivery */);
     assert.match(s.status(), /FRAMES SAVED at 540: even 2040 of 2040, odd 2040 of 2040/);
+    assert.ok(s.status().split('\n').includes(`THE DRAW: [${'#'.repeat(40)}] 4080 of 4080 frames, 100 in 100. Every frame counted here is safe on the disk.`), 'the bar');
+    // The Node the tool wants stands in one plain line in both tools, with the way to get it (decision (1278), 4). READ: no old Node is run here.
+    for (const f of ['walk.mjs', 'film.mjs']) { const text = fs.readFileSync(path.join(here, f), 'utf8'); assert.ok(text.includes('The tool wants Node 20 or newer') && text.includes('winget install OpenJS.NodeJS.22 (or OpenJS.NodeJS.20'), f); }
     assert.ok(!fs.existsSync(path.join(s.home, 'run.json')), 'the record of the run is taken away at its end');
     // THE CHANNEL: the small report is on the branch of the remote; no frame and no film is.
     const files = s.remoteGit('ls-tree', '-r', '--name-only', 'pc/render-dec18').stdout.split('\n').filter(Boolean);
@@ -179,7 +182,7 @@ test('the start apart from the window: the command comes back at once, a second 
     assert.ok(bare('--wait').includes(`the one command takes it up at the first missing frame: node tools/pc/walk.mjs --home ${s.home} --size 540 --pause-s 0`), 'a bare --wait names the run\'s own command');
     const third = s.walk('--here');
     assert.equal(third.code, 0, third.out);
-    assert.match(s.status(), /^STATE: DONE: THE FILM IS WHOLE AND PROVEN$/m);
+    assert.match(s.status(), /^STATE: DONE: A TRIAL IS WHOLE AND PROVEN AT ITS OWN SIZE: 960 by 540, 60 a second, 4,080 frames\. NOT THE DELIVERY, /m /* restated Dec 18 (decision (1253)): this stand-in runs at the rehearsal's size, which is no delivery */);
   } finally { s.end(); }
 });
 
@@ -190,7 +193,7 @@ test('a remote that cannot be reached: nothing is pushed and nothing fetched, th
     const r = s.walk('--here');
     assert.equal(r.code, 0, r.out);
     const st = s.status();
-    assert.match(st, /^STATE: DONE: THE FILM IS WHOLE AND PROVEN$/m);
+    assert.match(st, /^STATE: DONE: A TRIAL IS WHOLE AND PROVEN AT ITS OWN SIZE: 960 by 540, 60 a second, 4,080 frames\. NOT THE DELIVERY, /m /* restated Dec 18 (decision (1253)): this stand-in runs at the rehearsal's size, which is no delivery */);
     assert.match(st, /THE CHANNEL: branch pc\/render-dec18: NOT PUSHED at .*the run goes on, and the report stays on this PC in /);
     assert.match(st, /ANSWERS \(pc\/answers-dec18\): NOT FETCHED at /);
     assert.ok(fs.existsSync(path.join(s.home, 'report', 'CHANGES.md')));
@@ -202,6 +205,28 @@ test('no text of the two tools sends anyone to Brandon for a word, a go or a loo
     const text = fs.readFileSync(path.join(here, f), 'utf8');
     for (const bad of [/brandon-said/i, /ask Brandon/i, /show (it|them) to Brandon/i, /Brandon'?s go\b/i, /Tell Brandon/i, /wait(s)? for Brandon/i]) assert.doesNotMatch(text, bad, `${f}: ${bad}`);
   }
+});
+
+// Decision (1311) 4a: Claude Code's own checker may refuse a git command that discards; three refusals in a row can leave the PC's agent waiting.
+test('no text of the two tools names a git command that discards (reset --hard, restore, clean, checkout -- .)', () => {
+  for (const f of ['film.mjs', 'walk.mjs']) {
+    const text = fs.readFileSync(path.join(here, f), 'utf8');
+    for (const bad of [/reset (-q )?--hard/, /git restore/, /git clean/, /checkout -- /, /three readings/]) assert.doesNotMatch(text, bad, `${f}: ${bad}`);
+  }
+});
+
+// A Node the tool cannot run under (decision (1288), 4). The old Node is a stand-in: this Node, told that it is 18.
+test('a Node under 20: walk.mjs and film.mjs each say in one plain line which Node the tool wants and how to get it, and end without doing a thing', () => {
+  const old = 'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"18.19.1"})';
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ctb-oldnode-'));
+  try {
+    for (const [f, more] of [['walk.mjs', ['--home', home]], ['film.mjs', ['preflight', '--size', '540', '--rate', '60', '--home', home]]]) {
+      const r = spawnSync(process.execPath, ['--import', old, path.join(here, f), ...more], { encoding: 'utf8', timeout: 60000 });
+      assert.notEqual(r.status, 0, f);
+      assert.match(`${r.stdout}${r.stderr}`, /THIS NODE IS v18\.19\.1\. The tool wants Node 20 or newer \(it was built and run on 20\.20\.2\)\. To get it, yours to do without asking anyone: winget install OpenJS\.NodeJS\.22 \(or OpenJS\.NodeJS\.20; off Windows, from nodejs\.org\), then a new window and the same command\./, f);
+    }
+    assert.ok(!fs.existsSync(path.join(home, 'STATUS.md')) && !fs.existsSync(path.join(home, 'run.json')), 'the walk started nothing');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
 // (1194) B1: the two stops that no word passes name the ways known and send nobody to a wait.
@@ -254,7 +279,7 @@ test('a home of two words (a user folder with a space): the one command in the s
     const r = go('--here');
     assert.equal(r.code, 0, r.out);
     const status = fs.readFileSync(path.join(home, 'STATUS.md'), 'utf8');
-    assert.match(status, /^STATE: DONE: THE FILM IS WHOLE AND PROVEN$/m);
+    assert.match(status, /^STATE: DONE: A TRIAL IS WHOLE AND PROVEN AT ITS OWN SIZE: 960 by 540, 60 a second, 4,080 frames\. NOT THE DELIVERY, /m /* restated Dec 18 (decision (1253)): this stand-in runs at the rehearsal's size, which is no delivery */);
     assert.ok(status.includes(`node tools/pc/walk.mjs --home "${home}" --size 540`), status.split('\n').filter((l) => /THE ONE COMMAND/.test(l)).join('\n'));
     const waited = go('--wait');
     assert.ok(waited.out.includes(`the one command takes it up at the first missing frame: node tools/pc/walk.mjs --home "${home}" --size 540`), waited.out.slice(-400));
@@ -301,4 +326,77 @@ test('the answers as the lead set them (no parent, two lines, no TOOL line): kep
     assert.match(s.status(), /ANSWERS \(pc\/answers-dec18\): fetched [^\n]*nothing new/);
     assert.ok(!fs.existsSync(path.join(s.home, 'pages.txt')), 'no TOOL line: the tool keeps its own number of pages');
   } finally { s.end(); }
+});
+
+test('a step counts as passed only at the same head AND the same focus (decision (1264), 6): the same command again runs no trial; another focus number, the first number again, or a head that moved, runs the check, the close frames, the look gate and the browsers\' trial again', { skip }, () => {
+  const s = standIn({ draw: [{ frames: ALL }] });
+  try {
+    const TRIAL = ['check', 'detail', 'look', 'pages'];
+    const ran = (...more) => { fs.rmSync(path.join(s.ctl, 'steps.txt'), { force: true }); const r = s.walk('--here', ...more); assert.equal(r.code, 0, r.out); return s.names().filter((n) => TRIAL.includes(n)); };
+    assert.deepEqual(ran(), TRIAL);
+    assert.deepEqual(ran(), [], 'the same head and the same focus: nothing of the trial runs again');
+    assert.deepEqual(ran('--focus', '0.5'), TRIAL, 'another focus: the whole trial again');
+    assert.deepEqual(ran('--focus', '0.5'), []);
+    assert.deepEqual(ran(), TRIAL, 'the first number again, after a trial at 0.5: the whole trial again');
+    const env = { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@b.c', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@b.c' };
+    assert.equal(spawnSync('git', ['commit', '-q', '--allow-empty', '-m', 'the head moves'], { cwd: s.repo, env }).status, 0);
+    assert.deepEqual(ran(), TRIAL, 'the head moved: the whole trial again');
+    assert.deepEqual(ran(), []);
+  } finally { s.end(); }
+});
+
+// THE DELIVERY IS ONE FILM (decision (1253), Dec 18, 2026). These two name a result; they stop nothing.
+const endAt = (size, rate, time = null, more = {}) => {
+  const s = standIn({ draw: [{ frames: ALL }], ...more });
+  try {
+    if (time) { fs.mkdirSync(path.join(s.home, 'report'), { recursive: true }); fs.writeFileSync(path.join(s.home, 'report', 'TIME.txt'), `${time}\n`); }
+    const r = spawnSync(process.execPath, [path.join(s.repo, 'tools', 'pc', 'walk.mjs'), '--home', s.home, '--size', size, ...(rate ? ['--rate', rate] : []), '--pause-s', '0', '--here'], { cwd: s.repo, encoding: 'utf8', timeout: 120000, env: { ...process.env, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@b.c', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@b.c' } });
+    const report = s.remoteGit('show', 'pc/render-dec18:STATUS.md').stdout;
+    return { code: r.status, out: `${r.stdout}${r.stderr}`, status: s.status(), report, names: s.names() };
+  } finally { s.end(); }
+};
+const NEEDLES = ' Drawn under 1,800 rows the needle study does not stand: a smaller copy is scaled from the 3840 by 2160 frames, never drawn.';
+// What the film was drawn FROM stands in the end line, always (decision (1259) 5); the stand-in tool names a stand-in's.
+const FROM = ' DRAWN FROM: a stand-in site, PINNED; a stand-in recorder, PINNED; the focus 1.';
+const trial = (what, needles) => `DONE: A TRIAL IS WHOLE AND PROVEN AT ITS OWN SIZE: ${what}. NOT THE DELIVERY, which is 3840 by 2160, 60 a second, 4,080 frames.${needles ? NEEDLES : ''}${FROM}`;
+
+test('the size: only 3840 by 2160 ends DONE: THE FILM IS WHOLE AND PROVEN; a smaller film that is whole and proven says its true size, its true rate and NOT THE DELIVERY, in the last line, in the status and on the channel; nothing is refused and the exit code stays', { skip }, () => {
+  const full = endAt('2160', null);
+  assert.equal(full.code, 0, full.out);
+  assert.ok(full.status.split('\n').includes(`STATE: DONE: THE FILM IS WHOLE AND PROVEN${FROM}`), full.status.slice(0, 600)); // restated Dec 18 (decision (1259) 5): the end line names what the film was drawn from
+  assert.ok(full.out.includes(` THE RUN ENDS: DONE: THE FILM IS WHOLE AND PROVEN${FROM}\n`), 'the last line');
+  assert.ok(full.status.split('\n').includes('drawn from: a stand-in site, PINNED; a stand-in recorder, PINNED; the focus 1'), 'the status names it too');
+  assert.doesNotMatch(full.status, /THE LINE TIME/);
+  assert.doesNotMatch(full.status + full.out, /NOT THE DELIVERY/);
+  for (const [size, said, needles] of [['1080', '1920 by 1080', true], ['540', '960 by 540', true]]) {
+    const r = endAt(size, null);
+    const line = trial(`${said}, 60 a second, 4,080 frames`, needles);
+    assert.equal(r.code, 0, r.out); // the exit code stays: the trial is whole and proven at its own size
+    assert.deepEqual(r.names, full.names, 'every step runs as at the full size: nothing is refused');
+    assert.ok(r.status.split('\n').includes(`STATE: ${line}`), r.status.slice(0, 600));
+    assert.ok(r.out.includes(` THE RUN ENDS: ${line}\n`), 'the last line');
+    assert.ok(r.report.split('\n').includes(`STATE: ${line}`), 'the status on the channel');
+    assert.doesNotMatch(r.status + r.out + r.report, /THE FILM IS WHOLE AND PROVEN/);
+  }
+});
+
+test('the rate: at 30 a second the film of 3840 by 2160 is not the delivery either: its true size, its true rate and NOT THE DELIVERY; the needle sentence stands only under 1,800 rows', { skip }, () => {
+  const half = endAt('2160', '30');
+  const line = trial('3840 by 2160, 30 a second, 2,040 frames', false);
+  assert.equal(half.code, 0, half.out);
+  assert.ok(half.status.split('\n').includes(`STATE: ${line}`), half.status.slice(0, 600));
+  assert.ok(half.out.includes(` THE RUN ENDS: ${line}\n`), 'the last line');
+  assert.ok(half.report.split('\n').includes(`STATE: ${line}`));
+  assert.doesNotMatch(half.status + half.out + half.report, /THE FILM IS WHOLE AND PROVEN|needle study/);
+  assert.ok(half.status.split('\n').includes(`THE DRAW: [${'#'.repeat(40)}] 2040 of 2040 frames, 100 in 100. Every frame counted here is safe on the disk.`), 'the bar at 30 a second counts the 2,040 frames of that film');
+  const small = endAt('1080', '30');
+  assert.ok(small.status.split('\n').includes(`STATE: ${trial('1920 by 1080, 30 a second, 2,040 frames', true)}`), small.status.slice(0, 600));
+  // 60 a second, said by its word: the delivery.
+  // The line TIME of the prompt: what the PC's agent wrote of it stands in the status and on the channel, as it stands (decision (1264) 3d, 4).
+  const BOUND = '2 times a frame of the draw was ended by its bound; the newest: frame 1000 (S06), bound 12 minutes, in the pass sweep-even-05; a later try drew it: it was slow, not stuck';
+  const timed = endAt('2160', '60', 'the finish lies past 12 hours; the run draws on by the line TIME', { status: [{ status: { bound: BOUND } }] });
+  assert.ok(timed.status.split('\n').some((l) => l.startsWith(`ENDED BY THE BOUND: ${BOUND}. Every such frame stands in `) && l.endsWith('frame-seconds.txt.')), timed.status.slice(0, 900)); // decision (1282), 2
+  assert.doesNotMatch(half.status, /ENDED BY THE BOUND/);
+  assert.ok(timed.status.split('\n').includes(`STATE: DONE: THE FILM IS WHOLE AND PROVEN${FROM}`), timed.status.slice(0, 600)); // restated Dec 18 (decision (1259) 5)
+  for (const text of [timed.status, timed.report]) assert.match(text, /^THE LINE TIME, as the agent on this PC wrote it \([^)]*TIME\.txt\): the finish lies past 12 hours; the run draws on by the line TIME$/m);
 });

@@ -5,7 +5,7 @@ Decisions (852) and (853), Dec 16, 2026. Written by the film builder for the lea
 ## For the lead, before it goes out
 
 1. Three files lie tracked in one folder, `tools/mac/`, in one commit on top of 73acc983:
-   - `tools/mac/render.mjs`: your recorder, a copy byte for byte of `out/work/gpu/render/render.mjs` (sha256 `5c3e34059a27bdff98c8616eed4da9b12049e4e624b04c7d87571b08b8e0c5cc`). The check prints the sum of the copy it finds.
+   - `tools/mac/render.mjs`: your recorder, a copy of `out/work/gpu/render/render.mjs` (that file's sha256: `5c3e34059a27bdff98c8616eed4da9b12049e4e624b04c7d87571b08b8e0c5cc`) that differs from it by one word alone, `CTB_FRAME_TRIES`, added Dec 18 for the PC's draw (decision (1249)): where the word is not given, as here, a frame is tried as it always was. The copy's sha256: `ffef789c717c4a65041e680276efea0c34b0cde3b1ac09384146c467816b52c1`. The check prints the sum of the copy it finds.
    - `tools/mac/film.sh`: the wrapper. It ends no program but its own browser: every browser it opens carries the word `--ctb-film-pass=p<number of the run>p`, and a browser left behind is ended by that word alone (decision (853), mend A).
    - `tools/mac/MAC-RENDER-HANDOFF.md`: this text.
 2. Set the film's words in ONE line of `film.sh`, the line that begins `QUERY=`. It holds decision (832)'s words and the two of decision (912) today: `look=all,nearneedle,quietbud,twigbrown,roundblade,bladegreen`, with `format=hd`, `scene=blockout` and `fps=60`. The two new words belong to the fifty-fifth cut; a build that does not know a word passes it by, so a copy of `film.sh` with the four older words goes on working as it did.
@@ -154,7 +154,7 @@ and the hours it took. Say that the three films lie in the folder "Christmas Tre
 
 ## How a stop goes on
 
-The recorder skips a frame already saved (render.mjs, line 126). The wrapper draws the film in its 13 spans, even frames first, one browser to a span, and before each span counts what is missing: a span that is whole is passed over. So the same command goes on where it left, and no frame is drawn twice.
+The recorder skips a frame already saved (render.mjs, line 129). The wrapper draws the film in its 13 spans, even frames first, one browser to a span, and before each span counts what is missing: a span that is whole is passed over. So the same command goes on where it left, and no frame is drawn twice.
 
 ## How the silent film comes back
 

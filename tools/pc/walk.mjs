@@ -32,6 +32,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The Node this tool wants, in one plain line where it is not met: which, and how to get it (decision (1278), 4).
+if (Number(process.versions.node.split('.')[0]) < 20) { console.error(`THIS NODE IS v${process.versions.node}. The tool wants Node 20 or newer (it was built and run on 20.20.2). To get it, yours to do without asking anyone: winget install OpenJS.NodeJS.22 (or OpenJS.NodeJS.20; off Windows, from nodejs.org), then a new window and the same command.`); process.exit(1); }
+
 const self = fileURLToPath(import.meta.url);
 const repo = path.resolve(path.dirname(self), '..', '..');
 const FILM = path.join(repo, 'tools', 'pc', 'film.mjs');
@@ -52,6 +55,14 @@ const remember = () => { try { fs.mkdirSync(path.dirname(MEMO), { recursive: tru
 const size = word('size', '2160');
 const rate = word('rate', '60');
 const focus = Number(word('focus', '1'));
+// THE DELIVERY IS ONE FILM (decision (1253), Dec 18, 2026): 3840 by 2160, 60 a second, 4,080 frames. Only that film
+// ends "DONE: THE FILM IS WHOLE AND PROVEN". Any other size or rate that is whole and proven at its own size is said
+// as what it is, in the last line, in STATUS.md and on the channel. Nothing is refused and no name or exit code
+// changes: a trial stays the PC agent's own to draw. (The film tool takes every rate but 30 as 60.)
+const SIZE_SAID = { 540: '960 by 540', 1080: '1920 by 1080', 2160: '3840 by 2160' };
+const isDelivery = size === '2160' && rate !== '30';
+const doneWord = () => (isDelivery ? 'DONE: THE FILM IS WHOLE AND PROVEN'
+  : `DONE: A TRIAL IS WHOLE AND PROVEN AT ITS OWN SIZE: ${SIZE_SAID[size] || `size ${size}`}, ${rate === '30' ? '30 a second, 2,040 frames' : '60 a second, 4,080 frames'}. NOT THE DELIVERY, which is 3840 by 2160, 60 a second, 4,080 frames.${Number(size) < 1800 ? ' Drawn under 1,800 rows the needle study does not stand: a smaller copy is scaled from the 3840 by 2160 frames, never drawn.' : ''}`);
 const W = path.join(home, size);
 const report = path.join(home, 'report');
 const runFile = path.join(home, 'run.json');
@@ -111,7 +122,7 @@ if (argv.includes('--wait')) {
   const r = running();
   console.log(fs.existsSync(statusFile) ? fs.readFileSync(statusFile, 'utf8') : `no status is written yet at ${statusFile} (a run started with --home <folder> has its status in that folder: give the same --home here)`);
   console.log(r
-    ? `THE RUN IS ALIVE after ${mins} minutes of waiting (process ${r.pid}). Wait again with the same words. FRAMES SAVED the same in three readings: read the log the status names, mend, then --stop and the one command.`
+    ? `THE RUN IS ALIVE after ${mins} minutes of waiting (process ${r.pid}). Wait again with the same words. FRAMES SAVED standing still is no fault by itself: each frame may take its whole bound (36 minutes at a third try and in the sweep, or your --frame-min), and a --stop begins its tries anew. Never --stop before a frame's whole bound has run out. Only after that, with nothing new in the log the status names: read that log, mend, then --stop and the one command.`
     : `NO RUN IS ALIVE (no process, or none that wrote in the last five minutes). The status above says how it ended: DONE, NEEDS HANDS or STOPPED. If it says none of these the run died without a word, and the one command takes it up at the first missing frame: ${ONE}`);
   process.exit(0);
 }
@@ -212,8 +223,18 @@ function writeStatus() {
   if (me.hands) L.push('', `NEEDS HANDS: ${me.hands}`, '', `Mend what stands in the way (anything of tools/pc and of the recorder may be changed; write it into ${path.join(report, 'CHANGES.md')}), then THE ONE COMMAND again: ${ONE}`);
   L.push('', `EXPECTED FINISH: ${me.state.startsWith('DONE') ? `done, ${local()}` : st ? `${st.finishSaid}${st.finish ? '' : ''}` : 'NOT KNOWN YET: it is told after the first trial frames'}`);
   if (st && !me.state.startsWith('DONE')) L.push(`  from: ${st.basis} (reckoned ${st.written})`);
+  // The pace of the first 30 frames of the draw, as tools/pc/film.mjs said it once (decision (1244) 1 (ii)): an ESTIMATE, for whoever reads the status.
+  if (st?.pace) L.push(`  ${st.pace}`);
+  // The same film drawn anew at the focus 1, 0.5 and 0, by the same seconds a drawing (decision (1264) 5): to read, before any restart for time.
+  if (st?.otherFocus && !me.state.startsWith('DONE')) L.push(`  ${st.otherFocus}`);
   L.push('', `FRAMES SAVED at ${st ? st.size : size}: even ${f.even} of ${each}, odd ${f.odd} of ${each}`);
+  // The bar: how much of the film lies drawn on the disk, for a man who comes back before the end (decision (1278), 5).
+  { const all = rate === '30' ? FRAMES / 2 : FRAMES; const got = Math.min(all, f.even + f.odd); const cells = Math.floor(40 * got / all); L.push(`THE DRAW: [${'#'.repeat(cells)}${'.'.repeat(40 - cells)}] ${got} of ${all} frames, ${Math.floor(100 * got / all)} in 100. Every frame counted here is safe on the disk.`); }
   if (st) L.push(`browsers at once: ${st.browsers}; focus ${st.focus}; head ${st.head}`);
+  if (st?.bound) L.push(`ENDED BY THE BOUND: ${st.bound}. Every such frame stands in ${path.join(W, 'log', 'frame-seconds.txt')}.`);
+  if (st?.from) L.push(`drawn from: ${st.from}`);
+  // The line TIME of the prompt: what the PC's agent wrote of it (report/TIME.txt), carried as it stands (decision (1264) 3d, 4).
+  try { const t = fs.readFileSync(path.join(report, 'TIME.txt'), 'utf8').trim(); if (t) L.push('', `THE LINE TIME, as the agent on this PC wrote it (${path.join(report, 'TIME.txt')}): ${t.slice(0, 900)}`); } catch { /* none written */ }
   const pg = state('pages');
   if (pg?.rows) L.push(`the browsers' trial: ${pg.rows.map((r) => `${r.n}: ${r.wall} s${r.n > 1 ? (r.fine && !r.differ && r.files === 24 ? ', the same to the bit' : ', NOT counted') : ''}`).join('; ')}; chosen ${pg.chosen}`);
   else if (pg?.why) L.push(`browsers: ${pg.chosen} (${pg.why})`);
@@ -246,7 +267,7 @@ function collect() {
   add('STATUS.md', statusFile);
   add('status.json', path.join(W, 'status.json'));
   add('warnings.txt', path.join(home, 'warnings.txt'));
-  for (const n of ['state.json', 'REPORT.md', 'CHANGES.md', 'QUESTIONS.md', `PROOF-${size}.md`, `GAPS-${size}.txt`, `build-differ.txt`, `build-differ-fetched.txt`]) add(n, path.join(report, n));
+  for (const n of ['state.json', 'REPORT.md', 'CHANGES.md', 'QUESTIONS.md', 'TIME.txt', `PROOF-${size}.md`, `GAPS-${size}.txt`, `build-differ.txt`, `build-differ-fetched.txt`]) add(n, path.join(report, n));
   for (const [dir, keep] of [['logs', /\.txt$/], ['notes', /\.(md|txt)$/], ['proof', /\.jpg$/], ['look', /-left-card-right\.jpg$/]]) {
     try { for (const f of fs.readdirSync(path.join(report, dir))) if (keep.test(f)) add(`${dir}/${f}`, path.join(report, dir, f)); } catch { /* no such folder yet */ }
   }
@@ -399,6 +420,7 @@ async function main() {
   const st = readJson(path.join(W, 'status.json'));
   const whole = !!state('proof')?.ok;
   if (!me.done.includes('draw')) await end('NEEDS HANDS', 1, `the draw stopped three times in a row without a new frame: ${why('draw')}. What is drawn is joined under a name that says INCOMPLETE.`);
-  await end(whole ? 'DONE: THE FILM IS WHOLE AND PROVEN' : st?.missing ? `DONE BUT INCOMPLETE: ${st.missing} frames are missing; the same command draws the gaps alone and joins under the final name` : 'DONE, BUT THE PROOF IS NOT WHOLE: see the proof file', whole ? 0 : 2);
+  // What the film was drawn FROM stands in the end line, always (decision (1259) 5): it names, it refuses nothing.
+  await end(whole ? `${doneWord()} DRAWN FROM: ${st?.from || 'not named by the status'}.` : st?.missing ? `DONE BUT INCOMPLETE: ${st.missing} frames are missing; the same command draws the gaps alone and joins under the final name` : 'DONE, BUT THE PROOF IS NOT WHOLE: see the proof file', whole ? 0 : 2);
 }
 main().catch(async (e) => { say(`THE RUN ITSELF FAILED: ${e.stack || e}`); await end('NEEDS HANDS', 1, `tools/pc/walk.mjs itself failed: ${String(e.message || e).slice(0, 400)}. It is yours to mend; the steps can also be run in a window: node tools/pc/film.mjs film${rest.length ? ' ' + rest.join(' ') : ''}`); });

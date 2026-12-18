@@ -67,6 +67,16 @@ const SPANS = 'n:0:240 w:240:720 n:720:840 w:840:960 n:960:1200 w:1200:1680 n:16
 const SHOTS_IN_STEPS_OF_1 = [];
 // How often a unit is drawn before it is set aside, and the free disk under which nothing more is drawn.
 const UNIT_TRIES = 3;
+// THE BOUND OF ONE FRAME (decisions (1244), (1248) and (1249), Dec 18, 2026). The recorder gives one frame 4 minutes
+// (its CTB_CALL_MS) and tried it again with the same bound, so a frame that needs longer on this card was never
+// drawn. This tool gives the recorder the bound itself: 4 minutes at a pass's first try (3 tries of a frame and one
+// more in a fresh browser, as the recorder always did), 12 at the second try, 36 at the third and in the sweep (ONE
+// try of a frame at these, by the recorder's word CTB_FRAME_TRIES). A bound set by hand stands at every try:
+// --frame-min N (minutes), or CTB_CALL_MS (milliseconds) in the environment. NOT RUN on a card.
+const FRAME_MIN = [4, 12, 36];
+const FRAME_MIN_BY_HAND = (() => { const n = word('frame-min') !== null ? Number(word('frame-min')) : process.env.CTB_CALL_MS ? Number(process.env.CTB_CALL_MS) / 60000 : NaN; return Number.isFinite(n) && n > 0 ? n : null; })();
+const boundMin = (attempt = 1) => FRAME_MIN_BY_HAND ?? FRAME_MIN[Math.min(Math.max(attempt, 1), FRAME_MIN.length) - 1];
+const boundsSaid = () => { const [a, b, c] = [1, 2, 3].map(boundMin); return `THE BOUND OF ONE FRAME${FRAME_MIN_BY_HAND ? ' (SET BY HAND, the same at every try)' : ''}: ${a} minutes at a pass's first try (3 tries and one more in a fresh browser), ${b} at the second and ${c} at the third and in the sweep (one try each). THE WORST CASE of one frame that never ends: ${4 * a} + ${b} + ${c} + ${c} = ${4 * a + b + c + c} minutes; the draw then goes on without it and the film is joined under a name that says INCOMPLETE. The bounds are yours to change: --frame-min N gives every try N minutes. Each frame's seconds, and each frame that did not end within its bound: ${path.join(W, 'log', 'frame-seconds.txt')}`; };
 const LEAST_GB = Number(word('least-gb', 10)); // --least-gb N: the free disk kept, in GB (10)
 // THE DRAW BY SPANS: the draw as it was before decision (1100), by the 13 spans above, left whole. Its risk: a
 // draw begun again by it begins at the first missing frame, in the middle of a shot.
@@ -95,7 +105,7 @@ const focusFault = () => (Number.isNaN(FOCUS) ? `--focus takes ONE number from 0
 const TRIAL = 'shot1:60:121:60:13.0 S06:1050:1141:90:13.0 L3:2924:2941:16:12.3 L4twinkle:3014:3017:2:42.4 S10:1830:1833:2:7.6 S21:4000:4003:2:16.7 wide:2664:2667:2:1.19'.split(' ').map((s) => s.split(':')).map(([name, a, b, c, card]) => ({ name, a: Number(a), b: Number(b), c: Number(c), card: Number(card) }));
 const NAME = 'Christmas Tree Builder';
 const RECORDER = path.resolve(word('recorder', path.join(repo, 'tools', 'mac', 'render.mjs'))); // --recorder <file>: another recorder (a mended copy, a rehearsal's)
-const RECORDER_SUM = '5c3e34059a27bdff98c8616eed4da9b12049e4e624b04c7d87571b08b8e0c5cc';
+const RECORDER_SUM = 'ffef789c717c4a65041e680276efea0c34b0cde3b1ac09384146c467816b52c1';
 const SIZES = { 540: { format: 'preview', res: '960x540', mb: 0.05, said: 'A REHEARSAL\'S SIZE ALONE: no film of ours is this size' }, 1080: { format: 'hd', res: '1920x1080', mb: 3.8, said: 'MEASURED on a card\'s frames of Dec 16: 3.74 to 3.96 MB' }, 2160: { format: 'uhd', res: '3840x2160', mb: 15, said: 'an ESTIMATE, four times the pixels; the check measures it' } };
 // The look gate's floors: a STATED guide, never measured on a graphics card.
 const FLOOR_WHOLE = 30;
@@ -264,18 +274,68 @@ function focusLine(f = FOCUS) {
   return `focus ${f}${f === 1 ? ' (as the cut has it: no word is added to any address)' : f === 0 ? ' (NO focus blur in these shots)' : ` (the cut's bound times ${f}, by the address's word blur)`}; the most focus blur each of these shots is drawn with, a share of the frame's width: ${each}; every other shot as it was`;
 }
 
+/**
+ * THE SECONDS OF EVERY FRAME (decision (1244) 1 (ii), (iii)): one line a frame in SIZE/log/frame-seconds.txt. A frame
+ * that did not end within its bound is named in the log with its number, its shot and its bound. After the first 30
+ * frames of the draw, ONE line: the mean, the slowest, and the hours the whole film takes at that pace, an ESTIMATE.
+ * The tool waits inside a pass, so the line is written when the pass ends in which the thirtieth frame was drawn.
+ */
+let shotsRead;
+const shotOfFrame = (n) => ((shotsRead ??= boundsOfCut() || []).find((x) => n >= x.a && n < x.b)?.code || 'shot not known');
+function frameLog(label, record, more = {}) {
+  const file = path.join(W, 'log', 'frame-seconds.txt');
+  const min = boundMin(more.attempt || 1);
+  const by = !more.query || /(^|&)fps=60(&|$)/.test(more.query) ? 1 : 2; // a frame of an address without fps=60 is counted on the grid of 30
+  const shot = (n) => shotOfFrame(n * by);
+  const rows = record?.rows || [];
+  const secs = (x) => ((x.drawMs || 0) + (x.saveMs || 0)) / 1000;
+  if (rows.length) fs.appendFileSync(file, rows.map((x) => `${clock()} | ${label} | frame ${x.n} | ${shot(x.n)} | draw ${((x.drawMs || 0) / 1000).toFixed(1)} s | save ${((x.saveMs || 0) / 1000).toFixed(1)} s | bound ${min} min\n`).join(''));
+  const past = new Map();
+  for (const e of record?.errors || []) { const m = /frame (\d+) did not end in \d+ ms/.exec(String(e)); if (m) past.set(Number(m[1]), (past.get(Number(m[1])) || 0) + 1); }
+  for (const [n, times] of past) {
+    const line = `FRAME ${n} (${shot(n)}) DID NOT END WITHIN ITS BOUND of ${min} minutes, ${times} time${times === 1 ? '' : 's'}, in the pass ${label}${rows.some((x) => x.n === n) ? '; a later try of the same pass drew it' : ''}. Slow or stuck is NOT KNOWN from this line alone: if a later try with a longer bound draws it, it was slow, and its seconds stand in ${file}.`;
+    say(line); fs.appendFileSync(file, `${clock()} | ${label} | ${line}\n`);
+    // For the status (decision (1282), 2): how often a frame of the draw was ended by its bound, and the newest.
+    if (/^(even|odd|both|sweep)-/.test(label)) { const bf = path.join(W, 'bound.json'); let b = {}; try { b = JSON.parse(fs.readFileSync(bf, 'utf8')); } catch { /* the first */ } fs.writeFileSync(bf, JSON.stringify({ times: (b.times || 0) + times, frame: n * by, shot: shot(n), min, pass: label })); }
+  }
+  if (!/^(even|odd|both|sweep)-/.test(label) || !rows.length) return;
+  const paceFile = path.join(W, 'pace.json');
+  let p; try { p = JSON.parse(fs.readFileSync(paceFile, 'utf8')); } catch { p = { n: 0, sum: 0, slow: null, said: null }; }
+  if (p.said) return;
+  const pages = more.pages || 1;
+  for (const x of rows) { p.n += 1; p.sum += secs(x) / pages; p.drawings = (p.drawings || 0) + (Number(x.samples) || 0); p.pages = pages; if (!p.slow || secs(x) > p.slow.s) p.slow = { n: x.n, s: secs(x), shot: shot(x.n) }; }
+  fs.writeFileSync(paceFile, JSON.stringify(p) + '\n');
+}
+/**
+ * THE PACE, said once, when the status is written after the pass in which the thirtieth frame of the draw was drawn:
+ * the mean and the slowest frame as measured, and the finish BY THE DRAWINGS TO COME (decision (1259) 3). The mean
+ * times the frames is NOT said: the film's first shots take 256 drawings a frame and the film's mean is 102, so it
+ * would say about two and a half times too many hours.
+ */
+function paceSay(e, finishSaid) {
+  const paceFile = path.join(W, 'pace.json');
+  let p; try { p = JSON.parse(fs.readFileSync(paceFile, 'utf8')); } catch { return; }
+  if (p.said || !(p.n >= 30)) return;
+  const hours = e.frames === 0 || e.left > 0 ? `${(e.left / 3600).toFixed(1)} hours of drawing still to come` : 'the hours still to come NOT KNOWN YET';
+  p.said = `THE PACE AFTER THE FIRST ${p.n} FRAMES OF THE DRAW, ${S.res}: the mean ${(p.sum / p.n).toFixed(1)} s a frame (draw and save${p.pages > 1 ? `, ${p.pages} browsers at once` : ''}), the slowest ${p.slow.s.toFixed(1)} s (frame ${p.slow.n}, ${p.slow.shot})${p.drawings > 0 ? `; ${p.drawings} drawings, ${(p.sum / p.drawings).toFixed(3)} s a drawing` : ''}. These are frames of the film's first shots, which are drawn the most times over: the mean times the film's frames would say far too much, and is not said. BY WHAT IS STILL TO DRAW: ${hours}; EXPECTED FINISH ${finishSaid}. An ESTIMATE. (Written ${clock()}.)`;
+  say(p.said);
+  fs.writeFileSync(paceFile, JSON.stringify(p) + '\n');
+}
+
 /** One pass of the recorder: what its record says. */
 function pass(label, from, to, step, outDir, words, more = {}) {
   fs.mkdirSync(path.join(W, 'rec'), { recursive: true });
   fs.mkdirSync(path.join(W, 'log'), { recursive: true });
   const rec = path.join(W, 'rec', `${label}-${Date.now()}.json`);
   const env = { CTB_DIST: path.resolve(word('dist', path.join(repo, 'dist'))), // --dist <folder>: a rehearsal's word (another site than the one built)
-     CTB_OUT: outDir, CTB_REC: rec, CTB_TIER: more.tier || 'final', CTB_QUERY: more.query || `format=${S.format}&scene=blockout&look=${LOOK}&fps=60${focusWord(from, to)}`, CTB_FROM: String(from), CTB_TO: String(to), CTB_STEP: String(step), CTB_PAGES: String(more.pages || 1), CTB_BLOCK: (more.pages || 1) > 1 ? '4' : '8', CTB_ARGS: `${words} --${MARK}`.trim(), CTB_LABEL: label, CTB_EXPECT_FRAMES: String(more.expect || FRAMES), DEBUG: 'pw:browser' };
+     CTB_OUT: outDir, CTB_REC: rec, CTB_TIER: more.tier || 'final', CTB_QUERY: more.query || `format=${S.format}&scene=blockout&look=${LOOK}&fps=60${focusWord(from, to)}`, CTB_FROM: String(from), CTB_TO: String(to), CTB_STEP: String(step), CTB_PAGES: String(more.pages || 1), CTB_BLOCK: (more.pages || 1) > 1 ? '4' : '8', CTB_ARGS: `${words} --${MARK}`.trim(), CTB_LABEL: label, CTB_CALL_MS: String(Math.round(boundMin(more.attempt || 1) * 60000)), ...((more.attempt || 1) > 1 && !process.env.CTB_FRAME_TRIES ? { CTB_FRAME_TRIES: '1' } : {}), CTB_EXPECT_FRAMES: String(more.expect || FRAMES), DEBUG: 'pw:browser' };
   const r = run(process.execPath, [RECORDER], { env, log: path.join(W, 'log', `${label}.log`) });
   endBrowser();
   let record = null;
   try { record = JSON.parse(fs.readFileSync(rec, 'utf8')); } catch { /* no record */ }
   const rows = record?.rows || [];
+  try { if (!more.tier && !more.query) holdCounts(label, rows); } catch { /* the finish then goes by what it has */ }
+  try { frameLog(label, record, more); } catch (e) { say(`(the frames' seconds could not be written: ${String(e.message || e).slice(0, 200)}; the draw goes on)`); }
   const mean = (k) => (rows.length ? rows.reduce((a, x) => a + (x[k] || 0), 0) / rows.length / 1000 : 0);
   return { code: r.code, renderer: String(record?.renderer || 'none'), drawn: rows.length, draw: mean('drawMs'), save: mean('saveMs'), samples: rows.map((x) => (x.samples == null ? '?' : x.samples)).join(','), lost: record?.lostContexts || 0, reopened: record?.reopened || 0, errors: (record?.errors || []).length, firstError: String((record?.errors || [])[0] || (record ? '' : first(r.out))).slice(0, 260) };
 }
@@ -307,7 +367,7 @@ function preflight() {
   say(`the film's folder: ${home}${word('home') ? ` (--home, given as ${word('home')})` : ' (ctb-film in the user\'s own folder; --home <folder> names another)'}`);
   const major = Number(process.versions.node.split('.')[0]);
   say(`node: v${process.versions.node}`);
-  if (major < 20) die('node must be 20 or newer');
+  if (major < 20) die(`THIS NODE IS v${process.versions.node}. The tool wants Node 20 or newer (it was built and run on 20.20.2). To get it, yours to do without asking anyone: winget install OpenJS.NodeJS.22 (or OpenJS.NodeJS.20; off Windows, from nodejs.org), then a new window and the same command.`); // one plain line: which Node, and how to get it (decision (1278), 4)
   const git = run('git', ['--version']);
   if (git.code !== 0) die('git is not installed');
   // The fallback of PC-RENDER.md, section 6 (git sparse-checkout set --cone) is in Git's own page from 2.35.0 on.
@@ -331,12 +391,13 @@ function preflight() {
   // Windows allows 260 letters for a whole path and Git for Windows keeps longer ones off by default
   // (core.longpaths): the status pictures in out/ have longer names, and a clone without that word leaves them out.
   const gone = changed.filter((l) => /^.D /.test(l) || /^D. /.test(l));
-  if (changed.length && !run('git', ['ls-files']).out.trim()) die('git knows no file in this folder (git ls-files prints nothing): the clone\'s checkout failed, on Windows most likely with the words Filename too long. Run git config core.longpaths true, then git reset --hard HEAD, then git status, which must name nothing; then this step again. If it names a file still, it is yours to mend.');
-  if (changed.length && gone.length === changed.length) die(`${changed.length} tracked files are missing from the folder (the first: ${changed[0].slice(3, 90)}). If they are the pictures in out/ with long names, Windows could not write them: run git config core.longpaths true, then git restore out, then this step again. If git status still names a file after that, it is yours to mend.`);
+  if (changed.length && !run('git', ['ls-files']).out.trim()) die('git knows no file in this folder (git ls-files prints nothing): the clone\'s checkout failed, on Windows most likely with the words Filename too long. Discard nothing here: clone anew into a second folder beside this one, as the prompt says in section 4 under The clone (git clone --no-checkout with the two -c words, the sparse line, git checkout of the commit), and give the one command there. If the checkout fails there too, it is yours to mend.');
+  if (changed.length && gone.length === changed.length) die(`${changed.length} tracked files are missing from the folder (the first: ${changed[0].slice(3, 90)}). If they are the pictures in out/ with long names, Windows could not write them. Discard nothing here: clone anew into a second folder beside this one, as the prompt says in section 4 under The clone (git clone --no-checkout with the two -c words, the sparse line, git checkout of the commit), and give the one command there. If git status names a file there too, it is yours to mend.`);
   if (changed.length) soft('changed-files', `TRACKED FILES ARE CHANGED ON THIS PC (${changed.slice(0, 5).join('; ')}${changed.length > 5 ? `; ${changed.length} in all` : ''}). The picture is held by the built site's list of sums, not by this line; a change of the app's own source (src/, cut/) changes the picture and is not ours to pass.`);
-  if (crlf === 'true') soft('autocrlf', 'THE CLONE CONVERTS LINE ENDINGS (core.autocrlf=true), so the site built here will not be the list\'s to the byte. The kept site (--site remote) is taken out of git byte for byte and does not mind; or: git config core.autocrlf false, then git rm -r -q --cached . and git reset -q --hard HEAD.');
+  if (crlf === 'true') soft('autocrlf', 'THE CLONE CONVERTS LINE ENDINGS (core.autocrlf=true), so the site built here will not be the list\'s to the byte. The kept site (--site remote) is taken out of git byte for byte and does not mind: take that. To build here all the same, clone anew into a second folder with -c core.autocrlf=false, as the prompt gives the clone, and discard nothing in this one.');
   if (!fs.existsSync(RECORDER)) die(`the recorder is not at ${RECORDER}`);
-  const got = sum(RECORDER);
+  // The recorder is text: a clone that converts line ends (CRLF) holds the same file, so its sum is taken over LF ends (decision (1250), 4).
+  const got = createHash('sha256').update(fs.readFileSync(RECORDER, 'utf8').replace(/\r\n/g, '\n')).digest('hex');
   say(`recorder sha256: ${got}`);
   if (got !== RECORDER_SUM) soft('recorder', `THE RECORDER IS NOT THE FILE OF THE PINNED COMMIT (its sum there is ${RECORDER_SUM}; this one is ${RECORDER}). A recorder mended on this PC is allowed; write what was changed and why into CHANGES.md.`);
   const ff = run('ffmpeg', ['-version']);
@@ -580,7 +641,7 @@ function check() {
   const near = 240 * t.shot1 + (120 * (t.L3 + t.L4twinkle)) / 2 + 240 * t.S06 + 240 * t.S10 + 120 * t.L3 + 120 * t.L4twinkle + 68 * t.S21 + 195 * t.S21;
   const wide = 2737 * t.wide;
   const hours = (near + wide) / 3600;
-  say(`ESTIMATE for the whole film at 60 a second, one browser: ${hours.toFixed(1)} hours (near frames ${(near / 3600).toFixed(1)}, wide frames ${(wide / 3600).toFixed(1)}); the even frames alone, a film at 30 a second: ${(hours / 2).toFixed(1)} hours.`);
+  say(`ESTIMATE for the whole film at 60 a second, one browser: ${hours.toFixed(1)} hours (near frames ${(near / 3600).toFixed(1)}, wide frames ${(wide / 3600).toFixed(1)}); the even frames alone, a film at 30 a second: ${(hours / 2).toFixed(1)} hours. (By frames alike within a kind of shot. The EXPECTED FINISH of the status goes by the drawings each frame takes, and is the finer figure.)`);
   const short = table.filter((r) => r.drawn < 2).map((r) => r.name);
   if (short.length) say(`THE ESTIMATE IS NOT WHOLE: these kinds drew fewer than 2 frames: ${short.join(', ')}`);
   const files = fs.readdirSync(dir).filter((f) => /^f\d+\.png$/.test(f));
@@ -966,40 +1027,112 @@ function pagesChosen() {
 // that has been drawn in part counts by its own passes' seconds; a span not yet begun by the trial's, corrected by
 // what the passes of its kind (near, wide) have taken beside the trial. The joining is an ESTIMATE of ours.
 const JOIN_S = { 540: 30, 1080: 420, 2160: 1500 };
-function trialSecs() {
+// THE COUNTS (decisions (1259) 3, (1261) 3). A frame of the film is drawn many times over: 32 times in a wide shot, up
+// to 256 in a shot whose focus blur takes lens points. tools/pc/counts.json holds that number for every frame at the
+// focus 1, 0.5 and 0, reckoned by the page's own rule and held to it by tests/film-pc-counts.test.ts. The expected
+// finish goes by the DRAWINGS to come, each at the seconds a drawing measured on this card, where the table knows the
+// focus in use and every frame drawn so far took the table's count. Else it goes by frames alike within a span, and
+// says that this is the cruder figure, and why. The table is read for the finish alone: it draws and refuses nothing.
+let countsRead;
+function countsFile() {
+  if (countsRead === undefined) {
+    countsRead = null;
+    try {
+      const t = JSON.parse(fs.readFileSync(path.join(repo, 'tools', 'pc', 'counts.json'), 'utf8'));
+      if (t && t.counts && Object.values(t.counts).every((v) => Array.isArray(v) && v.length * 2 === FRAMES && v.every((c) => Number.isInteger(c) && c >= 1))) countsRead = t.counts;
+    } catch { /* no table: the cruder figure */ }
+  }
+  return countsRead;
+}
+/** The table's counts at a focus number, one a frame of the grid of 30 a second, or null where it has none for that number. */
+const countsAt = (focus) => countsFile()?.[String(focus)] || null;
+const heldFile = () => path.join(W, 'counts-held.json');
+const readHeld = () => { try { const h = JSON.parse(fs.readFileSync(heldFile(), 'utf8')); return { frames: Number(h.frames) || 0, drawings: Number(h.drawings) || 0, differ: Array.isArray(h.differ) ? h.differ : [] }; } catch { return { frames: 0, drawings: 0, differ: [] }; } };
+/** Each drawn frame's own count, held against the table: the frames of a pass of the film's own address at the tier final. */
+function holdCounts(label, rows) {
+  const table = countsAt(FOCUS);
+  if (!table || !rows.length) return;
+  const h = readHeld();
+  for (const x of rows) {
+    if (x.samples == null) continue;
+    h.frames += 1; h.drawings += Number(x.samples) || 0;
+    const t = table[Math.floor(x.n / 2)];
+    if (Number(x.samples) !== t && h.differ.length < 40) h.differ.push({ frame: x.n, drew: Number(x.samples), table: t ?? null, pass: label, focus: FOCUS });
+  }
+  fs.writeFileSync(heldFile(), JSON.stringify(h) + '\n');
+}
+/** The trial's seconds for each of the 13 spans: a FRAME's seconds, or with `per` (the table at the trial's focus) a DRAWING's. */
+function trialSecs(per = null) {
   const st = readState(); const c = st[`check-${sizeAsked}`]; const d = st[`detail-${sizeAsked}`]?.secs || {};
   if (!c?.table) return null;
-  const t = Object.fromEntries(c.table.map((r) => [r.name, (r.draw || 0) + (r.save || 0)]));
   const good = (v) => (Number.isFinite(v) && v > 0 ? v : null);
+  const drawn = (frames) => (per ? frames.reduce((a, k) => a + per[Math.floor(k / 2)], 0) / frames.length : 1);
+  const framesOfKind = Object.fromEntries(TRIAL.map((r) => { const f = []; for (let k = r.a; k < r.b; k += r.c) f.push(k); return [r.name, f]; }));
+  const t = Object.fromEntries(c.table.filter((r) => framesOfKind[r.name]).map((r) => [r.name, ((r.draw || 0) + (r.save || 0)) / drawn(framesOfKind[r.name])]));
+  const close = (n) => (good(d[n]) ? d[n] / drawn([n]) : null);
   const lamps = good(t.L3) && good(t.L4twinkle) ? (t.L3 + t.L4twinkle) / 2 : good(t.L3) || good(t.L4twinkle);
-  const by = { 0: good(t.shot1), 720: good(d[780]) ?? lamps, 960: good(t.S06), 1680: good(t.S10), 2880: lamps, 3360: good(d[3394]) ?? good(t.S21), 3885: good(t.S21) };
+  const by = { 0: good(t.shot1), 720: close(780) ?? lamps, 960: good(t.S06), 1680: good(t.S10), 2880: lamps, 3360: close(3394) ?? good(t.S21), 3885: good(t.S21) };
   const near = Object.values(by).filter((v) => v); const nearMean = near.length ? near.reduce((a, v) => a + v, 0) / near.length : null;
   return SPANS.map((s) => (s.kind === 'n' ? by[s.a] ?? nearMean : good(t.wide)));
 }
-function expected(rate = rateNow()) {
-  const base = trialSecs(); const passes = readPasses().filter((p) => p.frames >= 1 && p.wall > 0 && SPANS[p.span]);
-  const speed = readState()[`pages-${sizeAsked}`]?.speedup || 1;
+/**
+ * What is still to draw, in seconds. `focus` and `anew`: the same reckoning for the whole film drawn anew at another
+ * focus number, by the same seconds a drawing (decision (1264) 5); it is a figure to read, and it starts nothing.
+ */
+function expected(rate = rateNow(), focus = FOCUS, anew = false) {
+  const passes = readPasses().filter((p) => p.frames >= 1 && p.wall > 0 && SPANS[p.span]);
+  const st = readState(); const check = st[`check-${sizeAsked}`]; const trialFocus = check?.focus ?? 1;
+  const held = readHeld(); const table = countsAt(focus);
+  const why = !countsFile() ? 'the table of counts (tools/pc/counts.json) could not be read'
+    : !table || !countsAt(FOCUS) ? `the table of counts knows the focus 1, 0.5 and 0, and this is ${!table ? focus : FOCUS}`
+      : !countsAt(trialFocus) ? `the trial frames were drawn at the focus ${trialFocus}, which the table of counts does not know`
+        : held.differ.length ? `${held.differ.length}${held.differ.length >= 40 ? ' or more' : ''} of the ${held.frames} frames drawn so far took another count than the table has (the first: frame ${held.differ[0].frame} drew ${held.differ[0].drew} times, the table has ${held.differ[0].table})`
+          : passes.some((p) => !(p.drawings > 0)) ? 'a pass in the record has no count of its drawings' : null;
+  const per = !why;
+  const base = trialSecs(per ? countsAt(trialFocus) : null);
+  const unit = (p) => (per ? p.drawings : p.frames);
+  const speed = st[`pages-${sizeAsked}`]?.speedup || 1;
   const fac = {};
   for (const k of ['n', 'w']) {
     const rows = passes.filter((p) => SPANS[p.span].kind === k && base && base[p.span] > 0);
-    const est = rows.reduce((a, p) => a + p.frames * base[p.span], 0);
+    const est = rows.reduce((a, p) => a + unit(p) * base[p.span], 0);
     if (est > 0 && rows.reduce((a, p) => a + p.frames, 0) >= 8) fac[k] = rows.reduce((a, p) => a + p.wall, 0) / est;
   }
-  let left = 0; let unknown = 0; let frames = 0; let own = 0;
+  let left = 0; let unknown = 0; let frames = 0; let own = 0; let units = 0;
   for (const parity of rate === 60 ? [0, 1] : [0]) SPANS.forEach((s, i) => {
-    let todo = 0;
-    for (let k = (s.a - parity) % 2 !== 0 ? s.a + 1 : s.a; k < s.b; k += 2) if (!fs.existsSync(frameFile(k))) todo += 1;
+    let todo = 0; let u = 0;
+    for (let k = (s.a - parity) % 2 !== 0 ? s.a + 1 : s.a; k < s.b; k += 2) if (anew || !fs.existsSync(frameFile(k))) { todo += 1; u += per ? table[Math.floor(k / 2)] : 1; }
     if (!todo) return;
-    frames += todo;
-    const mine = passes.filter((p) => p.span === i); const f = mine.reduce((a, p) => a + p.frames, 0);
-    const sec = f >= 4 ? mine.reduce((a, p) => a + p.wall, 0) / f : base && base[i] > 0 ? base[i] * (fac[s.kind] ?? 1 / speed) : null;
-    if (f >= 4) own += todo;
-    if (sec === null) unknown += todo; else left += todo * sec;
+    frames += todo; units += u;
+    const mine = passes.filter((p) => p.span === i); const f = mine.reduce((a, p) => a + p.frames, 0); const fu = mine.reduce((a, p) => a + unit(p), 0);
+    const sec = f >= 4 && fu > 0 ? mine.reduce((a, p) => a + p.wall, 0) / fu : base && base[i] > 0 ? base[i] * (fac[s.kind] ?? 1 / speed) : null;
+    if (f >= 4 && fu > 0) own += u;
+    if (sec === null) unknown += u; else left += u * sec;
   });
-  const basis = !frames ? 'every frame is saved' : `${frames} frames to draw: ${own} of them by their own span's measured passes, ${frames - own - unknown} by the trial's seconds${fac.n || fac.w ? ` corrected by the passes so far (near x${(fac.n ?? 1).toFixed(2)}, wide x${(fac.w ?? 1).toFixed(2)})` : speed !== 1 ? ` over the browsers' trial (x${speed.toFixed(2)})` : ''}${unknown ? `, ${unknown} with no seconds known yet (NOT COUNTED)` : ''}; ${readPasses().length} passes measured`;
-  return { left, unknown, frames, basis };
+  const corrected = fac.n || fac.w ? ` corrected by the passes so far (near x${(fac.n ?? 1).toFixed(2)}, wide x${(fac.w ?? 1).toFixed(2)})` : speed !== 1 ? ` over the browsers' trial (x${speed.toFixed(2)})` : '';
+  const trialRows = (check?.table || []).flatMap((r) => String(r.samples ?? '').split(',').map(Number).filter((v) => Number.isFinite(v) && v > 0));
+  const behind = `${trialRows.length} trial frames (${trialRows.reduce((a, v) => a + v, 0)} drawings) and ${passes.reduce((a, p) => a + p.frames, 0)} frames of the draw (${passes.reduce((a, p) => a + (p.drawings || 0), 0)} drawings)`;
+  const basis = !frames ? 'every frame is saved'
+    : per ? `${frames} frames to draw, which are ${units} drawings (a frame is drawn 32 to 256 times over; the table tools/pc/counts.json at the focus ${focus}): ${own} of the drawings by their own span's measured seconds a drawing, ${units - own - unknown} by the trial's seconds a drawing${corrected}${unknown ? `, ${unknown} with no seconds known yet (NOT COUNTED)` : ''}. It rests on ${behind} drawn on this card, and it can still move: the seconds of one drawing differ from shot to shot`
+      : `${frames} frames to draw: ${own} of them by their own span's measured passes, ${frames - own - unknown} by the trial's seconds${corrected}${unknown ? `, ${unknown} with no seconds known yet (NOT COUNTED)` : ''}. THE CRUDER FIGURE, by frames alike within a span and not by the drawings to come: ${why}`;
+  return { left, unknown, frames, basis, units: per ? units : null, per, why };
 }
 const localClock = (d) => `${d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} by this PC's clock (${d.toISOString().slice(0, 16).replace('T', ' ')} UTC)`;
+/**
+ * WHAT THE FILM IS DRAWN FROM, in one line (decision (1259) 5): the site, the recorder and the focus number, each
+ * named the pinned one or not. It names a result. It refuses nothing: the agent on the PC stays free to draw from a
+ * site or a recorder it had to mend, and the proof is whole where its own lines are true.
+ */
+function drawnFrom() {
+  const st = readState(); const b = st[`build${S ? '-' + sizeAsked : ''}`] ?? st.build;
+  const dist = word('dist');
+  const site = dist ? `the site in ${path.resolve(dist)}, NOT THE PINNED ONE (given by the word --dist; no sum of it is taken here)`
+    : !b?.key ? 'the site NOT KNOWN (no build is recorded on this PC)'
+      : `the site of the sum ${b.key}, ${b.same === true ? 'PINNED (every file is the list\'s)' : b.same === false ? `NOT THE PINNED ONE (${(b.differ || []).length >= 20 ? '20 or more' : (b.differ || []).length} names differ from the list)` : 'NOT HELD AGAINST THE PINNED LIST (no list of sums was there)'}`;
+  let rec = null; try { rec = createHash('sha256').update(fs.readFileSync(RECORDER, 'utf8').replace(/\r\n/g, '\n')).digest('hex'); } catch { /* not read */ }
+  const recorder = !rec ? 'the recorder NOT READ' : `the recorder of the sum ${rec}, ${rec === RECORDER_SUM ? 'PINNED' : 'CHANGED'}`;
+  return `${site}; ${recorder}; the focus ${FOCUS}, ${FOCUS === 1 ? 'THE CUT\'S' : 'BRANDON\'S NUMBER'}`;
+}
 /** The status of the draw at this size, as one small file beside the frames: <home>/<size>/status.json. */
 function writeStatus(more = {}) {
   if (!S) return null;
@@ -1015,6 +1148,18 @@ function writeStatus(more = {}) {
     secondsLeft: finish ? Math.round(e.left + joinS) : null, finish: finish ? finish.toISOString() : null, finishSaid: finish ? localClock(finish) : 'NOT KNOWN YET: no trial seconds and no pass measured',
     basis: `${e.basis}; the joining ${joinS} s (an ESTIMATE of ours)`, black: Object.keys(scr.black).map(Number), broken: scr.broken.length, ...more,
   };
+  try { paceSay(e, data.finishSaid); } catch { /* the pace is a line to read */ }
+  try { data.pace = JSON.parse(fs.readFileSync(path.join(W, 'pace.json'), 'utf8')).said || null; } catch { data.pace = null; }
+  try { const b = JSON.parse(fs.readFileSync(path.join(W, 'bound.json'), 'utf8')); data.bound = `${b.times} time${b.times === 1 ? '' : 's'} a frame of the draw was ended by its bound; the newest: frame ${b.frame} (${b.shot}), bound ${b.min} minutes, in the pass ${b.pass}; ${fs.existsSync(frameFile(b.frame)) ? 'a later try drew it: it was slow, not stuck' : 'no try has drawn it yet'}`; } catch { data.bound = null; }
+  data.drawingsLeft = e.units; data.cruder = e.why;
+  try { data.from = drawnFrom(); } catch { data.from = null; }
+  // THE SAME FILM AT ANOTHER FOCUS NUMBER, drawn anew from its first frame, by the same seconds a drawing (decision
+  // (1264) 5): what a restart would buy, to read before one is made. Each is an ESTIMATE; no trial is counted in it.
+  data.otherFocus = null;
+  if (e.per && !joined) {
+    const rows = [1, 0.5, 0].map((f) => { const x = expected(rate, f, true); return x.per && x.left > 0 && !x.unknown ? { focus: f, hours: (x.left / 3600).toFixed(1), drawings: x.units } : null; });
+    if (rows.every(Boolean)) data.otherFocus = `THE WHOLE FILM DRAWN ANEW, by the same seconds a drawing, each an ESTIMATE of the drawing alone (the trial, which a restart runs again, is not in it): ${rows.map((r) => `at the focus ${r.focus}: ${r.hours} hours (${r.drawings} drawings)${r.focus === FOCUS ? ', the number in use' : ''}`).join('; ')}. The seconds a drawing are those of the focus ${FOCUS}; at another number they may differ.`;
+  }
   fs.writeFileSync(path.join(W, 'status.json'), JSON.stringify(data, null, 1) + '\n');
   return data;
 }
@@ -1233,6 +1378,7 @@ function proof() {
     ...tests.map(([name, yes, what]) => `- ${yes ? 'TRUE' : 'NOT TRUE'}: ${name}. ${what}`), '',
     `- the film: ${target || 'none'}${got ? `, ${(got.bytes / 1048576).toFixed(1)} MB, ${got.codec}, ${got.pix}` : ''}`,
     `- its sha256: ${target && fs.existsSync(target) ? sum(target) : 'none'}`,
+    `- DRAWN FROM: ${drawnFrom()}`,
     `- head ${fullHead()}; focus ${FOCUS}; frames drawn again after a black first drawing: ${scr.again.length}; frames moved to broken and drawn again: ${scr.broken.length}`,
     `- the sheets: ${filmSheet ? path.basename(filmSheet.file) : 'none'} (frames ${PROOF_FRAMES.join(', ')} of ${FRAMES}), ${trialSheet ? `${path.basename(trialSheet.file)} (${trialSheet.pictures} trial frames, ${trialSheet.mb} MB)` : 'no trial sheet'}`,
     `- warnings passed on the way: ${warned.length} line${warned.length === 1 ? '' : 's'} in ${path.join(home, 'warnings.txt')}${toLook ? `; ${toLook} warning${toLook === 1 ? '' : 's'} among them of black frames that no list of the cut explains, with the words "Look at one": open such a frame; if the film should not be black there, the drawing is at fault and the film is not done` : '; none of them names an unexplained black frame'}`, ''];
@@ -1328,7 +1474,7 @@ function drawByShots(rate, words) {
       fs.rmSync(scratch, { recursive: true, force: true }); fs.mkdirSync(scratch, { recursive: true });
       for (const k of u.stand) fs.writeFileSync(inScratch(k), '');
       const t0 = Date.now();
-      const out = pass(u.label, u.a, u.b, u.step, scratch, words);
+      const out = pass(u.label, u.a, u.b, u.step, scratch, words, { attempt });
       const seconds = (Date.now() - t0) / 1000;
       const asked = u.want.length + u.toss.length;
       const got = u.want.filter((k) => { try { return fs.statSync(inScratch(k)).size > 0; } catch { return false; } }).length;
@@ -1369,6 +1515,7 @@ function draw() {
   if (!BY_SPANS) { drawByShots(rate, words === 'none' ? '' : words); return; }
   say('THE DRAW BY SPANS (the old way: the word --by-spans, or DRAW_BY in this tool). A draw begun again by it begins at the first missing frame, in the middle of a shot, and two spans (3428, 3885) begin in the middle of a shot: a frame begun so may differ a little from the frame of a run. Write into CHANGES.md that the film was drawn by spans.');
   say(DRAW_BY === 'spans' && !argv.includes('--by-spans') ? 'It stands without a word (DRAW_BY in this tool, ruled Dec 17, 2026). The other way is the draw by shots, by the word --by-shots: NOT RUN with the real recorder; it is there to take, by your own choice, where the draw by spans stands in the way.' : 'It was asked by the word --by-spans.');
+  say(boundsSaid());
   // A shot named in SHOTS_IN_STEPS_OF_1, at 60 a second: ONE pass from its first frame to its end in steps of 1, before
   // any span. A shot whose frames all stand is passed by; one that stands in part is cleared and drawn again whole.
   // The spans' loop below is as it was: it counts only frames not saved, and the recorder passes by a saved frame.
@@ -1395,19 +1542,21 @@ function draw() {
   const startOf = (s, parity) => ((s.a - parity) % 2 !== 0 ? s.a + 1 : s.a);
   const todoOf = (s, parity) => { let n = 0; for (let k = startOf(s, parity); k < s.b; k += 2) if (!fs.existsSync(frameFile(k))) n += 1; return n; };
   // ONE PASS of a span's even or odd frames: drawn, looked over, measured, and the finish told anew.
-  const drawOnce = (label, s, i, parity, pages, trySaid) => {
+  const drawOnce = (label, s, i, parity, pages, trySaid, attempt = 1) => {
     const gb = freeGb();
     if (gb < LEAST_GB) die(`under ${LEAST_GB} GB free (${gb}) at ${home}: nothing more is drawn, since a frame half written is worse than none; what is drawn stays. ${diskWays()}`);
     const before = todoOf(s, parity);
-    say(`${label} (${s.kind}, ${s.a} to ${s.b}): ${before} frames to draw, ${trySaid}, ${pages} browser${pages > 1 ? 's' : ''}; began ${clock()}, free disk ${gb} GB`);
+    const lacked = []; for (let k = startOf(s, parity); k < s.b; k += 2) if (!fs.existsSync(frameFile(k))) lacked.push(k);
+    say(`${label} (${s.kind}, ${s.a} to ${s.b}): ${before} frames to draw, ${trySaid}, ${pages} browser${pages > 1 ? 's' : ''}, a frame's bound ${boundMin(attempt)} minutes; began ${clock()}, free disk ${gb} GB`);
     const t0 = Date.now();
-    const out = pass(label, startOf(s, parity), s.b, 2, framesDir, added, { pages });
+    const out = pass(label, startOf(s, parity), s.b, 2, framesDir, added, { pages, attempt });
     const wall = (Date.now() - t0) / 1000;
     say(`  code ${out.code} | ${out.renderer} | drawn ${out.drawn} | draw ${out.draw.toFixed(2)} s | save ${out.save.toFixed(2)} s | lost ${out.lost} | reopened ${out.reopened} | errors ${out.errors} ${out.firstError}`);
     const list = []; for (let k = startOf(s, parity); k < s.b; k += 2) list.push(k);
     screen(label, list, added);
     const after = todoOf(s, parity);
-    if (before - after > 0) notePass({ label, span: i, parity, frames: before - after, wall: Number(wall.toFixed(1)), pages, at: clock() });
+    const counts = countsAt(FOCUS); const brought = lacked.filter((k) => fs.existsSync(frameFile(k)));
+    if (before - after > 0) notePass({ label, span: i, parity, frames: before - after, ...(counts ? { drawings: brought.reduce((a, k) => a + counts[Math.floor(k / 2)], 0) } : {}), wall: Number(wall.toFixed(1)), pages, at: clock() });
     const now = writeStatus({ stage: 'draw', pass: label });
     say(`  ${before - after} frames in ${wall.toFixed(0)} s. EXPECTED FINISH: ${now.finishSaid} (${now.basis})`);
     return after;
@@ -1420,7 +1569,7 @@ function draw() {
       let left = todoOf(s, parity);
       if (!left) { say(`${label} (${s.kind}, ${s.a} to ${s.b}): whole already`); return; }
       // A pass is drawn up to three times; the second and third with ONE browser, whatever the first had.
-      for (let n = 1; left && n <= UNIT_TRIES; n += 1) left = drawOnce(label, s, i, parity, n === 1 ? pagesChosen() : 1, `try ${n} of ${UNIT_TRIES}`);
+      for (let n = 1; left && n <= UNIT_TRIES; n += 1) left = drawOnce(label, s, i, parity, n === 1 ? pagesChosen() : 1, `try ${n} of ${UNIT_TRIES}`, n);
       if (left) warn('frames-missing', `${label}: ${left} frames are not saved after ${UNIT_TRIES} tries (its log: ${path.join(W, 'log', label + '.log')}). The draw goes on; the sweep at the end tries them once more.`);
     });
     if (parity === 0) {
@@ -1431,7 +1580,7 @@ function draw() {
   // ONE SWEEP over every frame still missing (decision (1175), 6b), each span's with one browser.
   if (missingFrames(rate).length) {
     say(`THE SWEEP, ${clock()}: ${missingFrames(rate).length} frames are still missing after their passes; each span's are tried once more, with one browser`);
-    for (const parity of rate === 60 ? [0, 1] : [0]) SPANS.forEach((s, i) => { if (todoOf(s, parity)) drawOnce(`sweep-${parity ? 'odd' : 'even'}-${String(i + 1).padStart(2, '0')}`, s, i, parity, 1, 'the sweep'); });
+    for (const parity of rate === 60 ? [0, 1] : [0]) SPANS.forEach((s, i) => { if (todoOf(s, parity)) drawOnce(`sweep-${parity ? 'odd' : 'even'}-${String(i + 1).padStart(2, '0')}`, s, i, parity, 1, 'the sweep', UNIT_TRIES); });
   }
   const still = missingFrames(rate);
   status();
