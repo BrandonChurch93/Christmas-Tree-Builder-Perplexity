@@ -65,15 +65,22 @@ describe('the look word mildsmooth: a milder smoothing of the one-sample frame (
     expect(three()).toEqual(TODAY);
   });
 
-  it('under all acts at High alone: Medium and Low are smoothed as they were (decision (723), point 2)', () => {
-    expect(lookSettings.smooth.mildOffBelow).toBe(1);
+  // Restated by decision (1176), point B 1. It read: under all the word acts at High alone, Medium and Low are
+  // smoothed as they were (decision (723), point 2), with mildOffBelow at 1.
+  it('under all acts at every level: mildOffBelow is 0.17, under Low\'s ask (decision (1176), point B 1)', () => {
+    expect(lookSettings.smooth.mildOffBelow).toBe(0.17);
     lookFromAddress('?look=all');
     // High asks a detail of 1, Medium 0.46, Low 0.173 (levelAsk in src/scenes/levels.ts); the tree tells it.
-    for (const [detail, mild] of [[1, true], [0.46, false], [0.173, false], [1, true]] as const) {
+    for (const [detail, mild] of [[1, true], [0.46, true], [0.173, true], [1, true]] as const) {
       setLookDetail(detail);
       expect([detail, lookSettings.smooth.mildOn]).toEqual([detail, mild]);
       expect(three()).toEqual(mild ? MILD : TODAY);
     }
+    // The rule itself stands: a detail under the number does not take it under all.
+    setLookDetail(0.1);
+    expect(lookSettings.smooth.mildOn).toBe(false);
+    expect(three()).toEqual(TODAY);
+    setLookDetail(1);
   });
 
   it('by its own name acts at every level, so that Medium and Low can be measured; -mildsmooth takes it back', () => {

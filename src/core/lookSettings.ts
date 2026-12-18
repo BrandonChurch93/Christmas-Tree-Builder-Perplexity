@@ -96,9 +96,9 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * (lookSettings.fraser.fineCut), at every place and level. The fir is not touched by it, and no triangle and no
  * draw call is added. A page is asked without it by ?look=all,-finecut.
  * The thirtieth, by decision (723), point 2: `mildsmooth`, a milder smoothing of the one-sample frame
- * (lookSettings.smooth.mild), AT HIGH ALONE: under the word all it acts only where the level's detail is at least
- * lookSettings.smooth.mildOffBelow, so Medium and Low are smoothed as they were until they are measured. Asked by
- * its own name (?look=all,mildsmooth) it acts at every level. A page is asked without it by ?look=all,-mildsmooth.
+ * (lookSettings.smooth.mild): under the word all it acts only where the level's detail is at least
+ * lookSettings.smooth.mildOffBelow. That was High alone until Medium and Low were measured; by decision (1176),
+ * point B 1 it is every level. Asked by its own name (?look=all,mildsmooth) it acts at every level. A page is asked without it by ?look=all,-mildsmooth.
  * The thirty-first and the thirty-second, by decision (769), point 3: `needlespair` and `needlesease`, real needles
  * with the near lamp's paint where far cards stand, and the stop eased (lookSettings.fraser.needlesFar and
  * needlesEase), AT HIGH ALONE, IN A PICTURE OF 1,800 ROWS OR MORE, AT REST: a moving frame, Medium, Low and a
@@ -2782,18 +2782,22 @@ export const lookSettings = {
     },
     /**
      * Whether the milder smoothing acts now: the word `mildsmooth` is on, and it was asked by its own name or the
-     * level that stands asks a detail of `mildOffBelow` or more (decision (723), point 2: under all at High alone).
+     * level that stands asks a detail of `mildOffBelow` or more (decision (723), point 2; every level by (1176), B 1).
      */
     get mildOn(): boolean {
       return lookOn('mildsmooth') && (mildNamed || lookDetail >= lookSettings.smooth.mildOffBelow);
     },
-    /** A level that asks less detail than this (Low asks 0.173, Medium 0.46, High 1) does not take `mildsmooth` under all. */
-    mildOffBelow: 1,
+    /**
+     * A level that asks less detail than this (Low asks 0.173, Medium 0.46, High 1) does not take `mildsmooth` under all.
+     * It was 1 (High alone, decision (723), point 2, until Medium and Low were measured); by decision (1176), point
+     * B 1 it is 0.17, so every level takes it: drawn at 390 by 844 at Low (out-look/W1176-mild-sheet.md).
+     */
+    mildOffBelow: 0.17,
     /** The three as they ride: what `from`, `share` and `span` answer without the word `mildsmooth`. */
     own: { from: 0.04, share: 0.125, span: 8 },
     /**
      * A MILDER SMOOTHING OF THE ONE-SAMPLE FRAME (the look word `mildsmooth`: decision (695), point 4; kept under
-     * the word all at High alone by decision (723), point 2: `mildOn`). At the 4K first view the smoothing takes 41 to 47 in 100 of the edge of the fir's
+     * the word all at High alone by decision (723), point 2, at every level by (1176), B 1: `mildOn`). At the 4K first view the smoothing takes 41 to 47 in 100 of the edge of the fir's
      * own needles (the mean step of brightness from a dot to its neighbour over the green places: 15.21, 10.10
      * and 8.63 at crown, mid fir and foot as it rides; 28.63, 17.07 and 14.91 with the smoothing off; the still
      * of 2 samples 26.79, 16.04 and 13.60: out-look/look-sharp-meas.py). With the word the three numbers are
