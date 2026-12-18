@@ -250,7 +250,11 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 - When it starts it writes the commit's full hash to `ctb-film\SIZE\frames-head.txt`; if frames lie in
   `ctb-film\SIZE\frames` from another commit, or with no such record, it STOPS and names both: frames of two commits
   are never mixed, and nothing is deleted by the tool or by you. Report.
-- It draws BY SHOTS, in units. A unit is one shot's even frames or one shot's odd frames: 21 even units, then at
+- TONIGHT IT DRAWS BY SPANS (ruled on Dec 17, 2026). Without a word the tool draws by the 13 spans, the even
+  frames and then the odd, each pass straight into `ctb-film\SIZE\frames` (see THE DRAW BY SPANS below, with its
+  risks). The draw by shots, told in the bullets from here down to the free disk, is the OTHER way: only with the
+  word `--by-shots`, NOT RUN with the real recorder, and only on the remote team's word or Brandon's.
+- THE DRAW BY SHOTS (with `--by-shots`) goes in units. A unit is one shot's even frames or one shot's odd frames: 21 even units, then at
   RATE 60 21 odd units. Each unit is one fresh browser begun at its shot's first frame. An odd unit draws the
   shot's first frame first and throws it away. Why: a frame begun in the middle of a shot is not always the frame
   of a run (measured in the light show's second shot on Dec 17, 2026; the cause is not known).
@@ -269,16 +273,28 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
 - It reads the free disk before each unit and stops under 10 GB.
 - WHICH WAY STANDS WITHOUT A WORD is set in the tool (`DRAW_BY`), and the draw's first lines say which it is:
   `THE DRAW BY SHOTS` or `THE DRAW BY SPANS`. The other way is one word on the same command: `--by-spans` or
-  `--by-shots`. Give never both.
-- THE OLD WAY, ONLY IF THE DRAW BY SHOTS FAILS ON THIS PC (units set aside twice over, or a stop it does not name):
-  report first; then, on the remote team's word or Brandon's, the same command with `--by-spans` added. It draws by
-  13 spans as before Dec 17. WHAT IT RISKS, said plainly: a draw begun again by it begins at the first missing
+  `--by-shots`. Give never both. Tonight `DRAW_BY` is `spans`.
+- A SHOT IN STEPS OF 1 UNDER THE DRAW BY SPANS. The tool holds a list of shots that are drawn even and odd frames
+  together, in steps of 1 (`SHOTS_IN_STEPS_OF_1`). TONIGHT THE LIST IS EMPTY: this pass is in the tool, inert. Under the draw by spans
+  a shot of that list is drawn FIRST, as ONE pass from its first frame to its end, straight into `SIZE\frames`; its
+  line begins `both-S..`. The spans then draw only what is not saved. If that pass is not whole (a lost context, a
+  reopened browser, an error, a frame not saved) NONE of its frames is kept and the tool stops with `WAS NOT DRAWN
+  WHOLE IN ONE PASS`: run the same command once more. NOT RUN, on any machine: the real recorder passing by the
+  saved frames inside a span; a named shot that lies across two spans (S19, S21); a stop inside the named pass.
+  There are no 3 tries and no set aside there, as under the spans. Never run on Windows or on a card.
+- THE DRAW BY SPANS, WHICH STANDS TONIGHT: it draws by 13 spans as before Dec 17. Stopped (Ctrl+C) and started
+  again with the same command, it draws only the frames that are not saved. If it fails on this PC (a stop it does
+  not name, or the same stop twice): report first; the draw by shots (`--by-shots`) only on the remote team's word
+  or Brandon's. WHAT IT RISKS, said plainly: a draw begun again by it begins at the first missing
   frame, in the middle of a shot; after a lost context it goes on in the middle of a shot; and two of its spans
-  begin in the middle of a shot (frames 3428 and 3885). Without the word `farfresh` a frame begun so in the light
-  show (2400 to 2879) was MEASURED different from the frame of a run: a small jump at that place. With `farfresh`
-  in the film's words (it is, section 10) that cause is gone in those two shots by measure; whether any other
-  such state is left in the other shots is not known. Do not mix the two ways in one draw without saying so: a unit that the old way left
-  whole is passed by the new one. Say in your report which way drew the film.
+  begin in the middle of a shot (frames 3428 and 3885). WHAT IS MEASURED of it, remotely in software at 640 by 360, and no more: in the light show
+  (2400 to 2879), with `farfresh` in the film's words (it is, section 10), a frame drawn alone equals the frame of
+  a run; frames 3428 and 3885, each first in a fresh browser, equal the run; in S05 (840 to 959) a frame begun
+  after the race of the lamps has begun (frame 900) differs from the run on single lamps of the tree, up to 15 px
+  of 230,400, by at most 21 levels of 255. The other shots: not known, or being measured tonight. REASONED, not
+  measured: a draw never begun again begins S05 before frame 900 in both passes (840 and 841).
+  Do not mix the two ways in one draw without saying so: a unit whose frames the draw by spans left whole is
+  passed by the draw by shots. Say in your report which way drew the film.
 - It reads the PC's sleep on mains (`powercfg`), keeps the old value in `ctb-film\sleep-before.txt`, sets sleep to
   never, and puts the old value back after the join. If you stop for good before the end, put it back yourself:
   `node tools/pc/film.mjs asleep`. Leave the screen on or off as it is; do not lock the card to another program.
@@ -286,6 +302,21 @@ node tools/pc/film.mjs render --size SIZE --rate RATE --brandon-said go
   the commit checked out.
 
 The hours are the check's estimate; say it to Brandon before you start if it is over 12.
+
+WHY SOME SHOTS TAKE MUCH LONGER, so that a slow unit is not taken for a fault. At the final tier a frame is drawn
+from 32 samples, or from as many as its lens blur needs, at most 256 (eight times the work). REASONED by a read of
+the film's cameras remotely, not measured on a card: 256 samples a frame in S01 (frames 0 to 239), S04 (720 to
+839), S06 (960 to 1199), S15 (2880 to 2999), S16 (3000 to 3119) and S21 from frame 3886; 133 to 256 in S10 (1680
+to 1919); 32 to 140 in S19 (3360 to 3599); 32 in the other 13 shots. Over the film that is 3.2 times the work of 32
+samples on every frame. The check's estimate counts this already: it measures a pair of frames of S01, S06, S10,
+S15, S16 and S21 on THIS card and counts each of those shots at its own seconds, and the 13 plain shots at theirs.
+Two places it counts by another shot's seconds: S04 (at the mean of S15 and S16) and the first 68 frames of S19 (at
+S10's, which is too high). It does NOT count what the draw by shots adds: one frame drawn and thrown away for each
+of the 21 odd units, and 42 starts of the browser. The line the draw prints for each unit tells the true pace.
+
+FOR BRANDON, in one sentence (REASONED): the shots with the open lens take up to eight times a plain frame's
+draws, about 3.2 times a plain film in all, and the hours of the long draw are known only once the trial has
+measured his own card.
 
 ## 7. Look at what was made
 
@@ -355,7 +386,7 @@ points; "the same command" means the command that stopped, unchanged.
 | `git names no commit here` | Report. |
 | `under 10 GB free` (the draw) | Report. The frames saved stay; after the disk is freed the same command goes on. |
 | `NOT WHOLE at try` | Nothing to do: the tool draws the unit again by itself. Note the line for your report. |
-| `UNITS WERE SET ASIDE AND ARE NOT DRAWN` | The same command once more. If units are set aside again: report the last 40 lines of each log it names. Fix nothing. The old way (`--by-spans`, section 6) only on the remote team's word or Brandon's. |
+| `UNITS WERE SET ASIDE AND ARE NOT DRAWN` | The same command once more. If units are set aside again: report the last 40 lines of each log it names. Fix nothing. (Units are of the draw by shots, `--by-shots`; tonight's draw by spans has none.) |
 | `cut/shots.json could not be read` / `cut/shots.json: ` / `the list of shots in steps of 1 names` | Report. Draw nothing. |
 | `drew no frame` | Report the last 40 lines of the log it names. Fix nothing. |
 | `frames are still not saved after their passes` | The same command once more; if they stay missing, report. |
@@ -423,6 +454,14 @@ UNKNOWN until you run it:
   tool draws at 1920 by 1080 and 3840 by 2160 only), not on a card, not on Windows. The move of a unit's files from
   `SIZE\run` into `SIZE\frames` on Windows is unread; if a move fails the tool stops with Node's own error: run the
   same command again, the unit is drawn again whole.
+- WHICH WAY DRAWS TONIGHT (ruled Dec 17): BY SPANS, without a word. The draw by shots is the other way, by
+  `--by-shots`: NOT RUN with the real recorder. The list of shots in steps of 1 is EMPTY, so the named pass of
+  section 6 is in the tool, inert, NOT RUN.
+- The report's log of the draw (in its folder `logs`) names which way drew the film and, for each pass, how many
+  frames it had to draw, how many contexts were lost and how often the browser was opened again. It does NOT name
+  the frame at which a pass began again in the middle of a shot.
+- S07, before frame 1320: KNOWN, the caption's right end may differ between the even and the odd frames (remotely
+  21 to 27 px at 640 by 360, by where a run began; at 3840 by 2160 NOT KNOWN). S07 is drawn again by the patch.
 - The word `farfresh` (in the film's words since Dec 17): with it a frame drawn alone was MEASURED the same as the
   frame of a run in the light show's two shots, remotely, in software. Its seconds a frame on a card: not measured;
   the trial's seconds on a T4 card and the megabytes a frame in this file were measured WITHOUT the word. The look
