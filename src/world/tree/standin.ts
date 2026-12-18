@@ -4,6 +4,7 @@
 // shade (darker toward the trunk, a little darker on faces that look sideways), set once when it is made.
 // The real twigs, needles and their shading replace this file's meshes in Phase 3 (kit/03-METHOD.md, The tree).
 import * as THREE from 'three';
+import { lookOn } from '../../core/lookSettings';
 import { hash01 } from '../../core/random';
 import { LIMB_FLOATS, reachAt, TWIG_FLOATS, type GrownTree } from './grow';
 
@@ -47,6 +48,12 @@ export function limbGeometry(tree: GrownTree): THREE.BufferGeometry {
   const nor = new Float32Array(count * LIMB_SIDES * 2 * 3);
   const col = new Float32Array(count * LIMB_SIDES * 2 * 3);
   const index: number[] = [];
+  // The look word `limbout`, a trial that is OFF and outside the word all (decision (1063), point 5). The two side
+  // directions of a tube are left-handed about its axis (sides: level = axis x up, then level x axis), so each
+  // triangle's front faced the axis: a material that draws fronts alone showed the far wall from within, lit as
+  // the side turned from the lens and one tube's breadth too deep. With the word each triangle is wound the other
+  // way and its front faces outward, as its normal does. No triangle more.
+  const out = lookOn('limbout');
   for (let i = 0; i < count; i += 1) {
     const o = i * LIMB_FLOATS;
     const a: V3 = [tree.limbs[o]!, tree.limbs[o + 1]!, tree.limbs[o + 2]!];
@@ -67,7 +74,8 @@ export function limbGeometry(tree: GrownTree): THREE.BufferGeometry {
       col.fill(shade, p, p + 6);
       const here = first + s * 2;
       const next = first + ((s + 1) % LIMB_SIDES) * 2;
-      index.push(here, next, here + 1, next, next + 1, here + 1);
+      if (out) index.push(here, here + 1, next, next, here + 1, next + 1);
+      else index.push(here, next, here + 1, next, next + 1, here + 1);
     }
   }
   const g = new THREE.BufferGeometry();
