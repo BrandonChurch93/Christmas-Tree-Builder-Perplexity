@@ -137,3 +137,32 @@ describe('the row of steps on a narrow sheet (decision (1186), R4)', () => {
     expect(mount).toContain("rail.addEventListener('scroll', railFade, { passive: true });");
   });
 });
+
+describe('what a sheet as tall as what it holds must not starve (the touch walk on the merged head, Dec 18)', () => {
+  // A sheet whose height is its own (height:auto) gives nothing to share out: a child that takes its height from
+  // what is left over stands 0 px high. The Themes previews on a phone did (114 by 0 px in the lead's touch walk).
+  const sheetRules = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].map((m) => ({ selector: m[1]!.split('*/').pop()!.trim(), body: m[2]! })).filter((r) => r.selector.includes('[data-layout="sheet"]'));
+  it('has a sheet of its own height', () => {
+    const panel = sheetRules.find((r) => r.selector === '[data-layout="sheet"] #panel' && r.body.includes('max-height'));
+    expect(panel?.body).toContain('height:auto;max-height:min(var(--sheet-h),50%)');
+  });
+  it('gives the Themes previews of a phone their approved shape by themselves', () => {
+    const looks = sheetRules.filter((r) => r.selector.includes('[data-size="phone"] .tiles.looks'));
+    const of = (end: string): string => looks.find((r) => r.selector.endsWith(end))?.body ?? '';
+    expect(of('.tiles.looks')).toContain('flex:none');
+    expect(of('.tiles.looks')).toContain('grid-template-columns:repeat(3,minmax(0,1fr))');
+    expect(of('.tiles.looks .ph')).toBe('aspect-ratio:114 / 130.7');
+    // Nothing of them is a share of the sheet's height.
+    for (const r of looks.filter((x) => /\.tiles\.looks( \.tile| \.ph)?$/.test(x.selector))) {
+      expect(r.body, r.selector).not.toMatch(/height:100%/);
+      expect(r.body, r.selector).not.toMatch(/flex:1 1 0/);
+      expect(r.body, r.selector).not.toMatch(/grid-auto-rows:minmax\(0,1fr\)/);
+    }
+  });
+  it('lets nothing in a sheet take its height as a share of what the sheet has left', () => {
+    // Inside the sheet's body every piece keeps its own height (flex-shrink 0) and none grows from nothing.
+    expect(css).toContain('[data-layout="sheet"] .scroll > *,[data-layout="sheet"] .fam > *,[data-layout="sheet"] .fixed > *,[data-layout="sheet"] #content > *{flex-shrink:0}');
+    const starved = sheetRules.filter((r) => /(^|;)flex:1 1 0(;|$)/.test(r.body) && !/#content|#rail/.test(r.selector));
+    expect(starved.map((r) => r.selector)).toEqual([]);
+  });
+});

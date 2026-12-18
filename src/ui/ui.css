@@ -584,9 +584,13 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"][data-size="tablet"] .row2 .grp{padding:0;margin:0}
 [data-layout="sheet"][data-size="tablet"] .row2 .grp > .sub{width:auto}
 [data-layout="sheet"][data-size="tablet"] .pair .grp > .sub{width:auto}
-[data-layout="sheet"][data-size="phone"] .tiles.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:.5rem;flex:1 1 0;min-height:0;overflow:visible}
-[data-layout="sheet"][data-size="phone"] .tiles.looks .tile{width:auto;height:100%;min-height:0}
-[data-layout="sheet"][data-size="phone"] .tiles.looks .ph{height:100%;aspect-ratio:auto}
+/* The previews of the Themes step on a phone keep their approved shape by themselves (UI-P1: 114 by 130.7 px at 390 px
+   wide). They once took their height from a sheet of a fixed height; the sheet now stands as tall as what it holds
+   (decision (1185), A.4), and a row that only shares out what is left got nothing: the lead's touch walk read a tile
+   of 114 by 0 px on the merged head. What the two rows need beyond the sheet scrolls within it. */
+[data-layout="sheet"][data-size="phone"] .tiles.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;flex:none;overflow:visible}
+[data-layout="sheet"][data-size="phone"] .tiles.looks .tile{width:auto}
+[data-layout="sheet"][data-size="phone"] .tiles.looks .ph{aspect-ratio:114 / 130.7}
 [data-layout="sheet"][data-size="phone"] .tiles.looks .cp{padding:1.4rem .5rem .45rem}
 [data-layout="sheet"][data-size="phone"] .tiles.looks .cp b{white-space:normal;line-height:1.15;font-size:.78rem}
 [data-layout="sheet"][data-size="tablet"] .no-sheet.tab-ok{display:flex !important}
