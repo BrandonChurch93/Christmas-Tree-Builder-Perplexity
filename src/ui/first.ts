@@ -51,6 +51,28 @@ export function barRests(armed: 'move' | 'copy' | null, action: string, film: bo
   return action !== (armed === 'move' ? 'sel-move' : 'sel-copy');
 }
 
+/** What the last press of a pointer fell on, for the bar of three: one of its buttons by name, or null; and whether the bar was to be seen then. */
+export interface BarDown {
+  on: string | null;
+  seen: boolean;
+}
+
+/**
+ * Whether a click on a button of the selected ornament's bar presses it (decision (1524), 3). A tap on a hung ball
+ * chooses it when the finger lifts, and the bar comes into sight where it last stood; the browser gives the click
+ * of that same tap to what stands under the point by then. So one tap chose a ball and pressed Remove on it, with
+ * no bar seen beforehand. The rule: a click made by a pointer presses a button of the bar only if the press that
+ * began it fell on that very button while the bar was in sight. A tap that began on the picture never presses the
+ * bar, whatever stands under it at its click. The same for Move and Duplicate; by finger, mouse and pen.
+ *
+ * A click made by no pointer (Enter or Space on the button, a reader's own activation) presses as before.
+ * `down` is null where no press was ever heard: then as before too. Never asked in the film.
+ */
+export function barPress(byPointer: boolean, button: string, down: BarDown | null): boolean {
+  if (!byPointer || down === null) return true;
+  return down.seen && down.on === button;
+}
+
 /**
  * Whether Move or Copy stays armed after its placing tap (decision (1466), 2). A tap that placed the ball lets the
  * tool go: it has done its work. A tap that found no room there does not: the page says so, and the visitor tries

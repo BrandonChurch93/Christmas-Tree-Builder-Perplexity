@@ -36,7 +36,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { armedWordAt, barAway, barRests, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed, teachNext } from './first';
+import { armedWordAt, barAway, barPress, barRests, type BarDown, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed, teachNext } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, railHtml, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -351,10 +351,23 @@ export function mountUi(host: UiHost): Ui {
     else delete w.el.dataset.over;
     drawLand(true);
   };
+  /** What the last press fell on, for the bar of three (src/ui/first.ts, barPress). */
+  let barDown: BarDown | null = null;
+  /** Whether the bar of three is to be seen: its marker drawn and no longer wholly clear, and the bar not away. */
+  const barSeen = (): boolean => !marker.hidden && !marker.hasAttribute('data-bare') && !(Number(getComputedStyle(marker).opacity) <= 0);
+  /**
+   * Whether a click on `el` is taken: any control but the bar's, always; a button of the bar by barPress. A click
+   * made by a pointer counts its presses or names its pointer; one made by a key or by a reader does neither.
+   */
+  const barTakes = (el: HTMLElement, e: MouseEvent): boolean =>
+    !!host.film || !el.closest('#marker .mk-bar') || barPress(e.detail > 0 || !!(e as PointerEvent).pointerType, el.dataset.a ?? '', barDown);
   const onAnyDown = (e: PointerEvent): void => {
     lastPointer = e.pointerType || 'mouse';
     // Any press ends the showing of where a click would hang: a drag may begin, and a finger or a pen has no such ring.
     landOff();
+    // Decision (1524), 3: which button of the bar this press fell on, if any, and whether the bar was in sight.
+    const onBar = e.target instanceof Element ? e.target.closest<HTMLElement>('#marker .mk-bar [data-a]') : null;
+    barDown = { on: onBar?.dataset.a ?? null, seen: onBar !== null && barSeen() };
     if (e.pointerType === 'mouse' && e.button === 0 && onPicture(e)) (e.target as HTMLCanvasElement).dataset.hold = '1';
     if (gestured || !onPicture(e)) return;
     // A second finger on the picture is a pinch at once.
@@ -1925,6 +1938,8 @@ export function mountUi(host: UiHost): Ui {
     const target = e.target as HTMLElement | null;
     if (!target || !app.contains(target)) return;
     let el = target.closest<HTMLElement>('[data-a]');
+    // Decision (1524), 3: a tap that began on the picture never presses the bar, whatever stands under its click.
+    if (el && !barTakes(el, e)) return;
     // A touch beside a small control presses it. A key press on a control has no point and is the control's own.
     if (!el && !target.closest('button, input, label') && (e.clientX !== 0 || e.clientY !== 0)) {
       const near = controlAt(e.clientX, e.clientY);
@@ -1934,6 +1949,7 @@ export function mountUi(host: UiHost): Ui {
         return;
       }
       el = near?.closest<HTMLElement>('[data-a]') ?? null;
+      if (el && !barTakes(el, e)) return;
       if (el && !(el as HTMLButtonElement).disabled && !dimmed(el)) el.focus({ preventScroll: true });
     }
     if (!el || el instanceof HTMLInputElement) return;
