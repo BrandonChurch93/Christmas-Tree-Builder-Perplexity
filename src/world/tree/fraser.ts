@@ -262,6 +262,9 @@ uniform vec2 uFarLight; // the look word farlight: the round share of an under s
 #endif
 uniform float uAcross; // the share of a brush's needles that lie across a light's mirror direction and show their shine line
 uniform vec2 uPale; // how much paler an outer shoot is: a far card, and far needles
+#ifdef NEAR_BLADE
+uniform float uCardTop; // how far a far card near the lens is painted by its upper face (fraser.card.nearTop; 0 at High)
+#endif
 #ifdef NEARLAMP_STUDY
 uniform vec2 uNearStudy; // the word nearlamp on a thin shoot that can carry the study's body: its soft share squared, and the wide light's share
 #endif
@@ -638,6 +641,9 @@ void main() {
     float sweepUp = smoothstep(0.0, uSweep, abs(lensOver));
     float isTop = card ? (cardUpright ? (lensOver > 0.0 ? mix(cardTop, 1.0, sweepUp) : cardTop * (1.0 - sweepUp)) : cardTop * smoothstep(-uSweep, uSweep, lensOver)) : smoothstep(-0.35, 0.35, side);
 #ifdef NEAR_BLADE
+    // Where no shoot rides in a needle make (Medium and Low) the shoots nearest the lens are far cards: such a card
+    // takes the near needle's rule for its upper face, by uCardTop (fraser.card.nearTop). At High uCardTop is 0.
+    if (card) isTop = mix(isTop, 1.0, uCardTop * (1.0 - smoothstep(float(NB_FROM), float(NB_TO), distance(cameraPosition, vWorld))) * (1.0 - smoothstep(float(NB_UNDER_FROM), float(NB_UNDER_TO), -V.y)));
     if (!card) {
       // The look word nearblade: the face of a near needle that is turned to the eye is painted as the upper face,
       // unless the lens is under the needle and looks up at it (the way to the lens falls: V.y under 0).
@@ -1389,6 +1395,15 @@ function quietBudDefines(): Record<string, string> {
 export function restMarkOf(told: unknown): 'kept' | 'finest' | 'rest' | 'move' | null {
   if (told === undefined || told === null) return null;
   return told === 'kept' || told === 'finest' || told === 'rest' ? told : 'move';
+}
+
+/**
+ * How far a far card near the lens is painted by its upper face at a level's ask (lookSettings.ts, THE NEAR CARD'S
+ * UPPER FACE; fraser.card.nearTop): the setting where no shoot rides in a needle make (Medium and Low), 0 where
+ * one does (High, and under the trial word needlelow).
+ */
+export function nearCardTop(detail: number): number {
+  return detail >= lookSettings.fraser.needleFromDetail || lookOn('needlelow') ? 0 : lookSettings.fraser.card.nearTop;
 }
 
 /** The look word `nearblade` in the needles' shader (lookSettings.fraser.nearBlade): the paint of a real needle near the lens. */
@@ -2712,6 +2727,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     uAcross: { value: F.card.shine[3] },
     tShoot: { value: shootTex },
     uPale: { value: new THREE.Vector2(F.card.pale[0], F.card.pale[1]) },
+    uCardTop: { value: 0 },
     uTerm: fraserTerm,
     uCardFoot: { value: new THREE.Vector2(F.card.foot[0], F.card.foot[1]) },
     uCardShade: { value: new THREE.Vector3(F.card.among[0], F.card.among[1], F.card.among[2]) },
@@ -2939,6 +2955,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // Several samples a pixel (the live look): a card's edge is coverage. One sample: a plain cut.
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     shared.uCut.value = many ? 0.06 : 0.5;
+    shared.uCardTop.value = nearCardTop(detail);
     bodyDots.x = F.needleWidth * px;
     if (bold) shared.uCard.value.z = F.card.picture.sharper - boldAt(height);
     const everyFar = allFar || fraserShoots.value === 2;

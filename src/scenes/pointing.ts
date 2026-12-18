@@ -13,6 +13,10 @@
 //   Otherwise the hang point nearest the pointer in the window wins, taken or free, if it is within the reach
 //   (half the least touch size of the config, or the ornament's own radius when that is more). Nothing in reach is
 //   no hang point: the pointer is not on the tree.
+// - The seen place (./seenPlace.ts): where the pick is handed the rule and its answer would be a free hang point
+//   that is buried for the size to be hung, the nearest free one in reach that is open is taken in its stead. With
+//   none in reach the answer stands: the pick never refuses a tap and never goes further than the reach. A hung
+//   ornament is picked as before, buried or not.
 //
 // Row 72 (kit/REQUESTS.md), for hanging and moving an ornament by the keyboard alone: beside the place in the window,
 // each hang point has a seat on the tree that no view changes: how high it is, and which way round the trunk it
@@ -24,6 +28,7 @@ import { hangPoint, type GrownTree } from '../world/tree/grow';
 import { ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../world/ornaments/standin';
 import type { FramedCamera } from './framing';
 import type { WindowSize } from './scene';
+import { buriedAt, type SeenRule } from './seenPlace';
 
 /** An ornament as pointing needs it: where it hangs, its family and its size by name. */
 export interface PointedOrnament {
@@ -88,21 +93,29 @@ export function placeOf(sight: Sight, at: number): Placed | null {
 /**
  * The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree.
  * `reach` is how far from a hang point the pointer may be and still mean it, in CSS pixels.
+ * `rule` is the seen place's rule and `size` the size to be hung (0 the smallest): with no rule the pick is the old one.
  */
-export function pickAt(sight: Sight, x: number, y: number, reach: number): number | null {
+export function pickAt(sight: Sight, x: number, y: number, reach: number, rule: SeenRule | null = null, size = 0): number | null {
   if (!(Number.isFinite(x) && Number.isFinite(y))) return null;
   const hung = new Map<number, PointedOrnament>();
   for (const o of sight.ornaments) hung.set(o.at, o);
   let on = -1, onAway = Infinity;
   let near = -1, nearBy = Infinity, nearAway = Infinity;
+  let nearFree = false;
+  let open = -1, openBy = Infinity, openAway = Infinity;
   for (let at = 0; at < sight.tree.hangCount; at++) {
     const s = seen(sight, at, hung.get(at));
     if (!s) continue;
     const by = exact.hypot(s.x - x, s.y - y);
     if (s.taken && by <= s.r && s.away < onAway) { on = at; onAway = s.away; }
-    if (by <= Math.max(reach, s.taken ? s.r : 0) && (by < nearBy || (by === nearBy && s.away < nearAway))) { near = at; nearBy = by; nearAway = s.away; }
+    if (by > Math.max(reach, s.taken ? s.r : 0)) continue;
+    if (by < nearBy || (by === nearBy && s.away < nearAway)) { near = at; nearBy = by; nearAway = s.away; nearFree = !s.taken; }
+    if (rule && !s.taken && (by < openBy || (by === openBy && s.away < openAway)) && !buriedAt(sight.tree, at, size, rule)) { open = at; openBy = by; openAway = s.away; }
   }
-  return on >= 0 ? on : near >= 0 ? near : null;
+  if (on >= 0) return on;
+  if (near < 0) return null;
+  // The seen place: where the old pick's answer is a free place that is buried, the nearest open free place in reach.
+  return nearFree && open >= 0 && buriedAt(sight.tree, near, size, rule) ? open : near;
 }
 
 /** Where a hang point sits on the tree, whatever the view shows. */

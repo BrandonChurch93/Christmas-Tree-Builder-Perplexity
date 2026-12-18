@@ -299,7 +299,7 @@ describe("the mantel's greens", () => {
       standIn.dispose();
     });
 
-    it('draws every shoot once: far cards from the hero\'s distance at every level, and at Low far cards from close too', () => {
+    it('draws every shoot once: far cards from the hero\'s distance at every level, and at Low and at Medium far cards from close too', () => {
       const room = buildLivingRoom(plan);
       const shoots = ROPE + G.tails[0] + G.tails[1];
       const garland = room.group.getObjectByName('garland')!;
@@ -316,7 +316,9 @@ describe("the mantel's greens", () => {
         expect(hero.length, q).toBeLessThanOrEqual(lookSettings.fraser.plainVariants);
         const near = drawn(garland, close, [at.x, at.y, at.z], 50);
         expect(sum(near), q).toBeLessThanOrEqual(greensTriangles(shoots, q));
-        if (q === 'low') expect(Math.max(...near.map((d) => d.triangles)), q).toBe(G.shoot.far);
+        // Decisions (1394) and (1428): under fraser.needleFromDetail (Low and Medium) no shoot rides in a needle make,
+        // so from close too a shoot of the greens is the far card; at or over it (High) a near shoot is more than the card.
+        if (levelAsk(config.levels as never, q).detail < lookSettings.fraser.needleFromDetail) expect(Math.max(...near.map((d) => d.triangles)), q).toBe(G.shoot.far);
         else expect(Math.max(...near.map((d) => d.triangles)), q).toBeGreaterThan(G.shoot.far);
       }
       room.dispose();

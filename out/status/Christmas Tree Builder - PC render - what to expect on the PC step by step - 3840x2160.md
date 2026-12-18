@@ -1,130 +1,90 @@
-# Christmas Tree Builder: what to expect on the PC tonight
+# Christmas Tree Builder: the film on your gaming PC, what you do
 
-Written by the film team of the remote build after its last read of the render program at tonight's commit (Dec 17, 2026, about 6:43 to 6:55 PM MT), and passed on word for word by the lead at 6:55 PM MT. "The lead" in it is the remote team's lead, who writes the statuses in the build chat. "The paste" and `PASTE-THIS.md` are the text to paste into Claude Code, attached beside this file with tonight's commit already filled in.
+The picture: 3840 by 2160, 60 frames a second, 4,080 frames, 68 seconds, silent. Pinned commit (the code it draws): `5d1025ebd62c573c1a18d10401b2787c6bec9e8d`. The text you paste is kept one commit later, at `47955063c1578e390175bfc1ced6e1f85919a0b2`; that commit changes one line of the text and nothing else.
 
-Labels: MEASURED (on what machine), READ (in a file, by line), REASONED, ESTIMATE, NOT KNOWN.
-Nothing here has run on Windows, in Git Bash or PowerShell, or on Brandon's card.
+Your part before: the PC plugged in; about 72 GB free on the drive of your user folder (an estimate).
 
-## (a) What must stand on the PC before the first command
+## Start
 
-1. Node 20 or newer. Checked by `preflight`: `node must be 20 or newer`. If Node is not there at all the shell
-   itself says it does not know `node`; the text has no line for that.
-2. git (Git for Windows). Not checked before the clone (the shell's own error). `preflight` prints its version;
-   under 2.35 it says `THIS GIT IS OLDER THAN 2.35` and goes on (only the fallback for long names is then closed).
-3. ffmpeg with ffprobe and the libx264 encoder on the PATH. Checked by `preflight`:
-   `ffmpeg is not on the PATH (winget install Gyan.FFmpeg, then open a new terminal)`, `ffprobe is not on the PATH`,
-   `this ffmpeg has no libx264 encoder`.
-4. A browser: none beforehand. The step `build` installs its own Chromium (`npx playwright install chromium`).
-   If it fails: `the browser's install failed: its whole text is in <log>. Report.`
-5. The card's driver: no version is checked. `preflight` prints the card's name and driver as Windows lists them.
-   The proof is the step `check`: its line `shot1: renderer ...` must name Brandon's card. Else:
-   `NO DRAWING BY THE CARD under any of the sets of words...` (report the lines, try nothing else).
-6. Free disk: 72 GB on the drive of `C:\Users\<name>\ctb-film` (4,080 frames of about 15 MB = 60 GB, an ESTIMATE,
-   films about 2 GB, 10 GB kept free). Checked by `preflight`:
-   `under 72 GB free at <folder>: free some, or name another folder with --home`. Beside it about 0.7 GB for the
-   clone and about 1 GB for the modules and the browser: not checked. The drive should be NTFS (else about 30 GB
-   more for a while): not checked.
-7. The folder `Christmas-Tree-Builder-Perplexity`, cloned with `-c core.autocrlf=false -c core.longpaths=true` and
-   set to the COMMIT. Checked: `git status` must name no changed tracked file (the paste), and `preflight` stops
-   with `tracked files are changed`, `git knows no file in this folder`, `N tracked files are missing from the
-   folder`, `the clone converts line endings`, `the recorder is not the lead's file`.
-8. The network: GitHub (clone), npm (`npm ci`), the browser's download, six font files from cdn.fontshare.com.
-   Not checked ahead; a failure shows as `npm ci failed`, `the browser's install failed`, `the build failed at`.
-9. Windows in English for the sleep setting: else the tool says it could not read the sleep and changes nothing.
-10. `gh` signed in: only for sending, at the very end. Not needed for the draw.
+1. Open a NEW PowerShell window, not as administrator. It opens in your own folder; everything is typed there.
+2. Type these four rows, one after the other.
 
-## (b) What Brandon does by hand, in the order he meets it
+   Row one:
 
-1. He opens Claude Code in the folder where the clone shall lie (or lies) and pastes the lead's copy of
-   PASTE-THIS.md. The ONE field the lead fills is line 20, `COMMIT:` (tonight's full hash). The text tells Claude
-   Code not to start while that line names no hash.
-2. Claude Code's own asking, before it runs a command (REASONED from how Claude Code is set by default; the two
-   files do not speak of it; how Brandon's is set: NOT KNOWN). He may meet it for: `git clone`, `git checkout`,
-   `git status`, `git config`, the read of PC-RENDER.md, `node tools/pc/film.mjs ready ...`, the opening of the
-   pictures, and later `render`. If he answers "yes, and do not ask again" for `git` and for `node tools/pc/film.mjs`
-   it will not wait on him in the night. If he walks away while a question is open, everything waits.
-3. Only if ffmpeg or Node is missing: `winget install`, Windows may ask his leave in a window, then a NEW terminal
-   (REASONED: Claude Code must be started anew to see the new PATH).
-4. No browser window opens: the recorder starts the browser without a window (REASONED from the recorder: no word
-   for a window is set). The site is served on 127.0.0.1 alone; a firewall question is not expected (NOT KNOWN).
-5. During `ready` he waits. THE PC MUST NOT SLEEP during `ready`: the tool sets the sleep to never only when the
-   long draw begins (READ, film.mjs 894, in `draw` alone). `ready` may last an hour or more (see c).
-6. At the end of `ready` Claude Code shows him the block (between `===== CTB PC READY REPORT: BEGIN` and `END`),
-   then frame 1884 (942) at 100 percent FIRST, then the other 20 trial frames. His to say: blocks in the gold ball's
-   glass (a stop); the two caps at 1198 and 1884, a KNOWN fault, his alone whether it holds the draw.
-7. If the look gate stopped: he is shown the rows and pictures; `--own-picture` only on his yes.
-8. The one question of section 5: "May I send the report of this check?" Yes or no.
-9. His go for the long draw. If the check's estimate is over 12 hours he is told the hours first.
-10. During the long draw: the tool sets the PC's sleep on mains to never and puts it back after the join. The
-    screen may be on or off. He may use the PC lightly; he must not give the card to another program (a game, a
-    video editor), and he ends the draw only by Ctrl+C in its terminal, never by closing the window.
-11. When the film at 30 a second is joined: he plays it whole. At the end: his yes before anything is sent.
+   ```
+   claude update
+   ```
 
-## (c) How long each part lasts
+   Row two:
 
-Nothing is measured on Windows or on his card. A T4 card stands in below only because the tool holds its seconds.
+   ```
+   claude -v
+   ```
 
-1. The clone, about 0.7 GB: ESTIMATE 2 to 10 minutes by his line.
-2. `preflight`: ESTIMATE under a minute.
-3. `npm ci` and the browser: ESTIMATE 2 to 6 minutes (the text says "some minutes").
-4. The build: MEASURED about 5 s on this Linux machine with the modules there (5:04:17 to 5:04:22 PM). On the PC
-   ESTIMATE under 2 minutes. If the build is not the list's on Windows: one more run of `ready` with `--site remote`,
-   ESTIMATE 1 to 3 minutes more.
-5. `check`, 14 frames at 3840 by 2160, final tier: the tool's own table of a T4 at 1920 by 1080 (READ, film.mjs 75)
-   sums to 212 s for the 14; four times the pixels gives about 14 minutes on a T4 (ESTIMATE). His card: NOT KNOWN.
-   Up to three sets of browser words are tried, each costing a start.
-6. `detail`, 7 frames alone: ESTIMATE 5 minutes on a T4 at this size.
-7. `look`: 18 frames by the card at 960 by 540 (ESTIMATE 1 to 3 minutes), then THE SAME 18 IN SOFTWARE ON THE PC,
-   always (READ, film.mjs 614 to 615). MEASURED on this Linux machine in software, under other load, by my own loop
-   over the same 18 rows: 53 min 45 s (5:09:43 to 6:03:28 PM). On his PC: NOT KNOWN; ESTIMATE 15 to 60 minutes.
-8. `ready` whole: ESTIMATE 40 to 100 minutes. A paste at 8:15 PM may not give a go at 9:00 PM.
-9. The long draw: the tool's T4 table at 1920 by 1080 sums to about 7.1 hours for 4,080 frames (REASONED from the
-   table; the film WAS drawn on a T4 at that size). Four times the pixels: about 28 hours on a T4 (ESTIMATE). On his
-   card: NOT KNOWN until `check` prints `ESTIMATE for the whole film at 60 a second, one browser: N hours`.
-   The even frames (the film at 30) are half of it and come first.
-10. The joins (three films, x264 at 3840 by 2160 from 4,080 PNG files): NOT KNOWN; ESTIMATE 10 to 30 minutes each.
-    MEASURED only with small trial pictures on Linux.
-11. One bound to know: the recorder gives a frame 240 s (READ, render.mjs 28; the tool does not change it). The
-    slowest trial frames (the twinkle, 42.4 s on a T4 at 1080) are about 170 s on a T4 at 2160 (ESTIMATE). A card
-    slower than about two thirds of a T4 would fail there, and the check says so (`THE CHECK DID NOT PASS WHOLE`).
+   Go on only if it reads 2.1.319 or newer. If it is still older after the update, use the second form of the fourth row (an older version does not know the setting).
 
-The first ten minutes when all is well: the clone ends and `git status` names nothing; `ready` prints the machine,
-the card and its driver, node, the git line with the head, ffmpeg, `free disk at ...: N GB. The plan: 4080 frames of
-about 15 MB ... 72 GB`; then `npm ci`, `npx playwright install chromium`, the build and its compare with the list
-(102 files); then `=== THE CHECK AT 3840x2160 ...: 14 trial frames, no film ===`, `trying the browser's added
-words: --use-angle=d3d11`, and `shot1: renderer <his card's name>; drawn 2; errors 0`.
+   Row three:
 
-## (d) The three likeliest failures in the first ten minutes
+   ```
+   Set-Content ctb-claude.json '{ "permissions": { "denyInsteadOfPrompting": true } }' -Encoding ascii
+   ```
 
-1. `Filename too long` (git's own words, at the clone or the checkout). Do: the paste's lines once
-   (`git config core.longpaths true` and what follows); if git says it again, the fallback once (the sparse line);
-   if again, stop and send the lines to the chat. MEASURED on Linux: 564 of 1,522 names are over 190 letters.
-2. `ffmpeg is not on the PATH (winget install Gyan.FFmpeg, then open a new terminal)` or
-   `under 72 GB free at <folder>: free some, or name another folder with --home`. Do: install and open a new
-   terminal; or free the disk, or add `--home D:/ctb-film` (forward slashes) to EVERY command from then on.
-3. `THE BUILT SITE IS NOT THE BUILD DRAWN REMOTELY ... THE SECOND WAY ...`. At COMMIT b6bc1780 the build was 0 differ in a Linux
-   clone (MEASURED); whether a build on Windows gives the same files is NOT KNOWN. Do: the same command once more with `--site remote`, at once, and say so in the report.
-   Before it, for the network: `npm ci failed` / `the browser's install failed`: the same command once more.
+   Row four:
 
-Just after the ten minutes: `NO DRAWING BY THE CARD under any of the sets of words`. Do: report the lines above it
-whole; try no other word. That one ends tonight's draw until the remote team answers.
+   ```
+   claude --permission-mode auto --settings ctb-claude.json
+   ```
 
-## (e) Where the frames and the film stand at the end
+   If it says auto mode is not to be had on your account, the second form of the fourth row is:
 
-1. Frames: `C:\Users\<name>\ctb-film\2160\frames`, 4,080 PNG files (`f00000.png` on), about 60 GB (ESTIMATE, 15 MB
-   each, 10 to 16; the check measures one). They stay on the PC "until the remote team says they may go". The tool
-   never sends them and never deletes them.
-2. Films: `C:\Users\<name>\ctb-film\2160\out`, three files, no sound:
-   `Christmas Tree Builder - Silent Picture 30 fps - 3840x2160.mp4` (2,040 frames, made first),
-   `... 60 fps - 3840x2160.mp4` (4,080 frames, 68.0 s), `... 60 fps Share - 3840x2160.mp4`.
-   Size: about 2 GB together is the tool's own plan figure (READ, film.mjs 273), an ESTIMATE; the Share film is held
-   to 45 Mbit a second, so at most about 0.4 GB (REASONED). The true sizes and each sha256 are printed at the join.
-3. The report: `C:\Users\<name>\ctb-film\report\REPORT.md`, with `NOTES.md`, the logs and the look gate's pictures.
-4. How they come back, each only on Brandon's yes, each needing `gh` signed in:
-   `node tools/pc/film.mjs send --size 2160 --brandon-said yes` puts the report on the branch `pc-render` (public)
-   and the 21 trial frames (about 0.3 GB, ESTIMATE) into a draft release;
-   `node tools/pc/film.mjs publish --size 2160 --brandon-said yes` puts the three films alone into the draft release
-   `film-pc-<commit>-2160`. A draft is seen only by those who may push. Without the last word both list and send
-   nothing. Neither has run against GitHub (section 10 of the file says so). Whether GitHub takes each film's size:
-   not read tonight.
-5. If something stopped: `node tools/pc/film.mjs status --size 2160` and the tool's last 40 lines go to the chat.
+   ```
+   claude --dangerously-skip-permissions --settings ctb-claude.json
+   ```
+
+   The second form shows a warning the first time: accept it. If it asks whether you trust the folder, answer yes.
+3. Open the attached file "text to paste", select all, copy, and paste it into that window. One paste. The second way, the same text shown plain: [the text as kept at 47955063](https://raw.githubusercontent.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity/47955063c1578e390175bfc1ced6e1f85919a0b2/tools/pc/PROMPT.md) (copy everything below the row of three dashes).
+4. Stay until the agent writes BRANDON: THE RUN IS ALIVE (minutes NOT KNOWN; the clone and the packages come first). Then walk away, and leave the window open: the agent on your PC stays at the run to the end and mends what stops. It installs Git, Node and ffmpeg by itself; Windows may then ask for a click (NOT RUN by us), and it is told not to wait there.
+
+If it writes instead that its start was refused: close the window, open a new one, type the second form of the fourth row alone, and paste again.
+
+The agent on your PC asks nobody on the way. It may mend, replace or go round anything of ours that fails on your PC, and it writes down each thing it changed and why. It holds only the picture: 3840 by 2160, 60 frames a second, 4,080 frames, the pinned commit, the focus number.
+
+## When you come back
+
+- The film: `C:\Users\<you>\ctb-film\2160\out\Christmas Tree Builder - Silent Picture 60 fps - 3840x2160.mp4`
+- The state, at any time: `C:\Users\<you>\ctb-film\STATUS.md`, with the expected finish as a clock time.
+- The proof: `ctb-film\report\PROOF-2160.md`. Each line says TRUE or FALSE.
+- If frames are missing at the end, the film is there under a name that says INCOMPLETE.
+- Silent by design: the music is laid under it afterwards, on our side, and only once you approve a first take.
+
+If the session ended or the PC restarted: open STATUS.md and type its last row, in any terminal, from any folder. It goes on at the first missing frame. Minutes are lost, no drawn frame.
+
+## How long
+
+NOT KNOWN on your card; we promise none. REASONED, not measured: about 7 and a half hours (6 to 11 and a half). The first real figure stands in STATUS.md once the trial frames are drawn.
+
+## Run by us
+
+- At the pinned commit, Dec 18, 6:37 to 6:49 AM MT, on Linux with no graphics card: every step of the tool on a stand-in picture (960 by 540, 4,080 frames), from a fresh clone and a fresh home folder. It was ended from outside with 80 frames still to draw, then taken up at the first missing frame and brought to its end with its proof (MEASURED by the film builder).
+- Not shown by that: Windows, the card, the real picture, a real install of the packages.
+- Its stop failed on Linux: the tool said the run was ended while the step that draws lived on. On Windows the stop takes another road (READ in the code, NOT RUN). The agent on your PC has a note on it, on the branch `pc/answers-dec18`: after any stop it looks whether a draw still lives, ends it and starts again; no drawn frame is lost.
+
+## Not run by us
+
+- Anything on Windows. This tool on a graphics card. No frame of 3840 by 2160 on a card. The four rows (stated by the tool's own pages, not run). Keeping the PC awake.
+- A restart of Windows by an update ends the draw until the last row of STATUS.md is typed again.
+- So the first hour is where a fault is most likely; the agent is free to mend it and writes down what it met.
+- The agent's own usage allowance on your account over these hours is NOT KNOWN to us. If it runs out, the draw goes on without the agent; when you are back, the last row of STATUS.md or a new paste takes it up.
+- Known to ride into the draw: the metal caps of the red and the gold ball stood in small blocks in software (frames 1198 and 1884 of 4,080); on a card NOT KNOWN.
+- The film stays on your PC; a small report goes to the public branch `pc/render-dec18`.
+
+More, and the price of each focus number: [the fuller page in the repository](https://github.com/BrandonChurch93/Christmas-Tree-Builder-Perplexity/blob/47955063c1578e390175bfc1ced6e1f85919a0b2/tools/pc/FOR-BRANDON.md)
+
+## At 60 frames a second: what moves in every frame
+
+READ in the code by the film builder and the rooms builder, not measured: no two neighbouring frames were drawn and set against each other for this list.
+
+- Drawn frame n is drawn at n/60 of a second, with the shutter of 60 a second.
+- Moves in EVERY drawn frame: the camera, the focus and the blur of motion; the lamps (twinkle, chase and fade); the colours racing up the tree in shot 5; the ornaments popping on in shot 7; the photo print and the end card; the grain; the fire (the flame, the glow on the brick, the coals) and the snow in the window.
+- Moves only in every SECOND drawn frame: the interface alone, in shots 5, 7, 19 and 20 (the panel and its cards, the ring on the chosen card, the tag on the hung ball, the lights-out switch, the photo sign, and their fades). They are short fades; nothing of it travels across the frame. The tag in shot 7 is the one row MEASURED: steady over frames 1200 to 1439 of 4,080 (the rooms builder).
+- Stands still on purpose: the picture inside the photo print. It is the photo.
