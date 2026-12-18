@@ -1406,6 +1406,16 @@ export function nearCardTop(detail: number): number {
   return detail >= lookSettings.fraser.needleFromDetail || lookOn('needlelow') ? 0 : lookSettings.fraser.card.nearTop;
 }
 
+/**
+ * How many reads along a slant a far card's pictures may take at a level's ask (lookSettings.ts, THE NEAR CARD SEEN
+ * AT A SLANT; fraser.card.slant): the setting where no shoot rides in a needle make and the ask is Medium's or more,
+ * 1 (the plain read) at Low, at High, and under the trial word needlelow.
+ */
+export function nearCardSlant(detail: number): number {
+  const F = lookSettings.fraser;
+  return detail >= F.needleFromDetail || detail < F.card.slant.fromDetail || lookOn('needlelow') ? 1 : F.card.slant.reads;
+}
+
 /** The look word `nearblade` in the needles' shader (lookSettings.fraser.nearBlade): the paint of a real needle near the lens. */
 export function nearBladeDefines(): Record<string, string> {
   const B = lookSettings.fraser.nearBlade;
@@ -2956,6 +2966,15 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     const many = target ? target.samples > 0 : renderer.getContextAttributes().antialias === true;
     shared.uCut.value = many ? 0.06 : 0.5;
     shared.uCardTop.value = nearCardTop(detail);
+    // THE NEAR CARD SEEN AT A SLANT: the fir's two pictures take their reads along a slant by the level's ask. The
+    // pictures are given to the card again only where the number changes (a level's step), never in a frame's run.
+    const reads = greens ? 1 : nearCardSlant(detail);
+    if (shootTex.anisotropy !== reads) {
+      shootTex.anisotropy = reads;
+      shootTex.needsUpdate = true;
+      leanTex.anisotropy = reads;
+      leanTex.needsUpdate = true;
+    }
     bodyDots.x = F.needleWidth * px;
     if (bold) shared.uCard.value.z = F.card.picture.sharper - boldAt(height);
     const everyFar = allFar || fraserShoots.value === 2;

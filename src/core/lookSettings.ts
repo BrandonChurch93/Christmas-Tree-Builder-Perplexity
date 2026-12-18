@@ -2084,6 +2084,21 @@ export const lookSettings = {
        * High's at the same place (a laptop's 1366 by 768 at the nearest view; drawn Dec 18).
        */
       nearTop: 0.5,
+      /**
+       * THE NEAR CARD SEEN AT A SLANT (decision (1422), point 3). Under fraser.needleFromDetail no shoot rides in a
+       * needle make, so the shoots nearest the lens are far cards, and each shoot is two crossed cards: the lens
+       * sees one of them at a slant. A picture read at a slant is read from the smaller copy its longer step asks
+       * for, and under the word comb a smaller copy holds fewer and broader strokes: on a card near the lens they
+       * stand many dots wide and soft (a tablet's 834 by 1194 at ratio 2, Medium, the nearest view: one fan read as
+       * a grey blur; its flat card read a copy two to three sizes smaller than its shorter step asks. Drawn Dec 18:
+       * with the largest copy forced the fan's needles have their edges again, and with `reads` 8 they have them
+       * too). `reads` is how many reads along the slant the card's two pictures may take in place of the one smaller
+       * copy (the pictures' own anisotropic filter; 1 is the plain read), from the ask `fromDetail` up to
+       * fraser.needleFromDetail: `fromDetail` lies between Low's ask (0.173) and Medium's (0.462), so Medium takes
+       * it and Low and High do not. At High it is 1 always: no pixel of High, of a kept frame or of the PC's draw
+       * changes. The fir's own cards alone; a room's greens keep theirs. No triangle and no draw call more.
+       */
+      slant: { reads: 8, fromDetail: 0.3 },
       /** Seen along its length a far shoot is denser by as much as it is shorter in the picture, down to this share of its length. */
       endOn: 0.25,
       /** How much paler a shoot that sees the sky is than one inside: on a far card, and on far needles. */
