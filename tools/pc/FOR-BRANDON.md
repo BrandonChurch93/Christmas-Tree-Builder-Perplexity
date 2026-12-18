@@ -8,17 +8,23 @@
 2. Type these four rows, one after the other:
    `claude update`
    `claude -v`
-   Go on only if it reads 2.1.319 or newer.
+   Go on only if it reads 2.1.319 or newer. If it is still older after the update, use the second form of
+   the fourth row (an older version does not know the setting).
    `Set-Content ctb-claude.json '{ "permissions": { "denyInsteadOfPrompting": true } }' -Encoding ascii`
    `claude --permission-mode auto --settings ctb-claude.json`
-   If it says auto mode is not to be had on your account, the fourth row is
+   If it says auto mode is not to be had on your account, the second form of the fourth row is
    `claude --dangerously-skip-permissions --settings ctb-claude.json`.
-   If it asks whether you trust the folder, answer it.
+   The second form shows a warning the first time: accept it.
+   If it asks whether you trust the folder, answer yes.
 3. Paste the prompt. It comes to you as a file whose whole content is the prompt: open it, select all, copy,
    and paste. It is one paste. (The second way: everything below the line in `tools/pc/PROMPT.md`.)
-4. Walk away, and leave the window open: the agent on your PC stays at the run to the end and mends what stops.
+4. Stay until the agent writes BRANDON: THE RUN IS ALIVE (minutes NOT KNOWN; the clone and the packages come
+   first). Then walk away, and leave the window open: the agent on your PC stays at the run to the end and
+   mends what stops.
+   If it writes instead that its start was refused: close the window, open a new one, type the second form of
+   the fourth row alone, and paste again.
 
-The agent on your PC is Claude Code, the program of row four. It asks nobody on the way. It may mend, replace
+The agent on your PC is the program of row four. It asks nobody on the way. It may mend, replace
 or go round anything of ours that fails on your PC, and it writes down each thing it changed and why. It holds
 only the picture: 3840 by 2160, 60 frames a second, 4,080 frames, the pinned commit, the focus number.
 
@@ -35,11 +41,11 @@ only the picture: 3840 by 2160, 60 frames a second, 4,080 frames, the pinned com
   The agent also writes its version near the head of `STATUS.md`, and the status says in capitals if the
   setting is not in force.
   What the rows do not spare you. One: when the agent opens in a folder for the first time it asks whether
-  you trust the folder; answer it before you walk away. Two: after 20 refusals in a row the agent ends its
+  you trust the folder; answer yes before you walk away. Two: after 20 refusals in a row the agent ends its
   turn; the draw lives apart and goes on, and the one row under "When you come back" takes up the rest. And
   the setting wants the mode beside it: in a session that asks before each command it would refuse nearly
   every one. So row four carries both.
-  All of this is STATED by Anthropic's pages https://code.claude.com/docs/en/permission-modes,
+  All of this is STATED by the tool's own pages https://code.claude.com/docs/en/permission-modes,
   https://code.claude.com/docs/en/settings-reference and https://code.claude.com/docs/en/cli-reference (read by
   us on Dec 18) and NOT RUN by us; row three is ours for Windows PowerShell, REASONED and NOT RUN on Windows
   (the sign `>` in its place writes a file the agent may not read).
@@ -49,7 +55,7 @@ only the picture: 3840 by 2160, 60 frames a second, 4,080 frames, the pinned com
   from version 2.1.283 on it is the starting mode anyway. Without the setting, after three refusals of its
   checker in a row it asks you, and by the same page that question can wait until you answer.
   `claude --dangerously-skip-permissions` (the same as `claude --permission-mode bypassPermissions`) asks
-  almost nothing and shows a warning the first time. Anthropic says to use it only on an isolated machine.
+  almost nothing and shows a warning the first time. Its maker says to use it only on an isolated machine.
   What matters most: once the draw is started it lives apart from that session (built so and run so on Linux;
   NOT RUN on Windows, where the agent proves it once at the start). A waiting session does not stop a running
   draw; it only cannot mend one that stops.
@@ -68,9 +74,8 @@ only the picture: 3840 by 2160, 60 frames a second, 4,080 frames, the pinned com
   run by us):
   `winget install --id OpenJS.NodeJS.LTS -e`, `winget install --id Git.Git -e`, `winget install --id Gyan.FFmpeg -e`.
   Then open a new PowerShell window, so that it knows them.
-  If you can spare ten minutes or so, stay until `STATUS.md` (its place stands below) shows the first trial
-  frames drawn. As far as we know nothing of Windows asks after that (NOT RUN; how long it takes on your PC is
-  NOT KNOWN).
+  Stay until the agent writes BRANDON: THE RUN IS ALIVE, as step 4 says. As far as we know nothing of
+  Windows asks after the first trial frames are drawn (NOT RUN; how long that takes on your PC is NOT KNOWN).
 
 ## When you come back
 
@@ -164,14 +169,16 @@ the terminal on Windows. Keeping the PC awake. Several browsers on one card.
 Node: built and run on Node 20.20.2 on Linux; under Node 26 on Linux run once (its tests and one small rehearsal,
 both whole). On Windows under any Node: NOT RUN; the agent may change the Node by itself if it stands in the way.
 
-The agent's own permission checks: what we say of them is STATED by Anthropic's pages and NOT RUN by us. By
+The agent's own permission checks: what we say of them is STATED by the tool's own pages and NOT RUN by us. By
 those pages a session in auto mode can still wait for you after three refused commands in a row; the prompt
 tells the agent how to keep out of that, and the setting named under Permissions spares it. Whether the
 question of trust comes again for the folder the agent clones into is NOT FOUND on those pages. A start by
 `claude -p` with `--permission-prompts none` never waits, by the same pages; they give no words for such a
 start on Windows, so we do not offer it.
-A restart of Windows by an update ends the draw until the one line above is given again: nothing of ours
-starts it by itself after a restart. No drawn frame is lost.
+A restart of Windows by an update ends the draw until the last row of `STATUS.md` is typed again: nothing of
+ours starts it by itself after a restart. No drawn frame is lost.
+The agent's own usage allowance on your account over these hours is NOT KNOWN to us. If it runs out, the draw
+goes on without the agent; when you are back, the last row of `STATUS.md` or a new paste takes it up.
 
 So the first hour is where a fault is most likely. The agent has the freedom to mend it, and the status file
 says what it met.

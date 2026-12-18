@@ -1,132 +1,132 @@
 {
  "schema": "film-pins 1",
- "note": "The pins of the film, kept by `npm run film:pins` (tools/film-pins.mjs): for a frame, the hash of its picture at one tier and with one set of look switches (nothing: every part as the page has it by default), and the head of the build it was taken at. A hash is a pin only when this file holds it. Written with --write; a picture that differs from its pin makes the tool exit 1.",
+ "note": "The pins of the film, kept by `npm run film:pins` (tools/film-pins.mjs): for a frame, the hash of its picture at one tier and with one set of look switches (nothing: every part as the page has it by default), and the head of the build it was taken at. A hash is a pin only when this file holds it. Written with --write; a picture that differs from its pin makes the tool exit 1. Look all at frames 878, 990, 1100 and 1830: re-pinned at 456e9281 after 638dbcd8 (the soft end of the crown in a ball's shared picture of the room); frame 1100 measured by a difference picture, 1,265 pixels, real glass alone; the lead's ruling (1347). The 13 rows with no look word, and look all at frame 599, gave the same hashes at 456e9281 as at 7259581f. Frames 878 and 599 were drawn at 456e9281 on the look builder's machine by tools/still.mjs (--scene blockout --tier preview --look all), after its frames 990 and 1100 gave this file's hashes; the other 16 rows by tools/film-pins.mjs on the lead's machine.",
  "pins": [
   {
    "frame": 270,
    "look": "",
    "tier": "preview",
    "hash": "b61e268e170b019c",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 599,
    "look": "all",
    "tier": "preview",
    "hash": "61cc8d79722b9ddd",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 878,
    "look": "all",
    "tier": "preview",
-   "hash": "98ee9217f89ecf95",
-   "head": "7259581f"
+   "hash": "485839f5059ae661",
+   "head": "456e9281"
   },
   {
    "frame": 990,
    "look": "",
    "tier": "preview",
    "hash": "57e67e819bedf58f",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 990,
    "look": "all",
    "tier": "preview",
-   "hash": "4f2aec603b102024",
-   "head": "7259581f"
+   "hash": "8970458ddaf6b46b",
+   "head": "456e9281"
   },
   {
    "frame": 1100,
    "look": "",
    "tier": "preview",
    "hash": "4a0041e0cd54d082",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1100,
    "look": "all",
    "tier": "preview",
-   "hash": "447d9498aab2813e",
-   "head": "7259581f"
+   "hash": "a90468067494624c",
+   "head": "456e9281"
   },
   {
    "frame": 1770,
    "look": "",
    "tier": "preview",
    "hash": "22cfb05e65253562",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1830,
    "look": "",
    "tier": "preview",
    "hash": "f7691a03e486973f",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1830,
    "look": "all",
    "tier": "preview",
-   "hash": "70a1ebc21325acd6",
-   "head": "7259581f"
+   "hash": "861d5b69850e40e3",
+   "head": "456e9281"
   },
   {
    "frame": 1890,
    "look": "",
    "tier": "preview",
    "hash": "ea0c83997bef9619",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1896,
    "look": "",
    "tier": "preview",
    "hash": "092392f67e808aac",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1919,
    "look": "",
    "tier": "preview",
    "hash": "fb43362c4c21bf1e",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1925,
    "look": "",
    "tier": "preview",
    "hash": "56f8333cadd97d62",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1938,
    "look": "",
    "tier": "preview",
    "hash": "8ff244c31ad58469",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1942,
    "look": "",
    "tier": "preview",
    "hash": "ec97cad97fbbdac3",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1943,
    "look": "",
    "tier": "preview",
    "hash": "b93d8b13842e43f1",
-   "head": "7259581f"
+   "head": "456e9281"
   },
   {
    "frame": 1980,
    "look": "",
    "tier": "preview",
    "hash": "215e56b7a9d9122d",
-   "head": "7259581f"
+   "head": "456e9281"
   }
  ]
 }

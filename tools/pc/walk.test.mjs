@@ -300,6 +300,11 @@ test('PROMPT.md: the line COMMIT stands once and is NOT-YET-SET or 40 hex letter
   assert.match(text, /NOT-YET-SET[^.]*tip of `main`/);
   assert.match(text, /git clone -c core\.autocrlf=false -c core\.longpaths=true/);
   assert.match(text, /the same `--home`/);
+  // (1338) C2: two plain lines to the window, a telling each: the run is alive (he can walk away); the start was refused.
+  assert.match(text, /^  BRANDON: THE RUN IS ALIVE AND GOES ON WITHOUT ME\. YOU CAN WALK AWAY\.$/m);
+  assert.match(text, /^  BRANDON: MY START WAS REFUSED BY MY CHECKER\. [^]*?AND PASTE AGAIN\.\n  Then go on trying; never wait for him\.$/m);
+  // (1338) C1: the tool and its maker are named in no row but a command or an address.
+  assert.doesNotMatch(text, /Claude Code|Anthropic/i);
   assert.match(text, /warnings\.txt/);
   assert.doesNotMatch(text, /may be closed|whenever you like/);
 });
@@ -313,6 +318,8 @@ test('an install that asks for a click: PROMPT.md tells its reader not to wait a
   const part = page.slice(page.indexOf('## Four things only you can settle'), page.indexOf('## When you come back'));
   assert.equal((part.match(/^- /gm) || []).length, 4, 'four things, as the heading says');
   for (const line of ['`node -v`', '`git --version`', '`ffmpeg -version`', 'OpenJS.NodeJS.LTS', 'Git.Git', 'Gyan.FFmpeg']) assert.ok(part.includes(line), line);
+  assert.doesNotMatch(page, /Claude Code|Anthropic/i); // (1338) C1
+  assert.match(page, /Stay until the agent writes BRANDON: THE RUN IS ALIVE/); // (1338) C2 (c)
   assert.ok(!/Neither is our advice/.test(page) && /lives apart from that session[^]*NOT RUN on Windows/.test(part), 'the draw apart from the session is said with what is not run');
 });
 
