@@ -92,8 +92,9 @@ export interface AppScene extends FrameSource {
   /**
    * Whether a point of the window, in CSS pixels, lies over the fir as it is drawn now (its crown, leader and trunk;
    * a gap between two boughs counts): the outline, where treeBox is the box round the whole tree. Null without a window.
+   * With `reach`, in CSS pixels: whether the fir lies within that far of the point; left out or 0, as without it.
    */
-  firAt?(at: { x: number; y: number }): boolean | null;
+  firAt?(at: { x: number; y: number }, reach?: number): boolean | null;
   /**
    * Where a height on the trunk line (metres above the floor) is drawn for a stance that need not be the one shown:
    * the y in the window, in CSS pixels from its top. Sums only; it draws and changes nothing. Null without a frame.

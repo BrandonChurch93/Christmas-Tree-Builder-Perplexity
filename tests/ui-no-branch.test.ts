@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../src/ui/copy';
+import raw from '../config/showcase.json';
 import { noBranchWords, type NoBranchAsk } from '../src/ui/first';
 
 const words = copy.added;
@@ -83,7 +84,7 @@ describe('row 174: the page asks the rule in onTree, and changes nothing else of
   });
 
   it('it is told the film, the step, whether the press let go, the scene\'s own box, its answer for the fir and the pointer of the press', () => {
-    expect(body).toContain("noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: () => host.firAt?.({ x, y }) ?? null, x, y, pointer: lastPointer }, copy.added);");
+    expect(body).toContain("noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: (p, reach) => host.firAt?.(p, reach) ?? null, near: config.screens.minTouchPx, x, y, pointer: lastPointer }, copy.added);");
   });
 
   it('the line goes to the toast, which has its clock and is spoken', () => {
@@ -160,7 +161,7 @@ describe('ruling (1711), 4: over the fir is the scene\'s answer; the box stands 
   it('the page asks the scene at this one place, hands the press as it came, and keeps no outline of its own', () => {
     expect(mount.split('host.firAt').length - 1).toBe(1);
     expect(mount.split('firAt').length - 1).toBe(2);
-    expect(mount).toContain('  firAt?(at: { x: number; y: number }): boolean | null;');
+    expect(mount).toContain('  firAt?(at: { x: number; y: number }, reach?: number): boolean | null;');
     // The places that need a rectangle keep the box: the hint's place and the look's name in photo mode.
     expect(mount.split('host.treeBox?.() ?? null').length - 1).toBe(3);
     // No second telling in src/ui ((1531), 4): no file of the interface names the outline's own rules.
@@ -175,9 +176,9 @@ describe('ruling (1711), 4: over the fir is the scene\'s answer; the box stands 
   it('the page is handed the scene\'s own answer, and the film\'s host is handed none', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main.split('firAt').length - 1).toBe(2);
-    expect(main).toContain('      treeBox: () => page().treeBox?.() ?? null,\n      firAt: (at) => scene.firAt?.(at) ?? null,\n');
+    expect(main).toContain('      treeBox: () => page().treeBox?.() ?? null,\n      firAt: (at, reach) => scene.firAt?.(at, reach) ?? null,\n');
     const scene = readFileSync(new URL('../src/scenes/scene.ts', import.meta.url), 'utf8');
-    expect(scene).toContain('  firAt?(at: { x: number; y: number }): boolean | null;');
+    expect(scene).toContain('  firAt?(at: { x: number; y: number }, reach?: number): boolean | null;');
     // The film's interface is mounted with a host of its own, which names no pick, no box and no such answer: no
     // press is ever told to it, and the rule answers null for the film before the scene is asked.
     const film = readFileSync(new URL('../src/ui/film.ts', import.meta.url), 'utf8');
@@ -185,5 +186,122 @@ describe('ruling (1711), 4: over the fir is the scene\'s answer; the box stands 
     expect(host.length).toBeGreaterThan(100);
     expect(host).not.toMatch(/firAt|treeBox|pick|outside/);
     expect(film).not.toContain('firAt');
+  });
+});
+
+// Ruling (1726), 4. A ball hangs only within the scene's reach of a seat, so a press a little off the fir's edge hung
+// nothing and, since the outline, was told nothing (the walk of the 79th at 1024 by 768: 841, 367, the page's
+// number). A press beside the fir within one least touch size now says the line; farther out it says nothing.
+// Ruling (1737), 3: the scene's question takes the reach, and the page asks it once with the band; it keeps no
+// outline and asks at no ring of points. The firs here are stand-ins: made-up shapes in a window of 1440 by 900
+// that answer as the scene does, over the shape or within the reach of it. The scene's own fir is asked in
+// tests/ui-near-miss-fir.test.ts.
+describe('ruling (1726), 4: a near miss speaks; the far corner stays silent', () => {
+  const near = (raw as unknown as { screens: { minTouchPx: number } }).screens.minTouchPx;
+  type Shape = { left: number; right: number; top: number; bottom: number };
+  /** A stand-in for the scene's answer over upright blocks, which counts its asks and keeps the reaches it was asked with. */
+  const scene = (blocks: readonly Shape[]): { fir: (at: { x: number; y: number }, reach?: number) => boolean; asks: () => number; reaches: (number | undefined)[] } => {
+    let n = 0;
+    const reaches: (number | undefined)[] = [];
+    const fir = (at: { x: number; y: number }, reach?: number): boolean => {
+      n += 1;
+      reaches.push(reach);
+      return blocks.some((b) => Math.hypot(Math.max(b.left - at.x, 0, at.x - b.right), Math.max(b.top - at.y, 0, at.y - b.bottom)) <= (reach ?? 0));
+    };
+    return { fir, asks: () => n, reaches };
+  };
+  /** The edge of a bough: the fir fills the box left of x = 700. */
+  const bough: Shape[] = [{ left: box.left, right: 700, top: box.top, bottom: box.bottom }];
+  /** A leader 3 px wide: from its tip at y = 430 down to the foot of the box. */
+  const leader: Shape[] = [{ left: 849, right: 852, top: 430, bottom: box.bottom }];
+  /** A fir narrow at its top, as blocks: the upper corners of the box are far from it. */
+  const cone: Shape[] = Array.from({ length: 78 }, (_, i) => ({ left: 850 - (i + 1) * 4.2, right: 850 + (i + 1) * 4.2, top: box.top + i * 10, bottom: box.top + (i + 1) * 10 }));
+
+  it('the band is the least touch size of the config, 44 px, and the page hands it with the scene\'s question', () => {
+    expect(near).toBe(44);
+    expect(mount).toContain('fir: (p, reach) => host.firAt?.(p, reach) ?? null, near: config.screens.minTouchPx, x, y,');
+    // No number of the band in the interface's rule, and no ring of points: the band is handed in and handed on.
+    const first = readFileSync(new URL('../src/ui/first.ts', import.meta.url), 'utf8');
+    const rule = first.slice(first.indexOf('export function noBranchWords('), first.indexOf('type Store = '));
+    expect(rule.length).toBeGreaterThan(300);
+    expect(rule).not.toMatch(/\b44\b|minTouchPx/);
+    expect(rule).toContain('q.fir?.(at, near)');
+    expect(first).not.toMatch(/nearRing|NEAR_STEP_PX|Math\.(cos|sin)\(/);
+  });
+
+  it('a press beside the fir within the band says the line, by mouse and by touch; one beyond it says nothing', () => {
+    for (const d of [1, 10, 30, 43, 44]) {
+      expect(noBranchWords(press({ x: 700 + d, fir: scene(bough).fir, near }), words), `${d} px`).toBe(words.noBranch);
+      expect(noBranchWords(press({ x: 700 + d, pointer: 'touch', fir: scene(bough).fir, near }), words), `${d} px`).toBe(words.noBranchTouch);
+      expect(noBranchWords(press({ x: 700 + d, pointer: 'pen', fir: scene(bough).fir, near }), words), `${d} px`).toBe(words.noBranchTouch);
+    }
+    for (const d of [45, 60, 200]) {
+      for (const pointer of ['mouse', 'touch', 'pen']) expect(noBranchWords(press({ x: 700 + d, pointer, fir: scene(bough).fir, near }), words), `${d} px`).toBeNull();
+    }
+    // Without the band it is as it stood: the scene is asked of the press alone, and beside the fir is silent.
+    for (const none of [undefined, 0, -3, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const s = scene(bough);
+      expect(noBranchWords(press({ x: 730, fir: s.fir, near: none }), words), String(none)).toBeNull();
+      expect(noBranchWords(press({ x: 690, fir: s.fir, near: none }), words), String(none)).toBe(words.noBranch);
+      expect(s.reaches).toEqual([undefined, undefined]);
+    }
+  });
+
+  it('the scene is asked once a press, with the band as its reach and the press as it came: over the fir, beside it or far from it', () => {
+    for (const x of [690, 730, 900]) {
+      const s = scene(bough);
+      const asked: { x: number; y: number }[] = [];
+      noBranchWords(press({ x, y: 333, fir: (at, reach) => (asked.push(at), s.fir(at, reach)), near }), words);
+      expect(s.asks(), `${x}`).toBe(1);
+      expect(s.reaches).toEqual([near]);
+      expect(asked).toEqual([{ x, y: 333 }]);
+    }
+  });
+
+  it('a press beside a thin part, a leader 3 px wide, speaks anywhere within the band, and round its tip', () => {
+    for (const y of [500, 571.3, 640.7, 777]) {
+      for (let d = 0.5; d <= 44; d += 0.5) {
+        expect(noBranchWords(press({ x: 852 + d, y, fir: scene(leader).fir, near }), words), `right ${d} at ${y}`).toBe(words.noBranch);
+        expect(noBranchWords(press({ x: 849 - d, y, pointer: 'touch', fir: scene(leader).fir, near }), words), `left ${d} at ${y}`).toBe(words.noBranchTouch);
+      }
+    }
+    for (const [x, y] of [[850.5, 400], [870, 420], [830, 410], [850.5, 387], [880, 432]] as const) expect(noBranchWords(press({ x, y, fir: scene(leader).fir, near }), words), `${x}, ${y}`).toBe(words.noBranch);
+    // Beyond the band it is silent.
+    expect(noBranchWords(press({ x: 852 + 45, y: 600, fir: scene(leader).fir, near }), words)).toBeNull();
+    expect(noBranchWords(press({ x: 850.5, y: 430 - 45, fir: scene(leader).fir, near }), words)).toBeNull();
+  });
+
+  it('the far corner is silent, in the box and out of it, by mouse and by touch', () => {
+    for (const pointer of ['mouse', 'touch']) {
+      for (const [x, y] of [[box.left + 3, box.top + 3], [box.right - 3, box.top + 3], [box.left - near - 1, 450], [850, box.bottom + near + 1], [40, 40]] as const) {
+        expect(noBranchWords(press({ x, y, pointer, fir: scene(cone).fir, near }), words), `${x}, ${y}`).toBeNull();
+        expect(noBranchWords(press({ x, y, pointer, box: null, fir: scene(cone).fir, near }), words), `${x}, ${y}`).toBeNull();
+      }
+    }
+    // Beside the cone's slope within the band it speaks; the same height at the box's edge does not.
+    expect(noBranchWords(press({ x: 850 + 168 + 30, y: 455, fir: scene(cone).fir, near }), words)).toBe(words.noBranch);
+    expect(noBranchWords(press({ x: box.right - 3, y: 455, fir: scene(cone).fir, near }), words)).toBeNull();
+  });
+
+  it('null falls back to the box as today: no band is laid round the box', () => {
+    let asks = 0;
+    const fir = (): null => ((asks += 1), null);
+    expect(noBranchWords(press({ fir, near }), words)).toBe(words.noBranch);
+    expect(noBranchWords(press({ fir, near, pointer: 'touch' }), words)).toBe(words.noBranchTouch);
+    expect(noBranchWords(press({ fir, near, x: box.left + 3, y: box.top + 3 }), words)).toBe(words.noBranch);
+    expect(noBranchWords(press({ fir, near, x: box.left - 1 }), words)).toBeNull();
+    expect(noBranchWords(press({ fir, near, x: box.left - 10 }), words)).toBeNull();
+    expect(noBranchWords(press({ fir, near, box: null }), words)).toBeNull();
+    expect(asks).toBe(6);
+    expect(noBranchWords(press({ near, x: box.left - 10 }), words)).toBeNull();
+    expect(noBranchWords(press({ near }), words)).toBe(words.noBranch);
+  });
+
+  it('a held press, another step and the film are silent and ask nothing, band or no band', () => {
+    const s = scene(bough);
+    expect(noBranchWords(press({ x: 730, fir: s.fir, near, film: true }), words)).toBeNull();
+    expect(noBranchWords(press({ x: 730, fir: s.fir, near, held: true }), words)).toBeNull();
+    for (const step of ['Tree', 'Lights', 'Garland', 'Topper', 'Room', 'Share', '']) expect(noBranchWords(press({ x: 730, fir: s.fir, near, step }), words)).toBeNull();
+    expect(s.asks()).toBe(0);
   });
 });

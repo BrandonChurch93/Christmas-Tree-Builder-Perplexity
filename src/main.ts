@@ -345,7 +345,7 @@ function start(): void {
         else page().setFree?.(free);
       },
       treeBox: () => page().treeBox?.() ?? null,
-      firAt: (at) => scene.firAt?.(at) ?? null,
+      firAt: (at, reach) => scene.firAt?.(at, reach) ?? null,
       filmCan: () => typeof page().playFilm === 'function',
       playFilm: (frame) => page().playFilm?.(frame) ?? null,
       filmPlaying: () => page().filmPlaying?.() ?? null,
