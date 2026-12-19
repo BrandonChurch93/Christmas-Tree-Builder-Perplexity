@@ -768,10 +768,13 @@ button:disabled,button[aria-disabled="true"]{opacity:.38;cursor:default}
 
 /* A short line said once: a link copied, a photo saved, a full tree. It is as wide as its own line, up to the window
    less 2 rem: the box is offered the whole width and stands in the middle by its margins. (Hung from the middle it was
-   offered half the window, and a line longer than that broke early.) */
+   offered half the window, and a line longer than that broke early.)
+   A line that needs two rows breaks into rows of like length, so no word stands alone on the second (decision (1586):
+   at 390 wide "tree." stood alone under "No free spot here. Try another branch, or turn the"). The rows are no more
+   than before and the box no wider. A browser that does not know text-wrap breaks the line as it did. */
 #toast{position:absolute;z-index:40;left:0;right:0;bottom:5.5rem;width:fit-content;margin-inline:auto;transform:translate(0,.5rem);opacity:0;transition:opacity .2s ease,transform .2s ease;
   max-width:calc(100% - 2rem);padding:.7rem 1.1rem;border-radius:999px;background:rgba(18,15,12,.82);border:1px solid var(--line);font-size:.875rem;letter-spacing:.02em;color:var(--ink);
-  -webkit-backdrop-filter:blur(1rem);backdrop-filter:blur(1rem);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.4);pointer-events:none;text-align:center}
+  -webkit-backdrop-filter:blur(1rem);backdrop-filter:blur(1rem);box-shadow:0 .5rem 1.5rem rgba(0,0,0,.4);pointer-events:none;text-align:center;text-wrap:balance}
 #toast.show{opacity:1;transform:translate(0,0)}
 #toast input{display:block;margin-top:.5rem;width:min(26rem,70vw);font:inherit;font-size:.8125rem;color:var(--ink);background:rgba(244,236,221,.08);border:1px solid var(--line);border-radius:.375rem;padding:.4rem .6rem;pointer-events:auto}
 [data-layout="sheet"] #toast{bottom:auto;top:4.25rem}

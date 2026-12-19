@@ -72,6 +72,27 @@ describe('the new line', () => {
   });
 });
 
+// Decision (1586), for the 74th cut: at 390 wide the line stood in two rows with the word "tree." alone on the
+// second. The notice breaks a line of two rows into rows of like length (src/ui/ui.css, #toast).
+describe('the line in two rows', () => {
+  const css = readFileSync(new URL('../src/ui/ui.css', import.meta.url), 'utf8');
+  const rule = /(?:^|\n)#toast\{([^}]*)\}/.exec(css)?.[1] ?? '';
+  it('is broken into rows of like length, in the middle, in a box no wider than before', () => {
+    expect(rule).toContain('text-wrap:balance');
+    expect(rule).toContain('text-align:center');
+    expect(rule).toContain('width:fit-content');
+    expect(rule).toContain('max-width:calc(100% - 2rem)');
+  });
+  it('keeps its words as they were: the break is the page\'s, no mark is written into the line', () => {
+    expect(copy.added.noneHere).toBe('No free spot here. Try another branch, or turn the tree.');
+    expect(copy.added.noneHere).not.toMatch(/[\u00a0\u2011\u200b\n]/);
+  });
+  it('never shows in the film: the film hides the notice whole', () => {
+    const hidden = css.split('\n').find((row) => row.includes('#app.film #toast') && row.includes('display:none !important'));
+    expect(hidden).toBeDefined();
+  });
+});
+
 describe('the page says it', () => {
   const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
   const a = mount.indexOf('  function onPoint(');
