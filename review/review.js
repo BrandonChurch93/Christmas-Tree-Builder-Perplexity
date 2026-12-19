@@ -103,6 +103,19 @@
       if (video.duration) { video.currentTime = (pos.value / 1000) * video.duration; }
     });
     pos.addEventListener('change', function () { dragging = false; paint(); });
+    // By keyboard the line moves five seconds a press, and Home and End go to the film's ends.
+    pos.addEventListener('keydown', function (e) {
+      var d = video.duration, t;
+      if (!d) { return; }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { t = video.currentTime + 5; }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { t = video.currentTime - 5; }
+      else if (e.key === 'Home') { t = 0; }
+      else if (e.key === 'End') { t = d; }
+      else { return; }
+      e.preventDefault();
+      video.currentTime = Math.max(0, Math.min(d, t));
+      paint();
+    });
     sound.addEventListener('click', function () {
       video.muted = !video.muted;
       sound.setAttribute('aria-pressed', String(!video.muted));
