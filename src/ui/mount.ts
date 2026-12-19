@@ -112,7 +112,7 @@ export interface UiHost {
    * (ruling (1711), 4). Null when the scene cannot say, and a host may have none: the box above then stands in. The
    * page asks it at one place, for a press that met no branch (onTree); it keeps no outline of its own.
    */
-  firAt?(at: { x: number; y: number }): boolean | null;
+  firAt?(at: { x: number; y: number }, reach?: number): boolean | null;
   /**
    * The part of the window the interface leaves to the tree, as shares of the window from its top left, handed to the
    * scene when the sheet is lowered (its bottom is then the handle's top). Null: the layout's own area again.
@@ -1124,8 +1124,9 @@ export function mountUi(host: UiHost): Ui {
       // Row 174 (ruling (1680), point 4 (c)): on the fir, with nothing to let go, the press that met no branch is
       // answered at the toast's place. The tap stays a half of a double tap, as before: it did nothing.
       // Ruling (1711), 4: over the fir is the scene's answer (its outline); the box stands in where it gives none.
-      // Ruling (1726), 4: a press beside the fir within one least touch size says the line too (./first.ts, nearRing).
-      const none = noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: (p) => host.firAt?.(p) ?? null, near: config.screens.minTouchPx, x, y, pointer: lastPointer }, copy.added);
+      // Ruling (1726), 4: a press beside the fir within one least touch size says the line too: the scene is asked
+      // with that size as its reach (ruling (1737), 3).
+      const none = noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: (p, reach) => host.firAt?.(p, reach) ?? null, near: config.screens.minTouchPx, x, y, pointer: lastPointer }, copy.added);
       if (none !== null) say(none);
       return did;
     }

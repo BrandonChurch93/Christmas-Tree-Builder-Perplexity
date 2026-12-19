@@ -164,44 +164,20 @@ export interface NoBranchAsk {
   /**
    * The scene's own answer whether the press lies over the fir (its outline; ruling (1711), 4): asked only once the
    * step and the hand are right, never in the film. Null, or left out (a host that has no such answer): the box
-   * stands in, as before. Nothing of the outline is told here: the scene alone knows where the fir is. It is asked
-   * at the press, and where the press lies beside the fir at the points of nearRing.
+   * stands in, as before. Nothing of the outline is told here: the scene alone knows where the fir is. With a
+   * `reach` in CSS pixels the scene answers whether the fir lies within that reach of the point (ruling (1737), 3).
    */
-  fir?: (at: { x: number; y: number }) => boolean | null;
+  fir?: (at: { x: number; y: number }, reach?: number) => boolean | null;
   /**
    * The near band in CSS pixels (ruling (1726), 4 (b)): one least touch size, config's screens.minTouchPx. A press
-   * beside the fir within it speaks as one over the fir. Left out or 0: beside the fir is silent, as before.
+   * beside the fir within it speaks as one over the fir: it is the reach the scene is asked with. Left out or 0:
+   * the scene is asked of the press alone, and beside the fir is silent, as before.
    */
   near?: number;
   x: number;
   y: number;
   /** The pointer of the press: mouse, touch or pen. */
   pointer: string;
-}
-
-/** No two neighbours of the points a near miss asks at lie farther apart than this along their ring, in CSS pixels. */
-export const NEAR_STEP_PX = 3;
-
-/**
- * The points at which a near miss asks the scene whether the fir is there (ruling (1726), 4 (c)): one ring round
- * the press at the band's reach, its points no farther apart than NEAR_STEP_PX along it (93 points at a reach of
- * 44 px). Why a ring is enough: the fir is one piece and far larger than the ring, so where it comes nearer the
- * press than the reach it crosses the ring; and a part of it w px wide cuts at least w px out of the ring, so a
- * part 3 px wide, a leader, cannot fall between two points. The order spreads: each point lies well away from the
- * one before, so the bough beside a press answers within the first few asks. Sums only; no place of the fir.
- */
-export function nearRing(x: number, y: number, reach: number): { x: number; y: number }[] {
-  if (!(reach > 0) || !Number.isFinite(reach) || !Number.isFinite(x) || !Number.isFinite(y)) return [];
-  const n = Math.ceil((2 * Math.PI * reach) / NEAR_STEP_PX);
-  const shares = (a: number, b: number): number => (b === 0 ? a : shares(b, a % b));
-  let stride = Math.max(1, Math.round(n * 0.382));
-  while (shares(stride, n) !== 1) stride += 1;
-  const ring: { x: number; y: number }[] = [];
-  for (let i = 0; i < n; i += 1) {
-    const a = (((i * stride) % n) / n) * 2 * Math.PI;
-    ring.push({ x: x + Math.cos(a) * reach, y: y + Math.sin(a) * reach });
-  }
-  return ring;
 }
 
 /**
@@ -214,24 +190,19 @@ export function nearRing(x: number, y: number, reach: number): { x: number; y: n
  *
  * The near miss (ruling (1726), 4): a ball hangs only within the scene's reach of a seat, so a press a little off
  * the fir's edge hung nothing and was told nothing. A press beside the fir within the near band (`near`) says the
- * line too. The scene is asked at the ring's points (nearRing) until one lies over the fir; a press farther than
- * the band from the scene's box of the tree is not asked there at all, the fir lies inside that box.
+ * line too. The scene is asked once, with the band as its reach (ruling (1737), 3): over the fir and beside it lead
+ * to the same line, so one answer is enough, and the page works out nothing of where the fir is.
  *
  * A mouse is told of the white ring, which shows where a click will hang; a finger or a pen has no ring before the
  * tap and is told to tap beside. Never in the film. It decides no place: the scene alone says where a ball goes.
  */
 export function noBranchWords(q: NoBranchAsk, words: { noBranch: string; noBranchTouch: string }): string | null {
   if (q.film || q.step !== 'Ornaments' || q.held) return null;
-  const line = q.pointer === 'mouse' ? words.noBranch : words.noBranchTouch;
-  const inBox = (by: number): boolean => q.box !== null && q.x >= q.box.left - by && q.x <= q.box.right + by && q.y >= q.box.top - by && q.y <= q.box.bottom + by;
-  const fir = q.fir;
-  const over = fir?.({ x: q.x, y: q.y }) ?? null;
-  if (over === null) return inBox(0) ? line : null;
-  if (over) return line;
-  const near = q.near ?? 0;
-  if (fir === undefined || !(near > 0) || (q.box !== null && !inBox(near))) return null;
-  for (const at of nearRing(q.x, q.y, near)) if (fir(at) === true) return line;
-  return null;
+  const near = q.near !== undefined && q.near > 0 && Number.isFinite(q.near) ? q.near : 0;
+  const at = { x: q.x, y: q.y };
+  const over = (near > 0 ? q.fir?.(at, near) : q.fir?.(at)) ?? (q.box !== null && q.x >= q.box.left && q.x <= q.box.right && q.y >= q.box.top && q.y <= q.box.bottom);
+  if (!over) return null;
+  return q.pointer === 'mouse' ? words.noBranch : words.noBranchTouch;
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;

@@ -1,9 +1,10 @@
-// Ruling (1726), 4 (c) and (d), against the scene's own fir. The page asks the scene's question (firAt) at a ring of
-// points round a press beside the fir (src/ui/first.ts, nearRing; the stand-ins are in tests/ui-no-branch.test.ts).
-// Here the fir is the real one as the scene outlines it, and the proof is that no part of it, the leader least of all,
-// falls between the ring's points: a press nearer the outline than the band speaks, one farther is silent. How far a
-// press lies from the outline is measured here from the scene's own shapes (firOutline), in this test alone: the
-// interface keeps no outline. Plain numbers in Node: no picture is drawn or read.
+// Ruling (1726), 4, against the scene's own fir, by the way of ruling (1737), 3: the scene's question (firAt) takes
+// the reach, and the page asks it once a press with the band (src/ui/first.ts, noBranchWords; the stand-ins are in
+// tests/ui-no-branch.test.ts). Here the fir is the real one as the scene outlines it. The yardstick of (1737), 7:
+// every press within 43 px of the outline speaks; every press farther than the band and the scene's stated bound is
+// silent; between them either answer, counted. How far a press lies from the outline is measured here from the
+// scene's own shapes (firOutline), in this test alone: the interface keeps no outline. Plain numbers in Node: no
+// picture is drawn or read.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
@@ -12,12 +13,17 @@ import { openingView } from '../src/app/view';
 import { createBlockout } from '../src/scenes/blockout';
 import { firstView } from '../src/scenes/themes';
 import { copy } from '../src/ui/copy';
-import { nearRing, noBranchWords } from '../src/ui/first';
+import { noBranchWords } from '../src/ui/first';
 import { setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
 const near = config.screens.minTouchPx;
+/**
+ * How far past the band the scene's widened outline may reach, in CSS pixels: the film builder's stated bound
+ * (false at every point farther than 45.55 px at a reach of 44; its mail of 5:31 AM MT, Dec 19, head 66864be1).
+ */
+const BOUND = 1.55;
 const figures: string[] = [];
 
 /** How far a point lies from an outline without a dent, given as x, y pairs: 0 inside it. */
@@ -82,36 +88,35 @@ describe('ruling (1726), 4: the near miss against the scene\'s own fir', () => {
         const ask = (x: number, y: number): { said: string | null; asks: number; ms: number } => {
           let asks = 0;
           const began = performance.now();
-          const said = noBranchWords({ film: false, step: 'Ornaments', held: false, box, fir: (p) => ((asks += 1), scene.firAt(p)), near, x, y, pointer }, copy.added);
+          const said = noBranchWords({ film: false, step: 'Ornaments', held: false, box, fir: (p, reach) => ((asks += 1), scene.firAt(p, reach)), near, x, y, pointer }, copy.added);
           return { said, asks, ms: performance.now() - began };
         };
         const line = pointer === 'mouse' ? copy.added.noBranch : copy.added.noBranchTouch;
         const next = runOf(width * 1000 + height);
-        let spoke = 0, silent = 0, edge = 0, edgeSpoke = 0, over = 0, worstMs = 0, worstAsks = 0, sumAsks = 0, rings = 0, ringMs = 0;
-        // One ask before the clock is read: the scene measures the fir's bands at its first answer.
+        let spoke = 0, silent = 0, edge = 0, edgeSpoke = 0, over = 0, worstMs = 0, silentMs = 0, spokeMs = 0, farthestSpoke = 0;
+        // One ask each way before the clock is read: the scene measures the fir's bands at its first answer.
         scene.firAt({ x: tipX, y: tipY + 60 });
+        scene.firAt({ x: tipX, y: tipY + 60 }, near);
         const press = (x: number, y: number): void => {
           const d = away(x, y);
           const got = ask(x, y);
+          // One ask a press, wherever it lies.
+          expect(got.asks).toBe(1);
+          worstMs = Math.max(worstMs, got.ms);
+          if (got.said !== null) farthestSpoke = Math.max(farthestSpoke, d);
           if (d === 0) {
-            // Over the fir: the scene's answer at the press, one ask.
             over += 1;
             expect(got.said, `${x}, ${y}`).toBe(line);
-            expect(got.asks).toBe(1);
-            return;
-          }
-          worstMs = Math.max(worstMs, got.ms);
-          worstAsks = Math.max(worstAsks, got.asks);
-          if (got.asks > 2) [rings, ringMs] = [rings + (got.said === null ? 1 : 0), ringMs + (got.said === null ? got.ms : 0)];
-          if (d <= near - 1) {
+          } else if (d <= near - 1) {
             spoke += 1;
-            sumAsks += got.asks;
+            spokeMs += got.ms;
             expect(got.said, `${x.toFixed(1)}, ${y.toFixed(1)}, ${d.toFixed(2)} px from the fir`).toBe(line);
-          } else if (d > near) {
+          } else if (d > near + BOUND) {
             silent += 1;
+            silentMs += got.ms;
             expect(got.said, `${x.toFixed(1)}, ${y.toFixed(1)}, ${d.toFixed(2)} px from the fir`).toBeNull();
           } else {
-            // The last pixel of the band: either answer; counted.
+            // From 43 px to the band and the bound: either answer; counted.
             edge += 1;
             if (got.said !== null) edgeSpoke += 1;
           }
@@ -121,17 +126,28 @@ describe('ruling (1726), 4: the near miss against the scene\'s own fir', () => {
         // Round the whole fir: 140 presses in the box let out by 60 px.
         for (let i = 0; i < 140; i += 1) press(box.left - 60 + next() * (box.right - box.left + 120), box.top - 60 + next() * (box.bottom - box.top + 120));
         // The far corners of the box, where row 174's fault lay: silent.
+        let cornerMs = 0;
         for (const [x, y] of [[box.left + 3, box.top + 3], [box.right - 3, box.top + 3]] as const) {
-          expect(away(x, y)).toBeGreaterThan(near);
-          expect(ask(x, y).said).toBeNull();
+          expect(away(x, y)).toBeGreaterThan(near + BOUND);
+          const got = ask(x, y);
+          expect(got.said).toBeNull();
+          expect(got.asks).toBe(1);
+          cornerMs = Math.max(cornerMs, got.ms);
+        }
+        // Without a reach the scene answers as before: the press alone.
+        for (let i = 0; i < 40; i += 1) {
+          const x = box.left - 60 + next() * (box.right - box.left + 120), y = box.top - 60 + next() * (box.bottom - box.top + 120);
+          const d = away(x, y);
+          if (d === 0 || d > 1) expect(scene.firAt({ x, y }), `${x.toFixed(1)}, ${y.toFixed(1)}`).toBe(d === 0);
+          expect(scene.firAt({ x, y }, 0)).toBe(scene.firAt({ x, y }));
         }
         expect(spoke).toBeGreaterThan(30);
         expect(silent).toBeGreaterThan(30);
-        expect(worstAsks).toBeLessThanOrEqual(1 + nearRing(0, 0, near).length);
         figures.push(
-          `${width} by ${height}, ${pointer}: the fir is ${widths}; of 220 presses ${over} over the fir (one ask each), ${spoke} beside it within ${near - 1} px all spoke ` +
-            `(${(sumAsks / Math.max(1, spoke)).toFixed(1)} asks each on average), ${silent} beyond ${near} px all silent, ${edge} in the band's last pixel (${edgeSpoke} spoke); ` +
-            `the dearest press took ${worstAsks} asks and ${worstMs.toFixed(1)} ms here; a silent press that asked the whole ring took ${(ringMs / Math.max(1, rings)).toFixed(1)} ms on average over ${rings}`,
+          `${width} by ${height}, ${pointer}: the fir is ${widths}; of 220 presses, one ask each: ${over} over the fir all spoke, ${spoke} beside it within ${near - 1} px all spoke ` +
+            `(${(spokeMs / Math.max(1, spoke)).toFixed(2)} ms each on average), ${silent} beyond ${near + BOUND} px all silent (${(silentMs / Math.max(1, silent)).toFixed(2)} ms each on average), ` +
+            `${edge} between (${edgeSpoke} spoke); the farthest press that spoke lay ${farthestSpoke.toFixed(2)} px from the outline; the dearest press took ${worstMs.toFixed(1)} ms here; ` +
+            `the silent press in the box's upper corner took ${cornerMs.toFixed(2)} ms`,
         );
       }
     } finally {
