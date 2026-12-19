@@ -1052,10 +1052,12 @@ export const lookSettings = {
      * the phone; flashing dots on the desk 0.30% of the fir box (0.39% as it stood, 0.11% at flash 1); at the
      * nearest view the white dots beside a flashing lamp 35 (Steady 37; 162 with no knee). The far glass goes with
      * `lamp`: at the first view a flash is seen as the glass's own dot going bright. The room's light
-     * (strandLightAt) stays on `sparkle.low`. A KEPT FRAME (a film frame, a still: the pool's `whole`) never takes
-     * it: there the sparkle is drawn by `sparkle.low` alone, to the bit, and the knee is 0. ONE WORD TURNS IT OFF:
-     * ?look=all,-sparkletwo, the sparkle as it stood (0.2 / 0.2 / 1), nothing made or written
-     * (src/world/lights/motion.ts, thrownOf).
+     * (strandLightAt) stays on `sparkle.low`. A KEPT FRAME (a film frame, a still: the pool's `whole`) takes it
+     * as the live page does (decision (1719), point 1): the app's own photo of a visitor's tree is such a frame,
+     * and it is to show the fir the visitor was looking at. No film shot draws the sparkle (src/film/looks.ts),
+     * so no film frame moves by it: the film's 18 pins stood on the join of the 79th, 18 held and none moved
+     * (STATED by the film builder, Dec 19). ONE WORD TURNS IT OFF: ?look=all,-sparkletwo, the sparkle as it
+     * stood (0.2 / 0.2 / 1), nothing made or written (src/world/lights/motion.ts, thrownOf).
      */
     sparkleTwo: { lamp: 0.15, thrown: 0.7, flash: 2, knee: 0.4, bend: 0.15 },
     /**
