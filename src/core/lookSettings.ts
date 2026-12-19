@@ -988,9 +988,13 @@ export const lookSettings = {
      * and a few bulbs at a time flash to full: time is cut in steps of `seconds`, in each step a share `share` of
      * the bulbs flash, a different few each step, by the bulb's number and the step's alone. A flash stands whole
      * for `hold` of its step and falls to the low level over the rest, so it is seen at 30 and at 60 frames a
-     * second (three and six frames a step). `low` is under white on a strand that burns 9 times its colour.
+     * second (three and six frames a step). `low` was 0.08, under white on a strand that burns 9 times its colour;
+     * the tree stood dim between the flashes, plainest on a phone at Low. It is 0.2 by decision (1661), point 2,
+     * on a strip drawn at 0.08, 0.2, 0.3 and 0.4 beside Steady: a resting bulb burns 1.8 times its colour, a flash
+     * is 5 times the rest and still reads as a flash. No kept frame of the film draws this motion
+     * (tests/light-sparkle.test.ts), so the film's picture is as it was.
      */
-    sparkle: { seconds: 0.1, share: 0.05, hold: 0.6, low: 0.08 },
+    sparkle: { seconds: 0.1, share: 0.05, hold: 0.6, low: 0.2 },
     /**
      * The motions that read (the look word `showmotion`, kept under the word all: decisions (785), point 5, and
      * (792), point 2: a motion a visitor picks and cannot see is a fault). Without the word a twinkling bulb dims to 15% for an eighth of its time, a chase is a head 7% of the
