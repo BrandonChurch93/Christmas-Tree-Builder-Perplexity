@@ -50,7 +50,7 @@ import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHe
 import { LAND_PROBES, drawnPlace, landAsks, landBall, landKey, landLook, landRing } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, lineOverName, markerPlace, namePlace, teachFoot, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, lineOverName, markerPlace, namePlace, teachFoot, wordFits, wordFoot, wordPlace, wordPlaceBare, wordRoomLeft, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -983,7 +983,9 @@ export function mountUi(host: UiHost): Ui {
         wordSize = { width: word.offsetWidth, height: word.offsetHeight };
         wordDrop = tag.offsetHeight > 0 ? tag.offsetHeight + CLEAR_REM * rem : 0;
       }
-      const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());
+      // Ruling (1722), 4: the line shows only with the bar away, so it stands by the bar's gap where the bar would be,
+      // not beyond the bar's empty place (./marker.ts, wordPlaceBare); under the name by the name's height and its gap.
+      const at = wordPlaceBare(p.x, p.y, r, rem, where, wordSize, room, controlBoxes(), wordDrop);
       // Decision (1574), 4.d: on a sheet the line stands at the foot of the picture, in the place the hint left, clear
       // of the fir it lay across under the ring; by the ring as before only where the ball itself is that low.
       const low = layout.layout === 'sheet' ? teachFoot(p.x, p.y, r, rem, wordSize, room, controlBoxes()) : null;
