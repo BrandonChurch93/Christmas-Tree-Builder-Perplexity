@@ -15,9 +15,8 @@ import { wireNear, WIRE_WIDTH, type Strand } from '../world/lights/strand';
 import { HANG_BEFORE_FLOATS, hangPoint, reachAt, trunkNear, type GrownTree } from '../world/tree/grow';
 import { dealOn } from '../world/ornaments/ornamentSettings';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
-import { lensClear } from './seenLens';
 import { buriedAt, seenRule } from './seenPlace';
-import { takeTap, type OutAsk } from './seenTap';
+import { keysTap, takeTap, type OutAsk } from './seenTap';
 import type { laidAsked } from '../world/trim/beadRest';
 import { garlandNearOf } from '../world/trim/build';
 import { baseSwept, giftsSwept, type BaseProfile, type GarlandPiece, type Gift } from '../world/trim/standin';
@@ -527,13 +526,16 @@ export const OWN_BALL = 1;
  * rule in the catalogue, on a tree that keeps no hangBefore or for a size the tree has no word of, it is
  * nearestFit's answer whole. -1 when the ball fits nowhere.
  *
- * THE LANDING READS THE LENS (the lead's decision (1490)): where the catalogue holds `lensClear` and the landing
- * follows a tap of the pointer (./seenTap.ts), the answer is, of the places where the ball fits within the rule's
- * distance of the picked place, on the near side and in the window, the one nearest the tap in the window that the
- * lens of that moment sees (./seenLens.ts: `lensClear` of its 17 lines clear); where none is seen, the one with the
- * most lines clear, the nearer the tap on a tie. Where the window shows no such place the answer is -1: a tap hangs
- * nothing rather than a ball on the far side (the lead's decision (1495), point 5). For a landing that follows no
- * tap the rule of the shoots above answers.
+ * THE LANDING READS THE LENS (the lead's decision (1490)), AND ROW 175 BOUNDS IT IN THE WINDOW (the lead's (1770),
+ * 4): where the catalogue holds `lensClear` and the landing follows a tap of the pointer (./seenTap.ts), a ball
+ * hangs only where, within the rule's distance of the picked place, it fits, reads as a ball of its own, its drawn
+ * middle lies within its drawn radius and the band (config screens.minTouchPx) of the tap, and its whole disc lies
+ * in the free part of the window. Inside that bound nearness goes before sight: the nearest place with `lensClear`
+ * of the 17 lens lines clear (./seenLens.ts, read where the ball is drawn); else the nearest with `lensLeast` of
+ * them; else -1, and the page says its line: a tap hangs nothing rather than a ball far from it or on the far side
+ * (the lead's decision (1495), point 5). A landing that follows no tap and asks the box (`out`: the keys) answers
+ * from the same rule, pointed at the ball as it would be drawn on the picked place, wherever a scene that stands
+ * shows the tree (./seenTap.ts, keysTap). For every other landing the rule of the shoots above answers.
  */
 export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1, keep = true, out?: OutAsk): number {
   const rule = seenRule(cat);
@@ -543,23 +545,29 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
   // Row 171: the rooms of the hung balls, read once for this ask.
   const rooms: OrnamentSpace[] = [];
   if (keep && fitsAt(tree, around, cat, ornaments, { ...kind, at: picked }, skip, rooms)) return picked;
-  // The tap of the pick this landing follows, if it follows one: taken here, so it is used once.
-  const tap = rule.lensClear !== undefined ? takeTap(tree, picked) : null;
+  // The tap of the pick this landing follows, if it follows one: taken here, so it is used once. Row 175: a hang
+  // that follows none and asks the box (the keys) takes the tap of the marker's own ball from the scene that shows
+  // the tree, so Enter, the click and the ring answer from the one rule below.
+  const would = wouldOf(kind, cat);
+  const tap = rule.lensClear !== undefined ? (takeTap(tree, picked) ?? (out ? keysTap(tree, picked, would) : null)) : null;
   const from = hangPoint(tree, picked);
   if (tap) {
     const lensRule = rule.lensClear!;
-    // The places in reach that the window shows, the nearest the tap first: the way is measured to the middle of the
-    // ball as it would hang there, which is what the visitor sees, not to the hang point above it (decision (1506)).
-    const family = familyOf(kind.design, cat);
-    const shown: { i: number; by: number; d: number }[] = [];
+    // Row 175, THE ONE RULE (the lead's (1770), 4). A ball hangs only where, within the rule's distance of the
+    // picked place, its drawn middle lies within its drawn radius and the band of the pointed place and its whole
+    // disc lies in the free part of the window. Inside that bound nearness goes before sight: the nearest place
+    // with `lensClear` of the 17 lens lines clear; else the nearest with `lensLeast` of them; else nothing hangs.
+    // The way is measured to the middle of the ball as it would be DRAWN there (decision (1506); row 169).
+    const family = would.family;
+    // The places that may lie in the bound, each with the least its way can be: nothing is measured yet.
+    const near: { i: number; by: number; d: number; known: boolean }[] = [];
     for (let i = 0; i < tree.hangCount; i += 1) {
       const p = hangPoint(tree, i);
       const d = exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
       if (d > rule.withinM) continue;
-      const by = tap.by(i, family, kind.size);
-      if (by !== null) shown.push({ i, by, d });
+      const least = tap.reach(i, would);
+      if (least && least.by <= least.r + tap.band) near.push({ i, by: least.by, d, known: false });
     }
-    shown.sort((a, b) => a.by - b.by || a.d - b.d || a.i - b.i);
     // The hung balls as the window shows them at this tap. A place is free at a tap only where the ball to be hung
     // and every ball that hangs each read as a ball of its own, whichever is in front (decision (1513), point 4).
     const hung: { x: number; y: number; r: number }[] = [];
@@ -571,20 +579,38 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
       const c = tap.ball(i, family, kind.size);
       return c !== null && hung.some((h) => exact.hypot(c.x - h.x, c.y - h.y) < OWN_BALL * Math.max(c.r, h.r));
     };
-    let best = -1, bestClear = -1;
-    for (const { i } of shown) {
-      if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip, rooms)) continue;
-      if (covered(i)) continue;
-      // Row 170: a place where the ball's drawn middle would lie outside the part of the window the interface
-      // leaves free is passed over, for the mark and for the hang alike (both ask here).
-      if (tap.out?.(i, { family, size: kind.size, design: kind.design, finish: kind.finish })) continue;
-      const clear = lensClear(tree, i, size, tap.lens) ?? 0;
-      if (clear >= lensRule) return i;
-      if (clear > bestClear) { best = i; bestClear = clear; }
+    // The nearest first. A place is measured (where its ball is drawn: a walk over the tree's stems) only when it
+    // comes first by the least its way can be, so the few nearest are measured and no other.
+    let second = -1;
+    while (near.length > 0) {
+      let k = 0;
+      for (let j = 1; j < near.length; j += 1) {
+        const a = near[j]!, b = near[k]!;
+        if ((a.by - b.by || (a.known ? 1 : 0) - (b.known ? 1 : 0) || a.d - b.d || a.i - b.i) < 0) k = j;
+      }
+      const c = near[k]!;
+      if (c.known) {
+        near[k] = near[near.length - 1]!;
+        near.pop();
+        const clear = tap.lines(c.i, would);
+        if (clear >= lensRule) return c.i;
+        if (second < 0 && clear >= rule.lensLeast) second = c.i;
+        continue;
+      }
+      // The ball fits, reads as a ball of its own, and is drawn within the bound and whole in the free part (row
+      // 170 asked its middle alone); else the place is no place for it.
+      const b = fitsAt(tree, around, cat, ornaments, { ...kind, at: c.i }, skip, rooms) && !covered(c.i) ? tap.drawn(c.i, would) : null;
+      const by = b ? exact.hypot(b.x - tap.x, b.y - tap.y) : 0;
+      if (!b || by > b.r + tap.band || tap.out?.(c.i, would)) {
+        near[k] = near[near.length - 1]!;
+        near.pop();
+        continue;
+      }
+      c.by = by;
+      c.known = true;
     }
-    // No place in reach that the window shows takes the ball: nothing is hung, and the page says so. The nearest
-    // fit of all may stand on the far side, where the visitor would never see what the tap did.
-    return best;
+    // No place in the bound takes the ball: nothing is hung, and the page says so.
+    return second;
   }
   const order: { i: number; d: number }[] = [];
   for (let i = 0; i < tree.hangCount; i += 1) {
@@ -610,7 +636,8 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
  * open one within the rule's distance. A hang says it; an edit, which hangs a ball again on its own place, does not.
  * `out` (row 173) is the question of the box for a hang that follows no tap (the keys): a place it calls outside the
  * part of the window left free is passed over, and where no other takes the ball nothing is hung. A hang that
- * follows a tap asks its tap and does not read it. Left out: none is outside, as before.
+ * follows a tap asks its tap and does not read it. Left out: none is outside, as before. Row 175: with `out` the
+ * hang is the keys', and where a scene shows the tree it answers from the one rule of the window (nearestSeenFit).
  */
 export function placeOrnament(design: Design, tree: GrownTree, around: Around, cat: Catalogue, at: number, kind: Kind, seen = false, out?: OutAsk): Placed {
   if (design.ornaments.length >= cat.ornamentMax) return { design, at: -1 };

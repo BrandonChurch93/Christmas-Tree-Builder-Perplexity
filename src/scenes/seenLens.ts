@@ -181,13 +181,17 @@ export type Lens = readonly [number, number, number];
  * How many of the LENS_LINES lines from the face of a ball of the size (0 the smallest), hung at the place, run
  * clear toward the lens. Null for a place that is not the tree's, a size it has no width for, or a lens that is no
  * three numbers. `all` reads every piece of the tree and keeps nothing: the slow way, for a test to hold the cells
- * against.
+ * against. `middle` (row 175): the middle the ball is drawn at, in the tree's own frame, where that is not the
+ * stand-in's straight under the hang point; such a reading is not kept (the caller keeps it).
  */
-export function lensClear(tree: GrownTree, at: number, size: number, lens: Lens, all = false): number | null {
+export function lensClear(tree: GrownTree, at: number, size: number, lens: Lens, all = false, middle?: Lens): number | null {
   if (!isSlot(tree, at, size) || !(Number.isFinite(lens[0]) && Number.isFinite(lens[1]) && Number.isFinite(lens[2]))) return null;
+  if (middle && !(Number.isFinite(middle[0]) && Number.isFinite(middle[1]) && Number.isFinite(middle[2]))) return null;
   const l = lay(tree);
   const slot = at * WIDTHS.length + size;
-  if (!all) {
+  // Row 175: a ball read at a middle of its own (where it is drawn) is not kept: the kept answers are the stand-in's.
+  const keep = !all && !middle;
+  if (keep) {
     // The kept answers are one lens': another lens begins again.
     if (l.ex !== lens[0] || l.ey !== lens[1] || l.ez !== lens[2]) {
       l.ex = lens[0]; l.ey = lens[1]; l.ez = lens[2];
@@ -197,10 +201,10 @@ export function lensClear(tree: GrownTree, at: number, size: number, lens: Lens,
   }
   const p = hangPoint(tree, at);
   const r = WIDTHS[size]! / 2;
-  const cx = p.x, cy = p.y - ORNAMENT_HOOK - r, cz = p.z;
+  const cx = middle ? middle[0] : p.x, cy = middle ? middle[1] : p.y - ORNAMENT_HOOK - r, cz = middle ? middle[2] : p.z;
   let dx = lens[0] - cx, dy = lens[1] - cy, dz = lens[2] - cz;
   const far = exact.hypot(dx, dy, dz);
-  if (!(far > r)) return all ? LENS_LINES : (l.clear[slot] = LENS_LINES);
+  if (!(far > r)) return keep ? (l.clear[slot] = LENS_LINES) : LENS_LINES;
   dx /= far; dy /= far; dz /= far;
   const end = r + Math.min(REACH, far - r);
   // Across the way: level, and the third at right angles to both. A lens straight above looks along x.
@@ -261,8 +265,13 @@ export function lensClear(tree: GrownTree, at: number, size: number, lens: Lens,
     }
     if (!covered) clear += 1;
   }
-  if (!all) l.clear[slot] = clear;
+  if (keep) l.clear[slot] = clear;
   return clear;
+}
+
+/** Row 175: which size a width is, 0 the smallest, as `lensClear` counts them; -1 for a width that is no size's. */
+export function lensSize(width: number): number {
+  return WIDTHS.indexOf(width);
 }
 
 /** Lays the tree's pieces into their cells, where they are not laid yet: once for a tree, before any tap needs them. */

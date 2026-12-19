@@ -15,7 +15,7 @@ import { openingView } from '../src/app/view';
 import { createBlockout } from '../src/scenes/blockout';
 import { landingOf } from '../src/scenes/landing';
 import { placeOrnament } from '../src/scenes/placing';
-import { outOfFree } from '../src/scenes/pointing';
+import { discOutOfFree, outOfFree } from '../src/scenes/pointing';
 import type { OutAsk } from '../src/scenes/seenTap';
 import { firstView } from '../src/scenes/themes';
 import { aroundFor, treeOf } from '../src/scenes/trees';
@@ -29,6 +29,9 @@ import type { GrownTree } from '../src/world/tree/grow';
 const config = raw as unknown as Config;
 const cat = config.catalogue;
 const figures: string[] = [];
+
+/** Row 175: the band of the hang's bound in the window, from the one place. */
+const BAND = (raw as unknown as { screens: { minTouchPx: number } }).screens.minTouchPx;
 
 describe('row 173: the keys\' marker and the keys\' hang keep to the part of the window left free', () => {
   let design: Design;
@@ -60,7 +63,7 @@ describe('row 173: the keys\' marker and the keys\' hang keep to the part of the
     return { free: freeArea(width, height), window: { width, height } };
   };
 
-  it('the scene\'s `outside`: a free place the window shows is outside where its own point lies outside the box, a taken place never is, and with a ball named the ball\'s drawn middle is asked', () => {
+  it('the scene\'s `outside`: a free place the window shows is outside where its own point lies outside the box, a taken place never is, and with a ball named the ball\'s whole drawn disc is asked (row 175)', () => {
     const taken = new Set(design.ornaments.map((o) => o.at));
     let shown = 0, out = 0, hungShown = 0, hungUnder = 0, byBall = 0, unlikeByBall = 0;
     for (const [width, height] of [[1440, 900], [1024, 640]] as const) for (const turn of [0, 72, 144, 216, 288]) {
@@ -76,7 +79,7 @@ describe('row 173: the keys\' marker and the keys\' hang keep to the part of the
         // A free place the window does not show is outside as well: the marker never stood there.
         expect(scene.outside!(at), `free place ${at} at ${width} by ${height}, turn ${turn}`).toBe(p === null || outOfFree(box, p.x, p.y));
         const d = scene.placeDrawn!(at, would);
-        const ball = d === null || outOfFree(box, d.x, d.y);
+        const ball = d === null || discOutOfFree(box, d);
         expect(scene.outside!(at, would), `free place ${at}, the ball named`).toBe(ball);
         if (!p) continue;
         shown += 1;
@@ -104,7 +107,7 @@ describe('row 173: the keys\' marker and the keys\' hang keep to the part of the
     expect(shown).toBeGreaterThanOrEqual(100);
   }, 120_000);
 
-  it('the keys\' hang: from every free place inside the box, the place the rule takes with the question handed in is never outside; where the old answer was inside it is the old answer; the old rule did land outside', () => {
+  it('the keys\' hang: from every free place inside the box, the place the rule takes with the question handed in is never outside and its ball lies within its radius and the band of the marker\'s own ball (row 175); the old rule did land outside', () => {
     const around = aroundFor(design, config.seed);
     let asks = 0, wasOut = 0, same = 0, moved = 0, none = 0;
     // Where the old answer lay, of those the question calls outside.
@@ -121,8 +124,14 @@ describe('row 173: the keys\' marker and the keys\' hang keep to the part of the
         const now = landingOf(design, at, kind, -1, cat, config.seed, out);
         // The hang itself is the same call (src/ui/actions.ts, applyHang): its place is the mark's.
         expect(placeOrnament(design, tree, around, cat, at, kind, true, out).at, `place ${at}, turn ${turn}`).toBe(now ?? -1);
-        if (now !== null) expect(out(now, would), `place ${at}, turn ${turn}: lands on ${now}`).toBe(false);
-        if (was !== null && !out(was, would)) { expect(now).toBe(was); same += 1; continue; }
+        if (now !== null) {
+          expect(out(now, would), `place ${at}, turn ${turn}: lands on ${now}`).toBe(false);
+          // Row 175: the one rule of the window answers the keys too, from the ball on the marker's own place.
+          const own = scene.placeDrawn!(at, would) ?? scene.place!(at)!;
+          const b = scene.placeDrawn!(now, would)!;
+          expect(Math.hypot(b.x - own.x, b.y - own.y), `place ${at}, turn ${turn}: lands on ${now}`).toBeLessThanOrEqual(b.r + BAND);
+        }
+        if (was !== null && !out(was, would)) { if (now === was) same += 1; else if (now === null) none += 1; else moved += 1; continue; }
         if (was !== null) {
           wasOut += 1;
           const d = scene.placeDrawn!(was, would);
@@ -133,20 +142,19 @@ describe('row 173: the keys\' marker and the keys\' hang keep to the part of the
     }
     figures.push(`the keys' hang: 1440 by 900, the nearest view, five turns: ${asks} asks from a free place inside the box; ${same} answer as before; ${wasOut} landed outside the box before (${Object.entries(where).map(([k, v]) => `${v} ${k}`).join(', ')}); of those and the ones with no place before, ${moved} now take a place inside and ${none} hang nothing; none lands outside`);
     expect(asks).toBeGreaterThanOrEqual(200);
-    expect(same).toBeGreaterThanOrEqual(50);
     // The fault of the row is met: the old rule did land under the panel.
     expect(where['under the panel']).toBeGreaterThanOrEqual(10);
   }, 300_000);
 
-  it('with no question handed in the rule is as it was: a hang that follows no tap answers alike with the word left out and with a question that calls nothing outside', () => {
+  it('with no question handed in the hang asks no window: a hang that follows no tap answers alike whatever the scene shows (row 175: the question makes it the keys\' hang)', () => {
+    const picks: number[] = [];
+    for (let at = 0; at < tree.hangCount; at += 3) if (!design.ornaments.some((o) => o.at === at)) picks.push(at);
     show(1440, 900, 1, 0);
-    let asks = 0;
-    for (let at = 0; at < tree.hangCount; at += 3) {
-      if (design.ornaments.some((o) => o.at === at)) continue;
-      expect(landingOf(design, at, kind, -1, cat, config.seed, () => false)).toBe(landingOf(design, at, kind, -1, cat, config.seed));
-      asks += 1;
-    }
-    figures.push(`no question: ${asks} asks answer alike`);
+    const near = picks.map((at) => landingOf(design, at, kind, -1, cat, config.seed));
+    show(1440, 900, 0, 144);
+    const far = picks.map((at) => landingOf(design, at, kind, -1, cat, config.seed));
+    expect(far).toEqual(near);
+    figures.push(`no question: ${picks.length} asks answer alike at the nearest view and at the whole tree turned 144`);
   }, 120_000);
 
   /** The keys' hangs of a window and a view at five turns: from every free place the marker may stand on, with the question handed in and without. */

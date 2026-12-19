@@ -40,10 +40,10 @@ import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { outsideFree, pickAt, pictureDrawn, placeDrawn, placeOf, seatsOf, tapOf, type HangSeat, type PointedOrnament, type Sight, type WouldHang } from './pointing';
+import { outsideFree, pickAt, pictureDrawn, placeDrawn, placeOf, seatsOf, tapFrom, tapOf, type HangSeat, type PointedOrnament, type Sight, type WouldHang } from './pointing';
 import { lensLaid, lensLay } from './seenLens';
 import { seenRule } from './seenPlace';
-import { keepTap } from './seenTap';
+import { keepTap, keepWindow } from './seenTap';
 import { hiddenFor, stepInsideLeftWall, wallsOpenedFor } from './walls';
 import type { FilmDriver, FilmFrame, HeldFilm } from './filmDriver';
 
@@ -1299,7 +1299,10 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     return ringsKept;
   };
   // Pointing: what the live view shows, for a place in the window or a pick. Without a window there is nothing to point in.
-  const pickReach = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
+  // Row 175: the band of the hang's bound in the window is the least touch size itself (config screens.minTouchPx),
+  // the one place the page and the tests read it from too; the pick's reach is half of it, as before.
+  const hangBand = (config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44;
+  const pickReach = hangBand / 2;
   const pickRule = seenRule(cat);
   // Row 72: the seats of the hang points of the tree that stands, and the tree they were worked out for.
   let seatsOn: GrownTree | null = null;
@@ -1318,8 +1321,15 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       // Row 170: the part of the window the interface leaves free, the one the frame is made for (firstFrame): what
       // the page handed, else the layout's own. None in a frame of the film or in photo mode, where no panel lies.
       free: (api.film && filmFrame) || photoFor ? null : frameFree(frameFor.width, frameFor.height, freeFor),
+      band: hangBand,
     };
   };
+  // Row 175: this scene's window for a hang that follows no tap (the keys; ./seenTap.ts, keysTap). Only where it
+  // shows that tree with a box told: a frame of the film and photo mode keep the rule of the shoots.
+  const dropWindow = keepWindow((asked, at, would) => {
+    const sight = sightNow();
+    return sight && sight.tree === asked && sight.free ? tapFrom(sight, at, would) : null;
+  });
   // The outline of the fir: the camera of the tree's box, and the turn a place of the tree is seen by (sightNow).
   const firSeen = (): { turn: number; camera: Pick<FramedCamera, 'position' | 'target' | 'fov' | 'shift'>; window: WindowSize } | null => {
     if (!frameFor) return null;
@@ -1620,6 +1630,7 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       return { aperture: api.fixedCamera ? api.fixedCamera.aperture : opening, focus, shift };
     },
     dispose() {
+      dropWindow();
       // Nothing is told once the scene is gone.
       loads = null;
       loading = null;

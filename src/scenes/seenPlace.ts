@@ -43,15 +43,25 @@ export interface SeenRule {
    * (./seenLens.ts); absent where the catalogue holds none, and then no landing reads the lens.
    */
   readonly lensClear?: number;
+  /**
+   * Row 175: the least of the 17 lines that must run clear at a place a hang takes where no place in its bound has
+   * `lensClear` of them: the catalogue's own (seenPlace.lensLeast) where it holds one, else LENS_LEAST. Under it
+   * nothing hangs and the page says its line.
+   */
+  readonly lensLeast: number;
 }
+
+/** Row 175: the least lens lines a hang needs where the catalogue names none (the lead's (1770), 4 (iii)). */
+export const LENS_LEAST = 1;
 
 /** The rule as the catalogue holds it, or null where it holds none (or holds one that is no pair of numbers). */
 export function seenRule(cat: unknown): SeenRule | null {
-  const held = (cat as { seenPlace?: { shootsMost?: unknown; withinM?: unknown; lensClear?: unknown } } | null | undefined)?.seenPlace;
+  const held = (cat as { seenPlace?: { shootsMost?: unknown; withinM?: unknown; lensClear?: unknown; lensLeast?: unknown } } | null | undefined)?.seenPlace;
   if (!held || typeof held.shootsMost !== 'number' || typeof held.withinM !== 'number') return null;
   if (!(held.shootsMost >= 0) || !(held.withinM >= 0)) return null;
   const lens = typeof held.lensClear === 'number' && held.lensClear >= 0 ? { lensClear: held.lensClear } : {};
-  return { shootsMost: held.shootsMost, withinM: held.withinM, ...lens };
+  const least = typeof held.lensLeast === 'number' && held.lensLeast >= 0 ? held.lensLeast : LENS_LEAST;
+  return { shootsMost: held.shootsMost, withinM: held.withinM, ...lens, lensLeast: least };
 }
 
 /** True where a ball of the size (0 the smallest) is buried at the place. Never true without a rule, or on a tree that keeps no hangBefore. */

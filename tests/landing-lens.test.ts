@@ -48,7 +48,7 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
   let around: Around;
   let taken: Set<number>;
   let kind: Omit<Ornament, 'at'>;
-  let bar = 0, within = 0;
+  let bar = 0, within = 0, least = 0;
   const SIZE = cat.ornamentSizes.indexOf('Medium');
 
   /** The scene's pick with the tap it kept, or null where the pick answers nothing or a hung ball. */
@@ -65,19 +65,27 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
       return h !== null && Math.hypot(c.x - h.x, c.y - h.y) < Math.max(c.r, h.r);
     });
   };
-  /** The free places in reach of a pick that the window shows, where the ball fits and reads as a ball of its own: each with its way from the tap and its lines clear. */
+  /**
+   * The free places in the bound of a tap (row 175, the lead's (1770), 4): within the rule's distance of the pick,
+   * where the ball fits and reads as a ball of its own, is drawn within its radius and the band of the tap and whole
+   * in the free part: each with its way from the tap to the drawn ball and the lens lines clear at the drawn ball.
+   */
   const inReach = (tap: KeptTap): { i: number; by: number; clear: number }[] => {
     const from = hangPoint(tree, tap.at);
     const list: { i: number; by: number; clear: number }[] = [];
     for (let i = 0; i < tree.hangCount; i += 1) {
       const p = hangPoint(tree, i);
-      const by = tap.by(i, familyOf(kind.design, cat), kind.size);
-      if (by === null || Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) > within) continue;
+      if (Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) > within) continue;
+      const would = { family: familyOf(kind.design, cat), size: kind.size, design: kind.design, finish: kind.finish };
+      const ball = tap.drawn(i, would);
+      if (ball === null) continue;
+      const by = Math.hypot(ball.x - tap.x, ball.y - tap.y);
+      if (by > ball.r + tap.band) continue;
       if (!placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: i })) continue;
       if (coveredAt(tap, i)) continue;
-      // Row 170: nor one where the ball's drawn middle would lie outside the part of the window left free.
-      if (tap.out?.(i, { family: familyOf(kind.design, cat), size: kind.size, design: kind.design, finish: kind.finish })) continue;
-      list.push({ i, by, clear: lens.lensClear(tree, i, SIZE, tap.lens)! });
+      // Rows 170 and 175: nor one where the ball as drawn would not lie whole in the part of the window left free.
+      if (tap.out?.(i, would)) continue;
+      list.push({ i, by, clear: tap.lines(i, would) });
     }
     return list;
   };
@@ -117,6 +125,7 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
     const rule = seenRule(cat)!;
     bar = rule.lensClear ?? -1;
     within = rule.withinM;
+    least = rule.lensLeast;
     scene = createBlockout(config, design);
   }, 120_000);
 
@@ -170,7 +179,7 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
     expect(Math.hypot(tap.lens[0] - camera.position[0], tap.lens[2] - camera.position[2])).toBeGreaterThan(1);
   });
 
-  it('hangs on the place nearest the tap that the lens sees, else on the one with the most lines clear, and the mark names the same place, at every point of the grid in every view', () => {
+  it('hangs on the place nearest the tap that the lens sees, else on the nearest with the least lines clear, else on none, inside the bound of the window (row 175), and the mark names the same place, at every point of the grid in every view', () => {
     const wrong: string[] = [];
     const told: string[] = [];
     for (const v of VIEWS) {
@@ -189,9 +198,10 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
         const shoots = placing.placeOrnament(design, tree, around, catShoots, tap.at, kind, true).at;
         const reach = inReach(tap);
         if (hung < 0) {
-          // Nothing is hung only where no place in reach that the window shows takes the ball.
+          // Nothing is hung only where no place in the bound has the least lines clear.
           refused += 1;
-          if (reach.length) wrong.push(`${name} at ${x},${y}: nothing hung while ${reach.length} places in reach take the ball`);
+          const can = reach.filter((p) => p.clear >= least).length;
+          if (can) wrong.push(`${name} at ${x},${y}: nothing hung while ${can} places in the bound take the ball`);
           continue;
         }
         hangs += 1;
@@ -199,7 +209,7 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
         if (tap.by(shoots) === null) farShoots += 1;
         else if (lens.lensClear(tree, shoots, SIZE, tap.lens)! >= bar) seenShoots += 1;
         const mine = reach.find((p) => p.i === hung);
-        if (!mine) { wrong.push(`${name} at ${x},${y}: the hang took ${hung}, which is no free place in reach that the window shows`); continue; }
+        if (!mine) { wrong.push(`${name} at ${x},${y}: the hang took ${hung}, which is no free place in the bound of the tap`); continue; }
         const plain = reach.filter((p) => p.clear >= bar);
         if (plain.length) {
           seen += 1;
@@ -207,18 +217,22 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
           else if (plain.some((p) => p.by < mine.by)) wrong.push(`${name} at ${x},${y}: ${hung} is seen, and a seen place stands nearer the tap`);
         } else {
           none += 1;
-          const most = Math.max(...reach.map((p) => p.clear));
-          if (mine.clear !== most) wrong.push(`${name} at ${x},${y}: none is seen, ${hung} has ${mine.clear} lines clear and another has ${most}`);
-          else if (reach.some((p) => p.clear === most && p.by < mine.by)) wrong.push(`${name} at ${x},${y}: none is seen, and a place with as many lines clear stands nearer the tap`);
+          // Row 175: nearness before sight: the nearest place with the least lines clear, however many another has.
+          if (mine.clear < least) wrong.push(`${name} at ${x},${y}: none is seen, and ${hung} has ${mine.clear} lines clear, under the least of ${least}`);
+          else if (reach.some((p) => p.clear >= least && p.by < mine.by)) wrong.push(`${name} at ${x},${y}: none is seen, and a place with the least lines clear stands nearer the tap`);
         }
       }
       // The grid hangs balls, the lens sees more of them than under the rule of the shoots, and the two rules part.
       expect(hangs, name).toBeGreaterThan(150);
       expect(seen + none, name).toBe(hangs);
-      expect(seen, name).toBeGreaterThan(seenShoots);
+      // Row 175: the bound of the window comes first, so the lens' hangs are no more than as many seen as the
+      // shoots' places for the same taps (1440 turned 120: 398 and 398); before the bound they were more.
+      expect(seen, name).toBeGreaterThanOrEqual(seenShoots);
       expect(differ, name).toBeGreaterThan(20);
-      // Few taps hang nothing; and the rule of the shoots puts balls where the window does not show them, on the turned views at least.
-      expect(refused, name).toBeLessThan(hangs / 20);
+      // Row 175: a tap with no place in its bound hangs nothing, and they are no longer few (a Teardrop Medium on
+      // the whole tree, 1440 by 900: 103 of 587, in 89 of them no place in the band has room for it); each is held
+      // above, one by one. The rule of the shoots puts balls where the window does not show them, on the turned views at least.
+      expect(refused, name).toBeLessThan(hangs);
       told.push(`${name}: ${hangs} hung, ${seen} seen, ${none} with none seen in reach, ${refused} hung nothing; the shoots' rule: ${seenShoots} seen, ${farShoots} out of the window's sight`);
     }
     console.log(told.join('\n'));
@@ -247,7 +261,7 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
       }
       coveredShoots += old;
       expect(hangs, name).toBeGreaterThan(150);
-      expect(nothing, name).toBeLessThan(hangs / 20);
+      expect(nothing, name).toBeLessThan(hangs);
       told.push(`${name}: ${hangs} hung, none covered, ${nothing} hung nothing; the shoots' rule covers ${old}`);
     }
     // The rule of the shoots does hang such balls on these views: the row above can fail.
@@ -274,8 +288,9 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
       }
       expect(taps2).toBeGreaterThan(300);
       expect(old).toBeGreaterThan(50);
-      // A visitor still hangs beside a hung ball: no tap of the field hangs nothing.
-      expect(nothing).toBe(0);
+      // A visitor still hangs beside a hung ball. Row 175: only inside the bound of the tap, so a tap of the field
+      // with no place for a Large ball within its radius and the band says the line (45 of them on Dec 19; none before).
+      expect(nothing).toBeLessThan(taps2 / 4);
       told.push(`beside a Large ball on 795: ${taps2} taps, none covered, ${nothing} hung nothing; the shoots' rule covers ${old}`);
 
       // Two real clicks, 956,310 then 920,370, each a pick and a hang in the same call: by the scene's own places
