@@ -3,11 +3,11 @@
 // red-brown. With the word, in the frames highclothe paints and in no other, the limbs are drawn as neartwig draws
 // them at Medium: as two meshes, the tubes a shoot lies along in their paint. A kept frame (a film frame, a pin, a
 // capture's still) and a frame no loop marked draw the limbs' one mesh, as without the word. Held here: the word off
-// and outside all, where it acts, and which of the two drawings each picture of a scene takes.
+// from the start and on with the word all (decision (1632), point 4), where it acts, and which of the two drawings each picture of a scene takes.
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookLeftOut, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildTree } from '../src/world/tree/build';
 import { highTwigged } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
@@ -89,10 +89,22 @@ const firWith = (clothe: boolean, twig: boolean, detail: number, lay: 'scene' | 
 };
 
 describe('the twig painted at High on a live page (decision (1590), point 1, step (ii))', () => {
-  it('is a trial word, off, and no word of the word all', () => {
+  // RESTATED for the on state (decision (1632), point 4): the word was outside the word all; it is a word of it now.
+  it('is a trial word, off from the start, and a word of the word all with highclothe (decision (1632), point 4)', () => {
     expect(LOOK_TRIALS).toContain('hightwig');
-    expect(LOOK_WITH_ALL).not.toContain('hightwig');
+    expect(LOOK_WITH_ALL).toContain('hightwig');
+    expect(LOOK_WITH_ALL).toContain('highclothe');
+    expect(lookAsked(['all'])).toContain('hightwig');
+    expect(lookAsked(['all'])).toContain('highclothe');
+    expect(lookLeftOut(['all', '-highclothe'])).toEqual(['highclothe']);
     expect(lookOn('hightwig')).toBe(false);
+  });
+
+  it('with the word all less highclothe draws the one mesh at High in every frame, as before the two words (decision (1632), point 4 (c))', () => {
+    const fir = firWith(false, true, 1);
+    expect(fir.drawn()).toBe('whole');
+    for (const marks of [{ rest: 'move' }, { rest: 'rest' }, { kept: true }, {}]) expect(fir.picture(marks)).toBe('whole');
+    fir.built.dispose();
   });
 
   it('acts at High\'s ask alone, in a live frame alone, with its word, and only where highclothe is on too', () => {
