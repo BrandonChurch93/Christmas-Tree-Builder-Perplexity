@@ -18,6 +18,12 @@ export interface Ctx {
   cat: Catalogue;
   defaults: Defaults;
   seed: number;
+  /**
+   * Row 173 of kit/REQUESTS.md: the tap's question of a place outside the part of the window left free, for a hang
+   * that follows no tap (the keys). The page hands the scene's answer (host.outside, src/ui/mount.ts); left out,
+   * nothing is called outside. Where a ball goes stays the scene's to say (src/scenes/placing.ts).
+   */
+  out?: NonNullable<Parameters<typeof placeOrnament>[7]>;
 }
 
 /** What the scene is told caused a change: a theme plays one way, anything else another (src/scenes/transitions.ts). */
@@ -59,7 +65,7 @@ export function applyFill(design: Design, kind: Kind, ctx: Ctx): Outcome {
 /** One ornament hung on the hang point nearest to `at` where it fits. */
 export function applyHang(design: Design, at: number, kind: Kind, ctx: Ctx): Outcome {
   const tree = treeOf(design.species, design.heightFt, ctx.seed);
-  const placed = placeOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, at, kind, true);
+  const placed = placeOrnament(design, tree, aroundFor(design, ctx.seed), ctx.cat, at, kind, true, ctx.out);
   return outcome(placed.design, 'edit', { added: placed.at >= 0 ? 1 : 0, at: placed.at });
 }
 

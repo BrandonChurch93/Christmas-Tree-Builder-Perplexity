@@ -95,6 +95,14 @@ export interface UiHost {
   /** The hang point under a point of the window, in CSS pixels, taken or free, or null when the point is not on the tree. */
   pick?(x: number, y: number): number | null;
   /**
+   * Row 173 of kit/REQUESTS.md: whether the FREE hang point `at` lies outside the part of the window the interface
+   * leaves free, or is not shown in the window at all: the question a tap asks (row 170), answered by the scene. False
+   * for a taken place, and where no box is told (a frame of the film, photo mode, no window). With the ball that
+   * `would` hang it asks that ball's drawn middle, as the tap does. The keys' marker stands on no place it calls
+   * outside (seenPoints), and the keys' hang passes over every such place (ctx.out, src/ui/actions.ts).
+   */
+  outside?(at: number, would?: { family: string; size: string; design?: string | null; finish?: string }): boolean;
+  /**
    * The box of the whole tree in the window, in CSS pixels: topper tip, crown, base and gifts, as the camera sees them
    * at the frame drawn last. Null when the scene cannot say; the look's name in photo mode then goes by an estimate.
    */
@@ -216,7 +224,8 @@ export function showCannotDraw(doc: Document = document): void {
 export function mountUi(host: UiHost): Ui {
   const { config, store } = host;
   const cat = config.catalogue;
-  const ctx: Ctx = { cat, defaults: config.defaults, seed: config.seed };
+  // Row 173, ruling (1693): the hang asks the scene whether a place lies outside the free part of the window.
+  const ctx: Ctx = { cat, defaults: config.defaults, seed: config.seed, out: (place, would) => host.outside?.(place, would) ?? false };
   // The preloader stands in index.html from the first paint (stoodHtml, src/ui/loader.ts). The interface is built
   // round those very nodes: no second preloader is made, and nothing of it moves or is drawn again. The film has no
   // preloader, and a page without the standing one makes its own as before.
@@ -1199,6 +1208,8 @@ export function mountUi(host: UiHost): Ui {
         continue;
       }
       gap = 0;
+      // Row 173: a free place under the panel or the sheet is no place for the marker; a hung ball there stays one.
+      if (host.outside?.(at)) continue;
       out.push({ at, x: p.x, y: p.y });
     }
     return out;
