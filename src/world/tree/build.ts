@@ -3,7 +3,7 @@
 // Today the real parts are the Fraser fir's twigs (./fraser.ts) and the bark of its limbs (./limbs.ts), off by default.
 import type * as THREE from 'three';
 import { lookOn, lookSettings, setLookDetail } from '../../core/lookSettings';
-import { buildFraserTwigs, nearTwigged, sleeveFoot, type NeedleLight } from './fraser';
+import { buildFraserTwigs, highTwigged, nearTwigged, sleeveFoot, type NeedleLight } from './fraser';
 import type { GrownTree } from './grow';
 import { barkFor } from './limbs';
 import { poolOf } from '../lights/pool';
@@ -82,6 +82,71 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
     };
     standIn.group.add(parts.old, parts.shoot);
   }
+  // The trial word hightwig (lookSettings.ts, THE TWIG PAINTED AT HIGH ON A LIVE PAGE): at High the two meshes
+  // are drawn in a frame the page's live loop marked and the whole mesh in every other, a kept frame first of all.
+  // Which it is is said before each picture of the scene is begun, so every picture of a frame draws one of the
+  // two and never both. One teller a scene, the newest tree's, as the fir's count has (fraser.ts, farHook).
+  let asked = 1;
+  const show = (scene: THREE.Scene | null, camera: THREE.Camera | null = null): void => {
+    if (!parts || !limbs) return;
+    // The word restlimb (lookSettings.ts, THE LIMBS AT A LOWER LEVEL'S FINEST REST): the frame's own picture
+    // at the finest rest takes High's ask here too, as its needles do, where fraser.highClothe.lowerRest is on.
+    const ask = scene !== null && camera !== null && lookOn('restlimb') && lookSettings.fraser.highClothe.lowerRest > 0 && real.finest(scene, camera) ? 1 : asked;
+    const acts = nearTwigged(ask) || (scene !== null && highTwigged(ask, real.live(scene)));
+    limbs.visible = !acts;
+    parts.old.visible = acts;
+    parts.shoot.visible = acts;
+  };
+  // What the teller laid on a scene and on the fir's way into one is taken off again when the fir is disposed of.
+  let unlearn: (() => void) | null = null;
+  if (parts && limbs && lookOn('hightwig')) {
+    let hooked: THREE.Scene | null = null;
+    const hook = (scene: THREE.Scene): void => {
+      if (hooked === scene) return;
+      hooked = scene;
+      scene.userData.treeLimbsShow = show;
+      if (scene.userData.treeLimbsHook === true) return;
+      scene.userData.treeLimbsHook = true;
+      const before = scene.onBeforeRender;
+      scene.onBeforeRender = function (this: THREE.Object3D, ...told) {
+        before.apply(this, told);
+        const tell = this.userData.treeLimbsShow as ((scene: THREE.Scene, camera: THREE.Camera | null) => void) | undefined;
+        if (tell) tell(this as THREE.Scene, (told[2] as THREE.Camera | undefined) ?? null);
+      };
+    };
+    for (const mesh of [limbs, parts.old, parts.shoot]) {
+      const own = mesh.onBeforeRender;
+      mesh.onBeforeRender = function (this: THREE.Object3D, ...told) {
+        hook(told[1]);
+        own.apply(this, told);
+      };
+    }
+    // The scene is learned when the fir is laid into it, before any picture of it is drawn (decision (1597), point
+    // 4a): the first picture of a new fir is told its kind like every later one, so no picture shows the tubes bare
+    // and the next one painted. Where the fir is laid under a part that is in no scene yet, the scene is learned
+    // when that part is laid in. The meshes' own telling above stays, for a fir carried into a scene another way.
+    const group = standIn.group;
+    let waits: THREE.Object3D | null = null;
+    const learn = (): void => {
+      waits?.removeEventListener('added', learn);
+      waits = null;
+      let top: THREE.Object3D = group;
+      while (top.parent) top = top.parent;
+      if ((top as THREE.Scene).isScene === true) hook(top as THREE.Scene);
+      else if (top !== group) {
+        waits = top;
+        top.addEventListener('added', learn);
+      }
+    };
+    group.addEventListener('added', learn);
+    unlearn = () => {
+      group.removeEventListener('added', learn);
+      waits?.removeEventListener('added', learn);
+      waits = null;
+      if (hooked && hooked.userData.treeLimbsShow === show) delete hooked.userData.treeLimbsShow;
+      hooked = null;
+    };
+  }
   return {
     group: standIn.group,
     triangles: standIn.triangles - bladeTriangles + real.trianglesFar,
@@ -97,12 +162,8 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
       // The look is told the level's detail too: the word mildsmooth under all acts at High alone (decision (723)).
       setLookDetail(detail);
       real.setDetail(detail);
-      if (parts && limbs) {
-        const acts = nearTwigged(detail);
-        limbs.visible = !acts;
-        parts.old.visible = acts;
-        parts.shoot.visible = acts;
-      }
+      asked = detail;
+      show(null);
     },
     setTopperFoot(height) {
       const foot = height === undefined || height === null || !Number.isFinite(height) ? null : height;
@@ -110,6 +171,7 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
       bark.setTopperFoot(foot);
     },
     dispose() {
+      unlearn?.();
       standIn.dispose();
       parts?.old.geometry.dispose();
       parts?.shoot.geometry.dispose();

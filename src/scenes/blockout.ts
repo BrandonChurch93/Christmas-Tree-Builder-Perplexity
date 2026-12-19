@@ -25,7 +25,7 @@ import { roomSpace } from '../world/ornaments/roomSpace';
 import { buildBase, buildGarland, buildGifts, buildTopper, topperBoxOf, topperIsReal } from '../world/trim/build';
 import { baseEdge, baseProfile, type StandInPart } from '../world/trim/standin';
 import { packGifts } from './gifts';
-import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, heroShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
+import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, frameFree, framePhoto, frameTree, glideShare, heroRaise, heroShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
 import { lookTopOf, photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
 import type { AppScene, SceneLoad, StillCamera, WindowSize } from './scene';
@@ -39,7 +39,7 @@ import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { pickAt, placeDrawn, placeOf, seatsOf, tapOf, type HangSeat, type Sight, type WouldHang } from './pointing';
+import { outsideFree, pickAt, pictureDrawn, placeDrawn, placeOf, seatsOf, tapOf, type HangSeat, type PointedOrnament, type Sight, type WouldHang } from './pointing';
 import { lensLaid, lensLay } from './seenLens';
 import { seenRule } from './seenPlace';
 import { keepTap } from './seenTap';
@@ -1294,16 +1294,20 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // Row 72: the seats of the hang points of the tree that stands, and the tree they were worked out for.
   let seatsOn: GrownTree | null = null;
   let seatsNow: readonly HangSeat[] = [];
+  // Row 169: the design and the finish go with each, for the drawn place alone (placeDrawn); the number reads neither.
+  const pointed = (o: Ornament): PointedOrnament => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, design: o.design, finish: o.finish });
   const sightNow = (): Sight | null => {
     if (!frameFor) return null;
     return {
       tree,
-      // Row 169: the design and the finish go with each, for the drawn place alone (placeDrawn); the number reads neither.
-      ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, design: o.design, finish: o.finish })),
+      ornaments: moment.ornaments.map(pointed),
       turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
       // In a frame of the film the picture is the film camera's, so a place is counted in that picture.
       camera: api.film && filmFrame ? filmFrame.camera : ownCamera(),
       window: frameFor,
+      // Row 170: the part of the window the interface leaves free, the one the frame is made for (firstFrame): what
+      // the page handed, else the layout's own. None in a frame of the film or in photo mode, where no panel lies.
+      free: (api.film && filmFrame) || photoFor ? null : frameFree(frameFor.width, frameFor.height, freeFor),
     };
   };
   const api: BlockoutScene = {
@@ -1346,6 +1350,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       const sight = sightNow();
       return sight ? placeDrawn(sight, at, would) : null;
     },
+    // Row 173: whether a free place lies outside the part of the window left free, for the keys' marker and hang.
+    outside(at: number, would?: WouldHang) {
+      const sight = sightNow();
+      return sight ? outsideFree(sight, at, would) : false;
+    },
     // The seen place (./seenPlace.ts): a buried free place is passed over while an open one is in reach. The size to
     // be hung is read where the caller says it; where it does not, the smallest is read, which buries the fewest.
     // Where the landing reads the lens (the lead's decision (1490)), the tap and the lens of this pick are kept for
@@ -1353,7 +1362,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     pick(x: number, y: number, size?: string) {
       const sight = sightNow();
       if (!sight) return null;
-      const at = pickAt(sight, x, y, pickReach, pickRule, Math.max(0, cat.ornamentSizes.indexOf(size ?? '')));
+      // Row 169, the second step: on the page a hung ornament is picked where it is drawn; a frame of the film keeps the number.
+      const at = pickAt(sight, x, y, pickReach, pickRule, Math.max(0, cat.ornamentSizes.indexOf(size ?? '')), !(api.film && filmFrame));
       if (at !== null && pickRule?.lensClear !== undefined) keepTap(tapOf(sight, x, y, at));
       return at;
     },
@@ -1483,6 +1493,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       lightsHeld = at === null ? null : f ? f.look.lightClock : at;
     },
     setTime(t: number) {
+      // Row 169 ((1606), 2c): a picture is drawn at each time set, so the pointers' measuring is counted from here.
+      pictureDrawn();
       // The film, when its driver is set and no still's camera is: everything drawn is what the film says of this time.
       const f = api.film && !api.fixedCamera ? api.film(t) : null;
       filmFrame = f;

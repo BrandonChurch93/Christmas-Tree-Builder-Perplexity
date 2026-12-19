@@ -75,6 +75,8 @@ describe('the landing reads the lens, on the fir as the page opens it', () => {
       if (by === null || Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) > within) continue;
       if (!placing.fitsAt(tree, around, cat, design.ornaments, { ...kind, at: i })) continue;
       if (coveredAt(tap, i)) continue;
+      // Row 170: nor one where the ball's drawn middle would lie outside the part of the window left free.
+      if (tap.out?.(i, { family: familyOf(kind.design, cat), size: kind.size, design: kind.design, finish: kind.finish })) continue;
       list.push({ i, by, clear: lens.lensClear(tree, i, SIZE, tap.lens)! });
     }
     return list;

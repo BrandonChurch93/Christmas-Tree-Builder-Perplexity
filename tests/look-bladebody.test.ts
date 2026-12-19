@@ -44,7 +44,7 @@ describe('the blade\'s body: the word bladebody', () => {
     expect(LOOK_KEPT).not.toContain('bladebody');
     expect(LOOK_WITH_ALL[48]).toBe('bladebody');
     // The pin was 51; limbbark is the fifty-second (decision (1047), point 5). The blade's body keeps its place, the forty-ninth.
-    expect(LOOK_WITH_ALL.length).toBe(56);
+    expect(LOOK_WITH_ALL.length).toBe(60);
     expect(lookOn('bladebody')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('bladebody')).toBe(true);

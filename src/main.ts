@@ -333,6 +333,8 @@ function start(): void {
       place: (at: number, would?: { family: string; size: string }) => scene.place?.(at, would) ?? null,
       // Row 169 (the lead's word (1590), 2b): where the ornament is DRAWN, beside the number above. Spread in, so it stands before the interface's host names it. The film's host above is not handed it: the film keeps the number ((1590), 2e).
       ...{ placeDrawn: (at: number, would?: { family: string; size: string; design?: string | null; finish?: string }) => scene.placeDrawn?.(at, would) ?? null },
+      // Row 173: whether a free place lies outside the part of the window left free (the scene's `outside`). Spread in, as above.
+      ...{ outside: (at: number, would?: { family: string; size: string; design?: string | null; finish?: string }) => scene.outside?.(at, would) ?? false },
       pick: (x, y) => scene.pick?.(x, y) ?? null,
       // Three hand-offs to the scene and the film, each by its call on the scene or on the page's own entry
       // (window.__CTB). Where a call is not there yet the interface does without: the tree keeps the framing of the

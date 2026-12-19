@@ -239,6 +239,16 @@ export function placeInFrame(camera: FramedCamera, aspect: number, point: readon
 }
 
 /**
+ * The part of the window the frame is made for, as shares of it: what the interface has said (`free`), else the
+ * layout's own for a window of this size. frameTree frames by it, and the scene asks its pointer's questions of the
+ * same box (row 170), so the frame and the pointer cannot hold two boxes. The scene's own file reads the layout
+ * through here and names of src/ui a type and no more (tests/scene-loading.test.ts).
+ */
+export function frameFree(width: number, height: number, free?: FreeArea | null): FreeArea {
+  return free ?? freeArea(width, height);
+}
+
+/**
  * The camera that frames a tree of a height in a window. `free` is the part of the window the interface leaves to the
  * tree; left out, it is what the interface at rest leaves (a sheet that is dragged down hands in a larger one).
  * `whole` is how far the tree's dressing reaches: the topper that is on over the tip of the leader, the base and
@@ -253,7 +263,7 @@ export function placeInFrame(camera: FramedCamera, aspect: number, point: readon
  * topper rises between them to the top of the frame and the tip of the tree itself stays under them, as the approved
  * phone and upright tablet screens show it. Where it does not pass, the topper's room stays under the pills too.
  */
-export function frameTree(width: number, height: number, treeHeight: number, free: FreeArea = freeArea(width, height), whole?: PhotoWhole): Framed {
+export function frameTree(width: number, height: number, treeHeight: number, free: FreeArea = frameFree(width, height), whole?: PhotoWhole): Framed {
   const { layout } = pickLayout(width, height);
   const aspect = px(width) / px(height);
   const fov = verticalFovDeg(HERO_FOCAL_MM, HERO_ASPECT);

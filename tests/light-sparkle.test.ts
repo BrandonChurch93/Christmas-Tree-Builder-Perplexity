@@ -2,6 +2,11 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
+import shots from '../cut/shots.json';
+import type { Config } from '../src/core/config';
+import type { ShotsFile } from '../src/film/cut';
+import { filmLookAt } from '../src/film/looks';
+import { buildTimeline } from '../src/film/timeline';
 import { lookSettings, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
 import { shownLevel, sparkleLevel, strandLightAt } from '../src/world/lights/motion';
@@ -47,7 +52,13 @@ describe('the sparkle', () => {
     }
     // A different few: scarcely a bulb flashes two steps running.
     expect(shared / flashes).toBeLessThan(0.12);
-    expect(S.low).toBeLessThan(1 / lookSettings.lights.micro.brightness + 1e-9);
+    // Restated for decision (1661), point 2, and LOOSER, said aloud: the line stood as
+    // `expect(S.low).toBeLessThan(1 / lookSettings.lights.micro.brightness + 1e-9)`, low under white on a strand
+    // that burns 9 times its colour (under 0.111). The ruled 0.2 is over it: a resting bulb burns 1.8 times its
+    // colour. What stands in its place: the ruled number to the bit, and a flash at least 5 times the rest.
+    expect(S.low).toBe(0.2);
+    expect(1 / S.low).toBeGreaterThanOrEqual(5);
+    expect(S.low * lookSettings.lights.micro.brightness).toBeLessThan(2);
   });
 
   it('a flash is seen at 30 and at 60 frames a second: it stands whole on two frames of three, on four of six, and is gone by the next step', () => {
@@ -171,5 +182,30 @@ describe('what a strand gives the room', () => {
     const none = strandLightAt(strand, set, 'steady', 1, [0.4, 0.4]);
     expect(none.level).toBe(0);
     expect(none.colour.getHex()).toBe(0);
+  });
+});
+
+describe('the film and the sparkle (decision (1661), point 2)', () => {
+  const whole = config as unknown as Config;
+  const tl = buildTimeline(shots as unknown as ShotsFile, whole);
+
+  it('no kept frame of the film draws the motion sparkle, so its low level moves no dot of the film', () => {
+    const themes = new Map(whole.catalogue.themes.map((t) => [t.id, t.motion]));
+    // No theme the film can dress the tree in is on the sparkle.
+    for (const motion of themes.values()) expect(motion).not.toBe('sparkle');
+    expect(tl.frames).toBeGreaterThan(2000);
+    const drawn = new Set<string>();
+    for (let f = 0; f < tl.frames; f += 1) {
+      const look = filmLookAt(tl, f / whole.film.fps, whole);
+      // The motion a frame draws: the look's own, or its theme's where the look names none.
+      const motion = look.motion ?? themes.get(look.theme);
+      expect(motion, `frame ${f}`).toBeDefined();
+      expect(motion, `frame ${f}`).not.toBe('sparkle');
+      // Nor does a change of design laid over the theme bring it in.
+      expect(Object.values(look.edit ?? {}), `frame ${f}`).not.toContain('sparkle');
+      drawn.add(motion!);
+    }
+    // The film does draw the four motions of old, so the loop above read real frames.
+    expect([...drawn].sort()).toEqual(['chase', 'fade', 'steady', 'twinkle']);
   });
 });
