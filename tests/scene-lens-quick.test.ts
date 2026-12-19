@@ -10,6 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import * as exact from '../src/core/exact';
+import { drawnCentre } from '../src/world/ornaments/build';
+import { ornamentCentre } from '../src/world/ornaments/standin';
 import { setLook } from '../src/core/lookSettings';
 import { defaultOrnament, familyOf, type Design, type Ornament } from '../src/app/design';
 import { fitKind } from '../src/app/release';
@@ -27,8 +29,12 @@ import { hangPoint, type GrownTree } from '../src/world/tree/grow';
 
 const config = raw as unknown as Config;
 const cat = config.catalogue;
-/** The answers of landingOf at the asks of the first test, as one number, on lead/c76 8b3d214f (before the row). */
-const ANSWERS_8B3D214F = '82547b1922922e0f';
+/**
+ * The answers of landingOf at the asks of the first test, as one number. It was lead/c76 8b3d214f's (before row
+ * 171), '82547b1922922e0f', until row 175 (the lead's (1770), 4) gave the hang its one rule of the window; since
+ * then it is the number of the head that built that rule, held so that a later change of any answer is seen.
+ */
+const ANSWERS_ROW_175 = '834e98ed7f16fa2a';
 const figures: string[] = [];
 
 describe('row 171: the landing of a tap asks less and answers the same', () => {
@@ -66,13 +72,17 @@ describe('row 171: the landing of a tap asks less and answers the same', () => {
     if (!tap) throw new Error('no tap kept for the ask');
     const from = hangPoint(tree, picked);
     const family = familyOf(kind.design, cat);
+    // Row 175, the one rule of the window (the lead's (1770), 4): every place in reach measured, the nearest first.
+    const would = { family, size: kind.size, design: kind.design, finish: kind.finish };
     const shown: { i: number; by: number; d: number }[] = [];
     for (let i = 0; i < tree.hangCount; i += 1) {
       const p = hangPoint(tree, i);
       const d = exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
       if (d > rule.withinM) continue;
-      const by = tap.by(i, family, kind.size);
-      if (by !== null) shown.push({ i, by, d });
+      const b = tap.drawn(i, would);
+      if (!b) continue;
+      const by = exact.hypot(b.x - tap.x, b.y - tap.y);
+      if (by <= b.r + tap.band) shown.push({ i, by, d });
     }
     shown.sort((a, b) => a.by - b.by || a.d - b.d || a.i - b.i);
     const hung: { x: number; y: number; r: number }[] = [];
@@ -80,17 +90,21 @@ describe('row 171: the landing of a tap asks less and answers the same', () => {
       const b = tap.ball(o.at, familyOf(o.design, cat), o.size);
       if (b) hung.push(b);
     }
-    let best = -1, bestClear = -1;
+    let second = -1;
     for (const { i } of shown) {
       if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, -1)) continue;
       const c = tap.ball(i, family, kind.size);
       if (c !== null && hung.some((h) => exact.hypot(c.x - h.x, c.y - h.y) < OWN_BALL * Math.max(c.r, h.r))) continue;
-      if (tap.out?.(i, { family, size: kind.size, design: kind.design, finish: kind.finish })) continue;
-      const clear = lensClear(tree, i, size, tap.lens, true) ?? 0;
+      if (tap.out?.(i, would)) continue;
+      // The lines from the ball where it is drawn: a real ball's own middle, a stand-in's the number's.
+      const o = { at: i, ...would };
+      const mid = drawnCentre(tree, o), stand = ornamentCentre(tree, o);
+      const moved = mid[0] !== stand[0] || mid[1] !== stand[1] || mid[2] !== stand[2];
+      const clear = (moved ? lensClear(tree, i, size, tap.lens, true, mid) : lensClear(tree, i, size, tap.lens, true)) ?? 0;
       if (clear >= rule.lensClear!) return i;
-      if (clear > bestClear) { best = i; bestClear = clear; }
+      if (second < 0 && clear >= rule.lensLeast) second = i;
     }
-    return best >= 0 ? best : null;
+    return second >= 0 ? second : null;
   };
 
   /** The asks of one pass over the window: landingOf's answer at every pointer over a free place; with `hold`, each held against the slow way. */
@@ -117,19 +131,20 @@ describe('row 171: the landing of a tap asks less and answers the same', () => {
     return { asks, rings, said };
   };
 
-  it('the answers as one number are those of 8b3d214f: the nearest view and the whole tree, the tree still and with a new lens at each ask', () => {
+  it('the answers as one number are those held since row 175: the nearest view and the whole tree, the tree still and with a new lens at each ask', () => {
     // First of the file, so the number does not hang on what a test before it asked.
     const said = [...pass(1, 0, 12, false).said, ...pass(1, 0.05, 12, false).said, ...pass(0, 0, 12, false).said, ...pass(0, 0.05, 12, false).said];
     const answers = createHash('sha256').update(said.join(';')).digest('hex').slice(0, 16);
-    figures.push(`${said.length} pointers at 1440 by 900 every 12 px, four passes, their answers as one number: ${answers}; held from 8b3d214f: ${ANSWERS_8B3D214F}`);
-    expect(answers).toBe(ANSWERS_8B3D214F);
+    figures.push(`${said.length} pointers at 1440 by 900 every 12 px, four passes, their answers as one number: ${answers}; held since row 175: ${ANSWERS_ROW_175}`);
+    expect(answers).toBe(ANSWERS_ROW_175);
   }, 300_000);
 
   it('every answer of landingOf is that of the rule said again the slow way, at every ask: the nearest view, the tree still and with a new lens at each ask', () => {
     const still = pass(1, 0, 24, true), turning = pass(1, 0.05, 24, true);
     figures.push(`the nearest view every 24 px: ${still.asks} asks on a free place with the tree still (${still.rings} name a place), ${turning.asks} with a new lens at each ask (${turning.rings} name a place); each answers as the slow way`);
-    expect(still.rings).toBeGreaterThanOrEqual(50);
-    expect(turning.rings).toBeGreaterThanOrEqual(50);
+    // Row 175: at the nearest view the bound of the window leaves fewer asks a place (40 with the tree still on Dec 19).
+    expect(still.rings).toBeGreaterThanOrEqual(20);
+    expect(turning.rings).toBeGreaterThanOrEqual(20);
   }, 600_000);
 
   it('and so at the whole tree', () => {

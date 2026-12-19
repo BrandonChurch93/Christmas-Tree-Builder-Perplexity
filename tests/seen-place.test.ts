@@ -77,7 +77,10 @@ describe('the seen place: the visitor\'s pick and hang on the fir as the page op
   });
 
   it('reads its numbers from the config, and no rule from a catalogue without them', () => {
-    expect(rule).toEqual({ shootsMost: 24, withinM: 0.3, lensClear: 9 });
+    // Row 175: the least lens lines beside the bar, 1 where the catalogue names none, the catalogue's own where it does.
+    expect(rule).toEqual({ shootsMost: 24, withinM: 0.3, lensClear: 9, lensLeast: 1 });
+    expect(seenPlace.LENS_LEAST).toBe(1);
+    expect(seenPlace.seenRule({ seenPlace: { shootsMost: 24, withinM: 0.3, lensClear: 9, lensLeast: 5 } })!.lensLeast).toBe(5);
     expect(seenPlace.seenRule({ ...cat, seenPlace: undefined })).toBeNull();
     expect(seenPlace.seenRule({ seenPlace: { shootsMost: '24', withinM: 0.3 } })).toBeNull();
     expect(seenPlace.seenRule({ seenPlace: { shootsMost: 24, withinM: -1 } })).toBeNull();

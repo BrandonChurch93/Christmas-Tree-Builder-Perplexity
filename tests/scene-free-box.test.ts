@@ -16,7 +16,7 @@ import { openingView } from '../src/app/view';
 import { createBlockout, viewCamera, viewTurn } from '../src/scenes/blockout';
 import { createFilmDriver } from '../src/scenes/filmDriver';
 import { landingOf } from '../src/scenes/landing';
-import { forgetDrawn, outOfFree, pickAt, pictureDrawn, placeDrawn, placeOf, tapOf, type Sight, type WouldHang } from '../src/scenes/pointing';
+import { discOutOfFree, forgetDrawn, outOfFree, pickAt, pictureDrawn, placeDrawn, placeOf, tapOf, type Sight, type WouldHang } from '../src/scenes/pointing';
 import { seenRule } from '../src/scenes/seenPlace';
 import { keepTap, takeTap } from '../src/scenes/seenTap';
 import { firstView } from '../src/scenes/themes';
@@ -35,14 +35,19 @@ const cat = config.catalogue;
 const ctx = { cat, defaults: config.defaults, seed: config.seed };
 const REACH = ((config.screens as unknown as { minTouchPx?: number }).minTouchPx ?? 44) / 2;
 const RULE = seenRule(cat);
+/** Row 175: the band of the hang's bound in the window, as the scene hands it to its sight (config screens.minTouchPx). */
+const BAND = REACH * 2;
 /** The panel's right edge in CSS pixels, as the interface builder gave it (the lead's (1614), 2). */
 const PANEL_RIGHT: [number, number, number][] = [[1024, 640, 349.93], [1024, 768, 391.08], [1280, 720, 393.67], [1280, 800, 437.41], [1440, 900, 492.09], [1920, 1080, 616.0]];
 const figures: string[] = [];
 /**
- * Every answer of head 46cac62f (2d, before this row) at the pointers of `plainSights` below, as one number: made on
- * that head by this same code (the pick, the ring's place and the click's place at each pointer), and held here.
+ * Every answer at the pointers of `plainSights` below, as one number: made by this same code (the pick, the ring's
+ * place and the click's place at each pointer), and held here. It was head 46cac62f's (2d, before row 170),
+ * '6792b8e30054f46d', until row 175 (the lead's (1770), 4) gave the hang its one rule of the window: the bound of
+ * the band, nearness before sight, the least lens lines, the ball read where it is drawn. Since then it is the
+ * number of the head that built that rule, held so that a later change of any answer is seen.
  */
-const ANSWERS_46CAC62F = '6792b8e30054f46d';
+const ANSWERS_ROW_175 = '0d83fdba170a3608';
 
 describe('row 170: a free place outside the part of the window left free is passed over', () => {
   let design: Design;
@@ -255,7 +260,7 @@ describe('row 170: a free place outside the part of the window left free is pass
     const tree = treeOf(design.species, design.heightFt, config.seed);
     const win = { width, height };
     const hung = design.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, design: o.design, finish: o.finish }));
-    const s: Sight = { tree, ornaments: hung, turn: 0, camera: viewCamera(tree.height, { tilt: 0, closer }, win, null, undefined, framed), window: win };
+    const s: Sight = { tree, ornaments: hung, turn: 0, camera: viewCamera(tree.height, { tilt: 0, closer }, win, null, undefined, framed), window: win, band: BAND };
     return box ? { ...s, free: box } : s;
   };
   /** One ask as the page makes it: the pick, the ring's place (the landing), then the click's place (the pick again, the hang). */
@@ -275,7 +280,7 @@ describe('row 170: a free place outside the part of the window left free is pass
     return g;
   };
 
-  it('pin (d): with no box told every answer is bit for bit that of 46cac62f, and so it is with the box wherever the old pick and the old ring lie inside the box', () => {
+  it('pin (d): with no box told every answer is bit for bit the one held since row 175, and so it is with the box wherever the old pick and the old ring lie inside the box', () => {
     // No box: the member left out of the sight, so the tap's word is "not outside" and the pick prefers none.
     const plainSights = [handSight(1024, 640, 1, null, freeArea(1024, 640)), handSight(1024, 640, 0, null, freeArea(1024, 640)), handSight(390, 844, 1, null, freeArea(390, 844))];
     const said: string[] = [];
@@ -284,8 +289,8 @@ describe('row 170: a free place outside the part of the window left free is pass
     forgetDrawn(plainSights[0]!.tree);
     for (const s of plainSights) for (const [x, y] of pointersOf(s, 24)) { const a = ask(s, x, y); said.push(`${a.at},${a.ring},${a.hang}`); asks += 1; }
     const answers = createHash('sha256').update(said.join(';')).digest('hex').slice(0, 16);
-    figures.push(`pin (d): ${asks} asks with no box told, their answers as one number: ${answers}; held from 46cac62f: ${ANSWERS_46CAC62F}`);
-    expect(answers).toBe(ANSWERS_46CAC62F);
+    figures.push(`pin (d): ${asks} asks with no box told, their answers as one number: ${answers}; held since row 175: ${ANSWERS_ROW_175}`);
+    expect(answers).toBe(ANSWERS_ROW_175);
     // A tap whose member is left out answers as the tap of a sight with no box.
     const boxed = handSight(1024, 640, 1, freeArea(1024, 640)), plain = plainSights[0]!;
     const taken = new Set(design.ornaments.map((o) => o.at));
@@ -302,7 +307,9 @@ describe('row 170: a free place outside the part of the window left free is pass
       // changes nothing: the pick is the same, and the landing loses no place it would have named.
       const outside = (q: { x: number; y: number } | null): boolean => q === null || outOfFree(boxed, q.x, q.y);
       if (outside(placeOf(boxed, was.at))) continue;
-      if (was.ring !== null && outside(placeDrawn(boxed, was.ring, would))) continue;
+      // Row 175: the ring's ball is asked by its whole drawn disc.
+      const ringBall = was.ring === null ? null : placeDrawn(boxed, was.ring, would);
+      if (was.ring !== null && (ringBall === null || discOutOfFree(boxed, ringBall))) continue;
       const now = ask(boxed, x, y);
       expect([now.at, now.ring, now.hang], `pointer ${x}, ${y}`).toEqual([was.at, was.ring, was.hang]);
       held += 1;
@@ -412,8 +419,9 @@ describe('row 170: a free place outside the part of the window left free is pass
       // old pick's did, so the landing set out from another place (pickOut); or neither (none is looked for).
       let ringOut = 0, ringOff = 0, pickOut = 0, neither = 0;
       const outside = (at: number, drawn: boolean): boolean => {
+        // Row 175: a ball named is asked by its whole drawn disc; a place with none by its point.
         const q = drawn ? placeDrawn(boxed, at, would) : placeOf(boxed, at);
-        return q === null || outOfFree(boxed, q.x, q.y);
+        return q === null || (drawn ? discOutOfFree(boxed, q) : outOfFree(boxed, q.x, q.y));
       };
       for (const [x, y] of pointersOf(boxed, 12)) {
         const was = ask(plain, x, y), now = ask(boxed, x, y);
@@ -438,7 +446,7 @@ describe('row 170: a free place outside the part of the window left free is pass
         // Pin (f): none inside the box. The same answer in the same shape as the none of before, made here by a tap
         // whose window shows no place at all: the landing null, the hang with the design untouched and at -1.
         const shown = tapOf(plain, x, y, now.at);
-        keepTap({ ...shown, by: () => null });
+        keepTap({ ...shown, by: () => null, reach: () => null });
         const before = applyHang(design, now.at, kind, ctx);
         keepTap(tapOf(boxed, x, y, now.at));
         const after = applyHang(design, now.at, kind, ctx);
@@ -514,6 +522,7 @@ describe('row 170: a free place outside the part of the window left free is pass
         turn: viewTurn(s2.view!) + (f.moment.turn * Math.PI) / 180,
         camera: f.camera,
         window: film,
+        band: BAND,
       };
       if (s.ornaments.length === 0) continue;
       frames += 1;
