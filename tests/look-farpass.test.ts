@@ -1,13 +1,13 @@
-// The far light of two passing strands (decision (1632), point 6; lookSettings.ts, the trial word farpass;
+// The far light of two passing strands (decision (1632), point 6; lookSettings.ts, the word farpass;
 // src/world/lights/pool.ts, farPassShare). While a new colour climbs past the old one the pool holds both strands
 // and the far light on the fir is made from every bulb of both, so the fir stood lit as by two strands for the whole
 // change. With the word, on a frame of the live page alone, the far light of more than one strand held is one
-// strand's. Held here: the word off and outside all; one strand alone to the bit; two strands on a live frame a
+// strand's. Held here: the word off from the start and a word of the word all (decision (1650), point 1); one strand alone to the bit; two strands on a live frame a
 // half, the picture and the cut untouched; and no film frame and no still takes it.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookFromAddress, lookLeftOut, lookOn, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
 import { farPassShare, poolOf } from '../src/world/lights/pool';
 import { setColours } from '../src/world/lights/standin';
@@ -19,7 +19,8 @@ const WORDS = ['fraser', 'lights', 'farpass'] as const;
 
 afterEach(() => {
   for (const word of WORDS) setLook(word, false);
-  lookFromAddress('');
+  // What an address switched on goes off again; the words on from the start stay as they are.
+  for (const word of LOOK_TRIALS) if (!LOOK_KEPT.includes(word)) setLook(word, false);
 });
 
 interface Read {
@@ -32,11 +33,14 @@ interface Read {
 /**
  * A pool on a tree of its own with one strand, or with two that pass each other at `line` (the new colour below
  * it, the old one above), read after one frame: of the live page (`live`) or a film frame or still (not told).
+ * `word` null leaves every word as an address set it.
  */
-const pool = (word: boolean, counts: readonly number[], live: boolean, line = 0.4): Read => {
-  setLook('fraser', true);
-  setLook('lights', true);
-  setLook('farpass', word);
+const pool = (word: boolean | null, counts: readonly number[], live: boolean, line = 0.4): Read => {
+  if (word !== null) {
+    setLook('fraser', true);
+    setLook('lights', true);
+    setLook('farpass', word);
+  }
   const tree = growTree('fraser', 6, SEED);
   const p = poolOf(tree);
   const old = buildBulbs(tree, windStrand(tree, counts[0]!, SEED), 'micro', setColours('warm', ''));
@@ -57,15 +61,40 @@ const pool = (word: boolean, counts: readonly number[], live: boolean, line = 0.
 };
 
 describe('the far light of two passing strands stands behind the word farpass (decision (1632), point 6)', () => {
-  it('is a trial word, off, not kept and not under all', () => {
+  // RESTATED for the on state (decision (1650), point 1): the word was outside the word all; it is a word of it now.
+  it('is a trial word, off from the start, not kept, and a word of the word all; all less the word takes it off', () => {
     expect(LOOK_TRIALS).toContain('farpass');
     expect(LOOK_KEPT).not.toContain('farpass');
-    expect(LOOK_WITH_ALL).not.toContain('farpass');
+    expect(LOOK_WITH_ALL).toContain('farpass');
     expect(lookOn('farpass')).toBe(false);
+    expect(lookAsked(['all'])).toContain('farpass');
+    expect(lookLeftOut(['all', '-farpass'])).toEqual(['farpass']);
     lookFromAddress('?look=all');
-    expect(lookOn('farpass')).toBe(false);
-    lookFromAddress('?look=all,farpass');
     expect(lookOn('farpass')).toBe(true);
+    lookFromAddress('?look=all,-farpass');
+    expect(lookOn('farpass')).toBe(false);
+  });
+
+  // ADDED for the on state: by the address alone, the word all halves two passing strands on a live frame, and a
+  // film frame or still under the word all is the same as under all less the word, number for number.
+  it('under the word all acts on a live frame alone: a film frame or still is as under all less the word, number for number', () => {
+    const under = (address: string, live: boolean): Read => {
+      for (const word of LOOK_TRIALS) if (!LOOK_KEPT.includes(word)) setLook(word, false);
+      lookFromAddress(address);
+      return pool(null, [200, 200], live);
+    };
+    const liveLess = under('?look=all,-farpass', true);
+    const liveAll = under('?look=all', true);
+    expect(liveLess.far[0]).toBeGreaterThan(0);
+    expect(liveAll.far[0]).toBe(liveLess.far[0]! * 0.5);
+    expect(liveAll.far.slice(1)).toEqual(liveLess.far.slice(1));
+    expect(liveAll.picture).toEqual(liveLess.picture);
+    const keptLess = under('?look=all,-farpass', false);
+    const keptAll = under('?look=all', false);
+    expect(keptLess.far[0]).toBeGreaterThan(0);
+    expect(keptAll).toEqual(keptLess);
+    // And a film frame of two strands holds the far light of both, as the live frame held it before the word.
+    expect(keptAll.far[0]).toBe(liveLess.far[0]);
   });
 
   it('is a factor of 1 without the word, with one strand, and on every film frame and still', () => {

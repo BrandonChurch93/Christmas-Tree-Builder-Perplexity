@@ -89,7 +89,7 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
   let asked = 1;
   const show = (scene: THREE.Scene | null, camera: THREE.Camera | null = null): void => {
     if (!parts || !limbs) return;
-    // The trial word restlimb (lookSettings.ts, THE LIMBS AT A LOWER LEVEL'S FINEST REST): the frame's own picture
+    // The word restlimb (lookSettings.ts, THE LIMBS AT A LOWER LEVEL'S FINEST REST): the frame's own picture
     // at the finest rest takes High's ask here too, as its needles do, where fraser.highClothe.lowerRest is on.
     const ask = scene !== null && camera !== null && lookOn('restlimb') && lookSettings.fraser.highClothe.lowerRest > 0 && real.finest(scene, camera) ? 1 : asked;
     const acts = nearTwigged(ask) || (scene !== null && highTwigged(ask, real.live(scene)));

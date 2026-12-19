@@ -247,16 +247,17 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * the twigs painted in every live frame. A film frame, a pin and a capture's still take neither, as above. ONE WORD
  * TURNS BOTH OFF: ?look=all,-highclothe (hightwig and lowerRest act only where highclothe is on), which draws the
  * fir as it stood before, to the dot.
- * THE LIMBS AT A LOWER LEVEL'S FINEST REST (decision (1636), point 2; a TRIAL, the word `restlimb`, off and
- * outside the word all). DRAWN Dec 18: a desk page at Low rests in High's make (the mark `finest`) with its thin
+ * THE LIMBS AT A LOWER LEVEL'S FINEST REST (decisions (1636), point 2, and (1654), points 1 and 3; the word `restlimb`, a word
+ * of the word all). DRAWN Dec 18: a desk page at Low rests in High's make (the mark `finest`) with its thin
  * stems painted (fraser.highClothe.lowerRest 1), but the limb's tubes under the shoots stand red-brown there:
  * the limbs' two drawings (build.ts) are chosen by the level's own ask, and Low's is under neartwig's and under
  * High's. With the word, where lowerRest is over 0, the limbs of the frame's own picture at the finest rest are
  * chosen by High's ask, as that picture's needles are sorted: the two meshes in their paint where hightwig and
  * highclothe act. A move, a mirror's picture, a kept frame and every frame without the word are as they are.
- * No triangle more than the two meshes hold today at Medium and High. ?look=all,restlimb.
+ * No triangle more than the two meshes hold today at Medium and High. ONE WORD TURNS IT OFF:
+ * ?look=all,-restlimb, the limbs as they stood before, to the dot.
  *
- * THE FAR LIGHT OF TWO PASSING STRANDS (decision (1632), point 6; a TRIAL, the word `farpass`, off and outside
+ * THE FAR LIGHT OF TWO PASSING STRANDS (decisions (1632), point 6, and (1650), point 1; the word `farpass`, a word of
  * the word all). MEASURED by the rooms builder on the 73rd: for the whole of a colour change on the page, 17 to
  * 750 ms, the fir's lit dots stood about three times as many as before and after it. READ: while a new colour
  * climbs past the old one the pool holds both strands, and the lamps' far light on the fir (src/world/lights/
@@ -266,7 +267,7 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * multiplied by the bulbs of the fullest strand over all the bulbs held: a half for two alike. One strand held:
  * the factor is 1, to the bit. A film frame and a still (the pool's `whole`) never take it: the film holds two
  * strands at once in S05 and in the light show, and no kept frame moves. No triangle, no pass and no shader text
- * more. ?look=all,farpass.
+ * more. ONE WORD TURNS IT OFF: ?look=all,-farpass, the far light as it stood before, to the bit.
  * THE LIFT IN A SMALL PICTURE (decisions (1240), points C 6 and C 7, and (1251), point C). Drawn Dec 18 at High at
  * the nearest view: in a picture 390 by 844 at ratio 1 the lift's 3,286 shoots with their body ran together to a
  * flat green over the upper part, and at ratio 2 its 3,000 stood darker than the fir as it rides, with no less
@@ -286,7 +287,7 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * THE BODY AT REST ALONE (decision (1300), point 3): but for the measures 1,738 to 2,319, where at rest the thin
  * shoots of a move take their body and no card becomes a shoot (lookSettings.fraser.restBody).
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift', 'nearclothe', 'neartwig', 'twigslim', 'highclothe', 'hightwig'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift', 'nearclothe', 'neartwig', 'twigslim', 'highclothe', 'hightwig', 'farpass', 'restlimb'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.

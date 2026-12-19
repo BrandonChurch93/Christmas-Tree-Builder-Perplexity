@@ -1,15 +1,15 @@
-// The limbs at a lower level's finest rest (decision (1636), point 2; lookSettings.ts, the trial word restlimb).
+// The limbs at a lower level's finest rest (decisions (1636), point 2, and (1654), points 1 and 3; lookSettings.ts, the word restlimb).
 // A desk page at Low rests in High's make with its thin stems painted (fraser.highClothe.lowerRest), but the limb's
 // tubes under the shoots stood red-brown there: the limbs' two drawings were chosen by the level's own ask. With the
-// word, the frame's own picture at the finest rest takes High's ask for its limbs too. Held here: the word off and
-// outside all; with the word off every picture draws the limbs as today, at every level and every kind of frame,
+// word, the frame's own picture at the finest rest takes High's ask for its limbs too. Held here: the word off from
+// the start and a word of the word all (decision (1654), point 1); with the word off every picture draws the limbs as today, at every level and every kind of frame,
 // and the fir is not even asked; with the word, Low's finest rest alone changes, and no kept frame, no move, no
 // plain rest and no mirror's picture does.
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookFromAddress, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookFromAddress, lookLeftOut, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { sampleShare } from '../src/core/samplePattern';
 import { buildTree } from '../src/world/tree/build';
 import { growTree } from '../src/world/tree/grow';
@@ -40,12 +40,12 @@ const renderer = {
   renderBufferDirect: () => undefined,
 } as unknown as THREE.WebGLRenderer;
 
-/** A fir with the words of the word all, the trial word as said and less the words named, in a scene, at a level's ask. */
-const firWith = (word: boolean, detail: number, less: readonly ('highclothe' | 'hightwig')[] = []) => {
+/** A fir with the words of the word all, the word restlimb as said (null: as the word all has it) and less the words named, in a scene, at a level's ask. */
+const firWith = (word: boolean | null, detail: number, less: readonly ('highclothe' | 'hightwig')[] = []) => {
   setLook('fraser', true);
   for (const w of LOOK_WITH_ALL) setLook(w, true);
   for (const w of less) setLook(w, false);
-  setLook('restlimb', word);
+  if (word !== null) setLook('restlimb', word);
   const built = buildTree(growTree('fraser', 7.5, config.seed));
   built.setDetail(detail);
   const scene = new THREE.Scene();
@@ -93,7 +93,7 @@ const firWith = (word: boolean, detail: number, less: readonly ('highclothe' | '
 
 /** Frames of every kind in a row, each with one later sample: what the limbs are drawn as in each picture. */
 const ROW: readonly Marks[] = [{ rest: 'move' }, { rest: 'rest' }, { rest: 'finest' }, { rest: 'move' }, { kept: true }, { kept: true, rest: 'finest' }, {}, { rest: 'finest' }, { kept: true, rest: 'rest' }, { rest: 'rest' }];
-const row = (word: boolean, detail: number, needlesFirst: boolean, less: readonly ('highclothe' | 'hightwig')[] = []): Drawn[] => {
+const row = (word: boolean | null, detail: number, needlesFirst: boolean, less: readonly ('highclothe' | 'hightwig')[] = []): Drawn[] => {
   const fir = firWith(word, detail, less);
   const out: Drawn[] = [];
   for (const marks of ROW) out.push(fir.picture(marks, needlesFirst), fir.picture(null, needlesFirst), fir.picture(null, needlesFirst));
@@ -102,15 +102,33 @@ const row = (word: boolean, detail: number, needlesFirst: boolean, less: readonl
 };
 
 describe('the limbs at a lower level\'s finest rest stand behind the word restlimb (decision (1636), point 2)', () => {
-  it('is a trial word, off, not kept and not under all', () => {
+  // RESTATED for the on state (decision (1654), points 1 and 3): the word was outside the word all; it is a word of it now.
+  it('is a trial word, off from the start, not kept, and a word of the word all; all less the word takes it off', () => {
     expect(LOOK_TRIALS).toContain('restlimb');
     expect(LOOK_KEPT).not.toContain('restlimb');
-    expect(LOOK_WITH_ALL).not.toContain('restlimb');
+    expect(LOOK_WITH_ALL).toContain('restlimb');
     expect(lookOn('restlimb')).toBe(false);
+    expect(lookAsked(['all'])).toContain('restlimb');
+    expect(lookLeftOut(['all', '-restlimb'])).toEqual(['restlimb']);
     lookFromAddress('?look=all');
-    expect(lookOn('restlimb')).toBe(false);
-    lookFromAddress('?look=all,restlimb');
     expect(lookOn('restlimb')).toBe(true);
+    lookFromAddress('?look=all,-restlimb');
+    expect(lookOn('restlimb')).toBe(false);
+  });
+
+  // ADDED for the on state: the word all alone, no word named, is the word on; and a kept frame, a move, a plain
+  // rest and a frame with no mark under it are the pictures of all less the word, at every level.
+  it('under the word all alone draws Low\'s finest rest as the two meshes, and every kept frame, move and plain rest as all less the word', () => {
+    for (const needlesFirst of [true, false]) {
+      const all = row(null, LOW, needlesFirst);
+      const less = row(false, LOW, needlesFirst);
+      expect(all).toEqual(row(true, LOW, needlesFirst));
+      ROW.forEach((m, i) => {
+        const live = m.rest === 'finest' && m.kept !== true;
+        expect(all.slice(3 * i, 3 * i + 3)).toEqual(live ? ['two', 'two', 'two'] : less.slice(3 * i, 3 * i + 3));
+      });
+      for (const detail of [MEDIUM, 1]) expect(row(null, detail, needlesFirst)).toEqual(row(false, detail, needlesFirst));
+    }
   });
 
   it('with the word off draws every picture as today: Low the one mesh and Medium the two, in every frame', () => {

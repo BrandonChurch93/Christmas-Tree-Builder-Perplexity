@@ -2220,7 +2220,7 @@ export interface FraserTwigs {
    * Whether a picture of this scene about to be drawn with this camera is the frame's own at the finest rest (the
    * mark `finest`: the needles of that picture are sorted by High's ask whatever the level asks), and not a kept
    * one: by the scene's marks where they stand, else by what the fir read at the frame's first sample, as `live`
-   * goes. A mirror's picture never is. For the limbs (build.ts, the trial word restlimb).
+   * goes. A mirror's picture never is. For the limbs (build.ts, the word restlimb).
    */
   finest(scene: THREE.Scene, camera: THREE.Camera): boolean;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the twigs that begin on the trunk's line end there. Nothing: they are whole. */
