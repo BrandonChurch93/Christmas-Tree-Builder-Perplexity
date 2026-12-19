@@ -64,6 +64,17 @@ describe('the bar of the selected ornament while Move or Copy is armed', () => {
     expect(css).not.toMatch(/#marker\[data-armed\][^{]*\{[^}]*(display:none|visibility:hidden)/);
   });
 
+  it('draws a resting button whole while it holds the keys\' focus: there it acts (ruling (1620), 2)', () => {
+    const faint = '#marker[data-armed] .mk-bar .ib[data-rest]{opacity:.38}';
+    const whole = '#marker[data-armed] .mk-bar .ib[data-rest]:focus-visible{opacity:1}';
+    expect(css).toContain(whole);
+    // The whole row stands after the faint one and names one thing more, so it outweighs it; it is the keys' focus
+    // alone (never :hover, never :focus of a pointer's press), and it gives the button no pointer.
+    expect(css.indexOf(whole)).toBeGreaterThan(css.indexOf(faint));
+    expect(css).not.toMatch(/#marker\[data-armed\] \.mk-bar \.ib\[data-rest\]:(hover|focus|active)\{/);
+    expect(css).not.toMatch(/#marker\[data-armed\] \.mk-bar \.ib\[data-rest\][^{]*\{[^}]*pointer-events:auto/);
+  });
+
   it('adds no row under the film', () => {
     expect(css).not.toMatch(/#app\.film[^{]*\[data-armed\]/);
   });
