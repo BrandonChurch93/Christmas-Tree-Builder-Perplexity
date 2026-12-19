@@ -1353,7 +1353,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     pick(x: number, y: number, size?: string) {
       const sight = sightNow();
       if (!sight) return null;
-      const at = pickAt(sight, x, y, pickReach, pickRule, Math.max(0, cat.ornamentSizes.indexOf(size ?? '')));
+      // Row 169, the second step: on the page a hung ornament is picked where it is drawn; a frame of the film keeps the number.
+      const at = pickAt(sight, x, y, pickReach, pickRule, Math.max(0, cat.ornamentSizes.indexOf(size ?? '')), !(api.film && filmFrame));
       if (at !== null && pickRule?.lensClear !== undefined) keepTap(tapOf(sight, x, y, at));
       return at;
     },

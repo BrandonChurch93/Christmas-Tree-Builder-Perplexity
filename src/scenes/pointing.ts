@@ -12,7 +12,9 @@
 // - Row 167: a free one asked with the ball that would hang is pointed at where that ball would hang, as wide as it.
 // - Row 169: all of the above is the NUMBER's place: an ornament's stand-in's. A real ball is drawn higher than its
 //   stand-in, close under its twig, by a lift of its own (hookRise, ../world/ornaments/balls.ts). `placeDrawn` is the
-//   second question beside `placeOf`: where the ornament is DRAWN. `placeOf` and the pick keep the number.
+//   second question beside `placeOf`: where the ornament is DRAWN. `placeOf` keeps the number. The pick is asked
+//   either way: by the number (a frame of the film) or by where the ornaments are drawn (the page), so that a click
+//   on the ball one sees means that ball.
 // - The pick: an ornament whose drawn disc holds the pointer wins, the one nearest the lens when discs overlap.
 //   Otherwise the hang point nearest the pointer in the window wins, taken or free, if it is within the reach
 //   (half the least touch size of the config, or the ornament's own radius when that is more). Nothing in reach is
@@ -178,8 +180,11 @@ export function placeDrawn(sight: Sight, at: number, would?: WouldHang): Placed 
  * The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree.
  * `reach` is how far from a hang point the pointer may be and still mean it, in CSS pixels.
  * `rule` is the seen place's rule and `size` the size to be hung (0 the smallest): with no rule the pick is the old one.
+ * `drawn` (row 169, the second step): a hung ornament is picked where it is DRAWN (its disc is `placeDrawn`'s, not
+ * the number's), so the top of a real ball that hangs high under its twig means that ball. Free places are the
+ * same either way, and so is every answer wherever nothing is drawn real. Without it the pick is the old one.
  */
-export function pickAt(sight: Sight, x: number, y: number, reach: number, rule: SeenRule | null = null, size = 0): number | null {
+export function pickAt(sight: Sight, x: number, y: number, reach: number, rule: SeenRule | null = null, size = 0, drawn = false): number | null {
   if (!(Number.isFinite(x) && Number.isFinite(y))) return null;
   const hung = new Map<number, PointedOrnament>();
   for (const o of sight.ornaments) hung.set(o.at, o);
@@ -188,7 +193,7 @@ export function pickAt(sight: Sight, x: number, y: number, reach: number, rule: 
   let nearFree = false;
   let open = -1, openBy = Infinity, openAway = Infinity;
   for (let at = 0; at < sight.tree.hangCount; at++) {
-    const s = seen(sight, at, hung.get(at));
+    const s = seen(sight, at, hung.get(at), drawn);
     if (!s) continue;
     const by = exact.hypot(s.x - x, s.y - y);
     if (s.taken && by <= s.r && s.away < onAway) { on = at; onAway = s.away; }
