@@ -327,6 +327,10 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 #marker[data-armed] .mk-bar,#marker[data-armed] .mk-bar .ib[data-rest]{pointer-events:none}
 #marker[data-armed] .mk-bar .ib:not([data-rest]){pointer-events:auto}
 #marker[data-armed] .mk-bar .ib[data-rest]{opacity:.38}
+/* Ruling (1620), 2. By keys a resting button does what it did ((1447), 3): Tab reaches it and Enter acts. A button
+   that acts is not drawn as one that is not to be had: while it holds the keys' focus it is drawn whole. A pointer
+   never brings this on: a resting button takes none. */
+#marker[data-armed] .mk-bar .ib[data-rest]:focus-visible{opacity:1}
 #marker[data-armed] .mk-bar .ib:not([data-rest])::after{right:-.125rem}
 #marker[data-armed] .mk-bar .ib:not([data-rest]):not(:first-child)::after{left:-.125rem}
 /* Decision (1466), 3. The bar of a ball just hung stood over the branches where the next ball of a row goes and
