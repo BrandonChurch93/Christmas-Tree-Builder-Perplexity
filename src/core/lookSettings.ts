@@ -297,7 +297,7 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * Start over is played as a theme: on the one tree of the release page the strand that hangs stays while the
  * opening's strand climbs past it for 0.16 s. If the two are of one lamp colour and of other counts (600 lamps
  * set, then Start over), the far light that stands waits (`lights.farRest`), and it was cut to the two strands'
- * share (farpass: 800 of 1,400, 0.57) though its picture holds one strand: a dip of 11 frames, MEASURED Dec 19
+ * share (farpass: 800 of 1,400, 0.57) though its picture holds one strand: a dip of 9 frames, MEASURED Dec 19
  * in node. With the word, on a frame of the live page, a picture that waits is shown at the share of the strands
  * IT holds until the new one lands. No lamp is added and no picture made: no frame's time moves. A film frame
  * and a still never wait and are as ever, to the bit. ONE WORD TURNS IT OFF: ?look=all,-farshare.
