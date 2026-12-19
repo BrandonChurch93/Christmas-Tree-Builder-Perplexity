@@ -146,9 +146,11 @@ describe('the press is taught once a visit (decision (1466), 4, third condition)
     const draw = body('  function drawMarker(): void {');
     expect(draw).toContain("const teach = says === null && teachAt === o.at && marker.hasAttribute('data-bare') ? (coarse ? copy.added.pressHungTouch : copy.added.pressHung) : null;");
     expect(draw).toContain('wordDrop = tag.offsetHeight > 0 ? tag.offsetHeight + CLEAR_REM * rem : 0;');
-    expect(draw).toContain('const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());');
+    expect(draw).toContain('const at = wordPlaceBare(p.x, p.y, r, rem, where, wordSize, room, controlBoxes(), wordDrop);');
     // It is kept clear of the corner controls by the armed word's own rule (src/ui/marker.ts, wordPlace).
-    expect(draw.split('controlBoxes());').length).toBeGreaterThanOrEqual(3);
+    // Since ruling (1722), 4 the line's own call (above) carries the name's drop after the controls, so the count of
+    // one ending is no longer the proof: the armed word's call is named beside it.
+    expect(draw).toContain('const at = wordPlace(p.x, p.y, r, rem, where, barSize, wordSize, room, controlBoxes());');
   });
   it('is not taken away by the drawing of the bars while it stands', () => {
     const bars = body('  function drawBars(): void {', '  function drawMarker(): void {');

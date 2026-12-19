@@ -395,8 +395,9 @@ export interface BlockoutScene extends AppScene {
    * The outline of the fir: whether a point of the window, in CSS pixels, lies over the fir as it stands and is turned now: its
    * crown with the leader and its trunk above the stand, a gap between two boughs with them; not the topper, the
    * stand, the skirt or the gifts (./firOutline). Asked at a press; sums only. Null without a window.
+   * With `reach`, in CSS pixels: whether the fir lies within that far of the point; left out or 0, as without it.
    */
-  firAt(at: { x: number; y: number }): boolean | null;
+  firAt(at: { x: number; y: number }, reach?: number): boolean | null;
   /** The outlines firAt answers by, with the turn, the camera and the window they are worked out for. */
   firOutline(): { shapes: FirShape[]; turn: number; camera: Pick<FramedCamera, 'position' | 'target' | 'fov' | 'shift'>; window: WindowSize } | null;
   /**
@@ -1437,9 +1438,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       const seen = firSeen();
       return seen ? { shapes: firShapes(tree, seen.turn, seen.camera, seen.window), ...seen } : null;
     },
-    firAt(at: { x: number; y: number }) {
+    firAt(at: { x: number; y: number }, reach?: number) {
       const seen = firSeen();
-      return seen ? firOver(tree, seen.turn, seen.camera, seen.window, at) : null;
+      return seen ? firOver(tree, seen.turn, seen.camera, seen.window, at, undefined, reach) : null;
     },
     get moment() {
       return moment;

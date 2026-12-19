@@ -62,7 +62,7 @@ describe('the fill at the lens stands behind the word nearfill', () => {
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
     // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
     // The pin was 51; limbbark is the fifty-second (decision (1047), point 5).
-    expect(LOOK_WITH_ALL).toHaveLength(61);
+    expect(LOOK_WITH_ALL).toHaveLength(63);
     expect(LOOK_WITH_ALL[37]).toBe('nearfill');
     expect(lookOn('nearfill')).toBe(false);
     lookFromAddress('?look=all');

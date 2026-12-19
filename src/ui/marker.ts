@@ -149,6 +149,32 @@ export function wordPlace(
 }
 
 /**
+ * Where a word stands by the ring while the bar is away (a ball just hung by the pointer, decision (1466), 3):
+ * the name, and the line that teaches the press, which shows only then. Ruling (1722), 4: with the bar away, what
+ * stood beyond the bar's empty place stands where the bar would, by the bar's own gap from the ring (BAR_GAP_REM,
+ * which is `place.barY`); no new number. So a word that goes over its ball stands with its foot where the bar's foot
+ * would be, and where the bar is turned under the ball a word under it stands with its head where the bar's head
+ * would be. The places that never lay beyond the bar are as wordPlace gives them: under the ball where the bar is
+ * over it, over the ring where the bar is turned under. `drop` is how far under that place the word begins: the
+ * line stands under the name by the name's height and its gap. The rest is wordPlace's own rule (wordStand).
+ */
+export function wordPlaceBare(
+  x: number,
+  y: number,
+  r: number,
+  rem: number,
+  place: MarkerPlace,
+  word: { width: number; height: number },
+  room: Box,
+  controls: readonly Box[] = [],
+  drop = 0,
+): { x: number; top: number } {
+  const under = (place.under ? place.barY : place.tagY) + drop;
+  const over = place.under ? y - r - TAG_GAP_REM * rem - word.height : place.barY - word.height;
+  return wordStand(x, rem, under, over, word, room, controls);
+}
+
+/**
  * The rule of wordPlace for a word whose two heads are given: `under` its head under the ornament and `over` its head
  * over it. It is wordPlace's own body, taken out word for word so that the line may be stood over the name by the same
  * rule (lineOverName); wordPlace gives it the name's place and the place over the bar, as it always did.
@@ -206,8 +232,9 @@ export interface NameStand {
  * `bare`: the bar is away (a ball just hung by the pointer, ruling (1466), 3). The place over the bar was then a
  * place over nothing: at 844 by 390 the name of the measured ball stood 66.9 px over its ring. So with the bar away
  * the name that goes over its ornament stands where the bar would, and keeps from the ring the gap the bar keeps from
- * it (BAR_GAP_REM; ruling (1711), 3 (5)). Its place under the ornament is as it was, and so is every place of it
- * where the bar is turned under.
+ * it (BAR_GAP_REM; ruling (1711), 3 (5)). Where the bar is turned under the ball the name under it stood under the
+ * bar's empty place as well, 66.9 px under the ring in the same sizes: there it stands where the bar would, by the
+ * same gap (ruling (1722), 4; wordPlaceBare). Its place under a ball whose bar is over it is as it was.
  */
 export function namePlace(
   x: number,
@@ -223,7 +250,7 @@ export function namePlace(
 ): NameStand {
   const sized = Number.isFinite(name.width) && name.width > 0 && Number.isFinite(name.height) && name.height > 0;
   if (!sized || !wordFits(name.width, room, rem)) return { x, top: place.tagY, height: sized ? name.height : 0, over: false };
-  const at = bare && !place.under ? wordStand(x, rem, place.tagY, place.barY - name.height, name, room, controls) : wordPlace(x, y, r, rem, place, bar, name, room, controls);
+  const at = bare ? wordPlaceBare(x, y, r, rem, place, name, room, controls) : wordPlace(x, y, r, rem, place, bar, name, room, controls);
   return { x: at.x, top: at.top, height: name.height, over: at.top + name.height <= y };
 }
 

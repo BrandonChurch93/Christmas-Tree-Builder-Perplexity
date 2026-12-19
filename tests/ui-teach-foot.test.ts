@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { teachNext } from '../src/ui/first';
-import { BAR_GAP_REM, CLEAR_REM, footRow, lineOverName, markerPlace, nameMid, namePlace, TAG_GAP_REM, teachFoot, WORD_EDGE_REM, WORD_FOOT_REM, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box } from '../src/ui/marker';
+import { BAR_GAP_REM, CLEAR_REM, footRow, lineOverName, markerPlace, nameMid, namePlace, TAG_GAP_REM, teachFoot, WORD_EDGE_REM, WORD_FOOT_REM, wordFits, wordFoot, wordPlace, wordPlaceBare, wordRoomLeft, type Box } from '../src/ui/marker';
 
 const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
 const draw = mount.slice(mount.indexOf('  function drawMarker(): void {'), mount.indexOf('  function armedWords(): string | null {'));
@@ -112,7 +112,7 @@ describe('which form of the line a sheet takes', () => {
     expect(draw).toContain('word.style.top = `${(low ?? at).top}px`;');
     expect(draw.split('teachFoot(').length).toBe(2);
     // Beside a panel, in a low window and by mouse on a wide page: by the ring, as before.
-    expect(draw).toContain('const at = wordPlace(p.x, p.y, r, rem, { ...where, tagY: where.tagY + wordDrop }, barSize, wordSize, room, controlBoxes());');
+    expect(draw).toContain('const at = wordPlaceBare(p.x, p.y, r, rem, where, wordSize, room, controlBoxes(), wordDrop);');
     expect(draw).toContain('if (!wordFits(word.offsetWidth, room, rem)) word.textContent = coarse ? copy.added.pressHungTouchShort : copy.added.pressHungShort;');
   });
 
@@ -259,6 +259,7 @@ describe('the name of a chosen ornament, whole across and down', () => {
   const box = (at: { x: number; top: number }, size: { width: number; height: number }): Box => ({ left: at.x - size.width / 2, top: at.top, right: at.x + size.width / 2, bottom: at.top + size.height });
   const whole = (b: Box): boolean => b.left >= room14.left + edge - 1e-9 && b.right <= room14.right - edge + 1e-9 && b.top >= room14.top + edge - 1e-9 && b.bottom <= room14.bottom - edge + 1e-9;
   const low = { x: 641.56, y: 348.52, r: 13.26 };
+  const lineAsBefore2 = (b: { x: number; y: number; r: number }, place: { under: boolean; barX: number; barY: number; tagY: number }) => wordPlace(b.x, b.y, b.r, rem14, { ...place, tagY: place.tagY + drop }, BAR14, LINE, room14, corner);
   const lineAsBefore = (b: { x: number; y: number; r: number }, drop: number) => wordPlace(b.x, b.y, b.r, rem14, { ...placeOf(b.x, b.y, b.r), tagY: placeOf(b.x, b.y, b.r).tagY + drop }, BAR14, LINE, room14, corner);
   const drop = NAME.height + CLEAR_REM * rem14;
 
@@ -342,14 +343,86 @@ describe('the name of a chosen ornament, whole across and down', () => {
     expect(up).not.toBeNull();
     expect(bare.top - (up.top + LINE.height)).toBeCloseTo(CLEAR_REM * rem14, 9);
     expect(whole(box(up, LINE))).toBe(true);
-    // Under its ball the name is where it was, bar or no bar; and so is every place of it where the bar is turned under.
+    // Under a ball whose bar is over it the name is where it was, bar or no bar.
     const mid = { x: 560, y: 200, r: 12 };
     expect(namePlace(mid.x, mid.y, mid.r, rem14, placeOf(mid.x, mid.y, mid.r), BAR14, NAME, room14, corner, true)).toEqual(namePlace(mid.x, mid.y, mid.r, rem14, placeOf(mid.x, mid.y, mid.r), BAR14, NAME, room14, corner));
-    const turned = { under: true, barX: low.x, barY: low.y + low.r + BAR_GAP_REM * rem14, tagY: low.y + low.r + BAR_GAP_REM * rem14 + BAR14.height + TAG_GAP_REM * rem14 };
-    expect(namePlace(low.x, low.y, low.r, rem14, turned, BAR14, NAME, room14, corner, true)).toEqual(namePlace(low.x, low.y, low.r, rem14, turned, BAR14, NAME, room14, corner));
     // The page says so from the marker itself, the same word by which the bar is hidden and the line is shown.
     expect(draw).toContain("controlBoxes(), marker.hasAttribute('data-bare'));");
     expect(mount).toContain("marker.toggleAttribute('data-bare', away);");
+  });
+
+  it('ruling (1722), 4 (2): with the bar away and turned under the ball, the name stands where the bar would, not under its empty place', () => {
+    // A ball high at the right, under the corner controls: the bar is turned under it (markerPlace's own answer).
+    const high = { x: 700, y: 90, r: 13.26 };
+    const turned = markerPlace(high.x, high.y, high.r, rem14, { width: 157, height: BAR14.height }, corner);
+    expect(turned.under).toBe(true);
+    const ring = high.y + high.r;
+    // The bar there: the name under the bar, 66.9 px under the ring.
+    const there = namePlace(high.x, high.y, high.r, rem14, turned, BAR14, NAME, room14, corner);
+    expect(there.over).toBe(false);
+    expect(there.top - ring).toBeCloseTo(66.9, 9);
+    expect(there.top).toBeCloseTo(170.16, 9);
+    // The bar away: the name's head where the bar's head would be, the bar's gap under the ring. No new number.
+    const bare = namePlace(high.x, high.y, high.r, rem14, turned, BAR14, NAME, room14, corner, true);
+    expect(bare.over).toBe(false);
+    expect(bare.x).toBe(high.x);
+    expect(bare.top).toBe(turned.barY);
+    expect(bare.top - ring).toBeCloseTo(BAR_GAP_REM * rem14, 9);
+    expect(bare.top - ring).toBeCloseTo(11.2, 9);
+    expect(bare.top).toBeCloseTo(114.46, 9);
+    expect(whole(box(bare, NAME))).toBe(true);
+    for (const c of corner) expect(meets(box(bare, NAME), c)).toBe(false);
+    // The line follows the name: under it by the name's height and its gap, not under the bar's empty place.
+    const line = wordPlaceBare(high.x, high.y, high.r, rem14, turned, LINE, room14, corner, drop);
+    expect(line.top - (bare.top + NAME.height)).toBeCloseTo(CLEAR_REM * rem14, 9);
+    expect(lineAsBefore2(high, turned).top - line.top).toBeCloseTo(BAR14.height + TAG_GAP_REM * rem14, 9);
+    // Where the name goes over the ring instead (no room under), it is over the ring by its own gap, as before.
+    const foot = { x: 560, y: 352, r: 13.26 };
+    const under = { under: true, barX: foot.x, barY: foot.y + foot.r + BAR_GAP_REM * rem14, tagY: foot.y + foot.r + BAR_GAP_REM * rem14 + BAR14.height + TAG_GAP_REM * rem14 };
+    expect(namePlace(foot.x, foot.y, foot.r, rem14, under, BAR14, NAME, room14, [], true)).toEqual(namePlace(foot.x, foot.y, foot.r, rem14, under, BAR14, NAME, room14, []));
+    expect(namePlace(foot.x, foot.y, foot.r, rem14, under, BAR14, NAME, room14, [], true).top).toBeCloseTo(foot.y - foot.r - TAG_GAP_REM * rem14 - NAME.height, 9);
+  });
+
+  it('ruling (1722), 4 (3): the line that alone goes over the ball stands where the bar would, by the bar\'s gap', () => {
+    // 844 by 390: a ball whose name has room under it and whose line, under the name, has none. No control in the way.
+    const b = { x: 563, y: 320, r: 13.26 };
+    const place = placeOf(b.x, b.y, b.r);
+    const name = namePlace(b.x, b.y, b.r, rem14, place, BAR14, NAME, room14, [], true);
+    expect(name.over).toBe(false);
+    expect(name.top).toBe(place.tagY);
+    const ring = b.y - b.r;
+    // As it stood: over the bar's empty place, 66.9 px over the ring.
+    const was = wordPlace(b.x, b.y, b.r, rem14, { ...place, tagY: place.tagY + drop }, BAR14, LINE, room14, []);
+    expect(ring - (was.top + LINE.height)).toBeCloseTo(66.9, 9);
+    // Now: its foot where the bar's foot would be, 11.2 px over the ring.
+    const at = wordPlaceBare(b.x, b.y, b.r, rem14, place, LINE, room14, [], drop);
+    expect(at.x).toBe(b.x);
+    expect(at.top + LINE.height).toBeCloseTo(place.barY, 9);
+    expect(ring - (at.top + LINE.height)).toBeCloseTo(BAR_GAP_REM * rem14, 9);
+    expect(ring - (at.top + LINE.height)).toBeCloseTo(11.2, 9);
+    expect(whole(box(at, LINE))).toBe(true);
+    // The name is under the ball, so the line keeps that place: it is not stood over a name (lineOverName).
+    expect(lineOverName(b.x, b.y, rem14, at, LINE, name, room14, [])).toBeNull();
+    // Where the line has room under the name it is where it was: the rule moves nothing that never lay beyond the bar.
+    const mid = { x: 560, y: 200, r: 12 };
+    expect(wordPlaceBare(mid.x, mid.y, mid.r, rem14, placeOf(mid.x, mid.y, mid.r), LINE, room14, corner, drop)).toEqual({ x: 560, top: placeOf(mid.x, mid.y, mid.r).tagY + drop });
+    expect(wordPlaceBare(mid.x, mid.y, mid.r, rem14, placeOf(mid.x, mid.y, mid.r), LINE, room14, corner, drop)).toEqual(lineAsBefore(mid, drop));
+    // A phone held upright, 390 by 844 (rem 16, a sheet: no name is drawn, the line by the ring only where the ball
+    // is too low for the foot row): a ball at 195, 430 over a sheet whose head is at 462. The line stood 69.1 px over
+    // the ring; it stands 12.8 px over it.
+    const p = { x: 195, y: 430, r: 11.2 };
+    const pl = { under: false, barX: p.x, barY: p.y - p.r - BAR_GAP_REM * rem, tagY: p.y + p.r + TAG_GAP_REM * rem };
+    expect(teachFoot(p.x, p.y, p.r, rem, short, room, [top, zoom])).toBeNull();
+    const before = wordPlace(p.x, p.y, p.r, rem, pl, BAR, short, room, [top, zoom]);
+    const now = wordPlaceBare(p.x, p.y, p.r, rem, pl, short, room, [top, zoom]);
+    expect(p.y - p.r - (before.top + short.height)).toBeCloseTo(BAR.height + TAG_GAP_REM * rem + BAR_GAP_REM * rem, 9);
+    expect(p.y - p.r - (before.top + short.height)).toBeCloseTo(69.1, 9);
+    expect(p.y - p.r - (now.top + short.height)).toBeCloseTo(BAR_GAP_REM * rem, 9);
+    expect(p.y - p.r - (now.top + short.height)).toBeCloseTo(12.8, 9);
+    // The page asks it so, and the armed word (the bar is there) keeps wordPlace.
+    expect(draw).toContain('const at = wordPlaceBare(p.x, p.y, r, rem, where, wordSize, room, controlBoxes(), wordDrop);');
+    expect(draw).toContain('const at = wordPlace(p.x, p.y, r, rem, where, barSize, wordSize, room, controlBoxes());');
+    expect(draw.split('wordPlaceBare(').length).toBe(2);
   });
 
   it('the order of (1656), 3: the name nearest its ball; where both stand over it, the line over the name, never on it', () => {

@@ -10,7 +10,7 @@ import { CANDLE, lightStops, stopOf } from './amount';
 import { bulbArt, strandArt, themeArt } from './art';
 import { baseArt, garlandArt, roomArt, snowArt, speciesArt, topperArt } from './choice-art';
 import { finishArt, ornamentArt } from './ornament-art';
-import { garlandPicture, lookPicture, tileGains, tilePicture, tileRow, tintFilters, waistOf, type Gains, type Tints } from './tiles';
+import { garlandPicture, lookPicture, tileDrawnColour, tileGains, tilePicture, tileRow, tintFilters, waistOf, type Gains, type Tints } from './tiles';
 import { GARLAND_TILES, LOOK_TILES, TILES, TILE_WAISTS, TINTS, TINT_ON, TINT_OVER, TINT_RULES, type GarlandRow, type LookRow, type TileRow } from './tiles-list';
 import { copy } from './copy';
 import { icon, type IconName } from './icons';
@@ -329,6 +329,21 @@ export function stepHtml(
         if (at < 0) at = turned.push(gains) - 1;
         return tilePicture(pictures, ask, `tint-${at}`, row && tints ? waistOf(tints, row) : 0);
       };
+      // Ruling (1730), 6. With the tint off a design's picture is shown as it was drawn, whatever the brush names.
+      // The drawn shape under it is seen until the picture stands whole (ui.css, img.pic.in), so it is drawn in the
+      // colour its picture was made in (./tiles.ts, tileDrawnColour: the picture's own row names it), not the
+      // brush's: the tile no longer turns when its picture comes. With the tint on, as before: the brush's colour.
+      // A design with no picture, or one whose row names no colour of the catalogue, keeps the brush's colour.
+      const under = (n: string): string => {
+        if (tints || !pictures.length) return hex;
+        const row = tileRow(pictures, { design: n, finish: fitKind({ ...k, design: n }, cat).finish, colour: k.colour });
+        const drawn = row ? tileDrawnColour(row) : null;
+        return drawn !== null && cat.colours.some((c) => c[0] === drawn) ? colourHex(drawn, cat) : hex;
+      };
+      const design = (family: string, n: string): string => {
+        const c = under(n);
+        return tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${c}66`, pic: ornamentArt(family, n, c), over: picture(n) });
+      };
       return (
         head(s.step, right, fill) +
         `<div class="chips" role="group" aria-label="${esc(copy.panel.railLabel)}">${cat.ornamentFamilies
@@ -340,7 +355,7 @@ export function stepHtml(
               const shown = f.id === s.family ? '' : 'no-sheet';
               return (
                 (i === 0 ? '' : sub(f.name, '', 'no-sheet')) +
-                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => tile(n, n === k.design, { a: 'brush-design', v: n, art: `--a:${hex}66`, pic: ornamentArt(f.id, n, hex), over: picture(n) })).join(''))}</div>`
+                `<div class="fam ${shown}" data-family="${esc(f.id)}">${tiles(f.designs.map((n) => design(f.id, n)).join(''))}</div>`
               );
             })
             .join('') + tintFilters(turned),

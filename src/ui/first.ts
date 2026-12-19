@@ -164,9 +164,16 @@ export interface NoBranchAsk {
   /**
    * The scene's own answer whether the press lies over the fir (its outline; ruling (1711), 4): asked only once the
    * step and the hand are right, never in the film. Null, or left out (a host that has no such answer): the box
-   * stands in, as before. Nothing of the outline is told here: the scene alone knows where the fir is.
+   * stands in, as before. Nothing of the outline is told here: the scene alone knows where the fir is. With a
+   * `reach` in CSS pixels the scene answers whether the fir lies within that reach of the point (ruling (1737), 3).
    */
-  fir?: () => boolean | null;
+  fir?: (at: { x: number; y: number }, reach?: number) => boolean | null;
+  /**
+   * The near band in CSS pixels (ruling (1726), 4 (b)): one least touch size, config's screens.minTouchPx. A press
+   * beside the fir within it speaks as one over the fir: it is the reach the scene is asked with. Left out or 0:
+   * the scene is asked of the press alone, and beside the fir is silent, as before.
+   */
+  near?: number;
   x: number;
   y: number;
   /** The pointer of the press: mouse, touch or pen. */
@@ -177,15 +184,23 @@ export interface NoBranchAsk {
  * The line for a press on the fir that met no branch, or null: the page says nothing (row 174). Near the tree a
  * click between two twigs hung nothing and the page was silent, so the press looked lost. In the Ornaments step
  * alone, only where nothing was armed or chosen (that press lets go, as before, without a word), and only over
- * the fir: a press beside the tree stays silent, it is how a visitor lets go. Over the fir is the scene's answer
- * (`fir`, its outline): the box round the whole tree reached past the fir at its upper corners, and a press on the
- * wall there was told of a branch. Where the scene gives no answer the box stands in, as before. A mouse is told
- * of the white ring, which shows where a click will hang; a finger or a pen has no ring before the tap and is told
- * to tap beside. Never in the film. It decides no place: the scene alone says where a ball goes.
+ * the fir or just beside it: a press farther off stays silent, it is how a visitor lets go. Over the fir is the
+ * scene's answer (`fir`, its outline): the box round the whole tree reached past the fir at its upper corners, and
+ * a press on the wall there was told of a branch. Where the scene gives no answer the box stands in, as before.
+ *
+ * The near miss (ruling (1726), 4): a ball hangs only within the scene's reach of a seat, so a press a little off
+ * the fir's edge hung nothing and was told nothing. A press beside the fir within the near band (`near`) says the
+ * line too. The scene is asked once, with the band as its reach (ruling (1737), 3): over the fir and beside it lead
+ * to the same line, so one answer is enough, and the page works out nothing of where the fir is.
+ *
+ * A mouse is told of the white ring, which shows where a click will hang; a finger or a pen has no ring before the
+ * tap and is told to tap beside. Never in the film. It decides no place: the scene alone says where a ball goes.
  */
 export function noBranchWords(q: NoBranchAsk, words: { noBranch: string; noBranchTouch: string }): string | null {
   if (q.film || q.step !== 'Ornaments' || q.held) return null;
-  const over = q.fir?.() ?? (q.box !== null && q.x >= q.box.left && q.x <= q.box.right && q.y >= q.box.top && q.y <= q.box.bottom);
+  const near = q.near !== undefined && q.near > 0 && Number.isFinite(q.near) ? q.near : 0;
+  const at = { x: q.x, y: q.y };
+  const over = (near > 0 ? q.fir?.(at, near) : q.fir?.(at)) ?? (q.box !== null && q.x >= q.box.left && q.x <= q.box.right && q.y >= q.box.top && q.y <= q.box.bottom);
   if (!over) return null;
   return q.pointer === 'mouse' ? words.noBranch : words.noBranchTouch;
 }
