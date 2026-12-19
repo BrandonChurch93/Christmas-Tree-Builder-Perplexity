@@ -541,7 +541,9 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     // While the far light of the amount before is shown, it is read by the rule it was made by.
     const by = farWaits ? farOf : amount;
     uniforms.uFarShape.value.set(FAR.core * FAR.core, 1 / by.far.fade, 1 / (by.far.reach * by.far.reach), by.strength * P.soft * P.soft * back);
-    uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale * back : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
+    // Two strands that pass each other (the word farpass): their far light together is one strand's.
+    const pass = held.length > 1 ? farPassShare(held.map((h) => h.source.strand.count), whole) : 1;
+    uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale * back * pass : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
     // The warm pool (the look word `warm`; the needles' shader alone reads it): where a place reads lamps of its
     // own, what a lamp's near light on a needle is multiplied by and the share of the far light a needle takes.
     const warm = warmByAmount(amount, lookOn('warm') && total > 0 && reads > 0);
@@ -784,6 +786,25 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
 }
 
 const POOLS = new WeakMap<GrownTree, TreePool>();
+
+/**
+ * THE FAR LIGHT OF TWO PASSING STRANDS (lookSettings.ts; decision (1632), point 6; the word `farpass`): what
+ * the far light is multiplied by while the pool holds the strands of `counts` bulbs each. The far light is made
+ * from every bulb of every strand held, shown or not, so two strands that pass each other in a change of colour
+ * light the fir as two. With the word, on a frame of the live page (`whole` false), it is the bulbs of the fullest
+ * strand over all the bulbs held, as the tree's glow counts two passing strands as one. 1 with one strand, without
+ * the word, and on every film frame and still (`whole` true): no kept frame takes it.
+ */
+export function farPassShare(counts: readonly number[], whole: boolean): number {
+  if (whole || counts.length < 2 || !lookOn('farpass')) return 1;
+  let most = 0;
+  let all = 0;
+  for (const n of counts) {
+    most = Math.max(most, n);
+    all += n;
+  }
+  return all > 0 ? most / all : 1;
+}
 
 /** The pool of a tree's bulbs: made empty the first time it is asked for, and filled by each strand built on the tree. */
 export function poolOf(tree: GrownTree): TreePool {

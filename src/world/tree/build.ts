@@ -87,9 +87,12 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
   // Which it is is said before each picture of the scene is begun, so every picture of a frame draws one of the
   // two and never both. One teller a scene, the newest tree's, as the fir's count has (fraser.ts, farHook).
   let asked = 1;
-  const show = (scene: THREE.Scene | null): void => {
+  const show = (scene: THREE.Scene | null, camera: THREE.Camera | null = null): void => {
     if (!parts || !limbs) return;
-    const acts = nearTwigged(asked) || (scene !== null && highTwigged(asked, real.live(scene)));
+    // The word restlimb (lookSettings.ts, THE LIMBS AT A LOWER LEVEL'S FINEST REST): the frame's own picture
+    // at the finest rest takes High's ask here too, as its needles do, where fraser.highClothe.lowerRest is on.
+    const ask = scene !== null && camera !== null && lookOn('restlimb') && lookSettings.fraser.highClothe.lowerRest > 0 && real.finest(scene, camera) ? 1 : asked;
+    const acts = nearTwigged(ask) || (scene !== null && highTwigged(ask, real.live(scene)));
     limbs.visible = !acts;
     parts.old.visible = acts;
     parts.shoot.visible = acts;
@@ -107,8 +110,8 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
       const before = scene.onBeforeRender;
       scene.onBeforeRender = function (this: THREE.Object3D, ...told) {
         before.apply(this, told);
-        const tell = this.userData.treeLimbsShow as ((scene: THREE.Scene) => void) | undefined;
-        if (tell) tell(this as THREE.Scene);
+        const tell = this.userData.treeLimbsShow as ((scene: THREE.Scene, camera: THREE.Camera | null) => void) | undefined;
+        if (tell) tell(this as THREE.Scene, (told[2] as THREE.Camera | undefined) ?? null);
       };
     };
     for (const mesh of [limbs, parts.old, parts.shoot]) {
